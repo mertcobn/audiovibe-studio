@@ -12,17 +12,21 @@ export interface Workspace {
   notes: string
   devices: Device[]
   cables: Cable[]
+  /** Seslerin nereden geldiği (ekipman sayfasında seçilir). Band artık cihaz değil (Mert, 9 Aralık 2026). */
+  sources: SourceKind[]
   createdAt: string
   updatedAt: string
 }
 
+/** builtin: sitenin sesleri · daw: sanal ses kartıyla DAW'dan · upload: kullanıcının yüklediği sesler (ileride, kanal başı süre sınırıyla). */
+export type SourceKind = 'builtin' | 'daw' | 'upload'
+export const SOURCE_KINDS: readonly SourceKind[] = ['builtin', 'daw', 'upload']
+
 export interface Limit { scope: 'type' | 'category'; max: number }
 export type ConnectError = 'used' | 'direction' | 'disabled' | 'unknown'
 
-const AUTO_WIRE_CHANNELS = 26
-
 export function emptyWorkspace(o: { id: string; kind: Workspace['kind']; name: string; now: string; notes?: string }): Workspace {
-  return { id: o.id, kind: o.kind, name: o.name, notes: o.notes ?? '', devices: [], cables: [], createdAt: o.now, updatedAt: o.now }
+  return { id: o.id, kind: o.kind, name: o.name, notes: o.notes ?? '', devices: [], cables: [], sources: [], createdAt: o.now, updatedAt: o.now }
 }
 
 function nextNumber(ws: Workspace, prefix: string): number {
@@ -56,24 +60,36 @@ export function addDevice(
   if (limit) return { ok: false, error: 'limit', limit }
   const n = nextNumber(ws, t.idPrefix)
   const device: Device = { id: `${t.idPrefix}-${n}`, type, label: `${shortName(t)} ${n}` }
-  const grown = { ...ws, devices: [...ws.devices, device] }
-  const next = t.category === 'source' || t.category === 'stagebox' ? autoWire(grown) : grown
-  return { ok: true, ws: next, device }
+  return { ok: true, ws: { ...ws, devices: [...ws.devices, device] }, device }
 }
 
-/** Kaynak (band) ile ilk stage box arasında OUT n → IN n bağlar; band zaten bir yere bağlıysa dokunmaz (spec §6.3). */
-function autoWire(ws: Workspace): Workspace {
-  const band = ws.devices.find((d) => deviceType(d.type).category === 'source')
-  const box = ws.devices.find((d) => deviceType(d.type).category === 'stagebox')
-  if (!band || !box) return ws
-  if (ws.cables.some((c) => c.from.startsWith(`${band.id}:`))) return ws
-  const cables = [...ws.cables]
-  const boxInputs = deviceType(box.type).jacks.filter((j) => j.direction === 'in').length
-  for (let n = 1; n <= Math.min(AUTO_WIRE_CHANNELS, boxInputs); n++) {
-    const to = `${box.id}:IN${n}`
-    if (!cables.some((c) => c.to === to)) cables.push({ from: `${band.id}:OUT${n}`, to })
+export function toggleSource(ws: Workspace, kind: SourceKind): Workspace {
+  const on = ws.sources.includes(kind)
+  return { ...ws, sources: SOURCE_KINDS.filter((k) => (k === kind ? !on : ws.sources.includes(k))) }
+}
+
+/** Sekme sırası = cihaz sırası. Hedef sıra sınırların dışındaysa başa/sona taşır. */
+export function moveDevice(ws: Workspace, deviceId: string, toIndex: number): Workspace {
+  const from = ws.devices.findIndex((d) => d.id === deviceId)
+  if (from < 0) return ws
+  const devices = ws.devices.filter((d) => d.id !== deviceId)
+  devices.splice(Math.max(0, Math.min(toIndex, devices.length)), 0, ws.devices[from])
+  return { ...ws, devices }
+}
+
+const LEGACY_BAND = 'band-multitrack'
+
+/** Eski kayıtları bugünkü biçime getirir: kaynak listesi yoksa ekler, eski band cihazını "sitenin sesleri" kaynağına çevirir. */
+export function normalizeWorkspace(ws: Workspace): Workspace {
+  const bands = ws.devices.filter((d) => d.type === LEGACY_BAND).map((d) => `${d.id}:`)
+  if (Array.isArray(ws.sources) && bands.length === 0) return ws
+  const sources = Array.isArray(ws.sources) ? ws.sources.filter((k) => SOURCE_KINDS.includes(k)) : []
+  return {
+    ...ws,
+    devices: ws.devices.filter((d) => d.type !== LEGACY_BAND),
+    cables: ws.cables.filter((c) => !bands.some((b) => c.from.startsWith(b) || c.to.startsWith(b))),
+    sources: bands.length && !sources.includes('builtin') ? SOURCE_KINDS.filter((k) => k === 'builtin' || sources.includes(k)) : sources,
   }
-  return { ...ws, cables }
 }
 
 /** Kullanıcı cihaza kendi adını verir ("Vokal monitörü"). Kimlik ve kablolar değişmez. */

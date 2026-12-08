@@ -1,4 +1,4 @@
-import { CATALOG, deviceType } from './catalog'
+import { BAND_CHANNELS, CATALOG, deviceType, findDeviceType } from './catalog'
 
 it('catalog jack ids unique per type', () => {
   for (const t of CATALOG) {
@@ -23,11 +23,10 @@ it.each(['rio3224d', 'rio3224d2', 'rio3224d3'])('%s has 32 inputs, 16 analog out
   expect(aes.every((j) => !j.enabled)).toBe(true)
 })
 
-it('band outputs carry multitrack channel names', () => {
-  const band = deviceType('band-multitrack')
-  expect(band.jacks).toHaveLength(26)
-  expect(band.jacks[0]).toMatchObject({ id: 'OUT1', label: 'Kick In', direction: 'out' })
-  expect(band.jacks[25].label).toBe('Lead Vox Harm')
+it('band is not in the catalog; its 26 channel names stay for the built-in source', () => {
+  expect(findDeviceType('band-multitrack')).toBeUndefined()
+  expect(BAND_CHANNELS).toHaveLength(26)
+  expect(BAND_CHANNELS[0]).toBe('Kick In')
 })
 
 it('deviceType throws on unknown type', () => {

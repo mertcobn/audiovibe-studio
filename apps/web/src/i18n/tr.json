@@ -72,7 +72,6 @@
     "mixerFileLater": "Yakında",
     "done": "Projeye dön",
     "limitType": "Bu modelden en fazla {{max}}",
-    "limitBand": "En fazla {{max}} band",
     "limit": {
       "mixer": "En fazla {{max}} mikser",
       "stagebox": "En fazla {{max}} stage box",
@@ -82,7 +81,6 @@
       "mixer": "Mikser",
       "stagebox": "Stage box",
       "splitter": "Splitter",
-      "source": "Kaynak",
       "iem": "IEM",
       "speaker": "Hoparlör ve monitör"
     }
@@ -121,10 +119,21 @@
     "leaveTitle": "Kaydetmeden çıkılsın mı?",
     "leave": "Kaydetmeden çık",
     "deleteTitle": "Çalışma silinsin mi?",
+    "tabMenu": "Sekme menüsü",
+    "tabName": "Sekme adı",
+    "renameTab": "Adını değiştir",
+    "moveLeft": "Sola taşı",
+    "moveRight": "Sağa taşı",
     "notFound": "Çalışma bulunamadı.",
     "unplug": "Kabloyu çıkar",
     "used": "dolu",
     "off": "kapalı"
+  },
+  "source": {
+    "title": "Ses kaynağı",
+    "builtin": "Sitenin sesleri",
+    "daw": "DAW (sanal ses kartı)",
+    "upload": "Yüklediğim sesler"
   },
   "login": {
     "title": "Panele giriş yap",

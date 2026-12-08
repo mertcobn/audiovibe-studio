@@ -26,3 +26,8 @@ Ayar dosyası `apps/web/vercel.json` (bütün adresler `index.html`'e gider; `/p
 - Plan 3: temel + CL5'in taşınması (`docs/superpowers/plans/2026-12-08-plan3-temel-ve-cl5-tasima.md`); CL5 `DeviceViewTab` çerçevesine girer.
 - Plan 4: Rio ve diğer cihaz projeleri (kendi görünümleriyle).
 - Plan 5: tanıtım sayfası.
+
+## 9 Aralık 2026 eklemeleri
+- Son gözden geçirme düzeltmeleri: çalışmadan çalışmaya kaydetmeden geçiş, kapalı tarayıcı deposu, sekmeden cihaz çıkarma, kayıtlı çalışmada Dışa aktar / Sil.
+- Spec §18: band yerine Ses kaynağı (3 seçenek), art arda cihaz ekleme, sürüklenip sağ tıkla adlandırılan sekmeler.
+- Ertelenen küçükler: çıkışta kaydedilmemiş uyarısı (Plan 2), girişten sonra derin bağlantı (Plan 2), içe aktarılan cihaz kimliği denetimi, bozuk yerel kayıtları okuma, depo dolunca yeniden deneme, İçe aktar'da aynı dosyayı tekrar seçme, tam ekran reddi.

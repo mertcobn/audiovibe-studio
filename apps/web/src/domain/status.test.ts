@@ -44,13 +44,6 @@ it('uses the custom device name', () => {
   expect(setupStatus(ws).lines).toContainEqual({ led: 'warn', text: 'Vokal monitörü: kablo yok', deviceId: w.device.id })
 })
 
-it('band not wired anywhere warns', () => {
-  let ws = base()
-  const band = add(ws, 'band-multitrack'); ws = band.ws
-  expect(setupStatus(ws).lines).toContainEqual({ led: 'warn', text: 'Band (multitrack) 1 hiçbir yere bağlı değil', deviceId: band.device.id })
-  ws = add(ws, 'rio3224d').ws
-  expect(setupStatus(ws).lines.find((l) => l.deviceId === band.device.id)).toBeUndefined()
-})
 
 it('overall is the worst line and never error without audio', () => {
   let ws = base()

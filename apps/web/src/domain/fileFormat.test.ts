@@ -58,3 +58,29 @@ describe('parse rejects garbage', () => {
     expect(importWorkspace(JSON.stringify(data), now, 'n')).toEqual({ ok: false, error: 'Dosyada sınırdan fazla cihaz var.' })
   })
 })
+
+it('round-trip keeps the audio sources', () => {
+  const ws = { ...sample(), sources: ['builtin', 'daw'] as Workspace['sources'] }
+  const r = importWorkspace(exportWorkspace(ws), now, 'x')
+  expect(r.ok && r.ws.sources).toEqual(['builtin', 'daw'])
+})
+
+it('an older file with a band device imports with the built-in source', () => {
+  const file = JSON.stringify({
+    app: FORMAT.app, version: 1, kind: 'project', name: 'Eski', notes: '',
+    devices: [{ id: 'rio3224d-1', type: 'rio3224d', label: 'Rio' }, { id: 'band-1', type: 'band-multitrack', label: 'Band' }],
+    cables: [{ from: 'band-1:OUT1', to: 'rio3224d-1:IN1' }],
+  })
+  const r = importWorkspace(file, now, 'x')
+  expect(r.ok).toBe(true)
+  if (!r.ok) return
+  expect(r.ws.devices.map((d) => d.type)).toEqual(['rio3224d'])
+  expect(r.ws.cables).toEqual([])
+  expect(r.ws.sources).toEqual(['builtin'])
+})
+
+it('unknown source names in a file are dropped', () => {
+  const file = JSON.stringify({ app: FORMAT.app, version: 1, kind: 'work', name: 'A', notes: '', devices: [], cables: [], sources: ['daw', 'radio', 7] })
+  const r = importWorkspace(file, now, 'x')
+  expect(r.ok && r.ws.sources).toEqual(['daw'])
+})

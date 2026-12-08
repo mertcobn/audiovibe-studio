@@ -1,6 +1,6 @@
 import { findDeviceType } from './catalog'
 import { MAX_LABEL_LENGTH } from './limits'
-import { connect, limitFor, type Workspace } from './workspace'
+import { connect, limitFor, normalizeWorkspace, SOURCE_KINDS, type SourceKind, type Workspace } from './workspace'
 
 /** Paylaşım dosyası (spec §8). İçe aktarma her zaman yeni bir kopya oluşturur. */
 export const FORMAT = { app: 'audiovibe-workspace', version: 1 } as const
@@ -17,7 +17,7 @@ export const IMPORT_ERRORS = {
 export function exportWorkspace(ws: Workspace): string {
   const { app, version } = FORMAT
   return JSON.stringify(
-    { app, version, kind: ws.kind, name: ws.name, notes: ws.notes, devices: ws.devices, cables: ws.cables, exportedAt: new Date().toISOString() },
+    { app, version, kind: ws.kind, name: ws.name, notes: ws.notes, devices: ws.devices, cables: ws.cables, sources: ws.sources, exportedAt: new Date().toISOString() },
     null,
     2,
   )
@@ -45,15 +45,22 @@ export function importWorkspace(
   if (!isObj(data) || data.app !== FORMAT.app) return { ok: false, error: IMPORT_ERRORS.foreign }
   if (typeof data.version !== 'number' || data.version > FORMAT.version) return { ok: false, error: IMPORT_ERRORS.newer }
 
-  const { kind, name, notes, devices, cables } = data
-  if ((kind !== 'project' && kind !== 'work') || !isStr(name) || !Array.isArray(devices) || !Array.isArray(cables)) {
+  const { kind, name, notes, sources } = data
+  if ((kind !== 'project' && kind !== 'work') || !isStr(name) || !Array.isArray(data.devices) || !Array.isArray(data.cables)) {
     return { ok: false, error: IMPORT_ERRORS.broken }
   }
+  if (!data.devices.every(isObj) || !data.cables.every(isObj)) return { ok: false, error: IMPORT_ERRORS.broken }
+
+  // Eski dosyalar: band cihazı → sitenin sesleri kaynağı.
+  const legacy = normalizeWorkspace({ devices: data.devices, cables: data.cables, sources: [] } as unknown as Workspace)
+  const devices: unknown[] = legacy.devices
+  const cables: unknown[] = legacy.cables
+  const picked = new Set<unknown>([...legacy.sources, ...(Array.isArray(sources) ? sources : [])])
 
   const iso = now.toISOString()
   let ws: Workspace = {
     id: newId, kind, name: name.trim() || 'Adsız', notes: isStr(notes) ? notes : '',
-    devices: [], cables: [], createdAt: iso, updatedAt: iso,
+    devices: [], cables: [], sources: SOURCE_KINDS.filter((k): k is SourceKind => picked.has(k)), createdAt: iso, updatedAt: iso,
   }
 
   const seen = new Set<string>()

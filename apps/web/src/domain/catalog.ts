@@ -1,6 +1,6 @@
 /** Cihaz kataloğu. Cihaz ve jak adları gerçek dünyadaki gibi her zaman İngilizce (spec §5). */
 
-export type Category = 'mixer' | 'stagebox' | 'splitter' | 'source' | 'iem' | 'speaker'
+export type Category = 'mixer' | 'stagebox' | 'splitter' | 'iem' | 'speaker'
 export type JackKind = 'analog' | 'aes' | 'omni' | 'dante' | 'line'
 
 export interface JackSpec {
@@ -90,10 +90,6 @@ export const CATALOG: DeviceType[] = [
       ]),
     ],
   },
-  {
-    type: 'band-multitrack', idPrefix: 'band', brand: '', model: 'Multitrack', name: 'Band (multitrack)', category: 'source', maxPerWorkspace: 1,
-    jacks: jacks('OUT', range(1, 26), 'out', 'line', true, BAND_CHANNELS),
-  },
   speaker('pa', 'PA'),
   speaker('sub', 'Sub'),
   speaker('sidefill', 'Side fill'),
@@ -116,5 +112,5 @@ export function deviceType(type: string): DeviceType {
 
 /** Etikette kullanılan kısa ad: 'Rio3224-D 2', 'IEM 1'. */
 export function shortName(t: DeviceType): string {
-  return t.category === 'speaker' || t.category === 'iem' || t.category === 'source' ? t.name : t.model
+  return t.category === 'speaker' || t.category === 'iem' ? t.name : t.model
 }

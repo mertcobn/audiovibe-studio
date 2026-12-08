@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import { vi } from 'vitest'
 import { idOf, renderApp } from '../../test/renderApp'
 import { fitScale } from '../../ui/FitFrame'
@@ -17,10 +17,11 @@ it('tabs follow devices and + Cihaz adds a tab', async () => {
   const app = await renderApp('/')
   await app.router.navigate(`/w/${idOf(app, REHEARSAL)}`)
   const tabs = await screen.findByRole('tablist')
-  expect(within(tabs).getAllByRole('tab').map((t) => t.textContent)).toEqual(['CL5 1', 'Rio3224-D 1', 'Band (multitrack) 1', 'IEM 1', '+ Cihaz'])
+  expect(within(tabs).getAllByRole('tab').map((t) => t.textContent)).toEqual(['CL5 1', 'Rio3224-D 1', 'IEM 1', '+ Cihaz'])
   await app.user.click(within(tabs).getByRole('tab', { name: '+ Cihaz' }))
   await app.user.click(screen.getByRole('button', { name: 'Wedge ekle' }))
-  expect(screen.getByRole('tab', { name: 'Wedge 1' })).toHaveAttribute('aria-selected', 'true')
+  expect(screen.getByRole('tab', { name: 'Wedge 1' })).toHaveAttribute('aria-selected', 'false')
+  expect(screen.getByRole('tab', { name: '+ Cihaz' })).toHaveAttribute('aria-selected', 'true')
 })
 
 it('CL5 tab fits the console and has a fullscreen button', async () => {
@@ -144,12 +145,13 @@ it('leaving one saved work for another without saving opens the other', async ()
   await app.user.click(within(works).getByRole('link', { name: /Gain çalışması/ }))
   await app.user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Kaydetmeden çık' }))
   expect(await screen.findByRole('heading', { name: 'Gain çalışması' })).toBeInTheDocument()
-  expect(screen.getByRole('tab', { name: 'IEM 1' })).toBeInTheDocument()
+  expect(await screen.findByRole('tab', { name: 'IEM 1' })).toBeInTheDocument()
 })
 
 it('blank page can remove a device and its cables', async () => {
   const app = await renderApp('/blank')
   await app.user.click(await screen.findByRole('button', { name: 'IEM ekle' }))
+  await app.user.click(screen.getByRole('tab', { name: 'IEM 1' }))
   await app.user.click(screen.getByRole('button', { name: 'IEM 1 çıkar' }))
   await app.user.click(within(screen.getByRole('dialog', { name: 'IEM 1 çıkarılsın mı?' })).getByRole('button', { name: 'Çıkar' }))
   expect(screen.queryByRole('tab', { name: 'IEM 1' })).toBeNull()
@@ -165,4 +167,71 @@ it('saved work can be exported and deleted from its header', async () => {
   await app.user.click(within(screen.getByRole('dialog', { name: 'Çalışma silinsin mi?' })).getByRole('button', { name: 'Sil' }))
   expect(app.store.getState().workspaces.some((w) => w.id === id)).toBe(false)
   expect(app.router.state.location.pathname).toBe('/')
+})
+
+const tabNames = () => within(screen.getByRole('tablist')).getAllByRole('tab').map((t) => t.textContent)
+
+it('adding from + Cihaz stays on the add tab so many devices can be added in a row', async () => {
+  const app = await renderApp('/blank')
+  await app.user.click(await screen.findByRole('button', { name: 'Yamaha CL5 ekle' }))
+  await app.user.click(screen.getByRole('button', { name: 'IEM ekle' }))
+  await app.user.click(screen.getByRole('button', { name: 'Yamaha CL5 ekle' }))
+  expect(screen.getByRole('tab', { name: '+ Cihaz' })).toHaveAttribute('aria-selected', 'true')
+  expect(tabNames()).toEqual(['CL5 1', 'IEM 1', 'CL5 2', '+ Cihaz'])
+})
+
+it('right-click a tab to rename it', async () => {
+  const app = await renderApp('/')
+  await app.router.navigate(`/w/${idOf(app, REHEARSAL)}`)
+  fireEvent.contextMenu(await screen.findByRole('tab', { name: 'IEM 1' }))
+  await app.user.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: 'Adını değiştir' }))
+  const input = screen.getByRole('textbox', { name: 'Sekme adı' })
+  await app.user.clear(input)
+  await app.user.type(input, 'Vokal monitörü{Enter}')
+  expect(screen.getByRole('tab', { name: 'Vokal monitörü' })).toBeInTheDocument()
+  expect(screen.queryByRole('menu')).toBeNull()
+})
+
+it('right-click menu moves a tab left and right', async () => {
+  const app = await renderApp('/')
+  await app.router.navigate(`/w/${idOf(app, REHEARSAL)}`)
+  fireEvent.contextMenu(await screen.findByRole('tab', { name: 'IEM 1' }))
+  await app.user.click(screen.getByRole('menuitem', { name: 'Sola taşı' }))
+  expect(tabNames()).toEqual(['CL5 1', 'IEM 1', 'Rio3224-D 1', '+ Cihaz'])
+  fireEvent.contextMenu(screen.getByRole('tab', { name: 'CL5 1' }))
+  expect(screen.getByRole('menuitem', { name: 'Sola taşı' })).toBeDisabled()
+  await app.user.click(screen.getByRole('menuitem', { name: 'Sağa taşı' }))
+  expect(tabNames()).toEqual(['IEM 1', 'CL5 1', 'Rio3224-D 1', '+ Cihaz'])
+})
+
+it('drag a tab onto another to reorder', async () => {
+  const app = await renderApp('/')
+  await app.router.navigate(`/w/${idOf(app, REHEARSAL)}`)
+  const data = new Map<string, string>()
+  const dataTransfer = { setData: (k: string, v: string) => data.set(k, v), getData: (k: string) => data.get(k) ?? '', effectAllowed: '', dropEffect: '' }
+  fireEvent.dragStart(await screen.findByRole('tab', { name: 'IEM 1' }), { dataTransfer })
+  fireEvent.dragOver(screen.getByRole('tab', { name: 'CL5 1' }), { dataTransfer })
+  fireEvent.drop(screen.getByRole('tab', { name: 'CL5 1' }), { dataTransfer })
+  expect(tabNames()).toEqual(['IEM 1', 'CL5 1', 'Rio3224-D 1', '+ Cihaz'])
+})
+
+it('audio source is picked with three options, band is not equipment', async () => {
+  const app = await renderApp('/')
+  const id = idOf(app, REHEARSAL)
+  await app.router.navigate(`/p/${id}/equipment`)
+  const group = await screen.findByRole('group', { name: 'Ses kaynağı' })
+  const options = within(group).getAllByRole('button')
+  expect(options.map((o) => o.textContent)).toEqual(['Sitenin sesleri', 'DAW (sanal ses kartı)', 'Yüklediğim sesler'])
+  await app.user.click(within(group).getByRole('button', { name: 'DAW (sanal ses kartı)' }))
+  expect(within(group).getByRole('button', { name: 'DAW (sanal ses kartı)' })).toHaveAttribute('aria-pressed', 'true')
+  expect(app.store.getState().workspaces.find((w) => w.id === id)?.sources).toEqual(['daw'])
+  expect(screen.queryByRole('button', { name: /Band/ })).toBeNull()
+})
+
+it('blank page picks its audio source on the + Cihaz tab', async () => {
+  const app = await renderApp('/blank')
+  const group = await screen.findByRole('group', { name: 'Ses kaynağı' })
+  await app.user.click(within(group).getByRole('button', { name: 'Sitenin sesleri' }))
+  expect(app.store.getState().draft?.sources).toEqual(['builtin'])
+  expect(app.store.getState().draftDirty).toBe(true)
 })

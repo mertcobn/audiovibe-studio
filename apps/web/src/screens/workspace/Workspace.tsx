@@ -10,7 +10,9 @@ import { Dialog } from '../../ui/Dialog'
 import { Led } from '../../ui/Led'
 import { CatalogList } from '../CatalogList'
 import { downloadText } from '../ProjectPage'
-import { DeviceTab, deviceLed } from './DeviceTab'
+import { SourcePicker } from '../SourcePicker'
+import { DeviceTab } from './DeviceTab'
+import { TabStrip } from './TabStrip'
 
 const ADD = 'add'
 
@@ -72,14 +74,12 @@ export function WorkspaceScreen({ blank = false }: { blank?: boolean }) {
   const device = ws.devices.find((d) => d.id === tab)
 
   const add = (type: string) => {
-    let created: string | null = null
+    // Sekmede kalır: kullanıcı art arda birçok cihaz ekleyebilsin (Mert, 9 Aralık 2026).
     update(ws.id, (w) => {
       const r = addDevice(w, type)
-      if (!r.ok) return w
-      created = r.device.id
-      return r.ws
+      return r.ok ? r.ws : w
     })
-    if (created) setTab(created)
+    if (params.get('tab') !== ADD) setTab(ADD)
   }
 
   const save = async () => {
@@ -135,26 +135,18 @@ export function WorkspaceScreen({ blank = false }: { blank?: boolean }) {
         </div>
       </div>
 
-      <div role="tablist" aria-label={t('workspace.tabs')} className="flex gap-1 overflow-x-auto border-b border-border">
-        {ws.devices.map((d) => (
-          <button key={d.id} type="button" role="tab" aria-selected={tab === d.id} onClick={() => setTab(d.id)}
-            className={`-mb-px flex max-w-56 flex-none items-center rounded-t-md border px-3 py-2 text-[13px] ${tab === d.id ? 'border-border border-b-bg bg-bg font-semibold' : 'border-transparent text-ink-soft hover:bg-hover'}`}>
-            <Led state={deviceLed(ws, d)} label={d.label} truncate />
-          </button>
-        ))}
-        <button type="button" role="tab" aria-selected={tab === ADD} onClick={() => setTab(ADD)}
-          className={`-mb-px flex-none rounded-t-md border px-3 py-2 text-[13px] ${tab === ADD ? 'border-border border-b-bg bg-bg font-semibold' : 'border-transparent text-muted hover:bg-hover'}`}>
-          {t('workspace.addTab')}
-        </button>
-      </div>
+      <TabStrip ws={ws} tab={tab} onSelect={setTab} />
 
       <div role="tabpanel" className="min-h-0 flex-1">
         {device ? (
           <DeviceTab key={device.id} ws={ws} device={device} />
         ) : (
-          <Card title={t('workspace.addTitle')}>
-            <CatalogList ws={ws} onAdd={add} columns={3} />
-          </Card>
+          <div className="flex flex-col gap-4">
+            <SourcePicker ws={ws} />
+            <Card title={t('workspace.addTitle')}>
+              <CatalogList ws={ws} onAdd={add} columns={3} />
+            </Card>
+          </div>
         )}
       </div>
 

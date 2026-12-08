@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { deviceType } from '../domain/catalog'
 import { addDevice, removeDevice, renameDevice, type Device, type Workspace } from '../domain/workspace'
 import { CatalogList } from './CatalogList'
+import { SourcePicker } from './SourcePicker'
 import { usePanel } from '../state/PanelProvider'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
@@ -77,6 +78,7 @@ export function EquipmentEditor() {
         </Card>
 
         <div className="flex flex-col gap-4">
+          <SourcePicker ws={ws} />
           <Card title={`${t('equipment.added')} (${ws.devices.length})`}>
             {ws.devices.length === 0 ? (
               <div className="py-6 text-center">

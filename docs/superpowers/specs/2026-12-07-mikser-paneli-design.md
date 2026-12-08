@@ -343,3 +343,15 @@ Bu bölüm önceki bölümlerle çeliştiğinde bu bölüm geçerlidir.
 * **Kaynak iki türlüdür:** sitenin içindeki (değiştirilebilir) hazır ses kaynağı ya da dışarıdan gelen ses (DAW ya da başka bir yer; kullanıcı ne gönderirse).
 * **Panel az konuşur.** Açıklama cümleleri, ipuçları, kutulardaki gri örnek yazılar ve "Nereye bağlansın?" gibi yönlendirmeler yazılmaz; etiketler ve düğmeler yeter. Gerekirse kullanıcı testlerinden sonra eklenir. Uyarılar (kayıt yapılamıyor, kablolar da çıkacak, kaydetmeden çık) kalır.
 
+
+## 18. Mert'in 9 Aralık 2026 kararları
+
+- **Band cihaz değil.** "Band (multitrack)" ekipman listesinden çıktı. Yerine ekipman sayfasında (ve boş sayfada "+ Cihaz" sekmesinde) **Ses kaynağı** seçimi var; birden fazlası seçilebilir:
+  1. **Sitenin sesleri:** sitenin hazır (değiştirilebilir) multitrack'i, 26 kanal.
+  2. **DAW (sanal ses kartı):** Pro Tools, Logic vb. bilgisayardan gelen ses.
+  3. **Yüklediğim sesler:** kullanıcının siteye yüklediği sesler. İleride: sıkıştırılıp küçültülür, kanal başı süre sınırı (ör. 5 dk).
+  Kaynağın Rio'ya hangi kanallarla bağlanacağı cihazın kendi görünümünde gösterilir (§17). Eski kayıtlar ve dosyalardaki band cihazı "Sitenin sesleri"ne çevrilir, band kabloları düşer.
+- **Ekleme akışı:** cihaz eklemek sekmeyi değiştirmez; kullanıcı art arda istediği kadar ekler, sonra sekmesine geçer.
+- **Sekmeler:** sürükleyerek sıralanır (sıra = cihaz sırası, kaydedilir); sağ tık menüsü: Adını değiştir, Sola taşı, Sağa taşı. Çok sekme sığmazsa yatay kayar (fare tekerleği de kaydırır).
+- **Cihaz çıkarma** her cihaz sekmesinde de var (boş sayfa ve kendi çalışmalarım dahil).
+- **Analog splitter markalı olabilir:** Rio modelleri gibi marka/model eklenecek; Mert modelleri söyleyince katalog genişler. Şimdilik genel "Analog splitter 32".

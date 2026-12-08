@@ -1,7 +1,7 @@
 import { createStore } from 'zustand'
 import { localRepo, type LocalRepo } from '../data/repo'
 import { importWorkspace } from '../domain/fileFormat'
-import { emptyWorkspace, type Workspace } from '../domain/workspace'
+import { emptyWorkspace, type Workspace, normalizeWorkspace } from '../domain/workspace'
 
 export const AUTOSAVE_MS = 800
 
@@ -70,7 +70,10 @@ export function createPanelStore(deps: { repo: LocalRepo; newId?: () => string; 
       draftDirty: false,
 
       async load() {
-        for (const ws of await repo.list()) if (isLegacySample(ws)) await repo.remove(ws.id)
+        for (const ws of await repo.list()) {
+          if (isLegacySample(ws)) await repo.remove(ws.id)
+          else if (normalizeWorkspace(ws) !== ws) await repo.save(normalizeWorkspace(ws))
+        }
         set({ workspaces: await repo.list(), loaded: true, storageOk: repo.available })
       },
 

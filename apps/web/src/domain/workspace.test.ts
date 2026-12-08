@@ -1,4 +1,4 @@
-import { addDevice, cableInto, connect, disconnect, emptyWorkspace, limitFor, removeDevice, renameDevice, type Workspace } from './workspace'
+import { addDevice, cableInto, connect, disconnect, emptyWorkspace, limitFor, moveDevice, normalizeWorkspace, removeDevice, renameDevice, toggleSource, type Workspace } from './workspace'
 
 function add(ws: Workspace, type: string) {
   const r = addDevice(ws, type)
@@ -33,8 +33,9 @@ it('IEMs (with tonmeister) max 15; wedges are not limited yet', () => {
 })
 
 it('limitFor tells the UI why add is disabled', () => {
-  let ws = add(base(), 'band-multitrack').ws
-  expect(limitFor(ws, 'band-multitrack')).toEqual({ scope: 'type', max: 1 })
+  let ws = base()
+  for (let i = 0; i < 3; i++) ws = add(ws, 'rio3224d').ws
+  expect(limitFor(ws, 'rio3224d')).toEqual({ scope: 'type', max: 3 })
   expect(limitFor(ws, 'iem')).toBeNull()
 })
 
@@ -52,11 +53,6 @@ it('renameDevice sets a custom label, keeps id and cables', () => {
   expect(renameDevice(ws, iem.device.id, 'x'.repeat(100)).devices[1].label).toHaveLength(40)
 })
 
-it('auto-wire to a 16-input Rio wires only 16 channels', () => {
-  let ws = add(base(), 'rio1608d').ws
-  ws = add(ws, 'band-multitrack').ws
-  expect(ws.cables).toHaveLength(16)
-})
 
 it('labels count up per type', () => {
   let ws = base()
@@ -69,38 +65,8 @@ it('labels count up per type', () => {
   expect(new Set([a.device.id, b.device.id, c.device.id]).size).toBe(3)
 })
 
-it('adding band auto-wires to first Rio IN1-26', () => {
-  let ws = base()
-  const rio = add(ws, 'rio3224d'); ws = rio.ws
-  ws = add(ws, 'rio3224d').ws
-  const band = add(ws, 'band-multitrack'); ws = band.ws
-  expect(ws.cables).toHaveLength(26)
-  expect(cableInto(ws, `${rio.device.id}:IN1`)?.from).toBe(`${band.device.id}:OUT1`)
-  expect(cableInto(ws, `${rio.device.id}:IN26`)?.from).toBe(`${band.device.id}:OUT26`)
-  expect(cableInto(ws, `${rio.device.id}:IN27`)).toBeUndefined()
-})
 
-it('adding Rio after band auto-wires', () => {
-  let ws = base()
-  const band = add(ws, 'band-multitrack'); ws = band.ws
-  expect(ws.cables).toHaveLength(0)
-  const rio = add(ws, 'rio3224d'); ws = rio.ws
-  expect(ws.cables).toHaveLength(26)
-  expect(cableInto(ws, `${rio.device.id}:IN5`)?.from).toBe(`${band.device.id}:OUT5`)
-  // İkinci Rio band zaten bağlıyken bir şey bağlamaz.
-  ws = add(ws, 'rio3224d').ws
-  expect(ws.cables).toHaveLength(26)
-})
 
-it('auto-wire does not come back when an unrelated device is added', () => {
-  let ws = base()
-  ws = add(ws, 'band-multitrack').ws
-  ws = add(ws, 'rio3224d').ws
-  expect(ws.cables).toHaveLength(26)
-  ws = { ...ws, cables: [] }
-  ws = add(ws, 'wedge').ws
-  expect(ws.cables).toHaveLength(0)
-})
 
 describe('connect', () => {
   function rig() {
@@ -178,7 +144,7 @@ it('removeDevice drops its cables', () => {
   let ws = base()
   const rio = add(ws, 'rio3224d'); ws = rio.ws
   const iem = add(ws, 'iem'); ws = iem.ws
-  ws = add(ws, 'band-multitrack').ws
+  ws = add(ws, 'wedge').ws
   const r = connect(ws, `${rio.device.id}:OUT1`, `${iem.device.id}:L`)
   if (!r.ok) throw new Error()
   ws = removeDevice(r.ws, rio.device.id)
@@ -195,4 +161,46 @@ it('disconnect frees input', () => {
   ws = disconnect(r.ws, `${iem.device.id}:L`)
   expect(cableInto(ws, `${iem.device.id}:L`)).toBeUndefined()
   expect(connect(ws, `${rio.device.id}:OUT2`, `${iem.device.id}:L`).ok).toBe(true)
+})
+
+it('band (multitrack) is not equipment any more', () => {
+  expect(() => addDevice(base(), 'band-multitrack')).toThrow()
+})
+
+it('new workspace has no audio source; toggleSource keeps a fixed order', () => {
+  let ws = base()
+  expect(ws.sources).toEqual([])
+  ws = toggleSource(ws, 'upload')
+  ws = toggleSource(ws, 'builtin')
+  expect(ws.sources).toEqual(['builtin', 'upload'])
+  ws = toggleSource(ws, 'upload')
+  expect(ws.sources).toEqual(['builtin'])
+})
+
+it('moveDevice reorders tabs and keeps cables', () => {
+  let ws = base()
+  for (const t of ['cl5', 'iem', 'cl5', 'rio3224d', 'splitter32']) ws = add(ws, t).ws
+  const r = connect(ws, 'rio3224d-1:OUT1', 'iem-1:L')
+  if (!r.ok) throw new Error()
+  ws = moveDevice(r.ws, 'splitter-1', 1)
+  expect(ws.devices.map((d) => d.id)).toEqual(['cl5-1', 'splitter-1', 'iem-1', 'cl5-2', 'rio3224d-1'])
+  ws = moveDevice(ws, 'cl5-1', 99)
+  expect(ws.devices.map((d) => d.id).at(-1)).toBe('cl5-1')
+  ws = moveDevice(ws, 'cl5-1', -5)
+  expect(ws.devices[0].id).toBe('cl5-1')
+  expect(ws.cables).toHaveLength(1)
+})
+
+it('normalizeWorkspace turns an old band device into the built-in source', () => {
+  const old = {
+    ...base(),
+    devices: [{ id: 'rio3224d-1', type: 'rio3224d', label: 'Rio' }, { id: 'band-1', type: 'band-multitrack', label: 'Band' }],
+    cables: [{ from: 'band-1:OUT1', to: 'rio3224d-1:IN1' }],
+  } as unknown as Workspace
+  delete (old as Partial<Workspace>).sources
+  const ws = normalizeWorkspace(old)
+  expect(ws.devices.map((d) => d.id)).toEqual(['rio3224d-1'])
+  expect(ws.cables).toEqual([])
+  expect(ws.sources).toEqual(['builtin'])
+  expect(normalizeWorkspace(ws)).toBe(ws)
 })

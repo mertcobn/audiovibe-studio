@@ -1,6 +1,6 @@
 # audiovibe studio
 
-Mikser simülatörleri için web kullanıcı paneli. Kullanıcı giriş yapar, proje açar, çantasına mikser (CL5) ve cihazlar (Rio3224-D, IEM, hoparlör…) ekler, her cihaz ayrı sekmede açılır, kablo çekilir, yönlendirilir, dinlenir.
+Mikser simülatörleri için web kullanıcı paneli. Kullanıcı giriş yapar, proje açar, ekipmanına mikser (CL5) ve cihazlar (Rio3224-D, IEM, hoparlör…) ekler, ses kaynağını seçer, her cihaz ayrı sekmede açılır, kablo çekilir, yönlendirilir, dinlenir.
 
 ## Amaç
 Kullanıcı konserden önce mikseri ve cihazları (Rio…) burada kurar, ayarlar, route eder; sonra mikser dosyasını alıp gerçek konsola yükler. Bugün CL5, yarın Behringer X32 gibi başka mikserler (spec §17).

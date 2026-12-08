@@ -1,0 +1,115 @@
+import { useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { moveDevice, renameDevice, type Workspace } from '../../domain/workspace'
+import { usePanel } from '../../state/PanelProvider'
+import { Led } from '../../ui/Led'
+import { deviceLed } from './DeviceTab'
+
+const ADD = 'add'
+const DRAG_TYPE = 'application/x-audiovibe-tab'
+
+/** Cihaz sekmeleri: sürükleyerek sırala, sağ tıkla adını değiştir ya da taşı; tekerlekle yatay kaydır. */
+export function TabStrip({ ws, tab, onSelect }: { ws: Workspace; tab: string; onSelect: (id: string) => void }) {
+  const { t } = useTranslation()
+  const update = usePanel((s) => s.update)
+  const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null)
+  const [editing, setEditing] = useState<string | null>(null)
+  const [overId, setOverId] = useState<string | null>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!menu) return
+    const close = (e: Event) => {
+      if (e instanceof KeyboardEvent && e.key !== 'Escape') return
+      if (e instanceof MouseEvent && menuRef.current?.contains(e.target as Node)) return
+      setMenu(null)
+    }
+    window.addEventListener('mousedown', close)
+    window.addEventListener('keydown', close)
+    window.addEventListener('blur', close)
+    return () => {
+      window.removeEventListener('mousedown', close)
+      window.removeEventListener('keydown', close)
+      window.removeEventListener('blur', close)
+    }
+  }, [menu])
+
+  const index = (id: string) => ws.devices.findIndex((d) => d.id === id)
+  const move = (id: string, to: number) => update(ws.id, (w) => moveDevice(w, id, to))
+  const tabClass = (on: boolean) =>
+    `-mb-px flex max-w-56 flex-none items-center rounded-t-md border px-3 py-2 text-[13px] ${on ? 'border-border border-b-bg bg-bg font-semibold' : 'border-transparent text-ink-soft hover:bg-hover'}`
+
+  return (
+    <>
+      <div role="tablist" aria-label={t('workspace.tabs')}
+        onWheel={(e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY }}
+        className="flex gap-1 overflow-x-auto border-b border-border">
+        {ws.devices.map((d) =>
+          editing === d.id ? (
+            <TabNameInput key={d.id} initial={d.label} label={t('workspace.tabName')}
+              onDone={(name) => { if (name !== null) update(ws.id, (w) => renameDevice(w, d.id, name)); setEditing(null) }} />
+          ) : (
+            <button key={d.id} type="button" role="tab" aria-selected={tab === d.id} draggable
+              onClick={() => onSelect(d.id)}
+              onContextMenu={(e) => { e.preventDefault(); setMenu({ id: d.id, x: e.clientX, y: e.clientY }) }}
+              onDragStart={(e) => { e.dataTransfer.setData(DRAG_TYPE, d.id); e.dataTransfer.effectAllowed = 'move' }}
+              onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; setOverId(d.id) }}
+              onDragLeave={() => setOverId((o) => (o === d.id ? null : o))}
+              onDrop={(e) => {
+                e.preventDefault()
+                setOverId(null)
+                const id = e.dataTransfer.getData(DRAG_TYPE)
+                if (id && id !== d.id) move(id, index(d.id))
+              }}
+              onDragEnd={() => setOverId(null)}
+              className={`${tabClass(tab === d.id)} ${overId === d.id ? 'ring-1 ring-ink' : ''}`}>
+              <Led state={deviceLed(ws, d)} label={d.label} truncate />
+            </button>
+          ),
+        )}
+        <button type="button" role="tab" aria-selected={tab === ADD} onClick={() => onSelect(ADD)}
+          className={`-mb-px flex-none rounded-t-md border px-3 py-2 text-[13px] ${tab === ADD ? 'border-border border-b-bg bg-bg font-semibold' : 'border-transparent text-muted hover:bg-hover'}`}>
+          {t('workspace.addTab')}
+        </button>
+      </div>
+
+      {menu && (
+        <div ref={menuRef} role="menu" aria-label={t('workspace.tabMenu')} style={{ left: menu.x, top: menu.y }}
+          className="fixed z-50 flex min-w-44 flex-col rounded-md border border-border-strong bg-card py-1 text-sm shadow-lg">
+          {[
+            { label: t('workspace.renameTab'), run: () => setEditing(menu.id), disabled: false },
+            { label: t('workspace.moveLeft'), run: () => move(menu.id, index(menu.id) - 1), disabled: index(menu.id) <= 0 },
+            { label: t('workspace.moveRight'), run: () => move(menu.id, index(menu.id) + 1), disabled: index(menu.id) >= ws.devices.length - 1 },
+          ].map((item) => (
+            <button key={item.label} type="button" role="menuitem" disabled={item.disabled}
+              onClick={() => { setMenu(null); item.run() }}
+              className="px-3 py-1.5 text-left hover:bg-hover disabled:opacity-40 disabled:hover:bg-transparent">
+              {item.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </>
+  )
+}
+
+function TabNameInput({ initial, label, onDone }: { initial: string; label: string; onDone: (name: string | null) => void }) {
+  const [value, setValue] = useState(initial)
+  const done = useRef(false)
+  const finish = (name: string | null) => {
+    if (done.current) return
+    done.current = true
+    onDone(name)
+  }
+  return (
+    <input autoFocus aria-label={label} value={value} maxLength={40}
+      onChange={(e) => setValue(e.target.value)}
+      onFocus={(e) => e.currentTarget.select()}
+      onBlur={() => finish(value)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') finish(value)
+        if (e.key === 'Escape') finish(null)
+      }}
+      className="-mb-px w-44 flex-none rounded-t-md border border-border bg-card px-3 py-2 text-[13px] font-semibold outline-none" />
+  )
+}

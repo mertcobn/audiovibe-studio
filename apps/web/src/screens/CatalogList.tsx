@@ -3,14 +3,14 @@ import { CATALOG, deviceType, type Category } from '../domain/catalog'
 import { limitFor, type Limit, type Workspace } from '../domain/workspace'
 import { Button } from '../ui/Button'
 
-const ORDER: Category[] = ['mixer', 'stagebox', 'splitter', 'source', 'iem', 'speaker']
+const ORDER: Category[] = ['mixer', 'stagebox', 'splitter', 'iem', 'speaker']
 
 export function useLimitText() {
   const { t } = useTranslation()
   return (type: string, limit: Limit) => {
     const cat = deviceType(type).category
     if (limit.scope === 'category') return t(`equipment.limit.${cat}`, { max: limit.max })
-    return cat === 'source' ? t('equipment.limitBand', { max: limit.max }) : t('equipment.limitType', { max: limit.max })
+    return t('equipment.limitType', { max: limit.max })
   }
 }
 

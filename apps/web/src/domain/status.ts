@@ -1,5 +1,5 @@
 import { findDeviceType } from './catalog'
-import { cableInto, cablesFrom, type Workspace } from './workspace'
+import { cableInto, type Workspace } from './workspace'
 
 export type LedState = 'ok' | 'warn' | 'error' | 'off'
 export interface StatusLine { led: LedState; text: string; deviceId?: string }
@@ -25,9 +25,6 @@ export function setupStatus(ws: Workspace): { overall: LedState; lines: StatusLi
       if (missing.length === 0) lines.push({ led: 'ok', text: `${d.label} bağlı`, deviceId: d.id })
       else if (missing.length === inputs.length) lines.push({ led: 'warn', text: `${d.label}: kablo yok`, deviceId: d.id })
       else lines.push({ led: 'warn', text: `${d.label}: ${missing.map((j) => j.label).join(', ')} kablo yok`, deviceId: d.id })
-    } else if (t.category === 'source') {
-      const wired = t.jacks.some((j) => cablesFrom(ws, `${d.id}:${j.id}`).length > 0)
-      if (!wired) lines.push({ led: 'warn', text: `${d.label} hiçbir yere bağlı değil`, deviceId: d.id })
     }
   }
   if (listeners === 0) lines.push({ led: 'off', text: 'Dinleme cihazı yok' })

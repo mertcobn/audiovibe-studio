@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { localRepo, memoryStorage } from '../data/repo'
 import { exportWorkspace } from '../domain/fileFormat'
-import { addDevice, emptyWorkspace } from '../domain/workspace'
+import { addDevice, emptyWorkspace, type Workspace } from '../domain/workspace'
 import { createPanelStore } from './store'
 
 let n = 0
@@ -133,4 +133,17 @@ it('editing a saved work stays in memory until Kaydet, then overwrites the same 
   expect(again).toMatchObject({ id: saved.id, name: 'Matrix', notes: 'değişti', createdAt: saved.createdAt })
   expect(store.getState().workspaces.filter((w) => w.kind === 'work')).toHaveLength(1)
   expect((await repo.get(saved.id))?.notes).toBe('değişti')
+})
+
+it('load turns an old band device into the built-in source and saves it', async () => {
+  const storage = memoryStorage()
+  const repo = localRepo(storage)
+  await repo.save({
+    id: 'old', kind: 'project', name: 'Eski', notes: '', createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z',
+    devices: [{ id: 'band-1', type: 'band-multitrack', label: 'Band' }], cables: [],
+  } as unknown as Workspace)
+  const store = createPanelStore({ repo })
+  await store.getState().load()
+  expect(store.getState().workspaces[0]).toMatchObject({ devices: [], sources: ['builtin'] })
+  expect((await localRepo(storage).get('old'))?.sources).toEqual(['builtin'])
 })
