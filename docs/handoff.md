@@ -61,3 +61,14 @@ Ayar dosyası `apps/web/vercel.json` (bütün adresler `index.html`'e gider; `/p
 - "Sitenin sesleri" kablo alan bir kaynak (`SOURCE_TYPES`, uç `builtin:CH1`…`CH26`, `allDevices`). Seçilince 26 kanal ilk Rio'nun IN 1-26'sına takılır (`wireSource`; Rio1608'de ilk 16); kaynak kapanınca kablolar düşer; Rio silinince sonraki Rio'ya geçer. Kullanıcı bir kanalı başka girişe taşıyabilir.
 - Eski kayıtlarda ve dosyalarda kurala aykırı kablolar atılır (dosya reddedilmez).
 - Sıradaki (Plan 3b): sinyal gelince SIG LED'leri, Rio ayarlarının (gain, +48V, HPF) CL5'e yansıması ve tersi.
+
+## Plan 3b: tek ses motoru (10 Aralık 2026)
+- Plan: `docs/superpowers/plans/2026-12-10-plan3b-ortak-ses-motoru.md`.
+- `packages/engine` (`@audiovibe/engine`): AudioContext, sitenin sesleri → Rio girişleri (head amp + AD, `rioWorklet.ts`), bilgisayar hoparlörü (0,2 trim, sub 100 Hz alçak geçiren), parça → Rio girişi eşlemesi (`routing`), dinleme (`listening`, saf `listenRows`), ölçer depoları (`rioMeters`, `rioOutMeters`).
+- CL5: mix worklet'ini motorun bağlamında kurar; PHONES × PHONES LEVEL ya da panelin dinlediği sahneyi çalar. Sanal sahne, kablolar, VIEW / SPEAKERS PLAY CL5'ten çıktı; kayıt dosyası yalnız ön panel knob'larını tutar (eski dosyanın `stage`'inden yalnız knob'lar okunur). Source player yalnız CL5'in kendi sayfasında.
+- Panel: `AudioHost` çalışma alanı açıkken motoru ve çalan CL5'i (son açılan CL5 sekmesi, yoksa ilk) tutar; sekme değişince ses sürer, çıkınca susar. Alt çubuk (`PlayerBar`, yalnız Sitenin sesleri seçiliyken): oynat/duraklat, durdur, başa al, ±10 sn, konum, döngü, **Dinle: PHONES | Sahne**. Hoparlör/IEM sekmesinde **Dinle** anahtarı; PA, Sub, Side fill'de **L | C | R**. Dinleme projeyle saklanır (`Workspace.listen`; açılış: PHONES, PA ve Sub dinlenir).
+- Mikserin Rio'su = ilk Rio. Kaynağın hangi girişe gittiği kablolardan (splitter üzerinden de) bulunur (`domain/listen.ts`). Dinleyiciler o Rio'nun OUT n'inden duyar.
+- Rio3224-D2 ↔ CL5: CL5 yüklenince head amp'larını (gain, +48V, HPF) Rio'ya yazar; sonra hangi tarafta değişirse öbürü aynı olur, eşitse yazılmaz. Mikserin Rio'su LED'lerinde sinyali gösterir.
+- Seviye: PHONES giriş kısmında tepe −38,8 dBFS (3a'da aynı ölçümle −38,2).
+- e2e 21 adım; ses adımları için `E2E_OPUS` (Opus kopyaları) gerekir, yoksa atlanır.
+- Açık konular: ikinci bir Rio'nun (splitter'ın B tarafı) LED'leri yanmaz (motor yalnız mikserin Rio'sunu duyar); CL5'in OMNI OUT jakları katalogda hâlâ kapalı; iki CL5 varsa yalnız çalan CL5 duyulur; Rio3224-D (ilk nesil) yalnız CL5'ten ayarlanır.

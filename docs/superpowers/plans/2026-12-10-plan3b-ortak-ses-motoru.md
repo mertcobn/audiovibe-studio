@@ -45,8 +45,8 @@
 - `listening` store: `{ hear: 'phones' | 'stage'; listeners: Listener[] }`, `Listener = { place: 'L' | 'R' | 'C' | 'ST'; sub: boolean; inputs: (string | null)[] }` (girişin takılı olduğu jak: `'RIO3'`, `'OMNIOUT1'`).
 - `listenRows(listeners, jacks: Record<string, number[]>, inputs: number): { main: [number[], number[]]; sub: [number[], number[]] }`.
 
-- [ ] Test: `listenRows` eski `stageMix` ile aynı (PA L/R, wedge √½, sub, IEM stereo); takılı olmayan giriş ve sessiz dinleyici katkı vermez; `source.test.ts` taşınmış hâliyle geçer.
-- [ ] Uygula; `pnpm --filter @audiovibe/engine test` yeşil; commit.
+- [x] Test: `listenRows` eski `stageMix` ile aynı (PA L/R, wedge √½, sub, IEM stereo); takılı olmayan giriş ve sessiz dinleyici katkı vermez; `source.test.ts` taşınmış hâliyle geçer.
+- [x] Uygula; `pnpm --filter @audiovibe/engine test` yeşil; commit.
 
 ### Task 2: CL5 motoru kullanır, sahne CL5'ten çıkar
 
@@ -60,8 +60,8 @@
 - `device.ts`: `startAudio(audioBase)` motoru başlatır ve CL5'i bağlar; `suspendAudio()` yalnız bu CL5'i susturur (mix worklet bağlantısını keser), motor çalışmaya devam eder.
 - Tek başına sayfa: motor + varsayılan kablolama + PHONES; site kutusunda küçük PLAY/STOP.
 
-- [ ] Test: `saveLoad` eski `stage`'li dosyayı açar (PHONES LEVEL korunur); `frontPanel` kazançları eski testlerle aynı; CL5 testlerinin hepsi (stage hariç) geçer; build yeşil.
-- [ ] Commit.
+- [x] Test: `saveLoad` eski `stage`'li dosyayı açar (PHONES LEVEL korunur); `frontPanel` kazançları eski testlerle aynı; CL5 testlerinin hepsi (stage hariç) geçer; build yeşil.
+- [x] Commit.
 
 ### Task 3: Panelde ses
 
@@ -74,18 +74,18 @@
 - `PlayerBar` (alt çubuk, "Sitenin sesleri" seçiliyken): oynat/duraklat, durdur, başa al, ±10 sn, konum, loop; **Dinle: PHONES | Sahne**.
 - Dinleyici sekmesinde `ListenControls`: dinle anahtarı, PA/Sub/Side fill'de L | C | R.
 
-- [ ] Test: saf fonksiyonlar (splitter üzerinden, taşınmış kanal, ikinci Rio sessiz, tek/çift yerleşim); sekme değişince CL5 kaydı karışmaz ve ses durmaz; iki CL5 arasında geçiş; PlayerBar yalnız kaynak seçiliyken.
-- [ ] Commit.
+- [x] Test: saf fonksiyonlar (splitter üzerinden, taşınmış kanal, ikinci Rio sessiz, tek/çift yerleşim); sekme değişince CL5 kaydı karışmaz ve ses durmaz; iki CL5 arasında geçiş; PlayerBar yalnız kaynak seçiliyken.
+- [x] Commit.
 
 ### Task 4: Rio ↔ CL5 head amp ve LED'ler
 
 **Files:** `apps/web/src/screens/workspace/{AudioHost.tsx,RioTab.tsx}`; CL5 `device.ts` (`getHeadAmps(): HeadAmp[]`, `setHeadAmps(ha: HeadAmp[])`, `onHeadAmpChange`).
 
-- [ ] D2 ayarı (gain, +48V, HPF) değişince CL5'in Dante cihaz 1 head amp'ı aynı olur; CL5'te değişince D2'nin kaydı güncellenir. Eşitse yazılmaz (döngü yok). Rio3224-D (ilk nesil) kendi ayarı olmadığından yalnız CL5'ten.
-- [ ] Rio görünümüne `levels`: IN n = motorun giriş ölçeri, OUT n = CL5'in Rio OUT ölçeri (yalnız CL5'in Rio'sunda).
-- [ ] Test + commit.
+- [x] D2 ayarı (gain, +48V, HPF) değişince CL5'in Dante cihaz 1 head amp'ı aynı olur; CL5'te değişince D2'nin kaydı güncellenir. Eşitse yazılmaz (döngü yok). Rio3224-D (ilk nesil) kendi ayarı olmadığından yalnız CL5'ten.
+- [x] Rio görünümüne `levels`: IN n = motorun giriş ölçeri, OUT n = CL5'in Rio OUT ölçeri (yalnız CL5'in Rio'sunda).
+- [x] Test + commit.
 
 ### Task 5: Uçtan uca, belgeler, birleştirme
 
-- [ ] e2e: CL5 + Rio + Sitenin sesleri → PHONES tepe seviyesi giriş kısmında -39 ± 1,5 dBFS; Rio sekmesine geçince ses sürer; Wedge ← Rio OUT 1, Dinle: Sahne → ses var, kablo çıkınca sessiz; çalışma alanından çıkınca `suspended`.
-- [ ] `handoff.md`, CL5 `CLAUDE.md`; commit, main'e birleştir, push.
+- [x] e2e: CL5 + Rio + Sitenin sesleri → PHONES tepe seviyesi giriş kısmında -39 ± 1,5 dBFS; Rio sekmesine geçince ses sürer; Wedge ← Rio OUT 1, Dinle: Sahne → ses var, kablo çıkınca sessiz; çalışma alanından çıkınca `suspended`.
+- [x] `handoff.md`, CL5 `CLAUDE.md`; commit, main'e birleştir, push.

@@ -1,7 +1,9 @@
 // Panelin uçtan uca turu: gerçek tarayıcıda baştan sona tıklar.
 // Çalıştırma: pnpm --filter web e2e  (dev sunucusu yoksa kendisi açar, port 5200)
+// Ses adımları için E2E_OPUS: public/cl5/audio'daki parçaların Opus kopyaları (Chromium AAC çözemez;
+// yapımı packages/devices/cl5/scripts/e2e/README.md). Yoksa ses adımları atlanır.
 import { spawn } from 'node:child_process'
-import { mkdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 
 const require = createRequire(import.meta.url)
@@ -190,6 +192,86 @@ await step('blank page warns before leaving unsaved work', async () => {
   await page.waitForURL(/\/p\//)
   await page.screenshot({ path: OUT + 'project-dark.png' })
 })
+
+// ---------- Ses (Plan 3b): ortak motor, sekmeler arası, PHONES ve Sahne ----------
+const OPUS = process.env.E2E_OPUS
+if (OPUS && existsSync(OPUS)) {
+  const sctx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+  const sp = await sctx.newPage()
+  sp.on('pageerror', (e) => errors.push(String(e)))
+  sp.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+  await sp.route(/\/audio\/ch\d+\.m4a$/, (r) => r.fulfill({ status: 200, contentType: 'audio/ogg', body: readFileSync(`${OPUS}/${r.request().url().match(/(ch\d+)\.m4a$/)[1]}.opus`) }))
+  // Bilgisayarın hoparlörüne giden sesi ölçer
+  await sp.addInitScript(() => {
+    const orig = AudioNode.prototype.connect
+    AudioNode.prototype.connect = function (dest, ...rest) {
+      if (dest instanceof AudioDestinationNode && !window.__a) { window.__a = this.context.createAnalyser(); window.__a.fftSize = 4096; orig.call(this, window.__a) }
+      return orig.call(this, dest, ...rest)
+    }
+  })
+  const peak = (ms = 1500) => sp.evaluate(async (ms) => {
+    let p = 0
+    for (let k = 0; k < ms / 40; k++) { const d = new Float32Array(4096); window.__a?.getFloatTimeDomainData(d); for (const v of d) p = Math.max(p, Math.abs(v)); await new Promise((r) => setTimeout(r, 40)) }
+    return p ? 20 * Math.log10(p) : -Infinity
+  }, ms)
+  const bar = sp.getByRole('region', { name: 'Oynatıcı' })
+  /** CL5'in kendi mağazasında düzenleme (konsoldan yapmak uzun sürer). */
+  const editCl5 = (code) => sp.evaluate(async (code) => {
+    const url = performance.getEntriesByType('resource').map((x) => x.name).filter((n) => n.includes('/devices/cl5/src/ui/store.ts')).pop()
+    ;(await import(url)).useStore.getState().editConsole(new Function('c', code))
+  }, code)
+
+  await step('sound: CL5 + Rio + the site\'s sounds → PHONES as in 3a (intro ≈ −39 dBFS)', async () => {
+    await sp.goto(BASE + '/')
+    await sp.getByRole('button', { name: /Önizlemeyi aç/ }).click()
+    await sp.getByRole('link', { name: '+ Yeni proje' }).first().click()
+    await sp.getByLabel('Proje adı').fill('Ses denemesi')
+    await sp.getByRole('button', { name: 'Oluştur' }).click()
+    for (const n of ['Yamaha CL5', 'Yamaha Rio3224-D2', 'Wedge']) await sp.getByRole('button', { name: `${n} ekle`, exact: true }).click()
+    await sp.getByRole('button', { name: 'Sitenin sesleri' }).click()
+    await sp.getByRole('link', { name: 'Projeye dön' }).click()
+    await sp.getByRole('link', { name: 'Çalışma alanını aç →' }).click()
+    await sp.getByRole('tab', { name: 'CL5 1' }).click()
+    await sp.mouse.click(5, 300) // tarayıcı sesi ilk tıklamayla açar
+    await bar.getByRole('button', { name: 'Başa al' }).waitFor()
+    await sp.waitForFunction(() => !document.querySelector('[role=region][aria-label="Oynatıcı"]')?.textContent?.includes('Yükleniyor'), null, { timeout: 60000 })
+    await bar.getByRole('button', { name: 'Başa al' }).click()
+    await sp.waitForTimeout(200)
+    const db = await peak(3000)
+    expect(Math.abs(db + 39) <= 1.5, `intro peak ${db.toFixed(1)} dBFS`)
+  })
+  await step('sound goes on in the Rio tab', async () => {
+    await sp.getByRole('tab', { name: 'Rio3224-D2 1' }).click()
+    await sp.waitForTimeout(300)
+    const db = await peak()
+    expect(db > -60, `Rio tab ${db}`)
+  })
+  await step('Sahne: a listened wedge on Rio OUT 1 plays; unplugged it is silent', async () => {
+    // CH5 → MIX 1 → DANTE 1 → Rio OUTPUT 1 (RM p16 factory patch; the Rio OUTPUT PATCH is empty at the factory)
+    await editCl5(`c.dante.outputPatch[1][0] = 1; c.channels.CH5.sends[0].level = 823; c.channels.CH5.sends[0].on = true; c.channels.MIX1.fader = 823; c.channels.MIX1.on = true; c.dante.ha[1][4].gain = 40`)
+    await sp.getByRole('tab', { name: 'Wedge 1' }).click()
+    await sp.getByRole('button', { name: 'IN', exact: true }).click()
+    await sp.getByRole('button', { name: 'Rio3224-D2 1 OUT 1', exact: true }).click()
+    await sp.getByRole('button', { name: 'Dinle', exact: true }).click()
+    await bar.getByRole('button', { name: 'Sahne' }).click()
+    await sp.waitForTimeout(600)
+    const on = await peak()
+    expect(on > -60, `wedge ${on}`)
+    await sp.getByRole('button', { name: 'Kabloyu çıkar' }).first().click()
+    await sp.waitForTimeout(600)
+    const off = await peak()
+    expect(off === -Infinity, `unplugged ${off}`)
+    await bar.getByRole('button', { name: 'PHONES' }).click()
+  })
+  await step('leaving the workspace suspends the sound', async () => {
+    await sp.getByRole('link', { name: 'Proje sayfası' }).click()
+    await sp.waitForURL(/\/p\//)
+    await sp.waitForTimeout(500)
+    expect((await sp.evaluate(() => window.__a?.context.state)) === 'suspended', 'context not suspended')
+  })
+  await sctx.close()
+} else console.log('  skip sound steps (no E2E_OPUS)')
+
 await step('no console errors', async () => expect(errors.length === 0, errors.join(' | ')))
 
 await browser.close()
