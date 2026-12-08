@@ -1,24 +1,14 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { CATALOG, deviceType, type Category } from '../domain/catalog'
-import { addDevice, limitFor, removeDevice, renameDevice, type Device, type Limit, type Workspace } from '../domain/workspace'
+import { deviceType } from '../domain/catalog'
+import { addDevice, removeDevice, renameDevice, type Device, type Workspace } from '../domain/workspace'
+import { CatalogList } from './CatalogList'
 import { usePanel } from '../state/PanelProvider'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
 import { Dialog } from '../ui/Dialog'
 import { useRouteWorkspace } from './useWorkspace'
-
-const ORDER: Category[] = ['mixer', 'stagebox', 'splitter', 'source', 'iem', 'speaker']
-
-function useLimitText() {
-  const { t } = useTranslation()
-  return (type: string, limit: Limit) => {
-    const cat = deviceType(type).category
-    if (limit.scope === 'category') return t(`equipment.limit.${cat}`, { max: limit.max })
-    return cat === 'source' ? t('equipment.limitBand', { max: limit.max }) : t('equipment.limitType', { max: limit.max })
-  }
-}
 
 function DeviceRow({ device, ws, onRemove }: { device: Device; ws: Workspace; onRemove: () => void }) {
   const { t } = useTranslation()
@@ -59,7 +49,6 @@ export function EquipmentEditor() {
   const ws = useRouteWorkspace()
   const update = usePanel((s) => s.update)
   const loaded = usePanel((s) => s.loaded)
-  const limitText = useLimitText()
   const [removing, setRemoving] = useState<Device | null>(null)
 
   if (!ws) return loaded ? <p className="mt-10 text-muted">{t('project.notFound')}</p> : null
@@ -83,23 +72,7 @@ export function EquipmentEditor() {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <Card title={t('equipment.catalog')}>
           <div className="flex flex-col gap-4">
-            {ORDER.map((cat) => (
-              <section key={cat}>
-                <h3 className="mb-1.5 text-xs text-muted">{t(`equipment.category.${cat}`)}</h3>
-                <ul className="flex flex-col gap-1">
-                  {CATALOG.filter((d) => d.category === cat).map((d) => {
-                    const limit = limitFor(ws, d.type)
-                    return (
-                      <li key={d.type} className="flex items-center gap-2 py-0.5 text-sm">
-                        <span className="flex-1">{d.name}</span>
-                        {limit && <span className="text-xs text-muted">{limitText(d.type, limit)}</span>}
-                        <Button aria-label={t('equipment.add', { name: d.name })} disabled={!!limit} onClick={() => add(d.type)} size="sm">+</Button>
-                      </li>
-                    )
-                  })}
-                </ul>
-              </section>
-            ))}
+            <CatalogList ws={ws} onAdd={add} />
           </div>
         </Card>
 

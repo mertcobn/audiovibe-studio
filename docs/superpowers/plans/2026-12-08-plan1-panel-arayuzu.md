@@ -187,7 +187,7 @@ Ekranlar tuval taslaklarının ("3 · Panel", "1 · Çanta" (artık Ekipman), "5
 
 **Interfaces:** `Workspace` ekranı: üstte ad + (proje ise "Kaydedildi" LED'i; boş sayfaysa "Kaydet" düğmesi → ad sorulur → `saveDraft`), sekme şeridi (`devices` sırasıyla, her sekmede kategori LED'i + label; sonda "+ Cihaz"), alt çubukta kaynak oynatıcı yer tutucusu ("Ses, CL5 bağlandığında") ve PHONES/STAGE anahtarı (pasif).
 - Sekmede cihaz adına tıklayınca yeniden adlandırılır (`renameDevice`).
-- `MixerTab`: koyu, konsol boyutunda yer tutucu kutu "Yamaha CL5 burada açılacak" + arka panel bölümü: OMNI IN/OUT jakları gri, "Yakında".
+- `MixerTab` (Mert, 8 Aralık 2026): `FitFrame` — CL5 tuvali (2546 × 1300) sekmeye sığacak şekilde ölçeklenir, sağ altta tam ekran düğmesi; içi şimdilik yer tutucu, CL5 Plan 3'te bu çerçeveye girer. Eski not: koyu, konsol boyutunda yer tutucu kutu "Yamaha CL5 burada açılacak" + arka panel bölümü: OMNI IN/OUT jakları gri, "Yakında".
 - `StageboxTab` (Rio): taslaktaki "2 · Çalışma alanı" gibi: modelin jak ızgarası (3224: IN 1-32, OUT 1-16; 1608: IN 1-16, OUT 1-8) (bağlı olan LED'li, üstünde karşı uç etiketi), jaka tıkla → sağ panelde hedef listesi (dolu girişler soluk, sebebiyle), seçince kablo takılır; bağlı jaka tıklayınca "Kabloyu çıkar". OUT 17-24 gri.
 - `SplitterTab`: IN n → A n / B n satırları, aynı tıkla-tak düzeni.
 - `SourceTab` (band): 26 çıkış listesi (kanal adı → bağlı olduğu giriş), aynı tıkla-tak düzeni.

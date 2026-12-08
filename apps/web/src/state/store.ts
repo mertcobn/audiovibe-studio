@@ -16,8 +16,11 @@ export interface PanelState {
   load(): Promise<void>
   createProject(name: string): Promise<Workspace>
   openBlank(): Workspace
+  /** Kaydedilmiş bir çalışmayı düzenlemek için taslak olarak açar; "Kaydet"e kadar kayda geçmez. */
+  editWork(id: string): Workspace
   discardDraft(): void
-  saveDraft(name: string): Promise<Workspace>
+  /** Taslağı kaydeder. Yeni taslakta ad gerekir; kaydedilmiş çalışmada ad verilmezse eskisi kalır. */
+  saveDraft(name?: string): Promise<Workspace>
   /** Proje: hemen ekranda, 800 ms sonra kayıtta. Taslak: yalnızca bellekte. */
   update(id: string, fn: (ws: Workspace) => Workspace): void
   duplicate(id: string): Promise<Workspace>
@@ -84,6 +87,12 @@ export function createPanelStore(deps: { repo: LocalRepo; newId?: () => string; 
         return ws
       },
 
+      editWork(id) {
+        const ws = structuredClone(find(id))
+        set({ draft: ws, draftDirty: false })
+        return ws
+      },
+
       discardDraft() {
         set({ draft: null, draftDirty: false })
       },
@@ -92,7 +101,10 @@ export function createPanelStore(deps: { repo: LocalRepo; newId?: () => string; 
         const draft = get().draft
         if (!draft) throw new Error('No draft')
         const iso = now().toISOString()
-        const ws = { ...draft, kind: 'work' as const, name: name.trim() || 'Adsız çalışma', createdAt: iso, updatedAt: iso }
+        const existing = get().workspaces.find((w) => w.id === draft.id)
+        const ws: Workspace = existing
+          ? { ...draft, kind: 'work', name: name?.trim() || existing.name, createdAt: existing.createdAt, updatedAt: iso }
+          : { ...draft, kind: 'work', name: name?.trim() || 'Adsız çalışma', createdAt: iso, updatedAt: iso }
         set({ draft: null, draftDirty: false })
         add(ws)
         await persist(ws)

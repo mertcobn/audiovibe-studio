@@ -7,7 +7,7 @@ import { NewProject } from './screens/NewProject'
 import { ProjectPage } from './screens/ProjectPage'
 import { RequireSession } from './screens/RequireSession'
 import { Shell } from './screens/Shell'
-import { WorkspacePlaceholder } from './screens/WorkspacePlaceholder'
+import { WorkspaceScreen } from './screens/workspace/Workspace'
 
 export const routes: RouteObject[] = [
   { path: '/login', element: <Login /> },
@@ -19,8 +19,8 @@ export const routes: RouteObject[] = [
       { path: 'new', element: <NewProject /> },
       { path: 'p/:id', element: <ProjectPage /> },
       { path: 'p/:id/equipment', element: <EquipmentEditor /> },
-      { path: 'w/:id', element: <WorkspacePlaceholder /> },
-      { path: 'blank', element: <WorkspacePlaceholder /> },
+      { path: 'w/:id', element: <WorkspaceScreen /> },
+      { path: 'blank', element: <WorkspaceScreen blank /> },
       { path: 'account', element: <Account /> },
       { path: '*', element: <Home /> },
     ],

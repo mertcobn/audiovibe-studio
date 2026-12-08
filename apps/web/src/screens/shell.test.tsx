@@ -1,31 +1,7 @@
-import { render, screen, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
-import { createMemoryRouter, RouterProvider } from 'react-router'
-import { localRepo, memoryStorage } from '../data/repo'
-import { routes } from '../routes'
-import { PanelProvider } from '../state/PanelProvider'
-import { createPanelStore } from '../state/store'
-import { fixtureWorkspaces } from '../test/fixtures'
-
-let n = 0
-beforeEach(() => sessionStorage.clear())
-
-/** Önizleme oturumu açık, depoda test projeleri var. */
-async function renderApp(path: string, storage: Storage = memoryStorage(), opts: { signedIn?: boolean; fixtures?: boolean } = {}) {
-  const { signedIn = true, fixtures = true } = opts
-  if (signedIn) sessionStorage.setItem('av.preview', '1')
-  const repo = localRepo(storage)
-  if (fixtures) for (const ws of fixtureWorkspaces(new Date(), () => `f${++n}`)) await repo.save(ws)
-  const store = createPanelStore({ repo, newId: () => `t${++n}` })
-  await store.getState().load()
-  const router = createMemoryRouter(routes, { initialEntries: [path] })
-  render(
-    <PanelProvider store={store}>
-      <RouterProvider router={router} />
-    </PanelProvider>,
-  )
-  return { store, router, user: userEvent.setup() }
-}
+import { screen, within } from '@testing-library/react'
+import { memoryStorage } from '../data/repo'
+import type { createPanelStore } from '../state/store'
+import { renderApp } from '../test/renderApp'
 
 const projectId = (store: ReturnType<typeof createPanelStore>, name: string) =>
   store.getState().workspaces.find((w) => w.name === name)!.id

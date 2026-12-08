@@ -10,6 +10,7 @@
 - Görev 4: tarayıcıda kayıt (`localRepo`), Zustand mağazası (`panelStore`), 800 ms otomatik kayıt, taslak, kopyala, sil, içe aktar, örnek projeler.
 - Görev 5: kabuk + kenar çubuğu (LED'li proje listesi, depolama uyarısı), proje sayfası (ad, ekipman özeti, kurulum durumu, notlar, kopyala/dışa aktar/sil), yeni proje, ekipman düzenleme (sınır açıklamaları, cihaz adı, çıkarırken kablo uyarısı), sağ üstte avatar + menü, `/account` profil sayfası (misafir).
 - Mert'in düzeltmesi: örnek projeler kaldırıldı; misafir kullanıcı yok, `/login` giriş sayfası + `RequireSession`. Google bağlanana kadar geçici "Önizlemeyi aç" (Plan 2'de kaldır).
+- Görev 6: çalışma alanı (`/w/:id`, `/blank`): cihaz sekmeleri + "+ Cihaz", CL5 sekmesinde `FitFrame` (2546 × 1300 tuval sekmeye sığar, sağ altta tam ekran; CL5 Plan 3'te bu çerçeveye girecek), Rio/splitter jak ızgarası, band/IEM/hoparlör jak listesi, tıkla-tak/çıkar, sekmede yeniden adlandırma, boş sayfa ve kendi çalışmalarım yalnızca "Kaydet" ile (çıkarken uyarı), proje otomatik kayıt.
 
 ## Sırada
-- Görev 6: çalışma alanı ve cihaz sekmeleri (şimdilik `/w/:id` ve `/blank` yer tutucu).
+- Görev 7: içe aktarma düğmesi, uçtan uca tur, Vercel.
