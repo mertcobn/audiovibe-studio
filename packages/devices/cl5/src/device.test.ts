@@ -59,3 +59,17 @@ it('file: export text parses back; foreign text gives an error', () => {
   expect(r.ok).toBe(true)
   expect(parseFile('{"app":"audiovibe-workspace"}')).toEqual({ ok: false, error: expect.any(String) })
 })
+
+it('head amps: read, write only what differs, and report console changes', async () => {
+  const { getHeadAmps, setHeadAmps, onHeadAmpChange } = await import('./device')
+  const cb = vi.fn()
+  const off = onHeadAmpChange(cb)
+  const ha = getHeadAmps()
+  expect(ha).toHaveLength(32)
+  setHeadAmps(ha)
+  expect(cb).not.toHaveBeenCalled()
+  setHeadAmps(ha.map((h, i) => (i === 2 ? { gain: 40, phantom: true, hpf: true } : h)))
+  expect(getHeadAmps()[2]).toEqual({ gain: 40, phantom: true, hpf: true })
+  expect(cb).toHaveBeenCalledTimes(1)
+  off()
+})

@@ -63,6 +63,9 @@ export function setTrackInputs(trackInput: (number | null)[]): void {
  */
 export const rioMeters = createStore<{ levels: number[]; ports: Record<string, number> }>(() => ({ levels: [], ports: {} }))
 
+/** Output jack levels of the mixer's Rio, dBFS (index 0 = OUTPUT 1): the mixer writes them, the Rio's LEDs read them. */
+export const rioOutMeters = createStore<{ levels: number[] }>(() => ({ levels: [] }))
+
 /**
  * The computer's speakers play this much lower, like the amplifier of a PA or a headphone amp: 26
  * tracks at 0 dB would clip the sound card. The meters show the real levels.

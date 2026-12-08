@@ -90,3 +90,41 @@ export function suspendAudio(): void {
 export function factoryState(): unknown {
   return JSON.parse(serializeConsole(produce(createInitialConsole(), applyLineCheck), new Date(), createFrontPanel()))
 }
+
+/** Head amp of one Rio input as the console sets it (I/O DEVICE HA, RM p31). */
+export interface HeadAmpSetting {
+  gain: number
+  phantom: boolean
+  hpf: boolean
+}
+
+/** Dante device of the Rio the source plays into (dante.ts factory state). */
+const SOURCE_RIO = 1
+
+/** The head amps of the Rio the console listens to (index 0 = input 1). */
+export function getHeadAmps(): HeadAmpSetting[] {
+  return (useStore.getState().console.dante.ha[SOURCE_RIO] ?? []).map(({ gain, phantom, hpf }) => ({ gain, phantom, hpf }))
+}
+
+/**
+ * The Rio's own panel changed its head amps (audiovibe studio keeps the Rio and the console the same).
+ * Only differing inputs are written; equal settings change nothing (no loop back through onHeadAmpChange).
+ */
+export function setHeadAmps(ha: HeadAmpSetting[]): void {
+  const cur = useStore.getState().console.dante.ha[SOURCE_RIO] ?? []
+  const differs = (i: number) => ha[i] && cur[i] && (cur[i].gain !== ha[i].gain || cur[i].phantom !== ha[i].phantom || cur[i].hpf !== ha[i].hpf)
+  if (!cur.some((_, i) => differs(i))) return
+  useStore.getState().editConsole((c) => {
+    c.dante.ha[SOURCE_RIO].forEach((h, i) => {
+      if (!ha[i]) return
+      h.gain = ha[i].gain
+      h.phantom = ha[i].phantom
+      h.hpf = ha[i].hpf
+    })
+  })
+}
+
+/** Called when the console changes the Rio's head amps. */
+export function onHeadAmpChange(cb: () => void): () => void {
+  return useStore.subscribe((s, old) => s.console.dante.ha[SOURCE_RIO] !== old.console.dante.ha[SOURCE_RIO] && cb())
+}

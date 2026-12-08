@@ -7,7 +7,7 @@
 // TALKBACK jack, played by the computer's microphone.
 
 import { createStore } from 'zustand/vanilla'
-import { engineGraph, MeterPoint, rioMeters, routing, SAMPLE_RATE, startEngine, trackInputs, transport } from '@audiovibe/engine'
+import { engineGraph, MeterPoint, rioMeters, rioOutMeters, routing, SAMPLE_RATE, startEngine, trackInputs, transport } from '@audiovibe/engine'
 import mixWorkletUrl from './mixWorklet.ts?worker&url'
 import oscWorkletUrl from './oscWorklet.ts?worker&url'
 import type { FromMixWorklet, MixOptions, SparseRow, StageGains, ToMixWorklet } from './mixWorklet'
@@ -23,6 +23,7 @@ export {
   pause,
   play,
   rioMeters,
+  rioOutMeters,
   seekBy,
   seekTo,
   setAudioBase,
@@ -45,12 +46,6 @@ export const busMeters = createStore<{ levels: StageGains[] }>(() => ({ levels: 
  * the EQ (PRE FADER, POST ON) and the EQ windows' IN/OUT meters (meter.ts).
  */
 export const nodeMeters = createStore<{ levels: number[] }>(() => ({ levels: [] }))
-/**
- * Output jack levels of the Rio3224-D, dBFS, index 0 = jack 1 (model/outputPorts.ts). The console
- * has no meter for them; the stage speakers' SIGNAL lamps read them.
- */
-export const rioOutMeters = createStore<{ levels: number[] }>(() => ({ levels: [] }))
-
 /** OMNI OUT 1-8 jack levels, dBFS, for the stage speakers' SIGNAL lamps. */
 export const omniOutMeters = createStore<{ levels: number[] }>(() => ({ levels: [] }))
 
