@@ -16,7 +16,7 @@ export function endLabel(ws: Workspace, e: string): string {
 }
 
 /** Bu jaka bağlı kablonun öbür ucu. */
-function otherEnd(ws: Workspace, d: Device, j: JackSpec): string | undefined {
+export function otherEnd(ws: Workspace, d: Device, j: JackSpec): string | undefined {
   const e = end(d, j)
   return j.direction === 'in' ? cableInto(ws, e)?.from : cablesFrom(ws, e)[0]?.to
 }
@@ -56,7 +56,7 @@ export function JackBoard({ ws, device }: { ws: Workspace; device: Device }) {
   )
 }
 
-function JackDetail({ ws, device, jack, onChange }: { ws: Workspace; device: Device; jack: JackSpec; onChange: (fn: (w: Workspace) => Workspace) => void }) {
+export function JackDetail({ ws, device, jack, onChange }: { ws: Workspace; device: Device; jack: JackSpec; onChange: (fn: (w: Workspace) => Workspace) => void }) {
   const { t } = useTranslation()
   const me = end(device, jack)
   const other = otherEnd(ws, device, jack)

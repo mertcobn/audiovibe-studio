@@ -24,11 +24,11 @@ it('tabs follow devices and + Cihaz adds a tab', async () => {
   expect(screen.getByRole('tab', { name: '+ Cihaz' })).toHaveAttribute('aria-selected', 'true')
 })
 
-it('device view tab (Rio) fits its frame and has a fullscreen button', async () => {
+it('device view tab (Rio3224-D2, not drawn yet) fits its frame and has a fullscreen button', async () => {
   const app = await renderApp('/')
-  await app.router.navigate(`/w/${idOf(app, REHEARSAL)}?tab=rio3224d-1`)
+  await app.router.navigate(`/w/${idOf(app, 'Festival B sahnesi')}?tab=rio3224d2-1`)
   const view = await screen.findByTestId('device-view')
-  expect(view).toHaveTextContent('Yamaha Rio3224-D')
+  expect(view).toHaveTextContent('Yamaha Rio3224-D2')
   const request = vi.fn().mockResolvedValue(undefined)
   HTMLElement.prototype.requestFullscreen = request
   await app.user.click(screen.getByRole('button', { name: 'Tam ekran' }))
@@ -38,7 +38,7 @@ it('device view tab (Rio) fits its frame and has a fullscreen button', async () 
 it('Rio tab is its own device view like CL5, not a jack grid in the panel', async () => {
   const app = await renderApp('/')
   await app.router.navigate(`/w/${idOf(app, REHEARSAL)}?tab=rio3224d-1`)
-  expect(await screen.findByTestId('device-view')).toHaveTextContent('Yamaha Rio3224-D')
+  expect(await screen.findByRole('img', { name: 'Rio3224-D 1 · Rio3224-D' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Tam ekran' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'OUT 1' })).toBeNull()
 })
@@ -143,7 +143,7 @@ it('leaving one saved work for another without saving opens the other', async ()
   await app.user.click(await screen.findByRole('button', { name: 'IEM ekle' }))
   const works = screen.getByRole('navigation', { name: 'Kendi çalışmalarım' })
   await app.user.click(within(works).getByRole('link', { name: /Gain çalışması/ }))
-  await app.user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Kaydetmeden çık' }))
+  await app.user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Kaydetmeden çık' }))
   expect(await screen.findByRole('heading', { name: 'Gain çalışması' })).toBeInTheDocument()
   expect(await screen.findByRole('tab', { name: 'IEM 1' })).toBeInTheDocument()
 })
