@@ -1,4 +1,4 @@
-import { addDevice, cableInto, connect, disconnect, emptyWorkspace, limitFor, moveDevice, normalizeWorkspace, removeDevice, renameDevice, toggleSource, type Workspace } from './workspace'
+import { addDevice, cableInto, connect, disconnect, emptyWorkspace, limitFor, moveDevice, normalizeWorkspace, removeDevice, renameDevice, setDeviceState, toggleSource, type Workspace } from './workspace'
 
 function add(ws: Workspace, type: string) {
   const r = addDevice(ws, type)
@@ -203,4 +203,16 @@ it('normalizeWorkspace turns an old band device into the built-in source', () =>
   expect(ws.cables).toEqual([])
   expect(ws.sources).toEqual(['builtin'])
   expect(normalizeWorkspace(ws)).toBe(ws)
+})
+
+it('device state (the CL5 console) is kept per device and goes with the device', () => {
+  let ws = base()
+  ws = add(ws, 'cl5').ws
+  ws = add(ws, 'cl5').ws
+  ws = setDeviceState(ws, 'cl5-1', { app: 'cl5-demo-learning', n: 1 })
+  ws = setDeviceState(ws, 'cl5-2', { app: 'cl5-demo-learning', n: 2 })
+  expect(ws.deviceState).toEqual({ 'cl5-1': { app: 'cl5-demo-learning', n: 1 }, 'cl5-2': { app: 'cl5-demo-learning', n: 2 } })
+  ws = removeDevice(ws, 'cl5-1')
+  expect(ws.deviceState).toEqual({ 'cl5-2': { app: 'cl5-demo-learning', n: 2 } })
+  expect(setDeviceState(ws, 'nope', {}).deviceState).toEqual(ws.deviceState)
 })

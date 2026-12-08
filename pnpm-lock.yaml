@@ -10,6 +10,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@audiovibe/cl5':
+        specifier: workspace:*
+        version: link:../../packages/devices/cl5
       '@supabase/supabase-js':
         specifier: ^2.120.0
         version: 2.120.0

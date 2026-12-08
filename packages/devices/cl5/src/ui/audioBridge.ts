@@ -60,7 +60,12 @@ function pushOsc(c: ConsoleState) {
   setOscillator({ mode: o.mode, freq: o.freq, freqR: o.freqR, hpf: o.hpf, lpf: o.lpf, width: o.width, interval: o.interval, running: o.output })
 }
 
+let bridged = false
+
+/** Connects the stores to the engine and starts loading the sound. Safe to call more than once. */
 export function startAudio(): void {
+  if (bridged) return
+  bridged = true
   pushGains(processing(useStore.getState()))
   pushOsc(processing(useStore.getState()))
   setTalkbackGain(talkbackLevelGain(useStage.getState().stage.talkbackLevel))

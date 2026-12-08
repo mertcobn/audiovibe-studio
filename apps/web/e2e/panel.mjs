@@ -58,6 +58,7 @@ await step('new project → equipment', async () => {
 await step('workspace tabs follow equipment', async () => {
   await page.getByRole('link', { name: 'Projeye dön' }).click()
   await page.getByRole('link', { name: 'Çalışma alanını aç →' }).click()
+  await page.getByRole('tab', { name: 'IEM 1', exact: true }).waitFor()
   const tabs = await page.getByRole('tab').allTextContents()
   expect(JSON.stringify(tabs) === JSON.stringify(['CL5 1', 'Rio3224-D3 1', 'Analog splitter 32 1', 'IEM 1', '+ Cihaz']), `tabs: ${tabs}`)
 })
@@ -76,10 +77,24 @@ await step('tabs: drag to reorder, right-click to rename', async () => {
 await step('CL5 and Rio tabs are fitted device views with fullscreen', async () => {
   for (const tab of ['CL5 1', 'Rio3224-D3 1']) {
     await page.getByRole('tab', { name: tab, exact: true }).click()
-    await page.getByTestId('device-view').waitFor()
+    await (tab === 'CL5 1' ? page.locator('.cl5-root') : page.getByTestId('device-view')).waitFor()
     expect(await page.getByRole('button', { name: 'Tam ekran' }).isVisible(), `${tab}: fullscreen button`)
   }
   await page.screenshot({ path: OUT + 'rio-light.png' })
+})
+await step('CL5 tab: a console change survives reload', async () => {
+  await page.getByRole('tab', { name: 'CL5 1', exact: true }).click()
+  const on = page.locator('.cl5-root .key-on').first()
+  await on.waitFor()
+  expect((await on.getAttribute('class')).includes('lit'), 'CH1 ON lit at start')
+  await on.click()
+  expect(!(await on.getAttribute('class')).includes('lit'), 'CH1 ON off after click')
+  await page.waitForTimeout(2600) // CL5 kaydı (1500 ms) + otomatik kayıt (800 ms)
+  await page.reload()
+  await page.getByRole('tab', { name: 'CL5 1', exact: true }).click()
+  await page.locator('.cl5-root .key-on').first().waitFor()
+  expect(!(await page.locator('.cl5-root .key-on').first().getAttribute('class')).includes('lit'), 'CH1 ON still off after reload')
+  await page.screenshot({ path: OUT + 'cl5-tab.png' })
 })
 await step('IEM L/R from Rio OUT 1/2 → LED green', async () => {
   await page.getByRole('tab', { name: 'IEM 1', exact: true }).click()
@@ -102,12 +117,17 @@ await step('dark mode + reload keeps cables and theme', async () => {
   await page.getByRole('tab', { name: 'IEM 1', exact: true }).click()
   await page.screenshot({ path: OUT + 'iem-dark.png' })
 })
-let exported
+let exported, mixerFile
 await step('export downloads the project file', async () => {
   await page.getByRole('link', { name: 'Proje sayfası' }).click()
   await page.getByRole('button', { name: 'Dışa aktar' }).click()
-  expect(await page.getByRole('menuitem', { name: 'CL5 1 dosyasını dışa aktar' }).isDisabled(), 'mixer file export is coming later')
   await page.screenshot({ path: OUT + 'export-menu.png' })
+  const [mx] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: 'CL5 1 dosyasını dışa aktar' }).click()])
+  mixerFile = OUT + mx.suggestedFilename()
+  await mx.saveAs(mixerFile)
+  expect(mx.suggestedFilename() === 'CL5 1.json', `mixer file name ${mx.suggestedFilename()}`)
+  expect(readFileSync(mixerFile, 'utf8').length > 1000, 'mixer file content')
+  await page.getByRole('button', { name: 'Dışa aktar' }).click()
   const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: 'Projeyi dışa aktar' }).click()])
   exported = OUT + dl.suggestedFilename()
   await dl.saveAs(exported)
@@ -117,12 +137,18 @@ await step('export downloads the project file', async () => {
 })
 await step('import makes a second copy', async () => {
   await page.getByLabel('Projeyi içe aktar').setInputFiles(exported)
-  await page.waitForURL(/\/p\//)
+  await page.getByRole('navigation', { name: 'Projeler' }).getByRole('link', { name: NAME }).nth(1).waitFor()
   expect((await page.getByRole('navigation', { name: 'Projeler' }).getByRole('link', { name: NAME }).count()) === 2, 'two projects')
 })
 await step('foreign file shows an error', async () => {
   await page.getByLabel('Projeyi içe aktar').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"app":"x"}') })
   await page.getByText('Bu bir audiovibe dosyası değil.').waitFor()
+})
+await step('mixer file import opens a project with that CL5', async () => {
+  await page.getByLabel('Mikser dosyasını içe aktar').setInputFiles(mixerFile)
+  await page.waitForURL(/tab=cl5-1/)
+  await page.locator('.cl5-root .key-on').first().waitFor()
+  expect(!(await page.locator('.cl5-root .key-on').first().getAttribute('class')).includes('lit'), 'imported CH1 ON is off')
 })
 await step('blank page warns before leaving unsaved work', async () => {
   await page.getByRole('link', { name: 'Boş sayfa aç' }).first().click()

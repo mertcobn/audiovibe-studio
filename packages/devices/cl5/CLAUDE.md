@@ -2,6 +2,8 @@
 
 Yamaha CL5 konsolunun routing mantığını tarayıcıda, gerçek konsolun önündeymiş gibi öğreten bir web sitesi. Site gerçek ses sinyali akıtır: kullanıcı kurduğu routing'in çalışıp çalışmadığını duyarak test eder.
 
+> **audiovibe studio içinde (9 Aralık 2026):** Bu klasör `mertcobn/CL5_Web` (main 6c72fd6) deposunun taşınmış hâlidir. Kılavuzlar (`docs/manuals/`) burada yok, CL5_Web deposunda kalır. Sesler `apps/web/public/cl5/audio/` altındadır (`vite.config.ts` `publicDir`). Panelin kullandığı yüz `src/device.ts`. Komutlar: `pnpm --filter @audiovibe/cl5 dev|test|build`.
+
 Tam plan: `docs/plan.md`. Her oturumun başında oku. Ardından `docs/handoff.md`'yi oku: önceki oturumların ne yaptığı, kararlar, sıradaki işler ve yapılmayacaklar orada. Oturum sonunda onu güncelle. Plandaki **Karar** maddeleri bağlayıcıdır. **Öneri** maddeleri uygulanabilir ama Mert onaylamadıysa önemli bir yön değişikliği yapmadan önce sor. **Açık** maddeler için kendi başına karar verme, Mert'e sor.
 
 Kılavuzlar: `docs/manuals/` (Owner's Manual e0 ve Reference Manual d1, V3.1). Hedef sürüm Owner's Manual (e0). Reference Manual yalnızca parametre ayrıntıları için kullanılır.

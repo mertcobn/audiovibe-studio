@@ -84,3 +84,11 @@ it('unknown source names in a file are dropped', () => {
   const r = importWorkspace(file, now, 'x')
   expect(r.ok && r.ws.sources).toEqual(['daw'])
 })
+
+it('round-trip keeps device state of the devices in the file, drops others', () => {
+  const c = addDevice(sample(), 'cl5')
+  if (!c.ok) throw new Error()
+  const ws = { ...c.ws, deviceState: { 'cl5-1': { app: 'cl5-demo-learning', v: 1 }, 'ghost-1': { x: 1 } } }
+  const r = importWorkspace(exportWorkspace(ws), now, 'x')
+  expect(r.ok && r.ws.deviceState).toEqual({ 'cl5-1': { app: 'cl5-demo-learning', v: 1 } })
+})

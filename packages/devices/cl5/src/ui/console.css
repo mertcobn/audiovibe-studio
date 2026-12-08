@@ -1,7 +1,11 @@
 /* CL5 top panel look.
    TODO(verify): panel finish and key LED colors are estimates; the manuals are black and white. */
 
-:root {
+.cl5-root {
+  width: 100%;
+  height: 100%;
+  font-family: 'Helvetica Neue', Arial, sans-serif;
+  user-select: none;
   --panel: #2e3135;
   --panel-dark: #1f2124;
   --section-line: #575c63;
@@ -22,17 +26,6 @@
   --cc-pink: #ee2c9e;
   --cc-red: #e0282c;
   --cc-green: #3fb07a;
-}
-
-html,
-body,
-#root {
-  margin: 0;
-  height: 100%;
-  background: #111214;
-  overflow: hidden;
-  font-family: 'Helvetica Neue', Arial, sans-serif;
-  user-select: none;
 }
 
 .viewport {
@@ -814,4 +807,10 @@ body,
   background: #ff3b30;
   border-color: #ff7a72;
   box-shadow: 0 0 4px #ff3b30;
+}
+
+/* ABOUT is drawn on top of the page (About.tsx): its wrapper takes no room. */
+.about-root {
+  width: 0;
+  height: 0;
 }

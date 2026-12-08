@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom'
 
 export function About({ onClose }: { onClose: () => void }) {
   return createPortal(
-    <div className="about-shade" onClick={onClose}>
+    <div className="cl5-root about-root"><div className="about-shade" onClick={onClose}>
       <div className="about" role="dialog" aria-label="About this site" onClick={(e) => e.stopPropagation()}>
         <button type="button" className="about-close" onClick={onClose} aria-label="Close">
           ✕
@@ -112,7 +112,7 @@ export function About({ onClose }: { onClose: () => void }) {
           are trademarks of Yamaha Corporation. Audio: Cambridge Music Technology multitrack library, for education.
         </p>
       </div>
-    </div>,
+    </div></div>,
     document.body,
   )
 }

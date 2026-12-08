@@ -1,0 +1,9 @@
+/* Only when the CL5 runs on its own page (npm run dev): the page is the console. */
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  background: #111214;
+  overflow: hidden;
+}

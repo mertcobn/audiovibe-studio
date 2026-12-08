@@ -17,7 +17,7 @@ export const IMPORT_ERRORS = {
 export function exportWorkspace(ws: Workspace): string {
   const { app, version } = FORMAT
   return JSON.stringify(
-    { app, version, kind: ws.kind, name: ws.name, notes: ws.notes, devices: ws.devices, cables: ws.cables, sources: ws.sources, exportedAt: new Date().toISOString() },
+    { app, version, kind: ws.kind, name: ws.name, notes: ws.notes, devices: ws.devices, cables: ws.cables, sources: ws.sources, deviceState: ws.deviceState ?? {}, exportedAt: new Date().toISOString() },
     null,
     2,
   )
@@ -79,6 +79,11 @@ export function importWorkspace(
     const r = connect(ws, c.from, c.to)
     if (!r.ok) return { ok: false, error: IMPORT_ERRORS.broken }
     ws = r.ws
+  }
+  // Cihaz kayıtları: yalnızca dosyadaki cihazlarınki. İçeriği cihaz kendisi denetler (bozuksa fabrika durumu açar).
+  if (isObj(data.deviceState)) {
+    const kept = Object.fromEntries(Object.entries(data.deviceState).filter(([id]) => ws.devices.some((d) => d.id === id)))
+    if (Object.keys(kept).length) ws = { ...ws, deviceState: kept }
   }
   return { ok: true, ws }
 }

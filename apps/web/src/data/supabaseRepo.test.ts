@@ -82,3 +82,10 @@ it('local work stays local if the account write fails', async () => {
   expect(await moveLocalToAccount(local, repo)).toBe(0)
   expect(await local.list()).toHaveLength(1)
 })
+
+it('device state rides in data', async () => {
+  const { repo, rows } = setup()
+  await repo.save(ws('a', '2026-12-01T00:00:00.000Z', { devices: [{ id: 'cl5-1', type: 'cl5', label: 'CL5 1' }], deviceState: { 'cl5-1': { v: 1 } } }))
+  expect(rows.get('a')).toMatchObject({ data: { deviceState: { 'cl5-1': { v: 1 } } } })
+  expect((await repo.list())[0].deviceState).toEqual({ 'cl5-1': { v: 1 } })
+})

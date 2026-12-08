@@ -71,11 +71,14 @@ function ModelName() {
   )
 }
 
-export function Console() {
-  const scale = useFitScale()
+/** `scale` given: drawn at that scale (audiovibe studio passes 1 and fits the tab itself); otherwise fitted to the window. */
+export function Console(props: { scale?: number }) {
+  const fitted = useFitScale()
+  const scale = props.scale ?? fitted
   const locked = useStore((s) => s.surface.locked)
   const view = useStage((s) => s.view)
   return (
+    <div className="cl5-root">
     <div className="viewport">
       {/* The console and the stage share one canvas; the source player and the site bar sit in the left column of both (decision 35) */}
       <div
@@ -132,6 +135,7 @@ export function Console() {
         </div>
         {view === 'STAGE' && <StageView />}
       </div>
+    </div>
     </div>
   )
 }

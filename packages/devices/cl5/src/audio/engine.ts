@@ -111,12 +111,27 @@ function send(m: ToWorklet, transfer: Transferable[] = []) {
   rio?.port.postMessage(m, transfer)
 }
 
+/** Where the 26 source tracks are served from. audiovibe studio serves them under /cl5/audio/. */
+let audioBase = `${import.meta.env.BASE_URL}audio/`
+export function setAudioBase(base: string): void {
+  audioBase = base.endsWith('/') ? base : `${base}/`
+}
+
+/** Off while the console's tab is closed in audiovibe studio: no sound, and clicks elsewhere do not wake it. */
+let active = true
+export function setAudioActive(on: boolean): void {
+  active = on
+  if (!ctx) return
+  if (on && ctx.state === 'suspended') void ctx.resume()
+  if (!on && ctx.state === 'running') void ctx.suspend()
+}
+
 /** Create the audio graph and load the source tracks. Safe to call more than once. */
 export async function initAudio(): Promise<void> {
   if (started) return
   started = true
   try {
-    const list = (await (await fetch(`${import.meta.env.BASE_URL}audio/channels.json`)).json()) as SourceList
+    const list = (await (await fetch(`${audioBase}channels.json`)).json()) as SourceList
     const channels = list.channels
     transport.setState({ status: 'loading', total: channels.length, channels })
 
@@ -175,7 +190,7 @@ export async function initAudio(): Promise<void> {
 
     // Download everything at once. Decode a few at a time: the browser decodes each on its own
     // thread, and only a few full-size float buffers live at once (a track is kept as 16-bit blocks).
-    const downloads = channels.map((c) => fetch(`${import.meta.env.BASE_URL}audio/${c.file}`).then((r) => r.arrayBuffer()))
+    const downloads = channels.map((c) => fetch(`${audioBase}${c.file}`).then((r) => r.arrayBuffer()))
     // A failed download is reported once, by the decode loop below.
     for (const d of downloads) d.catch(() => {})
     const c = ctx
@@ -221,7 +236,7 @@ async function startOscillator(c: AudioContext, m: AudioWorkletNode): Promise<vo
 
 /** Browsers start audio only after a user gesture: call from the first click. */
 export function resumeAudio(): void {
-  if (ctx && ctx.state === 'suspended') void ctx.resume()
+  if (active && ctx && ctx.state === 'suspended') void ctx.resume()
 }
 
 // ---- console mix ----

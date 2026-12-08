@@ -19,7 +19,7 @@ interface Row {
   kind: Workspace['kind']
   name: string
   notes: string
-  data: Pick<Workspace, 'devices' | 'cables' | 'sources'>
+  data: Pick<Workspace, 'devices' | 'cables' | 'sources' | 'deviceState'>
   format_version: number
   created_at: string
   updated_at: string
@@ -29,7 +29,7 @@ const FORMAT_VERSION = 1
 
 const toRow = (ws: Workspace): Row => ({
   id: ws.id, kind: ws.kind, name: ws.name, notes: ws.notes,
-  data: { devices: ws.devices, cables: ws.cables, sources: ws.sources },
+  data: { devices: ws.devices, cables: ws.cables, sources: ws.sources, ...(ws.deviceState && { deviceState: ws.deviceState }) },
   format_version: FORMAT_VERSION, created_at: ws.createdAt, updated_at: ws.updatedAt,
 })
 
@@ -37,6 +37,7 @@ const fromRow = (r: Row): Workspace =>
   normalizeWorkspace({
     id: r.id, kind: r.kind, name: r.name, notes: r.notes ?? '',
     devices: r.data?.devices ?? [], cables: r.data?.cables ?? [], sources: r.data?.sources as Workspace['sources'],
+    ...(r.data?.deviceState && { deviceState: r.data.deviceState }),
     createdAt: r.created_at, updatedAt: r.updated_at,
   })
 
