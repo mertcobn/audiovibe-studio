@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { usePanel } from '../state/PanelProvider'
-import { useProfile } from '../state/profile'
+import { useSession } from '../state/session'
 import { useTheme, type ThemeChoice } from '../state/theme'
 import { Avatar } from '../ui/Avatar'
 import { Button } from '../ui/Button'
@@ -9,7 +9,7 @@ import { Led } from '../ui/Led'
 
 export function Account() {
   const { t } = useTranslation()
-  const profile = useProfile()
+  const { profile } = useSession()
   const { choice, setChoice } = useTheme()
   const workspaces = usePanel((s) => s.workspaces)
   const projects = workspaces.filter((w) => w.kind === 'project').length
@@ -26,17 +26,17 @@ export function Account() {
   return (
     <div className="flex max-w-3xl flex-col gap-4">
       <h1 className="text-[26px] font-semibold">{t('account.title')}</h1>
-      {!profile.connected && (
+      {!profile && (
         <div role="status" className="rounded-lg border border-border bg-card px-4 py-3 text-sm">
-          <Led state="off" label={t('account.notConnected')} />
+          <Led state="off" label={t('account.preview')} />
         </div>
       )}
       <Card>
         <div className="flex items-center gap-4">
           <Avatar profile={profile} size={64} />
           <div className="flex-1">
-            <div className="text-lg font-semibold">{profile.name}</div>
-            <div className="text-sm text-muted">{profile.email ?? dash}</div>
+            <div className="text-lg font-semibold">{profile?.name ?? dash}</div>
+            <div className="text-sm text-muted">{profile?.email ?? dash}</div>
           </div>
           <div className="flex gap-6 text-center">
             <div><div data-testid="count-projects" className="text-2xl font-semibold">{projects}</div><div className="text-xs text-muted">{t('account.projects')}</div></div>
@@ -44,9 +44,9 @@ export function Account() {
           </div>
         </div>
         <div className="mt-4">
-          {row(t('account.name'), profile.name)}
-          {row(t('account.email'), profile.email ?? dash)}
-          {row(t('account.memberSince'), profile.createdAt ? new Date(profile.createdAt).toLocaleDateString('tr') : dash)}
+          {row(t('account.name'), profile?.name ?? dash)}
+          {row(t('account.email'), profile?.email ?? dash)}
+          {row(t('account.memberSince'), profile?.createdAt ? new Date(profile.createdAt).toLocaleDateString('tr') : dash)}
         </div>
       </Card>
       <Card title={t('account.preferences')}>

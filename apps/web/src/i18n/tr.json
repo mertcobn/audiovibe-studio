@@ -1,7 +1,23 @@
 {
-  "app": { "name": "audiovibe" },
-  "theme": { "label": "Tema", "system": "Sistem", "light": "Açık", "dark": "Koyu", "switchTo": "{{mode}} temaya geç" },
-  "common": { "cancel": "Vazgeç", "delete": "Sil", "remove": "Çıkar", "create": "Oluştur", "edit": "Düzenle", "back": "Geri", "close": "Kapat" },
+  "app": {
+    "name": "audiovibe"
+  },
+  "theme": {
+    "label": "Tema",
+    "system": "Sistem",
+    "light": "Açık",
+    "dark": "Koyu",
+    "switchTo": "{{mode}} temaya geç"
+  },
+  "common": {
+    "cancel": "Vazgeç",
+    "delete": "Sil",
+    "remove": "Çıkar",
+    "create": "Oluştur",
+    "edit": "Düzenle",
+    "back": "Geri",
+    "close": "Kapat"
+  },
   "sidebar": {
     "newProject": "+ Yeni proje",
     "openBlank": "Boş sayfa aç",
@@ -15,10 +31,13 @@
     "menu": "Hesap menüsü",
     "profile": "Profil",
     "signOut": "Çıkış yap",
-    "signOutLater": "Giriş eklenince",
-    "guest": "Misafir"
+    "preview": "Önizleme",
+    "notConnected": "Google girişi henüz bağlı değil"
   },
-  "home": { "title": "Bir proje seç ya da yeni proje aç", "subtitle": "Projeler otomatik kaydedilir. Boş sayfada denediklerin yalnızca \"Kaydet\" deyince saklanır." },
+  "home": {
+    "title": "Bir proje seç ya da yeni proje aç",
+    "subtitle": "Projeler otomatik kaydedilir. Boş sayfada denediklerin yalnızca \"Kaydet\" deyince saklanır."
+  },
   "newProject": {
     "title": "Yeni proje",
     "name": "Proje adı",
@@ -61,7 +80,11 @@
     "done": "Projeye dön",
     "limitType": "Bu modelden en fazla {{max}}",
     "limitBand": "En fazla {{max}} band",
-    "limit": { "mixer": "En fazla {{max}} mikser", "stagebox": "En fazla {{max}} stage box", "iem": "En fazla {{max}} IEM" },
+    "limit": {
+      "mixer": "En fazla {{max}} mikser",
+      "stagebox": "En fazla {{max}} stage box",
+      "iem": "En fazla {{max}} IEM"
+    },
     "category": {
       "mixer": "Mikser",
       "stagebox": "Stage box",
@@ -73,7 +96,6 @@
   },
   "account": {
     "title": "Profil",
-    "notConnected": "Hesap henüz bağlı değil. Google ile giriş eklenince burası dolacak.",
     "name": "Ad",
     "email": "E-posta",
     "memberSince": "Üyelik",
@@ -86,7 +108,18 @@
     "englishSoon": "İngilizce (yakında)",
     "danger": "Hesap",
     "deleteAccount": "Hesabı sil",
-    "deleteLater": "Giriş eklenince kullanılabilir."
+    "deleteLater": "Giriş eklenince kullanılabilir.",
+    "preview": "Önizleme: Google ile giriş bağlanınca adın, e-postan ve fotoğrafın burada görünecek."
   },
-  "workspace": { "placeholder": "Çalışma alanı bir sonraki adımda (Görev 6) gelecek." }
+  "workspace": {
+    "placeholder": "Çalışma alanı bir sonraki adımda (Görev 6) gelecek."
+  },
+  "login": {
+    "title": "Panele giriş yap",
+    "subtitle": "Projelerin ve çalışmaların hesabına kaydedilir.",
+    "google": "Google ile giriş yap",
+    "googleLater": "Google girişi yakında bağlanacak.",
+    "preview": "Önizlemeyi aç",
+    "previewNote": "Giriş bağlanana kadar ekranları denemek için. Kayıtlar yalnızca bu tarayıcıda durur."
+  }
 }

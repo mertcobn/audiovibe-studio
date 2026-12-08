@@ -5,10 +5,18 @@ import { localRepo, memoryStorage } from '../data/repo'
 import { routes } from '../routes'
 import { PanelProvider } from '../state/PanelProvider'
 import { createPanelStore } from '../state/store'
+import { fixtureWorkspaces } from '../test/fixtures'
 
 let n = 0
-async function renderApp(path: string, storage: Storage = memoryStorage()) {
-  const store = createPanelStore({ repo: localRepo(storage), newId: () => `t${++n}` })
+beforeEach(() => sessionStorage.clear())
+
+/** Önizleme oturumu açık, depoda test projeleri var. */
+async function renderApp(path: string, storage: Storage = memoryStorage(), opts: { signedIn?: boolean; fixtures?: boolean } = {}) {
+  const { signedIn = true, fixtures = true } = opts
+  if (signedIn) sessionStorage.setItem('av.preview', '1')
+  const repo = localRepo(storage)
+  if (fixtures) for (const ws of fixtureWorkspaces(new Date(), () => `f${++n}`)) await repo.save(ws)
+  const store = createPanelStore({ repo, newId: () => `t${++n}` })
   await store.getState().load()
   const router = createMemoryRouter(routes, { initialEntries: [path] })
   render(
@@ -22,20 +30,44 @@ async function renderApp(path: string, storage: Storage = memoryStorage()) {
 const projectId = (store: ReturnType<typeof createPanelStore>, name: string) =>
   store.getState().workspaces.find((w) => w.name === name)!.id
 
-it('avatar shows initial and menu has disabled sign-out when not connected', async () => {
-  const { user } = await renderApp('/')
+it('signed out: panel redirects to the login page, Google button waits for Plan 2', async () => {
+  const { router } = await renderApp('/', memoryStorage(), { signedIn: false })
+  expect(router.state.location.pathname).toBe('/login')
+  expect(screen.getByRole('button', { name: /Google ile giriş yap/ })).toBeDisabled()
+  expect(screen.queryByRole('navigation', { name: 'Projeler' })).toBeNull()
+})
+
+it('preview opens the panel from the login page', async () => {
+  const { router, user } = await renderApp('/login', memoryStorage(), { signedIn: false })
+  await user.click(screen.getByRole('button', { name: /Önizlemeyi aç/ }))
+  expect(router.state.location.pathname).toBe('/')
+  expect(screen.getByRole('navigation', { name: 'Projeler' })).toBeInTheDocument()
+})
+
+it('no guest user: avatar is a placeholder and sign-out ends the preview', async () => {
+  const { user, router } = await renderApp('/')
   const avatar = screen.getByRole('button', { name: 'Hesap menüsü' })
-  expect(avatar).toHaveTextContent('M')
+  expect(screen.queryByText('Misafir')).toBeNull()
   await user.click(avatar)
   const menu = screen.getByRole('menu')
-  expect(within(menu).getByRole('menuitem', { name: /Çıkış yap/ })).toBeDisabled()
+  expect(menu).toHaveTextContent('Önizleme')
+  expect(menu).not.toHaveTextContent('Misafir')
   expect(within(menu).getByRole('menuitem', { name: 'Profil' })).toBeInTheDocument()
   expect(within(menu).getByRole('menuitemradio', { name: 'Koyu' })).toBeInTheDocument()
+  await user.click(within(menu).getByRole('menuitem', { name: 'Çıkış yap' }))
+  expect(router.state.location.pathname).toBe('/login')
+})
+
+it('empty panel shows no projects until the user creates one', async () => {
+  await renderApp('/', memoryStorage(), { fixtures: false })
+  expect(within(screen.getByRole('navigation', { name: 'Projeler' })).queryAllByRole('link')).toHaveLength(0)
+  expect(screen.getByText('Henüz proje yok')).toBeInTheDocument()
 })
 
 it('account page counts projects and works', async () => {
   await renderApp('/account')
-  expect(await screen.findByText('Hesap henüz bağlı değil. Google ile giriş eklenince burası dolacak.')).toBeInTheDocument()
+  expect(await screen.findByText(/Önizleme: Google ile giriş bağlanınca/)).toBeInTheDocument()
+  expect(screen.queryByText('Misafir')).toBeNull()
   expect(screen.getByTestId('count-projects')).toHaveTextContent('3')
   expect(screen.getByTestId('count-works')).toHaveTextContent('1')
   expect(screen.getByRole('button', { name: 'Hesabı sil' })).toBeDisabled()

@@ -14,18 +14,14 @@ const KEY = 'av.workspaces.v1'
 export interface LocalRepo extends WorkspaceRepo {
   /** Tarayıcı depolaması kullanılabiliyor mu. false iken kayıtlar yalnızca bu oturumda (bellekte) yaşar. */
   readonly available: boolean
-  /** Bu tarayıcıda daha önce hiç kayıt yapılmamış (örnek projeler yalnızca o zaman eklenir). */
-  readonly fresh: boolean
 }
 
 export function localRepo(storage: Storage = globalThis.localStorage): LocalRepo {
   let available = true
-  let fresh = true
   let items: Workspace[] = []
 
   try {
     const raw = storage.getItem(KEY)
-    fresh = raw === null
     if (raw !== null) {
       try {
         const parsed: unknown = JSON.parse(raw)
@@ -44,7 +40,6 @@ export function localRepo(storage: Storage = globalThis.localStorage): LocalRepo
     if (!available) return
     try {
       storage.setItem(KEY, JSON.stringify(items))
-      fresh = false
     } catch {
       // Gizli mod ya da dolu depolama: bu oturumda bellekte devam et.
       available = false
@@ -53,7 +48,6 @@ export function localRepo(storage: Storage = globalThis.localStorage): LocalRepo
 
   return {
     get available() { return available },
-    get fresh() { return fresh },
     async list() { return sorted() },
     async get(id) { return items.find((w) => w.id === id) ?? null },
     async save(ws) {

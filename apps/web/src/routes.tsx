@@ -2,15 +2,18 @@ import type { RouteObject } from 'react-router'
 import { Account } from './screens/Account'
 import { EquipmentEditor } from './screens/EquipmentEditor'
 import { Home } from './screens/Home'
+import { Login } from './screens/Login'
 import { NewProject } from './screens/NewProject'
 import { ProjectPage } from './screens/ProjectPage'
+import { RequireSession } from './screens/RequireSession'
 import { Shell } from './screens/Shell'
 import { WorkspacePlaceholder } from './screens/WorkspacePlaceholder'
 
 export const routes: RouteObject[] = [
+  { path: '/login', element: <Login /> },
   {
     path: '/',
-    element: <Shell />,
+    element: <RequireSession><Shell /></RequireSession>,
     children: [
       { index: true, element: <Home /> },
       { path: 'new', element: <NewProject /> },

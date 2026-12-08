@@ -41,11 +41,3 @@ it('corrupt stored data reads as empty', async () => {
   s.setItem('av.workspaces.v1', '{not json')
   expect(await localRepo(s).list()).toEqual([])
 })
-
-it('fresh is true only when nothing was ever stored', async () => {
-  const s = memoryStorage()
-  expect(localRepo(s).fresh).toBe(true)
-  await localRepo(s).save(ws('a', '2026-12-01T00:00:00.000Z'))
-  await localRepo(s).remove('a')
-  expect(localRepo(s).fresh).toBe(false)
-})

@@ -151,7 +151,7 @@ interface PanelState {
   importFile(text: string): Promise<{ ok: true; ws: Workspace } | { ok: false; error: string }>
 }
 ```
-İlk açılışta liste boşsa `sample.ts`'teki 3 örnek proje ve 1 çalışma eklenir (taslaktaki adlar; "örnek" işaretli `notes`).
+Örnek proje eklenmez (spec §16); ilk sürümün eklediği örnekler `load()` sırasında temizlenir.
 
 - [ ] Adım 1: Testler: `repo survives storage errors` (setItem fırlatan sahte Storage → `available:false`, `list()` boş döner, çökmez) (Review 5); `save then list newest first`; `update autosaves project after 800 ms` (sahte zaman); `draft is not persisted until saveDraft`; `importFile adds a new copy`.
 - [ ] Adım 2: FAIL. Adım 3: Uygula. Adım 4: PASS. Adım 5: Commit `feat(data): local workspace repo and panel store`.
@@ -162,9 +162,11 @@ interface PanelState {
 
 **Profil (Mert, 8 Aralık 2026: "kullanıcı bağlanacak, sağ üstte Google profil fotoğrafı"; ayrıntılar Claude'un kararı):**
 ```ts
-interface UserProfile { id: string; name: string; email: string | null; avatarUrl: string | null; createdAt: string; connected: boolean }
-function useProfile(): UserProfile   // Plan 1: sabit misafir { name: 'Misafir', connected: false }; Plan 2: Supabase
+interface UserProfile { id: string; name: string; email: string | null; avatarUrl: string | null; createdAt: string | null }
+type SessionStatus = 'signed-out' | 'preview' | 'signed-in'
+function useSession(): { status; profile: UserProfile | null; startPreview(); signOut() }   // Plan 2: Supabase + Google
 ```
+**Değişiklik (Mert, 8 Aralık 2026): misafir kullanıcı yok.** `/login` giriş sayfası; panel rotaları `RequireSession` arkasında. Google düğmesi Plan 2'ye kadar pasif; geçici "Önizlemeyi aç" (sessionStorage `av.preview`) Plan 2'de kalkar. Önizlemede avatar boş insan simgesi, menüde "Önizleme", "Çıkış yap" önizlemeyi bitirir.
 - Sağ üstte (içerik alanının üst çubuğunda) yuvarlak avatar: `avatarUrl` varsa fotoğraf, yoksa ad baş harfi. Tıklayınca menü: Profil, Tema (sistem/açık/koyu), Çıkış yap (`connected=false` iken pasif, "Giriş eklenince").
 - `/account` Profil sayfası: fotoğraf, ad, e-posta, üyelik tarihi, sayılar (proje, çalışma), tercihler (tema, dil: Türkçe; İngilizce "yakında"), en altta "Hesabı sil" (pasif). `connected=false` iken üstte bilgi kutusu: "Hesap henüz bağlı değil. Google ile giriş eklenince burası dolacak."
 - Kenar çubuğunun altındaki "Hesap ve ayarlar" kalkar; hesap sağ üsttedir.

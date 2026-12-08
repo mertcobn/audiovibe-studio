@@ -1,6 +1,5 @@
 import { createStore } from 'zustand'
 import { localRepo, type LocalRepo } from '../data/repo'
-import { sampleWorkspaces } from '../data/sample'
 import { importWorkspace } from '../domain/fileFormat'
 import { emptyWorkspace, type Workspace } from '../domain/workspace'
 
@@ -26,6 +25,18 @@ export interface PanelState {
   importFile(text: string): Promise<{ ok: true; ws: Workspace } | { ok: false; error: string }>
   /** Bekleyen otomatik kayıtları hemen yazar (sayfa kapanırken). */
   flush(): Promise<void>
+}
+
+/** İlk sürümün eklediği örnek projeler (Mert istemedi). Yalnızca ad + "Örnek" notu birebir tutanlar silinir. */
+const LEGACY_SAMPLES: Record<string, string> = {
+  '13 Aralık 2026 · XX grubu konseri': 'Örnek proje: silebilirsin.',
+  'Cumartesi provası': 'Örnek proje.',
+  'Festival B sahnesi': 'Örnek proje.',
+  'Matrix denemesi': 'Örnek çalışma.',
+}
+function isLegacySample(ws: Workspace): boolean {
+  const mark = LEGACY_SAMPLES[ws.name]
+  return mark !== undefined && ws.notes.startsWith(mark)
 }
 
 const byNewest = (list: Workspace[]) => [...list].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
@@ -56,9 +67,7 @@ export function createPanelStore(deps: { repo: LocalRepo; newId?: () => string; 
       draftDirty: false,
 
       async load() {
-        if (repo.fresh) {
-          for (const ws of sampleWorkspaces(now(), newId)) await repo.save(ws)
-        }
+        for (const ws of await repo.list()) if (isLegacySample(ws)) await repo.remove(ws.id)
         set({ workspaces: await repo.list(), loaded: true, storageOk: repo.available })
       },
 

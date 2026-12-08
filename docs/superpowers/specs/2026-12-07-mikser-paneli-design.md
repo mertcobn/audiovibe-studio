@@ -333,3 +333,6 @@ Bu bölüm önceki bölümlerle çeliştiğinde bu bölüm geçerlidir.
 * **Analog splitter** kataloğa girer (32 kanal; her kanalda IN → A ve B çıkışı). Bir jak tek kablo alır (giriş de çıkış da); bir kaynağı iki yere (ör. FOH ve monitör mikserine) vermek splitter'la olur.
 * **Kurulum durumu** yalnızca kablolardan kesin bilinenleri söyler ("IEM 1 bağlı", "Wedge 3: kablo yok", "Band hiçbir yere bağlı değil"). "Gain kırpıyor" gibi bilinemeyen şeyler yazılmaz. Kullanıcının serbest notları durur.
 * **Dante** ileride yapılacak: jak türlerinde `dante` yeri ayrıldı; mikser ↔ Rio bağlantısı şimdilik ağ üzerinden kendiliğinden sayılır, ileride Dante ağı sekmesi/kontrolü gelir (§6.2).
+* **Örnek proje yok.** Panel boş açılır; listede yalnızca kullanıcının kendi oluşturduğu projeler ve çalışmalar görünür. İlk sürümün eklediği örnekler bir kez temizlenir.
+* **Misafir kullanıcı yok.** Site önce giriş sayfasını açar; panele yalnızca Google ile giriş yapınca ulaşılır. Plan 2'de Google bağlanana kadar giriş sayfasında geçici bir "Önizlemeyi aç" düğmesi vardır (yalnızca denemek için, kayıtlar o tarayıcıda); Plan 2'de kalkar. Profil, menü ve hesap sayfası girişten gelen ad, e-posta ve fotoğrafı gösterir; önizlemede boş bir insan simgesi ve "—" görünür.
+

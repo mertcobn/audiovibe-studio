@@ -9,6 +9,7 @@
 
 - Görev 4: tarayıcıda kayıt (`localRepo`), Zustand mağazası (`panelStore`), 800 ms otomatik kayıt, taslak, kopyala, sil, içe aktar, örnek projeler.
 - Görev 5: kabuk + kenar çubuğu (LED'li proje listesi, depolama uyarısı), proje sayfası (ad, ekipman özeti, kurulum durumu, notlar, kopyala/dışa aktar/sil), yeni proje, ekipman düzenleme (sınır açıklamaları, cihaz adı, çıkarırken kablo uyarısı), sağ üstte avatar + menü, `/account` profil sayfası (misafir).
+- Mert'in düzeltmesi: örnek projeler kaldırıldı; misafir kullanıcı yok, `/login` giriş sayfası + `RequireSession`. Google bağlanana kadar geçici "Önizlemeyi aç" (Plan 2'de kaldır).
 
 ## Sırada
 - Görev 6: çalışma alanı ve cihaz sekmeleri (şimdilik `/w/:id` ve `/blank` yer tutucu).

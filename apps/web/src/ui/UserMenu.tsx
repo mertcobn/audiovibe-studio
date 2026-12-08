@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
-import { useProfile } from '../state/profile'
+import { useSession } from '../state/session'
 import { useTheme, type ThemeChoice } from '../state/theme'
 import { Avatar } from './Avatar'
 
@@ -10,7 +10,7 @@ const themes: ThemeChoice[] = ['system', 'light', 'dark']
 /** Sağ üstteki hesap düğmesi ve menüsü. */
 export function UserMenu() {
   const { t } = useTranslation()
-  const profile = useProfile()
+  const { profile, signOut } = useSession()
   const { choice, setChoice } = useTheme()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
@@ -47,8 +47,8 @@ export function UserMenu() {
           <div className="flex items-center gap-2.5 px-2.5 py-2">
             <Avatar profile={profile} size={36} />
             <div className="min-w-0">
-              <div className="truncate text-sm font-semibold">{profile.name}</div>
-              <div className="truncate text-xs text-muted">{profile.email ?? t('account.notConnected').split('.')[0]}</div>
+              <div className="truncate text-sm font-semibold">{profile?.name ?? t('user.preview')}</div>
+              <div className="truncate text-xs text-muted">{profile?.email ?? t('user.notConnected')}</div>
             </div>
           </div>
           <div className="my-1 h-px bg-border" />
@@ -71,9 +71,8 @@ export function UserMenu() {
             ))}
           </div>
           <div className="my-1 h-px bg-border" />
-          <button type="button" role="menuitem" className={item} disabled={!profile.connected} title={profile.connected ? undefined : t('user.signOutLater')}>
+          <button type="button" role="menuitem" className={item} onClick={() => { setOpen(false); signOut(); navigate('/login') }}>
             {t('user.signOut')}
-            {!profile.connected && <span className="ml-auto text-xs text-muted">{t('user.signOutLater')}</span>}
           </button>
         </div>
       )}

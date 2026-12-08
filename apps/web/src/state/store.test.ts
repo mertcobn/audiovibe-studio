@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { localRepo, memoryStorage } from '../data/repo'
 import { exportWorkspace } from '../domain/fileFormat'
-import { addDevice } from '../domain/workspace'
+import { addDevice, emptyWorkspace } from '../domain/workspace'
 import { createPanelStore } from './store'
 
 let n = 0
@@ -17,16 +17,24 @@ beforeEach(() => {
 })
 afterEach(() => vi.useRealTimers())
 
-it('first load seeds sample projects and a work, later loads do not', async () => {
-  const { store, storage } = setup()
+it('load starts empty: no sample projects', async () => {
+  const { store } = setup()
   await store.getState().load()
-  const list = store.getState().workspaces
-  expect(list.filter((w) => w.kind === 'project')).toHaveLength(3)
-  expect(list.filter((w) => w.kind === 'work')).toHaveLength(1)
-  for (const id of list.map((w) => w.id)) await store.getState().remove(id)
-  const again = setup(storage)
-  await again.store.getState().load()
-  expect(again.store.getState().workspaces).toEqual([])
+  expect(store.getState().workspaces).toEqual([])
+})
+
+it('load removes the sample projects an earlier version added, keeps the user\'s own', async () => {
+  const storage = memoryStorage()
+  const repo = localRepo(storage)
+  const legacy = (name: string, notes: string) => ({ ...emptyWorkspace({ id: name, kind: 'project' as const, name, now: '2026-12-01T00:00:00.000Z' }), notes })
+  await repo.save(legacy('13 Aralık 2026 · XX grubu konseri', 'Örnek proje: silebilirsin.\nDavul 8 kanal'))
+  await repo.save(legacy('Cumartesi provası', 'Örnek proje.'))
+  await repo.save({ ...legacy('Matrix denemesi', 'Örnek çalışma.'), kind: 'work' })
+  await repo.save({ ...legacy('Cumartesi provası', 'Benim notum'), id: 'mine' })
+  const { store } = setup(storage)
+  await store.getState().load()
+  expect(store.getState().workspaces.map((w) => w.notes)).toEqual(['Benim notum'])
+  expect(await localRepo(storage).list()).toHaveLength(1)
 })
 
 it('createProject starts with empty equipment and is saved', async () => {

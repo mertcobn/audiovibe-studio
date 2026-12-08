@@ -1,10 +1,7 @@
 import { addDevice, connect, emptyWorkspace, renameDevice, type Workspace } from '../domain/workspace'
 
-/**
- * İlk açılışta gösterilen örnekler (taslaktaki adlar). Uydurma içeriktir; notlarında "Örnek" yazar.
- * Kullanıcı silerse bir daha eklenmez.
- */
-export function sampleWorkspaces(now: Date, newId: () => string): Workspace[] {
+/** Yalnızca testler için örnek veri. Uygulama hiçbir zaman örnek proje eklemez (Mert, 8 Aralık 2026). */
+export function fixtureWorkspaces(now: Date, newId: () => string): Workspace[] {
   const at = (daysAgo: number) => new Date(now.getTime() - daysAgo * 86_400_000).toISOString()
 
   function build(kind: Workspace['kind'], name: string, notes: string, daysAgo: number, types: string[], wire: (ws: Workspace) => Workspace = (w) => w) {
@@ -24,7 +21,7 @@ export function sampleWorkspaces(now: Date, newId: () => string): Workspace[] {
 
   const concert = build(
     'project', '13 Aralık 2026 · XX grubu konseri',
-    'Örnek proje: silebilirsin.\nDavul 8 kanal, bas DI, 2 gitar amfi. Vokalist kendi IEM\'ini getiriyor.\nSoundcheck 15:00.',
+    'Davul 8 kanal, bas DI, 2 gitar amfi. Vokalist kendi IEM\'ini getiriyor.\nSoundcheck 15:00.',
     2,
     ['cl5', 'rio3224d3', 'rio3224d3', 'band-multitrack', 'iem', 'iem', 'wedge', 'wedge', 'pa', 'pa'],
     (ws) => {
@@ -37,8 +34,8 @@ export function sampleWorkspaces(now: Date, newId: () => string): Workspace[] {
       ])
     },
   )
-  const rehearsal = build('project', 'Cumartesi provası', 'Örnek proje.', 5, ['cl5', 'rio3224d', 'band-multitrack', 'iem'])
-  const festival = build('project', 'Festival B sahnesi', 'Örnek proje.', 12, ['cl5', 'cl5', 'splitter32', 'rio3224d2', 'rio1608d2'])
-  const work = build('work', 'Matrix denemesi', 'Örnek çalışma.', 1, ['cl5'])
+  const rehearsal = build('project', 'Cumartesi provası', '', 5, ['cl5', 'rio3224d', 'band-multitrack', 'iem'])
+  const festival = build('project', 'Festival B sahnesi', '', 12, ['cl5', 'cl5', 'splitter32', 'rio3224d2', 'rio1608d2'])
+  const work = build('work', 'Matrix denemesi', '', 1, ['cl5'])
   return [concert, rehearsal, festival, work]
 }
