@@ -1,3 +1,4 @@
+import { parseListen } from '../domain/listen'
 import { normalizeWorkspace, type Workspace } from '../domain/workspace'
 import type { LocalRepo, WorkspaceRepo } from './repo'
 
@@ -19,7 +20,7 @@ interface Row {
   kind: Workspace['kind']
   name: string
   notes: string
-  data: Pick<Workspace, 'devices' | 'cables' | 'sources' | 'deviceState'>
+  data: Pick<Workspace, 'devices' | 'cables' | 'sources' | 'deviceState' | 'listen'>
   format_version: number
   created_at: string
   updated_at: string
@@ -29,17 +30,20 @@ const FORMAT_VERSION = 1
 
 const toRow = (ws: Workspace): Row => ({
   id: ws.id, kind: ws.kind, name: ws.name, notes: ws.notes,
-  data: { devices: ws.devices, cables: ws.cables, sources: ws.sources, ...(ws.deviceState && { deviceState: ws.deviceState }) },
+  data: { devices: ws.devices, cables: ws.cables, sources: ws.sources, ...(ws.deviceState && { deviceState: ws.deviceState }), ...(ws.listen && { listen: ws.listen }) },
   format_version: FORMAT_VERSION, created_at: ws.createdAt, updated_at: ws.updatedAt,
 })
 
-const fromRow = (r: Row): Workspace =>
-  normalizeWorkspace({
+const fromRow = (r: Row): Workspace => {
+  const ws = normalizeWorkspace({
     id: r.id, kind: r.kind, name: r.name, notes: r.notes ?? '',
     devices: r.data?.devices ?? [], cables: r.data?.cables ?? [], sources: r.data?.sources as Workspace['sources'],
     ...(r.data?.deviceState && { deviceState: r.data.deviceState }),
     createdAt: r.created_at, updatedAt: r.updated_at,
   })
+  const listen = parseListen(r.data?.listen, ws)
+  return listen ? { ...ws, listen } : ws
+}
 
 /** Projeler ve çalışmalar kullanıcının hesabında. Ağ hatasında panel çalışmaya devam eder, `available` false olur. */
 export function supabaseRepo(client: SupabaseLike): LocalRepo {

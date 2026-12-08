@@ -113,3 +113,9 @@ it('a file with the site\'s sounds chosen and a Rio comes with the 26 channels p
   const r = importWorkspace(file, now, 'x')
   expect(r.ok && r.ws.cables.length).toBe(26)
 })
+
+it('round-trip keeps what is listened to', () => {
+  const ws: Workspace = { ...sample(), listen: { hear: 'stage', on: ['iem-1'], side: {} } }
+  const r = importWorkspace(exportWorkspace(ws), now, 'x')
+  expect(r.ok && r.ws.listen).toEqual({ hear: 'stage', on: ['iem-1'], side: {} })
+})

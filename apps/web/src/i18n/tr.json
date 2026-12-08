@@ -157,5 +157,25 @@
   "import": {
     "unreadable": "Dosya okunamadı.",
     "notMixer": "Bu dosya desteklenen bir mikser dosyası değil."
+  },
+  "player": {
+    "bar": "Oynatıcı",
+    "play": "Oynat",
+    "pause": "Duraklat",
+    "stop": "Durdur",
+    "start": "Başa al",
+    "back": "10 sn geri",
+    "forward": "10 sn ileri",
+    "loop": "Döngü",
+    "position": "Konum",
+    "loading": "Yükleniyor {{loaded}}/{{total}}",
+    "error": "Sesler yüklenemedi",
+    "hear": "Dinle",
+    "phones": "PHONES",
+    "stage": "Sahne"
+  },
+  "listen": {
+    "on": "Dinle",
+    "side": "Yer"
   }
 }

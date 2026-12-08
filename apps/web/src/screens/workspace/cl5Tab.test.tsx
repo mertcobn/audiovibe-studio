@@ -43,6 +43,9 @@ const fake = vi.hoisted(() => {
   return { api, mod }
 })
 vi.mock('@audiovibe/cl5', () => fake.mod)
+// AudioHost sesi yalnız AudioContext olan tarayıcıda başlatır; jsdom'da yok.
+vi.hoisted(() => { (globalThis as { AudioContext?: unknown }).AudioContext ??= class {} })
+vi.mock('@audiovibe/engine', async (orig) => ({ ...(await orig<object>()), startEngine: async () => {} }))
 
 beforeEach(() => {
   fake.api.value = 0
@@ -87,7 +90,7 @@ it('changes are saved by themselves after a short while', async () => {
   await waitFor(() => expect(stateOf(app, id, 'cl5-1')).toEqual({ app: 'cl5-demo-learning', value: 5 }), { timeout: 4000 })
 })
 
-it('opening and closing the tab without changes saves nothing; closing silences it', async () => {
+it('opening and closing the tab without changes saves nothing; the sound goes on in other tabs and stops on leaving', async () => {
   const app = await renderApp('/')
   const id = idOf(app, FESTIVAL)
   const before = app.store.getState().workspaces.find((w) => w.id === id)!.updatedAt
@@ -95,7 +98,20 @@ it('opening and closing the tab without changes saves nothing; closing silences 
   await screen.findByTestId('cl5-console')
   await app.user.click(screen.getByRole('tab', { name: 'Rio3224-D2 1' }))
   expect(app.store.getState().workspaces.find((w) => w.id === id)!.updatedAt).toBe(before)
-  expect(fake.api.suspended).toBeGreaterThan(0)
+  expect(fake.api.suspended).toBe(0)
+  await act(() => app.router.navigate('/'))
+  await waitFor(() => expect(fake.api.suspended).toBeGreaterThan(0))
+})
+
+it('the CL5 stays loaded while another tab is open: a change there is saved', async () => {
+  const app = await renderApp('/')
+  const id = idOf(app, FESTIVAL)
+  await app.router.navigate(`/w/${id}?tab=cl5-1`)
+  await screen.findByTestId('cl5-console')
+  await app.user.click(screen.getByRole('tab', { name: 'Rio3224-D2 1' }))
+  act(() => fake.api.change(9))
+  await waitFor(() => expect(stateOf(app, id, 'cl5-1')).toEqual({ app: 'cl5-demo-learning', value: 9 }), { timeout: 4000 })
+  expect(fake.api.started).toBe(1)
 })
 
 it('export menu: the CL5 file is ready to download', async () => {

@@ -13,6 +13,9 @@ importers:
       '@audiovibe/cl5':
         specifier: workspace:*
         version: link:../../packages/devices/cl5
+      '@audiovibe/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
       '@audiovibe/rio3224d':
         specifier: workspace:*
         version: link:../../packages/devices/rio3224d

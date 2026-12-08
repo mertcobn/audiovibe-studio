@@ -11,6 +11,7 @@
     "e2e": "node e2e/panel.mjs"
   },
   "dependencies": {
+    "@audiovibe/engine": "workspace:*",
     "@audiovibe/cl5": "workspace:*",
     "@audiovibe/rio3224d": "workspace:*",
     "@audiovibe/rio3224d2": "workspace:*",

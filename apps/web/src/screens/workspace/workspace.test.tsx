@@ -83,7 +83,7 @@ it('panel has no explanatory copy: no hints, no placeholders', async () => {
   const app = await renderApp('/')
   await app.router.navigate(`/w/${idOf(app, CONCERT)}?tab=iem-2`)
   await app.user.click(await screen.findByRole('button', { name: 'L' }))
-  expect(screen.queryByText(/Nereye bağlansın|Nereden gelsin|Bir jaka tıkla|Dinle/)).toBeNull()
+  expect(screen.queryByText(/Nereye bağlansın|Nereden gelsin|Bir jaka tıkla|Dinlemek/)).toBeNull()
   await app.router.navigate('/new')
   expect(await screen.findByLabelText('Proje adı')).not.toHaveAttribute('placeholder')
   expect(screen.getByLabelText('Notlar')).not.toHaveAttribute('placeholder')
