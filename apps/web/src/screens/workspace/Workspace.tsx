@@ -130,27 +130,17 @@ export function WorkspaceScreen({ blank = false }: { blank?: boolean }) {
           <DeviceTab key={device.id} ws={ws} device={device} />
         ) : (
           <Card title={t('workspace.addTitle')}>
-            <p className="mb-4 text-sm text-muted">{t('workspace.addHint')}</p>
             <CatalogList ws={ws} onAdd={add} columns={3} />
           </Card>
         )}
       </div>
 
-      <footer className="flex flex-none items-center gap-4 rounded-lg border border-border bg-card px-4 py-2.5 text-sm text-muted">
-        <span aria-hidden>▶</span>
-        <span className="flex-1">{t('workspace.player')}</span>
-        <span className="flex overflow-hidden rounded border border-border text-xs opacity-60" aria-disabled>
-          <span className="bg-chip px-2.5 py-1">{t('workspace.phones')}</span>
-          <span className="px-2.5 py-1">{t('workspace.stage')}</span>
-        </span>
-      </footer>
 
       {askName && (
         <Dialog title={t('workspace.saveTitle')} onClose={() => setAskName(false)}
           actions={<><Button onClick={() => setAskName(false)}>{t('common.cancel')}</Button><Button variant="primary" onClick={confirmSave}>{t('workspace.save')}</Button></>}>
           <label htmlFor="save-name" className="mb-1 block font-medium text-ink">{t('workspace.saveName')}</label>
-          <input id="save-name" autoFocus value={name} maxLength={120} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void confirmSave()}
-            placeholder={t('workspace.savePlaceholder')} className="w-full rounded-md border border-border-strong bg-card px-3 py-2 text-sm text-ink outline-none focus:border-ink" />
+          <input id="save-name" autoFocus value={name} maxLength={120} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void confirmSave()} className="w-full rounded-md border border-border-strong bg-card px-3 py-2 text-sm text-ink outline-none focus:border-ink" />
         </Dialog>
       )}
 
@@ -159,9 +149,7 @@ export function WorkspaceScreen({ blank = false }: { blank?: boolean }) {
           actions={<>
             <Button onClick={() => blocker.reset()}>{t('common.cancel')}</Button>
             <Button variant="primary" onClick={() => { leaving.current = true; blocker.proceed(); discardDraft() }}>{t('workspace.leave')}</Button>
-          </>}>
-          {t('workspace.leaveBody')}
-        </Dialog>
+          </>} />
       )}
     </div>
   )

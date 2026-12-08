@@ -24,10 +24,9 @@ export function NewProject() {
     <form onSubmit={submit} className="max-w-xl">
       <h1 className="mb-5 text-[26px] font-semibold">{t('newProject.title')}</h1>
       <label className="mb-1 block text-sm font-medium" htmlFor="np-name">{t('newProject.name')}</label>
-      <input id="np-name" autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={t('newProject.namePlaceholder')} className={field} maxLength={120} />
+      <input id="np-name" autoFocus value={name} onChange={(e) => setName(e.target.value)} className={field} maxLength={120} />
       <label className="mb-1 mt-4 block text-sm font-medium" htmlFor="np-notes">{t('newProject.notes')}</label>
-      <textarea id="np-notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t('newProject.notesPlaceholder')} rows={4} className={field} />
-      <p className="mt-3 text-sm text-muted">{t('newProject.hint')}</p>
+      <textarea id="np-notes" value={notes} onChange={(e) => setNotes(e.target.value)} rows={4} className={field} />
       <div className="mt-5 flex gap-2">
         <Button type="submit" variant="primary">{t('common.create')}</Button>
         <Button onClick={() => navigate(-1)}>{t('common.cancel')}</Button>

@@ -25,7 +25,7 @@
     "works": "Kendi çalışmalarım",
     "emptyProjects": "Henüz proje yok",
     "emptyWorks": "Kaydedilmiş çalışma yok",
-    "storageWarning": "Kayıt yapılamıyor: tarayıcı depolamasına erişilemiyor. Değişiklikler sayfa yenilenince gider."
+    "storageWarning": "Kayıt yapılamıyor: tarayıcı depolaması kapalı."
   },
   "user": {
     "menu": "Hesap menüsü",
@@ -35,48 +35,41 @@
     "notConnected": "Google girişi henüz bağlı değil"
   },
   "home": {
-    "title": "Bir proje seç ya da yeni proje aç",
-    "subtitle": "Projeler otomatik kaydedilir. Boş sayfada denediklerin yalnızca \"Kaydet\" deyince saklanır."
+    "title": "Bir proje seç ya da yeni proje aç"
   },
   "newProject": {
     "title": "Yeni proje",
     "name": "Proje adı",
-    "namePlaceholder": "13 Aralık 2026 · XX grubu konseri",
-    "notes": "Notlar",
-    "notesPlaceholder": "Kanal sayısı, soundcheck saati…",
-    "hint": "Proje boş ekipmanla başlar. Oluşturunca mikseri ve cihazları eklersin."
+    "notes": "Notlar"
   },
   "project": {
     "kicker": "Proje",
     "workKicker": "Çalışma",
     "name": "Proje adı",
-    "lastChange": "Son değişiklik {{when}} · otomatik kaydediliyor",
+    "lastChange": "Son değişiklik {{when}}",
     "openWorkspace": "Çalışma alanını aç →",
     "equipment": "Ekipman",
-    "equipmentEmpty": "Ekipman boş. Mikser ve cihaz ekleyerek başla.",
+    "equipmentEmpty": "Ekipman boş",
     "status": "Kurulum durumu",
     "notes": "Notlar",
-    "notesPlaceholder": "Bu proje için notlar",
     "duplicate": "Kopyala",
     "export": "Dışa aktar",
     "deleteTitle": "Proje silinsin mi?",
-    "deleteBody": "\"{{name}}\" kalıcı olarak silinecek. Bu geri alınamaz.",
-    "notFound": "Bu proje bulunamadı. Silinmiş olabilir."
+    "deleteBody": "\"{{name}}\" silinecek.",
+    "notFound": "Proje bulunamadı."
   },
   "equipment": {
     "title": "Ekipman",
     "catalog": "Cihaz ekle",
     "added": "Eklenen cihazlar",
     "empty": "Henüz cihaz yok",
-    "emptyHint": "Soldan mikser, stage box ve dinleme cihazları ekle.",
     "add": "{{name}} ekle",
     "rename": "{{name}} adı",
     "remove": "{{name}} çıkar",
     "removeTitle": "{{name}} çıkarılsın mı?",
     "removeCables": "Bu cihaza bağlı {{count}} kablo da çıkarılacak.",
-    "removeNoCables": "Bu cihazın bağlı kablosu yok.",
     "mixerFile": "CL5 sahne dosyası",
-    "mixerFileLater": "CL5 bağlandığında buradan yüklenecek.",
+    "mixerFileLater": "Yakında",
     "done": "Projeye dön",
     "limitType": "Bu modelden en fazla {{max}}",
     "limitBand": "En fazla {{max}} band",
@@ -108,8 +101,7 @@
     "englishSoon": "İngilizce (yakında)",
     "danger": "Hesap",
     "deleteAccount": "Hesabı sil",
-    "deleteLater": "Giriş eklenince kullanılabilir.",
-    "preview": "Önizleme: Google ile giriş bağlanınca adın, e-postan ve fotoğrafın burada görünecek."
+    "preview": "Google girişi bağlı değil"
   },
   "workspace": {
     "projectKicker": "Proje · çalışma alanı",
@@ -121,52 +113,23 @@
     "save": "Kaydet",
     "saveTitle": "Çalışmayı kaydet",
     "saveName": "Çalışma adı",
-    "savePlaceholder": "Gain yapısı denemesi",
     "projectPage": "Proje sayfası",
     "tabs": "Cihazlar",
     "addTab": "+ Cihaz",
     "addTitle": "Cihaz ekle",
-    "addHint": "Eklediğin cihaz yeni bir sekmede açılır.",
     "deviceName": "Cihaz adı",
     "leaveTitle": "Kaydetmeden çıkılsın mı?",
-    "leaveBody": "Bu sayfada yaptıkların kaydedilmedi. Çıkarsan kaybolur.",
     "leave": "Kaydetmeden çık",
-    "notFound": "Bu çalışma bulunamadı. Silinmiş olabilir.",
-    "player": "Kaynak oynatıcı · ses, CL5 bağlandığında",
-    "phones": "PHONES",
-    "stage": "STAGE",
-    "mixerPlaceholder": "Yamaha CL5 burada açılacak",
-    "mixerSize": "Konsol 2546 × 1300 çizilir ve bu alana sığdırılır.",
-    "rearPanel": "Arka panel",
-    "omni": "OMNI IN 1–8 · OMNI OUT 1–8",
-    "soon": "Yakında",
-    "inputs": "Girişler",
-    "outputs": "Çıkışlar",
-    "pickJack": "Bir jaka tıkla: kablo takmak ya da çıkarmak için.",
-    "connectedTo": "Bağlı: {{end}}",
+    "notFound": "Çalışma bulunamadı.",
     "unplug": "Kabloyu çıkar",
-    "whereTo": "Nereye bağlansın?",
-    "whereFrom": "Nereden gelsin?",
-    "noTargets": "Bağlanabilecek jak yok. Önce ekipmana cihaz ekle.",
     "used": "dolu",
-    "off": "kapalı",
-    "jackOff": "Bu jak şimdilik kapalı",
-    "listen": "Dinle",
-    "listenLater": "Ses bağlandığında",
-    "group": {
-      "IN": "IN",
-      "OUT": "OUT",
-      "A": "Çıkış A",
-      "B": "Çıkış B"
-    }
+    "off": "kapalı"
   },
   "login": {
     "title": "Panele giriş yap",
-    "subtitle": "Projelerin ve çalışmaların hesabına kaydedilir.",
     "google": "Google ile giriş yap",
-    "googleLater": "Google girişi yakında bağlanacak.",
-    "preview": "Önizlemeyi aç",
-    "previewNote": "Giriş bağlanana kadar ekranları denemek için. Kayıtlar yalnızca bu tarayıcıda durur."
+    "googleLater": "Yakında",
+    "preview": "Önizlemeyi aç"
   },
   "fit": {
     "fullscreen": "Tam ekran",

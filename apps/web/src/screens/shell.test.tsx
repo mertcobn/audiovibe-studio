@@ -42,7 +42,7 @@ it('empty panel shows no projects until the user creates one', async () => {
 
 it('account page counts projects and works', async () => {
   await renderApp('/account')
-  expect(await screen.findByText(/Önizleme: Google ile giriş bağlanınca/)).toBeInTheDocument()
+  expect(await screen.findByText('Google girişi bağlı değil')).toBeInTheDocument()
   expect(screen.queryByText('Misafir')).toBeNull()
   expect(screen.getByTestId('count-projects')).toHaveTextContent('3')
   expect(screen.getByTestId('count-works')).toHaveTextContent('1')

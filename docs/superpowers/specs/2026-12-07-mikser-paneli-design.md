@@ -336,3 +336,10 @@ Bu bölüm önceki bölümlerle çeliştiğinde bu bölüm geçerlidir.
 * **Örnek proje yok.** Panel boş açılır; listede yalnızca kullanıcının kendi oluşturduğu projeler ve çalışmalar görünür. İlk sürümün eklediği örnekler bir kez temizlenir.
 * **Misafir kullanıcı yok.** Site önce giriş sayfasını açar; panele yalnızca Google ile giriş yapınca ulaşılır. Plan 2'de Google bağlanana kadar giriş sayfasında geçici bir "Önizlemeyi aç" düğmesi vardır (yalnızca denemek için, kayıtlar o tarayıcıda); Plan 2'de kalkar. Profil, menü ve hesap sayfası girişten gelen ad, e-posta ve fotoğrafı gösterir; önizlemede boş bir insan simgesi ve "—" görünür.
 
+## 17. Amaç ve panelin dili (Mert, 8 Aralık 2026)
+
+* **Amaç:** kullanıcı çalışma alanında mikseri ve Rio'yu kullanır, ayarlarını öğrenir, ilerideki bir konser için önceden çalışır. Sonunda mikser dosyasını (ör. CL5 sahne dosyası) dışa aktarıp gerçek konsola yükler ve zaman kazanır. İleride başka mikserler gelir (ör. Behringer X32): kullanıcı X32 projesi açar, girişleri/çıkışları ayarlar, kanalları adlandırır, route yapar, X32 dosyasını alıp gerçek X32'ye yükler. Bütün projenin amacı bu.
+* **Rio da CL5 gibi ayrı bir cihaz projesidir** (`packages/devices/rio…`), kendi gerçek görünümüyle. Panel Rio'nun jaklarını kendisi çizmez: Rio sekmesi, CL5 sekmesi gibi cihazın kendi görünümünü sığdırır ve tam ekran yapar. Kablolar Rio'nun kendi görünümünde gösterilir (ör. DAW'dan 5 kanal geliyorsa 5 kablo takılı, hazır 26 kanallık kaynak bağlıysa 26 kablo takılı). Analog splitter da aynı şekilde kendi görünümüyle gelir. Kendi görünümü olmayan basit cihazlar (IEM, hoparlör, kaynak) panelde sade bir jak listesiyle bağlanır.
+* **Kaynak iki türlüdür:** sitenin içindeki (değiştirilebilir) hazır ses kaynağı ya da dışarıdan gelen ses (DAW ya da başka bir yer; kullanıcı ne gönderirse).
+* **Panel az konuşur.** Açıklama cümleleri, ipuçları, kutulardaki gri örnek yazılar ve "Nereye bağlansın?" gibi yönlendirmeler yazılmaz; etiketler ve düğmeler yeter. Gerekirse kullanıcı testlerinden sonra eklenir. Uyarılar (kayıt yapılamıyor, kablolar da çıkacak, kaydetmeden çık) kalır.
+

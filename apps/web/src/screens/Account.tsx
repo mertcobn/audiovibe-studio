@@ -68,7 +68,7 @@ export function Account() {
       </Card>
       <Card title={t('account.danger')}>
         <div className="flex items-center justify-between gap-4">
-          <span className="text-sm text-muted">{t('account.deleteLater')}</span>
+          <span />
           <Button disabled>{t('account.deleteAccount')}</Button>
         </div>
       </Card>

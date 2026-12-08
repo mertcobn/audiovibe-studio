@@ -81,7 +81,6 @@ export function EquipmentEditor() {
             {ws.devices.length === 0 ? (
               <div className="py-6 text-center">
                 <p className="font-medium">{t('equipment.empty')}</p>
-                <p className="mt-1 text-sm text-muted">{t('equipment.emptyHint')}</p>
               </div>
             ) : (
               <ul className="flex flex-col gap-1.5">
@@ -108,7 +107,7 @@ export function EquipmentEditor() {
             </>
           }
         >
-          {cableCount(removing) ? t('equipment.removeCables', { count: cableCount(removing) }) : t('equipment.removeNoCables')}
+          {cableCount(removing) > 0 && t('equipment.removeCables', { count: cableCount(removing) })}
         </Dialog>
       )}
     </div>

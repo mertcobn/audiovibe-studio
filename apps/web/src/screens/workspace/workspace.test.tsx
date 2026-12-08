@@ -26,38 +26,46 @@ it('tabs follow devices and + Cihaz adds a tab', async () => {
 it('CL5 tab fits the console and has a fullscreen button', async () => {
   const app = await renderApp('/')
   await app.router.navigate(`/w/${idOf(app, REHEARSAL)}?tab=cl5-1`)
-  expect(await screen.findByText('Yamaha CL5 burada açılacak')).toBeInTheDocument()
+  const view = await screen.findByTestId('device-view')
+  expect(view).toHaveTextContent('Yamaha CL5')
   const request = vi.fn().mockResolvedValue(undefined)
   HTMLElement.prototype.requestFullscreen = request
   await app.user.click(screen.getByRole('button', { name: 'Tam ekran' }))
   expect(request).toHaveBeenCalled()
-  expect(screen.getByText(/OMNI IN 1–8/)).toBeInTheDocument()
 })
 
-it('click Rio OUT 1 then IEM 1 L creates a cable and IEM LED turns green when L and R connected', async () => {
+it('Rio tab is its own device view like CL5, not a jack grid in the panel', async () => {
+  const app = await renderApp('/')
+  await app.router.navigate(`/w/${idOf(app, REHEARSAL)}?tab=rio3224d-1`)
+  expect(await screen.findByTestId('device-view')).toHaveTextContent('Yamaha Rio3224-D')
+  expect(screen.getByRole('button', { name: 'Tam ekran' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'OUT 1' })).toBeNull()
+})
+
+it('from IEM 1 L pick Rio OUT 1, then R from OUT 2: IEM LED turns green', async () => {
   const app = await renderApp('/')
   const id = idOf(app, REHEARSAL)
-  await app.router.navigate(`/w/${id}?tab=rio3224d-1`)
+  await app.router.navigate(`/w/${id}?tab=iem-1`)
   const iemTab = await screen.findByRole('tab', { name: 'IEM 1' })
   expect(ledOf(iemTab)).toBe('warn')
-  await app.user.click(screen.getByRole('button', { name: 'OUT 1' }))
-  await app.user.click(screen.getByRole('button', { name: 'IEM 1 L' }))
-  await app.user.click(screen.getByRole('button', { name: 'OUT 2' }))
-  await app.user.click(screen.getByRole('button', { name: 'IEM 1 R' }))
+  await app.user.click(screen.getByRole('button', { name: 'L' }))
+  await app.user.click(screen.getByRole('button', { name: 'Rio3224-D 1 OUT 1' }))
+  await app.user.click(screen.getByRole('button', { name: 'R' }))
+  await app.user.click(screen.getByRole('button', { name: 'Rio3224-D 1 OUT 2' }))
   expect(app.store.getState().workspaces.find((w) => w.id === id)!.cables).toEqual(
     expect.arrayContaining([{ from: 'rio3224d-1:OUT1', to: 'iem-1:L' }, { from: 'rio3224d-1:OUT2', to: 'iem-1:R' }]),
   )
   expect(ledOf(screen.getByRole('tab', { name: 'IEM 1' }))).toBe('ok')
 })
 
-it('used input is shown disabled with reason', async () => {
+it('a used output is shown disabled', async () => {
   const app = await renderApp('/')
-  await app.router.navigate(`/w/${idOf(app, CONCERT)}?tab=rio3224d3-1`)
-  await app.user.click(await screen.findByRole('button', { name: 'OUT 10' }))
-  const target = screen.getByRole('button', { name: 'Vokal IEM L' })
-  expect(target).toBeDisabled()
-  expect(target).toHaveTextContent('dolu')
-  expect(screen.getByRole('button', { name: 'Wedge 2 IN' })).toBeEnabled()
+  await app.router.navigate(`/w/${idOf(app, CONCERT)}?tab=wedge-2`)
+  await app.user.click(await screen.findByRole('button', { name: 'IN' }))
+  const used = screen.getByRole('button', { name: 'Rio3224-D3 1 OUT 1' })
+  expect(used).toBeDisabled()
+  expect(used).toHaveTextContent('dolu')
+  expect(screen.getByRole('button', { name: 'Rio3224-D3 1 OUT 6' })).toBeEnabled()
 })
 
 it('unplug from listener tab', async () => {
@@ -65,10 +73,19 @@ it('unplug from listener tab', async () => {
   const id = idOf(app, CONCERT)
   await app.router.navigate(`/w/${id}?tab=iem-1`)
   await app.user.click(await screen.findByRole('button', { name: 'L' }))
-  expect(screen.getByText('Bağlı: Rio3224-D3 1 OUT 1')).toBeInTheDocument()
   await app.user.click(screen.getByRole('button', { name: 'Kabloyu çıkar' }))
   expect(app.store.getState().workspaces.find((w) => w.id === id)!.cables.some((c) => c.to === 'iem-1:L')).toBe(false)
   expect(ledOf(screen.getByRole('tab', { name: 'Vokal IEM' }))).toBe('warn')
+})
+
+it('panel has no explanatory copy: no hints, no placeholders', async () => {
+  const app = await renderApp('/')
+  await app.router.navigate(`/w/${idOf(app, CONCERT)}?tab=iem-2`)
+  await app.user.click(await screen.findByRole('button', { name: 'L' }))
+  expect(screen.queryByText(/Nereye bağlansın|Nereden gelsin|Bir jaka tıkla|Dinle/)).toBeNull()
+  await app.router.navigate('/new')
+  expect(await screen.findByLabelText('Proje adı')).not.toHaveAttribute('placeholder')
+  expect(screen.getByLabelText('Notlar')).not.toHaveAttribute('placeholder')
 })
 
 it('rename device from its tab', async () => {

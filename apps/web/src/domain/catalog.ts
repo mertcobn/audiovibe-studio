@@ -22,6 +22,11 @@ export interface DeviceType {
   jacks: JackSpec[]
   /** Bu türden en fazla kaç tane (kategori sınırları `limits.ts`'te). */
   maxPerWorkspace?: number
+  /**
+   * Cihazın kendi görünümü (ayrı cihaz projesi, `packages/devices/<slug>`): çizildiği tuvalin boyutu.
+   * Varsa sekme bu tuvali sığdırır (CL5 gibi); yoksa panel basit bir jak listesi gösterir.
+   */
+  view?: { width: number; height: number }
 }
 
 function range(from: number, to: number): number[] {
@@ -46,6 +51,7 @@ function rio(size: '3224' | '1608', gen: '' | '2' | '3'): DeviceType {
   return {
     type: `rio${size}d${gen}`, idPrefix: `rio${size}d${gen}`, brand: 'Yamaha', model, name: `Yamaha ${model}`, category: 'stagebox',
     maxPerWorkspace: 3,
+    view: { width: 2400, height: 1100 }, // yer tutucu oran; Rio cihaz projesi kendi boyutunu verecek
     jacks: big
       ? [...jacks('IN', range(1, 32), 'in', 'analog'), ...jacks('OUT', range(1, 16), 'out', 'analog'), ...jacks('OUT', range(17, 24), 'out', 'aes', false)]
       : [...jacks('IN', range(1, 16), 'in', 'analog'), ...jacks('OUT', range(1, 8), 'out', 'analog')],
@@ -65,6 +71,7 @@ const stereoIn: JackSpec[] = [
 export const CATALOG: DeviceType[] = [
   {
     type: 'cl5', idPrefix: 'cl5', brand: 'Yamaha', model: 'CL5', name: 'Yamaha CL5', category: 'mixer',
+    view: { width: 2546, height: 1300 }, // CL5_Web CANVAS_W × CANVAS_H
     // OMNI jakları var ama şimdilik kullanılamaz (spec §4.5).
     jacks: [...jacks('OMNI IN', range(1, 8), 'in', 'omni', false), ...jacks('OMNI OUT', range(1, 8), 'out', 'omni', false)]
       .map((j) => ({ ...j, id: j.id.replace(' ', '') })),
@@ -73,6 +80,7 @@ export const CATALOG: DeviceType[] = [
   ...(['', '2', '3'] as const).map((gen) => rio('1608', gen)),
   {
     type: 'splitter32', idPrefix: 'splitter', brand: '', model: 'Analog splitter 32', name: 'Analog splitter 32', category: 'splitter',
+    view: { width: 2400, height: 700 },
     // Her kanal: bir giriş, iki çıkış (A ve B). Bir kaynağı iki yere vermenin yolu budur.
     jacks: [
       ...jacks('IN', range(1, 32), 'in', 'analog'),

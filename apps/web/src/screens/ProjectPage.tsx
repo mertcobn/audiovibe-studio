@@ -84,7 +84,6 @@ export function ProjectPage() {
           aria-label={t('project.notes')}
           value={ws.notes}
           onChange={(e) => update(ws.id, (w) => ({ ...w, notes: e.target.value }))}
-          placeholder={t('project.notesPlaceholder')}
           rows={5}
           className="w-full resize-y bg-transparent text-sm outline-none"
         />

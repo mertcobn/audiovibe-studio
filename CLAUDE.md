@@ -2,6 +2,11 @@
 
 Mikser simülatörleri için web kullanıcı paneli. Kullanıcı giriş yapar, proje açar, çantasına mikser (CL5) ve cihazlar (Rio3224-D, IEM, hoparlör…) ekler, her cihaz ayrı sekmede açılır, kablo çekilir, yönlendirilir, dinlenir.
 
+## Amaç
+Kullanıcı konserden önce mikseri ve cihazları (Rio…) burada kurar, ayarlar, route eder; sonra mikser dosyasını alıp gerçek konsola yükler. Bugün CL5, yarın Behringer X32 gibi başka mikserler (spec §17).
+Panel az konuşur: açıklama cümlesi, ipucu, gri örnek yazı yok; etiket ve düğme yeter.
+CL5, Rio, splitter gibi cihazlar kendi görünümleriyle ayrı cihaz projeleridir; panel onları çizmez, sekmeye sığdırır.
+
 ## Önce bunları oku
 - Tasarım (bağlayıcı): `docs/superpowers/specs/2026-12-07-mikser-paneli-design.md` (özellikle §14 görsel kararlar, §15 cihaz sözleşmesi ve yapım sırası)
 - Şu anki plan: `docs/superpowers/plans/2026-12-08-plan1-panel-arayuzu.md`

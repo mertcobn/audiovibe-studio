@@ -8,8 +8,6 @@ import { FitFrame } from '../../ui/FitFrame'
 import { Led } from '../../ui/Led'
 import { JackBoard } from './JackBoard'
 
-export const CL5_CANVAS = { width: 2546, height: 1300 }
-
 function DeviceHeader({ ws, device, children }: { ws: Workspace; device: Device; children?: React.ReactNode }) {
   const { t } = useTranslation()
   const update = usePanel((s) => s.update)
@@ -30,22 +28,15 @@ function DeviceHeader({ ws, device, children }: { ws: Workspace; device: Device;
   )
 }
 
-function MixerTab({ ws, device }: { ws: Workspace; device: Device }) {
-  const { t } = useTranslation()
+/** Kendi görünümü olan cihaz (CL5, Rio…): tuvali sekmeye sığdırır, sağ altta tam ekran. Görünüm cihaz projesinden gelecek. */
+function DeviceViewTab({ ws, device, view }: { ws: Workspace; device: Device; view: { width: number; height: number } }) {
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
-      <DeviceHeader ws={ws} device={device}>
-        <span className="text-xs text-muted">{t('workspace.rearPanel')}:</span>
-        <span className="flex items-center gap-1" aria-hidden>
-          {Array.from({ length: 16 }, (_, i) => <span key={i} className="size-3 rounded-full border border-border-strong bg-chip opacity-60" />)}
-        </span>
-        <span className="text-xs text-muted">{t('workspace.omni')} · {t('workspace.soon')}</span>
-      </DeviceHeader>
+      <DeviceHeader ws={ws} device={device} />
       <div className="min-h-[320px] flex-1">
-        <FitFrame width={CL5_CANVAS.width} height={CL5_CANVAS.height}>
-          <div className="flex h-full w-full flex-col items-center justify-center gap-6 border-[6px] border-[#2a2d33] bg-[#15171b] text-[#c9ced6]" style={{ backgroundImage: 'repeating-linear-gradient(90deg, transparent 0 78px, rgba(255,255,255,.025) 78px 80px)' }}>
-            <div className="text-[110px] font-semibold tracking-tight">{t('workspace.mixerPlaceholder')}</div>
-            <div className="text-[44px] text-[#7d8591]">{t('workspace.mixerSize')}</div>
+        <FitFrame width={view.width} height={view.height}>
+          <div data-testid="device-view" className="grid h-full w-full place-items-center border-[6px] border-[#2a2d33] bg-[#15171b] text-[110px] font-semibold tracking-tight text-[#5d636d]">
+            {deviceType(device.type).name}
           </div>
         </FitFrame>
       </div>
@@ -53,28 +44,20 @@ function MixerTab({ ws, device }: { ws: Workspace; device: Device }) {
   )
 }
 
-function ListenerExtras({ ws, device }: { ws: Workspace; device: Device }) {
-  const { t } = useTranslation()
+function ListenerStatus({ ws, device }: { ws: Workspace; device: Device }) {
   const line = setupStatus(ws).lines.find((l) => l.deviceId === device.id)
-  return (
-    <>
-      {line && <span className="text-sm"><Led state={line.led} label={line.text} /></span>}
-      <label className="flex items-center gap-2 text-sm text-muted" title={t('workspace.listenLater')}>
-        <input type="checkbox" disabled className="size-4" /> {t('workspace.listen')} · {t('workspace.listenLater')}
-      </label>
-    </>
-  )
+  return line ? <span className="text-sm"><Led state={line.led} label={line.text} /></span> : null
 }
 
 /** Cihaz türüne göre sekme içeriği. */
 export function DeviceTab({ ws, device }: { ws: Workspace; device: Device }) {
-  const cat = deviceType(device.type).category
-  if (cat === 'mixer') return <MixerTab ws={ws} device={device} />
-  const listener = cat === 'iem' || cat === 'speaker'
+  const t = deviceType(device.type)
+  if (t.view) return <DeviceViewTab ws={ws} device={device} view={t.view} />
+  const listener = t.category === 'iem' || t.category === 'speaker'
   return (
     <div className="flex flex-col gap-4">
-      <DeviceHeader ws={ws} device={device}>{listener && <ListenerExtras ws={ws} device={device} />}</DeviceHeader>
-      <JackBoard key={device.id} ws={ws} device={device} layout={cat === 'stagebox' || cat === 'splitter' ? 'grid' : 'list'} />
+      <DeviceHeader ws={ws} device={device}>{listener && <ListenerStatus ws={ws} device={device} />}</DeviceHeader>
+      <JackBoard key={device.id} ws={ws} device={device} />
     </div>
   )
 }
