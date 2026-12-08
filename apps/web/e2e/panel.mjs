@@ -163,6 +163,7 @@ await step('export downloads the project file', async () => {
   await dl.saveAs(exported)
   const data = JSON.parse(readFileSync(exported, 'utf8'))
   expect(data.app === 'audiovibe-workspace' && data.devices.length === 6, 'file content')
+  expect(data.cables.filter((c) => c.from.startsWith('builtin:') && c.to.startsWith('rio3224d3-1:IN')).length === 26, 'site sounds plugged into the first Rio')
   expect(dl.suggestedFilename() === `${NAME}.audiovibe.json`, `file name ${dl.suggestedFilename()}`)
 })
 await step('import makes a second copy', async () => {

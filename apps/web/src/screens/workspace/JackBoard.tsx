@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { deviceType, findDeviceType, type JackSpec } from '../../domain/catalog'
-import { cableInto, cablesFrom, canConnect, connect, disconnect, type Device, type Workspace } from '../../domain/workspace'
+import { allDevices, cableInto, cablesFrom, canConnect, connect, disconnect, feeds, type Device, type Workspace } from '../../domain/workspace'
 import { usePanel } from '../../state/PanelProvider'
 import { Button } from '../../ui/Button'
 
@@ -10,7 +10,7 @@ const end = (d: Device, j: JackSpec) => `${d.id}:${j.id}`
 /** 'rio-1:OUT3' → "Rio3224-D 1 OUT 3" */
 export function endLabel(ws: Workspace, e: string): string {
   const [id, jack] = e.split(':')
-  const d = ws.devices.find((x) => x.id === id)
+  const d = allDevices(ws).find((x) => x.id === id)
   const j = d && findDeviceType(d.type)?.jacks.find((x) => x.id === jack)
   return d && j ? `${d.label} ${j.label}` : e
 }
@@ -72,15 +72,17 @@ export function JackDetail({ ws, device, jack, onChange }: { ws: Workspace; devi
   }
 
   const wantDir = jack.direction === 'out' ? 'in' : 'out'
-  const candidates = ws.devices
+  // Yalnız sinyalin gidebildiği cihazlar (kaynak → Rio girişi, Rio çıkışı → sahne…; `FEEDS`).
+  const candidates = allDevices(ws)
     .filter((d) => d.id !== device.id)
-    .map((d) => ({ d, jacks: deviceType(d.type).jacks.filter((j) => j.direction === wantDir && j.enabled) }))
+    .map((d) => ({ d, jacks: deviceType(d.type).jacks.filter((j) => j.direction === wantDir && j.enabled && (wantDir === 'in' ? feeds(ws, me, end(d, j)) : feeds(ws, end(d, j), me))) }))
     .filter((c) => c.jacks.length > 0)
 
   return (
     <div className="flex max-h-[60vh] flex-col">
       <div className="font-semibold">{device.label} {jack.label}</div>
       <div className="-mx-1 mt-2 flex flex-col gap-3 overflow-y-auto px-1">
+        {candidates.length === 0 && <p className="text-sm text-muted">—</p>}
         {candidates.map(({ d, jacks }) => (
           <section key={d.id}>
             <h4 className="mb-1 text-xs text-muted">{d.label}</h4>

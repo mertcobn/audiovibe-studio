@@ -1,6 +1,6 @@
 /** Cihaz kataloğu. Cihaz ve jak adları gerçek dünyadaki gibi her zaman İngilizce (spec §5). */
 
-export type Category = 'mixer' | 'stagebox' | 'splitter' | 'iem' | 'speaker'
+export type Category = 'mixer' | 'stagebox' | 'splitter' | 'iem' | 'speaker' | 'source'
 export type JackKind = 'analog' | 'aes' | 'omni' | 'dante' | 'line'
 
 export interface JackSpec {
@@ -100,7 +100,32 @@ export const CATALOG: DeviceType[] = [
   { type: 'tonmeister', idPrefix: 'tonmeister', brand: '', model: 'Tonmeister IEM', name: 'Tonmeister IEM', category: 'iem', jacks: stereoIn },
 ]
 
-const byType = new Map(CATALOG.map((t) => [t.type, t]))
+/**
+ * Ses kaynakları ekipman değil (ekipman sayfasında seçilir, Mert 9 Aralık 2026), ama kabloları var:
+ * "Sitenin sesleri"nin 26 çıkışı. Katalogda (+ Cihaz) görünmez.
+ */
+export const SOURCE_TYPES: DeviceType[] = [
+  {
+    type: 'builtin', idPrefix: 'builtin', brand: '', model: 'Sitenin sesleri', name: 'Sitenin sesleri', category: 'source',
+    jacks: BAND_CHANNELS.map((name, i) => ({ id: `CH${i + 1}`, label: `${i + 1} ${name}`, direction: 'out' as const, kind: 'line' as const, enabled: true })),
+  },
+]
+
+/**
+ * Sinyalin yolu (Mert, 10 Aralık 2026): kaynak → (splitter →) Rio girişi; Rio girişinden mixere
+ * Dante gider (kablo değil); Rio çıkışı → sahne (hoparlör, wedge, IEM). Rio'dan Rio'ya kablo olmaz.
+ * Mixer'ın OMNI jakları ileride (şimdilik kapalı).
+ */
+export const FEEDS: Record<Category, Category[]> = {
+  source: ['splitter', 'stagebox', 'mixer'],
+  splitter: ['stagebox', 'mixer'],
+  stagebox: ['iem', 'speaker'],
+  mixer: ['iem', 'speaker'],
+  iem: [],
+  speaker: [],
+}
+
+const byType = new Map([...CATALOG, ...SOURCE_TYPES].map((t) => [t.type, t]))
 
 export function findDeviceType(type: string): DeviceType | undefined {
   return byType.get(type)

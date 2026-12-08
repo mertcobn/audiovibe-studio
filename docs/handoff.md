@@ -55,3 +55,9 @@ Ayar dosyası `apps/web/vercel.json` (bütün adresler `index.html`'e gider; `/p
 - Rio3224-D2 de bağlandı (`packages/devices/rio3224d2`): çalışan ekran ve menüler (kılavuza göre). Ayarları (gain, +48V, HPF, GC, SETUP) `deviceState[cihazId]`'de saklanır (`parseRio3224D2State` bozuk veriyi onarır). Rio3224-D ayar tutmaz.
 - D3 ve 1608 modelleri hâlâ yer tutucu.
 - e2e 17 adım.
+
+## Sinyal yolu kuralları (Mert, 10 Aralık 2026)
+- Kaynak → (splitter →) Rio girişi; Rio girişinden mixere Dante gider (kablo değil); Rio çıkışı → sahne (hoparlör, wedge, IEM). Rio'dan Rio'ya kablo yok. Kural: `catalog.ts` `FEEDS`, `workspace.ts` `feeds` (hata `wrong`). Jak menüleri yalnız uygun hedefleri gösterir.
+- "Sitenin sesleri" kablo alan bir kaynak (`SOURCE_TYPES`, uç `builtin:CH1`…`CH26`, `allDevices`). Seçilince 26 kanal ilk Rio'nun IN 1-26'sına takılır (`wireSource`; Rio1608'de ilk 16); kaynak kapanınca kablolar düşer; Rio silinince sonraki Rio'ya geçer. Kullanıcı bir kanalı başka girişe taşıyabilir.
+- Eski kayıtlarda ve dosyalarda kurala aykırı kablolar atılır (dosya reddedilmez).
+- Sıradaki (Plan 3b): sinyal gelince SIG LED'leri, Rio ayarlarının (gain, +48V, HPF) CL5'e yansıması ve tersi.

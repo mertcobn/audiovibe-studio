@@ -129,11 +129,12 @@ it('removing Rio from equipment warns about cables', async () => {
   router.navigate(`/p/${id}/equipment`)
   await user.click(await screen.findByRole('button', { name: 'Rio3224-D3 1 çıkar' }))
   const dialog = screen.getByRole('dialog')
-  expect(dialog).toHaveTextContent('Bu cihaza bağlı 5 kablo da çıkarılacak.')
+  expect(dialog).toHaveTextContent('Bu cihaza bağlı 31 kablo da çıkarılacak.')
   await user.click(within(dialog).getByRole('button', { name: 'Çıkar' }))
   const ws = store.getState().workspaces.find((w) => w.id === id)!
   expect(ws.devices.some((d) => d.id === 'rio3224d3-1')).toBe(false)
   expect(ws.cables.some((c) => c.from.startsWith('rio3224d3-1:') || c.to.startsWith('rio3224d3-1:'))).toBe(false)
+  expect(ws.cables.filter((c) => c.from.startsWith('builtin:') && c.to.startsWith('rio3224d3-2:'))).toHaveLength(26)
 })
 
 it('sidebar warns when browser storage is blocked', async () => {

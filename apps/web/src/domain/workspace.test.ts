@@ -1,4 +1,4 @@
-import { addDevice, cableInto, connect, disconnect, emptyWorkspace, limitFor, moveDevice, normalizeWorkspace, removeDevice, renameDevice, setDeviceState, toggleSource, type Workspace } from './workspace'
+import { addDevice, allDevices, cableInto, connect, disconnect, emptyWorkspace, limitFor, moveDevice, normalizeWorkspace, removeDevice, renameDevice, setDeviceState, SOURCE_DEVICE_ID, toggleSource, type Workspace } from './workspace'
 
 function add(ws: Workspace, type: string) {
   const r = addDevice(ws, type)
@@ -99,18 +99,28 @@ describe('connect', () => {
     expect(connect(first.ws, `${rio}:OUT1`, `${iem}:R`)).toEqual({ ok: false, error: 'used' })
   })
 
-  it('splitter feeds one source to two inputs', () => {
-    let { ws, rio, iem } = rig()
-    const sp = addDevice(ws, 'splitter32')
-    if (!sp.ok) throw new Error()
-    ws = sp.ws
-    const id = sp.device.id
-    for (const [from, to] of [[`${rio}:OUT1`, `${id}:IN1`], [`${id}:A1`, `${iem}:L`], [`${id}:B1`, `${iem}:R`]]) {
+  it('splitter feeds one source channel to two Rios', () => {
+    let ws = toggleSource(base(), 'builtin')
+    for (const t of ['splitter32', 'rio3224d', 'rio3224d2']) ws = add(ws, t).ws
+    ws = { ...ws, cables: [] }
+    for (const [from, to] of [['builtin:CH1', 'splitter-1:IN1'], ['splitter-1:A1', 'rio3224d-1:IN1'], ['splitter-1:B1', 'rio3224d2-1:IN1']]) {
       const r = connect(ws, from, to)
       if (!r.ok) throw new Error(r.error)
       ws = r.ws
     }
     expect(ws.cables).toHaveLength(3)
+  })
+
+  it('cables follow the signal: source → splitter/Rio IN, Rio OUT → stage; never Rio to Rio', () => {
+    let { ws, rio, iem } = rig()
+    ws = add(ws, 'rio3224d2').ws
+    ws = add(ws, 'wedge').ws
+    ws = add(ws, 'splitter32').ws
+    expect(connect(ws, `${rio}:OUT1`, 'rio3224d2-1:IN1')).toEqual({ ok: false, error: 'wrong' })
+    expect(connect(ws, `${rio}:OUT1`, 'splitter-1:IN1')).toEqual({ ok: false, error: 'wrong' })
+    expect(connect(ws, 'splitter-1:A1', `${iem}:L`)).toEqual({ ok: false, error: 'wrong' })
+    expect(connect(ws, 'splitter-1:A1', 'wedge-1:IN').ok).toBe(false)
+    expect(connect(ws, `${rio}:OUT1`, 'wedge-1:IN').ok).toBe(true)
   })
 
   it('connect refuses out→out', () => {
@@ -200,7 +210,8 @@ it('normalizeWorkspace turns an old band device into the built-in source', () =>
   delete (old as Partial<Workspace>).sources
   const ws = normalizeWorkspace(old)
   expect(ws.devices.map((d) => d.id)).toEqual(['rio3224d-1'])
-  expect(ws.cables).toEqual([])
+  expect(ws.cables).toHaveLength(26)
+  expect(ws.cables[0]).toEqual({ from: 'builtin:CH1', to: 'rio3224d-1:IN1' })
   expect(ws.sources).toEqual(['builtin'])
   expect(normalizeWorkspace(ws)).toBe(ws)
 })
@@ -215,4 +226,62 @@ it('device state (the CL5 console) is kept per device and goes with the device',
   ws = removeDevice(ws, 'cl5-1')
   expect(ws.deviceState).toEqual({ 'cl5-2': { app: 'cl5-demo-learning', n: 2 } })
   expect(setDeviceState(ws, 'nope', {}).deviceState).toEqual(ws.deviceState)
+})
+
+describe('the site\'s sounds (26 channels) are plugged into the first Rio', () => {
+  const ins = (ws: Workspace, rio: string) => ws.cables.filter((c) => c.from.startsWith('builtin:') && c.to.startsWith(`${rio}:`))
+
+  it('is a source device with 26 named outputs, only while chosen', () => {
+    expect(allDevices(base()).map((d) => d.id)).toEqual([])
+    const ws = toggleSource(base(), 'builtin')
+    expect(allDevices(ws)[0]).toEqual({ id: SOURCE_DEVICE_ID, type: 'builtin', label: 'Sitenin sesleri' })
+  })
+
+  it('choosing the source wires CH 1-26 to IN 1-26 of the first Rio; dropping it pulls them out', () => {
+    let ws = add(add(add(base(), 'cl5').ws, 'rio3224d2').ws, 'rio3224d').ws
+    ws = toggleSource(ws, 'builtin')
+    expect(ins(ws, 'rio3224d2-1').map((c) => c.from + '>' + c.to.split(':')[1])).toEqual(Array.from({ length: 26 }, (_, i) => `builtin:CH${i + 1}>IN${i + 1}`))
+    expect(ins(ws, 'rio3224d-1')).toEqual([])
+    ws = toggleSource(ws, 'builtin')
+    expect(ws.cables).toEqual([])
+  })
+
+  it('adding the first Rio later wires it; a second Rio does not move the cables', () => {
+    let ws = toggleSource(base(), 'builtin')
+    expect(ws.cables).toEqual([])
+    ws = add(ws, 'rio3224d').ws
+    expect(ins(ws, 'rio3224d-1')).toHaveLength(26)
+    ws = add(ws, 'rio3224d2').ws
+    expect(ins(ws, 'rio3224d2-1')).toHaveLength(0)
+  })
+
+  it('a moved channel stays where the user put it', () => {
+    let ws = add(toggleSource(base(), 'builtin'), 'rio3224d').ws
+    ws = disconnect(ws, 'rio3224d-1:IN1')
+    const r = connect(ws, 'builtin:CH1', 'rio3224d-1:IN30')
+    if (!r.ok) throw new Error(r.error)
+    ws = add(r.ws, 'iem').ws
+    expect(cableInto(ws, 'rio3224d-1:IN30')?.from).toBe('builtin:CH1')
+    expect(cableInto(ws, 'rio3224d-1:IN1')).toBeUndefined()
+    expect(normalizeWorkspace(ws)).toBe(ws)
+  })
+
+  it('a Rio1608 takes the first 16 channels', () => {
+    const ws = add(toggleSource(base(), 'builtin'), 'rio1608d').ws
+    expect(ins(ws, 'rio1608d-1')).toHaveLength(16)
+  })
+
+  it('removing the wired Rio moves the source to the next Rio', () => {
+    let ws = add(add(toggleSource(base(), 'builtin'), 'rio3224d').ws, 'rio3224d2').ws
+    ws = removeDevice(ws, 'rio3224d-1')
+    expect(ins(ws, 'rio3224d2-1')).toHaveLength(26)
+  })
+
+  it('normalize drops cables that break the signal rules and wires an unwired source', () => {
+    let ws = add(add(base(), 'rio3224d').ws, 'rio3224d2').ws
+    ws = { ...ws, sources: ['builtin'], cables: [{ from: 'rio3224d-1:OUT1', to: 'rio3224d2-1:IN1' }] }
+    const n = normalizeWorkspace(ws)
+    expect(n.cables.some((c) => c.from === 'rio3224d-1:OUT1')).toBe(false)
+    expect(ins(n, 'rio3224d-1')).toHaveLength(26)
+  })
 })

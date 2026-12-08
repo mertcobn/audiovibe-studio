@@ -59,7 +59,7 @@ function JackMenu({ ws, device, jackId, onClose }: { ws: Workspace; device: Devi
   }, [onClose])
   if (!jack) return null
   return (
-    <aside className="absolute right-3 top-3 w-80 rounded-lg border border-border bg-card p-4 pr-10 text-ink shadow-lg">
+    <aside aria-label={t('workspace.jackMenu')} className="absolute right-3 top-3 w-80 rounded-lg border border-border bg-card p-4 pr-10 text-ink shadow-lg">
       <button type="button" aria-label={t('common.close')} title={t('common.close')} onClick={onClose}
         className="absolute right-2 top-2 grid size-7 place-items-center rounded text-muted hover:bg-hover hover:text-ink">✕</button>
       <JackDetail ws={ws} device={device} jack={jack} onChange={(fn) => update(ws.id, fn)} />

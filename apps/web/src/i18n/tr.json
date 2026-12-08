@@ -125,7 +125,8 @@
     "notFound": "Çalışma bulunamadı.",
     "unplug": "Kabloyu çıkar",
     "used": "dolu",
-    "off": "kapalı"
+    "off": "kapalı",
+    "jackMenu": "Kablo"
   },
   "source": {
     "title": "Ses kaynağı",
