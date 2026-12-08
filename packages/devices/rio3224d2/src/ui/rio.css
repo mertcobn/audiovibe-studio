@@ -1,0 +1,192 @@
+/* Rio3224-D2. Everything lives under .rio-root: no :root / html / body rules. The device keeps its own
+   colours in both panel themes (spec §14). */
+
+.rio-root {
+  display: block;
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  user-select: none;
+}
+
+.rio-root .rio-face { fill: #1c1c1e; }
+.rio-root .rio-ear-plate { fill: #232325; }
+.rio-root .rio-seam { stroke: #0c0c0d; stroke-width: 2; }
+.rio-root .rio-ear-hole { fill: #f4f4f4; stroke: #0a0a0a; stroke-width: 1.5; }
+.rio-root .rio-foot path:first-child, .rio-root path.rio-foot { fill: #2a2a2c; }
+.rio-root .rio-foot-line { stroke: #1a1a1b; stroke-width: 2; }
+.rio-root .rio-bevel { fill: none; stroke: #0d0d0e; stroke-width: 2; }
+
+.rio-root .rio-yamaha circle { fill: none; stroke: #f2f2f2; stroke-width: 2.4; }
+.rio-root .rio-yamaha path { fill: none; stroke: #f2f2f2; stroke-width: 2; stroke-linecap: round; }
+.rio-root .rio-yamaha text { fill: #f2f2f2; font-weight: 700; font-size: 37px; letter-spacing: 0.5px; }
+
+.rio-root .rio-input-area { fill: #19191b; stroke: #4a4a4d; stroke-width: 1.5; }
+.rio-root .rio-output-area { fill: #3b3c3f; }
+.rio-root .rio-out-cell { fill: #37383b; }
+.rio-root .rio-tab-outline { fill: #19191b; stroke: #8e8e92; stroke-width: 1.2; }
+.rio-root .rio-tab-light { fill: #d9dadc; }
+.rio-root .rio-num-box-light { fill: #d3d4d6; }
+.rio-root .rio-frame { fill: none; stroke: #e8e8e8; stroke-width: 2; }
+.rio-root .rio-frame-light { fill: none; stroke: #cfd0d2; stroke-width: 2; }
+.rio-root .rio-line { fill: none; stroke: #e8e8e8; stroke-width: 1.8; }
+.rio-root .rio-white-box { fill: #e9e9e9; }
+.rio-root .rio-led-strip { fill: #111112; }
+.rio-root .rio-slot { fill: #08080a; }
+
+.rio-root .rio-label { fill: #ececec; text-anchor: middle; font-weight: 600; }
+.rio-root .rio-left { text-anchor: start; }
+.rio-root .rio-end { text-anchor: end; }
+.rio-root .rio-dark { fill: #1b1b1c; }
+.rio-root .rio-num { font-size: 21px; font-weight: 500; }
+.rio-root .rio-label-md { font-size: 17px; font-weight: 500; letter-spacing: 0.5px; }
+.rio-root .rio-sm { font-size: 11.5px; }
+.rio-root .rio-xs { font-size: 11.5px; }
+.rio-root .rio-xxs { font-size: 9px; }
+.rio-root .rio-rear-md { font-size: 22px; }
+.rio-root .rio-rear-sm { font-size: 12px; }
+.rio-root .rio-iorack { font-size: 15px; }
+.rio-root .rio-model {
+  font-family: 'Arial Black', 'Helvetica Neue', Arial, sans-serif;
+  font-weight: 900;
+  font-size: 46px;
+  letter-spacing: 1px;
+  fill: #e3e4e6;
+  stroke: #8c8d90;
+  stroke-width: 1;
+}
+
+.rio-root .rio-xlr-num { fill: #3a3a3d; font-size: 9px; text-anchor: middle; }
+.rio-root .rio-push { fill: #2a2a2c; font-size: 12px; font-weight: 700; text-anchor: middle; }
+
+.rio-root .rio-led-bezel { fill: #0b0b0c; }
+.rio-root .rio-led-spec { fill: rgba(255, 255, 255, 0.35); }
+.rio-root .rio-led-glow { opacity: 0.45; }
+.rio-root .rio-led-green .rio-led-lens { fill: #26302c; }
+.rio-root .rio-led-red .rio-led-lens { fill: #342224; }
+.rio-root .rio-led-orange .rio-led-lens { fill: #3a3129; }
+.rio-root .rio-led-green.is-on .rio-led-lens { fill: #7dffb0; }
+.rio-root .rio-led-green.is-on .rio-led-glow { fill: #3cff86; }
+.rio-root .rio-led-red.is-on .rio-led-lens { fill: #ff6a5c; }
+.rio-root .rio-led-red.is-on .rio-led-glow { fill: #ff2a1a; }
+.rio-root .rio-led-orange.is-on .rio-led-lens { fill: #ffc27a; }
+.rio-root .rio-led-orange.is-on .rio-led-glow { fill: #ff9a2a; }
+.rio-root .rio-led-glow { filter: blur(3px); }
+
+.rio-root .rio-unitid-frame { fill: #c7c8cb; }
+.rio-root .rio-unitid-well { fill: #151516; }
+.rio-root .rio-unitid-dial { fill: #1e1e20; stroke: #3c3c3f; stroke-width: 1.5; }
+.rio-root .rio-unitid-digit { fill: #8b8b8e; font-size: 8.5px; text-anchor: middle; }
+.rio-root .rio-unitid-knob { fill: #2d2d30; stroke: #555; }
+.rio-root .rio-unitid-arrow { stroke: #9a9a9d; stroke-width: 3; stroke-linecap: round; }
+.rio-root .rio-dip-body { fill: #0c0c0d; stroke: #2d2d30; }
+.rio-root .rio-dip-slot { fill: #1f1f22; }
+.rio-root .rio-dip-lever { fill: #e9e9e9; }
+.rio-root .rio-switch-icon path { stroke: #e8e8e8; stroke-width: 1.5; fill: none; }
+.rio-root .rio-switch-icon rect { fill: #e8e8e8; }
+
+.rio-root .rio-slide { fill: #060607; stroke: #333; }
+.rio-root .rio-slide-knob { fill: #8d8e91; }
+.rio-root .rio-power-bezel { fill: #2a2a2c; stroke: #3d3d40; stroke-width: 1.5; }
+.rio-root .rio-power-well { fill: #18181a; }
+.rio-root .rio-power-key { fill: #252527; stroke: #3a3a3d; stroke-width: 2; }
+.rio-root .rio-power-symbol { fill: none; stroke: #ececec; stroke-width: 2.6; stroke-linecap: round; }
+.rio-root .rio-dante text { fill: #f0f0f0; font-weight: 500; }
+.rio-root .rio-dante-arc { fill: none; stroke: #f0f0f0; stroke-width: 2.6; }
+
+
+.rio-root .rio-hit { fill: transparent; cursor: pointer; }
+.rio-root .rio-hit.is-disabled { cursor: default; }
+.rio-root .rio-hit:hover { fill: rgba(255, 255, 255, 0.06); }
+.rio-root .rio-selected { fill: none; stroke: #ffffff; stroke-width: 5; filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.85)); }
+.rio-root .rio-hover rect { fill: rgba(12, 12, 13, 0.94); stroke: #9a9a9d; stroke-width: 1.5; }
+.rio-root .rio-hover text { fill: #fff; font-size: 22px; font-weight: 600; text-anchor: middle; }
+
+.rio-root .rio-gnd-ring { fill: none; stroke: #e6e6e6; stroke-width: 2.5; }
+.rio-root .rio-ac-flange { fill: #2b2b2d; stroke: #3d3d40; stroke-width: 2; }
+.rio-root .rio-ac-body { fill: #333336; }
+.rio-root .rio-ac-socket { fill: #070708; }
+.rio-root .rio-ac-pin { fill: #bdbdbf; }
+.rio-root .rio-fan-blade { fill: #1b1b1d; stroke: #2c2c2f; stroke-width: 1.5; }
+.rio-root .rio-fan-hub { fill: #e8e8e6; stroke: #b5b5b2; }
+.rio-root .rio-fan-print { stroke: #9c9c99; stroke-width: 3; }
+.rio-root .rio-fan-guard circle, .rio-root .rio-fan-guard path { fill: none; stroke: #d7d8da; stroke-width: 4; }
+
+/* ---------- Rio3224-D2 (OM p.9 drawing, Yamaha photos): slate face, black control panel ---------- */
+.riod2-root .d2-face { fill: #5e6577; }
+.riod2-root .d2-face-edge { stroke: #4a5060; stroke-width: 2; }
+.riod2-root .d2-ear-plate { fill: #252527; stroke: #121213; stroke-width: 2; }
+.riod2-root .d2-hexscrew circle { fill: #3a3f4c; stroke: #2a2e38; }
+.riod2-root .d2-hexscrew polygon { fill: #1d2029; }
+.riod2-root .rio-yamaha text.d2-yamaha { font-size: 28px; }
+.riod2-root .d2-input-area { fill: #454c5e; stroke: #8f96a8; stroke-width: 1.5; }
+.riod2-root .d2-aes-area { fill: #1c1d21; }
+.riod2-root .d2-output-area { fill: #262c3a; stroke: #8f96a8; stroke-width: 1.5; }
+.riod2-root .d2-out-cell { fill: none; }
+.riod2-root .d2-frame-line { fill: none; stroke: #c6cad6; stroke-width: 1.6; }
+.riod2-root .d2-tab-outline { fill: #454c5e; stroke: #c6cad6; stroke-width: 1.4; }
+.riod2-root .d2-tab-light { fill: #c8ccd8; }
+.riod2-root .d2-tab-text { font-size: 16px; font-weight: 500; letter-spacing: 1px; }
+.riod2-root .d2-led-strip { fill: none; }
+.riod2-root .d2-num { font-size: 20px; font-weight: 500; }
+.riod2-root .d2-sm { font-size: 15px; }
+.riod2-root .d2-xs { font-size: 11.5px; }
+.riod2-root .d2-end { text-anchor: end; }
+.riod2-root .d2-iorack { font-size: 16px; letter-spacing: 1px; }
+.riod2-root .d2-model {
+  font-family: 'Arial Black', 'Helvetica Neue', Arial, sans-serif;
+  font-weight: 900; font-size: 44px; fill: #e7e9ee;
+}
+
+.riod2-root .d2-ctrl-panel { fill: #19191b; stroke: #0b0b0c; stroke-width: 2; }
+.riod2-root .d2-display-window { fill: #030304; stroke: #2e2f33; stroke-width: 2; }
+.riod2-root .d2-button-bezel { fill: #0c0c0d; }
+.riod2-root .d2-button-key { fill: #3b3c40; stroke: #55565b; stroke-width: 1.5; cursor: pointer; }
+.riod2-root .d2-button.is-down .d2-button-key { fill: #2a2b2e; transform: translateY(1px); }
+.riod2-root .d2-hit { fill: transparent; cursor: pointer; }
+.riod2-root .d2-menu-label { cursor: pointer; }
+.riod2-root .d2-encoder { cursor: ns-resize; }
+.riod2-root .d2-knob-shadow { fill: #050506; }
+.riod2-root .d2-knob { fill: #2c2d31; stroke: #0d0d0e; stroke-width: 2; }
+.riod2-root .d2-knob-top { fill: #232427; }
+.riod2-root .d2-knob-knurl { stroke: #45464b; stroke-width: 2; }
+.riod2-root .d2-ab-box { fill: none; stroke: #4a4b50; stroke-width: 1.2; }
+.riod2-root .d2-bar { fill: #23302a; }
+.riod2-root .d2-bar-on { fill: #63ff9c; filter: drop-shadow(0 0 3px #2bff74); }
+.riod2-root .d2-power, .riod2-root .d2-master { cursor: pointer; }
+.riod2-root .d2-power-bezel { fill: #2a2a2c; stroke: #3d3d40; stroke-width: 1.5; }
+.riod2-root .d2-power-well { fill: #0e0e0f; }
+.riod2-root .d2-rocker { fill: #2b2b2e; stroke: #44454a; stroke-width: 1.5; }
+.riod2-root .d2-rocker-edge { stroke: #555; stroke-width: 2; }
+.riod2-root .d2-slide-red { fill: #d0302a; }
+
+/* OLED: white pixels on black, logical 680 × 58 units */
+.riod2-root .d2-oled text { fill: #f4f6ff; font-family: 'Helvetica Neue', Arial, sans-serif; }
+.riod2-root .d2-oled text.d2-ink { fill: #000; }
+.riod2-root .d2-fill-white, .riod2-root .d2-fill-white rect, .riod2-root .d2-fill-white path { fill: #f4f6ff; }
+.riod2-root .d2-fill-black { fill: #000; }
+.riod2-root .d2-stroke { fill: none; stroke: #f4f6ff; stroke-width: 1; }
+.riod2-root .d2-line { fill: none; stroke: #f4f6ff; stroke-width: 1; }
+.riod2-root .d2-thick { stroke-width: 2; }
+.riod2-root .d2-line-ink { fill: none; stroke: #000; stroke-width: 1.4; }
+.riod2-root .d2-dim { fill: #f4f6ff; opacity: 0.16; }
+.riod2-root .d2-check { fill: #f4f6ff; opacity: 0.75; }
+.riod2-root .d2-peakline { fill: none; stroke: #f4f6ff; stroke-width: 0.8; }
+.riod2-root .d2-pre { white-space: pre; }
+.riod2-root .d2-b { font-weight: 700; }
+.riod2-root .d2-mid { text-anchor: middle; }
+.riod2-root .d2-oled .d2-end { text-anchor: end; }
+.riod2-root .d2-t5 { font-size: 5px; }
+.riod2-root .d2-t7 { font-size: 7px; }
+.riod2-root .d2-t8 { font-size: 8px; }
+.riod2-root .d2-t9 { font-size: 9px; }
+.riod2-root .d2-t10 { font-size: 10px; }
+.riod2-root .d2-t11 { font-size: 11px; }
+.riod2-root .d2-screen { transition: opacity 0.2s; }
+.riod2-root:focus { outline: none; }
+.riod2-root:focus-visible .d2-ctrl-panel { stroke: #8fb4ff; }
+
+/* rear */
+.riod2-root .d2-rear-face { fill: #1d1d1f; }
+.riod2-root .d2-rear-text { fill: #e6e6e6; font-size: 9px; }
+.riod2-root .d2-rear-label { fill: #e6e6e6; font-size: 14px; font-weight: 600; text-anchor: middle; }
+.riod2-root .d2-dip-body { fill: #0c0c0d; stroke: #3a3a3d; }
+.riod2-root .d2-dip-lever { fill: #e9e9e9; }
