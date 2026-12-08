@@ -165,30 +165,33 @@ export function Plug({ x, y, r }: { x: number; y: number; r: number }) {
   const dx = -0.5 * r, dy = 0.16 * r
   const c1 = { x: x + dx * 1.1, y: y + dy * 1.1 } // back of the metal shell
   const c2 = { x: c1.x + dx * 0.95, y: c1.y + dy * 0.95 } // end of the boot (nearest the viewer)
-  const R = r * 0.8, bootR0 = r * 0.7, bootR1 = r * 0.38
+  const R = r * 0.8, bootR0 = r * 0.7, bootR1 = r * 0.27
   const circle = (cx: number, cy: number, rr: number) => `M${cx - rr} ${cy}a${rr} ${rr} 0 1 1 ${2 * rr} 0a${rr} ${rr} 0 1 1 ${-2 * rr} 0Z`
   const tube = (ax: number, ay: number, ar: number, bx: number, by: number, br: number) => {
     const l = Math.hypot(bx - ax, by - ay), nx = -(by - ay) / l, ny = (bx - ax) / l
     // clockwise quad joining the two circles' tangent points
     return `M${ax - nx * ar} ${ay - ny * ar}L${bx - nx * br} ${by - ny * br}L${bx + nx * br} ${by + ny * br}L${ax + nx * ar} ${ay + ny * ar}Z`
   }
-  const cw = r * 0.4
-  const cable = `M${c2.x} ${c2.y}C${c2.x - r * 0.75} ${c2.y + r * 0.02} ${c2.x - r * 1.15} ${c2.y + r * 0.3} ${c2.x - r * 1.35} ${c2.y + r * 0.85}`
+  // the boot narrows to the cable; the cable leaves the middle of the boot's end and bends left-down
+  const cw = r * 0.36
+  const k = 1 / Math.hypot(dx, dy)
+  const cable = `M${c2.x} ${c2.y}C${c2.x + dx * k * r * 0.55} ${c2.y + dy * k * r * 0.55} ${c2.x - r * 1.0} ${c2.y + r * 0.25} ${c2.x - r * 1.3} ${c2.y + r * 0.9}`
   return (
     <g className="rio-plug" data-plug="">
-      <g mask={url('fade')}>
-        <path d={cable} stroke="#050506" strokeWidth={cw + 4} fill="none" strokeLinecap="round" />
-        <path d={cable} stroke="#2b2b2f" strokeWidth={cw} fill="none" strokeLinecap="round" />
-        <path d={cable} stroke="#6a6b70" strokeWidth={cw * 0.16} fill="none" strokeLinecap="round" transform={`translate(${-cw * 0.15} ${-cw * 0.25})`} />
-      </g>
       {/* metal shell coming out of the jack */}
       <path d={circle(x, y, R) + tube(x, y, R, c1.x, c1.y, R)} fill={url('shell')} />
+      {/* rubber boot with grip rings */}
       <path d={circle(c1.x, c1.y, bootR0) + tube(c1.x, c1.y, bootR0, c2.x, c2.y, bootR1)} fill={url('boot')} />
       {[0.33, 0.66].map((t) => (
         <circle key={t} cx={c1.x + (c2.x - c1.x) * t} cy={c1.y + (c2.y - c1.y) * t} r={bootR0 + (bootR1 - bootR0) * t} fill="none" stroke="#2c2c30" strokeWidth={2} />
       ))}
-      <circle cx={c2.x} cy={c2.y} r={bootR1} fill="#1a1a1d" stroke="#050506" strokeWidth={2} />
-      <circle cx={c2.x} cy={c2.y} r={cw / 2} fill="#0b0b0c" />
+      <circle cx={c2.x} cy={c2.y} r={bootR1} fill="#202023" stroke="#050506" strokeWidth={1.5} />
+      {/* the cable, on top of the boot's end */}
+      <g mask={url('fade')}>
+        <path d={cable} stroke="#050506" strokeWidth={cw + 4} fill="none" strokeLinecap="round" />
+        <path d={cable} stroke="#2b2b2f" strokeWidth={cw} fill="none" strokeLinecap="round" />
+        <path d={cable} stroke="#6a6b70" strokeWidth={cw * 0.16} fill="none" strokeLinecap="round" transform={`translate(${-cw * 0.12} ${-cw * 0.22})`} />
+      </g>
     </g>
   )
 }
