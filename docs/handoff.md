@@ -52,5 +52,6 @@ Ayar dosyası `apps/web/vercel.json` (bütün adresler `index.html`'e gider; `/p
 ## Rio3224-D sekmede (10 Aralık 2026)
 - Rio3224-D'nin görünümü ayrı bir oturumda yapıldı (`packages/devices/rio3224d`, `@audiovibe/rio3224d`; kuralları kendi `CLAUDE.md`'sinde) ve panele bağlandı.
 - Rio3224-D sekmesi Rio'nun kendisini gösterir (`screens/workspace/RioTab.tsx`, tembel yüklenir). Jaka tıklanınca tuvalin sağ üstünde kablo menüsü açılır (`JackMenu`, JackBoard'daki `JackDetail`); Kapat, Escape ya da aynı jaka ikinci tık kapatır. AES/EBU kablo almaz. Menü tam ekranda da görünür (`FitFrame` `overlay`).
-- Diğer Rio modelleri (D2, D3, 1608) hâlâ yer tutucu; Mert D2'yi yaptırıyor.
-- e2e 16 adım.
+- Rio3224-D2 de bağlandı (`packages/devices/rio3224d2`): çalışan ekran ve menüler (kılavuza göre). Ayarları (gain, +48V, HPF, GC, SETUP) `deviceState[cihazId]`'de saklanır (`parseRio3224D2State` bozuk veriyi onarır). Rio3224-D ayar tutmaz.
+- D3 ve 1608 modelleri hâlâ yer tutucu.
+- e2e 17 adım.

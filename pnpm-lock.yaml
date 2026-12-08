@@ -16,6 +16,9 @@ importers:
       '@audiovibe/rio3224d':
         specifier: workspace:*
         version: link:../../packages/devices/rio3224d
+      '@audiovibe/rio3224d2':
+        specifier: workspace:*
+        version: link:../../packages/devices/rio3224d2
       '@supabase/supabase-js':
         specifier: ^2.120.0
         version: 2.120.0

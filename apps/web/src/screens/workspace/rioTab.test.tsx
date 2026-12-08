@@ -1,5 +1,6 @@
 import { screen } from '@testing-library/react'
 import { RIO3224D_CANVAS } from '@audiovibe/rio3224d'
+import { RIO3224D2_CANVAS } from '@audiovibe/rio3224d2'
 import { deviceType } from '../../domain/catalog'
 import { idOf, renderApp } from '../../test/renderApp'
 
@@ -55,4 +56,37 @@ it('AES/EBU outputs take no cable', async () => {
   await app.user.click(await screen.findByLabelText('AES/EBU 17-18'))
   expect(screen.queryByRole('button', { name: 'Kabloyu çıkar' })).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Kapat' })).not.toBeInTheDocument()
+})
+
+const FESTIVAL = 'Festival B sahnesi'
+const d2State = (app: Awaited<ReturnType<typeof renderApp>>, id: string) =>
+  app.store.getState().workspaces.find((w) => w.id === id)!.deviceState?.['rio3224d2-1'] as { master48v?: boolean } | undefined
+
+it('the catalog frame is the Rio3224-D2 canvas', () => {
+  expect(deviceType('rio3224d2').view).toEqual(RIO3224D2_CANVAS)
+})
+
+it('Rio3224-D2 tab shows the Rio itself; its jack menu plugs cables', async () => {
+  const app = await renderApp('/')
+  const id = idOf(app, FESTIVAL)
+  await app.router.navigate(`/w/${id}?tab=rio3224d2-1`)
+  expect(await screen.findByRole('img', { name: 'Rio3224-D2 1 · Rio3224-D2' })).toBeInTheDocument()
+  await app.user.click(screen.getByLabelText('INPUT 2'))
+  await app.user.click(screen.getByRole('button', { name: 'Analog splitter 32 1 A 2' }))
+  expect(cablesOf(app, id)).toContainEqual({ from: 'splitter-1:A2', to: 'rio3224d2-1:IN2' })
+})
+
+it('Rio3224-D2 settings are saved with the project and come back', async () => {
+  const app = await renderApp('/')
+  const id = idOf(app, FESTIVAL)
+  await app.router.navigate(`/w/${id}?tab=rio3224d2-1`)
+  await screen.findByRole('img', { name: 'Rio3224-D2 1 · Rio3224-D2' })
+  expect(d2State(app, id)).toBeUndefined()
+  await app.user.click(document.querySelector('[data-control="master48v"]')!)
+  expect(d2State(app, id)?.master48v).toBe(false)
+  await app.user.click(screen.getByRole('tab', { name: 'CL5 1' }))
+  await app.user.click(screen.getByRole('tab', { name: 'Rio3224-D2 1' }))
+  await screen.findByRole('img', { name: 'Rio3224-D2 1 · Rio3224-D2' })
+  await app.user.click(document.querySelector('[data-control="master48v"]')!)
+  expect(d2State(app, id)?.master48v).toBe(true)
 })

@@ -83,7 +83,7 @@ function DeviceViewTab({ ws, device, view }: { ws: Workspace; device: Device; vi
             <Suspense fallback={null}>
               <Cl5Tab wsId={ws.id} deviceId={device.id} initial={ws.deviceState?.[device.id]} />
             </Suspense>
-          ) : device.type === 'rio3224d' ? (
+          ) : device.type === 'rio3224d' || device.type === 'rio3224d2' ? (
             <Suspense fallback={null}>
               <RioTab ws={ws} device={device} selected={jack} onJack={pick} />
             </Suspense>
