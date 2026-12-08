@@ -1,0 +1,101 @@
+import { normalizeWorkspace, type Workspace } from '../domain/workspace'
+import type { LocalRepo, WorkspaceRepo } from './repo'
+
+/** supabase-js istemcisinden kullandığımız kadarı (testler sahtesini verir). */
+export interface SupabaseLike {
+  from(table: 'workspaces'): {
+    select(columns: string): {
+      order(column: string, o: { ascending: boolean }): PromiseLike<{ data: unknown[] | null; error: unknown }>
+      eq(column: string, value: string): { maybeSingle(): PromiseLike<{ data: unknown; error: unknown }> }
+    }
+    upsert(row: Row): PromiseLike<{ error: unknown }>
+    delete(): { eq(column: string, value: string): PromiseLike<{ error: unknown }> }
+  }
+}
+
+/** `workspaces` tablosunun satırı. Sahibi (user_id) veritabanında auth.uid() ile dolar; RLS yalnızca kendi satırlarını açar. */
+interface Row {
+  id: string
+  kind: Workspace['kind']
+  name: string
+  notes: string
+  data: Pick<Workspace, 'devices' | 'cables' | 'sources'>
+  format_version: number
+  created_at: string
+  updated_at: string
+}
+
+const FORMAT_VERSION = 1
+
+const toRow = (ws: Workspace): Row => ({
+  id: ws.id, kind: ws.kind, name: ws.name, notes: ws.notes,
+  data: { devices: ws.devices, cables: ws.cables, sources: ws.sources },
+  format_version: FORMAT_VERSION, created_at: ws.createdAt, updated_at: ws.updatedAt,
+})
+
+const fromRow = (r: Row): Workspace =>
+  normalizeWorkspace({
+    id: r.id, kind: r.kind, name: r.name, notes: r.notes ?? '',
+    devices: r.data?.devices ?? [], cables: r.data?.cables ?? [], sources: r.data?.sources as Workspace['sources'],
+    createdAt: r.created_at, updatedAt: r.updated_at,
+  })
+
+/** Projeler ve çalışmalar kullanıcının hesabında. Ağ hatasında panel çalışmaya devam eder, `available` false olur. */
+export function supabaseRepo(client: SupabaseLike): LocalRepo {
+  let available = true
+  const ok = (error: unknown) => {
+    available = !error
+    return !error
+  }
+  const table = () => client.from('workspaces')
+
+  return {
+    get available() { return available },
+    async list() {
+      try {
+        const { data, error } = await table().select('*').order('updated_at', { ascending: false })
+        return ok(error) && data ? (data as Row[]).map(fromRow) : []
+      } catch {
+        available = false
+        return []
+      }
+    },
+    async get(id) {
+      try {
+        const { data, error } = await table().select('*').eq('id', id).maybeSingle()
+        return ok(error) && data ? fromRow(data as Row) : null
+      } catch {
+        available = false
+        return null
+      }
+    },
+    async save(ws) {
+      try {
+        const { error } = await table().upsert(toRow(ws))
+        ok(error)
+      } catch {
+        available = false
+      }
+    },
+    async remove(id) {
+      try {
+        const { error } = await table().delete().eq('id', id)
+        ok(error)
+      } catch {
+        available = false
+      }
+    },
+  }
+}
+
+/** Önizlemede bu tarayıcıda yapılmış kayıtları hesaba taşır. Hesaba yazılamayan yerelde kalır. Taşınan sayısını döner. */
+export async function moveLocalToAccount(local: WorkspaceRepo, remote: LocalRepo): Promise<number> {
+  let moved = 0
+  for (const ws of await local.list()) {
+    await remote.save(normalizeWorkspace(ws))
+    if (!remote.available) continue
+    await local.remove(ws.id)
+    moved++
+  }
+  return moved
+}

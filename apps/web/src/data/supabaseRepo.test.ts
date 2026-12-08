@@ -1,0 +1,84 @@
+import { emptyWorkspace, type Workspace } from '../domain/workspace'
+import { fakeSupabase } from '../test/fakeSupabase'
+import { localRepo, memoryStorage } from './repo'
+import { moveLocalToAccount, supabaseRepo, type SupabaseLike } from './supabaseRepo'
+
+const ws = (id: string, updatedAt: string, extra: Partial<Workspace> = {}): Workspace => ({
+  ...emptyWorkspace({ id, kind: 'project', name: id, now: '2026-12-01T00:00:00.000Z' }),
+  updatedAt,
+  ...extra,
+})
+
+const setup = () => {
+  const fake = fakeSupabase()
+  return { ...fake, repo: supabaseRepo(fake.client as unknown as SupabaseLike) }
+}
+
+it('save writes one row per workspace with content in data; list reads newest first', async () => {
+  const { repo, rows } = setup()
+  await repo.save(ws('a', '2026-12-01T00:00:00.000Z', { devices: [{ id: 'iem-1', type: 'iem', label: 'IEM 1' }], sources: ['daw'] }))
+  await repo.save(ws('b', '2026-12-03T00:00:00.000Z'))
+  expect(rows.get('a')).toMatchObject({
+    id: 'a', kind: 'project', name: 'a', notes: '', format_version: 1,
+    data: { devices: [{ id: 'iem-1', type: 'iem', label: 'IEM 1' }], cables: [], sources: ['daw'] },
+    created_at: '2026-12-01T00:00:00.000Z', updated_at: '2026-12-01T00:00:00.000Z',
+  })
+  expect(rows.get('a')).not.toHaveProperty('user_id')
+  const list = await repo.list()
+  expect(list.map((w) => w.id)).toEqual(['b', 'a'])
+  expect(list[1].devices).toHaveLength(1)
+  expect(list[1].sources).toEqual(['daw'])
+  expect(await repo.get('a')).toEqual(list[1])
+})
+
+it('save replaces the same id; remove deletes it', async () => {
+  const { repo, rows } = setup()
+  await repo.save(ws('a', '2026-12-01T00:00:00.000Z'))
+  await repo.save(ws('a', '2026-12-02T00:00:00.000Z', { name: 'Yeni ad' }))
+  expect(rows.size).toBe(1)
+  expect((await repo.list())[0].name).toBe('Yeni ad')
+  await repo.remove('a')
+  expect(rows.size).toBe(0)
+})
+
+it('network error: list is empty, available goes false, and comes back on the next success', async () => {
+  const { repo, state } = setup()
+  state.fail = true
+  expect(await repo.list()).toEqual([])
+  expect(repo.available).toBe(false)
+  await repo.save(ws('a', '2026-12-01T00:00:00.000Z'))
+  expect(repo.available).toBe(false)
+  state.fail = false
+  await repo.save(ws('a', '2026-12-01T00:00:00.000Z'))
+  expect(repo.available).toBe(true)
+})
+
+it('old rows with a band device are normalized on read', async () => {
+  const { repo, rows } = setup()
+  rows.set('old', {
+    id: 'old', kind: 'project', name: 'Eski', notes: '', format_version: 1,
+    data: { devices: [{ id: 'band-1', type: 'band-multitrack', label: 'Band' }], cables: [] },
+    created_at: '2026-12-01T00:00:00.000Z', updated_at: '2026-12-01T00:00:00.000Z',
+  })
+  expect((await repo.list())[0]).toMatchObject({ devices: [], sources: ['builtin'] })
+})
+
+it('local preview work moves to the account once', async () => {
+  const { repo, rows } = setup()
+  const local = localRepo(memoryStorage())
+  await local.save(ws('a', '2026-12-01T00:00:00.000Z'))
+  await local.save(ws('b', '2026-12-02T00:00:00.000Z', { kind: 'work' }))
+  expect(await moveLocalToAccount(local, repo)).toBe(2)
+  expect([...rows.keys()].sort()).toEqual(['a', 'b'])
+  expect(await local.list()).toEqual([])
+  expect(await moveLocalToAccount(local, repo)).toBe(0)
+})
+
+it('local work stays local if the account write fails', async () => {
+  const { repo, state } = setup()
+  const local = localRepo(memoryStorage())
+  await local.save(ws('a', '2026-12-01T00:00:00.000Z'))
+  state.fail = true
+  expect(await moveLocalToAccount(local, repo)).toBe(0)
+  expect(await local.list()).toHaveLength(1)
+})

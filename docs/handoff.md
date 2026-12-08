@@ -30,5 +30,12 @@ Ayar dosyası `apps/web/vercel.json` (bütün adresler `index.html`'e gider; `/p
 ## 9 Aralık 2026 eklemeleri
 - Son gözden geçirme düzeltmeleri: çalışmadan çalışmaya kaydetmeden geçiş, kapalı tarayıcı deposu, sekmeden cihaz çıkarma, kayıtlı çalışmada Dışa aktar / Sil.
 - Spec §18: band yerine Ses kaynağı (3 seçenek), art arda cihaz ekleme, sürüklenip sağ tıkla adlandırılan sekmeler.
-- Ertelenen küçükler: çıkışta kaydedilmemiş uyarısı (Plan 2), girişten sonra derin bağlantı (Plan 2), içe aktarılan cihaz kimliği denetimi, bozuk yerel kayıtları okuma, depo dolunca yeniden deneme, İçe aktar'da aynı dosyayı tekrar seçme, tam ekran reddi.
+- Ertelenen küçükler: içe aktarılan cihaz kimliği denetimi, bozuk yerel kayıtları okuma, depo dolunca yeniden deneme, İçe aktar'da aynı dosyayı tekrar seçme, tam ekran reddi.
 - Spec §19: Dışa aktar / İçe aktar menüleri. Mikser dosyası dışa ve içe aktarma girişleri "Yakında"; Plan 3'te CL5 dosyasıyla doldurulacak.
+
+## Plan 2: Google girişi (9 Aralık 2026)
+- Plan: `docs/superpowers/plans/2026-12-09-plan2-google-giris.md`. Kurulum (Mert'in tıklama adımları): `docs/supabase-kurulum.md`.
+- Kod: `data/supabase.ts` (ortam değişkeni yoksa null → önizleme), `data/supabaseRepo.ts` (`workspaces` tablosu, RLS), `state/auth.ts` (AuthAdapter), `state/session.ts` (loading / signed-out / preview / signed-in), `RequireSession` girişli kullanıcıya kendi mağazasını açar ve önizleme kayıtlarını hesaba taşır.
+- SQL: `supabase/migrations/0001_workspaces.sql`.
+- Kapandı: çıkışta kaydedilmemiş uyarısı, girişten sonra istenen adrese dönüş.
+- Sonra: e-posta ile giriş, hesabı sil (sunucu fonksiyonu gerekir), alan adı.

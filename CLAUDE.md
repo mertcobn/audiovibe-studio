@@ -18,6 +18,9 @@ CL5, Rio, splitter gibi cihazlar kendi görünümleriyle ayrı cihaz projeleridi
 - Renkler yalnızca `apps/web/src/styles/tokens.css` içinde (açık/koyu). Bileşenlerde sabit renk yazma; vurgu rengi `--accent` token'ından okunur.
 - Cihazlar ileride `packages/devices/<slug>` altında (spec §15).
 
+## Giriş ve veri
+- Supabase + Google (Plan 2). `VITE_SUPABASE_URL` ve `VITE_SUPABASE_PUBLISHABLE_KEY` yoksa panel geçici önizlemeyle açılır (yerel ve testler). Kurulum: `docs/supabase-kurulum.md`.
+
 ## Komutlar
 - `pnpm --filter web dev` · `pnpm --filter web test` · `pnpm --filter web build` · `pnpm --filter web lint`
 

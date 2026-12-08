@@ -1,9 +1,34 @@
-import type { ReactNode } from 'react'
-import { Navigate } from 'react-router'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Navigate, useLocation } from 'react-router'
+import { localRepo } from '../data/repo'
+import { moveLocalToAccount } from '../data/supabaseRepo'
+import type { AuthAdapter } from '../state/auth'
+import { PanelProvider } from '../state/PanelProvider'
 import { useSession } from '../state/session'
+import { createPanelStore } from '../state/store'
 
-/** Giriş yapılmamışsa giriş sayfasına gönderir. */
+/** Giriş yapılmamışsa giriş sayfasına gönderir (dönülecek adresle). Girişliyse kullanıcının kendi kayıtlarını açar. */
 export function RequireSession({ children }: { children: ReactNode }) {
-  const { status } = useSession()
-  return status === 'signed-out' ? <Navigate to="/login" replace /> : children
+  const { status, profile, adapter } = useSession()
+  const location = useLocation()
+  if (status === 'loading') return null
+  if (status === 'signed-out') {
+    const here = location.pathname + location.search
+    return <Navigate to={here === '/' ? '/login' : `/login?next=${encodeURIComponent(here)}`} replace />
+  }
+  if (status === 'signed-in' && adapter && profile) return <AccountPanel key={profile.id} adapter={adapter}>{children}</AccountPanel>
+  return children
+}
+
+/** Girişli kullanıcıya özel mağaza. Açılmadan önce bu tarayıcıdaki önizleme kayıtları hesaba taşınır. */
+function AccountPanel({ adapter, children }: { adapter: AuthAdapter; children: ReactNode }) {
+  const repo = useMemo(() => adapter.repo(), [adapter])
+  const store = useMemo(() => createPanelStore({ repo }), [repo])
+  const [ready, setReady] = useState(false)
+  useEffect(() => {
+    let live = true
+    moveLocalToAccount(localRepo(), repo).finally(() => { if (live) setReady(true) })
+    return () => { live = false }
+  }, [repo])
+  return ready ? <PanelProvider store={store}>{children}</PanelProvider> : null
 }

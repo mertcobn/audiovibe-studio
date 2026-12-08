@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
+import { usePanel } from '../state/PanelProvider'
 import { useSession } from '../state/session'
+import { Button } from './Button'
+import { Dialog } from './Dialog'
 import { useTheme, type ThemeChoice } from '../state/theme'
 import { Avatar } from './Avatar'
 
@@ -14,6 +17,15 @@ export function UserMenu() {
   const { choice, setChoice } = useTheme()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
+  const [confirmOut, setConfirmOut] = useState(false)
+  const dirty = usePanel((s) => s.draft !== null && s.draftDirty)
+  const discardDraft = usePanel((s) => s.discardDraft)
+  const leave = async () => {
+    setConfirmOut(false)
+    discardDraft()
+    await signOut()
+    navigate('/login', { replace: true })
+  }
   const ref = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -71,10 +83,14 @@ export function UserMenu() {
             ))}
           </div>
           <div className="my-1 h-px bg-border" />
-          <button type="button" role="menuitem" className={item} onClick={() => { setOpen(false); signOut(); navigate('/login') }}>
+          <button type="button" role="menuitem" className={item} onClick={() => { setOpen(false); if (dirty) setConfirmOut(true); else void leave() }}>
             {t('user.signOut')}
           </button>
         </div>
+      )}
+      {confirmOut && (
+        <Dialog title={t('workspace.leaveTitle')} onClose={() => setConfirmOut(false)}
+          actions={<><Button onClick={() => setConfirmOut(false)}>{t('common.cancel')}</Button><Button variant="primary" onClick={() => void leave()}>{t('workspace.leave')}</Button></>} />
       )}
     </div>
   )

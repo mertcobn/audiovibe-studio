@@ -1,55 +1,121 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { supabase } from '../data/supabase'
+import { supabaseAuth, type AuthAdapter } from './auth'
 import type { UserProfile } from './profile'
 
 /**
  * Oturum. Panel yalnızca giriş yapınca açılır; misafir kullanıcı yok (Mert, 8 Aralık 2026).
- * Plan 2'de 'signed-in' Supabase + Google oturumundan gelir ve 'preview' kalkar.
- * 'preview': Google girişi bağlanana kadar ekranları denemek için geçici durum (yalnızca bu sekmede).
+ * Supabase ayarlıysa Google girişi kullanılır. Ayarlı değilse (yerel geliştirme, testler) geçici 'preview' vardır.
  */
-export type SessionStatus = 'signed-out' | 'preview' | 'signed-in'
+export type SessionStatus = 'loading' | 'signed-out' | 'preview' | 'signed-in'
+
+export interface Session {
+  status: SessionStatus
+  profile: UserProfile | null
+  /** Önizleme yalnızca giriş sağlayıcısı yokken var. */
+  canPreview: boolean
+  adapter: AuthAdapter | null
+  signIn(next?: string): Promise<void>
+  startPreview(): void
+  signOut(): Promise<void>
+}
+
+// ---- Giriş sağlayıcısı (Supabase) ----
+
+let adapter: AuthAdapter | null = supabase ? supabaseAuth(supabase) : null
+let snap: { status: 'loading' | 'signed-out' | 'signed-in'; profile: UserProfile | null } = { status: 'loading', profile: null }
+let started: AuthAdapter | null = null
+let stop: (() => void) | null = null
+const subs = new Set<() => void>()
+
+function publish(profile: UserProfile | null) {
+  snap = { status: profile ? 'signed-in' : 'signed-out', profile }
+  subs.forEach((s) => s())
+}
+
+function start() {
+  if (!adapter || started === adapter) return
+  started = adapter
+  const a = adapter
+  stop?.()
+  stop = a.onChange((p) => { if (started === a) publish(p) })
+  a.current().then((p) => { if (started === a) publish(p) }, () => { if (started === a) publish(null) })
+}
+
+/** Testler sahte sağlayıcı verir; null = sağlayıcı yok (önizleme). */
+export function setAuthAdapter(next: AuthAdapter | null) {
+  stop?.()
+  stop = null
+  started = null
+  adapter = next
+  snap = { status: 'loading', profile: null }
+  subs.forEach((s) => s())
+}
+
+const subscribe = (cb: () => void) => {
+  subs.add(cb)
+  start()
+  return () => subs.delete(cb)
+}
+const getSnap = () => snap
+
+// ---- Geçici önizleme (sağlayıcı yokken) ----
 
 const KEY = 'av.preview'
 const EVENT = 'av-session-change'
 
-function readStatus(): SessionStatus {
+function readPreview(): boolean {
   try {
-    return sessionStorage.getItem(KEY) === '1' ? 'preview' : 'signed-out'
+    return sessionStorage.getItem(KEY) === '1'
   } catch {
-    return 'signed-out'
+    return memoryPreview
   }
 }
-
+let memoryPreview = false
 function writePreview(on: boolean) {
+  memoryPreview = on
   try {
     if (on) sessionStorage.setItem(KEY, '1')
     else sessionStorage.removeItem(KEY)
   } catch {
     // Depolama yoksa önizleme yalnızca bu sayfa açıkken sürer.
   }
+  window.dispatchEvent(new Event(EVENT))
 }
 
-let memoryStatus: SessionStatus | null = null
-
-export function useSession(): { status: SessionStatus; profile: UserProfile | null; startPreview(): void; signOut(): void } {
-  const [status, setStatus] = useState<SessionStatus>(() => memoryStatus ?? readStatus())
-
+function usePreview(): [boolean, (on: boolean) => void] {
+  const [on, setOn] = useState(readPreview)
   useEffect(() => {
-    const onChange = () => setStatus(memoryStatus ?? readStatus())
+    const onChange = () => setOn(readPreview())
     window.addEventListener(EVENT, onChange)
     return () => window.removeEventListener(EVENT, onChange)
   }, [])
+  return [on, useCallback((v: boolean) => { writePreview(v); setOn(v) }, [])]
+}
 
-  const change = useCallback((next: SessionStatus) => {
-    writePreview(next === 'preview')
-    memoryStatus = readStatus() === next ? null : next
-    setStatus(next)
-    window.dispatchEvent(new Event(EVENT))
-  }, [])
+export function useSession(): Session {
+  const auth = useSyncExternalStore(subscribe, getSnap)
+  const [preview, setPreview] = usePreview()
+  const a = adapter
 
+  if (a) {
+    return {
+      status: auth.status,
+      profile: auth.profile,
+      canPreview: false,
+      adapter: a,
+      signIn: (next = '/') => a.signInWithGoogle(next),
+      startPreview: () => {},
+      signOut: () => a.signOut(),
+    }
+  }
   return {
-    status,
-    profile: null, // Plan 2: Google'dan ad, e-posta, fotoğraf
-    startPreview: () => change('preview'),
-    signOut: () => change('signed-out'),
+    status: preview ? 'preview' : 'signed-out',
+    profile: null,
+    canPreview: true,
+    adapter: null,
+    signIn: async () => {},
+    startPreview: () => setPreview(true),
+    signOut: async () => setPreview(false),
   }
 }
