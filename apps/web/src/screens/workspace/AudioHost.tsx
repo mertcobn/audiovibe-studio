@@ -62,13 +62,17 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
       mixer.current = cl5
       // The mixer drives its Rio's head amps (a real CL sets the Rio it controls): CL5 → Rio3224-D2.
       const pushToRio = () => {
-        const w = latest.current
-        const rio = mixerRio(w)
+        const rio = mixerRio(latest.current)
         if (rio?.type !== 'rio3224d2') return
-        const cur = parseRio3224D2State(w.deviceState?.[rio.id])
-        const next = withMixerHa(cur, cl5.getHeadAmps())
-        rioSeen.current = haKey(rioHa(next))
-        if (next !== cur) store.getState().update(wsId, (x) => setDeviceState(x, rio.id, next))
+        const ha = cl5.getHeadAmps()
+        rioSeen.current = haKey(ha)
+        // From the stored project, not the last render: a click on the Rio a moment ago is kept.
+        const s = store.getState()
+        const stored = s.draft?.id === wsId ? s.draft : s.workspaces.find((w) => w.id === wsId)
+        if (!stored) return
+        const cur = parseRio3224D2State(stored.deviceState?.[rio.id])
+        const next = withMixerHa(cur, ha)
+        if (next !== cur) s.update(wsId, (x) => setDeviceState(x, rio.id, next))
       }
       pushToRio()
       const offHa = cl5.onHeadAmpChange(pushToRio)

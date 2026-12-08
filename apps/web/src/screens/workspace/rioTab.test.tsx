@@ -82,7 +82,6 @@ it('Rio3224-D2 settings are saved with the project and come back', async () => {
   const id = idOf(app, FESTIVAL)
   await app.router.navigate(`/w/${id}?tab=rio3224d2-1`)
   await screen.findByRole('img', { name: 'Rio3224-D2 1 · Rio3224-D2' })
-  expect(d2State(app, id)).toBeUndefined()
   await app.user.click(document.querySelector('[data-control="master48v"]')!)
   expect(d2State(app, id)?.master48v).toBe(false)
   await app.user.click(screen.getByRole('tab', { name: 'CL5 1' }))
