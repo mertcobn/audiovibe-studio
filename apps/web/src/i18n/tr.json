@@ -154,6 +154,7 @@
     "later": "Yakında"
   },
   "import": {
-    "unreadable": "Dosya okunamadı."
+    "unreadable": "Dosya okunamadı.",
+    "notMixer": "Bu dosya desteklenen bir mikser dosyası değil."
   }
 }

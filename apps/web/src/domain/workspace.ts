@@ -14,6 +14,8 @@ export interface Workspace {
   cables: Cable[]
   /** Seslerin nereden geldiği (ekipman sayfasında seçilir). Band artık cihaz değil (Mert, 9 Aralık 2026). */
   sources: SourceKind[]
+  /** Cihazların kendi kayıtları (ör. CL5 konsolunun kayıt dosyası), cihaz kimliğine göre. */
+  deviceState?: Record<string, unknown>
   createdAt: string
   updatedAt: string
 }
@@ -99,10 +101,17 @@ export function renameDevice(ws: Workspace, deviceId: string, label: string): Wo
   return { ...ws, devices: ws.devices.map((d) => (d.id === deviceId ? { ...d, label: clean } : d)) }
 }
 
+export function setDeviceState(ws: Workspace, deviceId: string, state: unknown): Workspace {
+  if (!ws.devices.some((d) => d.id === deviceId)) return ws
+  return { ...ws, deviceState: { ...ws.deviceState, [deviceId]: state } }
+}
+
 export function removeDevice(ws: Workspace, deviceId: string): Workspace {
   const p = `${deviceId}:`
+  const { [deviceId]: _gone, ...deviceState } = ws.deviceState ?? {}
   return {
     ...ws,
+    ...(ws.deviceState && { deviceState }),
     devices: ws.devices.filter((d) => d.id !== deviceId),
     cables: ws.cables.filter((c) => !c.from.startsWith(p) && !c.to.startsWith(p)),
   }

@@ -1,0 +1,98 @@
+import { describe, expect, it } from 'vitest'
+import { produce } from 'immer'
+import { createInitialConsole } from './console'
+import { storeScenes } from './scene'
+import { parseConsole, saveFileName, serializeConsole } from './saveLoad'
+import { createStage, plug } from './stage'
+import { mountDevice } from './danteSetup'
+import { linkChannels } from './chlink'
+
+describe('SAVE/LOAD (CLAUDE.md rule 6)', () => {
+  const c = produce(createInitialConsole(), (x) => {
+    x.channels.CH1.name = 'KICK'
+    x.channels.CH2.fader = 0 // −∞ step
+    x.muteGroups[0].dimmer = -Infinity
+    storeScenes(x, x.scenes, [1], 'VERSE', 'first', new Date(2026, 9, 5))
+    x.users.admin.keys[0][4] = { fn: 'SCENE', p1: 'DIRECT RECALL', p2: 'SCENE #001' }
+  })
+
+  it('round-trips the whole console, -Infinity included', () => {
+    const r = parseConsole(serializeConsole(c, new Date()))
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    expect(r.console).toEqual({ ...c, scenes: { ...c.scenes, storeUndo: null, recallUndo: null, listUndo: null } })
+    expect(r.console.muteGroups[0].dimmer).toBe(-Infinity)
+    expect(r.console.scenes.scenes[1].title).toBe('VERSE')
+  })
+
+  it('rejects other files and newer versions', () => {
+    expect(parseConsole('nonsense').ok).toBe(false)
+    expect(parseConsole(JSON.stringify({ app: 'x', version: 1, console: {} })).ok).toBe(false)
+    expect(parseConsole(JSON.stringify({ app: 'cl5-demo-learning', version: 99, console: {} })).ok).toBe(false)
+  })
+
+  it('fills parts an older file lacks from a fresh console', () => {
+    const old = JSON.parse(serializeConsole(c, new Date()))
+    delete old.console.users
+    const r = parseConsole(JSON.stringify(old))
+    expect(r.ok && r.console.users.current).toBe('admin')
+    expect(r.ok && r.console.channels.CH1.name).toBe('KICK')
+  })
+
+  it('the virtual stage rides along: cables, listen switches, PHONES/STAGE, PHONES LEVEL', () => {
+    const stage = produce(createStage(), (s) => {
+      plug(s, 'W2', 'RIO5')
+      s.listen.W2 = true
+      s.hear = 'STAGE'
+      s.phonesLevel = 3
+    })
+    const r = parseConsole(serializeConsole(c, new Date(), stage))
+    expect(r.ok && r.stage).toEqual(stage)
+  })
+
+  it('a file without a stage opens with an empty stage', () => {
+    const r = parseConsole(serializeConsole(c, new Date()))
+    expect(r.ok && r.stage).toEqual(createStage())
+  })
+
+  // A damaged file must not take the console down (break session, 7 Oct 2026): before, a file with
+  // the right header but a broken body loaded and the page crashed on the next render.
+  it('rejects a file whose parts have the wrong type', () => {
+    const H = { app: 'cl5-demo-learning', version: 1 }
+    const bad = [
+      { console: 5 },
+      { console: { channels: null } },
+      { console: { channels: { CH1: null } } },
+      { console: { channels: { CH1: { fader: 'loud' } } } },
+      { console: { channels: { CH1: { sends: {} } } } },
+      { console: { scenes: { scenes: [] } } },
+      { console: { patch: 'none' } },
+      { console: { dcas: [] } },
+      { console: { dcas: [null] } },
+      { console: { channels: { CH1: { sends: [1, 2] } } } },
+      { console: {}, stage: { cables: 5 } },
+      { console: {}, stage: 'x' },
+    ]
+    for (const b of bad) expect(parseConsole(JSON.stringify({ ...H, ...b })), JSON.stringify(b)).toEqual({ ok: false, error: 'Not a valid file.' })
+  })
+
+  it('still loads what the console itself can hold: empty patches, unmounted devices, empty REMOTE HA', () => {
+    const edited = produce(c, (x) => {
+      x.patch.input.CH1 = null
+      x.patch.output.DANTE1 = null
+      x.system.danteSetup.remoteHa[0] = null
+      mountDevice(x.dante, 0, null)
+      linkChannels(x, ['CH1', 'CH2'])
+      // an effect parameter that is a number in one type is text in another (RATIO)
+      x.racks.fx[0].fx.params['HI. RATIO'] = '4'
+    })
+    const r = parseConsole(serializeConsole(edited, new Date()))
+    expect(r.ok).toBe(true)
+    expect(r.ok && r.console.dante.devices).toEqual([])
+    expect(r.ok && r.console.patch.input.CH1).toBe(null)
+  })
+
+  it('file name', () => {
+    expect(saveFileName(new Date(2026, 9, 5, 9, 7))).toBe('CL5_20261005_0907.json')
+  })
+})

@@ -1,0 +1,332 @@
+// The mixing worklet run in Node: AudioWorkletProcessor, registerProcessor and sampleRate are
+// stubbed, the processor is driven block by block as the browser does.
+import { beforeAll, describe, expect, it } from 'vitest'
+import type { MixOptions, ToMixWorklet, FromMixWorklet } from './mixWorklet'
+import type { ReverbSettings } from './reverbDsp'
+import { designEq, type EqParams } from './eqDsp'
+
+const FS = 44100
+const Q = 128
+interface Proc {
+  port: { onmessage: ((e: { data: ToMixWorklet }) => void) | null; postMessage: (m: FromMixWorklet) => void }
+  process(inputs: Float32Array[][], outputs: Float32Array[][]): boolean
+}
+let Ctor: new (o: { processorOptions: MixOptions }) => Proc
+
+beforeAll(async () => {
+  const g = globalThis as Record<string, unknown>
+  g.sampleRate = FS
+  g.AudioWorkletProcessor = class {
+    port = { onmessage: null, postMessage: () => {} }
+  }
+  g.registerProcessor = (_: string, c: typeof Ctor) => (Ctor = c)
+  await import('./mixWorklet')
+})
+
+/** A mixer with `inputs` node inputs, the given number of reverb racks and processing nodes (the last `buses` of them buses). */
+function mixer(inputs: number, reverbs: number, nodes = 0, buses = 0) {
+  const p = new Ctor({ processorOptions: { inputs, reverbs, nodes, buses } })
+  const send = (m: ToMixWorklet) => p.port.onmessage!({ data: m })
+  const cols = inputs + 2 * reverbs + 2 * nodes
+  /** Column of node k's PRE EQ (+1: POST EQ). */
+  const node = (k: number) => inputs + 2 * reverbs + 2 * k
+  return { p, send, cols, node }
+}
+
+/** A sparse row from column → gain. */
+const row = (_cols: number, set: Record<number, number>) => Object.entries(set).flatMap(([c, g]) => [Number(c), g])
+const HALL: ReverbSettings = { tone: 'hall', time: 2, preDelay: 0 }
+
+/** Runs `blocks` render quanta; `src(block)` gives each node input's block; returns the played L of output 0. */
+function run(p: Proc, inputs: number, blocks: number, src: (b: number, i: number) => Float32Array | null) {
+  const out = new Float32Array(blocks * Q)
+  for (let b = 0; b < blocks; b++) {
+    const ins = Array.from({ length: inputs }, (_, i) => {
+      const s = src(b, i)
+      return s ? [s] : []
+    })
+    const outs = [
+      [new Float32Array(Q), new Float32Array(Q)],
+      [new Float32Array(Q), new Float32Array(Q)],
+    ]
+    p.process(ins, outs)
+    out.set(outs[0][0], b * Q)
+  }
+  return out
+}
+
+function noiseBlock(seed: number): Float32Array {
+  const x = new Float32Array(Q)
+  let s = seed >>> 0
+  for (let i = 0; i < Q; i++) {
+    s = (s * 1664525 + 1013904223) >>> 0
+    x[i] = (s / 2 ** 31 - 1) * 0.5
+  }
+  return x
+}
+
+/** Plays tap 0 on output 0 L. */
+const play = (send: (m: ToMixWorklet) => void, tap: number[]) => send({ t: 'taps', taps: [tap, tap], play: [0, 1, 1, 1] })
+
+describe('mixing worklet with reverbs', () => {
+  it('without a reverb the dry path is exactly the input (nothing added, nothing lost)', () => {
+    const { p, send, cols } = mixer(2, 8)
+    play(send, row(cols, { 0: 1 }))
+    const out = run(p, 2, 40, (b, i) => (i === 0 ? noiseBlock(b + 1) : null))
+    // after the gain's glide from 0 (about 20 quanta)
+    for (let b = 25; b < 40; b++) {
+      const x = noiseBlock(b + 1)
+      for (let n = 0; n < Q; n++) expect(out[b * Q + n]).toBeCloseTo(x[n], 6)
+    }
+  })
+
+  it('a reverb on input 1 is heard on its wet column; its tail goes on after the input stops, then falls to exact silence', () => {
+    const { p, send, cols } = mixer(2, 8)
+    const wetL = 2 // rack 1 L
+    play(send, row(cols, { [wetL]: 1 }))
+    send({ t: 'reverbs', reverbs: [{ settings: { ...HALL, time: 1 }, row: row(cols, { 0: 1 }) }] })
+    const sec = (s: number) => Math.round((s * FS) / Q)
+    const out = run(p, 2, sec(8), (b, i) => (i === 0 && b < sec(0.5) ? noiseBlock(b + 7) : null))
+    const rms = (a: number, z: number) => {
+      let e = 0
+      for (let i = a * FS; i < z * FS; i++) e += out[i] ** 2
+      return Math.sqrt(e / ((z - a) * FS))
+    }
+    expect(rms(0.1, 0.5)).toBeGreaterThan(0.05)
+    expect(rms(0.6, 0.9)).toBeGreaterThan(0.002) // tail
+    expect(out.subarray(Math.round(7 * FS)).every((v) => v === 0)).toBe(true)
+    expect(out.every((v) => Number.isFinite(v) && Math.abs(v) <= 4)).toBe(true)
+  })
+
+  it('no reverb input, no reverb sound: the wet columns stay exactly zero', () => {
+    const { p, send, cols } = mixer(2, 8)
+    play(send, row(cols, Object.fromEntries(Array.from({ length: 16 }, (_, k) => [2 + k, 1]))))
+    send({ t: 'reverbs', reverbs: Array.from({ length: 8 }, () => ({ settings: HALL, row: row(cols, {}) })) })
+    const out = run(p, 2, 200, (b) => noiseBlock(b))
+    expect(out.every((v) => v === 0)).toBe(true)
+  })
+
+  it('a new tone while playing fades: no step bigger than the reverb makes anyway', () => {
+    const { p, send, cols } = mixer(1, 8)
+    play(send, row(cols, { 1: 1 }))
+    send({ t: 'reverbs', reverbs: [{ settings: HALL, row: row(cols, { 0: 1 }) }] })
+    const blocks = 1000
+    const out = new Float32Array(blocks * Q)
+    for (let b = 0; b < blocks; b++) {
+      if (b === 600) send({ t: 'reverbs', reverbs: [{ settings: { ...HALL, tone: 'plate' }, row: row(cols, { 0: 1 }) }] })
+      const outs = [
+        [new Float32Array(Q), new Float32Array(Q)],
+        [new Float32Array(Q), new Float32Array(Q)],
+      ]
+      p.process([[noiseBlock(b + 3)]], outs)
+      out.set(outs[0][0], b * Q)
+    }
+    const maxStep = (a: number, z: number) => {
+      let m = 0
+      for (let i = a * Q + 1; i < z * Q; i++) m = Math.max(m, Math.abs(out[i] - out[i - 1]))
+      return m
+    }
+    const normal = Math.max(maxStep(300, 600), maxStep(700, 1000))
+    expect(maxStep(598, 640)).toBeLessThanOrEqual(normal * 1.2)
+    // no gap: the old reverb rings while the new one starts (no run of silence, the level holds)
+    let run = 0
+    let longest = 0
+    for (let i = 590 * Q; i < 700 * Q; i++) {
+      run = out[i] === 0 ? run + 1 : 0
+      longest = Math.max(longest, run)
+    }
+    expect(longest).toBeLessThan(4)
+    const rmsOf = (a: number, z: number) => Math.sqrt(out.subarray(a * Q, z * Q).reduce((e, v) => e + v * v, 0) / ((z - a) * Q))
+    const before = rmsOf(500, 600)
+    for (let b = 600; b < 660; b += 6) expect(rmsOf(b, b + 6), `block ${b}`).toBeGreaterThan(before * 0.4)
+  })
+
+  it('a return fed back into its own reverb stays finite and limited (RM p138 NOTE)', () => {
+    const { p, send, cols } = mixer(1, 8)
+    play(send, row(cols, { 1: 1 }))
+    // input + the reverb's own L and R, at +6 dB
+    send({ t: 'reverbs', reverbs: [{ settings: { ...HALL, time: 20 }, row: row(cols, { 0: 1, 1: 2, 2: 2 }) }] })
+    const out = run(p, 1, Math.round((10 * FS) / Q), (b) => noiseBlock(b))
+    expect(out.every((v) => Number.isFinite(v) && Math.abs(v) <= 4)).toBe(true)
+  })
+
+  it('broken gains (NaN, Infinity) become 0', () => {
+    const { p, send, cols } = mixer(1, 8)
+    play(send, row(cols, { 0: NaN }))
+    send({ t: 'reverbs', reverbs: [{ settings: HALL, row: row(cols, { 0: NaN }) }] })
+    const out = run(p, 1, 50, (b) => noiseBlock(b))
+    expect(out.every((v) => v === 0)).toBe(true)
+  })
+
+  it('broken node rows and orders are refused: no NaN, every node still runs', () => {
+    const { p, send, cols, node } = mixer(1, 0, 2)
+    send({ t: 'nodes', rows: [row(cols, { 0: 1, 999: 1, [-1]: 1 }), row(cols, { [node(0) + 1]: Infinity })], order: [1, 1, 7] })
+    play(send, row(cols, { [node(0) + 1]: 1, [node(1) + 1]: 1 }))
+    const out = run(p, 1, 50, (b) => noiseBlock(b))
+    expect(out.every(Number.isFinite)).toBe(true)
+    expect(out.slice(40 * Q).some((v) => v !== 0)).toBe(true)
+  })
+})
+
+/** Flat channel EQ, HPF off. */
+const flat = (edit: (p: EqParams) => void = () => {}): EqParams => {
+  const p: EqParams = {
+    hpf: { on: false, freq: 80, slope: -12 },
+    eq: {
+      on: true,
+      type: 'I',
+      att: 0,
+      bands: [
+        { type: 'hshelf', q: 0.7, freq: 10000, gain: 0 },
+        { type: 'peak', q: 0.7, freq: 4000, gain: 0 },
+        { type: 'peak', q: 0.7, freq: 1000, gain: 0 },
+        { type: 'lshelf', q: 0.7, freq: 125, gain: 0 },
+      ],
+    },
+  }
+  edit(p)
+  return p
+}
+
+const sineBlock = (f: number, b: number, amp = 0.25) => Float32Array.from({ length: Q }, (_, i) => amp * Math.sin((2 * Math.PI * f * (b * Q + i)) / FS))
+const rmsDb = (x: Float32Array) => 10 * Math.log10(x.reduce((e, v) => e + v * v, 0) / x.length)
+
+describe('mixing worklet: processing nodes with HPF and EQ (nodeGraph.ts, eqDsp.ts)', () => {
+  it('a node with a flat EQ passes its input exactly, PRE EQ and POST EQ, with no delay', () => {
+    const { p, send, cols, node } = mixer(1, 8, 2, 1)
+    // node 0: a channel on input 1; node 1: a bus fed by the channel's POST EQ; the tap reads the bus POST EQ
+    send({ t: 'nodes', rows: [row(cols, { 0: 1 }), row(cols, { [node(0) + 1]: 1 })], order: [0, 1] })
+    send({ t: 'eq', designs: [designEq(FS, flat()), designEq(FS, flat((p) => (p.hpf = null)))] })
+    play(send, row(cols, { [node(1) + 1]: 1 }))
+    const out = run(p, 1, 80, (b) => noiseBlock(b + 1))
+    for (let b = 60; b < 80; b++) {
+      const x = noiseBlock(b + 1)
+      for (let n = 0; n < Q; n++) expect(out[b * Q + n]).toBeCloseTo(x[n], 5)
+    }
+  })
+
+  it('the EQ changes the sound: +12 dB at 1 kHz boosts a 1 kHz tone, a 100 Hz tone is left alone', () => {
+    const boost = designEq(FS, flat((p) => Object.assign(p.eq.bands[2], { gain: 12, freq: 1000, q: 2 })))
+    for (const [f, want] of [
+      [1000, 12],
+      [100, 0],
+    ]) {
+      const { p, send, cols, node } = mixer(1, 0, 1)
+      send({ t: 'nodes', rows: [row(cols, { 0: 1 })], order: [0] })
+      send({ t: 'eq', designs: [boost] })
+      play(send, row(cols, { [node(0) + 1]: 1 }))
+      const out = run(p, 1, 300, (b) => sineBlock(f, b))
+      const x = Float32Array.from({ length: 100 * Q }, (_, i) => 0.25 * Math.sin((2 * Math.PI * f * i) / FS))
+      expect(rmsDb(out.subarray(200 * Q)) - rmsDb(x)).toBeCloseTo(want, 0)
+    }
+  })
+
+  it('PRE EQ is after the HPF and before the EQ; POST EQ after both', () => {
+    const d = designEq(FS, flat((p) => ((p.hpf!.on = true), (p.hpf!.freq = 200), (p.eq.att = -20))))
+    const level = (col: (k: number) => number, f: number) => {
+      const { p, send, cols, node } = mixer(1, 0, 1)
+      send({ t: 'nodes', rows: [row(cols, { 0: 1 })], order: [0] })
+      send({ t: 'eq', designs: [d] })
+      play(send, row(cols, { [col(node(0))]: 1 }))
+      return rmsDb(run(p, 1, 300, (b) => sineBlock(f, b)).subarray(200 * Q)) - rmsDb(Float32Array.from({ length: 100 * Q }, (_, i) => 0.25 * Math.sin((2 * Math.PI * f * i) / FS)))
+    }
+    expect(level((c) => c, 1000)).toBeCloseTo(0, 0) // PRE EQ: HPF passes 1 kHz, no ATT yet
+    expect(level((c) => c, 50)).toBeLessThan(-20) // the HPF works at PRE EQ
+    expect(level((c) => c + 1, 1000)).toBeCloseTo(-20, 0) // ATT after PRE EQ
+  })
+
+  it('bus meters: PRE EQ reads the sum, PRE FADER and POST ON read after the EQ; node peaks are reported', () => {
+    const { p, send, cols } = mixer(1, 0, 1, 1)
+    let msg: FromMixWorklet | null = null
+    p.port.postMessage = (m) => (msg = m)
+    send({ t: 'nodes', rows: [row(cols, { 0: 1 })], order: [0] })
+    send({ t: 'eq', designs: [designEq(FS, flat((p) => ((p.hpf = null), (p.eq.att = -20))))] })
+    send({ t: 'stages', stages: [[1, 1, 0.5]] })
+    run(p, 1, 400, (b) => sineBlock(1000, b))
+    const m = msg as FromMixWorklet | null
+    expect(m).not.toBeNull()
+    const [preEq, preFader, postOn] = m!.peaks[0]
+    expect(preEq).toBeCloseTo(0.25, 2)
+    expect(preFader).toBeCloseTo(0.025, 3)
+    expect(postOn).toBeCloseTo(0.0125, 3)
+    expect(m!.nodes[0]).toBeCloseTo(0.25, 2)
+    expect(m!.nodes[1]).toBeCloseTo(0.025, 3)
+  })
+
+  it('a node with no input is silent: its columns read exact zeros, then the EQ tail stops', () => {
+    const { p, send, cols, node } = mixer(1, 0, 1)
+    send({ t: 'nodes', rows: [row(cols, { 0: 1 })], order: [0] })
+    send({ t: 'eq', designs: [designEq(FS, flat((p) => Object.assign(p.eq.bands[2], { gain: 18, q: 10 })))] })
+    play(send, row(cols, { [node(0) + 1]: 1 }))
+    const out = run(p, 1, 3000, (b) => (b < 100 ? noiseBlock(b) : null))
+    expect(out.subarray(2000 * Q).every((v) => v === 0)).toBe(true)
+  })
+
+  it('an EQ change while playing glides: no step bigger than the boosted tone itself makes', () => {
+    const { p, send, cols, node } = mixer(1, 0, 1)
+    send({ t: 'nodes', rows: [row(cols, { 0: 1 })], order: [0] })
+    send({ t: 'eq', designs: [designEq(FS, flat())] })
+    play(send, row(cols, { [node(0) + 1]: 1 }))
+    const loud = designEq(FS, flat((p) => Object.assign(p.eq.bands[2], { gain: 18, freq: 1000, q: 1 })))
+    const out = new Float32Array(400 * Q)
+    for (let b = 0; b < 400; b++) {
+      if (b === 200) send({ t: 'eq', designs: [loud] })
+      const outs = [
+        [new Float32Array(Q), new Float32Array(Q)],
+        [new Float32Array(Q), new Float32Array(Q)],
+      ]
+      p.process([[sineBlock(1000, b)]], outs)
+      out.set(outs[0][0], b * Q)
+    }
+    let jump = 0
+    for (let i = 150 * Q; i < out.length; i++) jump = Math.max(jump, Math.abs(out[i] - out[i - 1]))
+    expect(jump).toBeLessThan(0.3) // a 1 kHz sine of 0.25 × 7.94 steps up to 0.28
+  })
+
+  it('a loop between two nodes runs with a quantum of delay and stays finite (RM p138 NOTE)', () => {
+    const { p, send, cols, node } = mixer(1, 0, 2)
+    // node 0 = input + node 1 POST EQ ×0.9, node 1 = node 0 POST EQ: a feedback loop just under unity
+    send({ t: 'nodes', rows: [row(cols, { 0: 1, [node(1) + 1]: 0.9 }), row(cols, { [node(0) + 1]: 1 })], order: [0, 1] })
+    play(send, row(cols, { [node(1) + 1]: 1 }))
+    const out = run(p, 1, 2000, (b) => noiseBlock(b))
+    expect(out.every((v) => Number.isFinite(v))).toBe(true)
+    expect(out.some((v) => v !== 0)).toBe(true)
+  })
+
+  it('fast enough: a busy show (26 channels with HPF and EQ, 35 buses, 170 taps, 8 reverbs) stays well under a third of real time', { timeout: 60000 }, () => {
+    const inputs = 29
+    const channels = 88
+    const buses = 35
+    const { p, send, cols, node } = mixer(inputs, 8, channels + buses, buses)
+    const post = (k: number) => node(k) + 1
+    // 26 channels on the tracks; every channel feeds STEREO L/R and 6 MIX buses; MIX feed STEREO and MATRIX
+    const rows = Array.from({ length: channels + buses }, (_, k) => {
+      if (k < 26) return row(cols, { [k]: 1 })
+      if (k < channels) return []
+      const b = k - channels
+      const set: Record<number, number> = {}
+      for (let c = 0; c < 26; c++) if (b < 2 || (b + c) % 4 === 0) set[post(c)] = 0.1
+      if (b < 3 || b >= 27) for (let m = 0; m < 24; m++) set[post(channels + 3 + m)] = 0.1
+      return row(cols, set)
+    })
+    send({ t: 'nodes', rows, order: rows.map((_, k) => k) })
+    const busy = designEq(FS, flat((p) => ((p.hpf!.on = true), p.eq.bands.forEach((b) => (b.gain = 3)))))
+    send({ t: 'eq', designs: rows.map(() => busy) })
+    send({ t: 'stages', stages: Array.from({ length: buses }, () => [1, 1, 1]) })
+    // taps: each reads a bus and a channel, a third also two reverb returns
+    send({ t: 'taps', taps: Array.from({ length: 170 }, (_, k) => row(cols, { [post(channels + (k % buses))]: 0.5, [post(k % 26)]: 0.5, ...(k % 3 === 0 ? { [inputs + (k % 16)]: 0.1 } : {}) })), play: [0, 1, 2, 3] })
+    send({ t: 'reverbs', reverbs: Array.from({ length: 8 }, (_, k) => ({ settings: { tone: (['hall', 'room', 'plate'] as const)[k % 3], time: 3, preDelay: 0.02 }, row: row(cols, { [post(channels + 3 + 16 + k)]: 1 }) })) })
+    const ins = Array.from({ length: inputs }, (_, i) => [noiseBlock(i + 1)])
+    const outs = [
+      [new Float32Array(Q), new Float32Array(Q)],
+      [new Float32Array(Q), new Float32Array(Q)],
+    ]
+    for (let b = 0; b < 200; b++) p.process(ins, outs) // warm up
+    const blocks = Math.round((4 * FS) / Q)
+    const t0 = performance.now()
+    for (let b = 0; b < blocks; b++) p.process(ins, outs)
+    const load = (performance.now() - t0) / 4000
+    console.log(`mixer, busy show: ${(load * 100).toFixed(1)}% of real time`)
+    expect(load).toBeLessThan(1 / 3)
+  })
+})

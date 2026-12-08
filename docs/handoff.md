@@ -40,3 +40,11 @@ Ayar dosyası `apps/web/vercel.json` (bütün adresler `index.html`'e gider; `/p
 - Kapandı: çıkışta kaydedilmemiş uyarısı, girişten sonra istenen adrese dönüş.
 - Sonra: e-posta ile giriş, hesabı sil (sunucu fonksiyonu gerekir), alan adı.
 - Kurulum tamam (9 Aralık 2026): site `https://web-nine-azure-23.vercel.app`, Supabase projesi `vpwqldygqdgxlhbmmgnc`, Google girişi çalışıyor. Vercel yalnızca `apps/web` değişince yayınlar (boş commit yayın başlatmaz).
+
+## Plan 3a: CL5 sekmede (9 Aralık 2026)
+- Plan: `docs/superpowers/plans/2026-12-09-plan3a-cl5-sekmede.md`. CL5_Web (main 6c72fd6) `packages/devices/cl5` altına taşındı (`@audiovibe/cl5`). Kılavuz PDF'leri CL5_Web deposunda kaldı; sesler `apps/web/public/cl5/audio/` altında.
+- Panel tarafı: `packages/devices/cl5/src/device.ts` (görünüm, durum dışa/içe aktarma, ses başlat/sustur). CL5 sekmesi tembel yüklenir (`screens/workspace/Cl5Tab.tsx`); ayarlar 1,5 sn sonra projenin `deviceState`'ine yazılır. Aynı anda tek CL5 açık (konsolun mağazaları tek kopya); sekme değişince durum değiştirilir, kapalı sekmenin sesi susar.
+- Dışa aktar menüsünde "<CL5 adı> dosyasını dışa aktar" CL5_Web kayıt dosyasını (JSON) indirir; "Mikser dosyasını içe aktar" böyle bir dosyadan yeni proje açar.
+- CL5 tek başına da çalışır: `pnpm --filter @audiovibe/cl5 dev`.
+- e2e 15 adım (CL5 ayarı yenilemeden sonra kalır, mikser dosyası dışa/içe aktarılır).
+- Sırada: Plan 3b (sahne, Rio, kaynak ve hoparlörler panele; tek ses motoru). Gerçek Yamaha dosya biçimi için Mert'ten gizli olmayan bir deneme sahnesi lazım.

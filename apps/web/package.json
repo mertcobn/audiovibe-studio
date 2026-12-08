@@ -11,6 +11,7 @@
     "e2e": "node e2e/panel.mjs"
   },
   "dependencies": {
+    "@audiovibe/cl5": "workspace:*",
     "@supabase/supabase-js": "^2.120.0",
     "i18next": "^27.2.11",
     "react": "^19.3.1",

@@ -24,11 +24,11 @@ it('tabs follow devices and + Cihaz adds a tab', async () => {
   expect(screen.getByRole('tab', { name: '+ Cihaz' })).toHaveAttribute('aria-selected', 'true')
 })
 
-it('CL5 tab fits the console and has a fullscreen button', async () => {
+it('device view tab (Rio) fits its frame and has a fullscreen button', async () => {
   const app = await renderApp('/')
-  await app.router.navigate(`/w/${idOf(app, REHEARSAL)}?tab=cl5-1`)
+  await app.router.navigate(`/w/${idOf(app, REHEARSAL)}?tab=rio3224d-1`)
   const view = await screen.findByTestId('device-view')
-  expect(view).toHaveTextContent('Yamaha CL5')
+  expect(view).toHaveTextContent('Yamaha Rio3224-D')
   const request = vi.fn().mockResolvedValue(undefined)
   HTMLElement.prototype.requestFullscreen = request
   await app.user.click(screen.getByRole('button', { name: 'Tam ekran' }))
@@ -96,7 +96,7 @@ it('rename device from its tab', async () => {
   const name = await screen.findByRole('textbox', { name: 'Cihaz adı' })
   await app.user.clear(name)
   await app.user.type(name, 'Davul monitörü{Enter}')
-  expect(screen.getByRole('tab', { name: 'Davul monitörü' })).toBeInTheDocument()
+  expect(await screen.findByRole('tab', { name: 'Davul monitörü' })).toBeInTheDocument()
 })
 
 it('leave unsaved work asks', async () => {

@@ -1,0 +1,123 @@
+import { act, screen, waitFor, within } from '@testing-library/react'
+import { vi } from 'vitest'
+import { idOf, renderApp } from '../../test/renderApp'
+
+// Gerçek CL5 yerine küçük bir sahte: bir sayı tutan "konsol".
+const fake = vi.hoisted(() => {
+  const listeners = new Set<() => void>()
+  const api = {
+    value: 0,
+    imported: [] as unknown[],
+    started: 0,
+    suspended: 0,
+    change(v: number) {
+      api.value = v
+      listeners.forEach((l) => l())
+    },
+  }
+  const mod = {
+    CL5_CANVAS: { width: 2546, height: 1300 },
+    CL5View: () => <div data-testid="cl5-console">{api.value}</div>,
+    exportState: () => ({ app: 'cl5-demo-learning', value: api.value }),
+    exportFile: () => JSON.stringify({ app: 'cl5-demo-learning', value: api.value }),
+    factoryState: () => ({ app: 'cl5-demo-learning', value: 0 }),
+    parseFile: (text: string) => {
+      try {
+        const d = JSON.parse(text)
+        return d.app === 'cl5-demo-learning' ? { ok: true, state: d } : { ok: false, error: 'Not a CL5 Demo Learning file.' }
+      } catch {
+        return { ok: false, error: 'Not a valid file.' }
+      }
+    },
+    resetState: () => { api.value = 0 },
+    importState: (d: unknown) => {
+      api.imported.push(d)
+      const v = (d as { value?: unknown } | undefined)?.value
+      api.value = typeof v === 'number' ? v : 0
+      return typeof v === 'number'
+    },
+    onStateChange: (cb: () => void) => { listeners.add(cb); return () => listeners.delete(cb) },
+    startAudio: () => { api.started++ },
+    suspendAudio: () => { api.suspended++ },
+  }
+  return { api, mod }
+})
+vi.mock('@audiovibe/cl5', () => fake.mod)
+
+beforeEach(() => {
+  fake.api.value = 0
+  fake.api.imported = []
+  fake.api.started = 0
+  fake.api.suspended = 0
+})
+
+const FESTIVAL = 'Festival B sahnesi'
+const stateOf = (app: Awaited<ReturnType<typeof renderApp>>, id: string, dev: string) =>
+  app.store.getState().workspaces.find((w) => w.id === id)?.deviceState?.[dev]
+
+it('CL5 tab shows the console in a fitted frame and starts the sound', async () => {
+  const app = await renderApp('/')
+  await app.router.navigate(`/w/${idOf(app, FESTIVAL)}?tab=cl5-1`)
+  expect(await screen.findByTestId('cl5-console')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Tam ekran' })).toBeInTheDocument()
+  expect(fake.api.started).toBe(1)
+})
+
+it('two CL5s keep their own settings when switching tabs', async () => {
+  const app = await renderApp('/')
+  const id = idOf(app, FESTIVAL)
+  await app.router.navigate(`/w/${id}?tab=cl5-1`)
+  await screen.findByTestId('cl5-console')
+  act(() => fake.api.change(11))
+  await app.user.click(screen.getByRole('tab', { name: 'CL5 2' }))
+  expect(stateOf(app, id, 'cl5-1')).toEqual({ app: 'cl5-demo-learning', value: 11 })
+  expect(await screen.findByTestId('cl5-console')).toHaveTextContent('0')
+  act(() => fake.api.change(22))
+  await app.user.click(screen.getByRole('tab', { name: 'CL5 1' }))
+  expect(stateOf(app, id, 'cl5-2')).toEqual({ app: 'cl5-demo-learning', value: 22 })
+  expect(await screen.findByTestId('cl5-console')).toHaveTextContent('11')
+})
+
+it('changes are saved by themselves after a short while', async () => {
+  const app = await renderApp('/')
+  const id = idOf(app, FESTIVAL)
+  await app.router.navigate(`/w/${id}?tab=cl5-1`)
+  await screen.findByTestId('cl5-console')
+  act(() => fake.api.change(5))
+  await waitFor(() => expect(stateOf(app, id, 'cl5-1')).toEqual({ app: 'cl5-demo-learning', value: 5 }), { timeout: 4000 })
+})
+
+it('opening and closing the tab without changes saves nothing; closing silences it', async () => {
+  const app = await renderApp('/')
+  const id = idOf(app, FESTIVAL)
+  const before = app.store.getState().workspaces.find((w) => w.id === id)!.updatedAt
+  await app.router.navigate(`/w/${id}?tab=cl5-1`)
+  await screen.findByTestId('cl5-console')
+  await app.user.click(screen.getByRole('tab', { name: 'Rio3224-D2 1' }))
+  expect(app.store.getState().workspaces.find((w) => w.id === id)!.updatedAt).toBe(before)
+  expect(fake.api.suspended).toBeGreaterThan(0)
+})
+
+it('export menu: the CL5 file is ready to download', async () => {
+  const app = await renderApp('/')
+  await app.router.navigate(`/p/${idOf(app, FESTIVAL)}`)
+  await app.user.click(await screen.findByRole('button', { name: 'Dışa aktar' }))
+  expect(screen.getByRole('menuitem', { name: 'CL5 1 dosyasını dışa aktar' })).toBeEnabled()
+})
+
+it('import a CL5 file: a new project with that CL5 opens', async () => {
+  const app = await renderApp('/')
+  const file = new File([JSON.stringify({ app: 'cl5-demo-learning', version: 1, value: 42 })], 'Kulüp sahnesi.json', { type: 'application/json' })
+  await app.user.upload(screen.getByLabelText('Mikser dosyasını içe aktar'), file)
+  expect(await screen.findByTestId('cl5-console')).toHaveTextContent('42')
+  const ws = app.store.getState().workspaces.find((w) => w.name === 'Kulüp sahnesi')!
+  expect(ws.devices.map((d) => d.type)).toEqual(['cl5'])
+  expect(ws.deviceState?.['cl5-1']).toMatchObject({ value: 42 })
+})
+
+it('import a foreign file as a mixer file shows an error', async () => {
+  const app = await renderApp('/')
+  await app.user.upload(screen.getByLabelText('Mikser dosyasını içe aktar'), new File(['{"app":"x"}'], 'x.json'))
+  expect(await screen.findByText('Bu dosya desteklenen bir mikser dosyası değil.')).toBeInTheDocument()
+  expect(within(screen.getByRole('navigation', { name: 'Projeler' })).queryByText('x')).toBeNull()
+})

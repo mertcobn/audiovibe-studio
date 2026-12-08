@@ -1,0 +1,61 @@
+import { afterEach, expect, it, vi } from 'vitest'
+import { exportFile, exportState, importState, onStateChange, parseFile, resetState } from './device'
+import { useStore } from './ui/store'
+import { useStage } from './ui/stageStore'
+
+afterEach(() => resetState())
+
+const CH = Object.keys(useStore.getState().console.channels)[0]
+const fader = () => useStore.getState().console.channels[CH].fader
+const setFader = (v: number) =>
+  useStore.setState((s) => ({ console: { ...s.console, channels: { ...s.console.channels, [CH]: { ...s.console.channels[CH], fader: v } } } }))
+
+it('export → reset → import brings the console and the stage back', () => {
+  setFader(100)
+  useStage.getState().setPhonesLevel(0.3)
+  const saved = exportState()
+  expect(saved).toMatchObject({ app: 'cl5-demo-learning', version: 1 })
+  resetState()
+  expect(fader()).not.toBe(100)
+  expect(importState(saved)).toBe(true)
+  expect(fader()).toBe(100)
+  expect(useStage.getState().stage.phonesLevel).toBe(0.3)
+})
+
+it('the saved state survives JSON, like a database row', () => {
+  setFader(7)
+  const roundTrip = JSON.parse(JSON.stringify(exportState()))
+  resetState()
+  expect(importState(roundTrip)).toBe(true)
+  expect(fader()).toBe(7)
+  expect(exportState()).toEqual({ ...(roundTrip as object), saved: expect.any(String) })
+})
+
+it('broken or foreign state opens the factory console and says so', () => {
+  const factory = exportState()
+  setFader(30)
+  expect(importState({ app: 'x' })).toBe(false)
+  expect(exportState()).toEqual({ ...(factory as object), saved: expect.any(String) })
+  expect(importState(null)).toBe(false)
+  expect(importState({ app: 'cl5-demo-learning', version: 1, console: { channels: 5 } })).toBe(false)
+})
+
+it('onStateChange fires on console or stage edits, not on view changes', () => {
+  const cb = vi.fn()
+  const off = onStateChange(cb)
+  useStage.getState().setView('STAGE')
+  expect(cb).not.toHaveBeenCalled()
+  useStage.getState().setPhonesLevel(0.5)
+  expect(cb).toHaveBeenCalledTimes(1)
+  useStore.setState((s) => ({ console: { ...s.console } }))
+  expect(cb).toHaveBeenCalledTimes(2)
+  off()
+  useStage.getState().setPhonesLevel(0.6)
+  expect(cb).toHaveBeenCalledTimes(2)
+})
+
+it('file: export text parses back; foreign text gives an error', () => {
+  const r = parseFile(exportFile())
+  expect(r.ok).toBe(true)
+  expect(parseFile('{"app":"audiovibe-workspace"}')).toEqual({ ok: false, error: expect.any(String) })
+})

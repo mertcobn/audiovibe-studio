@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "source": "Cambridge MT multitrack",
+  "notes": "Each track is fed to the Rio3224-D input in 'input'. 'refGain' is the head amp gain (dB) at which the file plays at its recorded level: the file is treated as the AD converter output at that gain. All refGain values are estimates, TODO(verify).",
+  "channels": [
+    { "input": 1, "file": "ch01.m4a", "name": "Kick In", "refGain": 25 },
+    { "input": 2, "file": "ch02.m4a", "name": "Kick Out", "refGain": 30 },
+    { "input": 3, "file": "ch03.m4a", "name": "Snare Up 1", "refGain": 30 },
+    { "input": 4, "file": "ch04.m4a", "name": "Snare Up 2", "refGain": 30 },
+    { "input": 5, "file": "ch05.m4a", "name": "Snare Down", "refGain": 30 },
+    { "input": 6, "file": "ch06.m4a", "name": "Hi-Hat", "refGain": 35 },
+    { "input": 7, "file": "ch07.m4a", "name": "Ride", "refGain": 35 },
+    { "input": 8, "file": "ch08.m4a", "name": "Overheads L", "refGain": 30 },
+    { "input": 9, "file": "ch09.m4a", "name": "Overheads R", "refGain": 30 },
+    { "input": 10, "file": "ch10.m4a", "name": "Crash 1", "refGain": 35 },
+    { "input": 11, "file": "ch11.m4a", "name": "Crash 2", "refGain": 35 },
+    { "input": 12, "file": "ch12.m4a", "name": "Tom 1", "refGain": 30 },
+    { "input": 13, "file": "ch13.m4a", "name": "Tom 2", "refGain": 30 },
+    { "input": 14, "file": "ch14.m4a", "name": "Tom 3", "refGain": 30 },
+    { "input": 15, "file": "ch15.m4a", "name": "Bass DI", "refGain": 15 },
+    { "input": 16, "file": "ch16.m4a", "name": "Bass Cab", "refGain": 30 },
+    { "input": 17, "file": "ch17.m4a", "name": "Ac Gtr DI", "refGain": 15 },
+    { "input": 18, "file": "ch18.m4a", "name": "Ac Gtr Mic Hi", "refGain": 40 },
+    { "input": 19, "file": "ch19.m4a", "name": "Ac Gtr Mic Lo", "refGain": 40 },
+    { "input": 20, "file": "ch20.m4a", "name": "Elec Gtr 1", "refGain": 35 },
+    { "input": 21, "file": "ch21.m4a", "name": "Elec Gtr 2", "refGain": 35 },
+    { "input": 22, "file": "ch22.m4a", "name": "Elec Gtr 3", "refGain": 35 },
+    { "input": 23, "file": "ch23.m4a", "name": "Elec Gtr 4", "refGain": 35 },
+    { "input": 24, "file": "ch24.m4a", "name": "Elec Gtr 5", "refGain": 35 },
+    { "input": 25, "file": "ch25.m4a", "name": "Lead Vox", "refGain": 40 },
+    { "input": 26, "file": "ch26.m4a", "name": "Lead Vox Harm", "refGain": 40 }
+  ]
+}

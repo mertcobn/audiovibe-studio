@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
+import { addDevice, setDeviceState } from '../domain/workspace'
 import { usePanel } from '../state/PanelProvider'
 import { Led } from '../ui/Led'
 import { MenuButton } from '../ui/Menu'
@@ -9,6 +10,9 @@ import { MenuButton } from '../ui/Menu'
 export function ImportButton() {
   const { t } = useTranslation()
   const importFile = usePanel((s) => s.importFile)
+  const createProject = usePanel((s) => s.createProject)
+  const update = usePanel((s) => s.update)
+  const mixerInput = useRef<HTMLInputElement>(null)
   const navigate = useNavigate()
   const input = useRef<HTMLInputElement>(null)
   const [error, setError] = useState<string | null>(null)
@@ -32,16 +36,47 @@ export function ImportButton() {
     navigate(r.ws.kind === 'project' ? `/p/${r.ws.id}` : `/w/${r.ws.id}`)
   }
 
+  /** Mikser dosyası (bugün CL5'in kayıt dosyası): içinde o mikser olan yeni bir proje açılır. */
+  async function onMixerFile(file: File | undefined) {
+    if (!file) return
+    setError(null)
+    if (mixerInput.current) mixerInput.current.value = ''
+    let text: string
+    try {
+      text = await file.text()
+    } catch {
+      setError(t('import.unreadable'))
+      return
+    }
+    const cl5 = await import('@audiovibe/cl5')
+    const r = cl5.parseFile(text)
+    if (!r.ok) {
+      setError(t('import.notMixer'))
+      return
+    }
+    const ws = await createProject(file.name.replace(/(\.cl5)?\.json$/i, '') || 'CL5')
+    let id = ''
+    update(ws.id, (w) => {
+      const a = addDevice(w, 'cl5')
+      if (!a.ok) return w
+      id = a.device.id
+      return setDeviceState(a.ws, id, r.state)
+    })
+    navigate(`/w/${ws.id}?tab=${id}`)
+  }
+
   return (
     <div>
       <MenuButton label={t('files.import')}
         className="w-full rounded-md px-3 py-1.5 text-left text-sm text-ink-soft hover:bg-hover"
         items={[
           { label: t('files.importProject'), onSelect: () => input.current?.click() },
-          { label: t('files.importMixer'), disabled: true, note: t('files.later') },
+          { label: t('files.importMixer'), onSelect: () => mixerInput.current?.click() },
         ]} />
       <input ref={input} type="file" aria-label={t('files.importProject')} accept=".json,application/json" className="sr-only" tabIndex={-1}
         onChange={(e) => void onFile(e.target.files?.[0])} />
+      <input ref={mixerInput} type="file" aria-label={t('files.importMixer')} accept=".json,application/json" className="sr-only" tabIndex={-1}
+        onChange={(e) => void onMixerFile(e.target.files?.[0])} />
       {error && (
         <div role="alert" className="mx-1 mt-1 text-xs">
           <Led state="error" label={error} />

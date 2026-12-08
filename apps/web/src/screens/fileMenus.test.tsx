@@ -3,13 +3,12 @@ import { idOf, renderApp } from '../test/renderApp'
 
 const FESTIVAL = 'Festival B sahnesi'
 
-it('sidebar import menu: project import works, mixer file import is coming', async () => {
+it('sidebar import menu: project and mixer file', async () => {
   const app = await renderApp('/')
   await app.user.click(screen.getByRole('button', { name: 'İçe aktar' }))
   const menu = screen.getByRole('menu')
   expect(within(menu).getByRole('menuitem', { name: 'Projeyi içe aktar' })).toBeEnabled()
-  expect(within(menu).getByRole('menuitem', { name: /Mikser dosyasını içe aktar/ })).toBeDisabled()
-  expect(within(menu).getByText('Yakında')).toBeInTheDocument()
+  expect(within(menu).getByRole('menuitem', { name: 'Mikser dosyasını içe aktar' })).toBeEnabled()
 })
 
 it('project export menu lists the project and one item per mixer by its name', async () => {
@@ -25,8 +24,8 @@ it('project export menu lists the project and one item per mixer by its name', a
     'Monitör CL5 dosyasını dışa aktar',
   ])
   expect(items[0]).toBeEnabled()
-  expect(items[1]).toBeDisabled()
-  expect(items[2]).toBeDisabled()
+  expect(items[1]).toBeEnabled()
+  expect(items[2]).toBeEnabled()
 })
 
 it('Esc closes the menu', async () => {
@@ -41,5 +40,5 @@ it('saved work export menu says Çalışmayı dışa aktar', async () => {
   await app.router.navigate(`/w/${idOf(app, 'Matrix denemesi')}`)
   await app.user.click(await screen.findByRole('button', { name: 'Dışa aktar' }))
   expect(screen.getByRole('menuitem', { name: 'Çalışmayı dışa aktar' })).toBeEnabled()
-  expect(screen.getByRole('menuitem', { name: 'CL5 1 dosyasını dışa aktar' })).toBeDisabled()
+  expect(screen.getByRole('menuitem', { name: 'CL5 1 dosyasını dışa aktar' })).toBeEnabled()
 })

@@ -1,0 +1,207 @@
+// Reverb in the EFFECT racks (model/reverb.ts, audio/reverbDsp.ts, mixWorklet.ts): the factory send
+// and return MIX 17 → FX 1 (REV-X HALL, MIX BAL 100 %) → ST IN 1 L/R (RM p137, p141). The return is
+// the reverb sound, stereo; its tail rings on after the source stops and then falls to silence;
+// REV TIME sets how long; BYPASS and MIX BAL 0 % pass the input; other types (MONO DELAY) pass it
+// too; a type change while playing; a return sent back into its own reverb; the return through
+// OMNI OUT 7/8 to the PA on the stage. The speaker output is recorded and checked for broken
+// numbers, clipping and dropouts.
+// Needs the Opus copies (see README).
+import { start } from './lib.mjs'
+const t = await start({ audio: true, init: () => {
+  const orig = AudioNode.prototype.connect
+  AudioNode.prototype.connect = function (dest, ...rest) {
+    if (dest instanceof AudioDestinationNode && !window.__l) {
+      const c = this.context
+      window.__ctx = c
+      const sp = c.createChannelSplitter(2)
+      const mk = () => { const a = c.createAnalyser(); a.fftSize = 4096; return a }
+      window.__l = mk(); window.__r = mk()
+      orig.call(this, sp); orig.call(sp, window.__l, 0); orig.call(sp, window.__r, 1)
+      // a recorder of everything the speakers play (while __rec is an array)
+      const rec = c.createScriptProcessor(4096, 2, 2)
+      rec.onaudioprocess = (e) => { if (window.__rec) window.__rec.push([e.inputBuffer.getChannelData(0).slice(), e.inputBuffer.getChannelData(1).slice()]) }
+      const mute = c.createGain(); mute.gain.value = 0
+      orig.call(this, rec); orig.call(rec, mute); orig.call(mute, dest)
+    }
+    return orig.call(this, dest, ...rest)
+  }
+} })
+const { pg, ts, st, run, check, fa } = t
+const mod = (name) => `performance.getEntriesByType('resource').map((x) => x.name).filter((n) => n.includes('${name}')).pop() ?? '${name}'`
+const eng = (expr) => pg.evaluate(async ({ e, u }) => new Function('m', 'return ' + e)(await import(new Function('return ' + u)())), { e: expr, u: mod('/src/audio/engine.ts') })
+const edit = (code) => run(`m.useStore.getState().editConsole((c) => { ${code} })`)
+const setStage = (code) => pg.evaluate(async ({ c, u }) => { const m = await import(new Function('return ' + u)()); m.useStage.setState((s) => ({ stage: new Function('g', c)(s.stage) })) }, { c: code, u: mod('/src/ui/stageStore.ts') })
+/** Peak dBFS of the left/right speaker and of engine expressions over the same window. */
+const measure = (exprs = [], ms = 2000) => pg.evaluate(async ({ exprs, ms, u }) => {
+  const m = await import(new Function('return ' + u)())
+  const fs = exprs.map((x) => new Function('m', 'return ' + x))
+  const pk = { l: 0, r: 0 }
+  const e = exprs.map(() => -Infinity)
+  for (let k = 0; k < ms / 40; k++) {
+    for (const s of ['l', 'r']) { const b = new Float32Array(4096); window['__' + s].getFloatTimeDomainData(b); for (const v of b) pk[s] = Math.max(pk[s], Math.abs(v)) }
+    fs.forEach((f, i) => (e[i] = Math.max(e[i], f(m))))
+    await new Promise((r) => setTimeout(r, 40))
+  }
+  const db = (a) => (a > 0 ? 20 * Math.log10(a) : -Infinity)
+  return { l: db(pk.l), r: db(pk.r), e }
+}, { exprs, ms, u: mod('/src/audio/engine.ts') })
+const silentFor = async (ms = 800) => { await pg.waitForTimeout(300); const o = await measure([], ms); return o.l === -Infinity && o.r === -Infinity }
+/** How different L and R are right now: mean |L − R| / mean |L|. */
+const stereoDiff = () => pg.evaluate(() => {
+  const l = new Float32Array(4096), r = new Float32Array(4096)
+  window.__l.getFloatTimeDomainData(l); window.__r.getFloatTimeDomainData(r)
+  let d = 0, a = 0
+  for (let i = 0; i < l.length; i++) { d += Math.abs(l[i] - r[i]); a += Math.abs(l[i]) }
+  return a > 0 ? d / a : 0
+})
+/** Records `ms` of the speaker output; returns broken samples, peak, and the longest run of exact zeros. */
+const record = async (ms, during = async () => {}) => {
+  await pg.evaluate(() => (window.__rec = []))
+  await during()
+  await pg.waitForTimeout(ms)
+  return pg.evaluate(() => {
+    const blocks = window.__rec; window.__rec = null
+    let bad = 0, peak = 0, run = 0, longest = 0, n = 0
+    for (const [L, R] of blocks) for (let i = 0; i < L.length; i++) {
+      n++
+      const l = L[i], r = R[i]
+      if (!Number.isFinite(l) || !Number.isFinite(r)) bad++
+      peak = Math.max(peak, Math.abs(l), Math.abs(r))
+      if (l === 0 && r === 0) { run++; longest = Math.max(longest, run) } else run = 0
+    }
+    return { bad, peak, longest, n }
+  })
+}
+const clean = (r) => r.n > 44100 && r.bad === 0 && r.peak < 1 && r.longest < 64
+const UNITY = await st('s.console.channels.CH1.fader') // line check: 0 dB
+const FXIN = 'm.rioMeters.getState().ports.FXIN1L ?? -Infinity'
+const FXL = 'm.rioMeters.getState().ports.FX1L ?? -Infinity'
+const FXR = 'm.rioMeters.getState().ports.FX1R ?? -Infinity'
+
+for (let i = 0; i < 120 && (await eng('m.transport.getState().status')) !== 'ready'; i++) await pg.waitForTimeout(1000)
+await pg.mouse.click(5, 5)
+const bar = await pg.locator('.sp-bar').boundingBox()
+await pg.mouse.click(bar.x + bar.width * 0.4, bar.y + bar.height / 2)
+await pg.waitForTimeout(1500)
+
+// factory
+check('factory: FX 1 REV-X HALL, MIX BAL 100 %, not bypassed', (await st('s.console.racks.fx[0].effect')) === 'REV-X HALL' && (await st('s.console.racks.fx[0].fx.mixBal')) === 100 && !(await st('s.console.racks.fx[0].bypass')))
+const f0 = await measure([FXIN, FXL], 1500)
+check('factory: nothing sent, FX 1 in and out silent', f0.e[0] === -Infinity && f0.e[1] === -Infinity, JSON.stringify(f0))
+
+// only the reverb return in STEREO: the band out of STEREO, CH5 → MIX 17, ST IN 1 at 0 dB
+await edit(`for (let n = 1; n <= 26; n++) c.channels['CH' + n].toStereo = false
+  c.channels.CH5.sends[16].level = ${UNITY}; c.channels.MIX17.fader = ${UNITY}
+  c.channels.STIN1L.fader = ${UNITY}; c.channels.STIN1R.fader = ${UNITY}`)
+await pg.waitForTimeout(1000)
+const r1 = await measure([FXIN, FXL, FXR], 3000)
+check('the reverb is heard on both speakers', r1.l > -60 && r1.r > -60, JSON.stringify(r1))
+check('FX 1 OUT L and R meters show the reverb, near the input level (±10 dB)', r1.e[1] > -60 && r1.e[2] > -60 && Math.abs(r1.e[1] - r1.e[0]) < 10, JSON.stringify(r1.e))
+let diff = 0
+for (let k = 0; k < 5; k++) { diff = Math.max(diff, await stereoDiff()); await pg.waitForTimeout(200) }
+check('the reverb is stereo: L and R differ', diff > 0.1, diff.toFixed(3))
+const rec1 = await record(5000)
+check('5 s of reverb: no broken samples, no clipping, no dropouts', clean(rec1), JSON.stringify(rec1))
+
+// the tail: pause the source, the reverb rings on, then falls to silence
+await eng('m.pause()')
+await pg.waitForTimeout(150)
+const tail = await measure([FXL], 400)
+check('source paused: the reverb tail still rings', tail.l > -80 && tail.e[0] > -90, JSON.stringify(tail))
+await pg.waitForTimeout(6000)
+check('…and has died away to silence after REV TIME (2.8 s) and more', await silentFor())
+const rest = await measure([FXL], 800)
+check('…FX 1 OUT meter at rest', rest.e[0] === -Infinity, JSON.stringify(rest))
+await eng('m.play()')
+await pg.waitForTimeout(1500)
+check('source plays again: the reverb is back', (await measure([], 1500)).l > -60)
+
+// a short REV TIME: the tail ends sooner
+await edit(`c.racks.fx[0].fx.params['REV TIME'] = 500`)
+await pg.waitForTimeout(1500)
+await eng('m.pause()')
+await pg.waitForTimeout(2500)
+check('REV TIME 0.5 s: silent 2.5 s after the source stops', await silentFor(600))
+await eng('m.play()')
+await edit(`c.racks.fx[0].fx.params['REV TIME'] = 2797`)
+await pg.waitForTimeout(1500)
+
+// BYPASS: the input passes, no tail
+await edit(`c.racks.fx[0].bypass = true`)
+await pg.waitForTimeout(800)
+const by = await measure([FXIN, FXL, FXR], 2500)
+check('BYPASS: FX 1 OUT = its input (±1.5 dB)', Math.abs(by.e[1] - by.e[0]) < 1.5 && Math.abs(by.e[2] - by.e[0]) < 1.5, JSON.stringify(by.e))
+let byDiff = 1
+for (let k = 0; k < 5; k++) { byDiff = Math.min(byDiff, await stereoDiff()); await pg.waitForTimeout(100) }
+check('BYPASS: L and R identical (the dry input on both)', byDiff < 0.001, byDiff.toFixed(4))
+await eng('m.pause()')
+await pg.waitForTimeout(400)
+check('BYPASS: no tail, silent right after the source stops', await silentFor(600))
+await eng('m.play()')
+await edit(`c.racks.fx[0].bypass = false`)
+await pg.waitForTimeout(1000)
+
+// MIX BAL 0 %: the input only; 50 %: both
+await edit(`c.racks.fx[0].fx.mixBal = 0`)
+await pg.waitForTimeout(800)
+const mb = await measure([FXIN, FXL], 2000)
+check('MIX BAL 0 %: FX 1 OUT = its input (±1.5 dB)', Math.abs(mb.e[1] - mb.e[0]) < 1.5, JSON.stringify(mb.e))
+await edit(`c.racks.fx[0].fx.mixBal = 50`)
+await pg.waitForTimeout(800)
+const half = await measure([FXIN, FXL], 2000)
+check('MIX BAL 50 %: FX 1 OUT heard, below the input', half.e[1] > -60 && half.e[1] < half.e[0] + 1, JSON.stringify(half.e))
+await edit(`c.racks.fx[0].fx.mixBal = 100`)
+
+// a type change while playing, recorded
+const rec2 = await record(4000, async () => {
+  await pg.waitForTimeout(800)
+  await edit(`c.racks.fx[0].effect = 'REV-X PLATE'`)
+  await pg.waitForTimeout(1200)
+  await edit(`c.racks.fx[0].effect = 'REVERB ROOM'`)
+  await pg.waitForTimeout(800)
+  await edit(`c.racks.fx[0].fx.params['REV TIME'] = 9000; c.racks.fx[0].fx.params['INI. DLY'] = 120`)
+})
+check('type and REV TIME changes while playing: clean (no NaN, clipping or dropout)', clean(rec2), JSON.stringify(rec2))
+check('…the new reverb is heard', (await measure([], 1500)).l > -60)
+
+// other types still pass their input (MONO DELAY)
+await edit(`c.racks.fx[0].effect = 'MONO DELAY'`)
+await pg.waitForTimeout(800)
+const md = await measure([FXIN, FXL], 2000)
+check('MONO DELAY: FX 1 OUT = its input, unprocessed', Math.abs(md.e[1] - md.e[0]) < 1.5, JSON.stringify(md.e))
+await edit(`c.racks.fx[0].effect = 'REV-X HALL'; c.racks.fx[0].fx.params['REV TIME'] = 2797; c.racks.fx[0].fx.params['INI. DLY'] = 0`)
+
+// a return sent back into its own reverb (RM p138 NOTE): loud, but finite, and it recovers
+const rec3 = await record(4000, () => edit(`c.channels.STIN1L.sends[16].level = ${UNITY}; c.channels.STIN1R.sends[16].level = ${UNITY}`))
+check('return fed back into its own reverb: no broken samples', rec3.bad === 0, JSON.stringify(rec3))
+await edit(`c.channels.STIN1L.sends[16].level = 0; c.channels.STIN1R.sends[16].level = 0`)
+await pg.waitForTimeout(6000)
+const after = await measure([FXIN, FXL], 2000)
+check('…loop taken away: back to normal (FX 1 OUT near its input again)', after.e[1] > -60 && Math.abs(after.e[1] - after.e[0]) < 10, JSON.stringify(after))
+
+// the reverb on the stage: PA L/R on OMNI OUT 7/8 (ST L/R), SPEAKERS PLAY STAGE
+await setStage(`return { ...g, cables: { ...g.cables, PAL: 'OMNIOUT7', PAR: 'OMNIOUT8' }, hear: 'STAGE' }`)
+await pg.waitForTimeout(1000)
+const pa = await measure(['m.omniOutMeters.getState().levels[6] ?? -Infinity'], 2000)
+check('stage: the reverb on OMNI OUT 7 and on the PA', pa.e[0] > -60 && pa.l > -60 && pa.r > -60, JSON.stringify(pa))
+await setStage(`return { ...g, cables: { ...g.cables, PAL: null, PAR: null } }`)
+check('stage: PA unplugged → silent', await silentFor())
+await setStage(`return { ...g, hear: 'PHONES' }`)
+// let the switch back to PHONES arrive: the stage was silent, so a recording started at once begins with silence
+await pg.waitForTimeout(500)
+
+// the whole band in STEREO plus the reverb, recorded: still clean
+await edit(`for (let n = 1; n <= 26; n++) c.channels['CH' + n].toStereo = true
+  for (let n = 1; n <= 26; n++) c.channels['CH' + n].sends[16].level = ${UNITY}`)
+const rec4 = await record(6000)
+check('band + reverb on all 26 channels: clean', clean(rec4), JSON.stringify(rec4))
+
+// the EFFECT EDIT screen: BYPASS from the touch screen
+await fa('RACK').click()
+await ts.locator('.mt-tab', { hasText: 'EFFECT' }).first().click()
+await ts.locator('.vr-slot').first().click()
+await ts.locator('.fxe-body button', { hasText: 'BYPASS' }).first().click()
+check('EFFECT EDIT BYPASS button bypasses the reverb', await st('s.console.racks.fx[0].bypass'))
+await ts.locator('.win-close').first().click()
+
+await t.finish()

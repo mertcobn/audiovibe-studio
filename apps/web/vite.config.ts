@@ -4,7 +4,7 @@ import tailwindcss from '@tailwindcss/vite'
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  // Supabase istemcisiyle paket 500 kB'ı biraz geçiyor; CL5 gelince tembel yükleme ile bölünecek.
+  // Supabase istemcisiyle ana paket 500 kB'ı biraz geçiyor; CL5 ayrı, tembel yüklenen parçada.
   build: { chunkSizeWarningLimit: 800 },
   test: {
     environment: 'jsdom',

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { deviceType } from '../../domain/catalog'
 import { setupStatus } from '../../domain/status'
@@ -44,6 +44,8 @@ function DeviceHeader({ ws, device, children }: { ws: Workspace; device: Device;
   )
 }
 
+const Cl5Tab = lazy(() => import('./Cl5Tab'))
+
 /** Kendi görünümü olan cihaz (CL5, Rio…): tuvali sekmeye sığdırır, sağ altta tam ekran. Görünüm cihaz projesinden gelecek. */
 function DeviceViewTab({ ws, device, view }: { ws: Workspace; device: Device; view: { width: number; height: number } }) {
   return (
@@ -51,9 +53,15 @@ function DeviceViewTab({ ws, device, view }: { ws: Workspace; device: Device; vi
       <DeviceHeader ws={ws} device={device} />
       <div className="min-h-[320px] flex-1">
         <FitFrame width={view.width} height={view.height}>
-          <div data-testid="device-view" className="grid h-full w-full place-items-center border-[6px] border-[#2a2d33] bg-[#15171b] text-[110px] font-semibold tracking-tight text-[#5d636d]">
-            {deviceType(device.type).name}
-          </div>
+          {device.type === 'cl5' ? (
+            <Suspense fallback={null}>
+              <Cl5Tab wsId={ws.id} deviceId={device.id} initial={ws.deviceState?.[device.id]} />
+            </Suspense>
+          ) : (
+            <div data-testid="device-view" className="grid h-full w-full place-items-center border-[6px] border-[#2a2d33] bg-[#15171b] text-[110px] font-semibold tracking-tight text-[#5d636d]">
+              {deviceType(device.type).name}
+            </div>
+          )}
         </FitFrame>
       </div>
     </div>
