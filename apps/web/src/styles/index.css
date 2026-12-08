@@ -20,6 +20,7 @@
   --color-btn-ink: var(--btn-ink);
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
 }
 
 html, body, #root { height: 100%; }

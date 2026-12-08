@@ -315,7 +315,7 @@ Cihaz işleri (3 ve sonrası, ör. IEM markaları) panel işinden bağımsız il
 **Karar (8 Aralık 2026, görsel yön).** Taslaktaki üç yönden (A Konsol gecesi, B Stüdyo gündüzü, C Rack donanımı) birleşim:
 * **Açık ve koyu mod** olacak, kullanıcı geçiş yapar. Açık mod B'nin sadeliğinde (kâğıt gibi açık zemin, ince kenarlıklar, az süs); koyu mod A'nın koyuluğunda.
 * **Durum ışıkları** her iki modda C'nin LED'leri gibi: parlayan yeşil (bağlı / ses var), kehribar (eksik / uyarı), kırmızı (hata / kırpma). Renk tek bilgi taşıyıcısı değildir, yanında metin olur.
-* **Seçim / vurgu rengi** sonra kararlaştırılacak (**Açık**); o zamana kadar nötr bir yer tutucu.
+* **Seçim / vurgu rengi** mor/indigo (**Karar**, Mert, 8 Aralık 2026): açıkta `#5b4ee8`, koyuda `#8f85ff`. LED renklerinin hiçbirine benzemez. Açık ve koyu modun genel tonları onaylandı. Sonradan tek token'dan değiştirilebilir.
 
 **Öneri.** İlk açılışta mod işletim sisteminin tercihinden gelir; kullanıcının seçimi hesabına kaydedilir. Mikser ve cihazların kendi görünümü (CL5 vb.) modla değişmez.
 

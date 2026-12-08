@@ -7,4 +7,4 @@
 
 ## Sırada
 - Görev 2: katalog ve çalışma alanı modeli.
-- Açık soru: vurgu (seçim) rengi. Şimdilik nötr; `--accent` tek yerden değişir.
+- Vurgu rengi mor/indigo seçildi (`--accent`).
