@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 export interface MenuItem { label: string; onSelect?: () => void; disabled?: boolean; note?: string }
 
@@ -6,6 +6,18 @@ export interface MenuItem { label: string; onSelect?: () => void; disabled?: boo
 export function MenuButton({ label, items, align = 'left', className = '' }: { label: string; items: MenuItem[]; align?: 'left' | 'right'; className?: string }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
+  const list = useRef<HTMLDivElement>(null)
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null)
+
+  // Menü sayfanın üstünde sabit konumda açılır: kenar çubuğu gibi dar ve kesen kutulara takılmaz, ekrandan taşmaz.
+  useLayoutEffect(() => {
+    if (!open || !button.current || !list.current) return
+    const b = button.current.getBoundingClientRect()
+    const w = list.current.offsetWidth
+    const wanted = align === 'right' ? b.right - w : b.left
+    setPos({ left: Math.max(8, Math.min(wanted, window.innerWidth - w - 8)), top: b.bottom + 4 })
+  }, [open, align])
 
   useEffect(() => {
     if (!open) return
@@ -21,12 +33,12 @@ export function MenuButton({ label, items, align = 'left', className = '' }: { l
 
   return (
     <div ref={box} className="relative">
-      <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)} className={className}>
+      <button ref={button} type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => { setPos(null); setOpen((o) => !o) }} className={className}>
         {label} <span aria-hidden className="text-xs text-muted">▾</span>
       </button>
       {open && (
-        <div role="menu" aria-label={label}
-          className={`absolute top-full z-50 mt-1 flex min-w-60 flex-col whitespace-nowrap rounded-md border border-border-strong bg-card py-1 text-sm shadow-lg ${align === 'right' ? 'right-0' : 'left-0'}`}>
+        <div ref={list} role="menu" aria-label={label} style={pos ? { left: pos.left, top: pos.top } : { left: 0, top: 0, visibility: 'hidden' }}
+          className="fixed z-50 flex min-w-60 flex-col whitespace-nowrap rounded-md border border-border-strong bg-card py-1 text-sm shadow-lg">
           {items.map((item) => (
             <button key={item.label} type="button" role="menuitem" aria-label={item.label} disabled={item.disabled}
               onClick={() => { setOpen(false); item.onSelect?.() }}
