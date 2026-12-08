@@ -8,6 +8,7 @@
 - Görev 3: kurulum durumu (yalnızca kablodan bilinenler) ve dosya dışa/içe aktarma. Hazır sahneler kaldırıldı.
 
 - Görev 4: tarayıcıda kayıt (`localRepo`), Zustand mağazası (`panelStore`), 800 ms otomatik kayıt, taslak, kopyala, sil, içe aktar, örnek projeler.
+- Görev 5: kabuk + kenar çubuğu (LED'li proje listesi, depolama uyarısı), proje sayfası (ad, ekipman özeti, kurulum durumu, notlar, kopyala/dışa aktar/sil), yeni proje, ekipman düzenleme (sınır açıklamaları, cihaz adı, çıkarırken kablo uyarısı), sağ üstte avatar + menü, `/account` profil sayfası (misafir).
 
 ## Sırada
-- Görev 5: kabuk, kenar çubuğu, proje sayfası, yeni proje, ekipman, profil.
+- Görev 6: çalışma alanı ve cihaz sekmeleri (şimdilik `/w/:id` ve `/blank` yer tutucu).

@@ -1,4 +1,4 @@
-import { createStore, useStore } from 'zustand'
+import { createStore } from 'zustand'
 import { localRepo, type LocalRepo } from '../data/repo'
 import { sampleWorkspaces } from '../data/sample'
 import { importWorkspace } from '../domain/fileFormat'
@@ -143,9 +143,7 @@ export function createPanelStore(deps: { repo: LocalRepo; newId?: () => string; 
   })
 }
 
-/** Uygulamanın tek mağazası (tarayıcı depolamasıyla). */
-export const panelStore = createPanelStore({ repo: localRepo() })
+export type PanelStore = ReturnType<typeof createPanelStore>
 
-export function usePanel<T>(selector: (s: PanelState) => T): T {
-  return useStore(panelStore, selector)
-}
+/** Uygulamanın mağazası (tarayıcı depolamasıyla). Bileşenler `usePanel` ile okur (PanelProvider.tsx). */
+export const panelStore = createPanelStore({ repo: localRepo() })

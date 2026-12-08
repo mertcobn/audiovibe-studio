@@ -1,6 +1,7 @@
 import type { ButtonHTMLAttributes } from 'react'
 
 type Variant = 'primary' | 'secondary' | 'ghost'
+type Size = 'md' | 'sm'
 
 const styles: Record<Variant, string> = {
   primary: 'bg-accent text-accent-ink font-semibold hover:opacity-90',
@@ -10,13 +11,14 @@ const styles: Record<Variant, string> = {
 
 export function Button({
   variant = 'secondary',
+  size = 'md',
   className = '',
   ...rest
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: Size }) {
   return (
     <button
       type="button"
-      className={`inline-flex min-h-10 items-center gap-2 rounded-md px-3.5 text-sm transition disabled:cursor-not-allowed disabled:opacity-45 ${styles[variant]} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-md text-sm ${size === 'sm' ? 'size-7' : 'min-h-10 px-3.5'} transition disabled:cursor-not-allowed disabled:opacity-45 ${styles[variant]} ${className}`}
       {...rest}
     />
   )

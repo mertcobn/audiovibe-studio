@@ -1,19 +1,92 @@
 {
   "app": { "name": "audiovibe" },
-  "theme": { "system": "Sistem", "light": "Açık", "dark": "Koyu", "switchTo": "{{mode}} temaya geç" },
-  "preview": {
-    "title": "Panel iskeleti",
-    "subtitle": "Görev 1: renkler, yazı tipi ve temel parçalar. Ekranlar sonraki görevlerde gelecek.",
-    "buttons": "Düğmeler",
-    "primary": "Çalışma alanını aç →",
-    "secondary": "Boş sayfa aç",
-    "ghost": "Vazgeç",
-    "disabled": "Pasif",
-    "leds": "Durum ışıkları",
-    "ledOk": "IEM 1–6 bağlı",
-    "ledWarn": "Wedge 3–4: kablo yok",
-    "ledErr": "Hata (ses bağlanınca kullanılacak)",
-    "ledOff": "Henüz kullanılmıyor",
-    "bag": "Ekipman"
-  }
+  "theme": { "label": "Tema", "system": "Sistem", "light": "Açık", "dark": "Koyu", "switchTo": "{{mode}} temaya geç" },
+  "common": { "cancel": "Vazgeç", "delete": "Sil", "remove": "Çıkar", "create": "Oluştur", "edit": "Düzenle", "back": "Geri", "close": "Kapat" },
+  "sidebar": {
+    "newProject": "+ Yeni proje",
+    "openBlank": "Boş sayfa aç",
+    "projects": "Projeler",
+    "works": "Kendi çalışmalarım",
+    "emptyProjects": "Henüz proje yok",
+    "emptyWorks": "Kaydedilmiş çalışma yok",
+    "storageWarning": "Kayıt yapılamıyor: tarayıcı depolamasına erişilemiyor. Değişiklikler sayfa yenilenince gider."
+  },
+  "user": {
+    "menu": "Hesap menüsü",
+    "profile": "Profil",
+    "signOut": "Çıkış yap",
+    "signOutLater": "Giriş eklenince",
+    "guest": "Misafir"
+  },
+  "home": { "title": "Bir proje seç ya da yeni proje aç", "subtitle": "Projeler otomatik kaydedilir. Boş sayfada denediklerin yalnızca \"Kaydet\" deyince saklanır." },
+  "newProject": {
+    "title": "Yeni proje",
+    "name": "Proje adı",
+    "namePlaceholder": "13 Aralık 2026 · XX grubu konseri",
+    "notes": "Notlar",
+    "notesPlaceholder": "Kanal sayısı, soundcheck saati…",
+    "hint": "Proje boş ekipmanla başlar. Oluşturunca mikseri ve cihazları eklersin."
+  },
+  "project": {
+    "kicker": "Proje",
+    "workKicker": "Çalışma",
+    "name": "Proje adı",
+    "lastChange": "Son değişiklik {{when}} · otomatik kaydediliyor",
+    "openWorkspace": "Çalışma alanını aç →",
+    "equipment": "Ekipman",
+    "equipmentEmpty": "Ekipman boş. Mikser ve cihaz ekleyerek başla.",
+    "status": "Kurulum durumu",
+    "notes": "Notlar",
+    "notesPlaceholder": "Bu proje için notlar",
+    "duplicate": "Kopyala",
+    "export": "Dışa aktar",
+    "deleteTitle": "Proje silinsin mi?",
+    "deleteBody": "\"{{name}}\" kalıcı olarak silinecek. Bu geri alınamaz.",
+    "notFound": "Bu proje bulunamadı. Silinmiş olabilir."
+  },
+  "equipment": {
+    "title": "Ekipman",
+    "catalog": "Cihaz ekle",
+    "added": "Eklenen cihazlar",
+    "empty": "Henüz cihaz yok",
+    "emptyHint": "Soldan mikser, stage box ve dinleme cihazları ekle.",
+    "add": "{{name}} ekle",
+    "rename": "{{name}} adı",
+    "remove": "{{name}} çıkar",
+    "removeTitle": "{{name}} çıkarılsın mı?",
+    "removeCables": "Bu cihaza bağlı {{count}} kablo da çıkarılacak.",
+    "removeNoCables": "Bu cihazın bağlı kablosu yok.",
+    "mixerFile": "CL5 sahne dosyası",
+    "mixerFileLater": "CL5 bağlandığında buradan yüklenecek.",
+    "done": "Projeye dön",
+    "limitType": "Bu modelden en fazla {{max}}",
+    "limitBand": "En fazla {{max}} band",
+    "limit": { "mixer": "En fazla {{max}} mikser", "stagebox": "En fazla {{max}} stage box", "iem": "En fazla {{max}} IEM" },
+    "category": {
+      "mixer": "Mikser",
+      "stagebox": "Stage box",
+      "splitter": "Splitter",
+      "source": "Kaynak",
+      "iem": "IEM",
+      "speaker": "Hoparlör ve monitör"
+    }
+  },
+  "account": {
+    "title": "Profil",
+    "notConnected": "Hesap henüz bağlı değil. Google ile giriş eklenince burası dolacak.",
+    "name": "Ad",
+    "email": "E-posta",
+    "memberSince": "Üyelik",
+    "unknown": "—",
+    "projects": "Proje",
+    "works": "Çalışma",
+    "preferences": "Tercihler",
+    "language": "Dil",
+    "turkish": "Türkçe",
+    "englishSoon": "İngilizce (yakında)",
+    "danger": "Hesap",
+    "deleteAccount": "Hesabı sil",
+    "deleteLater": "Giriş eklenince kullanılabilir."
+  },
+  "workspace": { "placeholder": "Çalışma alanı bir sonraki adımda (Görev 6) gelecek." }
 }
