@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { deviceType } from '../../domain/catalog'
 import { setupStatus } from '../../domain/status'
@@ -8,7 +8,7 @@ import { Button } from '../../ui/Button'
 import { Dialog } from '../../ui/Dialog'
 import { FitFrame } from '../../ui/FitFrame'
 import { Led } from '../../ui/Led'
-import { JackBoard } from './JackBoard'
+import { JackBoard, JackDetail } from './JackBoard'
 
 function DeviceHeader({ ws, device, children }: { ws: Workspace; device: Device; children?: React.ReactNode }) {
   const { t } = useTranslation()
@@ -45,17 +45,47 @@ function DeviceHeader({ ws, device, children }: { ws: Workspace; device: Device;
 }
 
 const Cl5Tab = lazy(() => import('./Cl5Tab'))
+const RioTab = lazy(() => import('./RioTab'))
 
-/** Kendi görünümü olan cihaz (CL5, Rio…): tuvali sekmeye sığdırır, sağ altta tam ekran. Görünüm cihaz projesinden gelecek. */
+/** Kendi görünümünde jak seçilince tuvalin sağ üstünde açılan kablo menüsü (JackBoard'daki gibi). */
+function JackMenu({ ws, device, jackId, onClose }: { ws: Workspace; device: Device; jackId: string; onClose: () => void }) {
+  const { t } = useTranslation()
+  const update = usePanel((s) => s.update)
+  const jack = deviceType(device.type).jacks.find((j) => j.id === jackId)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+  if (!jack) return null
+  return (
+    <aside className="absolute right-3 top-3 w-80 rounded-lg border border-border bg-card p-4 pr-10 text-ink shadow-lg">
+      <button type="button" aria-label={t('common.close')} title={t('common.close')} onClick={onClose}
+        className="absolute right-2 top-2 grid size-7 place-items-center rounded text-muted hover:bg-hover hover:text-ink">✕</button>
+      <JackDetail ws={ws} device={device} jack={jack} onChange={(fn) => update(ws.id, fn)} />
+    </aside>
+  )
+}
+
+/** Kendi görünümü olan cihaz (CL5, Rio…): tuvali sekmeye sığdırır, sağ altta tam ekran. Görünüm cihaz projesinden gelir. */
 function DeviceViewTab({ ws, device, view }: { ws: Workspace; device: Device; view: { width: number; height: number } }) {
+  const [jack, setJack] = useState<string | null>(null)
+  const close = useCallback(() => setJack(null), [])
+  const enabled = (id: string) => deviceType(device.type).jacks.some((j) => j.id === id && j.enabled)
+  const pick = (id: string) => setJack((cur) => (cur === id || !enabled(id) ? null : id))
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
       <DeviceHeader ws={ws} device={device} />
       <div className="min-h-[320px] flex-1">
-        <FitFrame width={view.width} height={view.height}>
+        <FitFrame width={view.width} height={view.height}
+          overlay={jack && <JackMenu ws={ws} device={device} jackId={jack} onClose={close} />}>
           {device.type === 'cl5' ? (
             <Suspense fallback={null}>
               <Cl5Tab wsId={ws.id} deviceId={device.id} initial={ws.deviceState?.[device.id]} />
+            </Suspense>
+          ) : device.type === 'rio3224d' ? (
+            <Suspense fallback={null}>
+              <RioTab ws={ws} device={device} selected={jack} onJack={pick} />
             </Suspense>
           ) : (
             <div data-testid="device-view" className="grid h-full w-full place-items-center border-[6px] border-[#2a2d33] bg-[#15171b] text-[110px] font-semibold tracking-tight text-[#5d636d]">

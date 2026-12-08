@@ -82,6 +82,19 @@ await step('CL5 and Rio tabs are fitted device views with fullscreen', async () 
   }
   await page.screenshot({ path: OUT + 'rio-light.png' })
 })
+await step('Rio3224-D tab: the Rio itself; plug a cable from its jack menu', async () => {
+  await page.getByRole('tab', { name: '+ Cihaz' }).click()
+  await page.getByRole('button', { name: 'Rio3224-D ekle' }).click()
+  await page.getByRole('tab', { name: 'Rio3224-D 1', exact: true }).click()
+  await page.locator('svg.rio-root').waitFor()
+  await page.locator('[data-jack="OUT1"]').click()
+  await page.getByRole('button', { name: 'IEM 1 L', exact: true }).click()
+  await page.getByText('→ IEM 1 L').waitFor()
+  await page.screenshot({ path: OUT + 'rio3224d.png' })
+  await page.getByRole('button', { name: 'Kabloyu çıkar' }).click()
+  await page.getByRole('button', { name: 'Kapat' }).click()
+  expect(await page.locator('[data-jack="OUT1"]').getAttribute('data-selected') === 'false', 'menu closed')
+})
 await step('CL5 tab: a console change survives reload', async () => {
   await page.getByRole('tab', { name: 'CL5 1', exact: true }).click()
   const on = page.locator('.cl5-root .key-on').first()
@@ -132,7 +145,7 @@ await step('export downloads the project file', async () => {
   exported = OUT + dl.suggestedFilename()
   await dl.saveAs(exported)
   const data = JSON.parse(readFileSync(exported, 'utf8'))
-  expect(data.app === 'audiovibe-workspace' && data.devices.length === 4, 'file content')
+  expect(data.app === 'audiovibe-workspace' && data.devices.length === 5, 'file content')
   expect(dl.suggestedFilename() === `${NAME}.audiovibe.json`, `file name ${dl.suggestedFilename()}`)
 })
 await step('import makes a second copy', async () => {

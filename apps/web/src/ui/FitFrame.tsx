@@ -9,9 +9,10 @@ export function fitScale(cw: number, ch: number, w: number, h: number): number {
 
 /**
  * Sabit boyutta çizilen bir görüntüyü (ör. CL5 konsolu 2546 × 1300) bulunduğu alana sığdırır.
- * Sağ altta tam ekran düğmesi; tam ekranda da ekrana sığar.
+ * Sağ altta tam ekran düğmesi; tam ekranda da ekrana sığar. `overlay` ölçeklenmeden üstte durur
+ * (ör. Rio'nun jak menüsü), tam ekranda da görünür.
  */
-export function FitFrame({ width, height, children }: { width: number; height: number; children: ReactNode }) {
+export function FitFrame({ width, height, children, overlay }: { width: number; height: number; children: ReactNode; overlay?: ReactNode }) {
   const { t } = useTranslation()
   const ref = useRef<HTMLDivElement>(null)
   const [box, setBox] = useState({ w: 0, h: 0 })
@@ -58,6 +59,7 @@ export function FitFrame({ width, height, children }: { width: number; height: n
       >
         {children}
       </div>
+      {overlay}
       <button
         type="button"
         onClick={toggle}

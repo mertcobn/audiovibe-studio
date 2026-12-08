@@ -51,7 +51,8 @@ function rio(size: '3224' | '1608', gen: '' | '2' | '3'): DeviceType {
   return {
     type: `rio${size}d${gen}`, idPrefix: `rio${size}d${gen}`, brand: 'Yamaha', model, name: `Yamaha ${model}`, category: 'stagebox',
     maxPerWorkspace: 3,
-    view: { width: 2400, height: 1100 }, // yer tutucu oran; Rio cihaz projesi kendi boyutunu verecek
+    // Rio3224-D'nin kendi görünümü var (packages/devices/rio3224d, RIO3224D_CANVAS); öbürleri yer tutucu.
+    view: big && gen === '' ? { width: 2400, height: 1172 } : { width: 2400, height: 1100 },
     jacks: big
       ? [...jacks('IN', range(1, 32), 'in', 'analog'), ...jacks('OUT', range(1, 16), 'out', 'analog'), ...jacks('OUT', range(17, 24), 'out', 'aes', false)]
       : [...jacks('IN', range(1, 16), 'in', 'analog'), ...jacks('OUT', range(1, 8), 'out', 'analog')],

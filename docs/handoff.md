@@ -48,3 +48,9 @@ Ayar dosyası `apps/web/vercel.json` (bütün adresler `index.html`'e gider; `/p
 - CL5 tek başına da çalışır: `pnpm --filter @audiovibe/cl5 dev`.
 - e2e 15 adım (CL5 ayarı yenilemeden sonra kalır, mikser dosyası dışa/içe aktarılır).
 - Sırada: Plan 3b (sahne, Rio, kaynak ve hoparlörler panele; tek ses motoru). Gerçek Yamaha dosya biçimi için Mert'ten gizli olmayan bir deneme sahnesi lazım.
+
+## Rio3224-D sekmede (10 Aralık 2026)
+- Rio3224-D'nin görünümü ayrı bir oturumda yapıldı (`packages/devices/rio3224d`, `@audiovibe/rio3224d`; kuralları kendi `CLAUDE.md`'sinde) ve panele bağlandı.
+- Rio3224-D sekmesi Rio'nun kendisini gösterir (`screens/workspace/RioTab.tsx`, tembel yüklenir). Jaka tıklanınca tuvalin sağ üstünde kablo menüsü açılır (`JackMenu`, JackBoard'daki `JackDetail`); Kapat, Escape ya da aynı jaka ikinci tık kapatır. AES/EBU kablo almaz. Menü tam ekranda da görünür (`FitFrame` `overlay`).
+- Diğer Rio modelleri (D2, D3, 1608) hâlâ yer tutucu; Mert D2'yi yaptırıyor.
+- e2e 16 adım.
