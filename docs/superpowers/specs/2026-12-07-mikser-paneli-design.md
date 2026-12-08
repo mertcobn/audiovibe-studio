@@ -84,6 +84,7 @@ Taslak ekran: "3 · Panel".
 
 * Sol kenar çubuğu: "+ Yeni proje", "Boş sayfa aç", **Projeler** listesi (her satırda ad ve kısa çanta özeti), **Kendi çalışmalarım** listesi, en altta hesap ve ayarlar.
 * Proje sayfası (**Öneri**, Mert istemedi, gerekçe: aylar sonra dönen kullanıcı kurulumun nerede kaldığını tek bakışta görsün): ad, "Çalışma alanını aç", çanta özeti, kurulum durumu (ör. "Wedge 3–4: kablo yok"), serbest notlar.
+* **Profil** (**Karar**, Mert: sağ üstte Google profil fotoğrafı; ayrıntılar Claude'un önerisi): sağ üstte avatar ve menü (Profil, Tema, Çıkış yap); `/account` sayfasında fotoğraf, ad, e-posta, üyelik tarihi, proje ve çalışma sayısı, tema ve dil tercihi, hesabı sil. Giriş bağlanana kadar misafir yer tutucusu.
 * Liste işlemleri (**Öneri**): yeniden adlandır, kopyala, sil (onaylı), dışa aktar, içe aktar.
 
 ### 4.4 Çanta

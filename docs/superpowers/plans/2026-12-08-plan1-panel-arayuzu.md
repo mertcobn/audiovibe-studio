@@ -155,16 +155,25 @@ interface PanelState {
 
 ### Görev 5: Kabuk, kenar çubuğu, proje sayfası, yeni proje ve çanta
 
-**Files:** `src/screens/{Shell,Home,ProjectPage,NewProject,BagEditor}.tsx`, `src/ui/{Dialog,Tabs,Input}.tsx`, `src/routes.tsx` + `src/screens/shell.test.tsx`
+**Files:** `src/screens/{Shell,Home,ProjectPage,NewProject,BagEditor,Account}.tsx`, `src/ui/{Avatar,UserMenu}.tsx`, `src/state/profile.ts`, `src/ui/{Dialog,Tabs,Input}.tsx`, `src/routes.tsx` + `src/screens/shell.test.tsx`
 
-**Interfaces:** Rotalar: `/` Home (boş durum: "Bir proje seç ya da yeni proje aç"), `/p/:id` ProjectPage, `/p/:id/bag` BagEditor, `/new` NewProject (ad + hazır sahne + çanta), `/w/:id` ve `/blank` Workspace (Görev 6).
+**Profil (Mert, 8 Aralık 2026: "kullanıcı bağlanacak, sağ üstte Google profil fotoğrafı"; ayrıntılar Claude'un kararı):**
+```ts
+interface UserProfile { id: string; name: string; email: string | null; avatarUrl: string | null; createdAt: string; connected: boolean }
+function useProfile(): UserProfile   // Plan 1: sabit misafir { name: 'Misafir', connected: false }; Plan 2: Supabase
+```
+- Sağ üstte (içerik alanının üst çubuğunda) yuvarlak avatar: `avatarUrl` varsa fotoğraf, yoksa ad baş harfi. Tıklayınca menü: Profil, Tema (sistem/açık/koyu), Çıkış yap (`connected=false` iken pasif, "Giriş eklenince").
+- `/account` Profil sayfası: fotoğraf, ad, e-posta, üyelik tarihi, sayılar (proje, çalışma), tercihler (tema, dil: Türkçe; İngilizce "yakında"), en altta "Hesabı sil" (pasif). `connected=false` iken üstte bilgi kutusu: "Hesap henüz bağlı değil. Google ile giriş eklenince burası dolacak."
+- Kenar çubuğunun altındaki "Hesap ve ayarlar" kalkar; hesap sağ üsttedir.
+
+**Interfaces:** Rotalar: `/account` Profil, `/` Home (boş durum: "Bir proje seç ya da yeni proje aç"), `/p/:id` ProjectPage, `/p/:id/bag` BagEditor, `/new` NewProject (ad + hazır sahne + çanta), `/w/:id` ve `/blank` Workspace (Görev 6).
 
 Ekranlar tuval taslaklarının ("3 · Panel", "1 · Çanta", "5 · Birleşik yön") düzenini izler:
 - Kenar çubuğu: logo, tema düğmesi (sistem/açık/koyu döngüsü), "+ Yeni proje", "Boş sayfa aç", **Projeler** (her satırda `setupStatus().overall` LED'i + ad), **Kendi çalışmalarım**, `storageOk=false` ise altta kehribar uyarı "Kayıt yapılamıyor: tarayıcı depolamasına erişilemiyor".
 - Proje sayfası: başlık (tıklayınca düzenlenir), "Çalışma alanını aç", Çanta özeti (tür × sayı) + "Düzenle", Kurulum durumu (LED satırları), Notlar (düzenlenebilir, otomatik kayıt), menü: Kopyala, Dışa aktar (dosya indirir `<ad>.audiovibe.json`), Sil (onay diyaloğu, adını göstererek).
 - Çanta: hazır sahne kartları, kategorilere göre katalog (ekle "+", sınırda düğme pasif ve "En fazla 1 mikser" açıklaması), sağda çantadaki cihazlar (çıkar ✕, çıkarınca kablolarının da gideceği onaylanır), CL5 dosyası yükleme alanı yer tutucu ("CL5 bağlandığında").
 
-- [ ] Adım 1: Testler (Testing Library, MemoryRouter): `sidebar lists projects and works separately`; `new project with headphones preset opens project page with 4 devices`; `rename project updates sidebar`; `delete asks for confirmation`; `second CL5 add button disabled with reason`; `removing Rio from bag warns about cables`.
+- [ ] Adım 1: Testler (Testing Library, MemoryRouter): `avatar shows initial and menu has disabled sign-out when not connected`; `account page counts projects and works`; `sidebar lists projects and works separately`; `new project with headphones preset opens project page with 4 devices`; `rename project updates sidebar`; `delete asks for confirmation`; `second CL5 add button disabled with reason`; `removing Rio from bag warns about cables`.
 - [ ] Adım 2: FAIL. Adım 3: Uygula. Adım 4: PASS + build + lint. Adım 5: Commit `feat(web): shell, sidebar, project page, new project and bag`.
 
 ### Görev 6: Çalışma alanı ve sekmeler
