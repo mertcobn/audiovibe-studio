@@ -10,10 +10,10 @@
     "ghost": "Vazgeç",
     "disabled": "Pasif",
     "leds": "Durum ışıkları",
-    "ledOk": "IEM 1–6 bağlı, ses geliyor",
+    "ledOk": "IEM 1–6 bağlı",
     "ledWarn": "Wedge 3–4: kablo yok",
-    "ledErr": "Rio 2: gain kırpıyor (IN 5)",
+    "ledErr": "Hata (ses bağlanınca kullanılacak)",
     "ledOff": "Henüz kullanılmıyor",
-    "bag": "Çanta"
+    "bag": "Ekipman"
   }
 }

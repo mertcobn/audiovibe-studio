@@ -320,3 +320,16 @@ Cihaz işleri (3 ve sonrası, ör. IEM markaları) panel işinden bağımsız il
 **Öneri.** İlk açılışta mod işletim sisteminin tercihinden gelir; kullanıcının seçimi hesabına kaydedilir. Mikser ve cihazların kendi görünümü (CL5 vb.) modla değişmez.
 
 **Açık.** Panelin, tanıtım sayfasının ve cihaz sekmelerinin görsel dilinin geri kalanı (renkler, yazı tipi, yoğunluk, cihazların nasıl çizildiği, kabloların nasıl gösterildiği) Mert'le ayrıca konuşulacak. Taslak ekranlardaki koyu görünüm yalnızca yer tutucudur. CL5'in kendi görünümü değişmez.
+
+## 16. İkinci tur kararları (Mert, 8 Aralık 2026)
+
+Bu bölüm önceki bölümlerle çeliştiğinde bu bölüm geçerlidir.
+
+* **"Çanta" adı kalkar.** Arayüzde ve belgelerde **Ekipman** denir (Claude'un önerisi; Mert "daha düzgün bir isim" istedi). Önceki bölümlerde "çanta" geçen yerler "ekipman" diye okunur.
+* **Hazır sahne yok.** §4.4'teki hazır sahneler ve §6.5'teki "Kulaklıkla dinle"/"Kulüp sahnesi" ölçütü kalkar. Kullanıcı kendi sahnesini kurar ve kaydeder. İleride Mert isterse eklenebilir.
+* **Sınırlar (§10):** bir projede/çalışmada en fazla **2 mikser** (ör. biri FOH, biri monitör; şimdilik birbirine bağlı değil), **her Rio modelinden 3**, toplam **5 stage box**, **15 IEM** (Tonmeister dahil), **1 band**. Hoparlör ve wedge için sınır henüz yok, sonra bakılacak.
+* **Cihaz adları değiştirilebilir.** "IEM 1", "Wedge 2" varsayılan addır; kullanıcı "Vokal monitörü" gibi kendi adını verir. İleride markalı IEM'ler gelince marka/model ayrı, kullanıcının verdiği ad ayrı durur.
+* **Rio modelleri:** Rio3224-D, Rio3224-D2, Rio3224-D3 (32 giriş, 16 analog çıkış, 8 AES çıkış) ve Rio1608-D, Rio1608-D2, Rio1608-D3 (16 giriş, 8 çıkış). Yeni nesil kataloğa tek satırla eklenir. Kaynak: Yamaha R Series sayfaları.
+* **Analog splitter** kataloğa girer (32 kanal; her kanalda IN → A ve B çıkışı). Bir jak tek kablo alır (giriş de çıkış da); bir kaynağı iki yere (ör. FOH ve monitör mikserine) vermek splitter'la olur.
+* **Kurulum durumu** yalnızca kablolardan kesin bilinenleri söyler ("IEM 1 bağlı", "Wedge 3: kablo yok", "Band hiçbir yere bağlı değil"). "Gain kırpıyor" gibi bilinemeyen şeyler yazılmaz. Kullanıcının serbest notları durur.
+* **Dante** ileride yapılacak: jak türlerinde `dante` yeri ayrıldı; mikser ↔ Rio bağlantısı şimdilik ağ üzerinden kendiliğinden sayılır, ileride Dante ağı sekmesi/kontrolü gelir (§6.2).

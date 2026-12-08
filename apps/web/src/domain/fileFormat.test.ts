@@ -1,0 +1,60 @@
+import { exportWorkspace, FORMAT, importWorkspace } from './fileFormat'
+import { addDevice, connect, emptyWorkspace, renameDevice, type Workspace } from './workspace'
+
+const now = new Date('2026-12-09T10:00:00.000Z')
+
+function sample(): Workspace {
+  let ws = emptyWorkspace({ id: 'orig', kind: 'project', name: '13 Aralık · XX konseri', now: '2026-12-08T00:00:00.000Z', notes: 'Soundcheck 15:00' })
+  const r = addDevice(ws, 'rio3224d3'); if (!r.ok) throw new Error(); ws = r.ws
+  const i = addDevice(ws, 'iem'); if (!i.ok) throw new Error(); ws = i.ws
+  ws = renameDevice(ws, i.device.id, 'Vokal IEM')
+  const c = connect(ws, `${r.device.id}:OUT1`, `${i.device.id}:L`); if (!c.ok) throw new Error(); ws = c.ws
+  return ws
+}
+
+it('export writes app, version and content', () => {
+  const data = JSON.parse(exportWorkspace(sample()))
+  expect(data).toMatchObject({ app: FORMAT.app, version: FORMAT.version, kind: 'project', name: '13 Aralık · XX konseri', notes: 'Soundcheck 15:00' })
+  expect(data.id).toBeUndefined()
+})
+
+it('round-trip keeps devices, names and cables with a new id', () => {
+  const ws = sample()
+  const r = importWorkspace(exportWorkspace(ws), now, 'new-id')
+  expect(r.ok).toBe(true)
+  if (!r.ok) return
+  expect(r.ws.id).toBe('new-id')
+  expect(r.ws.name).toBe(ws.name)
+  expect(r.ws.devices).toEqual(ws.devices)
+  expect(r.ws.cables).toEqual(ws.cables)
+  expect(r.ws.createdAt).toBe(now.toISOString())
+  expect(r.ws.updatedAt).toBe(now.toISOString())
+})
+
+describe('parse rejects garbage', () => {
+  it.each([
+    ['{', 'Dosya okunamadı.'],
+    ['null', 'Bu bir audiovibe dosyası değil.'],
+    ['[]', 'Bu bir audiovibe dosyası değil.'],
+    ['{"app":"x"}', 'Bu bir audiovibe dosyası değil.'],
+    ['{"app":"cl5-demo-learning","version":1}', 'Bu bir audiovibe dosyası değil.'],
+    ['{"app":"audiovibe-workspace","version":2}', 'Bu dosya daha yeni bir sürümle kaydedilmiş.'],
+    ['{"app":"audiovibe-workspace","version":1,"kind":"project","name":"a","devices":[{"id":"dm3-1","type":"dm3","label":"DM3"}],"cables":[]}', 'Bilinmeyen cihaz: dm3'],
+    ['{"app":"audiovibe-workspace","version":1,"kind":"project","name":"a","devices":"x","cables":[]}', 'Dosya bozuk.'],
+  ])('%s', (text, error) => {
+    expect(importWorkspace(text, now, 'n')).toEqual({ ok: false, error })
+  })
+
+  it('rejects a cable to a missing jack', () => {
+    const data = JSON.parse(exportWorkspace(sample()))
+    data.cables.push({ from: 'rio3224d3-1:OUT2', to: 'ghost-1:L' })
+    expect(importWorkspace(JSON.stringify(data), now, 'n')).toEqual({ ok: false, error: 'Dosya bozuk.' })
+  })
+
+  it('rejects files over the device limits', () => {
+    const data = JSON.parse(exportWorkspace(sample()))
+    data.devices = Array.from({ length: 16 }, (_, k) => ({ id: `iem-${k + 1}`, type: 'iem', label: `IEM ${k + 1}` }))
+    data.cables = []
+    expect(importWorkspace(JSON.stringify(data), now, 'n')).toEqual({ ok: false, error: 'Dosyada sınırdan fazla cihaz var.' })
+  })
+})

@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Panelin bütün ekranlarını (kenar çubuğu, projeler, kendi çalışmalarım, proje sayfası, çanta, çalışma alanı ve cihaz sekmeleri) açık/koyu modda, tıklanabilir ve sahte veriyle çalışır halde yapmak. Giriş, veritabanı ve ses yok.
+**Goal:** Panelin bütün ekranlarını (kenar çubuğu, projeler, kendi çalışmalarım, proje sayfası, ekipman, çalışma alanı ve cihaz sekmeleri) açık/koyu modda, tıklanabilir ve sahte veriyle çalışır halde yapmak. Giriş, veritabanı ve ses yok.
 
-**Architecture:** pnpm monorepo, `apps/web` = Vite + React + TypeScript + React Router SPA. İş kuralları (katalog, kablolar, kurulum durumu, hazır sahneler, dosya biçimi) arayüzden bağımsız saf TypeScript olarak `apps/web/src/domain/` altında; veriler bir `WorkspaceRepo` arayüzünün arkasında, şimdilik tarayıcının `localStorage`'ında (Plan 2'de Supabase aynı arayüzü uygular). Görünüm CSS değişkenleriyle (token) açık/koyu iki temadan okur.
+**Architecture:** pnpm monorepo, `apps/web` = Vite + React + TypeScript + React Router SPA. İş kuralları (katalog, kablolar, kurulum durumu, dosya biçimi) arayüzden bağımsız saf TypeScript olarak `apps/web/src/domain/` altında; veriler bir `WorkspaceRepo` arayüzünün arkasında, şimdilik tarayıcının `localStorage`'ında (Plan 2'de Supabase aynı arayüzü uygular). Görünüm CSS değişkenleriyle (token) açık/koyu iki temadan okur.
 
 **Tech Stack:** pnpm 10, Node 22, TypeScript ~6.0, Vite 8, React 19, React Router 7, Zustand 5, Tailwind CSS 4, i18next + react-i18next, Vitest 5 + Testing Library (jsdom), oxlint, Playwright (betik, `playwright-core`).
 
@@ -17,10 +17,14 @@
 - Açık ve koyu mod; açık B'nin sadeliğinde, koyu A'nın koyuluğunda; durum ışıkları LED gibi: yeşil = bağlı/ses var, kehribar = eksik/uyarı, kırmızı = hata; her LED'in yanında metin (spec §14).
 - Vurgu (seçim) rengi sade siyah/beyaz (Mert, 8 Aralık 2026; mor denendi, vazgeçildi): açıkta siyah, koyuda beyaz (`--accent` = `--btn`); yumuşak zemini `--accent-soft`. Ana düğme, seçili sekme, seçili kablo bundan okunur; tek token'dan (`--accent`) değişir. İkincil düğmeler nötr kalır.
 - Panel metinleri Türkçe (i18n anahtarlarıyla; İngilizce dosyası Plan 5'te). Cihaz adları, jak etiketleri her zaman İngilizce (spec §5).
-- İlk sürüm kataloğu: CL5 (tek mikser), Rio3224-D, kaynak "Band (multitrack)", PA, Sub, Side fill, Wedge, IEM, Tonmeister IEM. Çalışma alanında en fazla 1 mikser (spec §4.4, §6.4, §10).
+- İlk sürüm kataloğu: CL5; Rio3224-D/D2/D3 ve Rio1608-D/D2/D3; Analog splitter 32; kaynak "Band (multitrack)"; PA, Sub, Side fill, Wedge, IEM, Tonmeister IEM (spec §16).
+- Sınırlar (Mert, spec §16): en fazla 2 mikser, her Rio modelinden 3, toplam 5 stage box, 15 IEM (Tonmeister dahil), 1 band; hoparlör/wedge sınırı henüz yok. Tek yer: `src/domain/limits.ts` + katalogdaki `maxPerWorkspace`.
+- "Çanta" adı kullanılmaz: arayüzde **Ekipman** (spec §16).
+- Hazır sahne yok (spec §16). Yeni proje boş ekipmanla başlar.
+- Her cihazın adı kullanıcı tarafından değiştirilebilir ("Vokal monitörü"); kimlik ve kablolar değişmez.
 - CL5'in OMNI jakları katalogda var ama `enabled: false` (spec §4.5).
-- Kaynak çantaya eklenince 1-26. çıkışları ilk stage box'ın IN 1-26'sına bağlı gelir (spec §6.3).
-- Bir giriş yalnızca bir kablo alır; cihaz çıkarılınca onun bütün kabloları da çıkar (spec §4.5).
+- Kaynak ekipmana eklenince 1-26. çıkışları ilk stage box'ın girişlerine (1608'de 1-16) bağlı gelir (spec §6.3).
+- Bir jak yalnızca bir kablo alır (giriş de çıkış da); bir kaynağı iki yere vermek splitter'la olur. Cihaz çıkarılınca onun bütün kabloları da çıkar (spec §4.5, §16).
 - Proje otomatik kaydedilir; boş sayfa "Kaydet" denmedikçe kaydedilmez ve çıkarken uyarı verir (spec §2).
 - İçe aktarılan dosya her zaman yeni kopya; daha yeni sürüm reddedilir (spec §8).
 - Masaüstü öncelikli; 1024 px altı düzgün dağılır, telefon hedef değil (spec §3).
@@ -47,8 +51,8 @@ apps/web/
   src/styles/tokens.css            # açık/koyu tema değişkenleri
   src/i18n/{index.ts,tr.json}
   src/domain/catalog.ts            # cihaz türleri ve jakları
+  src/domain/limits.ts             # cihaz sınırları
   src/domain/workspace.ts          # Workspace tipi, cihaz ekle/çıkar, kablo tak/çıkar
-  src/domain/presets.ts            # hazır sahneler
   src/domain/status.ts             # kurulum durumu (LED'ler)
   src/domain/fileFormat.ts         # dışa/içe aktarma
   src/domain/*.test.ts
@@ -102,25 +106,24 @@ Jaklar: CL5 `OMNIIN1-8` in / `OMNIOUT1-8` out, `enabled:false`; Rio3224-D `IN1-3
 - [ ] Adım 1: Testler: `catalog jack ids unique per type`; `CL5 omni jacks disabled`; `second CL5 hits limit`; `labels count up per type`; `adding band auto-wires to first Rio IN1-26`; `adding Rio after band auto-wires`; `connect refuses a used input` (Review 2); `connect refuses out→out` (`direction`); `connect refuses disabled jack`; `removeDevice drops its cables` (Review 1); `disconnect frees input`.
 - [ ] Adım 2: FAIL gör. Adım 3: Uygula (saf fonksiyonlar, girdiyi değiştirmez). Adım 4: PASS. Adım 5: Commit `feat(domain): device catalog and workspace cabling model`.
 
-### Task 3 (Görev 3): Hazır sahneler, kurulum durumu, dosya biçimi
+### Task 3 (Görev 3): Kurulum durumu ve dosya biçimi
 
-**Files:** `src/domain/{presets.ts,status.ts,fileFormat.ts}` + testleri
+**Files:** `src/domain/{status.ts,fileFormat.ts}` + testleri (hazır sahneler Mert'in kararıyla çıkarıldı, spec §16)
 
 **Interfaces:**
 ```ts
-interface Preset { id: 'mixer-only'|'headphones'|'club'; name: string; description: string; build(): Pick<Workspace,'devices'|'cables'> }
-const PRESETS: Preset[]
 type LedState = 'ok' | 'warn' | 'error' | 'off'
 interface StatusLine { led: LedState; text: string; deviceId?: string }
 function setupStatus(ws: Workspace): { overall: LedState; lines: StatusLine[] }
 function exportWorkspace(ws: Workspace): string                       // JSON, spec §8
-function importWorkspace(text: string, now: Date): { ok: true; ws: Workspace } | { ok: false; error: string }
+function importWorkspace(text: string, now: Date, newId?: string): { ok: true; ws: Workspace } | { ok: false; error: string }
+function exportFileName(ws: Workspace): string   // '<ad>.audiovibe.json'
 const FORMAT = { app: 'audiovibe-workspace', version: 1 }
 ```
-Hazır sahneler (spec §4.4): `mixer-only` = CL5; `headphones` = CL5 + Rio + band + IEM, IEM kabloları **takılı değil**; `club` = CL5 + Rio + band + PA×2, Sub×2, Side fill×2, Wedge×4, IEM×2, Tonmeister, hoparlör kabloları takılı değil (spec §12.2 açık; kararlaşınca değişir). Durum kuralları: dinleyici cihaz (hoparlör/IEM) girişi boş → `warn` "<label>: kablo yok"; bütün girişleri bağlı → `ok` "<label> bağlı"; stage box yok ve band var → `warn` "Kaynak bir stage box'a bağlı değil"; hiç dinleyici yok → `off` "Sahne yok: dinleme yapılamaz". `overall` = en kötü satır (`error`>`warn`>`ok`>`off`). Ses olmadığı için `error` bu planda üretilmez. İçe aktarma: yeni `id`, adın sonuna " (kopya)" yok, `createdAt = now`; `app` farklı → "Bu bir audiovibe dosyası değil."; `version > 1` → "Bu dosya daha yeni bir sürümle kaydedilmiş."; bilinmeyen cihaz türü → "Bilinmeyen cihaz: <type>"; geçersiz JSON → "Dosya okunamadı."
+Durum kuralları (yalnızca kablodan bilinenler; spec §16): dinleyici cihaz (hoparlör/IEM) girişi boş → `warn` "<label>: kablo yok"; bütün girişleri bağlı → `ok` "<label> bağlı"; band'in hiçbir çıkışı bağlı değil → `warn` "<label> hiçbir yere bağlı değil"; hiç dinleyici yok → `off` "Dinleme cihazı yok"; ekipman boş → `off` "Ekipman boş". `overall` = en kötü satır (`error`>`warn`>`ok`>`off`). Ses olmadığı için `error` bu planda üretilmez. İçe aktarma: yeni `id`, adın sonuna " (kopya)" yok, `createdAt = now`; `app` farklı → "Bu bir audiovibe dosyası değil."; `version > 1` → "Bu dosya daha yeni bir sürümle kaydedilmiş."; bilinmeyen cihaz türü → "Bilinmeyen cihaz: <type>"; geçersiz JSON → "Dosya okunamadı."; yapı ya da kablo kurala aykırı → "Dosya bozuk."; sınırdan fazla cihaz → "Dosyada sınırdan fazla cihaz var."
 
-- [ ] Adım 1: Testler: her preset `limit` kurallarına uyar ve `build()` geçerli çalışma üretir; `headphones` durumunda IEM 1 `warn`; IEM L ve R bağlanınca `ok`; `mixer-only` → `off`; round-trip `importWorkspace(exportWorkspace(ws))` aynı cihaz ve kablolar, farklı id; `parse rejects garbage` (`'{'`, `'null'`, `'{"app":"x"}'`, yeni sürüm) hata fırlatmaz (Review 3).
-- [ ] Adım 2: FAIL. Adım 3: Uygula. Adım 4: PASS. Adım 5: Commit `feat(domain): presets, setup status and file format`.
+- [ ] Adım 1: Testler: boş ekipman `off`; yalnız mikser `off` "Dinleme cihazı yok"; IEM kablosuz `warn`, yarım `warn` ("R kablo yok"), L ve R bağlı `ok`; özel ad kullanılır; band bağlı değil `warn`; round-trip aynı cihaz/ad/kablo, farklı id; `parse rejects garbage` (`'{'`, `'null'`, `'{"app":"x"}'`, CL5 dosyası, yeni sürüm, bilinmeyen cihaz, bozuk kablo, sınır aşımı) hata fırlatmaz (Review 3).
+- [ ] Adım 2: FAIL. Adım 3: Uygula. Adım 4: PASS. Adım 5: Commit `feat(domain): setup status and file format`.
 
 ### Task 4 (Görev 4): Veri katmanı ve durum
 
@@ -140,7 +143,7 @@ interface PanelState {
   workspaces: Workspace[]; storageOk: boolean
   draft: Workspace | null                  // kaydedilmemiş boş sayfa
   load(): Promise<void>
-  createProject(name: string, preset?: Preset['id']): Promise<Workspace>
+  createProject(name: string): Promise<Workspace>   // boş ekipman
   openBlank(): Workspace                   // draft oluşturur
   saveDraft(name: string): Promise<Workspace>   // kind 'work'
   update(id: string, fn: (ws: Workspace) => Workspace): void   // proje: 800 ms sonra kaydet; draft: yalnızca bellek
@@ -153,9 +156,9 @@ interface PanelState {
 - [ ] Adım 1: Testler: `repo survives storage errors` (setItem fırlatan sahte Storage → `available:false`, `list()` boş döner, çökmez) (Review 5); `save then list newest first`; `update autosaves project after 800 ms` (sahte zaman); `draft is not persisted until saveDraft`; `importFile adds a new copy`.
 - [ ] Adım 2: FAIL. Adım 3: Uygula. Adım 4: PASS. Adım 5: Commit `feat(data): local workspace repo and panel store`.
 
-### Task 5 (Görev 5): Kabuk, kenar çubuğu, proje sayfası, yeni proje ve çanta
+### Task 5 (Görev 5): Kabuk, kenar çubuğu, proje sayfası, yeni proje ve ekipman
 
-**Files:** `src/screens/{Shell,Home,ProjectPage,NewProject,BagEditor,Account}.tsx`, `src/ui/{Avatar,UserMenu}.tsx`, `src/state/profile.ts`, `src/ui/{Dialog,Tabs,Input}.tsx`, `src/routes.tsx` + `src/screens/shell.test.tsx`
+**Files:** `src/screens/{Shell,Home,ProjectPage,NewProject,EquipmentEditor,Account}.tsx`, `src/ui/{Avatar,UserMenu}.tsx`, `src/state/profile.ts`, `src/ui/{Dialog,Tabs,Input}.tsx`, `src/routes.tsx` + `src/screens/shell.test.tsx`
 
 **Profil (Mert, 8 Aralık 2026: "kullanıcı bağlanacak, sağ üstte Google profil fotoğrafı"; ayrıntılar Claude'un kararı):**
 ```ts
@@ -166,14 +169,14 @@ function useProfile(): UserProfile   // Plan 1: sabit misafir { name: 'Misafir',
 - `/account` Profil sayfası: fotoğraf, ad, e-posta, üyelik tarihi, sayılar (proje, çalışma), tercihler (tema, dil: Türkçe; İngilizce "yakında"), en altta "Hesabı sil" (pasif). `connected=false` iken üstte bilgi kutusu: "Hesap henüz bağlı değil. Google ile giriş eklenince burası dolacak."
 - Kenar çubuğunun altındaki "Hesap ve ayarlar" kalkar; hesap sağ üsttedir.
 
-**Interfaces:** Rotalar: `/account` Profil, `/` Home (boş durum: "Bir proje seç ya da yeni proje aç"), `/p/:id` ProjectPage, `/p/:id/bag` BagEditor, `/new` NewProject (ad + hazır sahne + çanta), `/w/:id` ve `/blank` Workspace (Görev 6).
+**Interfaces:** Rotalar: `/account` Profil, `/` Home (boş durum: "Bir proje seç ya da yeni proje aç"), `/p/:id` ProjectPage, `/p/:id/equipment` EquipmentEditor, `/new` NewProject (ad + notlar; boş ekipman), `/w/:id` ve `/blank` Workspace (Görev 6).
 
-Ekranlar tuval taslaklarının ("3 · Panel", "1 · Çanta", "5 · Birleşik yön") düzenini izler:
+Ekranlar tuval taslaklarının ("3 · Panel", "1 · Çanta" (artık Ekipman), "5 · Birleşik yön") düzenini izler:
 - Kenar çubuğu: logo, tema düğmesi (sistem/açık/koyu döngüsü), "+ Yeni proje", "Boş sayfa aç", **Projeler** (her satırda `setupStatus().overall` LED'i + ad), **Kendi çalışmalarım**, `storageOk=false` ise altta kehribar uyarı "Kayıt yapılamıyor: tarayıcı depolamasına erişilemiyor".
-- Proje sayfası: başlık (tıklayınca düzenlenir), "Çalışma alanını aç", Çanta özeti (tür × sayı) + "Düzenle", Kurulum durumu (LED satırları), Notlar (düzenlenebilir, otomatik kayıt), menü: Kopyala, Dışa aktar (dosya indirir `<ad>.audiovibe.json`), Sil (onay diyaloğu, adını göstererek).
-- Çanta: hazır sahne kartları, kategorilere göre katalog (ekle "+", sınırda düğme pasif ve "En fazla 1 mikser" açıklaması), sağda çantadaki cihazlar (çıkar ✕, çıkarınca kablolarının da gideceği onaylanır), CL5 dosyası yükleme alanı yer tutucu ("CL5 bağlandığında").
+- Proje sayfası: başlık (tıklayınca düzenlenir), "Çalışma alanını aç", Ekipman özeti (tür × sayı) + "Düzenle", Kurulum durumu (LED satırları), Notlar (düzenlenebilir, otomatik kayıt), menü: Kopyala, Dışa aktar (dosya indirir `<ad>.audiovibe.json`), Sil (onay diyaloğu, adını göstererek).
+- Ekipman: kategorilere göre katalog (ekle "+", sınırda düğme pasif ve `limitFor` açıklaması: "En fazla 2 mikser", "Bu modelden en fazla 3", "En fazla 5 stage box", "En fazla 15 IEM"), sağda eklenen cihazlar (adı tıklayınca değiştirilir; çıkar ✕, çıkarınca kablolarının da gideceği onaylanır), CL5 dosyası yükleme alanı yer tutucu ("CL5 bağlandığında").
 
-- [ ] Adım 1: Testler (Testing Library, MemoryRouter): `avatar shows initial and menu has disabled sign-out when not connected`; `account page counts projects and works`; `sidebar lists projects and works separately`; `new project with headphones preset opens project page with 4 devices`; `rename project updates sidebar`; `delete asks for confirmation`; `second CL5 add button disabled with reason`; `removing Rio from bag warns about cables`.
+- [ ] Adım 1: Testler (Testing Library, MemoryRouter): `avatar shows initial and menu has disabled sign-out when not connected`; `account page counts projects and works`; `sidebar lists projects and works separately`; `new project starts with empty equipment and opens its page`; `rename project updates sidebar`; `delete asks for confirmation`; `third mixer add button disabled with reason`; `rename device in equipment`; `removing Rio from equipment warns about cables`.
 - [ ] Adım 2: FAIL. Adım 3: Uygula. Adım 4: PASS + build + lint. Adım 5: Commit `feat(web): shell, sidebar, project page, new project and bag`.
 
 ### Task 6 (Görev 6): Çalışma alanı ve sekmeler
@@ -181,8 +184,10 @@ Ekranlar tuval taslaklarının ("3 · Panel", "1 · Çanta", "5 · Birleşik yö
 **Files:** `src/screens/workspace/*` + `workspace.test.tsx`
 
 **Interfaces:** `Workspace` ekranı: üstte ad + (proje ise "Kaydedildi" LED'i; boş sayfaysa "Kaydet" düğmesi → ad sorulur → `saveDraft`), sekme şeridi (`devices` sırasıyla, her sekmede kategori LED'i + label; sonda "+ Cihaz"), alt çubukta kaynak oynatıcı yer tutucusu ("Ses, CL5 bağlandığında") ve PHONES/STAGE anahtarı (pasif).
+- Sekmede cihaz adına tıklayınca yeniden adlandırılır (`renameDevice`).
 - `MixerTab`: koyu, konsol boyutunda yer tutucu kutu "Yamaha CL5 burada açılacak" + arka panel bölümü: OMNI IN/OUT jakları gri, "Yakında".
-- `StageboxTab` (Rio): taslaktaki "2 · Çalışma alanı" gibi: IN 1-32 ve OUT 1-16 jak ızgarası (bağlı olan LED'li, üstünde karşı uç etiketi), jaka tıkla → sağ panelde hedef listesi (dolu girişler soluk, sebebiyle), seçince kablo takılır; bağlı jaka tıklayınca "Kabloyu çıkar". OUT 17-24 gri.
+- `StageboxTab` (Rio): taslaktaki "2 · Çalışma alanı" gibi: modelin jak ızgarası (3224: IN 1-32, OUT 1-16; 1608: IN 1-16, OUT 1-8) (bağlı olan LED'li, üstünde karşı uç etiketi), jaka tıkla → sağ panelde hedef listesi (dolu girişler soluk, sebebiyle), seçince kablo takılır; bağlı jaka tıklayınca "Kabloyu çıkar". OUT 17-24 gri.
+- `SplitterTab`: IN n → A n / B n satırları, aynı tıkla-tak düzeni.
 - `SourceTab` (band): 26 çıkış listesi (kanal adı → bağlı olduğu giriş), aynı tıkla-tak düzeni.
 - `ListenerTab` (IEM, hoparlör…): girişleri, her girişin kablosu (kaynağı seç / çıkar), durum LED'i, dinle anahtarı (pasif, "Ses bağlandığında").
 - `AddDeviceTab`: katalog ızgarası, ekleyince yeni sekmeye geçer.
@@ -196,7 +201,7 @@ Ekranlar tuval taslaklarının ("3 · Panel", "1 · Çanta", "5 · Birleşik yö
 **Files:** `src/screens/ImportButton.tsx`, `apps/web/e2e/panel.mjs`, `docs/handoff.md`
 
 - [ ] Adım 1: Kenar çubuğuna "İçe aktar" (dosya seç) → `importFile`; hata satır içi gösterilir. Test: `import of a foreign file shows the error` (Review 3).
-- [ ] Adım 2: `e2e/panel.mjs` (Chromium `/opt/pw-browsers/chromium`, `pnpm --filter web dev` port 5200): yeni proje (Kulaklıkla dinle) → çalışma alanı → Rio OUT1/OUT2 → IEM 1 L/R → kenar çubuğu LED'i yeşil → koyu moda geç → sayfa yenile → kablolar ve mod duruyor → dışa aktar → içe aktar → iki proje; konsol hatası yok. Her iki modda ekran görüntüsü (deviceScaleFactor 1) alınıp kontrol edilir. Beklenen: `N pass, 0 FAIL`.
+- [ ] Adım 2: `e2e/panel.mjs` (Chromium `/opt/pw-browsers/chromium`, `pnpm --filter web dev` port 5200): yeni proje → ekipmana CL5, Rio3224-D3, band, IEM ekle → çalışma alanı → Rio OUT1/OUT2 → IEM 1 L/R → kenar çubuğu LED'i yeşil → koyu moda geç → sayfa yenile → kablolar ve mod duruyor → dışa aktar → içe aktar → iki proje; konsol hatası yok. Her iki modda ekran görüntüsü (deviceScaleFactor 1) alınıp kontrol edilir. Beklenen: `N pass, 0 FAIL`.
 - [ ] Adım 3: `pnpm test && pnpm build && pnpm lint` kökte temiz.
 - [ ] Adım 4: `docs/handoff.md` güncel; dal push; Mert için Vercel kurulum tarifi (Root `apps/web`, Vite, build `cd ../.. && pnpm install && pnpm --filter web build`, output `dist`). PR, Mert'in onayıyla `main`'e.
 - [ ] Adım 5: Commit `feat(web): import, e2e tour, handoff`.

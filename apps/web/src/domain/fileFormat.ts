@@ -1,0 +1,77 @@
+import { findDeviceType } from './catalog'
+import { MAX_LABEL_LENGTH } from './limits'
+import { connect, limitFor, type Workspace } from './workspace'
+
+/** Paylaşım dosyası (spec §8). İçe aktarma her zaman yeni bir kopya oluşturur. */
+export const FORMAT = { app: 'audiovibe-workspace', version: 1 } as const
+
+export const IMPORT_ERRORS = {
+  unreadable: 'Dosya okunamadı.',
+  foreign: 'Bu bir audiovibe dosyası değil.',
+  newer: 'Bu dosya daha yeni bir sürümle kaydedilmiş.',
+  broken: 'Dosya bozuk.',
+  tooMany: 'Dosyada sınırdan fazla cihaz var.',
+  unknownDevice: (type: string) => `Bilinmeyen cihaz: ${type}`,
+}
+
+export function exportWorkspace(ws: Workspace): string {
+  const { app, version } = FORMAT
+  return JSON.stringify(
+    { app, version, kind: ws.kind, name: ws.name, notes: ws.notes, devices: ws.devices, cables: ws.cables, exportedAt: new Date().toISOString() },
+    null,
+    2,
+  )
+}
+
+export function exportFileName(ws: Workspace): string {
+  const safe = ws.name.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'calisma'
+  return `${safe}.audiovibe.json`
+}
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+const isStr = (v: unknown): v is string => typeof v === 'string'
+
+export function importWorkspace(
+  text: string,
+  now: Date,
+  newId: string = crypto.randomUUID(),
+): { ok: true; ws: Workspace } | { ok: false; error: string } {
+  let data: unknown
+  try {
+    data = JSON.parse(text)
+  } catch {
+    return { ok: false, error: IMPORT_ERRORS.unreadable }
+  }
+  if (!isObj(data) || data.app !== FORMAT.app) return { ok: false, error: IMPORT_ERRORS.foreign }
+  if (typeof data.version !== 'number' || data.version > FORMAT.version) return { ok: false, error: IMPORT_ERRORS.newer }
+
+  const { kind, name, notes, devices, cables } = data
+  if ((kind !== 'project' && kind !== 'work') || !isStr(name) || !Array.isArray(devices) || !Array.isArray(cables)) {
+    return { ok: false, error: IMPORT_ERRORS.broken }
+  }
+
+  const iso = now.toISOString()
+  let ws: Workspace = {
+    id: newId, kind, name: name.trim() || 'Adsız', notes: isStr(notes) ? notes : '',
+    devices: [], cables: [], createdAt: iso, updatedAt: iso,
+  }
+
+  const seen = new Set<string>()
+  for (const d of devices) {
+    if (!isObj(d) || !isStr(d.id) || !isStr(d.type) || !isStr(d.label) || seen.has(d.id)) return { ok: false, error: IMPORT_ERRORS.broken }
+    if (!findDeviceType(d.type)) return { ok: false, error: IMPORT_ERRORS.unknownDevice(d.type) }
+    if (limitFor(ws, d.type)) return { ok: false, error: IMPORT_ERRORS.tooMany }
+    seen.add(d.id)
+    const label = d.label.trim().slice(0, MAX_LABEL_LENGTH) || d.id
+    ws = { ...ws, devices: [...ws.devices, { id: d.id, type: d.type, label }] }
+  }
+
+  // Kablolar aynı kurallarla yeniden takılır: bozuk ya da kurala aykırı kablo dosyayı reddeder.
+  for (const c of cables) {
+    if (!isObj(c) || !isStr(c.from) || !isStr(c.to)) return { ok: false, error: IMPORT_ERRORS.broken }
+    const r = connect(ws, c.from, c.to)
+    if (!r.ok) return { ok: false, error: IMPORT_ERRORS.broken }
+    ws = r.ws
+  }
+  return { ok: true, ws }
+}
