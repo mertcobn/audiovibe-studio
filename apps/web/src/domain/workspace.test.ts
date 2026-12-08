@@ -92,6 +92,16 @@ it('adding Rio after band auto-wires', () => {
   expect(ws.cables).toHaveLength(26)
 })
 
+it('auto-wire does not come back when an unrelated device is added', () => {
+  let ws = base()
+  ws = add(ws, 'band-multitrack').ws
+  ws = add(ws, 'rio3224d').ws
+  expect(ws.cables).toHaveLength(26)
+  ws = { ...ws, cables: [] }
+  ws = add(ws, 'wedge').ws
+  expect(ws.cables).toHaveLength(0)
+})
+
 describe('connect', () => {
   function rig() {
     let ws = base()

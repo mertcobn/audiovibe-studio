@@ -131,3 +131,38 @@ it('project workspace shows autosave state, no Kaydet button', async () => {
   expect(await screen.findByText('Otomatik kaydediliyor')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Kaydet' })).toBeNull()
 })
+
+it('leaving one saved work for another without saving opens the other', async () => {
+  const app = await renderApp('/blank')
+  await app.user.click(await screen.findByRole('button', { name: 'IEM ekle' }))
+  await app.user.click(screen.getByRole('button', { name: 'Kaydet' }))
+  await app.user.type(within(screen.getByRole('dialog')).getByLabelText('Çalışma adı'), 'Gain çalışması')
+  await app.user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Kaydet' }))
+  await app.router.navigate(`/w/${idOf(app, 'Matrix denemesi')}?tab=add`)
+  await app.user.click(await screen.findByRole('button', { name: 'IEM ekle' }))
+  const works = screen.getByRole('navigation', { name: 'Kendi çalışmalarım' })
+  await app.user.click(within(works).getByRole('link', { name: /Gain çalışması/ }))
+  await app.user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Kaydetmeden çık' }))
+  expect(await screen.findByRole('heading', { name: 'Gain çalışması' })).toBeInTheDocument()
+  expect(screen.getByRole('tab', { name: 'IEM 1' })).toBeInTheDocument()
+})
+
+it('blank page can remove a device and its cables', async () => {
+  const app = await renderApp('/blank')
+  await app.user.click(await screen.findByRole('button', { name: 'IEM ekle' }))
+  await app.user.click(screen.getByRole('button', { name: 'IEM 1 çıkar' }))
+  await app.user.click(within(screen.getByRole('dialog', { name: 'IEM 1 çıkarılsın mı?' })).getByRole('button', { name: 'Çıkar' }))
+  expect(screen.queryByRole('tab', { name: 'IEM 1' })).toBeNull()
+  expect(app.store.getState().draft?.devices).toHaveLength(0)
+})
+
+it('saved work can be exported and deleted from its header', async () => {
+  const app = await renderApp('/')
+  const id = idOf(app, 'Matrix denemesi')
+  await app.router.navigate(`/w/${id}`)
+  expect(await screen.findByRole('button', { name: 'Dışa aktar' })).toBeInTheDocument()
+  await app.user.click(screen.getByRole('button', { name: 'Sil' }))
+  await app.user.click(within(screen.getByRole('dialog', { name: 'Çalışma silinsin mi?' })).getByRole('button', { name: 'Sil' }))
+  expect(app.store.getState().workspaces.some((w) => w.id === id)).toBe(false)
+  expect(app.router.state.location.pathname).toBe('/')
+})

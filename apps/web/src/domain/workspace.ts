@@ -56,7 +56,8 @@ export function addDevice(
   if (limit) return { ok: false, error: 'limit', limit }
   const n = nextNumber(ws, t.idPrefix)
   const device: Device = { id: `${t.idPrefix}-${n}`, type, label: `${shortName(t)} ${n}` }
-  const next = autoWire({ ...ws, devices: [...ws.devices, device] })
+  const grown = { ...ws, devices: [...ws.devices, device] }
+  const next = t.category === 'source' || t.category === 'stagebox' ? autoWire(grown) : grown
   return { ok: true, ws: next, device }
 }
 

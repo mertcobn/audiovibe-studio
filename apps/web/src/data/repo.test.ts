@@ -41,3 +41,16 @@ it('corrupt stored data reads as empty', async () => {
   s.setItem('av.workspaces.v1', '{not json')
   expect(await localRepo(s).list()).toEqual([])
 })
+
+it('repo survives a blocked localStorage getter (site data blocked)', async () => {
+  const desc = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw new Error('SecurityError') } })
+  try {
+    const repo = localRepo()
+    expect(repo.available).toBe(false)
+    await repo.save(ws('a', '2026-12-01T00:00:00.000Z'))
+    expect(await repo.list()).toHaveLength(1)
+  } finally {
+    if (desc) Object.defineProperty(globalThis, 'localStorage', desc)
+  }
+})

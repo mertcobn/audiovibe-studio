@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useBlocker, useNavigate, useParams, useSearchParams } from 'react-router'
+import { exportFileName, exportWorkspace } from '../../domain/fileFormat'
 import { addDevice, type Workspace as WorkspaceData } from '../../domain/workspace'
 import { usePanel } from '../../state/PanelProvider'
 import { Button } from '../../ui/Button'
@@ -8,6 +9,7 @@ import { Card } from '../../ui/Card'
 import { Dialog } from '../../ui/Dialog'
 import { Led } from '../../ui/Led'
 import { CatalogList } from '../CatalogList'
+import { downloadText } from '../ProjectPage'
 import { DeviceTab, deviceLed } from './DeviceTab'
 
 const ADD = 'add'
@@ -22,6 +24,9 @@ function useCurrent(blank: boolean): { ws: WorkspaceData | null; draftMode: bool
   const editWork = usePanel((s) => s.editWork)
   const leaving = useRef(false)
   const draftMode = blank || stored?.kind === 'work'
+
+  // "Kaydetmeden çık" ile başka bir çalışmaya geçildiyse aynı ekran yeniden kullanılır: hedef değişince bayrağı indir.
+  useEffect(() => { leaving.current = false }, [id, blank])
 
   useEffect(() => {
     if (leaving.current) return
@@ -44,10 +49,13 @@ export function WorkspaceScreen({ blank = false }: { blank?: boolean }) {
   const update = usePanel((s) => s.update)
   const saveDraft = usePanel((s) => s.saveDraft)
   const discardDraft = usePanel((s) => s.discardDraft)
+  const removeWork = usePanel((s) => s.remove)
   const [askName, setAskName] = useState(false)
+  const [askDelete, setAskDelete] = useState(false)
+  const saving = useRef(false)
   const [name, setName] = useState('')
 
-  const blocker = useBlocker(({ currentLocation, nextLocation }) => draftMode && dirty && currentLocation.pathname !== nextLocation.pathname)
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => !leaving.current && draftMode && dirty && currentLocation.pathname !== nextLocation.pathname)
 
   useEffect(() => {
     if (!(draftMode && dirty)) return
@@ -83,9 +91,18 @@ export function WorkspaceScreen({ blank = false }: { blank?: boolean }) {
     setAskName(true)
   }
   const confirmSave = async () => {
-    const saved = await saveDraft(name)
+    if (saving.current) return
+    saving.current = true
+    const saved = await saveDraft(name).finally(() => { saving.current = false })
     setAskName(false)
     navigate(`/w/${saved.id}${device ? `?tab=${device.id}` : ''}`, { replace: true })
+  }
+
+  const deleteWork = async () => {
+    leaving.current = true
+    discardDraft()
+    await removeWork(ws.id)
+    navigate('/')
   }
 
   const kicker = blank ? t('workspace.blankKicker') : draftMode ? t('workspace.workKicker') : t('workspace.projectKicker')
@@ -101,6 +118,12 @@ export function WorkspaceScreen({ blank = false }: { blank?: boolean }) {
           {draftMode ? (
             <>
               <Led state={dirty ? 'warn' : 'off'} label={dirty ? t('workspace.unsaved') : t('workspace.noChanges')} />
+              {savedBefore && (
+                <>
+                  <Button onClick={() => downloadText(exportFileName(ws), exportWorkspace(ws))}>{t('project.export')}</Button>
+                  <Button onClick={() => setAskDelete(true)}>{t('common.delete')}</Button>
+                </>
+              )}
               <Button variant="primary" onClick={save} disabled={!dirty && savedBefore}>{t('workspace.save')}</Button>
             </>
           ) : (
@@ -141,6 +164,13 @@ export function WorkspaceScreen({ blank = false }: { blank?: boolean }) {
           actions={<><Button onClick={() => setAskName(false)}>{t('common.cancel')}</Button><Button variant="primary" onClick={confirmSave}>{t('workspace.save')}</Button></>}>
           <label htmlFor="save-name" className="mb-1 block font-medium text-ink">{t('workspace.saveName')}</label>
           <input id="save-name" autoFocus value={name} maxLength={120} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void confirmSave()} className="w-full rounded-md border border-border-strong bg-card px-3 py-2 text-sm text-ink outline-none focus:border-ink" />
+        </Dialog>
+      )}
+
+      {askDelete && (
+        <Dialog title={t('workspace.deleteTitle')} onClose={() => setAskDelete(false)}
+          actions={<><Button onClick={() => setAskDelete(false)}>{t('common.cancel')}</Button><Button variant="primary" onClick={deleteWork}>{t('common.delete')}</Button></>}>
+          {t('project.deleteBody', { name: ws.name })}
         </Dialog>
       )}
 

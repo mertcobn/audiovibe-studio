@@ -16,11 +16,14 @@ export interface LocalRepo extends WorkspaceRepo {
   readonly available: boolean
 }
 
-export function localRepo(storage: Storage = globalThis.localStorage): LocalRepo {
+export function localRepo(given?: Storage): LocalRepo {
   let available = true
   let items: Workspace[] = []
+  let storage: Storage | undefined
 
   try {
+    // Site verisi engelliyse localStorage'a erişmek bile hata fırlatır.
+    storage = given ?? globalThis.localStorage
     const raw = storage.getItem(KEY)
     if (raw !== null) {
       try {
@@ -37,7 +40,7 @@ export function localRepo(storage: Storage = globalThis.localStorage): LocalRepo
   const sorted = () => [...items].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
 
   const persist = () => {
-    if (!available) return
+    if (!available || !storage) return
     try {
       storage.setItem(KEY, JSON.stringify(items))
     } catch {

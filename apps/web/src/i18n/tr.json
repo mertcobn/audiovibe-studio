@@ -120,6 +120,7 @@
     "deviceName": "Cihaz adı",
     "leaveTitle": "Kaydetmeden çıkılsın mı?",
     "leave": "Kaydetmeden çık",
+    "deleteTitle": "Çalışma silinsin mi?",
     "notFound": "Çalışma bulunamadı.",
     "unplug": "Kabloyu çıkar",
     "used": "dolu",

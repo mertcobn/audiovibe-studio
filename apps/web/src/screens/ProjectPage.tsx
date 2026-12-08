@@ -75,7 +75,7 @@ export function ProjectPage() {
         </Card>
         <Card title={t('project.status')}>
           <ul className="flex flex-col gap-2 text-sm">
-            {status.lines.map((l) => <li key={l.text}><Led state={l.led} label={l.text} /></li>)}
+            {status.lines.map((l) => <li key={l.deviceId ?? l.text}><Led state={l.led} label={l.text} /></li>)}
           </ul>
         </Card>
       </div>

@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { deviceType } from '../../domain/catalog'
 import { setupStatus } from '../../domain/status'
-import { renameDevice, type Device, type Workspace } from '../../domain/workspace'
+import { removeDevice, renameDevice, type Device, type Workspace } from '../../domain/workspace'
 import { usePanel } from '../../state/PanelProvider'
+import { Button } from '../../ui/Button'
+import { Dialog } from '../../ui/Dialog'
 import { FitFrame } from '../../ui/FitFrame'
 import { Led } from '../../ui/Led'
 import { JackBoard } from './JackBoard'
@@ -12,6 +14,8 @@ function DeviceHeader({ ws, device, children }: { ws: Workspace; device: Device;
   const { t } = useTranslation()
   const update = usePanel((s) => s.update)
   const [label, setLabel] = useState(device.label)
+  const [removing, setRemoving] = useState(false)
+  const cables = ws.cables.filter((c) => c.from.startsWith(`${device.id}:`) || c.to.startsWith(`${device.id}:`)).length
   useEffect(() => setLabel(device.label), [device.label])
   const commit = () => {
     if (label.trim() && label.trim() !== device.label) update(ws.id, (w) => renameDevice(w, device.id, label))
@@ -23,7 +27,19 @@ function DeviceHeader({ ws, device, children }: { ws: Workspace; device: Device;
         onKeyDown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()}
         className="-ml-1 w-72 rounded bg-transparent px-1 text-lg font-semibold outline-none hover:bg-hover focus:bg-card focus:ring-1 focus:ring-border" />
       <span className="text-sm text-muted">{deviceType(device.type).name}</span>
-      <div className="ml-auto flex items-center gap-3">{children}</div>
+      <div className="ml-auto flex items-center gap-3">
+        {children}
+        <Button variant="ghost" size="sm" aria-label={t('equipment.remove', { name: device.label })} onClick={() => setRemoving(true)}>{t('common.remove')}</Button>
+      </div>
+      {removing && (
+        <Dialog title={t('equipment.removeTitle', { name: device.label })} onClose={() => setRemoving(false)}
+          actions={<>
+            <Button onClick={() => setRemoving(false)}>{t('common.cancel')}</Button>
+            <Button variant="primary" onClick={() => { setRemoving(false); update(ws.id, (w) => removeDevice(w, device.id)) }}>{t('common.remove')}</Button>
+          </>}>
+          {cables > 0 && t('equipment.removeCables', { count: cables })}
+        </Dialog>
+      )}
     </div>
   )
 }
