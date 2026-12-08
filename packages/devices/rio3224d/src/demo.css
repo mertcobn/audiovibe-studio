@@ -1,0 +1,8 @@
+/* Test page only (not shipped to the panel). */
+.demo { font: 14px system-ui, sans-serif; background: #8a8a8d; min-height: 100vh; margin: -8px; }
+.demo-bar { display: flex; gap: 6px; align-items: center; padding: 10px 16px; background: #222; }
+.demo-bar button { background: #333; color: #eee; border: 1px solid #555; border-radius: 4px; padding: 5px 10px; cursor: pointer; }
+.demo-bar button.on { background: #eee; color: #111; }
+.demo-gap { flex: 1; }
+.demo-out { color: #9f9; font-family: ui-monospace, monospace; min-width: 160px; }
+.demo-stage { padding: 24px; }
