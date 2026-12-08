@@ -7,5 +7,7 @@
 - Görev 2: katalog (CL5, Rio3224/1608 D/D2/D3, analog splitter, band, hoparlörler, IEM), sınırlar (`limits.ts`), kablo kuralları (jak başına tek kablo), cihaz adlandırma.
 - Görev 3: kurulum durumu (yalnızca kablodan bilinenler) ve dosya dışa/içe aktarma. Hazır sahneler kaldırıldı.
 
+- Görev 4: tarayıcıda kayıt (`localRepo`), Zustand mağazası (`panelStore`), 800 ms otomatik kayıt, taslak, kopyala, sil, içe aktar, örnek projeler.
+
 ## Sırada
-- Görev 4: veri katmanı (tarayıcıda kayıt) ve durum yönetimi.
+- Görev 5: kabuk, kenar çubuğu, proje sayfası, yeni proje, ekipman, profil.
