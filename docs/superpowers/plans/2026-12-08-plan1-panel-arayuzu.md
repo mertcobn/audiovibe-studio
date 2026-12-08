@@ -15,7 +15,7 @@
 ## Global Constraints
 
 - Açık ve koyu mod; açık B'nin sadeliğinde, koyu A'nın koyuluğunda; durum ışıkları LED gibi: yeşil = bağlı/ses var, kehribar = eksik/uyarı, kırmızı = hata; her LED'in yanında metin (spec §14).
-- Vurgu (seçim) rengi mor/indigo (Mert, 8 Aralık 2026): açıkta `#5b4ee8`, koyuda `#8f85ff`; yumuşak zemini `--accent-soft`. Ana düğme, seçili sekme, seçili kablo bundan okunur; tek token'dan (`--accent`) değişir. İkincil düğmeler nötr kalır.
+- Vurgu (seçim) rengi sade siyah/beyaz (Mert, 8 Aralık 2026; mor denendi, vazgeçildi): açıkta siyah, koyuda beyaz (`--accent` = `--btn`); yumuşak zemini `--accent-soft`. Ana düğme, seçili sekme, seçili kablo bundan okunur; tek token'dan (`--accent`) değişir. İkincil düğmeler nötr kalır.
 - Panel metinleri Türkçe (i18n anahtarlarıyla; İngilizce dosyası Plan 5'te). Cihaz adları, jak etiketleri her zaman İngilizce (spec §5).
 - İlk sürüm kataloğu: CL5 (tek mikser), Rio3224-D, kaynak "Band (multitrack)", PA, Sub, Side fill, Wedge, IEM, Tonmeister IEM. Çalışma alanında en fazla 1 mikser (spec §4.4, §6.4, §10).
 - CL5'in OMNI jakları katalogda var ama `enabled: false` (spec §4.5).

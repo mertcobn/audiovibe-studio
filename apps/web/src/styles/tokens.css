@@ -1,4 +1,4 @@
-/* Panelin renkleri tek yerde. Vurgu (seçim) rengi: mor/indigo (Mert, 8 Aralık 2026). */
+/* Panelin renkleri tek yerde. Vurgu (seçim) rengi sade: açıkta siyah, koyuda beyaz (Mert, 8 Aralık 2026; mordan vazgeçildi). */
 :root,
 :root[data-theme='light'] {
   color-scheme: light;
@@ -15,9 +15,9 @@
   --muted: #6b6e73;
   --btn: #1d1e20;
   --btn-ink: #ffffff;
-  --accent: #5b4ee8;
-  --accent-ink: #ffffff;
-  --accent-soft: #ecebfd;
+  --accent: var(--btn);
+  --accent-ink: var(--btn-ink);
+  --accent-soft: #ebe8e1;
   --led-ok: #16b35e;
   --led-warn: #f0a01e;
   --led-err: #e5484d;
@@ -40,9 +40,9 @@
   --muted: #8f98a2;
   --btn: #e9ecef;
   --btn-ink: #121417;
-  --accent: #8f85ff;
-  --accent-ink: #121417;
-  --accent-soft: #25224a;
+  --accent: var(--btn);
+  --accent-ink: var(--btn-ink);
+  --accent-soft: #23272c;
   --led-ok: #3ee08f;
   --led-warn: #ffb02e;
   --led-err: #ff5c5c;

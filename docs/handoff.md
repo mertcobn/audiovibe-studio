@@ -7,4 +7,4 @@
 
 ## Sırada
 - Görev 2: katalog ve çalışma alanı modeli.
-- Vurgu rengi mor/indigo seçildi (`--accent`).
+- Vurgu rengi sade siyah/beyaz (`--accent` = `--btn`).
