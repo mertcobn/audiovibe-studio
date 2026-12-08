@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { usePanel } from '../state/PanelProvider'
 import { Led } from '../ui/Led'
+import { MenuButton } from '../ui/Menu'
 
 /** Dışa aktarılmış bir projeyi/çalışmayı dosyadan alır; her zaman yeni kopya olur. */
 export function ImportButton() {
@@ -33,10 +34,14 @@ export function ImportButton() {
 
   return (
     <div>
-      <label className="block cursor-pointer rounded-md px-3 py-1.5 text-sm text-ink-soft hover:bg-hover">
-        {t('import.button')}
-        <input ref={input} type="file" accept=".json,application/json" className="sr-only" onChange={(e) => void onFile(e.target.files?.[0])} />
-      </label>
+      <MenuButton label={t('files.import')}
+        className="w-full rounded-md px-3 py-1.5 text-left text-sm text-ink-soft hover:bg-hover"
+        items={[
+          { label: t('files.importProject'), onSelect: () => input.current?.click() },
+          { label: t('files.importMixer'), disabled: true, note: t('files.later') },
+        ]} />
+      <input ref={input} type="file" aria-label={t('files.importProject')} accept=".json,application/json" className="sr-only" tabIndex={-1}
+        onChange={(e) => void onFile(e.target.files?.[0])} />
       {error && (
         <div role="alert" className="mx-1 mt-1 text-xs">
           <Led state="error" label={error} />

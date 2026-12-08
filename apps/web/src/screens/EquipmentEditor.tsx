@@ -90,11 +90,6 @@ export function EquipmentEditor() {
               </ul>
             )}
           </Card>
-          {ws.devices.some((d) => deviceType(d.type).category === 'mixer') && (
-            <Card title={t('equipment.mixerFile')}>
-              <div className="rounded-md border border-dashed border-border-strong p-4 text-center text-sm text-muted">{t('equipment.mixerFileLater')}</div>
-            </Card>
-          )}
         </div>
       </div>
 

@@ -355,3 +355,14 @@ Bu bölüm önceki bölümlerle çeliştiğinde bu bölüm geçerlidir.
 - **Sekmeler:** sürükleyerek sıralanır (sıra = cihaz sırası, kaydedilir); sağ tık menüsü: Adını değiştir, Sola taşı, Sağa taşı. Çok sekme sığmazsa yatay kayar (fare tekerleği de kaydırır).
 - **Cihaz çıkarma** her cihaz sekmesinde de var (boş sayfa ve kendi çalışmalarım dahil).
 - **Analog splitter markalı olabilir:** Rio modelleri gibi marka/model eklenecek; Mert modelleri söyleyince katalog genişler. Şimdilik genel "Analog splitter 32".
+
+## 19. Dosya menüleri (Mert, 9 Aralık 2026)
+
+- **Dışa aktar** (proje sayfası ve kayıtlı çalışma) bir menüdür:
+  - "Projeyi dışa aktar" / "Çalışmayı dışa aktar": audiovibe dosyası (çalışıyor).
+  - Projedeki her mikser için "<mikserin adı> dosyasını dışa aktar" (ör. "FOH CL5", "Monitör CL5"): **Yakında.** O mikserin gerçek konsolda açılan kendi sahne dosyası olacak: CL5 ise Yamaha CL dosyası, Behringer ise X32 dosyası.
+- **İçe aktar** (kenar çubuğu) bir menüdür:
+  - "Projeyi içe aktar": audiovibe dosyası (çalışıyor).
+  - "Mikser dosyasını içe aktar": **Yakında.** Gerçek konsoldan alınmış bir dosya (ör. Yamaha CL), site o mikseri destekliyorsa o mikserle açılır ve kullanıcı doğrudan üzerinde değişiklik yapar.
+- Plan 3 (CL5) bu iki "Yakında" girişini doldurur: CL5 sahne dosyasını yazma/okuma. Her yeni mikser (X32…) kendi dosya biçimini cihaz sözleşmesi (§15) üzerinden getirir.
+- Ekipman sayfasındaki eski "CL5 sahne dosyası · Yakında" kartı kaldırıldı; yeri bu menüler.

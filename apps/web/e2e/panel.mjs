@@ -105,7 +105,10 @@ await step('dark mode + reload keeps cables and theme', async () => {
 let exported
 await step('export downloads the project file', async () => {
   await page.getByRole('link', { name: 'Proje sayfası' }).click()
-  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Dışa aktar' }).click()])
+  await page.getByRole('button', { name: 'Dışa aktar' }).click()
+  expect(await page.getByRole('menuitem', { name: 'CL5 1 dosyasını dışa aktar' }).isDisabled(), 'mixer file export is coming later')
+  await page.screenshot({ path: OUT + 'export-menu.png' })
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('menuitem', { name: 'Projeyi dışa aktar' }).click()])
   exported = OUT + dl.suggestedFilename()
   await dl.saveAs(exported)
   const data = JSON.parse(readFileSync(exported, 'utf8'))
@@ -113,12 +116,12 @@ await step('export downloads the project file', async () => {
   expect(dl.suggestedFilename() === `${NAME}.audiovibe.json`, `file name ${dl.suggestedFilename()}`)
 })
 await step('import makes a second copy', async () => {
-  await page.getByLabel('İçe aktar').setInputFiles(exported)
+  await page.getByLabel('Projeyi içe aktar').setInputFiles(exported)
   await page.waitForURL(/\/p\//)
   expect((await page.getByRole('navigation', { name: 'Projeler' }).getByRole('link', { name: NAME }).count()) === 2, 'two projects')
 })
 await step('foreign file shows an error', async () => {
-  await page.getByLabel('İçe aktar').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"app":"x"}') })
+  await page.getByLabel('Projeyi içe aktar').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"app":"x"}') })
   await page.getByText('Bu bir audiovibe dosyası değil.').waitFor()
 })
 await step('blank page warns before leaving unsaved work', async () => {

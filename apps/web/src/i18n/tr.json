@@ -53,7 +53,6 @@
     "status": "Kurulum durumu",
     "notes": "Notlar",
     "duplicate": "Kopyala",
-    "export": "Dışa aktar",
     "deleteTitle": "Proje silinsin mi?",
     "deleteBody": "\"{{name}}\" silinecek.",
     "notFound": "Proje bulunamadı."
@@ -68,8 +67,6 @@
     "remove": "{{name}} çıkar",
     "removeTitle": "{{name}} çıkarılsın mı?",
     "removeCables": "Bu cihaza bağlı {{count}} kablo da çıkarılacak.",
-    "mixerFile": "CL5 sahne dosyası",
-    "mixerFileLater": "Yakında",
     "done": "Projeye dön",
     "limitType": "Bu modelden en fazla {{max}}",
     "limit": {
@@ -145,8 +142,17 @@
     "fullscreen": "Tam ekran",
     "exitFullscreen": "Tam ekrandan çık"
   },
+  "files": {
+    "import": "İçe aktar",
+    "importProject": "Projeyi içe aktar",
+    "importMixer": "Mikser dosyasını içe aktar",
+    "export": "Dışa aktar",
+    "exportProject": "Projeyi dışa aktar",
+    "exportWork": "Çalışmayı dışa aktar",
+    "exportMixer": "{{name}} dosyasını dışa aktar",
+    "later": "Yakında"
+  },
   "import": {
-    "button": "İçe aktar",
     "unreadable": "Dosya okunamadı."
   }
 }

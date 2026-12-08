@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
-import { exportFileName, exportWorkspace } from '../domain/fileFormat'
 import { setupStatus } from '../domain/status'
 import { usePanel } from '../state/PanelProvider'
 import { Button } from '../ui/Button'
@@ -9,16 +8,8 @@ import { Card } from '../ui/Card'
 import { Chip } from '../ui/Chip'
 import { Dialog } from '../ui/Dialog'
 import { Led } from '../ui/Led'
+import { ExportMenu } from './ExportMenu'
 import { equipmentSummary, relativeTime, useRouteWorkspace } from './useWorkspace'
-
-export function downloadText(name: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = name
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
 
 export function ProjectPage() {
   const { t } = useTranslation()
@@ -61,7 +52,7 @@ export function ProjectPage() {
           {t('project.openWorkspace')}
         </Link>
         <Button onClick={async () => navigate(`/p/${(await duplicate(ws.id)).id}`)}>{t('project.duplicate')}</Button>
-        <Button onClick={() => downloadText(exportFileName(ws), exportWorkspace(ws))}>{t('project.export')}</Button>
+        <ExportMenu ws={ws} />
         <Button onClick={() => setConfirmDelete(true)}>{t('common.delete')}</Button>
       </div>
 

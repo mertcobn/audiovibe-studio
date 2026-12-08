@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useBlocker, useNavigate, useParams, useSearchParams } from 'react-router'
-import { exportFileName, exportWorkspace } from '../../domain/fileFormat'
 import { addDevice, type Workspace as WorkspaceData } from '../../domain/workspace'
 import { usePanel } from '../../state/PanelProvider'
 import { Button } from '../../ui/Button'
@@ -9,7 +8,7 @@ import { Card } from '../../ui/Card'
 import { Dialog } from '../../ui/Dialog'
 import { Led } from '../../ui/Led'
 import { CatalogList } from '../CatalogList'
-import { downloadText } from '../ProjectPage'
+import { ExportMenu } from '../ExportMenu'
 import { SourcePicker } from '../SourcePicker'
 import { DeviceTab } from './DeviceTab'
 import { TabStrip } from './TabStrip'
@@ -120,7 +119,7 @@ export function WorkspaceScreen({ blank = false }: { blank?: boolean }) {
               <Led state={dirty ? 'warn' : 'off'} label={dirty ? t('workspace.unsaved') : t('workspace.noChanges')} />
               {savedBefore && (
                 <>
-                  <Button onClick={() => downloadText(exportFileName(ws), exportWorkspace(ws))}>{t('project.export')}</Button>
+                  <ExportMenu ws={ws} />
                   <Button onClick={() => setAskDelete(true)}>{t('common.delete')}</Button>
                 </>
               )}

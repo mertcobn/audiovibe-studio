@@ -31,3 +31,4 @@ Ayar dosyası `apps/web/vercel.json` (bütün adresler `index.html`'e gider; `/p
 - Son gözden geçirme düzeltmeleri: çalışmadan çalışmaya kaydetmeden geçiş, kapalı tarayıcı deposu, sekmeden cihaz çıkarma, kayıtlı çalışmada Dışa aktar / Sil.
 - Spec §18: band yerine Ses kaynağı (3 seçenek), art arda cihaz ekleme, sürüklenip sağ tıkla adlandırılan sekmeler.
 - Ertelenen küçükler: çıkışta kaydedilmemiş uyarısı (Plan 2), girişten sonra derin bağlantı (Plan 2), içe aktarılan cihaz kimliği denetimi, bozuk yerel kayıtları okuma, depo dolunca yeniden deneme, İçe aktar'da aynı dosyayı tekrar seçme, tam ekran reddi.
+- Spec §19: Dışa aktar / İçe aktar menüleri. Mikser dosyası dışa ve içe aktarma girişleri "Yakında"; Plan 3'te CL5 dosyasıyla doldurulacak.
