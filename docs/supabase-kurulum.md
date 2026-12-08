@@ -12,7 +12,7 @@ Aşağıda `<site>` = Vercel'in verdiği adres, ör. `https://audiovibe-studio.v
 ## 2. Tabloyu oluştur
 1. Sol menüde **SQL Editor** → **New query**.
 2. GitHub'da depodaki `supabase/migrations/0001_workspaces.sql` dosyasını aç, **Raw** → hepsini kopyala, SQL Editor'e yapıştır → **Run**.
-3. "Success. No rows returned" görmelisin.
+3. "Success. No rows returned" görmelisin. (Dosyanın sonundaki `grant` satırları girişli kullanıcıya tabloyu kullanma izni verir; yeni Supabase projeleri bunu kendiliğinden vermiyor.)
 
 ## 3. İki değeri al
 1. Supabase'de üstteki **Connect** düğmesi (ya da **Project Settings → API Keys**).

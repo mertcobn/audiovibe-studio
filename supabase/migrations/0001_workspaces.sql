@@ -26,3 +26,7 @@ create policy "own rows: select" on public.workspaces for select to authenticate
 create policy "own rows: insert" on public.workspaces for insert to authenticated with check ((select auth.uid()) = user_id);
 create policy "own rows: update" on public.workspaces for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 create policy "own rows: delete" on public.workspaces for delete to authenticated using ((select auth.uid()) = user_id);
+
+-- (0002'de de var) Girişli kullanıcıya tabloyu kullanma izni; satırları RLS süzer.
+grant select, insert, update, delete on table public.workspaces to authenticated;
+revoke all on table public.workspaces from anon;
