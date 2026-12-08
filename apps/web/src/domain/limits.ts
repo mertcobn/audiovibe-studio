@@ -1,0 +1,14 @@
+import type { Category } from './catalog'
+
+/**
+ * Bir projede/çalışmada kategori başına en fazla cihaz (Mert, 8 Aralık 2026).
+ * Türe özel sınırlar katalogda (`maxPerWorkspace`): her Rio modelinden 3, band 1.
+ * Hoparlör/wedge için sınır henüz yok; sonra bakılacak.
+ */
+export const CATEGORY_LIMITS: Partial<Record<Category, number>> = {
+  mixer: 2,
+  stagebox: 5,
+  iem: 15,
+}
+
+export const MAX_LABEL_LENGTH = 40

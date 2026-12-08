@@ -1,4 +1,5 @@
 import { deviceType, findDeviceType, shortName, type JackSpec } from './catalog'
+import { CATEGORY_LIMITS, MAX_LABEL_LENGTH } from './limits'
 
 export interface Device { id: string; type: string; label: string }
 /** Uçlar 'cihazId:jakId' biçiminde: 'rio-1:OUT1' → 'iem-1:L'. Kablo her zaman çıkıştan girişe. */
@@ -15,6 +16,7 @@ export interface Workspace {
   updatedAt: string
 }
 
+export interface Limit { scope: 'type' | 'category'; max: number }
 export type ConnectError = 'used' | 'direction' | 'disabled' | 'unknown'
 
 const AUTO_WIRE_CHANNELS = 26
@@ -32,10 +34,26 @@ function nextNumber(ws: Workspace, prefix: string): number {
   return max + 1
 }
 
-export function addDevice(ws: Workspace, type: string): { ok: true; ws: Workspace; device: Device } | { ok: false; error: 'limit' } {
+/** Bu tür eklenemiyorsa hangi sınıra takıldığı; eklenebiliyorsa null. */
+export function limitFor(ws: Workspace, type: string): Limit | null {
   const t = deviceType(type)
-  const count = ws.devices.filter((d) => d.type === type).length
-  if (t.maxPerWorkspace !== undefined && count >= t.maxPerWorkspace) return { ok: false, error: 'limit' }
+  const sameType = ws.devices.filter((d) => d.type === type).length
+  if (t.maxPerWorkspace !== undefined && sameType >= t.maxPerWorkspace) return { scope: 'type', max: t.maxPerWorkspace }
+  const catMax = CATEGORY_LIMITS[t.category]
+  if (catMax !== undefined) {
+    const sameCat = ws.devices.filter((d) => findDeviceType(d.type)?.category === t.category).length
+    if (sameCat >= catMax) return { scope: 'category', max: catMax }
+  }
+  return null
+}
+
+export function addDevice(
+  ws: Workspace,
+  type: string,
+): { ok: true; ws: Workspace; device: Device } | { ok: false; error: 'limit'; limit: Limit } {
+  const t = deviceType(type)
+  const limit = limitFor(ws, type)
+  if (limit) return { ok: false, error: 'limit', limit }
   const n = nextNumber(ws, t.idPrefix)
   const device: Device = { id: `${t.idPrefix}-${n}`, type, label: `${shortName(t)} ${n}` }
   const next = autoWire({ ...ws, devices: [...ws.devices, device] })
@@ -49,11 +67,19 @@ function autoWire(ws: Workspace): Workspace {
   if (!band || !box) return ws
   if (ws.cables.some((c) => c.from.startsWith(`${band.id}:`))) return ws
   const cables = [...ws.cables]
-  for (let n = 1; n <= AUTO_WIRE_CHANNELS; n++) {
+  const boxInputs = deviceType(box.type).jacks.filter((j) => j.direction === 'in').length
+  for (let n = 1; n <= Math.min(AUTO_WIRE_CHANNELS, boxInputs); n++) {
     const to = `${box.id}:IN${n}`
     if (!cables.some((c) => c.to === to)) cables.push({ from: `${band.id}:OUT${n}`, to })
   }
   return { ...ws, cables }
+}
+
+/** Kullanıcı cihaza kendi adını verir ("Vokal monitörü"). Kimlik ve kablolar değişmez. */
+export function renameDevice(ws: Workspace, deviceId: string, label: string): Workspace {
+  const clean = label.trim().slice(0, MAX_LABEL_LENGTH)
+  if (!clean) return ws
+  return { ...ws, devices: ws.devices.map((d) => (d.id === deviceId ? { ...d, label: clean } : d)) }
 }
 
 export function removeDevice(ws: Workspace, deviceId: string): Workspace {
@@ -79,7 +105,8 @@ export function canConnect(ws: Workspace, from: string, to: string): ConnectErro
   if (!a || !b) return 'unknown'
   if (a.direction !== 'out' || b.direction !== 'in') return 'direction'
   if (!a.enabled || !b.enabled) return 'disabled'
-  if (cableInto(ws, to)) return 'used'
+  // Bir jaka tek kablo: girişe de çıkışa da. Bir kaynağı iki yere vermek için splitter kullanılır.
+  if (cableInto(ws, to) || cablesFrom(ws, from).length > 0) return 'used'
   return null
 }
 

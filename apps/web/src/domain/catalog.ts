@@ -1,6 +1,6 @@
 /** Cihaz kataloğu. Cihaz ve jak adları gerçek dünyadaki gibi her zaman İngilizce (spec §5). */
 
-export type Category = 'mixer' | 'stagebox' | 'source' | 'iem' | 'speaker'
+export type Category = 'mixer' | 'stagebox' | 'splitter' | 'source' | 'iem' | 'speaker'
 export type JackKind = 'analog' | 'aes' | 'omni' | 'dante' | 'line'
 
 export interface JackSpec {
@@ -20,6 +20,7 @@ export interface DeviceType {
   name: string
   category: Category
   jacks: JackSpec[]
+  /** Bu türden en fazla kaç tane (kategori sınırları `limits.ts`'te). */
   maxPerWorkspace?: number
 }
 
@@ -38,6 +39,19 @@ export const BAND_CHANNELS = [
   'Elec Gtr 1', 'Elec Gtr 2', 'Elec Gtr 3', 'Elec Gtr 4', 'Elec Gtr 5', 'Lead Vox', 'Lead Vox Harm',
 ]
 
+/** Yamaha Rio I/O rack. Yeni nesil eklemek için listeye bir satır yeter. Her modelden en fazla 3 (Mert). */
+function rio(size: '3224' | '1608', gen: '' | '2' | '3'): DeviceType {
+  const model = `Rio${size}-D${gen}`
+  const big = size === '3224'
+  return {
+    type: `rio${size}d${gen}`, idPrefix: `rio${size}d${gen}`, brand: 'Yamaha', model, name: `Yamaha ${model}`, category: 'stagebox',
+    maxPerWorkspace: 3,
+    jacks: big
+      ? [...jacks('IN', range(1, 32), 'in', 'analog'), ...jacks('OUT', range(1, 16), 'out', 'analog'), ...jacks('OUT', range(17, 24), 'out', 'aes', false)]
+      : [...jacks('IN', range(1, 16), 'in', 'analog'), ...jacks('OUT', range(1, 8), 'out', 'analog')],
+  }
+}
+
 const speaker = (type: string, name: string): DeviceType => ({
   type, idPrefix: type, brand: '', model: name, name, category: 'speaker',
   jacks: [{ id: 'IN', label: 'IN', direction: 'in', kind: 'analog', enabled: true }],
@@ -50,17 +64,22 @@ const stereoIn: JackSpec[] = [
 
 export const CATALOG: DeviceType[] = [
   {
-    type: 'cl5', idPrefix: 'cl5', brand: 'Yamaha', model: 'CL5', name: 'Yamaha CL5', category: 'mixer', maxPerWorkspace: 1,
+    type: 'cl5', idPrefix: 'cl5', brand: 'Yamaha', model: 'CL5', name: 'Yamaha CL5', category: 'mixer',
     // OMNI jakları var ama şimdilik kullanılamaz (spec §4.5).
     jacks: [...jacks('OMNI IN', range(1, 8), 'in', 'omni', false), ...jacks('OMNI OUT', range(1, 8), 'out', 'omni', false)]
       .map((j) => ({ ...j, id: j.id.replace(' ', '') })),
   },
+  ...(['', '2', '3'] as const).map((gen) => rio('3224', gen)),
+  ...(['', '2', '3'] as const).map((gen) => rio('1608', gen)),
   {
-    type: 'rio3224d', idPrefix: 'rio', brand: 'Yamaha', model: 'Rio3224-D', name: 'Yamaha Rio3224-D', category: 'stagebox',
+    type: 'splitter32', idPrefix: 'splitter', brand: '', model: 'Analog splitter 32', name: 'Analog splitter 32', category: 'splitter',
+    // Her kanal: bir giriş, iki çıkış (A ve B). Bir kaynağı iki yere vermenin yolu budur.
     jacks: [
       ...jacks('IN', range(1, 32), 'in', 'analog'),
-      ...jacks('OUT', range(1, 16), 'out', 'analog'),
-      ...jacks('OUT', range(17, 24), 'out', 'aes', false),
+      ...range(1, 32).flatMap((n) => [
+        { id: `A${n}`, label: `A ${n}`, direction: 'out' as const, kind: 'analog' as const, enabled: true },
+        { id: `B${n}`, label: `B ${n}`, direction: 'out' as const, kind: 'analog' as const, enabled: true },
+      ]),
     ],
   },
   {

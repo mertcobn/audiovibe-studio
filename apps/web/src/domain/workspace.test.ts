@@ -1,4 +1,4 @@
-import { addDevice, cableInto, connect, disconnect, emptyWorkspace, removeDevice, type Workspace } from './workspace'
+import { addDevice, cableInto, connect, disconnect, emptyWorkspace, limitFor, removeDevice, renameDevice, type Workspace } from './workspace'
 
 function add(ws: Workspace, type: string) {
   const r = addDevice(ws, type)
@@ -8,9 +8,54 @@ function add(ws: Workspace, type: string) {
 
 const base = () => emptyWorkspace({ id: 'w1', kind: 'project', name: 'Test', now: '2026-12-08T00:00:00.000Z' })
 
-it('second CL5 hits limit', () => {
-  const ws = add(base(), 'cl5').ws
-  expect(addDevice(ws, 'cl5')).toEqual({ ok: false, error: 'limit' })
+it('two mixers allowed, third hits limit', () => {
+  let ws = add(base(), 'cl5').ws
+  ws = add(ws, 'cl5').ws
+  expect(addDevice(ws, 'cl5')).toEqual({ ok: false, error: 'limit', limit: { scope: 'category', max: 2 } })
+})
+
+it('each Rio model max 3, all stage boxes max 5', () => {
+  let ws = base()
+  for (let i = 0; i < 3; i++) ws = add(ws, 'rio3224d').ws
+  expect(addDevice(ws, 'rio3224d')).toEqual({ ok: false, error: 'limit', limit: { scope: 'type', max: 3 } })
+  ws = add(ws, 'rio3224d3').ws
+  ws = add(ws, 'rio1608d2').ws
+  expect(addDevice(ws, 'rio1608d')).toEqual({ ok: false, error: 'limit', limit: { scope: 'category', max: 5 } })
+})
+
+it('IEMs (with tonmeister) max 15; wedges are not limited yet', () => {
+  let ws = base()
+  for (let i = 0; i < 14; i++) ws = add(ws, 'iem').ws
+  ws = add(ws, 'tonmeister').ws
+  expect(addDevice(ws, 'iem')).toMatchObject({ ok: false, error: 'limit' })
+  for (let i = 0; i < 20; i++) ws = add(ws, 'wedge').ws
+  expect(ws.devices.filter((d) => d.type === 'wedge')).toHaveLength(20)
+})
+
+it('limitFor tells the UI why add is disabled', () => {
+  let ws = add(base(), 'band-multitrack').ws
+  expect(limitFor(ws, 'band-multitrack')).toEqual({ scope: 'type', max: 1 })
+  expect(limitFor(ws, 'iem')).toBeNull()
+})
+
+it('renameDevice sets a custom label, keeps id and cables', () => {
+  let ws = base()
+  const rio = add(ws, 'rio3224d'); ws = rio.ws
+  const iem = add(ws, 'iem'); ws = iem.ws
+  const r = connect(ws, `${rio.device.id}:OUT1`, `${iem.device.id}:L`)
+  if (!r.ok) throw new Error()
+  ws = renameDevice(r.ws, iem.device.id, '  Vokal monitörü  ')
+  expect(ws.devices.find((d) => d.id === iem.device.id)?.label).toBe('Vokal monitörü')
+  expect(ws.cables).toHaveLength(1)
+  // Boş ad yok sayılır, çok uzun ad kısaltılır.
+  expect(renameDevice(ws, iem.device.id, '   ').devices[1].label).toBe('Vokal monitörü')
+  expect(renameDevice(ws, iem.device.id, 'x'.repeat(100)).devices[1].label).toHaveLength(40)
+})
+
+it('auto-wire to a 16-input Rio wires only 16 channels', () => {
+  let ws = add(base(), 'rio1608d').ws
+  ws = add(ws, 'band-multitrack').ws
+  expect(ws.cables).toHaveLength(16)
 })
 
 it('labels count up per type', () => {
@@ -69,6 +114,27 @@ describe('connect', () => {
     if (!first.ok) throw new Error()
     expect(connect(first.ws, `${rio}:OUT2`, `${iem}:L`)).toEqual({ ok: false, error: 'used' })
     expect(cableInto(first.ws, `${iem}:L`)?.from).toBe(`${rio}:OUT1`)
+  })
+
+  it('an output takes only one cable (use a splitter to feed two inputs)', () => {
+    const { ws, rio, iem } = rig()
+    const first = connect(ws, `${rio}:OUT1`, `${iem}:L`)
+    if (!first.ok) throw new Error()
+    expect(connect(first.ws, `${rio}:OUT1`, `${iem}:R`)).toEqual({ ok: false, error: 'used' })
+  })
+
+  it('splitter feeds one source to two inputs', () => {
+    let { ws, rio, iem } = rig()
+    const sp = addDevice(ws, 'splitter32')
+    if (!sp.ok) throw new Error()
+    ws = sp.ws
+    const id = sp.device.id
+    for (const [from, to] of [[`${rio}:OUT1`, `${id}:IN1`], [`${id}:A1`, `${iem}:L`], [`${id}:B1`, `${iem}:R`]]) {
+      const r = connect(ws, from, to)
+      if (!r.ok) throw new Error(r.error)
+      ws = r.ws
+    }
+    expect(ws.cables).toHaveLength(3)
   })
 
   it('connect refuses out→out', () => {
