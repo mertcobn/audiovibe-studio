@@ -3,7 +3,7 @@ import { produce } from 'immer'
 import { createInitialConsole } from './console'
 import { storeScenes } from './scene'
 import { parseConsole, saveFileName, serializeConsole } from './saveLoad'
-import { createStage, plug } from './stage'
+import { createFrontPanel } from './frontPanel'
 import { mountDevice } from './danteSetup'
 import { linkChannels } from './chlink'
 
@@ -39,20 +39,22 @@ describe('SAVE/LOAD (CLAUDE.md rule 6)', () => {
     expect(r.ok && r.console.channels.CH1.name).toBe('KICK')
   })
 
-  it('the virtual stage rides along: cables, listen switches, PHONES/STAGE, PHONES LEVEL', () => {
-    const stage = produce(createStage(), (s) => {
-      plug(s, 'W2', 'RIO5')
-      s.listen.W2 = true
-      s.hear = 'STAGE'
-      s.phonesLevel = 3
-    })
-    const r = parseConsole(serializeConsole(c, new Date(), stage))
-    expect(r.ok && r.stage).toEqual(stage)
+  it('the front-edge knobs ride along: PHONES LEVEL and TALKBACK LEVEL', () => {
+    const knobs = { phonesLevel: 3, talkbackLevel: 8 }
+    const r = parseConsole(serializeConsole(c, new Date(), knobs))
+    expect(r.ok && r.frontPanel).toEqual(knobs)
   })
 
-  it('a file without a stage opens with an empty stage', () => {
+  it('a file without the knobs opens them at the site defaults', () => {
     const r = parseConsole(serializeConsole(c, new Date()))
-    expect(r.ok && r.stage).toEqual(createStage())
+    expect(r.ok && r.frontPanel).toEqual(createFrontPanel())
+  })
+
+  it('an older file with the virtual stage keeps only its knobs (the stage is the panel\'s now)', () => {
+    const old = JSON.parse(serializeConsole(c, new Date()))
+    old.stage = { cables: { W2: 'RIO5' }, listen: { W2: true }, hear: 'STAGE', phonesLevel: 3, talkbackLevel: 6 }
+    const r = parseConsole(JSON.stringify(old))
+    expect(r.ok && r.frontPanel).toEqual({ phonesLevel: 3, talkbackLevel: 6 })
   })
 
   // A damaged file must not take the console down (break session, 7 Oct 2026): before, a file with
@@ -70,7 +72,8 @@ describe('SAVE/LOAD (CLAUDE.md rule 6)', () => {
       { console: { dcas: [] } },
       { console: { dcas: [null] } },
       { console: { channels: { CH1: { sends: [1, 2] } } } },
-      { console: {}, stage: { cables: 5 } },
+      { console: {}, stage: { phonesLevel: 'loud' } },
+      { console: {}, frontPanel: { talkbackLevel: [] } },
       { console: {}, stage: 'x' },
     ]
     for (const b of bad) expect(parseConsole(JSON.stringify({ ...H, ...b })), JSON.stringify(b)).toEqual({ ok: false, error: 'Not a valid file.' })

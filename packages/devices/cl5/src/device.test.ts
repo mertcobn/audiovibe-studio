@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { exportFile, exportState, importState, onStateChange, parseFile, resetState } from './device'
 import { useStore } from './ui/store'
-import { useStage } from './ui/stageStore'
+import { useFrontPanel } from './ui/frontPanelStore'
 
 afterEach(() => resetState())
 
@@ -10,16 +10,16 @@ const fader = () => useStore.getState().console.channels[CH].fader
 const setFader = (v: number) =>
   useStore.setState((s) => ({ console: { ...s.console, channels: { ...s.console.channels, [CH]: { ...s.console.channels[CH], fader: v } } } }))
 
-it('export → reset → import brings the console and the stage back', () => {
+it('export → reset → import brings the console and the front-panel knobs back', () => {
   setFader(100)
-  useStage.getState().setPhonesLevel(0.3)
+  useFrontPanel.getState().setPhonesLevel(0.3)
   const saved = exportState()
   expect(saved).toMatchObject({ app: 'cl5-demo-learning', version: 1 })
   resetState()
   expect(fader()).not.toBe(100)
   expect(importState(saved)).toBe(true)
   expect(fader()).toBe(100)
-  expect(useStage.getState().stage.phonesLevel).toBe(0.3)
+  expect(useFrontPanel.getState().panel.phonesLevel).toBe(0.3)
 })
 
 it('the saved state survives JSON, like a database row', () => {
@@ -40,17 +40,17 @@ it('broken or foreign state opens the factory console and says so', () => {
   expect(importState({ app: 'cl5-demo-learning', version: 1, console: { channels: 5 } })).toBe(false)
 })
 
-it('onStateChange fires on console or stage edits, not on view changes', () => {
+it('onStateChange fires on console or knob edits, not on selections', () => {
   const cb = vi.fn()
   const off = onStateChange(cb)
-  useStage.getState().setView('STAGE')
+  useStore.setState({})
   expect(cb).not.toHaveBeenCalled()
-  useStage.getState().setPhonesLevel(0.5)
+  useFrontPanel.getState().setPhonesLevel(0.5)
   expect(cb).toHaveBeenCalledTimes(1)
   useStore.setState((s) => ({ console: { ...s.console } }))
   expect(cb).toHaveBeenCalledTimes(2)
   off()
-  useStage.getState().setPhonesLevel(0.6)
+  useFrontPanel.getState().setPhonesLevel(0.6)
   expect(cb).toHaveBeenCalledTimes(2)
 })
 

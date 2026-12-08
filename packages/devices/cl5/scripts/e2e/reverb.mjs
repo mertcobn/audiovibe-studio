@@ -30,7 +30,8 @@ const { pg, ts, st, run, check, fa } = t
 const mod = (name) => `performance.getEntriesByType('resource').map((x) => x.name).filter((n) => n.includes('${name}')).pop() ?? '${name}'`
 const eng = (expr) => pg.evaluate(async ({ e, u }) => new Function('m', 'return ' + e)(await import(new Function('return ' + u)())), { e: expr, u: mod('/src/audio/engine.ts') })
 const edit = (code) => run(`m.useStore.getState().editConsole((c) => { ${code} })`)
-const setStage = (code) => pg.evaluate(async ({ c, u }) => { const m = await import(new Function('return ' + u)()); m.useStage.setState((s) => ({ stage: new Function('g', c)(s.stage) })) }, { c: code, u: mod('/src/ui/stageStore.ts') })
+/** What the computer plays: PHONES, or the stage listeners (engine listen.ts; the stage is the panel's). */
+const listen = (hear, listeners = []) => pg.evaluate(async ({ h, l, u }) => (await import(new Function('return ' + u)())).setListening(h, l), { h: hear, l: listeners, u: mod('/engine/src/listen.ts') })
 /** Peak dBFS of the left/right speaker and of engine expressions over the same window. */
 const measure = (exprs = [], ms = 2000) => pg.evaluate(async ({ exprs, ms, u }) => {
   const m = await import(new Function('return ' + u)())
@@ -179,14 +180,14 @@ await pg.waitForTimeout(6000)
 const after = await measure([FXIN, FXL], 2000)
 check('…loop taken away: back to normal (FX 1 OUT near its input again)', after.e[1] > -60 && Math.abs(after.e[1] - after.e[0]) < 10, JSON.stringify(after))
 
-// the reverb on the stage: PA L/R on OMNI OUT 7/8 (ST L/R), SPEAKERS PLAY STAGE
-await setStage(`return { ...g, cables: { ...g.cables, PAL: 'OMNIOUT7', PAR: 'OMNIOUT8' }, hear: 'STAGE' }`)
+// the reverb on the stage: PA L/R on OMNI OUT 7/8 (ST L/R), listening to the stage
+await listen('stage', [{ place: 'L', sub: false, inputs: ['OMNIOUT7'] }, { place: 'R', sub: false, inputs: ['OMNIOUT8'] }])
 await pg.waitForTimeout(1000)
 const pa = await measure(['m.omniOutMeters.getState().levels[6] ?? -Infinity'], 2000)
 check('stage: the reverb on OMNI OUT 7 and on the PA', pa.e[0] > -60 && pa.l > -60 && pa.r > -60, JSON.stringify(pa))
-await setStage(`return { ...g, cables: { ...g.cables, PAL: null, PAR: null } }`)
+await listen('stage', [{ place: 'L', sub: false, inputs: [null] }, { place: 'R', sub: false, inputs: [null] }])
 check('stage: PA unplugged → silent', await silentFor())
-await setStage(`return { ...g, hear: 'PHONES' }`)
+await listen('phones')
 // let the switch back to PHONES arrive: the stage was silent, so a recording started at once begins with silence
 await pg.waitForTimeout(500)
 

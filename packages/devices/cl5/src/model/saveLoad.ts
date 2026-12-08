@@ -1,12 +1,14 @@
 // SAVE/LOAD (CLAUDE.md rule 6, decision 22): the console is saved as a versioned JSON file and
 // loaded back. On the console this is the "ALL" file on a USB flash drive (RM p211-216); the site
 // downloads and opens a file instead. The file holds the whole console memory: current scene,
-// scene list, libraries, USER SETUP, Recall Safe, monitor and setup. The virtual stage (cables,
-// listen switches, stage.ts) rides along in the same file (Mert, 5 Oct 2026); it is not console memory.
+// scene list, libraries, USER SETUP, Recall Safe, monitor and setup. The two front-edge knobs
+// (PHONES LEVEL, TALKBACK LEVEL, frontPanel.ts) ride along; they are not console memory. Files from
+// before audiovibe studio plan 3b kept them in a `stage` part with the virtual stage, which is now
+// the panel's: only the two knobs are read from it.
 
 import type { ConsoleState } from './console'
 import { createInitialConsole } from './console'
-import { createStage, type StageState } from './stage'
+import { createFrontPanel, type FrontPanelState } from './frontPanel'
 
 export const SAVE_APP = 'cl5-demo-learning'
 export const SAVE_VERSION = 1
@@ -15,11 +17,11 @@ export const SAVE_VERSION = 1
 const NEG_INF = '__-Infinity__'
 const POS_INF = '__Infinity__'
 
-export function serializeConsole(c: ConsoleState, now: Date, stage?: StageState): string {
+export function serializeConsole(c: ConsoleState, now: Date, frontPanel?: FrontPanelState): string {
   // the UNDO memories of the scene list are not part of a file. TODO(verify)
   const scenes = { ...c.scenes, storeUndo: null, recallUndo: null, listUndo: null }
   return JSON.stringify(
-    { app: SAVE_APP, version: SAVE_VERSION, saved: now.toISOString(), console: { ...c, scenes }, ...(stage && { stage }) },
+    { app: SAVE_APP, version: SAVE_VERSION, saved: now.toISOString(), console: { ...c, scenes }, ...(frontPanel && { frontPanel }) },
     (_k, v) => (v === -Infinity ? NEG_INF : v === Infinity ? POS_INF : v),
   )
 }
@@ -61,10 +63,10 @@ function mergeDefaults(def: unknown, got: unknown, path = ''): unknown {
   return got
 }
 
-export type LoadResult = { ok: true; console: ConsoleState; stage: StageState } | { ok: false; error: string }
+export type LoadResult = { ok: true; console: ConsoleState; frontPanel: FrontPanelState } | { ok: false; error: string }
 
 export function parseConsole(text: string): LoadResult {
-  let data: { app?: string; version?: number; console?: unknown; stage?: unknown }
+  let data: { app?: string; version?: number; console?: unknown; frontPanel?: unknown; stage?: unknown }
   try {
     data = JSON.parse(text, (_k, v) => (v === NEG_INF ? -Infinity : v === POS_INF ? Infinity : v))
   } catch {
@@ -72,13 +74,22 @@ export function parseConsole(text: string): LoadResult {
   }
   if (data?.app !== SAVE_APP || typeof data.version !== 'number' || !data.console) return { ok: false, error: 'Not a CL5 Demo Learning file.' }
   if (data.version > SAVE_VERSION) return { ok: false, error: 'This file was saved by a newer version.' }
-  // A file saved before the stage existed opens with an empty stage.
+  // A file without the knobs opens with them at the site's defaults.
   try {
-    return { ok: true, console: mergeDefaults(createInitialConsole(), data.console) as ConsoleState, stage: mergeDefaults(createStage(), data.stage) as StageState }
+    const knobs = data.frontPanel ?? pickKnobs(data.stage)
+    return { ok: true, console: mergeDefaults(createInitialConsole(), data.console) as ConsoleState, frontPanel: mergeDefaults(createFrontPanel(), knobs) as FrontPanelState }
   } catch (e) {
     if (e instanceof BadFile) return { ok: false, error: 'Not a valid file.' }
     throw e
   }
+}
+
+/** The two knobs from an older file's `stage` part (its cables and listen switches are the panel's now). */
+function pickKnobs(stage: unknown): unknown {
+  if (stage === undefined) return undefined
+  if (!stage || typeof stage !== 'object' || Array.isArray(stage)) throw new BadFile('.stage')
+  const { phonesLevel, talkbackLevel } = stage as Record<string, unknown>
+  return { ...(phonesLevel !== undefined && { phonesLevel }), ...(talkbackLevel !== undefined && { talkbackLevel }) }
 }
 
 /** File name: CL5_yyyymmdd_hhmm.json. */

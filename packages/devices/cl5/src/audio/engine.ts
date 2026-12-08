@@ -1,15 +1,15 @@
-// Audio engine: the source player feeding the Rio3224-D inputs (rioWorklet.ts) and the
-// console mixing engine (mixWorklet.ts) that sums them into the buses with the gains of
-// model/signalPath.ts. The computer's speakers play the `speakers` taps: the console's PHONES
-// output (monitorPath.ts) or the virtual stage (model/stage.ts). After the source tracks the
-// mixing engine takes the console's own sources (model/consoleSources.ts): the oscillator
-// (oscWorklet.ts) and the TALKBACK jack, played by the computer's microphone.
+// The CL5's mixing engine (mixWorklet.ts), built in the context of the shared audio engine
+// (@audiovibe/engine): it sums the Rio inputs the source plays into (the engine's `tracks`, one per
+// source track, plugged into the Rio input `routing` says) into the buses with the gains of
+// model/signalPath.ts. The computer's speakers play its `speakers` taps: the console's PHONES output
+// or the stage the panel listens to (audioBridge.ts). After the Rio inputs the mixing engine takes
+// the console's own sources (model/consoleSources.ts): the oscillator (oscWorklet.ts) and the
+// TALKBACK jack, played by the computer's microphone.
 
 import { createStore } from 'zustand/vanilla'
-import workletUrl from './rioWorklet.ts?worker&url'
+import { engineGraph, MeterPoint, rioMeters, routing, SAMPLE_RATE, startEngine, trackInputs, transport } from '@audiovibe/engine'
 import mixWorkletUrl from './mixWorklet.ts?worker&url'
 import oscWorkletUrl from './oscWorklet.ts?worker&url'
-import type { FromWorklet, ToWorklet } from './rioWorklet'
 import type { FromMixWorklet, MixOptions, SparseRow, StageGains, ToMixWorklet } from './mixWorklet'
 import type { ReverbSettings } from './reverbDsp'
 import { designEq, type EqParams } from './eqDsp'
@@ -17,42 +17,21 @@ import type { ToOscWorklet } from './oscWorklet'
 import type { OscParams } from './oscillatorDsp'
 import { BUS_IDS, CONSOLE_SOURCES, FX_WET_SOURCES, NODE_IDS } from '../model/consoleSources'
 import { RIO3224_D } from '../model/dante'
-import { headAmpFactor, meterBallistics, METER_FALL_DB_PER_S, OVER_HOLD_MS, seekPosition, toBlocks, type SourceChannel, type SourceList } from './source'
 
-/** The files are 44.1 kHz; running the context at the same rate avoids resampling on decode. */
-const SAMPLE_RATE = 44100
-
-export interface TransportState {
-  status: 'idle' | 'loading' | 'ready' | 'error'
-  loaded: number
-  total: number
-  channels: SourceChannel[]
-  playing: boolean
-  loop: boolean
-  /** Seconds. */
-  position: number
-  duration: number
-}
-
-/** Source player state. The source plays from the start, in a loop, as soon as audio is allowed. */
-export const transport = createStore<TransportState>(() => ({
-  status: 'idle',
-  loaded: 0,
-  total: 0,
-  channels: [],
-  playing: true,
-  loop: true,
-  position: 0,
-  duration: 0,
-}))
-
-/**
- * Levels of what an input channel can be patched to, for the meters, dBFS: `levels` the Rio3224-D
- * inputs after head amp and AD (index 0 = input 1), `ports` the rack inputs and outputs
- * (FXIN1L, FX1L…, measured by the mixer, model/rackPath.ts) and the oscillator outputs at their
- * LEVEL ("OSC L", "OSC R", model/oscillator.ts).
- */
-export const rioMeters = createStore<{ levels: number[]; ports: Record<string, number> }>(() => ({ levels: [], ports: {} }))
+// The source player and the Rio input meters are the engine's; the screens read them from here.
+export {
+  pause,
+  play,
+  rioMeters,
+  seekBy,
+  seekTo,
+  setAudioBase,
+  setHeadAmpGains as setRioGains,
+  setLoop,
+  stop,
+  transport,
+  type TransportState,
+} from '@audiovibe/engine'
 
 /**
  * Bus levels for the output meters, dBFS: levels[bus][point], buses in the order of
@@ -78,24 +57,7 @@ export const omniOutMeters = createStore<{ levels: number[] }>(() => ({ levels: 
 /** CUE L/R and MONITOR L/R/C levels, dBFS (monitorPath.ts), for the CUE and MONITOR meters. */
 export const monitorMeters = createStore<{ cue: number[]; monitor: number[] }>(() => ({ cue: [], monitor: [] }))
 
-/**
- * The computer's speakers play this much lower, like the amplifier of a PA or a headphone
- * amp: 26 tracks at 0 dB would clip the sound card. The meters show the real levels.
- */
-const SPEAKER_TRIM = 0.2
-
-/**
- * A powered subwoofer's own low-pass: the stage subs play only the lows. Two 12 dB/oct Butterworth
- * stages (24 dB/oct) at 100 Hz, a common sub crossover. A site estimate, not console data.
- */
-const SUB_CROSSOVER_HZ = 100
-const SUB_FILTER_STAGES = 2
-
-/** Tracks decoded at the same time while loading. */
-const DECODE_AT_ONCE = 4
-
 let ctx: AudioContext | null = null
-let rio: AudioWorkletNode | null = null
 let mix: AudioWorkletNode | null = null
 let osc: AudioWorkletNode | null = null
 let oscParams: OscParams | null = null
@@ -105,115 +67,57 @@ let micGainValue = 1
 let micWanted = false
 let micAsked = false
 let started = false
-let gainDb: number[] = []
+/** The CL5's outputs to the computer's speakers (full range, subs): 0 while it is closed (the engine keeps running). */
+let outGains: GainNode[] = []
 
-function send(m: ToWorklet, transfer: Transferable[] = []) {
-  rio?.port.postMessage(m, transfer)
-}
-
-/** Where the 26 source tracks are served from. audiovibe studio serves them under /cl5/audio/. */
-let audioBase = `${import.meta.env.BASE_URL}audio/`
-export function setAudioBase(base: string): void {
-  audioBase = base.endsWith('/') ? base : `${base}/`
-}
-
-/** Off while the console's tab is closed in audiovibe studio: no sound, and clicks elsewhere do not wake it. */
+/** Off while the console is closed in audiovibe studio: the CL5 is silent, the engine and the source go on. */
 let active = true
 export function setAudioActive(on: boolean): void {
   active = on
-  if (!ctx) return
-  if (on && ctx.state === 'suspended') void ctx.resume()
-  if (!on && ctx.state === 'running') void ctx.suspend()
+  if (ctx) for (const g of outGains) g.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, 0.01)
 }
 
-/** Create the audio graph and load the source tracks. Safe to call more than once. */
+/** Start the shared engine and build the console's mixer in its context. Safe to call more than once. */
 export async function initAudio(): Promise<void> {
   if (started) return
   started = true
+  await startEngine()
+  const g = engineGraph()
+  if (!g) return
   try {
-    const list = (await (await fetch(`${audioBase}channels.json`)).json()) as SourceList
-    const channels = list.channels
-    transport.setState({ status: 'loading', total: channels.length, channels })
-
-    ctx = new AudioContext({ sampleRate: SAMPLE_RATE })
-    await ctx.audioWorklet.addModule(workletUrl)
-    rio = new AudioWorkletNode(ctx, 'rio-input', {
-      numberOfInputs: 0,
-      numberOfOutputs: channels.length,
-      outputChannelCount: channels.map(() => 1),
-      processorOptions: { tracks: channels.length },
-    })
-    rio.port.onmessage = (e: MessageEvent<FromWorklet>) => {
-      const m = e.data
-      if (m.t === 'pos') transport.setState({ position: m.frame / SAMPLE_RATE })
-      else if (m.t === 'end') transport.setState({ playing: false })
-      else updateMeters(m.peaks)
-    }
+    ctx = g.ctx
+    const tracks = transport.getState().channels.length
     await ctx.audioWorklet.addModule(mixWorkletUrl)
     // Mixer inputs: the source tracks, then the console sources (OSC L, OSC R, TB IN); the
     // reverbs of the 8 EFFECT racks are made inside the mixer (mixWorklet.ts)
     mix = new AudioWorkletNode(ctx, 'console-mix', {
-      numberOfInputs: channels.length + CONSOLE_SOURCES.length,
+      numberOfInputs: tracks + CONSOLE_SOURCES.length,
       numberOfOutputs: 2,
       outputChannelCount: [2, 2],
       channelCount: 1,
       channelCountMode: 'explicit',
-      processorOptions: { inputs: channels.length + CONSOLE_SOURCES.length, reverbs: FX_WET_SOURCES.length / 2, nodes: NODE_IDS.length, buses: BUS_IDS.length } satisfies MixOptions,
+      processorOptions: { inputs: tracks + CONSOLE_SOURCES.length, reverbs: FX_WET_SOURCES.length / 2, nodes: NODE_IDS.length, buses: BUS_IDS.length } satisfies MixOptions,
     })
     mix.port.onmessage = (e: MessageEvent<FromMixWorklet>) => {
       updateBusMeters(e.data.peaks)
       updateTapMeters(e.data.taps)
       updateNodeMeters(e.data.nodes)
     }
-    channels.forEach((_, i) => rio!.connect(mix!, i, i))
+    for (let i = 0; i < tracks; i++) g.tracks.connect(mix, i, i)
     await startOscillator(ctx, mix)
     if (micWanted) void connectMic()
-    const speakers = ctx.createGain()
-    speakers.gain.value = SPEAKER_TRIM
-    mix.connect(speakers, 0)
-    // Output 1: the stage subs, through their own crossover (model/stage.ts)
-    let sub: AudioNode = mix
-    for (let k = 0; k < SUB_FILTER_STAGES; k++) {
-      const lp = ctx.createBiquadFilter()
-      lp.type = 'lowpass'
-      lp.frequency.value = SUB_CROSSOVER_HZ
-      lp.Q.value = Math.SQRT1_2
-      if (k === 0) mix.connect(lp, 1)
-      else sub.connect(lp)
-      sub = lp
-    }
-    sub.connect(speakers)
-    speakers.connect(ctx.destination)
-    send({ t: 'loop', on: transport.getState().loop })
-    pushGains()
+    // Output 0 full range into the speakers, output 1 into the subs' low-pass path (the engine's)
+    outGains = [ctx.createGain(), ctx.createGain()]
+    outGains.forEach((gain, k) => {
+      gain.gain.value = active ? 1 : 0
+      mix!.connect(gain, k)
+      gain.connect(k === 0 ? g.main : g.sub)
+    })
     pushMix()
-
-    // Download everything at once. Decode a few at a time: the browser decodes each on its own
-    // thread, and only a few full-size float buffers live at once (a track is kept as 16-bit blocks).
-    const downloads = channels.map((c) => fetch(`${audioBase}${c.file}`).then((r) => r.arrayBuffer()))
-    // A failed download is reported once, by the decode loop below.
-    for (const d of downloads) d.catch(() => {})
-    const c = ctx
-    let longest = 0
-    let loaded = 0
-    let next = 0
-    const decodeNext = async (): Promise<void> => {
-      while (next < channels.length) {
-        const i = next++
-        const audio = await c.decodeAudioData(await downloads[i])
-        const blocks = toBlocks(audio.getChannelData(0))
-        const buffers = blocks.map((b) => (b ? b.buffer : null))
-        send({ t: 'track', index: i, blocks: buffers, length: audio.length }, buffers.filter((b) => b !== null))
-        longest = Math.max(longest, audio.length)
-        transport.setState({ loaded: ++loaded, duration: longest / SAMPLE_RATE })
-      }
-    }
-    await Promise.all(Array.from({ length: DECODE_AT_ONCE }, decodeNext))
-    transport.setState({ status: 'ready' })
-    if (transport.getState().playing) send({ t: 'play' })
+    // The panel's cables move a track to another Rio input
+    routing.subscribe(pushMix)
   } catch (err) {
-    console.error('Audio source failed to load', err)
-    transport.setState({ status: 'error' })
+    console.error('Console mixer failed to start', err)
   }
 }
 
@@ -232,11 +136,6 @@ async function startOscillator(c: AudioContext, m: AudioWorkletNode): Promise<vo
     console.error('Oscillator failed to load', err)
     osc = null
   }
-}
-
-/** Browsers start audio only after a user gesture: call from the first click. */
-export function resumeAudio(): void {
-  if (active && ctx && ctx.state === 'suspended') void ctx.resume()
 }
 
 // ---- console mix ----
@@ -283,15 +182,15 @@ export function setMix(graph: MixGraph, stages: StageGains[], taps: MixTaps, rev
 
 function pushMix() {
   if (!mix) return
-  const { channels } = transport.getState()
-  // Worklet input i carries track i, which plays into Rio input channels[i].input; the console
-  // sources follow (their columns come after the Rio inputs, model/consoleSources.ts), then the
-  // reverb sound of each EFFECT rack, L and R (made in the mixer).
+  // Worklet input t carries track t, which plays into the Rio input the panel's cables say
+  // (`routing`); the console sources follow (their columns come after the Rio inputs,
+  // model/consoleSources.ts), then the reverb sound of each EFFECT rack, L and R (made in the mixer),
   // and every other column (console sources, reverbs, nodes) keeps its order after them.
+  const tracks = transport.getState().channels.length
   const n = RIO3224_D.inputs
   const tracksOf: number[][] = Array.from({ length: n }, () => [])
-  channels.forEach((c, t) => tracksOf[c.input - 1]?.push(t))
-  const shift = channels.length - n
+  trackInputs().forEach((input, t) => input && tracksOf[input - 1]?.push(t))
+  const shift = tracks - n
   const byRow = (row: number[] | null): SparseRow => {
     const out: SparseRow = []
     if (!row) return out
@@ -374,50 +273,13 @@ export async function connectMic(): Promise<void> {
   }
 }
 
-/** TALKBACK LEVEL knob gain (model/stage.ts talkbackLevelGain). */
+/** TALKBACK LEVEL knob gain (model/frontPanel.ts talkbackLevelGain). */
 export function setTalkbackGain(gain: number): void {
   micGainValue = gain
   if (micGain && ctx) micGain.gain.setTargetAtTime(gain, ctx.currentTime, 0.02)
 }
 
 // ---- meters ----
-
-/** A meter's level from the peaks of one report: ballistics and OVER hold (source.ts). */
-class MeterPoint {
-  private last = 0
-  /** Per meter: time until which a clip keeps the meter at OVER. */
-  private overUntil: number[] = []
-
-  /** dB the meter falls since the last report. */
-  fall(now: number): number {
-    const f = (Math.min(now - this.last, 200) / 1000) * METER_FALL_DB_PER_S
-    this.last = now
-    return f
-  }
-
-  /** `over`: a clip holds the meter at OVER (not for levels the meters offset later). */
-  level(k: number, peak: number, prev: number, now: number, fall: number, over = true): number {
-    const db = peak > 0 ? 20 * Math.log10(peak) : -Infinity
-    if (over && db >= 0) this.overUntil[k] = now + OVER_HOLD_MS
-    return (this.overUntil[k] ?? 0) > now ? 0 : meterBallistics(prev, db, fall)
-  }
-}
-
-const rioMeter = new MeterPoint()
-
-function updateMeters(peaks: number[]) {
-  const now = performance.now()
-  const fall = rioMeter.fall(now)
-  const { channels } = transport.getState()
-  const prev = rioMeters.getState().levels
-  const levels: number[] = Array(RIO3224_D.inputs).fill(-Infinity)
-  peaks.forEach((p, i) => {
-    const input = channels[i]?.input
-    if (!input) return
-    levels[input - 1] = rioMeter.level(input - 1, p, prev[input - 1] ?? -Infinity, now, fall)
-  })
-  rioMeters.setState({ levels })
-}
 
 const busMeter = new MeterPoint()
 
@@ -454,53 +316,4 @@ function updateTapMeters(peaks: number[]) {
   monitorMeters.setState({ cue: tapLevels.slice(o, b), monitor: tapLevels.slice(b, b + mixTaps.monitor.length) })
   const r = b + mixTaps.monitor.length + 4 // speakers and subs
   rioMeters.setState({ ports: Object.fromEntries(mixTaps.rackPorts.map((p, k) => [p, tapLevels[r + k] ?? -Infinity])) })
-}
-
-// ---- transport ----
-
-export function play(): void {
-  transport.setState({ playing: true })
-  if (transport.getState().status === 'ready') send({ t: 'play' })
-}
-
-export function pause(): void {
-  transport.setState({ playing: false })
-  send({ t: 'pause' })
-}
-
-/** Stop: pause and go back to the start. */
-export function stop(): void {
-  pause()
-  seekTo(0)
-}
-
-export function seekTo(seconds: number): void {
-  const { duration } = transport.getState()
-  const s = seekPosition(seconds, 0, duration)
-  transport.setState({ position: s })
-  send({ t: 'seek', frame: s * SAMPLE_RATE })
-}
-
-export function seekBy(delta: number): void {
-  const { position, duration } = transport.getState()
-  seekTo(seekPosition(position, delta, duration))
-}
-
-export function setLoop(on: boolean): void {
-  transport.setState({ loop: on })
-  send({ t: 'loop', on })
-}
-
-// ---- Rio3224-D head amps ----
-
-/** Head amp gain (dB) of each Rio input, index 0 = input 1. */
-export function setRioGains(gains: number[]): void {
-  gainDb = gains
-  pushGains()
-}
-
-function pushGains() {
-  const { channels } = transport.getState()
-  if (!channels.length || !gainDb.length) return
-  send({ t: 'gain', factors: channels.map((c) => headAmpFactor(gainDb[c.input - 1] ?? -Infinity, c.refGain)) })
 }

@@ -1,0 +1,282 @@
+// The shared audio engine of audiovibe studio (spec §6.1-6.2, plan 3b): one AudioContext while a
+// workspace is open, the source player (the site's 26 tracks) playing into the inputs of the Rio
+// the mixer listens to (head amp + AD, rioWorklet.ts), and the computer's speakers. A mixer device
+// (the CL5) builds its own mixing graph in this context: it reads the Rio inputs from `tracks`
+// (one output per source track, `routing` says which Rio input each track is plugged into) and plays
+// its computer output into `main` and `sub`.
+
+import { createStore } from 'zustand/vanilla'
+import workletUrl from './rioWorklet.ts?worker&url'
+import type { FromWorklet, ToWorklet } from './rioWorklet'
+import { MeterPoint } from './meters'
+import { headAmpFactor, seekPosition, toBlocks, type SourceChannel, type SourceList } from './source'
+
+/** The files are 44.1 kHz; running the context at the same rate avoids resampling on decode. */
+export const SAMPLE_RATE = 44100
+
+/** Inputs of the Rio the mixer listens to (Rio3224: 32). */
+export const RIO_INPUTS = 32
+
+export interface TransportState {
+  status: 'idle' | 'loading' | 'ready' | 'error'
+  loaded: number
+  total: number
+  channels: SourceChannel[]
+  playing: boolean
+  loop: boolean
+  /** Seconds. */
+  position: number
+  duration: number
+}
+
+/** Source player state. The source plays from the start, in a loop, as soon as audio is allowed. */
+export const transport = createStore<TransportState>(() => ({
+  status: 'idle',
+  loaded: 0,
+  total: 0,
+  channels: [],
+  playing: true,
+  loop: true,
+  position: 0,
+  duration: 0,
+}))
+
+/**
+ * Which Rio input each source track is plugged into (1-32), or null: unplugged, silent. Set by the
+ * panel from the project's cables; until then each track plays into its `channels.json` input.
+ */
+export const routing = createStore<{ trackInput: (number | null)[] | null }>(() => ({ trackInput: null }))
+
+/** Rio input of each track: the panel's cables, or `channels.json`. */
+export function trackInputs(): (number | null)[] {
+  return routing.getState().trackInput ?? transport.getState().channels.map((c) => c.input)
+}
+
+export function setTrackInputs(trackInput: (number | null)[]): void {
+  routing.setState({ trackInput })
+  pushGains()
+}
+
+/**
+ * Levels for the meters, dBFS: `levels` the Rio inputs after head amp and AD (index 0 = input 1),
+ * `ports` other points a mixer measures (the CL5 writes its rack and oscillator ports here).
+ */
+export const rioMeters = createStore<{ levels: number[]; ports: Record<string, number> }>(() => ({ levels: [], ports: {} }))
+
+/**
+ * The computer's speakers play this much lower, like the amplifier of a PA or a headphone amp: 26
+ * tracks at 0 dB would clip the sound card. The meters show the real levels.
+ */
+const SPEAKER_TRIM = 0.2
+
+/**
+ * A powered subwoofer's own low-pass: the subs play only the lows. Two 12 dB/oct Butterworth stages
+ * (24 dB/oct) at 100 Hz, a common sub crossover. A site estimate, not console data.
+ */
+const SUB_CROSSOVER_HZ = 100
+const SUB_FILTER_STAGES = 2
+
+/** Tracks decoded at the same time while loading. */
+const DECODE_AT_ONCE = 4
+
+export interface EngineGraph {
+  ctx: AudioContext
+  /** One mono output per source track (after the head amp and AD of the Rio input it is plugged into). */
+  tracks: AudioWorkletNode
+  /** The computer's speakers: full range, and the subs' low-pass path. */
+  main: AudioNode
+  sub: AudioNode
+}
+
+let graph: EngineGraph | null = null
+let starting: Promise<void> | null = null
+let gainDb: number[] = []
+
+/** Where the 26 source tracks are served from (audiovibe studio: /cl5/audio/). */
+let audioBase = '/cl5/audio/'
+export function setAudioBase(base: string): void {
+  audioBase = base.endsWith('/') ? base : `${base}/`
+}
+
+/** Off while no workspace is open: no sound, and clicks do not wake it. */
+let active = true
+export function setEngineActive(on: boolean): void {
+  active = on
+  const ctx = graph?.ctx
+  if (!ctx) return
+  if (on && ctx.state === 'suspended') void ctx.resume()
+  if (!on && ctx.state === 'running') void ctx.suspend()
+}
+
+/** Browsers start audio only after a user gesture: called from the first click. */
+export function resumeEngine(): void {
+  if (active && graph && graph.ctx.state === 'suspended') void graph.ctx.resume()
+}
+
+export function engineGraph(): EngineGraph | null {
+  return graph
+}
+
+function send(m: ToWorklet, transfer: Transferable[] = []) {
+  graph?.tracks.port.postMessage(m, transfer)
+}
+
+/**
+ * Create the audio graph and start loading the source tracks. Resolves when the graph is built
+ * (the tracks keep loading); safe to call more than once.
+ */
+export function startEngine(): Promise<void> {
+  starting ??= build()
+  return starting
+}
+
+async function build(): Promise<void> {
+  try {
+    const list = (await (await fetch(`${audioBase}channels.json`)).json()) as SourceList
+    const channels = list.channels
+    transport.setState({ status: 'loading', total: channels.length, channels })
+
+    const ctx = new AudioContext({ sampleRate: SAMPLE_RATE })
+    if (!active) void ctx.suspend()
+    await ctx.audioWorklet.addModule(workletUrl)
+    const tracks = new AudioWorkletNode(ctx, 'rio-input', {
+      numberOfInputs: 0,
+      numberOfOutputs: channels.length,
+      outputChannelCount: channels.map(() => 1),
+      processorOptions: { tracks: channels.length },
+    })
+    tracks.port.onmessage = (e: MessageEvent<FromWorklet>) => {
+      const m = e.data
+      if (m.t === 'pos') transport.setState({ position: m.frame / SAMPLE_RATE })
+      else if (m.t === 'end') transport.setState({ playing: false })
+      else updateMeters(m.peaks)
+    }
+    const speakers = ctx.createGain()
+    speakers.gain.value = SPEAKER_TRIM
+    speakers.connect(ctx.destination)
+    // The subs' path: their own crossover, then the same speakers
+    const sub = ctx.createGain()
+    let last: AudioNode = sub
+    for (let k = 0; k < SUB_FILTER_STAGES; k++) {
+      const lp = ctx.createBiquadFilter()
+      lp.type = 'lowpass'
+      lp.frequency.value = SUB_CROSSOVER_HZ
+      lp.Q.value = Math.SQRT1_2
+      last.connect(lp)
+      last = lp
+    }
+    last.connect(speakers)
+    graph = { ctx, tracks, main: speakers, sub }
+    send({ t: 'loop', on: transport.getState().loop })
+    pushGains()
+    window.addEventListener('pointerdown', resumeEngine, { capture: true })
+    void load(ctx, channels)
+  } catch (err) {
+    console.error('Audio engine failed to start', err)
+    transport.setState({ status: 'error' })
+  }
+}
+
+/** Download everything at once; decode a few at a time (each track is kept as 16-bit blocks). */
+async function load(ctx: AudioContext, channels: SourceChannel[]): Promise<void> {
+  try {
+    const downloads = channels.map((c) => fetch(`${audioBase}${c.file}`).then((r) => r.arrayBuffer()))
+    // A failed download is reported once, by the decode loop below.
+    for (const d of downloads) d.catch(() => {})
+    let longest = 0
+    let loaded = 0
+    let next = 0
+    const decodeNext = async (): Promise<void> => {
+      while (next < channels.length) {
+        const i = next++
+        const audio = await ctx.decodeAudioData(await downloads[i])
+        const blocks = toBlocks(audio.getChannelData(0))
+        const buffers = blocks.map((b) => (b ? b.buffer : null))
+        send({ t: 'track', index: i, blocks: buffers, length: audio.length }, buffers.filter((b) => b !== null))
+        longest = Math.max(longest, audio.length)
+        transport.setState({ loaded: ++loaded, duration: longest / SAMPLE_RATE })
+      }
+    }
+    await Promise.all(Array.from({ length: DECODE_AT_ONCE }, decodeNext))
+    transport.setState({ status: 'ready' })
+    if (transport.getState().playing) send({ t: 'play' })
+  } catch (err) {
+    console.error('Audio source failed to load', err)
+    transport.setState({ status: 'error' })
+  }
+}
+
+// ---- Rio head amps ----
+
+/** Head amp gain (dB) of each input of the mixer's Rio, index 0 = input 1. */
+export function setHeadAmpGains(gains: number[]): void {
+  gainDb = gains
+  pushGains()
+}
+
+function pushGains() {
+  const { channels } = transport.getState()
+  if (!graph || !channels.length || !gainDb.length) return
+  const inputs = trackInputs()
+  send({
+    t: 'gain',
+    factors: channels.map((c, t) => {
+      const input = inputs[t]
+      return input ? headAmpFactor(gainDb[input - 1] ?? -Infinity, c.refGain) : 0
+    }),
+  })
+}
+
+// ---- meters ----
+
+const rioMeter = new MeterPoint()
+
+function updateMeters(peaks: number[]) {
+  const now = performance.now()
+  const fall = rioMeter.fall(now)
+  const inputs = trackInputs()
+  const prev = rioMeters.getState().levels
+  const levels: number[] = Array(RIO_INPUTS).fill(-Infinity)
+  peaks.forEach((p, t) => {
+    const input = inputs[t]
+    if (!input) return
+    const k = input - 1
+    levels[k] = Math.max(levels[k], rioMeter.level(k, p, prev[k] ?? -Infinity, now, fall))
+  })
+  rioMeters.setState({ levels })
+}
+
+// ---- transport ----
+
+export function play(): void {
+  transport.setState({ playing: true })
+  if (transport.getState().status === 'ready') send({ t: 'play' })
+}
+
+export function pause(): void {
+  transport.setState({ playing: false })
+  send({ t: 'pause' })
+}
+
+/** Stop: pause and go back to the start. */
+export function stop(): void {
+  pause()
+  seekTo(0)
+}
+
+export function seekTo(seconds: number): void {
+  const { duration } = transport.getState()
+  const s = seekPosition(seconds, 0, duration)
+  transport.setState({ position: s })
+  send({ t: 'seek', frame: s * SAMPLE_RATE })
+}
+
+export function seekBy(delta: number): void {
+  const { position, duration } = transport.getState()
+  seekTo(seekPosition(position, delta, duration))
+}
+
+export function setLoop(on: boolean): void {
+  transport.setState({ loop: on })
+  send({ t: 'loop', on })
+}

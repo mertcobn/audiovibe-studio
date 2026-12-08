@@ -83,6 +83,9 @@ importers:
 
   packages/devices/cl5:
     dependencies:
+      '@audiovibe/engine':
+        specifier: workspace:*
+        version: link:../../engine
       immer:
         specifier: ^11.1.21
         version: 11.2.14
@@ -185,6 +188,22 @@ importers:
       jsdom:
         specifier: ^31.0.1
         version: 31.0.1
+      typescript:
+        specifier: ~6.0.2
+        version: 6.0.3
+      vite:
+        specifier: ^8.3.0
+        version: 8.4.2(@types/node@24.19.4)(jiti@2.7.0)
+      vitest:
+        specifier: ^5.0.3
+        version: 5.1.2(@types/node@24.19.4)(jsdom@31.0.1)(vite@8.4.2(@types/node@24.19.4)(jiti@2.7.0))
+
+  packages/engine:
+    dependencies:
+      zustand:
+        specifier: ^5.0.15
+        version: 5.1.0(@types/react@19.3.3)(immer@11.2.14)(react@19.3.1)
+    devDependencies:
       typescript:
         specifier: ~6.0.2
         version: 6.0.3

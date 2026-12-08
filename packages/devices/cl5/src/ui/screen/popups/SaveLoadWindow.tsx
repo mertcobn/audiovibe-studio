@@ -5,7 +5,7 @@
 import { consoleNow } from '../../../model/systemSetup'
 import { useRef } from 'react'
 import { useStore } from '../../store'
-import { useStage } from '../../stageStore'
+import { useFrontPanel } from '../../frontPanelStore'
 import { parseConsole, saveFileName, serializeConsole } from '../../../model/saveLoad'
 import { Window } from './Window'
 
@@ -18,7 +18,7 @@ export function SaveLoadWindow() {
   const say = (message: string) => editPopup((x) => x.kind === 'SAVE_LOAD' && void (x.message = message))
   const save = () => {
     const now = consoleNow(useStore.getState().console.system.clock)
-    const blob = new Blob([serializeConsole(useStore.getState().console, now, useStage.getState().stage)], { type: 'application/json' })
+    const blob = new Blob([serializeConsole(useStore.getState().console, now, useFrontPanel.getState().panel)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
@@ -34,13 +34,13 @@ export function SaveLoadWindow() {
     const r = parseConsole(await file.text())
     if (!r.ok) return say(r.error)
     loadConsole(r.console)
-    useStage.getState().loadStage(r.stage)
+    useFrontPanel.getState().loadPanel(r.frontPanel)
     useStore.getState().openPopup({ kind: 'SAVE_LOAD', message: `Loaded ${file.name}` })
   }
   return (
     <Window title="SAVE/LOAD">
       <div className="svl-body">
-        <p className="svl-note">The whole console: current scene, scene list, libraries, USER SETUP and setup. The stage cables and listen switches are saved too.</p>
+        <p className="svl-note">The whole console: current scene, scene list, libraries, USER SETUP and setup. The PHONES LEVEL and TALKBACK LEVEL knobs are saved too.</p>
         <div className="svl-btns">
           <button type="button" className="sb svl-btn" disabled={preview} onClick={save}>
             SAVE

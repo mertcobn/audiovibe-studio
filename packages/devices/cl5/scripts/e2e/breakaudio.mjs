@@ -1,5 +1,6 @@
 // Break session (7 Oct 2026), with sound: the source player while the audio loads, GAIN all the
-// way up, cables plugged and pulled fast, PHONES/STAGE switched fast, the Rio OUTPUT PATCH shuffled.
+// way up, PHONES/stage switched fast, the Rio OUTPUT PATCH shuffled. The stage is the panel's
+// (audiovibe studio): it is set here through the engine's `listening` store.
 // Needs the Opus copies (README).
 import { start } from './lib.mjs'
 const t = await start({ audio: true, init: () => {
@@ -17,7 +18,9 @@ const t = await start({ audio: true, init: () => {
 const { pg, run, check } = t
 const mod = (name) => `performance.getEntriesByType('resource').map((x) => x.name).filter((n) => n.includes('${name}')).pop() ?? '${name}'`
 const eng = (expr) => pg.evaluate(async ({ e, u }) => new Function('m', 'return ' + e)(await import(new Function('return ' + u)())), { e: expr, u: mod('/src/audio/engine.ts') })
-const sg = (expr) => pg.evaluate(async ({ e, u }) => new Function('g', 'return ' + e)((await import(new Function('return ' + u)())).useStage.getState()), { e: expr, u: mod('/src/ui/stageStore.ts') })
+/** What the computer plays: PHONES, or the stage listeners (engine listen.ts). */
+const listen = (hear, listeners = []) => pg.evaluate(async ({ h, l, u }) => (await import(new Function('return ' + u)())).setListening(h, l), { h: hear, l: listeners, u: mod('/engine/src/listen.ts') })
+const PA_L = { place: 'L', sub: false, inputs: ['OMNIOUT7'] }
 const edit = (code) => run(`m.useStore.getState().editConsole((c) => { ${code} })`)
 const measure = (ms = 1500) => pg.evaluate(async (ms) => {
   const pk = { l: 0, r: 0 }; let nan = false
@@ -62,6 +65,8 @@ const tr2 = await eng('JSON.stringify((({ playing, loop, position, duration }) =
 check('F 30 seeks, then the very end with LOOP on: wraps and plays on', JSON.parse(tr2).playing && JSON.parse(tr2).position < 5, tr2)
 
 // ---------- GAIN all the way up ----------
+// at 1:00 every track plays (the intro is quiet on most of them)
+await eng('m.seekTo(60)')
 await edit(`c.dante.ha[1].forEach((h) => (h.gain = 66))`)
 await pg.waitForTimeout(800)
 const hot = await measure()
@@ -72,33 +77,21 @@ await edit(`c.dante.ha[1].forEach((h) => (h.gain = -6))`)
 await pg.waitForTimeout(800)
 check('F back to −6 dB: the chain recovers (no stuck clip, no NaN)', !(await measure()).nan && (await measure()).l < hot.l - 20)
 
-// ---------- cables plugged and pulled fast, PHONES/STAGE switched fast ----------
+// ---------- PHONES/stage switched fast ----------
 await run(`m.useStore.getState().recallScene(0)`)
 await edit(`for (let i = 1; i <= 26; i++) c.channels['CH' + i].fader = 823; c.channels.STL.fader = 823; c.channels.STR.fader = 823; c.dante.ha[1].forEach((h) => (h.gain = 30))`)
-await pg.locator('.bar-view button', { hasText: 'STAGE' }).click()
-const input = (id) => pg.locator(`[data-input="${id}"]`), jack = (id) => pg.locator(`[data-jack="${id}"]`)
-for (let i = 0; i < 25; i++) { await input('PAL').click({ delay: 0 }); await jack('OMNIOUT7').click({ delay: 0 }); await jack('OMNIOUT7').click({ delay: 0 }) }
-check('F PA L plugged and pulled ×25: unplugged at the end, no cable drawn', (await sg('g.stage.cables.PAL')) === null && (await pg.locator('.cable').count()) === 0)
-for (let i = 0; i < 25; i++) { await input('PAL').click({ delay: 0 }); await jack(i % 2 ? 'OMNIOUT7' : 'OMNIOUT8').click({ delay: 0 }) }
-check('F PA L moved between OMNI OUT 7/8 ×25: one cable, on OMNI OUT 8 at the end', (await sg('g.stage.cables.PAL')) === 'OMNIOUT8' && (await pg.locator('.cable').count()) === 1)
-await input('PAL').click(); await jack('OMNIOUT7').click()
-check('F PA L listen switch on (factory)', await sg('g.stage.listen.PAL'))
-const hear = (x) => pg.locator('.bar-hear button', { hasText: x })
-for (let i = 0; i < 40; i++) await hear(i % 2 ? 'PHONES' : 'STAGE').click({ delay: 0 })
-await hear('STAGE').click()
+for (let i = 0; i < 40; i++) await listen(i % 2 ? 'phones' : 'stage', [PA_L])
+await listen('stage', [PA_L])
 await pg.waitForTimeout(600)
 const stg = await measure()
-check('F PHONES/STAGE ×40 then STAGE: PA L plays on the left only', stg.l > -60 && stg.r === -Infinity, JSON.stringify(stg))
-await hear('PHONES').click()
+check('F PHONES/stage ×40 then stage: PA L (OMNI OUT 7) plays on the left only', stg.l > -60 && stg.r === -Infinity, JSON.stringify(stg))
+await listen('phones', [PA_L])
 await pg.waitForTimeout(600)
 const ph = await measure()
 check('F then PHONES: both sides (MONITOR = STEREO)', ph.l > -60 && ph.r > -60, JSON.stringify(ph))
 
 // ---------- Rio OUTPUT PATCH shuffled (wedge chain CH5 → MIX 1 → DANTE 1 → Rio OUT 1 → WEDGE 1) ----------
-await hear('STAGE').click()
-await pg.locator('[data-speaker="PAL"] .spk-listen').click()
-await input('W1').click(); await jack('RIO1').click()
-if (!(await sg('g.stage.listen.W1'))) await pg.locator('[data-speaker="W1"] .spk-listen').click()
+await listen('stage', [{ place: 'C', sub: false, inputs: ['RIO1'] }])
 await edit(`c.dante.outputPatch[1][0] = 1; c.channels.CH5.sends[0].level = 823; c.channels.CH5.sends[0].on = true; c.channels.MIX1.fader = 823; c.channels.MIX1.on = true`)
 await pg.waitForTimeout(600)
 const w0 = await measure()
