@@ -45,6 +45,16 @@ export function Defs({ prefix }: { prefix: string }) {
         <stop offset="0.45" stopColor="#8a8b8f" />
         <stop offset="1" stopColor="#3b3c40" />
       </linearGradient>
+      <linearGradient id={id('shell')} x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor="#f0f1f3" />
+        <stop offset="0.35" stopColor="#b4b5b9" />
+        <stop offset="0.7" stopColor="#6d6e72" />
+        <stop offset="1" stopColor="#2f3033" />
+      </linearGradient>
+      <linearGradient id={id('shellend')} x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stopColor="#d6d7da" />
+        <stop offset="1" stopColor="#55565a" />
+      </linearGradient>
       <radialGradient id={id('boot')} cx="45%" cy="40%" r="60%">
         <stop offset="0" stopColor="#3a3a3d" />
         <stop offset="1" stopColor="#0e0e10" />
@@ -56,7 +66,7 @@ export function Defs({ prefix }: { prefix: string }) {
       </linearGradient>
       <linearGradient id={id('cablefade')} x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stopColor="#fff" />
-        <stop offset="0.7" stopColor="#fff" />
+        <stop offset="0.55" stopColor="#fff" />
         <stop offset="1" stopColor="#000" />
       </linearGradient>
       <mask id={id('fade')} maskContentUnits="objectBoundingBox">
@@ -144,29 +154,48 @@ export function XlrMale({ x, y, r }: { x: number; y: number; r: number }) {
   )
 }
 
-/** A cable plug seen from the front (its back end), with a short length of cable and a tape label. */
+/**
+ * A cable plug in a jack, seen from the front: the XLR body sticks out of the panel towards the viewer
+ * and leans left, the cable leaves its back and bends away to the left and down, so the numbers and
+ * LEDs above the jack stay visible. The tape label sits on the plug body.
+ */
 export function Plug({ x, y, r, to }: { x: number; y: number; r: number; to?: string }) {
   const url = useUrl()
-  const len = r * 1.55
-  const w = r * 0.42
+  // Oblique view: circles facing the viewer stay circles; the depth axis is drawn leaning left-down.
+  const dx = -0.5 * r, dy = 0.16 * r
+  const c1 = { x: x + dx * 1.1, y: y + dy * 1.1 } // back of the metal shell
+  const c2 = { x: c1.x + dx * 0.95, y: c1.y + dy * 0.95 } // end of the boot (nearest the viewer)
+  const R = r * 0.8, bootR0 = r * 0.7, bootR1 = r * 0.38
+  const circle = (cx: number, cy: number, rr: number) => `M${cx - rr} ${cy}a${rr} ${rr} 0 1 1 ${2 * rr} 0a${rr} ${rr} 0 1 1 ${-2 * rr} 0Z`
+  const tube = (ax: number, ay: number, ar: number, bx: number, by: number, br: number) => {
+    const l = Math.hypot(bx - ax, by - ay), nx = -(by - ay) / l, ny = (bx - ax) / l
+    // clockwise quad joining the two circles' tangent points
+    return `M${ax - nx * ar} ${ay - ny * ar}L${bx - nx * br} ${by - ny * br}L${bx + nx * br} ${by + ny * br}L${ax + nx * ar} ${ay + ny * ar}Z`
+  }
+  const cw = r * 0.4
+  const cable = `M${c2.x} ${c2.y}C${c2.x - r * 0.75} ${c2.y + r * 0.02} ${c2.x - r * 1.15} ${c2.y + r * 0.3} ${c2.x - r * 1.35} ${c2.y + r * 0.85}`
   const natural = 16 + (to?.length ?? 0) * 9.4
-  const tapeW = Math.min(r * 2.15, natural)
-  const tapeY = y + r * 0.86
+  const tapeW = Math.min(r * 2.1, natural)
+  const tx = x - r * 0.3
   return (
     <g className="rio-plug" data-plug="">
       <g mask={url('fade')}>
-        <rect x={x - w / 2} y={y} width={w} height={len} rx={w / 2} fill={url('cable')} />
+        <path d={cable} stroke="#050506" strokeWidth={cw + 4} fill="none" strokeLinecap="round" />
+        <path d={cable} stroke="#2b2b2f" strokeWidth={cw} fill="none" strokeLinecap="round" />
+        <path d={cable} stroke="#6a6b70" strokeWidth={cw * 0.16} fill="none" strokeLinecap="round" transform={`translate(${-cw * 0.15} ${-cw * 0.25})`} />
       </g>
-      <circle cx={x} cy={y} r={r * 0.86} fill={url('plug')} stroke="#1a1a1c" strokeWidth={2} />
-      <circle cx={x} cy={y} r={r * 0.7} fill="#1b1b1d" />
-      <circle cx={x} cy={y} r={r * 0.62} fill={url('boot')} />
-      <circle cx={x} cy={y} r={r * 0.48} fill="none" stroke="#2b2b2e" strokeWidth={2} />
-      <circle cx={x} cy={y} r={r * 0.34} fill="none" stroke="#2b2b2e" strokeWidth={2} />
-      <circle cx={x} cy={y} r={w / 2} fill="#0c0c0d" />
+      {/* metal shell coming out of the jack */}
+      <path d={circle(x, y, R) + tube(x, y, R, c1.x, c1.y, R)} fill={url('shell')} />
+      <path d={circle(c1.x, c1.y, bootR0) + tube(c1.x, c1.y, bootR0, c2.x, c2.y, bootR1)} fill={url('boot')} />
+      {[0.33, 0.66].map((t) => (
+        <circle key={t} cx={c1.x + (c2.x - c1.x) * t} cy={c1.y + (c2.y - c1.y) * t} r={bootR0 + (bootR1 - bootR0) * t} fill="none" stroke="#2c2c30" strokeWidth={2} />
+      ))}
+      <circle cx={c2.x} cy={c2.y} r={bootR1} fill="#1a1a1d" stroke="#050506" strokeWidth={2} />
+      <circle cx={c2.x} cy={c2.y} r={cw / 2} fill="#0b0b0c" />
       {to && (
         <g className="rio-tape">
-          <rect x={x - tapeW / 2} y={tapeY} width={tapeW} height={r * 0.46} rx={2} />
-          <text x={x} y={tapeY + r * 0.34} textLength={natural > tapeW ? tapeW - 8 : undefined} lengthAdjust="spacingAndGlyphs">
+          <rect x={tx - tapeW / 2} y={y + r * 0.55} width={tapeW} height={r * 0.46} rx={2} />
+          <text x={tx} y={y + r * 0.89} textLength={natural > tapeW ? tapeW - 8 : undefined} lengthAdjust="spacingAndGlyphs">
             {to}
           </text>
         </g>

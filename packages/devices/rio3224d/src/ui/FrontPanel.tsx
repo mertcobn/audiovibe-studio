@@ -46,7 +46,8 @@ export function FrontPanel({ label, jacks, selected = null, onJack, levels = {},
         <OutputSection levels={levels} />
 
         {/* plugs (cables) above the connectors */}
-        {FRONT_JACKS.filter((j) => j.kind !== 'aes' && jacks[j.ids[0]]?.plugged).map((j) => (
+        {/* drawn right to left: each plug's cable runs behind its left neighbour's plug */}
+        {FRONT_JACKS.filter((j) => j.kind !== 'aes' && jacks[j.ids[0]]?.plugged).reverse().map((j) => (
           <Plug key={j.ids[0]} x={j.x} y={j.y} r={j.r} to={jacks[j.ids[0]]?.to} />
         ))}
 
