@@ -31,16 +31,16 @@ describe('RioView', () => {
     expect(screen.getByText('INPUT 5')).toBeTruthy()
   })
 
-  it('draws a plug with the far end name on every plugged jack', () => {
+  it('draws a plug on every plugged jack, without writing the far end name', () => {
     const jacks: Record<string, RioJack> = {}
     for (let i = 1; i <= 26; i++) jacks[`IN${i}`] = { plugged: true, to: `Src ${i}` }
     jacks.OUT3 = { plugged: true, to: 'IEM 1 L' }
     jacks.OUT4 = { plugged: false, to: 'ignored' }
     const { container } = render(<RioView label="Sahne Rio" jacks={jacks} />)
     expect(container.querySelectorAll('[data-plug]')).toHaveLength(27)
-    expect(screen.getByText('Src 1')).toBeTruthy()
-    expect(screen.getByText('IEM 1 L')).toBeTruthy()
-    expect(screen.queryByText('ignored')).toBeNull()
+    // Mert, 8 Aralık 2026: a real Rio carries no channel names; the user keeps track of them.
+    expect(screen.queryByText('Src 1')).toBeNull()
+    expect(screen.queryByText('IEM 1 L')).toBeNull()
   })
 
   it('marks the selected jack', () => {

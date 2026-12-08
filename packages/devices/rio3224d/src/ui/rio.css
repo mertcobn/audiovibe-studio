@@ -92,8 +92,6 @@
 .rio-root .rio-dante text { fill: #f0f0f0; font-weight: 500; }
 .rio-root .rio-dante-arc { fill: none; stroke: #f0f0f0; stroke-width: 2.6; }
 
-.rio-root .rio-tape rect { fill: #f3efe2; stroke: #c9c4b3; stroke-width: 1; }
-.rio-root .rio-tape text { fill: #141414; font-size: 15px; font-weight: 700; text-anchor: middle; }
 
 .rio-root .rio-hit { fill: transparent; cursor: pointer; }
 .rio-root .rio-hit.is-disabled { cursor: default; }

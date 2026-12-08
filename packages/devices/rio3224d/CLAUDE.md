@@ -14,7 +14,7 @@ Bu klasörde çalışırken yalnızca bu klasörü ve `packages/devices/cl5/CLAU
 - `src/ui/FrontPanel.tsx` ön panel, `src/ui/RearPanel.tsx` arka panel, `src/ui/parts.tsx` vida, LED, XLR, fiş.
 - `src/device.ts`: panele verilenler: `RIO3224D_CANVAS`, `RioJack`, `RioView` (ve deneme sayfası için `RioRearView`).
 - Jak kimlikleri panelin kataloğundakilerdir (`apps/web/src/domain/catalog.ts`): IN1-32, OUT1-16, OUT17-24 (AES/EBU; bir XLR iki kanal: 1/2 = OUT17-18). AES/EBU şimdilik kablo almaz: `onJack` çağrılmaz.
-- RioView kendini ölçeklemez; panel sığdırır. Kablo mantığı panelin işidir: Rio yalnız fişi çizer ve tıklamayı bildirir.
+- RioView kendini ölçeklemez; panel sığdırır. Kablo mantığı panelin işidir: Rio yalnız fişi çizer ve tıklamayı bildirir. Fişin üstüne kanal adı yazılmaz (gerçek Rio'da yok; takibi kullanıcı yapar, Mert 8 Aralık 2026). `RioJack.to` alınır ama çizilmez.
 
 ## Komutlar
 - `pnpm --filter @audiovibe/rio3224d dev` deneme sayfası (`?state=empty|inputs|outputs|selected|leds|phantom`, `&side=rear`)

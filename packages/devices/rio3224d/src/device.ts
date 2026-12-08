@@ -12,7 +12,7 @@ export const RIO3224D_CANVAS: { width: number; height: number } = { width: CANVA
 
 export interface RioJack {
   plugged: boolean
-  /** Name of the cable's other end, e.g. "Kick In", "IEM 1 L". */
+  /** Name of the cable's other end, e.g. "Kick In". Not drawn: a real Rio carries no names (Mert, 8 Aralık 2026). */
   to?: string
 }
 

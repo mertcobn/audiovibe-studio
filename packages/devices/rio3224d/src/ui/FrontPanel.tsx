@@ -48,7 +48,7 @@ export function FrontPanel({ label, jacks, selected = null, onJack, levels = {},
         {/* plugs (cables) above the connectors */}
         {/* drawn right to left: each plug's cable runs behind its left neighbour's plug */}
         {FRONT_JACKS.filter((j) => j.kind !== 'aes' && jacks[j.ids[0]]?.plugged).reverse().map((j) => (
-          <Plug key={j.ids[0]} x={j.x} y={j.y} r={j.r} to={jacks[j.ids[0]]?.to} />
+          <Plug key={j.ids[0]} x={j.x} y={j.y} r={j.r} />
         ))}
 
         {/* hit areas, selection, hover name */}

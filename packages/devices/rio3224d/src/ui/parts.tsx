@@ -157,9 +157,9 @@ export function XlrMale({ x, y, r }: { x: number; y: number; r: number }) {
 /**
  * A cable plug in a jack, seen from the front: the XLR body sticks out of the panel towards the viewer
  * and leans left, the cable leaves its back and bends away to the left and down, so the numbers and
- * LEDs above the jack stay visible. The tape label sits on the plug body.
+ * LEDs above the jack stay visible. No name is written on it: a real Rio carries none (Mert).
  */
-export function Plug({ x, y, r, to }: { x: number; y: number; r: number; to?: string }) {
+export function Plug({ x, y, r }: { x: number; y: number; r: number }) {
   const url = useUrl()
   // Oblique view: circles facing the viewer stay circles; the depth axis is drawn leaning left-down.
   const dx = -0.5 * r, dy = 0.16 * r
@@ -174,9 +174,6 @@ export function Plug({ x, y, r, to }: { x: number; y: number; r: number; to?: st
   }
   const cw = r * 0.4
   const cable = `M${c2.x} ${c2.y}C${c2.x - r * 0.75} ${c2.y + r * 0.02} ${c2.x - r * 1.15} ${c2.y + r * 0.3} ${c2.x - r * 1.35} ${c2.y + r * 0.85}`
-  const natural = 16 + (to?.length ?? 0) * 9.4
-  const tapeW = Math.min(r * 2.1, natural)
-  const tx = x - r * 0.3
   return (
     <g className="rio-plug" data-plug="">
       <g mask={url('fade')}>
@@ -192,14 +189,6 @@ export function Plug({ x, y, r, to }: { x: number; y: number; r: number; to?: st
       ))}
       <circle cx={c2.x} cy={c2.y} r={bootR1} fill="#1a1a1d" stroke="#050506" strokeWidth={2} />
       <circle cx={c2.x} cy={c2.y} r={cw / 2} fill="#0b0b0c" />
-      {to && (
-        <g className="rio-tape">
-          <rect x={tx - tapeW / 2} y={y + r * 0.55} width={tapeW} height={r * 0.46} rx={2} />
-          <text x={tx} y={y + r * 0.89} textLength={natural > tapeW ? tapeW - 8 : undefined} lengthAdjust="spacingAndGlyphs">
-            {to}
-          </text>
-        </g>
-      )}
     </g>
   )
 }
