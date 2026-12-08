@@ -1,0 +1,19 @@
+{
+  "app": { "name": "audiovibe" },
+  "theme": { "system": "Sistem", "light": "Açık", "dark": "Koyu", "switchTo": "{{mode}} temaya geç" },
+  "preview": {
+    "title": "Panel iskeleti",
+    "subtitle": "Görev 1: renkler, yazı tipi ve temel parçalar. Ekranlar sonraki görevlerde gelecek.",
+    "buttons": "Düğmeler",
+    "primary": "Çalışma alanını aç →",
+    "secondary": "Boş sayfa aç",
+    "ghost": "Vazgeç",
+    "disabled": "Pasif",
+    "leds": "Durum ışıkları",
+    "ledOk": "IEM 1–6 bağlı, ses geliyor",
+    "ledWarn": "Wedge 3–4: kablo yok",
+    "ledErr": "Rio 2: gain kırpıyor (IN 5)",
+    "ledOff": "Henüz kullanılmıyor",
+    "bag": "Çanta"
+  }
+}

@@ -64,7 +64,7 @@ apps/web/
 
 ---
 
-### Görev 1: Depo ve uygulama iskeleti, temalar
+### Task 1 (Görev 1): Depo ve uygulama iskeleti, temalar
 
 **Files:** kök dosyalar, `apps/web/{package.json,vite.config.ts,index.html,tsconfig.json}`, `src/main.tsx`, `src/App.tsx`, `src/styles/tokens.css`, `src/ui/{Button,Led,Card,Chip,ThemeToggle}.tsx`, `src/state/theme.ts`, `src/state/theme.test.ts`, `src/i18n/*`, `CLAUDE.md`, `docs/handoff.md`, `vercel.json`
 
@@ -77,7 +77,7 @@ apps/web/
 - [ ] Adım 3: Çalıştır, FAIL gör. Adım 4: Uygula. Adım 5: `pnpm --filter web test && pnpm --filter web build && pnpm --filter web lint` → PASS.
 - [ ] Adım 6: `CLAUDE.md` (proje, neyi oku, çalışma kuralları — spec §13, §15), `docs/handoff.md`, `vercel.json` (SPA rewrite). Commit `chore: monorepo and web app skeleton with light/dark tokens`.
 
-### Görev 2: Katalog ve çalışma alanı modeli
+### Task 2 (Görev 2): Katalog ve çalışma alanı modeli
 
 **Files:** `src/domain/{catalog.ts,workspace.ts}` + testleri
 
@@ -102,7 +102,7 @@ Jaklar: CL5 `OMNIIN1-8` in / `OMNIOUT1-8` out, `enabled:false`; Rio3224-D `IN1-3
 - [ ] Adım 1: Testler: `catalog jack ids unique per type`; `CL5 omni jacks disabled`; `second CL5 hits limit`; `labels count up per type`; `adding band auto-wires to first Rio IN1-26`; `adding Rio after band auto-wires`; `connect refuses a used input` (Review 2); `connect refuses out→out` (`direction`); `connect refuses disabled jack`; `removeDevice drops its cables` (Review 1); `disconnect frees input`.
 - [ ] Adım 2: FAIL gör. Adım 3: Uygula (saf fonksiyonlar, girdiyi değiştirmez). Adım 4: PASS. Adım 5: Commit `feat(domain): device catalog and workspace cabling model`.
 
-### Görev 3: Hazır sahneler, kurulum durumu, dosya biçimi
+### Task 3 (Görev 3): Hazır sahneler, kurulum durumu, dosya biçimi
 
 **Files:** `src/domain/{presets.ts,status.ts,fileFormat.ts}` + testleri
 
@@ -122,7 +122,7 @@ Hazır sahneler (spec §4.4): `mixer-only` = CL5; `headphones` = CL5 + Rio + ban
 - [ ] Adım 1: Testler: her preset `limit` kurallarına uyar ve `build()` geçerli çalışma üretir; `headphones` durumunda IEM 1 `warn`; IEM L ve R bağlanınca `ok`; `mixer-only` → `off`; round-trip `importWorkspace(exportWorkspace(ws))` aynı cihaz ve kablolar, farklı id; `parse rejects garbage` (`'{'`, `'null'`, `'{"app":"x"}'`, yeni sürüm) hata fırlatmaz (Review 3).
 - [ ] Adım 2: FAIL. Adım 3: Uygula. Adım 4: PASS. Adım 5: Commit `feat(domain): presets, setup status and file format`.
 
-### Görev 4: Veri katmanı ve durum
+### Task 4 (Görev 4): Veri katmanı ve durum
 
 **Files:** `src/data/{repo.ts,sample.ts}`, `src/state/store.ts` + testleri
 
@@ -153,7 +153,7 @@ interface PanelState {
 - [ ] Adım 1: Testler: `repo survives storage errors` (setItem fırlatan sahte Storage → `available:false`, `list()` boş döner, çökmez) (Review 5); `save then list newest first`; `update autosaves project after 800 ms` (sahte zaman); `draft is not persisted until saveDraft`; `importFile adds a new copy`.
 - [ ] Adım 2: FAIL. Adım 3: Uygula. Adım 4: PASS. Adım 5: Commit `feat(data): local workspace repo and panel store`.
 
-### Görev 5: Kabuk, kenar çubuğu, proje sayfası, yeni proje ve çanta
+### Task 5 (Görev 5): Kabuk, kenar çubuğu, proje sayfası, yeni proje ve çanta
 
 **Files:** `src/screens/{Shell,Home,ProjectPage,NewProject,BagEditor,Account}.tsx`, `src/ui/{Avatar,UserMenu}.tsx`, `src/state/profile.ts`, `src/ui/{Dialog,Tabs,Input}.tsx`, `src/routes.tsx` + `src/screens/shell.test.tsx`
 
@@ -176,7 +176,7 @@ Ekranlar tuval taslaklarının ("3 · Panel", "1 · Çanta", "5 · Birleşik yö
 - [ ] Adım 1: Testler (Testing Library, MemoryRouter): `avatar shows initial and menu has disabled sign-out when not connected`; `account page counts projects and works`; `sidebar lists projects and works separately`; `new project with headphones preset opens project page with 4 devices`; `rename project updates sidebar`; `delete asks for confirmation`; `second CL5 add button disabled with reason`; `removing Rio from bag warns about cables`.
 - [ ] Adım 2: FAIL. Adım 3: Uygula. Adım 4: PASS + build + lint. Adım 5: Commit `feat(web): shell, sidebar, project page, new project and bag`.
 
-### Görev 6: Çalışma alanı ve sekmeler
+### Task 6 (Görev 6): Çalışma alanı ve sekmeler
 
 **Files:** `src/screens/workspace/*` + `workspace.test.tsx`
 
@@ -191,7 +191,7 @@ Ekranlar tuval taslaklarının ("3 · Panel", "1 · Çanta", "5 · Birleşik yö
 - [ ] Adım 1: Testler: `tabs follow devices and + Cihaz adds a tab`; `click Rio OUT1 then IEM 1 L creates a cable and IEM LED turns green when L and R connected`; `used input is shown disabled with reason`; `unplug from listener tab`; `leave unsaved work asks` (Review 4); `save blank page moves it to Kendi çalışmalarım`.
 - [ ] Adım 2: FAIL. Adım 3: Uygula. Adım 4: PASS + build + lint. Adım 5: Commit `feat(web): workspace with device tabs and cabling`.
 
-### Görev 7: İçe aktarma, uçtan uca tur, yayın
+### Task 7 (Görev 7): İçe aktarma, uçtan uca tur, yayın
 
 **Files:** `src/screens/ImportButton.tsx`, `apps/web/e2e/panel.mjs`, `docs/handoff.md`
 

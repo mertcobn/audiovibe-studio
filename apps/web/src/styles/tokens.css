@@ -1,0 +1,49 @@
+/* Panelin renkleri tek yerde. Vurgu rengi henüz seçilmedi: --accent şimdilik nötr düğme rengi. */
+:root,
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #fbfaf7;
+  --panel: #fbfaf7;
+  --sidebar: #f1efe9;
+  --card: #ffffff;
+  --border: #dedad1;
+  --border-strong: #cfcac0;
+  --chip: #f1efe9;
+  --hover: #ebe8e1;
+  --ink: #1d1e20;
+  --ink-soft: #3d4045;
+  --muted: #6b6e73;
+  --btn: #1d1e20;
+  --btn-ink: #ffffff;
+  --accent: var(--btn);
+  --accent-ink: var(--btn-ink);
+  --led-ok: #16b35e;
+  --led-warn: #f0a01e;
+  --led-err: #e5484d;
+  --led-off: #c9c4ba;
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #121417;
+  --panel: #121417;
+  --sidebar: #0d0f12;
+  --card: #1b1e22;
+  --border: #2a2e34;
+  --border-strong: #2c3137;
+  --chip: #262a30;
+  --hover: #23272c;
+  --ink: #e9ecef;
+  --ink-soft: #c3c9d0;
+  --muted: #8f98a2;
+  --btn: #e9ecef;
+  --btn-ink: #121417;
+  --accent: var(--btn);
+  --accent-ink: var(--btn-ink);
+  --led-ok: #3ee08f;
+  --led-warn: #ffb02e;
+  --led-err: #ff5c5c;
+  --led-off: #3a4047;
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+}

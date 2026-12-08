@@ -1,0 +1,23 @@
+# audiovibe studio
+
+Mikser simülatörleri için web kullanıcı paneli. Kullanıcı giriş yapar, proje açar, çantasına mikser (CL5) ve cihazlar (Rio3224-D, IEM, hoparlör…) ekler, her cihaz ayrı sekmede açılır, kablo çekilir, yönlendirilir, dinlenir.
+
+## Önce bunları oku
+- Tasarım (bağlayıcı): `docs/superpowers/specs/2026-12-07-mikser-paneli-design.md` (özellikle §14 görsel kararlar, §15 cihaz sözleşmesi ve yapım sırası)
+- Şu anki plan: `docs/superpowers/plans/2026-12-08-plan1-panel-arayuzu.md`
+- Nerede kaldık: `docs/handoff.md`
+
+## Yapı
+- pnpm monorepo. `apps/web` = Vite + React 19 + TypeScript SPA (Next.js değil: CL5'in AudioWorklet importları ve e2e betikleri Vite'a bağlı).
+- İş kuralları `apps/web/src/domain/` altında, arayüzden bağımsız saf TypeScript.
+- Renkler yalnızca `apps/web/src/styles/tokens.css` içinde (açık/koyu). Bileşenlerde sabit renk yazma; vurgu rengi `--accent` token'ından okunur.
+- Cihazlar ileride `packages/devices/<slug>` altında (spec §15).
+
+## Komutlar
+- `pnpm --filter web dev` · `pnpm --filter web test` · `pnpm --filter web build` · `pnpm --filter web lint`
+
+## Çalışma kuralları
+- Her adım ayrı dal; Mert onaylar, sonra main'e birleşir. PR yalnızca Mert isteyince.
+- Önce test (TDD). Panel metinleri Türkçe ve i18n anahtarlarıyla (`src/i18n/tr.json`); cihaz ve jak adları her zaman İngilizce.
+- Mert web üzerinden çalışır (Claude Code web, GitHub, Vercel): ona yerel komut çalıştırmasını söyleme, "nereye tıklanır" anlat. Sade Türkçe açıkla.
+- Depo gizli kalır. CL5 kılavuz PDF'lerini ve telifli ses dosyalarını herkese açık bir yere koyma.
