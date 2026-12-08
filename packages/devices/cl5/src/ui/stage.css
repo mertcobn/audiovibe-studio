@@ -1,0 +1,561 @@
+/* The site's own parts: the box under the source player and the virtual stage. Styled like the
+   source player, apart from the CL5 panel. */
+
+.canvas-stack {
+  position: relative;
+  flex-shrink: 0;
+  transform-origin: top center;
+}
+
+/* ---------- site bar (under the source player, in both views) ---------- */
+
+.site-bar {
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 14px;
+  padding: 8px 14px 10px;
+  border-radius: 10px;
+  background: #16181b;
+  border: 2px solid #3a3f46;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  color: #c9ced6;
+  font-size: 14px;
+}
+
+.bar-label {
+  margin-bottom: 5px;
+  font-weight: bold;
+  letter-spacing: 1.5px;
+  font-size: 12px;
+  color: #8f97a3;
+}
+
+.bar-seg {
+  display: flex;
+}
+
+.bar-seg button {
+  font: inherit;
+  font-weight: bold;
+  padding: 7px 10px;
+  color: #c9ced6;
+  cursor: pointer;
+  border: 1px solid #4a5059;
+  background: linear-gradient(#33373d, #24272b);
+}
+
+.bar-seg button:first-child {
+  border-radius: 6px 0 0 6px;
+}
+
+.bar-seg button:last-child {
+  border-radius: 0 6px 6px 0;
+  border-left: none;
+}
+
+.bar-seg button.on {
+  color: #0d1a1c;
+  background: linear-gradient(#5fd6d0, #36aaa5);
+  border-color: #5fd6d0;
+}
+
+.bar-phones .encoder-wrap,
+.bar-tblevel .encoder-wrap {
+  flex-direction: row;
+  gap: 8px;
+}
+
+.bar-phones .encoder-label,
+.bar-tblevel .encoder-label {
+  font-size: 13px;
+  width: 30px;
+}
+
+.bar-break {
+  flex-basis: 100%;
+  height: 0;
+}
+
+.bar-info-btn {
+  align-self: center;
+  margin-left: auto;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  cursor: pointer;
+  border-radius: 50%;
+  border: 1px solid #4a5059;
+  background: linear-gradient(#33373d, #24272b);
+  color: #c9ced6;
+  font-weight: bold;
+  font-style: italic;
+  font-size: 17px;
+  font-family: Georgia, serif;
+}
+
+.bar-info-btn.on {
+  border-color: #5fd6d0;
+  color: #5fd6d0;
+}
+
+/* covers the left column, like the source player's info box */
+.bar-info {
+  position: absolute;
+  z-index: 30;
+  inset: 20px 0 0 0;
+  box-sizing: border-box;
+  padding: 16px 20px;
+  overflow-y: auto;
+  border-radius: 10px;
+  background: #16181b;
+  border: 2px solid #5fd6d0;
+  color: #c9ced6;
+  font-size: 16px;
+  line-height: 1.35;
+}
+
+.bar-info p {
+  margin: 0 0 10px;
+}
+
+.bar-info b {
+  color: #e6eaef;
+}
+
+.bar-info-title {
+  margin-bottom: 10px;
+  font-weight: bold;
+  letter-spacing: 2px;
+}
+
+.bar-info-close {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  width: 30px;
+  height: 30px;
+  cursor: pointer;
+  border-radius: 6px;
+  border: 1px solid #4a5059;
+  background: linear-gradient(#33373d, #24272b);
+  color: #c9ced6;
+}
+
+/* ---------- stage view ---------- */
+
+.stage-view {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 14px;
+  background: radial-gradient(ellipse at 60% 30%, #23262b, #121315 75%);
+  color: #c9ced6;
+}
+
+.stage-view.picking {
+  cursor: crosshair;
+}
+
+/* the same place as the console's left column: the source player and the site bar */
+.stage-left {
+  position: absolute;
+  z-index: 6;
+  left: 10px;
+  top: 10px;
+  height: 640px;
+}
+
+.stage-left-spacer {
+  height: 300px;
+  margin-top: 20px;
+}
+
+.stage-floor {
+  position: absolute;
+  left: 780px;
+  top: 20px;
+  width: 1550px;
+  height: 720px;
+  border-radius: 10px;
+  background: repeating-linear-gradient(90deg, #2c2722 0 118px, #29241f 118px 120px);
+  box-shadow:
+    inset 0 0 60px rgba(0, 0, 0, 0.6),
+    0 12px 0 #1a1714;
+}
+
+.audience {
+  position: absolute;
+  left: 560px;
+  top: 770px;
+  width: 1976px;
+  height: 520px;
+  border-radius: 10px;
+  background: radial-gradient(ellipse at 50% 0%, #1d2024, #141517 70%);
+}
+
+.foh {
+  position: absolute;
+  left: 1240px;
+  top: 860px;
+  /* the CL5 and, on its right, the TONMEISTER IEM */
+  width: 880px;
+  height: 420px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  border: 2px dashed #3a3f46;
+}
+
+.foh-console {
+  position: absolute;
+  left: 50px;
+  width: 520px;
+  bottom: 22px;
+  height: 90px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: linear-gradient(#2e3135, #1f2124);
+  border: 2px solid #3a3d42;
+  font-size: 34px;
+  font-weight: bold;
+  letter-spacing: 8px;
+  color: #45484e;
+}
+
+.area-label {
+  position: absolute;
+  left: 18px;
+  bottom: 12px;
+  font-size: 34px;
+  font-weight: bold;
+  letter-spacing: 8px;
+  color: rgba(255, 255, 255, 0.07);
+}
+
+.foh .area-label {
+  top: 10px;
+  bottom: auto;
+}
+
+/* speakers */
+
+.spk {
+  position: absolute;
+  z-index: 2;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 10px;
+  border-radius: 10px;
+  background: #16181b;
+  border: 2px solid #3a3f46;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55);
+}
+
+.spk-name {
+  font-weight: bold;
+  font-size: 18px;
+  letter-spacing: 1.5px;
+}
+
+.spk-icon {
+  width: 92px;
+  height: 66px;
+  margin-top: 6px;
+  fill: #2b2f35;
+  stroke: #7d8692;
+  stroke-width: 2;
+}
+
+.spk-row {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-top: 8px;
+}
+
+.spk-sig {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: #8f97a3;
+}
+
+.spk-led {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #1e3a24;
+}
+
+.spk-led.lit {
+  background: #46e06a;
+  box-shadow: 0 0 8px #46e06a;
+}
+
+.spk-listen {
+  width: 40px;
+  height: 34px;
+  padding: 4px;
+  cursor: pointer;
+  border-radius: 6px;
+  border: 1px solid #4a5059;
+  background: linear-gradient(#33373d, #24272b);
+}
+
+.spk-listen svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: #8f97a3;
+  stroke-width: 2;
+}
+
+.spk-listen.on {
+  border-color: #5fd6d0;
+  background: linear-gradient(#5fd6d0, #36aaa5);
+}
+
+.spk-listen.on svg {
+  stroke: #0d1a1c;
+}
+
+.spk-in {
+  position: absolute;
+  top: 180px;
+  width: 44px;
+  height: 44px;
+  margin-left: -22px;
+  padding: 0;
+  cursor: pointer;
+  border-radius: 50%;
+  border: 3px solid #6b737e;
+  background: radial-gradient(circle, #050506 30%, #2a2d32 32%);
+}
+
+.spk-in-label {
+  position: absolute;
+  left: 50%;
+  top: -16px;
+  transform: translateX(-50%);
+  font-size: 11px;
+  font-weight: bold;
+  color: #8f97a3;
+}
+
+.spk-in.picked {
+  border-color: #5fd6d0;
+  box-shadow: 0 0 0 4px rgba(95, 214, 208, 0.35);
+}
+
+/* connection panel */
+
+.plate {
+  position: absolute;
+  z-index: 2;
+  box-sizing: border-box;
+  padding: 12px 18px;
+  border-radius: 8px;
+  background: linear-gradient(#3a3d42, #2a2c30);
+  border: 2px solid #4b5058;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55);
+}
+
+.plate-title {
+  font-weight: bold;
+  font-size: 18px;
+  letter-spacing: 2px;
+}
+
+/* the OMNI OUT jacks face the stage: title under them */
+.plate-omni {
+  display: flex;
+  align-items: flex-end;
+}
+
+.jack {
+  position: absolute;
+  z-index: 3;
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  padding: 0;
+  cursor: pointer;
+  border-radius: 50%;
+  border: 3px solid #9aa2ad;
+  background: radial-gradient(circle, #050506 34%, #1c1e21 36%);
+}
+
+.jack.target:not(.used):hover {
+  border-color: #5fd6d0;
+  box-shadow: 0 0 0 4px rgba(95, 214, 208, 0.35);
+}
+
+.jack.used {
+  background: radial-gradient(circle, #9aa2ad 40%, #1c1e21 42%);
+}
+
+.jack-num {
+  position: absolute;
+  left: 50%;
+  top: -26px;
+  transform: translateX(-50%);
+  font-size: 14px;
+  font-weight: bold;
+  color: #d9dde2;
+}
+
+.cables {
+  position: absolute;
+  inset: 0;
+  z-index: 4; /* over the speakers and plates: both plugs show */
+  pointer-events: none;
+}
+
+.cables.loose {
+  z-index: 5;
+}
+
+.cable {
+  fill: none;
+  stroke-width: 7;
+  stroke-linecap: round;
+  opacity: 0.9;
+}
+
+.cables.loose .cable {
+  stroke-dasharray: 2 0;
+  filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.6));
+}
+
+.plug {
+  stroke: #1c1e21;
+  stroke-width: 3;
+}
+
+.cable-pa {
+  stroke: #e05a4a;
+}
+.cable-sub {
+  stroke: #a46be0;
+}
+.cable-sf {
+  stroke: #f08a3c;
+}
+.cable-wedge {
+  stroke: #e6c544;
+}
+.cable-iem {
+  stroke: #5b9bf0;
+}
+.plug-pa {
+  fill: #e05a4a;
+}
+.plug-sub {
+  fill: #a46be0;
+}
+.plug-sf {
+  fill: #f08a3c;
+}
+.plug-wedge {
+  fill: #e6c544;
+}
+.plug-iem {
+  fill: #5b9bf0;
+}
+
+/* ABOUT THIS SITE: button in the site box, page over the whole window (About.tsx) */
+.bar-about-btn {
+  align-self: center;
+  margin-left: auto;
+  height: 34px;
+  padding: 0 14px;
+  cursor: pointer;
+  border-radius: 6px;
+  border: 1px solid #4a5059;
+  background: linear-gradient(#33373d, #24272b);
+  color: #c9ced6;
+  font-weight: bold;
+  font-size: 14px;
+  letter-spacing: 0.06em;
+}
+.bar-about-btn.on,
+.bar-about-btn:hover {
+  border-color: #5fd6d0;
+  color: #5fd6d0;
+}
+.about-shade {
+  position: fixed;
+  inset: 0;
+  z-index: 5000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.6);
+}
+.about {
+  position: relative;
+  box-sizing: border-box;
+  width: min(860px, 92vw);
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 26px 34px 22px;
+  border-radius: 12px;
+  background: #16181b;
+  border: 2px solid #5fd6d0;
+  color: #c9ced6;
+  font: 15px/1.5 system-ui, -apple-system, 'Segoe UI', Arial, sans-serif;
+}
+.about h1 {
+  margin: 0 0 10px;
+  font-size: 20px;
+  letter-spacing: 0.08em;
+  color: #5fd6d0;
+}
+.about h2 {
+  margin: 20px 0 6px;
+  font-size: 15px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #e6e9ee;
+}
+.about p,
+.about ul {
+  margin: 6px 0;
+}
+.about ul {
+  padding-left: 22px;
+}
+.about li {
+  margin: 3px 0;
+}
+.about b {
+  color: #e6e9ee;
+}
+.about-lead {
+  font-size: 16px;
+}
+.about-legal {
+  margin-top: 20px !important;
+  font-size: 12px;
+  color: #8b929c;
+}
+.about-close {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  width: 32px;
+  height: 32px;
+  cursor: pointer;
+  border-radius: 6px;
+  border: 1px solid #4a5059;
+  background: #24272b;
+  color: #c9ced6;
+  font-size: 16px;
+}

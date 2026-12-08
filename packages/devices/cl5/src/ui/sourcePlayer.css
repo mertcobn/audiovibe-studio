@@ -1,0 +1,180 @@
+/* Source player: deliberately looks like a separate box, not like the CL5 panel. */
+
+.left-col {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: 533px;
+}
+
+.source-player {
+  box-sizing: border-box;
+  padding: 14px 18px 16px;
+  border-radius: 10px;
+  background: #16181b;
+  border: 2px solid #3a3f46;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  color: #c9ced6;
+  font-size: 17px;
+}
+
+.sp-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.sp-title {
+  font-weight: bold;
+  letter-spacing: 2px;
+}
+
+.sp-status {
+  flex: 1;
+  color: #e8b54a;
+  font-size: 15px;
+}
+
+.source-player button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border-radius: 6px;
+  border: 1px solid #4a5059;
+  background: linear-gradient(#33373d, #24272b);
+}
+
+.source-player button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.source-player button:not(:disabled):active {
+  background: #1b1d20;
+}
+
+.sp-info-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50% !important;
+  font-weight: bold;
+  font-style: italic;
+  font-family: Georgia, serif !important;
+}
+
+.sp-info-btn.on {
+  border-color: #6fa8ff !important;
+  color: #9cc4ff !important;
+}
+
+.sp-bar {
+  position: relative;
+  height: 14px;
+  margin-top: 14px;
+  border-radius: 7px;
+  background: #2a2e34;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.sp-bar.disabled {
+  cursor: default;
+}
+
+.sp-bar-fill {
+  height: 100%;
+  background: #6fa8ff;
+}
+
+.sp-time {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sp-buttons {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.sp-buttons button {
+  flex: 1;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sp-icon {
+  width: 26px;
+  height: 26px;
+  fill: currentColor;
+}
+
+.sp-play {
+  flex: 1.4 !important;
+}
+
+.sp-loop {
+  font-weight: bold;
+  letter-spacing: 1px;
+}
+
+.sp-loop.on {
+  color: #8fe39b !important;
+  border-color: #58b866 !important;
+}
+
+/* Info box: covers the grille and the player. */
+.sp-info {
+  position: absolute;
+  z-index: 30; /* above the site bar (stage.css) that sits over the grille */
+  inset: 20px 0 0 0;
+  box-sizing: border-box;
+  padding: 16px 20px;
+  overflow-y: auto;
+  border-radius: 10px;
+  background: #16181b;
+  border: 2px solid #6fa8ff;
+  color: #c9ced6;
+  font-size: 16px;
+  line-height: 1.35;
+}
+
+.sp-info p {
+  margin: 8px 0;
+}
+
+.sp-info-title {
+  font-weight: bold;
+  letter-spacing: 2px;
+}
+
+.sp-info-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 34px;
+  height: 34px;
+}
+
+.sp-info-list {
+  columns: 2;
+  margin: 10px 0;
+  font-size: 15px;
+}
+
+.sp-in {
+  display: inline-block;
+  width: 52px;
+  color: #8a919b;
+}
+
+.sp-credit {
+  color: #8a919b;
+  font-size: 14px;
+}

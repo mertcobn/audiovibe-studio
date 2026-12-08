@@ -1,0 +1,445 @@
+// AudioWorklet: the console's mixing engine (OM p63 Block Diagram).
+//
+// Columns: the node inputs (the source tracks, then the console sources), the reverb sound of each
+// EFFECT rack (L, R), then two columns per processing node: every input channel and every bus
+// (model/consoleSources.ts, model/nodeGraph.ts). Every signal is a row of linear gains over the
+// columns, kept sparse: only the columns a row uses are summed.
+//
+// Nodes run in the order the model gives: a node sums its row, runs its HPF stage (input channels)
+// into its PRE EQ column and its ATT + 4-band EQ stage (eqDsp.ts) into its POST EQ column. The
+// buses are the last `buses` nodes: their output stage (signalPath.ts outputStage: insert, LEVEL,
+// BAL, [ON]) is measured at PRE EQ, PRE FADER and POST ON.
+// Taps are further mixes, measured: the output jacks of the I/O device (outputPorts.ts), the CUE
+// and MONITOR signals (monitorPath.ts), the rack ports and what the computer's speakers play. The
+// taps named by `play` are played: play[0..1] on output 0 L/R (full range), play[2..3] on output 1
+// L/R (the stage subs, low-passed in engine.ts).
+//
+// Reverbs (reverbDsp.ts, model/reverb.ts): each EFFECT rack with a reverb gets its input as one
+// more row and makes a stereo reverb sound, read by the nodes and taps of the next render quantum
+// (128 samples, 3 ms later). A node read before it runs (a loop: an effect return fed back into its
+// own effect, RM p138 NOTE) gives its last quantum: a loop with a delay, as on the real console,
+// never a hang.
+//
+// Runs in the AudioWorkletGlobalScope, so it may not import anything with side effects.
+
+import { Reverb, type ReverbSettings } from './reverbDsp'
+import { FilterStage, type EqDesign } from './eqDsp'
+
+declare class AudioWorkletProcessor {
+  readonly port: MessagePort
+}
+export interface MixOptions {
+  /** Node inputs: the source tracks, then the console sources. */
+  inputs: number
+  /** Reverb racks; each adds an L and an R column after the node inputs. */
+  reverbs: number
+  /** Processing nodes (input channels, then buses); each adds a PRE EQ and a POST EQ column after the reverbs. */
+  nodes: number
+  /** The last `buses` nodes are the buses, metered at their output stage. */
+  buses: number
+}
+declare function registerProcessor(name: string, ctor: new (options: { processorOptions: MixOptions }) => AudioWorkletProcessor): void
+declare const sampleRate: number
+
+/** Output stage gains of a bus: PRE EQ, PRE FADER, POST ON (signalPath.ts OutputStage). */
+export type StageGains = [number, number, number]
+
+/** A sparse row: column, gain, column, gain … Columns not listed are 0. */
+export type SparseRow = number[]
+
+export type ToMixWorklet =
+  /** rows[node]: the input row of each node; order: the running order of the nodes. */
+  | { t: 'nodes'; rows: SparseRow[]; order: number[] }
+  /** The HPF and EQ filters of each node (eqDsp.ts designEq), or null to keep a node's. */
+  | { t: 'eq'; designs: (EqDesign | null)[] }
+  | { t: 'stages'; stages: StageGains[] }
+  /** taps[tap]: each tap's row; their count may change. play: the taps on output 0 L/R, then output 1 L/R. */
+  | { t: 'taps'; taps: SparseRow[]; play: number[] }
+  /** Per rack: its reverb settings and input row, or null for none. */
+  | { t: 'reverbs'; reverbs: ({ settings: ReverbSettings; row: SparseRow } | null)[] }
+
+/**
+ * peaks[bus] = peak amplitude at PRE EQ, PRE FADER and POST ON since the last report;
+ * taps[tap] = peak amplitude of each tap; nodes[2k], nodes[2k + 1] = peak of node k's PRE EQ and POST EQ.
+ */
+export type FromMixWorklet = { t: 'peak'; peaks: StageGains[]; taps: number[]; nodes: number[] }
+
+/** Meter updates per second (as the Rio inputs). */
+const METER_RATE = 30
+
+/** Render quanta for a tone change: the old reverb fades out while the new one fades in (about 90 ms). */
+const TONE_FADE = 32
+
+/** Half the way to the target per render quantum; lands on it exactly, so a closed path is silent. */
+function glide(from: number, target: number): number {
+  const to = from + (target - from) * 0.5
+  return Math.abs(target - to) < 1e-5 ? target : to
+}
+
+/** A gain the mixer can use: a broken number becomes 0. */
+function safe(g: number): number {
+  return Number.isFinite(g) ? g : 0
+}
+
+/**
+ * A row of gains over the columns. Gains glide to their targets (glide()), linear inside a render
+ * quantum: no clicks. Only the active columns (a current or target gain not 0) are visited.
+ */
+export class GainRow {
+  private cur: Float32Array
+  private target: Float32Array
+  private active: Int32Array
+  private on: Uint8Array
+  private n = 0
+
+  constructor(cols: number) {
+    this.cur = new Float32Array(cols)
+    this.target = new Float32Array(cols)
+    this.active = new Int32Array(cols)
+    this.on = new Uint8Array(cols)
+  }
+
+  set(row: SparseRow): void {
+    for (let k = 0; k < this.n; k++) this.target[this.active[k]] = 0
+    for (let k = 0; k + 1 < row.length; k += 2) {
+      const c = row[k]
+      if (!(c >= 0 && c < this.cur.length)) continue
+      const g = safe(row[k + 1])
+      this.target[c] = g
+      if (g !== 0 && !this.on[c]) {
+        this.on[c] = 1
+        this.active[this.n++] = c
+      }
+    }
+  }
+
+  /** True if no column is in use. */
+  get empty(): boolean {
+    return this.n === 0
+  }
+
+  /** sum += row · src over `frames`; false if nothing was added. Advances the glide. */
+  mix(src: (Float32Array | null)[], sum: Float32Array, frames: number): boolean {
+    let any = false
+    let k = 0
+    while (k < this.n) {
+      const c = this.active[k]
+      const from = this.cur[c]
+      const to = glide(from, this.target[c])
+      this.cur[c] = to
+      if (from === 0 && to === 0) {
+        // no longer used: drop the column
+        this.on[c] = 0
+        this.active[k] = this.active[--this.n]
+        continue
+      }
+      k++
+      const s = src[c]
+      if (!s) continue
+      any = true
+      if (from === to) for (let i = 0; i < frames; i++) sum[i] += s[i] * to
+      else {
+        const step = (to - from) / frames
+        for (let i = 0; i < frames; i++) sum[i] += s[i] * (from + step * i)
+      }
+    }
+    return any
+  }
+}
+
+/** One processing node: an input channel or a bus. */
+class Node {
+  row: GainRow
+  hpf = new FilterStage()
+  eq = new FilterStage()
+  pre = new Float32Array(128)
+  post = new Float32Array(128)
+  /** False while the node is silent: its columns read as silence. */
+  live = false
+  /** A design is set: the first one jumps in, later ones glide. */
+  designed = false
+  constructor(cols: number) {
+    this.row = new GainRow(cols)
+  }
+}
+
+/** One EFFECT rack's reverb in the mixer. */
+class RackReverb {
+  dsp: Reverb
+  /** A tone change: the old reverb rings out while the new one fades in (crossfade, no gap). */
+  old: Reverb
+  settings: ReverbSettings | null = null
+  /** Crossfade position, 0 → 1; 1 when no tone change is going on. */
+  fade = 1
+  row: GainRow
+  input = new Float32Array(128)
+  /** The reverb sound of the last render quantum: the source columns L and R. */
+  outL = new Float32Array(128)
+  outR = new Float32Array(128)
+  oldL = new Float32Array(128)
+  oldR = new Float32Array(128)
+  /** False while outL/outR are all zero: the columns are skipped. */
+  live = false
+  constructor(cols: number) {
+    this.dsp = new Reverb(sampleRate)
+    this.old = new Reverb(sampleRate)
+    this.row = new GainRow(cols)
+  }
+}
+
+const peakOf = (x: Float32Array, frames: number, pk: number) => {
+  for (let n = 0; n < frames; n++) {
+    const a = x[n] < 0 ? -x[n] : x[n]
+    if (a > pk) pk = a
+  }
+  return pk
+}
+
+class ConsoleMixProcessor extends AudioWorkletProcessor {
+  private inputs: number
+  private cols: number
+  private reverbs: RackReverb[]
+  private nodes: Node[]
+  private order: number[]
+  private firstBus: number
+  private buses: number
+  /** Source of each column for this render quantum (null: silent). */
+  private src: (Float32Array | null)[]
+  /** Current and target output stage gains, [bus * 3 + point]. */
+  private stage: Float32Array
+  private stageTarget: Float32Array
+  private peak: Float32Array
+  private nodePeak: Float32Array
+  private sincePeak = 0
+  private taps: GainRow[] = []
+  private tapPeak = new Float32Array(0)
+  private tapSum = new Float32Array(128)
+  private play: number[] = []
+
+  constructor(options: { processorOptions: MixOptions }) {
+    super()
+    const o = options.processorOptions
+    this.inputs = o.inputs
+    const nodes = o.nodes ?? 0
+    this.buses = Math.min(o.buses ?? 0, nodes)
+    this.firstBus = nodes - this.buses
+    this.cols = o.inputs + 2 * (o.reverbs ?? 0) + 2 * nodes
+    this.reverbs = Array.from({ length: o.reverbs ?? 0 }, () => new RackReverb(this.cols))
+    this.nodes = Array.from({ length: nodes }, () => new Node(this.cols))
+    this.order = this.nodes.map((_, k) => k)
+    this.src = new Array(this.cols).fill(null)
+    this.stage = new Float32Array(this.buses * 3)
+    this.stageTarget = new Float32Array(this.buses * 3)
+    this.peak = new Float32Array(this.buses * 3)
+    this.nodePeak = new Float32Array(nodes * 2)
+    this.port.onmessage = (e: MessageEvent<ToMixWorklet>) => {
+      const m = e.data
+      if (m.t === 'nodes') this.setNodes(m.rows, m.order)
+      else if (m.t === 'eq') this.setEq(m.designs)
+      else if (m.t === 'stages') m.stages.forEach((s, b) => b < this.buses && s.forEach((g, p) => (this.stageTarget[b * 3 + p] = safe(g))))
+      else if (m.t === 'reverbs') this.setReverbs(m.reverbs)
+      else {
+        this.setTaps(m.taps)
+        this.play = m.play
+      }
+    }
+  }
+
+  /** Column of node k's PRE EQ (POST EQ is the next one). */
+  private nodeColumn(k: number): number {
+    return this.cols - 2 * this.nodes.length + 2 * k
+  }
+
+  private setNodes(rows: SparseRow[], order: number[]) {
+    this.nodes.forEach((n, k) => n.row.set(rows[k] ?? []))
+    // a valid order holds every node once; otherwise keep the node order
+    const seen = new Uint8Array(this.nodes.length)
+    let ok = order.length === this.nodes.length
+    for (const k of order) {
+      if (!(k >= 0 && k < this.nodes.length) || seen[k]) ok = false
+      else seen[k] = 1
+    }
+    this.order = ok ? order.slice() : this.nodes.map((_, k) => k)
+  }
+
+  private setEq(designs: (EqDesign | null)[]) {
+    designs.forEach((d, k) => {
+      const n = this.nodes[k]
+      if (!d || !n) return
+      // a silent node takes its new filters at once; a sounding one glides to them
+      const jump = !n.designed || !n.live
+      n.hpf.set(d.hpf, 1, jump)
+      n.eq.set(d.bands, d.gain, jump)
+      n.designed = true
+    })
+  }
+
+  private setReverbs(list: ({ settings: ReverbSettings; row: SparseRow } | null)[]) {
+    this.reverbs.forEach((r, k) => {
+      const e = list[k] ?? null
+      r.row.set(e ? e.row : [])
+      if (!e) return
+      const s = e.settings
+      const now = r.settings
+      if (now && s.tone === now.tone && s.time === now.time && s.preDelay === now.preDelay) return
+      if (now && s.tone !== now.tone) {
+        // the old reverb keeps ringing, the new one starts from silence and fades in
+        const t = r.old
+        r.old = r.dsp
+        r.dsp = t
+        r.dsp.configure(s)
+        r.dsp.reset()
+        r.fade = 0
+      } else r.dsp.configure(s) // same tone: REV TIME and INI. DLY change smoothly (reverbDsp.ts)
+      r.settings = s
+    })
+  }
+
+  private setTaps(taps: SparseRow[]) {
+    if (taps.length !== this.taps.length) {
+      // keep the glide of the taps that stay
+      this.taps = Array.from({ length: taps.length }, (_, t) => this.taps[t] ?? new GainRow(this.cols))
+      this.tapPeak = new Float32Array(taps.length)
+    }
+    taps.forEach((row, t) => this.taps[t].set(row))
+  }
+
+  /** Every node in order: sum, HPF → PRE EQ, ATT + EQ → POST EQ. */
+  private runNodes(frames: number) {
+    for (const k of this.order) {
+      const n = this.nodes[k]
+      if (n.pre.length !== frames) {
+        n.pre = new Float32Array(frames)
+        n.post = new Float32Array(frames)
+      }
+      const col = this.nodeColumn(k)
+      const pre = n.pre
+      pre.fill(0)
+      const any = n.row.mix(this.src, pre, frames)
+      if (!any && !n.hpf.ringing && !n.eq.ringing) {
+        if (n.live) {
+          n.hpf.reset()
+          n.eq.reset()
+        }
+        n.live = false
+        this.src[col] = null
+        this.src[col + 1] = null
+        continue
+      }
+      n.live = true
+      n.hpf.process(pre, pre, frames)
+      n.eq.process(pre, n.post, frames)
+      this.src[col] = pre
+      this.src[col + 1] = n.post
+      this.nodePeak[2 * k] = peakOf(pre, frames, this.nodePeak[2 * k])
+      this.nodePeak[2 * k + 1] = peakOf(n.post, frames, this.nodePeak[2 * k + 1])
+    }
+  }
+
+  /** The output stage meters of every bus: PRE EQ on the node's PRE EQ, PRE FADER and POST ON after its EQ. */
+  private meterBuses(frames: number) {
+    for (let b = 0; b < this.buses; b++) {
+      const n = this.nodes[this.firstBus + b]
+      for (let p = 0; p < 3; p++) {
+        const k = b * 3 + p
+        const from = this.stage[k]
+        const to = glide(from, this.stageTarget[k])
+        this.stage[k] = to
+        if (!n.live) continue
+        const x = p === 0 ? n.pre : n.post
+        const step = (to - from) / frames
+        let pk = this.peak[k]
+        for (let i = 0; i < frames; i++) {
+          const v = x[i] * (from + step * i)
+          const a = v < 0 ? -v : v
+          if (a > pk) pk = a
+        }
+        this.peak[k] = pk
+      }
+    }
+  }
+
+  /** Sums every tap and keeps its peak; the play taps go to outputs 0 and 1. */
+  private measureTaps(frames: number, outputs: Float32Array[][]) {
+    if (this.tapSum.length !== frames) this.tapSum = new Float32Array(frames)
+    const sum = this.tapSum
+    for (let t = 0; t < this.taps.length; t++) {
+      const row = this.taps[t]
+      if (row.empty) continue
+      sum.fill(0)
+      if (!row.mix(this.src, sum, frames)) continue
+      const k = this.play.indexOf(t)
+      if (k >= 0) outputs[k >> 1]?.[k & 1]?.set(sum)
+      this.tapPeak[t] = peakOf(sum, frames, this.tapPeak[t])
+    }
+  }
+
+  /** Every reverb: sums its input from the columns, then makes the sound the next quantum reads. */
+  private runReverbs(frames: number) {
+    for (const r of this.reverbs) {
+      if (r.input.length !== frames) {
+        r.input = new Float32Array(frames)
+        r.outL = new Float32Array(frames)
+        r.outR = new Float32Array(frames)
+        r.oldL = new Float32Array(frames)
+        r.oldR = new Float32Array(frames)
+      }
+      const input = r.input
+      input.fill(0)
+      let any = r.row.mix(this.src, input, frames)
+      if (any) {
+        any = false
+        for (let n = 0; n < frames; n++) if (input[n] !== 0) any = true
+      }
+      if (!r.settings) continue
+      const wasActive = r.dsp.active
+      r.dsp.process(input, r.outL, r.outR, !any)
+      if (r.fade < 1) {
+        // crossfade, linear inside the quantum: new × fade + old × (1 − fade)
+        r.old.process(input, r.oldL, r.oldR, !any)
+        const from = r.fade
+        const to = Math.min(1, from + 1 / TONE_FADE)
+        const step = (to - from) / frames
+        for (let n = 0; n < frames; n++) {
+          const g = from + step * n
+          r.outL[n] = r.outL[n] * g + r.oldL[n] * (1 - g)
+          r.outR[n] = r.outR[n] * g + r.oldR[n] * (1 - g)
+        }
+        r.fade = to
+        if (to === 1) r.old.reset()
+        r.live = true
+        continue
+      }
+      r.live = any || wasActive || r.dsp.active
+    }
+  }
+
+  process(inputs: Float32Array[][], outputs: Float32Array[][]): boolean {
+    const frames = outputs[0][0].length
+    // Sources: the node inputs, then the reverb sound of the last quantum; node columns keep their
+    // last quantum until their node runs
+    for (let i = 0; i < this.inputs; i++) this.src[i] = inputs[i]?.[0] ?? null
+    this.reverbs.forEach((r, k) => {
+      this.src[this.inputs + 2 * k] = r.live ? r.outL : null
+      this.src[this.inputs + 2 * k + 1] = r.live ? r.outR : null
+    })
+    this.runNodes(frames)
+    this.meterBuses(frames)
+    this.measureTaps(frames, outputs)
+    // after the nodes and taps: they have read the reverb sound of the last quantum
+    this.runReverbs(frames)
+    this.sincePeak += frames
+    if (this.sincePeak >= sampleRate / METER_RATE) {
+      const peaks: StageGains[] = []
+      for (let b = 0; b < this.buses; b++) peaks.push([this.peak[b * 3], this.peak[b * 3 + 1], this.peak[b * 3 + 2]])
+      this.port.postMessage({ t: 'peak', peaks, taps: Array.from(this.tapPeak), nodes: Array.from(this.nodePeak) } satisfies FromMixWorklet)
+      this.peak.fill(0)
+      this.tapPeak.fill(0)
+      this.nodePeak.fill(0)
+      this.sincePeak = 0
+    }
+    return true
+  }
+}
+
+registerProcessor('console-mix', ConsoleMixProcessor)

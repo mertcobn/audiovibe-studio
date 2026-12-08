@@ -1,0 +1,197 @@
+// CUE and MONITOR signals (OM p64 Block Diagram "CUE / STEREO MONITOR", RM p102-113), as linear
+// gains from each input of an I/O device, built on the bus feeds of signalPath.ts.
+//
+//   CUE L/R bus  ← every cued channel or DCA, at the group's cue point and trim (RM p112)
+//   CUE OUT L/R  ← CUE L/R × CUE LEVEL × CUE OUTPUT (RM p112)
+//   MONITOR L/R/C ← MONITOR SELECT source (RM p105-106), MONO MONITOR
+//   PHONES L/R   ← CUE while a cue is on, else MONITOR (CUE LOGIC); × MONITOR FADER with PHONES
+//                  LEVEL LINK (RM p103)
+//   MONITOR OUT L/R/C ← CUE (with CUE INTERRUPTION) or MONITOR, × DIMMER × MONITOR FADER × ON
+//
+// MONITOR DELAY and the KEY IN / EFFECT cues (processor side-chains) carry no signal. OMNI IN and
+// PLAYBACK OUT sources have no signal on this site (plan §3.1).
+
+import type { ConsoleState } from './console'
+import { stepToDb } from './fader'
+import { activeCueGroup } from './monitor'
+import { INPUT_IDS, MONO_BUS_ID, OUTPUT_IDS } from './ids'
+import { insertBefore, insertPasses } from './insert'
+import { busFeeds, busRow, channelRow, inputChannelGain, outputStage, postDigitalGain, stereoSide, type BusFeeds } from './signalPath'
+import { dcaLevelDb } from './groups'
+import { toStereoGains } from './stereo'
+import { zeroRow } from './consoleSources'
+
+const dbToLinear = (db: number) => (db === -Infinity ? 0 : Math.pow(10, db / 20))
+
+type Row = number[]
+export interface MonitorFeeds {
+  cue: [Row, Row]
+  cueOut: [Row, Row]
+  monitor: [Row, Row, Row]
+  phones: [Row, Row]
+  monitorOut: [Row, Row, Row]
+  /** A cue is on: PHONES (and MONITOR OUT with CUE INTERRUPTION) carry the cue. */
+  cueActive: boolean
+}
+
+const zero = (n: number): Row => zeroRow(n)
+const addScaled = (to: Row, from: Row, k: number) => {
+  if (k !== 0) from.forEach((f, i) => (to[i] += f * k))
+}
+const scaled = (from: Row, k: number): Row => from.map((f) => f * k)
+
+/**
+ * Which cue sides a channel feeds: a side of a stereo signal (ST IN, STEREO, a STEREO MIX/MATRIX
+ * pair) only its own side, a mono channel both sides. TODO(verify): a mono PFL/AFL cue at unity on
+ * both sides.
+ */
+function cueSides(c: ConsoleState, id: string): [number, number] {
+  const side = stereoSide(c, id)
+  return side === 'L' ? [1, 0] : side === 'R' ? [0, 1] : [1, 1]
+}
+
+/** Input channel cue gains to CUE L/R (RM p112 INPUT CUE: PFL, AFL, POST PAN). */
+function inputCue(c: ConsoleState, id: string, point: 'PFL' | 'AFL' | 'POST PAN' | 'PRE PAN', trimDb: number, dcaUnity = false): [number, number] {
+  const ch = c.channels[id]
+  let g: number
+  if (point === 'PFL') g = insertBefore(ch, 'PRE FADER') && !insertPasses(c, id) ? 0 : postDigitalGain(c, id)
+  else {
+    g = inputChannelGain(c, id)
+    // DCA UNITY: as if every DCA master were at 0 dB (RM p112)
+    if (dcaUnity && g !== 0) g /= dbToLinear(dcaLevelDb(c, id))
+  }
+  g *= dbToLinear(trimDb)
+  if (point === 'POST PAN') {
+    // POST PAN does not carry the MONO bus of an LCR channel (RM p112 NOTE)
+    const to = toStereoGains(ch, stereoSide(c, id))
+    return [g * to.l, g * to.r]
+  }
+  const [l, r] = cueSides(c, id)
+  return [g * l, g * r]
+}
+
+/** CUE L/R bus: the cued channels of the active cue group (RM p109-112). */
+export function cueFeeds(c: ConsoleState, device: number, inputs: number, feeds: BusFeeds): [Row, Row] {
+  const L = zero(inputs)
+  const R = zero(inputs)
+  const cue = c.monitor.cue
+  const fromInput = (id: string, [l, r]: [number, number]) => {
+    if (l === 0 && r === 0) return
+    // every input cue point (PFL = PRE FADER, AFL, PRE/POST PAN) comes after the EQ
+    channelRow(c, feeds, id, device, inputs, 'POST EQ')?.forEach((f, i) => {
+      L[i] += f * l
+      R[i] += f * r
+    })
+  }
+  const group = activeCueGroup(c)
+  if (group === 'input')
+    for (const id of INPUT_IDS) if (c.channels[id].cue) fromInput(id, inputCue(c, id, cue.input, cue.input === 'PFL' ? cue.inputTrim : 0))
+  if (group === 'dca') {
+    const cued = c.dcas.map((d) => d.cue)
+    for (const id of INPUT_IDS)
+      if (c.channels[id].dca.some((on, g) => on && cued[g])) fromInput(id, inputCue(c, id, cue.dca === 'PRE PAN' ? 'PRE PAN' : 'POST PAN', cue.dcaTrim, cue.dcaUnity))
+  }
+  if (group === 'output')
+    for (const id of OUTPUT_IDS) {
+      if (!c.channels[id].cue) continue
+      const s = outputStage(c, id)
+      const g = cue.output === 'PFL' ? s.preFader * dbToLinear(cue.outputTrim) : s.postOn
+      const [l, r] = cueSides(c, id)
+      const out = busRow(feeds, id, inputs, 'POST EQ')
+      addScaled(L, out, g * l)
+      addScaled(R, out, g * r)
+    }
+  return [L, R]
+}
+
+/** The output of a bus channel (POST ON) as a row. */
+const busOut = (c: ConsoleState, feeds: BusFeeds, inputs: number, id: string) => scaled(busRow(feeds, id, inputs, 'POST EQ'), outputStage(c, id).postOn)
+
+/**
+ * MONITOR L/R/C from the MONITOR SELECT source (RM p105-106). DEFINE mixes up to eight sources;
+ * a mono bus feeds both sides. TODO(verify): MONO source on L and R; DEFINE side rules; MONO
+ * MONITOR as (L + R) / 2.
+ */
+export function monitorSourceFeeds(c: ConsoleState, inputs: number, feeds: BusFeeds): [Row, Row, Row] {
+  const L = zero(inputs)
+  const R = zero(inputs)
+  const C = zero(inputs)
+  const add = (id: string, l: number, r: number) => {
+    const out = busOut(c, feeds, inputs, id)
+    addScaled(L, out, l)
+    addScaled(R, out, r)
+  }
+  const m = c.monitor.monitor
+  switch (m.source) {
+    case 'STEREO':
+      add('STL', 1, 0)
+      add('STR', 0, 1)
+      break
+    case 'MONO':
+      add(MONO_BUS_ID, 1, 1)
+      break
+    case 'LCR':
+      add('STL', 1, 0)
+      add('STR', 0, 1)
+      addScaled(C, busOut(c, feeds, inputs, MONO_BUS_ID), 1)
+      break
+    case 'DEFINE':
+      for (const src of m.define) {
+        if (src === 'STEREO') {
+          add('STL', 1, 0)
+          add('STR', 0, 1)
+        } else if (src === 'MONO') add(MONO_BUS_ID, 1, 1)
+        else if (feeds[src]) {
+          const [l, r] = cueSides(c, src)
+          add(src, l, r)
+        }
+      }
+      break
+    default: // OMNI IN, PLAYBACK OUT: no signal on this site
+  }
+  if (m.mono) {
+    const sum = L.map((l, i) => (l + R[i]) / 2)
+    return [sum, [...sum], C]
+  }
+  return [L, R, C]
+}
+
+/** Every CUE and MONITOR signal of the console. */
+export function monitorFeeds(c: ConsoleState, device: number, inputs: number, feeds: BusFeeds = busFeeds(c, device, inputs)): MonitorFeeds {
+  const cue = cueFeeds(c, device, inputs, feeds)
+  const cueActive = activeCueGroup(c) !== null
+  const cs = c.monitor.cue
+  const cueOutGain = cs.outputOn ? dbToLinear(stepToDb(cs.level)) : 0
+  const cueOut: [Row, Row] = [scaled(cue[0], cueOutGain), scaled(cue[1], cueOutGain)]
+  const monitor = monitorSourceFeeds(c, inputs, feeds)
+  const m = c.monitor.monitor
+  const fader = dbToLinear(stepToDb(m.fader))
+  // CUE LOGIC: PHONES always carry the cue; MONITOR OUT only with CUE INTERRUPTION (RM p103)
+  const phonesSrc: [Row, Row] = cueActive ? cue : [monitor[0], monitor[1]]
+  const phonesGain = m.phonesLink ? fader : 1
+  const phones: [Row, Row] = [scaled(phonesSrc[0], phonesGain), scaled(phonesSrc[1], phonesGain)]
+  const outSrc: [Row, Row, Row] = cueActive && m.cueInterruption ? [cue[0], cue[1], zero(inputs)] : monitor
+  // DIMMER, switched by MONITOR DIMM ON and by TALKBACK ON (OM p64; TALKBACK DIMMER, RM p105), on
+  // MONITOR OUT only. TODO(verify): with both on, the deeper one.
+  const dimDb = Math.min(m.dimmerOn ? m.dimmer : 0, c.monitor.talkback.on ? m.talkbackDimmer : 0)
+  const outGain = m.output ? fader * dbToLinear(dimDb) : 0
+  const monitorOut: [Row, Row, Row] = [scaled(outSrc[0], outGain), scaled(outSrc[1], outGain), scaled(outSrc[2], outGain)]
+  return { cue, cueOut, monitor, phones, monitorOut, cueActive }
+}
+
+/** Output port sources of the monitor section (patch.ts MONITOR_SOURCES). */
+export function monitorSourceRow(f: MonitorFeeds, source: string): Row | undefined {
+  switch (source) {
+    case 'MONIL':
+      return f.monitorOut[0]
+    case 'MONIR':
+      return f.monitorOut[1]
+    case 'MONIC':
+      return f.monitorOut[2]
+    case 'CUEL':
+      return f.cueOut[0]
+    case 'CUER':
+      return f.cueOut[1]
+  }
+  return undefined
+}
