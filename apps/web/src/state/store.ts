@@ -1,0 +1,151 @@
+import { createStore, useStore } from 'zustand'
+import { localRepo, type LocalRepo } from '../data/repo'
+import { sampleWorkspaces } from '../data/sample'
+import { importWorkspace } from '../domain/fileFormat'
+import { emptyWorkspace, type Workspace } from '../domain/workspace'
+
+export const AUTOSAVE_MS = 800
+
+export interface PanelState {
+  workspaces: Workspace[]
+  loaded: boolean
+  /** Tarayıcı depolaması çalışıyor mu; false iken arayüz uyarı gösterir. */
+  storageOk: boolean
+  /** Kaydedilmemiş boş sayfa. */
+  draft: Workspace | null
+  draftDirty: boolean
+  load(): Promise<void>
+  createProject(name: string): Promise<Workspace>
+  openBlank(): Workspace
+  discardDraft(): void
+  saveDraft(name: string): Promise<Workspace>
+  /** Proje: hemen ekranda, 800 ms sonra kayıtta. Taslak: yalnızca bellekte. */
+  update(id: string, fn: (ws: Workspace) => Workspace): void
+  duplicate(id: string): Promise<Workspace>
+  remove(id: string): Promise<void>
+  importFile(text: string): Promise<{ ok: true; ws: Workspace } | { ok: false; error: string }>
+  /** Bekleyen otomatik kayıtları hemen yazar (sayfa kapanırken). */
+  flush(): Promise<void>
+}
+
+const byNewest = (list: Workspace[]) => [...list].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+
+export function createPanelStore(deps: { repo: LocalRepo; newId?: () => string; now?: () => Date }) {
+  const { repo } = deps
+  const newId = deps.newId ?? (() => crypto.randomUUID())
+  const now = deps.now ?? (() => new Date())
+  const timers = new Map<string, ReturnType<typeof setTimeout>>()
+
+  return createStore<PanelState>()((set, get) => {
+    const persist = async (ws: Workspace) => {
+      await repo.save(ws)
+      set({ storageOk: repo.available })
+    }
+    const add = (ws: Workspace) => set({ workspaces: byNewest([ws, ...get().workspaces.filter((w) => w.id !== ws.id)]) })
+    const find = (id: string) => {
+      const ws = get().workspaces.find((w) => w.id === id)
+      if (!ws) throw new Error(`Workspace not found: ${id}`)
+      return ws
+    }
+
+    return {
+      workspaces: [],
+      loaded: false,
+      storageOk: repo.available,
+      draft: null,
+      draftDirty: false,
+
+      async load() {
+        if (repo.fresh) {
+          for (const ws of sampleWorkspaces(now(), newId)) await repo.save(ws)
+        }
+        set({ workspaces: await repo.list(), loaded: true, storageOk: repo.available })
+      },
+
+      async createProject(name) {
+        const ws = emptyWorkspace({ id: newId(), kind: 'project', name: name.trim() || 'Adsız proje', now: now().toISOString() })
+        add(ws)
+        await persist(ws)
+        return ws
+      },
+
+      openBlank() {
+        const ws = emptyWorkspace({ id: newId(), kind: 'work', name: 'Adsız çalışma', now: now().toISOString() })
+        set({ draft: ws, draftDirty: false })
+        return ws
+      },
+
+      discardDraft() {
+        set({ draft: null, draftDirty: false })
+      },
+
+      async saveDraft(name) {
+        const draft = get().draft
+        if (!draft) throw new Error('No draft')
+        const iso = now().toISOString()
+        const ws = { ...draft, kind: 'work' as const, name: name.trim() || 'Adsız çalışma', createdAt: iso, updatedAt: iso }
+        set({ draft: null, draftDirty: false })
+        add(ws)
+        await persist(ws)
+        return ws
+      },
+
+      update(id, fn) {
+        const draft = get().draft
+        if (draft && draft.id === id) {
+          set({ draft: fn(draft), draftDirty: true })
+          return
+        }
+        const ws = { ...fn(find(id)), updatedAt: now().toISOString() }
+        add(ws)
+        clearTimeout(timers.get(id))
+        timers.set(id, setTimeout(() => {
+          timers.delete(id)
+          const latest = get().workspaces.find((w) => w.id === id)
+          if (latest) void persist(latest)
+        }, AUTOSAVE_MS))
+      },
+
+      async duplicate(id) {
+        const src = find(id)
+        const iso = now().toISOString()
+        const ws = { ...structuredClone(src), id: newId(), name: `${src.name} (kopya)`, createdAt: iso, updatedAt: iso }
+        add(ws)
+        await persist(ws)
+        return ws
+      },
+
+      async remove(id) {
+        clearTimeout(timers.get(id))
+        timers.delete(id)
+        set({ workspaces: get().workspaces.filter((w) => w.id !== id) })
+        await repo.remove(id)
+      },
+
+      async importFile(text) {
+        const r = importWorkspace(text, now(), newId())
+        if (!r.ok) return r
+        add(r.ws)
+        await persist(r.ws)
+        return r
+      },
+
+      async flush() {
+        const ids = [...timers.keys()]
+        for (const id of ids) {
+          clearTimeout(timers.get(id))
+          timers.delete(id)
+          const ws = get().workspaces.find((w) => w.id === id)
+          if (ws) await persist(ws)
+        }
+      },
+    }
+  })
+}
+
+/** Uygulamanın tek mağazası (tarayıcı depolamasıyla). */
+export const panelStore = createPanelStore({ repo: localRepo() })
+
+export function usePanel<T>(selector: (s: PanelState) => T): T {
+  return useStore(panelStore, selector)
+}

@@ -1,0 +1,111 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { localRepo, memoryStorage } from '../data/repo'
+import { exportWorkspace } from '../domain/fileFormat'
+import { addDevice } from '../domain/workspace'
+import { createPanelStore } from './store'
+
+let n = 0
+function setup(storage = memoryStorage()) {
+  const repo = localRepo(storage)
+  const store = createPanelStore({ repo, newId: () => `id-${++n}`, now: () => new Date() })
+  return { repo, store, storage }
+}
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date('2026-12-08T12:00:00.000Z'))
+})
+afterEach(() => vi.useRealTimers())
+
+it('first load seeds sample projects and a work, later loads do not', async () => {
+  const { store, storage } = setup()
+  await store.getState().load()
+  const list = store.getState().workspaces
+  expect(list.filter((w) => w.kind === 'project')).toHaveLength(3)
+  expect(list.filter((w) => w.kind === 'work')).toHaveLength(1)
+  for (const id of list.map((w) => w.id)) await store.getState().remove(id)
+  const again = setup(storage)
+  await again.store.getState().load()
+  expect(again.store.getState().workspaces).toEqual([])
+})
+
+it('createProject starts with empty equipment and is saved', async () => {
+  const { store, repo } = setup()
+  const ws = await store.getState().createProject('  Cumartesi  ')
+  expect(ws).toMatchObject({ kind: 'project', name: 'Cumartesi', devices: [], cables: [] })
+  expect(await repo.get(ws.id)).not.toBeNull()
+  expect(store.getState().workspaces[0].id).toBe(ws.id)
+})
+
+it('update autosaves project after 800 ms', async () => {
+  const { store, repo } = setup()
+  const ws = await store.getState().createProject('P')
+  vi.setSystemTime(new Date('2026-12-08T12:05:00.000Z'))
+  store.getState().update(ws.id, (w) => ({ ...w, notes: 'Soundcheck 15:00' }))
+  expect(store.getState().workspaces[0].notes).toBe('Soundcheck 15:00')
+  expect(store.getState().workspaces[0].updatedAt).toBe('2026-12-08T12:05:00.000Z')
+  expect((await repo.get(ws.id))?.notes).toBe('')
+  await vi.advanceTimersByTimeAsync(799)
+  expect((await repo.get(ws.id))?.notes).toBe('')
+  await vi.advanceTimersByTimeAsync(1)
+  expect((await repo.get(ws.id))?.notes).toBe('Soundcheck 15:00')
+})
+
+it('draft is not persisted until saveDraft', async () => {
+  const { store, repo } = setup()
+  const draft = store.getState().openBlank()
+  expect(draft.kind).toBe('work')
+  expect(store.getState().draftDirty).toBe(false)
+  store.getState().update(draft.id, (w) => {
+    const r = addDevice(w, 'cl5')
+    return r.ok ? r.ws : w
+  })
+  expect(store.getState().draftDirty).toBe(true)
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(await repo.list()).toEqual([])
+  const saved = await store.getState().saveDraft('Matrix denemesi')
+  expect(saved).toMatchObject({ kind: 'work', name: 'Matrix denemesi' })
+  expect(saved.devices).toHaveLength(1)
+  expect(store.getState().draft).toBeNull()
+  expect(await repo.get(saved.id)).not.toBeNull()
+})
+
+it('duplicate makes a named copy, remove deletes', async () => {
+  const { store, repo } = setup()
+  const ws = await store.getState().createProject('Konser')
+  const copy = await store.getState().duplicate(ws.id)
+  expect(copy.name).toBe('Konser (kopya)')
+  expect(copy.id).not.toBe(ws.id)
+  await store.getState().remove(ws.id)
+  expect(await repo.get(ws.id)).toBeNull()
+  expect(store.getState().workspaces.map((w) => w.id)).toEqual([copy.id])
+})
+
+it('remove cancels a pending autosave', async () => {
+  const { store, repo } = setup()
+  const ws = await store.getState().createProject('P')
+  store.getState().update(ws.id, (w) => ({ ...w, notes: 'x' }))
+  await store.getState().remove(ws.id)
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(await repo.get(ws.id)).toBeNull()
+})
+
+it('importFile adds a new copy', async () => {
+  const { store } = setup()
+  const ws = await store.getState().createProject('Paylaşılan')
+  const r = await store.getState().importFile(exportWorkspace(ws))
+  expect(r.ok).toBe(true)
+  if (!r.ok) return
+  expect(r.ws.id).not.toBe(ws.id)
+  expect(store.getState().workspaces).toHaveLength(2)
+  expect(await store.getState().importFile('{')).toEqual({ ok: false, error: 'Dosya okunamadı.' })
+})
+
+it('storageOk is false when the browser storage is blocked', async () => {
+  const broken = { getItem: () => { throw new Error() }, setItem: () => { throw new Error() }, removeItem: () => {} } as unknown as Storage
+  const { store } = setup(broken)
+  await store.getState().load()
+  expect(store.getState().storageOk).toBe(false)
+  const ws = await store.getState().createProject('Yine de çalışır')
+  expect(store.getState().workspaces.map((w) => w.id)).toContain(ws.id)
+})
