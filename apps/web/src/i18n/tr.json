@@ -25,7 +25,8 @@
     "works": "Kendi çalışmalarım",
     "emptyProjects": "Henüz proje yok",
     "emptyWorks": "Kaydedilmiş çalışma yok",
-    "storageWarning": "Kayıt yapılamıyor: tarayıcı depolaması kapalı."
+    "storageWarning": "Kayıt yapılamıyor: tarayıcı depolaması kapalı.",
+    "accountWarning": "Kayıt yapılamıyor: hesaba bağlanılamadı."
   },
   "user": {
     "menu": "Hesap menüsü",

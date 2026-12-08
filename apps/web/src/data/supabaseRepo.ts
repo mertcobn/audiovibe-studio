@@ -44,6 +44,8 @@ const fromRow = (r: Row): Workspace =>
 export function supabaseRepo(client: SupabaseLike): LocalRepo {
   let available = true
   const ok = (error: unknown) => {
+    // Sebebi tarayıcı konsolunda görünsün (ör. tablo yok, izin yok).
+    if (error) console.warn('[audiovibe] hesaba kayıt hatası:', error)
     available = !error
     return !error
   }
@@ -55,7 +57,8 @@ export function supabaseRepo(client: SupabaseLike): LocalRepo {
       try {
         const { data, error } = await table().select('*').order('updated_at', { ascending: false })
         return ok(error) && data ? (data as Row[]).map(fromRow) : []
-      } catch {
+      } catch (e) {
+        console.warn('[audiovibe] hesaba bağlanılamadı:', e)
         available = false
         return []
       }
@@ -64,7 +67,8 @@ export function supabaseRepo(client: SupabaseLike): LocalRepo {
       try {
         const { data, error } = await table().select('*').eq('id', id).maybeSingle()
         return ok(error) && data ? fromRow(data as Row) : null
-      } catch {
+      } catch (e) {
+        console.warn('[audiovibe] hesaba bağlanılamadı:', e)
         available = false
         return null
       }
@@ -73,7 +77,8 @@ export function supabaseRepo(client: SupabaseLike): LocalRepo {
       try {
         const { error } = await table().upsert(toRow(ws))
         ok(error)
-      } catch {
+      } catch (e) {
+        console.warn('[audiovibe] hesaba bağlanılamadı:', e)
         available = false
       }
     },
@@ -81,7 +86,8 @@ export function supabaseRepo(client: SupabaseLike): LocalRepo {
       try {
         const { error } = await table().delete().eq('id', id)
         ok(error)
-      } catch {
+      } catch (e) {
+        console.warn('[audiovibe] hesaba bağlanılamadı:', e)
         available = false
       }
     },

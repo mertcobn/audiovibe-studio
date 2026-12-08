@@ -4,6 +4,7 @@ import { Link, NavLink, Outlet } from 'react-router'
 import { setupStatus } from '../domain/status'
 import type { Workspace } from '../domain/workspace'
 import { usePanel } from '../state/PanelProvider'
+import { useSession } from '../state/session'
 import { Led } from '../ui/Led'
 import { ThemeToggle } from '../ui/ThemeToggle'
 import { UserMenu } from '../ui/UserMenu'
@@ -30,6 +31,7 @@ export function Shell() {
   const workspaces = usePanel((s) => s.workspaces)
   const loaded = usePanel((s) => s.loaded)
   const storageOk = usePanel((s) => s.storageOk)
+  const account = useSession().adapter !== null
   const load = usePanel((s) => s.load)
   const flush = usePanel((s) => s.flush)
 
@@ -71,7 +73,7 @@ export function Shell() {
 
         {!storageOk && (
           <div role="status" className="mt-auto rounded-md border border-border bg-card p-2.5 text-xs">
-            <Led state="warn" label={t('sidebar.storageWarning')} />
+            <Led state="warn" label={t(account ? 'sidebar.accountWarning' : 'sidebar.storageWarning')} />
           </div>
         )}
       </aside>

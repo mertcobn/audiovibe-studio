@@ -1,3 +1,4 @@
+import { vi } from 'vitest'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { emptyWorkspace } from '../domain/workspace'
 import { fakeAuth, MERT } from '../test/fakeAuth'
@@ -79,4 +80,15 @@ it('preview (no sign-in provider): after Önizlemeyi aç the asked page opens', 
   const app = await renderApp('/account', undefined, { signedIn: false })
   await app.user.click(await screen.findByRole('button', { name: 'Önizlemeyi aç' }))
   expect(app.router.state.location.pathname).toBe('/account')
+})
+
+it('account write failure shows an account warning, not a browser-storage one', async () => {
+  const { adapter, db } = fakeAuth(MERT)
+  db.state.fail = true
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  await renderApp('/', undefined, { auth: adapter, fixtures: false })
+  expect(await screen.findByText('Kayıt yapılamıyor: hesaba bağlanılamadı.')).toBeInTheDocument()
+  expect(screen.queryByText(/tarayıcı depolaması/)).toBeNull()
+  expect(warn).toHaveBeenCalled()
+  warn.mockRestore()
 })
