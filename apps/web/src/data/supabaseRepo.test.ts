@@ -89,3 +89,10 @@ it('device state rides in data', async () => {
   expect(rows.get('a')).toMatchObject({ data: { deviceState: { 'cl5-1': { v: 1 } } } })
   expect((await repo.list())[0].deviceState).toEqual({ 'cl5-1': { v: 1 } })
 })
+
+it('listening rides in data', async () => {
+  const { repo } = setup()
+  const listen = { hear: 'stage' as const, on: ['pa-1'], side: { 'pa-1': 'C' as const } }
+  await repo.save(ws('a', '2026-12-01T00:00:00.000Z', { devices: [{ id: 'pa-1', type: 'pa', label: 'PA 1' }], listen }))
+  expect((await repo.list())[0].listen).toEqual(listen)
+})

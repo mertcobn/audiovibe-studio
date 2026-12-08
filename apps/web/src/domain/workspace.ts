@@ -1,3 +1,4 @@
+import type { Listen } from './listen'
 import { deviceType, FEEDS, findDeviceType, shortName, type JackSpec } from './catalog'
 import { CATEGORY_LIMITS, MAX_LABEL_LENGTH } from './limits'
 
@@ -16,6 +17,8 @@ export interface Workspace {
   sources: SourceKind[]
   /** Cihazların kendi kayıtları (ör. CL5 konsolunun kayıt dosyası), cihaz kimliğine göre. */
   deviceState?: Record<string, unknown>
+  /** Bilgisayarın hoparlöründen ne dinlenir (listen.ts); yoksa açılış: PHONES, PA ve Sub. */
+  listen?: Listen
   createdAt: string
   updatedAt: string
 }
@@ -76,7 +79,9 @@ export function addDevice(
   if (limit) return { ok: false, error: 'limit', limit }
   const n = nextNumber(ws, t.idPrefix)
   const device: Device = { id: `${t.idPrefix}-${n}`, type, label: `${shortName(t)} ${n}` }
-  return { ok: true, ws: wireSource({ ...ws, devices: [...ws.devices, device] }), device }
+  // Yeni PA ve Sub, açılıştaki gibi dinlenir.
+  const listen = ws.listen && (type === 'pa' || type === 'sub') ? { ...ws.listen, on: [...ws.listen.on, device.id] } : ws.listen
+  return { ok: true, ws: wireSource({ ...ws, devices: [...ws.devices, device], ...(listen && { listen }) }), device }
 }
 
 export function toggleSource(ws: Workspace, kind: SourceKind): Workspace {
@@ -152,6 +157,7 @@ export function removeDevice(ws: Workspace, deviceId: string): Workspace {
   return wireSource({
     ...ws,
     ...(ws.deviceState && { deviceState }),
+    ...(ws.listen && { listen: { ...ws.listen, on: ws.listen.on.filter((id) => id !== deviceId) } }),
     devices: ws.devices.filter((d) => d.id !== deviceId),
     cables: ws.cables.filter((c) => !c.from.startsWith(p) && !c.to.startsWith(p)),
   })

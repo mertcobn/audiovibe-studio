@@ -8,8 +8,6 @@ import { MeterSection, SceneMemorySection, SelectedChannelSection, UsbConnector,
 import { TouchScreen } from './screen/TouchScreen'
 import { SourcePlayer } from './SourcePlayer'
 import { SiteBar } from './SiteBar'
-import { StageView } from './StageView'
-import { useStage } from './stageStore'
 
 export const CANVAS_W = 2546
 export const CANVAS_H = 1300
@@ -71,16 +69,17 @@ function ModelName() {
   )
 }
 
-/** `scale` given: drawn at that scale (audiovibe studio passes 1 and fits the tab itself); otherwise fitted to the window. */
-export function Console(props: { scale?: number }) {
+/**
+ * `scale` given: drawn at that scale (audiovibe studio passes 1 and fits the tab itself); otherwise fitted to the window.
+ * `player: false` hides the source player: in audiovibe studio the panel plays the source.
+ */
+export function Console(props: { scale?: number; player?: boolean }) {
   const fitted = useFitScale()
   const scale = props.scale ?? fitted
   const locked = useStore((s) => s.surface.locked)
-  const view = useStage((s) => s.view)
   return (
     <div className="cl5-root">
     <div className="viewport">
-      {/* The console and the stage share one canvas; the source player and the site bar sit in the left column of both (decision 35) */}
       <div
         className="canvas-stack"
         style={{
@@ -94,7 +93,6 @@ export function Console(props: { scale?: number }) {
           style={{
             width: CANVAS_W,
             height: CANVAS_H,
-            display: view === 'CONSOLE' ? undefined : 'none',
           }}
         >
           {/* CONSOLE LOCK (RM p210): a cover over every control; the touch screen, MONITOR LEVEL and the source player stay above it */}
@@ -104,9 +102,8 @@ export function Console(props: { scale?: number }) {
               <div className="grille">
                 <ModelLogo />
               </div>
-              {/* Mounted in one view at a time: the stage view has its own (StageView.tsx) */}
-              {view === 'CONSOLE' && <SourcePlayer />}
-              {view === 'CONSOLE' && <SiteBar />}
+              {props.player !== false && <SourcePlayer />}
+              <SiteBar />
             </div>
             <SelectedChannelSection />
             <div className="display-frame">
@@ -133,7 +130,6 @@ export function Console(props: { scale?: number }) {
             <MasterSection />
           </div>
         </div>
-        {view === 'STAGE' && <StageView />}
       </div>
     </div>
     </div>

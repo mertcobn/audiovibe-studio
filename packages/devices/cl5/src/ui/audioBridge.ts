@@ -1,6 +1,9 @@
-// Connects the console model to the audio engine.
+// Connects the console model to the audio engine. The computer's speakers play the console's PHONES
+// output × PHONES LEVEL, or, when the panel listens to the stage, the speakers and in-ears plugged
+// into the jacks of this console's Rio and its OMNI OUT (@audiovibe/engine listening).
 
-import { connectMic, initAudio, resumeAudio, setMix, setOscillator, setRioGains, setTalkbackGain } from '../audio/engine'
+import { listening, listenRows } from '@audiovibe/engine'
+import { connectMic, initAudio, setMix, setOscillator, setRioGains, setTalkbackGain } from '../audio/engine'
 import type { StageGains } from '../audio/mixWorklet'
 import { RIO3224_D } from '../model/dante'
 import { BUS_IDS, outputStage } from '../model/signalPath'
@@ -10,10 +13,11 @@ import { deviceOutputFeeds, portFeeds } from '../model/outputPorts'
 import { monitorFeeds } from '../model/monitorPath'
 import { oscPortRows, OSC_PORTS } from '../model/oscillator'
 import { talkbackJackRow, TB_PORT } from '../model/talkback'
-import { computerOut, OMNI_JACKS, stageJacks, talkbackLevelGain, type StageState } from '../model/stage'
+import { OMNI_JACKS, stageJacks } from '../model/jacks'
+import { phonesLevelGain, talkbackLevelGain, type FrontPanelState } from '../model/frontPanel'
 import type { ConsoleState } from '../model/console'
 import { processing, useStore } from './store'
-import { useStage } from './stageStore'
+import { useFrontPanel } from './frontPanelStore'
 
 /** Dante device ID of the Rio3224-D the source plays into (dante.ts factory state). */
 const SOURCE_RIO = 1
@@ -22,7 +26,7 @@ function pushGains(c: ConsoleState) {
   setRioGains((c.dante.ha[SOURCE_RIO] ?? []).map((h) => h.gain))
 }
 
-function pushMix(c: ConsoleState, stage: StageState) {
+function pushMix(c: ConsoleState, panel: FrontPanelState) {
   const n = RIO3224_D.inputs
   // Every channel and bus is a node with its HPF and EQ (nodeGraph.ts); effect sends and returns
   // through the racks included (rackPath.ts)
@@ -31,7 +35,13 @@ function pushMix(c: ConsoleState, stage: StageState) {
   const mon = monitorFeeds(c, SOURCE_RIO, n, feeds)
   const rioOut = deviceOutputFeeds(c, SOURCE_RIO, SOURCE_RIO, n, feeds)
   const omni = portFeeds(c, SOURCE_RIO, n, OMNI_JACKS, feeds)
-  const out = computerOut(stage, mon, stageJacks(rioOut, omni, n), n)
+  const width = mon.phones[0].length
+  const { hear, listeners } = listening.getState()
+  const k = phonesLevelGain(panel.phonesLevel)
+  const out =
+    hear === 'stage'
+      ? listenRows(listeners, stageJacks(rioOut, omni, n), width)
+      : { main: mon.phones.map((r) => r.map((g) => g * k)), sub: [Array<number>(width).fill(0), Array<number>(width).fill(0)] }
   setMix(
     { rows: graph.rows, order: graph.order, eq: graph.eq },
     BUS_IDS.map((b) => {
@@ -44,8 +54,8 @@ function pushMix(c: ConsoleState, stage: StageState) {
       cue: mon.cue,
       monitor: mon.monitor,
       // The computer's speakers: the console's PHONES output or the stage (Mert, decision 34)
-      speakers: out.main,
-      subs: out.sub,
+      speakers: [out.main[0], out.main[1]],
+      subs: [out.sub[0], out.sub[1]],
       rackPorts: [...RACK_METER_PORTS, ...OSC_PORTS, TB_PORT],
       rack: [...rackPortRows(c, SOURCE_RIO, n, feeds), ...oscPortRows(c, n), talkbackJackRow(n)],
     },
@@ -68,9 +78,10 @@ export function startAudio(): void {
   bridged = true
   pushGains(processing(useStore.getState()))
   pushOsc(processing(useStore.getState()))
-  setTalkbackGain(talkbackLevelGain(useStage.getState().stage.talkbackLevel))
-  const stage = () => useStage.getState().stage
-  pushMix(processing(useStore.getState()), stage())
+  setTalkbackGain(talkbackLevelGain(useFrontPanel.getState().panel.talkbackLevel))
+  const panel = () => useFrontPanel.getState().panel
+  const push = () => pushMix(processing(useStore.getState()), panel())
+  push()
   // In PREVIEW mode the sound follows the current scene, not the previewed one (RM p100)
   useStore.subscribe((st, old) => {
     const s = processing(st)
@@ -80,14 +91,15 @@ export function startAudio(): void {
     // The mic goes into the TALKBACK jack the first time talkback is turned on (decision 45)
     if (s.monitor.talkback.on && !prev.monitor.talkback.on) void connectMic()
     // Faders, pan, patch and inserts change the bus gains.
-    if (s !== prev) pushMix(s, stage())
+    if (s !== prev) pushMix(s, panel())
   })
-  // Cables, listen switches, PHONES/STAGE, PHONES LEVEL and TALKBACK LEVEL
-  useStage.subscribe((st, old) => {
-    if (st.stage.talkbackLevel !== old.stage.talkbackLevel) setTalkbackGain(talkbackLevelGain(st.stage.talkbackLevel))
-    if (st.stage !== old.stage) pushMix(processing(useStore.getState()), st.stage)
+  // PHONES LEVEL and TALKBACK LEVEL
+  useFrontPanel.subscribe((st, old) => {
+    if (st.panel.talkbackLevel !== old.panel.talkbackLevel) setTalkbackGain(talkbackLevelGain(st.panel.talkbackLevel))
+    if (st.panel.phonesLevel !== old.panel.phonesLevel) push()
   })
+  // The panel's PHONES / stage switch, its cables and listen switches
+  listening.subscribe(push)
+  // The engine wakes the sound on the first click (browsers keep it suspended until then)
   void initAudio()
-  // Browsers keep audio suspended until the first click (plan §5).
-  window.addEventListener('pointerdown', resumeAudio, { capture: true })
 }

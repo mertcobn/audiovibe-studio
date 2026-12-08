@@ -20,7 +20,7 @@ const t = await start({ audio: true, init: spy, args: ['--use-fake-device-for-me
 const { pg, ts, st, run, check, fa } = t
 const mod = (name) => `performance.getEntriesByType('resource').map((x) => x.name).filter((n) => n.includes('${name}')).pop() ?? '${name}'`
 const eng = (expr) => pg.evaluate(async ({ e, u }) => new Function('m', 'return ' + e)(await import(new Function('return ' + u)())), { e: expr, u: mod('/src/audio/engine.ts') })
-const sg = (expr) => pg.evaluate(async ({ e, u }) => new Function('g', 'return ' + e)((await import(new Function('return ' + u)())).useStage.getState()), { e: expr, u: mod('/src/ui/stageStore.ts') })
+const sg = (expr) => pg.evaluate(async ({ e, u }) => new Function('g', 'return ' + e)((await import(new Function('return ' + u)())).useFrontPanel.getState()), { e: expr, u: mod('/src/ui/frontPanelStore.ts') })
 const edit = (code) => run(`m.useStore.getState().editConsole((c) => { ${code} })`)
 const editMon = (code) => run(`m.useStore.getState().editMonitor((c) => { ${code} })`)
 const measure = (expr = '-Infinity', ms = 2000) => pg.evaluate(async ({ expr, ms, u }) => {
@@ -78,7 +78,7 @@ check('the mic on the left speaker only (ST L), 600 Hz, at mic level - 3 dB BAL'
 // TALKBACK LEVEL knob: 10 detents down = 2 steps = -10 dB
 const knob = pg.locator('.bar-tblevel .encoder')
 for (let k = 0; k < 10; k++) await knob.dispatchEvent('wheel', { deltaY: 100 })
-check('TALKBACK LEVEL turned to 4.0', (await sg('g.stage.talkbackLevel')) === 4)
+check('TALKBACK LEVEL turned to 4.0', (await sg('g.panel.talkbackLevel')) === 4)
 await pg.waitForTimeout(3000) // the meter falls 30 dB/s
 const s2 = await measure(TB_IN)
 check('TALKBACK LEVEL 4 → mic 10 dB lower on the meter and the speaker', near(s2.e, s1.e - 10, 1) && near(s2.l, s1.l - 10, 1), JSON.stringify({ s1, s2 }))
@@ -86,9 +86,9 @@ check('TALKBACK LEVEL 4 → mic 10 dB lower on the meter and the speaker', near(
 for (let k = 0; k < 40; k++) await knob.dispatchEvent('wheel', { deltaY: -100 })
 await pg.waitForTimeout(500)
 const s3 = await measure(TB_IN)
-check('TALKBACK LEVEL 10: the AD clips at 0 dBFS (OVER)', (await sg('g.stage.talkbackLevel')) === 10 && s3.e === 0, JSON.stringify(s3))
+check('TALKBACK LEVEL 10: the AD clips at 0 dBFS (OVER)', (await sg('g.panel.talkbackLevel')) === 10 && s3.e === 0, JSON.stringify(s3))
 for (let k = 0; k < 20; k++) await knob.dispatchEvent('wheel', { deltaY: 100 })
-check('TALKBACK LEVEL back to 6.0', (await sg('g.stage.talkbackLevel')) === 6)
+check('TALKBACK LEVEL back to 6.0', (await sg('g.panel.talkbackLevel')) === 6)
 
 // STEREO [ON] off cuts it (talkback rides the bus)
 await edit(`c.channels.STL.on = false`)

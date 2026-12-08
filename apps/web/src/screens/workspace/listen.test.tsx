@@ -1,0 +1,46 @@
+import { listening } from '@audiovibe/engine'
+import { screen, within } from '@testing-library/react'
+import { idOf, renderApp } from '../../test/renderApp'
+
+const CONCERT = '13 Aralık 2026 · XX grubu konseri'
+const REHEARSAL = 'Cumartesi provası'
+const wsOf = (app: Awaited<ReturnType<typeof renderApp>>, name: string) => app.store.getState().workspaces.find((w) => w.name === name)!
+
+it('the player bar is there only with the site\'s sounds', async () => {
+  const app = await renderApp('/')
+  await app.router.navigate(`/w/${idOf(app, CONCERT)}?tab=wedge-1`)
+  const bar = await screen.findByRole('region', { name: 'Oynatıcı' })
+  expect(within(bar).getByRole('button', { name: 'Duraklat' })).toBeInTheDocument()
+  expect(within(bar).getByRole('button', { name: 'PHONES' })).toHaveAttribute('aria-pressed', 'true')
+  await app.router.navigate(`/w/${idOf(app, REHEARSAL)}`)
+  await screen.findByRole('heading', { name: REHEARSAL })
+  expect(screen.queryByRole('region', { name: 'Oynatıcı' })).toBeNull()
+})
+
+it('Dinle: Sahne, and a wedge listened to: the engine hears the Rio OUT it is plugged into', async () => {
+  const app = await renderApp('/')
+  await app.router.navigate(`/w/${idOf(app, CONCERT)}?tab=wedge-1`)
+  const bar = await screen.findByRole('region', { name: 'Oynatıcı' })
+  await app.user.click(within(bar).getByRole('button', { name: 'Sahne' }))
+  expect(wsOf(app, CONCERT).listen?.hear).toBe('stage')
+  expect(listening.getState().hear).toBe('stage')
+  // the PA hangs on the second Rio: the mixer's Rio is the first one, so the PA is silent
+  expect(listening.getState().listeners).toEqual([
+    { place: 'L', sub: false, inputs: [null] },
+    { place: 'R', sub: false, inputs: [null] },
+  ])
+  const listen = screen.getByRole('button', { name: 'Dinle' })
+  expect(listen).toHaveAttribute('aria-pressed', 'false')
+  await app.user.click(listen)
+  expect(listen).toHaveAttribute('aria-pressed', 'true')
+  expect(listening.getState().listeners).toContainEqual({ place: 'C', sub: false, inputs: ['RIO5'] })
+})
+
+it('a PA can be moved to the centre or the other side', async () => {
+  const app = await renderApp('/')
+  await app.router.navigate(`/w/${idOf(app, CONCERT)}?tab=pa-1`)
+  const side = await screen.findByRole('group', { name: 'Yer' })
+  expect(within(side).getByRole('button', { name: 'L' })).toHaveAttribute('aria-pressed', 'true')
+  await app.user.click(within(side).getByRole('button', { name: 'C' }))
+  expect(wsOf(app, CONCERT).listen?.side).toEqual({ 'pa-1': 'C' })
+})

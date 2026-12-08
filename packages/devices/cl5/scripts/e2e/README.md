@@ -1,5 +1,7 @@
 # Tarayıcı test betikleri (Playwright)
 
+Sanal sahne, kablolar ve PHONES/sahne seçimi Plan 3b'de panele taşındı (`stage.mjs`, `cables.mjs` silindi; `breakaudio`/`reverb` sahneyi motorun `listening` deposundan kurar).
+
 PASS/FAIL betikleri (7. oturumda 13, 8. oturumda 13 tane daha). Her biri sayfayı yeniden açar, fabrika durumundan başlar. 8. oturumun betikleri ortak `lib.mjs`'i kullanır: tıklamalar gerçek arayüzden yapılır, sonuç ekrandan ya da (ekranda görünmeyen değerler için) uygulamanın kendi Zustand store'undan okunur; sayfa hatası ve konsol hatası (React uyarıları) da FAIL sayılır.
 
 Çalıştırma (bulut oturumunda):
@@ -8,10 +10,10 @@ PASS/FAIL betikleri (7. oturumda 13, 8. oturumda 13 tane daha). Her biri sayfay�
 npx vite --port 5199 &                     # geliştirme sunucusu
 mkdir -p /tmp/e2e && cd /tmp/e2e && npm i playwright-core
 cp <repo>/scripts/e2e/*.mjs . && node users.mjs /tmp/e2e   # betikleri repo içinden değil, playwright-core'un kurulu olduğu klasörden çalıştır   # ikinci argüman: ekran görüntülerinin / indirilen dosyaların klasörü
-for s in panel screens patch chjob proc monmeter rack rack2 scene usersetup saveload edge audio stereo outputs buses monitor stage fxreturn cables osc talkback scenekeys customfader uigaps heldkeys resilience pages breakfile breakui breakaudio eq reverb; do echo "$s: $(node $s.mjs /tmp/e2e | grep -E 'FAIL|pass,')"; done
+for s in panel screens patch chjob proc monmeter rack rack2 scene usersetup saveload edge audio stereo outputs buses monitor fxreturn osc talkback scenekeys customfader uigaps heldkeys resilience pages breakfile breakui breakaudio eq reverb; do echo "$s: $(node $s.mjs /tmp/e2e | grep -E 'FAIL|pass,')"; done
 ```
 
-`audio.mjs`, `stereo.mjs`, `outputs.mjs`, `buses.mjs`, `monitor.mjs` ve `stage.mjs` sesi gerçekten çalar. Betik koşarken `src/` altında dosya düzenleme: Vite sayfayı yeniden yükler ve betik yanlış FAIL verir. Playwright'ın Chromium'u AAC çözemediği için önce Opus kopyaları gerekir (yoksa `lib.mjs` ses isteklerini keser):
+`audio.mjs`, `stereo.mjs`, `outputs.mjs`, `buses.mjs`, ve `monitor.mjs` sesi gerçekten çalar. Betik koşarken `src/` altında dosya düzenleme: Vite sayfayı yeniden yükler ve betik yanlış FAIL verir. Playwright'ın Chromium'u AAC çözemediği için önce Opus kopyaları gerekir (yoksa `lib.mjs` ses isteklerini keser):
 
 ```
 mkdir -p /tmp/e2e/opus && for f in <repo>/public/audio/ch*.m4a; do ffmpeg -loglevel error -y -i $f -c:a libopus -b:a 48k /tmp/e2e/opus/$(basename $f .m4a).opus & done; wait
@@ -55,14 +57,12 @@ Chromium yolu betiklerde sabit: `/opt/pw-browsers/chromium`.
 | buses.mjs | 4. adım (sesli): bitti ölçütü (5 davul → MIX 1 → MATRIX 1 → DANTE 25 → Rio OUT 1), PRE/POST send, ganged ON, MIX/MATRIX metreleri, MIX çifti L/R | 19 |
 | fxreturn.mjs | 6. adım (sesli): bitti ölçütü; CH5 → MIX 17 → FX 1 → ST IN 1: rack IN/OUT metreleri, FXIN = MIX 17 seviyesi, tek girişli 2 IN efekt iki çıkışa, ST IN şerit LED'leri, duyulan dönüş, MIX 17 ON kapalı → sessiz, rack ekranından ST IN 3L'ye patch, EFFECT EDIT metreleri, BLANK rack | 20 |
 | reverb.mjs | 15. oturum (sesli): efekt rack'inde reverb: duyulur, stereo, FX OUT metreleri; kaynak durunca kuyruk ve sessizliğe inme; REV TIME 0.5 s; BYPASS ve MIX BAL 0 % kuru geçer, 50 %; tip ve REV TIME değişirken kaydedilen ses temiz (NaN, kırpma, kesinti yok); MONO DELAY işlemsiz; dönüş kendi reverb'üne; sahnede PA; 26 kanal + reverb kaydı; EFFECT EDIT BYPASS | 27 |
-| cables.mjs | Sahne kabloları: sürükle-bırak aşağı ve yukarı, boş yere bırakma, tıkla-tıkla, aynı girişe ikinci tıklama, fişe basıp çıkarma, fişlerin kartların/plakaların üstünde olması (ekran görüntüleri ilk argümandaki klasöre) | 15 |
 | osc.mjs | 7.1 (sesli): MONITOR ekranı L/R/C metreleri; OSCILLATOR OUTPUT, OSC metresi = LEVEL, LEVEL knob'u (dokun ve çevir); ST L'ye atama (yalnızca sol, BAL −3 dB, STEREO ON keser), FREQ, SINE WAVE 2CH (sol 1 kHz, sağ 400 Hz, iki metre), PINK NOISE ve LPF, BURST NOISE; CH5'e atama (girişin yerine geçer, digital gain/pan, kanal metresi, patch'siz de çalar), OUTPUT kapalı → sessiz | 26 |
 | talkback.mjs | 7 (sesli, sahte mikrofon): açılışta mikrofon istenmez; TALKBACK LEVEL knob'u (6.0 = 0 dB, 2 adım = −10 dB, sonuna kadar → AD 0 dBFS'te kırpar); TALKBACK ON → mikrofon takılır, TALKBACK IN metresi, yalnızca ST L'de 600 Hz; STEREO ON keser; ON kapalı → sessiz, metre okur; INPUT TO TALKBACK DANTE 5 eklenir; TALKBACK DIMMER MONITOR OUT'u kısar; mikrofonsuz tarayıcıda "denied", hata yok | 23 |
 | scenekeys.mjs | 7.2: SCENE MEMORY [STORE] iki kez; USER DEFINED key INC/DEC RECALL (boşları atlar, RECALL CONFIRMATION açıkken de onaysız), DIRECT RECALL, RECALL UNDO, STORE UNDO (yalnızca üstüne kaydetmeden sonra), INC/DEC (seçer), RECALL (onaylı), STORE ([STORE] gibi); [UNDO] LED'i ve yalnızca recall'u geri alması; STORE CONFIRMATION kapalıyken [STORE] iki kez; [INC]/[DEC] basılı tutunca sürekli; LIST UP/DOWN (NO., REVERSE, TITLE sırası; SCENE dışında ±1) | 34 |
 | customfader.mjs | 7.3: custom fader bank sahnede (kaydet, değiştir, çağır → geri gelir), RECALL UNDO, Recall Safe CUSTOM BANK, Scene 000 boşaltır, FADER BANK SELECT A/B/C (yanıkken bank değişmez, sönükken sahnenin bankı ve MASTER ataması) | 15 |
 | uigaps.mjs | 12. oturum: SOF'ta SEND LEVEL knob'una basma (bus seçer, MIX SEND penceresi, okları bus'ı değiştirir), ST IN PAN modunda L/R ayrı, BALANCE'ta birlikte; efekt ikonları (VIRTUAL RACK, EFFECT TYPE 54); YAMAHA logosu; ABOUT açılır/kapanır | 17 |
 | heldkeys.mjs | Basılı tutulan USER DEFINED tuşları gerçek fareyle (tut, kaydır, bırak): SET BY SEL (takılmaz, SEL LED'leri), OSCILLATOR/MONITOR/TALKBACK SELECTED CH ASSIGN (saklanır, tekrar basınca gelir), SET DEFAULT VALUE (panel knob'u, OVERVIEW multifunction), SET NOMINAL VALUE (SEL, SCV SEND); DANTE INPUT PATCH LIB, SURROUND PAN tuşları, EXTERNAL HA knob'u | 24 |
-| stage.mjs | 5.2 (sesli): site kutusunun yeri ve info, kablo fareyi izler, side fill, sub yalnızca bas; CONSOLE/STAGE, PHONES/STAGE, kablolar (tak, çıkar, jak başına tek kablo, taşıma, Esc), dinle anahtarları, SIGNAL lambaları, PA/wedge/IEM seviyeleri, wedge zincirinin her halkası, Scene 000 recall'u sahneye dokunmaz ve "E" koymaz, PHONES LEVEL (−12 dB, sessiz, STAGE'e etkisiz), SAVE/LOAD | 64 |
 | outputs.mjs | 3. adım (sesli): OUTPUT PORT → Dante çıkışı → Rio OUTPUT PATCH → jak (motor ölçümü), port GAIN, direct out noktaları | 20 |
 | pages.mjs | PAGE CHANGE PREVIOUS/NEXT PAGE (RM s.201; sayfa = sekme, OM s.19): METER, RACK, SCENE LIST ekran sekmeleri; açık pencerede (EFFECT EDIT, OUTPUT PORT) pencerenin sekmeleri, arkadaki ekran değişmez; uçlarda durur; sekmesiz pencerede bir şey olmaz | 14 |
 | resilience.mjs | 8. adım (a) (sesli): osilatör worklet'i yüklenemeyen tarayıcı: kaynak yüklenir, oynatıcı ilerler, grup duyulur, OSC açılınca bir şey bozulmaz; mixer worklet'i yüklenemezse "AUDIO FAILED TO LOAD", konsol yine çalışır (`addModule` test içinde reddedilir; Playwright'ın `route`'u worklet isteklerine ulaşmıyor) | 14 |

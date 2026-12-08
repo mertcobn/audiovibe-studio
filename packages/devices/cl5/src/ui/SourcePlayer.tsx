@@ -1,10 +1,10 @@
 // Source player: stands in for the band on stage. Not part of the CL5 (decision in docs/handoff.md).
-// Sits under the left grille, styled apart from the console.
+// Sits under the left grille, styled apart from the console. Only on the CL5's own page: in
+// audiovibe studio the panel plays the source (its bottom bar).
 
 import { useState, type PointerEvent } from 'react'
 import { useStore } from 'zustand'
-import { pause, play, seekBy, seekTo, setLoop, stop, transport } from '../audio/engine'
-import { formatTime } from '../audio/source'
+import { formatTime, pause, play, seekBy, seekTo, setLoop, stop, transport } from '@audiovibe/engine'
 import './sourcePlayer.css'
 
 const SKIP_SECONDS = 10

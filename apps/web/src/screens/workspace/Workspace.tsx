@@ -10,7 +10,9 @@ import { Led } from '../../ui/Led'
 import { CatalogList } from '../CatalogList'
 import { ExportMenu } from '../ExportMenu'
 import { SourcePicker } from '../SourcePicker'
+import { AudioHost } from './AudioHost'
 import { DeviceTab } from './DeviceTab'
+import { PlayerBar } from './PlayerBar'
 import { TabStrip } from './TabStrip'
 
 const ADD = 'add'
@@ -149,6 +151,8 @@ export function WorkspaceScreen({ blank = false }: { blank?: boolean }) {
         )}
       </div>
 
+      {ws.sources.includes('builtin') && <PlayerBar ws={ws} />}
+      <AudioHost key={ws.id} ws={ws} tab={tab} />
 
       {askName && (
         <Dialog title={t('workspace.saveTitle')} onClose={() => setAskName(false)}

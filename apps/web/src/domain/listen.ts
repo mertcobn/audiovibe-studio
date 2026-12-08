@@ -1,0 +1,128 @@
+// What the computer's speakers play (plan 3b): the mixer hears the source through its Rio, and the
+// panel listens either to the mixer's PHONES or to the speakers and in-ears on stage.
+import type { Listener, Place } from '@audiovibe/engine'
+import { findDeviceType } from './catalog'
+import { cableInto, cablesFrom, SOURCE_DEVICE_ID, type Device, type Workspace } from './workspace'
+
+export type Hear = 'phones' | 'stage'
+/** Where a PA, sub or side fill plays in the computer's stereo image. */
+export type Side = 'L' | 'C' | 'R'
+
+export interface Listen {
+  hear: Hear
+  /** Listened devices (speakers, in-ears). */
+  on: string[]
+  /** PA / sub / side fill placed by hand. */
+  side: Record<string, Side>
+}
+
+/** The site's sounds: 26 tracks, CH1-CH26 (catalog SOURCE_TYPES). */
+const TRACKS = 26
+
+const categoryOf = (d: Device) => findDeviceType(d.type)?.category
+const isListener = (d: Device) => categoryOf(d) === 'speaker' || categoryOf(d) === 'iem'
+/** Types with a left and a right box; the others sit in the middle (wedge) or in stereo (in-ears). */
+const SIDED = ['pa', 'sub', 'sidefill']
+
+/** Saved listening, or the opening one: PHONES, the PA and the subs listened to. */
+export function listenOf(ws: Workspace): Listen {
+  if (ws.listen) return ws.listen
+  return { hear: 'phones', on: ws.devices.filter((d) => d.type === 'pa' || d.type === 'sub').map((d) => d.id), side: {} }
+}
+
+export function setHear(ws: Workspace, hear: Hear): Workspace {
+  return { ...ws, listen: { ...listenOf(ws), hear } }
+}
+
+export function toggleListen(ws: Workspace, deviceId: string): Workspace {
+  const l = listenOf(ws)
+  const on = l.on.includes(deviceId) ? l.on.filter((id) => id !== deviceId) : [...l.on, deviceId]
+  return { ...ws, listen: { ...l, on } }
+}
+
+export function setSide(ws: Workspace, deviceId: string, side: Side): Workspace {
+  const l = listenOf(ws)
+  return { ...ws, listen: { ...l, side: { ...l.side, [deviceId]: side } } }
+}
+
+/** The Rio the mixer listens to: the first stage box (the one the source wires itself to). */
+export function mixerRio(ws: Workspace): Device | undefined {
+  return ws.devices.find((d) => categoryOf(d) === 'stagebox')
+}
+
+const devicePart = (end: string) => end.slice(0, end.indexOf(':'))
+const jackPart = (end: string) => end.slice(end.indexOf(':') + 1)
+const inputNumber = (jack: string) => (/^IN(\d+)$/.exec(jack) ? Number(jack.slice(2)) : null)
+
+/** The mixer Rio's input each source track is plugged into, directly or through a splitter; null: the mixer does not hear it. */
+export function trackInputs(ws: Workspace): (number | null)[] {
+  const rio = mixerRio(ws)
+  const out: (number | null)[] = Array(TRACKS).fill(null)
+  if (!rio || !ws.sources.includes('builtin')) return out
+  const rioInput = (end: string) => (devicePart(end) === rio.id ? inputNumber(jackPart(end)) : null)
+  for (let k = 1; k <= TRACKS; k++) {
+    for (const c of cablesFrom(ws, `${SOURCE_DEVICE_ID}:CH${k}`)) {
+      let input = rioInput(c.to)
+      const dev = ws.devices.find((d) => d.id === devicePart(c.to))
+      const n = inputNumber(jackPart(c.to))
+      if (input === null && dev && categoryOf(dev) === 'splitter' && n !== null) {
+        for (const split of [`${dev.id}:A${n}`, `${dev.id}:B${n}`]) {
+          for (const c2 of cablesFrom(ws, split)) input ??= rioInput(c2.to)
+        }
+      }
+      if (input !== null) {
+        out[k - 1] = input
+        break
+      }
+    }
+  }
+  return out
+}
+
+/** Where a listener sits: in-ears stereo, wedges centre, PA/sub/side fill odd left, even right (or by hand). */
+export function listenerPlace(ws: Workspace, deviceId: string): Place {
+  const d = ws.devices.find((x) => x.id === deviceId)
+  if (!d) return 'C'
+  if (categoryOf(d) === 'iem') return 'ST'
+  if (!SIDED.includes(d.type)) return 'C'
+  const side = listenOf(ws).side[deviceId]
+  if (side) return side
+  return Number(/-(\d+)$/.exec(d.id)?.[1] ?? 1) % 2 ? 'L' : 'R'
+}
+
+/**
+ * The listened speakers and in-ears, with the mixer jack each input hears: Rio OUT n of the mixer's
+ * Rio is the CL5's 'RIO n', a mixer's OMNI OUT n its 'OMNIOUT n' (`mixerId`: the mixer that plays).
+ */
+export function listeners(ws: Workspace, mixerId?: string): Listener[] {
+  const rio = mixerRio(ws)
+  const on = listenOf(ws).on
+  const source = (end: string): string | null => {
+    const from = cableInto(ws, end)?.from
+    if (!from) return null
+    const dev = devicePart(from)
+    const jack = jackPart(from)
+    if (rio && dev === rio.id && /^OUT\d+$/.test(jack)) return `RIO${jack.slice(3)}`
+    if (mixerId && dev === mixerId && /^OMNIOUT\d+$/.test(jack)) return jack
+    return null
+  }
+  return ws.devices
+    .filter((d) => isListener(d) && on.includes(d.id))
+    .map((d) => {
+      const ins = findDeviceType(d.type)!.jacks.filter((j) => j.direction === 'in')
+      return { place: listenerPlace(ws, d.id), sub: d.type === 'sub', inputs: ins.map((j) => source(`${d.id}:${j.id}`)) }
+    })
+}
+
+/** Saved listening from a file or a database row; anything broken gives the opening listening (undefined). */
+export function parseListen(x: unknown, ws: Workspace): Listen | undefined {
+  if (!x || typeof x !== 'object') return undefined
+  const { hear, on, side } = x as Record<string, unknown>
+  if ((hear !== 'phones' && hear !== 'stage') || !Array.isArray(on)) return undefined
+  const known = (id: unknown): id is string => typeof id === 'string' && ws.devices.some((d) => d.id === id)
+  const sides: Record<string, Side> = {}
+  if (side && typeof side === 'object') {
+    for (const [id, v] of Object.entries(side)) if (known(id) && (v === 'L' || v === 'C' || v === 'R')) sides[id] = v
+  }
+  return { hear, on: on.filter(known), side: sides }
+}

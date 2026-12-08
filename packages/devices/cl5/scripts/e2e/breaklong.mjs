@@ -16,7 +16,7 @@ const metrics = async () => {
 }
 await pg.mouse.click(5, 5)
 for (let i = 0; i < 120 && (await eng('m.transport.getState().status')) !== 'ready'; i++) await pg.waitForTimeout(1000)
-// someone using the console: windows, screens, faders, scenes, stage view
+// someone using the console: windows, screens, faders, scenes
 await run(`m.useStore.getState().storeScene([1], 'A', '')`)
 let k = 0
 const operate = async () => {
@@ -25,8 +25,6 @@ const operate = async () => {
   await pg.locator('.fa-scene').click()
   await t.dragFader(blockA, k % 8, k % 2 ? 30 : -30)
   await run(`m.useStore.getState().recallScene(${k % 2})`)
-  await pg.locator('.bar-view button', { hasText: k % 2 ? 'STAGE' : 'CONSOLE' }).click()
-  await pg.locator('.bar-view button', { hasText: 'CONSOLE' }).click()
 }
 const samples = []
 let stalls = 0, ticks = 0, prev = await eng('m.transport.getState().position'), prevT = Date.now()

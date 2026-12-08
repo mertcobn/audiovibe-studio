@@ -33,7 +33,7 @@ const bad = {
   scenesNotArray: H + '"console":{"scenes":{"scenes":[]}}}',
   patchString: H + '"console":{"patch":"none"}}',
   dcasShort: H + '"console":{"dcas":[]}}',
-  stageBroken: H + '"console":{},"stage":{"cables":5}}',
+  knobBroken: H + '"console":{},"frontPanel":{"phonesLevel":"loud"}}',
 }
 const name0 = await st('s.console.channels.CH5.name')
 for (const [k, text] of Object.entries(bad)) {

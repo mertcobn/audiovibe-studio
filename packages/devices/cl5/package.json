@@ -9,6 +9,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@audiovibe/engine": "workspace:*",
     "immer": "^11.1.21",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",

@@ -1,0 +1,137 @@
+import { setAudioBase, setEngineActive, setListening, setTrackInputs, startEngine } from '@audiovibe/engine'
+import { parseRio3224D2State } from '@audiovibe/rio3224d2'
+import { useEffect, useRef, useState } from 'react'
+import { listeners, listenOf, mixerRio, trackInputs } from '../../domain/listen'
+import { setDeviceState, type Workspace } from '../../domain/workspace'
+import { usePanelStore } from '../../state/PanelProvider'
+import { setLiveCl5 } from './cl5Live'
+import { haKey, rioHa, withMixerHa } from './rioSync'
+
+/** Konsoldaki değişiklik en geç bu kadar sonra projeye yazılır; CL5 değişince ya da çıkınca hemen. */
+export const CL5_SAVE_MS = 1500
+
+const AUDIO_BASE = `${import.meta.env.BASE_URL}cl5/audio/`
+/** jsdom'da (testler) ses yok. */
+const canPlay = typeof AudioContext !== 'undefined'
+
+/**
+ * Çalışma alanı açıkken sesin sahibi (Plan 3b): ortak motoru açar, sekmeler arasında sesi sürdürür,
+ * çalan CL5'i (son açılan CL5 sekmesi, yoksa ilk CL5) konsola yükleyip kaydını tutar, kablolardan
+ * kaynağın Rio girişlerini ve dinlenen hoparlörleri motora verir. Çıkınca kaydeder ve susar.
+ */
+export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
+  const store = usePanelStore()
+  const cl5s = ws.devices.filter((d) => d.type === 'cl5')
+  const [picked, setPicked] = useState(() => (cl5s.some((d) => d.id === tab) ? tab : null))
+  useEffect(() => {
+    if (ws.devices.some((d) => d.id === tab && d.type === 'cl5')) setPicked(tab)
+  }, [tab, ws.devices])
+  const active = cl5s.find((d) => d.id === picked)?.id ?? cl5s[0]?.id ?? null
+  const latest = useRef(ws)
+  latest.current = ws
+  const builtin = ws.sources.includes('builtin')
+  /** The loaded CL5 module, for the Rio ↔ CL5 head amp sync. */
+  const mixer = useRef<typeof import('@audiovibe/cl5') | null>(null)
+  /** The Rio3224-D2 head amps last seen in sync with the CL5. */
+  const rioSeen = useRef('')
+
+  // Motor: çalışma alanı açıkken uyanık, çıkınca susar.
+  useEffect(() => {
+    setEngineActive(true)
+    return () => setEngineActive(false)
+  }, [])
+  useEffect(() => {
+    if (!builtin || !canPlay) return
+    setAudioBase(AUDIO_BASE)
+    void startEngine()
+  }, [builtin])
+
+  // Çalan CL5: yükle, değişince kaydet, değişince/çıkınca son durumu yaz.
+  const wsId = ws.id
+  useEffect(() => {
+    if (!active) return
+    let alive = true
+    let stop: (() => void) | null = null
+    void import('@audiovibe/cl5').then((cl5) => {
+      if (!alive) return
+      const initial = latest.current.deviceState?.[active]
+      if (initial === undefined) cl5.resetState()
+      else cl5.importState(initial)
+      setLiveCl5({ wsId, deviceId: active })
+      if (canPlay) cl5.startAudio(AUDIO_BASE)
+      mixer.current = cl5
+      // The mixer drives its Rio's head amps (a real CL sets the Rio it controls): CL5 → Rio3224-D2.
+      const pushToRio = () => {
+        const rio = mixerRio(latest.current)
+        if (rio?.type !== 'rio3224d2') return
+        const ha = cl5.getHeadAmps()
+        rioSeen.current = haKey(ha)
+        // From the stored project, not the last render: a click on the Rio a moment ago is kept.
+        const s = store.getState()
+        const stored = s.draft?.id === wsId ? s.draft : s.workspaces.find((w) => w.id === wsId)
+        if (!stored) return
+        const cur = parseRio3224D2State(stored.deviceState?.[rio.id])
+        const next = withMixerHa(cur, ha)
+        if (next !== cur) s.update(wsId, (x) => setDeviceState(x, rio.id, next))
+      }
+      pushToRio()
+      const offHa = cl5.onHeadAmpChange(pushToRio)
+      let timer: ReturnType<typeof setTimeout> | null = null
+      const save = () => {
+        if (!timer) return
+        clearTimeout(timer)
+        timer = null
+        const s = store.getState()
+        // Taslak atıldıysa ya da proje silindiyse yazılacak yer yok.
+        if (s.draft?.id !== wsId && !s.workspaces.some((w) => w.id === wsId)) return
+        s.update(wsId, (w) => setDeviceState(w, active, cl5.exportState()))
+      }
+      const off = cl5.onStateChange(() => {
+        if (!timer) timer = setTimeout(save, CL5_SAVE_MS)
+      })
+      stop = () => {
+        offHa()
+        mixer.current = null
+        off()
+        save()
+        setLiveCl5(null)
+        cl5.suspendAudio()
+      }
+    })
+    return () => {
+      alive = false
+      stop?.()
+    }
+  }, [store, wsId, active])
+
+  // Rio3224-D2'nin kendi panelinde değişen head amp → CL5 (eşitse hiçbir şey yazılmaz).
+  useEffect(() => {
+    const rio = mixerRio(ws)
+    if (!mixer.current || rio?.type !== 'rio3224d2') return
+    const ha = rioHa(parseRio3224D2State(ws.deviceState?.[rio.id]))
+    const key = haKey(ha)
+    if (key === rioSeen.current) return
+    rioSeen.current = key
+    mixer.current.setHeadAmps(ha)
+  }, [ws])
+
+  // Kablolar ve dinleme → motor (yalnız değişince: CL5 her seferinde mix'ini yeniden hesaplar).
+  const sent = useRef({ inputs: '', listen: '' })
+  useEffect(() => {
+    const inputs = trackInputs(ws)
+    const key = JSON.stringify(inputs)
+    if (key !== sent.current.inputs) {
+      sent.current.inputs = key
+      setTrackInputs(inputs)
+    }
+    const hear = listenOf(ws).hear
+    const ls = listeners(ws, active ?? undefined)
+    const lkey = JSON.stringify([hear, ls])
+    if (lkey !== sent.current.listen) {
+      sent.current.listen = lkey
+      setListening(hear, ls)
+    }
+  }, [ws, active])
+
+  return null
+}

@@ -6,7 +6,7 @@ import { busFeeds } from './signalPath'
 import { monitorFeeds } from './monitorPath'
 import { sourceColumn } from './consoleSources'
 import { talkbackInputSource, talkbackJackRow } from './talkback'
-import { createStage, talkbackLevelGain, TALKBACK_LEVEL_UNITY } from './stage'
+import { createFrontPanel, talkbackLevelGain, TALKBACK_LEVEL_UNITY } from './frontPanel'
 import type { TalkbackState } from './monitor'
 
 const start = produce(createInitialConsole(), applyLineCheck)
@@ -88,7 +88,7 @@ describe('talkback (RM p114-116)', () => {
   })
 
   it('TALKBACK LEVEL knob: 0 dB at its opening position, 5 dB a step, off at 0 (site stage)', () => {
-    expect(createStage().talkbackLevel).toBe(TALKBACK_LEVEL_UNITY)
+    expect(createFrontPanel().talkbackLevel).toBe(TALKBACK_LEVEL_UNITY)
     expect(talkbackLevelGain(TALKBACK_LEVEL_UNITY)).toBeCloseTo(1)
     expect(talkbackLevelGain(10)).toBeCloseTo(10)
     expect(talkbackLevelGain(4)).toBeCloseTo(Math.pow(10, -0.5))

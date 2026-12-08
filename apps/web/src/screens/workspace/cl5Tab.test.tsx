@@ -10,6 +10,9 @@ const fake = vi.hoisted(() => {
     imported: [] as unknown[],
     started: 0,
     suspended: 0,
+    ha: Array.from({ length: 32 }, () => ({ gain: 20, phantom: false, hpf: false })),
+    haSubs: new Set<() => void>(),
+    setHa: 0,
     change(v: number) {
       api.value = v
       listeners.forEach((l) => l())
@@ -39,16 +42,24 @@ const fake = vi.hoisted(() => {
     onStateChange: (cb: () => void) => { listeners.add(cb); return () => listeners.delete(cb) },
     startAudio: () => { api.started++ },
     suspendAudio: () => { api.suspended++ },
+    getHeadAmps: () => api.ha,
+    setHeadAmps: (ha: typeof api.ha) => { api.setHa++; api.ha = ha },
+    onHeadAmpChange: (cb: () => void) => { api.haSubs.add(cb); return () => api.haSubs.delete(cb) },
   }
   return { api, mod }
 })
 vi.mock('@audiovibe/cl5', () => fake.mod)
+// AudioHost sesi yalnız AudioContext olan tarayıcıda başlatır; jsdom'da yok.
+vi.hoisted(() => { (globalThis as { AudioContext?: unknown }).AudioContext ??= class {} })
+vi.mock('@audiovibe/engine', async (orig) => ({ ...(await orig<object>()), startEngine: async () => {} }))
 
 beforeEach(() => {
   fake.api.value = 0
   fake.api.imported = []
   fake.api.started = 0
   fake.api.suspended = 0
+  fake.api.ha = Array.from({ length: 32 }, () => ({ gain: 20, phantom: false, hpf: false }))
+  fake.api.setHa = 0
 })
 
 const FESTIVAL = 'Festival B sahnesi'
@@ -87,15 +98,28 @@ it('changes are saved by themselves after a short while', async () => {
   await waitFor(() => expect(stateOf(app, id, 'cl5-1')).toEqual({ app: 'cl5-demo-learning', value: 5 }), { timeout: 4000 })
 })
 
-it('opening and closing the tab without changes saves nothing; closing silences it', async () => {
+it('opening and closing the tab without changes does not save the console; the sound goes on in other tabs and stops on leaving', async () => {
   const app = await renderApp('/')
   const id = idOf(app, FESTIVAL)
-  const before = app.store.getState().workspaces.find((w) => w.id === id)!.updatedAt
   await app.router.navigate(`/w/${id}?tab=cl5-1`)
   await screen.findByTestId('cl5-console')
   await app.user.click(screen.getByRole('tab', { name: 'Rio3224-D2 1' }))
-  expect(app.store.getState().workspaces.find((w) => w.id === id)!.updatedAt).toBe(before)
-  expect(fake.api.suspended).toBeGreaterThan(0)
+  // only the Rio takes the console's head amps; the console's own record is not written
+  expect(stateOf(app, id, 'cl5-1')).toBeUndefined()
+  expect(fake.api.suspended).toBe(0)
+  await act(() => app.router.navigate('/'))
+  await waitFor(() => expect(fake.api.suspended).toBeGreaterThan(0))
+})
+
+it('the CL5 stays loaded while another tab is open: a change there is saved', async () => {
+  const app = await renderApp('/')
+  const id = idOf(app, FESTIVAL)
+  await app.router.navigate(`/w/${id}?tab=cl5-1`)
+  await screen.findByTestId('cl5-console')
+  await app.user.click(screen.getByRole('tab', { name: 'Rio3224-D2 1' }))
+  act(() => fake.api.change(9))
+  await waitFor(() => expect(stateOf(app, id, 'cl5-1')).toEqual({ app: 'cl5-demo-learning', value: 9 }), { timeout: 4000 })
+  expect(fake.api.started).toBe(1)
 })
 
 it('export menu: the CL5 file is ready to download', async () => {
@@ -120,4 +144,27 @@ it('import a foreign file as a mixer file shows an error', async () => {
   await app.user.upload(screen.getByLabelText('Mikser dosyasını içe aktar'), new File(['{"app":"x"}'], 'x.json'))
   expect(await screen.findByText('Bu dosya desteklenen bir mikser dosyası değil.')).toBeInTheDocument()
   expect(within(screen.getByRole('navigation', { name: 'Projeler' })).queryByText('x')).toBeNull()
+})
+
+it('the CL5 and its Rio3224-D2 keep the same head amps, both ways, without a loop', async () => {
+  const app = await renderApp('/')
+  const id = idOf(app, FESTIVAL)
+  await app.router.navigate(`/w/${id}?tab=cl5-1`)
+  await screen.findByTestId('cl5-console')
+  const rio = () => stateOf(app, id, 'rio3224d2-1') as { ha: { gain: number; phantom: boolean }[] } | undefined
+  // on load the console sets its Rio
+  await waitFor(() => expect(rio()?.ha[0].gain).toBe(20))
+  expect(fake.api.setHa).toBe(0)
+  // the console changes: the Rio follows
+  act(() => {
+    fake.api.ha = fake.api.ha.map((h, i) => (i === 3 ? { ...h, gain: 44 } : h))
+    fake.api.haSubs.forEach((cb) => cb())
+  })
+  expect(rio()?.ha[3].gain).toBe(44)
+  expect(fake.api.setHa).toBe(0)
+  // the Rio's own panel changes: the console follows
+  const { setDeviceState } = await import('../../domain/workspace')
+  act(() => app.store.getState().update(id, (w) => setDeviceState(w, 'rio3224d2-1', { ...rio(), ha: rio()!.ha.map((h, i) => (i === 5 ? { ...h, phantom: true } : h)) })))
+  await waitFor(() => expect(fake.api.ha[5].phantom).toBe(true))
+  expect(fake.api.setHa).toBe(1)
 })

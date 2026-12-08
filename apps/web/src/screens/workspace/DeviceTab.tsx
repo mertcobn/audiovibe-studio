@@ -9,6 +9,7 @@ import { Dialog } from '../../ui/Dialog'
 import { FitFrame } from '../../ui/FitFrame'
 import { Led } from '../../ui/Led'
 import { JackBoard, JackDetail } from './JackBoard'
+import { ListenControls } from './ListenControls'
 
 function DeviceHeader({ ws, device, children }: { ws: Workspace; device: Device; children?: React.ReactNode }) {
   const { t } = useTranslation()
@@ -81,7 +82,7 @@ function DeviceViewTab({ ws, device, view }: { ws: Workspace; device: Device; vi
           overlay={jack && <JackMenu ws={ws} device={device} jackId={jack} onClose={close} />}>
           {device.type === 'cl5' ? (
             <Suspense fallback={null}>
-              <Cl5Tab wsId={ws.id} deviceId={device.id} initial={ws.deviceState?.[device.id]} />
+              <Cl5Tab wsId={ws.id} deviceId={device.id} />
             </Suspense>
           ) : device.type === 'rio3224d' || device.type === 'rio3224d2' ? (
             <Suspense fallback={null}>
@@ -110,7 +111,7 @@ export function DeviceTab({ ws, device }: { ws: Workspace; device: Device }) {
   const listener = t.category === 'iem' || t.category === 'speaker'
   return (
     <div className="flex flex-col gap-4">
-      <DeviceHeader ws={ws} device={device}>{listener && <ListenerStatus ws={ws} device={device} />}</DeviceHeader>
+      <DeviceHeader ws={ws} device={device}>{listener && <><ListenerStatus ws={ws} device={device} /><ListenControls ws={ws} device={device} /></>}</DeviceHeader>
       <JackBoard key={device.id} ws={ws} device={device} />
     </div>
   )
