@@ -39,3 +39,4 @@ Ayar dosyası `apps/web/vercel.json` (bütün adresler `index.html`'e gider; `/p
 - SQL: `supabase/migrations/0001_workspaces.sql`.
 - Kapandı: çıkışta kaydedilmemiş uyarısı, girişten sonra istenen adrese dönüş.
 - Sonra: e-posta ile giriş, hesabı sil (sunucu fonksiyonu gerekir), alan adı.
+- Kurulum tamam (9 Aralık 2026): site `https://web-nine-azure-23.vercel.app`, Supabase projesi `vpwqldygqdgxlhbmmgnc`, Google girişi çalışıyor. Vercel yalnızca `apps/web` değişince yayınlar (boş commit yayın başlatmaz).
