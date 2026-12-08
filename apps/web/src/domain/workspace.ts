@@ -1,4 +1,4 @@
-import { deviceType, findDeviceType, shortName, type JackSpec } from './catalog'
+import { deviceType, FEEDS, findDeviceType, shortName, type JackSpec } from './catalog'
 import { CATEGORY_LIMITS, MAX_LABEL_LENGTH } from './limits'
 
 export interface Device { id: string; type: string; label: string }
@@ -25,7 +25,21 @@ export type SourceKind = 'builtin' | 'daw' | 'upload'
 export const SOURCE_KINDS: readonly SourceKind[] = ['builtin', 'daw', 'upload']
 
 export interface Limit { scope: 'type' | 'category'; max: number }
-export type ConnectError = 'used' | 'direction' | 'disabled' | 'unknown'
+/** wrong: sinyal o yöne gitmez (ör. Rio'dan Rio'ya), `FEEDS`. */
+export type ConnectError = 'used' | 'direction' | 'disabled' | 'unknown' | 'wrong'
+
+/** "Sitenin sesleri"nin kablo uçlarındaki kimliği: 'builtin:CH1'. */
+export const SOURCE_DEVICE_ID = 'builtin'
+
+/** Seçili kaynakların kablo alan cihaz hâli (şimdilik yalnız sitenin sesleri). */
+export function sourceDevices(ws: Workspace): Device[] {
+  return ws.sources.includes('builtin') ? [{ id: SOURCE_DEVICE_ID, type: 'builtin', label: 'Sitenin sesleri' }] : []
+}
+
+/** Kablo takılabilen her şey: seçili kaynaklar, sonra ekipman. */
+export function allDevices(ws: Workspace): Device[] {
+  return [...sourceDevices(ws), ...ws.devices]
+}
 
 export function emptyWorkspace(o: { id: string; kind: Workspace['kind']; name: string; now: string; notes?: string }): Workspace {
   return { id: o.id, kind: o.kind, name: o.name, notes: o.notes ?? '', devices: [], cables: [], sources: [], createdAt: o.now, updatedAt: o.now }
@@ -62,12 +76,31 @@ export function addDevice(
   if (limit) return { ok: false, error: 'limit', limit }
   const n = nextNumber(ws, t.idPrefix)
   const device: Device = { id: `${t.idPrefix}-${n}`, type, label: `${shortName(t)} ${n}` }
-  return { ok: true, ws: { ...ws, devices: [...ws.devices, device] }, device }
+  return { ok: true, ws: wireSource({ ...ws, devices: [...ws.devices, device] }), device }
 }
 
 export function toggleSource(ws: Workspace, kind: SourceKind): Workspace {
   const on = ws.sources.includes(kind)
-  return { ...ws, sources: SOURCE_KINDS.filter((k) => (k === kind ? !on : ws.sources.includes(k))) }
+  const sources = SOURCE_KINDS.filter((k) => (k === kind ? !on : ws.sources.includes(k)))
+  return wireSource({ ...ws, sources, cables: on && kind === 'builtin' ? ws.cables.filter((c) => !isSourceEnd(c.from)) : ws.cables })
+}
+
+const isSourceEnd = (e: string) => e.startsWith(`${SOURCE_DEVICE_ID}:`)
+
+/**
+ * Sitenin sesleri seçiliyse ve hiç kablosu yoksa, 26 kanal ilk Rio'nun girişlerine sırayla takılır
+ * (CH k → IN k; boş girişlere, Rio1608'de ilk 16). Kullanıcının taşıdığı kablolara dokunulmaz.
+ */
+export function wireSource(ws: Workspace): Workspace {
+  if (!ws.sources.includes('builtin') || ws.cables.some((c) => isSourceEnd(c.from))) return ws
+  const rio = ws.devices.find((d) => findDeviceType(d.type)?.category === 'stagebox')
+  if (!rio) return ws
+  let out = ws
+  for (const j of deviceType('builtin').jacks) {
+    const r = connect(out, `${SOURCE_DEVICE_ID}:${j.id}`, `${rio.id}:IN${j.id.slice(2)}`)
+    if (r.ok) out = r.ws
+  }
+  return out
 }
 
 /** Sekme sırası = cihaz sırası. Hedef sıra sınırların dışındaysa başa/sona taşır. */
@@ -84,14 +117,21 @@ const LEGACY_BAND = 'band-multitrack'
 /** Eski kayıtları bugünkü biçime getirir: kaynak listesi yoksa ekler, eski band cihazını "sitenin sesleri" kaynağına çevirir. */
 export function normalizeWorkspace(ws: Workspace): Workspace {
   const bands = ws.devices.filter((d) => d.type === LEGACY_BAND).map((d) => `${d.id}:`)
-  if (Array.isArray(ws.sources) && bands.length === 0) return ws
-  const sources = Array.isArray(ws.sources) ? ws.sources.filter((k) => SOURCE_KINDS.includes(k)) : []
-  return {
-    ...ws,
-    devices: ws.devices.filter((d) => d.type !== LEGACY_BAND),
-    cables: ws.cables.filter((c) => !bands.some((b) => c.from.startsWith(b) || c.to.startsWith(b))),
-    sources: bands.length && !sources.includes('builtin') ? SOURCE_KINDS.filter((k) => k === 'builtin' || sources.includes(k)) : sources,
+  let out = ws
+  if (!Array.isArray(ws.sources) || bands.length > 0) {
+    const sources = Array.isArray(ws.sources) ? ws.sources.filter((k) => SOURCE_KINDS.includes(k)) : []
+    out = {
+      ...ws,
+      devices: ws.devices.filter((d) => d.type !== LEGACY_BAND),
+      cables: ws.cables.filter((c) => !bands.some((b) => c.from.startsWith(b) || c.to.startsWith(b))),
+      sources: bands.length && !sources.includes('builtin') ? SOURCE_KINDS.filter((k) => k === 'builtin' || sources.includes(k)) : sources,
+    }
   }
+  // Sinyal kuralına aykırı eski kablolar (Rio'dan Rio'ya…) ve seçili olmayan kaynağın kabloları düşer.
+  const known = (e: string) => categoryOf(out, e) !== undefined
+  const cables = out.cables.filter((c) => (isSourceEnd(c.from) ? known(c.from) : true) && (!known(c.from) || !known(c.to) || feeds(out, c.from, c.to)))
+  if (cables.length !== out.cables.length) out = { ...out, cables }
+  return wireSource(out)
 }
 
 /** Kullanıcı cihaza kendi adını verir ("Vokal monitörü"). Kimlik ve kablolar değişmez. */
@@ -109,18 +149,18 @@ export function setDeviceState(ws: Workspace, deviceId: string, state: unknown):
 export function removeDevice(ws: Workspace, deviceId: string): Workspace {
   const p = `${deviceId}:`
   const { [deviceId]: _gone, ...deviceState } = ws.deviceState ?? {}
-  return {
+  return wireSource({
     ...ws,
     ...(ws.deviceState && { deviceState }),
     devices: ws.devices.filter((d) => d.id !== deviceId),
     cables: ws.cables.filter((c) => !c.from.startsWith(p) && !c.to.startsWith(p)),
-  }
+  })
 }
 
 export function findJack(ws: Workspace, end: string): JackSpec | undefined {
   const i = end.indexOf(':')
   if (i < 0) return undefined
-  const device = ws.devices.find((d) => d.id === end.slice(0, i))
+  const device = allDevices(ws).find((d) => d.id === end.slice(0, i))
   if (!device) return undefined
   return findDeviceType(device.type)?.jacks.find((j) => j.id === end.slice(i + 1))
 }
@@ -131,9 +171,22 @@ export function canConnect(ws: Workspace, from: string, to: string): ConnectErro
   if (!a || !b) return 'unknown'
   if (a.direction !== 'out' || b.direction !== 'in') return 'direction'
   if (!a.enabled || !b.enabled) return 'disabled'
+  if (!feeds(ws, from, to)) return 'wrong'
   // Bir jaka tek kablo: girişe de çıkışa da. Bir kaynağı iki yere vermek için splitter kullanılır.
   if (cableInto(ws, to) || cablesFrom(ws, from).length > 0) return 'used'
   return null
+}
+
+const categoryOf = (ws: Workspace, end: string) => {
+  const d = allDevices(ws).find((x) => x.id === end.slice(0, end.indexOf(':')))
+  return d && findDeviceType(d.type)?.category
+}
+
+/** Bu çıkıştan bu girişe sinyal gider mi (`FEEDS`). */
+export function feeds(ws: Workspace, from: string, to: string): boolean {
+  const a = categoryOf(ws, from)
+  const b = categoryOf(ws, to)
+  return !!a && !!b && FEEDS[a].includes(b)
 }
 
 export function connect(ws: Workspace, from: string, to: string): { ok: true; ws: Workspace } | { ok: false; error: ConnectError } {

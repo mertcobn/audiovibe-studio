@@ -75,7 +75,8 @@ it('an older file with a band device imports with the built-in source', () => {
   expect(r.ok).toBe(true)
   if (!r.ok) return
   expect(r.ws.devices.map((d) => d.type)).toEqual(['rio3224d'])
-  expect(r.ws.cables).toEqual([])
+  expect(r.ws.cables).toHaveLength(26)
+  expect(r.ws.cables[0]).toEqual({ from: 'builtin:CH1', to: 'rio3224d-1:IN1' })
   expect(r.ws.sources).toEqual(['builtin'])
 })
 
@@ -91,4 +92,24 @@ it('round-trip keeps device state of the devices in the file, drops others', () 
   const ws = { ...c.ws, deviceState: { 'cl5-1': { app: 'cl5-demo-learning', v: 1 }, 'ghost-1': { x: 1 } } }
   const r = importWorkspace(exportWorkspace(ws), now, 'x')
   expect(r.ok && r.ws.deviceState).toEqual({ 'cl5-1': { app: 'cl5-demo-learning', v: 1 } })
+})
+
+it('an older file with a Rio-to-Rio cable imports without that cable', () => {
+  const file = JSON.stringify({
+    app: FORMAT.app, version: 1, kind: 'project', name: 'Eski', notes: '', sources: [],
+    devices: [{ id: 'rio3224d-1', type: 'rio3224d', label: 'Rio' }, { id: 'rio3224d2-1', type: 'rio3224d2', label: 'Rio 2' }, { id: 'iem-1', type: 'iem', label: 'IEM' }],
+    cables: [{ from: 'rio3224d-1:OUT1', to: 'rio3224d2-1:IN1' }, { from: 'rio3224d-1:OUT2', to: 'iem-1:L' }],
+  })
+  const r = importWorkspace(file, now, 'x')
+  expect(r.ok).toBe(true)
+  if (r.ok) expect(r.ws.cables).toEqual([{ from: 'rio3224d-1:OUT2', to: 'iem-1:L' }])
+})
+
+it('a file with the site\'s sounds chosen and a Rio comes with the 26 channels plugged', () => {
+  const file = JSON.stringify({
+    app: FORMAT.app, version: 1, kind: 'project', name: 'Yeni', notes: '', sources: ['builtin'],
+    devices: [{ id: 'rio3224d-1', type: 'rio3224d', label: 'Rio' }], cables: [],
+  })
+  const r = importWorkspace(file, now, 'x')
+  expect(r.ok && r.ws.cables.length).toBe(26)
 })

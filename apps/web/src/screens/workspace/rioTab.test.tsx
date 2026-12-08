@@ -1,7 +1,8 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { RIO3224D_CANVAS } from '@audiovibe/rio3224d'
 import { RIO3224D2_CANVAS } from '@audiovibe/rio3224d2'
 import { deviceType } from '../../domain/catalog'
+import { toggleSource } from '../../domain/workspace'
 import { idOf, renderApp } from '../../test/renderApp'
 
 const REHEARSAL = 'Cumartesi provası'
@@ -89,4 +90,34 @@ it('Rio3224-D2 settings are saved with the project and come back', async () => {
   await screen.findByRole('img', { name: 'Rio3224-D2 1 · Rio3224-D2' })
   await app.user.click(document.querySelector('[data-control="master48v"]')!)
   expect(d2State(app, id)?.master48v).toBe(true)
+})
+
+it('with the site\'s sounds chosen, the Rio\'s IN 1-26 are plugged and its menus follow the signal', async () => {
+  const app = await renderApp('/')
+  const id = idOf(app, REHEARSAL)
+  app.store.getState().update(id, (w) => toggleSource(w, 'builtin'))
+  await app.router.navigate(`/w/${id}?tab=rio3224d-1`)
+  await app.user.click(await screen.findByLabelText('INPUT 1'))
+  expect(screen.getByText('→ Sitenin sesleri 1 Kick In')).toBeInTheDocument()
+  await app.user.click(screen.getByRole('button', { name: 'Kabloyu çıkar' }))
+  await app.user.click(screen.getByLabelText('INPUT 30'))
+  const menu = screen.getByRole('complementary', { name: 'Kablo' })
+  expect(within(menu).getByRole('button', { name: 'Sitenin sesleri 1 Kick In' })).toBeEnabled()
+  expect(within(menu).getByRole('button', { name: 'Sitenin sesleri 2 Kick Out' })).toBeDisabled()
+  expect(within(menu).queryByText('IEM 1')).toBeNull()
+  await app.user.click(within(menu).getByRole('button', { name: 'Sitenin sesleri 1 Kick In' }))
+  expect(cablesOf(app, id)).toContainEqual({ from: 'builtin:CH1', to: 'rio3224d-1:IN30' })
+
+  await app.user.click(screen.getByLabelText('OUTPUT 3'))
+  const out = screen.getByRole('complementary', { name: 'Kablo' })
+  expect(within(out).getByText('IEM 1')).toBeInTheDocument()
+  expect(within(out).queryByText('Sitenin sesleri')).toBeNull()
+  expect(within(out).queryByText('CL5 1')).toBeNull()
+})
+
+it('a Rio OUT is never offered to another Rio', async () => {
+  const app = await renderApp('/')
+  await app.router.navigate(`/w/${idOf(app, FESTIVAL)}?tab=rio3224d2-1`)
+  await app.user.click(await screen.findByLabelText('OUTPUT 1'))
+  expect(within(screen.getByRole('complementary', { name: 'Kablo' })).queryByText('Rio1608-D2 1')).toBeNull()
 })

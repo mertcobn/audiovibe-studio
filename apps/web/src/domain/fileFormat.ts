@@ -1,6 +1,6 @@
 import { findDeviceType } from './catalog'
 import { MAX_LABEL_LENGTH } from './limits'
-import { connect, limitFor, normalizeWorkspace, SOURCE_KINDS, type SourceKind, type Workspace } from './workspace'
+import { connect, limitFor, normalizeWorkspace, SOURCE_KINDS, wireSource, type SourceKind, type Workspace } from './workspace'
 
 /** Paylaşım dosyası (spec §8). İçe aktarma her zaman yeni bir kopya oluşturur. */
 export const FORMAT = { app: 'audiovibe-workspace', version: 1 } as const
@@ -74,12 +74,15 @@ export function importWorkspace(
   }
 
   // Kablolar aynı kurallarla yeniden takılır: bozuk ya da kurala aykırı kablo dosyayı reddeder.
+  // Sinyal yönüne aykırı eski kablolar (Rio'dan Rio'ya…) yalnızca atlanır (10 Aralık 2026 kuralı).
   for (const c of cables) {
     if (!isObj(c) || !isStr(c.from) || !isStr(c.to)) return { ok: false, error: IMPORT_ERRORS.broken }
     const r = connect(ws, c.from, c.to)
+    if (!r.ok && r.error === 'wrong') continue
     if (!r.ok) return { ok: false, error: IMPORT_ERRORS.broken }
     ws = r.ws
   }
+  ws = wireSource(ws)
   // Cihaz kayıtları: yalnızca dosyadaki cihazlarınki. İçeriği cihaz kendisi denetler (bozuksa fabrika durumu açar).
   if (isObj(data.deviceState)) {
     const kept = Object.fromEntries(Object.entries(data.deviceState).filter(([id]) => ws.devices.some((d) => d.id === id)))
