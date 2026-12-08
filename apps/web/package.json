@@ -7,7 +7,8 @@
     "build": "tsc -p tsconfig.json && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "lint": "oxlint src"
+    "lint": "oxlint src",
+    "e2e": "node e2e/panel.mjs"
   },
   "dependencies": {
     "i18next": "^27.2.11",

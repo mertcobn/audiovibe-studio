@@ -7,6 +7,7 @@ import { usePanel } from '../state/PanelProvider'
 import { Led } from '../ui/Led'
 import { ThemeToggle } from '../ui/ThemeToggle'
 import { UserMenu } from '../ui/UserMenu'
+import { ImportButton } from './ImportButton'
 
 function Row({ ws, to }: { ws: Workspace; to: string }) {
   return (
@@ -55,6 +56,7 @@ export function Shell() {
         </div>
         <Link to="/new" className="rounded-md bg-accent px-3 py-2.5 text-sm font-semibold text-accent-ink hover:opacity-90">{t('sidebar.newProject')}</Link>
         <Link to="/blank" className="rounded-md border border-border-strong bg-card px-3 py-2 text-sm hover:bg-hover">{t('sidebar.openBlank')}</Link>
+        <ImportButton />
 
         <nav aria-label={t('sidebar.projects')} className="flex flex-col gap-0.5">
           <div className={label}>{t('sidebar.projects')}</div>

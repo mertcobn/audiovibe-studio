@@ -13,5 +13,16 @@
 - Görev 6: çalışma alanı (`/w/:id`, `/blank`): cihaz sekmeleri + "+ Cihaz", CL5 sekmesinde `FitFrame` (2546 × 1300 tuval sekmeye sığar, sağ altta tam ekran; CL5 Plan 3'te bu çerçeveye girecek), Rio/splitter jak ızgarası, band/IEM/hoparlör jak listesi, tıkla-tak/çıkar, sekmede yeniden adlandırma, boş sayfa ve kendi çalışmalarım yalnızca "Kaydet" ile (çıkarken uyarı), proje otomatik kayıt.
 - Mert'in düzeltmesi (spec §17): Rio ve splitter de CL5 gibi kendi görünümlü cihaz (katalogda `view`), sekme tuvali sığdırır + tam ekran; paneldeki Rio jak ızgarası kaldırıldı. Açıklama metinleri ve gri örnek yazılar kaldırıldı. IEM/hoparlör/kaynak sade jak listesi.
 
+- Görev 7: kenar çubuğunda "İçe aktar" (hata satır içinde), uçtan uca tur `pnpm --filter web e2e` (12 adım; dev sunucusu yoksa kendisi açar; ekran görüntüleri `apps/web/e2e/out/`).
+
+## Vercel (Mert için, tıklayarak)
+1. vercel.com → Add New → Project → `mertcobn/audiovibe-studio` → Import.
+2. Root Directory: `apps/web` (Edit'e tıkla, klasörü seç). Framework: Vite (kendisi bulur).
+3. Diğer ayarlara dokunma → Deploy. Sonrasında main'e her birleştirmede site kendiliğinden güncellenir.
+Ayar dosyası `apps/web/vercel.json` (bütün adresler `index.html`'e gider; `/p/...` sayfası yenilenince 404 olmaz).
+
 ## Sırada
-- Görev 7: içe aktarma düğmesi, uçtan uca tur, Vercel.
+- Plan 2: Supabase + Google girişi (`useSession` 'signed-in'; "Önizlemeyi aç" kalkar; `WorkspaceRepo`'nun Supabase uygulaması).
+- Plan 3: temel + CL5'in taşınması (`docs/superpowers/plans/2026-12-08-plan3-temel-ve-cl5-tasima.md`); CL5 `DeviceViewTab` çerçevesine girer.
+- Plan 4: Rio ve diğer cihaz projeleri (kendi görünümleriyle).
+- Plan 5: tanıtım sayfası.

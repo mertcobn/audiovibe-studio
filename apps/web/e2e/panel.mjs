@@ -1,0 +1,124 @@
+// Panelin uçtan uca turu: gerçek tarayıcıda baştan sona tıklar.
+// Çalıştırma: pnpm --filter web e2e  (dev sunucusu yoksa kendisi açar, port 5200)
+import { spawn } from 'node:child_process'
+import { mkdirSync, readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+
+const require = createRequire(import.meta.url)
+let chromium
+try { ({ chromium } = require('playwright')) } catch { ({ chromium } = require('playwright-core')) }
+
+const BASE = 'http://localhost:5200'
+const OUT = new URL('./out/', import.meta.url).pathname
+mkdirSync(OUT, { recursive: true })
+
+let pass = 0
+const fails = []
+async function step(name, fn) {
+  try { await fn(); pass++; console.log(`  ok   ${name}`) }
+  catch (e) { fails.push(name); console.log(`  FAIL ${name}\n       ${String(e.message ?? e).split('\n')[0]}`) }
+}
+const expect = (cond, msg) => { if (!cond) throw new Error(msg) }
+
+async function serverUp() { try { return (await fetch(BASE)).ok } catch { return false } }
+let server
+if (!(await serverUp())) {
+  server = spawn('pnpm', ['exec', 'vite', '--port', '5200', '--strictPort'], { cwd: new URL('..', import.meta.url).pathname, stdio: 'ignore' })
+  for (let i = 0; i < 60 && !(await serverUp()); i++) await new Promise((r) => setTimeout(r, 250))
+}
+
+const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {})
+const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'light', acceptDownloads: true })
+const page = await ctx.newPage()
+const errors = []
+page.on('pageerror', (e) => errors.push(String(e)))
+page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+const ledOf = (loc) => loc.locator('[data-led]').first().getAttribute('data-led')
+const NAME = 'E2E konseri'
+
+await step('signed out → login page', async () => {
+  await page.goto(BASE + '/')
+  await page.waitForURL('**/login')
+  expect(await page.getByRole('button', { name: /Google ile giriş yap/ }).isDisabled(), 'Google button should wait for Plan 2')
+})
+await step('preview opens an empty panel', async () => {
+  await page.getByRole('button', { name: /Önizlemeyi aç/ }).click()
+  await page.getByText('Henüz proje yok').waitFor()
+})
+await step('new project → equipment', async () => {
+  await page.getByRole('link', { name: '+ Yeni proje' }).first().click()
+  await page.getByLabel('Proje adı').fill(NAME)
+  await page.getByRole('button', { name: 'Oluştur' }).click()
+  await page.getByRole('heading', { name: 'Ekipman' }).waitFor()
+  for (const n of ['Yamaha CL5', 'Yamaha Rio3224-D3', 'Band (multitrack)', 'IEM']) await page.getByRole('button', { name: `${n} ekle`, exact: true }).click()
+  expect(await page.getByRole('button', { name: 'Band (multitrack) ekle', exact: true }).isDisabled(), 'second band should be disabled')
+})
+await step('workspace tabs follow equipment', async () => {
+  await page.getByRole('link', { name: 'Projeye dön' }).click()
+  await page.getByRole('link', { name: 'Çalışma alanını aç →' }).click()
+  const tabs = await page.getByRole('tab').allTextContents()
+  expect(JSON.stringify(tabs) === JSON.stringify(['CL5 1', 'Rio3224-D3 1', 'Band (multitrack) 1', 'IEM 1', '+ Cihaz']), `tabs: ${tabs}`)
+})
+await step('CL5 and Rio tabs are fitted device views with fullscreen', async () => {
+  for (const tab of ['CL5 1', 'Rio3224-D3 1']) {
+    await page.getByRole('tab', { name: tab, exact: true }).click()
+    await page.getByTestId('device-view').waitFor()
+    expect(await page.getByRole('button', { name: 'Tam ekran' }).isVisible(), `${tab}: fullscreen button`)
+  }
+  await page.screenshot({ path: OUT + 'rio-light.png' })
+})
+await step('IEM L/R from Rio OUT 1/2 → LED green', async () => {
+  await page.getByRole('tab', { name: 'IEM 1', exact: true }).click()
+  await page.getByRole('button', { name: 'L', exact: true }).click()
+  await page.getByRole('button', { name: 'Rio3224-D3 1 OUT 1', exact: true }).click()
+  await page.getByRole('button', { name: 'R', exact: true }).click()
+  await page.getByRole('button', { name: 'Rio3224-D3 1 OUT 2', exact: true }).click()
+  expect((await ledOf(page.getByRole('tab', { name: 'IEM 1', exact: true }))) === 'ok', 'IEM tab LED')
+  await page.waitForTimeout(1000) // otomatik kayıt (800 ms)
+  expect((await ledOf(page.getByRole('navigation', { name: 'Projeler' }).getByRole('link', { name: NAME }))) === 'ok', 'sidebar LED')
+})
+await step('dark mode + reload keeps cables and theme', async () => {
+  await page.getByRole('button', { name: 'Hesap menüsü' }).click()
+  await page.getByRole('menuitemradio', { name: 'Koyu' }).click()
+  await page.keyboard.press('Escape')
+  await page.reload()
+  await page.getByRole('tab', { name: 'IEM 1', exact: true }).waitFor()
+  expect((await page.evaluate(() => document.documentElement.dataset.theme)) === 'dark', 'theme after reload')
+  expect((await ledOf(page.getByRole('tab', { name: 'IEM 1', exact: true }))) === 'ok', 'cables after reload')
+  await page.getByRole('tab', { name: 'IEM 1', exact: true }).click()
+  await page.screenshot({ path: OUT + 'iem-dark.png' })
+})
+let exported
+await step('export downloads the project file', async () => {
+  await page.getByRole('link', { name: 'Proje sayfası' }).click()
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Dışa aktar' }).click()])
+  exported = OUT + dl.suggestedFilename()
+  await dl.saveAs(exported)
+  const data = JSON.parse(readFileSync(exported, 'utf8'))
+  expect(data.app === 'audiovibe-workspace' && data.devices.length === 4, 'file content')
+  expect(dl.suggestedFilename() === `${NAME}.audiovibe.json`, `file name ${dl.suggestedFilename()}`)
+})
+await step('import makes a second copy', async () => {
+  await page.getByLabel('İçe aktar').setInputFiles(exported)
+  await page.waitForURL(/\/p\//)
+  expect((await page.getByRole('navigation', { name: 'Projeler' }).getByRole('link', { name: NAME }).count()) === 2, 'two projects')
+})
+await step('foreign file shows an error', async () => {
+  await page.getByLabel('İçe aktar').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"app":"x"}') })
+  await page.getByText('Bu bir audiovibe dosyası değil.').waitFor()
+})
+await step('blank page warns before leaving unsaved work', async () => {
+  await page.getByRole('link', { name: 'Boş sayfa aç' }).first().click()
+  await page.getByRole('button', { name: 'Yamaha CL5 ekle', exact: true }).click()
+  await page.getByRole('navigation', { name: 'Projeler' }).getByRole('link').first().click()
+  await page.getByRole('dialog', { name: 'Kaydetmeden çıkılsın mı?' }).waitFor()
+  await page.getByRole('button', { name: 'Kaydetmeden çık' }).click()
+  await page.waitForURL(/\/p\//)
+  await page.screenshot({ path: OUT + 'project-dark.png' })
+})
+await step('no console errors', async () => expect(errors.length === 0, errors.join(' | ')))
+
+await browser.close()
+server?.kill()
+console.log(`\n${pass} pass, ${fails.length} FAIL${fails.length ? ': ' + fails.join(', ') : ''}`)
+process.exit(fails.length ? 1 : 0)

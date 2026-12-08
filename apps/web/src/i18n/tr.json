@@ -134,5 +134,9 @@
   "fit": {
     "fullscreen": "Tam ekran",
     "exitFullscreen": "Tam ekrandan çık"
+  },
+  "import": {
+    "button": "İçe aktar",
+    "unreadable": "Dosya okunamadı."
   }
 }
