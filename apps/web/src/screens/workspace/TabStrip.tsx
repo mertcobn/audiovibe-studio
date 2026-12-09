@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { mixerRole } from '../../domain/listen'
 import { moveDevice, renameDevice, type Workspace } from '../../domain/workspace'
 import { usePanel } from '../../state/PanelProvider'
 import { Led } from '../../ui/Led'
@@ -64,6 +65,7 @@ export function TabStrip({ ws, tab, onSelect }: { ws: Workspace; tab: string; on
               onDragEnd={() => setOverId(null)}
               className={`${tabClass(tab === d.id)} ${overId === d.id ? 'ring-1 ring-ink' : ''}`}>
               <Led state={deviceLed(ws, d)} label={d.label} truncate />
+              {mixerRole(ws, d.id) && <span aria-hidden="true" className="ml-1.5 text-[11px] font-semibold text-muted">{t(`listen.${mixerRole(ws, d.id)}`)}</span>}
             </button>
           ),
         )}

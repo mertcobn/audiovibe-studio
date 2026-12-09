@@ -1,5 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { vi } from 'vitest'
+import { toggleSource } from '../../domain/workspace'
 import { idOf, renderApp } from '../../test/renderApp'
 
 // Gerçek CL5 yerine küçük bir sahte: bir sayı tutan "konsol".
@@ -14,6 +15,7 @@ const fake = vi.hoisted(() => {
     haSubs: new Set<() => void>(),
     setHa: 0,
     network: [] as { unit: number; model: string }[][],
+    other: [] as unknown[],
     change(v: number) {
       api.value = v
       listeners.forEach((l) => l())
@@ -54,6 +56,7 @@ const fake = vi.hoisted(() => {
     getHeadAmps: () => api.ha,
     setHeadAmps: (ha: typeof api.ha) => { api.setHa++; api.ha = ha },
     onHeadAmpChange: (cb: () => void) => { api.haSubs.add(cb); return () => api.haSubs.delete(cb) },
+    setOtherConsole: (o: unknown) => { api.other.push(o) },
   }
   return { api, mod }
 })
@@ -70,6 +73,7 @@ beforeEach(() => {
   fake.api.ha = Array.from({ length: 32 }, () => ({ gain: 20, phantom: false, hpf: false }))
   fake.api.setHa = 0
   fake.api.network = []
+  fake.api.other = []
 })
 
 it('every switched-on Rio of the project is on the CL5\'s network with its UNIT ID', async () => {
@@ -230,4 +234,25 @@ it('the Rio switched off and on again (REFRESH: factory head amps) takes the con
   await waitFor(() => expect((stateOf(app, id, 'rio3224d2-1') as { ha: { gain: number }[] }).ha.every((h) => h.gain === 20)).toBe(true))
   expect(fake.api.setHa).toBe(0)
   expect(fake.api.ha[0].gain).toBe(20)
+})
+
+it('two CL5s: FOH and MON on their tabs; the one not on screen sounds from its saved state', async () => {
+  const app = await renderApp('/')
+  const id = idOf(app, FESTIVAL)
+  act(() => app.store.getState().update(id, (w) => toggleSource(w, 'builtin')))
+  await app.router.navigate(`/w/${id}?tab=cl5-2`)
+  await screen.findByTestId('cl5-console')
+  expect(screen.getByRole('tab', { name: 'CL5 1' })).toHaveTextContent('FOH')
+  expect(screen.getByRole('tab', { name: 'CL5 2' })).toHaveTextContent('MON')
+  // the monitor console is on screen; FOH runs beside it, at first a factory console, on PHONES silent
+  await waitFor(() => expect(fake.api.other.at(-1)).toEqual({ state: { app: 'cl5-demo-learning', value: 0 }, hear: 'phones', listeners: [] }))
+  const bar = screen.getByRole('region', { name: 'Sitenin sesleri' })
+  expect(within(bar).getByRole('button', { name: 'FOH' })).toHaveAttribute('aria-pressed', 'true')
+  await app.user.click(within(bar).getByRole('button', { name: 'Monitör' }))
+  expect(within(bar).getByRole('button', { name: 'Monitör' })).toHaveAttribute('aria-pressed', 'true')
+  await waitFor(() => expect(fake.api.other.at(-1)).toEqual({ state: { app: 'cl5-demo-learning', value: 0 }, hear: 'stage', listeners: [] }))
+  // FOH's settings follow it when the monitor tab is left
+  act(() => fake.api.change(7))
+  await app.user.click(screen.getByRole('tab', { name: 'CL5 1' }))
+  await waitFor(() => expect(fake.api.other.at(-1)).toMatchObject({ state: { app: 'cl5-demo-learning', value: 7 }, hear: 'phones' }))
 })

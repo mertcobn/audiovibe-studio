@@ -180,10 +180,14 @@
     "error": "Sesler yüklenemedi",
     "hear": "Dinle",
     "phones": "Kulaklık",
+    "foh": "FOH",
+    "mon": "Monitör",
     "stage": "Sahne"
   },
   "listen": {
     "on": "Dinle",
+    "foh": "FOH",
+    "mon": "MON",
     "side": "Yer"
   },
   "setup": {

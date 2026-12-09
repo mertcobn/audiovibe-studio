@@ -15,6 +15,44 @@ export interface Listen {
   on: string[]
   /** PA / sub / side fill placed by hand. */
   side: Record<string, Side>
+  /** With two mixers: whose PHONES is heard (device id); missing: FOH's. */
+  phones?: string
+}
+
+/** Two mixers in a project (Mert, 9 Aralık 2026): the first one is FOH, the second the monitor console. */
+export type MixerRole = 'foh' | 'mon'
+
+const mixers = (ws: Workspace) => ws.devices.filter((d) => categoryOf(d) === 'mixer')
+
+/** FOH or monitor; null for a lone mixer and for any other device. */
+export function mixerRole(ws: Workspace, deviceId: string): MixerRole | null {
+  const list = mixers(ws)
+  if (list.length < 2) return null
+  const k = list.findIndex((d) => d.id === deviceId)
+  return k === 0 ? 'foh' : k === 1 ? 'mon' : null
+}
+
+/** The mixer whose PHONES the computer plays: the one picked, else FOH (the first mixer). */
+export function phonesMixer(ws: Workspace): string | undefined {
+  const list = mixers(ws)
+  const picked = listenOf(ws).phones
+  return list.find((d) => d.id === picked)?.id ?? list[0]?.id
+}
+
+/** Listen to a mixer's PHONES (like a stage hand plugging into FOH or monitor). */
+export function setPhones(ws: Workspace, deviceId: string): Workspace {
+  return { ...ws, listen: { ...listenOf(ws), hear: 'phones', phones: deviceId } }
+}
+
+/**
+ * What one mixer gives the computer's speakers: on the stage, the listened speakers plugged into its
+ * jacks (both mixers sound); on PHONES, its PHONES if it is the picked one, else nothing (a stage with
+ * no listeners is silent).
+ */
+export function mixerHearing(ws: Workspace, mixerId: string): { hear: Hear; listeners: Listener[] } {
+  const hear = listenOf(ws).hear
+  if (hear === 'phones' && phonesMixer(ws) !== mixerId) return { hear: 'stage', listeners: [] }
+  return { hear, listeners: listeners(ws, mixerId) }
 }
 
 /** The site's sounds: 26 tracks, CH1-CH26 (catalog SOURCE_TYPES). */
@@ -154,12 +192,12 @@ export function listeners(ws: Workspace, mixerId?: string): Listener[] {
 /** Saved listening from a file or a database row; anything broken gives the opening listening (undefined). */
 export function parseListen(x: unknown, ws: Workspace): Listen | undefined {
   if (!x || typeof x !== 'object') return undefined
-  const { hear, on, side } = x as Record<string, unknown>
+  const { hear, on, side, phones } = x as Record<string, unknown>
   if ((hear !== 'phones' && hear !== 'stage') || !Array.isArray(on)) return undefined
   const known = (id: unknown): id is string => typeof id === 'string' && ws.devices.some((d) => d.id === id)
   const sides: Record<string, Side> = {}
   if (side && typeof side === 'object') {
     for (const [id, v] of Object.entries(side)) if (known(id) && (v === 'L' || v === 'C' || v === 'R')) sides[id] = v
   }
-  return { hear, on: on.filter(known), side: sides }
+  return { hear, on: on.filter(known), side: sides, ...(known(phones) && { phones }) }
 }

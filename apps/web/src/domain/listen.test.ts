@@ -1,5 +1,5 @@
 import { addDevice, connect, disconnect, emptyWorkspace, toggleSource, type Workspace } from './workspace'
-import { isHeard, listenerPlace, listeners, listenOf, mixerRio, parseListen, setHear, setSide, toggleListen, trackFeeds } from './listen'
+import { isHeard, listenerPlace, listeners, listenOf, mixerHearing, mixerRio, mixerRole, parseListen, phonesMixer, setHear, setPhones, setSide, toggleListen, trackFeeds } from './listen'
 import { rioUnit } from './units'
 
 const base = () => emptyWorkspace({ id: 'w1', kind: 'project', name: 'Test', now: '2026-12-08T00:00:00.000Z' })
@@ -165,4 +165,45 @@ it('Dinle means you hear it: from PHONES it switches to the stage; an in-ear is 
   expect(listenOf(ws)).toMatchObject({ hear: 'stage', on: ['wedge-1'] })
   expect(isHeard(ws, 'wedge-1')).toBe(true)
   expect(isHeard(setHear(ws, 'phones'), 'wedge-1')).toBe(false)
+})
+
+describe('two CL5s: FOH and monitor (Mert, 9 Aralık 2026)', () => {
+  const two = () => plug(toggleSource(add(base(), 'cl5', 'cl5', 'rio3224d2', 'wedge'), 'builtin'), 'rio3224d2-1:OUT5', 'wedge-1:IN')
+
+  it('the first CL5 is FOH, the second the monitor; one CL5 alone has no role', () => {
+    const ws = two()
+    expect(mixerRole(ws, 'cl5-1')).toBe('foh')
+    expect(mixerRole(ws, 'cl5-2')).toBe('mon')
+    expect(mixerRole(ws, 'rio3224d2-1')).toBeNull()
+    expect(mixerRole(add(base(), 'cl5'), 'cl5-1')).toBeNull()
+  })
+
+  it('PHONES is FOH\'s at first; a click picks the monitor\'s, also from the stage', () => {
+    let ws = two()
+    expect(phonesMixer(ws)).toBe('cl5-1')
+    ws = setHear(ws, 'stage')
+    ws = setPhones(ws, 'cl5-2')
+    expect(listenOf(ws).hear).toBe('phones')
+    expect(phonesMixer(ws)).toBe('cl5-2')
+    // the stage and back: the monitor's PHONES stays picked
+    ws = setHear(setHear(ws, 'stage'), 'phones')
+    expect(phonesMixer(ws)).toBe('cl5-2')
+  })
+
+  it('on PHONES only the picked console sounds; on the stage both do, each through its own jacks', () => {
+    let ws = setPhones(two(), 'cl5-2')
+    expect(mixerHearing(ws, 'cl5-1')).toEqual({ hear: 'stage', listeners: [] })
+    expect(mixerHearing(ws, 'cl5-2').hear).toBe('phones')
+    ws = toggleListen(ws, 'wedge-1')
+    const wedge = { place: 'C', sub: false, inputs: ['Y1.OUT5'] }
+    expect(mixerHearing(ws, 'cl5-1')).toEqual({ hear: 'stage', listeners: [wedge] })
+    expect(mixerHearing(ws, 'cl5-2')).toEqual({ hear: 'stage', listeners: [wedge] })
+  })
+
+  it('a removed or unknown PHONES console falls back to FOH; saved choice is checked', () => {
+    const ws = setPhones(two(), 'cl5-2')
+    expect(parseListen({ hear: 'phones', on: [], phones: 'cl5-2' }, ws)?.phones).toBe('cl5-2')
+    expect(parseListen({ hear: 'phones', on: [], phones: 'nope' }, ws)?.phones).toBeUndefined()
+    expect(phonesMixer({ ...ws, listen: { ...listenOf(ws), phones: 'gone' } })).toBe('cl5-1')
+  })
 })
