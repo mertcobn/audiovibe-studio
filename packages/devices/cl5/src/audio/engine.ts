@@ -7,7 +7,7 @@
 // TALKBACK jack, played by the computer's microphone.
 
 import { createStore } from 'zustand/vanilla'
-import { engineGraph, MeterPoint, rioMeters, rioOutMeters, routing, SAMPLE_RATE, startEngine, trackInputs, transport } from '@audiovibe/engine'
+import { engineGraph, feeds, MAX_FEEDS, MeterPoint, rioMeters, rioOutMeters, routing, SAMPLE_RATE, startEngine } from '@audiovibe/engine'
 import mixWorkletUrl from './mixWorklet.ts?worker&url'
 import oscWorkletUrl from './oscWorklet.ts?worker&url'
 import type { FromMixWorklet, MixOptions, SparseRow, StageGains, ToMixWorklet } from './mixWorklet'
@@ -16,7 +16,6 @@ import { designEq, type EqParams } from './eqDsp'
 import type { ToOscWorklet } from './oscWorklet'
 import type { OscParams } from './oscillatorDsp'
 import { BUS_IDS, CONSOLE_SOURCES, FX_WET_SOURCES, NODE_IDS } from '../model/consoleSources'
-import { RIO3224_D } from '../model/dante'
 
 // The source player and the Rio input meters are the engine's; the screens read them from here.
 export {
@@ -81,7 +80,7 @@ export async function initAudio(): Promise<void> {
   if (!g) return
   try {
     ctx = g.ctx
-    const tracks = transport.getState().channels.length
+    const tracks = MAX_FEEDS
     await ctx.audioWorklet.addModule(mixWorkletUrl)
     // Mixer inputs: the source tracks, then the console sources (OSC L, OSC R, TB IN); the
     // reverbs of the 8 EFFECT racks are made inside the mixer (mixWorklet.ts)
@@ -145,8 +144,10 @@ let mixGraph: MixGraph = { rows: [], order: [], eq: [] }
 /** The EQ settings last sent per node (JSON), so only changed filters are designed and sent. */
 let sentEq: string[] = []
 let mixStages: StageGains[] = []
-/** Measured mixes besides the buses, each row per Rio input; `speakers` L/R are played. */
+/** Measured mixes besides the buses, rows over the model's columns; `speakers` L/R are played. */
 export interface MixTaps {
+  /** The Rios' output jacks: `rioJacks[k]` names row k ("Y1.OUT3"). */
+  rioJacks: string[]
   rioOut: number[][]
   omniOut: number[][]
   cue: number[][]
@@ -158,16 +159,21 @@ export interface MixTaps {
   rackPorts: string[]
   rack: number[][]
 }
-let mixTaps: MixTaps = { rioOut: [], omniOut: [], cue: [], monitor: [], speakers: [[], []], subs: [[], []], rackPorts: [], rack: [] }
+let mixTaps: MixTaps = { rioJacks: [], rioOut: [], omniOut: [], cue: [], monitor: [], speakers: [[], []], subs: [[], []], rackPorts: [], rack: [] }
 /** The reverb of each EFFECT rack: settings and input row per Rio input (model/rackPath.ts reverbFeeds), or null. */
 export type MixReverbs = ({ settings: ReverbSettings; row: number[] } | null)[]
 let mixReverbs: MixReverbs = []
 
+/** The inputs the model's first columns stand for, in order ("Y1.1" … , "OMNI1" …: model/sourceBasis.ts). */
+let mixBasis: string[] = []
+
 /**
  * The console model as the mixer runs it, rows over the model's columns (model/consoleSources.ts):
- * the nodes, the output stage of each bus, the taps and the reverbs.
+ * the inputs of `basis`, then the console's own sources and nodes; the nodes, the output stage of
+ * each bus, the taps and the reverbs.
  */
-export function setMix(graph: MixGraph, stages: StageGains[], taps: MixTaps, reverbs: MixReverbs = []): void {
+export function setMix(basis: string[], graph: MixGraph, stages: StageGains[], taps: MixTaps, reverbs: MixReverbs = []): void {
+  mixBasis = basis
   mixGraph = graph
   mixStages = stages
   mixTaps = taps
@@ -177,15 +183,18 @@ export function setMix(graph: MixGraph, stages: StageGains[], taps: MixTaps, rev
 
 function pushMix() {
   if (!mix) return
-  // Worklet input t carries track t, which plays into the Rio input the panel's cables say
-  // (`routing`); the console sources follow (their columns come after the Rio inputs,
-  // model/consoleSources.ts), then the reverb sound of each EFFECT rack, L and R (made in the mixer),
-  // and every other column (console sources, reverbs, nodes) keeps its order after them.
-  const tracks = transport.getState().channels.length
-  const n = RIO3224_D.inputs
+  // Worklet input k carries feed k: a track at the input the panel's cables say (`routing`). Column m
+  // of the model is input mixBasis[m]: it sums every feed at that input. The console sources follow
+  // (their columns come after the inputs, model/consoleSources.ts), then the reverb sound of each
+  // EFFECT rack, L and R (made in the mixer), and every other column keeps its order after them.
+  const n = mixBasis.length
+  const col = new Map(mixBasis.map((p, m) => [p, m]))
   const tracksOf: number[][] = Array.from({ length: n }, () => [])
-  trackInputs().forEach((input, t) => input && tracksOf[input - 1]?.push(t))
-  const shift = tracks - n
+  feeds().forEach((f, k) => {
+    const m = col.get(f.port)
+    if (m !== undefined) tracksOf[m].push(k)
+  })
+  const shift = MAX_FEEDS - n
   const byRow = (row: number[] | null): SparseRow => {
     const out: SparseRow = []
     if (!row) return out
@@ -230,9 +239,9 @@ function pushOsc() {
   if (osc && oscParams) osc.port.postMessage({ t: 'params', params: oscParams } satisfies ToOscWorklet)
 }
 
-/** Mixer input of a console source: after the source tracks. */
+/** Mixer input of a console source: after the feeds. */
 function mixInput(src: (typeof CONSOLE_SOURCES)[number]): number {
-  return transport.getState().channels.length + CONSOLE_SOURCES.indexOf(src)
+  return MAX_FEEDS + CONSOLE_SOURCES.indexOf(src)
 }
 
 // ---- talkback ----
@@ -306,7 +315,10 @@ function updateTapMeters(peaks: number[]) {
   const a = mixTaps.rioOut.length
   const o = a + mixTaps.omniOut.length
   const b = o + mixTaps.cue.length
-  rioOutMeters.setState({ levels: tapLevels.slice(0, a) })
+  const jacks: Record<string, number> = {}
+  mixTaps.rioJacks.forEach((j, k) => (jacks[j] = tapLevels[k] ?? -Infinity))
+  for (let k = 0; k < o - a; k++) jacks[`OMNIOUT${k + 1}`] = tapLevels[a + k] ?? -Infinity
+  rioOutMeters.setState({ jacks })
   omniOutMeters.setState({ levels: tapLevels.slice(a, o) })
   monitorMeters.setState({ cue: tapLevels.slice(o, b), monitor: tapLevels.slice(b, b + mixTaps.monitor.length) })
   const r = b + mixTaps.monitor.length + 4 // speakers and subs

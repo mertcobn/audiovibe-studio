@@ -6,7 +6,7 @@ import { useStore as useZustand } from 'zustand'
 import { busMeters, monitorMeters, nodeMeters, rioMeters } from '../audio/engine'
 import { isDca, stripChannels, type StripTarget } from '../model/banks'
 import { ALL_CHANNEL_IDS, isInput } from '../model/ids'
-import { LINE_CHECK_DEVICE } from '../model/lineCheck'
+import { portKey } from '../model/sourceBasis'
 import { BAR_METER_POINTS, inputChannelLevel, inputNodeLevel, outputChannelLevel, OUTPUT_METER_POINTS, OVER_DB, type OutputLevels, type OutputMeterPoint } from '../model/meter'
 import { BUS_IDS } from '../model/signalPath'
 import { CONSOLE_SOURCES } from '../model/consoleSources'
@@ -37,9 +37,9 @@ function useLevel(ids: string[]): number {
   const c = useStore(processing)
   // PRE FADER and POST ON come after the EQ: measured at the channel's node (meter.ts)
   const afterEq = c.meter.inputPoint === 'PRE FADER' || c.meter.inputPoint === 'POST ON'
-  const level = (m: { levels: number[]; ports: Record<string, number> }, nodes: number[]) => {
+  const level = (m: { inputs: Record<string, number>; ports: Record<string, number> }, nodes: number[]) => {
     let max = -Infinity
-    for (const id of ids) if (isInput(id)) max = Math.max(max, inputChannelLevel(c, id, { [LINE_CHECK_DEVICE]: m.levels }, c.meter.inputPoint, m.ports, nodes))
+    for (const id of ids) if (isInput(id)) max = Math.max(max, inputChannelLevel(c, id, byDevice(m.inputs), c.meter.inputPoint, m.ports, nodes))
     return max
   }
   const fromSource = useZustand(rioMeters, (m) => (afterEq ? -Infinity : level(m, [])))
@@ -104,7 +104,7 @@ export function useMonitorSectionDb(id: string): number {
   const port = useZustand(rioMeters, (m) => {
     if ((CONSOLE_SOURCES as readonly string[]).includes(id)) return halfDb(m.ports[id] ?? -Infinity)
     const src = id === 'TB INPUT' ? talkbackInputSource(c) : null
-    return src && src.device === LINE_CHECK_DEVICE ? halfDb(m.levels[src.ch - 1] ?? -Infinity) : -Infinity
+    return src ? halfDb(m.inputs[portKey(src.device, src.ch)] ?? -Infinity) : -Infinity
   })
   return id in MONITOR_METERS ? out : port
 }
@@ -127,8 +127,23 @@ export function useChannelDb(id: string, point: NodePoint): number {
   const input = useZustand(nodeMeters, (n) => {
     if (!isInput(id)) return -Infinity
     const m = rioMeters.getState()
-    return Math.round(inputNodeLevel(c, id, point, { [LINE_CHECK_DEVICE]: m.levels }, m.ports, n.levels))
+    return Math.round(inputNodeLevel(c, id, point, byDevice(m.inputs), m.ports, n.levels))
   })
   const output = useOutputDb(id, point === 'PRE EQ' ? 'PRE EQ' : 'PRE FADER', Math.round)
   return isInput(id) ? input : output
+}
+
+const devicesOf = new WeakMap<Record<string, number>, Record<number, number[]>>()
+
+/** The engine's input levels by port ("Y2.5") as the meters take them: per Dante device, index 0 = input 1. */
+export function byDevice(inputs: Record<string, number>): Record<number, number[]> {
+  let out = devicesOf.get(inputs)
+  if (out) return out
+  out = {}
+  for (const [port, db] of Object.entries(inputs)) {
+    const m = /^Y(\d+)\.(\d+)$/.exec(port)
+    if (m) (out[Number(m[1])] ??= [])[Number(m[2]) - 1] = db
+  }
+  devicesOf.set(inputs, out)
+  return out
 }

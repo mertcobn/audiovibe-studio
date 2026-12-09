@@ -1,6 +1,7 @@
 // DANTE SETUP window (RM p226-234 screenshots): SETUP, DEVICE MOUNT and REMOTE HA ASSIGN pages,
 // DEVICE SELECT and DANTE REMOTE HA SELECT windows. Edits need the DANTE permission (RM p195 7).
 
+import { useNetwork } from '../../network'
 import { useState, type ReactNode } from 'react'
 import { useStore } from '../../store'
 import { ConfirmDialog } from './Window'
@@ -20,7 +21,7 @@ import {
   LATENCIES,
   MOUNT_SLOTS,
   mountDevice,
-  ONLINE_DEVICES,
+  onlineDevices,
   REMOTE_HA_SLOTS,
   SUPPORTED_DEVICES,
   unitLabel,
@@ -189,6 +190,7 @@ function DeviceButton({ n, dante, setup, onPress, extra }: { n: number; dante: D
 }
 
 function DeviceMountPage() {
+  useNetwork((n) => n.online) // redraw when a Rio comes or goes
   const dante = useStore((s) => s.console.dante)
   const setup = useStore((s) => s.console.system.danteSetup)
   const open = (slot: number) => {
@@ -242,6 +244,7 @@ function TurnKnob({ id, value, max, label, caption, turn }: { id: string; value:
 
 /** DEVICE SELECT window (RM p231-233). */
 function DeviceSelectWindow({ sel }: { sel: DeviceSelect }) {
+  useNetwork((n) => n.online) // redraw when a Rio comes or goes
   useKnobFocusSubscription()
   const set = (fn: (x: DeviceSelect) => void) => setP((p) => void (p.select && fn(p.select)))
   const [edit, setEdit] = useState<TextEdit>({ text: sel.label, cursor: sel.label.length, sel: null })
@@ -250,7 +253,7 @@ function DeviceSelectWindow({ sel }: { sel: DeviceSelect }) {
   const ok = () => {
     let dev: Parameters<typeof mountDevice>[2] = null
     if (sel.mode === 'DEVICE LIST') {
-      const o = ONLINE_DEVICES[sel.listIdx]
+      const o = onlineDevices()[sel.listIdx]
       dev = { id: o.id, model: o.model, inputs: o.inputs, outputs: o.outputs, label: o.label.slice(0, 4) }
     } else if (sel.mode === 'SUPPORTED DEVICE') dev = { id: sel.unitId, model: type.model, inputs: type.inputs, outputs: type.outputs }
     else if (sel.mode === 'DVS' || sel.mode === 'MANUAL') dev = { id: 0x800 + sel.slot, model: sel.mode, inputs: sel.inputs, outputs: sel.outputs, label: edit.text || '----' }
@@ -263,7 +266,7 @@ function DeviceSelectWindow({ sel }: { sel: DeviceSelect }) {
     editDante((d) => void mountDevice(d, sel.slot, dev))
     setP((p) => void (p.select = null))
   }
-  const okDisabled = sel.mode === 'DEVICE LIST' && !ONLINE_DEVICES.length
+  const okDisabled = sel.mode === 'DEVICE LIST' && !onlineDevices().length
   return (
     <div className="window lg-win ds-sel">
       <div className="win-title">
@@ -288,14 +291,14 @@ function DeviceSelectWindow({ sel }: { sel: DeviceSelect }) {
               <span>ID</span>
               <span>NAME</span>
             </div>
-            {ONLINE_DEVICES.map((o, i) => (
+            {onlineDevices().map((o, i) => (
               <button key={o.label} type="button" className={`ds-item ${sel.listIdx === i ? 'sel' : ''}`} onClick={() => set((x) => void (x.listIdx = i))}>
                 {o.label} <span>#{o.id}</span>
                 <br />
                 <i>({o.model})</i>
               </button>
             ))}
-            <TurnKnob id="list" value={sel.listIdx} max={ONLINE_DEVICES.length - 1} label="" turn={(d) => set((x) => void (x.listIdx = clampN(x.listIdx + d, 0, ONLINE_DEVICES.length - 1)))} />
+            <TurnKnob id="list" value={sel.listIdx} max={onlineDevices().length - 1} label="" turn={(d) => set((x) => void (x.listIdx = clampN(x.listIdx + d, 0, onlineDevices().length - 1)))} />
           </div>
         )}
         {sel.mode === 'SUPPORTED DEVICE' && (
@@ -350,6 +353,7 @@ function DeviceSelectWindow({ sel }: { sel: DeviceSelect }) {
 }
 
 function RemoteHaPage() {
+  useNetwork((n) => n.online) // redraw when a Rio comes or goes
   const dante = useStore((s) => s.console.dante)
   const setup = useStore((s) => s.console.system.danteSetup)
   return (

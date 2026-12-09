@@ -1,8 +1,8 @@
 // The shared audio engine of audiovibe studio (spec §6.1-6.2, plan 3b): one AudioContext while a
-// workspace is open, the source player (the site's 26 tracks) playing into the inputs of the Rio
-// the mixer listens to (head amp + AD, rioWorklet.ts), and the computer's speakers. A mixer device
-// (the CL5) builds its own mixing graph in this context: it reads the Rio inputs from `tracks`
-// (one output per source track, `routing` says which Rio input each track is plugged into) and plays
+// workspace is open, the source player (the site's 26 tracks) playing into the inputs of every Rio
+// on the network (head amp + AD, rioWorklet.ts), and the computer's speakers. A mixer device
+// (the CL5) builds its own mixing graph in this context: it reads the feeds from `tracks`
+// (one output per feed, `routing` says which track goes to which port, "Y<unit>.<input>") and plays
 // its computer output into `main` and `sub`.
 
 import { createStore } from 'zustand/vanilla'
@@ -14,8 +14,21 @@ import { headAmpFactor, seekPosition, toBlocks, type SourceChannel, type SourceL
 /** The files are 44.1 kHz; running the context at the same rate avoids resampling on decode. */
 export const SAMPLE_RATE = 44100
 
-/** Inputs of the Rio the mixer listens to (Rio3224: 32). */
-export const RIO_INPUTS = 32
+/**
+ * Mixer outputs of the source: one per place a track is plugged into (a track split to two Rios is
+ * two feeds). 26 tracks through a splitter to two Rios are 52.
+ */
+export const MAX_FEEDS = 64
+
+/** An input a source track is plugged into: "Y1.5" (Rio UNIT ID 1, input 5) or "OMNI3" (the mixer's OMNI IN 3). */
+export type Port = string
+export const rioPort = (unit: number, input: number): Port => `Y${unit}.${input}`
+
+/** One place a track plays into. */
+export interface Feed {
+  track: number
+  port: Port
+}
 
 export interface TransportState {
   status: 'idle' | 'loading' | 'ready' | 'error'
@@ -42,29 +55,30 @@ export const transport = createStore<TransportState>(() => ({
 }))
 
 /**
- * Which Rio input each source track is plugged into (1-32), or null: unplugged, silent. Set by the
- * panel from the project's cables; until then each track plays into its `channels.json` input.
+ * Where the source tracks are plugged in: feed k (the mixer's input k) plays `track` into `port`.
+ * Set by the panel from the project's cables; until then each track plays into its `channels.json`
+ * input of Rio Y1. At most MAX_FEEDS.
  */
-export const routing = createStore<{ trackInput: (number | null)[] | null }>(() => ({ trackInput: null }))
+export const routing = createStore<{ feeds: Feed[] | null }>(() => ({ feeds: null }))
 
-/** Rio input of each track: the panel's cables, or `channels.json`. */
-export function trackInputs(): (number | null)[] {
-  return routing.getState().trackInput ?? transport.getState().channels.map((c) => c.input)
+/** The feeds: the panel's cables, or `channels.json` into Rio Y1. */
+export function feeds(): Feed[] {
+  return routing.getState().feeds ?? transport.getState().channels.map((c, track) => ({ track, port: rioPort(1, c.input) }))
 }
 
-export function setTrackInputs(trackInput: (number | null)[]): void {
-  routing.setState({ trackInput })
-  pushGains()
+export function setFeeds(list: Feed[]): void {
+  routing.setState({ feeds: list.slice(0, MAX_FEEDS) })
+  pushMap()
 }
 
 /**
- * Levels for the meters, dBFS: `levels` the Rio inputs after head amp and AD (index 0 = input 1),
- * `ports` other points a mixer measures (the CL5 writes its rack and oscillator ports here).
+ * Levels for the meters, dBFS: `inputs` per port (Rio inputs after head amp and AD), `ports` other
+ * points a mixer measures (the CL5 writes its rack and oscillator ports here).
  */
-export const rioMeters = createStore<{ levels: number[]; ports: Record<string, number> }>(() => ({ levels: [], ports: {} }))
+export const rioMeters = createStore<{ inputs: Record<Port, number>; ports: Record<string, number> }>(() => ({ inputs: {}, ports: {} }))
 
-/** Output jack levels of the mixer's Rio, dBFS (index 0 = OUTPUT 1): the mixer writes them, the Rio's LEDs read them. */
-export const rioOutMeters = createStore<{ levels: number[] }>(() => ({ levels: [] }))
+/** Output jack levels, dBFS, by jack ("Y1.OUT3", "OMNIOUT2"): the mixer writes them, the Rios' LEDs read them. */
+export const rioOutMeters = createStore<{ jacks: Record<string, number> }>(() => ({ jacks: {} }))
 
 /**
  * The computer's speakers play this much lower, like the amplifier of a PA or a headphone amp: 26
@@ -84,7 +98,7 @@ const DECODE_AT_ONCE = 4
 
 export interface EngineGraph {
   ctx: AudioContext
-  /** One mono output per source track (after the head amp and AD of the Rio input it is plugged into). */
+  /** MAX_FEEDS mono outputs, one per feed (after the head amp and AD of the input it is plugged into). */
   tracks: AudioWorkletNode
   /** The computer's speakers: full range, and the subs' low-pass path. */
   main: AudioNode
@@ -93,7 +107,8 @@ export interface EngineGraph {
 
 let graph: EngineGraph | null = null
 let starting: Promise<void> | null = null
-let gainDb: number[] = []
+/** Head amp gain (dB) of each port. */
+let gainDb: Record<Port, number> = {}
 
 /** Where the 26 source tracks are served from (audiovibe studio: /cl5/audio/). */
 let audioBase = '/cl5/audio/'
@@ -144,9 +159,9 @@ async function build(): Promise<void> {
     await ctx.audioWorklet.addModule(workletUrl)
     const tracks = new AudioWorkletNode(ctx, 'rio-input', {
       numberOfInputs: 0,
-      numberOfOutputs: channels.length,
-      outputChannelCount: channels.map(() => 1),
-      processorOptions: { tracks: channels.length },
+      numberOfOutputs: MAX_FEEDS,
+      outputChannelCount: Array<number>(MAX_FEEDS).fill(1),
+      processorOptions: { tracks: channels.length, outputs: MAX_FEEDS },
     })
     tracks.port.onmessage = (e: MessageEvent<FromWorklet>) => {
       const m = e.data
@@ -171,7 +186,7 @@ async function build(): Promise<void> {
     last.connect(speakers)
     graph = { ctx, tracks, main: speakers, sub }
     send({ t: 'loop', on: transport.getState().loop })
-    pushGains()
+    pushMap()
     window.addEventListener('pointerdown', resumeEngine, { capture: true })
     void load(ctx, channels)
   } catch (err) {
@@ -211,21 +226,30 @@ async function load(ctx: AudioContext, channels: SourceChannel[]): Promise<void>
 
 // ---- Rio head amps ----
 
-/** Head amp gain (dB) of each input of the mixer's Rio, index 0 = input 1. */
-export function setHeadAmpGains(gains: number[]): void {
+/** Head amp gain (dB) of each port the mixer controls ("Y1.5", "OMNI3"); a port without one is silent. */
+export function setHeadAmpGains(gains: Record<Port, number>): void {
   gainDb = gains
+  pushGains()
+}
+
+/** Which track each output plays, then the gains. */
+function pushMap() {
+  if (!graph) return
+  const list = feeds()
+  send({ t: 'map', tracks: Array.from({ length: MAX_FEEDS }, (_, k) => list[k]?.track ?? -1) })
   pushGains()
 }
 
 function pushGains() {
   const { channels } = transport.getState()
-  if (!graph || !channels.length || !gainDb.length) return
-  const inputs = trackInputs()
+  if (!graph || !channels.length) return
+  const list = feeds()
   send({
     t: 'gain',
-    factors: channels.map((c, t) => {
-      const input = inputs[t]
-      return input ? headAmpFactor(gainDb[input - 1] ?? -Infinity, c.refGain) : 0
+    factors: Array.from({ length: MAX_FEEDS }, (_, k) => {
+      const f = list[k]
+      const c = f && channels[f.track]
+      return c ? headAmpFactor(gainDb[f.port] ?? -Infinity, c.refGain) : 0
     }),
   })
 }
@@ -234,19 +258,24 @@ function pushGains() {
 
 const rioMeter = new MeterPoint()
 
+/** Meter slot of each port (the meter keeps its ballistics per slot). */
+const meterSlot = new Map<Port, number>()
+
 function updateMeters(peaks: number[]) {
   const now = performance.now()
   const fall = rioMeter.fall(now)
-  const inputs = trackInputs()
-  const prev = rioMeters.getState().levels
-  const levels: number[] = Array(RIO_INPUTS).fill(-Infinity)
-  peaks.forEach((p, t) => {
-    const input = inputs[t]
-    if (!input) return
-    const k = input - 1
-    levels[k] = Math.max(levels[k], rioMeter.level(k, p, prev[k] ?? -Infinity, now, fall))
+  const list = feeds()
+  const prev = rioMeters.getState().inputs
+  const inputs: Record<Port, number> = {}
+  peaks.forEach((p, k) => {
+    const f = list[k]
+    if (!f) return
+    let slot = meterSlot.get(f.port)
+    if (slot === undefined) meterSlot.set(f.port, (slot = meterSlot.size))
+    const v = rioMeter.level(slot, p, prev[f.port] ?? -Infinity, now, fall)
+    inputs[f.port] = Math.max(inputs[f.port] ?? -Infinity, v)
   })
-  rioMeters.setState({ levels })
+  rioMeters.setState({ inputs })
 }
 
 // ---- transport ----

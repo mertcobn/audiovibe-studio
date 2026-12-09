@@ -21,8 +21,12 @@ function familyOf(model: string): Family {
 
 /** The name printed on the picture's top band ("Rio3224" on the RM p154 screenshot). */
 function bandName(model: string): string {
+  // TODO(verify): the band of a Rio3224-D2 / D3 on a real console; the generation is kept so they differ
   return model.replace(/-D$/, '')
 }
+
+/** Rio generation: 1 (Rio3224-D), 2 (D2: organic EL display) or 3 (D3: LCD and PHONES). */
+const rioGen = (model: string) => (/-D3$/.test(model) ? 3 : /-D2$/.test(model) ? 2 : 1)
 
 const knobRow = (x0: number, y: number, n: number, gap: number, r: number, fill = '#2a2c30') =>
   Array.from({ length: n }, (_, i) => <circle key={i} cx={x0 + i * gap} cy={y} r={r} fill={fill} />)
@@ -45,6 +49,33 @@ function grille(cx: number, cy: number, r: number, hole: number): ReactNode {
 function thumbFace(f: Family, model: string): ReactNode {
   switch (f) {
     case 'rio':
+      // D2 / D3: a blue-grey face with the input XLR block on the left and the outputs on the right;
+      // the D2's long black display strip, the D3's blue LCD and PHONES knob (their own front panels)
+      if (rioGen(model) > 1) {
+        const d3 = rioGen(model) === 3
+        return (
+          <>
+            <rect x={1} y={12} width={48} height={21} fill="#5d6577" />
+            <rect x={1} y={12} width={48} height={1} fill="#8a93a6" />
+            {[17, 22, 27, 31.5].map((y) => (
+              <g key={y}>{knobRow(4, y, 6, 3.6, 1.2, '#16171a')}</g>
+            ))}
+            <rect x={25} y={13.5} width={22} height={6} fill="#141518" />
+            {d3 ? (
+              <>
+                <circle cx={28} cy={16.5} r={1.6} fill="#2a2c30" />
+                <rect x={33} y={14.5} width={7} height={4} fill="#3f7fd8" />
+                <circle cx={44} cy={16.5} r={1.6} fill="#2a2c30" />
+              </>
+            ) : (
+              <rect x={27} y={15.2} width={18} height={1.6} fill="#2b2f36" />
+            )}
+            {[24, 29].map((y) => (
+              <g key={y}>{knobRow(27, y, 5, 4.3, 1.3, '#d9dce2')}</g>
+            ))}
+          </>
+        )
+      }
       // a grey rack face with rows of head amp knobs and the output block (RM p154 screenshot)
       return (
         <>

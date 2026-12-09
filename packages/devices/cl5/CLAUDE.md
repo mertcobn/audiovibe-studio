@@ -29,7 +29,7 @@ Teknolojiler: Vite, React, TypeScript, Zustand, Web Audio API (gerekirse AudioWo
 
 ## Sinyal zinciri kararları
 
-1. Sesler sanal Rio3224-D girişleri 1 ila 26'dan sürekli gelir, fabrikada DANTE 1-26 üzerinden CH 1-26'ya patchlidir. Rio girişlerinin head amp GAIN'i çalışır: dosya, `channels.json`'daki `refGain` ayarında kaydedildiği seviyede çalar, her dB gain bir dB seviye ekler, 0 dBFS'te AD kırpar. DANTE INPUT PATCH ekranı çalışır, bozulursa kanal sessiz kalır.
+1. Sesler Rio girişlerinden gelir (tek başına sayfada sanal Rio3224-D Y001'in 1-26'sı; panelde ağdaki her Rio, `setIoDevices`, port tabanlı kaynak sütunları `src/model/sourceBasis.ts`), fabrikada DANTE 1-26 üzerinden CH 1-26'ya patchlidir. Rio girişlerinin head amp GAIN'i çalışır: dosya, `channels.json`'daki `refGain` ayarında kaydedildiği seviyede çalar, her dB gain bir dB seviye ekler, 0 dBFS'te AD kırpar. DANTE INPUT PATCH ekranı çalışır, bozulursa kanal sessiz kalır.
 2. Çıkış iki aşamalıdır: konsol çıkışı OUTPUT PORT ekranında bir porta atanır, Dante çıkışları Rio3224-D'nin output patch'inde fiziksel çıkışlara bağlanır.
 3. Hoparlörleri (PA L ve R, SUB L ve R, SIDE FILL L ve R, 4 wedge, 2 stereo IEM ve FOH'ta stereo TONMEISTER IEM) kullanıcı sanal bağlantı panelinde bağlar. Zincirde bir halka eksikse hoparlör sessizdir.
 4. Reverb tipindeki efekt rack'i girişinden reverb sesi üretir (`src/model/reverb.ts`, `src/audio/reverbDsp.ts`); çıkış = giriş × (100 − MIX BAL)% + reverb × MIX BAL% (RM s.141), BYPASS'ta giriş geçer. Reverb sesi mixer'da ayrı bir kaynak sütunudur, bus'lara, portlara, sahneye her sinyal gibi gider. Diğer efektler girişini işlenmemiş olarak çıkışa aktarır.

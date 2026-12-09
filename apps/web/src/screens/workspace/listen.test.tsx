@@ -24,16 +24,16 @@ it('Dinle: Sahne, and a wedge listened to: the engine hears the Rio OUT it is pl
   await app.user.click(within(bar).getByRole('button', { name: 'Sahne' }))
   expect(wsOf(app, CONCERT).listen?.hear).toBe('stage')
   expect(listening.getState().hear).toBe('stage')
-  // the PA hangs on the second Rio: the mixer's Rio is the first one, so the PA is silent
+  // the PA hangs on the second Rio (UNIT ID 2): every Rio on the network is heard
   expect(listening.getState().listeners).toEqual([
-    { place: 'L', sub: false, inputs: [null] },
-    { place: 'R', sub: false, inputs: [null] },
+    { place: 'L', sub: false, inputs: ['Y2.OUT1'] },
+    { place: 'R', sub: false, inputs: ['Y2.OUT2'] },
   ])
   const listen = screen.getByRole('button', { name: 'Dinle' })
   expect(listen).toHaveAttribute('aria-pressed', 'false')
   await app.user.click(listen)
   expect(listen).toHaveAttribute('aria-pressed', 'true')
-  expect(listening.getState().listeners).toContainEqual({ place: 'C', sub: false, inputs: ['RIO5'] })
+  expect(listening.getState().listeners).toContainEqual({ place: 'C', sub: false, inputs: ['Y1.OUT5'] })
 })
 
 it('a PA can be moved to the centre or the other side', async () => {

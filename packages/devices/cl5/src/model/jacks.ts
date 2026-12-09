@@ -34,3 +34,6 @@ export function stageJacks(rioRows: Row[], omni: Record<string, Row>, inputs: nu
 export function jackFeeds(c: ConsoleState, rio: number, inputs: number, bus?: BusFeeds): Record<string, Row> {
   return stageJacks(deviceOutputFeeds(c, rio, rio, inputs, bus), portFeeds(c, rio, inputs, OMNI_JACKS, bus), inputs)
 }
+
+/** A Rio's analog output jack on stage: "Y1.OUT3" (UNIT ID 1, OUTPUT 3), as the panel names it. */
+export const rioOutKey = (unit: number, n: number): string => `Y${unit}.OUT${n}`

@@ -9,6 +9,7 @@
 //   MONIL/R/C, CUEL/R  MONITOR OUT and CUE OUT (monitorPath.ts)
 // gain from each input of the source I/O device. OUTPUT PORT DELAY does not delay the sound yet (handoff §11).
 
+import type { Source } from './sourceBasis'
 import type { ConsoleState } from './console'
 import { stepToDb } from './fader'
 import { isInput } from './ids'
@@ -62,7 +63,7 @@ export function portGain(c: ConsoleState, port: string): number {
  * Per output port, the linear gain from each input of an I/O device (index 0 = input 1).
  * `bus` lets a caller pass busFeeds it already computed.
  */
-export function portFeeds(c: ConsoleState, device: number, inputs: number, ports: string[], bus: BusFeeds = busFeeds(c, device, inputs)): Record<string, number[]> {
+export function portFeeds(c: ConsoleState, device: Source, inputs: number, ports: string[], bus: BusFeeds = busFeeds(c, device, inputs)): Record<string, number[]> {
   const out: Record<string, number[]> = {}
   let mon: MonitorFeeds | undefined
   for (const port of ports) {
@@ -104,7 +105,7 @@ const dantePort = (n: number) => `DANTE${n}`
  * Per output jack of an I/O device (index 0 = jack 1), the linear gain from each input of the
  * source device: the console's Dante output patched to the jack in the device's OUTPUT PATCH.
  */
-export function deviceOutputFeeds(c: ConsoleState, outDevice: number, srcDevice: number, inputs: number, bus?: BusFeeds): number[][] {
+export function deviceOutputFeeds(c: ConsoleState, outDevice: number, srcDevice: Source, inputs: number, bus?: BusFeeds): number[][] {
   const patch = c.dante.outputPatch[outDevice] ?? []
   const ports = [...new Set(patch.filter((n): n is number => n !== null).map(dantePort))]
   const feeds = portFeeds(c, srcDevice, inputs, ports, bus)

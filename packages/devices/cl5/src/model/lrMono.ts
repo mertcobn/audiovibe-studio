@@ -1,6 +1,7 @@
 // ST IN LR-MONO SELECT (RM p42-43, V3): the signals sent to a stereo input channel can be
 // temporarily set as mono. The setting belongs to the ST IN pair (both sides hold the same value).
 
+import { sourceColumnOf, type Source } from './sourceBasis'
 import type { ConsoleState } from './console'
 import { danteSourceOf } from './headamp'
 import type { DanteSource } from './dante'
@@ -61,7 +62,7 @@ export function channelSources(c: ConsoleState, id: string): DanteSource[] {
  * GEQ3R, PR2L…) carries whatever `returns` says it returns (rackPath.ts). Null when nothing that
  * carries signal is patched.
  */
-export function channelInputRow(c: ConsoleState, id: string, device: number, inputs: number, returns: Record<string, number[]> = {}): number[] | null {
+export function channelInputRow(c: ConsoleState, id: string, device: Source, inputs: number, returns: Record<string, number[]> = {}): number[] | null {
   // The oscillator switch at the start of the channel (oscillator.ts). TODO(verify): it comes after
   // LR-MONO SELECT (the V3 function is not in the OM p63 block diagram).
   const osc = oscRow(c, id, inputs)
@@ -70,7 +71,8 @@ export function channelInputRow(c: ConsoleState, id: string, device: number, inp
   for (const side of signalSides(c, id)) {
     const dante = danteSourceOf(c, side)
     const ret = returns[c.patch.input[side] ?? '']
-    if (dante?.device === device && dante.ch <= inputs) (row ??= zeroRow(inputs))[dante.ch - 1] += 1
+    const col = dante ? sourceColumnOf(device, dante, inputs) : -1
+    if (col >= 0) (row ??= zeroRow(inputs))[col] += 1
     else if (ret) {
       const r = (row ??= zeroRow(inputs))
       ret.forEach((g, i) => (r[i] += g))

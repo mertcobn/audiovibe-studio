@@ -14,6 +14,7 @@
 // filters flat): a row is expanded down to the device inputs and a bus fed by another bus (MIX →
 // STEREO, MIX → MATRIX) gets that bus's feeds times the gain between them.
 
+import type { Source } from './sourceBasis'
 import type { ConsoleState } from './console'
 import { stepToDb } from './fader'
 import { dcaLevelDb, groupGain, groupMuted } from './groups'
@@ -41,7 +42,7 @@ export type InputRows = Record<string, number[] | null>
 const rowsOf = new WeakMap<BusFeeds, InputRows>()
 
 /** An input channel's patched signal as busFeeds() saw it (rack returns included). */
-export function inputRow(c: ConsoleState, feeds: BusFeeds, id: string, device: number, inputs: number): number[] | null {
+export function inputRow(c: ConsoleState, feeds: BusFeeds, id: string, device: Source, inputs: number): number[] | null {
   const rows = rowsOf.get(feeds)
   return rows && id in rows ? rows[id] : channelInputRow(c, id, device, inputs)
 }
@@ -66,7 +67,7 @@ export type ChannelPoint = 'PRE HPF' | NodePoint
  * An input channel's signal at a point, before the digital gain (the gains of signalPath.ts add it):
  * in graph mode a node column, in flat mode the patched signal. Null when nothing is patched.
  */
-export function channelRow(c: ConsoleState, feeds: BusFeeds, id: string, device: number, inputs: number, point: ChannelPoint): number[] | null {
+export function channelRow(c: ConsoleState, feeds: BusFeeds, id: string, device: Source, inputs: number, point: ChannelPoint): number[] | null {
   const raw = inputRow(c, feeds, id, device, inputs)
   if (!raw || point === 'PRE HPF' || !graphFeeds.has(feeds)) return raw
   return unitRow(inputs, nodeColumn(inputs, id, point))
@@ -237,7 +238,7 @@ const addScaled = (to: number[], from: number[], k: number) => {
  * `returns` gives what each rack output carries (rackPath.ts consoleFeeds); without it a channel
  * patched to a rack output hears nothing.
  */
-export function busFeeds(c: ConsoleState, device: number, inputs: number, returns: Record<string, number[]> = {}, graph = false): BusFeeds {
+export function busFeeds(c: ConsoleState, device: Source, inputs: number, returns: Record<string, number[]> = {}, graph = false): BusFeeds {
   const feeds: BusFeeds = Object.fromEntries(BUS_IDS.map((b) => [b, zeroRow(inputs)]))
   const rows: InputRows = {}
   rowsOf.set(feeds, rows)

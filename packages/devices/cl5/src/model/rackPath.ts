@@ -16,6 +16,7 @@
 // an effect return fed back into its own effect (RM p138 NOTE: "possibly causing oscillation")
 // stops after those passes instead of growing for ever.
 
+import type { Source } from './sourceBasis'
 import type { ConsoleState } from './console'
 import { effectType } from './effect'
 import { portFeeds } from './outputPorts'
@@ -72,7 +73,7 @@ function usedRackOutputs(c: ConsoleState): string[] {
  * What every used rack output carries, from the rack inputs' feeds (portFeeds of FXIN… ports)
  * on the given bus feeds.
  */
-export function rackReturns(c: ConsoleState, device: number, inputs: number, bus: BusFeeds): Record<string, Row> {
+export function rackReturns(c: ConsoleState, device: Source, inputs: number, bus: BusFeeds): Record<string, Row> {
   const outs = usedRackOutputs(c)
   const through = Object.fromEntries(outs.map((o) => [o, rackThrough(c, o)]))
   const ins = portFeeds(c, device, inputs, [...new Set(Object.values(through).flat())], bus)
@@ -106,7 +107,7 @@ export interface RackReverbFeed {
   row: Row
 }
 
-export function reverbFeeds(c: ConsoleState, device: number, inputs: number, bus: BusFeeds): (RackReverbFeed | null)[] {
+export function reverbFeeds(c: ConsoleState, device: Source, inputs: number, bus: BusFeeds): (RackReverbFeed | null)[] {
   const racks = Array.from({ length: 8 }, (_, i) => i + 1)
   const ports = racks.map((n) => (rackReverb(c, n) ? [...new Set([...rackThrough(c, fx(n, 'L')), ...rackThrough(c, fx(n, 'R'))])] : []))
   const rows = portFeeds(c, device, inputs, [...new Set(ports.flat())], bus)
@@ -127,7 +128,7 @@ const rackOuts = (f: (n: number, side: 'L' | 'R') => string) => Array.from({ len
 export const RACK_METER_PORTS: string[] = [...FX_INPUT_PORTS, ...rackOuts(fx), ...PR_INPUT_PORTS, ...rackOuts(pr), ...GEQ_INPUT_PORTS, ...GEQ_OUTPUT_PORTS]
 
 /** The signal at every rack input and output port (RACK_METER_PORTS), on the final bus feeds. */
-export function rackPortRows(c: ConsoleState, device: number, inputs: number, bus: BusFeeds): number[][] {
+export function rackPortRows(c: ConsoleState, device: Source, inputs: number, bus: BusFeeds): number[][] {
   const ins = RACK_METER_PORTS.filter((p) => !isRackOutput(p))
   const rows = portFeeds(c, device, inputs, ins, bus)
   return RACK_METER_PORTS.map((p) => rows[p] ?? rackOutputRow(c, p, rows, inputs))
@@ -148,7 +149,7 @@ export const RACK_PASSES = 3
  * In graph mode (signalPath.ts) a return reads the node columns of what feeds the rack, so a
  * return fed back into its own effect is a loop the mixer runs with one render quantum of delay.
  */
-export function consoleFeeds(c: ConsoleState, device: number, inputs: number, graph = false): BusFeeds {
+export function consoleFeeds(c: ConsoleState, device: Source, inputs: number, graph = false): BusFeeds {
   let feeds = busFeeds(c, device, inputs, {}, graph)
   if (!usedRackOutputs(c).length) return feeds
   let last: Record<string, Row> | null = null

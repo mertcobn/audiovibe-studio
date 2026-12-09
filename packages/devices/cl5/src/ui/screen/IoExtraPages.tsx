@@ -1,6 +1,7 @@
 // I/O DEVICE screen: AMP and WIRELESS pages (RM p159-160) and EXTERNAL HA page with its windows
 // (RM p162-164).
 
+import { useNetwork } from '../network'
 import { useStore } from '../store'
 import { ScreenKnob } from './widgets'
 import { DeviceFront } from './DeviceIcon'
@@ -12,6 +13,7 @@ import type { Popup } from '../../model/surface'
 
 /** AMP or WIRELESS page: the mounted devices of that kind on the left, the selected one on the right. */
 export function DeviceKindPage({ kind }: { kind: 'amp' | 'wireless' }) {
+  useNetwork((n) => n.online) // redraw when a Rio comes or goes
   const dante = useStore((s) => s.console.dante)
   const setup = useStore((s) => s.console.system.danteSetup)
   const selected = useStore((s) => s.surface.io.device)
