@@ -9,18 +9,18 @@ const wsOf = (app: Awaited<ReturnType<typeof renderApp>>, name: string) => app.s
 it('the player bar is there only with the site\'s sounds', async () => {
   const app = await renderApp('/')
   await app.router.navigate(`/w/${idOf(app, CONCERT)}?tab=wedge-1`)
-  const bar = await screen.findByRole('region', { name: 'Oynatıcı' })
+  const bar = await screen.findByRole('region', { name: 'Sitenin sesleri' })
   expect(within(bar).getByRole('button', { name: 'Duraklat' })).toBeInTheDocument()
   expect(within(bar).getByRole('button', { name: 'PHONES' })).toHaveAttribute('aria-pressed', 'true')
   await app.router.navigate(`/w/${idOf(app, REHEARSAL)}`)
   await screen.findByRole('heading', { name: REHEARSAL })
-  expect(screen.queryByRole('region', { name: 'Oynatıcı' })).toBeNull()
+  expect(screen.queryByRole('region', { name: 'Sitenin sesleri' })).toBeNull()
 })
 
 it('Dinle: Sahne, and a wedge listened to: the engine hears the Rio OUT it is plugged into', async () => {
   const app = await renderApp('/')
   await app.router.navigate(`/w/${idOf(app, CONCERT)}?tab=wedge-1`)
-  const bar = await screen.findByRole('region', { name: 'Oynatıcı' })
+  const bar = await screen.findByRole('region', { name: 'Sitenin sesleri' })
   await app.user.click(within(bar).getByRole('button', { name: 'Sahne' }))
   expect(wsOf(app, CONCERT).listen?.hear).toBe('stage')
   expect(listening.getState().hear).toBe('stage')

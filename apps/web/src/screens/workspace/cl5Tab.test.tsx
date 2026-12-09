@@ -168,3 +168,16 @@ it('the CL5 and its Rio3224-D2 keep the same head amps, both ways, without a loo
   await waitFor(() => expect(fake.api.ha[5].phantom).toBe(true))
   expect(fake.api.setHa).toBe(1)
 })
+
+it('the Rio switched off and on again (REFRESH: factory head amps) takes the console\'s settings back', async () => {
+  const app = await renderApp('/')
+  const id = idOf(app, FESTIVAL)
+  await app.router.navigate(`/w/${id}?tab=rio3224d2-1`)
+  await waitFor(() => expect((stateOf(app, id, 'rio3224d2-1') as { ha: { gain: number }[] } | undefined)?.ha[0].gain).toBe(20))
+  await app.user.click(document.querySelector('[data-control="power"]')!)
+  expect((stateOf(app, id, 'rio3224d2-1') as { power: boolean }).power).toBe(false)
+  await app.user.click(document.querySelector('[data-control="power"]')!)
+  await waitFor(() => expect((stateOf(app, id, 'rio3224d2-1') as { ha: { gain: number }[] }).ha.every((h) => h.gain === 20)).toBe(true))
+  expect(fake.api.setHa).toBe(0)
+  expect(fake.api.ha[0].gain).toBe(20)
+})

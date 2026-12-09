@@ -159,7 +159,7 @@
     "notMixer": "Bu dosya desteklenen bir mikser dosyası değil."
   },
   "player": {
-    "bar": "Oynatıcı",
+    "bar": "Sitenin sesleri",
     "play": "Oynat",
     "pause": "Duraklat",
     "stop": "Durdur",
@@ -172,7 +172,8 @@
     "error": "Sesler yüklenemedi",
     "hear": "Dinle",
     "phones": "PHONES",
-    "stage": "Sahne"
+    "stage": "Sahne",
+    "meters": "Kanal seviyeleri"
   },
   "listen": {
     "on": "Dinle",

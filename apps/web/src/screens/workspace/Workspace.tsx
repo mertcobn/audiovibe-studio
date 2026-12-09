@@ -136,6 +136,8 @@ export function WorkspaceScreen({ blank = false }: { blank?: boolean }) {
         </div>
       </div>
 
+      {ws.sources.includes('builtin') && <PlayerBar ws={ws} />}
+
       <TabStrip ws={ws} tab={tab} onSelect={setTab} />
 
       <div role="tabpanel" className="min-h-0 flex-1">
@@ -151,7 +153,6 @@ export function WorkspaceScreen({ blank = false }: { blank?: boolean }) {
         )}
       </div>
 
-      {ws.sources.includes('builtin') && <PlayerBar ws={ws} />}
       <AudioHost key={ws.id} ws={ws} tab={tab} />
 
       {askName && (

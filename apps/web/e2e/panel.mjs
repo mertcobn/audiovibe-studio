@@ -214,7 +214,7 @@ if (OPUS && existsSync(OPUS)) {
     for (let k = 0; k < ms / 40; k++) { const d = new Float32Array(4096); window.__a?.getFloatTimeDomainData(d); for (const v of d) p = Math.max(p, Math.abs(v)); await new Promise((r) => setTimeout(r, 40)) }
     return p ? 20 * Math.log10(p) : -Infinity
   }, ms)
-  const bar = sp.getByRole('region', { name: 'Oynatıcı' })
+  const bar = sp.getByRole('region', { name: 'Sitenin sesleri' })
   /** CL5'in kendi mağazasında düzenleme (konsoldan yapmak uzun sürer). */
   const editCl5 = (code) => sp.evaluate(async (code) => {
     const url = performance.getEntriesByType('resource').map((x) => x.name).filter((n) => n.includes('/devices/cl5/src/ui/store.ts')).pop()
@@ -234,7 +234,7 @@ if (OPUS && existsSync(OPUS)) {
     await sp.getByRole('tab', { name: 'CL5 1' }).click()
     await sp.mouse.click(5, 300) // tarayıcı sesi ilk tıklamayla açar
     await bar.getByRole('button', { name: 'Başa al' }).waitFor()
-    await sp.waitForFunction(() => !document.querySelector('[role=region][aria-label="Oynatıcı"]')?.textContent?.includes('Yükleniyor'), null, { timeout: 60000 })
+    await sp.waitForFunction(() => !document.querySelector('[role=region][aria-label="Sitenin sesleri"]')?.textContent?.includes('Yükleniyor'), null, { timeout: 60000 })
     await bar.getByRole('button', { name: 'Başa al' }).click()
     await sp.waitForTimeout(200)
     const db = await peak(3000)
