@@ -72,7 +72,7 @@ export function parseConsole(text: string): LoadResult {
   } catch {
     return { ok: false, error: 'Not a valid file.' }
   }
-  if (data?.app !== SAVE_APP || typeof data.version !== 'number' || !data.console) return { ok: false, error: 'Not a CL5 Demo Learning file.' }
+  if (data?.app !== SAVE_APP || typeof data.version !== 'number' || !data.console) return { ok: false, error: 'Not a CL5 file.' }
   if (data.version > SAVE_VERSION) return { ok: false, error: 'This file was saved by a newer version.' }
   // A file without the knobs opens with them at the site's defaults.
   try {

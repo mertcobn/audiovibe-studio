@@ -100,8 +100,7 @@ export function SetupSteps({ ws, warn = false }: { ws: Workspace; warn?: boolean
                             {count > 0 && (
                               <>
                                 <span className="min-w-6 text-xs tabular-nums text-muted">×{count}</span>
-                                <button type="button" aria-label={t('equipment.removeOne', { name: d.name })} onClick={() => removeLast(d.type)}
-                                  className="grid size-6 place-items-center rounded text-muted hover:bg-hover hover:text-ink">−</button>
+                                <Button aria-label={t('equipment.removeOne', { name: d.name })} onClick={() => removeLast(d.type)} size="sm">−</Button>
                               </>
                             )}
                             {limit && <span className="text-xs text-muted">{limitText(d.type, limit)}</span>}

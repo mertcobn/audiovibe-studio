@@ -1,5 +1,5 @@
 import { formatTime, pause, play, seekBy, seekTo, setLoop, stop, transport } from '@audiovibe/engine'
-import { type PointerEvent } from 'react'
+import { type KeyboardEvent, type PointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useStore } from 'zustand'
 import { listenOf, setHear, type Hear } from '../../domain/listen'
@@ -33,10 +33,25 @@ export function PlayerBar({ ws }: { ws: Workspace }) {
   const tr = useStore(transport)
   const ready = tr.status === 'ready'
   const hear = listenOf(ws).hear
-  const onSeek = (e: PointerEvent<HTMLDivElement>) => {
-    if (!ready) return
+  const seekAt = (e: PointerEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect()
-    seekTo(((e.clientX - r.left) / r.width) * tr.duration)
+    if (r.width > 0) seekTo(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * tr.duration)
+  }
+  // tıkla ya da sürükle; klavyede oklar 10 sn, Home/End baş ve son
+  const onDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (!ready) return
+    e.currentTarget.setPointerCapture?.(e.pointerId)
+    seekAt(e)
+  }
+  const onMove = (e: PointerEvent<HTMLDivElement>) => {
+    if (ready && e.currentTarget.hasPointerCapture?.(e.pointerId)) seekAt(e)
+  }
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (!ready) return
+    const to = { ArrowLeft: tr.position - SKIP, ArrowDown: tr.position - SKIP, ArrowRight: tr.position + SKIP, ArrowUp: tr.position + SKIP, Home: 0, End: tr.duration }[e.key]
+    if (to === undefined) return
+    e.preventDefault()
+    seekTo(Math.min(tr.duration, Math.max(0, to)))
   }
   const status = tr.status === 'loading' ? t('player.loading', { loaded: tr.loaded, total: tr.total }) : tr.status === 'error' ? t('player.error') : null
   return (
@@ -57,7 +72,8 @@ export function PlayerBar({ ws }: { ws: Workspace }) {
       <div className="flex min-w-40 flex-1 items-center gap-2">
         <span className="font-mono text-xs tabular-nums text-muted">{formatTime(tr.position)}</span>
         <div role="slider" aria-label={t('player.position')} aria-valuemin={0} aria-valuemax={Math.round(tr.duration)} aria-valuenow={Math.round(tr.position)}
-          onPointerDown={onSeek} className={`h-1.5 flex-1 overflow-hidden rounded-full bg-hover ${ready ? 'cursor-pointer' : 'opacity-50'}`}>
+          aria-valuetext={formatTime(tr.position)} tabIndex={ready ? 0 : -1}
+          onPointerDown={onDown} onPointerMove={onMove} onKeyDown={onKey} className={`h-1.5 touch-none outline-none focus-visible:ring-2 focus-visible:ring-accent flex-1 overflow-hidden rounded-full bg-hover ${ready ? 'cursor-pointer' : 'opacity-50'}`}>
           <div className="h-full bg-ink-soft" style={{ width: `${tr.duration ? (tr.position / tr.duration) * 100 : 0}%` }} />
         </div>
         <span className="font-mono text-xs tabular-nums text-muted">{formatTime(tr.duration)}</span>

@@ -60,7 +60,7 @@ export function importWorkspace(
 
   const iso = now.toISOString()
   let ws: Workspace = {
-    id: newId, kind, name: name.trim() || 'Adsız', notes: isStr(notes) ? notes : '',
+    id: newId, kind, name: name.trim().slice(0, 120) || 'Adsız', notes: isStr(notes) ? notes : '',
     devices: [], cables: [], sources: SOURCE_KINDS.filter((k): k is SourceKind => picked.has(k)), createdAt: iso, updatedAt: iso,
   }
 

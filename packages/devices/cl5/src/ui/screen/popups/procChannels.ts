@@ -4,6 +4,7 @@ import { stripChannels } from '../../../model/banks'
 import { INPUT_IDS, isInput, MATRIX_IDS, MIX_IDS, MONO_BUS_ID, MONO_INPUT_IDS, OUTPUT_IDS, stereoPartner } from '../../../model/ids'
 import { centralogicStrips, type ProcTab } from '../../../model/surface'
 import { useStore } from '../../store'
+import { eightChannels, newEightMemory } from '../eightGroup'
 
 /** A channel with the other side of its stereo pair: ST IN and STEREO L/R share one EQ and dynamics. */
 export function withPartner(id: string): string[] {
@@ -20,15 +21,14 @@ export function displayId(id: string): string {
  * The eight channels of the 8ch tab: the OVERVIEW bank when it holds channels of the selected
  * channel's kind (input/output), otherwise the block of eight around the selected channel.
  */
+const eight = newEightMemory()
 export function proc8(): string[] {
   const { surface } = useStore.getState()
   const input = isInput(surface.selected)
   const bank = centralogicStrips(surface.centralogic.overviewBank).map((t) => stripChannels(t)[0])
-  if (bank.length && bank.every((id) => id !== undefined && isInput(id) === input)) return bank as string[]
-  const list = input ? INPUT_IDS : OUTPUT_IDS
-  const i = Math.max(0, list.indexOf(displayId(surface.selected)))
-  const start = Math.floor(i / 8) * 8
-  return list.slice(start, start + 8)
+  const same = bank.length && bank.every((id) => id !== undefined && isInput(id) === input) ? (bank as string[]) : []
+  // the block of the selected channel, or the Centralogic bank when that was chosen last (as GAIN/PATCH 8ch)
+  return eightChannels(eight, input ? INPUT_IDS : OUTPUT_IDS, displayId(surface.selected), JSON.stringify(surface.centralogic.overviewBank), same)
 }
 
 /** Channel cells of a grid tab (RM p60, p64). ST IN and STEREO show one cell per pair. TODO(verify) */

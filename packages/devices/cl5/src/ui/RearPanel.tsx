@@ -59,7 +59,8 @@ function XlrMale({ x, y, r }: { x: number; y: number; r: number }) {
 function Plug({ x, y, r }: { x: number; y: number; r: number }) {
   return (
     <g className="rp-plug" data-plug="">
-      <path d={`M${x} ${y + r * 0.6} C${x} ${y + r * 1.8} ${x + r * 0.5} ${y + r * 2.2} ${x + r * 0.55} ${y + r * 3.4}`} className="rp-cable" />
+      {/* kısa sarkar: OMNI OUT altındaki Dante PRIMARY/SECONDARY jakları ve yazıları görünür kalır */}
+      <path d={`M${x} ${y + r * 0.6} C${x} ${y + r * 1.2} ${x + r * 0.35} ${y + r * 1.5} ${x + r * 0.45} ${y + r * 2.1}`} className="rp-cable" />
       <circle cx={x} cy={y} r={r * 0.95} className="rp-plug-shell" />
       <circle cx={x} cy={y} r={r * 0.62} className="rp-plug-boot" />
       <circle cx={x} cy={y} r={r * 0.3} className="rp-plug-end" />

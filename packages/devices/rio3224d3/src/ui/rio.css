@@ -131,7 +131,7 @@
 .riod3-root .d3-aes-inner { stroke: #6c747a; stroke-width: 1; }
 .riod3-root .d3-output-area { fill: #2d2d2e; }
 .riod3-root .d3-frame-line { fill: none; stroke: #8c9298; stroke-width: 1.4; }
-.riod3-root .d3-iorack { font-size: 11px; text-anchor: end; letter-spacing: 0.5px; }
+.riod3-root.rio-root .d3-iorack { font-size: 11px; text-anchor: end; letter-spacing: 0.5px; }
 .riod3-root .d3-model {
   font-family: 'Arial Black', 'Helvetica Neue', Arial, sans-serif;
   font-weight: 900; font-size: 30px; fill: #e9ebee; stroke: #9ea4aa; stroke-width: 0.8;

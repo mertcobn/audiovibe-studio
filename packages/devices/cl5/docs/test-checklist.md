@@ -336,7 +336,7 @@ Panel knob'larını çevirmek için fareyle üstüne gelip tekerleği çevir ya 
 ## 6ac. SAVE/LOAD
 - [ ] Bir sahne kaydet, birkaç ayar değiştir. **SETUP → SAVE/LOAD → SAVE** → `CL5_tarih_saat.json` dosyası iner.
 - [ ] Sayfayı yenile (her şey fabrika durumuna döner). **SETUP → SAVE/LOAD → LOAD** → indirdiğin dosyayı seç → "Loaded …"; ayarlar, sahne listesi, kütüphaneler ve USER SETUP geri gelir.
-- [ ] Başka bir dosya seçersen "Not a CL5 Demo Learning file." yazar. PREVIEW açıkken SAVE/LOAD soluk.
+- [ ] Başka bir dosya seçersen "Not a CL5 file." yazar. PREVIEW açıkken SAVE/LOAD soluk.
 - [ ] **Not:** Gerçek konsol USB belleğe kaydeder; sitede USB yerine dosya indirilir/açılır.
 
 ## 6ad. Oturum açma, şifre, kullanıcı anahtarı, USER LEVEL

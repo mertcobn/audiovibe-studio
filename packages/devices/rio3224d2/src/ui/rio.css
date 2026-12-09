@@ -129,7 +129,8 @@
 .riod2-root .d2-num { font-size: 20px; font-weight: 500; }
 .riod2-root .d2-sm { font-size: 15px; }
 .riod2-root .d2-xs { font-size: 11.5px; }
-.riod2-root .d2-end { text-anchor: end; }
+/* panelde öbür Rio'ların .rio-root .rio-label kuralı sonra yüklenir; ondan daha belirgin olmalı */
+.riod2-root.rio-root .d2-end { text-anchor: end; }
 .riod2-root .d2-iorack { font-size: 16px; letter-spacing: 1px; }
 .riod2-root .d2-model {
   font-family: 'Arial Black', 'Helvetica Neue', Arial, sans-serif;
