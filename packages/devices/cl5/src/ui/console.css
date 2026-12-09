@@ -1,23 +1,24 @@
-/* CL5 top panel look.
-   TODO(verify): panel finish and key LED colors are estimates; the manuals are black and white. */
+/* CL5 top panel look, after Mert's photos of a real CL5 (Plan 4): a black panel, the touch
+   screen in a light grey frame with YAMAHA on top, coloured SELECTED CHANNEL knob caps, blue
+   channel name displays, orange ON keys, metal fader caps, the armrest and the front edge. */
 
 .cl5-root {
   width: 100%;
   height: 100%;
   font-family: 'Helvetica Neue', Arial, sans-serif;
   user-select: none;
-  --panel: #2e3135;
-  --panel-dark: #1f2124;
-  --section-line: #575c63;
+  --panel: #222326;
+  --panel-dark: #17181a;
+  --section-line: #6a6e74;
   --print: #d9dde2;
   --key: #3a3d42;
   --key-edge: #17181a;
   --led-sel: #ff9a2e;
   --led-cue: #ffd23a;
-  --led-on: #46e06a;
+  --led-on: #ff8a1c;
   --led-bank: #ff9a2e;
   --led-off: #4a3a2a;
-  --lcd: #0b0d10;
+  --lcd: #1d4fd0;
   --cc-blue: #2f55d4;
   --cc-orange: #f26a21;
   --cc-yellow: #c8c42a;
@@ -64,10 +65,10 @@
   position: relative;
   display: flex;
   gap: 10px;
-  height: 640px;
+  height: 664px;
   padding: 10px 10px 7px;
   border-radius: 14px 14px 0 0;
-  background: linear-gradient(#3a3d42, var(--panel) 18%, var(--panel) 85%, #282a2e);
+  background: linear-gradient(#34363a, var(--panel) 18%, var(--panel) 85%, #1c1d20);
   box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.1);
 }
 /* Front lip of the raised panel */
@@ -93,7 +94,6 @@
   flex: 1;
   min-height: 0;
   padding: 7px 10px 10px;
-  border-radius: 0 0 10px 10px;
   background: var(--panel);
   /* Shadow of the raised upper panel falling on the flat fader section */
   border-top: 1px solid #44484e;
@@ -101,27 +101,61 @@
 }
 
 .grille {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   width: 533px;
   border-radius: 8px;
-  background: repeating-linear-gradient(0deg, #1b1c1e 0 3px, #2b2d30 3px 6px);
+  background: repeating-linear-gradient(0deg, #121314 0 3px, #222326 3px 6px);
+  box-shadow: inset 0 0 0 2px #0c0d0e, inset 0 3px 8px rgba(0, 0, 0, 0.7);
   height: 300px;
   margin-top: 20px;
+}
+.grille.tall {
+  height: 610px;
+  margin-top: 8px;
+}
+/* The book holder: a metal lip along the bottom of the grille that holds a script (OM p10 drawing) */
+.book-holder {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 10px;
+  height: 16px;
+  border-radius: 3px;
+  background: linear-gradient(#d6d9dd, #9da2a8 45%, #6f747a 55%, #a7abb0);
+  box-shadow: 0 3px 5px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.6);
 }
 
 .display-frame {
   position: relative;
   width: 852px;
-  height: 640px;
-  background: #0d0e10;
+  height: 664px;
+  /* the light grey frame around the screen, YAMAHA on its top band */
+  background: linear-gradient(#d3d6da, #b8bcc1 8%, #aeb2b7 92%, #979ba0);
   border-radius: 8px;
-  padding: 6px;
+  padding: 30px 6px 6px;
   box-sizing: border-box;
-  /* Bezel: the screen sits slightly recessed in the panel */
-  border: 1px solid #45484e;
-  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.8);
+  border: 1px solid #5d6167;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+.display-frame > .maker-logo {
+  position: absolute;
+  top: 5px;
+  right: 16px;
+}
+.display-frame .maker-emblem {
+  width: 18px;
+  height: 18px;
+  stroke: #1d1e20;
+}
+.display-frame .maker-word {
+  font-size: 16px;
+  color: #1d1e20;
+}
+.display-frame .touch-screen {
+  box-shadow: 0 0 0 2px #111214, 0 0 0 3px #6d7177;
 }
 /*
  * Glass over the touch screen: a faint diagonal reflection, a lit top edge and soft
@@ -130,7 +164,7 @@
 .display-frame::after {
   content: '';
   position: absolute;
-  inset: 6px;
+  inset: 30px 6px 6px;
   z-index: 30;
   pointer-events: none;
   border-radius: 2px;
@@ -227,28 +261,74 @@
   gap: 2px;
 }
 .encoder {
+  --cap: #3a3c40;
+  --cap-hi: #6a6d72;
   border-radius: 50%;
-  background: radial-gradient(circle at 50% 40%, #6d7178, #2a2c30 70%);
-  border: 2px solid #121315;
-  box-sizing: border-box;
   cursor: ns-resize;
   touch-action: none;
   position: relative;
+  box-shadow: 0 3px 4px rgba(0, 0, 0, 0.7);
+}
+/* Knurled black skirt */
+.encoder-skirt {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, transparent 58%, rgba(0, 0, 0, 0.55) 100%),
+    repeating-conic-gradient(#25272a 0 6deg, #0d0e0f 6deg 12deg);
+  border: 1px solid #050505;
+  box-sizing: border-box;
 }
 .encoder-cap {
   position: absolute;
   inset: 4px;
   border-radius: 50%;
-  background: radial-gradient(circle at 50% 35%, #8b9097, #3c3f44);
+  background: radial-gradient(circle at 45% 30%, var(--cap-hi), var(--cap) 70%);
+  box-shadow: inset 0 -1px 2px rgba(0, 0, 0, 0.6), inset 0 1px 1px rgba(255, 255, 255, 0.25);
 }
 .encoder-mark {
   position: absolute;
   left: 50%;
   top: 1px;
   width: 2px;
-  height: 35%;
+  height: 38%;
   margin-left: -1px;
-  background: #f0f0f0;
+  border-radius: 1px;
+  background: #f4f4f4;
+}
+/* SELECTED CHANNEL caps: the four MIX send groups and the EQ */
+.encoder.cap-pink { --cap: #d2338f; --cap-hi: #f27ac0; }
+.encoder.cap-blue { --cap: #2b55c9; --cap-hi: #6f92ee; }
+.encoder.cap-cyan { --cap: #1ea2c4; --cap-hi: #6fd4ec; }
+.encoder.cap-purple { --cap: #6b3aa8; --cap-hi: #a37ad8; }
+.encoder.cap-green { --cap: #2d9a52; --cap-hi: #6fd48f; }
+/* A pot: smooth black cap and a printed scale around it */
+.is-pot .encoder-skirt {
+  background: radial-gradient(circle at 45% 30%, #4a4c50, #141517 75%);
+}
+.is-pot .encoder-cap {
+  inset: 3px;
+  background: radial-gradient(circle at 45% 30%, #3c3e42, #1a1b1d 75%);
+}
+.encoder-wrap.is-pot {
+  padding-top: 9px;
+}
+.is-pot .encoder-label {
+  margin-top: 11px;
+}
+.pot-scale {
+  position: absolute;
+  pointer-events: none;
+  overflow: visible;
+  stroke: var(--print);
+  stroke-width: 1.2;
+}
+.pot-scale text {
+  stroke: none;
+  fill: var(--print);
+  font-size: 7px;
+  text-anchor: middle;
 }
 .encoder-label {
   font-size: 8px;
@@ -302,8 +382,12 @@
   left: 0;
   width: 28px;
   border-radius: 4px;
-  background: linear-gradient(180deg, #5d6167 0%, #2c2f33 45%, #d8dbe0 50%, #2c2f33 55%, #4f5358 100%);
+  /* brushed metal cap with its centre line */
+  background:
+    linear-gradient(180deg, transparent 47%, #1b1c1e 47%, #1b1c1e 53%, transparent 53%),
+    linear-gradient(180deg, #f1f2f4 0%, #c3c7cc 18%, #8e9399 48%, #8e9399 52%, #b9bdc2 82%, #e6e8eb 100%);
   border: 1px solid #0c0c0c;
+  box-shadow: 0 4px 5px rgba(0, 0, 0, 0.7);
   box-sizing: border-box;
   pointer-events: none;
 }
@@ -373,13 +457,13 @@
 .name-display {
   width: 100%;
   height: 48px;
-  background: var(--lcd);
-  border: 2px solid #55595f;
+  background: radial-gradient(ellipse at 50% 30%, #3a6ff0, var(--lcd) 75%);
+  border: 2px solid #0c0d0f;
   border-radius: 3px;
   box-sizing: border-box;
   font-family: 'Courier New', monospace;
   font-size: 9px;
-  color: #e9f0ff;
+  color: #ffffff;
   overflow: hidden;
   padding: 2px;
   line-height: 13px;
@@ -403,7 +487,7 @@
   font-size: 8px;
 }
 .nd-value {
-  color: #9fb3d6;
+  color: #d3defb;
 }
 .color-indicator {
   width: 100%;
@@ -793,7 +877,7 @@
 .console.locked .display-frame,
 .console.locked .monitor-level,
 .console.locked .source-player,
-.console.locked .site-bar {
+.console.locked .front-edge {
   position: relative;
   z-index: 901;
 }
@@ -809,8 +893,85 @@
   box-shadow: 0 0 4px #ff3b30;
 }
 
-/* ABOUT is drawn on top of the page (About.tsx): its wrapper takes no room. */
-.about-root {
-  width: 0;
-  height: 0;
+/* ---------- armrest and front edge ---------- */
+
+/* The padded armrest along the front of the fader section */
+.armrest {
+  flex-shrink: 0;
+  height: 44px;
+  margin: 0 4px;
+  border-radius: 6px 6px 16px 16px;
+  background: linear-gradient(#3a3b3e, #1b1c1e 30%, #121314 70%, #0a0a0b);
+  box-shadow: 0 -2px 0 #0b0b0c, inset 0 2px 1px rgba(255, 255, 255, 0.12);
 }
+/* The console's front face under the armrest; the front panel plate on its left (OM p16) */
+.front-edge {
+  flex-shrink: 0;
+  height: 70px;
+  margin: 0 14px;
+  border-radius: 0 0 10px 10px;
+  background: linear-gradient(#0d0e0f, #202124 30%, #18191b);
+  display: flex;
+  align-items: center;
+  padding-left: 70px;
+}
+.fe-plate {
+  display: flex;
+  gap: 44px;
+  height: 64px;
+  padding: 0 30px;
+  border-radius: 4px;
+  background: linear-gradient(#2c2e32, #24262a);
+  border: 1px solid #45484e;
+  box-sizing: border-box;
+  color: var(--print);
+  font-size: 8px;
+}
+.fe-group {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 30px;
+  padding-bottom: 10px;
+}
+.fe-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+.fe-item > span {
+  font-size: 7px;
+  letter-spacing: 0.08em;
+  margin-bottom: 9px;
+}
+/* the small front plate prints ticks only */
+.fe-item .pot-scale text {
+  display: none;
+}
+.fe-item .encoder-wrap.is-pot {
+  padding-top: 0;
+}
+.fe-name {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 1px;
+  text-align: center;
+  border-top: 1px solid #6a6e74;
+  line-height: 9px;
+  letter-spacing: 0.1em;
+}
+.fe-jack {
+  width: 30px;
+  height: 30px;
+}
+.fe-xlr {
+  width: 38px;
+  height: 38px;
+}
+.fe-nut { fill: #9a9ea4; stroke: #2b2d30; }
+.fe-ring { fill: #2a2c2f; stroke: #6d7177; }
+.fe-hole { fill: #050505; }
+.fe-pin { fill: #0f0f10; stroke: #5d6167; }
+.fe-latch { fill: #c8cbd0; }

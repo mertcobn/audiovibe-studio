@@ -28,6 +28,15 @@ describe('MONITOR and PHONES (OM p64, RM p102-107)', () => {
     expect(mon(produce(down, (x) => void (x.monitor.monitor.phonesLink = false))).phones[0][4]).toBeCloseTo(ST)
   })
 
+  it('MONITOR LEVEL knob: in series with MONITOR FADER on MONITOR OUT, and on PHONES through PHONES LEVEL LINK (RM p103)', () => {
+    const half = monitorFeeds(start, 1, 32, undefined, 0.5)
+    expect(half.monitorOut[0][4]).toBeCloseTo(ST * 0.5)
+    expect(half.phones[0][4]).toBeCloseTo(ST * 0.5)
+    const unlinked = monitorFeeds(produce(start, (x) => void (x.monitor.monitor.phonesLink = false)), 1, 32, undefined, 0.5)
+    expect(unlinked.phones[0][4]).toBeCloseTo(ST)
+    expect(unlinked.monitorOut[0][4]).toBeCloseTo(ST * 0.5)
+  })
+
   it('MONITOR OUT: DIMMER, ON; PHONES are not dimmed', () => {
     const dim = produce(start, (x) => {
       x.monitor.monitor.dimmerOn = true

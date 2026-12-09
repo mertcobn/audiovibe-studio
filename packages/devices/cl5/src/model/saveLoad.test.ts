@@ -3,7 +3,7 @@ import { produce } from 'immer'
 import { createInitialConsole } from './console'
 import { storeScenes } from './scene'
 import { parseConsole, saveFileName, serializeConsole } from './saveLoad'
-import { createFrontPanel } from './frontPanel'
+import { createFrontPanel, MONITOR_LEVEL_MAX } from './frontPanel'
 import { mountDevice } from './danteSetup'
 import { linkChannels } from './chlink'
 
@@ -39,8 +39,8 @@ describe('SAVE/LOAD (CLAUDE.md rule 6)', () => {
     expect(r.ok && r.console.channels.CH1.name).toBe('KICK')
   })
 
-  it('the front-edge knobs ride along: PHONES LEVEL and TALKBACK LEVEL', () => {
-    const knobs = { phonesLevel: 3, talkbackLevel: 8 }
+  it('the analog knobs ride along: PHONES LEVEL, TALKBACK LEVEL and MONITOR LEVEL', () => {
+    const knobs = { phonesLevel: 3, talkbackLevel: 8, monitorLevel: 4 }
     const r = parseConsole(serializeConsole(c, new Date(), knobs))
     expect(r.ok && r.frontPanel).toEqual(knobs)
   })
@@ -54,7 +54,8 @@ describe('SAVE/LOAD (CLAUDE.md rule 6)', () => {
     const old = JSON.parse(serializeConsole(c, new Date()))
     old.stage = { cables: { W2: 'RIO5' }, listen: { W2: true }, hear: 'STAGE', phonesLevel: 3, talkbackLevel: 6 }
     const r = parseConsole(JSON.stringify(old))
-    expect(r.ok && r.frontPanel).toEqual({ phonesLevel: 3, talkbackLevel: 6 })
+    // MONITOR LEVEL came later: an older file opens it fully up
+    expect(r.ok && r.frontPanel).toEqual({ phonesLevel: 3, talkbackLevel: 6, monitorLevel: MONITOR_LEVEL_MAX })
   })
 
   // A damaged file must not take the console down (break session, 7 Oct 2026): before, a file with
