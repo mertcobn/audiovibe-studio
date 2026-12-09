@@ -34,10 +34,28 @@ export function setHear(ws: Workspace, hear: Hear): Workspace {
   return { ...ws, listen: { ...listenOf(ws), hear } }
 }
 
+/**
+ * Dinle (Mert, 9 Aralık 2026: "dinle basıyorum ses kesilmiyor"): PHONES dinlenirken basmak sahneye geçer ve
+ * o cihazı dinletir; sahnedeyken açar / kapatır. IEM kulağa takılır: o duyulurken başka hiçbir şey duyulmaz,
+ * bir hoparlör açılınca da IEM'ler kapanır.
+ */
 export function toggleListen(ws: Workspace, deviceId: string): Workspace {
   const l = listenOf(ws)
-  const on = l.on.includes(deviceId) ? l.on.filter((id) => id !== deviceId) : [...l.on, deviceId]
-  return { ...ws, listen: { ...l, on } }
+  const device = ws.devices.find((d) => d.id === deviceId)
+  if (!device) return ws
+  const iem = (id: string) => ws.devices.some((d) => d.id === id && categoryOf(d) === 'iem')
+  const heard = l.hear === 'stage' && l.on.includes(deviceId)
+  let on: string[]
+  if (heard) on = l.on.filter((id) => id !== deviceId)
+  else if (iem(deviceId)) on = [deviceId]
+  else on = [...l.on.filter((id) => id !== deviceId && !iem(id)), deviceId]
+  return { ...ws, listen: { ...l, hear: 'stage', on } }
+}
+
+/** Is this device what the computer's speakers play now. */
+export function isHeard(ws: Workspace, deviceId: string): boolean {
+  const l = listenOf(ws)
+  return l.hear === 'stage' && l.on.includes(deviceId)
 }
 
 export function setSide(ws: Workspace, deviceId: string, side: Side): Workspace {
