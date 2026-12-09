@@ -256,3 +256,19 @@ it('two CL5s: FOH and MON on their tabs; the one not on screen sounds from its s
   await app.user.click(screen.getByRole('tab', { name: 'CL5 1' }))
   await waitFor(() => expect(fake.api.other.at(-1)).toMatchObject({ state: { app: 'cl5-demo-learning', value: 7 }, hear: 'phones' }))
 })
+
+it('a Rio3224-D2 added while the CL5 plays joins its network with the console\'s head amps (REMOTE HA WITH RECALL), not its own factory ones', async () => {
+  const app = await renderApp('/')
+  const id = idOf(app, FESTIVAL)
+  await app.router.navigate(`/w/${id}?tab=cl5-1`)
+  await screen.findByTestId('cl5-console')
+  await waitFor(() => expect((stateOf(app, id, 'rio3224d2-1') as { ha: { gain: number }[] } | undefined)?.ha[0].gain).toBe(20))
+  const { addDevice } = await import('../../domain/workspace')
+  act(() => app.store.getState().update(id, (w) => {
+    const r = addDevice(w, 'rio3224d2')
+    return r.ok ? r.ws : w
+  }))
+  await waitFor(() => expect((stateOf(app, id, 'rio3224d2-2') as { ha?: { gain: number }[] } | undefined)?.ha?.[0].gain).toBe(20))
+  expect(fake.api.ha[0].gain).toBe(20)
+  expect(fake.api.setHa).toBe(0)
+})

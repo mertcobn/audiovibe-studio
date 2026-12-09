@@ -5,6 +5,7 @@
 // scene shows as edited ("E", OM p20).
 
 import type { ConsoleState } from './console'
+import { HA_DEFAULT_GAIN, type HeadAmp } from './headamp'
 import { CHANNEL_NAME_MAX } from './icons'
 import { UNITY_STEP } from './fader'
 import { STEREO_IDS } from './ids'
@@ -59,4 +60,20 @@ export function applyLineCheck(c: ConsoleState): void {
   })
   // STEREO master at 0 dB too, so the site opens with sound on the STEREO output (Mert, build step 2)
   for (const id of STEREO_IDS) c.channels[id].fader = UNITY_STEP
+}
+
+/**
+ * audiovibe studio: a Rio that joins the console's network (a second Rio, the B side of a splitter)
+ * gets the same starting gains on inputs 1-26, so the tracks plugged into it light its LEDs as on
+ * the first Rio. Applied only while its head amps are untouched factory settings (RM p31), so a gain
+ * the user set is kept.
+ */
+export function isFactoryHa(ha: HeadAmp[]): boolean {
+  return ha.every((h) => h.gain === HA_DEFAULT_GAIN && !h.phantom && !h.hpf)
+}
+
+export function lineCheckHa(ha: HeadAmp[]): void {
+  LINE_CHECK.forEach((l, i) => {
+    if (ha[i]) ha[i].gain = l.gain
+  })
 }

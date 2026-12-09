@@ -6,7 +6,7 @@
 - **Mert'in yapacağı:** `mertcobn/audiovibe-studio` deposu hâlâ herkese açık; API izni yetmiyor (403). GitHub → Settings → Change visibility → Make private.
 - **Açık kalanlar (Mert yeni iş vermediyse buradan seç, önce ona sor):**
   - CL5'li proje tarayıcıda ~800 KB; localStorage'a ~6 tane sığar. Supabase'e geçiş ya da IndexedDB.
-  - Splitter'ın kendi çizimi yok (ön/arka düğmesi de yok); B tarafındaki Rio'nun LED'leri.
+  - Splitter'ın kendi çizimi yok (ön/arka düğmesi de yok).
   - Rio3224-D (ilk nesil) yalnız CL5'ten ayarlanır.
   - Küçükler: sekmeler arasında ok tuşu, aynı adlı iki cihaz, "Yüklediğim sesler" için yükleme yok, önizleme yeni sekmeye taşınmaz, 600 px altı düzen (masaüstü hedefli).
   - CL5 `scripts/e2e/saveload.mjs` sahne kaydetme adımında kırılıyor (betik eski).
@@ -120,3 +120,8 @@ Ayar dosyası `apps/web/vercel.json` (bütün adresler `index.html`'e gider; `/p
 - Projedeki ilk CL5 FOH, ikincisi Monitör (`listen.ts` `mixerRole`; sekme sırası belirler, sekmeyi taşımak rolü değiştirir). Sekmede adın yanında FOH / MON yazar.
 - Üst şeritte Dinle: `FOH | Monitör | Sahne` (tek CL5'te `Kulaklık | Sahne`). Kulaklıkta yalnız seçilen konsolun PHONES'u çalar; Sahne'de iki konsol birlikte çalar, her hoparlör kendi jakını sürenden duyulur (aynı Rio çıkışını iki konsol patch'lerse ikisi toplanır). Seçim `listen.phones`.
 - Ekranda olan CL5 yüklü konsoldur; öbürü kayıtlı durumundan ikinci bir mixer worklet'inde çalar (`cl5` `setOtherConsole`, `engine.ts` `setOtherMix`, ortak hesap `audioBridge.ts` `mixArgs`). Öbür konsolun osilatörü, talkback mikrofonu ve ölçerleri yok; Rio head amp'leri ekrandaki konsolu izler.
+
+## B tarafındaki Rio'nun LED'leri (Mert, 9 Aralık 2026)
+- Sebep: splitter'ın B tarafındaki (ikinci) Rio CL5'e fabrika gain'iyle (−6 dB) bağlanıyordu; line check yalnız Y001'e gain veriyordu. Sinyal A tarafından ~30 dB düşük kalıyor, SIG (−40 dBFS) yanmıyordu.
+- CL5 (`danteSetup.ts` `mountOnline`, `lineCheck.ts` `isFactoryHa`/`lineCheckHa`): ağa katılan, head amp'larına hiç dokunulmamış her Rio (Y001 dışında) IN 1-26'da line check gain'lerini alır. Eski projelerde de (head amp'ları tamamen fabrika ise) yüklenince düzelir; kullanıcının ayarladığı gain korunur.
+- Panel (`AudioHost.tsx`): CL5 çalarken eklenen D2/D3 konsolun head amp'larını alır (REMOTE HA WITH RECALL, RM s.234); önceden kendi fabrika ayarı konsolunkini eziyordu.
