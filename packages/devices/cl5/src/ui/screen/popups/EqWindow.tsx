@@ -1,6 +1,7 @@
 // HPF/EQ window: 1ch, 8ch, CH 1-48, CH 49-72/ST IN and OUTPUT tabs (RM p58-60), with the
 // tool buttons (OM p22, p26-27). EQ does not change the sound yet (plan §4.2).
 
+import { useRta } from '../rtaUi'
 import { ChannelIcon } from '../ChannelIcon'
 import { useState } from 'react'
 import { isInput } from '../../../model/ids'
@@ -89,6 +90,7 @@ function Eq1ch({ id }: { id: string }) {
   const ha = useStore((s) => (isInput(id) ? headAmpOf(s.console, id) : undefined))
   useKnobFocusSubscription()
   const [rta, setRta] = useState({ on: false, hold: false })
+  const levels = useRta(rta.on ? { node: id, post: true } : null, { hold: rta.hold })
   const input = isInput(id)
   const label = id.startsWith('STIN') ? `ST IN${id.slice(4, -1)}` : id === 'STL' ? 'STEREO' : id
   return (
@@ -102,7 +104,7 @@ function Eq1ch({ id }: { id: string }) {
         <FilterButton id={id} f="lshelf" />
         {bandFilterAvailable(id, 'hpf') && <FilterButton id={id} f="hpf" />}
       </div>
-      {/* RTA overlays the post-EQ spectrum on the graph (RM p59). TODO: the analysis itself */}
+      {/* RTA overlays the spectrum after EQ on the graph (RM p59 8) */}
       <div className="eq1-rta">
         <span>RTA</span>
         <ScreenButton variant="plain" on={rta.on} onPress={() => setRta({ ...rta, on: !rta.on })}>
@@ -132,7 +134,7 @@ function Eq1ch({ id }: { id: string }) {
         ))}
       </div>
       <div className="eq1-graph">
-        <EqGraph eq={ch.eq} hpf={input ? ch.hpf : undefined} width={502} height={135} labels full />
+        <EqGraph eq={ch.eq} hpf={input ? ch.hpf : undefined} width={502} height={135} labels full rta={rta.on ? levels : undefined} />
       </div>
       <div className="eq1-meters">
         <LevelMeters id={id} />

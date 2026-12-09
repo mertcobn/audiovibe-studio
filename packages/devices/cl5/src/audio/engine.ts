@@ -10,7 +10,8 @@ import { createStore } from 'zustand/vanilla'
 import { engineGraph, feeds, MAX_FEEDS, MeterPoint, rioMeters, rioOutMeters, routing, SAMPLE_RATE, startEngine } from '@audiovibe/engine'
 import mixWorkletUrl from './mixWorklet.ts?worker&url'
 import oscWorkletUrl from './oscWorklet.ts?worker&url'
-import type { FromMixWorklet, MixOptions, SparseRow, StageGains, ToMixWorklet } from './mixWorklet'
+import type { FromMixWorklet, MixOptions, RtaTap, SparseRow, StageGains, ToMixWorklet } from './mixWorklet'
+import { bandLevels } from './rta'
 import type { ReverbSettings } from './reverbDsp'
 import { designEq, type EqParams } from './eqDsp'
 import type { ToOscWorklet } from './oscWorklet'
@@ -93,9 +94,14 @@ export async function initAudio(): Promise<void> {
       processorOptions: { inputs: tracks + CONSOLE_SOURCES.length, reverbs: FX_WET_SOURCES.length / 2, nodes: NODE_IDS.length, buses: BUS_IDS.length } satisfies MixOptions,
     })
     mix.port.onmessage = (e: MessageEvent<FromMixWorklet>) => {
-      updateBusMeters(e.data.peaks)
-      updateTapMeters(e.data.taps)
-      updateNodeMeters(e.data.nodes)
+      const m = e.data
+      if (m.t === 'rta') {
+        if (rtaSpec) rtaLevels.setState({ levels: bandLevels(m.samples, ctx?.sampleRate ?? SAMPLE_RATE), at: performance.now() })
+        return
+      }
+      updateBusMeters(m.peaks)
+      updateTapMeters(m.taps)
+      updateNodeMeters(m.nodes)
     }
     for (let i = 0; i < tracks; i++) g.tracks.connect(mix, i, i)
     await startOscillator(ctx, mix)
@@ -225,6 +231,46 @@ function pushMix() {
   rows.push(...rack)
   mix.port.postMessage({ t: 'taps', taps: byTrack(rows), play } satisfies ToMixWorklet)
   mix.port.postMessage({ t: 'reverbs', reverbs: mixReverbs.map((r) => (r ? { settings: r.settings, row: byRow(r.row) } : null)) } satisfies ToMixWorklet)
+  pushRta()
+}
+
+// ---- real time analyzer ----
+
+/**
+ * What a real time analyzer reads: a mixer node (an input channel or a bus) after its EQ or before
+ * it, a bus at POST ON (the RTA METER screen's output channels, RM p121), the CUE signal (CUE
+ * OVERRIDE, RM p122 5) or a rack port (the GEQ and PEQ edit windows, RM p130, p133).
+ */
+export type RtaSpec = { node: string | string[]; post: boolean; postOn?: boolean } | { cue: true } | { rackPort: string }
+
+/** The 61 band levels of the analysed signal, dB (rta.ts), and when they came. */
+export const rtaLevels = createStore<{ levels: number[]; at: number }>(() => ({ levels: [], at: 0 }))
+
+let rtaSpec: RtaSpec | null = null
+
+/** Start (or stop, with null) the analyzer on a signal. One analyzer: the screen shown last wins. */
+export function setRta(spec: RtaSpec | null): void {
+  rtaSpec = spec
+  rtaLevels.setState({ levels: [], at: 0 })
+  pushRta()
+}
+
+function rtaTap(spec: RtaSpec): RtaTap | null {
+  if ('node' in spec) {
+    const ids = typeof spec.node === 'string' ? [spec.node] : spec.node
+    const nodes = ids.map((id) => ({ node: NODE_IDS.indexOf(id), post: spec.post, stage: spec.postOn ? BUS_IDS.indexOf(id) : -1 })).filter((x) => x.node >= 0)
+    return nodes.length ? { nodes } : null
+  }
+  const { rioOut, omniOut, cue, monitor, rackPorts } = mixTaps
+  const cueAt = rioOut.length + omniOut.length
+  if ('cue' in spec) return { taps: cue.map((_, k) => cueAt + k) }
+  const k = rackPorts.indexOf(spec.rackPort)
+  return k < 0 ? null : { taps: [cueAt + cue.length + monitor.length + 4 + k] }
+}
+
+function pushRta() {
+  if (!mix) return
+  mix.port.postMessage({ t: 'rta', src: rtaSpec ? rtaTap(rtaSpec) : null } satisfies ToMixWorklet)
 }
 
 // ---- oscillator ----

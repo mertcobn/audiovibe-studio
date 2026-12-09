@@ -4,6 +4,7 @@
 // audio engine measures (STEREO and MONO since build step 2, MIX and MATRIX since step 4). The RTA
 // graph stays empty.
 
+import { useRta } from './rtaUi'
 import { useRef, useState, type MouseEvent } from 'react'
 import { useStore as useZustand } from 'zustand'
 import { processing, useStore } from '../store'
@@ -228,6 +229,8 @@ function RtaTab() {
   const graph = useRef<HTMLDivElement>(null)
   const [w, h] = [520, 200]
   const edit = (fn: (r: typeof rta) => void) => useStore.getState().editMonitor((x) => fn(x.meter.rta))
+  // the selected output channel at POST ON, or the CUE signal with CUE OVERRIDE (RM p121 2, p122 5)
+  const levels = useRta(rta.cueOverride ? { cue: true } : { node: rta.source === 'LR' ? ['STL', 'STR'] : rta.source, post: true, postOn: true }, { ballistics: rta.ballistics, speed: rta.speed, hold: rta.hold })
   const x = (f: number) => (Math.log2(f / 20) / Math.log2(1000)) * w
   const y = (db: number) => ((-db) / 66) * h
   // Cross-hair cursor: the frequency and level of the touched point (RM p121 4)
@@ -275,10 +278,12 @@ function RtaTab() {
                 </text>
               </g>
             ))}
-            {/* 61 bands; no output signal until build step 2 */}
-            {RTA_BANDS.map((f) => (
-              <rect key={f} x={x(f) - 3} y={h - 1} width={6} height={1} className="rta-bar" />
-            ))}
+            {/* 61 bands from 0 dB (OVER) down to -66 dB (RM p121 1, 3) */}
+            {RTA_BANDS.map((f, i) => {
+              const v = levels[i] ?? -Infinity
+              const top = v > -66 ? Math.max(0, y(Math.min(0, v))) : h - 1
+              return <rect key={f} x={x(f) - 3} y={top} width={6} height={Math.max(1, h - top)} className={v >= 0 ? 'rta-bar over' : 'rta-bar'} />
+            })}
             {rta.cursor.on && (
               <>
                 <line x1={x(rta.cursor.freq)} x2={x(rta.cursor.freq)} y1={0} y2={h} className="rta-cross" />
