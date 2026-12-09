@@ -1,5 +1,6 @@
 // Multifunction knobs 1-8 under the touch screen (OM p13, p18; RM p12).
 
+import { eightChannels, newEightMemory } from './eightGroup'
 import { stripChannels } from '../../model/banks'
 import { INPUT_IDS, isInput } from '../../model/ids'
 import { OUT_PORT_GAIN_MAX, OUT_PORT_GAIN_MIN, OUTPUT_PORT_PAGES } from '../../model/patch'
@@ -260,13 +261,11 @@ function turnSend(dest: number, i: number, focus: string | null, detents: number
 }
 
 /** Eight input channels shown on the 8ch tab: the OVERVIEW bank, or the block of the selected channel. */
+const eight = newEightMemory()
 export function gainPatch8(): string[] {
   const { surface } = useStore.getState()
   const ov = centralogicStrips(surface.centralogic.overviewBank).flatMap((t) => stripChannels(t).slice(0, 1))
-  if (ov.length && ov.every(isInput)) return ov
-  const i = Math.max(0, INPUT_IDS.indexOf(surface.selected))
-  const start = Math.floor(i / 8) * 8
-  return INPUT_IDS.slice(start, start + 8)
+  return eightChannels(eight, INPUT_IDS, surface.selected, JSON.stringify(surface.centralogic.overviewBank), ov.length && ov.every(isInput) ? ov : [])
 }
 
 
