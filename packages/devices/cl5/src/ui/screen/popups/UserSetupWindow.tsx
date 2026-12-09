@@ -315,75 +315,143 @@ export function LevelPage({ l, p, edit, set }: { l: UserLevel; p: LevelView; edi
       {label}
     </button>
   )
+  const blocks = Object.fromEntries(LEVEL_BLOCKS.map((b) => [b.label, b]))
+  const block = (label: string, area: string) => {
+    const b = blocks[label]
+    return (
+      <div key={label} className="cs-block" style={{ gridArea: area }}>
+        <div className="cs-block-label">{b.label}</div>
+        <div className="cs-faders">
+          {b.units.flatMap((un) => (un === 'ST' ? ['STL', 'STR'] : [un]).map((f) => <span key={f} className={`cs-fader ${full(un) ? 'rs-all' : none(un) ? '' : 'rs-some'} ${un === p.levelUnit ? 'rs-cur' : ''}`} />))}
+        </div>
+      </div>
+    )
+  }
+  const sc = (k: keyof UserLevel['scene'], label: string = k) => g(l.scene[k], label, () => change((x) => void (x.scene[k] = !x.scene[k])))
+  const fl = (k: keyof UserLevel['fileLoad'], label: string = k) => g(l.fileLoad[k], label, () => change((x) => void (x.fileLoad[k] = !x.fileLoad[k])))
+  const sy = (k: keyof UserLevel['system']) => g(l.system[k], k === 'MIDI/GPI' ? 'MIDI /GPI' : k, () => change((x) => void (x.system[k] = !x.system[k])))
+  // layout of the RM p194 screenshot
   return (
     <div className="us-level">
       <div className="us-lrow">
         <div className="us-box us-chop">
           <div className="us-box-title">CH OPERATION</div>
           <div className="us-lmap">
-            {LEVEL_BLOCKS.map((b) => (
-              <div key={b.label} className="cs-block">
-                <div className="cs-block-label">{b.label}</div>
-                <div className="cs-faders">
-                  {b.units.flatMap((un) => (un === 'ST' ? ['STL', 'STR'] : [un]).map((f) => <span key={f} className={`cs-fader ${full(un) ? 'rs-all' : none(un) ? '' : 'rs-some'} ${un === p.levelUnit ? 'rs-cur' : ''}`} />))}
-                </div>
-              </div>
-            ))}
-          </div>
-          <div className="us-lsel">
-            <button type="button" className={`us-on wide ${p.levelSetBySel ? 'lit' : ''}`} onClick={() => set((q) => void (q.levelSetBySel = !q.levelSetBySel))}>
+            {block('CH 1-16', 'a')}
+            {block('CH17-32', 'b')}
+            {block('CH33-48', 'c')}
+            {block('CH49-64', 'd')}
+            {block('CH65-72', 'e')}
+            {block('ST IN', 'f')}
+            {block('DCA', 'g')}
+            {block('MIX 1-8', 'm1')}
+            {block('MIX 9-16', 'm2')}
+            {block('MIX17-24', 'm3')}
+            {block('MATRIX', 'mt')}
+            {block('STEREO\n/MONO', 'st')}
+            <button type="button" className={`us-on us-setbysel ${p.levelSetBySel ? 'lit' : ''}`} style={{ gridArea: 'sel' }} onClick={() => set((q) => void (q.levelSetBySel = !q.levelSetBySel))}>
               SET BY SEL
             </button>
-            <button type="button" className="rs-step" onClick={() => step(-1)}>
-              −
-            </button>
-            <div className="us-lunit">{unitName(p.levelUnit)}</div>
-            <button type="button" className="rs-step" onClick={() => step(1)}>
-              +
-            </button>
+          </div>
+          <div className="us-lsel">
+            <div className="us-lstep">
+              <button type="button" className="rs-step" onClick={() => step(-1)}>
+                −
+              </button>
+              <div className="us-lunit">{unitName(p.levelUnit)}</div>
+              <button type="button" className="rs-step" onClick={() => step(1)}>
+                +
+              </button>
+            </div>
             {levelKeys(p.levelUnit).map(([k, label]) => (
-              <button key={k} type="button" className={`us-on wide ${l.ch[p.levelUnit][k] ? 'lit' : ''}`} onClick={() => change((x) => void (x.ch[p.levelUnit][k] = !x.ch[p.levelUnit][k]))}>
+              <button key={k} type="button" className={`us-on us-lkey ${l.ch[p.levelUnit][k] ? 'lit' : ''}`} onClick={() => change((x) => void (x.ch[p.levelUnit][k] = !x.ch[p.levelUnit][k]))}>
                 {label}
               </button>
             ))}
           </div>
         </div>
-        <div className="us-box">
+        <div className="us-box us-cscene">
           <div className="us-box-title">CURRENT SCENE</div>
-          <div className="us-perms">
-            {(Object.keys(l.scene) as (keyof UserLevel['scene'])[]).map((k) => g(l.scene[k], k, () => change((x) => void (x.scene[k] = !x.scene[k]))))}
-            <div className="us-rackfield" onClick={() => set((q) => void (q.rackWin = true))}>
-              GEQ / EFFECT / PREMIUM RACK
-              <span className="sb-popup" />
-            </div>
+          <div className="us-scgrid">
+            {sc('INPUT PATCH')}
+            {sc('INPUT NAME')}
+            {sc('BUS SETUP')}
+            {sc('OUTPUT PATCH')}
+            {sc('OUTPUT NAME')}
+          </div>
+          <div className="us-rackfield">
+            <button type="button" className="sb-popup us-rackpop" aria-label="RACK" onClick={() => set((q) => void (q.rackWin = true))} />
+            {(
+              [
+                ['GEQ RACK', 'geq', 16],
+                ['EFFECT RACK', 'effect', 8],
+                ['PREMIUM RACK', 'premium', 8],
+              ] as const
+            ).map(([title, k, n]) => (
+              <div key={k}>
+                <div className="us-rackhead">{title}</div>
+                <div className="us-rackgrid">
+                  {Array.from({ length: n }, (_, i) => (
+                    <button key={i} type="button" className={`us-rackbtn ${l.racks[k][i] ? 'lit' : ''}`} onClick={() => change((x) => void (x.racks[k][i] = !x.racks[k][i]))}>
+                      {i < 9 ? `RACK ${i + 1}` : `RACK${i + 1}`}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="us-scgrid two">
+            {sc('MUTE GROUP ASSIGN')}
+            {sc('MUTE GROUP MASTER')}
           </div>
         </div>
       </div>
-      <div className="us-lrow">
-        <div className="us-box">
-          <div className="us-box-title">SCENE LIST</div>
-          <div className="us-perms">
-            {g(l.sceneList.storeSort, 'STORE /SORT', () => change((x) => void (x.sceneList.storeSort = !x.sceneList.storeSort)))}
-            {g(l.sceneList.recall, 'RECALL', () => change((x) => void (x.sceneList.recall = !x.sceneList.recall)))}
+      <div className="us-lrow us-lower">
+        <div className="us-lcol">
+          <div className="us-box">
+            <div className="us-box-title">SCENE LIST</div>
+            <div className="us-perms">
+              {g(l.sceneList.storeSort, 'STORE /SORT', () => change((x) => void (x.sceneList.storeSort = !x.sceneList.storeSort)))}
+              {g(l.sceneList.recall, 'RECALL', () => change((x) => void (x.sceneList.recall = !x.sceneList.recall)))}
+            </div>
           </div>
-          <div className="us-box-title">LIBRARY LIST</div>
-          <div className="us-perms">
-            {g(l.libraryList.storeClear, 'STORE /CLEAR', () => change((x) => void (x.libraryList.storeClear = !x.libraryList.storeClear)))}
-            {g(l.libraryList.recall, 'RECALL', () => change((x) => void (x.libraryList.recall = !x.libraryList.recall)))}
+          <div className="us-box">
+            <div className="us-box-title">LIBRARY LIST</div>
+            <div className="us-perms">
+              {g(l.libraryList.storeClear, 'STORE /CLEAR', () => change((x) => void (x.libraryList.storeClear = !x.libraryList.storeClear)))}
+              {g(l.libraryList.recall, 'RECALL', () => change((x) => void (x.libraryList.recall = !x.libraryList.recall)))}
+            </div>
           </div>
         </div>
-        <div className="us-box">
+        <div className="us-box us-fileload">
           <div className="us-box-title">FILE LOAD</div>
-          <div className="us-perms">{(Object.keys(l.fileLoad) as (keyof UserLevel['fileLoad'])[]).map((k) => g(l.fileLoad[k], k === 'SYSTEM SETUP' ? 'SYSTEM SETUP MONITOR SETUP' : k, () => change((x) => void (x.fileLoad[k] = !x.fileLoad[k]))))}</div>
-        </div>
-        <div className="us-box">
-          <div className="us-box-title">MONITOR SETUP</div>
           <div className="us-perms">
-            {g(l.monitor.oscillator, 'OSCILLATOR', () => change((x) => void (x.monitor.oscillator = !x.monitor.oscillator)))}
-            {g(l.monitor.talkback, 'TALKBACK', () => change((x) => void (x.monitor.talkback = !x.monitor.talkback)))}
+            {fl('USER SETUP')}
+            {fl('SYSTEM SETUP', 'SYSTEM SETUP MONITOR SETUP')}
           </div>
-          <div className="us-box-title">SYSTEM SETUP</div>
-          <div className="us-perms">{(Object.keys(l.system) as (keyof UserLevel['system'])[]).map((k) => g(l.system[k], k, () => change((x) => void (x.system[k] = !x.system[k]))))}</div>
+          <div className="us-perms">
+            {fl('CURRENT SCENE')}
+            {fl('SCENE LIST')}
+            {fl('LIBRARY LIST')}
+          </div>
+        </div>
+        <div className="us-lcol">
+          <div className="us-box">
+            <div className="us-box-title">MONITOR SETUP</div>
+            <div className="us-perms">
+              {g(l.monitor.oscillator, 'OSCILLATOR', () => change((x) => void (x.monitor.oscillator = !x.monitor.oscillator)))}
+              {g(l.monitor.talkback, 'TALKBACK', () => change((x) => void (x.monitor.talkback = !x.monitor.talkback)))}
+            </div>
+          </div>
+          <div className="us-box">
+            <div className="us-box-title">SYSTEM SETUP</div>
+            <div className="us-perms">
+              {sy('MIXER SETUP')}
+              {sy('OUTPUT PORT')}
+              {sy('MIDI/GPI')}
+              {sy('DANTE')}
+            </div>
+          </div>
         </div>
       </div>
       {p.rackWin && (
