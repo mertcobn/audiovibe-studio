@@ -37,7 +37,7 @@ export function setHear(ws: Workspace, hear: Hear): Workspace {
 /**
  * Dinle (Mert, 9 Aralık 2026: "dinle basıyorum ses kesilmiyor"): PHONES dinlenirken basmak sahneye geçer ve
  * o cihazı dinletir; sahnedeyken açar / kapatır. IEM kulağa takılır: o duyulurken başka hiçbir şey duyulmaz,
- * bir hoparlör açılınca da IEM'ler kapanır.
+ * bir hoparlör açılınca da IEM'ler kapanır. Dinlenen hiçbir şey kalmayınca kulaklığa (PHONES) döner.
  */
 export function toggleListen(ws: Workspace, deviceId: string): Workspace {
   const l = listenOf(ws)
@@ -49,7 +49,7 @@ export function toggleListen(ws: Workspace, deviceId: string): Workspace {
   if (heard) on = l.on.filter((id) => id !== deviceId)
   else if (iem(deviceId)) on = [deviceId]
   else on = [...l.on.filter((id) => id !== deviceId && !iem(id)), deviceId]
-  return { ...ws, listen: { ...l, hear: 'stage', on } }
+  return { ...ws, listen: { ...l, hear: on.length ? 'stage' : 'phones', on } }
 }
 
 /** Is this device what the computer's speakers play now. */

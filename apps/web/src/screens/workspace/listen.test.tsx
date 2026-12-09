@@ -11,7 +11,7 @@ it('the player bar is there only with the site\'s sounds', async () => {
   await app.router.navigate(`/w/${idOf(app, CONCERT)}?tab=wedge-1`)
   const bar = await screen.findByRole('region', { name: 'Sitenin sesleri' })
   expect(within(bar).getByRole('button', { name: 'Duraklat' })).toBeInTheDocument()
-  expect(within(bar).getByRole('button', { name: 'PHONES' })).toHaveAttribute('aria-pressed', 'true')
+  expect(within(bar).getByRole('button', { name: 'Kulaklık' })).toHaveAttribute('aria-pressed', 'true')
   await app.router.navigate(`/w/${idOf(app, REHEARSAL)}`)
   await screen.findByRole('heading', { name: REHEARSAL })
   expect(screen.queryByRole('region', { name: 'Sitenin sesleri' })).toBeNull()

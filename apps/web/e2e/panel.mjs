@@ -265,9 +265,9 @@ if (OPUS && existsSync(OPUS)) {
     await sp.waitForTimeout(600)
     const off = await peak()
     expect(off === -Infinity, `unplugged ${off}`)
-    await bar.getByRole('button', { name: 'PHONES' }).click()
+    await bar.getByRole('button', { name: 'Kulaklık' }).click()
   })
-  await step('Dinle on PHONES: the stage is heard instead, the PHONES sound stops', async () => {
+  await step('Dinle on Kulaklık: the stage is heard instead; Dinle off: Kulaklık again', async () => {
     await sp.waitForTimeout(400)
     const phones = await peak()
     expect(phones > -60, `PHONES ${phones}`)
@@ -278,7 +278,11 @@ if (OPUS && existsSync(OPUS)) {
     expect((await bar.getByRole('button', { name: 'Sahne' }).getAttribute('aria-pressed')) === 'true', 'switched to Sahne')
     const db = await peak()
     expect(db === -Infinity, `unplugged wedge listened ${db}`)
-    await bar.getByRole('button', { name: 'PHONES' }).click()
+    await listen.click()
+    await sp.waitForTimeout(600)
+    expect((await bar.getByRole('button', { name: 'Kulaklık' }).getAttribute('aria-pressed')) === 'true', 'Dinle off: back to Kulaklık')
+    const back = await peak()
+    expect(back > -60, `Kulaklık again ${back}`)
   })
   await step('leaving the workspace suspends the sound', async () => {
     await sp.getByRole('link', { name: 'Proje sayfası' }).click()

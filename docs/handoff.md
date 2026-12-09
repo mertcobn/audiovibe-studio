@@ -85,3 +85,4 @@ Ayar dosyası `apps/web/vercel.json` (bütün adresler `index.html`'e gider; `/p
 ## Dinle düzeltmesi (Mert, 9 Aralık 2026)
 - PHONES dinlenirken bir cihazda "Dinle"ye basmak Sahne'ye geçer ve o cihazı dinletir (önceden PHONES sürüyordu, ses kesilmiyordu). Dinle düğmesi yalnız o cihaz gerçekten duyuluyorsa yanık (`isHeard`).
 - IEM kulağa takılır: bir IEM dinlenince diğer her şey kapanır; bir hoparlör açılınca IEM'ler kapanır (`toggleListen`).
+- Dinlenen hiçbir şey kalmayınca (son Dinle kapatılınca) kendiliğinden kulaklığa döner. Şeritteki "PHONES" düğmesinin adı "Kulaklık" oldu (panel Türkçe; CL5'in jakı yine PHONES).
