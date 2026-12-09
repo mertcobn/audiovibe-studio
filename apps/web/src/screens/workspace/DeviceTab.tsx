@@ -1,6 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useSearchParams } from 'react-router'
 import { deviceType } from '../../domain/catalog'
+import { deviceOn } from '../../domain/listen'
 import { setupStatus } from '../../domain/status'
 import { removeDevice, renameDevice, type Device, type Workspace } from '../../domain/workspace'
 import { usePanel } from '../../state/PanelProvider'
@@ -16,6 +18,7 @@ function DeviceHeader({ ws, device, children }: { ws: Workspace; device: Device;
   const update = usePanel((s) => s.update)
   const [label, setLabel] = useState(device.label)
   const [removing, setRemoving] = useState(false)
+  const [, setParams] = useSearchParams()
   const cables = ws.cables.filter((c) => c.from.startsWith(`${device.id}:`) || c.to.startsWith(`${device.id}:`)).length
   useEffect(() => setLabel(device.label), [device.label])
   const commit = () => {
@@ -36,7 +39,7 @@ function DeviceHeader({ ws, device, children }: { ws: Workspace; device: Device;
         <Dialog title={t('equipment.removeTitle', { name: device.label })} onClose={() => setRemoving(false)}
           actions={<>
             <Button onClick={() => setRemoving(false)}>{t('common.cancel')}</Button>
-            <Button variant="primary" onClick={() => { setRemoving(false); update(ws.id, (w) => removeDevice(w, device.id)) }}>{t('common.remove')}</Button>
+            <Button variant="primary" onClick={() => { setRemoving(false); update(ws.id, (w) => removeDevice(w, device.id)); setParams((p) => { p.delete('tab'); return p }, { replace: true }) }}>{t('common.remove')}</Button>
           </>}>
           {cables > 0 && t('equipment.removeCables', { count: cables })}
         </Dialog>
@@ -155,6 +158,8 @@ export function DeviceTab({ ws, device }: { ws: Workspace; device: Device }) {
 
 /** Sekmedeki LED: kurulum durumu satırı varsa o, yoksa kablosu varsa yeşil, yoksa sönük. */
 export function deviceLed(ws: Workspace, device: Device) {
+  // kapalı cihazın LED'i söner
+  if (!deviceOn(ws, device.id)) return 'off'
   const line = setupStatus(ws).lines.find((l) => l.deviceId === device.id)
   if (line) return line.led
   return ws.cables.some((c) => c.from.startsWith(`${device.id}:`) || c.to.startsWith(`${device.id}:`)) ? 'ok' : 'off'

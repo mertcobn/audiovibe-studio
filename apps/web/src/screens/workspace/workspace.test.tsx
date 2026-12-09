@@ -159,9 +159,12 @@ it('blank page can remove a device and its cables', async () => {
   await app.user.click(screen.getByRole('button', { name: 'IEM ekle' }))
   await app.user.click(within(screen.getByRole('group', { name: 'Ses kaynağı' })).getByRole('button', { name: 'Sessiz' }))
   await app.user.click(screen.getByRole('tab', { name: 'IEM 1' }))
+  expect(app.router.state.location.search).toBe('?tab=iem-1')
   await app.user.click(screen.getByRole('button', { name: 'IEM 1 çıkar' }))
   await app.user.click(within(screen.getByRole('dialog', { name: 'IEM 1 çıkarılsın mı?' })).getByRole('button', { name: 'Çıkar' }))
   expect(screen.queryByRole('tab', { name: 'IEM 1' })).toBeNull()
+  // adres eski sekmeyi tutmaz: sonra eklenen IEM 1 kendiliğinden açılmasın
+  expect(app.router.state.location.search).toBe('')
   expect(app.store.getState().draft?.devices.map((d) => d.id)).toEqual(['cl5-1'])
 })
 
