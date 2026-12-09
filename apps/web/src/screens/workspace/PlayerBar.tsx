@@ -1,5 +1,5 @@
-import { formatTime, pause, play, rioMeters, seekBy, seekTo, setLoop, stop, trackInputs, transport } from '@audiovibe/engine'
-import { useEffect, useState, type PointerEvent } from 'react'
+import { formatTime, pause, play, seekBy, seekTo, setLoop, stop, transport } from '@audiovibe/engine'
+import { type PointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useStore } from 'zustand'
 import { listenOf, setHear, type Hear } from '../../domain/listen'
@@ -8,37 +8,6 @@ import { usePanel } from '../../state/PanelProvider'
 import { Segmented } from '../../ui/Segmented'
 
 const SKIP = 10
-/** Meter refresh, ms; the meters show −60…0 dBFS. */
-const METER_MS = 100
-const METER_FLOOR = -60
-/** Red from here (the Rio's PEAK LED, −3 dBFS). */
-const METER_PEAK = -3
-
-/** One small meter per track: the level at the Rio input it plays into (nothing when the mixer does not hear it). */
-function TrackMeters({ count }: { count: number }) {
-  const { t } = useTranslation()
-  const [levels, setLevels] = useState<number[]>([])
-  useEffect(() => {
-    const id = setInterval(() => {
-      const rio = rioMeters.getState().levels
-      setLevels(trackInputs().map((input) => (input ? (rio[input - 1] ?? -Infinity) : -Infinity)))
-    }, METER_MS)
-    return () => clearInterval(id)
-  }, [])
-  return (
-    <div role="img" aria-label={t('player.meters')} className="flex h-7 items-end gap-px">
-      {Array.from({ length: count }, (_, i) => {
-        const l = levels[i] ?? -Infinity
-        const h = Number.isFinite(l) ? Math.max(0, Math.min(1, (l - METER_FLOOR) / -METER_FLOOR)) : 0
-        return (
-          <div key={i} className="relative h-full w-1.5 overflow-hidden rounded-[1px] bg-hover">
-            <div className="absolute inset-x-0 bottom-0" style={{ height: `${h * 100}%`, background: l >= METER_PEAK ? 'var(--led-err)' : 'var(--led-ok)' }} />
-          </div>
-        )
-      })}
-    </div>
-  )
-}
 const ICONS = {
   start: 'M6 5h3v14H6zM20 5v14L10 12z',
   back: 'M12 5v14L3 12zM21 5v14l-9-7z',
@@ -75,7 +44,6 @@ export function PlayerBar({ ws }: { ws: Workspace }) {
       <div className="flex items-center gap-3">
         <svg viewBox="0 0 24 24" className="size-5 fill-current text-ink" aria-hidden="true"><path d="M9 3v11.6A3.5 3.5 0 1 0 11 18V8h6V3z" /></svg>
         <span className="text-sm font-semibold">{t('player.bar')}</span>
-        <TrackMeters count={tr.total || 26} />
       </div>
       <div className="flex items-center">
         <IconButton label={t('player.start')} d={ICONS.start} onClick={() => seekTo(0)} disabled={!ready} />

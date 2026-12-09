@@ -182,7 +182,7 @@ await step('mixer file import opens a project with that CL5', async () => {
   await page.getByLabel('Mikser dosyasını içe aktar').setInputFiles(mixerFile)
   await page.waitForURL(/\/equipment$/)
   await page.getByRole('group', { name: 'Ses kaynağı' }).getByRole('button', { name: 'Sessiz' }).click()
-  await page.getByRole('link', { name: 'Çalışma alanını aç →' }).click()
+  await page.getByRole('button', { name: 'Çalışma alanını aç →' }).click()
   await page.waitForURL(/\/w\//)
   await page.locator('.cl5-root .key-on').first().waitFor()
   expect(!(await page.locator('.cl5-root .key-on').first().getAttribute('class')).includes('lit'), 'imported CH1 ON is off')

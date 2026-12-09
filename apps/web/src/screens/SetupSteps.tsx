@@ -1,7 +1,7 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { CATALOG, deviceType, findDeviceType, type Category } from '../domain/catalog'
-import { addDevice, limitFor, removeDevice, renameDevice, SOURCE_KINDS, toggleSource, type Device, type Workspace } from '../domain/workspace'
+import { CATALOG, findDeviceType, type Category } from '../domain/catalog'
+import { addDevice, limitFor, removeDevice, SOURCE_KINDS, toggleSource, type Device, type Workspace } from '../domain/workspace'
 import { usePanel } from '../state/PanelProvider'
 import { Button } from '../ui/Button'
 import { Dialog } from '../ui/Dialog'
@@ -16,37 +16,10 @@ const STEPS: { step: Step; categories: Category[] }[] = [
   { step: 'scene', categories: ['iem', 'speaker'] },
 ]
 
-function DeviceRow({ device, ws, onRemove }: { device: Device; ws: Workspace; onRemove: () => void }) {
-  const { t } = useTranslation()
-  const update = usePanel((s) => s.update)
-  const [label, setLabel] = useState(device.label)
-  useEffect(() => setLabel(device.label), [device.label])
-  const commit = () => {
-    if (label.trim() && label.trim() !== device.label) update(ws.id, (w) => renameDevice(w, device.id, label))
-    else setLabel(device.label)
-  }
-  return (
-    <li className="flex items-center gap-2 rounded-md border border-border bg-panel px-2.5 py-1">
-      <input
-        aria-label={t('equipment.rename', { name: device.label })}
-        value={label}
-        onChange={(e) => setLabel(e.target.value)}
-        onBlur={commit}
-        onKeyDown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()}
-        maxLength={40}
-        className="min-w-0 flex-1 rounded bg-transparent px-1 py-1 text-sm outline-none hover:bg-hover focus:bg-card"
-      />
-      <span className="flex-none text-xs text-muted">{deviceType(device.type).name}</span>
-      <button type="button" aria-label={t('equipment.remove', { name: device.label })} onClick={onRemove}
-        className="grid size-7 flex-none place-items-center rounded text-muted hover:bg-hover hover:text-ink">✕</button>
-    </li>
-  )
-}
-
-function StepCard({ n, step, done, children }: { n: number; step: Step; done: boolean; children: ReactNode }) {
+function StepCard({ n, step, done, warn, children }: { n: number; step: Step; done: boolean; warn: boolean; children: ReactNode }) {
   const { t } = useTranslation()
   return (
-    <section aria-label={t(`setup.${step}`)} className="rounded-lg border border-border bg-card p-4">
+    <section aria-label={t(`setup.${step}`)} className="rounded-lg border bg-card p-4" style={{ borderColor: warn ? 'var(--led-err)' : 'var(--border)' }}>
       <h2 className="mb-3 flex items-center gap-2.5 text-[15px] font-semibold">
         <span aria-hidden className={`grid size-6 flex-none place-items-center rounded-full text-xs ${done ? 'bg-accent text-accent-ink' : 'border border-border-strong text-muted'}`}>{done ? '✓' : n}</span>
         {t(`setup.${step}`)}
@@ -56,20 +29,36 @@ function StepCard({ n, step, done, children }: { n: number; step: Step; done: bo
   )
 }
 
+/** Açmak için eksik olanlar: mikser ve ses kaynağı (Sessiz de seçimdir). */
+export function missingSteps(ws: Workspace): Step[] {
+  const out: Step[] = []
+  if (!ws.devices.some((d) => findDeviceType(d.type)?.category === 'mixer')) out.push('mixer')
+  if (ws.sources.length === 0) out.push('source')
+  return out
+}
+
 /**
  * Projenin kurulumu, yukarıdan aşağı: 1 mikser, 2 ses kaynağı, 3 stage box ve splitter, 4 sahne.
- * Mikser eklenmeden 3. ve 4. adıma cihaz eklenmez. Her adımda eklenenler hemen altında (ad, çıkar).
+ * Her cihazın yanında "+" ve kaç tane eklendiği (×2, "−" sonuncuyu çıkarır); adlar sekmelerde değişir.
+ * `warn`: açılmak istendi ama eksik var; eksik adımlar kırmızı çerçeveli.
  */
-export function SetupSteps({ ws }: { ws: Workspace }) {
+export function SetupSteps({ ws, warn = false }: { ws: Workspace; warn?: boolean }) {
   const { t } = useTranslation()
   const update = usePanel((s) => s.update)
   const limitText = useLimitText()
   const [removing, setRemoving] = useState<Device | null>(null)
   const hasMixer = ws.devices.some((d) => findDeviceType(d.type)?.category === 'mixer')
+  const missing = missingSteps(ws)
   const add = (type: string) => update(ws.id, (w) => {
     const r = addDevice(w, type)
     return r.ok ? r.ws : w
   })
+  const removeLast = (type: string) => {
+    const last = ws.devices.filter((d) => d.type === type).at(-1)
+    if (!last) return
+    if (cableCount(last) > 0) setRemoving(last)
+    else update(ws.id, (w) => removeDevice(w, last.id))
+  }
   const cableCount = (d: Device) => ws.cables.filter((c) => c.from.startsWith(`${d.id}:`) || c.to.startsWith(`${d.id}:`)).length
   const done: Record<Step, boolean> = {
     mixer: hasMixer,
@@ -81,7 +70,7 @@ export function SetupSteps({ ws }: { ws: Workspace }) {
   return (
     <div className="flex flex-col gap-3">
       {STEPS.map(({ step, categories }, i) => (
-        <StepCard key={step} n={i + 1} step={step} done={done[step]}>
+        <StepCard key={step} n={i + 1} step={step} done={done[step]} warn={warn && missing.includes(step)}>
           {step === 'source' ? (
             <div role="group" aria-label={t('source.title')} className="flex flex-wrap gap-2">
               {SOURCE_KINDS.map((k) => {
@@ -96,31 +85,33 @@ export function SetupSteps({ ws }: { ws: Workspace }) {
             </div>
           ) : (
             <div className={`grid grid-cols-1 gap-x-8 gap-y-3 ${categories.length > 1 ? 'md:grid-cols-2' : ''}`}>
-              {categories.map((cat) => {
-                const added = ws.devices.filter((d) => findDeviceType(d.type)?.category === cat)
-                return (
-                  <div key={cat}>
-                    {categories.length > 1 && <h3 className="mb-1 text-xs text-muted">{t(`equipment.category.${cat}`)}</h3>}
-                    <ul className="flex flex-col gap-0.5">
-                      {CATALOG.filter((d) => d.category === cat).map((d) => {
-                        const limit = limitFor(ws, d.type)
-                        return (
-                          <li key={d.type} className="flex items-center gap-2 py-0.5 text-sm">
-                            <span className={`flex-1 ${cat !== 'mixer' && !hasMixer ? 'text-muted' : ''}`}>{d.name}</span>
+              {categories.map((cat) => (
+                <div key={cat}>
+                  {categories.length > 1 && <h3 className="mb-1 text-xs text-muted">{t(`equipment.category.${cat}`)}</h3>}
+                  <ul className="grid grid-cols-[max-content_max-content_max-content] items-center gap-x-2 gap-y-1">
+                    {CATALOG.filter((d) => d.category === cat).map((d) => {
+                      const limit = limitFor(ws, d.type)
+                      const count = ws.devices.filter((x) => x.type === d.type).length
+                      return (
+                        <li key={d.type} className="col-span-3 grid grid-cols-subgrid items-center text-sm">
+                          <span className={count ? 'font-medium' : ''}>{d.name}</span>
+                          <Button aria-label={t('equipment.add', { name: d.name })} disabled={!!limit} onClick={() => add(d.type)} size="sm">+</Button>
+                          <span className="flex items-center gap-1">
+                            {count > 0 && (
+                              <>
+                                <span className="min-w-6 text-xs tabular-nums text-muted">×{count}</span>
+                                <button type="button" aria-label={t('equipment.removeOne', { name: d.name })} onClick={() => removeLast(d.type)}
+                                  className="grid size-6 place-items-center rounded text-muted hover:bg-hover hover:text-ink">−</button>
+                              </>
+                            )}
                             {limit && <span className="text-xs text-muted">{limitText(d.type, limit)}</span>}
-                            <Button aria-label={t('equipment.add', { name: d.name })} disabled={!!limit || (cat !== 'mixer' && !hasMixer)} onClick={() => add(d.type)} size="sm">+</Button>
-                          </li>
-                        )
-                      })}
-                    </ul>
-                    {added.length > 0 && (
-                      <ul className="mt-2 flex flex-col gap-1">
-                        {added.map((d) => <DeviceRow key={d.id} device={d} ws={ws} onRemove={() => setRemoving(d)} />)}
-                      </ul>
-                    )}
-                  </div>
-                )
-              })}
+                          </span>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </div>
+              ))}
             </div>
           )}
         </StepCard>
