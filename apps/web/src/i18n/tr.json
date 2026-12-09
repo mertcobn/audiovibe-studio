@@ -82,7 +82,8 @@
       "splitter": "Splitter",
       "iem": "IEM",
       "speaker": "Hoparlör ve monitör"
-    }
+    },
+    "removeOne": "Bir {{name}} çıkar"
   },
   "account": {
     "title": "Profil",
@@ -175,8 +176,7 @@
     "error": "Sesler yüklenemedi",
     "hear": "Dinle",
     "phones": "PHONES",
-    "stage": "Sahne",
-    "meters": "Kanal seviyeleri"
+    "stage": "Sahne"
   },
   "listen": {
     "on": "Dinle",
@@ -186,6 +186,10 @@
     "mixer": "Mikser",
     "source": "Ses kaynağı",
     "stage": "Stage box ve splitter",
-    "scene": "Sahne"
+    "scene": "Sahne",
+    "no": {
+      "mixer": "Mikser seçmediniz",
+      "source": "Ses kaynağı seçmediniz"
+    }
   }
 }

@@ -68,14 +68,16 @@ it('new project: set up top to bottom; it opens only with a mixer and a source (
   const steps = screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'))
   expect(steps).toEqual(['Mikser', 'Ses kaynağı', 'Stage box ve splitter', 'Sahne'])
   const open = () => screen.getByRole('button', { name: 'Çalışma alanını aç →' })
-  expect(open()).toBeDisabled()
-  // önce mikser: sahne cihazları ondan sonra eklenir
-  expect(screen.getByRole('button', { name: 'IEM ekle' })).toBeDisabled()
+  // stage equipment can be added before the mixer; opening says what is missing
+  await user.click(screen.getByRole('button', { name: 'IEM ekle' }))
+  await user.click(open())
+  expect(screen.getByRole('alert')).toHaveTextContent('Mikser seçmediniz · Ses kaynağı seçmediniz')
+  expect(router.state.location.pathname).toMatch(/\/equipment$/)
   await user.click(screen.getByRole('button', { name: 'Yamaha CL5 ekle' }))
-  expect(screen.getByRole('button', { name: 'IEM ekle' })).toBeEnabled()
-  expect(open()).toBeDisabled()
+  expect(screen.getByRole('alert')).toHaveTextContent('Ses kaynağı seçmediniz')
   await user.click(within(screen.getByRole('group', { name: 'Ses kaynağı' })).getByRole('button', { name: 'Sessiz' }))
-  await user.click(screen.getByRole('link', { name: 'Çalışma alanını aç →' }))
+  expect(screen.queryByRole('alert')).toBeNull()
+  await user.click(open())
   expect(await screen.findByRole('tab', { name: 'CL5 1' })).toBeInTheDocument()
   expect(within(screen.getByRole('navigation', { name: 'Projeler' })).getByRole('link', { name: /Pazar konseri/ })).toBeInTheDocument()
 })
@@ -122,30 +124,24 @@ it('third mixer add button disabled with reason', async () => {
   expect(screen.getByRole('button', { name: 'IEM ekle' })).toBeEnabled()
 })
 
-it('add and rename device in equipment', async () => {
-  const { store, router, user } = await renderApp('/')
-  const id = projectId(store, 'Cumartesi provası')
-  router.navigate(`/p/${id}/equipment`)
-  await user.click(await screen.findByRole('button', { name: 'Wedge ekle' }))
-  const input = screen.getByRole('textbox', { name: 'Wedge 1 adı' })
-  await user.clear(input)
-  await user.type(input, 'Vokal monitörü{Enter}')
-  const ws = store.getState().workspaces.find((w) => w.id === id)!
-  expect(ws.devices.find((d) => d.type === 'wedge')?.label).toBe('Vokal monitörü')
-})
-
-it('removing Rio from equipment warns about cables', async () => {
+it('equipment: + next to the name, ×N for how many, − takes the last one off (with its cables, after asking)', async () => {
   const { store, router, user } = await renderApp('/')
   const id = projectId(store, '13 Aralık 2026 · XX grubu konseri')
   router.navigate(`/p/${id}/equipment`)
-  await user.click(await screen.findByRole('button', { name: 'Rio3224-D3 1 çıkar' }))
-  const dialog = screen.getByRole('dialog')
-  expect(dialog).toHaveTextContent('Bu cihaza bağlı 31 kablo da çıkarılacak.')
+  const row = (await screen.findByRole('button', { name: 'IEM ekle' })).closest('li')!
+  expect(row).toHaveTextContent('×2')
+  await user.click(within(row).getByRole('button', { name: 'IEM ekle' }))
+  expect(row).toHaveTextContent('×3')
+  await user.click(within(row).getByRole('button', { name: 'Bir IEM çıkar' }))
+  expect(row).toHaveTextContent('×2')
+  await user.click(screen.getByRole('button', { name: 'Bir Yamaha Rio3224-D3 çıkar' }))
+  const dialog = screen.getByRole('dialog', { name: 'Rio3224-D3 2 çıkarılsın mı?' })
+  expect(dialog).toHaveTextContent('Bu cihaza bağlı 2 kablo da çıkarılacak.')
   await user.click(within(dialog).getByRole('button', { name: 'Çıkar' }))
   const ws = store.getState().workspaces.find((w) => w.id === id)!
-  expect(ws.devices.some((d) => d.id === 'rio3224d3-1')).toBe(false)
-  expect(ws.cables.some((c) => c.from.startsWith('rio3224d3-1:') || c.to.startsWith('rio3224d3-1:'))).toBe(false)
-  expect(ws.cables.filter((c) => c.from.startsWith('builtin:') && c.to.startsWith('rio3224d3-2:'))).toHaveLength(26)
+  expect(ws.devices.some((d) => d.id === 'rio3224d3-2')).toBe(false)
+  expect(ws.cables.some((c) => c.from.startsWith('rio3224d3-2:') || c.to.startsWith('rio3224d3-2:'))).toBe(false)
+  expect(screen.queryByRole('textbox')).toBeNull()
 })
 
 it('sidebar warns when browser storage is blocked', async () => {

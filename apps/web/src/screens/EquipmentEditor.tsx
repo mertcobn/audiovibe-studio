@@ -1,17 +1,23 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router'
-import { isReady } from '../domain/workspace'
+import { Link, useNavigate } from 'react-router'
 import { usePanel } from '../state/PanelProvider'
-import { SetupSteps } from './SetupSteps'
+import { missingSteps, SetupSteps } from './SetupSteps'
 import { useRouteWorkspace } from './useWorkspace'
 
-/** Projenin ekipmanı, adım adım; mikser ve ses kaynağı seçilmeden çalışma alanı açılmaz. */
+/** Projenin ekipmanı, adım adım; mikser ve ses kaynağı seçilmeden çalışma alanı açılmaz, eksik olan söylenir. */
 export function EquipmentEditor() {
   const { t } = useTranslation()
+  const navigate = useNavigate()
   const ws = useRouteWorkspace()
   const loaded = usePanel((s) => s.loaded)
+  const [tried, setTried] = useState(false)
   if (!ws) return loaded ? <p className="mt-10 text-muted">{t('project.notFound')}</p> : null
-  const ready = isReady(ws)
+  const missing = missingSteps(ws)
+  const open = () => {
+    if (missing.length === 0) navigate(`/w/${ws.id}`)
+    else setTried(true)
+  }
   return (
     <div className="flex max-w-3xl flex-col gap-4">
       <div className="flex items-end justify-between gap-4">
@@ -21,14 +27,15 @@ export function EquipmentEditor() {
         </div>
         <div className="flex gap-2">
           <Link to={`/p/${ws.id}`} className="rounded-md border border-border-strong bg-card px-3.5 py-2 text-sm hover:bg-hover">{t('equipment.done')}</Link>
-          {ready ? (
-            <Link to={`/w/${ws.id}`} className="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-accent-ink hover:opacity-90">{t('project.openWorkspace')}</Link>
-          ) : (
-            <button type="button" disabled className="cursor-not-allowed rounded-md bg-accent px-4 py-2 text-sm font-semibold text-accent-ink opacity-45">{t('project.openWorkspace')}</button>
-          )}
+          <button type="button" onClick={open} className="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-accent-ink hover:opacity-90">{t('project.openWorkspace')}</button>
         </div>
       </div>
-      <SetupSteps ws={ws} />
+      {tried && missing.length > 0 && (
+        <div role="alert" className="rounded-md border px-3.5 py-2.5 text-sm font-medium" style={{ borderColor: 'var(--led-err)', color: 'var(--led-err)' }}>
+          {missing.map((m) => t(`setup.no.${m}`)).join(' · ')}
+        </div>
+      )}
+      <SetupSteps ws={ws} warn={tried} />
     </div>
   )
 }
