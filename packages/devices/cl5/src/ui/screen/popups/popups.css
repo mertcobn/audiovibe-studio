@@ -5247,9 +5247,19 @@
   width: 64px;
   height: 24px;
 }
+.dt-win .sk-value {
+  min-width: 40px;
+  margin-top: 3px;
+  padding: 1px 4px;
+  background: #0c0c0c;
+  border: 1px solid #555;
+  color: #eee;
+  text-align: center;
+}
 .net-mac {
   display: flex;
-  align-items: flex-start;
+  align-items: flex-end;
+  justify-content: flex-end;
   gap: 8px;
   color: #eee;
   font-size: 12px;

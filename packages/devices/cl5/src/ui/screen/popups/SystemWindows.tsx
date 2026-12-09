@@ -101,10 +101,11 @@ export function DateTimeWindow({ p }: { p: DtP }) {
 }
 
 type NetP = Extract<Popup, { kind: 'NETWORK' }>
+// order and places as on the RM p226 screenshot: IP ADDRESS and SUBNET MASK above, GATEWAY ADDRESS and MAC ADDRESS below
 const NET_ROWS: [keyof NetworkSetup, string][] = [
   ['ip', 'IP ADDRESS'],
-  ['gateway', 'GATEWAY ADDRESS'],
   ['mask', 'SUBNET MASK'],
+  ['gateway', 'GATEWAY ADDRESS'],
 ]
 
 /** NETWORK window (RM p226 screenshot). Only the Administrator can change it (RM p225 NOTE). */
@@ -129,12 +130,12 @@ export function NetworkWindow({ p }: { p: NetP }) {
       <div className="net-body">
         {NET_ROWS.map(([k, label]) => (
           <div key={k} className="dt-group net-group">
+            <div className="dt-head">{label}</div>
             <div className="dt-knobs">
               {p.net[k].map((v, i) => (
                 <Knob key={i} row={`net:${k}`} i={i} value={v} text={String(v)} lo={0} hi={255} turn={(d) => editPopup((x) => x.kind === 'NETWORK' && void (x.net[k][i] = turnAddressByte(x.net[k][i], d)))} />
               ))}
             </div>
-            <div className="dt-head">{label}</div>
           </div>
         ))}
         <div className="dt-group net-group net-mac">
