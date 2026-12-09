@@ -89,3 +89,11 @@ Ayar dosyası `apps/web/vercel.json` (bütün adresler `index.html`'e gider; `/p
 - PHONES dinlenirken bir cihazda "Dinle"ye basmak Sahne'ye geçer ve o cihazı dinletir (önceden PHONES sürüyordu, ses kesilmiyordu). Dinle düğmesi yalnız o cihaz gerçekten duyuluyorsa yanık (`isHeard`).
 - IEM kulağa takılır: bir IEM dinlenince diğer her şey kapanır; bir hoparlör açılınca IEM'ler kapanır (`toggleListen`).
 - Dinlenen hiçbir şey kalmayınca (son Dinle kapatılınca) kendiliğinden kulaklığa döner. Şeritteki "PHONES" düğmesinin adı "Kulaklık" oldu (panel Türkçe; CL5'in jakı yine PHONES).
+
+## Plan 4 sonrası: kılavuzla karşılaştırma ve kara kutu testi (Mert, 9-10 Aralık 2026)
+- RTA'lar gerçek sinyali çözümler (METER, EQ, GEQ, PEQ; 1/6 oktav 61 bant, RM s.121).
+- Touchpad iki parmak fader ve knob üstünde onları çevirir, başka yerde kaydırır (ekrandaki knob'lar hariç, gerçekte de dokunulup çevrilir).
+- 8ch pencereleri (INPUT DELAY vb.) seçili kanalın grubunu gösterir (`eightGroup.ts`, `procChannels.ts`).
+- SETUP: DEVICE SELECT (RM s.231-233), USER LEVEL (s.194), SAVE/LOAD (s.212: sarı başlık, yeşil dosya listesi, WITH DANTE SETUP AND I/O DEVICE `withDanteSetup`), NETWORK ve DATE/TIME (s.225-226) kılavuzdaki gibi.
+- Siteyi kodu görmeden gezen ajanların bulduklarından düzeltilenler: iki sekmede veri kaybı (`repo.ts` her işlemde depoyu yeniden okur, `storage` olayı), uzun adlar, içe aktarılan adın 120 karakter sınırı, Kopyala'ya çift tıklama, Esc ile ad geri alma, Rio kapalıyken sekme LED'i, cihaz silinince `?tab=`, konum çubuğunda klavye ve sürükleme, D2/D3 "I/O RACK" yazısı (paylaşılan `.rio-label` kuralı), CL5 arkasında kablo uçları Dante jaklarının üstünde.
+- `scripts/e2e/saveload.mjs` sahne kaydetme adımında (SAVE/LOAD'dan önce) kırılıyor: `scenes.scenes[1]` boş; betik eski, bakılacak.
