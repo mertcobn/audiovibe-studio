@@ -54,7 +54,7 @@ export function UploadList({ ws }: { ws: Workspace }) {
         errs.push(`${file.name}: ${why(r.error)}`)
         continue
       }
-      const channels = r.channels.map((c) => ({ id: newUploadId(), name: c.name, seconds: c.seconds, sounding: c.sounding }))
+      const channels = r.channels.map((c) => ({ id: newUploadId(), name: c.name, seconds: c.seconds, sounding: c.sounding, peak: c.peak }))
       const err = fitUpload(current(), channels)
       if (err) {
         errs.push(`${file.name}: ${why(err)}`)

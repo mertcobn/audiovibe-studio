@@ -1,5 +1,5 @@
 import { trackFeeds } from './listen'
-import { channelNames, fitUpload, MAX_CHANNEL_SECONDS, MAX_TOTAL_SECONDS, MAX_UPLOAD_CHANNELS, parseUploads, type UploadChannel } from './uploads'
+import { channelNames, fitUpload, gainsToSet, MAX_CHANNEL_SECONDS, MAX_TOTAL_SECONDS, MAX_UPLOAD_CHANNELS, parseUploads, peakDb, START_PEAK_DB, startGain, UPLOAD_REF_GAIN, type UploadChannel } from './uploads'
 import { addDevice, addUploads, allDevices, emptyWorkspace, findJack, normalizeWorkspace, removeUpload, toggleSource, UPLOAD_DEVICE_ID, type Workspace } from './workspace'
 import { readStored } from './stored'
 import { exportWorkspace, importWorkspace } from './fileFormat'
@@ -114,5 +114,41 @@ describe('upload limits', () => {
   it('reads stored channels, dropping broken ones and duplicates', () => {
     expect(parseUploads([ch('a'), { id: 'a', name: 'x', seconds: 1, sounding: 1 }, { id: 'b:c', name: 'x', seconds: 1, sounding: 1 }, { id: 'd' }, 5])).toEqual([ch('a')])
     expect(parseUploads('x')).toEqual([])
+  })
+})
+
+describe('starting gain of my sounds (Mert, 10 Aralık 2026: "sinyal azıcık gözüksün, yüklenen sese göre")', () => {
+  it('measures a channel\'s peak from its 16-bit blocks', () => {
+    const half = new Int16Array([0, 16384, -8000]).buffer
+    expect(peakDb([null, half])).toBeCloseTo(-6.02, 1)
+    expect(peakDb([null])).toBe(-Infinity)
+  })
+
+  it('gives each channel the gain that puts its peaks at START_PEAK_DB, within the head amp range', () => {
+    expect(START_PEAK_DB).toBe(-24)
+    // at UPLOAD_REF_GAIN the file plays at its recorded level: a -6 dBFS peak needs 18 dB less
+    expect(startGain(-6)).toBe(UPLOAD_REF_GAIN - 18)
+    expect(startGain(-30)).toBe(UPLOAD_REF_GAIN + 6)
+    expect(startGain(0)).toBe(6)
+    expect(startGain(-100)).toBe(66)
+    expect(startGain(-Infinity)).toBeNull()
+    expect(startGain(-6.4)).toBe(12)
+  })
+
+  it('tells which channels need their gain set: plugged ports not set yet', () => {
+    const list = [{ ...ch('a'), peak: -6, gainAt: ['Y1.1'] }, { ...ch('b'), peak: -12 }, { ...ch('c') }]
+    const feeds = [{ track: 0, port: 'Y1.1' }, { track: 1, port: 'Y1.2' }, { track: 1, port: 'Y2.2' }, { track: 2, port: 'Y1.3' }]
+    expect(gainsToSet(list, feeds)).toEqual([
+      { id: 'b', ports: ['Y1.2', 'Y2.2'], gain: startGain(-12) },
+    ])
+    // a moved cable: the new input gets the gain
+    expect(gainsToSet(list, [{ track: 0, port: 'Y1.5' }])).toEqual([{ id: 'a', ports: ['Y1.5'], gain: startGain(-6) }])
+    // OMNI IN has no Rio head amp here
+    expect(gainsToSet(list, [{ track: 1, port: 'OMNI1' }])).toEqual([])
+  })
+
+  it('keeps peak and gainAt through storage', () => {
+    expect(parseUploads([{ ...ch('a'), peak: -6.5, gainAt: ['Y1.1', 5] }])).toEqual([{ ...ch('a'), peak: -6.5, gainAt: ['Y1.1'] }])
+    expect(parseUploads([{ ...ch('a'), peak: 'x' }])).toEqual([ch('a')])
   })
 })
