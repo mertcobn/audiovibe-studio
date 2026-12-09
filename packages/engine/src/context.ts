@@ -16,9 +16,10 @@ export const SAMPLE_RATE = 44100
 
 /**
  * Mixer outputs of the source: one per place a track is plugged into (a track split to two Rios is
- * two feeds). 26 tracks through a splitter to two Rios are 52.
+ * two feeds). 26 tracks through a splitter to two Rios are 52; an upload has up to 144 tracks (two
+ * CL5s' 72 inputs).
  */
-export const MAX_FEEDS = 64
+export const MAX_FEEDS = 144
 
 /** An input a source track is plugged into: "Y1.5" (Rio UNIT ID 1, input 5) or "OMNI3" (the mixer's OMNI IN 3). */
 export type Port = string
@@ -116,6 +117,35 @@ export function setAudioBase(base: string): void {
   audioBase = base.endsWith('/') ? base : `${base}/`
 }
 
+/** A decoded track, as the worklet keeps it: 16-bit blocks (`toBlocks`), null for silence. */
+export interface TrackData {
+  blocks: (ArrayBuffer | null)[]
+  length: number
+}
+
+/**
+ * Tracks the page gives itself instead of the site's files (the user's uploads, or none for a silent
+ * source). `key` names the list: the same key is not loaded again. `load` gives null for a missing track.
+ */
+export interface TrackSource {
+  key: string
+  channels: SourceChannel[]
+  load: (index: number) => Promise<TrackData | null>
+}
+
+/** null: the site's tracks from `audioBase`. */
+let custom: TrackSource | null = null
+/** What the worklet holds now (or is loading). */
+let loadedKey: string | null = null
+/** Bumped on every new source: a load of an older one stops. */
+let generation = 0
+
+/** Plays these tracks (or, with null, the site's): replaces what is loaded once the engine runs. */
+export function setSource(src: TrackSource | null): void {
+  custom = src
+  if (graph) void loadSource()
+}
+
 /** Off while no workspace is open: no sound, and clicks do not wake it. */
 let active = true
 export function setEngineActive(on: boolean): void {
@@ -150,10 +180,6 @@ export function startEngine(): Promise<void> {
 
 async function build(): Promise<void> {
   try {
-    const list = (await (await fetch(`${audioBase}channels.json`)).json()) as SourceList
-    const channels = list.channels
-    transport.setState({ status: 'loading', total: channels.length, channels })
-
     const ctx = new AudioContext({ sampleRate: SAMPLE_RATE })
     if (!active) void ctx.suspend()
     await ctx.audioWorklet.addModule(workletUrl)
@@ -161,7 +187,7 @@ async function build(): Promise<void> {
       numberOfInputs: 0,
       numberOfOutputs: MAX_FEEDS,
       outputChannelCount: Array<number>(MAX_FEEDS).fill(1),
-      processorOptions: { tracks: channels.length, outputs: MAX_FEEDS },
+      processorOptions: { tracks: 0, outputs: MAX_FEEDS },
     })
     tracks.port.onmessage = (e: MessageEvent<FromWorklet>) => {
       const m = e.data
@@ -188,40 +214,76 @@ async function build(): Promise<void> {
     send({ t: 'loop', on: transport.getState().loop })
     pushMap()
     window.addEventListener('pointerdown', resumeEngine, { capture: true })
-    void load(ctx, channels)
+    void loadSource()
   } catch (err) {
     console.error('Audio engine failed to start', err)
     transport.setState({ status: 'error' })
   }
 }
 
-/** Download everything at once; decode a few at a time (each track is kept as 16-bit blocks). */
-async function load(ctx: AudioContext, channels: SourceChannel[]): Promise<void> {
+/** Loads the current source into the worklet, unless it holds it already. */
+async function loadSource(): Promise<void> {
+  const ctx = graph?.ctx
+  if (!ctx) return
+  const key = custom ? `tracks:${custom.key}` : `files:${audioBase}`
+  if (key === loadedKey) return
+  loadedKey = key
+  const gen = ++generation
+  const live = () => gen === generation
+  send({ t: 'clear' })
+  transport.setState({ status: 'loading', loaded: 0, total: 0, channels: [], position: 0, duration: 0 })
   try {
-    const downloads = channels.map((c) => fetch(`${audioBase}${c.file}`).then((r) => r.arrayBuffer()))
-    // A failed download is reported once, by the decode loop below.
-    for (const d of downloads) d.catch(() => {})
-    let longest = 0
-    let loaded = 0
-    let next = 0
-    const decodeNext = async (): Promise<void> => {
-      while (next < channels.length) {
-        const i = next++
+    let channels: SourceChannel[]
+    let loadOne: (i: number) => Promise<TrackData | null>
+    if (custom) {
+      channels = custom.channels
+      loadOne = custom.load
+    } else {
+      const base = audioBase
+      channels = ((await (await fetch(`${base}channels.json`)).json()) as SourceList).channels
+      // Download everything at once; decode a few at a time.
+      const downloads = channels.map((c) => fetch(`${base}${c.file}`).then((r) => r.arrayBuffer()))
+      // A failed download is reported once, by the decode loop below.
+      for (const d of downloads) d.catch(() => {})
+      loadOne = async (i) => {
         const audio = await ctx.decodeAudioData(await downloads[i])
         const blocks = toBlocks(audio.getChannelData(0))
-        const buffers = blocks.map((b) => (b ? b.buffer : null))
-        send({ t: 'track', index: i, blocks: buffers, length: audio.length }, buffers.filter((b) => b !== null))
-        longest = Math.max(longest, audio.length)
-        transport.setState({ loaded: ++loaded, duration: longest / SAMPLE_RATE })
+        return { blocks: blocks.map((b) => (b ? b.buffer : null)), length: audio.length }
       }
     }
-    await Promise.all(Array.from({ length: DECODE_AT_ONCE }, decodeNext))
-    transport.setState({ status: 'ready' })
-    if (transport.getState().playing) send({ t: 'play' })
+    if (!live()) return
+    transport.setState({ total: channels.length, channels })
+    pushMap()
+    await load(channels, loadOne, live)
   } catch (err) {
+    if (!live()) return
     console.error('Audio source failed to load', err)
     transport.setState({ status: 'error' })
   }
+}
+
+/** Load the tracks a few at a time (each is kept as 16-bit blocks) and hand them to the worklet. */
+async function load(channels: SourceChannel[], loadOne: (i: number) => Promise<TrackData | null>, live: () => boolean): Promise<void> {
+  let longest = 0
+  let loaded = 0
+  let next = 0
+  const loadNext = async (): Promise<void> => {
+    while (next < channels.length && live()) {
+      const i = next++
+      const track = await loadOne(i)
+      if (!live()) return
+      if (track) {
+        const buffers = track.blocks
+        send({ t: 'track', index: i, blocks: buffers, length: track.length }, buffers.filter((b) => b !== null))
+        longest = Math.max(longest, track.length)
+      }
+      transport.setState({ loaded: ++loaded, duration: longest / SAMPLE_RATE })
+    }
+  }
+  await Promise.all(Array.from({ length: DECODE_AT_ONCE }, loadNext))
+  if (!live()) return
+  transport.setState({ status: 'ready' })
+  if (transport.getState().playing) send({ t: 'play' })
 }
 
 // ---- Rio head amps ----

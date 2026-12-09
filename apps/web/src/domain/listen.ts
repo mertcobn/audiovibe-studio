@@ -3,7 +3,7 @@
 import type { Feed, Listener, Place } from '@audiovibe/engine'
 import { findDeviceType } from './catalog'
 import { networkRios, rioPort } from './units'
-import { cableInto, cablesFrom, SOURCE_DEVICE_ID, type Device, type Workspace } from './workspace'
+import { cableInto, cablesFrom, sourceOutputs, type Device, type Workspace } from './workspace'
 
 export type Hear = 'phones' | 'stage'
 /** Where a PA, sub or side fill plays in the computer's stereo image. */
@@ -16,9 +16,6 @@ export interface Listen {
   /** PA / sub / side fill placed by hand. */
   side: Record<string, Side>
 }
-
-/** The site's sounds: 26 tracks, CH1-CH26 (catalog SOURCE_TYPES). */
-const TRACKS = 26
 
 const categoryOf = (d: Device) => findDeviceType(d.type)?.category
 const isListener = (d: Device) => categoryOf(d) === 'speaker' || categoryOf(d) === 'iem'
@@ -86,7 +83,8 @@ const inputNumber = (jack: string) => (/^IN(\d+)$/.exec(jack) ? Number(jack.slic
  * A switched-off Rio, a Rio off the network (its UNIT ID taken) and an unplugged track give none.
  */
 export function trackFeeds(ws: Workspace, mixerId?: string): Feed[] {
-  if (!ws.sources.includes('builtin')) return []
+  const outs = sourceOutputs(ws)
+  if (!outs.length) return []
   const units = new Map(networkRios(ws, (id) => deviceOn(ws, id)).map((r) => [r.device.id, r.unit]))
   const portOf = (end: string): string | null => {
     // the playing mixer's own OMNI IN n (OM p16)
@@ -97,17 +95,17 @@ export function trackFeeds(ws: Workspace, mixerId?: string): Feed[] {
     return unit !== undefined && n !== null ? rioPort(unit, n) : null
   }
   const out: Feed[] = []
-  for (let k = 1; k <= TRACKS; k++) {
-    for (const c of cablesFrom(ws, `${SOURCE_DEVICE_ID}:CH${k}`)) {
+  for (const [track, from] of outs.entries()) {
+    for (const c of cablesFrom(ws, from)) {
       const direct = portOf(c.to)
-      if (direct) out.push({ track: k - 1, port: direct })
+      if (direct) out.push({ track, port: direct })
       const dev = ws.devices.find((d) => d.id === devicePart(c.to))
       const n = inputNumber(jackPart(c.to))
       if (!dev || categoryOf(dev) !== 'splitter' || n === null) continue
       for (const split of [`${dev.id}:A${n}`, `${dev.id}:B${n}`]) {
         for (const c2 of cablesFrom(ws, split)) {
           const p = portOf(c2.to)
-          if (p) out.push({ track: k - 1, port: p })
+          if (p) out.push({ track, port: p })
         }
       }
     }

@@ -2,6 +2,7 @@ import type { Listen } from './listen'
 import { withUnits } from './units'
 import { deviceType, FEEDS, findDeviceType, shortName, type JackSpec } from './catalog'
 import { CATEGORY_LIMITS, MAX_LABEL_LENGTH } from './limits'
+import { uploadJacks, type UploadChannel } from './uploads'
 
 export interface Device { id: string; type: string; label: string }
 /** Uçlar 'cihazId:jakId' biçiminde: 'rio-1:OUT1' → 'iem-1:L'. Kablo her zaman çıkıştan girişe. */
@@ -18,6 +19,8 @@ export interface Workspace {
   sources: SourceKind[]
   /** Cihazların kendi kayıtları (ör. CL5 konsolunun kayıt dosyası), cihaz kimliğine göre. */
   deviceState?: Record<string, unknown>
+  /** "Yüklediğim sesler"in kanalları (sesleri bu tarayıcıda, `data/audioStore.ts`); kaynak kapanınca da kalır. */
+  uploads?: UploadChannel[]
   /** Bilgisayarın hoparlöründen ne dinlenir (listen.ts); yoksa açılış: PHONES, PA ve Sub. */
   listen?: Listen
   createdAt: string
@@ -43,9 +46,25 @@ export type ConnectError = 'used' | 'direction' | 'disabled' | 'unknown' | 'wron
 /** "Sitenin sesleri"nin kablo uçlarındaki kimliği: 'builtin:CH1'. */
 export const SOURCE_DEVICE_ID = 'builtin'
 
-/** Seçili kaynakların kablo alan cihaz hâli (şimdilik yalnız sitenin sesleri). */
+/** "Yüklediğim sesler"in kablo uçlarındaki kimliği: 'upload:<kanal kimliği>'. */
+export const UPLOAD_DEVICE_ID = 'upload'
+
+/** Seçili kaynakların kablo alan cihaz hâli: sitenin sesleri ya da yüklediğim sesler (ikisi birlikte seçilmez). */
 export function sourceDevices(ws: Workspace): Device[] {
-  return ws.sources.includes('builtin') ? [{ id: SOURCE_DEVICE_ID, type: 'builtin', label: 'Sitenin sesleri' }] : []
+  if (ws.sources.includes('builtin')) return [{ id: SOURCE_DEVICE_ID, type: 'builtin', label: 'Sitenin sesleri' }]
+  if (ws.sources.includes('upload')) return [{ id: UPLOAD_DEVICE_ID, type: 'upload', label: 'Yüklediğim sesler' }]
+  return []
+}
+
+/** Bir cihazın jakları; yüklediğim seslerinki kanal listesinden gelir. */
+export function jacksOf(ws: Workspace, device: Device): JackSpec[] {
+  return device.type === 'upload' ? uploadJacks(ws.uploads) : (findDeviceType(device.type)?.jacks ?? [])
+}
+
+/** Kablo alan kaynağın çıkışları, çalma sırasıyla (motorun parça sırası). */
+export function sourceOutputs(ws: Workspace): string[] {
+  const src = sourceDevices(ws)[0]
+  return src ? jacksOf(ws, src).map((j) => `${src.id}:${j.id}`) : []
 }
 
 /** Kablo takılabilen her şey: seçili kaynaklar, sonra ekipman. */
@@ -93,23 +112,50 @@ export function addDevice(
   return { ok: true, ws: withUnits(wireSource({ ...ws, devices: [...ws.devices, device], ...(listen && { listen }) })), device }
 }
 
+/** Sitenin sesleri ile yüklediğim sesler birlikte seçilmez: biri seçilince öteki kalkar (Mert, 9 Aralık 2026). */
+const EXCLUSIVE: SourceKind[] = ['builtin', 'upload']
+
 export function toggleSource(ws: Workspace, kind: SourceKind): Workspace {
   const on = ws.sources.includes(kind)
   const sources = kind === 'silent'
     ? (on ? [] : ['silent' as const])
-    : SOURCE_KINDS.filter((k) => k !== 'silent' && (k === kind ? !on : ws.sources.includes(k)))
-  const cables = sources.includes('builtin') ? ws.cables : ws.cables.filter((c) => !isSourceEnd(c.from))
+    : SOURCE_KINDS.filter((k) => k !== 'silent' && (k === kind ? !on : ws.sources.includes(k) && !(!on && EXCLUSIVE.includes(kind) && EXCLUSIVE.includes(k))))
+  const keep = sourceDevices({ ...ws, sources }).map((d) => `${d.id}:`)
+  const cables = ws.cables.filter((c) => !isSourceEnd(c.from) || keep.some((p) => c.from.startsWith(p)))
   return wireSource({ ...ws, sources, cables })
 }
 
-const isSourceEnd = (e: string) => e.startsWith(`${SOURCE_DEVICE_ID}:`)
+const isSourceEnd = (e: string) => e.startsWith(`${SOURCE_DEVICE_ID}:`) || e.startsWith(`${UPLOAD_DEVICE_ID}:`)
+
+/** Rio girişleri sırayla: ilk Rio'nun IN 1, 2, 3…, sonra sonraki Rio. */
+function rioInputs(ws: Workspace): string[] {
+  return ws.devices
+    .filter((d) => findDeviceType(d.type)?.category === 'stagebox')
+    .flatMap((d) => jacksOf(ws, d).filter((j) => j.direction === 'in' && j.enabled && /^IN\d+$/.test(j.id)).map((j) => `${d.id}:${j.id}`))
+}
+
+/** Bu kaynak çıkışlarını boş Rio girişlerine sırayla takar. */
+function plugInOrder(ws: Workspace, outs: string[]): Workspace {
+  let out = ws
+  const free = rioInputs(ws).filter((e) => !cableInto(ws, e))
+  for (const from of outs) {
+    const to = free.shift()
+    if (!to) break
+    const r = connect(out, from, to)
+    if (r.ok) out = r.ws
+  }
+  return out
+}
 
 /**
- * Sitenin sesleri seçiliyse ve hiç kablosu yoksa, 26 kanal ilk Rio'nun girişlerine sırayla takılır
- * (CH k → IN k; boş girişlere, Rio1608'de ilk 16). Kullanıcının taşıdığı kablolara dokunulmaz.
+ * Seçili kaynağın hiç kablosu yoksa kanalları ilk Rio'nun girişlerine sırayla takılır. Sitenin
+ * sesleri: CH k → IN k (Rio1608'de ilk 16). Yüklediğim sesler: boş girişlere sırayla, ilk Rio
+ * dolunca sonraki Rio'ya. Kullanıcının taşıdığı kablolara dokunulmaz.
  */
 export function wireSource(ws: Workspace): Workspace {
-  if (!ws.sources.includes('builtin') || ws.cables.some((c) => isSourceEnd(c.from))) return ws
+  if (ws.cables.some((c) => isSourceEnd(c.from))) return ws
+  if (ws.sources.includes('upload') && !ws.sources.includes('builtin')) return plugInOrder(ws, sourceOutputs(ws))
+  if (!ws.sources.includes('builtin')) return ws
   const rio = ws.devices.find((d) => findDeviceType(d.type)?.category === 'stagebox')
   if (!rio) return ws
   let out = ws
@@ -118,6 +164,21 @@ export function wireSource(ws: Workspace): Workspace {
     if (r.ok) out = r.ws
   }
   return out
+}
+
+/** Yüklenen kanallar listenin sonuna eklenir; kaynak seçiliyse boş Rio girişlerine sırayla takılır. */
+export function addUploads(ws: Workspace, list: UploadChannel[]): Workspace {
+  const have = ws.uploads ?? []
+  const fresh = list.filter((c) => !have.some((x) => x.id === c.id))
+  const next = { ...ws, uploads: [...have, ...fresh] }
+  if (!sourceDevices(next).some((d) => d.id === UPLOAD_DEVICE_ID)) return next
+  return plugInOrder(next, fresh.map((c) => `${UPLOAD_DEVICE_ID}:${c.id}`))
+}
+
+/** Kanal listeden çıkar, kablosu düşer. */
+export function removeUpload(ws: Workspace, id: string): Workspace {
+  const from = `${UPLOAD_DEVICE_ID}:${id}`
+  return { ...ws, uploads: (ws.uploads ?? []).filter((c) => c.id !== id), cables: ws.cables.filter((c) => c.from !== from) }
 }
 
 /** Sekme sırası = cihaz sırası. Hedef sıra sınırların dışındaysa başa/sona taşır. */
@@ -161,9 +222,11 @@ export function normalizeWorkspace(ws: Workspace): Workspace {
       sources: bands.length && !sources.includes('builtin') ? SOURCE_KINDS.filter((k) => k === 'builtin' || sources.includes(k)) : sources,
     }
   }
-  // Sinyal kuralına aykırı eski kablolar (Rio'dan Rio'ya…) ve seçili olmayan kaynağın kabloları düşer.
+  // İkisi birlikte seçilmez: sitenin sesleri kalır.
+  if (out.sources.includes('builtin') && out.sources.includes('upload')) out = { ...out, sources: out.sources.filter((k) => k !== 'upload') }
+  // Sinyal kuralına aykırı eski kablolar (Rio'dan Rio'ya…), seçili olmayan kaynağın ve listede olmayan kanalın kabloları düşer.
   const known = (e: string) => categoryOf(out, e) !== undefined
-  const cables = out.cables.filter((c) => (isSourceEnd(c.from) ? known(c.from) : true) && (!known(c.from) || !known(c.to) || feeds(out, c.from, c.to)))
+  const cables = out.cables.filter((c) => (isSourceEnd(c.from) ? !!findJack(out, c.from) : true) && (!known(c.from) || !known(c.to) || feeds(out, c.from, c.to)))
   if (cables.length !== out.cables.length) out = { ...out, cables }
   return withUnits(wireSource(out))
 }
@@ -197,7 +260,7 @@ export function findJack(ws: Workspace, end: string): JackSpec | undefined {
   if (i < 0) return undefined
   const device = allDevices(ws).find((d) => d.id === end.slice(0, i))
   if (!device) return undefined
-  return findDeviceType(device.type)?.jacks.find((j) => j.id === end.slice(i + 1))
+  return jacksOf(ws, device).find((j) => j.id === end.slice(i + 1))
 }
 
 export function canConnect(ws: Workspace, from: string, to: string): ConnectError | null {

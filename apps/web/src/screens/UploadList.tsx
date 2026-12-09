@@ -1,0 +1,120 @@
+import { formatTime } from '@audiovibe/engine'
+import { useEffect, useRef, useState, type DragEvent } from 'react'
+import { useTranslation } from 'react-i18next'
+import { deleteTracks, hasTracks, saveTrack } from '../data/audioStore'
+import { decodeUpload } from '../data/decodeUpload'
+import { fitUpload, MAX_TOTAL_SECONDS, newUploadId, type UploadChannel } from '../domain/uploads'
+import { addUploads, removeUpload, type Workspace } from '../domain/workspace'
+import { usePanel, usePanelStore } from '../state/PanelProvider'
+import { Button } from '../ui/Button'
+
+/** Is this channel used by another project of this browser (a copy of the project shares its sounds). */
+function usedElsewhere(all: Workspace[], wsId: string, id: string): boolean {
+  return all.some((w) => w.id !== wsId && w.uploads?.some((c) => c.id === id))
+}
+
+/**
+ * "Yüklediğim sesler" (Mert, 9 Aralık 2026): sound files are added here, one channel per mono file,
+ * L and R for stereo. The sounds stay in this browser; a channel missing here (a project opened in
+ * another browser) is shown dimmed and plays silence.
+ */
+export function UploadList({ ws }: { ws: Workspace }) {
+  const { t } = useTranslation()
+  const update = usePanel((s) => s.update)
+  const store = usePanelStore()
+  const input = useRef<HTMLInputElement>(null)
+  const list = ws.uploads ?? []
+  const [busy, setBusy] = useState<{ done: number; total: number } | null>(null)
+  const [errors, setErrors] = useState<string[]>([])
+  const [here, setHere] = useState<Set<string> | null>(null)
+  const ids = list.map((c) => c.id).join(',')
+
+  useEffect(() => {
+    let alive = true
+    if (typeof indexedDB === 'undefined') return
+    hasTracks(ids ? ids.split(',') : []).then((s) => alive && setHere(s), () => {})
+    return () => { alive = false }
+  }, [ids])
+
+  const current = (): UploadChannel[] => {
+    const s = store.getState()
+    const w = s.draft?.id === ws.id ? s.draft : s.workspaces.find((x) => x.id === ws.id)
+    return w?.uploads ?? []
+  }
+
+  const addFiles = async (files: File[]) => {
+    if (!files.length || busy) return
+    setErrors([])
+    const errs: string[] = []
+    for (const [i, file] of files.entries()) {
+      setBusy({ done: i, total: files.length })
+      const r = await decodeUpload(file)
+      if (!r.ok) {
+        errs.push(`${file.name}: ${t(`upload.error.${r.error}`)}`)
+        continue
+      }
+      const channels = r.channels.map((c) => ({ id: newUploadId(), name: c.name, seconds: c.seconds, sounding: c.sounding }))
+      const err = fitUpload(current(), channels)
+      if (err) {
+        errs.push(`${file.name}: ${t(`upload.error.${err}`)}`)
+        continue
+      }
+      try {
+        for (const [k, c] of channels.entries()) await saveTrack(c.id, r.channels[k].track)
+      } catch {
+        errs.push(`${file.name}: ${t('upload.error.store')}`)
+        continue
+      }
+      update(ws.id, (w) => addUploads(w, channels))
+    }
+    setBusy(null)
+    setErrors(errs)
+  }
+
+  const remove = (id: string) => {
+    update(ws.id, (w) => removeUpload(w, id))
+    const s = store.getState()
+    if (!usedElsewhere([...s.workspaces, ...(s.draft ? [s.draft] : [])], ws.id, id)) void deleteTracks([id]).catch(() => {})
+  }
+
+  const onDrop = (e: DragEvent) => {
+    e.preventDefault()
+    void addFiles([...e.dataTransfer.files])
+  }
+  const total = list.reduce((s, c) => s + c.sounding, 0)
+
+  return (
+    <div aria-label={t('source.upload')} role="group" className="mt-3 flex flex-col gap-2 rounded-md border border-dashed border-border-strong p-3"
+      onDragOver={(e) => e.preventDefault()} onDrop={onDrop}>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button disabled={!!busy} onClick={() => input.current?.click()}>{t('upload.add')}</Button>
+        <input ref={input} type="file" accept="audio/*" multiple hidden aria-label={t('upload.add')}
+          onChange={(e) => { const f = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; void addFiles(f) }} />
+        {busy && <span className="text-xs text-muted">{t('upload.busy', { done: busy.done + 1, total: busy.total })}</span>}
+        <span className="ml-auto text-xs tabular-nums text-muted">{t('upload.total', { used: Math.ceil(total / 60), max: MAX_TOTAL_SECONDS / 60, count: list.length })}</span>
+      </div>
+      {errors.length > 0 && (
+        <ul role="alert" className="text-xs" style={{ color: 'var(--led-err)' }}>
+          {errors.map((e) => <li key={e}>{e}</li>)}
+        </ul>
+      )}
+      {list.length > 0 && (
+        <ol className="flex max-h-72 flex-col gap-0.5 overflow-y-auto">
+          {list.map((c, i) => {
+            const missing = here !== null && !here.has(c.id)
+            return (
+              <li key={c.id} className={`flex items-center gap-2 text-sm ${missing ? 'opacity-45' : ''}`}>
+                <span className="w-8 flex-none text-right tabular-nums text-muted">{i + 1}</span>
+                <span className="min-w-0 flex-1 truncate">{c.name}</span>
+                {missing && <span className="text-xs text-muted">{t('upload.missing')}</span>}
+                <span className="text-xs tabular-nums text-muted">{formatTime(c.seconds)}</span>
+                <button type="button" aria-label={t('upload.remove', { name: c.name })} onClick={() => remove(c.id)}
+                  className="grid size-7 place-items-center rounded text-muted hover:bg-hover hover:text-ink">×</button>
+              </li>
+            )
+          })}
+        </ol>
+      )}
+    </div>
+  )
+}

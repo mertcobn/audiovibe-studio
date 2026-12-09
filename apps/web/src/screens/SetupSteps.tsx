@@ -6,6 +6,7 @@ import { usePanel } from '../state/PanelProvider'
 import { Button } from '../ui/Button'
 import { Dialog } from '../ui/Dialog'
 import { useLimitText } from './limitText'
+import { UploadList } from './UploadList'
 
 type Step = 'mixer' | 'source' | 'stage' | 'scene'
 /** Yukarıdan aşağı kurulum sırası (Mert, 9 Aralık 2026): mikser, ses kaynağı, stage box / splitter, sahne. */
@@ -72,6 +73,7 @@ export function SetupSteps({ ws, warn = false }: { ws: Workspace; warn?: boolean
       {STEPS.map(({ step, categories }, i) => (
         <StepCard key={step} n={i + 1} step={step} done={done[step]} warn={warn && missing.includes(step)}>
           {step === 'source' ? (
+            <>
             <div role="group" aria-label={t('source.title')} className="flex flex-wrap gap-2">
               {SOURCE_KINDS.map((k) => {
                 const on = ws.sources.includes(k)
@@ -83,6 +85,8 @@ export function SetupSteps({ ws, warn = false }: { ws: Workspace; warn?: boolean
                 )
               })}
             </div>
+            {ws.sources.includes('upload') && <UploadList ws={ws} />}
+            </>
           ) : (
             <div className={`grid grid-cols-1 gap-x-8 gap-y-3 ${categories.length > 1 ? 'md:grid-cols-2' : ''}`}>
               {categories.map((cat) => (

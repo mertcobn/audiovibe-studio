@@ -1,6 +1,7 @@
 import { parseListen } from './listen'
 import { findDeviceType } from './catalog'
 import { MAX_LABEL_LENGTH } from './limits'
+import { parseUploads } from './uploads'
 import { connect, limitFor, normalizeWorkspace, SOURCE_KINDS, wireSource, type SourceKind, type Workspace } from './workspace'
 
 /** Paylaşım dosyası (spec §8). İçe aktarma her zaman yeni bir kopya oluşturur. */
@@ -18,7 +19,7 @@ export const IMPORT_ERRORS = {
 export function exportWorkspace(ws: Workspace): string {
   const { app, version } = FORMAT
   return JSON.stringify(
-    { app, version, kind: ws.kind, name: ws.name, notes: ws.notes, devices: ws.devices, cables: ws.cables, sources: ws.sources, deviceState: ws.deviceState ?? {}, ...(ws.listen && { listen: ws.listen }), exportedAt: new Date().toISOString() },
+    { app, version, kind: ws.kind, name: ws.name, notes: ws.notes, devices: ws.devices, cables: ws.cables, sources: ws.sources, ...(ws.uploads?.length && { uploads: ws.uploads }), deviceState: ws.deviceState ?? {}, ...(ws.listen && { listen: ws.listen }), exportedAt: new Date().toISOString() },
     null,
     2,
   )
@@ -63,6 +64,10 @@ export function importWorkspace(
     id: newId, kind, name: name.trim().slice(0, 120) || 'Adsız', notes: isStr(notes) ? notes : '',
     devices: [], cables: [], sources: SOURCE_KINDS.filter((k): k is SourceKind => picked.has(k)), createdAt: iso, updatedAt: iso,
   }
+  // Yüklediğim seslerin listesi (sesler dosyada değil, bu tarayıcıda olabilir ya da olmayabilir).
+  const uploads = parseUploads(data.uploads)
+  if (uploads.length) ws = { ...ws, uploads }
+  if (ws.sources.includes('builtin')) ws = { ...ws, sources: ws.sources.filter((k) => k !== 'upload') }
 
   const seen = new Set<string>()
   for (const d of devices) {

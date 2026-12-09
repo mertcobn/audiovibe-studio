@@ -184,10 +184,10 @@ it('band (multitrack) is not equipment any more', () => {
 it('new workspace has no audio source; toggleSource keeps a fixed order', () => {
   let ws = base()
   expect(ws.sources).toEqual([])
-  ws = toggleSource(ws, 'upload')
+  ws = toggleSource(ws, 'daw')
   ws = toggleSource(ws, 'builtin')
-  expect(ws.sources).toEqual(['builtin', 'upload'])
-  ws = toggleSource(ws, 'upload')
+  expect(ws.sources).toEqual(['builtin', 'daw'])
+  ws = toggleSource(ws, 'daw')
   expect(ws.sources).toEqual(['builtin'])
 })
 

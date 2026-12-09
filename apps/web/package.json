@@ -11,18 +11,18 @@
     "e2e": "node e2e/panel.mjs"
   },
   "dependencies": {
-    "@audiovibe/engine": "workspace:*",
     "@audiovibe/cl5": "workspace:*",
+    "@audiovibe/engine": "workspace:*",
     "@audiovibe/rio3224d": "workspace:*",
     "@audiovibe/rio3224d2": "workspace:*",
+    "@audiovibe/rio3224d3": "workspace:*",
     "@supabase/supabase-js": "^2.120.0",
     "i18next": "^27.2.11",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-i18next": "^18.0.3",
     "react-router": "^8.5.3",
-    "zustand": "^5.1.0",
-    "@audiovibe/rio3224d3": "workspace:*"
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
@@ -32,6 +32,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "fake-indexeddb": "^6.2.9",
     "jsdom": "^31.0.1",
     "oxlint": "^1.97.0",
     "tailwindcss": "^4.3.5",

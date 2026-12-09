@@ -21,6 +21,8 @@ export type ToWorklet =
   | { t: 'gain'; factors: number[] }
   /** The track each output plays (-1: silent). */
   | { t: 'map'; tracks: number[] }
+  /** A new source: drop every track and go back to the start. */
+  | { t: 'clear' }
 
 /** Position reports, and 'end' when the song ran out with loop off. */
 export type FromWorklet = { t: 'pos'; frame: number } | { t: 'end' } | { t: 'peak'; peaks: number[] }
@@ -58,6 +60,11 @@ class RioInputProcessor extends AudioWorkletProcessor {
       case 'track':
         this.tracks[m.index] = m.blocks.map((b) => (b ? new Int16Array(b) : null))
         this.length = Math.max(this.length, m.length)
+        break
+      case 'clear':
+        this.tracks = []
+        this.length = 0
+        this.pos = 0
         break
       case 'play':
         this.playing = true

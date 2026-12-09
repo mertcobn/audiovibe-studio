@@ -26,7 +26,7 @@ function IconButton({ label, d, onClick, disabled }: { label: string; d: string;
   )
 }
 
-/** "Sitenin sesleri" seçiliyken üst şerit: kaynak (26 kanal ölçeri), oynatıcı ve bilgisayarın hoparlöründen ne dinleneceği. */
+/** "Sitenin sesleri" ya da "Yüklediğim sesler" seçiliyken üst şerit: kaynak (26 kanal ölçeri), oynatıcı ve bilgisayarın hoparlöründen ne dinleneceği. */
 export function PlayerBar({ ws }: { ws: Workspace }) {
   const { t } = useTranslation()
   const update = usePanel((s) => s.update)
@@ -55,10 +55,10 @@ export function PlayerBar({ ws }: { ws: Workspace }) {
   }
   const status = tr.status === 'loading' ? t('player.loading', { loaded: tr.loaded, total: tr.total }) : tr.status === 'error' ? t('player.error') : null
   return (
-    <div role="region" aria-label={t('player.bar')} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-border bg-card px-4 py-2.5">
+    <div role="region" aria-label={t(ws.sources.includes('upload') ? 'source.upload' : 'player.bar')} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-border bg-card px-4 py-2.5">
       <div className="flex items-center gap-3">
         <svg viewBox="0 0 24 24" className="size-5 fill-current text-ink" aria-hidden="true"><path d="M9 3v11.6A3.5 3.5 0 1 0 11 18V8h6V3z" /></svg>
-        <span className="text-sm font-semibold">{t('player.bar')}</span>
+        <span className="text-sm font-semibold">{t(ws.sources.includes('upload') ? 'source.upload' : 'player.bar')}</span>
       </div>
       <div className="flex items-center">
         <IconButton label={t('player.start')} d={ICONS.start} onClick={() => seekTo(0)} disabled={!ready} />

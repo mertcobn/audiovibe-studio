@@ -1,4 +1,6 @@
-import { seekTo, setAudioBase, setEngineActive, setFeeds, setListening, startEngine, transport } from '@audiovibe/engine'
+import { seekTo, setAudioBase, setEngineActive, setFeeds, setListening, setSource, startEngine, transport, type TrackSource } from '@audiovibe/engine'
+import { loadTrack } from '../../data/audioStore'
+import { UPLOAD_REF_GAIN, type UploadChannel } from '../../domain/uploads'
 import { useEffect, useRef, useState } from 'react'
 import { deviceType } from '../../domain/catalog'
 import { deviceOn, listeners, listenOf, trackFeeds } from '../../domain/listen'
@@ -14,6 +16,18 @@ export const CL5_SAVE_MS = 1500
 const AUDIO_BASE = `${import.meta.env.BASE_URL}cl5/audio/`
 /** Where each project's song was left (this visit of the site): a new project starts at 0:00. */
 const placeOf = new Map<string, number>()
+
+/** A silent source (Sessiz, DAW): the CL5 still starts the engine, but nothing is loaded. */
+const NO_TRACKS: TrackSource = { key: 'none', channels: [], load: async () => null }
+
+/** "Yüklediğim sesler": the channels in list order, their sound from this browser (silent where missing). */
+function uploadSource(list: UploadChannel[]): TrackSource {
+  return {
+    key: list.map((c) => c.id).join(','),
+    channels: list.map((c, i) => ({ input: i + 1, file: c.id, name: c.name, refGain: UPLOAD_REF_GAIN })),
+    load: (i) => loadTrack(list[i].id).catch(() => null),
+  }
+}
 
 /** jsdom'da (testler) ses yok. */
 const canPlay = typeof AudioContext !== 'undefined'
@@ -33,7 +47,9 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
   const active = cl5s.find((d) => d.id === picked)?.id ?? cl5s[0]?.id ?? null
   const latest = useRef(ws)
   latest.current = ws
-  const builtin = ws.sources.includes('builtin')
+  /** The tracks that play: the site's, the user's (never both, `toggleSource`), or none. */
+  const playing = ws.sources.includes('builtin') ? 'builtin' : ws.sources.includes('upload') ? 'upload' : null
+  const uploadKey = playing === 'upload' ? (ws.uploads ?? []).map((c) => c.id).join(',') : ''
   /** The loaded CL5 module, for the Rio ↔ CL5 head amp sync. */
   const mixer = useRef<typeof import('@audiovibe/cl5') | null>(null)
   /** Per Rio (device id): the head amps last seen in sync with the CL5. */
@@ -57,10 +73,10 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
     return () => { placeOf.set(id, transport.getState().position) }
   }, [ws.id])
   useEffect(() => {
-    if (!builtin || !canPlay) return
-    setAudioBase(AUDIO_BASE)
-    void startEngine()
-  }, [builtin])
+    if (playing === 'builtin') setAudioBase(AUDIO_BASE)
+    setSource(playing === 'builtin' ? null : playing === 'upload' ? uploadSource(latest.current.uploads ?? []) : NO_TRACKS)
+    if (playing && canPlay) void startEngine()
+  }, [playing, uploadKey])
 
   // Çalan CL5: yükle, değişince kaydet, değişince/çıkınca son durumu yaz.
   const wsId = ws.id
