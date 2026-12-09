@@ -26,7 +26,7 @@ function IconButton({ label, d, onClick, disabled }: { label: string; d: string;
   )
 }
 
-/** "Sitenin sesleri" ya da "Yüklediğim sesler" seçiliyken üst şerit: kaynak (26 kanal ölçeri), oynatıcı ve bilgisayarın hoparlöründen ne dinleneceği. */
+/** "Sitenin sesleri" ya da "Yüklediğim sesler" seçiliyken üst şerit: kaynak (kanal ölçerleri), oynatıcı ve bilgisayarın hoparlöründen ne dinleneceği. */
 export function PlayerBar({ ws }: { ws: Workspace }) {
   const { t } = useTranslation()
   const update = usePanel((s) => s.update)

@@ -48,7 +48,7 @@ export async function hasTracks(ids: string[]): Promise<Set<string>> {
 }
 
 export async function deleteTracks(ids: string[]): Promise<void> {
-  if (!ids.length) return
+  if (!ids.length || typeof indexedDB === 'undefined') return
   await run('readwrite', (s) => {
     for (const id of ids) s.delete(id)
   })

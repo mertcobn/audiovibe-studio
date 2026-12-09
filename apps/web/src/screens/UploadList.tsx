@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { deleteTracks, hasTracks, saveTrack } from '../data/audioStore'
 import { decodeUpload } from '../data/decodeUpload'
-import { fitUpload, MAX_TOTAL_SECONDS, newUploadId, type UploadChannel } from '../domain/uploads'
+import { fitUpload, MAX_CHANNEL_SECONDS, MAX_TOTAL_SECONDS, MAX_UPLOAD_CHANNELS, newUploadId, type UploadChannel } from '../domain/uploads'
 import { addUploads, removeUpload, type Workspace } from '../domain/workspace'
 import { usePanel, usePanelStore } from '../state/PanelProvider'
 import { Button } from '../ui/Button'
@@ -22,6 +22,7 @@ export function UploadList({ ws }: { ws: Workspace }) {
   const { t } = useTranslation()
   const update = usePanel((s) => s.update)
   const store = usePanelStore()
+  const why = (e: string) => t(`upload.error.${e}`, { channels: MAX_UPLOAD_CHANNELS, minutes: MAX_CHANNEL_SECONDS / 60 })
   const input = useRef<HTMLInputElement>(null)
   const list = ws.uploads ?? []
   const [busy, setBusy] = useState<{ done: number; total: number } | null>(null)
@@ -50,18 +51,19 @@ export function UploadList({ ws }: { ws: Workspace }) {
       setBusy({ done: i, total: files.length })
       const r = await decodeUpload(file)
       if (!r.ok) {
-        errs.push(`${file.name}: ${t(`upload.error.${r.error}`)}`)
+        errs.push(`${file.name}: ${why(r.error)}`)
         continue
       }
       const channels = r.channels.map((c) => ({ id: newUploadId(), name: c.name, seconds: c.seconds, sounding: c.sounding }))
       const err = fitUpload(current(), channels)
       if (err) {
-        errs.push(`${file.name}: ${t(`upload.error.${err}`)}`)
+        errs.push(`${file.name}: ${why(err)}`)
         continue
       }
       try {
         for (const [k, c] of channels.entries()) await saveTrack(c.id, r.channels[k].track)
       } catch {
+        void deleteTracks(channels.map((c) => c.id)).catch(() => {})
         errs.push(`${file.name}: ${t('upload.error.store')}`)
         continue
       }

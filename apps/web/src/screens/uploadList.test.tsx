@@ -38,4 +38,8 @@ it('Yüklediğim sesler: files become channels in this browser, plugged into the
   expect(ws().sources).toEqual(['builtin'])
   expect(screen.queryByRole('group', { name: 'Yüklediğim sesler' })).toBeNull()
   expect(ws().cables.some((c) => c.from.startsWith('upload:'))).toBe(false)
+
+  // a deleted project takes its sounds out of this browser
+  await app.store.getState().remove(id)
+  await waitFor(async () => expect(await hasTracks(ids)).toEqual(new Set()))
 })

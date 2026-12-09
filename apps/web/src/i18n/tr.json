@@ -204,9 +204,9 @@
     "remove": "{{name}} kanalını çıkar",
     "error": {
       "unreadable": "okunamadı",
-      "tooLong": "5 dakikadan uzun",
+      "tooLong": "{{minutes}} dakikadan uzun",
       "tooBig": "dosya çok büyük",
-      "tooMany": "en çok 144 kanal",
+      "tooMany": "en çok {{channels}} kanal",
       "full": "yer kalmadı",
       "store": "tarayıcıya kaydedilemedi"
     }

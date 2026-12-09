@@ -23,6 +23,8 @@ export type ToWorklet =
   | { t: 'map'; tracks: number[] }
   /** A new source: drop every track and go back to the start. */
   | { t: 'clear' }
+  /** The same source changed (a channel added or removed): new track k is old track from[k] (-1: none yet). */
+  | { t: 'reorder'; from: number[] }
 
 /** Position reports, and 'end' when the song ran out with loop off. */
 export type FromWorklet = { t: 'pos'; frame: number } | { t: 'end' } | { t: 'peak'; peaks: number[] }
@@ -32,6 +34,7 @@ const METER_RATE = 30
 
 class RioInputProcessor extends AudioWorkletProcessor {
   private tracks: (Int16Array | null)[][]
+  private lengths: number[] = []
   private length = 0
   private pos = 0
   private playing = false
@@ -59,13 +62,24 @@ class RioInputProcessor extends AudioWorkletProcessor {
     switch (m.t) {
       case 'track':
         this.tracks[m.index] = m.blocks.map((b) => (b ? new Int16Array(b) : null))
+        this.lengths[m.index] = m.length
         this.length = Math.max(this.length, m.length)
         break
       case 'clear':
         this.tracks = []
+        this.lengths = []
         this.length = 0
         this.pos = 0
         break
+      case 'reorder': {
+        const tracks = this.tracks
+        const lengths = this.lengths
+        this.tracks = m.from.map((i) => (i >= 0 ? (tracks[i] ?? []) : []))
+        this.lengths = m.from.map((i) => (i >= 0 ? (lengths[i] ?? 0) : 0))
+        this.length = this.lengths.reduce((a, b) => Math.max(a, b), 0)
+        this.pos = Math.min(this.pos, this.length)
+        break
+      }
       case 'play':
         this.playing = true
         break

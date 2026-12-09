@@ -137,6 +137,10 @@ export interface TrackSource {
 let custom: TrackSource | null = null
 /** What the worklet holds now (or is loading). */
 let loadedKey: string | null = null
+/** The page's own tracks the worklet holds, in order (file → length in frames); null: the site's files. */
+let held: { file: string; length: number }[] | null = null
+/** A seek asked for while loading: done once the length is known. */
+let pendingSeek: number | null = null
 /** Bumped on every new source: a load of an older one stops. */
 let generation = 0
 
@@ -230,16 +234,27 @@ async function loadSource(): Promise<void> {
   loadedKey = key
   const gen = ++generation
   const live = () => gen === generation
-  send({ t: 'clear' })
-  transport.setState({ status: 'loading', loaded: 0, total: 0, channels: [], position: 0, duration: 0 })
+  // Where to be once loaded: the place asked for (a project's own), else where the song was.
+  const want = pendingSeek ?? transport.getState().position
   try {
     let channels: SourceChannel[]
     let loadOne: (i: number) => Promise<TrackData | null>
+    /** Tracks already in the worklet: a channel added or removed loads only what is new, and the song plays on. */
+    let kept: number[] = []
     if (custom) {
       channels = custom.channels
       loadOne = custom.load
+      const before = held ?? []
+      const from = channels.map((c) => before.findIndex((h) => h.file === c.file))
+      if (held && from.some((i) => i >= 0)) send({ t: 'reorder', from })
+      else send({ t: 'clear' })
+      kept = held ? from.map((i) => (i >= 0 ? before[i].length : -1)) : channels.map(() => -1)
+      held = channels.map((c, k) => ({ file: c.file, length: Math.max(0, kept[k]) }))
     } else {
+      send({ t: 'clear' })
+      held = null
       const base = audioBase
+      transport.setState({ status: 'loading', loaded: 0, total: 0, channels: [], position: 0, duration: 0 })
       channels = ((await (await fetch(`${base}channels.json`)).json()) as SourceList).channels
       // Download everything at once; decode a few at a time.
       const downloads = channels.map((c) => fetch(`${base}${c.file}`).then((r) => r.arrayBuffer()))
@@ -250,32 +265,42 @@ async function loadSource(): Promise<void> {
         const blocks = toBlocks(audio.getChannelData(0))
         return { blocks: blocks.map((b) => (b ? b.buffer : null)), length: audio.length }
       }
+      kept = channels.map(() => -1)
     }
     if (!live()) return
-    transport.setState({ total: channels.length, channels })
+    const longest = kept.reduce((a, b) => Math.max(a, b), 0)
+    const loaded = kept.filter((l) => l >= 0).length
+    const position = Math.min(transport.getState().position, longest / SAMPLE_RATE)
+    transport.setState({ status: 'loading', loaded, total: channels.length, channels, position, duration: longest / SAMPLE_RATE })
+    // Starting over (nothing kept): go back to `want` once the length is known.
+    if (!kept.some((l) => l >= 0)) pendingSeek = want
     pushMap()
-    await load(channels, loadOne, live)
+    await load(channels, kept, loadOne, live)
   } catch (err) {
     if (!live()) return
+    // Asking for the same source again tries again.
+    loadedKey = null
     console.error('Audio source failed to load', err)
     transport.setState({ status: 'error' })
   }
 }
 
-/** Load the tracks a few at a time (each is kept as 16-bit blocks) and hand them to the worklet. */
-async function load(channels: SourceChannel[], loadOne: (i: number) => Promise<TrackData | null>, live: () => boolean): Promise<void> {
-  let longest = 0
-  let loaded = 0
+/** Load the missing tracks (kept[i] < 0) a few at a time (each is kept as 16-bit blocks) and hand them to the worklet. */
+async function load(channels: SourceChannel[], kept: number[], loadOne: (i: number) => Promise<TrackData | null>, live: () => boolean): Promise<void> {
+  let longest = kept.reduce((a, b) => Math.max(a, b), 0)
+  let loaded = kept.filter((l) => l >= 0).length
+  const todo = channels.map((_, i) => i).filter((i) => kept[i] < 0)
   let next = 0
   const loadNext = async (): Promise<void> => {
-    while (next < channels.length && live()) {
-      const i = next++
+    while (next < todo.length && live()) {
+      const i = todo[next++]
       const track = await loadOne(i)
       if (!live()) return
       if (track) {
         const buffers = track.blocks
         send({ t: 'track', index: i, blocks: buffers, length: track.length }, buffers.filter((b) => b !== null))
         longest = Math.max(longest, track.length)
+        if (held?.[i]) held[i].length = track.length
       }
       transport.setState({ loaded: ++loaded, duration: longest / SAMPLE_RATE })
     }
@@ -283,6 +308,7 @@ async function load(channels: SourceChannel[], loadOne: (i: number) => Promise<T
   await Promise.all(Array.from({ length: DECODE_AT_ONCE }, loadNext))
   if (!live()) return
   transport.setState({ status: 'ready' })
+  if (pendingSeek !== null) seekTo(pendingSeek)
   if (transport.getState().playing) send({ t: 'play' })
 }
 
@@ -359,7 +385,9 @@ export function stop(): void {
 }
 
 export function seekTo(seconds: number): void {
-  const { duration } = transport.getState()
+  const { duration, status } = transport.getState()
+  // While loading the length is not known yet: the seek waits for it (a project's own place).
+  pendingSeek = status === 'loading' ? seconds : null
   const s = seekPosition(seconds, 0, duration)
   transport.setState({ position: s })
   send({ t: 'seek', frame: s * SAMPLE_RATE })

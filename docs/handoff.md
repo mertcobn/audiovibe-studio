@@ -8,7 +8,7 @@
   - CL5'li proje tarayıcıda ~800 KB; localStorage'a ~6 tane sığar. Supabase'e geçiş ya da IndexedDB.
   - Splitter'ın kendi çizimi yok (ön/arka düğmesi de yok); B tarafındaki Rio'nun LED'leri.
   - İki CL5 varsa yalnız çalan CL5 duyulur; Rio3224-D (ilk nesil) yalnız CL5'ten ayarlanır.
-  - Küçükler: sekmeler arasında ok tuşu, aynı adlı iki cihaz, "Yüklediğim sesler" için yükleme yok, önizleme yeni sekmeye taşınmaz, 600 px altı düzen (masaüstü hedefli).
+  - Küçükler: sekmeler arasında ok tuşu, aynı adlı iki cihaz, önizleme yeni sekmeye taşınmaz, 600 px altı düzen (masaüstü hedefli).
   - CL5 `scripts/e2e/saveload.mjs` sahne kaydetme adımında kırılıyor (betik eski).
   - `mixWorklet` hız testi ve `nodeGraph` zamanlaması bu bulut makinesinde yük altında ara ara kırılır (eski kodda da); tek başına çalıştırınca geçer.
 - **Çalışma düzeni:** her iş ayrı dal `claude/<konu>-<zaman>`, testler geçince main'e `--no-ff` birleşir ve gönderilir (Mert web'den çalışır, "birleştir" dedi; zorla gönderme yasak, yeni dal adı kullan). Commit sonuna Co-Authored-By ve Claude-Session satırları. Mert'e sade Türkçe, "nereye tıklanır" anlat; yerel komut verme; soru sormadan çalışmasını istediğinde sorma.
@@ -115,3 +115,12 @@ Ayar dosyası `apps/web/vercel.json` (bütün adresler `index.html`'e gider; `/p
 - `scripts/e2e/saveload.mjs` sahne kaydetme adımında (SAVE/LOAD'dan önce) kırılıyor: `scenes.scenes[1]` boş; betik eski, bakılacak.
 - Zorlama testi (5. ajan) düzeltmeleri: depodaki her kayıt `domain/stored.ts` `readStored` ile denetlenir (bozuk kayıt gizlenir ama depoda kalır; bilinmeyen cihaz kablolarıyla atlanır; geçersiz/çift kablo düşer; hesap satırları da). Depolama dolunca "dolu" denir, çalışma alanında "Kaydedilemiyor". Proje adı yazarken kaydedilir. Kopyalar numaralanır. Adlar `bdi`/`dir=auto` içinde.
 - Açık kalanlar: CL5'li proje ~800 KB (tarayıcı depolamasına ~6 tane sığar; Supabase'e geçince kalkar ya da IndexedDB), 600 px altı düzen (masaüstü hedefli), sekmeler arasında ok tuşu, aynı adlı iki cihaz, "Yüklediğim sesler" için yükleme yok, önizleme yeni sekmeye taşınmaz.
+
+## Yüklediğim sesler (9 Aralık 2026)
+- Mert'in kararları: sesler kullanıcının tarayıcısında kalır (Supabase'e sonra); sitenin sesleri ile birlikte seçilmez (biri seçilince öteki kalkar); kanallar ilk Rio'nun IN 1, 2, 3…'üne kendiliğinden takılır (ilk Rio dolunca sonraki Rio).
+- Sınırlar (`domain/uploads.ts`): en çok 144 kanal (iki CL5 × 72 giriş), kanal başı 5 dk, toplam 150 "sesli" kanal-dakika (sessiz kısımlar sayılmaz; çalarken bellekte ~800 MB'a kadar). Dosya 400 MB'tan büyükse okunmaz. Stereo dosya L/R iki kanal olur.
+- Ekipman sayfasında "Yüklediğim sesler" seçilince "Dosya ekle" (sürükle-bırak da olur) ve kanal listesi çıkar. Dosya tarayıcıda 44.1 kHz mono 16-bit bloklara çevrilip IndexedDB'ye (`data/audioStore.ts`, `audiovibe-audio`) yazılır; projede yalnız liste (`ws.uploads`: ad, süre) durur, Supabase satırında da (`data.uploads`).
+- Başka tarayıcıda açılan projede ses yoksa kanal soluk görünür ("bu tarayıcıda yok") ve sessiz çalar.
+- Motor (`packages/engine`): `setSource()` çalan parçaları değiştirir; kanal eklenip çıkınca yalnız yeniler yüklenir, şarkı sürer (`reorder`). Sessiz/DAW seçiliyse hiçbir şey yüklenmez. `MAX_FEEDS` 64 → 144.
+- Proje silinince sesleri de silinir (kopyası kullanmıyorsa). Açık kalan: kaydedilmeden atılan boş sayfa taslağının sesleri tarayıcıda kalır; 144 kanallı gerçek bir multitrack ile hız denemesi yapılmadı; `refGain` yüklenen seslerde sabit 30 dB (tahmin).
+
