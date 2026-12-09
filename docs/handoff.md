@@ -81,3 +81,7 @@ Ayar dosyası `apps/web/vercel.json` (bütün adresler `index.html`'e gider; `/p
 - Ses kaynağına "Sessiz" eklendi (`SourceKind 'silent'`): diğerleriyle birlikte seçilmez.
 - `isReady(ws)` / `missingSteps(ws)`: en az bir mikser ve seçilmiş bir kaynak. "Çalışma alanını aç →" eksik varken açmaz, "Mikser seçmediniz · Ses kaynağı seçmediniz" der ve eksik adımları kırmızı çerçeveler. Hazır olmayan proje `/w/:id` ile açılınca kuruluma döner; proje sayfasındaki düğme "Kuruluma devam et" olur; boş sayfa hazır olana kadar kurulum adımlarını gösterir. Mikser dosyası içe aktarınca kuruluma gider.
 - Oynatıcı: her projenin şarkısı kendi yerinden sürer, yeni proje 0:00'dan başlar (`AudioHost` içinde `placeOf`, yalnız bu ziyaret boyunca). Üst şeritteki 26 kanal ölçer kaldırıldı (Mert).
+
+## Dinle düzeltmesi (Mert, 9 Aralık 2026)
+- PHONES dinlenirken bir cihazda "Dinle"ye basmak Sahne'ye geçer ve o cihazı dinletir (önceden PHONES sürüyordu, ses kesilmiyordu). Dinle düğmesi yalnız o cihaz gerçekten duyuluyorsa yanık (`isHeard`).
+- IEM kulağa takılır: bir IEM dinlenince diğer her şey kapanır; bir hoparlör açılınca IEM'ler kapanır (`toggleListen`).

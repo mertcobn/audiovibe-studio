@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { listenerPlace, listenOf, setSide, toggleListen, type Side } from '../../domain/listen'
+import { isHeard, listenerPlace, setSide, toggleListen, type Side } from '../../domain/listen'
 import type { Device, Workspace } from '../../domain/workspace'
 import { usePanel } from '../../state/PanelProvider'
 import { Segmented } from '../../ui/Segmented'
@@ -10,7 +10,7 @@ const SIDED = ['pa', 'sub', 'sidefill']
 export function ListenControls({ ws, device }: { ws: Workspace; device: Device }) {
   const { t } = useTranslation()
   const update = usePanel((s) => s.update)
-  const on = listenOf(ws).on.includes(device.id)
+  const on = isHeard(ws, device.id)
   return (
     <div className="flex items-center gap-2">
       {SIDED.includes(device.type) && (

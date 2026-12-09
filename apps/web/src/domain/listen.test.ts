@@ -1,5 +1,5 @@
 import { addDevice, connect, disconnect, emptyWorkspace, toggleSource, type Workspace } from './workspace'
-import { listenerPlace, listeners, listenOf, mixerRio, parseListen, setHear, setSide, toggleListen, trackInputs } from './listen'
+import { isHeard, listenerPlace, listeners, listenOf, mixerRio, parseListen, setHear, setSide, toggleListen, trackInputs } from './listen'
 
 const base = () => emptyWorkspace({ id: 'w1', kind: 'project', name: 'Test', now: '2026-12-08T00:00:00.000Z' })
 function add(ws: Workspace, ...types: string[]) {
@@ -69,18 +69,17 @@ describe('listening to the stage', () => {
     ws = plug(ws, 'rio3224d2-1:OUT1', 'wedge-1:IN')
     ws = plug(plug(ws, 'rio3224d2-1:OUT3', 'iem-1:L'), 'rio3224d2-1:OUT4', 'iem-1:R')
     ws = plug(ws, 'rio3224d2-2:OUT5', 'sub-1:IN') // the second Rio: not the mixer's
-    ws = toggleListen(toggleListen(ws, 'wedge-1'), 'iem-1')
+    ws = toggleListen(ws, 'wedge-1')
     expect(listeners(ws)).toEqual([
       { place: 'C', sub: false, inputs: ['RIO1'] },
-      { place: 'ST', sub: false, inputs: ['RIO3', 'RIO4'] },
       { place: 'L', sub: true, inputs: [null] },
     ])
+    expect(listeners(toggleListen(ws, 'iem-1'))).toEqual([{ place: 'ST', sub: false, inputs: ['RIO3', 'RIO4'] }])
   })
 
   it('switching off a listener drops it; setHear keeps the rest', () => {
     let ws = add(base(), 'pa', 'sub')
-    ws = toggleListen(ws, 'pa-1')
-    ws = setHear(ws, 'stage')
+    ws = toggleListen(setHear(ws, 'stage'), 'pa-1')
     expect(listenOf(ws)).toEqual({ hear: 'stage', on: ['sub-1'], side: {} })
     expect(listeners(ws)).toHaveLength(1)
   })
@@ -96,7 +95,7 @@ it('saved listening is checked: unknown devices and bad values drop, broken give
 
 it('a PA or sub added later is listened to; a removed device leaves the list', async () => {
   const { removeDevice } = await import('./workspace')
-  let ws = toggleListen(add(base(), 'pa'), 'pa-1')
+  let ws = toggleListen(setHear(add(base(), 'pa'), 'stage'), 'pa-1')
   ws = add(ws, 'sub', 'wedge')
   expect(listenOf(ws).on).toEqual(['sub-1'])
   expect(listenOf(removeDevice(ws, 'sub-1')).on).toEqual([])
@@ -109,4 +108,24 @@ it('a Rio switched off passes nothing: no input to the mixer, no output to the s
   expect(trackInputs(off).every((x) => x === null)).toBe(true)
   expect(listeners(off)).toEqual([{ place: 'C', sub: false, inputs: [null] }])
   expect(listeners(ws)).toEqual([{ place: 'C', sub: false, inputs: ['RIO1'] }])
+})
+
+it('Dinle means you hear it: from PHONES it switches to the stage; an in-ear is heard alone', () => {
+  let ws = add(base(), 'pa', 'sub', 'wedge', 'iem')
+  expect(listenOf(ws)).toMatchObject({ hear: 'phones', on: ['pa-1', 'sub-1'] })
+  ws = toggleListen(ws, 'iem-1')
+  expect(listenOf(ws)).toMatchObject({ hear: 'stage', on: ['iem-1'] })
+  ws = toggleListen(ws, 'iem-1')
+  expect(listenOf(ws)).toMatchObject({ hear: 'stage', on: [] })
+  ws = toggleListen(toggleListen(ws, 'pa-1'), 'wedge-1')
+  expect(listenOf(ws).on).toEqual(['pa-1', 'wedge-1'])
+  ws = toggleListen(ws, 'iem-1')
+  expect(listenOf(ws).on).toEqual(['iem-1'])
+  ws = toggleListen(ws, 'wedge-1')
+  expect(listenOf(ws).on).toEqual(['wedge-1'])
+  // back on PHONES, a listened device's Dinle brings the stage back and keeps it on
+  ws = toggleListen(setHear(ws, 'phones'), 'wedge-1')
+  expect(listenOf(ws)).toMatchObject({ hear: 'stage', on: ['wedge-1'] })
+  expect(isHeard(ws, 'wedge-1')).toBe(true)
+  expect(isHeard(setHear(ws, 'phones'), 'wedge-1')).toBe(false)
 })
