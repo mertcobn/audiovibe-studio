@@ -34,6 +34,10 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
   const mixer = useRef<typeof import('@audiovibe/cl5') | null>(null)
   /** The Rio3224-D2 head amps last seen in sync with the CL5. */
   const rioSeen = useRef('')
+  /** Writes the CL5's head amps to its Rio3224-D2 (set while a CL5 is loaded). */
+  const pushRio = useRef<(() => void) | null>(null)
+  /** Was the mixer's Rio switched on at the last look. */
+  const rioWasOn = useRef(true)
 
   // Motor: çalışma alanı açıkken uyanık, çıkınca susar.
   useEffect(() => {
@@ -74,6 +78,7 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
         const next = withMixerHa(cur, ha)
         if (next !== cur) s.update(wsId, (x) => setDeviceState(x, rio.id, next))
       }
+      pushRio.current = pushToRio
       pushToRio()
       const offHa = cl5.onHeadAmpChange(pushToRio)
       let timer: ReturnType<typeof setTimeout> | null = null
@@ -91,6 +96,7 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
       })
       stop = () => {
         offHa()
+        pushRio.current = null
         mixer.current = null
         off()
         save()
@@ -108,7 +114,13 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
   useEffect(() => {
     const rio = mixerRio(ws)
     if (!mixer.current || rio?.type !== 'rio3224d2') return
-    const ha = rioHa(parseRio3224D2State(ws.deviceState?.[rio.id]))
+    const state = parseRio3224D2State(ws.deviceState?.[rio.id])
+    const turnedOn = state.power && !rioWasOn.current
+    rioWasOn.current = state.power
+    if (!state.power) return
+    // Switched on: a REFRESH start resets its head amps; the mixer sends its own again (it controls the Rio).
+    if (turnedOn) return pushRio.current?.()
+    const ha = rioHa(state)
     const key = haKey(ha)
     if (key === rioSeen.current) return
     rioSeen.current = key

@@ -101,3 +101,12 @@ it('a PA or sub added later is listened to; a removed device leaves the list', a
   expect(listenOf(ws).on).toEqual(['sub-1'])
   expect(listenOf(removeDevice(ws, 'sub-1')).on).toEqual([])
 })
+
+it('a Rio switched off passes nothing: no input to the mixer, no output to the stage', () => {
+  let ws = toggleSource(add(base(), 'cl5', 'rio3224d2', 'wedge'), 'builtin')
+  ws = toggleListen(plug(ws, 'rio3224d2-1:OUT1', 'wedge-1:IN'), 'wedge-1')
+  const off = { ...ws, deviceState: { 'rio3224d2-1': { power: false } } }
+  expect(trackInputs(off).every((x) => x === null)).toBe(true)
+  expect(listeners(off)).toEqual([{ place: 'C', sub: false, inputs: [null] }])
+  expect(listeners(ws)).toEqual([{ place: 'C', sub: false, inputs: ['RIO1'] }])
+})

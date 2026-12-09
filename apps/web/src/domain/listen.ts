@@ -50,6 +50,12 @@ export function mixerRio(ws: Workspace): Device | undefined {
   return ws.devices.find((d) => categoryOf(d) === 'stagebox')
 }
 
+/** A Rio switched off on its own panel (Rio3224-D2 `power`) passes no signal, in or out. */
+export function deviceOn(ws: Workspace, deviceId: string): boolean {
+  const s = ws.deviceState?.[deviceId]
+  return !(s && typeof s === 'object' && (s as { power?: unknown }).power === false)
+}
+
 const devicePart = (end: string) => end.slice(0, end.indexOf(':'))
 const jackPart = (end: string) => end.slice(end.indexOf(':') + 1)
 const inputNumber = (jack: string) => (/^IN(\d+)$/.exec(jack) ? Number(jack.slice(2)) : null)
@@ -58,7 +64,7 @@ const inputNumber = (jack: string) => (/^IN(\d+)$/.exec(jack) ? Number(jack.slic
 export function trackInputs(ws: Workspace): (number | null)[] {
   const rio = mixerRio(ws)
   const out: (number | null)[] = Array(TRACKS).fill(null)
-  if (!rio || !ws.sources.includes('builtin')) return out
+  if (!rio || !ws.sources.includes('builtin') || !deviceOn(ws, rio.id)) return out
   const rioInput = (end: string) => (devicePart(end) === rio.id ? inputNumber(jackPart(end)) : null)
   for (let k = 1; k <= TRACKS; k++) {
     for (const c of cablesFrom(ws, `${SOURCE_DEVICE_ID}:CH${k}`)) {
@@ -102,7 +108,7 @@ export function listeners(ws: Workspace, mixerId?: string): Listener[] {
     if (!from) return null
     const dev = devicePart(from)
     const jack = jackPart(from)
-    if (rio && dev === rio.id && /^OUT\d+$/.test(jack)) return `RIO${jack.slice(3)}`
+    if (rio && dev === rio.id && /^OUT\d+$/.test(jack)) return deviceOn(ws, rio.id) ? `RIO${jack.slice(3)}` : null
     if (mixerId && dev === mixerId && /^OMNIOUT\d+$/.test(jack)) return jack
     return null
   }
