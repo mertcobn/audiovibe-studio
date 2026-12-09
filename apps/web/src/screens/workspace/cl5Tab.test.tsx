@@ -110,7 +110,13 @@ it('the flip button turns the CL5 round: OMNI IN/OUT on the rear take cables; th
   await app.router.navigate(`/w/${id}?tab=cl5-2`)
   await screen.findByTestId('cl5-console')
   expect(screen.getByRole('button', { name: 'Arka panel' })).toBeInTheDocument()
+  // cl5-1 of another project is another console: it opens at its front
+  await app.router.navigate(`/w/${idOf(app, 'Cumartesi provası')}?tab=cl5-1`)
+  await screen.findByRole('heading', { name: 'Cumartesi provası' })
+  await screen.findByTestId('cl5-console')
+  expect(screen.getByRole('button', { name: 'Arka panel' })).toBeInTheDocument()
   await app.router.navigate(`/w/${id}?tab=cl5-1`)
+  await screen.findByRole('heading', { name: FESTIVAL })
   expect(await screen.findByTestId('cl5-rear')).toBeInTheDocument()
   await app.user.click(screen.getByRole('button', { name: 'Ön panel' }))
   expect(await screen.findByTestId('cl5-console')).toBeInTheDocument()
