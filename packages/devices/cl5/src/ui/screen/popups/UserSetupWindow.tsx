@@ -51,9 +51,9 @@ function OnBtn({ on, onPress, label = 'ON', wide }: { on: boolean; onPress: () =
   )
 }
 
-function Choice<T extends string>({ value, options, labels, onPick }: { value: T; options: T[]; labels?: ReactNode[]; onPick: (v: T) => void }) {
+function Choice<T extends string>({ value, options, labels, onPick, small }: { value: T; options: T[]; labels?: ReactNode[]; onPick: (v: T) => void; small?: boolean }) {
   return (
-    <div className="us-choice">
+    <div className={`us-choice ${small ? 'small' : ''}`}>
       {options.map((o, i) => (
         <OnBtn key={o} on={value === o} onPress={() => onPick(o)} label={labels?.[i] ?? o} wide />
       ))}
@@ -67,6 +67,16 @@ function PreferencePage({ p, u }: { p: US; u: UserSettings }) {
   const row = (label: string, control: ReactNode) => (
     <div key={label} className="us-row">
       <span>{label}</span>
+      {control}
+    </div>
+  )
+  // a label joined to its INPUT/OUTPUT/CUSTOM rows by a bracket line (RM p195 screenshot)
+  const branch = (main: string, sub: string, pos: 'first' | 'mid' | 'last', control: ReactNode) => (
+    <div key={main + sub} className="us-row us-branch">
+      <span>{main}</span>
+      <span className={pos === 'first' ? 'us-ln' : 'us-sp'} />
+      <span className={`us-tick ${pos}`} />
+      <span className="us-subl">{sub}</span>
       {control}
     </div>
   )
@@ -86,7 +96,7 @@ function PreferencePage({ p, u }: { p: US; u: UserSettings }) {
         </div>
         <div className="us-box">
           <div className="us-box-title">LOCALE SETUP</div>
-          <Choice value={pr.locale} options={['JA', 'EN', 'FR', 'DE', 'ES'] as Preference['locale'][]} onPick={(v) => edit((x) => void (x.locale = v))} />
+          <Choice small value={pr.locale} options={['JA', 'EN', 'FR', 'DE', 'ES'] as Preference['locale'][]} onPick={(v) => edit((x) => void (x.locale = v))} />
         </div>
         <div className="us-box">
           <div className="us-box-title">ERROR MESSAGE</div>
@@ -96,11 +106,11 @@ function PreferencePage({ p, u }: { p: US; u: UserSettings }) {
       </div>
       <div className="us-box us-panelop">
         <div className="us-box-title">PANEL OPERATION</div>
-        {row('AUTO CHANNEL SELECT  INPUT', <OnBtn on={pr.autoSelect.input} onPress={() => edit((x) => void (x.autoSelect.input = !x.autoSelect.input))} />)}
-        {row('OUTPUT', <OnBtn on={pr.autoSelect.output} onPress={() => edit((x) => void (x.autoSelect.output = !x.autoSelect.output))} />)}
+        {branch('AUTO CHANNEL SELECT', 'INPUT', 'first', <OnBtn on={pr.autoSelect.input} onPress={() => edit((x) => void (x.autoSelect.input = !x.autoSelect.input))} />)}
+        {branch('', 'OUTPUT', 'last', <OnBtn on={pr.autoSelect.output} onPress={() => edit((x) => void (x.autoSelect.output = !x.autoSelect.output))} />)}
         {row('[CUE] ▶ [SEL] LINK', <OnBtn on={pr.cueSelLink} label="LINK" onPress={() => edit((x) => void (x.cueSelLink = !x.cueSelLink))} />)}
         {(['input', 'output', 'custom'] as const).map((k, i) =>
-          row(i === 0 ? '[FADER BANK] ▶ [SEL] LINK  INPUT' : k.toUpperCase(), <OnBtn key={k} on={pr.bankSelLink[k]} label="LINK" onPress={() => edit((x) => void (x.bankSelLink[k] = !x.bankSelLink[k]))} />),
+          branch(i === 0 ? '[FADER BANK] ▶ [SEL] LINK' : '', k.toUpperCase(), i === 0 ? 'first' : i === 2 ? 'last' : 'mid', <OnBtn key={k} on={pr.bankSelLink[k]} label="LINK" onPress={() => edit((x) => void (x.bankSelLink[k] = !x.bankSelLink[k]))} />),
         )}
         {row('IDENTIFY I/O DEVICE PORT BY [SEL]', toggle('identifyIoPort'))}
         {row('POPUP APPEARS WHEN KNOB(S) PRESSED', toggle('popupOnKnob'))}
@@ -141,11 +151,19 @@ function KeysPage({ p, u }: { p: US; u: UserSettings }) {
           </button>
         ))}
       </div>
+      {/* keys in four bracketed groups of four, as on the panel (RM p197 screenshot) */}
       <div className="us-keygrid">
-        {u.keys[bank].map((x, i) => (
-          <div key={i} className={`us-keycell ${i % 4 === 3 ? 'gap' : ''}`}>
-            <span className="us-keynum">{i + 1}</span>
-            <AssignBox x={x} onPress={() => set((q) => void (q.assign = { what: 'key', index: i, x: { ...x }, col: 0 }))} />
+        {[0, 1, 2, 3].map((g) => (
+          <div key={g} className="us-keygroup">
+            {u.keys[bank].slice(g * 4, g * 4 + 4).map((x, j) => {
+              const i = g * 4 + j
+              return (
+                <div key={i} className="us-keycell">
+                  <span className="us-keynum">{i + 1}</span>
+                  <AssignBox x={x} onPress={() => set((q) => void (q.assign = { what: 'key', index: i, x: { ...x }, col: 0 }))} />
+                </div>
+              )
+            })}
           </div>
         ))}
       </div>
@@ -158,17 +176,22 @@ function KnobsPage({ u }: { u: UserSettings }) {
     <div className="us-knobs">
       <div className="us-box">
         <div className="us-box-title">USER DEFINED KNOBS</div>
+        {/* each knob in an L bracket with its letter under it (RM p203 screenshot) */}
         {u.knobs.map((x, i) => (
-          <div key={i} className="us-knobrow">
-            <span className="us-keynum">{'ABCD'[i]}</span>
-            <AssignBox knob x={x} onPress={() => set((q) => void (q.assign = { what: 'knob', index: i, x: { ...x }, col: 0 }))} />
+          <div key={i} className="us-knobslot">
+            <div className="us-knobrow">
+              <AssignBox knob x={x} onPress={() => set((q) => void (q.assign = { what: 'knob', index: i, x: { ...x }, col: 0 }))} />
+            </div>
+            <span className="us-knobletter">{'ABCD'[i]}</span>
           </div>
         ))}
       </div>
       <div className="us-box">
         <div className="us-box-title">ASSIGNABLE ENCODER</div>
-        <div className="us-knobrow">
-          <AssignBox knob x={{ fn: u.encoder, p1: '', p2: '' }} onPress={() => set((q) => void (q.assign = { what: 'encoder', index: 0, x: { fn: u.encoder, p1: '', p2: '' }, col: 0 }))} />
+        <div className="us-knobslot enc">
+          <div className="us-knobrow">
+            <AssignBox knob x={{ fn: u.encoder, p1: '', p2: '' }} onPress={() => set((q) => void (q.assign = { what: 'encoder', index: 0, x: { fn: u.encoder, p1: '', p2: '' }, col: 0 }))} />
+          </div>
         </div>
       </div>
     </div>
@@ -193,20 +216,40 @@ function CustomFaderPage({ p, u }: { p: US; u: UserSettings }) {
       <div className="us-box">
         <div className="us-box-title">CUSTOM FADER BANK</div>
         <div className="us-cbanks">
-          {CUSTOM_BANKS.map((b) => (
+          {/* a line between the A, B and C banks (RM p208 screenshot) */}
+          {CUSTOM_BANKS.map((b, i) => [
+            i > 0 && CUSTOM_BANKS[i - 1].label[0] !== b.label[0] && <span key={`s${i}`} className="us-csep" />,
             <button key={b.label} type="button" className={`us-bank small ${p.bank === b.label ? 'lit' : ''}`} onClick={() => set((q) => void ((q.bank = b.label), (q.fader = 0)))}>
               {b.label}
-            </button>
-          ))}
+            </button>,
+          ])}
         </div>
       </div>
       <div className="us-crow">
+        {/* the top panel's fader blocks, the bank's block lit (RM p208 screenshot) */}
         <div className="us-blocks">
-          {['A', 'B', 'C', 'MASTER'].map((b) => (
-            <div key={b} className={`us-block ${b === block ? 'lit' : ''} ${b === 'A' ? 'wide' : ''}`}>
-              {b}
+          <div className="us-console">
+            <div className="us-cscreen" />
+            <div className="us-cfaders">
+              {(
+                [
+                  ['A', 16],
+                  ['B', 8],
+                  ['C', 8],
+                  ['MASTER', 2],
+                ] as const
+              ).map(([b, n]) => (
+                <div key={b} className={`us-block ${b === block ? 'lit' : ''} ${b === 'A' ? 'wide' : b === 'MASTER' ? 'narrow' : ''}`}>
+                  <span>{b}</span>
+                  <span className="us-fds">
+                    {Array.from({ length: n }, (_, k) => (
+                      <i key={k} />
+                    ))}
+                  </span>
+                </div>
+              ))}
             </div>
-          ))}
+          </div>
         </div>
         <div className="us-box us-master">
           <div className="us-box-title">MASTER FADER</div>
