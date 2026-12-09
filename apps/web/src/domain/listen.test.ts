@@ -115,14 +115,17 @@ it('Dinle means you hear it: from PHONES it switches to the stage; an in-ear is 
   expect(listenOf(ws)).toMatchObject({ hear: 'phones', on: ['pa-1', 'sub-1'] })
   ws = toggleListen(ws, 'iem-1')
   expect(listenOf(ws)).toMatchObject({ hear: 'stage', on: ['iem-1'] })
+  // nothing left listened: back to the mixer's headphones
   ws = toggleListen(ws, 'iem-1')
-  expect(listenOf(ws)).toMatchObject({ hear: 'stage', on: [] })
+  expect(listenOf(ws)).toMatchObject({ hear: 'phones', on: [] })
   ws = toggleListen(toggleListen(ws, 'pa-1'), 'wedge-1')
   expect(listenOf(ws).on).toEqual(['pa-1', 'wedge-1'])
   ws = toggleListen(ws, 'iem-1')
   expect(listenOf(ws).on).toEqual(['iem-1'])
   ws = toggleListen(ws, 'wedge-1')
   expect(listenOf(ws).on).toEqual(['wedge-1'])
+  ws = toggleListen(toggleListen(ws, 'pa-1'), 'pa-1')
+  expect(listenOf(ws)).toMatchObject({ hear: 'stage', on: ['wedge-1'] })
   // back on PHONES, a listened device's Dinle brings the stage back and keeps it on
   ws = toggleListen(setHear(ws, 'phones'), 'wedge-1')
   expect(listenOf(ws)).toMatchObject({ hear: 'stage', on: ['wedge-1'] })
