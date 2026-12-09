@@ -1,6 +1,6 @@
 import { seekTo, setAudioBase, setEngineActive, setFeeds, setListening, setSource, startEngine, transport, type TrackSource } from '@audiovibe/engine'
 import { loadTrack } from '../../data/audioStore'
-import { UPLOAD_REF_GAIN, type UploadChannel } from '../../domain/uploads'
+import { gainsToSet, peakDb, SILENT_PEAK, UPLOAD_REF_GAIN, type UploadChannel } from '../../domain/uploads'
 import { useEffect, useRef, useState } from 'react'
 import { deviceType } from '../../domain/catalog'
 import { deviceOn, mixerHearing, trackFeeds } from '../../domain/listen'
@@ -65,6 +65,39 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
   /** The network last told to the CL5. */
   const netSent = useRef('')
 
+  /** The project as stored now (a click a moment ago included). */
+  const stored = () => {
+    const s = store.getState()
+    return s.draft?.id === ws.id ? s.draft : s.workspaces.find((w) => w.id === ws.id)
+  }
+  /**
+   * Yüklediğim sesler: each channel's starting gain (uploads.ts `startGain`, by its own peak) on the Rio
+   * input it is plugged into, once per input, through the loaded CL5 (it passes it on to the Rio).
+   */
+  const applyUploadGains = (mixerId: string | null) => {
+    const cl5 = mixer.current
+    const w = stored()
+    if (!cl5 || !w?.sources.includes('upload') || !w.uploads?.length) return
+    const feeds = trackFeeds(w, mixerId ?? undefined)
+    const todo = gainsToSet(w.uploads, feeds)
+    if (!todo.length) return
+    const set = new Set<string>()
+    for (const t of todo) {
+      for (const port of t.ports) {
+        const [unit, n] = port.slice(1).split('.').map(Number)
+        const ha = cl5.getHeadAmps(unit)
+        // a Rio the console has not mounted yet: next time
+        if (!ha[n - 1]) continue
+        ha[n - 1] = { ...ha[n - 1], gain: t.gain }
+        cl5.setHeadAmps(ha, unit)
+        set.add(t.id)
+      }
+    }
+    if (!set.size) return
+    const portsOf = (track: number) => feeds.filter((f) => f.track === track && f.port.startsWith('Y')).map((f) => f.port)
+    store.getState().update(w.id, (x) => ({ ...x, uploads: x.uploads?.map((c, i) => (set.has(c.id) ? { ...c, gainAt: portsOf(i) } : c)) }))
+  }
+
   // Motor: çalışma alanı açıkken uyanık, çıkınca susar.
   useEffect(() => {
     setEngineActive(true)
@@ -120,6 +153,8 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
       pushRio.current = pushToRio
       pushToRio()
       const offHa = cl5.onHeadAmpChange(() => pushToRio())
+      // after the subscription: the Rios follow the starting gains
+      applyUploadGains(active)
       let timer: ReturnType<typeof setTimeout> | null = null
       const save = () => {
         if (!timer) return
@@ -180,7 +215,25 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
       rioSeen.current.set(rio.id, key)
       cl5.setHeadAmps(ha, unit)
     }
+    applyUploadGains(active)
   }, [ws])
+
+  // Uploads made before peaks were measured (10 Aralık 2026): measured once from this browser's copy.
+  const unmeasured = playing === 'upload' ? (ws.uploads ?? []).filter((c) => c.peak === undefined).map((c) => c.id).join(',') : ''
+  useEffect(() => {
+    if (!unmeasured) return
+    let alive = true
+    void (async () => {
+      const peaks = new Map<string, number>()
+      for (const id of unmeasured.split(',')) {
+        const t = await loadTrack(id).catch(() => null)
+        if (t) peaks.set(id, Math.max(SILENT_PEAK, peakDb(t.blocks)))
+      }
+      if (!alive || !peaks.size) return
+      store.getState().update(wsId, (x) => ({ ...x, uploads: x.uploads?.map((c) => (peaks.has(c.id) && c.peak === undefined ? { ...c, peak: peaks.get(c.id) } : c)) }))
+    })()
+    return () => { alive = false }
+  }, [unmeasured, store, wsId])
 
   // Kablolar ve dinleme → motor (yalnız değişince: CL5 her seferinde mix'ini yeniden hesaplar).
   const sent = useRef({ inputs: '', listen: '' })

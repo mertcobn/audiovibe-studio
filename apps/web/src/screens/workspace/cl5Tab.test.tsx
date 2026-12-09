@@ -272,3 +272,25 @@ it('a Rio3224-D2 added while the CL5 plays joins its network with the console\'s
   expect(fake.api.ha[0].gain).toBe(20)
   expect(fake.api.setHa).toBe(0)
 })
+
+it('my sounds: each channel gets a starting gain by its own peak on the Rio input it is plugged into, once', async () => {
+  const app = await renderApp('/')
+  const id = idOf(app, FESTIVAL)
+  const { addUploads } = await import('../../domain/workspace')
+  const { startGain } = await import('../../domain/uploads')
+  act(() => app.store.getState().update(id, (w) => addUploads(toggleSource(w, 'upload'), [
+    { id: 'u1', name: 'Kick', seconds: 10, sounding: 10, peak: -6 },
+    { id: 'u2', name: 'Vox', seconds: 10, sounding: 10, peak: -30 },
+  ])))
+  const ws = () => app.store.getState().workspaces.find((w) => w.id === id)!
+  const plugged = ws().cables.filter((c) => c.from.startsWith('upload:')).map((c) => c.to)
+  expect(plugged).toEqual(['rio3224d2-1:IN1', 'rio3224d2-1:IN2'])
+  await app.router.navigate(`/w/${id}?tab=cl5-1`)
+  await screen.findByTestId('cl5-console')
+  await waitFor(() => expect(fake.api.ha.slice(0, 3).map((h) => h.gain)).toEqual([startGain(-6), startGain(-30), 20]))
+  expect(ws().uploads?.map((c) => c.gainAt)).toEqual([['Y1.1'], ['Y1.2']])
+  // the user turns it down: it stays
+  const set = fake.api.setHa
+  act(() => app.store.getState().update(id, (w) => ({ ...w, notes: 'x' })))
+  expect(fake.api.setHa).toBe(set)
+})
