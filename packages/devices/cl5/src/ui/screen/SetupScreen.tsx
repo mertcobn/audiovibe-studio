@@ -6,18 +6,21 @@ import { ScreenButton, ScreenKnob } from './widgets'
 import type { Popup } from '../../model/surface'
 import { canCreateKey, createKeyDraft, currentLevel, currentUserName } from '../../model/userSetup'
 import { allPermitted } from '../../model/userLevel'
-import { BRIGHTNESS_KEYS, BRIGHTNESS_MAX, BRIGHTNESS_MIN, clockFields, consoleNow, turnBrightness } from '../../model/systemSetup'
+import { BRIGHTNESS_KEYS, BRIGHTNESS_MAX, BRIGHTNESS_MIN, clockFields, consoleNow, turnBrightnessKnob } from '../../model/systemSetup'
 import { knobFocus, useKnobFocusSubscription } from './knobFocus'
 import { pressConsoleLock } from './consoleLock'
 import { surroundOf } from '../../model/buses'
 import { openDanteSetup } from './danteSetupUi'
+import { BusIcon, CascadeIcon, ClockIcon, DinIcon, KeyIcon, LockIcon, SurroundIcon, UsbIcon, UserIcon, XlrIcon } from './setupIcons'
+import type { ReactNode } from 'react'
 
-function SetupButton({ label, onPress, big, disabled }: { label: string; onPress?: () => void; big?: boolean; disabled?: boolean }) {
+function SetupButton({ label, onPress, big, disabled, icon }: { label: string; onPress?: () => void; big?: boolean; disabled?: boolean; icon?: ReactNode }) {
   return (
     <ScreenButton popup className={`setup-btn ${big ? 'big' : ''} ${disabled ? 'disabled' : ''}`} onPress={disabled ? undefined : onPress}>
       {label.split('\n').map((l, i) => (
         <div key={i}>{l}</div>
       ))}
+      {icon}
     </ScreenButton>
   )
 }
@@ -56,9 +59,15 @@ export function SetupScreen() {
   // multifunction knob n turns knob n (RM p224 step 3); console memory, so the scene does not become edited
   const brightKnob = (i: number, caption: string) => {
     const k = BRIGHTNESS_KEYS[i]
-    const f = knobFocus('bright', `bright@${i}`, undefined, (d) => useStore.getState().editMonitor((c) => void (c.system.brightness[bankB ? 1 : 0][k] = turnBrightness(c.system.brightness[bankB ? 1 : 0][k], d))))
+    const f = knobFocus('bright', `bright@${i}`, undefined, (d) => useStore.getState().editMonitor((c) => turnBrightnessKnob(c.system.brightness[bankB ? 1 : 0], k, d)))
     const v = bright[k]
-    return <ScreenKnob key={k} color="white" size={34} angle={-135 + ((v - BRIGHTNESS_MIN) / (BRIGHTNESS_MAX - BRIGHTNESS_MIN)) * 270} caption={caption} selected={f.selected} assigned={f.assigned} onPress={f.onPress} />
+    // the name sits above the knob (RM p186 screenshot)
+    return (
+      <div key={k} className="bright-knob">
+        <div className="bright-cap">{caption}</div>
+        <ScreenKnob color="white" size={34} angle={-135 + ((v - BRIGHTNESS_MIN) / (BRIGHTNESS_MAX - BRIGHTNESS_MIN)) * 270} selected={f.selected} assigned={f.assigned} onPress={f.onPress} />
+      </div>
+    )
   }
   const isUser = users.current === 'user'
   const { openPopup } = useStore.getState()
@@ -71,7 +80,7 @@ export function SetupScreen() {
       <div className="setup-box user">
         <div className="setup-box-title">CURRENT USER</div>
         <div className="setup-row">
-          <SetupButton label={'USER\nSETUP'} big onPress={openUserSetup} />
+          <SetupButton label={'USER\nSETUP'} big icon={<UserIcon />} onPress={openUserSetup} />
           <div className="setup-user">
             <button type="button" className="setup-username" onClick={open({ kind: 'LOGIN', sel: null, password: false })}>
               {currentUserName(users)}
@@ -94,10 +103,11 @@ export function SetupScreen() {
           <SetupButton
             label={'CREATE\nUSER KEY'}
             big
+            icon={<KeyIcon />}
             disabled={!canCreateKey(users)}
             onPress={open({ kind: 'CREATE_USER_KEY', draft: createKeyDraft(), field: null, levelUnit: 'CH1', levelSetBySel: false, rackWin: false, dest: false, slot: null, confirm: false })}
           />
-          <SetupButton label="SAVE/LOAD" big onPress={() => useStore.getState().openPopup({ kind: 'SAVE_LOAD', message: null })} />
+          <SetupButton label="SAVE/LOAD" big icon={<UsbIcon />} onPress={() => useStore.getState().openPopup({ kind: 'SAVE_LOAD', message: null })} />
         </div>
       </div>
 
@@ -116,17 +126,17 @@ export function SetupScreen() {
         </div>
         <div className="setup-sub">— MIXER SETUP —</div>
         <div className="setup-row">
-          <SetupButton label={'WORD CLOCK\n/SLOT'} big onPress={open({ kind: 'WORD_CLOCK' })} />
-          <SetupButton label="CASCADE" big onPress={open({ kind: 'CASCADE', tab: 'in', bus: null, category: -1 })} />
-          <SetupButton label={'OUTPUT\nPORT'} big onPress={() => openPopup({ kind: 'OUTPUT_PORT', page: 0 })} />
-          <SetupButton label="MIDI/GPI" big onPress={open({ kind: 'MIDI_GPI', tab: 'MIDI SETUP', select: null, gpiAssign: null, fsPort: 0, pcScroll: 0, ccScroll: 0, pcEdit: null, ccEdit: null })} />
+          <SetupButton label={'WORD CLOCK\n/SLOT'} big icon={<ClockIcon />} onPress={open({ kind: 'WORD_CLOCK' })} />
+          <SetupButton label="CASCADE" big icon={<CascadeIcon />} onPress={open({ kind: 'CASCADE', tab: 'in', bus: null, category: -1 })} />
+          <SetupButton label={'OUTPUT\nPORT'} big icon={<XlrIcon />} onPress={() => openPopup({ kind: 'OUTPUT_PORT', page: 0 })} />
+          <SetupButton label="MIDI/GPI" big icon={<DinIcon />} onPress={open({ kind: 'MIDI_GPI', tab: 'MIDI SETUP', select: null, gpiAssign: null, fsPort: 0, pcScroll: 0, ccScroll: 0, pcEdit: null, ccEdit: null })} />
         </div>
       </div>
 
       <div className="setup-box bus">
         <div className="setup-box-title">BUS SETUP</div>
-        <SetupButton label={'SURROUND\nSETUP'} onPress={openSurround} />
-        <SetupButton label={'BUS\nSETUP'} big onPress={() => useStore.getState().openPopup({ kind: 'BUS_SETUP', tab: 0 })} />
+        <SetupButton label={'SURROUND\nSETUP'} icon={<SurroundIcon />} onPress={openSurround} />
+        <SetupButton label={'BUS\nSETUP'} big icon={<BusIcon />} onPress={() => useStore.getState().openPopup({ kind: 'BUS_SETUP', tab: 0 })} />
       </div>
 
       <div className="setup-box dante">
@@ -155,6 +165,7 @@ export function SetupScreen() {
           CONSOLE
           <br />
           LOCK
+          <LockIcon />
         </button>
         <div className="setup-bright">
           <div className="bank-ab">
@@ -172,7 +183,12 @@ export function SetupScreen() {
           </div>
           <div className="bright-group wide">
             <div className="bright-title">BRIGHTNESS</div>
-            <div className="setup-row tight">{['NAME', 'CH COLOR', 'SCREEN', 'PANEL', 'LAMP'].map((n, i) => brightKnob(i + 1, n))}</div>
+            <div className="setup-row tight bright-row">
+              {/* the line: NAME also moves CH COLOR (RM p225 3) */}
+              {brightKnob(1, 'NAME')}
+              <span className="bright-link" />
+              {['CH COLOR', 'SCREEN', 'PANEL', 'LAMP'].map((n, i) => brightKnob(i + 2, n))}
+            </div>
           </div>
         </div>
       </div>

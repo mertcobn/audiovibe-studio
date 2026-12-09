@@ -2,6 +2,8 @@
 // and its RACK LINK window. Bands are adjusted with the Centralogic faders under FADER ASSIGN
 // (GeqStrips.tsx); the on-screen faders only show the gains.
 
+import { useRta } from '../rtaUi'
+import { RtaBars } from '../widgets'
 import { useStore } from '../../store'
 import { channelLabel } from '../../../model/ids'
 import {
@@ -39,7 +41,7 @@ function patchLabel(src: string | undefined | null): string {
 }
 
 /** Response line on the graph: band gains joined across the log frequency axis (RM p130 1). */
-function GeqGraph({ bands, red }: { bands: number[]; red: boolean }) {
+function GeqGraph({ bands, red, rta }: { bands: number[]; red: boolean; rta?: number[] }) {
   const W = 600
   const H = 60
   const x = (i: number) => 8 + (i / 30) * (W - 16)
@@ -54,6 +56,7 @@ function GeqGraph({ bands, red }: { bands: number[]; red: boolean }) {
       {[7, 17, 27].map((i) => (
         <line key={i} x1={x(i)} x2={x(i)} y1={0} y2={H} className={red ? 'geq-dec red' : 'geq-dec'} />
       ))}
+      {rta && <RtaBars levels={rta} x={(f) => x(Math.log2(f / 20) * 3)} bottom={H} height={H * 0.6} />}
       <polyline points={pts} className="geq-curve" />
     </svg>
   )
@@ -95,6 +98,9 @@ export function GeqEditWindow() {
   const c = useStore((s) => s.console)
   const buffer = useStore((s) => s.surface.geqBuffer)
   const rackSelect = useStore((s) => s.surface.rackSelect)
+  // the rack's output, overlaid on its EQ (RM p130 1, p133 D)
+  const rtaOn = p?.kind === 'GEQ_EDIT' && p.rta
+  const rta = useRta(rtaOn ? { rackPort: rackOut(p.ref.kind, p.ref.n, p.ref.u === 0 ? 'L' : 'R') } : null, { hold: rtaOn && p.hold })
   if (p?.kind !== 'GEQ_EDIT') return null
   const { editPopup, editConsole, editSurface, closePopup } = useStore.getState()
   const r = p.ref
@@ -202,7 +208,7 @@ export function GeqEditWindow() {
             ON
           </button>
         </div>
-        <GeqGraph bands={bands} red={!flex} />
+        <GeqGraph bands={bands} red={!flex} rta={p.rta ? rta : undefined} />
         <GeqFaders bands={bands} group={p.assign} />
         <div className="geq-assign">
           <span className="geq-assign-title">FADER ASSIGN</span>

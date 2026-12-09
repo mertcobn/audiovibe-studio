@@ -56,3 +56,14 @@ describe('WORD CLOCK (RM p219)', () => {
     expect(masterFrequency('SLOT2 3/4')).toBe('UNLOCK')
   })
 })
+
+describe('turnBrightnessKnob (RM p225)', () => {
+  it('NAME also moves CH COLOR; CH COLOR moves alone', async () => {
+    const { turnBrightnessKnob } = await import('./systemSetup')
+    const b = { contrastName: 5, name: 7, chColor: 5, screen: 7, panel: 7, lamp: 7 }
+    turnBrightnessKnob(b, 'name', -2)
+    expect([b.name, b.chColor]).toEqual([5, 3])
+    turnBrightnessKnob(b, 'chColor', 1)
+    expect([b.name, b.chColor]).toEqual([5, 4])
+  })
+})

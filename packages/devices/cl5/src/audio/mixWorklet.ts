@@ -57,12 +57,24 @@ export type ToMixWorklet =
   | { t: 'taps'; taps: SparseRow[]; play: number[] }
   /** Per rack: its reverb settings and input row, or null for none. */
   | { t: 'reverbs'; reverbs: ({ settings: ReverbSettings; row: SparseRow } | null)[] }
+  /** The signal the real time analyzer reads (rta.ts), or null to stop. */
+  | { t: 'rta'; src: RtaTap | null }
+
+/**
+ * What the RTA reads: the average of some nodes, each after its EQ (post) or after its HPF, times bus
+ * `stage`'s POST ON gain (-1: none); or the average of some taps (CUE L/R, a rack port).
+ */
+export type RtaTap = { nodes: { node: number; post: boolean; stage: number }[] } | { taps: number[] }
+
+/** Samples per RTA block (rta.ts RTA_SIZE) and between two blocks. */
+const RTA_N = 4096
+const RTA_HOP = 2048
 
 /**
  * peaks[bus] = peak amplitude at PRE EQ, PRE FADER and POST ON since the last report;
  * taps[tap] = peak amplitude of each tap; nodes[2k], nodes[2k + 1] = peak of node k's PRE EQ and POST EQ.
  */
-export type FromMixWorklet = { t: 'peak'; peaks: StageGains[]; taps: number[]; nodes: number[] }
+export type FromMixWorklet = { t: 'peak'; peaks: StageGains[]; taps: number[]; nodes: number[] } | { t: 'rta'; samples: Float32Array }
 
 /** Meter updates per second (as the Rio inputs). */
 const METER_RATE = 30
@@ -211,6 +223,10 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
   private peak: Float32Array
   private nodePeak: Float32Array
   private sincePeak = 0
+  private rta: RtaTap | null = null
+  private rtaBuf = new Float32Array(RTA_N)
+  private rtaPos = 0
+  private rtaSince = 0
   private taps: GainRow[] = []
   private tapPeak = new Float32Array(0)
   private tapSum = new Float32Array(128)
@@ -238,6 +254,11 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
       else if (m.t === 'eq') this.setEq(m.designs)
       else if (m.t === 'stages') m.stages.forEach((s, b) => b < this.buses && s.forEach((g, p) => (this.stageTarget[b * 3 + p] = safe(g))))
       else if (m.t === 'reverbs') this.setReverbs(m.reverbs)
+      else if (m.t === 'rta') {
+        this.rta = m.src
+        this.rtaBuf.fill(0)
+        this.rtaSince = 0
+      }
       else {
         this.setTaps(m.taps)
         this.play = m.play
@@ -370,6 +391,8 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
       if (!row.mix(this.src, sum, frames)) continue
       const k = this.play.indexOf(t)
       if (k >= 0) outputs[k >> 1]?.[k & 1]?.set(sum)
+      const r = this.rta
+      if (r && 'taps' in r && r.taps.includes(t)) this.rtaAdd(sum, frames, 1 / r.taps.length)
       this.tapPeak[t] = peakOf(sum, frames, this.tapPeak[t])
     }
   }
@@ -414,6 +437,12 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
     }
   }
 
+  /** Adds a quantum of the analysed signal at the ring's current place (cleared at the start of the quantum). */
+  private rtaAdd(x: Float32Array, frames: number, gain: number) {
+    const b = this.rtaBuf
+    for (let i = 0; i < frames; i++) b[(this.rtaPos + i) % RTA_N] += x[i] * gain
+  }
+
   process(inputs: Float32Array[][], outputs: Float32Array[][]): boolean {
     const frames = outputs[0][0].length
     // Sources: the node inputs, then the reverb sound of the last quantum; node columns keep their
@@ -423,9 +452,28 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
       this.src[this.inputs + 2 * k] = r.live ? r.outL : null
       this.src[this.inputs + 2 * k + 1] = r.live ? r.outR : null
     })
+    if (this.rta) for (let i = 0; i < frames; i++) this.rtaBuf[(this.rtaPos + i) % RTA_N] = 0
     this.runNodes(frames)
     this.meterBuses(frames)
+    const rta = this.rta
+    if (rta) {
+      if ('nodes' in rta)
+        for (const x of rta.nodes) {
+          const n = this.nodes[x.node]
+          if (n?.live) this.rtaAdd(x.post ? n.post : n.pre, frames, (x.stage >= 0 ? (this.stage[x.stage * 3 + 2] ?? 0) : 1) / rta.nodes.length)
+        }
+      this.rtaSince += frames
+    }
     this.measureTaps(frames, outputs)
+    if (rta && this.rtaSince >= RTA_HOP) {
+      // one block, oldest sample first; the ring restarts at 0 for the next quantum's sums
+      const out = new Float32Array(RTA_N)
+      out.set(this.rtaBuf.subarray(this.rtaPos))
+      out.set(this.rtaBuf.subarray(0, this.rtaPos), RTA_N - this.rtaPos)
+      this.port.postMessage({ t: 'rta', samples: out } satisfies FromMixWorklet)
+      this.rtaSince = 0
+    }
+    if (rta) this.rtaPos = (this.rtaPos + frames) % RTA_N
     // after the nodes and taps: they have read the reverb sound of the last quantum
     this.runReverbs(frames)
     this.sincePeak += frames

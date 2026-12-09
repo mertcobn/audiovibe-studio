@@ -1,5 +1,6 @@
 // Touch screen building blocks: knobs, buttons, fields, EQ graph.
 
+import { RTA_BANDS } from '../../model/meter'
 import type { CSSProperties, MouseEvent, ReactNode } from 'react'
 import type { HpfSlope } from '../../model/eq'
 import { designEq, eqResponseDb, type EqParams } from '../../audio/eqDsp'
@@ -105,7 +106,7 @@ const SHORT_SCALE: [number, string][] = [[100, '100'], [1000, '1k'], [10000, '10
  * EQ curve (RM p10: "graphically indicates the approximate response"): the response of the filters
  * the mixer runs (audio/eqDsp.ts), HPF, ATT and the 4 bands, so the curve is what is heard.
  */
-export function EqGraph(props: { eq: EqParams['eq']; hpf?: { on: boolean; freq: number; slope: HpfSlope }; width: number; height: number; labels?: boolean; full?: boolean }) {
+export function EqGraph(props: { eq: EqParams['eq']; hpf?: { on: boolean; freq: number; slope: HpfSlope }; width: number; height: number; labels?: boolean; full?: boolean; rta?: number[] }) {
   const bands = props.eq.bands
   const { width: w, height: h } = props
   // the 1ch graph keeps its dB and Hz labels outside the plot (RM p58); the small graphs draw them inside
@@ -145,6 +146,7 @@ export function EqGraph(props: { eq: EqParams['eq']; hpf?: { on: boolean; freq: 
           ))}
         </>
       )}
+      {props.rta && <RtaBars levels={props.rta} x={fx} bottom={ph} height={ph * 0.6} />}
       <polyline points={pts.join(' ')} className="eq-curve" />
       {props.full &&
         bands.map((b, i) => {
@@ -160,5 +162,20 @@ export function EqGraph(props: { eq: EqParams['eq']; hpf?: { on: boolean; freq: 
           )
         })}
     </svg>
+  )
+}
+
+/** RTA bars along the bottom of a graph (RM p59 8): 61 bands, 0 dB at full height, -72 dB at none. */
+export function RtaBars({ levels, x, bottom, height }: { levels: number[]; x: (f: number) => number; bottom: number; height: number }) {
+  return (
+    <g className="rta-overlay">
+      {RTA_BANDS.map((f, i) => {
+        const v = levels[i] ?? -Infinity
+        const hgt = v > -72 ? (Math.min(0, v) + 72) / 72 * height : 0
+        if (hgt <= 0) return null
+        const w = Math.max(1, (x(f * Math.pow(2, 1 / 12)) - x(f / Math.pow(2, 1 / 12))) * 0.8)
+        return <rect key={f} x={x(f) - w / 2} y={bottom - hgt} width={w} height={hgt} className={v >= 0 ? 'rta-bar over' : 'rta-bar'} />
+      })}
+    </g>
   )
 }

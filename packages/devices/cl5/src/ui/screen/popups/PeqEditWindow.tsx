@@ -2,6 +2,8 @@
 // with eight bands and the HPF/LPF NOTCH page. Knobs follow TOUCH AND TURN and the multifunction
 // knobs of their row (RM p134 3).
 
+import { useRta } from '../rtaUi'
+import { RtaBars } from '../widgets'
 import { useStore } from '../../store'
 import { channelLabel } from '../../../model/ids'
 import { geqName, isLinked, toggleGeqOn, linkGeq, linkPair, unitsOf, unlinkGeq, type GeqRef } from '../../../model/geq'
@@ -29,7 +31,7 @@ const fx = (f: number) => (Math.log10(f / 20) / 3) * W
 const fy = (db: number) => H / 2 - (db / 20) * (H / 2 - 4)
 
 /** PEQ graph with the band, HPF (H) and LPF (L) points (RM p132 1). */
-function PeqGraph({ u, on }: { u: PeqUnit; on: boolean }) {
+function PeqGraph({ u, on, rta }: { u: PeqUnit; on: boolean; rta?: number[] }) {
   const pts: string[] = []
   for (let i = 0; i <= 160; i++) {
     const f = 20 * Math.pow(1000, i / 160)
@@ -44,6 +46,7 @@ function PeqGraph({ u, on }: { u: PeqUnit; on: boolean }) {
       {[50, 100, 200, 500, 1000, 2000, 5000, 10000].map((f) => (
         <line key={f} x1={fx(f)} x2={fx(f)} y1={0} y2={H} className="geq-grid" />
       ))}
+      {rta && <RtaBars levels={rta} x={fx} bottom={H} height={H * 0.6} />}
       <polyline points={pts.join(' ')} className="geq-curve" />
       <g className="peq-pt peq-pt-h">
         <circle cx={fx(u.hpf.freq)} cy={fy(0)} r={5} />
@@ -87,6 +90,9 @@ export function PeqEditWindow() {
   const buffer = useStore((s) => s.surface.peqBuffer)
   const rackSelect = useStore((s) => s.surface.rackSelect)
   useKnobFocusSubscription()
+  // the rack's output, overlaid on its EQ (RM p130 1, p133 D)
+  const rtaOn = p?.kind === 'PEQ_EDIT' && p.rta
+  const rta = useRta(rtaOn ? { rackPort: rackOut(p.ref.kind, p.ref.n, p.ref.u === 0 ? 'L' : 'R') } : null, { hold: rtaOn && p.hold })
   if (p?.kind !== 'PEQ_EDIT') return null
   const { editPopup, editConsole, editSurface, closePopup } = useStore.getState()
   const r = p.ref
@@ -200,7 +206,7 @@ export function PeqEditWindow() {
           </button>
         </div>
         <div className="peq-graph-row">
-          <PeqGraph u={u} on={units.on[r.u]} />
+          <PeqGraph u={u} on={units.on[r.u]} rta={p.rta ? rta : undefined} />
           <div className="vr-meters peq-meters">
             <div className="vr-meter-head">
               <span>IN</span>

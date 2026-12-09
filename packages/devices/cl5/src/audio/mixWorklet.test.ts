@@ -253,6 +253,29 @@ describe('mixing worklet: processing nodes with HPF and EQ (nodeGraph.ts, eqDsp.
     expect(m!.nodes[1]).toBeCloseTo(0.025, 3)
   })
 
+  it('RTA: a node after its EQ is posted to the analyzer; none is posted while the RTA is off', async () => {
+    const { bandLevels } = await import('./rta')
+    const { RTA_BANDS } = await import('../model/meter')
+    const { p, send, cols } = mixer(1, 0, 1)
+    const got: Float32Array[] = []
+    p.port.postMessage = (m) => m.t === 'rta' && got.push(m.samples)
+    send({ t: 'nodes', rows: [row(cols, { 0: 1 })], order: [0] })
+    send({ t: 'eq', designs: [designEq(FS, flat())] })
+    send({ t: 'stages', stages: [[1, 1, 1]] })
+    run(p, 1, 100, (b) => sineBlock(1000, b))
+    expect(got.length).toBe(0)
+    send({ t: 'rta', src: { nodes: [{ node: 0, post: true, stage: -1 }] } })
+    run(p, 1, 100, (b) => sineBlock(1000, b))
+    expect(got.length).toBeGreaterThan(2)
+    const lv = bandLevels(got.at(-1)!, FS)
+    const peak = lv.indexOf(Math.max(...lv))
+    expect(Math.abs(RTA_BANDS[peak] - 1000) / 1000).toBeLessThan(0.15)
+    send({ t: 'rta', src: null })
+    const n = got.length
+    run(p, 1, 100, (b) => sineBlock(1000, b))
+    expect(got.length).toBe(n)
+  })
+
   it('a node with no input is silent: its columns read exact zeros, then the EQ tail stops', () => {
     const { p, send, cols, node } = mixer(1, 0, 1)
     send({ t: 'nodes', rows: [row(cols, { 0: 1 })], order: [0] })
