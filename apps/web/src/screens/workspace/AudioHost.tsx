@@ -11,6 +11,10 @@ import { haKey, rioHa, rioState, withMixerHa } from './rioSync'
 /** Konsoldaki değişiklik en geç bu kadar sonra projeye yazılır; CL5 değişince ya da çıkınca hemen. */
 export const CL5_SAVE_MS = 1500
 
+/**
+ * The site's source tracks. The engine keeps them in the browser's cache after the first visit
+ * (packages/engine/src/soundCache.ts); raise `version` in channels.json when the files change.
+ */
 const AUDIO_BASE = `${import.meta.env.BASE_URL}cl5/audio/`
 /** Where each project's song was left (this visit of the site): a new project starts at 0:00. */
 const placeOf = new Map<string, number>()
