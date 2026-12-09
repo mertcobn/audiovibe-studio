@@ -31,6 +31,7 @@
   position: absolute;
   left: 4px;
   top: 1px;
+  white-space: nowrap;
   font-size: 11px;
   font-weight: bold;
   letter-spacing: 0.3px;
@@ -6060,4 +6061,9 @@
   top: 2px;
   bottom: auto;
   height: 40%;
+}
+/* RECALL SAFE: the title fits before the popup mark, as on the console (RM p10) */
+.rsafe-field .field-title {
+  font-size: 9.5px;
+  letter-spacing: 0;
 }

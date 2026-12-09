@@ -237,13 +237,13 @@ describe('mixing worklet: processing nodes with HPF and EQ (nodeGraph.ts, eqDsp.
 
   it('bus meters: PRE EQ reads the sum, PRE FADER and POST ON read after the EQ; node peaks are reported', () => {
     const { p, send, cols } = mixer(1, 0, 1, 1)
-    let msg: FromMixWorklet | null = null
-    p.port.postMessage = (m) => (msg = m)
+    let msg: Extract<FromMixWorklet, { t: 'peak' }> | null = null
+    p.port.postMessage = (m) => void (m.t === 'peak' && (msg = m))
     send({ t: 'nodes', rows: [row(cols, { 0: 1 })], order: [0] })
     send({ t: 'eq', designs: [designEq(FS, flat((p) => ((p.hpf = null), (p.eq.att = -20))))] })
     send({ t: 'stages', stages: [[1, 1, 0.5]] })
     run(p, 1, 400, (b) => sineBlock(1000, b))
-    const m = msg as FromMixWorklet | null
+    const m = msg as Extract<FromMixWorklet, { t: 'peak' }> | null
     expect(m).not.toBeNull()
     const [preEq, preFader, postOn] = m!.peaks[0]
     expect(preEq).toBeCloseTo(0.25, 2)
@@ -274,6 +274,22 @@ describe('mixing worklet: processing nodes with HPF and EQ (nodeGraph.ts, eqDsp.
     const n = got.length
     run(p, 1, 100, (b) => sineBlock(1000, b))
     expect(got.length).toBe(n)
+  })
+
+  it('RTA on a bus reads it at POST ON (RM p121)', async () => {
+    const { bandLevels } = await import('./rta')
+    const { p, send, cols } = mixer(1, 0, 1, 1)
+    let last: Float32Array | null = null
+    p.port.postMessage = (m) => void (m.t === 'rta' && (last = m.samples))
+    send({ t: 'nodes', rows: [row(cols, { 0: 1 })], order: [0] })
+    send({ t: 'eq', designs: [designEq(FS, flat())] })
+    send({ t: 'stages', stages: [[1, 1, 0.5]] })
+    send({ t: 'rta', src: { nodes: [{ node: 0, post: true, stage: 0 }] } })
+    run(p, 1, 200, (b) => sineBlock(1000, b))
+    const full = Math.max(...bandLevels(last!, FS))
+    send({ t: 'stages', stages: [[1, 1, 1]] })
+    run(p, 1, 200, (b) => sineBlock(1000, b))
+    expect(Math.max(...bandLevels(last!, FS)) - full).toBeCloseTo(6, 0)
   })
 
   it('a node with no input is silent: its columns read exact zeros, then the EQ tail stops', () => {

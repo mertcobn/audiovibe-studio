@@ -21,11 +21,11 @@ export function EquipmentEditor() {
   return (
     <div className="flex max-w-3xl flex-col gap-4">
       <div className="flex items-end justify-between gap-4">
-        <div>
-          <div className="text-xs text-muted">{ws.name}</div>
+        <div className="min-w-0">
+          <div className="truncate text-xs text-muted" title={ws.name}>{ws.name}</div>
           <h1 className="text-[26px] font-semibold leading-tight">{t('equipment.title')}</h1>
         </div>
-        <div className="flex gap-2">
+        <div className="flex shrink-0 gap-2">
           <Link to={`/p/${ws.id}`} className="rounded-md border border-border-strong bg-card px-3.5 py-2 text-sm hover:bg-hover">{t('equipment.done')}</Link>
           <button type="button" onClick={open} className="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-accent-ink hover:opacity-90">{t('project.openWorkspace')}</button>
         </div>

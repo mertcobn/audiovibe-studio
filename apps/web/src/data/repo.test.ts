@@ -54,3 +54,17 @@ it('repo survives a blocked localStorage getter (site data blocked)', async () =
     if (desc) Object.defineProperty(globalThis, 'localStorage', desc)
   }
 })
+
+it('two tabs on one storage: a save keeps what the other tab saved or removed', async () => {
+  const s = memoryStorage()
+  const a = localRepo(s)
+  const b = localRepo(s)
+  await a.save(ws('p1', '2026-12-01T00:00:00.000Z'))
+  await b.save(ws('p2', '2026-12-02T00:00:00.000Z'))
+  await a.save({ ...ws('p1', '2026-12-03T00:00:00.000Z'), name: 'yeni' })
+  expect((await localRepo(s).list()).map((w) => w.id).sort()).toEqual(['p1', 'p2'])
+  await b.remove('p1')
+  await a.save(ws('p3', '2026-12-04T00:00:00.000Z'))
+  expect((await localRepo(s).list()).map((w) => w.id).sort()).toEqual(['p2', 'p3'])
+  expect((await a.list()).map((w) => w.id).sort()).toEqual(['p2', 'p3'])
+})

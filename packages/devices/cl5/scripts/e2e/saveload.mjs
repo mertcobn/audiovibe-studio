@@ -52,7 +52,7 @@ const bad = `${dir}/not-cl5.json`; writeFileSync(bad, JSON.stringify({ hello: 1 
 const fc2 = pg.waitForEvent('filechooser')
 await ts.locator('.svl-btn', { hasText: 'LOAD' }).click()
 await (await fc2).setFiles(bad); await pg.waitForTimeout(300)
-check('6ac foreign file → "Not a CL5 Demo Learning file."', (await ts.locator('.svl-msg').textContent()).includes('Not a CL5 Demo Learning file.'))
+check('6ac foreign file → "Not a CL5 file."', (await ts.locator('.svl-msg').textContent()).includes('Not a CL5 file.'))
 check('6ac foreign file changes nothing', (await st('s.console.channels.CH5.name')) === 'Snr X')
 await ts.locator('.win-close').first().click()
 // PREVIEW: SAVE/LOAD grayed

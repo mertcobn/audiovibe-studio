@@ -1,5 +1,5 @@
 import { createStore } from 'zustand'
-import { localRepo, type LocalRepo } from '../data/repo'
+import { localRepo, WORKSPACES_KEY, type LocalRepo } from '../data/repo'
 import { importWorkspace } from '../domain/fileFormat'
 import { emptyWorkspace, type Workspace, normalizeWorkspace } from '../domain/workspace'
 
@@ -171,3 +171,9 @@ export type PanelStore = ReturnType<typeof createPanelStore>
 
 /** Uygulamanın mağazası (tarayıcı depolamasıyla). Bileşenler `usePanel` ile okur (PanelProvider.tsx). */
 export const panelStore = createPanelStore({ repo: localRepo() })
+
+// Başka bir sekme projeleri değiştirince bu sekmenin listesi de güncellenir.
+if (typeof window !== 'undefined')
+  window.addEventListener('storage', (e) => {
+    if (e.key === WORKSPACES_KEY && panelStore.getState().loaded) void panelStore.getState().load()
+  })

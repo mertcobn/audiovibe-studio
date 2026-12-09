@@ -83,7 +83,7 @@ export function SelectedChannelView() {
                       <>
                         <div className="send-top">
                           <span className="pre-ind">{send.pre && sendRole(c.buses, idx) !== 'fixed' ? 'PRE' : ''}</span>
-                          <span className="send-num">{k + 1}</span>
+                          <span className="send-num">{sendLabel(idx).replace(/^\D+/, '')}</span>
                         </div>
                         <div className="send-mid">
                           <ScreenButton
@@ -295,7 +295,7 @@ export function SelectedChannelView() {
       )}
 
       {/* RECALL SAFE field (RM p10) */}
-      <Field title="RECALL SAFE" style={{ left: 426, top: 410, width: 112, height: 54 }}>
+      <Field title="RECALL SAFE" className="rsafe-field" style={{ left: 426, top: 410, width: 112, height: 54 }}>
         <ScreenButton
           popup
           className="do-popup"

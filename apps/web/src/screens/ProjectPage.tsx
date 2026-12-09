@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
 import { setupStatus } from '../domain/status'
@@ -22,12 +22,19 @@ export function ProjectPage() {
   const navigate = useNavigate()
   const [name, setName] = useState(ws?.name ?? '')
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [copying, setCopying] = useState(false)
+  // Esc: ad değişikliği kaydedilmeden geri alınır
+  const skipCommit = useRef(false)
 
   useEffect(() => setName(ws?.name ?? ''), [ws?.id, ws?.name])
 
   if (!ws) return loaded ? <p className="mt-10 text-muted">{t('project.notFound')}</p> : null
 
   const commitName = () => {
+    if (skipCommit.current) {
+      skipCommit.current = false
+      return
+    }
     const clean = name.trim()
     if (clean && clean !== ws.name) update(ws.id, (w) => ({ ...w, name: clean }))
     else setName(ws.name)
@@ -43,16 +50,35 @@ export function ProjectPage() {
         value={name}
         onChange={(e) => setName(e.target.value)}
         onBlur={commitName}
-        onKeyDown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            setName(ws.name)
+            skipCommit.current = true
+          }
+          if (e.key === 'Enter' || e.key === 'Escape') (e.currentTarget as HTMLInputElement).blur()
+        }}
         maxLength={120}
-        className="-ml-1 rounded bg-transparent px-1 text-[26px] font-semibold leading-tight outline-none hover:bg-hover focus:bg-card focus:ring-1 focus:ring-border"
+        className="-ml-1 w-full min-w-0 text-ellipsis rounded bg-transparent px-1 text-[26px] font-semibold leading-tight outline-none hover:bg-hover focus:bg-card focus:ring-1 focus:ring-border"
       />
       <div className="text-sm text-muted">{t('project.lastChange', { when: relativeTime(ws.updatedAt) })}</div>
       <div className="my-1 flex flex-wrap gap-2">
         <Link to={isReady(ws) ? `/w/${ws.id}` : `/p/${ws.id}/equipment`} className="rounded-md bg-accent px-4 py-2.5 text-sm font-semibold text-accent-ink hover:opacity-90">
           {isReady(ws) ? t('project.openWorkspace') : t('project.continueSetup')}
         </Link>
-        <Button onClick={async () => navigate(`/p/${(await duplicate(ws.id)).id}`)}>{t('project.duplicate')}</Button>
+        <Button
+          disabled={copying}
+          onClick={async () => {
+            // çift tıklama iki kopya yapmasın
+            setCopying(true)
+            try {
+              navigate(`/p/${(await duplicate(ws.id)).id}`)
+            } finally {
+              setCopying(false)
+            }
+          }}
+        >
+          {t('project.duplicate')}
+        </Button>
         <ExportMenu ws={ws} />
         <Button onClick={() => setConfirmDelete(true)}>{t('common.delete')}</Button>
       </div>

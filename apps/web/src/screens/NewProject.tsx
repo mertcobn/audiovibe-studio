@@ -16,7 +16,7 @@ export function NewProject() {
     e.preventDefault()
     const ws = await createProject(name)
     if (notes.trim()) update(ws.id, (w) => ({ ...w, notes }))
-    navigate(`/p/${ws.id}/equipment`)
+    navigate(`/p/${ws.id}/equipment`, { replace: true })
   }
 
   const field = 'w-full rounded-md border border-border-strong bg-card px-3 py-2.5 text-sm outline-none focus:border-ink'

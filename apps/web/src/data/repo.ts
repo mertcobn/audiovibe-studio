@@ -9,7 +9,8 @@ export interface WorkspaceRepo {
   remove(id: string): Promise<void>
 }
 
-const KEY = 'av.workspaces.v1'
+export const WORKSPACES_KEY = 'av.workspaces.v1'
+const KEY = WORKSPACES_KEY
 
 export interface LocalRepo extends WorkspaceRepo {
   /** Tarayıcı depolaması kullanılabiliyor mu. false iken kayıtlar yalnızca bu oturumda (bellekte) yaşar. */
@@ -21,21 +22,28 @@ export function localRepo(given?: Storage): LocalRepo {
   let items: Workspace[] = []
   let storage: Storage | undefined
 
+  // Her işlemden önce depodan yeniden okunur: aynı projeyi açan başka bir sekme ne kaydettiyse
+  // ya da sildiyse kaybolmaz; her sekme yalnızca kendi kaydettiği projeyi yazar.
+  const read = () => {
+    if (!available || !storage) return
+    try {
+      const raw = storage.getItem(KEY)
+      if (raw === null) return
+      const parsed: unknown = JSON.parse(raw)
+      if (Array.isArray(parsed)) items = parsed as Workspace[]
+    } catch {
+      // bozuk kayıt: bellektekiyle devam
+    }
+  }
+
   try {
     // Site verisi engelliyse localStorage'a erişmek bile hata fırlatır.
     storage = given ?? globalThis.localStorage
-    const raw = storage.getItem(KEY)
-    if (raw !== null) {
-      try {
-        const parsed: unknown = JSON.parse(raw)
-        if (Array.isArray(parsed)) items = parsed as Workspace[]
-      } catch {
-        items = []
-      }
-    }
+    storage.getItem(KEY)
   } catch {
     available = false
   }
+  read()
 
   const sorted = () => [...items].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
 
@@ -51,13 +59,15 @@ export function localRepo(given?: Storage): LocalRepo {
 
   return {
     get available() { return available },
-    async list() { return sorted() },
-    async get(id) { return items.find((w) => w.id === id) ?? null },
+    async list() { read(); return sorted() },
+    async get(id) { read(); return items.find((w) => w.id === id) ?? null },
     async save(ws) {
+      read()
       items = [...items.filter((w) => w.id !== ws.id), ws]
       persist()
     },
     async remove(id) {
+      read()
       items = items.filter((w) => w.id !== id)
       persist()
     },
