@@ -97,3 +97,18 @@ export function saveFileName(now: Date): string {
   const p = (x: number) => String(x).padStart(2, '0')
   return `CL5_${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}_${p(now.getHours())}${p(now.getMinutes())}.json`
 }
+
+/**
+ * WITH DANTE SETUP AND I/O DEVICE (RM p212 13): when off, the loaded file leaves the console's
+ * DANTE SETUP, I/O device settings and word clock as they are. SECONDARY PORT and CONSOLE ID are
+ * never changed by a load, even when it is on (RM p212 NOTE).
+ */
+export function withDanteSetup(current: ConsoleState, loaded: ConsoleState, withDante: boolean): ConsoleState {
+  const keep = current.system.danteSetup
+  const danteSetup = withDante ? { ...loaded.system.danteSetup, consoleId: keep.consoleId, secondary: keep.secondary } : keep
+  return {
+    ...loaded,
+    dante: withDante ? loaded.dante : current.dante,
+    system: { ...loaded.system, danteSetup, wordClock: withDante ? loaded.system.wordClock : current.system.wordClock },
+  }
+}

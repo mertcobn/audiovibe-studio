@@ -157,7 +157,7 @@ export type Popup =
       confirm: 'clearKeys' | 'clearFaders' | null
     }
   /** SAVE/LOAD window (RM p211-216; the site saves and opens a JSON file instead of the USB drive): last message. */
-  | { kind: 'SAVE_LOAD'; message: string | null }
+  | { kind: 'SAVE_LOAD'; message: string | null; withDante?: boolean; row?: number }
   /** LOGIN window (RM p191): the chosen user; `password` = the password keyboard is open. */
   | { kind: 'LOGIN'; sel: LoginTarget | null; password: boolean }
   /** PASSWORD CHANGE (RM p189, p192): the current password is asked first when one is set. */
