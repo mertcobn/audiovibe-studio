@@ -33,16 +33,13 @@ it('deviceType throws on unknown type', () => {
   expect(() => deviceType('dm3')).toThrow()
 })
 
-it.each(['rio1608d', 'rio1608d2', 'rio1608d3'])('%s has 16 inputs and 8 outputs', (type) => {
-  const rio = deviceType(type)
-  expect(rio.category).toBe('stagebox')
-  expect(rio.jacks.filter((j) => j.direction === 'in')).toHaveLength(16)
-  expect(rio.jacks.filter((j) => j.direction === 'out')).toHaveLength(8)
+it('only the three Rio3224 models are on the site (no Rio1608)', () => {
+  expect(CATALOG.filter((t) => t.category === 'stagebox').map((t) => t.type)).toEqual(['rio3224d', 'rio3224d2', 'rio3224d3'])
+  expect(findDeviceType('rio1608d2')).toBeUndefined()
 })
 
 it('Rio model names', () => {
-  expect(['rio3224d', 'rio3224d2', 'rio3224d3', 'rio1608d', 'rio1608d2', 'rio1608d3'].map((t) => deviceType(t).model))
-    .toEqual(['Rio3224-D', 'Rio3224-D2', 'Rio3224-D3', 'Rio1608-D', 'Rio1608-D2', 'Rio1608-D3'])
+  expect(['rio3224d', 'rio3224d2', 'rio3224d3'].map((t) => deviceType(t).model)).toEqual(['Rio3224-D', 'Rio3224-D2', 'Rio3224-D3'])
 })
 
 it('analog splitter has 32 inputs and two outputs per channel', () => {

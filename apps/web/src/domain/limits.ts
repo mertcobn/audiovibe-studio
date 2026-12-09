@@ -7,7 +7,8 @@ import type { Category } from './catalog'
  */
 export const CATEGORY_LIMITS: Partial<Record<Category, number>> = {
   mixer: 2,
-  stagebox: 5,
+  // CL5 en fazla 8 I/O cihazının head amp'ini yönetir (REMOTE HA ASSIGN #1-#8, CL RM p.234).
+  stagebox: 8,
   iem: 15,
 }
 

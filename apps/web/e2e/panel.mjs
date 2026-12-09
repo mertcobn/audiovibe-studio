@@ -80,7 +80,7 @@ await step('tabs: drag to reorder, right-click to rename', async () => {
 await step('CL5 and Rio tabs are fitted device views with fullscreen', async () => {
   for (const tab of ['CL5 1', 'Rio3224-D3 1']) {
     await page.getByRole('tab', { name: tab, exact: true }).click()
-    await (tab === 'CL5 1' ? page.locator('.cl5-root') : page.getByTestId('device-view')).waitFor()
+    await (tab === 'CL5 1' ? page.locator('.cl5-root') : page.getByRole('img', { name: 'Rio3224-D3 1 · Rio3224-D3' })).waitFor()
     expect(await page.getByRole('button', { name: 'Tam ekran' }).isVisible(), `${tab}: fullscreen button`)
   }
   await page.screenshot({ path: OUT + 'rio-light.png' })
@@ -114,6 +114,19 @@ await step('Rio3224-D2 tab: the Rio itself; its settings survive reload', async 
   await page.locator('[data-control="master48v"]').waitFor()
   const saved = await page.evaluate(() => Object.values(localStorage).join(' '))
   expect(/master48v\\?":false/.test(saved), 'D2 state saved with the project')
+})
+await step('Rio3224-D3 tab: the Rio itself; its power survives reload', async () => {
+  await page.getByRole('tab', { name: 'Rio3224-D3 1', exact: true }).click()
+  const power = page.locator('[data-control="power"]')
+  await power.waitFor()
+  await page.screenshot({ path: OUT + 'rio3224d3.png' })
+  await power.click()
+  await page.waitForTimeout(1200)
+  await page.reload()
+  await page.getByRole('tab', { name: 'Rio3224-D3 1', exact: true }).click()
+  await page.locator('[data-control="power"][data-on="false"]').waitFor()
+  await page.locator('[data-control="power"]').click()
+  await page.locator('[data-control="power"][data-on="true"]').waitFor()
 })
 await step('CL5 tab: a console change survives reload', async () => {
   await page.getByRole('tab', { name: 'CL5 1', exact: true }).click()

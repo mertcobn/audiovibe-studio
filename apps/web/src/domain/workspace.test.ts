@@ -14,13 +14,17 @@ it('two mixers allowed, third hits limit', () => {
   expect(addDevice(ws, 'cl5')).toEqual({ ok: false, error: 'limit', limit: { scope: 'category', max: 2 } })
 })
 
-it('each Rio model max 3, all stage boxes max 5', () => {
+it('each Rio model max 3, all stage boxes max 8 (CL5 REMOTE HA)', () => {
   let ws = base()
   for (let i = 0; i < 3; i++) ws = add(ws, 'rio3224d').ws
   expect(addDevice(ws, 'rio3224d')).toEqual({ ok: false, error: 'limit', limit: { scope: 'type', max: 3 } })
   ws = add(ws, 'rio3224d3').ws
-  ws = add(ws, 'rio1608d2').ws
-  expect(addDevice(ws, 'rio1608d')).toEqual({ ok: false, error: 'limit', limit: { scope: 'category', max: 5 } })
+  ws = add(ws, 'rio3224d3').ws
+  ws = add(ws, 'rio3224d3').ws
+  ws = add(ws, 'rio3224d2').ws
+  ws = add(ws, 'rio3224d2').ws
+  expect(ws.devices.filter((d) => d.type.startsWith('rio'))).toHaveLength(8)
+  expect(addDevice(ws, 'rio3224d2')).toEqual({ ok: false, error: 'limit', limit: { scope: 'category', max: 8 } })
 })
 
 it('IEMs (with tonmeister) max 15; wedges are not limited yet', () => {
@@ -266,9 +270,14 @@ describe('the site\'s sounds (26 channels) are plugged into the first Rio', () =
     expect(normalizeWorkspace(ws)).toBe(ws)
   })
 
-  it('a Rio1608 takes the first 16 channels', () => {
-    const ws = add(toggleSource(base(), 'builtin'), 'rio1608d').ws
-    expect(ins(ws, 'rio1608d-1')).toHaveLength(16)
+  it('a retired Rio1608 in an old project is dropped with its cables and state', () => {
+    let ws = add(toggleSource(base(), 'builtin'), 'iem').ws
+    ws = { ...ws, devices: [...ws.devices, { id: 'rio1608d2-1', type: 'rio1608d2', label: 'Rio1608-D2 1' }],
+      cables: [...ws.cables, { from: 'rio1608d2-1:OUT1', to: 'iem-1:L' }], deviceState: { 'rio1608d2-1': { power: true } } }
+    const out = normalizeWorkspace(ws)
+    expect(out.devices.map((d) => d.type)).not.toContain('rio1608d2')
+    expect(out.cables.some((c) => c.from.startsWith('rio1608d2-1'))).toBe(false)
+    expect(out.deviceState?.['rio1608d2-1']).toBeUndefined()
   })
 
   it('removing the wired Rio moves the source to the next Rio', () => {

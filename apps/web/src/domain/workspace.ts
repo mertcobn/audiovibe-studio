@@ -130,10 +130,27 @@ export function moveDevice(ws: Workspace, deviceId: string, toIndex: number): Wo
 
 const LEGACY_BAND = 'band-multitrack'
 
+/** Sitede artık olmayan cihazlar (Mert, 9 Aralık 2026: Rio1608'ler kalktı). */
+const RETIRED = ['rio1608d', 'rio1608d2', 'rio1608d3']
+
+/** Kalkan cihazlar, kabloları ve kayıtları düşer. */
+function dropRetired(ws: Workspace): Workspace {
+  const gone = ws.devices.filter((d) => RETIRED.includes(d.type)).map((d) => d.id)
+  if (!gone.length) return ws
+  const of = (end: string) => gone.includes(end.slice(0, end.indexOf(':')))
+  const deviceState = ws.deviceState && Object.fromEntries(Object.entries(ws.deviceState).filter(([id]) => !gone.includes(id)))
+  return {
+    ...ws,
+    devices: ws.devices.filter((d) => !gone.includes(d.id)),
+    cables: ws.cables.filter((c) => !of(c.from) && !of(c.to)),
+    ...(deviceState ? { deviceState } : {}),
+  }
+}
+
 /** Eski kayıtları bugünkü biçime getirir: kaynak listesi yoksa ekler, eski band cihazını "sitenin sesleri" kaynağına çevirir. */
 export function normalizeWorkspace(ws: Workspace): Workspace {
   const bands = ws.devices.filter((d) => d.type === LEGACY_BAND).map((d) => `${d.id}:`)
-  let out = ws
+  let out = dropRetired(ws)
   if (!Array.isArray(ws.sources) || bands.length > 0) {
     const sources = Array.isArray(ws.sources) ? ws.sources.filter((k) => SOURCE_KINDS.includes(k)) : []
     out = {
