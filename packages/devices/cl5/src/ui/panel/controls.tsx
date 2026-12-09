@@ -3,6 +3,7 @@
 import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { FADER_SCALE, FADER_TOP_STEP } from '../../model/fader'
 import { keyHold } from './holdState'
+import { DRAG_PX_PER_DETENT, takeDetents, wheelPixels, WHEEL_PX_PER_DETENT } from './turn'
 
 // ---------- Key ----------
 
@@ -100,9 +101,18 @@ export function Key(props: {
 
 const DEGREES_PER_DETENT = 12
 
+/** Cap colours of the SELECTED CHANNEL knobs (the MIX send groups and the EQ). */
+export type KnobCap = 'pink' | 'blue' | 'cyan' | 'purple' | 'green'
+
+/** A limited pot turns 300° between its stops. */
+const POT_SWEEP = 300
+
 /**
- * Endless rotary encoder. Drag up/down or use the mouse wheel to turn it;
- * `onTurn` receives detents (+ clockwise, - counterclockwise).
+ * A knob. Without `pot` it is an endless rotary encoder: no stops, no scale, the cap simply
+ * turns with the hand and its line shows nothing (the value is on the screen, OM p12).
+ * With `pot` (0-1) it is a pot with end stops and a printed 0-10 scale, its line at the value
+ * (MONITOR LEVEL OM p14, PHONES LEVEL and TALKBACK LEVEL OM p16).
+ * Drag up/down or use the mouse wheel to turn it; `onTurn` receives detents (+ clockwise).
  * Shift while turning gives fine steps (OM p18: press and turn for finer steps).
  */
 export function Encoder(props: {
@@ -111,22 +121,24 @@ export function Encoder(props: {
   onPress?: () => void
   label?: ReactNode
   className?: string
-  /** Optional pointer angle in degrees (-135 … 135) for knobs that show a position. */
-  angle?: number
+  cap?: KnobCap
+  pot?: number
 }) {
   const size = props.size ?? 30
   const drag = useRef<{ y: number; acc: number; moved: boolean } | null>(null)
-  // Without a value angle the cap simply turns with the hand, like the real endless encoder.
+  const wheel = useRef(0)
   const [spin, setSpin] = useState(0)
   const turn = (detents: number, fine: boolean) => {
     setSpin((a) => a + detents * DEGREES_PER_DETENT)
     props.onTurn?.(detents, fine)
   }
+  const pot = props.pot === undefined ? undefined : Math.min(1, Math.max(0, props.pot))
+  const angle = pot === undefined ? spin : -POT_SWEEP / 2 + pot * POT_SWEEP
 
   return (
-    <div className={`encoder-wrap ${props.className ?? ''}`}>
+    <div className={`encoder-wrap ${pot !== undefined ? 'is-pot' : ''} ${props.className ?? ''}`}>
       <div
-        className="encoder"
+        className={`encoder ${props.cap ? `cap-${props.cap}` : ''}`}
         style={{ width: size, height: size }}
         onPointerDown={(e) => {
           ;(e.target as HTMLElement).setPointerCapture(e.pointerId)
@@ -137,9 +149,9 @@ export function Encoder(props: {
           if (!d) return
           d.acc += d.y - e.clientY
           d.y = e.clientY
-          const detents = Math.trunc(d.acc / 4)
+          const { detents, rest } = takeDetents(d.acc, DRAG_PX_PER_DETENT)
           if (detents !== 0) {
-            d.acc -= detents * 4
+            d.acc = rest
             d.moved = true
             turn(detents, e.shiftKey)
           }
@@ -149,14 +161,46 @@ export function Encoder(props: {
           if (drag.current ? !drag.current.moved : keyHold.active) props.onPress?.()
           drag.current = null
         }}
-        onWheel={(e) => turn(e.deltaY < 0 ? 1 : -1, e.shiftKey)}
+        onWheel={(e) => {
+          wheel.current += -wheelPixels(e.deltaY, e.deltaMode)
+          const { detents, rest } = takeDetents(wheel.current, WHEEL_PX_PER_DETENT)
+          wheel.current = rest
+          if (detents !== 0) turn(detents, e.shiftKey)
+        }}
       >
-        <div className="encoder-cap" style={{ transform: `rotate(${props.angle ?? spin}deg)` }}>
+        {pot !== undefined && <PotScale size={size} />}
+        <div className="encoder-skirt" />
+        <div className="encoder-cap" style={{ transform: `rotate(${angle}deg)` }}>
           <div className="encoder-mark" />
         </div>
       </div>
       {props.label !== undefined && <div className="encoder-label">{props.label}</div>}
     </div>
+  )
+}
+
+/** The printed scale around a pot: 11 ticks from 0 to 10 over its 300° sweep. */
+function PotScale({ size }: { size: number }) {
+  const r = size / 2
+  const R = r + 7
+  const box = R * 2 + 16
+  const c = box / 2
+  return (
+    <svg className="pot-scale" width={box} height={box} style={{ left: r - c, top: r - c }} aria-hidden>
+      {Array.from({ length: 11 }, (_, i) => {
+        const a = ((-POT_SWEEP / 2 + (i * POT_SWEEP) / 10 - 90) * Math.PI) / 180
+        const r1 = R - (i % 5 === 0 ? 3 : 1.5)
+        return <line key={i} x1={c + Math.cos(a) * r1} y1={c + Math.sin(a) * r1} x2={c + Math.cos(a) * (R + 2)} y2={c + Math.sin(a) * (R + 2)} />
+      })}
+      {[0, 10].map((n) => {
+        const a = ((-POT_SWEEP / 2 + (n / 10) * POT_SWEEP - 90) * Math.PI) / 180
+        return (
+          <text key={n} x={c + Math.cos(a) * (R + 8)} y={c + Math.sin(a) * (R + 8) + 3}>
+            {n}
+          </text>
+        )
+      })}
+    </svg>
   )
 }
 

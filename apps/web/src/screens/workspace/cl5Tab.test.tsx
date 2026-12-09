@@ -20,7 +20,7 @@ const fake = vi.hoisted(() => {
     },
   }
   const mod = {
-    CL5_CANVAS: { width: 2546, height: 1300 },
+    CL5_CANVAS: { width: 2546, height: 1438 },
     CL5View: () => <div data-testid="cl5-console">{api.value}</div>,
     exportState: () => ({ app: 'cl5-demo-learning', value: api.value }),
     exportFile: () => JSON.stringify({ app: 'cl5-demo-learning', value: api.value }),

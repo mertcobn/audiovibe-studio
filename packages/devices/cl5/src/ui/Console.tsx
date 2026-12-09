@@ -7,10 +7,11 @@ import { BlockA, BlockC, CentralogicBankKeys, CentralogicStrips, MasterSection }
 import { MeterSection, SceneMemorySection, SelectedChannelSection, UsbConnector, UserDefinedKeys, UserDefinedKnobs } from './panel/Sections'
 import { TouchScreen } from './screen/TouchScreen'
 import { SourcePlayer } from './SourcePlayer'
-import { SiteBar } from './SiteBar'
+import { FrontEdge } from './FrontEdge'
 
 export const CANVAS_W = 2546
-export const CANVAS_H = 1300
+/** Top panel 1300 + the YAMAHA band over the screen 24 + armrest 44 + front edge 70. */
+export const CANVAS_H = 1438
 
 function useFitScale(): number {
   const calc = () => Math.min(window.innerWidth / CANVAS_W, window.innerHeight / CANVAS_H)
@@ -36,9 +37,8 @@ function ModelLogo() {
 
 /**
  * Maker logo (Mert, 12th session: "Yamaha logosu kullan"): the emblem of three crossed tuning
- * forks in a circle and the wordmark, our own drawing. On the CL5 it sits above the touch screen
- * (OM p9 drawing); the fixed canvas has no room there (decision 5), so it stands under the meters
- * next to the model name until step 8.
+ * forks in a circle and the wordmark, our own drawing. It sits on the screen's frame, above the
+ * touch screen (OM p10 drawing).
  */
 function MakerLogo() {
   const fork = (r: number) => (
@@ -62,7 +62,6 @@ function MakerLogo() {
 function ModelName() {
   return (
     <div className="model-name">
-      <MakerLogo />
       <span className="model-name-text">DIGITAL MIXING CONSOLE</span>
       <ModelLogo />
     </div>
@@ -95,18 +94,20 @@ export function Console(props: { scale?: number; player?: boolean }) {
             height: CANVAS_H,
           }}
         >
-          {/* CONSOLE LOCK (RM p210): a cover over every control; the touch screen, MONITOR LEVEL and the source player stay above it */}
+          {/* CONSOLE LOCK (RM p210): a cover over every control; the touch screen, MONITOR LEVEL, the front edge and the source player stay above it */}
           {locked && <div className="lock-cover" />}
           <div className="row-top">
             <div className="left-col">
-              <div className="grille">
+              <div className={`grille ${props.player === false ? 'tall' : ''}`}>
                 <ModelLogo />
+                {/* the book holder's lip along the bottom of the grille (OM p10 drawing) */}
+                <div className="book-holder" />
               </div>
               {props.player !== false && <SourcePlayer />}
-              <SiteBar />
             </div>
             <SelectedChannelSection />
             <div className="display-frame">
+              <MakerLogo />
               <TouchScreen />
             </div>
             <UserDefinedKnobs />
@@ -129,6 +130,8 @@ export function Console(props: { scale?: number; player?: boolean }) {
             <BlockC />
             <MasterSection />
           </div>
+          <div className="armrest" />
+          <FrontEdge />
         </div>
       </div>
     </div>

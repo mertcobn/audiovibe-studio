@@ -11,10 +11,14 @@ import { knobWithHeldKey } from '../userKeys'
 import { useStore } from '../store'
 import { barLed, useOutputDb } from '../meters'
 import { BAR_METER_POINTS } from '../../model/meter'
-import { knobAngle, sendIndexFor, turnChannels, type ParamKey } from '../params'
-import { Encoder, Key } from './controls'
-import { FADER_TOP_STEP, PAN_LIMIT } from '../../model/fader'
-import { sendKnobKey, sendPan } from '../../model/buses'
+import { turnChannels, type ParamKey } from '../params'
+import { Encoder, Key, type KnobCap } from './controls'
+import { useFrontPanel } from '../frontPanelStore'
+import { MONITOR_LEVEL_MAX } from '../../model/frontPanel'
+
+/** Cap colours of the 16 send knobs, four per group. */
+const SEND_CAPS: KnobCap[] = ['pink', 'blue', 'cyan', 'purple']
+import { sendKnobKey } from '../../model/buses'
 import { openDynWindow, openEqWindow } from '../screen/popups/procChannels'
 
 /** Channels edited by the SELECTED CHANNEL knobs: both sides of a stereo channel are linked (RM p6). */
@@ -66,13 +70,13 @@ function sofKnobPress(dest: number): void {
   st.openPopup({ kind: 'SEND', dest })
 }
 
-function SelKnob(props: { param: ParamKey; label?: string; size?: number; angle?: number; dest?: number }) {
+function SelKnob(props: { param: ParamKey; label?: string; size?: number; cap?: KnobCap; dest?: number }) {
   const selected = useStore((s) => s.surface.selected)
   useStore((s) => s.surface.userKeys.alt)
   return (
     <Encoder
       size={props.size ?? 34}
-      angle={props.angle}
+      cap={props.cap}
       label={props.label}
       onTurn={(d, fine) => {
         const st = useStore.getState()
@@ -104,7 +108,6 @@ function SelKnob(props: { param: ParamKey; label?: string; size?: number; angle?
 export function SelectedChannelSection() {
   const sendBank = useStore((s) => s.surface.sendBank)
   const selected = useStore((s) => s.surface.selected)
-  const ch = useStore((s) => s.console.channels[selected])
   const buses = useStore((s) => s.console.buses)
   const { editSurface } = useStore.getState()
   const sendIdx = sendKnobIndices(sendBank)
@@ -127,18 +130,17 @@ export function SelectedChannelSection() {
           </div>
           <div className="sel-send-grid">
             {sendIdx.map((idx, k) => {
-              const si = sendIndexFor(selected, idx)
-              const send = si === undefined ? undefined : ch.sends[si]
               // Level knob; the left knob of a STEREO pair turns the pair's pan; a FIXED bus has no level (RM p37-38)
               const key = sendKnobKey(buses, selected, idx)
-              const angle = key?.startsWith('sendpan') ? knobAngle(sendPan(useStore.getState().console, selected, idx), -PAN_LIMIT, PAN_LIMIT) : knobAngle(send?.level ?? 0, 0, FADER_TOP_STEP)
+              // the four send groups have their own cap colour
+              const cap = SEND_CAPS[Math.floor(k / 4)]
               return (
                 <div key={k} className={`sel-send-cell ${k % 4 === 3 ? 'group-end' : ''}`}>
                   {key === null ? (
                     // No send here, but pressing still opens SELECTED CHANNEL VIEW (OM p28)
-                    <Encoder size={30} label={k + 1} onPress={() => (useStore.getState().surface.sof.active ? sofKnobPress(idx) : useStore.getState().showMix('SELECTED_CHANNEL_VIEW'))} />
+                    <Encoder size={30} cap={cap} label={k + 1} onPress={() => (useStore.getState().surface.sof.active ? sofKnobPress(idx) : useStore.getState().showMix('SELECTED_CHANNEL_VIEW'))} />
                   ) : (
-                    <SelKnob param={key} size={30} label={String(k + 1)} angle={angle} dest={idx} />
+                    <SelKnob param={key} size={30} label={String(k + 1)} cap={cap} dest={idx} />
                   )}
                 </div>
               )
@@ -176,9 +178,9 @@ export function SelectedChannelSection() {
               <div key={b} className="eq-band">
                 <div className="eq-band-name">{b}</div>
                 <div className="eq-band-knobs">
-                  <SelKnob param={`eq:${i}:q`} label="Q" size={30} />
-                  <SelKnob param={`eq:${i}:freq`} label="FREQUENCY" size={30} />
-                  <SelKnob param={`eq:${i}:gain`} label="GAIN" size={30} />
+                  <SelKnob cap="green" param={`eq:${i}:q`} label="Q" size={30} />
+                  <SelKnob cap="green" param={`eq:${i}:freq`} label="FREQUENCY" size={30} />
+                  <SelKnob cap="green" param={`eq:${i}:gain`} label="GAIN" size={30} />
                 </div>
               </div>
             ))}
@@ -204,6 +206,23 @@ export function UserDefinedKnobs() {
         </div>
       ))}
     </div>
+  )
+}
+
+/** MONITOR LEVEL: an analog pot with end stops (OM p14, RM p103). */
+function MonitorLevelKnob() {
+  const level = useFrontPanel((s) => s.panel.monitorLevel)
+  return (
+    <Encoder
+      size={30}
+      pot={level / MONITOR_LEVEL_MAX}
+      label="MONITOR LEVEL"
+      onTurn={(d, fine) => {
+        // reads the store on every detent: several wheel detents can arrive between two renders
+        const now = useFrontPanel.getState().panel.monitorLevel
+        useFrontPanel.getState().setMonitorLevel(Math.round(Math.min(MONITOR_LEVEL_MAX, Math.max(0, now + d * (fine ? 0.05 : 0.2))) * 100) / 100)
+      }}
+    />
   )
 }
 
@@ -238,7 +257,7 @@ export function SceneMemorySection() {
           <Key width={40} height={28} lit={preview} onPress={togglePreview} />
           {/* still works while the console is locked (RM p210) */}
           <div className="monitor-level">
-            <Encoder size={30} label="MONITOR LEVEL" />
+            <MonitorLevelKnob />
           </div>
         </div>
       </div>

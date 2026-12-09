@@ -5,10 +5,8 @@ import { gainParam, turnEncoder } from '../userKnobs'
 import { bankStrips, masterStripTargets, BLOCK_A_BANKS, BLOCK_C_BANKS, CENTRALOGIC_INPUT_BANKS, CENTRALOGIC_OUTPUT_BANKS, stripChannels, type StripTarget } from '../../model/banks'
 import { centralogicStrips, type KnobFunction } from '../../model/surface'
 import { rolledStrips, type RollBlock } from '../../model/rollOut'
-import { bankSelLink, stripChannel, useStore } from '../store'
-import { HA_GAIN_MAX, HA_GAIN_MIN, knobAngle, turnChannels } from '../params'
-import { headAmpOf } from '../../model/headamp'
-import { PAN_LIMIT } from '../../model/fader'
+import { bankSelLink, useStore } from '../store'
+import { turnChannels } from '../params'
 import { ChannelStrip } from './ChannelStrip'
 import { GeqStrips } from './GeqStrips'
 import { Encoder, Key } from './controls'
@@ -19,17 +17,10 @@ export const CL_STRIP_W = 84
 
 /** GAIN/PAN/ASSIGN knob of a strip; its function follows the block's [GAIN/PAN/ASSIGN] key (OM p11). */
 function StripKnob({ target, fn }: { target: StripTarget; fn: KnobFunction }) {
-  const c = useStore((s) => s.console)
-  const ch = stripChannel(c, target)
   const ids = stripChannels(target)
-  let angle = -135
-  const ha = ids[0] ? headAmpOf(c, ids[0]) : undefined
-  if (fn === 'gain' && ha) angle = knobAngle(ha.gain, HA_GAIN_MIN, HA_GAIN_MAX)
-  if (ch && fn === 'pan') angle = knobAngle(ch.pan, -PAN_LIMIT, PAN_LIMIT)
   return (
     <Encoder
       size={30}
-      angle={angle}
       onTurn={(d, fine) => {
         if (!ids.length) return
         // ASSIGN: the assignable encoder function of USER SETUP (RM p206-207)

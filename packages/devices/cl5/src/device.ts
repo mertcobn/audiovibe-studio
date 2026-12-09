@@ -18,7 +18,7 @@ import './ui/console.css'
 
 export const CL5_CANVAS = { width: CANVAS_W, height: CANVAS_H } as const
 
-/** The console at its own size (2546 × 1300); the panel scales it into the tab. */
+/** The console at its own size (CANVAS_W × CANVAS_H); the panel scales it into the tab. */
 export function CL5View() {
   return createElement(Console, { scale: 1, player: false })
 }

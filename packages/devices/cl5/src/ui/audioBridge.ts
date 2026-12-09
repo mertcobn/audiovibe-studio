@@ -15,7 +15,7 @@ import { monitorFeeds } from '../model/monitorPath'
 import { oscPortRows, OSC_PORTS } from '../model/oscillator'
 import { talkbackJackRow, TB_PORT } from '../model/talkback'
 import { OMNI_JACKS, RIO_ANALOG_OUTS, rioOutKey } from '../model/jacks'
-import { phonesLevelGain, talkbackLevelGain, type FrontPanelState } from '../model/frontPanel'
+import { monitorLevelGain, phonesLevelGain, talkbackLevelGain, type FrontPanelState } from '../model/frontPanel'
 import type { ConsoleState } from '../model/console'
 import { processing, useStore } from './store'
 import { useFrontPanel } from './frontPanelStore'
@@ -50,20 +50,21 @@ function pushMix(c: ConsoleState, panel: FrontPanelState) {
   // through the racks included (rackPath.ts)
   const graph = consoleGraph(c, basis, n)
   const feeds = graph.feeds
-  const mon = monitorFeeds(c, basis, n, feeds)
+  const monLevel = monitorLevelGain(panel.monitorLevel)
+  const mon = monitorFeeds(c, basis, n, feeds, monLevel)
   // Each Rio's analog OUTPUT 1-16 through its OUTPUT PATCH (RM p155-156)
   const rioJacks: string[] = []
   const rioOut: number[][] = []
   for (const d of devices) {
     if (!d.outputs) continue
-    deviceOutputFeeds(c, d.id, basis, n, feeds)
+    deviceOutputFeeds(c, d.id, basis, n, feeds, monLevel)
       .slice(0, RIO_ANALOG_OUTS)
       .forEach((row, k) => {
         rioJacks.push(rioOutKey(d.id, k + 1))
         rioOut.push(row)
       })
   }
-  const omni = portFeeds(c, basis, n, OMNI_JACKS, feeds)
+  const omni = portFeeds(c, basis, n, OMNI_JACKS, feeds, monLevel)
   const width = mon.phones[0].length
   const { hear, listeners } = listening.getState()
   const k = phonesLevelGain(panel.phonesLevel)
@@ -129,7 +130,7 @@ export function startAudio(): void {
   // PHONES LEVEL and TALKBACK LEVEL
   useFrontPanel.subscribe((st, old) => {
     if (st.panel.talkbackLevel !== old.panel.talkbackLevel) setTalkbackGain(talkbackLevelGain(st.panel.talkbackLevel))
-    if (st.panel.phonesLevel !== old.panel.phonesLevel) push()
+    if (st.panel.phonesLevel !== old.panel.phonesLevel || st.panel.monitorLevel !== old.panel.monitorLevel) push()
   })
   // The panel's PHONES / stage switch, its cables and listen switches
   listening.subscribe(push)

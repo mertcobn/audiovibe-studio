@@ -72,7 +72,7 @@ const stereoIn: JackSpec[] = [
 export const CATALOG: DeviceType[] = [
   {
     type: 'cl5', idPrefix: 'cl5', brand: 'Yamaha', model: 'CL5', name: 'Yamaha CL5', category: 'mixer',
-    view: { width: 2546, height: 1300 }, // CL5_Web CANVAS_W × CANVAS_H
+    view: { width: 2546, height: 1438 }, // cl5 Console.tsx CANVAS_W × CANVAS_H
     // OMNI jakları var ama şimdilik kullanılamaz (spec §4.5).
     jacks: [...jacks('OMNI IN', range(1, 8), 'in', 'omni', false), ...jacks('OMNI OUT', range(1, 8), 'out', 'omni', false)]
       .map((j) => ({ ...j, id: j.id.replace(' ', '') })),

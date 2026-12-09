@@ -61,9 +61,10 @@ export function portGain(c: ConsoleState, port: string): number {
 
 /**
  * Per output port, the linear gain from each input of an I/O device (index 0 = input 1).
- * `bus` lets a caller pass busFeeds it already computed.
+ * `bus` lets a caller pass busFeeds it already computed; `monitorLevel` is the MONITOR LEVEL
+ * knob's gain on MONITOR OUT (RM p103).
  */
-export function portFeeds(c: ConsoleState, device: Source, inputs: number, ports: string[], bus: BusFeeds = busFeeds(c, device, inputs)): Record<string, number[]> {
+export function portFeeds(c: ConsoleState, device: Source, inputs: number, ports: string[], bus: BusFeeds = busFeeds(c, device, inputs), monitorLevel = 1): Record<string, number[]> {
   const out: Record<string, number[]> = {}
   let mon: MonitorFeeds | undefined
   for (const port of ports) {
@@ -72,7 +73,7 @@ export function portFeeds(c: ConsoleState, device: Source, inputs: number, ports
     const source = c.patch.output[port]
     if (!source) continue
     const k = portGain(c, port)
-    const monRow = /^(MONI|CUE)[LRC]$/.test(source) ? monitorSourceRow((mon ??= monitorFeeds(c, device, inputs, bus)), source) : undefined
+    const monRow = /^(MONI|CUE)[LRC]$/.test(source) ? monitorSourceRow((mon ??= monitorFeeds(c, device, inputs, bus, monitorLevel)), source) : undefined
     if (monRow) {
       monRow.forEach((f, i) => (row[i] = f * k))
       continue
@@ -105,9 +106,9 @@ const dantePort = (n: number) => `DANTE${n}`
  * Per output jack of an I/O device (index 0 = jack 1), the linear gain from each input of the
  * source device: the console's Dante output patched to the jack in the device's OUTPUT PATCH.
  */
-export function deviceOutputFeeds(c: ConsoleState, outDevice: number, srcDevice: Source, inputs: number, bus?: BusFeeds): number[][] {
+export function deviceOutputFeeds(c: ConsoleState, outDevice: number, srcDevice: Source, inputs: number, bus?: BusFeeds, monitorLevel = 1): number[][] {
   const patch = c.dante.outputPatch[outDevice] ?? []
   const ports = [...new Set(patch.filter((n): n is number => n !== null).map(dantePort))]
-  const feeds = portFeeds(c, srcDevice, inputs, ports, bus)
+  const feeds = portFeeds(c, srcDevice, inputs, ports, bus, monitorLevel)
   return patch.map((n) => (n === null ? zeroRow(inputs) : feeds[dantePort(n)]))
 }

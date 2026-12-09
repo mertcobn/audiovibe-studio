@@ -157,8 +157,8 @@ export function monitorSourceFeeds(c: ConsoleState, inputs: number, feeds: BusFe
   return [L, R, C]
 }
 
-/** Every CUE and MONITOR signal of the console. */
-export function monitorFeeds(c: ConsoleState, device: Source, inputs: number, feeds: BusFeeds = busFeeds(c, device, inputs)): MonitorFeeds {
+/** Every CUE and MONITOR signal of the console; `monitorLevel` is the MONITOR LEVEL knob's gain (RM p103). */
+export function monitorFeeds(c: ConsoleState, device: Source, inputs: number, feeds: BusFeeds = busFeeds(c, device, inputs), monitorLevel = 1): MonitorFeeds {
   const cue = cueFeeds(c, device, inputs, feeds)
   const cueActive = activeCueGroup(c) !== null
   const cs = c.monitor.cue
@@ -166,7 +166,8 @@ export function monitorFeeds(c: ConsoleState, device: Source, inputs: number, fe
   const cueOut: [Row, Row] = [scaled(cue[0], cueOutGain), scaled(cue[1], cueOutGain)]
   const monitor = monitorSourceFeeds(c, inputs, feeds)
   const m = c.monitor.monitor
-  const fader = dbToLinear(stepToDb(m.fader))
+  // MONITOR FADER in series with the MONITOR LEVEL knob (RM p103)
+  const fader = dbToLinear(stepToDb(m.fader)) * monitorLevel
   // CUE LOGIC: PHONES always carry the cue; MONITOR OUT only with CUE INTERRUPTION (RM p103)
   const phonesSrc: [Row, Row] = cueActive ? cue : [monitor[0], monitor[1]]
   const phonesGain = m.phonesLink ? fader : 1

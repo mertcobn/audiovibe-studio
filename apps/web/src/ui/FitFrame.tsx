@@ -14,7 +14,7 @@ export function fitScale(cw: number, ch: number, w: number, h: number): number {
 }
 
 /**
- * Sabit boyutta çizilen bir görüntüyü (ör. CL5 konsolu 2546 × 1300) bulunduğu alana sığdırır.
+ * Sabit boyutta çizilen bir görüntüyü (ör. CL5 konsolu 2546 × 1438) bulunduğu alana sığdırır.
  * Sağ altta tam ekran düğmesi; tam ekranda da ekrana sığar. `overlay` ölçeklenmeden üstte durur
  * (ör. Rio'nun jak menüsü), tam ekranda da görünür.
  * Tam ekranda yakınlaştırma (Mert, 9 Aralık 2026): iki parmakla sıkıştırma ya da Ctrl + tekerlek imlecin
