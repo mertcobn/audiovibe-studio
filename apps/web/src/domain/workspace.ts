@@ -67,6 +67,14 @@ export function sourceOutputs(ws: Workspace): string[] {
   return src ? jacksOf(ws, src).map((j) => `${src.id}:${j.id}`) : []
 }
 
+/**
+ * Mikserin kayıtsız açılışı (Mert, 10 Aralık 2026): sitenin sesleriyle "line check" (CH1-26 onların
+ * adları, düşük gain'ler); başka kaynakla fabrika ayarı, fader'lar 0 dB.
+ */
+export function mixerStartup(ws: Workspace): 'lineCheck' | 'plain' {
+  return ws.sources.includes('builtin') ? 'lineCheck' : 'plain'
+}
+
 /** Kablo takılabilen her şey: seçili kaynaklar, sonra ekipman. */
 export function allDevices(ws: Workspace): Device[] {
   return [...sourceDevices(ws), ...ws.devices]

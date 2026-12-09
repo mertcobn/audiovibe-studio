@@ -5,7 +5,7 @@
 // appear; every other mounted device is VIRTUAL and sends no audio.
 
 import { createHeadAmps } from './headamp'
-import { isFactoryHa, LINE_CHECK_DEVICE, lineCheckHa } from './lineCheck'
+import { isFactoryHa, LINE_CHECK_DEVICE, lineCheckHa, startupMode } from './lineCheck'
 import type { DanteState, IoDevice } from './dante'
 
 export type ConsoleId = 'OFF' | 1 | 2 | 3 | 4
@@ -148,8 +148,9 @@ export function mountOnline(d: DanteState, s: DanteSetupState, list: OnlineDevic
     } else mountDevice(d, slot, { id: o.id, model: o.model, inputs: o.inputs, outputs: o.outputs })
     changed = true
   }
-  // A joining Rio (head amps untouched) starts at the line check gains; Y001 has them from startup (lineCheck.ts)
-  for (const o of list) {
+  // A joining Rio (head amps untouched) starts at the line check gains; Y001 has them from startup (lineCheck.ts).
+  // Not with the user's own sounds (plain start): the panel gives those their own gains.
+  for (const o of startupMode() === 'lineCheck' ? list : []) {
     const ha = d.ha[o.id]
     if (o.id === LINE_CHECK_DEVICE || !ha?.length || !isFactoryHa(ha)) continue
     lineCheckHa(ha)

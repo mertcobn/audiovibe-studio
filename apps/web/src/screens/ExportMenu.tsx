@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { findDeviceType } from '../domain/catalog'
 import { exportFileName, exportWorkspace } from '../domain/fileFormat'
-import type { Device, Workspace } from '../domain/workspace'
+import { mixerStartup, type Device, type Workspace } from '../domain/workspace'
 import { isLiveCl5 } from './workspace/cl5Live'
 import { MenuButton } from '../ui/Menu'
 
@@ -17,7 +17,7 @@ function downloadText(name: string, text: string) {
 /** Mikserin kendi dosyası. CL5: CL5'in kayıt dosyası (SAVE/LOAD ile aynı). Sekmesi açıksa konsoldaki güncel hâli. */
 async function downloadMixer(ws: Workspace, m: Device) {
   const cl5 = await import('@audiovibe/cl5')
-  const state = isLiveCl5(ws.id, m.id) ? cl5.exportState() : (ws.deviceState?.[m.id] ?? cl5.factoryState())
+  const state = isLiveCl5(ws.id, m.id) ? cl5.exportState() : (ws.deviceState?.[m.id] ?? cl5.factoryState(mixerStartup(ws)))
   const safe = m.label.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'CL5'
   downloadText(`${safe}.json`, JSON.stringify(state))
 }
