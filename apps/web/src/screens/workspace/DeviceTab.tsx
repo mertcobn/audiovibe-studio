@@ -50,7 +50,7 @@ const RioTab = lazy(() => import('./RioTab'))
 const RearTab = lazy(() => import('./RearTab'))
 const Cl5RearTab = lazy(() => import('./Cl5RearTab'))
 
-/** Sekmelerin ön/arka seçimi, oturum boyunca cihaz başına. */
+/** Sekmelerin ön/arka seçimi, oturum boyunca proje ve cihaz başına (cihaz kimlikleri projeler arasında tekrar eder). */
 const sides = new Map<string, 'front' | 'rear'>()
 
 /** Ön/arka çevirme düğmesi (Mert, Plan 4: tasarımı olan her cihazda sağ altta). */
@@ -80,7 +80,7 @@ function JackMenu({ ws, device, jackId, onClose }: { ws: Workspace; device: Devi
   }, [onClose])
   if (!jack) return null
   return (
-    <aside aria-label={t('workspace.jackMenu')} className="absolute right-3 top-3 w-80 rounded-lg border border-border bg-card p-4 pr-10 text-ink shadow-lg">
+    <aside aria-label={t('workspace.jackMenu')} className="absolute right-3 top-3 max-h-[calc(100%-4.75rem)] w-80 overflow-y-auto rounded-lg border border-border bg-card p-4 pr-10 text-ink shadow-lg">
       <button type="button" aria-label={t('common.close')} title={t('common.close')} onClick={onClose}
         className="absolute right-2 top-2 grid size-7 place-items-center rounded text-muted hover:bg-hover hover:text-ink">✕</button>
       <JackDetail ws={ws} device={device} jack={jack} onChange={(fn) => update(ws.id, fn)} />
@@ -93,12 +93,13 @@ function DeviceViewTab({ ws, device, view }: { ws: Workspace; device: Device; vi
   const [jack, setJack] = useState<string | null>(null)
   const close = useCallback(() => setJack(null), [])
   const rearView = deviceType(device.type).rear
-  const [side, setSide] = useState(() => (rearView && sides.get(device.id)) || 'front')
-  const rear = !!rearView && side === 'rear'
+  // Read from the map on every render: the same tab component can show another project's device.
+  const sideKey = `${ws.id}/${device.id}`
+  const [, redraw] = useState(0)
+  const rear = !!rearView && sides.get(sideKey) === 'rear'
   const flip = () => {
-    const next = rear ? 'front' : 'rear'
-    sides.set(device.id, next)
-    setSide(next)
+    sides.set(sideKey, rear ? 'front' : 'rear')
+    redraw((n) => n + 1)
     setJack(null)
   }
   const size = rear ? rearView : view
