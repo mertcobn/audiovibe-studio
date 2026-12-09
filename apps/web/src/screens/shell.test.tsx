@@ -59,13 +59,24 @@ it('sidebar lists projects and works separately', async () => {
   expect(within(works).getByRole('link', { name: /Matrix denemesi/ })).toBeInTheDocument()
 })
 
-it('new project starts with empty equipment and opens its equipment page', async () => {
+it('new project: set up top to bottom; it opens only with a mixer and a source (or Sessiz)', async () => {
   const { user, router } = await renderApp('/new')
   await user.type(screen.getByLabelText('Proje adı'), 'Pazar konseri')
   await user.click(screen.getByRole('button', { name: 'Oluştur' }))
   expect(await screen.findByRole('heading', { name: 'Ekipman' })).toBeInTheDocument()
-  expect(screen.getByText('Henüz cihaz yok')).toBeInTheDocument()
   expect(router.state.location.pathname).toMatch(/^\/p\/.+\/equipment$/)
+  const steps = screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'))
+  expect(steps).toEqual(['Mikser', 'Ses kaynağı', 'Stage box ve splitter', 'Sahne'])
+  const open = () => screen.getByRole('button', { name: 'Çalışma alanını aç →' })
+  expect(open()).toBeDisabled()
+  // önce mikser: sahne cihazları ondan sonra eklenir
+  expect(screen.getByRole('button', { name: 'IEM ekle' })).toBeDisabled()
+  await user.click(screen.getByRole('button', { name: 'Yamaha CL5 ekle' }))
+  expect(screen.getByRole('button', { name: 'IEM ekle' })).toBeEnabled()
+  expect(open()).toBeDisabled()
+  await user.click(within(screen.getByRole('group', { name: 'Ses kaynağı' })).getByRole('button', { name: 'Sessiz' }))
+  await user.click(screen.getByRole('link', { name: 'Çalışma alanını aç →' }))
+  expect(await screen.findByRole('tab', { name: 'CL5 1' })).toBeInTheDocument()
   expect(within(screen.getByRole('navigation', { name: 'Projeler' })).getByRole('link', { name: /Pazar konseri/ })).toBeInTheDocument()
 })
 

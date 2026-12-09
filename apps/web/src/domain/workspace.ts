@@ -23,9 +23,17 @@ export interface Workspace {
   updatedAt: string
 }
 
-/** builtin: sitenin sesleri · daw: sanal ses kartıyla DAW'dan · upload: kullanıcının yüklediği sesler (ileride, kanal başı süre sınırıyla). */
-export type SourceKind = 'builtin' | 'daw' | 'upload'
-export const SOURCE_KINDS: readonly SourceKind[] = ['builtin', 'daw', 'upload']
+/**
+ * builtin: sitenin sesleri · daw: sanal ses kartıyla DAW'dan · upload: kullanıcının yüklediği sesler (ileride,
+ * kanal başı süre sınırıyla) · silent: ses yok, yalnız mikser ve cihazlarla çalışmak için (diğerleriyle birlikte seçilmez).
+ */
+export type SourceKind = 'builtin' | 'daw' | 'upload' | 'silent'
+export const SOURCE_KINDS: readonly SourceKind[] = ['builtin', 'daw', 'upload', 'silent']
+
+/** Çalışma alanı açılabilir mi: en az bir mikser ve seçilmiş bir ses kaynağı (Sessiz de seçimdir) (Mert, 9 Aralık 2026). */
+export function isReady(ws: Workspace): boolean {
+  return ws.sources.length > 0 && ws.devices.some((d) => findDeviceType(d.type)?.category === 'mixer')
+}
 
 export interface Limit { scope: 'type' | 'category'; max: number }
 /** wrong: sinyal o yöne gitmez (ör. Rio'dan Rio'ya), `FEEDS`. */
@@ -86,8 +94,11 @@ export function addDevice(
 
 export function toggleSource(ws: Workspace, kind: SourceKind): Workspace {
   const on = ws.sources.includes(kind)
-  const sources = SOURCE_KINDS.filter((k) => (k === kind ? !on : ws.sources.includes(k)))
-  return wireSource({ ...ws, sources, cables: on && kind === 'builtin' ? ws.cables.filter((c) => !isSourceEnd(c.from)) : ws.cables })
+  const sources = kind === 'silent'
+    ? (on ? [] : ['silent' as const])
+    : SOURCE_KINDS.filter((k) => k !== 'silent' && (k === kind ? !on : ws.sources.includes(k)))
+  const cables = sources.includes('builtin') ? ws.cables : ws.cables.filter((c) => !isSourceEnd(c.from))
+  return wireSource({ ...ws, sources, cables })
 }
 
 const isSourceEnd = (e: string) => e.startsWith(`${SOURCE_DEVICE_ID}:`)

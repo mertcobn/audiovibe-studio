@@ -1,4 +1,4 @@
-import { setAudioBase, setEngineActive, setListening, setTrackInputs, startEngine } from '@audiovibe/engine'
+import { seekTo, setAudioBase, setEngineActive, setListening, setTrackInputs, startEngine, transport } from '@audiovibe/engine'
 import { parseRio3224D2State } from '@audiovibe/rio3224d2'
 import { useEffect, useRef, useState } from 'react'
 import { listeners, listenOf, mixerRio, trackInputs } from '../../domain/listen'
@@ -11,6 +11,9 @@ import { haKey, rioHa, withMixerHa } from './rioSync'
 export const CL5_SAVE_MS = 1500
 
 const AUDIO_BASE = `${import.meta.env.BASE_URL}cl5/audio/`
+/** Where each project's song was left (this visit of the site): a new project starts at 0:00. */
+const placeOf = new Map<string, number>()
+
 /** jsdom'da (testler) ses yok. */
 const canPlay = typeof AudioContext !== 'undefined'
 
@@ -44,6 +47,12 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
     setEngineActive(true)
     return () => setEngineActive(false)
   }, [])
+  // Her projenin şarkısı kendi yerinden sürer (Mert, 9 Aralık 2026).
+  useEffect(() => {
+    seekTo(placeOf.get(ws.id) ?? 0)
+    const id = ws.id
+    return () => { placeOf.set(id, transport.getState().position) }
+  }, [ws.id])
   useEffect(() => {
     if (!builtin || !canPlay) return
     setAudioBase(AUDIO_BASE)

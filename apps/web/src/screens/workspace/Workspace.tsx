@@ -1,15 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useBlocker, useNavigate, useParams, useSearchParams } from 'react-router'
-import { addDevice, type Workspace as WorkspaceData } from '../../domain/workspace'
+import { Link, Navigate, useBlocker, useNavigate, useParams, useSearchParams } from 'react-router'
+import { isReady, type Workspace as WorkspaceData } from '../../domain/workspace'
 import { usePanel } from '../../state/PanelProvider'
 import { Button } from '../../ui/Button'
-import { Card } from '../../ui/Card'
 import { Dialog } from '../../ui/Dialog'
 import { Led } from '../../ui/Led'
-import { CatalogList } from '../CatalogList'
 import { ExportMenu } from '../ExportMenu'
-import { SourcePicker } from '../SourcePicker'
+import { SetupSteps } from '../SetupSteps'
 import { AudioHost } from './AudioHost'
 import { DeviceTab } from './DeviceTab'
 import { PlayerBar } from './PlayerBar'
@@ -49,7 +47,6 @@ export function WorkspaceScreen({ blank = false }: { blank?: boolean }) {
   const { ws, draftMode, savedBefore, leaving } = useCurrent(blank)
   const loaded = usePanel((s) => s.loaded)
   const dirty = usePanel((s) => s.draftDirty)
-  const update = usePanel((s) => s.update)
   const saveDraft = usePanel((s) => s.saveDraft)
   const discardDraft = usePanel((s) => s.discardDraft)
   const removeWork = usePanel((s) => s.remove)
@@ -68,20 +65,14 @@ export function WorkspaceScreen({ blank = false }: { blank?: boolean }) {
   }, [draftMode, dirty])
 
   if (!ws) return loaded && !draftMode ? <p className="mt-10 text-muted">{t('workspace.notFound')}</p> : null
+  // Mikser ve ses kaynağı seçilmeden açılmaz (Mert, 9 Aralık 2026): proje kuruluma, taslak kurulum adımlarına.
+  const ready = isReady(ws)
+  if (!ready && !draftMode) return <Navigate to={`/p/${ws.id}/equipment`} replace />
 
   const tabParam = params.get('tab')
   const tab = tabParam && (tabParam === ADD || ws.devices.some((d) => d.id === tabParam)) ? tabParam : (ws.devices[0]?.id ?? ADD)
   const setTab = (next: string) => setParams((p) => { p.set('tab', next); return p }, { replace: true })
   const device = ws.devices.find((d) => d.id === tab)
-
-  const add = (type: string) => {
-    // Sekmede kalır: kullanıcı art arda birçok cihaz ekleyebilsin (Mert, 9 Aralık 2026).
-    update(ws.id, (w) => {
-      const r = addDevice(w, type)
-      return r.ok ? r.ws : w
-    })
-    if (params.get('tab') !== ADD) setTab(ADD)
-  }
 
   const save = async () => {
     if (savedBefore) {
@@ -136,24 +127,21 @@ export function WorkspaceScreen({ blank = false }: { blank?: boolean }) {
         </div>
       </div>
 
-      {ws.sources.includes('builtin') && <PlayerBar ws={ws} />}
+      {ready ? (
+        <>
+          {ws.sources.includes('builtin') && <PlayerBar ws={ws} />}
 
-      <TabStrip ws={ws} tab={tab} onSelect={setTab} />
+          <TabStrip ws={ws} tab={tab} onSelect={setTab} />
 
-      <div role="tabpanel" className="min-h-0 flex-1">
-        {device ? (
-          <DeviceTab key={device.id} ws={ws} device={device} />
-        ) : (
-          <div className="flex flex-col gap-4">
-            <SourcePicker ws={ws} />
-            <Card title={t('workspace.addTitle')}>
-              <CatalogList ws={ws} onAdd={add} columns={3} />
-            </Card>
+          <div role="tabpanel" className="min-h-0 flex-1">
+            {device ? <DeviceTab key={device.id} ws={ws} device={device} /> : <div className="max-w-3xl"><SetupSteps ws={ws} /></div>}
           </div>
-        )}
-      </div>
 
-      <AudioHost key={ws.id} ws={ws} tab={tab} />
+          <AudioHost key={ws.id} ws={ws} tab={tab} />
+        </>
+      ) : (
+        <div className="max-w-3xl"><SetupSteps ws={ws} /></div>
+      )}
 
       {askName && (
         <Dialog title={t('workspace.saveTitle')} onClose={() => setAskName(false)}

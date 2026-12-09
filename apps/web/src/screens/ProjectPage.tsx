@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
 import { setupStatus } from '../domain/status'
+import { isReady } from '../domain/workspace'
 import { usePanel } from '../state/PanelProvider'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
@@ -48,8 +49,8 @@ export function ProjectPage() {
       />
       <div className="text-sm text-muted">{t('project.lastChange', { when: relativeTime(ws.updatedAt) })}</div>
       <div className="my-1 flex flex-wrap gap-2">
-        <Link to={`/w/${ws.id}`} className="rounded-md bg-accent px-4 py-2.5 text-sm font-semibold text-accent-ink hover:opacity-90">
-          {t('project.openWorkspace')}
+        <Link to={isReady(ws) ? `/w/${ws.id}` : `/p/${ws.id}/equipment`} className="rounded-md bg-accent px-4 py-2.5 text-sm font-semibold text-accent-ink hover:opacity-90">
+          {isReady(ws) ? t('project.openWorkspace') : t('project.continueSetup')}
         </Link>
         <Button onClick={async () => navigate(`/p/${(await duplicate(ws.id)).id}`)}>{t('project.duplicate')}</Button>
         <ExportMenu ws={ws} />

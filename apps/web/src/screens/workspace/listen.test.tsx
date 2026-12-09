@@ -1,4 +1,4 @@
-import { listening } from '@audiovibe/engine'
+import { listening, transport } from '@audiovibe/engine'
 import { screen, within } from '@testing-library/react'
 import { idOf, renderApp } from '../../test/renderApp'
 
@@ -43,4 +43,17 @@ it('a PA can be moved to the centre or the other side', async () => {
   expect(within(side).getByRole('button', { name: 'L' })).toHaveAttribute('aria-pressed', 'true')
   await app.user.click(within(side).getByRole('button', { name: 'C' }))
   expect(wsOf(app, CONCERT).listen?.side).toEqual({ 'pa-1': 'C' })
+})
+
+it('each project keeps its own place in the song: a new project starts at 0:00', async () => {
+  const app = await renderApp('/')
+  await app.router.navigate(`/w/${idOf(app, CONCERT)}?tab=wedge-1`)
+  await screen.findByRole('region', { name: 'Sitenin sesleri' })
+  transport.setState({ duration: 300, position: 90 })
+  await app.router.navigate(`/w/${idOf(app, REHEARSAL)}`)
+  await screen.findByRole('heading', { name: REHEARSAL })
+  expect(transport.getState().position).toBe(0)
+  await app.router.navigate(`/w/${idOf(app, CONCERT)}?tab=wedge-1`)
+  await screen.findByRole('region', { name: 'Sitenin sesleri' })
+  expect(transport.getState().position).toBe(90)
 })

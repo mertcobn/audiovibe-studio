@@ -1,4 +1,4 @@
-import { addDevice, allDevices, cableInto, connect, disconnect, emptyWorkspace, limitFor, moveDevice, normalizeWorkspace, removeDevice, renameDevice, setDeviceState, SOURCE_DEVICE_ID, toggleSource, type Workspace } from './workspace'
+import { addDevice, allDevices, cableInto, connect, disconnect, emptyWorkspace, limitFor, moveDevice, normalizeWorkspace, isReady, removeDevice, renameDevice, setDeviceState, SOURCE_DEVICE_ID, toggleSource, type Workspace } from './workspace'
 
 function add(ws: Workspace, type: string) {
   const r = addDevice(ws, type)
@@ -284,4 +284,29 @@ describe('the site\'s sounds (26 channels) are plugged into the first Rio', () =
     expect(n.cables.some((c) => c.from === 'rio3224d-1:OUT1')).toBe(false)
     expect(ins(n, 'rio3224d-1')).toHaveLength(26)
   })
+})
+
+it('Sessiz is a source of its own: it turns the others off, and they turn it off', () => {
+  let ws = toggleSource(add(base(), 'rio3224d').ws, 'builtin')
+  expect(ws.cables.length).toBeGreaterThan(0)
+  ws = toggleSource(ws, 'silent')
+  expect(ws.sources).toEqual(['silent'])
+  expect(ws.cables).toEqual([])
+  ws = toggleSource(ws, 'daw')
+  expect(ws.sources).toEqual(['daw'])
+  ws = toggleSource(ws, 'silent')
+  ws = toggleSource(ws, 'silent')
+  expect(ws.sources).toEqual([])
+})
+
+it('a workspace opens only with a mixer and a chosen source (Sessiz counts)', () => {
+  let ws = base()
+  expect(isReady(ws)).toBe(false)
+  ws = toggleSource(ws, 'silent')
+  expect(isReady(ws)).toBe(false)
+  ws = add(ws, 'rio3224d').ws
+  expect(isReady(ws)).toBe(false)
+  ws = add(ws, 'cl5').ws
+  expect(isReady(ws)).toBe(true)
+  expect(isReady(toggleSource(ws, 'silent'))).toBe(false)
 })

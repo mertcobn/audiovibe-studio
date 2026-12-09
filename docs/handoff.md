@@ -75,3 +75,9 @@ Ayar dosyası `apps/web/vercel.json` (bütün adresler `index.html`'e gider; `/p
 
 ## Tam ekranda yakınlaştırma (Mert, 9 Aralık 2026)
 - `ui/FitFrame.tsx` + `ui/zoom.ts`: tam ekranda iki parmakla sıkıştırma ya da Ctrl + tekerlek imlecin olduğu yere yakınlaşır (en çok ×4); Ctrl + / − / 0 da çalışır. Yakınken iki parmakla kaydırma / tekerlek görüntüyü gezdirir (knob'lar sürükleyerek döner), sığdırılmışken tekerlek knob'lara kalır; orta tuşla sürükleme de gezdirir. Düğme yok: yakınken tam ekran düğmesinin yanında yalnız "%150" gibi bir yazı, tıklayınca sığdırır. Görüntü `requestAnimationFrame` ile doğrudan DOM'da taşınır, fare tekerleği adımları kayarak gider (Mert: "kasıyor, düğme çok" üzerine). Tam ekrandan çıkınca sığdırılmış görünüme döner.
+
+## Proje kurulumu adım adım (Mert, 9 Aralık 2026)
+- Ekipman sayfası (`screens/SetupSteps.tsx`) yukarıdan aşağı: 1 Mikser, 2 Ses kaynağı, 3 Stage box ve splitter, 4 Sahne (IEM, hoparlör). Eklenen cihazlar kendi adımının altında (ad, çıkar). Mikser eklenmeden 3. ve 4. adımın "+"ları kapalı.
+- Ses kaynağına "Sessiz" eklendi (`SourceKind 'silent'`): diğerleriyle birlikte seçilmez; ses istemeyen yalnız mikserle çalışır.
+- `isReady(ws)`: en az bir mikser ve seçilmiş bir kaynak. Hazır olmayan proje `/w/:id` açılınca kuruluma (`/p/:id/equipment`) döner; proje sayfasındaki düğme "Kuruluma devam et" olur; boş sayfa / kendi çalışmam hazır olana kadar kurulum adımlarını gösterir. Mikser dosyası içe aktarınca da kuruluma gider (kaynak seçilsin diye). Eski, kaynağı seçilmemiş projeler ilk açılışta kuruluma düşer.
+- Oynatıcı: her projenin şarkısı kendi yerinden sürer, yeni proje 0:00'dan başlar (`AudioHost` içinde `placeOf`, yalnız bu ziyaret boyunca; sayfa yenilenince hepsi 0:00).

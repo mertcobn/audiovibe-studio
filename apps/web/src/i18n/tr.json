@@ -56,7 +56,8 @@
     "duplicate": "Kopyala",
     "deleteTitle": "Proje silinsin mi?",
     "deleteBody": "\"{{name}}\" silinecek.",
-    "notFound": "Proje bulunamadı."
+    "notFound": "Proje bulunamadı.",
+    "continueSetup": "Kuruluma devam et"
   },
   "equipment": {
     "title": "Ekipman",
@@ -132,7 +133,8 @@
     "title": "Ses kaynağı",
     "builtin": "Sitenin sesleri",
     "daw": "DAW (sanal ses kartı)",
-    "upload": "Yüklediğim sesler"
+    "upload": "Yüklediğim sesler",
+    "silent": "Sessiz"
   },
   "login": {
     "title": "Panele giriş yap",
@@ -179,5 +181,11 @@
   "listen": {
     "on": "Dinle",
     "side": "Yer"
+  },
+  "setup": {
+    "mixer": "Mikser",
+    "source": "Ses kaynağı",
+    "stage": "Stage box ve splitter",
+    "scene": "Sahne"
   }
 }

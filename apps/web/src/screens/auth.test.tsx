@@ -63,7 +63,7 @@ it('preview work in this browser moves to the account on sign-in', async () => {
 it('sign out with an unsaved blank page asks first', async () => {
   const { adapter } = fakeAuth(MERT)
   const app = await renderApp('/blank', undefined, { auth: adapter, fixtures: false })
-  await app.user.click(await screen.findByRole('button', { name: 'IEM ekle' }))
+  await app.user.click(await screen.findByRole('button', { name: 'Yamaha CL5 ekle' }))
   await app.user.click(screen.getByRole('button', { name: 'Hesap menüsü' }))
   await app.user.click(screen.getByRole('menuitem', { name: 'Çıkış yap' }))
   const dialog = screen.getByRole('dialog', { name: 'Kaydetmeden çıkılsın mı?' })
