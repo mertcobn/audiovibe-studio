@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { produce } from 'immer'
 import { createInitialConsole } from './console'
 import { storeScenes } from './scene'
-import { parseConsole, saveFileName, serializeConsole } from './saveLoad'
+import { parseConsole, saveFileName, serializeConsole, withDanteSetup } from './saveLoad'
 import { createFrontPanel, MONITOR_LEVEL_MAX } from './frontPanel'
 import { mountDevice } from './danteSetup'
 import { linkChannels } from './chlink'
@@ -98,5 +98,26 @@ describe('SAVE/LOAD (CLAUDE.md rule 6)', () => {
 
   it('file name', () => {
     expect(saveFileName(new Date(2026, 9, 5, 9, 7))).toBe('CL5_20261005_0907.json')
+  })
+
+  it('WITH DANTE SETUP AND I/O DEVICE off keeps the Dante setup, I/O devices and word clock (RM p212 13)', () => {
+    const now = produce(createInitialConsole(), (x) => {
+      x.system.wordClock = 'INT 48k'
+      x.system.danteSetup.latency = 2
+      x.system.danteSetup.consoleId = 2
+      x.dante.inputPatch[0] = null
+    })
+    const file = produce(c, (x) => void (x.system.danteSetup.latency = 0.5))
+    const off = withDanteSetup(now, file, false)
+    expect(off.system.wordClock).toBe('INT 48k')
+    expect(off.system.danteSetup.latency).toBe(2)
+    expect(off.dante).toBe(now.dante)
+    expect(off.channels.CH1.name).toBe('KICK')
+    const on = withDanteSetup(now, file, true)
+    expect(on.system.wordClock).toBe(file.system.wordClock)
+    expect(on.system.danteSetup.latency).toBe(0.5)
+    expect(on.dante).toBe(file.dante)
+    // CONSOLE ID and SECONDARY PORT never change (RM p212 NOTE)
+    expect(on.system.danteSetup.consoleId).toBe(2)
   })
 })

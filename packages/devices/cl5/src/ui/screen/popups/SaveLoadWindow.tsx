@@ -1,13 +1,28 @@
-// SAVE/LOAD window (SETUP screen, RM p211-216). The console saves to and loads from a USB flash
-// drive; the site has none, so SAVE downloads the whole console as a JSON file and LOAD opens one
-// (CLAUDE.md rule 6). Load/Save do not work in PREVIEW mode (RM p101).
+// SAVE/LOAD window (SETUP screen, RM p211-216), drawn as on the RM p212 screenshot: yellow title,
+// PATH and VOLUME NAME/FREE SIZE, the green file list (FILE NAME, COMMENT, READ ONLY, TYPE,
+// TIME STAMP) and the buttons below it. The console saves to and loads from a USB flash drive; the
+// site has none, so SAVE downloads the whole console as a JSON file and LOAD opens one (CLAUDE.md
+// rule 6). The list shows the files saved or loaded since the page opened. COPY, PASTE, DELETE,
+// MAKE DIR and FORMAT work on the drive itself, which the site does not have: they stay dim.
+// Load/Save do not work in PREVIEW mode (RM p101).
 
 import { consoleNow } from '../../../model/systemSetup'
 import { useRef } from 'react'
 import { useStore } from '../../store'
 import { useFrontPanel } from '../../frontPanelStore'
-import { parseConsole, saveFileName, serializeConsole } from '../../../model/saveLoad'
+import { parseConsole, saveFileName, serializeConsole, withDanteSetup } from '../../../model/saveLoad'
 import { Window } from './Window'
+
+interface DriveFile {
+  name: string
+  stamp: Date
+}
+/** The "USB flash drive": files saved or loaded since the page opened (newest first). */
+const drive: DriveFile[] = []
+const ROWS = 14
+const two = (n: number) => String(n).padStart(2, '0')
+const stampDate = (d: Date) => `${two(d.getMonth() + 1)}/${two(d.getDate())}/${d.getFullYear()}`
+const stampTime = (d: Date) => `${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`
 
 export function SaveLoadWindow() {
   const p = useStore((s) => s.surface.popup)
@@ -15,7 +30,14 @@ export function SaveLoadWindow() {
   const input = useRef<HTMLInputElement>(null)
   if (p?.kind !== 'SAVE_LOAD') return null
   const { editPopup, loadConsole } = useStore.getState()
+  // factory: on, as lit on the RM p212 screenshot. TODO(verify)
+  const withDante = p.withDante ?? true
   const say = (message: string) => editPopup((x) => x.kind === 'SAVE_LOAD' && void (x.message = message))
+  const remember = (name: string, stamp: Date) => {
+    const at = drive.findIndex((f) => f.name === name)
+    if (at >= 0) drive.splice(at, 1)
+    drive.unshift({ name, stamp })
+  }
   const save = () => {
     const now = consoleNow(useStore.getState().console.system.clock)
     const blob = new Blob([serializeConsole(useStore.getState().console, now, useFrontPanel.getState().panel)], { type: 'application/json' })
@@ -25,7 +47,8 @@ export function SaveLoadWindow() {
     a.download = saveFileName(now)
     a.click()
     URL.revokeObjectURL(url)
-    say(`Saved ${a.download}`)
+    remember(a.download, now)
+    editPopup((x) => x.kind === 'SAVE_LOAD' && void ((x.message = `Saved ${a.download}`), (x.row = 0)))
   }
   const load = async (file: File | undefined) => {
     // FILE LOAD permissions (RM p195 5): the file holds every type, so each one must be permitted.
@@ -33,20 +56,80 @@ export function SaveLoadWindow() {
     if (!file || !useStore.getState().permit((l) => Object.values(l.fileLoad).every(Boolean))) return
     const r = parseConsole(await file.text())
     if (!r.ok) return say(r.error)
-    loadConsole(r.console)
+    loadConsole(withDanteSetup(useStore.getState().console, r.console, withDante))
     useFrontPanel.getState().loadPanel(r.frontPanel)
-    useStore.getState().openPopup({ kind: 'SAVE_LOAD', message: `Loaded ${file.name}` })
+    remember(file.name, new Date(file.lastModified || Date.now()))
+    useStore.getState().openPopup({ kind: 'SAVE_LOAD', message: `Loaded ${file.name}`, withDante, row: 0 })
   }
+  const dim = (label: string) => (
+    <button type="button" className="sb svl-tool" disabled>
+      {label}
+    </button>
+  )
   return (
-    <Window title="SAVE/LOAD">
+    <Window title="SAVE / LOAD" yellow className="svl-win" titleExtra={<span className="svl-tools">{dim('COPY')}{dim('PASTE')}{dim('DELETE')}{dim('MAKE DIR')}</span>}>
       <div className="svl-body">
-        <p className="svl-note">The whole console: current scene, scene list, libraries, USER SETUP and setup. The PHONES LEVEL and TALKBACK LEVEL knobs are saved too.</p>
-        <div className="svl-btns">
+        <div className="svl-top">
+          <button type="button" className="sb svl-up" disabled aria-label="up">
+            ↰
+          </button>
+          <div className="svl-path">
+            <span className="svl-cap">PATH</span>
+            <span className="svl-pathval">\</span>
+          </div>
+          <div className="svl-vol">
+            <span className="svl-cap">VOLUME NAME</span>
+            <span className="svl-volval">AUDIOVIBE</span>
+            <span className="svl-cap">FREE SIZE</span>
+            <span className="svl-volval">----</span>
+          </div>
+        </div>
+        <div className="svl-list" role="table">
+          <div className="svl-row svl-head" role="row">
+            <span className="svl-c0" />
+            <span className="svl-c1">FILE NAME</span>
+            <span className="svl-c2">COMMENT</span>
+            <span className="svl-c3">READ<br />ONLY</span>
+            <span className="svl-c4">TYPE</span>
+            <span className="svl-c5">TIME<br />STAMP</span>
+          </div>
+          {Array.from({ length: ROWS }, (_, i) => {
+            const f = drive[i]
+            return (
+              <div key={i} role="row" className={`svl-row ${f && p.row === i ? 'sel' : ''}`} onClick={() => f && editPopup((x) => x.kind === 'SAVE_LOAD' && void (x.row = i))}>
+                <span className="svl-c0">{f ? '▤' : ''}</span>
+                <span className="svl-c1">{f?.name ?? ''}</span>
+                <span className="svl-c2" />
+                <span className="svl-c3" />
+                <span className="svl-c4">{f ? 'ALL' : ''}</span>
+                <span className="svl-c5">{f ? <>{stampDate(f.stamp)}<br />{stampTime(f.stamp)}</> : ''}</span>
+              </div>
+            )
+          })}
+        </div>
+        <div className="svl-bottom">
+          <span className="svl-knob" aria-hidden="true" />
           <button type="button" className="sb svl-btn" disabled={preview} onClick={save}>
             SAVE
           </button>
           <button type="button" className="sb svl-btn" disabled={preview} onClick={() => input.current?.click()}>
             LOAD
+          </button>
+          <button type="button" className={`sb svl-dante ${withDante ? 'on' : ''}`} aria-pressed={withDante} onClick={() => editPopup((x) => x.kind === 'SAVE_LOAD' && void (x.withDante = !withDante))}>
+            WITH
+            <br />
+            DANTE SETUP
+            <br />
+            AND I/O DEVICE
+          </button>
+          <span className="svl-gap" />
+          <button type="button" className="sb svl-btn" disabled>
+            CREATE
+            <br />
+            USER KEY
+          </button>
+          <button type="button" className="sb svl-btn" disabled>
+            FORMAT
           </button>
           {/* emptied after each pick: the browser reports a file only when the pick changes, so the same file could not be loaded twice */}
           <input
@@ -60,8 +143,7 @@ export function SaveLoadWindow() {
             }}
           />
         </div>
-        {preview && <p className="svl-msg">Not available in PREVIEW mode.</p>}
-        {p.message && <p className="svl-msg">{p.message}</p>}
+        {(preview || p.message) && <p className="svl-msg">{preview ? 'Not available in PREVIEW mode.' : p.message}</p>}
       </div>
     </Window>
   )

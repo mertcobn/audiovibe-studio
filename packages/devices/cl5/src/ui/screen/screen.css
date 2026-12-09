@@ -5392,30 +5392,37 @@
   height: 20px;
 }
 
-/* SAVE/LOAD */
-.svl-body {
-  padding: 30px;
-  color: #eee;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 20px;
-}
-.svl-btns {
-  display: flex;
-  gap: 40px;
-}
-.svl-btn {
-  width: 120px;
-  height: 50px;
-  font-size: 14px;
-}
-.svl-btn:disabled {
-  opacity: 0.35;
-}
-.svl-msg {
-  color: #f1dfab;
-}
+/* SAVE/LOAD (RM p212 screenshot): yellow title, olive file list */
+.svl-win .win-body { padding: 0; background: #2c2c22; }
+.svl-tools { display: flex; gap: 4px; margin-left: auto; margin-right: 10px; }
+.svl-tool { height: 22px; padding: 0 8px; font-size: 9px; background: #d8b23a; color: #6d5a1c; border: 1px solid #a68518; }
+.svl-tool:disabled { opacity: 0.55; }
+.svl-body { display: flex; flex-direction: column; height: 100%; padding: 6px 8px 8px; gap: 6px; color: #eee; }
+.svl-top { display: flex; gap: 6px; align-items: stretch; }
+.svl-up { width: 34px; font-size: 18px; }
+.svl-up:disabled { opacity: 0.4; }
+.svl-path, .svl-vol { background: #3a3a2e; border: 1px solid #55553f; border-radius: 3px; padding: 3px 8px; font-size: 10px; }
+.svl-path { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.svl-pathval { background: #111; color: #ddd; padding: 2px 6px; font-family: monospace; }
+.svl-vol { width: 230px; display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; align-items: center; }
+.svl-volval { background: #111; color: #ddd; padding: 1px 6px; font-family: monospace; }
+.svl-cap { color: #ddd; font-weight: 700; letter-spacing: 0.3px; }
+.svl-list { flex: 1; display: flex; flex-direction: column; border: 1px solid #77804a; background: #b9c48a; overflow: hidden; }
+.svl-row { display: grid; grid-template-columns: 22px 1fr 1fr 44px 44px 80px; min-height: 0; flex: 1; border-bottom: 1px solid #93a064; color: #1d2410; font-size: 10px; cursor: default; }
+.svl-row > span { border-right: 1px solid #93a064; display: flex; align-items: center; padding: 0 4px; overflow: hidden; white-space: nowrap; }
+.svl-row .svl-c4, .svl-row .svl-c5, .svl-row .svl-c3 { justify-content: center; text-align: center; }
+.svl-row .svl-c5 { font-size: 8.5px; line-height: 1.1; }
+.svl-head { flex: 0 0 26px; line-height: 1.05; background: linear-gradient(#5d6a2c, #46511d); color: #f0f0e0; font-weight: 700; font-size: 9.5px; }
+.svl-head > span { justify-content: center; }
+.svl-row.sel { background: #565f22; color: #f4f4e4; }
+.svl-bottom { display: flex; align-items: center; gap: 8px; }
+.svl-knob { width: 34px; height: 34px; border-radius: 50%; background: radial-gradient(circle at 50% 40%, #e7e7e7, #8c8c8c); box-shadow: 0 0 0 3px #b04ad0; }
+.svl-btn { width: 72px; height: 34px; font-size: 10.5px; line-height: 1.1; }
+.svl-btn:disabled { opacity: 0.35; }
+.svl-dante { width: 118px; height: 34px; font-size: 8.5px; line-height: 1.05; font-weight: 700; }
+.svl-dante.on { background: linear-gradient(#f6e7b4, #e2c97c); color: #222; }
+.svl-gap { flex: 1; }
+.svl-msg { color: #f1dfab; font-size: 11px; margin: 0; }
 .setup-btn.disabled {
   color: #777;
 }
