@@ -16,6 +16,8 @@ const fake = vi.hoisted(() => {
     setHa: 0,
     network: [] as { unit: number; model: string }[][],
     other: [] as unknown[],
+    startup: [] as string[],
+    converted: [] as string[],
     change(v: number) {
       api.value = v
       listeners.forEach((l) => l())
@@ -57,6 +59,8 @@ const fake = vi.hoisted(() => {
     setHeadAmps: (ha: typeof api.ha) => { api.setHa++; api.ha = ha },
     onHeadAmpChange: (cb: () => void) => { api.haSubs.add(cb); return () => api.haSubs.delete(cb) },
     setOtherConsole: (o: unknown) => { api.other.push(o) },
+    setStartup: (m: string) => { api.startup.push(m) },
+    convertNames: (m: string) => { api.converted.push(m) },
   }
   return { api, mod }
 })
@@ -74,6 +78,8 @@ beforeEach(() => {
   fake.api.setHa = 0
   fake.api.network = []
   fake.api.other = []
+  fake.api.startup = []
+  fake.api.converted = []
 })
 
 it('every switched-on Rio of the project is on the CL5\'s network with its UNIT ID', async () => {
@@ -293,4 +299,17 @@ it('my sounds: each channel gets a starting gain by its own peak on the Rio inpu
   const set = fake.api.setHa
   act(() => app.store.getState().update(id, (w) => ({ ...w, notes: 'x' })))
   expect(fake.api.setHa).toBe(set)
+})
+
+it('the mixer opens with the site\'s line check only with the site\'s sounds; otherwise factory, and a source change while open renames', async () => {
+  const app = await renderApp('/')
+  const id = idOf(app, FESTIVAL)
+  const src = () => app.store.getState().workspaces.find((w) => w.id === id)!.sources
+  if (src().includes('builtin')) act(() => app.store.getState().update(id, (w) => toggleSource(w, 'builtin')))
+  act(() => app.store.getState().update(id, (w) => toggleSource(w, 'upload')))
+  await app.router.navigate(`/w/${id}?tab=cl5-1`)
+  await screen.findByTestId('cl5-console')
+  await waitFor(() => expect(fake.api.startup.at(-1)).toBe('plain'))
+  act(() => app.store.getState().update(id, (w) => toggleSource(w, 'builtin')))
+  await waitFor(() => expect(fake.api.converted).toEqual(['lineCheck']))
 })

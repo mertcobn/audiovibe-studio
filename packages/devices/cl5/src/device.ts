@@ -4,8 +4,7 @@
 
 import { createElement } from 'react'
 import { produce } from 'immer'
-import { createInitialConsole } from './model/console'
-import { applyLineCheck } from './model/lineCheck'
+import { clearLineCheckNames, fillLineCheckNames, setStartupMode, startupConsole, startupMode, type Startup } from './model/lineCheck'
 import { parseConsole, saveFileName, serializeConsole } from './model/saveLoad'
 import { createFrontPanel } from './model/frontPanel'
 import { setAudioActive, setAudioBase, setOtherMix } from './audio/engine'
@@ -57,9 +56,24 @@ export function parseFile(text: string): { ok: true; state: unknown } | { ok: fa
 
 /** Factory console (Scene 000) with the line check, front-panel knobs at the site defaults. */
 export function resetState(): void {
-  useStore.getState().loadConsole(produce(createInitialConsole(), applyLineCheck))
+  useStore.getState().loadConsole(startupConsole())
   useFrontPanel.getState().loadPanel(createFrontPanel())
   mountNetwork()
+}
+
+/**
+ * audiovibe studio: which sounds the project plays. 'lineCheck' (the site's): a fresh console names
+ * CH1-26 after them with low starting gains. 'plain' (the user's own, or none): factory names, icons
+ * and gains, faders at 0 dB. Set before resetState / importState / factoryState.
+ */
+export function setStartup(mode: Startup): void {
+  setStartupMode(mode)
+}
+
+/** The source changed while this console is open: CH1-26 names follow (only where the user has not renamed them). */
+export function convertNames(mode: Startup): void {
+  setStartupMode(mode)
+  useStore.getState().editConsole((c) => (mode === 'plain' ? clearLineCheckNames(c) : fillLineCheckNames(c)))
 }
 
 /** Loads a saved state. Broken or foreign data opens the factory console and returns false. */
@@ -74,7 +88,8 @@ export function importState(data: unknown): boolean {
     resetState()
     return false
   }
-  useStore.getState().loadConsole(r.console)
+  // The user's own sounds: a console saved with the site's channel names takes the factory ones back.
+  useStore.getState().loadConsole(startupMode() === 'plain' ? produce(r.console, clearLineCheckNames) : r.console)
   useFrontPanel.getState().loadPanel(r.frontPanel)
   mountNetwork()
   return true
@@ -103,8 +118,8 @@ export function suspendAudio(): void {
 }
 
 /** A fresh console's save file (factory + line check, default knobs), without touching the open console. */
-export function factoryState(): unknown {
-  return JSON.parse(serializeConsole(produce(createInitialConsole(), applyLineCheck), new Date(), createFrontPanel()))
+export function factoryState(mode: Startup = startupMode()): unknown {
+  return JSON.parse(serializeConsole(startupConsole(mode), new Date(), createFrontPanel()))
 }
 
 /** Head amp of one Rio input as the console sets it (I/O DEVICE HA, RM p31). */
@@ -188,7 +203,7 @@ function pushOther() {
     }
     otherParsed = r.ok
       ? { state: o.state, console: r.console, panel: r.frontPanel }
-      : { state: o.state, console: produce(createInitialConsole(), applyLineCheck), panel: createFrontPanel() }
+      : { state: o.state, console: startupConsole(), panel: createFrontPanel() }
   }
   // the Rios of the project, as on the loaded console (DEVICE MOUNT)
   const p = otherParsed!

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { deviceType } from '../../domain/catalog'
 import { deviceOn, mixerHearing, trackFeeds } from '../../domain/listen'
 import { networkRios } from '../../domain/units'
-import { setDeviceState, type Workspace } from '../../domain/workspace'
+import { mixerStartup, setDeviceState, type Workspace } from '../../domain/workspace'
 import { usePanelStore } from '../../state/PanelProvider'
 import { setLiveCl5 } from './cl5Live'
 import { haKey, rioHa, rioState, withMixerHa } from './rioSync'
@@ -62,6 +62,8 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
   const pushRio = useRef<((only?: string) => void) | null>(null)
   /** Per Rio: was it switched on at the last look. */
   const rioWasOn = useRef(new Map<string, boolean>())
+  /** The startup (lineCheck / plain) the loaded CL5 follows. */
+  const startupSent = useRef<string | null>(null)
   /** The network last told to the CL5. */
   const netSent = useRef('')
 
@@ -128,6 +130,9 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
       netSent.current = ''
       sendNetwork(cl5, latest.current, netSent)
       const initial = latest.current.deviceState?.[active]
+      // the site's sounds: line check; the user's own or none: factory names, faders at 0 dB
+      cl5.setStartup(mixerStartup(latest.current))
+      startupSent.current = mixerStartup(latest.current)
       if (initial === undefined) cl5.resetState()
       else cl5.importState(initial)
       setLiveCl5({ wsId, deviceId: active })
@@ -215,6 +220,12 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
       rioSeen.current.set(rio.id, key)
       cl5.setHeadAmps(ha, unit)
     }
+    // the source changed while the console is open: CH1-26 names follow
+    const startup = mixerStartup(ws)
+    if (startupSent.current !== startup) {
+      startupSent.current = startup
+      cl5.convertNames(startup)
+    }
     applyUploadGains(active)
   }, [ws])
 
@@ -261,7 +272,8 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
     if (!other || !canPlay) return
     let alive = true
     void import('@audiovibe/cl5').then((cl5) => {
-      if (alive) cl5.setOtherConsole({ state: otherState ?? cl5.factoryState(), ...JSON.parse(otherHearing) })
+      if (!alive) return
+      cl5.setOtherConsole({ state: otherState ?? cl5.factoryState(mixerStartup(latest.current)), ...JSON.parse(otherHearing) })
     })
     return () => { alive = false }
   }, [other, otherState, otherHearing])

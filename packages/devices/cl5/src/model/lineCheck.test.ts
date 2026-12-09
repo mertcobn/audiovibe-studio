@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { produce } from 'immer'
 import { createInitialConsole } from './console'
-import { applyLineCheck, LINE_CHECK } from './lineCheck'
+import { applyLineCheck, applyPlainStart, clearLineCheckNames, fillLineCheckNames, LINE_CHECK } from './lineCheck'
 import { headAmpOf, HA_GAIN_MAX, HA_GAIN_MIN } from './headamp'
 import { CHANNEL_ICONS, CHANNEL_NAME_MAX } from './icons'
 import { UNITY_STEP } from './fader'
@@ -52,5 +52,39 @@ describe('startup line check', () => {
   it('does not change Scene 000 itself', () => {
     expect(createInitialConsole().channels.CH1.name).toBe('ch 1')
     expect(createInitialConsole().channels.CH1.icon).toBe('Dynamic')
+  })
+})
+
+describe('plain start: the user\'s own sounds (audiovibe studio, Mert 10 Aralık 2026)', () => {
+  const factory = createInitialConsole()
+  const c = produce(createInitialConsole(), applyPlainStart)
+
+  it('keeps factory names, icons and head amps, with every mono input channel and STEREO at 0 dB', () => {
+    expect(c.channels.CH1.name).toBe(factory.channels.CH1.name)
+    expect(c.channels.CH1.icon).toBe(factory.channels.CH1.icon)
+    expect(headAmpOf(c, 'CH1')?.gain).toBe(-6)
+    expect(c.channels.CH1.fader).toBe(UNITY_STEP)
+    expect(c.channels.CH72.fader).toBe(UNITY_STEP)
+    expect(c.channels.STL.fader).toBe(UNITY_STEP)
+    expect(c.channels.MIX1.fader).toBe(factory.channels.MIX1.fader)
+  })
+
+  it('a console opened with the site\'s line check takes back the factory name and icon where they are still the line check\'s', () => {
+    const lc = produce(createInitialConsole(), (d) => {
+      applyLineCheck(d)
+      d.channels.CH2.name = 'My Kick'
+    })
+    const plain = produce(lc, clearLineCheckNames)
+    expect(plain.channels.CH1.name).toBe(factory.channels.CH1.name)
+    expect(plain.channels.CH1.icon).toBe(factory.channels.CH1.icon)
+    expect(plain.channels.CH2.name).toBe('My Kick')
+    expect(plain.channels.CH1.fader).toBe(UNITY_STEP)
+  })
+
+  it('and back: factory-named CH1-26 take the line check names and icons', () => {
+    const back = produce(produce(createInitialConsole(), applyPlainStart), fillLineCheckNames)
+    expect(back.channels.CH1.name).toBe('Kick In')
+    expect(back.channels.CH1.icon).toBe('Kick')
+    expect(back.channels.CH27.name).toBe(factory.channels.CH27.name)
   })
 })

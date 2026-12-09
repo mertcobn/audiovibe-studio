@@ -5,10 +5,12 @@
 // scene shows as edited ("E", OM p20).
 
 import type { ConsoleState } from './console'
+import { produce } from 'immer'
 import { HA_DEFAULT_GAIN, type HeadAmp } from './headamp'
 import { CHANNEL_NAME_MAX } from './icons'
 import { UNITY_STEP } from './fader'
-import { STEREO_IDS } from './ids'
+import { MONO_INPUT_IDS, STEREO_IDS } from './ids'
+import { createInitialConsole } from './console'
 
 /** Source device (Rio3224-D ID 1, dante.ts) and the channels the source tracks reach. */
 export const LINE_CHECK_DEVICE = 1
@@ -76,4 +78,56 @@ export function lineCheckHa(ha: HeadAmp[]): void {
   LINE_CHECK.forEach((l, i) => {
     if (ha[i]) ha[i].gain = l.gain
   })
+}
+
+/**
+ * audiovibe studio, the user's own sounds (or none) instead of the site's (Mert, 10 Aralık 2026):
+ * the console opens as from the factory (names, icons, head amps), only with every mono input
+ * channel and STEREO at 0 dB so a plugged sound is heard. The panel gives each uploaded channel
+ * its own starting gain.
+ */
+export function applyPlainStart(c: ConsoleState): void {
+  for (const id of [...MONO_INPUT_IDS, ...STEREO_IDS]) c.channels[id].fader = UNITY_STEP
+}
+
+const factoryChannels = () => createInitialConsole().channels
+
+/** CH1-26 still named as the line check names them get their factory name and icon back. */
+export function clearLineCheckNames(c: ConsoleState): void {
+  const f = factoryChannels()
+  LINE_CHECK.forEach((l, i) => {
+    const ch = c.channels[`CH${i + 1}`]
+    if (ch.name !== l.name.slice(0, CHANNEL_NAME_MAX) || ch.icon !== l.icon) return
+    ch.name = f[`CH${i + 1}`].name
+    ch.icon = f[`CH${i + 1}`].icon
+  })
+}
+
+/** CH1-26 still factory-named take the line check names and icons (the site's sounds chosen again). */
+export function fillLineCheckNames(c: ConsoleState): void {
+  const f = factoryChannels()
+  LINE_CHECK.forEach((l, i) => {
+    const ch = c.channels[`CH${i + 1}`]
+    if (ch.name !== f[`CH${i + 1}`].name || ch.icon !== f[`CH${i + 1}`].icon) return
+    ch.name = l.name.slice(0, CHANNEL_NAME_MAX)
+    ch.icon = l.icon
+  })
+}
+
+/** How a console that has no saved state opens: the site's line check, or plain (the user's own sounds). */
+export type Startup = 'lineCheck' | 'plain'
+let startup: Startup = 'lineCheck'
+export function setStartupMode(m: Startup): void {
+  startup = m
+}
+export function startupMode(): Startup {
+  return startup
+}
+/** The console a fresh project opens with. */
+export function startupConsole(mode: Startup = startup): ConsoleState {
+  return mode === 'lineCheck' ? produceWith(applyLineCheck) : produceWith(applyPlainStart)
+}
+
+function produceWith(fn: (c: ConsoleState) => void): ConsoleState {
+  return produce(createInitialConsole(), fn)
 }
