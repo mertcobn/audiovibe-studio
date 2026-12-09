@@ -2,8 +2,9 @@
 // output × PHONES LEVEL, or, when the panel listens to the stage, the speakers and in-ears plugged
 // into the jacks of this console's Rio and its OMNI OUT (@audiovibe/engine listening).
 
-import { listening, listenRows } from '@audiovibe/engine'
+import { listening, listenRows, type Hear, type Listener } from '@audiovibe/engine'
 import { connectMic, initAudio, setMix, setOscillator, setRioGains, setTalkbackGain } from '../audio/engine'
+import type { MixArgs } from '../audio/engine'
 import type { StageGains } from '../audio/mixWorklet'
 import { isVirtual, onlineDevices, type OnlineDevice } from '../model/danteSetup'
 import { makeBasis, omniInKey, portKey } from '../model/sourceBasis'
@@ -48,6 +49,16 @@ function pushGains(c: ConsoleState) {
 }
 
 function pushMix(c: ConsoleState, panel: FrontPanelState) {
+  const { hear, listeners } = listening.getState()
+  const m = mixArgs(c, panel, hear, listeners)
+  setMix(m.basis, m.graph, m.stages, m.taps, m.reverbs)
+}
+
+/**
+ * The console model as a mixer runs it: what the computer's speakers play is the console's PHONES
+ * output × PHONES LEVEL (`hear` 'phones') or the listened speakers plugged into its jacks ('stage').
+ */
+export function mixArgs(c: ConsoleState, panel: FrontPanelState, hear: Hear, listeners: Listener[]): MixArgs {
   const devices = liveDevices(c)
   const ports = inputPorts(devices)
   const basis = makeBasis(ports)
@@ -72,7 +83,6 @@ function pushMix(c: ConsoleState, panel: FrontPanelState) {
   }
   const omni = portFeeds(c, basis, n, OMNI_JACKS, feeds, monLevel)
   const width = mon.phones[0].length
-  const { hear, listeners } = listening.getState()
   const k = phonesLevelGain(panel.phonesLevel)
   const jacks: Record<string, number[]> = { ...omni }
   rioJacks.forEach((j, i) => (jacks[j] = rioOut[i]))
@@ -80,14 +90,14 @@ function pushMix(c: ConsoleState, panel: FrontPanelState) {
     hear === 'stage'
       ? listenRows(listeners, jacks, width)
       : { main: mon.phones.map((r) => r.map((g) => g * k)), sub: [Array<number>(width).fill(0), Array<number>(width).fill(0)] }
-  setMix(
-    ports,
-    { rows: graph.rows, order: graph.order, eq: graph.eq },
-    BUS_IDS.map((b) => {
+  return {
+    basis: ports,
+    graph: { rows: graph.rows, order: graph.order, eq: graph.eq },
+    stages: BUS_IDS.map((b) => {
       const s = outputStage(c, b)
       return [s.preEq, s.preFader, s.postOn] satisfies StageGains
     }),
-    {
+    taps: {
       rioJacks,
       rioOut,
       omniOut: OMNI_JACKS.map((j) => omni[j]),
@@ -100,8 +110,8 @@ function pushMix(c: ConsoleState, panel: FrontPanelState) {
       rack: [...rackPortRows(c, basis, n, feeds), ...oscPortRows(c, n), talkbackJackRow(n)],
     },
     // The reverbs of the EFFECT racks (model/reverb.ts)
-    reverbFeeds(c, basis, n, feeds),
-  )
+    reverbs: reverbFeeds(c, basis, n, feeds),
+  }
 }
 
 /** The oscillator's waveform settings (RM p117-118); its LEVEL and ASSIGN are in the mixer gains. */

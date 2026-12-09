@@ -7,7 +7,7 @@
 - **Açık kalanlar (Mert yeni iş vermediyse buradan seç, önce ona sor):**
   - CL5'li proje tarayıcıda ~800 KB; localStorage'a ~6 tane sığar. Supabase'e geçiş ya da IndexedDB.
   - Splitter'ın kendi çizimi yok (ön/arka düğmesi de yok); B tarafındaki Rio'nun LED'leri.
-  - İki CL5 varsa yalnız çalan CL5 duyulur; Rio3224-D (ilk nesil) yalnız CL5'ten ayarlanır.
+  - Rio3224-D (ilk nesil) yalnız CL5'ten ayarlanır.
   - Küçükler: sekmeler arasında ok tuşu, aynı adlı iki cihaz, "Yüklediğim sesler" için yükleme yok, önizleme yeni sekmeye taşınmaz, 600 px altı düzen (masaüstü hedefli).
   - CL5 `scripts/e2e/saveload.mjs` sahne kaydetme adımında kırılıyor (betik eski).
   - `mixWorklet` hız testi ve `nodeGraph` zamanlaması bu bulut makinesinde yük altında ara ara kırılır (eski kodda da); tek başına çalıştırınca geçer.
@@ -115,3 +115,8 @@ Ayar dosyası `apps/web/vercel.json` (bütün adresler `index.html`'e gider; `/p
 - `scripts/e2e/saveload.mjs` sahne kaydetme adımında (SAVE/LOAD'dan önce) kırılıyor: `scenes.scenes[1]` boş; betik eski, bakılacak.
 - Zorlama testi (5. ajan) düzeltmeleri: depodaki her kayıt `domain/stored.ts` `readStored` ile denetlenir (bozuk kayıt gizlenir ama depoda kalır; bilinmeyen cihaz kablolarıyla atlanır; geçersiz/çift kablo düşer; hesap satırları da). Depolama dolunca "dolu" denir, çalışma alanında "Kaydedilemiyor". Proje adı yazarken kaydedilir. Kopyalar numaralanır. Adlar `bdi`/`dir=auto` içinde.
 - Açık kalanlar: CL5'li proje ~800 KB (tarayıcı depolamasına ~6 tane sığar; Supabase'e geçince kalkar ya da IndexedDB), 600 px altı düzen (masaüstü hedefli), sekmeler arasında ok tuşu, aynı adlı iki cihaz, "Yüklediğim sesler" için yükleme yok, önizleme yeni sekmeye taşınmaz.
+
+## İki CL5: FOH ve Monitör (Mert, 9 Aralık 2026)
+- Projedeki ilk CL5 FOH, ikincisi Monitör (`listen.ts` `mixerRole`; sekme sırası belirler, sekmeyi taşımak rolü değiştirir). Sekmede adın yanında FOH / MON yazar.
+- Üst şeritte Dinle: `FOH | Monitör | Sahne` (tek CL5'te `Kulaklık | Sahne`). Kulaklıkta yalnız seçilen konsolun PHONES'u çalar; Sahne'de iki konsol birlikte çalar, her hoparlör kendi jakını sürenden duyulur (aynı Rio çıkışını iki konsol patch'lerse ikisi toplanır). Seçim `listen.phones`.
+- Ekranda olan CL5 yüklü konsoldur; öbürü kayıtlı durumundan ikinci bir mixer worklet'inde çalar (`cl5` `setOtherConsole`, `engine.ts` `setOtherMix`, ortak hesap `audioBridge.ts` `mixArgs`). Öbür konsolun osilatörü, talkback mikrofonu ve ölçerleri yok; Rio head amp'leri ekrandaki konsolu izler.

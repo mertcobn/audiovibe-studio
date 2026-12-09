@@ -8,13 +8,17 @@ import { createInitialConsole } from './model/console'
 import { applyLineCheck } from './model/lineCheck'
 import { parseConsole, saveFileName, serializeConsole } from './model/saveLoad'
 import { createFrontPanel } from './model/frontPanel'
-import { setAudioActive, setAudioBase } from './audio/engine'
-import { startAudio as bridge } from './ui/audioBridge'
+import { setAudioActive, setAudioBase, setOtherMix } from './audio/engine'
+import { mixArgs, startAudio as bridge } from './ui/audioBridge'
+import { mountOnline } from './model/danteSetup'
+import type { Hear, Listener } from '@audiovibe/engine'
 import { Console, CANVAS_H, CANVAS_W } from './ui/Console'
 import { RearPanel, REAR_H, REAR_W, type RearPanelProps } from './ui/RearPanel'
 import { useFrontPanel } from './ui/frontPanelStore'
 import { useStore } from './ui/store'
-import { mountNetwork, setNetwork } from './ui/network'
+import { mountNetwork, setNetwork, useNetwork } from './ui/network'
+import type { ConsoleState } from './model/console'
+import type { FrontPanelState } from './model/frontPanel'
 import './ui/console.css'
 
 export const CL5_CANVAS = { width: CANVAS_W, height: CANVAS_H } as const
@@ -146,3 +150,50 @@ export function setHeadAmps(ha: HeadAmpSetting[], unit = 1): void {
 export function onHeadAmpChange(cb: () => void): () => void {
   return useStore.subscribe((s, old) => s.console.dante.ha !== old.console.dante.ha && cb())
 }
+
+/** The second CL5 of a project, as the other console's mixer runs it (`setOtherConsole`). */
+export interface OtherConsole {
+  /** Its saved state (exportState); missing or broken: the factory console. */
+  state: unknown
+  /** 'phones': the computer's speakers play its PHONES; 'stage' its jacks the `listeners` are plugged into. */
+  hear: Hear
+  listeners: Listener[]
+}
+
+let otherParsed: { state: unknown; console: ConsoleState; panel: FrontPanelState } | null = null
+let otherWanted: OtherConsole | null = null
+
+/**
+ * A project with two CL5s (FOH and monitor): the one on screen is the loaded console; the other one
+ * sounds too, from its saved state, mounted on the same Rios. null: there is no other console.
+ */
+export function setOtherConsole(o: OtherConsole | null): void {
+  otherWanted = o
+  pushOther()
+}
+
+function pushOther() {
+  const o = otherWanted
+  if (!o) {
+    otherParsed = null
+    setOtherMix(null)
+    return
+  }
+  if (otherParsed?.state !== o.state) {
+    let r: ReturnType<typeof parseConsole> = { ok: false, error: '' }
+    try {
+      if (o.state && typeof o.state === 'object') r = parseConsole(JSON.stringify(o.state))
+    } catch {
+      // broken: factory console
+    }
+    otherParsed = r.ok
+      ? { state: o.state, console: r.console, panel: r.frontPanel }
+      : { state: o.state, console: produce(createInitialConsole(), applyLineCheck), panel: createFrontPanel() }
+  }
+  // the Rios of the project, as on the loaded console (DEVICE MOUNT)
+  const p = otherParsed!
+  const c = produce(p.console, (d) => void mountOnline(d.dante, d.system.danteSetup))
+  setOtherMix(mixArgs(c, p.panel, o.hear, o.listeners))
+}
+
+useNetwork.subscribe(pushOther)

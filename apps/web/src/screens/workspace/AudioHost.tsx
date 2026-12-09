@@ -1,7 +1,7 @@
 import { seekTo, setAudioBase, setEngineActive, setFeeds, setListening, startEngine, transport } from '@audiovibe/engine'
 import { useEffect, useRef, useState } from 'react'
 import { deviceType } from '../../domain/catalog'
-import { deviceOn, listeners, listenOf, trackFeeds } from '../../domain/listen'
+import { deviceOn, mixerHearing, trackFeeds } from '../../domain/listen'
 import { networkRios } from '../../domain/units'
 import { setDeviceState, type Workspace } from '../../domain/workspace'
 import { usePanelStore } from '../../state/PanelProvider'
@@ -162,14 +162,31 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
       sent.current.inputs = key
       setFeeds(feeds)
     }
-    const hear = listenOf(ws).hear
-    const ls = listeners(ws, active ?? undefined)
-    const lkey = JSON.stringify([hear, ls])
+    // The console on screen; a second CL5 sounds too, from its saved state (FOH and monitor).
+    const h = active ? mixerHearing(ws, active) : { hear: 'phones' as const, listeners: [] }
+    const lkey = JSON.stringify([h.hear, h.listeners])
     if (lkey !== sent.current.listen) {
       sent.current.listen = lkey
-      setListening(hear, ls)
+      setListening(h.hear, h.listeners)
     }
   }, [ws, active])
+
+  // The other CL5 (FOH ↔ monitor): its own mixer, from its saved state.
+  const other = cl5s.find((d) => d.id !== active)?.id ?? null
+  const otherState = other ? ws.deviceState?.[other] : undefined
+  const otherHearing = other ? JSON.stringify(mixerHearing(ws, other)) : ''
+  useEffect(() => {
+    if (!other || !canPlay) return
+    let alive = true
+    void import('@audiovibe/cl5').then((cl5) => {
+      if (alive) cl5.setOtherConsole({ state: otherState ?? cl5.factoryState(), ...JSON.parse(otherHearing) })
+    })
+    return () => { alive = false }
+  }, [other, otherState, otherHearing])
+  useEffect(() => {
+    if (!other || !canPlay) return
+    return () => { void import('@audiovibe/cl5').then((cl5) => cl5.setOtherConsole(null)) }
+  }, [other])
 
   return null
 }

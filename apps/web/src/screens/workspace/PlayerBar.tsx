@@ -2,7 +2,7 @@ import { formatTime, pause, play, seekBy, seekTo, setLoop, stop, transport } fro
 import { type KeyboardEvent, type PointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useStore } from 'zustand'
-import { listenOf, setHear, type Hear } from '../../domain/listen'
+import { listenOf, mixerRole, phonesMixer, setHear, setPhones } from '../../domain/listen'
 import type { Workspace } from '../../domain/workspace'
 import { usePanel } from '../../state/PanelProvider'
 import { Segmented } from '../../ui/Segmented'
@@ -33,6 +33,13 @@ export function PlayerBar({ ws }: { ws: Workspace }) {
   const tr = useStore(transport)
   const ready = tr.status === 'ready'
   const hear = listenOf(ws).hear
+  // Two mixers: PHONES of FOH or of the monitor console, picked like the stage (Mert, 9 Aralık 2026)
+  const roles = ws.devices.filter((d) => mixerRole(ws, d.id))
+  const phones = roles.length
+    ? roles.map((d) => ({ value: d.id, text: t(`player.${mixerRole(ws, d.id)}`) }))
+    : [{ value: 'phones', text: t('player.phones') }]
+  const hearValue = hear === 'stage' ? 'stage' : roles.length ? (phonesMixer(ws) ?? 'phones') : 'phones'
+  const pick = (v: string) => update(ws.id, (w) => (v === 'stage' ? setHear(w, 'stage') : v === 'phones' ? setHear(w, 'phones') : setPhones(w, v)))
   const seekAt = (e: PointerEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect()
     if (r.width > 0) seekTo(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * tr.duration)
@@ -81,8 +88,8 @@ export function PlayerBar({ ws }: { ws: Workspace }) {
       </div>
       <div className="flex items-center gap-2 text-sm">
         <span className="text-muted">{t('player.hear')}</span>
-        <Segmented<Hear> label={t('player.hear')} value={hear} onPick={(h) => update(ws.id, (w) => setHear(w, h))}
-          options={[{ value: 'phones', text: t('player.phones') }, { value: 'stage', text: t('player.stage') }]} />
+        <Segmented<string> label={t('player.hear')} value={hearValue} onPick={pick}
+          options={[...phones, { value: 'stage', text: t('player.stage') }]} />
       </div>
     </div>
   )

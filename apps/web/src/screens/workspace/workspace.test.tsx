@@ -189,7 +189,7 @@ it('adding from + Cihaz stays on the add tab so many devices can be added in a r
   await app.user.click(screen.getByRole('button', { name: 'IEM ekle' }))
   await app.user.click(screen.getByRole('button', { name: 'Yamaha CL5 ekle' }))
   expect(screen.getByRole('tab', { name: '+ Cihaz' })).toHaveAttribute('aria-selected', 'true')
-  expect(tabNames()).toEqual(['CL5 1', 'IEM 1', 'CL5 2', '+ Cihaz'])
+  expect(tabNames()).toEqual(['CL5 1FOH', 'IEM 1', 'CL5 2MON', '+ Cihaz'])
 })
 
 it('right-click a tab to rename it', async () => {

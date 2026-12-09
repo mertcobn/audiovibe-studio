@@ -69,7 +69,7 @@ let outGains: GainNode[] = []
 let active = true
 export function setAudioActive(on: boolean): void {
   active = on
-  if (ctx) for (const g of outGains) g.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, 0.01)
+  if (ctx) for (const g of [...outGains, ...otherGains]) g.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, 0.01)
 }
 
 /** Start the shared engine and build the console's mixer in its context. Safe to call more than once. */
@@ -83,16 +83,7 @@ export async function initAudio(): Promise<void> {
     ctx = g.ctx
     const tracks = MAX_FEEDS
     await ctx.audioWorklet.addModule(mixWorkletUrl)
-    // Mixer inputs: the source tracks, then the console sources (OSC L, OSC R, TB IN); the
-    // reverbs of the 8 EFFECT racks are made inside the mixer (mixWorklet.ts)
-    mix = new AudioWorkletNode(ctx, 'console-mix', {
-      numberOfInputs: tracks + CONSOLE_SOURCES.length,
-      numberOfOutputs: 2,
-      outputChannelCount: [2, 2],
-      channelCount: 1,
-      channelCountMode: 'explicit',
-      processorOptions: { inputs: tracks + CONSOLE_SOURCES.length, reverbs: FX_WET_SOURCES.length / 2, nodes: NODE_IDS.length, buses: BUS_IDS.length } satisfies MixOptions,
-    })
+    mix = mixNode(ctx)
     mix.port.onmessage = (e: MessageEvent<FromMixWorklet>) => {
       const m = e.data
       if (m.t === 'rta') {
@@ -114,11 +105,31 @@ export async function initAudio(): Promise<void> {
       gain.connect(k === 0 ? g.main : g.sub)
     })
     pushMix()
+    buildOther()
     // The panel's cables move a track to another Rio input
-    routing.subscribe(pushMix)
+    routing.subscribe(() => {
+      pushMix()
+      if (other && otherMix) postMix(other, otherMix, otherSent)
+    })
   } catch (err) {
     console.error('Console mixer failed to start', err)
   }
+}
+
+/**
+ * A console mixer. Inputs: the source tracks, then the console sources (OSC L, OSC R, TB IN); the
+ * reverbs of the 8 EFFECT racks are made inside the mixer (mixWorklet.ts).
+ */
+function mixNode(c: AudioContext): AudioWorkletNode {
+  const inputs = MAX_FEEDS + CONSOLE_SOURCES.length
+  return new AudioWorkletNode(c, 'console-mix', {
+    numberOfInputs: inputs,
+    numberOfOutputs: 2,
+    outputChannelCount: [2, 2],
+    channelCount: 1,
+    channelCountMode: 'explicit',
+    processorOptions: { inputs, reverbs: FX_WET_SOURCES.length / 2, nodes: NODE_IDS.length, buses: BUS_IDS.length } satisfies MixOptions,
+  })
 }
 
 /**
@@ -189,49 +200,114 @@ export function setMix(basis: string[], graph: MixGraph, stages: StageGains[], t
 
 function pushMix() {
   if (!mix) return
+  postMix(mix, { basis: mixBasis, graph: mixGraph, stages: mixStages, taps: mixTaps, reverbs: mixReverbs }, sentEq)
+  pushRta()
+}
+
+/** Everything a mixer worklet runs (setMix's arguments). */
+export interface MixArgs {
+  basis: string[]
+  graph: MixGraph
+  stages: StageGains[]
+  taps: MixTaps
+  reverbs: MixReverbs
+}
+
+/** Sends a console model to a mixer worklet; `sent` keeps the EQ settings that node already has. */
+function postMix(node: AudioWorkletNode, m: MixArgs, sent: string[]) {
   // Worklet input k carries feed k: a track at the input the panel's cables say (`routing`). Column m
-  // of the model is input mixBasis[m]: it sums every feed at that input. The console sources follow
+  // of the model is input basis[m]: it sums every feed at that input. The console sources follow
   // (their columns come after the inputs, model/consoleSources.ts), then the reverb sound of each
   // EFFECT rack, L and R (made in the mixer), and every other column keeps its order after them.
-  const n = mixBasis.length
-  const col = new Map(mixBasis.map((p, m) => [p, m]))
+  const n = m.basis.length
+  const col = new Map(m.basis.map((p, k) => [p, k]))
   const tracksOf: number[][] = Array.from({ length: n }, () => [])
   feeds().forEach((f, k) => {
-    const m = col.get(f.port)
-    if (m !== undefined) tracksOf[m].push(k)
+    const c = col.get(f.port)
+    if (c !== undefined) tracksOf[c].push(k)
   })
   const shift = MAX_FEEDS - n
   const byRow = (row: number[] | null): SparseRow => {
     const out: SparseRow = []
     if (!row) return out
-    for (let m = 0; m < row.length; m++) {
-      const g = row[m]
+    for (let c = 0; c < row.length; c++) {
+      const g = row[c]
       if (g === 0) continue
-      if (m >= n) out.push(m + shift, g)
-      else for (const t of tracksOf[m]) out.push(t, g)
+      if (c >= n) out.push(c + shift, g)
+      else for (const t of tracksOf[c]) out.push(t, g)
     }
     return out
   }
   const byTrack = (rows: number[][]) => rows.map(byRow)
-  mix.port.postMessage({ t: 'nodes', rows: mixGraph.rows.map(byRow), order: mixGraph.order } satisfies ToMixWorklet)
+  node.port.postMessage({ t: 'nodes', rows: m.graph.rows.map(byRow), order: m.graph.order } satisfies ToMixWorklet)
   // only the filters that changed are designed and sent
-  const designs = mixGraph.eq.map((p, k) => {
+  const designs = m.graph.eq.map((p, k) => {
     const key = JSON.stringify(p)
-    if (sentEq[k] === key) return null
-    sentEq[k] = key
+    if (sent[k] === key) return null
+    sent[k] = key
     return designEq(SAMPLE_RATE, p)
   })
-  if (designs.some((d) => d)) mix.port.postMessage({ t: 'eq', designs } satisfies ToMixWorklet)
-  mix.port.postMessage({ t: 'stages', stages: mixStages } satisfies ToMixWorklet)
-  const { rioOut, omniOut, cue, monitor, speakers, subs, rack } = mixTaps
+  if (designs.some((d) => d)) node.port.postMessage({ t: 'eq', designs } satisfies ToMixWorklet)
+  node.port.postMessage({ t: 'stages', stages: m.stages } satisfies ToMixWorklet)
+  const { rioOut, omniOut, cue, monitor, speakers, subs, rack } = m.taps
   const rows = [...rioOut, ...omniOut, ...cue, ...monitor, ...speakers, ...subs]
   const k = rows.length
   const play = [k - 4, k - 3, k - 2, k - 1]
   // Rack taps last: the played taps keep their place
   rows.push(...rack)
-  mix.port.postMessage({ t: 'taps', taps: byTrack(rows), play } satisfies ToMixWorklet)
-  mix.port.postMessage({ t: 'reverbs', reverbs: mixReverbs.map((r) => (r ? { settings: r.settings, row: byRow(r.row) } : null)) } satisfies ToMixWorklet)
-  pushRta()
+  node.port.postMessage({ t: 'taps', taps: byTrack(rows), play } satisfies ToMixWorklet)
+  node.port.postMessage({ t: 'reverbs', reverbs: m.reverbs.map((r) => (r ? { settings: r.settings, row: byRow(r.row) } : null)) } satisfies ToMixWorklet)
+}
+
+// ---- the other console ----
+// A project with two CL5s (FOH and monitor, audiovibe studio): the console on screen is the one
+// above; the other one runs here, from its saved state, in a second mixer of its own. It has no
+// meters, oscillator or talkback mic; the computer's speakers add its PHONES or its stage jacks.
+
+let other: AudioWorkletNode | null = null
+let otherGains: GainNode[] = []
+let otherMix: MixArgs | null = null
+let otherSent: string[] = []
+
+/** The other console's model (null: there is none). Its mixer is built the first time, removed with null. */
+export function setOtherMix(m: MixArgs | null): void {
+  otherMix = m
+  if (!m) {
+    dropOther()
+    return
+  }
+  if (other) postMix(other, m, otherSent)
+  else buildOther()
+}
+
+function buildOther() {
+  const g = engineGraph()
+  if (!ctx || !g || !mix || other) return
+  other = mixNode(ctx)
+  other.port.onmessage = null
+  for (let i = 0; i < MAX_FEEDS; i++) g.tracks.connect(other, i, i)
+  otherGains = [ctx.createGain(), ctx.createGain()]
+  otherGains.forEach((gain, k) => {
+    gain.gain.value = active ? 1 : 0
+    other!.connect(gain, k)
+    gain.connect(k === 0 ? g.main : g.sub)
+  })
+  otherSent = []
+  if (otherMix) postMix(other, otherMix, otherSent)
+}
+
+function dropOther() {
+  if (!other) return
+  other.disconnect()
+  otherGains.forEach((gain) => gain.disconnect())
+  try {
+    engineGraph()?.tracks.disconnect(other)
+  } catch {
+    // already gone
+  }
+  other.port.close()
+  other = null
+  otherGains = []
 }
 
 // ---- real time analyzer ----
