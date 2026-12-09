@@ -10,6 +10,8 @@ export interface PanelState {
   loaded: boolean
   /** Tarayıcı depolaması çalışıyor mu; false iken arayüz uyarı gösterir. */
   storageOk: boolean
+  /** Kayıt yapılamıyorsa sebebi: depolama dolu. */
+  storageFull: boolean
   /** Kaydedilmemiş boş sayfa. */
   draft: Workspace | null
   draftDirty: boolean
@@ -42,6 +44,15 @@ function isLegacySample(ws: Workspace): boolean {
   return mark !== undefined && ws.notes.startsWith(mark)
 }
 
+/** "Prova" → "Prova (kopya)", sonra "Prova (kopya 2)"…; kopyanın kopyası da aynı köke bağlanır. */
+export function copyName(name: string, taken: string[]): string {
+  const root = name.replace(/ \(kopya(?: \d+)?\)$/, '')
+  for (let n = 1; ; n++) {
+    const next = `${root} (kopya${n > 1 ? ` ${n}` : ''})`.slice(-120)
+    if (!taken.includes(next)) return next
+  }
+}
+
 const byNewest = (list: Workspace[]) => [...list].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
 
 export function createPanelStore(deps: { repo: LocalRepo; newId?: () => string; now?: () => Date }) {
@@ -53,7 +64,7 @@ export function createPanelStore(deps: { repo: LocalRepo; newId?: () => string; 
   return createStore<PanelState>()((set, get) => {
     const persist = async (ws: Workspace) => {
       await repo.save(ws)
-      set({ storageOk: repo.available })
+      set({ storageOk: repo.available, storageFull: !!repo.full })
     }
     const add = (ws: Workspace) => set({ workspaces: byNewest([ws, ...get().workspaces.filter((w) => w.id !== ws.id)]) })
     const find = (id: string) => {
@@ -66,6 +77,7 @@ export function createPanelStore(deps: { repo: LocalRepo; newId?: () => string; 
       workspaces: [],
       loaded: false,
       storageOk: repo.available,
+      storageFull: !!repo.full,
       draft: null,
       draftDirty: false,
 
@@ -74,7 +86,7 @@ export function createPanelStore(deps: { repo: LocalRepo; newId?: () => string; 
           if (isLegacySample(ws)) await repo.remove(ws.id)
           else if (normalizeWorkspace(ws) !== ws) await repo.save(normalizeWorkspace(ws))
         }
-        set({ workspaces: await repo.list(), loaded: true, storageOk: repo.available })
+        set({ workspaces: await repo.list(), loaded: true, storageOk: repo.available, storageFull: !!repo.full })
       },
 
       async createProject(name) {
@@ -133,7 +145,7 @@ export function createPanelStore(deps: { repo: LocalRepo; newId?: () => string; 
       async duplicate(id) {
         const src = find(id)
         const iso = now().toISOString()
-        const ws = { ...structuredClone(src), id: newId(), name: `${src.name} (kopya)`, createdAt: iso, updatedAt: iso }
+        const ws = { ...structuredClone(src), id: newId(), name: copyName(src.name, get().workspaces.map((w) => w.name)), createdAt: iso, updatedAt: iso }
         add(ws)
         await persist(ws)
         return ws

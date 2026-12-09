@@ -1,3 +1,4 @@
+import { readStored } from '../domain/stored'
 import type { Workspace } from '../domain/workspace'
 
 /** Projelerin ve çalışmaların saklandığı yer. Plan 2'de Supabase aynı arayüzü uygular. */
@@ -15,11 +16,16 @@ const KEY = WORKSPACES_KEY
 export interface LocalRepo extends WorkspaceRepo {
   /** Tarayıcı depolaması kullanılabiliyor mu. false iken kayıtlar yalnızca bu oturumda (bellekte) yaşar. */
   readonly available: boolean
+  /** Depolama dolu olduğu için yazılamadı (kapalı değil). */
+  readonly full?: boolean
 }
 
 export function localRepo(given?: Storage): LocalRepo {
   let available = true
+  let full = false
   let items: Workspace[] = []
+  // Okunamayan kayıtlar listede görünmez ama silinmez: depoya olduğu gibi geri yazılır.
+  let unreadable: unknown[] = []
   let storage: Storage | undefined
 
   // Her işlemden önce depodan yeniden okunur: aynı projeyi açan başka bir sekme ne kaydettiyse
@@ -30,7 +36,16 @@ export function localRepo(given?: Storage): LocalRepo {
       const raw = storage.getItem(KEY)
       if (raw === null) return
       const parsed: unknown = JSON.parse(raw)
-      if (Array.isArray(parsed)) items = parsed as Workspace[]
+      if (!Array.isArray(parsed)) return
+      const good: Workspace[] = []
+      const bad: unknown[] = []
+      for (const raw of parsed) {
+        const ws = readStored(raw)
+        if (ws && !good.some((w) => w.id === ws.id)) good.push(ws)
+        else bad.push(raw)
+      }
+      items = good
+      unreadable = bad
     } catch {
       // bozuk kayıt: bellektekiyle devam
     }
@@ -50,15 +65,17 @@ export function localRepo(given?: Storage): LocalRepo {
   const persist = () => {
     if (!available || !storage) return
     try {
-      storage.setItem(KEY, JSON.stringify(items))
-    } catch {
+      storage.setItem(KEY, JSON.stringify([...unreadable, ...items]))
+    } catch (e) {
       // Gizli mod ya da dolu depolama: bu oturumda bellekte devam et.
+      full = e instanceof DOMException && (e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED')
       available = false
     }
   }
 
   return {
     get available() { return available },
+    get full() { return full },
     async list() { read(); return sorted() },
     async get(id) { read(); return items.find((w) => w.id === id) ?? null },
     async save(ws) {
