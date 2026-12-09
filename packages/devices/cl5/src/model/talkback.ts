@@ -7,6 +7,7 @@
 // audio engine applies the TALKBACK LEVEL knob and the AD (engine.ts), so the jack is one column of
 // the signal rows at unity (consoleSources.ts "TB IN").
 
+import { sourceColumnOf, type Source } from './sourceBasis'
 import type { ConsoleState } from './console'
 import { sourceColumn, zeroRow } from './consoleSources'
 
@@ -23,11 +24,12 @@ export function talkbackInputSource(c: ConsoleState): { device: number; ch: numb
 }
 
 /** The talkback signal as a signal row (jack + INPUT TO TALKBACK), whether or not talkback is on. */
-export function talkbackRow(c: ConsoleState, device: number, inputs: number): number[] {
+export function talkbackRow(c: ConsoleState, device: Source, inputs: number): number[] {
   const row = zeroRow(inputs)
   row[sourceColumn(inputs, 'TB IN')] = 1
   const src = talkbackInputSource(c)
-  if (src && src.device === device && src.ch <= inputs) row[src.ch - 1] += 1
+  const col = src ? sourceColumnOf(device, src, inputs) : -1
+  if (col >= 0) row[col] += 1
   return row
 }
 

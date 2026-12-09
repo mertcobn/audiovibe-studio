@@ -1,5 +1,6 @@
 // I/O DEVICE screen: DANTE PATCH page and the I/O device (Rio) page (RM p154-156).
 
+import { useNetwork } from '../network'
 import { deviceAt, isVirtual } from '../../model/danteSetup'
 import { openDanteSetup } from './danteSetupUi'
 import { DeviceKindPage, ExternalHaPage } from './IoExtraPages'
@@ -44,6 +45,7 @@ function Tabs() {
 }
 
 function DantePatchPage() {
+  useNetwork((n) => n.online) // redraw when a Rio comes or goes
   const dante = useStore((s) => s.console.dante)
   const setup = useStore((s) => s.console.system.danteSetup)
   const { openPopup } = useStore.getState()
@@ -102,6 +104,7 @@ function DantePatchPage() {
 
 /** I/O device page: head amps and outputs of the selected Rio (RM p156 screenshot). */
 function RioPage() {
+  useNetwork((n) => n.online) // redraw when a Rio comes or goes
   const c = useStore((s) => s.console)
   useKnobFocusSubscription()
   const { editSurface } = useStore.getState()

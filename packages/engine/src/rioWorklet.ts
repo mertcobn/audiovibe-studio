@@ -1,6 +1,6 @@
 // AudioWorklet: the analog side of the virtual Rio3224-D.
 // Plays every source track in sync, applies each input's head amp gain and clips
-// at 0 dBFS like the AD converter. One mono output per track.
+// at 0 dBFS like the AD converter. One mono output per feed (a track at one input; `map` says which).
 //
 // Runs in the AudioWorkletGlobalScope, so it may not import anything with side effects.
 
@@ -9,7 +9,7 @@ import { BLOCK_SHIFT, BLOCK } from './source'
 declare class AudioWorkletProcessor {
   readonly port: MessagePort
 }
-declare function registerProcessor(name: string, ctor: new (options: { processorOptions: { tracks: number } }) => AudioWorkletProcessor): void
+declare function registerProcessor(name: string, ctor: new (options: { processorOptions: { tracks: number; outputs: number } }) => AudioWorkletProcessor): void
 declare const sampleRate: number
 
 export type ToWorklet =
@@ -19,6 +19,8 @@ export type ToWorklet =
   | { t: 'seek'; frame: number }
   | { t: 'loop'; on: boolean }
   | { t: 'gain'; factors: number[] }
+  /** The track each output plays (-1: silent). */
+  | { t: 'map'; tracks: number[] }
 
 /** Position reports, and 'end' when the song ran out with loop off. */
 export type FromWorklet = { t: 'pos'; frame: number } | { t: 'end' } | { t: 'peak'; peaks: number[] }
@@ -32,19 +34,22 @@ class RioInputProcessor extends AudioWorkletProcessor {
   private pos = 0
   private playing = false
   private loop = true
+  /** Track played by each output, -1 none. */
+  private map: Int32Array
   private gain: Float32Array
   private target: Float32Array
   private sinceReport = 0
   private peak: Float32Array
   private sincePeak = 0
 
-  constructor(options: { processorOptions: { tracks: number } }) {
+  constructor(options: { processorOptions: { tracks: number; outputs: number } }) {
     super()
-    const n = options.processorOptions.tracks
-    this.tracks = Array.from({ length: n }, () => [])
-    this.gain = new Float32Array(n)
-    this.target = new Float32Array(n)
-    this.peak = new Float32Array(n)
+    const { tracks, outputs } = options.processorOptions
+    this.tracks = Array.from({ length: tracks }, () => [])
+    this.map = new Int32Array(outputs).fill(-1)
+    this.gain = new Float32Array(outputs)
+    this.target = new Float32Array(outputs)
+    this.peak = new Float32Array(outputs)
     this.port.onmessage = (e: MessageEvent<ToWorklet>) => this.receive(e.data)
   }
 
@@ -69,6 +74,9 @@ class RioInputProcessor extends AudioWorkletProcessor {
       case 'gain':
         m.factors.forEach((f, i) => (this.target[i] = f))
         break
+      case 'map':
+        m.tracks.forEach((t, i) => (this.map[i] = t))
+        break
     }
     this.report()
   }
@@ -80,7 +88,7 @@ class RioInputProcessor extends AudioWorkletProcessor {
 
   process(_inputs: Float32Array[][], outputs: Float32Array[][]): boolean {
     const frames = outputs[0][0].length
-    const n = this.tracks.length
+    const n = this.map.length
     if (this.playing && this.length > 0) {
       for (let k = 0; k < frames; k++) {
         if (this.pos >= this.length) {
@@ -97,7 +105,9 @@ class RioInputProcessor extends AudioWorkletProcessor {
         const b = this.pos >> BLOCK_SHIFT
         const o = this.pos & (BLOCK - 1)
         for (let i = 0; i < n; i++) {
-          const blk = this.tracks[i][b]
+          const t = this.map[i]
+          if (t < 0) continue
+          const blk = this.tracks[t]?.[b]
           if (!blk) continue
           const v = (blk[o] / 32767) * this.gain[i]
           const out = v > 1 ? 1 : v < -1 ? -1 : v // AD converter clips at 0 dBFS

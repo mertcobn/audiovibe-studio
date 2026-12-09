@@ -5,7 +5,8 @@
 import { listening, listenRows } from '@audiovibe/engine'
 import { connectMic, initAudio, setMix, setOscillator, setRioGains, setTalkbackGain } from '../audio/engine'
 import type { StageGains } from '../audio/mixWorklet'
-import { RIO3224_D } from '../model/dante'
+import { isVirtual, onlineDevices, type OnlineDevice } from '../model/danteSetup'
+import { makeBasis, portKey } from '../model/sourceBasis'
 import { BUS_IDS, outputStage } from '../model/signalPath'
 import { RACK_METER_PORTS, rackPortRows, reverbFeeds } from '../model/rackPath'
 import { consoleGraph } from '../model/nodeGraph'
@@ -13,42 +14,74 @@ import { deviceOutputFeeds, portFeeds } from '../model/outputPorts'
 import { monitorFeeds } from '../model/monitorPath'
 import { oscPortRows, OSC_PORTS } from '../model/oscillator'
 import { talkbackJackRow, TB_PORT } from '../model/talkback'
-import { OMNI_JACKS, stageJacks } from '../model/jacks'
+import { OMNI_JACKS, RIO_ANALOG_OUTS, rioOutKey } from '../model/jacks'
 import { phonesLevelGain, talkbackLevelGain, type FrontPanelState } from '../model/frontPanel'
 import type { ConsoleState } from '../model/console'
 import { processing, useStore } from './store'
 import { useFrontPanel } from './frontPanelStore'
+import { useNetwork } from './network'
 
-/** Dante device ID of the Rio3224-D the source plays into (dante.ts factory state). */
-const SOURCE_RIO = 1
+/**
+ * The I/O devices the console hears and feeds: mounted and on the network (not VIRTUAL, RM p154).
+ * On its own the CL5 has one, the stage Rio3224-D (Y001); in audiovibe studio every switched-on Rio.
+ */
+function liveDevices(c: ConsoleState): OnlineDevice[] {
+  const setup = c.system.danteSetup
+  return onlineDevices().filter((o) => c.dante.devices.some((d) => d.id === o.id && d.model === o.model && !isVirtual(setup, d)))
+}
+
+/** The model's first columns: every input of the live devices ("Y1.1" … "Y1.32", "Y2.1" …). */
+function inputPorts(devices: OnlineDevice[]): string[] {
+  return devices.flatMap((d) => Array.from({ length: d.inputs }, (_, i) => portKey(d.id, i + 1)))
+}
 
 function pushGains(c: ConsoleState) {
-  setRioGains((c.dante.ha[SOURCE_RIO] ?? []).map((h) => h.gain))
+  const gains: Record<string, number> = {}
+  for (const d of liveDevices(c)) (c.dante.ha[d.id] ?? []).forEach((h, i) => (gains[portKey(d.id, i + 1)] = h.gain))
+  setRioGains(gains)
 }
 
 function pushMix(c: ConsoleState, panel: FrontPanelState) {
-  const n = RIO3224_D.inputs
+  const devices = liveDevices(c)
+  const ports = inputPorts(devices)
+  const basis = makeBasis(ports)
+  const n = ports.length
   // Every channel and bus is a node with its HPF and EQ (nodeGraph.ts); effect sends and returns
   // through the racks included (rackPath.ts)
-  const graph = consoleGraph(c, SOURCE_RIO, n)
+  const graph = consoleGraph(c, basis, n)
   const feeds = graph.feeds
-  const mon = monitorFeeds(c, SOURCE_RIO, n, feeds)
-  const rioOut = deviceOutputFeeds(c, SOURCE_RIO, SOURCE_RIO, n, feeds)
-  const omni = portFeeds(c, SOURCE_RIO, n, OMNI_JACKS, feeds)
+  const mon = monitorFeeds(c, basis, n, feeds)
+  // Each Rio's analog OUTPUT 1-16 through its OUTPUT PATCH (RM p155-156)
+  const rioJacks: string[] = []
+  const rioOut: number[][] = []
+  for (const d of devices) {
+    if (!d.outputs) continue
+    deviceOutputFeeds(c, d.id, basis, n, feeds)
+      .slice(0, RIO_ANALOG_OUTS)
+      .forEach((row, k) => {
+        rioJacks.push(rioOutKey(d.id, k + 1))
+        rioOut.push(row)
+      })
+  }
+  const omni = portFeeds(c, basis, n, OMNI_JACKS, feeds)
   const width = mon.phones[0].length
   const { hear, listeners } = listening.getState()
   const k = phonesLevelGain(panel.phonesLevel)
+  const jacks: Record<string, number[]> = { ...omni }
+  rioJacks.forEach((j, i) => (jacks[j] = rioOut[i]))
   const out =
     hear === 'stage'
-      ? listenRows(listeners, stageJacks(rioOut, omni, n), width)
+      ? listenRows(listeners, jacks, width)
       : { main: mon.phones.map((r) => r.map((g) => g * k)), sub: [Array<number>(width).fill(0), Array<number>(width).fill(0)] }
   setMix(
+    ports,
     { rows: graph.rows, order: graph.order, eq: graph.eq },
     BUS_IDS.map((b) => {
       const s = outputStage(c, b)
       return [s.preEq, s.preFader, s.postOn] satisfies StageGains
     }),
     {
+      rioJacks,
       rioOut,
       omniOut: OMNI_JACKS.map((j) => omni[j]),
       cue: mon.cue,
@@ -57,10 +90,10 @@ function pushMix(c: ConsoleState, panel: FrontPanelState) {
       speakers: [out.main[0], out.main[1]],
       subs: [out.sub[0], out.sub[1]],
       rackPorts: [...RACK_METER_PORTS, ...OSC_PORTS, TB_PORT],
-      rack: [...rackPortRows(c, SOURCE_RIO, n, feeds), ...oscPortRows(c, n), talkbackJackRow(n)],
+      rack: [...rackPortRows(c, basis, n, feeds), ...oscPortRows(c, n), talkbackJackRow(n)],
     },
     // The reverbs of the EFFECT racks (model/reverb.ts)
-    reverbFeeds(c, SOURCE_RIO, n, feeds),
+    reverbFeeds(c, basis, n, feeds),
   )
 }
 
@@ -100,6 +133,11 @@ export function startAudio(): void {
   })
   // The panel's PHONES / stage switch, its cables and listen switches
   listening.subscribe(push)
+  // The Rios on the network (audiovibe studio)
+  useNetwork.subscribe(() => {
+    pushGains(processing(useStore.getState()))
+    push()
+  })
   // The engine wakes the sound on the first click (browsers keep it suspended until then)
   void initAudio()
 }

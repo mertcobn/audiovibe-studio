@@ -8,7 +8,6 @@ import { useRef, useState, type MouseEvent } from 'react'
 import { useStore as useZustand } from 'zustand'
 import { processing, useStore } from '../store'
 import { rioMeters } from '../../audio/engine'
-import { LINE_CHECK_DEVICE } from '../../model/lineCheck'
 import { inputChannelLevel, INPUT_METER_POINTS, OUTPUT_METER_POINTS, OVER_DB, RTA_BANDS } from '../../model/meter'
 import { FADER_TOP_STEP, formatStep } from '../../model/fader'
 import { MATRIX_IDS, MIX_IDS, MONO_INPUT_IDS } from '../../model/ids'
@@ -18,7 +17,7 @@ import { assignText } from './monitorUi'
 import { ScreenButton } from './widgets'
 import { stripName, stripChannel } from '../store'
 import { stripLabel } from '../labels'
-import { useOutputDb, useOutputOver } from '../meters'
+import { byDevice, useOutputDb, useOutputOver } from '../meters'
 
 /** Peak levels held while PEAK HOLD is on (RM p120). */
 const peaks = new Map<string, number>()
@@ -26,7 +25,7 @@ const peaks = new Map<string, number>()
 /** Level of an input channel at the selected metering point, in whole dB. */
 function useInputDb(id: string): number {
   const c = useStore(processing)
-  return useZustand(rioMeters, (m) => Math.round(inputChannelLevel(c, id, { [LINE_CHECK_DEVICE]: m.levels }, c.meter.inputPoint, m.ports)))
+  return useZustand(rioMeters, (m) => Math.round(inputChannelLevel(c, id, byDevice(m.inputs), c.meter.inputPoint, m.ports)))
 }
 
 const meterPos = (db: number) => (db === -Infinity ? 0 : Math.max(0, Math.min(1, (db + 60) / 60)))
@@ -94,7 +93,7 @@ function FaderValue({ id }: { id: string }) {
 
 function OverLamp({ ids }: { ids: string[] }) {
   const c = useStore(processing)
-  const over = useZustand(rioMeters, (m) => ids.some((id) => inputChannelLevel(c, id, { [LINE_CHECK_DEVICE]: m.levels }, 'PRE D.GAIN', m.ports) >= OVER_DB))
+  const over = useZustand(rioMeters, (m) => ids.some((id) => inputChannelLevel(c, id, byDevice(m.inputs), 'PRE D.GAIN', m.ports) >= OVER_DB))
   return (
     <div className={`mt-over ${over ? 'lit' : ''}`}>
       Σ<br />

@@ -1,4 +1,5 @@
 import type { Listen } from './listen'
+import { withUnits } from './units'
 import { deviceType, FEEDS, findDeviceType, shortName, type JackSpec } from './catalog'
 import { CATEGORY_LIMITS, MAX_LABEL_LENGTH } from './limits'
 
@@ -89,7 +90,7 @@ export function addDevice(
   const device: Device = { id: `${t.idPrefix}-${n}`, type, label: `${shortName(t)} ${n}` }
   // Yeni PA ve Sub, açılıştaki gibi dinlenir.
   const listen = ws.listen && (type === 'pa' || type === 'sub') ? { ...ws.listen, on: [...ws.listen.on, device.id] } : ws.listen
-  return { ok: true, ws: wireSource({ ...ws, devices: [...ws.devices, device], ...(listen && { listen }) }), device }
+  return { ok: true, ws: withUnits(wireSource({ ...ws, devices: [...ws.devices, device], ...(listen && { listen }) })), device }
 }
 
 export function toggleSource(ws: Workspace, kind: SourceKind): Workspace {
@@ -164,7 +165,7 @@ export function normalizeWorkspace(ws: Workspace): Workspace {
   const known = (e: string) => categoryOf(out, e) !== undefined
   const cables = out.cables.filter((c) => (isSourceEnd(c.from) ? known(c.from) : true) && (!known(c.from) || !known(c.to) || feeds(out, c.from, c.to)))
   if (cables.length !== out.cables.length) out = { ...out, cables }
-  return wireSource(out)
+  return withUnits(wireSource(out))
 }
 
 /** Kullanıcı cihaza kendi adını verir ("Vokal monitörü"). Kimlik ve kablolar değişmez. */

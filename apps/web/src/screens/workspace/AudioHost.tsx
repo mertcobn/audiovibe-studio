@@ -1,6 +1,8 @@
-import { seekTo, setAudioBase, setEngineActive, setListening, setTrackInputs, startEngine, transport } from '@audiovibe/engine'
+import { seekTo, setAudioBase, setEngineActive, setFeeds, setListening, startEngine, transport } from '@audiovibe/engine'
 import { useEffect, useRef, useState } from 'react'
-import { listeners, listenOf, mixerRio, trackInputs } from '../../domain/listen'
+import { deviceType } from '../../domain/catalog'
+import { deviceOn, listeners, listenOf, trackFeeds } from '../../domain/listen'
+import { networkRios } from '../../domain/units'
 import { setDeviceState, type Workspace } from '../../domain/workspace'
 import { usePanelStore } from '../../state/PanelProvider'
 import { setLiveCl5 } from './cl5Live'
@@ -34,12 +36,14 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
   const builtin = ws.sources.includes('builtin')
   /** The loaded CL5 module, for the Rio ↔ CL5 head amp sync. */
   const mixer = useRef<typeof import('@audiovibe/cl5') | null>(null)
-  /** The Rio3224-D2 head amps last seen in sync with the CL5. */
-  const rioSeen = useRef('')
-  /** Writes the CL5's head amps to its Rio3224-D2 (set while a CL5 is loaded). */
-  const pushRio = useRef<(() => void) | null>(null)
-  /** Was the mixer's Rio switched on at the last look. */
-  const rioWasOn = useRef(true)
+  /** Per Rio (device id): the head amps last seen in sync with the CL5. */
+  const rioSeen = useRef(new Map<string, string>())
+  /** Writes the CL5's head amps to every Rio that keeps its own (set while a CL5 is loaded). */
+  const pushRio = useRef<((only?: string) => void) | null>(null)
+  /** Per Rio: was it switched on at the last look. */
+  const rioWasOn = useRef(new Map<string, boolean>())
+  /** The network last told to the CL5. */
+  const netSent = useRef('')
 
   // Motor: çalışma alanı açıkken uyanık, çıkınca susar.
   useEffect(() => {
@@ -66,29 +70,36 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
     let stop: (() => void) | null = null
     void import('@audiovibe/cl5').then((cl5) => {
       if (!alive) return
+      // The Rios of the project are the CL5's Dante network (DEVICE MOUNT, REMOTE HA ASSIGN): told
+      // before the console is loaded, so it mounts this project's Rios, not the last project's.
+      netSent.current = ''
+      sendNetwork(cl5, latest.current, netSent)
       const initial = latest.current.deviceState?.[active]
       if (initial === undefined) cl5.resetState()
       else cl5.importState(initial)
       setLiveCl5({ wsId, deviceId: active })
       if (canPlay) cl5.startAudio(AUDIO_BASE)
       mixer.current = cl5
-      // The mixer drives its Rio's head amps (a real CL sets the Rio it controls): CL5 → Rio3224-D2.
-      const pushToRio = () => {
-        const rio = mixerRio(latest.current)
-        if (!rio || !rioState(rio.type, undefined)) return
-        const ha = cl5.getHeadAmps()
-        rioSeen.current = haKey(ha)
-        // From the stored project, not the last render: a click on the Rio a moment ago is kept.
+      // The mixer drives the head amps of its Rios (a real CL sets the Rios it controls): CL5 → D2 / D3.
+      const pushToRio = (only?: string) => {
         const s = store.getState()
+        // From the stored project, not the last render: a click on the Rio a moment ago is kept.
         const stored = s.draft?.id === wsId ? s.draft : s.workspaces.find((w) => w.id === wsId)
         if (!stored) return
-        const cur = rioState(rio.type, stored.deviceState?.[rio.id])!
-        const next = withMixerHa(cur, ha)
-        if (next !== cur) s.update(wsId, (x) => setDeviceState(x, rio.id, next))
+        for (const { device: rio, unit } of networkRios(stored, (id) => deviceOn(stored, id))) {
+          if (only && rio.id !== only) continue
+          const cur = rioState(rio.type, stored.deviceState?.[rio.id])
+          if (!cur) continue
+          const ha = cl5.getHeadAmps(unit)
+          if (!ha.length) continue
+          rioSeen.current.set(rio.id, haKey(ha))
+          const next = withMixerHa(cur, ha)
+          if (next !== cur) s.update(wsId, (x) => setDeviceState(x, rio.id, next))
+        }
       }
       pushRio.current = pushToRio
       pushToRio()
-      const offHa = cl5.onHeadAmpChange(pushToRio)
+      const offHa = cl5.onHeadAmpChange(() => pushToRio())
       let timer: ReturnType<typeof setTimeout> | null = null
       const save = () => {
         if (!timer) return
@@ -118,31 +129,38 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
     }
   }, [store, wsId, active])
 
-  // Rio3224-D2'nin kendi panelinde değişen head amp → CL5 (eşitse hiçbir şey yazılmaz).
+  // Rio'ların ağı ve her D2 / D3'ün kendi panelinde değişen head amp → CL5 (eşitse hiçbir şey yazılmaz).
   useEffect(() => {
-    const rio = mixerRio(ws)
-    const state = rio && rioState(rio.type, ws.deviceState?.[rio.id])
-    if (!mixer.current || !state) return
-    const turnedOn = state.power && !rioWasOn.current
-    rioWasOn.current = state.power
-    if (!state.power) return
-    // Switched on: a REFRESH start resets its head amps; the mixer sends its own again (it controls the Rio).
-    if (turnedOn) return pushRio.current?.()
-    const ha = rioHa(state)
-    const key = haKey(ha)
-    if (key === rioSeen.current) return
-    rioSeen.current = key
-    mixer.current.setHeadAmps(ha)
+    const cl5 = mixer.current
+    if (!cl5) return
+    sendNetwork(cl5, ws, netSent)
+    for (const { device: rio, unit } of networkRios(ws, () => true)) {
+      const state = rioState(rio.type, ws.deviceState?.[rio.id])
+      if (!state) continue
+      const turnedOn = state.power && rioWasOn.current.get(rio.id) === false
+      rioWasOn.current.set(rio.id, state.power)
+      if (!state.power) continue
+      // Switched on: a REFRESH start resets its head amps; the mixer sends its own again (it controls the Rio).
+      if (turnedOn) {
+        pushRio.current?.(rio.id)
+        continue
+      }
+      const ha = rioHa(state)
+      const key = haKey(ha)
+      if (key === rioSeen.current.get(rio.id)) continue
+      rioSeen.current.set(rio.id, key)
+      cl5.setHeadAmps(ha, unit)
+    }
   }, [ws])
 
   // Kablolar ve dinleme → motor (yalnız değişince: CL5 her seferinde mix'ini yeniden hesaplar).
   const sent = useRef({ inputs: '', listen: '' })
   useEffect(() => {
-    const inputs = trackInputs(ws)
-    const key = JSON.stringify(inputs)
+    const feeds = trackFeeds(ws)
+    const key = JSON.stringify(feeds)
     if (key !== sent.current.inputs) {
       sent.current.inputs = key
-      setTrackInputs(inputs)
+      setFeeds(feeds)
     }
     const hear = listenOf(ws).hear
     const ls = listeners(ws, active ?? undefined)
@@ -154,4 +172,13 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
   }, [ws, active])
 
   return null
+}
+
+/** Tells the CL5 which Rios are on its network: UNIT ID and model of every switched-on Rio (only when that changes). */
+function sendNetwork(cl5: typeof import('@audiovibe/cl5'), ws: Workspace, sent: { current: string }) {
+  const list = networkRios(ws, (id) => deviceOn(ws, id)).map((r) => ({ unit: r.unit, model: deviceType(r.device.type).model }))
+  const key = JSON.stringify(list)
+  if (key === sent.current) return
+  sent.current = key
+  cl5.setIoDevices(list)
 }

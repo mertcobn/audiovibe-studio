@@ -1,7 +1,8 @@
 // DANTE SETUP window (RM p226-234): CONSOLE ID, SECONDARY PORT, BIT, LATENCY, DANTE PATCH BY,
 // PREFERRED MASTER; DEVICE MOUNT (24 I/O devices) and REMOTE HA ASSIGN (8 HA devices).
-// The site's Dante network holds one device, the stage Rio3224-D (Y001): it is online, every other
-// mounted device is VIRTUAL and sends no audio.
+// The Dante network holds the stage Rios: on its own the CL5 sees one Rio3224-D (Y001); in audiovibe
+// studio every switched-on Rio of the project (setOnlineDevices). Online devices are mounted when they
+// appear; every other mounted device is VIRTUAL and sends no audio.
 
 import { createHeadAmps } from './headamp'
 import type { DanteState, IoDevice } from './dante'
@@ -67,6 +68,9 @@ export const SUPPORTED_DEVICES: { model: string; inputs: number; outputs: number
   { model: 'Ri8-D', inputs: 8, outputs: 0, ha: true },
   { model: 'Rio1608-D', inputs: 16, outputs: 8, ha: true },
   { model: 'Rio3224-D', inputs: 32, outputs: 24, ha: true }, // [32IN/24OUT] on the RM p232 screenshot
+  // The later generations: same channel counts (Rio3224-D2 OM p.9, Rio3224-D3 RM p.9). TODO(verify) their names in the list
+  { model: 'Rio3224-D2', inputs: 32, outputs: 24, ha: true },
+  { model: 'Rio3224-D3', inputs: 32, outputs: 24, ha: true },
   { model: 'RMio64-D', inputs: 64, outputs: 64, ha: false },
   { model: 'Ro8-D', inputs: 0, outputs: 8, ha: false },
   { model: 'ULXD4D', inputs: 2, outputs: 0, ha: false, kind: 'wireless' },
@@ -84,8 +88,74 @@ export function deviceKind(model: string): DeviceKind {
   return t?.kind ?? (t?.ha ? 'rio' : 'other')
 }
 
-/** Devices on the site's Dante network (DEVICE LIST, RM p232). */
-export const ONLINE_DEVICES = [{ id: 1, model: 'Rio3224-D', label: 'Y001-Yamaha-Rio3224-D-0606f0', inputs: 32, outputs: 24 }]
+export interface OnlineDevice {
+  /** UNIT ID. */
+  id: number
+  model: string
+  /** Dante device label (DEVICE LIST, RM p232). */
+  label: string
+  inputs: number
+  outputs: number
+}
+
+/** Dante device label: "Y001-Yamaha-Rio3224-D-0606f0" (RM p232 screenshot); the end is the unit's MAC, made up here. */
+export function onlineLabel(id: number, model: string): string {
+  const sum = (m: string) => [...m].reduce((a, ch) => a + ch.charCodeAt(0), 0)
+  const mac = (0x0606f0 + (id - 1) * 0x1011 + sum(model) - sum('Rio3224-D')) & 0xffffff
+  return `${unitLabel(id)}-Yamaha-${model}-${mac.toString(16).padStart(6, '0')}`
+}
+
+/** An online device of a supported model. */
+export function onlineDevice(id: number, model: string): OnlineDevice {
+  const t = SUPPORTED_DEVICES.find((x) => x.model === model)
+  return { id, model, label: onlineLabel(id, model), inputs: t?.inputs ?? 0, outputs: t?.outputs ?? 0 }
+}
+
+let online: OnlineDevice[] = [onlineDevice(1, 'Rio3224-D')]
+
+/** Devices on the Dante network now (DEVICE LIST, RM p232), by UNIT ID. */
+export function onlineDevices(): OnlineDevice[] {
+  return online
+}
+
+/** The network changed (audiovibe studio: the project's switched-on Rios). Mount them with mountOnline. */
+export function setOnlineDevices(list: { id: number; model: string }[]): void {
+  online = [...list].sort((a, b) => a.id - b.id).map((d) => onlineDevice(d.id, d.model))
+}
+
+/**
+ * Mount every online device that is not mounted yet, as the user would in DEVICE MOUNT (RM p231), and
+ * put the ones with head amps on a free REMOTE HA ASSIGN slot (RM p234) so the console controls them.
+ * A mounted device under the same UNIT ID that is not on the network (the factory Rio3224-D when the
+ * stage has a D2) takes the online model in its slot and keeps its patch and head amps. Returns true
+ * when anything changed.
+ */
+export function mountOnline(d: DanteState, s: DanteSetupState, list: OnlineDevice[] = online): boolean {
+  let changed = false
+  for (const o of list) {
+    if (d.devices.some((x) => x.id === o.id && x.model === o.model)) continue
+    const stale = d.devices.find((x) => x.id === o.id && !list.some((y) => y.id === x.id && y.model === x.model))
+    let slot = stale ? slotOf(d, stale) : -1
+    if (slot < 0) for (let k = 0; k < MOUNT_SLOTS && slot < 0; k++) if (!deviceAt(d, k)) slot = k
+    if (slot < 0) continue
+    if (stale) {
+      const keepHa = d.ha[o.id]
+      const keepOut = d.outputPatch[o.id]
+      mountDevice(d, slot, { id: o.id, model: o.model, inputs: o.inputs, outputs: o.outputs })
+      if (keepHa?.length === o.inputs) d.ha[o.id] = keepHa
+      if (keepOut?.length === o.outputs) d.outputPatch[o.id] = keepOut
+    } else mountDevice(d, slot, { id: o.id, model: o.model, inputs: o.inputs, outputs: o.outputs })
+    changed = true
+  }
+  for (const dev of haCandidates(d)) {
+    if (!list.some((o) => o.id === dev.id && o.model === dev.model) || s.remoteHa.some((r) => r?.device === dev.id)) continue
+    const free = s.remoteHa.findIndex((r) => r === null)
+    if (free < 0) break
+    s.remoteHa[free] = { device: dev.id, withRecall: true }
+    changed = true
+  }
+  return changed
+}
 
 /** Mount slot of a device: its own, or its place in the list for older saves. */
 export function slotOf(d: DanteState, dev: IoDevice): number {
@@ -99,7 +169,7 @@ export function deviceAt(d: DanteState, slot: number): IoDevice | undefined {
 /** VIRTUAL: not found on the network, or CONSOLE ID OFF (RM p228 NOTE, p154). */
 export function isVirtual(s: DanteSetupState, dev: IoDevice): boolean {
   if (s.consoleId === 'OFF') return true
-  return !ONLINE_DEVICES.some((o) => o.id === dev.id && o.model === dev.model)
+  return !online.some((o) => o.id === dev.id && o.model === dev.model)
 }
 
 /** Device label "Y001" style: UNIT ID in hexadecimal (RM p233 NOTE). */

@@ -11,6 +11,9 @@ it('the mixer\'s head amps go to the Rio; equal settings give the same object', 
   expect(next.ha[1]).toBe(s.ha[1])
 })
 
-it('LED levels: silent jacks are left out', () => {
-  expect(rioLevels([-20, -Infinity], [-Infinity, -3])).toEqual({ IN1: -20, OUT2: -3 })
+it('LED levels: only this Rio\'s inputs and jacks, silent ones left out', () => {
+  const inputs = { 'Y1.1': -20, 'Y1.2': -Infinity, 'Y2.1': -6, 'Y12.4': -1 }
+  const jacks = { 'Y1.OUT1': -Infinity, 'Y1.OUT2': -3, 'Y2.OUT2': -9, OMNIOUT1: -2 }
+  expect(rioLevels(inputs, jacks, 1)).toEqual({ IN1: -20, OUT2: -3 })
+  expect(rioLevels(inputs, jacks, 2)).toEqual({ IN1: -6, OUT2: -9 })
 })

@@ -41,10 +41,14 @@ export function withMixerHa<S extends RioState>(state: S, ha: SharedHa[]): S {
 
 export const haKey = (ha: SharedHa[]) => JSON.stringify(ha)
 
-/** Meter levels as the Rio's LEDs take them: IN n from the Rio's inputs, OUT n from its output jacks. */
-export function rioLevels(inputs: number[], outputs: number[]): Record<string, number> {
+/**
+ * Meter levels as the LEDs of the Rio with UNIT ID `unit` take them: IN n from the engine's input "Y<unit>.n",
+ * OUT n from the mixer's jack "Y<unit>.OUTn".
+ */
+export function rioLevels(inputs: Record<string, number>, jacks: Record<string, number>, unit: number): Record<string, number> {
   const out: Record<string, number> = {}
-  inputs.forEach((l, i) => Number.isFinite(l) && (out[`IN${i + 1}`] = l))
-  outputs.forEach((l, i) => Number.isFinite(l) && (out[`OUT${i + 1}`] = l))
+  const pre = `Y${unit}.`
+  for (const [port, l] of Object.entries(inputs)) if (port.startsWith(pre) && Number.isFinite(l)) out[`IN${port.slice(pre.length)}`] = l
+  for (const [jack, l] of Object.entries(jacks)) if (jack.startsWith(`${pre}OUT`) && Number.isFinite(l)) out[jack.slice(pre.length)] = l
   return out
 }

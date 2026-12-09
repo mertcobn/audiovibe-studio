@@ -1,5 +1,6 @@
 import { addDevice, connect, disconnect, emptyWorkspace, toggleSource, type Workspace } from './workspace'
-import { isHeard, listenerPlace, listeners, listenOf, mixerRio, parseListen, setHear, setSide, toggleListen, trackInputs } from './listen'
+import { isHeard, listenerPlace, listeners, listenOf, mixerRio, parseListen, setHear, setSide, toggleListen, trackFeeds } from './listen'
+import { rioUnit } from './units'
 
 const base = () => emptyWorkspace({ id: 'w1', kind: 'project', name: 'Test', now: '2026-12-08T00:00:00.000Z' })
 function add(ws: Workspace, ...types: string[]) {
@@ -16,39 +17,56 @@ function plug(ws: Workspace, from: string, to: string) {
   return r.ws
 }
 
+const tracksAt = (ws: Workspace, port: string) => trackFeeds(ws).filter((f) => f.port === port).map((f) => f.track + 1)
+
 describe('what the mixer hears', () => {
-  it('the first Rio is the mixer\'s; the 26 tracks play into its IN 1-26', () => {
-    const ws = toggleSource(add(base(), 'cl5', 'rio3224d2', 'rio3224d'), 'builtin')
+  it('every Rio is the mixer\'s, each with its own UNIT ID; the 26 tracks play into the first one\'s IN 1-26', () => {
+    const ws = toggleSource(add(base(), 'cl5', 'rio3224d2', 'rio3224d', 'rio3224d3'), 'builtin')
     expect(mixerRio(ws)?.id).toBe('rio3224d2-1')
-    expect(trackInputs(ws)).toEqual(Array.from({ length: 26 }, (_, i) => i + 1))
+    expect(ws.devices.filter((d) => d.type.startsWith('rio')).map((d) => rioUnit(ws, d))).toEqual([1, 2, 3])
+    expect(trackFeeds(ws)).toEqual(Array.from({ length: 26 }, (_, i) => ({ track: i, port: `Y1.${i + 1}` })))
   })
 
-  it('a moved channel plays into its new input; an unplugged one is silent', () => {
-    let ws = toggleSource(add(base(), 'cl5', 'rio3224d2'), 'builtin')
+  it('a moved channel plays into its new input, also on another Rio; an unplugged one is silent', () => {
+    let ws = toggleSource(add(base(), 'cl5', 'rio3224d2', 'rio3224d3'), 'builtin')
     ws = disconnect(ws, 'rio3224d2-1:IN1')
     ws = plug(ws, 'builtin:CH1', 'rio3224d2-1:IN30')
     ws = disconnect(ws, 'rio3224d2-1:IN2')
-    const t = trackInputs(ws)
-    expect(t[0]).toBe(30)
-    expect(t[1]).toBeNull()
+    ws = disconnect(ws, 'rio3224d2-1:IN3')
+    ws = plug(ws, 'builtin:CH3', 'rio3224d3-1:IN7')
+    expect(tracksAt(ws, 'Y1.30')).toEqual([1])
+    expect(trackFeeds(ws).some((f) => f.track === 1)).toBe(false)
+    expect(tracksAt(ws, 'Y2.7')).toEqual([3])
   })
 
-  it('through a splitter: source → splitter IN k → A k / B k → the Rio', () => {
+  it('through a splitter: source → splitter IN k → A k / B k → both Rios', () => {
     let ws = add(base(), 'cl5', 'splitter32', 'rio3224d2', 'rio3224d2')
     ws = toggleSource(ws, 'builtin')
-    // the source wires itself to the first Rio; move CH1 and CH2 through the splitter
     ws = disconnect(disconnect(ws, 'rio3224d2-1:IN1'), 'rio3224d2-1:IN2')
     ws = plug(plug(ws, 'builtin:CH1', 'splitter-1:IN1'), 'builtin:CH2', 'splitter-1:IN2')
     ws = plug(ws, 'splitter-1:A1', 'rio3224d2-1:IN1')
+    ws = plug(ws, 'splitter-1:B1', 'rio3224d2-2:IN5')
     ws = plug(ws, 'splitter-1:B2', 'rio3224d2-2:IN2')
-    const t = trackInputs(ws)
-    expect(t[0]).toBe(1)
-    expect(t[1]).toBeNull() // CH2 reaches the second Rio only: the mixer does not hear it
+    expect(tracksAt(ws, 'Y1.1')).toEqual([1])
+    expect(tracksAt(ws, 'Y2.5')).toEqual([1])
+    expect(tracksAt(ws, 'Y2.2')).toEqual([2])
+  })
+
+  it('a switched-off Rio, or one whose UNIT ID another Rio has, passes nothing', () => {
+    let ws = toggleSource(add(base(), 'cl5', 'rio3224d2', 'rio3224d3'), 'builtin')
+    ws = disconnect(ws, 'rio3224d2-1:IN1')
+    ws = plug(ws, 'builtin:CH1', 'rio3224d3-1:IN1')
+    expect(tracksAt(ws, 'Y2.1')).toEqual([1])
+    const off = { ...ws, deviceState: { ...ws.deviceState, 'rio3224d3-1': { ...(ws.deviceState?.['rio3224d3-1'] as object), power: false } } }
+    expect(tracksAt(off, 'Y2.1')).toEqual([])
+    const clash = { ...ws, deviceState: { ...ws.deviceState, 'rio3224d3-1': { setup: { unitId: 1 } } } }
+    expect(tracksAt(clash, 'Y1.1')).toEqual([])
+    expect(trackFeeds(clash).some((f) => f.port.startsWith('Y2.'))).toBe(false)
   })
 
   it('without the site\'s sounds, or without a Rio, nothing plays', () => {
-    expect(trackInputs(add(base(), 'cl5', 'rio3224d2')).every((x) => x === null)).toBe(true)
-    expect(trackInputs(toggleSource(add(base(), 'cl5'), 'builtin')).every((x) => x === null)).toBe(true)
+    expect(trackFeeds(add(base(), 'cl5', 'rio3224d2'))).toEqual([])
+    expect(trackFeeds(toggleSource(add(base(), 'cl5'), 'builtin'))).toEqual([])
   })
 })
 
@@ -64,17 +82,17 @@ describe('listening to the stage', () => {
     expect(listenerPlace(setSide(ws, 'pa-2', 'C'), 'pa-2')).toBe('C')
   })
 
-  it('a listener hears the Rio OUT its cable comes from (CL5 jack RIO n)', () => {
+  it('a listener hears the Rio OUT its cable comes from, on any Rio (mixer jack Y<unit>.OUTn)', () => {
     let ws = add(base(), 'cl5', 'rio3224d2', 'rio3224d2', 'wedge', 'iem', 'sub')
     ws = plug(ws, 'rio3224d2-1:OUT1', 'wedge-1:IN')
     ws = plug(plug(ws, 'rio3224d2-1:OUT3', 'iem-1:L'), 'rio3224d2-1:OUT4', 'iem-1:R')
-    ws = plug(ws, 'rio3224d2-2:OUT5', 'sub-1:IN') // the second Rio: not the mixer's
+    ws = plug(ws, 'rio3224d2-2:OUT5', 'sub-1:IN') // the second Rio (UNIT ID 2) is the mixer's too
     ws = toggleListen(ws, 'wedge-1')
     expect(listeners(ws)).toEqual([
-      { place: 'C', sub: false, inputs: ['RIO1'] },
-      { place: 'L', sub: true, inputs: [null] },
+      { place: 'C', sub: false, inputs: ['Y1.OUT1'] },
+      { place: 'L', sub: true, inputs: ['Y2.OUT5'] },
     ])
-    expect(listeners(toggleListen(ws, 'iem-1'))).toEqual([{ place: 'ST', sub: false, inputs: ['RIO3', 'RIO4'] }])
+    expect(listeners(toggleListen(ws, 'iem-1'))).toEqual([{ place: 'ST', sub: false, inputs: ['Y1.OUT3', 'Y1.OUT4'] }])
   })
 
   it('switching off a listener drops it; setHear keeps the rest', () => {
@@ -105,9 +123,9 @@ it('a Rio switched off passes nothing: no input to the mixer, no output to the s
   let ws = toggleSource(add(base(), 'cl5', 'rio3224d2', 'wedge'), 'builtin')
   ws = toggleListen(plug(ws, 'rio3224d2-1:OUT1', 'wedge-1:IN'), 'wedge-1')
   const off = { ...ws, deviceState: { 'rio3224d2-1': { power: false } } }
-  expect(trackInputs(off).every((x) => x === null)).toBe(true)
+  expect(trackFeeds(off)).toEqual([])
   expect(listeners(off)).toEqual([{ place: 'C', sub: false, inputs: [null] }])
-  expect(listeners(ws)).toEqual([{ place: 'C', sub: false, inputs: ['RIO1'] }])
+  expect(listeners(ws)).toEqual([{ place: 'C', sub: false, inputs: ['Y1.OUT1'] }])
 })
 
 it('Dinle means you hear it: from PHONES it switches to the stage; an in-ear is heard alone', () => {

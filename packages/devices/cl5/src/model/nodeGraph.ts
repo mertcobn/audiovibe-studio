@@ -12,6 +12,7 @@
 // fed back into its own effect, RM p138 NOTE) reads the last render quantum of the node that has
 // not run yet, so it is delayed by 128 samples and never hangs.
 
+import type { Source } from './sourceBasis'
 import type { ConsoleState } from './console'
 import { isInput } from './ids'
 import { consoleFeeds } from './rackPath'
@@ -73,7 +74,7 @@ export function nodeOrder(rows: (number[] | null)[], inputs: number): number[] {
 }
 
 /** The whole console as the mixer runs it. */
-export function consoleGraph(c: ConsoleState, device: number, inputs: number): ConsoleGraph {
+export function consoleGraph(c: ConsoleState, device: Source, inputs: number): ConsoleGraph {
   const feeds = consoleFeeds(c, device, inputs, true)
   const rows = NODE_IDS.map((id) => (BUS_IDS.includes(id) ? feeds[id] : inputRow(c, feeds, id, device, inputs)))
   return { feeds, rows, eq: NODE_IDS.map((id) => eqParams(c, id)), order: nodeOrder(rows, inputs) }

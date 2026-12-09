@@ -11,6 +11,7 @@
 // MONITOR DELAY and the KEY IN / EFFECT cues (processor side-chains) carry no signal. OMNI IN and
 // PLAYBACK OUT sources have no signal on this site (plan §3.1).
 
+import type { Source } from './sourceBasis'
 import type { ConsoleState } from './console'
 import { stepToDb } from './fader'
 import { activeCueGroup } from './monitor'
@@ -71,7 +72,7 @@ function inputCue(c: ConsoleState, id: string, point: 'PFL' | 'AFL' | 'POST PAN'
 }
 
 /** CUE L/R bus: the cued channels of the active cue group (RM p109-112). */
-export function cueFeeds(c: ConsoleState, device: number, inputs: number, feeds: BusFeeds): [Row, Row] {
+export function cueFeeds(c: ConsoleState, device: Source, inputs: number, feeds: BusFeeds): [Row, Row] {
   const L = zero(inputs)
   const R = zero(inputs)
   const cue = c.monitor.cue
@@ -157,7 +158,7 @@ export function monitorSourceFeeds(c: ConsoleState, inputs: number, feeds: BusFe
 }
 
 /** Every CUE and MONITOR signal of the console. */
-export function monitorFeeds(c: ConsoleState, device: number, inputs: number, feeds: BusFeeds = busFeeds(c, device, inputs)): MonitorFeeds {
+export function monitorFeeds(c: ConsoleState, device: Source, inputs: number, feeds: BusFeeds = busFeeds(c, device, inputs)): MonitorFeeds {
   const cue = cueFeeds(c, device, inputs, feeds)
   const cueActive = activeCueGroup(c) !== null
   const cs = c.monitor.cue

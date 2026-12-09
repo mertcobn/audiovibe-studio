@@ -1,7 +1,8 @@
 // What the computer's speakers play (plan 3b): the mixer hears the source through its Rio, and the
 // panel listens either to the mixer's PHONES or to the speakers and in-ears on stage.
-import type { Listener, Place } from '@audiovibe/engine'
+import type { Feed, Listener, Place } from '@audiovibe/engine'
 import { findDeviceType } from './catalog'
+import { networkRios, rioPort } from './units'
 import { cableInto, cablesFrom, SOURCE_DEVICE_ID, type Device, type Workspace } from './workspace'
 
 export type Hear = 'phones' | 'stage'
@@ -78,25 +79,32 @@ const devicePart = (end: string) => end.slice(0, end.indexOf(':'))
 const jackPart = (end: string) => end.slice(end.indexOf(':') + 1)
 const inputNumber = (jack: string) => (/^IN(\d+)$/.exec(jack) ? Number(jack.slice(2)) : null)
 
-/** The mixer Rio's input each source track is plugged into, directly or through a splitter; null: the mixer does not hear it. */
-export function trackInputs(ws: Workspace): (number | null)[] {
-  const rio = mixerRio(ws)
-  const out: (number | null)[] = Array(TRACKS).fill(null)
-  if (!rio || !ws.sources.includes('builtin') || !deviceOn(ws, rio.id)) return out
-  const rioInput = (end: string) => (devicePart(end) === rio.id ? inputNumber(jackPart(end)) : null)
+/**
+ * Where the site's tracks play in (Mert, 9 Aralık 2026: every Rio of the project is the mixer's): each
+ * track plugged into a Rio input, directly or through a splitter (A and B both), is a feed "Y<unit>.<input>".
+ * A switched-off Rio, a Rio off the network (its UNIT ID taken) and an unplugged track give none.
+ */
+export function trackFeeds(ws: Workspace): Feed[] {
+  if (!ws.sources.includes('builtin')) return []
+  const units = new Map(networkRios(ws, (id) => deviceOn(ws, id)).map((r) => [r.device.id, r.unit]))
+  const portOf = (end: string): string | null => {
+    const unit = units.get(devicePart(end))
+    const n = inputNumber(jackPart(end))
+    return unit !== undefined && n !== null ? rioPort(unit, n) : null
+  }
+  const out: Feed[] = []
   for (let k = 1; k <= TRACKS; k++) {
     for (const c of cablesFrom(ws, `${SOURCE_DEVICE_ID}:CH${k}`)) {
-      let input = rioInput(c.to)
+      const direct = portOf(c.to)
+      if (direct) out.push({ track: k - 1, port: direct })
       const dev = ws.devices.find((d) => d.id === devicePart(c.to))
       const n = inputNumber(jackPart(c.to))
-      if (input === null && dev && categoryOf(dev) === 'splitter' && n !== null) {
-        for (const split of [`${dev.id}:A${n}`, `${dev.id}:B${n}`]) {
-          for (const c2 of cablesFrom(ws, split)) input ??= rioInput(c2.to)
+      if (!dev || categoryOf(dev) !== 'splitter' || n === null) continue
+      for (const split of [`${dev.id}:A${n}`, `${dev.id}:B${n}`]) {
+        for (const c2 of cablesFrom(ws, split)) {
+          const p = portOf(c2.to)
+          if (p) out.push({ track: k - 1, port: p })
         }
-      }
-      if (input !== null) {
-        out[k - 1] = input
-        break
       }
     }
   }
@@ -115,18 +123,19 @@ export function listenerPlace(ws: Workspace, deviceId: string): Place {
 }
 
 /**
- * The listened speakers and in-ears, with the mixer jack each input hears: Rio OUT n of the mixer's
- * Rio is the CL5's 'RIO n', a mixer's OMNI OUT n its 'OMNIOUT n' (`mixerId`: the mixer that plays).
+ * The listened speakers and in-ears, with the mixer jack each input hears: OUT n of the Rio with UNIT
+ * ID u is the mixer's 'Y<u>.OUT<n>', a mixer's OMNI OUT n its 'OMNIOUTn' (`mixerId`: the mixer that plays).
  */
 export function listeners(ws: Workspace, mixerId?: string): Listener[] {
-  const rio = mixerRio(ws)
+  const units = new Map(networkRios(ws, (id) => deviceOn(ws, id)).map((r) => [r.device.id, r.unit]))
   const on = listenOf(ws).on
   const source = (end: string): string | null => {
     const from = cableInto(ws, end)?.from
     if (!from) return null
     const dev = devicePart(from)
     const jack = jackPart(from)
-    if (rio && dev === rio.id && /^OUT\d+$/.test(jack)) return deviceOn(ws, rio.id) ? `RIO${jack.slice(3)}` : null
+    const unit = units.get(dev)
+    if (/^OUT\d+$/.test(jack) && unit !== undefined) return `Y${unit}.${jack}`
     if (mixerId && dev === mixerId && /^OMNIOUT\d+$/.test(jack)) return jack
     return null
   }

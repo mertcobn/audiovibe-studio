@@ -13,6 +13,7 @@ import { startAudio as bridge } from './ui/audioBridge'
 import { Console, CANVAS_H, CANVAS_W } from './ui/Console'
 import { useFrontPanel } from './ui/frontPanelStore'
 import { useStore } from './ui/store'
+import { mountNetwork, setNetwork } from './ui/network'
 import './ui/console.css'
 
 export const CL5_CANVAS = { width: CANVAS_W, height: CANVAS_H } as const
@@ -45,6 +46,7 @@ export function parseFile(text: string): { ok: true; state: unknown } | { ok: fa
 export function resetState(): void {
   useStore.getState().loadConsole(produce(createInitialConsole(), applyLineCheck))
   useFrontPanel.getState().loadPanel(createFrontPanel())
+  mountNetwork()
 }
 
 /** Loads a saved state. Broken or foreign data opens the factory console and returns false. */
@@ -61,6 +63,7 @@ export function importState(data: unknown): boolean {
   }
   useStore.getState().loadConsole(r.console)
   useFrontPanel.getState().loadPanel(r.frontPanel)
+  mountNetwork()
   return true
 }
 
@@ -98,24 +101,30 @@ export interface HeadAmpSetting {
   hpf: boolean
 }
 
-/** Dante device of the Rio the source plays into (dante.ts factory state). */
-const SOURCE_RIO = 1
+/**
+ * The Rios on stage (audiovibe studio): UNIT ID and model of every switched-on Rio of the project.
+ * They are the console's Dante network: mounted when they appear (DEVICE MOUNT, REMOTE HA ASSIGN),
+ * VIRTUAL when they go (switched off or removed). Their inputs and outputs carry sound.
+ */
+export function setIoDevices(list: { unit: number; model: string }[]): void {
+  setNetwork(list.map((d) => ({ id: d.unit, model: d.model })))
+}
 
-/** The head amps of the Rio the console listens to (index 0 = input 1). */
-export function getHeadAmps(): HeadAmpSetting[] {
-  return (useStore.getState().console.dante.ha[SOURCE_RIO] ?? []).map(({ gain, phantom, hpf }) => ({ gain, phantom, hpf }))
+/** The head amps of Rio `unit` as the console sets them (index 0 = input 1); empty when it has none. */
+export function getHeadAmps(unit = 1): HeadAmpSetting[] {
+  return (useStore.getState().console.dante.ha[unit] ?? []).map(({ gain, phantom, hpf }) => ({ gain, phantom, hpf }))
 }
 
 /**
- * The Rio's own panel changed its head amps (audiovibe studio keeps the Rio and the console the same).
+ * Rio `unit`'s own panel changed its head amps (audiovibe studio keeps the Rio and the console the same).
  * Only differing inputs are written; equal settings change nothing (no loop back through onHeadAmpChange).
  */
-export function setHeadAmps(ha: HeadAmpSetting[]): void {
-  const cur = useStore.getState().console.dante.ha[SOURCE_RIO] ?? []
+export function setHeadAmps(ha: HeadAmpSetting[], unit = 1): void {
+  const cur = useStore.getState().console.dante.ha[unit] ?? []
   const differs = (i: number) => ha[i] && cur[i] && (cur[i].gain !== ha[i].gain || cur[i].phantom !== ha[i].phantom || cur[i].hpf !== ha[i].hpf)
   if (!cur.some((_, i) => differs(i))) return
   useStore.getState().editConsole((c) => {
-    c.dante.ha[SOURCE_RIO].forEach((h, i) => {
+    c.dante.ha[unit].forEach((h, i) => {
       if (!ha[i]) return
       h.gain = ha[i].gain
       h.phantom = ha[i].phantom
@@ -124,7 +133,7 @@ export function setHeadAmps(ha: HeadAmpSetting[]): void {
   })
 }
 
-/** Called when the console changes the Rio's head amps. */
+/** Called when the console changes the head amps of any Rio. */
 export function onHeadAmpChange(cb: () => void): () => void {
-  return useStore.subscribe((s, old) => s.console.dante.ha[SOURCE_RIO] !== old.console.dante.ha[SOURCE_RIO] && cb())
+  return useStore.subscribe((s, old) => s.console.dante.ha !== old.console.dante.ha && cb())
 }

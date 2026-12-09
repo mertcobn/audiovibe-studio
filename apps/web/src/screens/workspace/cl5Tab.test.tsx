@@ -13,6 +13,7 @@ const fake = vi.hoisted(() => {
     ha: Array.from({ length: 32 }, () => ({ gain: 20, phantom: false, hpf: false })),
     haSubs: new Set<() => void>(),
     setHa: 0,
+    network: [] as { unit: number; model: string }[][],
     change(v: number) {
       api.value = v
       listeners.forEach((l) => l())
@@ -42,6 +43,7 @@ const fake = vi.hoisted(() => {
     onStateChange: (cb: () => void) => { listeners.add(cb); return () => listeners.delete(cb) },
     startAudio: () => { api.started++ },
     suspendAudio: () => { api.suspended++ },
+    setIoDevices: (list: { unit: number; model: string }[]) => { api.network.push(list) },
     getHeadAmps: () => api.ha,
     setHeadAmps: (ha: typeof api.ha) => { api.setHa++; api.ha = ha },
     onHeadAmpChange: (cb: () => void) => { api.haSubs.add(cb); return () => api.haSubs.delete(cb) },
@@ -60,6 +62,18 @@ beforeEach(() => {
   fake.api.suspended = 0
   fake.api.ha = Array.from({ length: 32 }, () => ({ gain: 20, phantom: false, hpf: false }))
   fake.api.setHa = 0
+  fake.api.network = []
+})
+
+it('every switched-on Rio of the project is on the CL5\'s network with its UNIT ID', async () => {
+  const app = await renderApp('/')
+  const id = idOf(app, FESTIVAL)
+  await app.router.navigate(`/w/${id}?tab=cl5-1`)
+  await screen.findByTestId('cl5-console')
+  await waitFor(() => expect(fake.api.network.at(-1)).toEqual([{ unit: 1, model: 'Rio3224-D2' }, { unit: 2, model: 'Rio3224-D3' }]))
+  // switched off on its own panel: it leaves the network
+  act(() => app.store.getState().update(id, (w) => ({ ...w, deviceState: { ...w.deviceState, 'rio3224d3-1': { ...(w.deviceState?.['rio3224d3-1'] as object), power: false } } })))
+  await waitFor(() => expect(fake.api.network.at(-1)).toEqual([{ unit: 1, model: 'Rio3224-D2' }]))
 })
 
 const FESTIVAL = 'Festival B sahnesi'
