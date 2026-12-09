@@ -1,5 +1,21 @@
 # Devir notu
 
+## Şu an (10 Aralık 2026, yeni oturum buradan başlar)
+- **Durum:** her şey `main`'de ve GitHub'a gönderildi; açık dal yok. Site: https://web-nine-azure-23.vercel.app (Vercel, `main`'e her birleştirmede güncellenir).
+- **Bitenler:** Plan 1 (panel), Plan 2 kodu (Google girişi; Supabase/Google anahtarları Mert'te, `docs/supabase-kurulum.md`), Plan 3a/3b (CL5 sekmede, ortak ses motoru `packages/engine`), Plan 4 (`docs/superpowers/plans/2026-12-09-plan4-cl5-birebir.md`: üç Rio D/D2/D3, CL5 birebir görünüm, ön/arka panel, OMNI) ve sonrasındaki kılavuz karşılaştırması + 5 ajanlı kara kutu testi düzeltmeleri (bu dosyanın en altı).
+- **Mert'in yapacağı:** `mertcobn/audiovibe-studio` deposu hâlâ herkese açık; API izni yetmiyor (403). GitHub → Settings → Change visibility → Make private.
+- **Açık kalanlar (Mert yeni iş vermediyse buradan seç, önce ona sor):**
+  - CL5'li proje tarayıcıda ~800 KB; localStorage'a ~6 tane sığar. Supabase'e geçiş ya da IndexedDB.
+  - Splitter'ın kendi çizimi yok (ön/arka düğmesi de yok); B tarafındaki Rio'nun LED'leri.
+  - İki CL5 varsa yalnız çalan CL5 duyulur; Rio3224-D (ilk nesil) yalnız CL5'ten ayarlanır.
+  - Küçükler: sekmeler arasında ok tuşu, aynı adlı iki cihaz, "Yüklediğim sesler" için yükleme yok, önizleme yeni sekmeye taşınmaz, 600 px altı düzen (masaüstü hedefli).
+  - CL5 `scripts/e2e/saveload.mjs` sahne kaydetme adımında kırılıyor (betik eski).
+  - `mixWorklet` hız testi ve `nodeGraph` zamanlaması bu bulut makinesinde yük altında ara ara kırılır (eski kodda da); tek başına çalıştırınca geçer.
+- **Çalışma düzeni:** her iş ayrı dal `claude/<konu>-<zaman>`, testler geçince main'e `--no-ff` birleşir ve gönderilir (Mert web'den çalışır, "birleştir" dedi; zorla gönderme yasak, yeni dal adı kullan). Commit sonuna Co-Authored-By ve Claude-Session satırları. Mert'e sade Türkçe, "nereye tıklanır" anlat; yerel komut verme; soru sormadan çalışmasını istediğinde sorma.
+- **Kontroller:** panel `cd apps/web && npx vitest run && npx tsc -b && pnpm lint && pnpm build`; CL5 `cd packages/devices/cl5 && npx vitest run && npx tsc -b && npx oxlint src` (`tsc -p` hiçbir şey denetlemez; `*.tsbuildinfo` değişikliklerini geri al). Panel e2e: `node apps/web/e2e/panel.mjs` (ses adımları `E2E_OPUS` ister). CL5 kılavuzları bu depoda yok: `mertcobn/CL5_Web` deposunun `docs/manuals/` klasöründe (gerekirse `add_repo` ile ekle, `pdftotext`/`pdftoppm` ile oku; herkese açık yere koyma).
+
+## Eski başlık
+
 **Dal:** `claude/panel-ui` (main'e birleştirildi) · **Plan:** `docs/superpowers/plans/2026-12-08-plan1-panel-arayuzu.md` · **Kararlar:** spec §14 ve §16
 
 ## Yapıldı

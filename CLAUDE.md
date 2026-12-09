@@ -9,7 +9,7 @@ CL5, Rio, splitter gibi cihazlar kendi görünümleriyle ayrı cihaz projeleridi
 
 ## Önce bunları oku
 - Tasarım (bağlayıcı): `docs/superpowers/specs/2026-12-07-mikser-paneli-design.md` (özellikle §14 görsel kararlar, §15 cihaz sözleşmesi ve yapım sırası)
-- Şu anki plan: `docs/superpowers/plans/2026-12-08-plan1-panel-arayuzu.md`
+- Şu anki durum ve sıradaki işler: `docs/handoff.md` en üstteki "Şu an" bölümü (son plan: `docs/superpowers/plans/2026-12-09-plan4-cl5-birebir.md`)
 - Nerede kaldık: `docs/handoff.md`
 
 ## Yapı
