@@ -25,3 +25,18 @@ it('zoom stays between fitted and ×4; panning stops at the edges', () => {
 it('zooming back to 1 recentres', () => {
   expect(clampView({ z: 1, x: 300, y: 40 }, box, fit)).toEqual(FIT)
 })
+
+it('the view glides toward its target and lands on it', async () => {
+  const { approach } = await import('./zoom')
+  let v = FIT
+  const target = { z: 2, x: 100, y: -50 }
+  for (let i = 0; i < 60; i++) v = approach(v, target, 0.3)
+  expect(v).toEqual(target)
+  expect(approach(FIT, target, 0.3).z).toBeCloseTo(1.3)
+})
+
+it('the content transform: centred, then moved by the pan', async () => {
+  const { transformOf } = await import('./zoom')
+  // a 1000 × 500 content at fitted scale 0.5 in a 600 × 400 box, zoom 2, pan (10, 0)
+  expect(transformOf({ z: 2, x: 10, y: 0 }, 0.5, { w: 600, h: 400 }, 1000, 500)).toBe('translate(-190px, -50px) scale(1)')
+})
