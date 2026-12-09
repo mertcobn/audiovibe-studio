@@ -6,7 +6,7 @@
 - **Mert'in yapacağı:** `mertcobn/audiovibe-studio` deposu hâlâ herkese açık; API izni yetmiyor (403). GitHub → Settings → Change visibility → Make private.
 - **Açık kalanlar (Mert yeni iş vermediyse buradan seç, önce ona sor):**
   - CL5'li proje tarayıcıda ~800 KB; localStorage'a ~6 tane sığar. Supabase'e geçiş ya da IndexedDB.
-  - Splitter'ın kendi çizimi yok (ön/arka düğmesi de yok); B tarafındaki Rio'nun LED'leri.
+  - Splitter'ın kendi çizimi yok (ön/arka düğmesi de yok).
   - İki CL5 varsa yalnız çalan CL5 duyulur; Rio3224-D (ilk nesil) yalnız CL5'ten ayarlanır.
   - Küçükler: sekmeler arasında ok tuşu, aynı adlı iki cihaz, "Yüklediğim sesler" için yükleme yok, önizleme yeni sekmeye taşınmaz, 600 px altı düzen (masaüstü hedefli).
   - CL5 `scripts/e2e/saveload.mjs` sahne kaydetme adımında kırılıyor (betik eski).
@@ -115,3 +115,8 @@ Ayar dosyası `apps/web/vercel.json` (bütün adresler `index.html`'e gider; `/p
 - `scripts/e2e/saveload.mjs` sahne kaydetme adımında (SAVE/LOAD'dan önce) kırılıyor: `scenes.scenes[1]` boş; betik eski, bakılacak.
 - Zorlama testi (5. ajan) düzeltmeleri: depodaki her kayıt `domain/stored.ts` `readStored` ile denetlenir (bozuk kayıt gizlenir ama depoda kalır; bilinmeyen cihaz kablolarıyla atlanır; geçersiz/çift kablo düşer; hesap satırları da). Depolama dolunca "dolu" denir, çalışma alanında "Kaydedilemiyor". Proje adı yazarken kaydedilir. Kopyalar numaralanır. Adlar `bdi`/`dir=auto` içinde.
 - Açık kalanlar: CL5'li proje ~800 KB (tarayıcı depolamasına ~6 tane sığar; Supabase'e geçince kalkar ya da IndexedDB), 600 px altı düzen (masaüstü hedefli), sekmeler arasında ok tuşu, aynı adlı iki cihaz, "Yüklediğim sesler" için yükleme yok, önizleme yeni sekmeye taşınmaz.
+
+## B tarafındaki Rio'nun LED'leri (Mert, 9 Aralık 2026)
+- Sebep: splitter'ın B tarafındaki (ikinci) Rio CL5'e fabrika gain'iyle (−6 dB) bağlanıyordu; line check yalnız Y001'e gain veriyordu. Sinyal A tarafından ~30 dB düşük kalıyor, SIG (−40 dBFS) yanmıyordu.
+- CL5 (`danteSetup.ts` `mountOnline`, `lineCheck.ts` `isFactoryHa`/`lineCheckHa`): ağa katılan, head amp'larına hiç dokunulmamış her Rio (Y001 dışında) IN 1-26'da line check gain'lerini alır. Eski projelerde de (head amp'ları tamamen fabrika ise) yüklenince düzelir; kullanıcının ayarladığı gain korunur.
+- Panel (`AudioHost.tsx`): CL5 çalarken eklenen D2/D3 konsolun head amp'larını alır (REMOTE HA WITH RECALL, RM s.234); önceden kendi fabrika ayarı konsolunkini eziyordu.

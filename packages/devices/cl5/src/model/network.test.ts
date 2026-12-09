@@ -3,8 +3,13 @@ import { produce } from 'immer'
 import { createInitialConsole } from './console'
 import { isVirtual, mountOnline, onlineDevice, onlineLabel } from './danteSetup'
 import { channelInputRow } from './lrMono'
+import { applyLineCheck, LINE_CHECK } from './lineCheck'
+import { HA_DEFAULT_GAIN } from './headamp'
 import { deviceOutputFeeds } from './outputPorts'
 import { makeBasis, omniInKey, portKey } from './sourceBasis'
+
+/** The console as the site opens it (factory + line check). */
+const opened = produce(createInitialConsole(), (x) => void applyLineCheck(x))
 
 const two = [onlineDevice(1, 'Rio3224-D2'), onlineDevice(2, 'Rio3224-D3')]
 
@@ -28,6 +33,24 @@ describe('the project\'s Rios on the console\'s Dante network', () => {
     expect(c.system.danteSetup.remoteHa.slice(0, 2)).toEqual([{ device: 1, withRecall: true }, { device: 2, withRecall: true }])
     // nothing more to do the second time
     expect(produce(c, (x) => void expect(mountOnline(x.dante, x.system.danteSetup, two)).toBe(false))).toBe(c)
+  })
+
+  it('a Rio that joins the network takes the line check gains (the same tracks reach it through a splitter B side)', () => {
+    const c = produce(opened, (x) => void mountOnline(x.dante, x.system.danteSetup, two))
+    LINE_CHECK.forEach((l, i) => expect(c.dante.ha[2][i].gain).toBe(l.gain))
+    expect(c.dante.ha[2][26].gain).toBe(HA_DEFAULT_GAIN)
+    expect(c.dante.ha[2].every((h) => !h.phantom && !h.hpf)).toBe(true)
+  })
+
+  it('an older save whose second Rio still has untouched factory head amps gets the line check; a set one is kept', () => {
+    const old = produce(opened, (x) => {
+      mountOnline(x.dante, x.system.danteSetup, two)
+      for (const h of x.dante.ha[2]) h.gain = HA_DEFAULT_GAIN
+    })
+    const fixed = produce(old, (x) => void expect(mountOnline(x.dante, x.system.danteSetup, two)).toBe(true))
+    expect(fixed.dante.ha[2][0].gain).toBe(LINE_CHECK[0].gain)
+    const set = produce(old, (x) => void (x.dante.ha[2][3].gain = 40))
+    expect(produce(set, (x) => void expect(mountOnline(x.dante, x.system.danteSetup, two)).toBe(false))).toBe(set)
   })
 
   it('a mounted Rio that left the network is VIRTUAL', () => {

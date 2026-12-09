@@ -133,10 +133,19 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
   useEffect(() => {
     const cl5 = mixer.current
     if (!cl5) return
+    // Rios the console has not synced yet: ones that join its network now
+    const known = new Set(rioSeen.current.keys())
     sendNetwork(cl5, ws, netSent)
     for (const { device: rio, unit } of networkRios(ws, () => true)) {
       const state = rioState(rio.type, ws.deviceState?.[rio.id])
       if (!state) continue
+      // A Rio that joins the network (added while the CL5 plays) takes the console's head amps, as
+      // REMOTE HA WITH RECALL does (RM p234): its own factory settings do not overwrite the console's.
+      if (state.power && !known.has(rio.id)) {
+        rioWasOn.current.set(rio.id, true)
+        pushRio.current?.(rio.id)
+        if (rioSeen.current.has(rio.id)) continue
+      }
       const turnedOn = state.power && rioWasOn.current.get(rio.id) === false
       rioWasOn.current.set(rio.id, state.power)
       if (!state.power) continue
