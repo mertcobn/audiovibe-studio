@@ -11,7 +11,7 @@ import { knobFocus, useKnobFocusSubscription } from '../knobFocus'
 import { applyKey, type TextEdit } from '../../textEdit'
 import type { DeviceSelect, MountMode, Popup } from '../../../model/surface'
 import type { DanteState } from '../../../model/dante'
-import { DeviceEntry } from '../DeviceIcon'
+import { DeviceEntry, DeviceThumb } from '../DeviceIcon'
 import {
   deviceAt,
   freeUnitId,
@@ -227,6 +227,29 @@ function DeviceMountPage() {
   )
 }
 
+/**
+ * The device lists of DEVICE SELECT and REMOTE HA SELECT: a fixed column of rows whose middle row holds
+ * the selection, the rest scrolling past it as the knob turns (RM p232, p234 screenshots).
+ */
+const DRUM_ROWS = 9
+function DrumList<T>({ items, sel, onPick, head, render }: { items: T[]; sel: number; onPick: (i: number) => void; head: ReactNode; render: (it: T, i: number) => ReactNode }) {
+  const mid = Math.floor(DRUM_ROWS / 2)
+  return (
+    <div className="ds-drum">
+      <div className="ds-listhead">{head}</div>
+      {Array.from({ length: DRUM_ROWS }, (_, r) => {
+        const i = sel - mid + r
+        if (i < 0 || i >= items.length) return <div key={r} className="ds-item empty" />
+        return (
+          <button key={r} type="button" className={`ds-item ${i === sel ? 'sel' : ''}`} onClick={() => onPick(i)}>
+            {render(items[i], i)}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 const MODES: MountMode[] = ['NO ASSIGN', 'DEVICE LIST', 'SUPPORTED DEVICE', 'DVS', 'MANUAL']
 const HELP: Record<MountMode, string> = {
   'NO ASSIGN': 'Select "NO ASSIGN", "DEVICE LIST", "SUPPORTED DEVICE", "DVS" or "MANUAL".',
@@ -250,6 +273,7 @@ function DeviceSelectWindow({ sel }: { sel: DeviceSelect }) {
   const [edit, setEdit] = useState<TextEdit>({ text: sel.label, cursor: sel.label.length, sel: null })
   const clampN = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
   const type = SUPPORTED_DEVICES[sel.typeIdx]
+  const listed = onlineDevices()[sel.listIdx]
   const ok = () => {
     let dev: Parameters<typeof mountDevice>[2] = null
     if (sel.mode === 'DEVICE LIST') {
@@ -286,34 +310,48 @@ function DeviceSelectWindow({ sel }: { sel: DeviceSelect }) {
       </div>
       <div className="ds-selbody">
         {sel.mode === 'DEVICE LIST' && (
-          <div className="ds-list">
-            <div className="ds-listhead">
-              <span>ID</span>
-              <span>NAME</span>
+          <div className="ds-devlist">
+            <div className="ds-panel">
+              <DrumList
+                items={onlineDevices()}
+                sel={sel.listIdx}
+                onPick={(i) => set((x) => void (x.listIdx = i))}
+                head={
+                  <>
+                    <span className="ds-sort on">ID</span>
+                    <span className="ds-sort">NAME</span>
+                  </>
+                }
+                render={(o) => (
+                  <>
+                    <span className="ds-row1">
+                      <span>{o.label}</span>
+                      <span>#{o.id}</span>
+                    </span>
+                    <i>({o.model})</i>
+                  </>
+                )}
+              />
+              <TurnKnob id="list" value={sel.listIdx} max={onlineDevices().length - 1} label="" turn={(d) => set((x) => void (x.listIdx = clampN(x.listIdx + d, 0, onlineDevices().length - 1)))} />
             </div>
-            {onlineDevices().map((o, i) => (
-              <button key={o.label} type="button" className={`ds-item ${sel.listIdx === i ? 'sel' : ''}`} onClick={() => set((x) => void (x.listIdx = i))}>
-                {o.label} <span>#{o.id}</span>
-                <br />
-                <i>({o.model})</i>
-              </button>
-            ))}
-            <TurnKnob id="list" value={sel.listIdx} max={onlineDevices().length - 1} label="" turn={(d) => set((x) => void (x.listIdx = clampN(x.listIdx + d, 0, onlineDevices().length - 1)))} />
+            {/* a supported device's inputs and outputs are entered by themselves (RM p232 3) */}
+            <div className="ds-iobox">
+              <TurnKnob id="lin" value={listed?.inputs ?? 0} max={64} label={String(listed?.inputs ?? 0)} caption="INPUT" turn={() => {}} />
+              <TurnKnob id="lout" value={listed?.outputs ?? 0} max={64} label={String(listed?.outputs ?? 0)} caption="OUTPUT" turn={() => {}} />
+            </div>
           </div>
         )}
         {sel.mode === 'SUPPORTED DEVICE' && (
           <div className="ds-sup">
-            <div className="ds-list">
-              <div className="ds-listhead">DEVICE TYPE</div>
-              {SUPPORTED_DEVICES.map((t, i) => (
-                <button key={t.model} type="button" className={`ds-item ${sel.typeIdx === i ? 'sel' : ''}`} onClick={() => set((x) => void (x.typeIdx = i))}>
-                  {t.model}
-                </button>
-              ))}
+            <div className="ds-panel">
+              <DrumList items={SUPPORTED_DEVICES} sel={sel.typeIdx} onPick={(i) => set((x) => void (x.typeIdx = i))} head="DEVICE TYPE" render={(t) => t.model} />
               <TurnKnob id="type" value={sel.typeIdx} max={SUPPORTED_DEVICES.length - 1} label="" turn={(d) => set((x) => void (x.typeIdx = clampN(x.typeIdx + d, 0, SUPPORTED_DEVICES.length - 1)))} />
             </div>
             <div className="ds-type">
-              <div className="ds-typepic">{type.model}</div>
+              {/* the upper line shows the device's front panel (RM p232 3) */}
+              <div className="ds-typepic">
+                <DeviceThumb model={type.model} className="ds-typethumb" />
+              </div>
               <div className="ds-typeinfo">
                 {type.model} <span>[ {type.inputs}IN/ {type.outputs}OUT]</span>
               </div>
@@ -333,8 +371,10 @@ function DeviceSelectWindow({ sel }: { sel: DeviceSelect }) {
                 <div className="ds-label">{edit.text}</div>
               </div>
               {/* INPUT/OUTPUT 0-64 Dante channels. TODO(verify) the range */}
+              <div className="ds-iobox">
               <TurnKnob id="in" value={sel.inputs} max={64} label={String(sel.inputs)} caption="INPUT" turn={(d) => set((x) => void (x.inputs = clampN(x.inputs + d, 0, 64)))} />
               <TurnKnob id="out" value={sel.outputs} max={64} label={String(sel.outputs)} caption="OUTPUT" turn={(d) => set((x) => void (x.outputs = clampN(x.outputs + d, 0, 64)))} />
+              </div>
             </div>
             <Keyboard onKey={(k) => setEdit(applyKey(edit, k, 31))} />
           </div>
@@ -417,24 +457,25 @@ function RemoteHaSelectWindow({ h }: { h: NonNullable<DP['haSelect']> }) {
         It is recommended to only enable this for one console per RIO device, to avoid unexpected HA changes.
       </div>
       <div className="ds-habody">
-        <div className="ds-list">
-          <div className="ds-listhead">DEVICE LIST</div>
-          {items.map((id, i) => {
-            const d = cands.find((c) => c.id === id)
-            return (
-              <button key={String(id)} type="button" className={`ds-item ${idx === i ? 'sel' : ''}`} onClick={() => set((x) => void (x.device = id))}>
-                {d ? (
-                  <>
-                    #{i} {unitLabel(d.id)}
-                    <br />
-                    <i>({d.model})</i>
-                  </>
-                ) : (
-                  'NO ASSIGN'
-                )}
-              </button>
-            )
-          })}
+        <div className="ds-panel">
+          <DrumList
+            items={items}
+            sel={idx}
+            onPick={(i) => set((x) => void (x.device = items[i]))}
+            head="DEVICE LIST"
+            render={(id, i) => {
+              const d = cands.find((c) => c.id === id)
+              return d ? (
+                <>
+                  #{i} {unitLabel(d.id)}
+                  <br />
+                  <i>({d.model})</i>
+                </>
+              ) : (
+                'NO ASSIGN'
+              )
+            }}
+          />
           <TurnKnob id="ha" value={idx} max={items.length - 1} label="" turn={(d) => set((x) => void (x.device = items[Math.max(0, Math.min(items.length - 1, idx + d))]))} />
         </div>
         <div className="ds-recall">
