@@ -31,6 +31,7 @@ export function Shell() {
   const workspaces = usePanel((s) => s.workspaces)
   const loaded = usePanel((s) => s.loaded)
   const storageOk = usePanel((s) => s.storageOk)
+  const storageFull = usePanel((s) => s.storageFull)
   const account = useSession().adapter !== null
   const load = usePanel((s) => s.load)
   const flush = usePanel((s) => s.flush)
@@ -73,7 +74,7 @@ export function Shell() {
 
         {!storageOk && (
           <div role="status" className="mt-auto rounded-md border border-border bg-card p-2.5 text-xs">
-            <Led state="warn" label={t(account ? 'sidebar.accountWarning' : 'sidebar.storageWarning')} />
+            <Led state="warn" label={t(account ? 'sidebar.accountWarning' : storageFull ? 'sidebar.storageFull' : 'sidebar.storageWarning')} />
           </div>
         )}
       </aside>

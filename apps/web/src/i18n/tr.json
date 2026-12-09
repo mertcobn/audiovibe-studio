@@ -26,7 +26,8 @@
     "emptyProjects": "Henüz proje yok",
     "emptyWorks": "Kaydedilmiş çalışma yok",
     "storageWarning": "Kayıt yapılamıyor: tarayıcı depolaması kapalı.",
-    "accountWarning": "Kayıt yapılamıyor: hesaba bağlanılamadı."
+    "accountWarning": "Kayıt yapılamıyor: hesaba bağlanılamadı.",
+    "storageFull": "Kayıt yapılamıyor: tarayıcı depolaması dolu."
   },
   "user": {
     "menu": "Hesap menüsü",
@@ -128,7 +129,8 @@
     "unplug": "Kabloyu çıkar",
     "used": "dolu",
     "off": "kapalı",
-    "jackMenu": "Kablo"
+    "jackMenu": "Kablo",
+    "notSaving": "Kaydedilemiyor"
   },
   "source": {
     "title": "Ses kaynağı",

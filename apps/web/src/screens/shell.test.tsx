@@ -93,6 +93,18 @@ it('rename project updates sidebar', async () => {
   expect(within(screen.getByRole('navigation', { name: 'Projeler' })).getByRole('link', { name: /Pazar provası/ })).toBeInTheDocument()
 })
 
+it('a project name is kept while typing, without leaving the field; Esc brings the old one back', async () => {
+  const { store, router, user } = await renderApp('/')
+  const id = projectId(store, 'Cumartesi provası')
+  router.navigate(`/p/${id}`)
+  const title = await screen.findByLabelText('Proje adı')
+  await user.click(title)
+  await user.type(title, ' 2')
+  expect(store.getState().workspaces.find((w) => w.id === id)?.name).toBe('Cumartesi provası 2')
+  await user.keyboard('{Escape}')
+  expect(store.getState().workspaces.find((w) => w.id === id)?.name).toBe('Cumartesi provası')
+})
+
 it('project page shows equipment summary and status', async () => {
   const { store, router } = await renderApp('/')
   router.navigate(`/p/${projectId(store, '13 Aralık 2026 · XX grubu konseri')}`)

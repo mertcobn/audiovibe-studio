@@ -1,4 +1,4 @@
-import { parseListen } from '../domain/listen'
+import { readStored } from '../domain/stored'
 import { normalizeWorkspace, type Workspace } from '../domain/workspace'
 import type { LocalRepo, WorkspaceRepo } from './repo'
 
@@ -34,15 +34,15 @@ const toRow = (ws: Workspace): Row => ({
   format_version: FORMAT_VERSION, created_at: ws.createdAt, updated_at: ws.updatedAt,
 })
 
-const fromRow = (r: Row): Workspace => {
-  const ws = normalizeWorkspace({
+// Bozuk satır listede görünmez; bilinmeyen cihaz ve geçersiz kablo düşer (domain/stored.ts).
+const fromRow = (r: Row): Workspace | null => {
+  const ws = readStored({
     id: r.id, kind: r.kind, name: r.name, notes: r.notes ?? '',
-    devices: r.data?.devices ?? [], cables: r.data?.cables ?? [], sources: r.data?.sources as Workspace['sources'],
-    ...(r.data?.deviceState && { deviceState: r.data.deviceState }),
+    devices: r.data?.devices ?? [], cables: r.data?.cables ?? [], sources: r.data?.sources,
+    deviceState: r.data?.deviceState, listen: r.data?.listen,
     createdAt: r.created_at, updatedAt: r.updated_at,
   })
-  const listen = parseListen(r.data?.listen, ws)
-  return listen ? { ...ws, listen } : ws
+  return ws && normalizeWorkspace(ws)
 }
 
 /** Projeler ve çalışmalar kullanıcının hesabında. Ağ hatasında panel çalışmaya devam eder, `available` false olur. */
@@ -61,7 +61,7 @@ export function supabaseRepo(client: SupabaseLike): LocalRepo {
     async list() {
       try {
         const { data, error } = await table().select('*').order('updated_at', { ascending: false })
-        return ok(error) && data ? (data as Row[]).map(fromRow) : []
+        return ok(error) && data ? (data as Row[]).map(fromRow).filter((w): w is Workspace => w !== null) : []
       } catch (e) {
         console.warn('[audiovibe] hesaba bağlanılamadı:', e)
         available = false

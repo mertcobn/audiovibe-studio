@@ -129,10 +129,10 @@ export function moveDevice(ws: Workspace, deviceId: string, toIndex: number): Wo
   return { ...ws, devices }
 }
 
-const LEGACY_BAND = 'band-multitrack'
+export const LEGACY_BAND = 'band-multitrack'
 
 /** Sitede artık olmayan cihazlar (Mert, 9 Aralık 2026: Rio1608'ler kalktı). */
-const RETIRED = ['rio1608d', 'rio1608d2', 'rio1608d3']
+export const RETIRED = ['rio1608d', 'rio1608d2', 'rio1608d3']
 
 /** Kalkan cihazlar, kabloları ve kayıtları düşer. */
 function dropRetired(ws: Workspace): Workspace {

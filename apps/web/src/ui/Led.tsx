@@ -17,7 +17,8 @@ export function Led({ state, label, truncate = false }: { state: LedState; label
         className="inline-block size-[9px] flex-none rounded-full"
         style={{ background: c, boxShadow: state === 'off' ? undefined : `0 0 7px ${c}` }}
       />
-      <span className={truncate ? 'min-w-0 truncate' : undefined}>{label}</span>
+      {/* bdi: addaki yön karakterleri (U+202E…) yanındaki yazıyı çevirmesin */}
+      <bdi className={truncate ? 'min-w-0 truncate' : undefined}>{label}</bdi>
     </span>
   )
 }

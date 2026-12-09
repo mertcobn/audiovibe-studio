@@ -23,21 +23,17 @@ export function ProjectPage() {
   const [name, setName] = useState(ws?.name ?? '')
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [copying, setCopying] = useState(false)
-  // Esc: ad değişikliği kaydedilmeden geri alınır
-  const skipCommit = useRef(false)
+  // Ad, notlar gibi yazılırken kaydedilir (sayfa yenilense de kalır); Esc odaklanırkenki adı geri getirir.
+  const before = useRef('')
 
   useEffect(() => setName(ws?.name ?? ''), [ws?.id, ws?.name])
 
   if (!ws) return loaded ? <p className="mt-10 text-muted">{t('project.notFound')}</p> : null
 
-  const commitName = () => {
-    if (skipCommit.current) {
-      skipCommit.current = false
-      return
-    }
-    const clean = name.trim()
+  const rename = (next: string) => {
+    setName(next)
+    const clean = next.trim()
     if (clean && clean !== ws.name) update(ws.id, (w) => ({ ...w, name: clean }))
-    else setName(ws.name)
   }
   const status = setupStatus(ws)
   const summary = equipmentSummary(ws)
@@ -48,13 +44,11 @@ export function ProjectPage() {
       <input
         aria-label={t('project.name')}
         value={name}
-        onChange={(e) => setName(e.target.value)}
-        onBlur={commitName}
+        onFocus={() => (before.current = ws.name)}
+        onChange={(e) => rename(e.target.value)}
+        onBlur={() => setName(ws.name)}
         onKeyDown={(e) => {
-          if (e.key === 'Escape') {
-            setName(ws.name)
-            skipCommit.current = true
-          }
+          if (e.key === 'Escape') rename(before.current)
           if (e.key === 'Enter' || e.key === 'Escape') (e.currentTarget as HTMLInputElement).blur()
         }}
         maxLength={120}
