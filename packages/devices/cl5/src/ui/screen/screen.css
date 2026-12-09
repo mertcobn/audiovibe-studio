@@ -1215,6 +1215,10 @@
 }
 .setup-btn.big {
   height: 70px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  padding-top: 8px;
 }
 .setup-user {
   display: flex;
@@ -1295,6 +1299,7 @@
 }
 .setup-lock {
   width: 90px;
+  padding-bottom: 40px;
   background: linear-gradient(#4b4e54, #34363a);
   border: 1px solid #111;
   border-radius: 4px;
@@ -1336,6 +1341,47 @@
 .bright-title {
   font-size: 11px;
   font-weight: bold;
+}
+.bright-knob {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.bright-cap {
+  font-size: 10px;
+  font-weight: bold;
+  color: #e8e8e8;
+  white-space: nowrap;
+}
+.bright-row {
+  align-items: flex-end;
+}
+.bright-link {
+  width: 14px;
+  height: 2px;
+  margin: 0 -14px 18px;
+  background: #c9cbd0;
+}
+.setup-btn,
+.setup-lock {
+  position: relative;
+}
+.setup-icon {
+  position: absolute;
+  right: 6px;
+  bottom: 5px;
+  pointer-events: none;
+}
+.setup-lock .setup-icon {
+  left: 50%;
+  right: auto;
+  bottom: 8px;
+  transform: translateX(-50%);
+}
+.setup-btn:not(.big) .setup-icon {
+  transform: scale(0.7);
+  transform-origin: right bottom;
 }
 
 /* ---------- I/O DEVICE ---------- */

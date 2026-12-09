@@ -152,3 +152,13 @@ export function turnAddressByte(v: number, detents: number): number {
 export function turnBrightness(v: number, detents: number): number {
   return Math.max(BRIGHTNESS_MIN, Math.min(BRIGHTNESS_MAX, v + detents))
 }
+
+/**
+ * Turn one BRIGHTNESS knob. The NAME knob also changes the CH COLOR brightness; the CH COLOR knob then
+ * adjusts the channel colours alone (RM p225 3-4).
+ */
+export function turnBrightnessKnob(b: Brightness, key: keyof Brightness, detents: number): void {
+  const before = b[key]
+  b[key] = turnBrightness(before, detents)
+  if (key === 'name') b.chColor = turnBrightness(b.chColor, b.name - before)
+}
