@@ -72,3 +72,6 @@ Ayar dosyası `apps/web/vercel.json` (bütün adresler `index.html`'e gider; `/p
 - Seviye: PHONES giriş kısmında tepe −38,8 dBFS (3a'da aynı ölçümle −38,2).
 - e2e 21 adım; ses adımları için `E2E_OPUS` (Opus kopyaları) gerekir, yoksa atlanır.
 - Açık konular: ikinci bir Rio'nun (splitter'ın B tarafı) LED'leri yanmaz (motor yalnız mikserin Rio'sunu duyar); CL5'in OMNI OUT jakları katalogda hâlâ kapalı; iki CL5 varsa yalnız çalan CL5 duyulur; Rio3224-D (ilk nesil) yalnız CL5'ten ayarlanır.
+
+## Tam ekranda yakınlaştırma (Mert, 9 Aralık 2026)
+- `ui/FitFrame.tsx` + `ui/zoom.ts`: tam ekranda Ctrl + tekerlek ya da iki parmakla sıkıştırma imlecin olduğu yere yakınlaşır (en çok ×4); sağ altta − %… + Sığdır Kaydır. Kaydır açıkken ya da orta tuşla sürükleyince görüntü kayar. Sade tekerlek knob'lara kalır. Tam ekrandan çıkınca sığdırılmış görünüme döner.
