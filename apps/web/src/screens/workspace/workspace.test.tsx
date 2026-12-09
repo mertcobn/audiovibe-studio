@@ -266,6 +266,15 @@ it('fullscreen: pinch / Ctrl + wheel zooms, the % pill fits back; a plain wheel 
   // Zoomed: a plain wheel pans, the zoom stays.
   expect(fireEvent.wheel(frame, { deltaY: 50 })).toBe(false)
   expect(pill()).toHaveTextContent(shown!)
+  // Over a fader or knob two fingers turn it: the control gets the wheel, the page does not scroll.
+  const knob = document.createElement('div')
+  knob.setAttribute('data-wheel', '')
+  frame.appendChild(knob)
+  let turned = 0
+  knob.addEventListener('wheel', () => turned++)
+  expect(fireEvent.wheel(knob, { deltaY: 50 })).toBe(false)
+  expect(turned).toBe(1)
+  knob.remove()
   fireEvent.keyDown(window, { key: '+', ctrlKey: true })
   expect(pill()).not.toHaveTextContent(shown!)
   await app.user.click(pill()!)

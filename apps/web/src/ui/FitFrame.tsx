@@ -103,6 +103,11 @@ export function FitFrame({ width, height, children, overlay, controls }: { width
     const el = ref.current
     if (!el) return
     const onWheel = (e: WheelEvent) => {
+      // fader ve knob üstünde iki parmak onları çevirir; başka yerde görüntüyü kaydırır
+      if (!(e.ctrlKey || e.metaKey) && (e.target as Element | null)?.closest?.('[data-wheel]')) {
+        e.preventDefault()
+        return
+      }
       const { box, fit, full } = geo.current
       if (!full) return
       const zoomed = target.current.z > 1

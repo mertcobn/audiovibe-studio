@@ -140,6 +140,7 @@ export function Encoder(props: {
       <div
         className={`encoder ${props.cap ? `cap-${props.cap}` : ''}`}
         style={{ width: size, height: size }}
+        data-wheel
         onPointerDown={(e) => {
           ;(e.target as HTMLElement).setPointerCapture(e.pointerId)
           drag.current = { y: e.clientY, acc: 0, moved: false }
@@ -206,6 +207,9 @@ function PotScale({ size }: { size: number }) {
 
 // ---------- Fader ----------
 
+/** Fader steps per wheel pixel: a two-finger swipe of ~700 px runs the whole travel. */
+const FADER_WHEEL_STEPS_PER_PX = 1.5
+
 const FADER_MARKS = ['10', '5', '0', '5', '10', '20', '30', '40', '50', '60', '∞']
 
 /** 100 mm motor fader (OM p56), 1024 steps (RM p299). */
@@ -238,6 +242,12 @@ export function Fader(props: { step: number; onChange: (step: number) => void; h
       <div
         ref={track}
         className="fader-track"
+        data-wheel
+        onWheel={(e) => {
+          // two fingers on a touchpad or the mouse wheel move the fader (Mert, Plan 4)
+          const px = -wheelPixels(e.deltaY, e.deltaMode)
+          props.onChange(props.step + px * FADER_WHEEL_STEPS_PER_PX * (e.shiftKey ? 0.2 : 1))
+        }}
         onPointerDown={(e) => {
           ;(e.target as HTMLElement).setPointerCapture(e.pointerId)
           const r = track.current!.getBoundingClientRect()

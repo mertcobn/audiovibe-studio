@@ -457,7 +457,8 @@ function PhonesKnob({ level, onChange }: { level: number; onChange: (v: number) 
       className="d3-knob-group"
       data-control="phones-level"
       data-value={level}
-      onWheel={(e: WheelEvent) => onChange(level + (e.deltaY < 0 ? 0.5 : -0.5))}
+      data-wheel=""
+      onWheel={(e: WheelEvent) => wheelSteps(e, (n) => onChange(level + n * 0.5))}
       onPointerDown={(e: RPointerEvent) => {
         e.currentTarget.setPointerCapture?.(e.pointerId)
         drag.current = { y: e.clientY, v: level }
@@ -559,7 +560,8 @@ function Encoder({ onDown, onUp, onTurn }: { onDown: () => void; onUp: () => voi
     <g
       className="d3-encoder"
       data-control="encoder"
-      onWheel={(e: WheelEvent) => turn(e.deltaY < 0 ? 1 : -1)}
+      data-wheel=""
+      onWheel={(e: WheelEvent) => wheelSteps(e, (n) => turn(n))}
       onPointerDown={(e: RPointerEvent) => {
         e.currentTarget.setPointerCapture?.(e.pointerId)
         drag.current = { y: e.clientY, acc: 0 }
@@ -703,4 +705,19 @@ export function DanteMark({ x, y, size }: { x: number; y: number; size: number }
       <text x={x + size * 3.62} y={y - size * 0.55} style={{ fontSize: size * 0.32 }}>™</text>
     </g>
   )
+}
+
+/**
+ * Wheel to steps: a mouse notch is one step; a touchpad's many small two-finger events add up
+ * (one step per 50 px) instead of each being a step.
+ */
+let wheelAcc = 0
+function wheelSteps(e: WheelEvent, step: (n: number) => void): void {
+  const px = -(e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 800 : e.deltaY)
+  wheelAcc += Math.abs(px) >= 50 ? Math.sign(px) * 50 : px
+  const n = Math.trunc(wheelAcc / 50)
+  if (n !== 0) {
+    wheelAcc -= n * 50
+    step(n)
+  }
 }
