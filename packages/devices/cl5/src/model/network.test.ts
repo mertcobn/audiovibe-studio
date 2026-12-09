@@ -4,7 +4,7 @@ import { createInitialConsole } from './console'
 import { isVirtual, mountOnline, onlineDevice, onlineLabel } from './danteSetup'
 import { channelInputRow } from './lrMono'
 import { deviceOutputFeeds } from './outputPorts'
-import { makeBasis, portKey } from './sourceBasis'
+import { makeBasis, omniInKey, portKey } from './sourceBasis'
 
 const two = [onlineDevice(1, 'Rio3224-D2'), onlineDevice(2, 'Rio3224-D3')]
 
@@ -52,5 +52,15 @@ describe('the project\'s Rios on the console\'s Dante network', () => {
     // a Rio not in the basis is not heard
     expect(channelInputRow(c, 'CH33', makeBasis(ports.slice(0, 32)), 32)).toBeNull()
     expect(deviceOutputFeeds(c, 2, basis, 64)).toHaveLength(24)
+  })
+
+  it('a channel patched to OMNI IN n reads the OMNI column of the basis (OM p16, the rear OMNI IN jacks)', () => {
+    const c = produce(createInitialConsole(), (x) => void (x.patch.input.CH30 = 'OMNI3'))
+    const basis = makeBasis([portKey(1, 1), omniInKey(1), omniInKey(3)])
+    const row = channelInputRow(c, 'CH30', basis, 3)!
+    expect(row.slice(0, 3)).toEqual([0, 0, 1])
+    expect(row.filter((g) => g !== 0)).toHaveLength(1)
+    // on its own (one device, no basis) the OMNI jacks carry nothing
+    expect(channelInputRow(c, 'CH30', 1, 32)).toBeNull()
   })
 })

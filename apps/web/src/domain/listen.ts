@@ -82,12 +82,16 @@ const inputNumber = (jack: string) => (/^IN(\d+)$/.exec(jack) ? Number(jack.slic
 /**
  * Where the site's tracks play in (Mert, 9 Aralık 2026: every Rio of the project is the mixer's): each
  * track plugged into a Rio input, directly or through a splitter (A and B both), is a feed "Y<unit>.<input>".
+ * A track plugged into the playing mixer's OMNI IN n (`mixerId`) is a feed "OMNI<n>" (OM p16).
  * A switched-off Rio, a Rio off the network (its UNIT ID taken) and an unplugged track give none.
  */
-export function trackFeeds(ws: Workspace): Feed[] {
+export function trackFeeds(ws: Workspace, mixerId?: string): Feed[] {
   if (!ws.sources.includes('builtin')) return []
   const units = new Map(networkRios(ws, (id) => deviceOn(ws, id)).map((r) => [r.device.id, r.unit]))
   const portOf = (end: string): string | null => {
+    // the playing mixer's own OMNI IN n (OM p16)
+    const omni = /^OMNIIN(\d+)$/.exec(jackPart(end))
+    if (omni) return mixerId && devicePart(end) === mixerId ? `OMNI${omni[1]}` : null
     const unit = units.get(devicePart(end))
     const n = inputNumber(jackPart(end))
     return unit !== undefined && n !== null ? rioPort(unit, n) : null

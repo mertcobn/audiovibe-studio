@@ -22,6 +22,13 @@ const fake = vi.hoisted(() => {
   const mod = {
     CL5_CANVAS: { width: 2546, height: 1438 },
     CL5View: () => <div data-testid="cl5-console">{api.value}</div>,
+    CL5RearView: ({ jacks, onJack }: { jacks: Record<string, { plugged: boolean }>; onJack: (id: string) => void }) => (
+      <div data-testid="cl5-rear">
+        {Object.entries(jacks).map(([id, j]) => (
+          <button key={id} type="button" data-plugged={j.plugged} onClick={() => onJack(id)}>{id}</button>
+        ))}
+      </div>
+    ),
     exportState: () => ({ app: 'cl5-demo-learning', value: api.value }),
     exportFile: () => JSON.stringify({ app: 'cl5-demo-learning', value: api.value }),
     factoryState: () => ({ app: 'cl5-demo-learning', value: 0 }),
@@ -86,6 +93,27 @@ it('CL5 tab shows the console in a fitted frame and starts the sound', async () 
   expect(await screen.findByTestId('cl5-console')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Tam ekran' })).toBeInTheDocument()
   expect(fake.api.started).toBe(1)
+})
+
+it('the flip button turns the CL5 round: OMNI IN/OUT on the rear take cables; the side is kept per tab', async () => {
+  const app = await renderApp('/')
+  const id = idOf(app, FESTIVAL)
+  await app.router.navigate(`/w/${id}?tab=cl5-1`)
+  await screen.findByTestId('cl5-console')
+  await app.user.click(screen.getByRole('button', { name: 'Arka panel' }))
+  const rear = await screen.findByTestId('cl5-rear')
+  expect(screen.queryByTestId('cl5-console')).toBeNull()
+  await app.user.click(within(rear).getByRole('button', { name: 'OMNIOUT1' }))
+  const menu = screen.getByRole('complementary', { name: 'Kablo' })
+  expect(within(menu).getByText(/OMNI OUT 1/)).toBeInTheDocument()
+  // another tab and back: still the rear
+  await app.router.navigate(`/w/${id}?tab=cl5-2`)
+  await screen.findByTestId('cl5-console')
+  expect(screen.getByRole('button', { name: 'Arka panel' })).toBeInTheDocument()
+  await app.router.navigate(`/w/${id}?tab=cl5-1`)
+  expect(await screen.findByTestId('cl5-rear')).toBeInTheDocument()
+  await app.user.click(screen.getByRole('button', { name: 'Ön panel' }))
+  expect(await screen.findByTestId('cl5-console')).toBeInTheDocument()
 })
 
 it('two CL5s keep their own settings when switching tabs', async () => {

@@ -133,10 +133,10 @@ describe('connect', () => {
     expect(connect(ws, `${rio}:IN1`, `${rio}:IN2`)).toEqual({ ok: false, error: 'direction' })
   })
 
-  it('connect refuses disabled jack', () => {
+  it('connect refuses a disabled jack (Rio AES/EBU); the CL5 OMNI OUT takes one', () => {
     const { ws, rio, iem, cl5 } = rig()
     expect(connect(ws, `${rio}:OUT17`, `${iem}:L`)).toEqual({ ok: false, error: 'disabled' })
-    expect(connect(ws, `${cl5}:OMNIOUT1`, `${iem}:R`)).toEqual({ ok: false, error: 'disabled' })
+    expect(connect(ws, `${cl5}:OMNIOUT1`, `${iem}:R`).ok).toBe(true)
   })
 
   it('connect refuses unknown device or jack', () => {

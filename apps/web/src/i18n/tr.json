@@ -146,7 +146,9 @@
   "fit": {
     "fullscreen": "Tam ekran",
     "exitFullscreen": "Tam ekrandan çık",
-    "zoomFit": "Sığdır"
+    "zoomFit": "Sığdır",
+    "showRear": "Arka panel",
+    "showFront": "Ön panel"
   },
   "files": {
     "import": "İçe aktar",

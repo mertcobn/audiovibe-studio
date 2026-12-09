@@ -156,7 +156,7 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
   // Kablolar ve dinleme → motor (yalnız değişince: CL5 her seferinde mix'ini yeniden hesaplar).
   const sent = useRef({ inputs: '', listen: '' })
   useEffect(() => {
-    const feeds = trackFeeds(ws)
+    const feeds = trackFeeds(ws, active ?? undefined)
     const key = JSON.stringify(feeds)
     if (key !== sent.current.inputs) {
       sent.current.inputs = key

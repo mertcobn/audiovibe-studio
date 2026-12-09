@@ -15,7 +15,7 @@ export function fitScale(cw: number, ch: number, w: number, h: number): number {
 
 /**
  * Sabit boyutta çizilen bir görüntüyü (ör. CL5 konsolu 2546 × 1438) bulunduğu alana sığdırır.
- * Sağ altta tam ekran düğmesi; tam ekranda da ekrana sığar. `overlay` ölçeklenmeden üstte durur
+ * Sağ altta tam ekran düğmesi (yanında `controls`, ör. ön/arka çevirme); tam ekranda da ekrana sığar. `overlay` ölçeklenmeden üstte durur
  * (ör. Rio'nun jak menüsü), tam ekranda da görünür.
  * Tam ekranda yakınlaştırma (Mert, 9 Aralık 2026): iki parmakla sıkıştırma ya da Ctrl + tekerlek imlecin
  * olduğu yere yakınlaşır (Ctrl + / − / 0 da). Yakınken iki parmakla kaydırma ya da tekerlek görüntüyü
@@ -23,7 +23,7 @@ export function fitScale(cw: number, ch: number, w: number, h: number): number {
  * de gezdirir. Yakınken köşede yalnız yakınlık yazar; tıklayınca sığdırır. Görüntü React'e uğramadan,
  * kare kare taşınır (akıcı olsun diye).
  */
-export function FitFrame({ width, height, children, overlay }: { width: number; height: number; children: ReactNode; overlay?: ReactNode }) {
+export function FitFrame({ width, height, children, overlay, controls }: { width: number; height: number; children: ReactNode; overlay?: ReactNode; controls?: ReactNode }) {
   const { t } = useTranslation()
   const ref = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
@@ -78,6 +78,14 @@ export function FitFrame({ width, height, children, overlay }: { width: number; 
 
   // Size or fit changed: repaint where we are.
   useLayoutEffect(paint)
+  // Another drawing (front ↔ rear): start from the whole of it.
+  const size = `${width}x${height}`
+  const lastSize = useRef(size)
+  useLayoutEffect(() => {
+    if (lastSize.current === size) return
+    lastSize.current = size
+    goRef.current(FIT, false)
+  }, [size])
   useEffect(() => () => cancelAnimationFrame(frame.current), [])
 
   useEffect(() => {
@@ -160,23 +168,26 @@ export function FitFrame({ width, height, children, overlay }: { width: number; 
         {children}
       </div>
       {overlay}
-      {full && zoom > 100 && (
-        <button type="button" onClick={() => go(FIT, true)} aria-label={t('fit.zoomFit')} title={t('fit.zoomFit')}
-          className="absolute bottom-3 right-14 h-9 rounded-md bg-[#16181b] px-2.5 text-sm tabular-nums text-white shadow-lg ring-1 ring-white/20 hover:bg-[#2a2d33]">
-          %{zoom}
+      <div className="absolute bottom-3 right-3 flex items-center gap-2">
+        {full && zoom > 100 && (
+          <button type="button" onClick={() => go(FIT, true)} aria-label={t('fit.zoomFit')} title={t('fit.zoomFit')}
+            className="h-9 rounded-md bg-[#16181b] px-2.5 text-sm tabular-nums text-white shadow-lg ring-1 ring-white/20 hover:bg-[#2a2d33]">
+            %{zoom}
+          </button>
+        )}
+        {controls}
+        <button
+          type="button"
+          onClick={toggle}
+          aria-label={full ? t('fit.exitFullscreen') : t('fit.fullscreen')}
+          title={full ? t('fit.exitFullscreen') : t('fit.fullscreen')}
+          className="grid size-9 place-items-center rounded-md bg-[#16181b] text-white shadow-lg ring-1 ring-white/20 hover:bg-[#2a2d33]"
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+            {full ? <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /> : <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />}
+          </svg>
         </button>
-      )}
-      <button
-        type="button"
-        onClick={toggle}
-        aria-label={full ? t('fit.exitFullscreen') : t('fit.fullscreen')}
-        title={full ? t('fit.exitFullscreen') : t('fit.fullscreen')}
-        className="absolute bottom-3 right-3 grid size-9 place-items-center rounded-md bg-[#16181b] text-white shadow-lg ring-1 ring-white/20 hover:bg-[#2a2d33]"
-      >
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-          {full ? <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /> : <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />}
-        </svg>
-      </button>
+      </div>
     </div>
   )
 }

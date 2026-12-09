@@ -6,7 +6,11 @@ import { listening, listenRows } from '@audiovibe/engine'
 import { connectMic, initAudio, setMix, setOscillator, setRioGains, setTalkbackGain } from '../audio/engine'
 import type { StageGains } from '../audio/mixWorklet'
 import { isVirtual, onlineDevices, type OnlineDevice } from '../model/danteSetup'
-import { makeBasis, portKey } from '../model/sourceBasis'
+import { makeBasis, omniInKey, portKey } from '../model/sourceBasis'
+import { OMNI_COUNT } from '../model/patch'
+
+/** The engine's names of the OMNI IN jacks. */
+const OMNI_IN_PORTS = Array.from({ length: OMNI_COUNT }, (_, i) => omniInKey(i + 1))
 import { BUS_IDS, outputStage } from '../model/signalPath'
 import { RACK_METER_PORTS, rackPortRows, reverbFeeds } from '../model/rackPath'
 import { consoleGraph } from '../model/nodeGraph'
@@ -30,14 +34,16 @@ function liveDevices(c: ConsoleState): OnlineDevice[] {
   return onlineDevices().filter((o) => c.dante.devices.some((d) => d.id === o.id && d.model === o.model && !isVirtual(setup, d)))
 }
 
-/** The model's first columns: every input of the live devices ("Y1.1" … "Y1.32", "Y2.1" …). */
+/** The model's first columns: every input of the live devices ("Y1.1" … "Y1.32", "Y2.1" …), then OMNI IN 1-8. */
 function inputPorts(devices: OnlineDevice[]): string[] {
-  return devices.flatMap((d) => Array.from({ length: d.inputs }, (_, i) => portKey(d.id, i + 1)))
+  return [...devices.flatMap((d) => Array.from({ length: d.inputs }, (_, i) => portKey(d.id, i + 1))), ...OMNI_IN_PORTS]
 }
 
 function pushGains(c: ConsoleState) {
   const gains: Record<string, number> = {}
   for (const d of liveDevices(c)) (c.dante.ha[d.id] ?? []).forEach((h, i) => (gains[portKey(d.id, i + 1)] = h.gain))
+  // The console's own head amps on its OMNI IN jacks (OM p16)
+  c.omniHa.forEach((h, i) => (gains[omniInKey(i + 1)] = h.gain))
   setRioGains(gains)
 }
 
@@ -120,7 +126,7 @@ export function startAudio(): void {
   useStore.subscribe((st, old) => {
     const s = processing(st)
     const prev = processing(old)
-    if (s.dante.ha !== prev.dante.ha) pushGains(s)
+    if (s.dante.ha !== prev.dante.ha || s.omniHa !== prev.omniHa) pushGains(s)
     if (s.monitor.oscillator !== prev.monitor.oscillator) pushOsc(s)
     // The mic goes into the TALKBACK jack the first time talkback is turned on (decision 45)
     if (s.monitor.talkback.on && !prev.monitor.talkback.on) void connectMic()
