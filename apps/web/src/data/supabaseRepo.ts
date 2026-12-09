@@ -20,7 +20,7 @@ interface Row {
   kind: Workspace['kind']
   name: string
   notes: string
-  data: Pick<Workspace, 'devices' | 'cables' | 'sources' | 'deviceState' | 'listen'>
+  data: Pick<Workspace, 'devices' | 'cables' | 'sources' | 'deviceState' | 'listen' | 'uploads'>
   format_version: number
   created_at: string
   updated_at: string
@@ -30,7 +30,7 @@ const FORMAT_VERSION = 1
 
 const toRow = (ws: Workspace): Row => ({
   id: ws.id, kind: ws.kind, name: ws.name, notes: ws.notes,
-  data: { devices: ws.devices, cables: ws.cables, sources: ws.sources, ...(ws.deviceState && { deviceState: ws.deviceState }), ...(ws.listen && { listen: ws.listen }) },
+  data: { devices: ws.devices, cables: ws.cables, sources: ws.sources, ...(ws.deviceState && { deviceState: ws.deviceState }), ...(ws.listen && { listen: ws.listen }), ...(ws.uploads?.length && { uploads: ws.uploads }) },
   format_version: FORMAT_VERSION, created_at: ws.createdAt, updated_at: ws.updatedAt,
 })
 
@@ -39,7 +39,7 @@ const fromRow = (r: Row): Workspace | null => {
   const ws = readStored({
     id: r.id, kind: r.kind, name: r.name, notes: r.notes ?? '',
     devices: r.data?.devices ?? [], cables: r.data?.cables ?? [], sources: r.data?.sources,
-    deviceState: r.data?.deviceState, listen: r.data?.listen,
+    deviceState: r.data?.deviceState, listen: r.data?.listen, uploads: r.data?.uploads,
     createdAt: r.created_at, updatedAt: r.updated_at,
   })
   return ws && normalizeWorkspace(ws)

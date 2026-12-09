@@ -199,5 +199,20 @@
       "mixer": "Mikser seçmediniz",
       "source": "Ses kaynağı seçmediniz"
     }
+  },
+  "upload": {
+    "add": "Dosya ekle",
+    "busy": "Hazırlanıyor {{done}}/{{total}}",
+    "total": "{{count}} kanal · {{used}}/{{max}} dk",
+    "missing": "bu tarayıcıda yok",
+    "remove": "{{name}} kanalını çıkar",
+    "error": {
+      "unreadable": "okunamadı",
+      "tooLong": "{{minutes}} dakikadan uzun",
+      "tooBig": "dosya çok büyük",
+      "tooMany": "en çok {{channels}} kanal",
+      "full": "yer kalmadı",
+      "store": "tarayıcıya kaydedilemedi"
+    }
   }
 }

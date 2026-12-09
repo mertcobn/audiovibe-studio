@@ -130,7 +130,7 @@ export function WorkspaceScreen({ blank = false }: { blank?: boolean }) {
 
       {ready ? (
         <>
-          {ws.sources.includes('builtin') && <PlayerBar ws={ws} />}
+          {(ws.sources.includes('builtin') || ws.sources.includes('upload')) && <PlayerBar ws={ws} />}
 
           <TabStrip ws={ws} tab={tab} onSelect={setTab} />
 

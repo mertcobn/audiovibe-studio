@@ -1,3 +1,4 @@
+import { deleteTracks } from '../data/audioStore'
 import { createStore } from 'zustand'
 import { localRepo, WORKSPACES_KEY, type LocalRepo } from '../data/repo'
 import { importWorkspace } from '../domain/fileFormat'
@@ -154,7 +155,12 @@ export function createPanelStore(deps: { repo: LocalRepo; newId?: () => string; 
       async remove(id) {
         clearTimeout(timers.get(id))
         timers.delete(id)
+        const gone = get().workspaces.find((w) => w.id === id)
         set({ workspaces: get().workspaces.filter((w) => w.id !== id) })
+        // Its uploaded sounds leave this browser too, unless a copy of the project still uses them.
+        const left = get().workspaces
+        const unused = (gone?.uploads ?? []).map((c) => c.id).filter((u) => !left.some((w) => w.uploads?.some((c) => c.id === u)))
+        void deleteTracks(unused).catch(() => {})
         await repo.remove(id)
       },
 

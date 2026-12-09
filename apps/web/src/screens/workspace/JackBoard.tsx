@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { deviceType, findDeviceType, type JackSpec } from '../../domain/catalog'
-import { allDevices, cableInto, cablesFrom, canConnect, connect, disconnect, feeds, type Device, type Workspace } from '../../domain/workspace'
+import type { JackSpec } from '../../domain/catalog'
+import { allDevices, cableInto, jacksOf, cablesFrom, canConnect, connect, disconnect, feeds, type Device, type Workspace } from '../../domain/workspace'
 import { usePanel } from '../../state/PanelProvider'
 import { Button } from '../../ui/Button'
 
@@ -11,7 +11,7 @@ const end = (d: Device, j: JackSpec) => `${d.id}:${j.id}`
 export function endLabel(ws: Workspace, e: string): string {
   const [id, jack] = e.split(':')
   const d = allDevices(ws).find((x) => x.id === id)
-  const j = d && findDeviceType(d.type)?.jacks.find((x) => x.id === jack)
+  const j = d && jacksOf(ws, d).find((x) => x.id === jack)
   return d && j ? `${d.label} ${j.label}` : e
 }
 
@@ -25,8 +25,8 @@ export function otherEnd(ws: Workspace, d: Device, j: JackSpec): string | undefi
 export function JackBoard({ ws, device }: { ws: Workspace; device: Device }) {
   const update = usePanel((s) => s.update)
   const [selected, setSelected] = useState<string | null>(null)
-  const type = deviceType(device.type)
-  const jack = type.jacks.find((j) => j.id === selected)
+  const jacks = jacksOf(ws, device)
+  const jack = jacks.find((j) => j.id === selected)
 
 
   const jackButton = (j: JackSpec) => {
@@ -46,7 +46,7 @@ export function JackBoard({ ws, device }: { ws: Workspace; device: Device }) {
 
   return (
     <div className="grid min-h-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-      <div className="flex flex-col gap-1.5">{type.jacks.map(jackButton)}</div>
+      <div className="flex flex-col gap-1.5">{jacks.map(jackButton)}</div>
       {jack && (
         <aside className="rounded-lg border border-border bg-card p-4 lg:sticky lg:top-0 lg:self-start">
           <JackDetail ws={ws} device={device} jack={jack} onChange={(fn) => update(ws.id, fn)} />
@@ -75,7 +75,7 @@ export function JackDetail({ ws, device, jack, onChange }: { ws: Workspace; devi
   // Yalnız sinyalin gidebildiği cihazlar (kaynak → Rio girişi, Rio çıkışı → sahne…; `FEEDS`).
   const candidates = allDevices(ws)
     .filter((d) => d.id !== device.id)
-    .map((d) => ({ d, jacks: deviceType(d.type).jacks.filter((j) => j.direction === wantDir && j.enabled && (wantDir === 'in' ? feeds(ws, me, end(d, j)) : feeds(ws, end(d, j), me))) }))
+    .map((d) => ({ d, jacks: jacksOf(ws, d).filter((j) => j.direction === wantDir && j.enabled && (wantDir === 'in' ? feeds(ws, me, end(d, j)) : feeds(ws, end(d, j), me))) }))
     .filter((c) => c.jacks.length > 0)
 
   return (

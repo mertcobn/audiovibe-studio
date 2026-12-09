@@ -90,6 +90,19 @@ it('device state rides in data', async () => {
   expect((await repo.list())[0].deviceState).toEqual({ 'cl5-1': { v: 1 } })
 })
 
+it('the uploaded channel list rides in data, with its cables (the sounds stay in the browser)', async () => {
+  const { repo, rows } = setup()
+  const uploads = [{ id: 'a1', name: 'Kick', seconds: 60, sounding: 50 }]
+  await repo.save(ws('a', '2026-12-01T00:00:00.000Z', {
+    devices: [{ id: 'rio3224d2-1', type: 'rio3224d2', label: 'Rio 1' }], sources: ['upload'], uploads,
+    cables: [{ from: 'upload:a1', to: 'rio3224d2-1:IN1' }],
+  }))
+  expect(rows.get('a')).toMatchObject({ data: { uploads } })
+  const back = (await repo.list())[0]
+  expect(back.uploads).toEqual(uploads)
+  expect(back.cables).toEqual([{ from: 'upload:a1', to: 'rio3224d2-1:IN1' }])
+})
+
 it('listening rides in data', async () => {
   const { repo } = setup()
   const listen = { hear: 'stage' as const, on: ['pa-1'], side: { 'pa-1': 'C' as const } }

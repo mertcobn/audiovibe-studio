@@ -1,6 +1,7 @@
 import { findDeviceType } from './catalog'
 import { parseListen } from './listen'
 import { MAX_LABEL_LENGTH } from './limits'
+import { parseUploads } from './uploads'
 import { connect, LEGACY_BAND, RETIRED, SOURCE_KINDS, type Workspace } from './workspace'
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -29,6 +30,8 @@ export function readStored(raw: unknown): Workspace | null {
   let ws: Workspace = {
     id, kind, name, notes: isStr(notes) ? notes : '', devices, cables: [], sources, createdAt, updatedAt,
   }
+  const uploads = parseUploads(raw.uploads)
+  if (uploads.length) ws = { ...ws, uploads }
   // eski band cihazının kabloları normalizeWorkspace'te kaynağa çevrilir: onlara dokunulmaz
   const legacy = new Set(devices.filter((d) => d.type === LEGACY_BAND || RETIRED.includes(d.type)).map((d) => `${d.id}:`))
   const old = (end: string) => [...legacy].some((p) => end.startsWith(p))
