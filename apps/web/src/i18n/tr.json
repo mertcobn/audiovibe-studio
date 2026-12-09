@@ -142,7 +142,12 @@
   },
   "fit": {
     "fullscreen": "Tam ekran",
-    "exitFullscreen": "Tam ekrandan çık"
+    "exitFullscreen": "Tam ekrandan çık",
+    "zoomIn": "Yakınlaştır",
+    "zoomOut": "Uzaklaştır",
+    "zoomFit": "Sığdır",
+    "pan": "Kaydır",
+    "zoom": "Yakınlık"
   },
   "files": {
     "import": "İçe aktar",
