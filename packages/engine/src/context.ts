@@ -10,6 +10,7 @@ import workletUrl from './rioWorklet.ts?worker&url'
 import type { FromWorklet, ToWorklet } from './rioWorklet'
 import { MeterPoint } from './meters'
 import { headAmpFactor, seekPosition, toBlocks, type SourceChannel, type SourceList } from './source'
+import { fetchCached, pruneSoundCaches, soundCacheName } from './soundCache'
 
 /** The files are 44.1 kHz; running the context at the same rate avoids resampling on decode. */
 export const SAMPLE_RATE = 44100
@@ -188,17 +189,22 @@ async function build(): Promise<void> {
     send({ t: 'loop', on: transport.getState().loop })
     pushMap()
     window.addEventListener('pointerdown', resumeEngine, { capture: true })
-    void load(ctx, channels)
+    const cacheName = soundCacheName(list.version)
+    void pruneSoundCaches(cacheName)
+    void load(ctx, channels, cacheName)
   } catch (err) {
     console.error('Audio engine failed to start', err)
     transport.setState({ status: 'error' })
   }
 }
 
-/** Download everything at once; decode a few at a time (each track is kept as 16-bit blocks). */
-async function load(ctx: AudioContext, channels: SourceChannel[]): Promise<void> {
+/**
+ * Download everything at once (from the browser's cache after the first visit, soundCache.ts);
+ * decode a few at a time (each track is kept as 16-bit blocks).
+ */
+async function load(ctx: AudioContext, channels: SourceChannel[], cacheName: string): Promise<void> {
   try {
-    const downloads = channels.map((c) => fetch(`${audioBase}${c.file}`).then((r) => r.arrayBuffer()))
+    const downloads = channels.map((c) => fetchCached(`${audioBase}${c.file}`, cacheName))
     // A failed download is reported once, by the decode loop below.
     for (const d of downloads) d.catch(() => {})
     let longest = 0
