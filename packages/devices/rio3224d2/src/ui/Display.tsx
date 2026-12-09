@@ -124,9 +124,12 @@ function Meter({ dev, ui, cursor, level }: { dev: Rio3224D2State; ui: PanelState
   const isIn = ui.port < INPUTS
   const n = isIn ? ui.port + 1 : ui.port - INPUTS + 1
   const h = isIn ? dev.ha[ui.port] : null
-  const colW = 11.2
+  // 32 input and 24 output columns with a gap between them fit the main area (MAIN_X…MAIN_X + MAIN_W);
+  // wider columns ran into the status bar line and its icons (Mert, 9 Aralık 2026: "üst üste binmiş").
+  const gap = 10
   const inX = MAIN_X + 4
-  const outX = inX + 32 * colW + 14
+  const colW = (MAIN_W - 8 - gap) / METER_PORTS
+  const outX = inX + INPUTS * colW + gap
   const colX = (p: number) => (p < INPUTS ? inX + p * colW : outX + (p - INPUTS) * colW)
   const tag = (x: number, w: number, label: string, on: boolean) => (
     <g>

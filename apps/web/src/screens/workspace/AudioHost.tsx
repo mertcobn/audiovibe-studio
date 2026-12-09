@@ -1,11 +1,10 @@
 import { seekTo, setAudioBase, setEngineActive, setListening, setTrackInputs, startEngine, transport } from '@audiovibe/engine'
-import { parseRio3224D2State } from '@audiovibe/rio3224d2'
 import { useEffect, useRef, useState } from 'react'
 import { listeners, listenOf, mixerRio, trackInputs } from '../../domain/listen'
 import { setDeviceState, type Workspace } from '../../domain/workspace'
 import { usePanelStore } from '../../state/PanelProvider'
 import { setLiveCl5 } from './cl5Live'
-import { haKey, rioHa, withMixerHa } from './rioSync'
+import { haKey, rioHa, rioState, withMixerHa } from './rioSync'
 
 /** Konsoldaki değişiklik en geç bu kadar sonra projeye yazılır; CL5 değişince ya da çıkınca hemen. */
 export const CL5_SAVE_MS = 1500
@@ -76,14 +75,14 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
       // The mixer drives its Rio's head amps (a real CL sets the Rio it controls): CL5 → Rio3224-D2.
       const pushToRio = () => {
         const rio = mixerRio(latest.current)
-        if (rio?.type !== 'rio3224d2') return
+        if (!rio || !rioState(rio.type, undefined)) return
         const ha = cl5.getHeadAmps()
         rioSeen.current = haKey(ha)
         // From the stored project, not the last render: a click on the Rio a moment ago is kept.
         const s = store.getState()
         const stored = s.draft?.id === wsId ? s.draft : s.workspaces.find((w) => w.id === wsId)
         if (!stored) return
-        const cur = parseRio3224D2State(stored.deviceState?.[rio.id])
+        const cur = rioState(rio.type, stored.deviceState?.[rio.id])!
         const next = withMixerHa(cur, ha)
         if (next !== cur) s.update(wsId, (x) => setDeviceState(x, rio.id, next))
       }
@@ -122,8 +121,8 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
   // Rio3224-D2'nin kendi panelinde değişen head amp → CL5 (eşitse hiçbir şey yazılmaz).
   useEffect(() => {
     const rio = mixerRio(ws)
-    if (!mixer.current || rio?.type !== 'rio3224d2') return
-    const state = parseRio3224D2State(ws.deviceState?.[rio.id])
+    const state = rio && rioState(rio.type, ws.deviceState?.[rio.id])
+    if (!mixer.current || !state) return
     const turnedOn = state.power && !rioWasOn.current
     rioWasOn.current = state.power
     if (!state.power) return

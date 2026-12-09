@@ -118,5 +118,21 @@ it('a Rio OUT is never offered to another Rio', async () => {
   const app = await renderApp('/')
   await app.router.navigate(`/w/${idOf(app, FESTIVAL)}?tab=rio3224d2-1`)
   await app.user.click(await screen.findByLabelText('OUTPUT 1'))
-  expect(within(screen.getByRole('complementary', { name: 'Kablo' })).queryByText('Rio1608-D2 1')).toBeNull()
+  expect(within(screen.getByRole('complementary', { name: 'Kablo' })).queryByText('Rio3224-D3 1')).toBeNull()
+})
+
+const d3State = (app: Awaited<ReturnType<typeof renderApp>>, id: string) =>
+  app.store.getState().workspaces.find((w) => w.id === id)!.deviceState?.['rio3224d3-1'] as { power?: boolean } | undefined
+
+it('Rio3224-D3 tab shows the Rio itself; its jack menu plugs cables and its settings are saved', async () => {
+  const app = await renderApp('/')
+  const id = idOf(app, FESTIVAL)
+  await app.router.navigate(`/w/${id}?tab=rio3224d3-1`)
+  expect(await screen.findByRole('img', { name: 'Rio3224-D3 1 · Rio3224-D3' })).toBeInTheDocument()
+  await app.user.click(screen.getByLabelText('INPUT 3'))
+  await app.user.click(screen.getByRole('button', { name: 'Analog splitter 32 1 B 3' }))
+  expect(cablesOf(app, id)).toContainEqual({ from: 'splitter-1:B3', to: 'rio3224d3-1:IN3' })
+  await app.user.click(screen.getByRole('button', { name: 'Kapat' }))
+  await app.user.click(document.querySelector('[data-control="power"]')!)
+  expect(d3State(app, id)?.power).toBe(false)
 })

@@ -35,7 +35,7 @@ export function fixtureWorkspaces(now: Date, newId: () => string): Workspace[] {
     },
   )
   const rehearsal = build('project', 'Cumartesi provası', '', 5, ['cl5', 'rio3224d', 'iem'])
-  const festival = build('project', 'Festival B sahnesi', '', 12, ['cl5', 'cl5', 'splitter32', 'rio3224d2', 'rio1608d2'])
+  const festival = build('project', 'Festival B sahnesi', '', 12, ['cl5', 'cl5', 'splitter32', 'rio3224d2', 'rio3224d3'])
   const work = build('work', 'Matrix denemesi', '', 1, ['cl5'])
   return [{ ...concert, sources: ['builtin'] }, { ...rehearsal, sources: ['silent'] }, { ...festival, sources: ['silent'] }, { ...work, sources: ['silent'] }]
 }

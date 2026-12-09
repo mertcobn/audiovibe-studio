@@ -44,19 +44,18 @@ export const BAND_CHANNELS = [
   'Elec Gtr 1', 'Elec Gtr 2', 'Elec Gtr 3', 'Elec Gtr 4', 'Elec Gtr 5', 'Lead Vox', 'Lead Vox Harm',
 ]
 
-/** Yamaha Rio I/O rack. Yeni nesil eklemek için listeye bir satır yeter. Her modelden en fazla 3 (Mert). */
-function rio(size: '3224' | '1608', gen: '' | '2' | '3'): DeviceType {
-  const model = `Rio${size}-D${gen}`
-  const big = size === '3224'
+/**
+ * Yamaha Rio3224 I/O rack: D, D2, D3 (Mert, 9 Aralık 2026: sitede yalnız bu üçü; Rio1608'ler kalktı).
+ * Her modelden en fazla 3 (Mert).
+ */
+function rio(gen: '' | '2' | '3'): DeviceType {
+  const model = `Rio3224-D${gen}`
   return {
-    type: `rio${size}d${gen}`, idPrefix: `rio${size}d${gen}`, brand: 'Yamaha', model, name: `Yamaha ${model}`, category: 'stagebox',
+    type: `rio3224d${gen}`, idPrefix: `rio3224d${gen}`, brand: 'Yamaha', model, name: `Yamaha ${model}`, category: 'stagebox',
     maxPerWorkspace: 3,
-    // Kendi görünümü olanlar: Rio3224-D (packages/devices/rio3224d, 2400 × 1172) ve Rio3224-D2
-    // (packages/devices/rio3224d2, 2400 × 1100). Öbürleri yer tutucu.
-    view: big && gen === '' ? { width: 2400, height: 1172 } : { width: 2400, height: 1100 },
-    jacks: big
-      ? [...jacks('IN', range(1, 32), 'in', 'analog'), ...jacks('OUT', range(1, 16), 'out', 'analog'), ...jacks('OUT', range(17, 24), 'out', 'aes', false)]
-      : [...jacks('IN', range(1, 16), 'in', 'analog'), ...jacks('OUT', range(1, 8), 'out', 'analog')],
+    // packages/devices/rio3224d (2400 × 1172), rio3224d2 ve rio3224d3 (2400 × 1100).
+    view: gen === '' ? { width: 2400, height: 1172 } : { width: 2400, height: 1100 },
+    jacks: [...jacks('IN', range(1, 32), 'in', 'analog'), ...jacks('OUT', range(1, 16), 'out', 'analog'), ...jacks('OUT', range(17, 24), 'out', 'aes', false)],
   }
 }
 
@@ -78,8 +77,7 @@ export const CATALOG: DeviceType[] = [
     jacks: [...jacks('OMNI IN', range(1, 8), 'in', 'omni', false), ...jacks('OMNI OUT', range(1, 8), 'out', 'omni', false)]
       .map((j) => ({ ...j, id: j.id.replace(' ', '') })),
   },
-  ...(['', '2', '3'] as const).map((gen) => rio('3224', gen)),
-  ...(['', '2', '3'] as const).map((gen) => rio('1608', gen)),
+  ...(['', '2', '3'] as const).map(rio),
   {
     type: 'splitter32', idPrefix: 'splitter', brand: '', model: 'Analog splitter 32', name: 'Analog splitter 32', category: 'splitter',
     view: { width: 2400, height: 700 },

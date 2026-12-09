@@ -34,6 +34,13 @@ describe('Rio3224D2View', () => {
     expect(screen.queryByText('Src 1')).toBeNull()
   })
 
+  it('the METER screen keeps its columns left of the status bar (nothing drawn over it)', () => {
+    render(<Rio3224D2View label="Sahne Rio" jacks={{}} />)
+    const meters = [...document.querySelectorAll('[data-meter] rect')]
+    expect(meters.length).toBeGreaterThan(0)
+    for (const r of meters) expect(Number(r.getAttribute('x')) + Number(r.getAttribute('width'))).toBeLessThan(652)
+  })
+
   it('marks the selected jack', () => {
     render(<Rio3224D2View label="Sahne Rio" jacks={{}} selected="IN7" />)
     expect(jack('IN7').getAttribute('data-selected')).toBe('true')
