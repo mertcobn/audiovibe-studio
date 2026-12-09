@@ -36,3 +36,16 @@ export function zoomAt(v: View, factor: number, px: number, py: number, box: Siz
 export function panBy(v: View, dx: number, dy: number, box: Size, fit: Size): View {
   return clampView({ ...v, x: v.x + dx, y: v.y + dy }, box, fit)
 }
+
+/** One animation frame toward `target` (share `k` of the way); snaps when close. */
+export function approach(v: View, target: View, k: number): View {
+  const near = Math.abs(target.z - v.z) < 0.001 && Math.abs(target.x - v.x) < 0.5 && Math.abs(target.y - v.y) < 0.5
+  if (near) return target
+  return { z: v.z + (target.z - v.z) * k, x: v.x + (target.x - v.x) * k, y: v.y + (target.y - v.y) * k }
+}
+
+/** CSS transform of content (w × h, fitted scale s) in the box: centred, zoomed by v.z, moved by v.x / v.y. */
+export function transformOf(v: View, s: number, box: { w: number; h: number }, w: number, h: number): string {
+  const k = s * v.z
+  return `translate(${(box.w - w * k) / 2 + v.x}px, ${(box.h - h * k) / 2 + v.y}px) scale(${k})`
+}
