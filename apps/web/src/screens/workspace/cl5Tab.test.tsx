@@ -129,10 +129,12 @@ it('export menu: the CL5 file is ready to download', async () => {
   expect(screen.getByRole('menuitem', { name: 'CL5 1 dosyasını dışa aktar' })).toBeEnabled()
 })
 
-it('import a CL5 file: a new project with that CL5 opens', async () => {
+it('import a CL5 file: a new project with that CL5, its source picked, opens', async () => {
   const app = await renderApp('/')
   const file = new File([JSON.stringify({ app: 'cl5-demo-learning', version: 1, value: 42 })], 'Kulüp sahnesi.json', { type: 'application/json' })
   await app.user.upload(screen.getByLabelText('Mikser dosyasını içe aktar'), file)
+  await app.user.click(within(await screen.findByRole('group', { name: 'Ses kaynağı' })).getByRole('button', { name: 'Sessiz' }))
+  await app.user.click(screen.getByRole('link', { name: 'Çalışma alanını aç →' }))
   expect(await screen.findByTestId('cl5-console')).toHaveTextContent('42')
   const ws = app.store.getState().workspaces.find((w) => w.name === 'Kulüp sahnesi')!
   expect(ws.devices.map((d) => d.type)).toEqual(['cl5'])

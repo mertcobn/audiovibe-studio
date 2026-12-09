@@ -62,7 +62,8 @@ export function ImportButton() {
       id = a.device.id
       return setDeviceState(a.ws, id, r.state)
     })
-    navigate(`/w/${ws.id}?tab=${id}`)
+    // Ses kaynağı seçilmeden açılmaz: kurulumda kaynağı (ya da Sessiz) seçer.
+    navigate(id ? `/p/${ws.id}/equipment` : `/p/${ws.id}`)
   }
 
   return (

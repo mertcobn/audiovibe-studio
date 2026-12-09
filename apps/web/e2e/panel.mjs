@@ -56,6 +56,7 @@ await step('new project → equipment', async () => {
   expect(await page.getByRole('button', { name: /Band/ }).count() === 0, 'band is not equipment')
   await page.getByRole('button', { name: 'Sitenin sesleri' }).click()
   expect(await page.getByRole('button', { name: 'Sitenin sesleri' }).getAttribute('aria-pressed') === 'true', 'source picked')
+  await page.screenshot({ path: OUT + 'equipment.png', fullPage: true })
 })
 await step('workspace tabs follow equipment', async () => {
   await page.getByRole('link', { name: 'Projeye dön' }).click()
@@ -179,7 +180,10 @@ await step('foreign file shows an error', async () => {
 })
 await step('mixer file import opens a project with that CL5', async () => {
   await page.getByLabel('Mikser dosyasını içe aktar').setInputFiles(mixerFile)
-  await page.waitForURL(/tab=cl5-1/)
+  await page.waitForURL(/\/equipment$/)
+  await page.getByRole('group', { name: 'Ses kaynağı' }).getByRole('button', { name: 'Sessiz' }).click()
+  await page.getByRole('link', { name: 'Çalışma alanını aç →' }).click()
+  await page.waitForURL(/\/w\//)
   await page.locator('.cl5-root .key-on').first().waitFor()
   expect(!(await page.locator('.cl5-root .key-on').first().getAttribute('class')).includes('lit'), 'imported CH1 ON is off')
 })
