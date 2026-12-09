@@ -1,7 +1,7 @@
 // ST IN LR-MONO SELECT (RM p42-43, V3): the signals sent to a stereo input channel can be
 // temporarily set as mono. The setting belongs to the ST IN pair (both sides hold the same value).
 
-import { sourceColumnOf, type Source } from './sourceBasis'
+import { omniColumnOf, sourceColumnOf, type Source } from './sourceBasis'
 import type { ConsoleState } from './console'
 import { danteSourceOf } from './headamp'
 import type { DanteSource } from './dante'
@@ -71,7 +71,8 @@ export function channelInputRow(c: ConsoleState, id: string, device: Source, inp
   for (const side of signalSides(c, id)) {
     const dante = danteSourceOf(c, side)
     const ret = returns[c.patch.input[side] ?? '']
-    const col = dante ? sourceColumnOf(device, dante, inputs) : -1
+    const omni = /^OMNI(\d+)$/.exec(c.patch.input[side] ?? '')
+    const col = dante ? sourceColumnOf(device, dante, inputs) : omni ? omniColumnOf(device, Number(omni[1])) : -1
     if (col >= 0) (row ??= zeroRow(inputs))[col] += 1
     else if (ret) {
       const r = (row ??= zeroRow(inputs))

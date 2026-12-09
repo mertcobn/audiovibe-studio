@@ -47,6 +47,26 @@ function DeviceHeader({ ws, device, children }: { ws: Workspace; device: Device;
 
 const Cl5Tab = lazy(() => import('./Cl5Tab'))
 const RioTab = lazy(() => import('./RioTab'))
+const RearTab = lazy(() => import('./RearTab'))
+const Cl5RearTab = lazy(() => import('./Cl5RearTab'))
+
+/** Sekmelerin ön/arka seçimi, oturum boyunca cihaz başına. */
+const sides = new Map<string, 'front' | 'rear'>()
+
+/** Ön/arka çevirme düğmesi (Mert, Plan 4: tasarımı olan her cihazda sağ altta). */
+function FlipButton({ rear, onFlip }: { rear: boolean; onFlip: () => void }) {
+  const { t } = useTranslation()
+  const label = rear ? t('fit.showFront') : t('fit.showRear')
+  return (
+    <button type="button" onClick={onFlip} aria-label={label} title={label}
+      className="flex h-9 items-center gap-1.5 rounded-md bg-[#16181b] px-2.5 text-sm text-white shadow-lg ring-1 ring-white/20 hover:bg-[#2a2d33]">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d="M4 12a8 8 0 0 1 14-5.3M20 4v4h-4M20 12a8 8 0 0 1-14 5.3M4 20v-4h4" />
+      </svg>
+      {label}
+    </button>
+  )
+}
 
 /** Kendi görünümünde jak seçilince tuvalin sağ üstünde açılan kablo menüsü (JackBoard'daki gibi). */
 function JackMenu({ ws, device, jackId, onClose }: { ws: Workspace; device: Device; jackId: string; onClose: () => void }) {
@@ -68,19 +88,34 @@ function JackMenu({ ws, device, jackId, onClose }: { ws: Workspace; device: Devi
   )
 }
 
-/** Kendi görünümü olan cihaz (CL5, Rio…): tuvali sekmeye sığdırır, sağ altta tam ekran. Görünüm cihaz projesinden gelir. */
+/** Kendi görünümü olan cihaz (CL5, Rio…): tuvali sekmeye sığdırır, sağ altta tam ekran ve (arkası çizilmişse) ön/arka çevirme. Görünüm cihaz projesinden gelir. */
 function DeviceViewTab({ ws, device, view }: { ws: Workspace; device: Device; view: { width: number; height: number } }) {
   const [jack, setJack] = useState<string | null>(null)
   const close = useCallback(() => setJack(null), [])
+  const rearView = deviceType(device.type).rear
+  const [side, setSide] = useState(() => (rearView && sides.get(device.id)) || 'front')
+  const rear = !!rearView && side === 'rear'
+  const flip = () => {
+    const next = rear ? 'front' : 'rear'
+    sides.set(device.id, next)
+    setSide(next)
+    setJack(null)
+  }
+  const size = rear ? rearView : view
   const enabled = (id: string) => deviceType(device.type).jacks.some((j) => j.id === id && j.enabled)
   const pick = (id: string) => setJack((cur) => (cur === id || !enabled(id) ? null : id))
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
       <DeviceHeader ws={ws} device={device} />
       <div className="min-h-[320px] flex-1">
-        <FitFrame width={view.width} height={view.height}
-          overlay={jack && <JackMenu ws={ws} device={device} jackId={jack} onClose={close} />}>
-          {device.type === 'cl5' ? (
+        <FitFrame width={size.width} height={size.height}
+          overlay={jack && <JackMenu ws={ws} device={device} jackId={jack} onClose={close} />}
+          controls={rearView && <FlipButton rear={rear} onFlip={flip} />}>
+          {rear ? (
+            <Suspense fallback={null}>
+              {device.type === 'cl5' ? <Cl5RearTab ws={ws} device={device} selected={jack} onJack={pick} /> : <RearTab device={device} />}
+            </Suspense>
+          ) : device.type === 'cl5' ? (
             <Suspense fallback={null}>
               <Cl5Tab wsId={ws.id} deviceId={device.id} />
             </Suspense>

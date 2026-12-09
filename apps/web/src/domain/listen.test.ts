@@ -64,6 +64,22 @@ describe('what the mixer hears', () => {
     expect(trackFeeds(clash).some((f) => f.port.startsWith('Y2.'))).toBe(false)
   })
 
+  it('the mixer that plays hears its own OMNI IN jacks, directly or through a splitter (OM p16)', () => {
+    let ws = toggleSource(add(base(), 'cl5', 'cl5', 'splitter32', 'rio3224d2'), 'builtin')
+    ws = disconnect(disconnect(ws, 'rio3224d2-1:IN1'), 'rio3224d2-1:IN2')
+    ws = plug(ws, 'builtin:CH1', 'cl5-1:OMNIIN3')
+    ws = plug(ws, 'builtin:CH2', 'splitter-1:IN2')
+    ws = plug(ws, 'splitter-1:A2', 'cl5-1:OMNIIN8')
+    ws = plug(ws, 'splitter-1:B2', 'cl5-2:OMNIIN1')
+    const at = (mixer: string | undefined, port: string) => trackFeeds(ws, mixer).filter((f) => f.port === port).map((f) => f.track + 1)
+    expect(at('cl5-1', 'OMNI3')).toEqual([1])
+    expect(at('cl5-1', 'OMNI8')).toEqual([2])
+    // the other mixer's jacks are not this one's
+    expect(at('cl5-1', 'OMNI1')).toEqual([])
+    expect(at('cl5-2', 'OMNI1')).toEqual([2])
+    expect(at(undefined, 'OMNI3')).toEqual([])
+  })
+
   it('without the site\'s sounds, or without a Rio, nothing plays', () => {
     expect(trackFeeds(add(base(), 'cl5', 'rio3224d2'))).toEqual([])
     expect(trackFeeds(toggleSource(add(base(), 'cl5'), 'builtin'))).toEqual([])

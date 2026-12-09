@@ -1,0 +1,42 @@
+/* CL5 rear panel (RearPanel.tsx). */
+
+.cl5-rear {
+  width: 100%;
+  height: 100%;
+  font-family: 'Helvetica Neue', Arial, sans-serif;
+  user-select: none;
+}
+.cl5-rear svg {
+  display: block;
+}
+.rp-chassis { fill: #141517; }
+.rp-panel { fill: #26282b; stroke: #3d4045; stroke-width: 2; }
+.rp-flange { fill: #3a3c40; stroke: #121314; stroke-width: 2; }
+.rp-xlr-body { fill: #0d0d0e; stroke: #2b2b2e; stroke-width: 2; }
+.rp-xlr-face { fill: #1c1d20; }
+.rp-ring { fill: #b9bdc2; }
+.rp-hole { fill: #050506; }
+.rp-pin { fill: #c9a24a; }
+.rp-latch { fill: #8d9196; }
+.rp-label { fill: #d9dde2; font-size: 15px; text-anchor: middle; letter-spacing: 0.06em; }
+.rp-title { fill: #d9dde2; font-size: 19px; font-weight: bold; letter-spacing: 0.08em; }
+.rp-num { fill: #d9dde2; font-size: 16px; text-anchor: middle; }
+.rp-dante { fill: #d9dde2; font-size: 26px; font-weight: bold; font-style: italic; }
+.rp-model { fill: #8d9196; font-size: 40px; font-weight: 900; text-anchor: middle; letter-spacing: 0.1em; }
+.rp-slot { fill: #1b1c1f; stroke: #4a4d52; stroke-width: 2; }
+.rp-screw { fill: #7d8187; stroke: #2a2c2f; stroke-width: 1.5; }
+.rp-tag { fill: #d9dde2; }
+.rp-tag-text { fill: #1b1c1f; font-size: 13px; font-weight: bold; text-anchor: middle; }
+.rp-fan { fill: #0b0b0c; stroke: #3a3c40; stroke-width: 4; }
+.rp-fan-ring { fill: none; stroke: #2d2f33; stroke-width: 4; }
+.rp-switch { fill: #0e0e0f; stroke: #3a3c40; stroke-width: 2; }
+.rp-switch-on { fill: #2b2d30; }
+.rp-cable { fill: none; stroke: #0a0a0b; stroke-width: 22; stroke-linecap: round; }
+.rp-plug-shell { fill: #8d9196; stroke: #2a2c2f; stroke-width: 2; }
+.rp-plug-boot { fill: #1a1b1d; }
+.rp-plug-end { fill: #0a0a0b; }
+.rp-hit { fill: transparent; cursor: pointer; }
+.rp-hit:hover { fill: rgba(255, 255, 255, 0.06); }
+.rp-selected { fill: none; stroke: #ffffff; stroke-width: 5; filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.85)); }
+.rp-hover rect { fill: rgba(12, 12, 13, 0.94); stroke: #9a9a9d; stroke-width: 1.5; }
+.rp-hover text { fill: #fff; font-size: 20px; font-weight: 600; text-anchor: middle; }

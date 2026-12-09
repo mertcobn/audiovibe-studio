@@ -21,6 +21,16 @@ it('Rio3224-D tab shows the Rio itself in a fitted frame', async () => {
   expect(screen.queryByTestId('device-view')).not.toBeInTheDocument()
 })
 
+it('the flip button shows the Rio\'s rear panel and back', async () => {
+  const app = await renderApp('/')
+  await app.router.navigate(`/w/${idOf(app, REHEARSAL)}?tab=rio3224d-1`)
+  await screen.findByRole('img', { name: 'Rio3224-D 1 · Rio3224-D' })
+  await app.user.click(screen.getByRole('button', { name: 'Arka panel' }))
+  expect(await screen.findByRole('img', { name: /rear/ })).toBeInTheDocument()
+  await app.user.click(screen.getByRole('button', { name: 'Ön panel' }))
+  expect(await screen.findByRole('img', { name: 'Rio3224-D 1 · Rio3224-D' })).toBeInTheDocument()
+})
+
 it('click a Rio jack, pick a target: the cable is plugged, then pulled out', async () => {
   const app = await renderApp('/')
   const id = idOf(app, REHEARSAL)

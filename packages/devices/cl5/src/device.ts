@@ -11,6 +11,7 @@ import { createFrontPanel } from './model/frontPanel'
 import { setAudioActive, setAudioBase } from './audio/engine'
 import { startAudio as bridge } from './ui/audioBridge'
 import { Console, CANVAS_H, CANVAS_W } from './ui/Console'
+import { RearPanel, REAR_H, REAR_W, type RearPanelProps } from './ui/RearPanel'
 import { useFrontPanel } from './ui/frontPanelStore'
 import { useStore } from './ui/store'
 import { mountNetwork, setNetwork } from './ui/network'
@@ -22,6 +23,14 @@ export const CL5_CANVAS = { width: CANVAS_W, height: CANVAS_H } as const
 export function CL5View() {
   return createElement(Console, { scale: 1, player: false })
 }
+
+export const CL5_REAR_CANVAS = { width: REAR_W, height: REAR_H } as const
+
+/** The rear panel (OM p16): the panel keeps the cables of OMNI IN/OUT 1-8, the view draws the plugs. */
+export function CL5RearView(props: RearPanelProps) {
+  return createElement(RearPanel, props)
+}
+export type { RearJack, RearPanelProps } from './ui/RearPanel'
 
 /** The whole console and its front-panel knobs, as the CL5's save file (an object, ready for JSON). */
 export function exportState(): unknown {

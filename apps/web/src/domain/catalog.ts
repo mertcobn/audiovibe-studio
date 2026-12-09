@@ -27,6 +27,8 @@ export interface DeviceType {
    * Varsa sekme bu tuvali sığdırır (CL5 gibi); yoksa panel basit bir jak listesi gösterir.
    */
   view?: { width: number; height: number }
+  /** Arka panelin tuvali: varsa sekmenin sağ altında ön/arka çevirme düğmesi çıkar. */
+  rear?: { width: number; height: number }
 }
 
 function range(from: number, to: number): number[] {
@@ -55,6 +57,7 @@ function rio(gen: '' | '2' | '3'): DeviceType {
     maxPerWorkspace: 3,
     // packages/devices/rio3224d (2400 × 1172), rio3224d2 ve rio3224d3 (2400 × 1100).
     view: gen === '' ? { width: 2400, height: 1172 } : { width: 2400, height: 1100 },
+    rear: gen === '' ? { width: 2400, height: 1172 } : { width: 2400, height: 1100 }, // aynı tuval
     jacks: [...jacks('IN', range(1, 32), 'in', 'analog'), ...jacks('OUT', range(1, 16), 'out', 'analog'), ...jacks('OUT', range(17, 24), 'out', 'aes', false)],
   }
 }
@@ -73,8 +76,9 @@ export const CATALOG: DeviceType[] = [
   {
     type: 'cl5', idPrefix: 'cl5', brand: 'Yamaha', model: 'CL5', name: 'Yamaha CL5', category: 'mixer',
     view: { width: 2546, height: 1438 }, // cl5 Console.tsx CANVAS_W × CANVAS_H
-    // OMNI jakları var ama şimdilik kullanılamaz (spec §4.5).
-    jacks: [...jacks('OMNI IN', range(1, 8), 'in', 'omni', false), ...jacks('OMNI OUT', range(1, 8), 'out', 'omni', false)]
+    rear: { width: 2546, height: 760 }, // cl5 RearPanel.tsx REAR_W × REAR_H
+    // Arka paneldeki OMNI IN 1-8 ve OMNI OUT 1-8 (OM s.16): kaynak/splitter OMNI IN'e, OMNI OUT sahneye.
+    jacks: [...jacks('OMNI IN', range(1, 8), 'in', 'omni'), ...jacks('OMNI OUT', range(1, 8), 'out', 'omni')]
       .map((j) => ({ ...j, id: j.id.replace(' ', '') })),
   },
   ...(['', '2', '3'] as const).map(rio),
@@ -112,7 +116,7 @@ export const SOURCE_TYPES: DeviceType[] = [
 /**
  * Sinyalin yolu (Mert, 10 Aralık 2026): kaynak → (splitter →) Rio girişi; Rio girişinden mixere
  * Dante gider (kablo değil); Rio çıkışı → sahne (hoparlör, wedge, IEM). Rio'dan Rio'ya kablo olmaz.
- * Mixer'ın OMNI jakları ileride (şimdilik kapalı).
+ * Mixer'ın arka panelindeki OMNI IN'e kaynak ya da splitter, OMNI OUT'tan sahneye kablo gider.
  */
 export const FEEDS: Record<Category, Category[]> = {
   source: ['splitter', 'stagebox', 'mixer'],

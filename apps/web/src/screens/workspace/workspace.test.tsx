@@ -249,7 +249,7 @@ it('fullscreen: pinch / Ctrl + wheel zooms, the % pill fits back; a plain wheel 
   const app = await renderApp('/')
   await app.router.navigate(`/w/${idOf(app, REHEARSAL)}?tab=rio3224d-1`)
   const enter = await screen.findByRole('button', { name: 'Tam ekran' })
-  const frame = enter.parentElement!
+  const frame = enter.parentElement!.parentElement! // the buttons sit in a row at the bottom right of the frame
   const pill = () => screen.queryByRole('button', { name: 'Sığdır' })
   Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => frame })
   fireEvent(document, new Event('fullscreenchange'))

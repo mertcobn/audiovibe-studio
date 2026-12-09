@@ -7,11 +7,11 @@ it('catalog jack ids unique per type', () => {
   }
 })
 
-it('CL5 omni jacks disabled', () => {
+it('CL5 OMNI IN 1-8 and OMNI OUT 1-8 take cables (OM p16)', () => {
   const cl5 = deviceType('cl5')
   const omni = cl5.jacks.filter((j) => j.kind === 'omni')
-  expect(omni).toHaveLength(16)
-  expect(omni.every((j) => !j.enabled)).toBe(true)
+  expect(omni.map((j) => j.id)).toEqual([...Array.from({ length: 8 }, (_, i) => `OMNIIN${i + 1}`), ...Array.from({ length: 8 }, (_, i) => `OMNIOUT${i + 1}`)])
+  expect(omni.every((j) => j.enabled)).toBe(true)
 })
 
 it.each(['rio3224d', 'rio3224d2', 'rio3224d3'])('%s has 32 inputs, 16 analog outs and disabled AES outs', (type) => {
