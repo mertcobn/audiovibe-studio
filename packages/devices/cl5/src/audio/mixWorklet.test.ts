@@ -146,6 +146,54 @@ describe('mixing worklet with reverbs', () => {
     for (let b = 600; b < 660; b += 6) expect(rmsOf(b, b + 6), `block ${b}`).toBeGreaterThan(before * 0.4)
   })
 
+  it('another effect type (MONO DELAY 100 ms) on input 1: the click comes back on the wet column 100 ms later', () => {
+    const { p, send, cols } = mixer(2, 8)
+    play(send, row(cols, { 2: 1 }))
+    const params = { DELAY: 100, 'FB. GAIN': 0, 'HI. RATIO': 1, HPF: 'THRU', LPF: 'THRU' }
+    send({ t: 'reverbs', reverbs: [{ settings: { kind: 'fx', type: 'MONO DELAY', params }, row: row(cols, { 0: 1 }) }] })
+    const click = new Float32Array(Q)
+    click[0] = 1
+    const out = run(p, 2, 120, (b, i) => (i === 0 && b === 30 ? click : null))
+    const at = out.findIndex((v) => Math.abs(v) > 0.5)
+    // one quantum later (the effect column is read the next quantum) plus 100 ms
+    expect(at - 30 * Q).toBeGreaterThanOrEqual(Math.round(0.1 * FS))
+    expect(at - 30 * Q).toBeLessThanOrEqual(Math.round(0.1 * FS) + Q)
+    // FB. GAIN 0: one repeat, then exact silence
+    expect(out.subarray(at + 10).every((v) => v === 0)).toBe(true)
+  })
+
+  it('a 2 IN effect hears its R row on R: STEREO DELAY, a click into R only', () => {
+    const params = { 'DELAY L': 50, 'DELAY R': 50, 'FB. G L': 0, 'FB. G R': 0, 'HI. RATIO': 1, HPF: 'THRU', LPF: 'THRU' }
+    const click = new Float32Array(Q)
+    click[0] = 1
+    const side = (col: number) => {
+      const m = mixer(2, 8)
+      play(m.send, row(m.cols, { [col]: 1 }))
+      m.send({ t: 'reverbs', reverbs: [{ settings: { kind: 'fx', type: 'STEREO DELAY', params }, row: row(m.cols, { 0: 1 }), rowR: row(m.cols, { 1: 1 }) }] })
+      return run(m.p, 2, 80, (b, i) => (i === 1 && b === 30 ? click : null))
+    }
+    expect(side(2).every((v) => v === 0)).toBe(true)
+    expect(side(3).some((v) => Math.abs(v) > 0.5)).toBe(true)
+  })
+
+  it('a new effect type while playing (HALL → FLANGE) fades over without a gap', () => {
+    const { p, send, cols } = mixer(1, 8)
+    play(send, row(cols, { 1: 1 }))
+    send({ t: 'reverbs', reverbs: [{ settings: HALL, row: row(cols, { 0: 1 }) }] })
+    const out = run(p, 1, 900, (b) => {
+      if (b === 600) send({ t: 'reverbs', reverbs: [{ settings: { kind: 'fx', type: 'FLANGE', params: { 'FREQ.': 0.8, DEPTH: 50, 'MOD. DLY': 2, 'FB. GAIN': 50, 'HI. RATIO': 1, HPF: 'THRU', LPF: 'THRU' } }, row: row(cols, { 0: 1 }) }] })
+      return noiseBlock(b + 3)
+    })
+    let zeros = 0
+    let longest = 0
+    for (let i = 590 * Q; i < 700 * Q; i++) {
+      zeros = out[i] === 0 ? zeros + 1 : 0
+      longest = Math.max(longest, zeros)
+    }
+    expect(longest).toBeLessThan(4)
+    expect(out.every((v) => Number.isFinite(v) && Math.abs(v) <= 4)).toBe(true)
+  })
+
   it('a return fed back into its own reverb stays finite and limited (RM p138 NOTE)', () => {
     const { p, send, cols } = mixer(1, 8)
     play(send, row(cols, { 1: 1 }))

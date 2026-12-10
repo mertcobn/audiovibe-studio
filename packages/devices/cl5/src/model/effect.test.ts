@@ -12,6 +12,7 @@ import {
   syncValue,
   turnEffectParam,
   turnParam,
+  withFxStart,
 } from './effect'
 
 describe('effect parameter data (RM p261-273)', () => {
@@ -151,5 +152,22 @@ describe('EFFECT EDIT knob grid', () => {
       expect(grid.every((r) => r.length === 8)).toBe(true)
       expect(grid[grid.length - 1][7]).toBe('MIX BAL.')
     }
+  })
+})
+
+describe('withFxStart: racks saved before the other types made sound', () => {
+  it('untouched range values (silent levels) play today\'s starting values', () => {
+    const old = { ...createEffect('DISTORTION').params, DRIVE: 0, MASTER: 0 }
+    expect(withFxStart('DISTORTION', old)).toMatchObject({ DRIVE: 50, MASTER: 50 })
+  })
+  it('a rack with any starting value changed is kept as it is', () => {
+    const own = { ...createEffect('DISTORTION').params, DRIVE: 20, MASTER: 0 }
+    expect(withFxStart('DISTORTION', own)).toBe(own)
+  })
+  it('today\'s values and the reverbs stay as they are', () => {
+    const now = createEffect('DISTORTION').params
+    expect(withFxStart('DISTORTION', now)).toBe(now)
+    const rev = createEffect('REVERB HALL').params
+    expect(withFxStart('REVERB HALL', rev)).toBe(rev)
   })
 })

@@ -13,7 +13,7 @@ import oscWorkletUrl from './oscWorklet.ts?worker&url'
 import type { FromMixWorklet, InsertRef, MixOptions, RtaTap, SparseRow, StageGains, ToMixWorklet } from './mixWorklet'
 import type { RackSideSettings } from './rackDsp'
 import { bandLevels } from './rta'
-import type { ReverbSettings } from './reverbDsp'
+import type { RackEffectSettings } from './rackEffect'
 import { designEq, type EqParams } from './eqDsp'
 import { dynSettings, type DynSource } from './dynDsp'
 import { rackSideSettings, type RackSideProc } from './rackDsp'
@@ -246,8 +246,8 @@ export interface MixTaps {
   rack: number[][]
 }
 let mixTaps: MixTaps = { rioJacks: [], rioOut: [], omniOut: [], rioDelays: [], omniDelays: [], cue: [], monitor: [], speakers: [[], []], subs: [[], []], rackPorts: [], rack: [] }
-/** The reverb of each EFFECT rack: settings and input row per Rio input (model/rackPath.ts reverbFeeds), or null. */
-export type MixReverbs = ({ settings: ReverbSettings; row: number[] } | null)[]
+/** The effect of each EFFECT rack: settings and input row (and R row of a stereo-in effect) per Rio input (model/rackPath.ts reverbFeeds), or null. */
+export type MixReverbs = ({ settings: RackEffectSettings; row: number[]; rowR?: number[] } | null)[]
 let mixReverbs: MixReverbs = []
 let mixRackRows: MixArgs['rackRows'] = []
 
@@ -329,7 +329,7 @@ function postMix(node: AudioWorkletNode, m: MixArgs, sent: SentState) {
     sent.delays = dk
     node.port.postMessage(delays)
   }
-  node.port.postMessage({ t: 'reverbs', reverbs: m.reverbs.map((r) => (r ? { settings: r.settings, row: byRow(r.row) } : null)) } satisfies ToMixWorklet)
+  node.port.postMessage({ t: 'reverbs', reverbs: m.reverbs.map((r) => (r ? { settings: r.settings, row: byRow(r.row), ...(r.rowR ? { rowR: byRow(r.rowR) } : {}) } : null)) } satisfies ToMixWorklet)
   node.port.postMessage({ t: 'racks', settings: [], rows: m.rackRows.map(([l, r]) => [byRow(l), byRow(r)]) } satisfies ToMixWorklet)
 }
 

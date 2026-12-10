@@ -310,7 +310,7 @@ function SpecialField({ type, n, byName }: { type: string; n: number; byName: Re
     )
   }
   if (type === 'FREEZE') {
-    // PLAY / REC sample a sound (RM p144); there is no audio processing, so only the buttons light. TODO(verify)
+    // REC records up to 5.9 s of the input, PLAY plays it back (RM p144, audio/fxTypes.ts Freeze)
     const on = (k: string) => fx.solo.includes(k)
     const toggle = (k: string) => editFx((x) => void (x.solo = on(k) ? x.solo.filter((s) => s !== k) : [...x.solo, k]))
     return (

@@ -25,8 +25,9 @@ import { rackOutColumn, rackSideProc, RACK_SLOTS } from './rackProc'
 import { FX_INPUT_PORTS, fx, GEQ_INPUT_PORTS, GEQ_OUTPUT_PORTS, pr, PR_INPUT_PORTS } from './patch'
 import { busFeeds, type BusFeeds } from './signalPath'
 import { fxWetColumn, zeroRow } from './consoleSources'
-import { rackMixBal, rackReverb } from './reverb'
-import type { ReverbSettings } from '../audio/reverbDsp'
+import { rackMixBal } from './reverb'
+import { rackEffect } from './rackEffect'
+import { isFxSettings, type RackEffectSettings } from '../audio/rackEffect'
 
 type Row = number[]
 
@@ -96,7 +97,7 @@ function rackOutputRow(c: ConsoleState, out: string, ins: Record<string, Row>, i
     return row
   }
   let dry = 1
-  if (m && m[1] === 'FX' && rackReverb(c, Number(m[2]))) {
+  if (m && m[1] === 'FX' && rackEffect(c, Number(m[2]))) {
     const n = Number(m[2])
     const wet = rackMixBal(c, n)
     dry = 1 - wet
@@ -106,25 +107,34 @@ function rackOutputRow(c: ConsoleState, out: string, ins: Record<string, Row>, i
   return row
 }
 
-/** What goes into the reverb of each EFFECT rack 1-8 (null: no reverb), on the final bus feeds. */
+/** What goes into the effect of each EFFECT rack 1-8 (null: none), on the final bus feeds. */
 export interface RackReverbFeed {
-  settings: ReverbSettings
-  /** The reverb's (mono) input: the rack's inputs as rackThrough routes them, summed. */
+  settings: RackEffectSettings
+  /** The effect's input: a mono effect (1 IN, and the reverbs) hears the rack's inputs as rackThrough routes them, summed; a 2 IN effect's L input. */
   row: Row
+  /** The R input of a 2 IN effect other than a reverb (with one input patched: the same as L, RM p138). */
+  rowR?: Row
 }
 
 export function reverbFeeds(c: ConsoleState, device: Source, inputs: number, bus: BusFeeds): (RackReverbFeed | null)[] {
   const racks = Array.from({ length: 8 }, (_, i) => i + 1)
-  const ports = racks.map((n) => (rackReverb(c, n) ? [...new Set([...rackThrough(c, fx(n, 'L')), ...rackThrough(c, fx(n, 'R'))])] : []))
+  const settings = racks.map((n) => rackEffect(c, n))
+  const stereo = racks.map((n, k) => !!settings[k] && isFxSettings(settings[k]) && effectType(c.racks.fx[n - 1].effect).ins === 2)
+  const sidePorts = racks.map((n, k) => (settings[k] ? [rackThrough(c, fx(n, 'L')), rackThrough(c, fx(n, 'R'))] : [[], []]))
+  const ports = sidePorts.map(([l, r]) => [...new Set([...l, ...r])])
   const rows = portFeeds(c, device, inputs, [...new Set(ports.flat())], bus)
-  return racks.map((n, k) => {
-    const settings = rackReverb(c, n)
-    if (!settings) return null
+  const sum = (list: string[], scale: number) => {
     const row = zeroRow(inputs)
-    // both inputs of a 2 IN effect: L and R summed at half level each (a mono reverb); one input or a 1 IN effect: as they are
+    for (const p of list) rows[p].forEach((g, i) => (row[i] += g * scale))
+    return row
+  }
+  return racks.map((n, k) => {
+    const s = settings[k]
+    if (!s) return null
+    if (stereo[k]) return { settings: s, row: sum(sidePorts[k][0], 1), rowR: sum(sidePorts[k][1], 1) }
+    // both inputs of a 2 IN reverb: L and R summed at half level each (a mono reverb); one input or a 1 IN effect: as they are
     const scale = effectType(c.racks.fx[n - 1].effect).ins === 2 && ports[k].length === 2 ? 0.5 : 1
-    for (const p of ports[k]) rows[p].forEach((g, i) => (row[i] += g * scale))
-    return { settings, row }
+    return { settings: s, row: sum(ports[k], scale) }
   })
 }
 

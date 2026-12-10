@@ -276,8 +276,60 @@ export interface EffectState {
 const REVX_START: Record<string, ParamValue> = { 'HI. RATIO': 0.6, 'LO. RATIO': 1, 'LO.FREQ': 250, 'DIFF.': 10, 'ROOM SIZE': 20, DECAY: 32 }
 const REVERB_START: Record<string, ParamValue> = { 'HI. RATIO': 0.6, 'LO. RATIO': 1, 'DIFF.': 10, DENSITY: 100 }
 
+/**
+ * Starting values of the other types: a usable effect instead of the ends of the ranges (a level
+ * at 0, a depth of 0 %, a dark HI. RATIO 0.1). TODO(verify) against the library items 1-27.
+ */
+const DLY = { 'HI. RATIO': 0.7 }
+const MOD = { 'FREQ.': 0.8, DEPTH: 50 }
+const ER = { LIVENESS: 5, 'DIFF.': 10, DENSITY: 100, 'ER NUM.': 19, 'HI. RATIO': 0.7 }
+const REV = { 'HI. RATIO': 0.6, 'DIFF.': 10, DENSITY: 100, 'REV TIME': 2600 }
+const DIST = { DRIVE: 50, MASTER: 50 }
+const COMBO_DLY = { 'DELAY L': 250, 'DELAY R': 375, 'FB. DLY': 500, 'FB. GAIN': 30 }
+const FX_START: Record<string, Record<string, ParamValue>> = {
+  'EARLY REF.': ER,
+  'GATE REVERB': ER,
+  'REVERSE GATE': { ...ER, TYPE: 'Type-B' },
+  'MONO DELAY': { ...DLY, DELAY: 350, 'FB. GAIN': 30 },
+  'STEREO DELAY': { ...DLY, 'DELAY L': 250, 'DELAY R': 375, 'FB. G L': 30, 'FB. G R': 30 },
+  'MOD.DELAY': { ...DLY, DELAY: 350, 'FB. GAIN': 30, 'FREQ.': 0.5, DEPTH: 20 },
+  'DELAY LCR': { ...DLY, 'DELAY L': 250, 'DELAY C': 375, 'DELAY R': 500, 'FB. DLY': 500, 'LEVEL L': 100, 'LEVEL C': 100, 'LEVEL R': 100, 'FB. GAIN': 30 },
+  ECHO: { ...DLY, 'DELAY L': 250, 'DELAY R': 375, 'FB.DLY L': 250, 'FB.DLY R': 375, 'FB. G L': 30, 'FB. G R': 30 },
+  CHORUS: { 'FREQ.': 0.8, 'AM DEPTH': 20, 'PM DEPTH': 50, 'MOD. DLY': 10 },
+  FLANGE: { ...MOD, 'MOD. DLY': 2, 'FB. GAIN': 50 },
+  SYMPHONIC: { ...MOD, 'MOD. DLY': 10 },
+  PHASER: { ...MOD, OFFSET: 30, 'FB. GAIN': 30, STAGE: '8' },
+  'DYNA.FLANGE': { SENSE: 50, 'FB.GAIN': 50 },
+  'DYNA.PHASER': { SENSE: 50, 'FB.GAIN': 30, STAGE: '8' },
+  'DUAL PITCH': { 'PITCH 1': -12, 'LEVEL 1': 100, 'PAN 1': -63, 'PITCH 2': 12, 'LEVEL 2': 100, 'PAN 2': 63 },
+  TREMOLO: { 'FREQ.': 4, DEPTH: 50 },
+  'AUTO PAN': { 'FREQ.': 0.8, DEPTH: 100 },
+  ROTARY: { ROTATE: 'START', FAST: 6, ACCEL: 5, LOW: 100, HIGH: 100 },
+  'RING MOD.': { 'OSC FREQ': 440 },
+  'MOD.FILTER': { ...MOD, OFFSET: 50, LEVEL: 100 },
+  'DYNA.FILTER': { SENSE: 50, LEVEL: 100 },
+  'REV+CHORUS': { ...REV, 'REV/CHO': 50, 'PM DEPTH': 50, 'AM DEPTH': 20, 'MOD. DLY': 10 },
+  'REV->CHORUS': { ...REV, 'REV.BAL': 50, 'PM DEPTH': 50, 'AM DEPTH': 20, 'MOD. DLY': 10 },
+  'REV+FLANGE': { ...REV, 'REV/FLG': 50, DEPTH: 50, 'MOD. DLY': 2, 'FB. GAIN': 50 },
+  'REV->FLANGE': { ...REV, 'REV.BAL': 50, DEPTH: 50, 'MOD. DLY': 2, 'FB. GAIN': 50 },
+  'REV+SYMPHO.': { ...REV, 'REV/SYM': 50, DEPTH: 50, 'MOD. DLY': 10 },
+  'REV->SYMPHO.': { ...REV, 'REV.BAL': 50, DEPTH: 50, 'MOD. DLY': 10 },
+  'REV->PAN': { ...REV, 'REV.BAL': 50, DEPTH: 100 },
+  'DELAY+ER.': { ...ER, ...COMBO_DLY, 'DLY/ER': 50 },
+  'DELAY->ER.': { ...ER, ...COMBO_DLY, 'DLY.BAL': 50 },
+  'DELAY+REV': { ...COMBO_DLY, 'DELAY HI': 0.7, 'DLY/REV': 50, 'REV TIME': 2600, 'REV HI': 0.6, 'DIFF.': 10, DENSITY: 100 },
+  'DELAY->REV': { ...COMBO_DLY, 'DELAY HI': 0.7, 'DLY.BAL': 50, 'REV TIME': 2600, 'REV HI': 0.6, 'DIFF.': 10, DENSITY: 100 },
+  'DIST->DELAY': { ...DIST, ...DLY, DELAY: 350, 'FB. GAIN': 30, DEPTH: 20, 'DLY.BAL': 50 },
+  'MULTI FILTER': { 'TYPE 1': 'LPF', 'FREQ. 1': 300, 'LEVEL 1': 100, 'TYPE 2': 'BPF', 'FREQ. 2': 1000, 'LEVEL 2': 100, 'TYPE 3': 'HPF', 'FREQ. 3': 4000, 'LEVEL 3': 100 },
+  DISTORTION: DIST,
+  'AMP SIMULATE': { ...DIST, BASS: 50, MIDDLE: 50, TREBLE: 50, 'CAB DEP': 100 },
+  COMP260: { RATIO1: 4, RATIO2: 4, 'THRE.1': -20, 'THRE.2': -20 },
+  COMP260S: { RATIO: 4, 'THRE.': -20 },
+}
+
 /** Factory values not in the manuals: values from the RM p140 screenshot (M.BAND COMP), else guesses. */
 const DEFAULT_OVERRIDES: Record<string, Record<string, ParamValue>> = {
+  ...FX_START,
   'REV-X HALL': REVX_START,
   'REV-X ROOM': REVX_START,
   'REV-X PLATE': REVX_START,
@@ -316,7 +368,11 @@ const DEFAULT_OVERRIDES: Record<string, Record<string, ParamValue>> = {
  */
 export function defaultParam(type: string, p: EffectParam): ParamValue {
   const o = DEFAULT_OVERRIDES[type]?.[p.name]
-  if (o !== undefined) return o
+  return o !== undefined ? o : rangeDefault(p)
+}
+
+/** The value a parameter started at before its type had starting values: the range rule above. */
+function rangeDefault(p: EffectParam): ParamValue {
   const s = p.spec
   if (s.kind === 'list') return s.values.includes('1/4') ? '1/4' : s.values[0]
   const named = [...s.pre, ...s.post].find((x) => x === 'THRU' || x === 'OFF')
@@ -325,6 +381,20 @@ export function defaultParam(type: string, p: EffectParam): ParamValue {
   const hi = Math.max(s.from, s.to)
   if (lo <= 0 && hi >= 0 && !s.log) return 0
   return s.log ? roundTo(Math.sqrt(lo * hi), s.decimals) : s.from
+}
+
+/**
+ * Racks saved before the other effect types made sound hold the range rule's values (silent levels,
+ * zero depths). Untouched, every value FX_START sets is still at that rule: they play the starting
+ * values of today. A rack with any of them changed is kept as it is.
+ */
+export function withFxStart(type: string, params: Record<string, ParamValue>): Record<string, ParamValue> {
+  const start = FX_START[type]
+  if (!start) return params
+  const specs = effectParams(type).filter((p) => p.name in start)
+  if (!specs.every((p) => params[p.name] === undefined || params[p.name] === rangeDefault(p))) return params
+  if (specs.every((p) => params[p.name] === start[p.name])) return params
+  return { ...params, ...Object.fromEntries(specs.map((p) => [p.name, start[p.name]])) }
 }
 
 export function createEffect(type: string): EffectState {

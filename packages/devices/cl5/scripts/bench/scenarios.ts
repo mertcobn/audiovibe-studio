@@ -1,5 +1,6 @@
 // Console states the bench runs. Each processor adds its "all on" state here.
 import type { ConsoleState } from '../../src/model/console'
+import { setEffectType } from '../../src/model/rack'
 
 /** CH 1-26 sent at 0 dB to MIX 1-8, MIX 1-8 up. */
 function sendAll(c: ConsoleState) {
@@ -10,6 +11,18 @@ function sendAll(c: ConsoleState) {
       s.level = c.channels[`CH${i}`].fader
     }
   for (let m = 1; m <= 8; m++) c.channels[`MIX${m}`].fader = c.channels.CH1.fader
+}
+
+/** CH 1-26 sent at 0 dB to MIX 17-24, which feed EFFECT racks 1-8 (factory patch). */
+function feedRacks(c: ConsoleState) {
+  for (let i = 1; i <= 26; i++)
+    for (let m = 16; m < 24; m++) {
+      const s = c.channels[`CH${i}`].sends[m]
+      s.on = true
+      s.level = c.channels[`CH${i}`].fader
+    }
+  for (let m = 17; m <= 24; m++) c.channels[`MIX${m}`].fader = c.channels.CH1.fader
+  for (const r of c.racks.fx) r.bypass = false
 }
 
 export const scenarios: Record<string, (c: ConsoleState) => void> = {
@@ -45,5 +58,10 @@ export const scenarios: Record<string, (c: ConsoleState) => void> = {
       c.patch.output[`DANTE${n}`] = `MIX${((n - 1) % 8) + 1}`
       c.patch.outPort[`DANTE${n}`] = { ...c.patch.outPort[`DANTE${n}`], delayOn: true, delayMs: 50 }
     }
+  },
+  '8 EFFECT racks fed (factory types: 6 reverbs, ECHO, MONO DELAY)': (c) => feedRacks(c),
+  '8 EFFECT racks fed (STEREO DELAY, CHORUS, FLANGE, PHASER, HQ.PITCH, DELAY+REV, M.BAND COMP, AMP SIMULATE)': (c) => {
+    feedRacks(c)
+    ;['STEREO DELAY', 'CHORUS', 'FLANGE', 'PHASER', 'HQ.PITCH', 'DELAY+REV', 'M.BAND COMP', 'AMP SIMULATE'].forEach((t, k) => setEffectType(c, k + 1, t))
   },
 }
