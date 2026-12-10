@@ -1,0 +1,51 @@
+// GAIN COMPENSATION and the head amp HPF of the I/O device inputs (RM p31), as gains and filters
+// for the audio engine's Rio inputs (@audiovibe/engine setHeadAmpGains / setHeadAmpHpf).
+//
+// GC on: the level the device sends to the network stays where it was when GC was turned on; the
+// analog gain moves on the device but the digital side compensates. TODO(verify): the AD still
+// clips at the new analog gain on the real device; here the whole gain stays.
+// HPF: 80 Hz, -12 dB/oct. TODO(verify) the HPF frequency of the Rio3224-D head amp.
+
+import type { ConsoleState } from './console'
+import { headAmpOf } from './headamp'
+import { INPUT_IDS } from './ids'
+import { omniInKey, portKey } from './sourceBasis'
+
+export const HA_HPF_HZ = 80
+
+/** The engine's port behind an input channel ("Y1.5", "OMNI3"), or null. */
+function channelPort(c: ConsoleState, id: string): string | null {
+  const port = c.patch.input[id] ?? ''
+  const o = /^OMNI(\d+)$/.exec(port)
+  if (o) return omniInKey(Number(o[1]))
+  const d = /^DANTE(\d+)$/.exec(port)
+  const src = d ? c.dante.inputPatch[Number(d[1]) - 1] : null
+  return src ? portKey(src.device, src.ch) : null
+}
+
+/** GC of a channel on or off; on keeps its head amp gain of this moment. */
+export function setGc(c: ConsoleState, id: string, on: boolean): void {
+  const ch = c.channels[id]
+  ch.gc = on
+  ch.gcGain = on ? headAmpOf(c, id)?.gain : undefined
+}
+
+/** The head amp gains with GC applied: a port under a channel with GC on keeps its GC gain. */
+export function compensatedGains(c: ConsoleState, gains: Record<string, number>): Record<string, number> {
+  const out = { ...gains }
+  for (const id of INPUT_IDS) {
+    const ch = c.channels[id]
+    if (!ch.gc || ch.gcGain === undefined) continue
+    const port = channelPort(c, id)
+    if (port && port in out) out[port] = ch.gcGain
+  }
+  return out
+}
+
+/** Head amp HPF cutoff of every port with HPF on: the devices' inputs (`devices`: their ids) and OMNI IN. */
+export function headAmpHpf(c: ConsoleState, devices: number[]): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const d of devices) (c.dante.ha[d] ?? []).forEach((h, i) => h.hpf && (out[portKey(d, i + 1)] = HA_HPF_HZ))
+  c.omniHa.forEach((h, i) => h.hpf && (out[omniInKey(i + 1)] = HA_HPF_HZ))
+  return out
+}

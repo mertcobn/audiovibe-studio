@@ -1,5 +1,6 @@
 // GAIN/PATCH window: 1ch, 8ch, CH 1-48, CH 49-72/ST IN and OUTPUT tabs (RM p29-32).
 
+import { setGc } from '../../../model/gainComp'
 import { ChannelIcon } from '../ChannelIcon'
 import { produce } from 'immer'
 import type { ReactNode } from 'react'
@@ -79,7 +80,7 @@ function Column8({ id, col }: { id: string; col: number }) {
             +48V
           </ScreenButton>
           <ScreenKnob color="white" size={36} angle={knobAngle(ha.gain, HA_GAIN_MIN, HA_GAIN_MAX)} value={ha.gain} caption="A.GAIN" {...knobFocus('gp8:a', `a@${col}`)} />
-          <ScreenButton variant="on" on={ch.gc} className="gp-btn" onPress={() => editChannels([id], (x) => void (x.gc = !x.gc))}>
+          <ScreenButton variant="on" on={ch.gc} className="gp-btn" onPress={() => useStore.getState().editConsole((c) => setGc(c, id, !c.channels[id].gc))}>
             GC
           </ScreenButton>
           <ScreenButton variant="on" on={ch.agDgLink} className="gp-btn tall" onPress={() => editChannels([id], (x) => void (x.agDgLink = !x.agDgLink))}>
@@ -138,7 +139,10 @@ export function GainPatchWindow() {
   const setParam = (param: GP['param']) => editPopup((p) => p.kind === 'GAIN_PATCH' && void (p.param = param))
   const all = (k: 'gc' | 'agDgLink', v: boolean) =>
     editConsole((c) => {
-      for (const id of MONO_INPUT_IDS) c.channels[id][k] = v
+      for (const id of MONO_INPUT_IDS) {
+        if (k === 'gc') setGc(c, id, v)
+        else c.channels[id][k] = v
+      }
     })
   const tabs = (['1ch', '8ch', '1-48', '49-72', 'output'] as const).map((t) => ({
     label: { '1ch': '1ch', '8ch': '8ch', '1-48': 'CH 1-48', '49-72': 'CH 49-72 ST IN', output: 'OUTPUT' }[t],

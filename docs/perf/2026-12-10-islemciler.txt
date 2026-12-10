@@ -12,3 +12,10 @@ line check (factory start)               330 ms / 10 s of sound (3.3% of one cor
 line check, 26 ch sent to MIX 1-8        547 ms / 10 s of sound (5.5% of one core)
 all dynamics on (26 ch x 2, MIX 1-8)     861 ms / 10 s of sound (8.6% of one core)
 GEQ on MIX 1-8 (insert, 6 bands each) and 8 PEQ 820 ms / 10 s of sound (8.2% of one core)
+
+After head amp HPF, GC, stereo BAL (Task 3):
+line check (factory start)               305 ms / 10 s
+line check, 26 ch sent to MIX 1-8        552 ms / 10 s
+all dynamics on (26 ch x 2, MIX 1-8)     818 ms / 10 s
+GEQ on MIX 1-8 + 8 PEQ                   782 ms / 10 s
+(head amp HPF runs in the Rio worklet only for inputs with HPF on)

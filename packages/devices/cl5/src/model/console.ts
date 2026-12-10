@@ -84,6 +84,8 @@ export interface ChannelState {
   digitalGain: number
   /** Gain Compensation and analog/digital gain link (RM p30). */
   gc: boolean
+  /** The head amp gain GC keeps while it is on (gainComp.ts). */
+  gcGain?: number
   agDgLink: boolean
   /** Input channels: HPF independent of the EQ (RM p59). */
   hpf: { on: boolean; freq: number; slope: HpfSlope }

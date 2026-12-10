@@ -19,6 +19,8 @@ export type ToWorklet =
   | { t: 'seek'; frame: number }
   | { t: 'loop'; on: boolean }
   | { t: 'gain'; factors: number[] }
+  /** Head amp HPF of each output, Hz (0: off): 2nd-order Butterworth, -12 dB/oct, after the AD. */
+  | { t: 'hpf'; freqs: number[] }
   /** The track each output plays (-1: silent). */
   | { t: 'map'; tracks: number[] }
   /** A new source: drop every track and go back to the start. */
@@ -55,6 +57,10 @@ class RioInputProcessor extends AudioWorkletProcessor {
   private sinceReport = 0
   private peak: Float32Array
   private sincePeak = 0
+  /** HPF per output: biquad coefficients (b0 b1 b2 a1 a2) and state; on[i] false: no filter. */
+  private hpfOn: Uint8Array
+  private hpfCo: Float64Array
+  private hpfZ: Float64Array
   /** The stream worker's port, while streaming. */
   private stream: MessagePort | null = null
 
@@ -66,6 +72,9 @@ class RioInputProcessor extends AudioWorkletProcessor {
     this.gain = new Float32Array(outputs)
     this.target = new Float32Array(outputs)
     this.peak = new Float32Array(outputs)
+    this.hpfOn = new Uint8Array(outputs)
+    this.hpfCo = new Float64Array(outputs * 5)
+    this.hpfZ = new Float64Array(outputs * 2)
     this.port.onmessage = (e: MessageEvent<ToWorklet>) => this.receive(e.data)
   }
 
@@ -126,11 +135,52 @@ class RioInputProcessor extends AudioWorkletProcessor {
       case 'gain':
         m.factors.forEach((f, i) => (this.target[i] = f))
         break
+      case 'hpf':
+        m.freqs.forEach((f, i) => this.setHpf(i, f))
+        break
       case 'map':
         m.tracks.forEach((t, i) => (this.map[i] = t))
         break
     }
     this.report()
+  }
+
+  private setHpf(i: number, f: number) {
+    if (i >= this.hpfOn.length) return
+    if (!(f > 0)) {
+      this.hpfOn[i] = 0
+      this.hpfZ[2 * i] = this.hpfZ[2 * i + 1] = 0
+      return
+    }
+    // cookbook high-pass, Q 1/√2
+    const w = (2 * Math.PI * Math.min(f, sampleRate * 0.45)) / sampleRate
+    const cw = Math.cos(w)
+    const alpha = Math.sin(w) * Math.SQRT1_2
+    const a0 = 1 + alpha
+    const c = this.hpfCo
+    c[5 * i] = (1 + cw) / 2 / a0
+    c[5 * i + 1] = -(1 + cw) / a0
+    c[5 * i + 2] = (1 + cw) / 2 / a0
+    c[5 * i + 3] = (-2 * cw) / a0
+    c[5 * i + 4] = (1 - alpha) / a0
+    this.hpfOn[i] = 1
+  }
+
+  /** The HPF of output i over a rendered quantum, in place. */
+  private runHpf(i: number, x: Float32Array, frames: number) {
+    const c = this.hpfCo
+    const b0 = c[5 * i], b1 = c[5 * i + 1], b2 = c[5 * i + 2], a1 = c[5 * i + 3], a2 = c[5 * i + 4]
+    let z1 = this.hpfZ[2 * i]
+    let z2 = this.hpfZ[2 * i + 1]
+    for (let k = 0; k < frames; k++) {
+      const v = x[k]
+      const o = b0 * v + z1
+      z1 = b1 * v - a1 * o + z2
+      z2 = b2 * v - a2 * o
+      x[k] = o
+    }
+    this.hpfZ[2 * i] = Number.isFinite(z1) && Math.abs(z1) > 1e-15 ? z1 : 0
+    this.hpfZ[2 * i + 1] = Number.isFinite(z2) && Math.abs(z2) > 1e-15 ? z2 : 0
   }
 
   private report() {
@@ -189,6 +239,8 @@ class RioInputProcessor extends AudioWorkletProcessor {
         this.pos++
       }
     }
+    // Head amp HPF after the AD (the meters read before it). TODO(verify) the HPF's place in the Rio.
+    for (let i = 0; i < n; i++) if (this.hpfOn[i] && this.map[i] >= 0) this.runHpf(i, outputs[i][0], frames)
     // Move gains to their targets once per render quantum (no zipper noise at these steps).
     for (let i = 0; i < n; i++) this.gain[i] += (this.target[i] - this.gain[i]) * 0.5
     this.sinceReport += frames

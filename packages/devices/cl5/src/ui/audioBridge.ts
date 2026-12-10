@@ -2,7 +2,8 @@
 // output × PHONES LEVEL, or, when the panel listens to the stage, the speakers and in-ears plugged
 // into the jacks of this console's Rio and its OMNI OUT (@audiovibe/engine listening).
 
-import { listening, listenRows, type Hear, type Listener } from '@audiovibe/engine'
+import { listening, listenRows, setHeadAmpHpf, type Hear, type Listener } from '@audiovibe/engine'
+import { compensatedGains, headAmpHpf } from '../model/gainComp'
 import { connectMic, initAudio, setMix, setOscillator, setRioGains, setTalkbackGain } from '../audio/engine'
 import type { MixArgs } from '../audio/engine'
 import type { StageGains } from '../audio/mixWorklet'
@@ -46,7 +47,8 @@ function pushGains(c: ConsoleState) {
   for (const d of liveDevices(c)) (c.dante.ha[d.id] ?? []).forEach((h, i) => (gains[portKey(d.id, i + 1)] = h.gain))
   // The console's own head amps on its OMNI IN jacks (OM p16)
   c.omniHa.forEach((h, i) => (gains[omniInKey(i + 1)] = h.gain))
-  setRioGains(gains)
+  setRioGains(compensatedGains(c, gains))
+  setHeadAmpHpf(headAmpHpf(c, liveDevices(c).map((d) => d.id)))
 }
 
 function pushMix(c: ConsoleState, panel: FrontPanelState) {
@@ -142,7 +144,7 @@ export function startAudio(): void {
     // The gains follow the head amps and which Rios are live: a console loaded while its Rio is on
     // the network mounts it afterwards (DEVICE MOUNT) without touching the head amps (Mert, 10 Aralık 2026:
     // "riolar açık başlıyor ama ses gelmiyor")
-    if (s.dante !== prev.dante || s.omniHa !== prev.omniHa || s.system.danteSetup !== prev.system.danteSetup) pushGains(s)
+    if (s.dante !== prev.dante || s.omniHa !== prev.omniHa || s.system.danteSetup !== prev.system.danteSetup || s.channels !== prev.channels || s.patch !== prev.patch) pushGains(s)
     if (s.monitor.oscillator !== prev.monitor.oscillator) pushOsc(s)
     // The mic goes into the TALKBACK jack the first time talkback is turned on (decision 45)
     if (s.monitor.talkback.on && !prev.monitor.talkback.on) void connectMic()

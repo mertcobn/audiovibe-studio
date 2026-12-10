@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { produce } from 'immer'
 import { createInitialConsole } from './console'
 import { monoBusGains, panTargets, pressLcrMode, pressPanMode } from './stereo'
-import { PAN_LIMIT } from './fader'
+import { PAN_LIMIT, UNITY_STEP } from './fader'
+import { applyLineCheck } from './lineCheck'
+import { outputLevel } from './signalPath'
 
 const c = createInitialConsole()
 const ch = (fn: (x: typeof c.channels.CH1) => void) => produce(c.channels.CH1, fn)
@@ -69,5 +71,26 @@ describe('ST IN pan from the SELECTED CHANNEL section (RM p33)', () => {
     const bal = produce(c.channels, (x) => void ((x.STIN1L.panMode = 'balance'), (x.STIN1R.panMode = 'balance')))
     expect(panTargets(bal, 'STIN1L', 'STIN1R')).toEqual(['STIN1L', 'STIN1R'])
     expect(panTargets(c.channels, 'CH1', undefined)).toEqual(['CH1'])
+  })
+})
+
+describe('BAL of a stereo MIX/MATRIX pair (OM p63: LEVEL → BAL → ON)', () => {
+  const pair = produce(createInitialConsole(), (c) => {
+    applyLineCheck(c)
+    c.buses.mix[0].stereo = true
+    c.channels.MIX1.fader = c.channels.MIX2.fader = UNITY_STEP
+  })
+  it('centre: both sides at 0 dB; BAL right lowers L, not R', () => {
+    expect(outputLevel(pair, 'MIX1')).toBeCloseTo(1, 6)
+    const right = produce(pair, (c) => void (c.channels.MIX1.pan = c.channels.MIX2.pan = 63))
+    expect(outputLevel(right, 'MIX1')).toBeLessThan(0.1)
+    expect(outputLevel(right, 'MIX2')).toBeCloseTo(1, 6)
+  })
+  it('a mono MIX has no BAL on its output', () => {
+    const mono = produce(pair, (c) => {
+      c.buses.mix[0].stereo = false
+      c.channels.MIX1.pan = 63
+    })
+    expect(outputLevel(mono, 'MIX1')).toBeCloseTo(1, 6)
   })
 })
