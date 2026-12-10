@@ -19,3 +19,10 @@ line check, 26 ch sent to MIX 1-8        552 ms / 10 s
 all dynamics on (26 ch x 2, MIX 1-8)     818 ms / 10 s
 GEQ on MIX 1-8 + 8 PEQ                   782 ms / 10 s
 (head amp HPF runs in the Rio worklet only for inputs with HPF on)
+
+After delays (Task 4: INPUT DELAY, OUTPUT PORT DELAY, MONITOR DELAY):
+line check (factory start)               326 ms / 10 s
+line check, 26 ch sent to MIX 1-8        508 ms / 10 s
+all dynamics on (26 ch x 2, MIX 1-8)     874 ms / 10 s
+GEQ on MIX 1-8 + 8 PEQ                   801 ms / 10 s
+INPUT DELAY 100 ms on CH 1-26 + 16 port delays  526 ms / 10 s (delays add about 20 ms / 10 s; off: nothing)

@@ -450,3 +450,54 @@ describe('mixing worklet: rack units (rackDsp.ts)', () => {
     expect(rmsDb(out.subarray(300 * Q)) - rmsDb(ref)).toBeCloseTo(-12, 0)
   })
 })
+
+describe('mixing worklet: delays (delayDsp.ts)', () => {
+  /** One click at sample `at` of block `block`, silence (null) after block `until`. */
+  const click = (block: number, at: number, until = Infinity) => (b: number) => {
+    if (b > until) return null
+    const x = new Float32Array(Q)
+    if (b === block) x[at] = 1
+    return x
+  }
+  const first = (x: Float32Array) => x.findIndex((v) => Math.abs(v) > 0.5)
+
+  it('INPUT DELAY 10 ms: POST EQ comes 441 samples later, PRE EQ is not delayed', () => {
+    for (const [post, want] of [
+      [1, 5 * Q + 3 + 441],
+      [0, 5 * Q + 3],
+    ]) {
+      const { p, send, cols, node } = mixer(1, 0, 1)
+      send({ t: 'nodes', rows: [row(cols, { 0: 1 })], order: [0] })
+      send({ t: 'eq', designs: [designEq(FS, flat((x) => (x.hpf = null)))] })
+      send({ t: 'delays', nodes: [10], taps: [] })
+      play(send, row(cols, { [node(0) + post]: 1 }))
+      expect(first(run(p, 1, 20, click(5, 3)))).toBe(want)
+    }
+  })
+
+  it('the delayed sound still comes out after the input has stopped', () => {
+    const { p, send, cols, node } = mixer(1, 0, 1)
+    send({ t: 'nodes', rows: [row(cols, { 0: 1 })], order: [0] })
+    send({ t: 'eq', designs: [designEq(FS, flat((x) => (x.hpf = null)))] })
+    send({ t: 'delays', nodes: [100], taps: [] })
+    play(send, row(cols, { [node(0) + 1]: 1 }))
+    expect(first(run(p, 1, 60, click(2, 0, 2)))).toBe(2 * Q + 4410)
+  })
+
+  it('OUTPUT PORT / MONITOR DELAY: a delayed tap, read by a later tap through its column', () => {
+    const { p, send, cols } = mixer(1, 0)
+    send({ t: 'delays', nodes: [], taps: [10] })
+    // tap 0: the port (delayed); tap 1: the speakers, reading tap 0's column
+    send({ t: 'taps', taps: [row(cols, { 0: 1 }), [cols, 1]], play: [1, 1, 1, 1] })
+    expect(first(run(p, 1, 20, click(5, 3)))).toBe(5 * Q + 3 + 441)
+  })
+
+  it('back to 0 ms: no delay', () => {
+    const { p, send, cols } = mixer(1, 0)
+    send({ t: 'delays', nodes: [], taps: [10] })
+    send({ t: 'taps', taps: [row(cols, { 0: 1 }), [cols, 1]], play: [1, 1, 1, 1] })
+    run(p, 1, 5, click(1, 0))
+    send({ t: 'delays', nodes: [], taps: [0] })
+    expect(first(run(p, 1, 20, click(5, 3)))).toBe(5 * Q + 3)
+  })
+})

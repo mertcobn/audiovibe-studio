@@ -7,7 +7,7 @@
 //   INS1/2:<ch>      an insert out, at the channel's insert point (RM p21-23)
 // then the port's own GAIN and Ø (OUTPUT PORT, RM p299). Like the buses, everything is a linear
 //   MONIL/R/C, CUEL/R  MONITOR OUT and CUE OUT (monitorPath.ts)
-// gain from each input of the source I/O device. OUTPUT PORT DELAY does not delay the sound yet (handoff §11).
+// gain from each input of the source I/O device. OUTPUT PORT DELAY is not a gain: delays.ts, run by the mixer on the jack's tap.
 
 import type { Source } from './sourceBasis'
 import type { ConsoleState } from './console'
