@@ -179,10 +179,10 @@ Bugün "dışa aktar" bizim kendi dosyamızı indiriyor ve gerçek konsol bunu a
 
 ## H. Dışarıya açılış
 
-**H1. Tanıtım sayfası** · 🔄
-**H2. İngilizce (TR/EN)** · 🔄
-**H3. Hesap silme** · 🔄
-**H4. KVKK / gizlilik metni** · 🔄. Veri sorumlusu "Audio Vibe"; adres yer tutucuyla kalacak.
+**H1. Tanıtım sayfası** · ✅ (girişsiz `/`)
+**H2. İngilizce (TR/EN)** · ✅ (dil tarayıcıdan; TR/EN düğmesi, profilde seçim)
+**H3. Hesap silme** · ✅. Mert'ten: Supabase SQL Editor'de `0003_delete_account.sql` bir kez çalıştırılmalı.
+**H4. KVKK / gizlilik metni** · ✅ taslak (`/privacy`, TR/EN). Veri sorumlusu "Audio Vibe"; adres verilince `legal/privacy.ts` `CONTROLLER.address`. Hukukçuya okutulmalı.
 - ~~E-postayla giriş~~: iptal edildi, giriş yalnız Google ile.
 
 Sonrası:
