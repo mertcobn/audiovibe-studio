@@ -1,6 +1,6 @@
 import { deleteTracks } from '../data/audioStore'
 import { createStore } from 'zustand'
-import { localRepo, WORKSPACES_KEY, type LocalRepo } from '../data/repo'
+import { isWorkspaceKey, localRepo, type LocalRepo } from '../data/repo'
 import { importWorkspace } from '../domain/fileFormat'
 import { emptyWorkspace, type Workspace, normalizeWorkspace } from '../domain/workspace'
 
@@ -193,5 +193,5 @@ export const panelStore = createPanelStore({ repo: localRepo() })
 // Başka bir sekme projeleri değiştirince bu sekmenin listesi de güncellenir.
 if (typeof window !== 'undefined')
   window.addEventListener('storage', (e) => {
-    if (e.key === WORKSPACES_KEY && panelStore.getState().loaded) void panelStore.getState().load()
+    if (isWorkspaceKey(e.key) && panelStore.getState().loaded) void panelStore.getState().load()
   })

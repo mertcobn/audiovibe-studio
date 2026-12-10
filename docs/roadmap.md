@@ -45,19 +45,19 @@ Bir işe başlanınca bu belgeden seçilir, kendi planı `docs/superpowers/plans
 
 ## A. Saklama ve veri
 
-**A1. CL5 kaydını küçült (yalnız fabrikadan farklı olanı sakla)** · ⬜ · Ö1
+**A1. CL5 kaydını küçült (yalnız fabrikadan farklı olanı sakla)** · ✅ (10 Aralık 2026: fark yerine gzip; ~800 KB → ~30 KB) · Ö1
 - Sorun: CL5'li proje ~800 KB; 347 KB'ı fabrika sahnesinin (Scene 000) kopyası, 291 KB'ı dokunulmamış kanallar. Sıkıştırınca 22 KB. Kayıtta aynı veri üç kez metne çevrilip geri okunuyor. Girişli kullanıcıda her değişiklikte bu 800 KB Supabase'e gidiyor.
 - Yapılacak: CL5 durumunu "fabrika + farklar" olarak yaz, okurken fabrikayla birleştir; eski kayıtlar açılmaya devam eder. Hedef proje ~20 KB.
 - Bağımlılık: yok. A2 ile birlikte yapılabilir.
 - Mert'ten: yok.
 
-**A2. Her projeyi ayrı sakla, tarayıcı deposunu IndexedDB'ye taşı** · ⬜ · Ö1
+**A2. Her projeyi ayrı sakla, tarayıcı deposunu IndexedDB'ye taşı** · ✅ (10 Aralık 2026: proje başına localStorage anahtarı; sıkıştırmayla IndexedDB gerekmedi) · Ö1
 - Sorun: tarayıcı deposu bütün projeleri tek kutuda tutuyor; her tıklamada hepsi (6 projede 4,7 MB) yeniden yazılıyor, okurken hepsi denetleniyor. 10 sn CL5 kullanımında 28 MB yazıldı. "En çok 6 proje sığar" sınırı buradan.
 - Yapılacak: proje başına ayrı kayıt, IndexedDB; eski localStorage kayıtları bir kez taşınır. İki sekme uyarısı (`storage` olayı) korunur.
 - Bağımlılık: yok. Önizleme ve girişsiz denemeyi etkiler; girişli kullanıcının asıl kaydı Supabase'de.
 - Mert'ten: yok.
 
-**A3. Supabase'in canlıda açık olduğunu doğrula** · ⏸ · Ö1
+**A3. Supabase'in canlıda açık olduğunu doğrula** · ✅ (10 Aralık 2026, Mert doğruladı) · Ö1
 - Çelişki: handoff "9 Aralık kurulum tamam, Google girişi çalışıyor" diyor; eksikler listesinde "Supabase açık değil" yazdı. Kod tarafı hazır: girişli kullanıcıda her proje `workspaces` tablosunda tek satır.
 - Mert'ten: siteyi aç. "Google ile giriş yap" düğmesi varsa açıktır; yalnız "Önizlemeyi aç" görünüyorsa Vercel'e iki anahtar eklenmeli (adımlar `docs/supabase-kurulum.md`).
 
