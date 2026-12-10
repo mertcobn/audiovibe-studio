@@ -22,18 +22,19 @@ export function Section({ x, y, w, h, title }: { x: number; y: number; w: number
   )
 }
 
-export type BtnColor = 'amber' | 'green' | 'red' | 'white' | 'blue'
+/** cat: the display's category buttons (dark, the label lit in its own colour). */
+export type BtnColor = 'amber' | 'green' | 'red' | 'white' | 'blue' | 'cat'
 
-export function Button({ x, y, w = 44, h = 30, lit = false, color = 'amber', label, caption, onClick, disabled, aria }: {
-  x: number; y: number; w?: number; h?: number; lit?: boolean; color?: BtnColor; label?: string; caption?: string; onClick?: () => void; disabled?: boolean; aria?: string
+export function Button({ x, y, w = 26, h = 20, lit = false, color = 'amber', label, caption, onClick, disabled, aria, className = '' }: {
+  x: number; y: number; w?: number; h?: number; lit?: boolean; color?: BtnColor; label?: string; caption?: string; onClick?: () => void; disabled?: boolean; aria?: string; className?: string
 }) {
   return (
     <>
-      <button type="button" className={`x32-btn x32-btn-${color}${lit ? ' is-lit' : ''}`} style={at(x, y, w, h)} disabled={disabled}
-        aria-label={aria ?? caption ?? label} aria-pressed={onClick ? lit : undefined} onClick={onClick}>
+      <button type="button" className={`x32-btn x32-btn-${color}${lit ? ' is-lit' : ''}${color === 'cat' && label ? ` x32-cat-${label.replace(' ', '')}` : ''} ${className}`} style={at(x, y, w, h)} disabled={disabled}
+        aria-label={aria ?? caption?.replace('\n', ' ') ?? label} aria-pressed={onClick ? lit : undefined} onClick={onClick}>
         {label}
       </button>
-      {caption && <div className="x32-print x32-caption" style={at(x - 30, y + h + 4, w + 60)}>{caption}</div>}
+      {caption && <div className="x32-print x32-caption" style={at(x - 30, y + h + 3, w + 60)}>{caption}</div>}
     </>
   )
 }
@@ -43,8 +44,12 @@ export function Button({ x, y, w = 44, h = 30, lit = false, color = 'amber', lab
  * arrow keys turn it; `bipolar` lights the collar from the middle (pan, EQ gain). Without `onChange`
  * the collar is dark (UM p6: a dark collar is a parameter the selected channel has not).
  */
-export function Knob({ x, y, size = 58, value, min, max, step, onChange, bipolar = false, caption, aria }: {
+export function Knob({ x, y, size = 40, value, min, max, step, onChange, bipolar = false, caption, aria, collar = true, plain = false }: {
   x: number; y: number; size?: number; value: number; min: number; max: number; step: number; onChange?: (v: number) => void; bipolar?: boolean; caption?: string; aria: string
+  /** The LED ring of the channel strip's knobs; the monitor and display encoders have none. */
+  collar?: boolean
+  /** No scale either (the display encoders). */
+  plain?: boolean
 }) {
   const drag = useRef<{ y: number; v: number } | null>(null)
   const t = max > min ? (Math.max(min, Math.min(max, value)) - min) / (max - min) : 0
@@ -82,35 +87,50 @@ export function Knob({ x, y, size = 58, value, min, max, step, onChange, bipolar
           else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') set(value - step)
         }}>
         <svg width={size + 24} height={size + 24} viewBox={`${-r - 12} ${-r - 12} ${size + 24} ${size + 24}`}>
-          {Array.from({ length: LEDS }, (_, k) => {
-            const a = ((-135 + (k / (LEDS - 1)) * 270 - 90) * Math.PI) / 180
-            return <circle key={k} cx={Math.cos(a) * (r + 6)} cy={Math.sin(a) * (r + 6)} r={2.6} className={lit(k) ? 'x32-collar is-on' : 'x32-collar'} />
+          {collar && Array.from({ length: LEDS }, (_, k) => {
+            // short red LED segments in a ring around the knob (top photo)
+            const a0 = ((-135 + (k / (LEDS - 1)) * 270 - 90 - 6) * Math.PI) / 180
+            const a1 = a0 + (12 * Math.PI) / 180
+            const R = r + 3.5
+            return <path key={k} d={`M${Math.cos(a0) * R} ${Math.sin(a0) * R}A${R} ${R} 0 0 1 ${Math.cos(a1) * R} ${Math.sin(a1) * R}`} className={lit(k) ? 'x32-collar is-on' : 'x32-collar'} />
           })}
-          <circle r={r * 0.86} className="x32-knob-skirt" />
-          <circle r={r * 0.66} className="x32-knob-cap" />
-          <line x1={0} y1={-r * 0.2} x2={0} y2={-r * 0.8} transform={`rotate(${angle})`} className="x32-knob-mark" />
+          {!collar && !plain && Array.from({ length: 11 }, (_, k) => {
+            const a = ((-135 + k * 27 - 90) * Math.PI) / 180
+            return <circle key={k} cx={Math.cos(a) * (r + 6)} cy={Math.sin(a) * (r + 6)} r={0.9} className="x32-knob-dot" />
+          })}
+          <circle r={r} className="x32-knob-skirt" />
+          {Array.from({ length: 24 }, (_, k) => <line key={k} x1={0} y1={-r} x2={0} y2={-r + 2.2} transform={`rotate(${k * 15})`} className="x32-knob-knurl" />)}
+          <circle r={r * 0.72} className="x32-knob-cap" />
+          <line x1={0} y1={-r * 0.3} x2={0} y2={-r * 0.95} transform={`rotate(${angle})`} className={collar ? 'x32-knob-mark' : plain ? 'x32-knob-mark is-plain' : 'x32-knob-mark is-white'} />
         </svg>
       </div>
-      {caption && <div className="x32-print x32-caption" style={at(x - 60, y + r + 10, 120)}>{caption}</div>}
+      {caption && <div className="x32-print x32-caption" style={at(x - 60, y + r + 7, 120)}>{caption}</div>}
     </>
   )
 }
 
 const SCALE = [10, 5, 0, -5, -10, -20, -30, -40, -50, -60]
+/** Height of the fader cap, canvas px. */
+const CAP_H = 34
 
 /** A 100 mm motor fader: only the cap moves it (a click on the track does nothing). */
 export function Fader({ x, y, h, db, onChange, aria }: { x: number; y: number; h: number; db: number; onChange?: (db: number) => void; aria: string }) {
   const drag = useRef<{ y: number; pos: number; scale: number } | null>(null)
-  const travel = h - 50
+  const travel = h - CAP_H
   const pos = faderPos(db)
   const capY = (1 - pos) * travel
+  const top = CAP_H / 2
   return (
-    <div className="x32-fader" style={at(x - 30, y, 60, h)}>
-      <div className="x32-fader-slot" style={{ top: 25, height: travel }} />
+    <div className="x32-fader" style={at(x - 24, y, 48, h)}>
+      <div className="x32-fader-slot" style={{ top: top - 4, height: travel + 8 }} />
       {SCALE.map((d) => (
-        <div key={d} className="x32-fader-tick" style={{ top: 25 + (1 - faderPos(d)) * travel - 6 }}>{d}</div>
+        <div key={d}>
+          <div className="x32-fader-tick" style={{ top: top + (1 - faderPos(d)) * travel - 4 }}>{d}</div>
+          <div className="x32-fader-line" style={{ top: top + (1 - faderPos(d)) * travel }} />
+          <div className="x32-fader-line x32-fader-line-r" style={{ top: top + (1 - faderPos(d)) * travel }} />
+        </div>
       ))}
-      <div className="x32-fader-tick" style={{ top: 25 + travel - 6 }}>-∞</div>
+      <div className="x32-fader-tick" style={{ top: top + travel - 4 }}>-∞</div>
       <div className="x32-fader-cap" style={{ top: capY }} role="slider" aria-label={aria} aria-valuemin={-90} aria-valuemax={10} aria-valuenow={Math.round(db * 10) / 10}
         tabIndex={0}
         onPointerDown={(e) => {
@@ -155,9 +175,9 @@ export function Meter({ x, y, w = 8, h, level, marks, labels }: { x: number; y: 
 const SCRIBBLE: Record<ScribbleColor, string> = { OFF: 'off', RD: 'red', GN: 'green', YE: 'yellow', BL: 'blue', MG: 'magenta', CY: 'cyan', WH: 'white' }
 
 /** The channel's colour LCD (UM p7): number, name, and its backlight colour. */
-export function Scribble({ x, y, w, number, name, color, selected }: { x: number; y: number; w: number; number: string; name: string; color: ScribbleColor; selected?: boolean }) {
+export function Scribble({ x, y, w, h = 28, number, name, color, selected }: { x: number; y: number; w: number; h?: number; number: string; name: string; color: ScribbleColor; selected?: boolean }) {
   return (
-    <div className={`x32-lcd x32-lcd-${SCRIBBLE[color]}${selected ? ' is-selected' : ''}`} style={at(x, y, w, 40)}>
+    <div className={`x32-lcd x32-lcd-${SCRIBBLE[color]}${selected ? ' is-selected' : ''}`} style={at(x, y, w, h)}>
       <div className="x32-lcd-num">{number}</div>
       <div className="x32-lcd-name">{name}</div>
     </div>
