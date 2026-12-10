@@ -1,6 +1,6 @@
 // Performans ölçümü (roadmap B7): sitenin üretim yapısını gerçek Chromium'da açar ve sayıları yazar.
 // Çalıştırma (depo kökünden): node scripts/perf/measure.mjs [--no-build] [--uploads=10] [--json=out.json]
-// Ses adımları için PERF_OPUS (ya da E2E_OPUS): public/cl5/audio parçalarının Opus kopyaları; Playwright'ın
+// Ses adımları için PERF_AAC=1 (gerçek m4a dosyaları, WebCodecs ile akış) ya da PERF_OPUS (ya da E2E_OPUS): public/cl5/audio parçalarının Opus kopyaları; Playwright'ın
 // Chromium'u AAC'yi decodeAudioData ile çözemez (yapımı packages/devices/cl5/scripts/e2e/README.md).
 // Yükleme adımı ffmpeg ister (yoksa atlanır). Sayılar bulut makinesinde; dizüstünde 1,5-3 kat kötü olabilir.
 import { execSync, spawn } from 'node:child_process'
@@ -43,7 +43,9 @@ const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gestur
 const bcdp = await browser.newBrowserCDPSession()
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'tr-TR' })
 const page = await ctx.newPage()
-if (OPUS && existsSync(OPUS)) {
+const AAC = !!process.env.PERF_AAC
+const SOUND = AAC || (OPUS && existsSync(OPUS))
+if (!AAC && OPUS && existsSync(OPUS)) {
   await page.route(/\/audio\/ch\d+\.m4a$/, (r) => r.fulfill({ status: 200, contentType: 'audio/ogg', body: readFileSync(`${OPUS}/${r.request().url().match(/(ch\d+)\.m4a$/)[1]}.opus`) }))
 }
 const cdp = await ctx.newCDPSession(page)
@@ -138,7 +140,7 @@ await page.locator('.cl5-root').waitFor()
 log('CL5 tab open (ms)', Date.now() - t1)
 await page.mouse.click(5, 300)
 const bar = page.getByRole('region', { name: 'Sitenin sesleri' })
-if (OPUS && existsSync(OPUS)) {
+if (SOUND) {
   // İlk ses: konum ilerlemeye başlayınca
   await page.waitForFunction(() => Number(document.querySelector('[role=slider][aria-label="Konum"]')?.getAttribute('aria-valuenow')) >= 1, null, { timeout: 90000 }).catch(() => {})
   log('site sounds first sound (ms)', Date.now() - t1)
