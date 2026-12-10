@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { vi } from 'vitest'
 import { emptyWorkspace } from '../domain/workspace'
 import { fakeAuth, MERT } from '../test/fakeAuth'
@@ -19,8 +19,8 @@ it('signed in: deleting the account asks first, then deletes it and shows the la
   expect(adapter.deleteAccount).not.toHaveBeenCalled()
   dialog = await openDelete(app)
   await app.user.click(within(dialog).getByRole('button', { name: 'Hesabı sil' }))
-  expect(adapter.deleteAccount).toHaveBeenCalled()
-  expect(adapter.signOut).toHaveBeenCalled()
+  await waitFor(() => expect(adapter.deleteAccount).toHaveBeenCalled())
+  await waitFor(() => expect(adapter.signOut).toHaveBeenCalled())
   expect(await screen.findByRole('heading', { level: 1, name: 'Konserden önce mikseri kur.' })).toBeInTheDocument()
   expect(app.router.state.location.pathname).toBe('/')
 })

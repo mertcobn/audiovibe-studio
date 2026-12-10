@@ -251,7 +251,8 @@ if (OPUS && existsSync(OPUS)) {
   const sp = await sctx.newPage()
   sp.on('pageerror', (e) => errors.push(String(e)))
   sp.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
-  await sp.route(/\/audio\/ch\d+\.m4a$/, (r) => r.fulfill({ status: 200, contentType: 'audio/ogg', body: readFileSync(`${OPUS}/${r.request().url().match(/(ch\d+)\.m4a$/)[1]}.opus`) }))
+  // E2E_AAC=1: the real m4a files (streamed with WebCodecs); otherwise Opus copies, decoded whole
+  if (!process.env.E2E_AAC) await sp.route(/\/audio\/ch\d+\.m4a$/, (r) => r.fulfill({ status: 200, contentType: 'audio/ogg', body: readFileSync(`${OPUS}/${r.request().url().match(/(ch\d+)\.m4a$/)[1]}.opus`) }))
   // Bilgisayarın hoparlörüne giden sesi ölçer
   await sp.addInitScript(() => {
     const orig = AudioNode.prototype.connect

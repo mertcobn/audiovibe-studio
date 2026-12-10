@@ -12,6 +12,8 @@ import { MeterPoint } from './meters'
 import { headAmpFactor, seekPosition, toBlocks, type SourceChannel, type SourceList } from './source'
 import { fetchCached, pruneSoundCaches, soundCacheName } from './soundCache'
 import { idleGate } from './idle'
+import type { PacketTrack } from './stream/packets'
+import type { FromStream, StreamInput, ToStream } from './stream/protocol'
 
 /** The files are 44.1 kHz; running the context at the same rate avoids resampling on decode. */
 export const SAMPLE_RATE = 44100
@@ -132,8 +134,11 @@ export interface TrackData {
 export interface TrackSource {
   key: string
   channels: SourceChannel[]
-  load: (index: number) => Promise<TrackData | null>
+  /** 16-bit blocks, or compressed packets (played only where the stream worker runs). */
+  load: (index: number) => Promise<TrackData | PacketTrack | null>
 }
+
+const isPackets = (t: TrackData | PacketTrack): t is PacketTrack => 'codec' in t
 
 /** null: the site's tracks from `audioBase`. */
 let custom: TrackSource | null = null
@@ -242,6 +247,7 @@ async function build(): Promise<void> {
     send({ t: 'loop', on: transport.getState().loop })
     pushMap()
     window.addEventListener('pointerdown', resumeEngine, { capture: true })
+    await setupStream(tracks)
     void loadSource()
   } catch (err) {
     console.error('Audio engine failed to start', err)
@@ -260,6 +266,7 @@ async function loadSource(): Promise<void> {
   const live = () => gen === generation
   // Where to be once loaded: the place asked for (a project's own), else where the song was.
   const want = pendingSeek ?? transport.getState().position
+  if (stream) return streamSource(stream, gen, live, want)
   try {
     let channels: SourceChannel[]
     let loadOne: (i: number) => Promise<TrackData | null>
@@ -267,7 +274,12 @@ async function loadSource(): Promise<void> {
     let kept: number[] = []
     if (custom) {
       channels = custom.channels
-      loadOne = custom.load
+      const src = custom
+      // Without the stream worker compressed tracks cannot play (they are made only where it runs).
+      loadOne = async (i) => {
+        const t = await src.load(i)
+        return t && !isPackets(t) ? t : null
+      }
       const before = held ?? []
       const from = channels.map((c) => before.findIndex((h) => h.file === c.file))
       if (held && from.some((i) => i >= 0)) send({ t: 'reorder', from })
@@ -338,6 +350,141 @@ async function load(channels: SourceChannel[], kept: number[], loadOne: (i: numb
   transport.setState({ status: 'ready' })
   if (pendingSeek !== null) seekTo(pendingSeek)
   if (transport.getState().playing) send({ t: 'play' })
+}
+
+// ---- streaming (stream/worker.ts, roadmap B4) ----
+
+/** The stream worker, where the browser has WebCodecs: it feeds the worklet, the main thread only hands it files. */
+let stream: Worker | null = null
+/** The browser decodes AAC with WebCodecs: the site's m4a files stream; otherwise they are decoded whole here. */
+let streamAac = false
+/** Replies to 'source', by generation. */
+const needWaiters = new Map<number, (indices: number[]) => void>()
+/** The song's length is known for this generation (meta arrived). */
+let metaGen = -1
+
+async function setupStream(node: AudioWorkletNode): Promise<void> {
+  if (typeof Worker === 'undefined' || typeof AudioDecoder === 'undefined' || typeof MessageChannel === 'undefined') return
+  try {
+    const w = new Worker(new URL('./stream/worker.ts', import.meta.url), { type: 'module' })
+    const ch = new MessageChannel()
+    node.port.postMessage({ t: 'port', port: ch.port1 } satisfies ToWorklet, [ch.port1])
+    w.postMessage({ t: 'port', port: ch.port2 } satisfies ToStream, [ch.port2])
+    w.postMessage({ t: 'loop', on: transport.getState().loop } satisfies ToStream)
+    w.onmessage = (e: MessageEvent<FromStream>) => fromStream(e.data)
+    streamAac = await AudioDecoder.isConfigSupported({ codec: 'mp4a.40.2', sampleRate: SAMPLE_RATE, numberOfChannels: 1 })
+      .then((r) => !!r.supported, () => false)
+    stream = w
+  } catch (err) {
+    console.warn('Audio stream worker not available', err)
+  }
+}
+
+function fromStream(m: FromStream) {
+  if (m.t === 'need') {
+    needWaiters.get(m.gen)?.(m.indices)
+    needWaiters.delete(m.gen)
+    return
+  }
+  if (m.gen !== generation) return
+  if (m.t === 'meta') {
+    metaGen = m.gen
+    const longest = m.lengths.reduce((a, b) => Math.max(a, b), 0)
+    transport.setState({ duration: longest / SAMPLE_RATE })
+    if (m.failed.length) console.warn('Audio source: tracks not loaded', m.failed)
+    if (m.lengths.length && m.failed.length === m.lengths.length) {
+      loadedKey = null
+      transport.setState({ status: 'error' })
+      return
+    }
+    if (pendingSeek !== null) {
+      const s = seekPosition(pendingSeek, 0, longest / SAMPLE_RATE)
+      pendingSeek = null
+      transport.setState({ position: s })
+      send({ t: 'seek', frame: s * SAMPLE_RATE })
+    }
+    if (transport.getState().playing) send({ t: 'play' })
+  } else if (m.t === 'progress') {
+    const tr = transport.getState()
+    if (tr.status !== 'loading' || metaGen !== m.gen) return
+    if (m.loaded >= m.total) transport.setState({ status: 'ready', loaded: tr.total })
+    else transport.setState({ loaded: Math.round((m.loaded / Math.max(1, m.total)) * tr.total) })
+  }
+}
+
+/** An mp4/m4a file ('ftyp' box first): anything else the browser decodes whole. */
+const isMp4 = (b: ArrayBuffer) => b.byteLength > 8 && String.fromCharCode(...new Uint8Array(b, 4, 4)) === 'ftyp'
+
+/** Load a source through the stream worker: it keeps what it holds, asks for the rest. */
+async function streamSource(w: Worker, gen: number, live: () => boolean, want: number): Promise<void> {
+  try {
+    const post = (m: ToStream, transfer: Transferable[] = []) => w.postMessage(m, transfer)
+    let channels: SourceChannel[]
+    let input: (i: number) => Promise<StreamInput>
+    if (custom) {
+      const src = custom
+      channels = src.channels
+      input = async (i) => {
+        const t = await src.load(i)
+        if (!t) return null
+        if (isPackets(t)) return { kind: 'packets', track: t }
+        return { kind: 'pcm', blocks: t.blocks, length: t.length }
+      }
+    } else {
+      const base = audioBase
+      transport.setState({ status: 'loading', loaded: 0, total: 0, channels: [], position: 0, duration: 0 })
+      const list = (await (await fetch(`${base}channels.json`)).json()) as SourceList
+      channels = list.channels
+      const cacheName = soundCacheName(list.version)
+      void pruneSoundCaches(cacheName)
+      const ctx = graph!.ctx
+      input = async (i) => {
+        const bytes = await fetchCached(`${base}${channels[i].file}`, cacheName)
+        if (streamAac && isMp4(bytes)) return { kind: 'mp4', bytes }
+        // No AAC in WebCodecs here: decoded whole by the browser, then streamed from 16-bit blocks.
+        const audio = await ctx.decodeAudioData(bytes)
+        const blocks = toBlocks(audio.getChannelData(0))
+        return { kind: 'pcm', blocks: blocks.map((b) => (b ? b.buffer : null)), length: audio.length }
+      }
+    }
+    if (!live()) return
+    const ids = channels.map((c) => (custom ? `u:${c.file}` : `s:${audioBase}${c.file}`))
+    const need = await new Promise<number[]>((resolve) => {
+      needWaiters.set(gen, resolve)
+      post({ t: 'source', gen, ids })
+    })
+    if (!live()) return
+    const keptSome = need.length < channels.length
+    transport.setState({ status: 'loading', loaded: 0, total: channels.length, channels, ...(keptSome ? {} : { position: 0, duration: 0 }) })
+    if (!keptSome) pendingSeek = want
+    pushMap()
+    // Site files: all downloads at once (from the cache after the first visit); decoding a few at a time.
+    const at = streamAac || custom ? need.length : DECODE_AT_ONCE
+    let next = 0
+    let failed = false
+    const one = async (): Promise<void> => {
+      while (next < need.length && live()) {
+        const i = need[next++]
+        let data: StreamInput = null
+        try {
+          data = await input(i)
+        } catch (err) {
+          console.error('Audio source: track failed', channels[i]?.file, err)
+          failed = true
+        }
+        if (!live()) return
+        const transfer: Transferable[] = !data ? [] : data.kind === 'mp4' ? [data.bytes] : data.kind === 'packets' ? [data.track.bytes] : data.blocks.filter((b): b is ArrayBuffer => b !== null)
+        post({ t: 'track', gen, index: i, input: data }, transfer)
+      }
+    }
+    await Promise.all(Array.from({ length: Math.max(1, at) }, one))
+    if (failed && live() && !custom) loadedKey = null // asking for the site's sounds again tries again
+  } catch (err) {
+    if (!live()) return
+    loadedKey = null
+    console.error('Audio source failed to load', err)
+    transport.setState({ status: 'error' })
+  }
 }
 
 // ---- Rio head amps ----
@@ -421,7 +568,7 @@ export function stop(): void {
 export function seekTo(seconds: number): void {
   const { duration, status } = transport.getState()
   // While loading the length is not known yet: the seek waits for it (a project's own place).
-  pendingSeek = status === 'loading' ? seconds : null
+  pendingSeek = status === 'loading' && !(stream && metaGen === generation) ? seconds : null
   const s = seekPosition(seconds, 0, duration)
   transport.setState({ position: s })
   send({ t: 'seek', frame: s * SAMPLE_RATE })
@@ -435,4 +582,5 @@ export function seekBy(delta: number): void {
 export function setLoop(on: boolean): void {
   transport.setState({ loop: on })
   send({ t: 'loop', on })
+  stream?.postMessage({ t: 'loop', on } satisfies ToStream)
 }

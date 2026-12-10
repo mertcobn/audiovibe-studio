@@ -25,6 +25,14 @@ export type ToWorklet =
   | { t: 'clear' }
   /** The same source changed (a channel added or removed): new track k is old track from[k] (-1: none yet). */
   | { t: 'reorder'; from: number[] }
+  /** Streaming (stream/worker.ts): the port the stream worker talks on (the messages below, and 'pos' back). */
+  | { t: 'port'; port: MessagePort }
+  /** Streaming: the length of every track; until a block arrives the worklet waits rather than play past it. */
+  | { t: 'lengths'; lengths: number[] }
+  /** Streaming: blocks first… of a track (null: silence). */
+  | { t: 'blocks'; index: number; first: number; blocks: (ArrayBuffer | null)[] }
+  /** Streaming: blocks first… of a track are not needed any more. */
+  | { t: 'drop'; index: number; first: number; count: number }
 
 /** Position reports, and 'end' when the song ran out with loop off. */
 export type FromWorklet = { t: 'pos'; frame: number } | { t: 'end' } | { t: 'peak'; peaks: number[] }
@@ -33,7 +41,8 @@ export type FromWorklet = { t: 'pos'; frame: number } | { t: 'end' } | { t: 'pea
 const METER_RATE = 30
 
 class RioInputProcessor extends AudioWorkletProcessor {
-  private tracks: (Int16Array | null)[][]
+  /** Per track its blocks: null silence, a hole (undefined) not loaded yet (streaming). */
+  private tracks: (Int16Array | null | undefined)[][]
   private lengths: number[] = []
   private length = 0
   private pos = 0
@@ -46,6 +55,8 @@ class RioInputProcessor extends AudioWorkletProcessor {
   private sinceReport = 0
   private peak: Float32Array
   private sincePeak = 0
+  /** The stream worker's port, while streaming. */
+  private stream: MessagePort | null = null
 
   constructor(options: { processorOptions: { tracks: number; outputs: number } }) {
     super()
@@ -65,6 +76,26 @@ class RioInputProcessor extends AudioWorkletProcessor {
         this.lengths[m.index] = m.length
         this.length = Math.max(this.length, m.length)
         break
+      case 'port':
+        this.stream = m.port
+        m.port.onmessage = (e: MessageEvent<ToWorklet>) => this.receive(e.data)
+        return
+      case 'lengths':
+        this.lengths = m.lengths.slice()
+        this.length = this.lengths.reduce((a, b) => Math.max(a, b), 0)
+        for (let i = 0; i < this.lengths.length; i++) this.tracks[i] ??= []
+        this.pos = Math.min(this.pos, this.length)
+        break
+      case 'blocks': {
+        const t = (this.tracks[m.index] ??= [])
+        m.blocks.forEach((b, k) => (t[m.first + k] = b ? new Int16Array(b) : null))
+        return
+      }
+      case 'drop': {
+        const t = this.tracks[m.index]
+        if (t) for (let k = 0; k < m.count; k++) t[m.first + k] = undefined
+        return
+      }
       case 'clear':
         this.tracks = []
         this.lengths = []
@@ -103,14 +134,33 @@ class RioInputProcessor extends AudioWorkletProcessor {
   }
 
   private report() {
-    this.port.postMessage({ t: 'pos', frame: this.pos } satisfies FromWorklet)
+    const m = { t: 'pos', frame: this.pos } satisfies FromWorklet
+    this.port.postMessage(m)
+    this.stream?.postMessage(m)
     this.sinceReport = 0
+  }
+
+  /** Streaming: are the blocks of the next `frames` there for every track that plays (else wait for them). */
+  private loaded(frames: number): boolean {
+    const end = this.pos + frames - 1
+    const wrap = end >= this.length && this.loop
+    for (let i = 0; i < this.map.length; i++) {
+      const t = this.map[i]
+      if (t < 0) continue
+      const blocks = this.tracks[t]
+      const len = this.lengths[t] ?? 0
+      if (!blocks) continue
+      if (this.pos < len && blocks[this.pos >> BLOCK_SHIFT] === undefined) return false
+      if (end < len && blocks[end >> BLOCK_SHIFT] === undefined) return false
+      if (wrap && len > 0 && blocks[0] === undefined) return false
+    }
+    return true
   }
 
   process(_inputs: Float32Array[][], outputs: Float32Array[][]): boolean {
     const frames = outputs[0][0].length
     const n = this.map.length
-    if (this.playing && this.length > 0) {
+    if (this.playing && this.length > 0 && (!this.stream || this.loaded(frames))) {
       for (let k = 0; k < frames; k++) {
         if (this.pos >= this.length) {
           if (!this.loop) {
