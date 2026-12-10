@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { memoryStorage } from '../data/repo'
 import type { createPanelStore } from '../state/store'
 import { renderApp } from '../test/renderApp'
@@ -7,9 +7,9 @@ const projectId = (store: ReturnType<typeof createPanelStore>, name: string) =>
   store.getState().workspaces.find((w) => w.name === name)!.id
 
 it('signed out: panel redirects to the login page, Google button waits for Plan 2', async () => {
-  const { router } = await renderApp('/', memoryStorage(), { signedIn: false })
-  expect(router.state.location.pathname).toBe('/login')
-  expect(screen.getByRole('button', { name: /Google ile giriş yap/ })).toBeDisabled()
+  const { router } = await renderApp('/account', memoryStorage(), { signedIn: false })
+  await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
+  expect(await screen.findByRole('button', { name: /Google ile giriş yap/ })).toBeDisabled()
   expect(screen.queryByRole('navigation', { name: 'Projeler' })).toBeNull()
 })
 
@@ -46,7 +46,7 @@ it('account page counts projects and works', async () => {
   expect(screen.queryByText('Misafir')).toBeNull()
   expect(screen.getByTestId('count-projects')).toHaveTextContent('3')
   expect(screen.getByTestId('count-works')).toHaveTextContent('1')
-  expect(screen.getByRole('button', { name: 'Hesabı sil' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Hesabı sil' })).toBeEnabled()
 })
 
 it('sidebar lists projects and works separately', async () => {
@@ -61,7 +61,7 @@ it('sidebar lists projects and works separately', async () => {
 
 it('new project: set up top to bottom; it opens only with a mixer and a source (or Sessiz)', async () => {
   const { user, router } = await renderApp('/new')
-  await user.type(screen.getByLabelText('Proje adı'), 'Pazar konseri')
+  await user.type(await screen.findByLabelText('Proje adı'), 'Pazar konseri')
   await user.click(screen.getByRole('button', { name: 'Oluştur' }))
   expect(await screen.findByRole('heading', { name: 'Ekipman' })).toBeInTheDocument()
   expect(router.state.location.pathname).toMatch(/^\/p\/.+\/equipment$/)

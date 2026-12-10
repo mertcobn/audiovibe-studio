@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto'
-import { deleteTracks, hasTracks, loadTrack, saveTrack } from './audioStore'
+import { clearTracks, deleteTracks, hasTracks, loadTrack, saveTrack } from './audioStore'
 
 it('keeps a channel\'s sound in this browser until it is deleted', async () => {
   const blocks = [new Int16Array([1, 2, 3]).buffer, null]
@@ -13,4 +13,11 @@ it('keeps a channel\'s sound in this browser until it is deleted', async () => {
   await deleteTracks(['a'])
   expect(await loadTrack('a')).toBeNull()
   expect(await hasTracks(['a', 'b'])).toEqual(new Set(['b']))
+})
+
+it('clearTracks empties this browser of every uploaded sound', async () => {
+  await saveTrack('c1', { blocks: [], length: 1 } as unknown as Parameters<typeof saveTrack>[1])
+  await saveTrack('c2', { blocks: [], length: 1 } as unknown as Parameters<typeof saveTrack>[1])
+  await clearTracks()
+  expect(await hasTracks(['c1', 'c2'])).toEqual(new Set())
 })

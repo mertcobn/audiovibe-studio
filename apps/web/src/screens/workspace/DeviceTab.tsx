@@ -140,8 +140,9 @@ function DeviceViewTab({ ws, device, view }: { ws: Workspace; device: Device; vi
 }
 
 function ListenerStatus({ ws, device }: { ws: Workspace; device: Device }) {
+  const { t } = useTranslation()
   const line = setupStatus(ws).lines.find((l) => l.deviceId === device.id)
-  return line ? <span className="text-sm"><Led state={line.led} label={line.text} /></span> : null
+  return line ? <span className="text-sm"><Led state={line.led} label={t(line.msg.key, line.msg.params ?? {})} /></span> : null
 }
 
 /** Cihaz türüne göre sekme içeriği. */

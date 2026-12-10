@@ -53,3 +53,9 @@ export async function deleteTracks(ids: string[]): Promise<void> {
     for (const id of ids) s.delete(id)
   })
 }
+
+/** Every uploaded sound in this browser (account deletion). */
+export async function clearTracks(): Promise<void> {
+  if (typeof indexedDB === 'undefined') return
+  await run('readwrite', (s) => s.clear())
+}

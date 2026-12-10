@@ -1,7 +1,9 @@
+import i18n from '../i18n'
 import { deleteTracks } from '../data/audioStore'
 import { createStore } from 'zustand'
 import { isWorkspaceKey, localRepo, type LocalRepo } from '../data/repo'
 import { importWorkspace } from '../domain/fileFormat'
+import type { Msg } from '../domain/message'
 import { emptyWorkspace, type Workspace, normalizeWorkspace } from '../domain/workspace'
 
 export const AUTOSAVE_MS = 800
@@ -28,7 +30,7 @@ export interface PanelState {
   update(id: string, fn: (ws: Workspace) => Workspace): void
   duplicate(id: string): Promise<Workspace>
   remove(id: string): Promise<void>
-  importFile(text: string): Promise<{ ok: true; ws: Workspace } | { ok: false; error: string }>
+  importFile(text: string): Promise<{ ok: true; ws: Workspace } | { ok: false; error: Msg }>
   /** Bekleyen otomatik kayıtları hemen yazar (sayfa kapanırken). */
   flush(): Promise<void>
 }
@@ -91,14 +93,14 @@ export function createPanelStore(deps: { repo: LocalRepo; newId?: () => string; 
       },
 
       async createProject(name) {
-        const ws = emptyWorkspace({ id: newId(), kind: 'project', name: name.trim() || 'Adsız proje', now: now().toISOString() })
+        const ws = emptyWorkspace({ id: newId(), kind: 'project', name: name.trim() || i18n.t('defaults.project'), now: now().toISOString() })
         add(ws)
         await persist(ws)
         return ws
       },
 
       openBlank() {
-        const ws = emptyWorkspace({ id: newId(), kind: 'work', name: 'Adsız çalışma', now: now().toISOString() })
+        const ws = emptyWorkspace({ id: newId(), kind: 'work', name: i18n.t('defaults.work'), now: now().toISOString() })
         set({ draft: ws, draftDirty: false })
         return ws
       },
@@ -120,7 +122,7 @@ export function createPanelStore(deps: { repo: LocalRepo; newId?: () => string; 
         const existing = get().workspaces.find((w) => w.id === draft.id)
         const ws: Workspace = existing
           ? { ...draft, kind: 'work', name: name?.trim() || existing.name, createdAt: existing.createdAt, updatedAt: iso }
-          : { ...draft, kind: 'work', name: name?.trim() || 'Adsız çalışma', createdAt: iso, updatedAt: iso }
+          : { ...draft, kind: 'work', name: name?.trim() || i18n.t('defaults.work'), createdAt: iso, updatedAt: iso }
         set({ draft: null, draftDirty: false })
         add(ws)
         await persist(ws)

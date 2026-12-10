@@ -14,26 +14,26 @@ function plug(ws: Workspace, from: string, to: string) {
 }
 
 it('empty workspace is off', () => {
-  expect(setupStatus(base())).toEqual({ overall: 'off', lines: [{ led: 'off', text: 'Ekipman boş' }] })
+  expect(setupStatus(base())).toEqual({ overall: 'off', lines: [{ led: 'off', msg: { key: 'status.empty' } }] })
 })
 
 it('mixer only: no listener is off', () => {
   const ws = add(base(), 'cl5').ws
   const s = setupStatus(ws)
   expect(s.overall).toBe('off')
-  expect(s.lines).toContainEqual({ led: 'off', text: 'Dinleme cihazı yok' })
+  expect(s.lines).toContainEqual({ led: 'off', msg: { key: 'status.noListener' } })
 })
 
 it('IEM without cables warns, half warns with the missing side, both ok', () => {
   let ws = base()
   const rio = add(ws, 'rio3224d'); ws = rio.ws
   const iem = add(ws, 'iem'); ws = iem.ws
-  expect(setupStatus(ws).lines).toContainEqual({ led: 'warn', text: 'IEM 1: kablo yok', deviceId: iem.device.id })
+  expect(setupStatus(ws).lines).toContainEqual({ led: 'warn', msg: { key: 'status.noCable', params: { name: 'IEM 1' } }, deviceId: iem.device.id })
   ws = plug(ws, `${rio.device.id}:OUT1`, `${iem.device.id}:L`)
-  expect(setupStatus(ws).lines).toContainEqual({ led: 'warn', text: 'IEM 1: R kablo yok', deviceId: iem.device.id })
+  expect(setupStatus(ws).lines).toContainEqual({ led: 'warn', msg: { key: 'status.missing', params: { name: 'IEM 1', jacks: 'R' } }, deviceId: iem.device.id })
   ws = plug(ws, `${rio.device.id}:OUT2`, `${iem.device.id}:R`)
   const s = setupStatus(ws)
-  expect(s.lines).toContainEqual({ led: 'ok', text: 'IEM 1 bağlı', deviceId: iem.device.id })
+  expect(s.lines).toContainEqual({ led: 'ok', msg: { key: 'status.connected', params: { name: 'IEM 1' } }, deviceId: iem.device.id })
   expect(s.overall).toBe('ok')
 })
 
@@ -41,7 +41,7 @@ it('uses the custom device name', () => {
   let ws = base()
   const w = add(ws, 'wedge'); ws = w.ws
   ws = { ...ws, devices: ws.devices.map((d) => ({ ...d, label: 'Vokal monitörü' })) }
-  expect(setupStatus(ws).lines).toContainEqual({ led: 'warn', text: 'Vokal monitörü: kablo yok', deviceId: w.device.id })
+  expect(setupStatus(ws).lines).toContainEqual({ led: 'warn', msg: { key: 'status.noCable', params: { name: 'Vokal monitörü' } }, deviceId: w.device.id })
 })
 
 

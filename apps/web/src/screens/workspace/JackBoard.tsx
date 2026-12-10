@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import i18n from '../../i18n'
 import type { JackSpec } from '../../domain/catalog'
 import { allDevices, cableInto, jacksOf, cablesFrom, canConnect, connect, disconnect, feeds, type Device, type Workspace } from '../../domain/workspace'
 import { usePanel } from '../../state/PanelProvider'
@@ -7,12 +8,15 @@ import { Button } from '../../ui/Button'
 
 const end = (d: Device, j: JackSpec) => `${d.id}:${j.id}`
 
+/** Kaynakların adı panelin dilinde; cihaz adları olduğu gibi. */
+export const nameOf = (d: Device) => (d.type === 'builtin' ? i18n.t('source.builtin') : d.type === 'upload' ? i18n.t('source.upload') : d.label)
+
 /** 'rio-1:OUT3' → "Rio3224-D 1 OUT 3" */
 export function endLabel(ws: Workspace, e: string): string {
   const [id, jack] = e.split(':')
   const d = allDevices(ws).find((x) => x.id === id)
   const j = d && jacksOf(ws, d).find((x) => x.id === jack)
-  return d && j ? `${d.label} ${j.label}` : e
+  return d && j ? `${nameOf(d)} ${j.label}` : e
 }
 
 /** Bu jaka bağlı kablonun öbür ucu. */
@@ -64,7 +68,7 @@ export function JackDetail({ ws, device, jack, onChange }: { ws: Workspace; devi
   if (other) {
     return (
       <div>
-        <div className="font-semibold">{device.label} {jack.label}</div>
+        <div className="font-semibold">{nameOf(device)} {jack.label}</div>
         <p className="mt-2 text-sm">→ {endLabel(ws, other)}</p>
         <Button className="mt-3" onClick={() => onChange((w) => disconnect(w, jack.direction === 'in' ? me : other))}>{t('workspace.unplug')}</Button>
       </div>
@@ -80,19 +84,19 @@ export function JackDetail({ ws, device, jack, onChange }: { ws: Workspace; devi
 
   return (
     <div className="flex max-h-[60vh] flex-col">
-      <div className="font-semibold">{device.label} {jack.label}</div>
+      <div className="font-semibold">{nameOf(device)} {jack.label}</div>
       <div className="-mx-1 mt-2 flex flex-col gap-3 overflow-y-auto px-1">
         {candidates.length === 0 && <p className="text-sm text-muted">—</p>}
         {candidates.map(({ d, jacks }) => (
           <section key={d.id}>
-            <h4 className="mb-1 text-xs text-muted">{d.label}</h4>
+            <h4 className="mb-1 text-xs text-muted">{nameOf(d)}</h4>
             <div className="flex flex-col gap-0.5">
               {jacks.map((j) => {
                 const from = jack.direction === 'out' ? me : end(d, j)
                 const to = jack.direction === 'out' ? end(d, j) : me
                 const err = canConnect(ws, from, to)
                 return (
-                  <button key={j.id} type="button" aria-label={`${d.label} ${j.label}`} disabled={!!err}
+                  <button key={j.id} type="button" aria-label={`${nameOf(d)} ${j.label}`} disabled={!!err}
                     onClick={() => onChange((w) => { const r = connect(w, from, to); return r.ok ? r.ws : w })}
                     className="flex items-center justify-between rounded px-2 py-1.5 text-left text-sm hover:bg-hover disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent">
                     <span>{j.label}</span>

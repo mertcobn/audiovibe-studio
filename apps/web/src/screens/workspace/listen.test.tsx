@@ -1,5 +1,5 @@
 import { listening, transport } from '@audiovibe/engine'
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { idOf, renderApp } from '../../test/renderApp'
 
 const CONCERT = '13 Aralık 2026 · XX grubu konseri'
@@ -52,10 +52,10 @@ it('each project keeps its own place in the song: a new project starts at 0:00',
   transport.setState({ duration: 300, position: 90 })
   await app.router.navigate(`/w/${idOf(app, REHEARSAL)}`)
   await screen.findByRole('heading', { name: REHEARSAL })
-  expect(transport.getState().position).toBe(0)
+  await waitFor(() => expect(transport.getState().position).toBe(0))
   await app.router.navigate(`/w/${idOf(app, CONCERT)}?tab=wedge-1`)
   await screen.findByRole('region', { name: 'Sitenin sesleri' })
-  expect(transport.getState().position).toBe(90)
+  await waitFor(() => expect(transport.getState().position).toBe(90))
 })
 
 it('the position bar works from the keyboard: arrows 10 s, Home and End', async () => {

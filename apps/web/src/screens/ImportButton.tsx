@@ -30,7 +30,7 @@ export function ImportButton() {
     const r = await importFile(text)
     if (input.current) input.current.value = ''
     if (!r.ok) {
-      setError(r.error)
+      setError(t(r.error.key, r.error.params ?? {}))
       return
     }
     navigate(r.ws.kind === 'project' ? `/p/${r.ws.id}` : `/w/${r.ws.id}`)

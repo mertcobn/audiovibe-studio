@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { exportWorkspace } from '../domain/fileFormat'
 import { idOf, renderApp } from '../test/renderApp'
 
@@ -23,6 +23,6 @@ it('import of an exported project adds a copy and opens it', async () => {
   await app.user.upload(screen.getByLabelText('Projeyi içe aktar'), file(exportWorkspace(ws)))
   const projects = screen.getByRole('navigation', { name: 'Projeler' })
   expect(await within(projects).findAllByRole('link', { name: /Cumartesi provası/ })).toHaveLength(2)
-  expect(app.router.state.location.pathname).toMatch(/^\/p\//)
+  await waitFor(() => expect(app.router.state.location.pathname).toMatch(/^\/p\//))
   expect(app.router.state.location.pathname).not.toBe(`/p/${ws.id}`)
 })

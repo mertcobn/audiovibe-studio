@@ -1,8 +1,9 @@
 import { findDeviceType } from './catalog'
+import type { Msg } from './message'
 import { cableInto, type Workspace } from './workspace'
 
 export type LedState = 'ok' | 'warn' | 'error' | 'off'
-export interface StatusLine { led: LedState; text: string; deviceId?: string }
+export interface StatusLine { led: LedState; msg: Msg; deviceId?: string }
 
 const rank: Record<LedState, number> = { off: 0, ok: 1, warn: 2, error: 3 }
 
@@ -11,7 +12,7 @@ const rank: Record<LedState, number> = { off: 0, ok: 1, warn: 2, error: 3 }
  * bilemeyeceğimiz şeyleri yazma). Ses olmadığı için `error` üretilmez.
  */
 export function setupStatus(ws: Workspace): { overall: LedState; lines: StatusLine[] } {
-  if (ws.devices.length === 0) return { overall: 'off', lines: [{ led: 'off', text: 'Ekipman boş' }] }
+  if (ws.devices.length === 0) return { overall: 'off', lines: [{ led: 'off', msg: { key: 'status.empty' } }] }
 
   const lines: StatusLine[] = []
   let listeners = 0
@@ -22,12 +23,12 @@ export function setupStatus(ws: Workspace): { overall: LedState; lines: StatusLi
       listeners++
       const inputs = t.jacks.filter((j) => j.direction === 'in' && j.enabled)
       const missing = inputs.filter((j) => !cableInto(ws, `${d.id}:${j.id}`))
-      if (missing.length === 0) lines.push({ led: 'ok', text: `${d.label} bağlı`, deviceId: d.id })
-      else if (missing.length === inputs.length) lines.push({ led: 'warn', text: `${d.label}: kablo yok`, deviceId: d.id })
-      else lines.push({ led: 'warn', text: `${d.label}: ${missing.map((j) => j.label).join(', ')} kablo yok`, deviceId: d.id })
+      if (missing.length === 0) lines.push({ led: 'ok', msg: { key: 'status.connected', params: { name: d.label } }, deviceId: d.id })
+      else if (missing.length === inputs.length) lines.push({ led: 'warn', msg: { key: 'status.noCable', params: { name: d.label } }, deviceId: d.id })
+      else lines.push({ led: 'warn', msg: { key: 'status.missing', params: { name: d.label, jacks: missing.map((j) => j.label).join(', ') } }, deviceId: d.id })
     }
   }
-  if (listeners === 0) lines.push({ led: 'off', text: 'Dinleme cihazı yok' })
+  if (listeners === 0) lines.push({ led: 'off', msg: { key: 'status.noListener' } })
 
   const overall = lines.reduce<LedState>((worst, l) => (rank[l.led] > rank[worst] ? l.led : worst), 'off')
   return { overall, lines }

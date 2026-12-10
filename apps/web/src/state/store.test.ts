@@ -106,7 +106,7 @@ it('importFile adds a new copy', async () => {
   if (!r.ok) return
   expect(r.ws.id).not.toBe(ws.id)
   expect(store.getState().workspaces).toHaveLength(2)
-  expect(await store.getState().importFile('{')).toEqual({ ok: false, error: 'Dosya okunamadı.' })
+  expect(await store.getState().importFile('{')).toEqual({ ok: false, error: { key: 'importError.unreadable' } })
 })
 
 it('storageOk is false when the browser storage is blocked', async () => {

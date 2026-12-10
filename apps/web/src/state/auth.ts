@@ -10,6 +10,8 @@ export interface AuthAdapter {
   /** Google'a gider; dönüşte `next` adresi açılır. */
   signInWithGoogle(next: string): Promise<void>
   signOut(): Promise<void>
+  /** Hesabı ve hesaptaki bütün kayıtları siler (Supabase `delete_my_account`). Oturumu kapatmak için ardından signOut. */
+  deleteAccount(): Promise<void>
   /** Girişli kullanıcının kayıt yeri. */
   repo(): LocalRepo
 }
@@ -26,22 +28,49 @@ export function profileFromUser(u: User): UserProfile {
   }
 }
 
-export function supabaseAuth(client: SupabaseClient): AuthAdapter {
+/**
+ * Supabase + Google. The SDK (~200 kB) is loaded only when first needed, not with the first page
+ * (roadmap B1): `load` gives the client, once.
+ */
+export function supabaseAuth(load: () => Promise<SupabaseClient>): AuthAdapter {
+  let deleted = false
+  let loaded: SupabaseClient | null = null
+  let loading: Promise<SupabaseClient> | null = null
+  const client = () => (loading ??= load().then((c) => (loaded = c), (err: unknown) => { loading = null; throw err }))
   return {
     async current() {
-      const { data } = await client.auth.getSession()
+      const { data } = await (await client()).auth.getSession()
       return data.session ? profileFromUser(data.session.user) : null
     },
     onChange(cb) {
-      const { data } = client.auth.onAuthStateChange((_e, session) => cb(session ? profileFromUser(session.user) : null))
-      return () => data.subscription.unsubscribe()
+      let stopped = false
+      let unsubscribe: (() => void) | null = null
+      client().then((c) => {
+        if (stopped) return
+        const { data } = c.auth.onAuthStateChange((_e, session) => cb(session ? profileFromUser(session.user) : null))
+        unsubscribe = () => data.subscription.unsubscribe()
+      }, () => {})
+      return () => {
+        stopped = true
+        unsubscribe?.()
+      }
     },
     async signInWithGoogle(next) {
-      await client.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `${window.location.origin}${next}` } })
+      await (await client()).auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `${window.location.origin}${next}` } })
     },
     async signOut() {
-      await client.auth.signOut()
+      // Silinen kullanıcı sunucuda yok: yalnızca bu tarayıcıdaki oturum silinir.
+      await (await client()).auth.signOut(deleted ? { scope: 'local' } : undefined)
     },
-    repo: () => supabaseRepo(client as unknown as SupabaseLike),
+    async deleteAccount() {
+      const { error } = await (await client()).rpc('delete_my_account')
+      if (error) throw new Error(`delete_my_account: ${error.message}`)
+      deleted = true
+    },
+    // Called only once signed in, so after `current()` loaded the client.
+    repo: () => {
+      if (!loaded) throw new Error('Supabase client not loaded yet')
+      return supabaseRepo(loaded as unknown as SupabaseLike)
+    },
   }
 }

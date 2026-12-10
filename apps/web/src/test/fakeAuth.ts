@@ -22,6 +22,7 @@ export function fakeAuth(initial: UserProfile | null, opts: { pending?: boolean 
     onChange: (cb) => { subs.add(cb); return () => subs.delete(cb) },
     signInWithGoogle: vi.fn(async () => {}),
     signOut: vi.fn(async () => { current = null; subs.forEach((s) => s(null)) }),
+    deleteAccount: vi.fn(async () => { db.rows.clear() }),
     repo: () => repo,
   }
   return { adapter, db, release }
