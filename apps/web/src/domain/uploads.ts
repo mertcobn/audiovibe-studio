@@ -1,5 +1,6 @@
 // "Yüklediğim sesler" (Mert, 9 Aralık 2026): the user's own multitrack. The sound stays in this
 // browser (data/audioStore.ts); the project keeps only the channel list (name, length).
+import { BLOCK } from '@audiovibe/engine'
 import type { JackSpec } from './catalog'
 
 export interface UploadChannel {
@@ -49,6 +50,28 @@ export function peakDb(blocks: (ArrayBuffer | null)[]): number {
     for (const v of new Int16Array(b)) max = Math.max(max, Math.abs(v))
   }
   return max ? 20 * Math.log10(Math.min(1, max / 32767)) : -Infinity
+}
+
+/**
+ * A decoded channel, measured before it is compressed (data/uploadWorker.ts): its peak (dBFS, at
+ * least SILENT_PEAK) and how long it sounds, seconds (blocks of digital silence, ±1 LSB, do not count).
+ */
+export function measureChannel(x: Float32Array, rate: number): { peak: number; sounding: number } {
+  let max = 0
+  let sounding = 0
+  const quiet = 1.5 / 32767
+  for (let start = 0; start < x.length; start += BLOCK) {
+    const end = Math.min(start + BLOCK, x.length)
+    let blockMax = 0
+    for (let i = start; i < end; i++) {
+      const a = x[i] < 0 ? -x[i] : x[i]
+      if (a > blockMax) blockMax = a
+    }
+    if (blockMax > quiet) sounding += end - start
+    if (blockMax > max) max = blockMax
+  }
+  const peak = max > quiet ? 20 * Math.log10(Math.min(1, max)) : -Infinity
+  return { peak: Math.max(SILENT_PEAK, peak), sounding: sounding / rate }
 }
 
 /** The gain that puts this peak at START_PEAK_DB (at UPLOAD_REF_GAIN the file plays as recorded); null for silence. */
