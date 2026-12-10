@@ -14,11 +14,11 @@ Bir işe başlanınca buradan seçilir ve kendi planı `docs/superpowers/plans/`
 | Sıra | İş | Neden | Mert'ten gereken |
 |---|---|---|---|
 | 1 | Dışarıya açılışı bitir (H1-H4) | Sürüyor, yarım kalmasın | Yok |
-| 2 | Küçük performans işleri (B1 kalan kısım, B2 yükleme donması) | Az iş, hemen hissedilir | Yok |
+| 2 | ~~Performans işleri (B1-B7)~~ ✅ bitti | | |
 | 3 | Otomatik testler (G1, G2) | Bundan sonraki her iş güvenle birleşir | Yok |
 | 4 | Rio3224-D ayarlarını tutsun (E2), sonra Splitter çizimi (E3) | Ortak cihaz yapısının üstüne artık ucuz | Splitter marka/modelleri (isteğe bağlı) |
 | 5 | Gerçek CL5 dosyası (C1, C2) | Projenin asıl amacı | CL Editor'dan iki örnek dosya |
-| 6 | Yüklenen sesleri sıkıştır, hesaba taşı (D3, A4) | Bellek ve başka bilgisayardan açma | Supabase depolama kararı |
+| 6 | Yüklenen sesleri hesaba taşı (A4; sıkıştırma D3 bitti) | Başka bilgisayardan açma | Supabase depolama kararı |
 | 7 | Ek özellikler (F1 kanal listesi, F2 virtual soundcheck, E6 kayıt cihazı, F3 sahne haritası, F4 şablonlar) | Siteyi gerçek bir hazırlık aracına çevirir | Hangileri, hangi sırayla |
 | 8 | Yeni mikser ve cihazlar (E4: X32 ve diğerleri) | Ortak yapı hazır | Hangi cihazlar |
 
@@ -41,6 +41,7 @@ Bir işe başlanınca buradan seçilir ve kendi planı `docs/superpowers/plans/`
 - ✅ Giriş yalnız Google (Mert: e-postayla giriş yapılmayacak).
 - ✅ Kayıt küçüldü: cihaz ayarları sıkıştırılıyor (CL5'li proje ~800 KB → ~30 KB), tarayıcıda her proje ayrı kayıt, bir kayıt yalnız kendi projesini yazıyor (A1, A2).
 - ✅ Site güncellenince çıkan hata ("Unexpected Application Error") düzeldi: sayfa bir kez kendiliğinden yenilenir, olmazsa "Site güncellendi / Yenile" ekranı.
+- ✅ Performans (B1-B7): sayfalar parça parça yüklenir, sitenin sesleri akışla çalar, yüklenen sesler Opus ile sıkıştırılır ve arka planda hazırlanır, CL5 ekranı yalnız değişen yeri boyar, duraklatınca ses motoru dinlenir, ölçüm betiği depoda. Sayılar B bölümünde.
 - ✅ Ortak cihaz yapısı (`packages/device-kit`): cihaz sözleşmesi (`docs/device-contract.md`), ortak rack parçaları, ortak testler. Rio'lar taşındı (görünüşleri aynı), panel cihazları ortak listeden okur (E1).
 
 ---
@@ -70,28 +71,42 @@ Bir işe başlanınca buradan seçilir ve kendi planı `docs/superpowers/plans/`
 
 ## B. Performans
 
-10 Aralık ölçümü (bulut makinesi; dizüstünde 1,5-3 kat kötü): CL5 sekmesi 0,6 sn'de açılıyor, görüntü her durumda 60 kare, iki CL5 sorunsuz.
+Ölçüm: `node scripts/perf/measure.mjs` (B7; sonuçlar `docs/perf/`). 10 Aralık, bulut makinesi, üretim yapısı; dizüstünde 1,5-3 kat kötü olabilir. "%": bir çekirdeğin yüzdesi.
+
+| Ölçü | Önce | Sonra |
+|---|---|---|
+| Giriş sayfasının kodu | 696 kB | 460 kB |
+| Sitenin sesleri: ilk ses | 7,2 sn | 1,3 sn |
+| Sitenin sesleri: bellek | +461 MB | +234 MB |
+| CL5 çalarken ana iş parçacığı | %23 | %15 |
+| CL5 duraklatılmış | %24,5 | %3,5 |
+| 10 × 3 dk stereo yükleme: en uzun donma | 318 ms | 95 ms |
+| Aynısı: tarayıcıda kaplanan yer | 156 MB | 24 MB |
+| Aynısı: çalarken bellek | +369 MB | +136 MB |
+
+Bedeli: ses artık çalarken çözülüyor. CL5 çalarken toplam işlemci aynı (%49), Rio sekmesinde %35 → %47, 20 yüklenmiş kanalla %49 → %61. Yükleme 7,9 → 12,3 sn sürüyor ama sayfa donmuyor.
 
 **B0. Kayıt** · ✅ (A1 + A2)
 
-**B1. Giriş sayfası gereğinden fazla kod indiriyor** · 🔄 kısmen · Ö1
-- Rio görünümleri artık sekme açılınca yükleniyor; ana paket 820 → 709 KB. Kalan: sayfaları parça parça yüklemek.
+**B1. Giriş sayfası gereğinden fazla kod indiriyor** · ✅
+- Rio görünümleri sekmeyle, panel sayfaları açılınca yüklenir (`routes.tsx` `lazy`); Supabase ayrı parça, ilk gerektiğinde iner (`data/supabase.ts`, `state/auth.ts`).
 
-**B2. Ses dosyası yüklerken ekran donuyor** · ⬜ · Ö1
-- Her dosyada 0,2-0,25 sn donma, 30 dosya 13 sn sürüyor. Çözmeyi arka plana (Web Worker) taşımak gerekiyor.
+**B2. Ses dosyası yüklerken ekran donuyor** · ✅
+- Tarayıcı dosyayı ana iş parçacığının dışında çözer; ölçme ve sıkıştırma işçide (`data/uploadWorker.ts`).
 
-**B3. Yüklenen sesler sıkıştırılmadan saklanıyor** · ⬜ · Ö2 (D3 ile aynı iş)
-- 90 kanal-dakika depoda 455 MB, çalarken ~800 MB bellek kullanıyor. Opus ile ~10 kat küçülür.
+**B3. Yüklenen sesler sıkıştırılmadan saklanıyor** · ✅ (D3)
+- Opus 64 kbps mono (WebCodecs), IndexedDB'de paket olarak. Opus kodlayıcısı olmayan tarayıcıda eskisi gibi 16-bit; eski kayıtlar çalmaya devam eder.
 
-**B4. Sitenin sesleri ağır** · ⬜ · Ö2
-- 40 MB indiriliyor, çözmesi ~6 sn sürüyor, çalarken +290 MB bellek. Şarkının başı hazır olunca çalmaya başlasın, kalanı çalarken hazırlansın.
+**B4. Sitenin sesleri ağır** · ✅
+- Ses işçisi (`packages/engine/src/stream/`) m4a paketlerini WebCodecs ile çözer, yalnız çalma noktasının 20 sn ilerisini ve 2 sn gerisini worklet'e verir. AAC çözemeyen tarayıcıda dosya bütün çözülür ve yine işçiden akar; WebCodecs hiç yoksa eski yol. Çözülen ses ffmpeg ile örnek örnek aynı.
 
-**B5. CL5 sekmesi ekranı sürekli yeniden boyuyor** · ⬜ · Ö2
-- Çalarken işlemcinin %39'unu kullanıyor (öbür sekmeler %15). Ölçerler yalnız kendi alanlarını çizmeli.
+**B5. CL5 sekmesi ekranı sürekli yeniden boyuyor** · ✅
+- Şeritler, ölçer köprüsü, FAA ve SELECTED CHANNEL gövdesi ayrı yığın bağlamı (`console.css` sonu): boyama 505 → 190 ms / 5 sn, görünüş piksel piksel aynı. Kalan: React güncellemeleri (~%6) ve katman birleştirme (~%4).
 
-**B6. Ses motoru duraklatınca da çalışıyor** · ⬜ · Ö3 (~%11 işlemci)
+**B6. Ses motoru duraklatınca da çalışıyor** · ✅
+- Duraklatılınca, osilatör/talkback yoksa ve bütün ölçerler sönünce ses 1,5 sn sonra dinlenir (`packages/engine/src/idle.ts`); Oynat'la hemen döner.
 
-**B7. Ölçüm betiğini depoya ekle** · ⬜ · Ö2 (G1'e bağlanabilir)
+**B7. Ölçüm betiğini depoya ekle** · ✅ (`scripts/perf/`; G1'e bağlanabilir)
 
 **B8. Gerçek çok kanallı kayıtla deneme** · ⏸ · Ö2
 - Mert'ten: kendi çok kanallı kaydınla "Yüklediğim sesler"i bir dene.
@@ -122,7 +137,7 @@ Bugün "dışa aktar" bizim kendi dosyamızı indiriyor ve gerçek konsol bunu a
 
 **D2. Yüklenen seslerde CL5 kanal adlarını dosya adlarından vermek** · ⏸ · Ö2 (önerildi, cevap bekliyor)
 
-**D3. Yüklenen sesleri Opus ile sıkıştırmak** · ⬜ · Ö2 (B3; A4'ün ön şartı)
+**D3. Yüklenen sesleri Opus ile sıkıştırmak** · ✅ (B3; A4 artık yapılabilir)
 
 **D4. Yüklenen seslerde başlangıç seviyesi tahmini (`refGain` 30 dB sabit)** · ⬜ · Ö3 (B8 ile birlikte doğrulanmalı)
 
