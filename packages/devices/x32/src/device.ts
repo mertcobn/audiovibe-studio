@@ -23,8 +23,9 @@ export function X32RearView(props: X32RearProps): JSX.Element {
 export const x32Views: DeviceViews<X32State> = { View: X32View, RearView: X32RearView }
 
 export { x32Model, X32_JACKS, OUTPUT_JACKS, X32_CANVAS, X32_REAR_CANVAS } from './model'
-export { createX32State, parseX32State, OFF_DB, type X32State } from './model/state'
+export { createX32State, parseX32State, OFF_DB, GAIN_MIN, GAIN_MAX, type X32State } from './model/state'
 export { startupState, type X32Startup } from './model/startup'
 export { loadX32, editX32, onX32Edit, x32Live } from './live'
 export { startX32Audio, stopX32Audio, x32Meters } from './audio/engine'
 export type { X32RearProps } from './ui/Rear'
+export { X32_GAIN_OFFSET } from './audio/params'

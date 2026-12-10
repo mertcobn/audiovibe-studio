@@ -1,6 +1,6 @@
 /** Cihaz kataloğu. Cihaz ve jak adları gerçek dünyadaki gibi her zaman İngilizce (spec §5). */
 
-import { RIO_MODELS } from './deviceModels'
+import { RIO_MODELS, X32 } from './deviceModels'
 
 export type Category = 'mixer' | 'stagebox' | 'splitter' | 'iem' | 'speaker' | 'source'
 export type JackKind = 'analog' | 'aes' | 'omni' | 'dante' | 'line'
@@ -82,6 +82,13 @@ export const CATALOG: DeviceType[] = [
     // Arka paneldeki OMNI IN 1-8 ve OMNI OUT 1-8 (OM s.16): kaynak/splitter OMNI IN'e, OMNI OUT sahneye.
     jacks: [...jacks('OMNI IN', range(1, 8), 'in', 'omni'), ...jacks('OMNI OUT', range(1, 8), 'out', 'omni')]
       .map((j) => ({ ...j, id: j.id.replace(' ', '') })),
+  },
+  {
+    // Behringer X32 (UM s.17-18): girişler doğrudan mikserin arkasına gelir, Rio yok.
+    type: 'x32', idPrefix: 'x32', brand: 'Behringer', model: 'X32', name: 'Behringer X32', category: 'mixer',
+    view: X32.model.canvas.front,
+    rear: X32.model.canvas.rear,
+    jacks: X32.jacks.map((j) => ({ ...j, kind: 'analog' as const, enabled: true })),
   },
   ...(['', '2', '3'] as const).map(rio),
   {

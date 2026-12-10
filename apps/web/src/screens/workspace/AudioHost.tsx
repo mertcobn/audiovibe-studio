@@ -9,6 +9,7 @@ import { mixerStartup, setDeviceState, type Workspace } from '../../domain/works
 import { usePanelStore } from '../../state/PanelProvider'
 import { setLiveCl5 } from './cl5Live'
 import { haKey, rioHa, rioState, withMixerHa } from './rioSync'
+import { X32Host } from './X32Host'
 
 /** Konsoldaki değişiklik en geç bu kadar sonra projeye yazılır; CL5 değişince ya da çıkınca hemen. */
 export const CL5_SAVE_MS = 1500
@@ -38,17 +39,23 @@ const canPlay = typeof AudioContext !== 'undefined'
 
 /**
  * Çalışma alanı açıkken sesin sahibi (Plan 3b): ortak motoru açar, sekmeler arasında sesi sürdürür,
- * çalan CL5'i (son açılan CL5 sekmesi, yoksa ilk CL5) konsola yükleyip kaydını tutar, kablolardan
+ * çalan mikseri (son açılan mikser sekmesi, yoksa ilk mikser; X32 ise X32Host) konsola yükleyip kaydını tutar, kablolardan
  * kaynağın Rio girişlerini ve dinlenen hoparlörleri motora verir. Çıkınca kaydeder ve susar.
  */
 export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
   const store = usePanelStore()
   const cl5s = ws.devices.filter((d) => d.type === 'cl5')
-  const [picked, setPicked] = useState(() => (cl5s.some((d) => d.id === tab) ? tab : null))
+  // The mixer that plays: the last opened mixer tab (CL5 or X32), else the first mixer.
+  const mixers = ws.devices.filter((d) => deviceType(d.type).category === 'mixer')
+  const [picked, setPicked] = useState(() => (mixers.some((d) => d.id === tab) ? tab : null))
   useEffect(() => {
-    if (ws.devices.some((d) => d.id === tab && d.type === 'cl5')) setPicked(tab)
+    if (ws.devices.some((d) => d.id === tab && deviceType(d.type).category === 'mixer')) setPicked(tab)
   }, [tab, ws.devices])
-  const active = cl5s.find((d) => d.id === picked)?.id ?? cl5s[0]?.id ?? null
+  const playingMixer = mixers.find((d) => d.id === picked) ?? mixers[0] ?? null
+  /** The CL5 that plays (none while an X32 plays: one mixer on screen sounds). */
+  const active = playingMixer?.type === 'cl5' ? playingMixer.id : null
+  const x32 = playingMixer?.type === 'x32' ? playingMixer.id : null
+  const mixerId = playingMixer?.id ?? null
   const latest = useRef(ws)
   latest.current = ws
   /** The tracks that play: the site's, the user's (never both, `toggleSource`), or none. */
@@ -251,23 +258,23 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
   // Kablolar ve dinleme → motor (yalnız değişince: CL5 her seferinde mix'ini yeniden hesaplar).
   const sent = useRef({ inputs: '', listen: '' })
   useEffect(() => {
-    const feeds = trackFeeds(ws, active ?? undefined)
+    const feeds = trackFeeds(ws, mixerId ?? undefined)
     const key = JSON.stringify(feeds)
     if (key !== sent.current.inputs) {
       sent.current.inputs = key
       setFeeds(feeds)
     }
     // The console on screen; a second CL5 sounds too, from its saved state (FOH and monitor).
-    const h = active ? mixerHearing(ws, active) : { hear: 'phones' as const, listeners: [] }
+    const h = mixerId ? mixerHearing(ws, mixerId) : { hear: 'phones' as const, listeners: [] }
     const lkey = JSON.stringify([h.hear, h.listeners])
     if (lkey !== sent.current.listen) {
       sent.current.listen = lkey
       setListening(h.hear, h.listeners)
     }
-  }, [ws, active])
+  }, [ws, mixerId])
 
   // The other CL5 (FOH ↔ monitor): its own mixer, from its saved state.
-  const other = cl5s.find((d) => d.id !== active)?.id ?? null
+  const other = active ? (cl5s.find((d) => d.id !== active)?.id ?? null) : null
   const otherState = other ? ws.deviceState?.[other] : undefined
   const otherHearing = other ? JSON.stringify(mixerHearing(ws, other)) : ''
   useEffect(() => {
@@ -284,7 +291,7 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
     return () => { void import('@audiovibe/cl5').then((cl5) => cl5.setOtherConsole(null)) }
   }, [other])
 
-  return null
+  return x32 ? <X32Host key={x32} ws={ws} deviceId={x32} /> : null
 }
 
 /** Tells the CL5 which Rios are on its network: UNIT ID and model of every switched-on Rio (only when that changes). */

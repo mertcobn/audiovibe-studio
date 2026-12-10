@@ -80,13 +80,19 @@ export function startGain(peak: number): number | null {
   return Math.max(HA_MIN, Math.min(HA_MAX, Math.round(UPLOAD_REF_GAIN + START_PEAK_DB - peak)))
 }
 
-/** Channels plugged into Rio inputs that have not had their starting gain yet (OMNI IN is the console's own). */
-export function gainsToSet(list: UploadChannel[], feeds: { track: number; port: string }[]): { id: string; ports: string[]; gain: number }[] {
+/** A Rio input port of the engine ('Y1.5'). */
+export const isRioPort = (port: string): boolean => /^Y\d+\.\d+$/.test(port)
+
+/**
+ * Channels plugged into inputs that have not had their starting gain yet: Rio inputs by default (OMNI IN
+ * is the console's own); `isPort` picks others (the X32's own inputs).
+ */
+export function gainsToSet(list: UploadChannel[], feeds: { track: number; port: string }[], isPort: (port: string) => boolean = isRioPort): { id: string; ports: string[]; gain: number }[] {
   const out: { id: string; ports: string[]; gain: number }[] = []
   list.forEach((c, track) => {
     const gain = c.peak === undefined ? null : startGain(c.peak)
     if (gain === null) return
-    const ports = feeds.filter((f) => f.track === track && /^Y\d+\.\d+$/.test(f.port) && !(c.gainAt ?? []).includes(f.port)).map((f) => f.port)
+    const ports = feeds.filter((f) => f.track === track && isPort(f.port) && !(c.gainAt ?? []).includes(f.port)).map((f) => f.port)
     if (ports.length) out.push({ id: c.id, ports, gain })
   })
   return out
