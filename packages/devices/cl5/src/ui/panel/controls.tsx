@@ -221,13 +221,6 @@ export function Fader(props: { step: number; onChange: (step: number) => void; h
   const top = (1 - pos) * travel
   const drag = useRef<{ y: number; step: number } | null>(null)
 
-  const stepFromY = (clientY: number) => {
-    const r = track.current!.getBoundingClientRect()
-    const scale = r.height / props.height
-    const y = (clientY - r.top) / scale - capH / 2
-    return Math.round((1 - y / travel) * FADER_TOP_STEP)
-  }
-
   return (
     <div className="fader" style={{ height: props.height }}>
       <div className="fader-scale">
@@ -239,37 +232,36 @@ export function Fader(props: { step: number; onChange: (step: number) => void; h
             </div>
           ))}
       </div>
-      <div
-        ref={track}
-        className="fader-track"
-        data-wheel
-        onWheel={(e) => {
-          // two fingers on a touchpad or the mouse wheel move the fader (Mert, Plan 4)
-          const px = -wheelPixels(e.deltaY, e.deltaMode)
-          props.onChange(props.step + px * FADER_WHEEL_STEPS_PER_PX * (e.shiftKey ? 0.2 : 1))
-        }}
-        onPointerDown={(e) => {
-          ;(e.target as HTMLElement).setPointerCapture(e.pointerId)
-          const r = track.current!.getBoundingClientRect()
-          const scale = r.height / props.height
-          const capTop = r.top + top * scale
-          const onCap = e.clientY >= capTop && e.clientY <= capTop + capH * scale
-          if (!onCap) props.onChange(stepFromY(e.clientY))
-          drag.current = { y: e.clientY, step: onCap ? props.step : stepFromY(e.clientY) }
-        }}
-        onPointerMove={(e) => {
-          const d = drag.current
-          if (!d) return
-          const r = track.current!.getBoundingClientRect()
-          const scale = r.height / props.height
-          const dy = (e.clientY - d.y) / scale
-          const fine = e.shiftKey ? 0.2 : 1
-          props.onChange(d.step - (dy / travel) * FADER_TOP_STEP * fine)
-        }}
-        onPointerUp={() => (drag.current = null)}
-      >
+      {/* Only the cap is held (Mert, 10 Dec 2026): the rail takes no press, click or wheel, so a
+          zoomed view scrolls and pans over it. */}
+      <div ref={track} className="fader-track">
         <div className="fader-slot" />
-        <div className="fader-cap" style={{ top, height: capH }} />
+        <div
+          className="fader-cap"
+          style={{ top, height: capH, touchAction: 'none' }}
+          data-wheel
+          onWheel={(e) => {
+            // two fingers on a touchpad or the mouse wheel move the fader (Mert, Plan 4)
+            const px = -wheelPixels(e.deltaY, e.deltaMode)
+            props.onChange(props.step + px * FADER_WHEEL_STEPS_PER_PX * (e.shiftKey ? 0.2 : 1))
+          }}
+          onPointerDown={(e) => {
+            if (e.button !== 0) return
+            e.currentTarget.setPointerCapture(e.pointerId)
+            drag.current = { y: e.clientY, step: props.step }
+          }}
+          onPointerMove={(e) => {
+            const d = drag.current
+            if (!d) return
+            const r = track.current!.getBoundingClientRect()
+            const scale = r.height / props.height
+            const dy = (e.clientY - d.y) / scale
+            const fine = e.shiftKey ? 0.2 : 1
+            props.onChange(d.step - (dy / travel) * FADER_TOP_STEP * fine)
+          }}
+          onPointerUp={() => (drag.current = null)}
+          onPointerCancel={() => (drag.current = null)}
+        />
       </div>
     </div>
   )

@@ -22,6 +22,6 @@ export default defineConfig(() => ({
     chunkSizeWarningLimit: 800,
   },
   test: {
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.{ts,tsx}'],
   },
 }))

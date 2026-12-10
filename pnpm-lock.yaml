@@ -129,6 +129,9 @@ importers:
         specifier: ^5.0.15
         version: 5.1.0(@types/react@19.3.3)(immer@11.2.14)(react@19.3.1)
     devDependencies:
+      '@testing-library/react':
+        specifier: ^16.3.3
+        version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@types/node':
         specifier: ^24.13.3
         version: 24.19.4
@@ -141,6 +144,9 @@ importers:
       '@vitejs/plugin-react':
         specifier: ^6.1.1
         version: 6.3.1(vite@8.4.2(@types/node@24.19.4)(jiti@2.7.0))
+      jsdom:
+        specifier: ^31.0.1
+        version: 31.0.1
       oxlint:
         specifier: ^1.81.0
         version: 1.97.0

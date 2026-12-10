@@ -49,11 +49,16 @@ check('lock screen', (await ts.locator('.lock-screen').count()) === 1)
 // fader blocked while locked
 const caps = pg.locator('.fader-track')
 const top0 = await caps.nth(1).locator('.fader-cap').evaluate((e) => e.style.top)
-const r = await caps.nth(1).boundingBox(); await pg.mouse.click(r.x + r.width / 2, r.y + 5)
+const capUp = async () => {
+  const r = await caps.nth(1).boundingBox(); const c = await caps.nth(1).locator('.fader-cap').boundingBox()
+  await pg.mouse.move(c.x + c.width / 2, c.y + c.height / 2); await pg.mouse.down()
+  await pg.mouse.move(r.x + r.width / 2, r.y + 5, { steps: 5 }); await pg.mouse.up()
+}
+await capUp()
 check('fader blocked while locked', (await caps.nth(1).locator('.fader-cap').evaluate((e) => e.style.top)) === top0)
 await ts.locator('.lock-screen').click()
 check('unlocked', (await ts.locator('.lock-screen').count()) === 0)
-await pg.mouse.click(r.x + r.width / 2, r.y + 5)
+await capUp()
 check('fader works again', (await caps.nth(1).locator('.fader-cap').evaluate((e) => e.style.top)) !== top0)
 // lock with password
 await ts.locator('.setup-btn', { hasText: 'PASSWORD' }).click()
