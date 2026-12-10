@@ -11,6 +11,7 @@ import type { FromWorklet, ToWorklet } from './rioWorklet'
 import { MeterPoint } from './meters'
 import { headAmpFactor, seekPosition, toBlocks, type SourceChannel, type SourceList } from './source'
 import { fetchCached, pruneSoundCaches, soundCacheName } from './soundCache'
+import { idleGate } from './idle'
 
 /** The files are 44.1 kHz; running the context at the same rate avoids resampling on decode. */
 export const SAMPLE_RATE = 44100
@@ -151,19 +152,41 @@ export function setSource(src: TrackSource | null): void {
   if (graph) void loadSource()
 }
 
+/**
+ * The audio runs while a workspace is open and something sounds: the source plays, a meter still
+ * falls, or a mixer holds it (setSoundHold). Otherwise the AudioContext rests (idle.ts, roadmap B6).
+ */
+const gate = idleGate({
+  run: () => {
+    const ctx = graph?.ctx
+    if (ctx && ctx.state === 'suspended') void ctx.resume()
+  },
+  rest: () => {
+    const ctx = graph?.ctx
+    if (ctx && ctx.state === 'running') void ctx.suspend()
+  },
+})
+gate.set({ active: true, playing: transport.getState().playing })
+transport.subscribe((s, prev) => {
+  if (s.playing !== prev.playing) gate.set({ playing: s.playing })
+})
+
 /** Off while no workspace is open: no sound, and clicks do not wake it. */
-let active = true
 export function setEngineActive(on: boolean): void {
-  active = on
-  const ctx = graph?.ctx
-  if (!ctx) return
-  if (on && ctx.state === 'suspended') void ctx.resume()
-  if (!on && ctx.state === 'running') void ctx.suspend()
+  gate.set({ active: on })
+}
+
+/**
+ * Something besides the source sounds or may sound (a mixer's oscillator, talkback, a reverb tail or
+ * its meters still falling): keeps the audio running while the source is paused.
+ */
+export function setSoundHold(key: string, on: boolean): void {
+  gate.hold(key, on)
 }
 
 /** Browsers start audio only after a user gesture: called from the first click. */
 export function resumeEngine(): void {
-  if (active && graph && graph.ctx.state === 'suspended') void graph.ctx.resume()
+  if (gate.wanted() && graph && graph.ctx.state === 'suspended') void graph.ctx.resume()
 }
 
 export function engineGraph(): EngineGraph | null {
@@ -186,7 +209,7 @@ export function startEngine(): Promise<void> {
 async function build(): Promise<void> {
   try {
     const ctx = new AudioContext({ sampleRate: SAMPLE_RATE })
-    if (!active) void ctx.suspend()
+    if (!gate.wanted()) void ctx.suspend()
     await ctx.audioWorklet.addModule(workletUrl)
     const tracks = new AudioWorkletNode(ctx, 'rio-input', {
       numberOfInputs: 0,
@@ -370,6 +393,12 @@ function updateMeters(peaks: number[]) {
   })
   rioMeters.setState({ inputs })
 }
+
+// A meter still falling keeps the audio running, so a resting engine leaves every meter dark.
+rioMeters.subscribe((m) => {
+  const lit = (r: Record<string, number>) => Object.values(r).some((v) => v > -Infinity)
+  gate.hold('meters', lit(m.inputs) || lit(m.ports))
+})
 
 // ---- transport ----
 
