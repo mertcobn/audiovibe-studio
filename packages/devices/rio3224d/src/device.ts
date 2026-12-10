@@ -13,7 +13,7 @@ export const RIO3224D_CANVAS: { width: number; height: number } = { width: CANVA
 
 export type RioJack = JackState
 
-export type RioViewProps = DeviceViewProps<never> & {
+export type RioViewProps = DeviceViewProps<undefined> & {
   /** +48V per input jack. */
   phantom?: Record<string, boolean>
 }
@@ -28,7 +28,7 @@ export function RioRearView(props: { label: string }): JSX.Element {
 }
 
 /** The views for the panel's device registry. */
-export const rio3224dViews: DeviceViews<never> = { View: RioView, RearView: RioRearView }
+export const rio3224dViews: DeviceViews<undefined> = { View: RioView, RearView: RioRearView }
 
 export { jackName } from './layout'
 export { rio3224dModel } from './model'

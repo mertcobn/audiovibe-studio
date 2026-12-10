@@ -17,9 +17,9 @@ export interface Canvas {
 
 /**
  * What every device view takes. The panel owns the cables: the device only draws them and reports
- * clicks. `S` is the device's saved settings; a device without settings leaves it `never`.
+ * clicks. `S` is the device's saved settings; a device without settings leaves it `undefined`.
  */
-export interface DeviceViewProps<S = never> {
+export interface DeviceViewProps<S = undefined> {
   /** The user's name for this unit, e.g. "Sahne Rio". */
   label: string
   /** Keys are the catalog jack ids. */
@@ -65,7 +65,7 @@ export interface DeviceModel<S = unknown> {
 }
 
 /** The device's React views. */
-export interface DeviceViews<S = never> {
+export interface DeviceViews<S = undefined> {
   View: ComponentType<DeviceViewProps<S>>
   RearView?: ComponentType<{ label: string }>
 }
