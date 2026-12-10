@@ -10,6 +10,7 @@ Bu klasörde çalışırken yalnızca bu klasörü ve `packages/devices/cl5/CLAU
 - Kod ve cihaz üzerindeki yazılar İngilizce, belgeler Türkçe.
 
 ## Yapı
+- Ortak dil: `docs/device-contract.md` ve `@audiovibe/device-kit` (sözleşme tipleri, vida/LED/XLR/fiş çizimi, LED eşikleri, ortak testler). `src/model.ts` panelin okuduğu saf model, `src/ui/parts.tsx` kit parçalarını bu cihazın ölçeğiyle sarar.
 - `src/layout.ts`: tuval (2400 × 1172; panel 2400 × 1100 = 480 × 220 mm, 5 px/mm, altında ayaklar), jakların yeri ve adı, LED eşikleri. Ölçüler fotoğraf pikseli olarak yazılır, `fx/fy/fs` tuvale çevirir.
 - `src/ui/FrontPanel.tsx` ön panel, `src/ui/RearPanel.tsx` arka panel, `src/ui/parts.tsx` vida, LED, XLR, fiş.
 - `src/device.ts`: panele verilenler: `RIO3224D_CANVAS`, `RioJack`, `RioView` (ve deneme sayfası için `RioRearView`).

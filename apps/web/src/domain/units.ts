@@ -4,7 +4,9 @@
 // Two Rios with one UNIT ID cannot both be on the network, so a Rio added to a project, or one that
 // clashes in an old project, gets the first free UNIT ID.
 
+import type { UnitIdPlace } from '@audiovibe/device-kit'
 import { findDeviceType } from './catalog'
+import { deviceModel } from './deviceModels'
 import type { Device, Workspace } from './workspace'
 
 /** The engine's name of a Rio input (@audiovibe/engine rioPort): "Y2.5". */
@@ -14,19 +16,21 @@ export const rioPort = (unit: number, input: number): string => `Y${unit}.${inpu
 const MAX_UNIT = 127
 
 const isRio = (d: Device) => findDeviceType(d.type)?.category === 'stagebox'
-const keepsSetup = (type: string) => type === 'rio3224d2' || type === 'rio3224d3'
 const obj = (x: unknown): Record<string, unknown> => (x && typeof x === 'object' ? (x as Record<string, unknown>) : {})
+
+/** Where the Rio keeps its UNIT ID: its model says (D `unitId`, D2 / D3 `setup.unitId`); without one, `unitId`. */
+const FALLBACK: UnitIdPlace = { get: (raw) => obj(raw).unitId, set: (raw, unit) => ({ ...obj(raw), unitId: unit }) }
+const placeOf = (d: Device): UnitIdPlace => deviceModel(d.type)?.unitId ?? FALLBACK
+const storedUnit = (ws: Workspace, d: Device): unknown => placeOf(d).get(ws.deviceState?.[d.id])
 
 /** The Rio's UNIT ID: its own setting, 1 when it has none yet. */
 export function rioUnit(ws: Workspace, d: Device): number {
-  const s = obj(ws.deviceState?.[d.id])
-  const v = keepsSetup(d.type) ? obj(s.setup).unitId : s.unitId
+  const v = storedUnit(ws, d)
   return typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= MAX_UNIT ? v : 1
 }
 
 function setUnit(ws: Workspace, d: Device, unit: number): Workspace {
-  const s = obj(ws.deviceState?.[d.id])
-  const next = keepsSetup(d.type) ? { ...s, setup: { ...obj(s.setup), unitId: unit } } : { ...s, unitId: unit }
+  const next = placeOf(d).set(ws.deviceState?.[d.id], unit)
   return { ...ws, deviceState: { ...ws.deviceState, [d.id]: next } }
 }
 
@@ -35,8 +39,7 @@ export function withUnits(ws: Workspace): Workspace {
   let out = ws
   const used = new Set<number>()
   for (const d of ws.devices.filter(isRio)) {
-    const s = obj(ws.deviceState?.[d.id])
-    const stored = keepsSetup(d.type) ? obj(s.setup).unitId : s.unitId
+    const stored = storedUnit(ws, d)
     let unit = rioUnit(ws, d)
     if (used.has(unit)) {
       unit = 1

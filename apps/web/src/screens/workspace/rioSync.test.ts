@@ -1,5 +1,6 @@
 import { createRio3224D2State } from '@audiovibe/rio3224d2'
-import { rioHa, rioLevels, withMixerHa } from './rioSync'
+import { createRio3224D3State } from '@audiovibe/rio3224d3'
+import { rioHa, rioLevels, rioState, withMixerHa } from './rioSync'
 
 it('the mixer\'s head amps go to the Rio; equal settings give the same object', () => {
   const s = createRio3224D2State()
@@ -16,4 +17,13 @@ it('LED levels: only this Rio\'s inputs and jacks, silent ones left out', () => 
   const jacks = { 'Y1.OUT1': -Infinity, 'Y1.OUT2': -3, 'Y2.OUT2': -9, OMNIOUT1: -2 }
   expect(rioLevels(inputs, jacks, 1)).toEqual({ IN1: -20, OUT2: -3 })
   expect(rioLevels(inputs, jacks, 2)).toEqual({ IN1: -6, OUT2: -9 })
+})
+
+it('reads the settings of the Rios that keep their own (D2, D3); the Rio3224-D and others have none', () => {
+  expect(rioState('rio3224d2', undefined)).toEqual(createRio3224D2State())
+  expect(rioState('rio3224d3', 'broken')).toEqual(createRio3224D3State())
+  expect(rioState('rio3224d2', { ...createRio3224D2State(), power: false })?.power).toBe(false)
+  expect(rioState('rio3224d', { unitId: 2 })).toBeUndefined()
+  expect(rioState('iem', {})).toBeUndefined()
+  expect(rioState('ghost', {})).toBeUndefined()
 })

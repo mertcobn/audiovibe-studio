@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
 import { deviceType } from '../../domain/catalog'
+import { deviceModel } from '../../domain/deviceModels'
 import { deviceOn } from '../../domain/listen'
 import { setupStatus } from '../../domain/status'
 import { removeDevice, renameDevice, type Device, type Workspace } from '../../domain/workspace'
@@ -123,7 +124,7 @@ function DeviceViewTab({ ws, device, view }: { ws: Workspace; device: Device; vi
             <Suspense fallback={null}>
               <Cl5Tab wsId={ws.id} deviceId={device.id} />
             </Suspense>
-          ) : device.type.startsWith('rio3224d') ? (
+          ) : deviceModel(device.type) ? (
             <Suspense fallback={null}>
               <RioTab ws={ws} device={device} selected={jack} onJack={pick} />
             </Suspense>

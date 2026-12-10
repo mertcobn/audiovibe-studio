@@ -60,8 +60,7 @@ export function jackName(id: string): string {
 }
 
 /** SIG lights at –40 dBFS, PEAK at –3 dBFS (Owner's Manual p.9). */
-export const SIG_DBFS = -40
-export const PEAK_DBFS = -3
+export { PEAK_DBFS, SIG_DBFS } from '@audiovibe/device-kit'
 
 /** The organic EL display window (drawing px). */
 export const DISPLAY = { x1: 845, y1: 115, x2: 1418, y2: 168 } as const

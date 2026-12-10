@@ -1,5 +1,7 @@
 /** Cihaz kataloğu. Cihaz ve jak adları gerçek dünyadaki gibi her zaman İngilizce (spec §5). */
 
+import { RIO_MODELS } from './deviceModels'
+
 export type Category = 'mixer' | 'stagebox' | 'splitter' | 'iem' | 'speaker' | 'source'
 export type JackKind = 'analog' | 'aes' | 'omni' | 'dante' | 'line'
 
@@ -55,9 +57,9 @@ function rio(gen: '' | '2' | '3'): DeviceType {
   return {
     type: `rio3224d${gen}`, idPrefix: `rio3224d${gen}`, brand: 'Yamaha', model, name: `Yamaha ${model}`, category: 'stagebox',
     maxPerWorkspace: 3,
-    // packages/devices/rio3224d (2400 × 1172), rio3224d2 ve rio3224d3 (2400 × 1100).
-    view: gen === '' ? { width: 2400, height: 1172 } : { width: 2400, height: 1100 },
-    rear: gen === '' ? { width: 2400, height: 1172 } : { width: 2400, height: 1100 }, // aynı tuval
+    // Tuvaller cihazın kendi modelinden (packages/devices/rio3224d…/src/model.ts).
+    view: RIO_MODELS[gen].canvas.front,
+    rear: RIO_MODELS[gen].canvas.rear,
     jacks: [...jacks('IN', range(1, 32), 'in', 'analog'), ...jacks('OUT', range(1, 16), 'out', 'analog'), ...jacks('OUT', range(17, 24), 'out', 'aes', false)],
   }
 }

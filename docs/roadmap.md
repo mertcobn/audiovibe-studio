@@ -13,7 +13,7 @@ Bir işe başlanınca bu belgeden seçilir, kendi planı `docs/superpowers/plans
 
 | Sıra | İş | Neden şimdi | Mert'ten gereken |
 |---|---|---|---|
-| 1 | Süren işleri bitir: dışarıya açılış (H1-H4), ortak cihaz yapısı (E1) | Yarım kalmasın | E1 için "başla" onayı |
+| 1 | Süren işleri bitir: dışarıya açılış (H1-H4), ortak cihaz yapısı (E1 ✅) | Yarım kalmasın | Yok |
 | 2 | Kaydı küçült ve projeleri ayrı sakla (A1, A2) | En büyük performans sorunu; Supabase'i de ucuzlatır | Yok |
 | 3 | Küçük performans işleri (B1 giriş sayfası kodu, B2 yükleme donması) | Az iş, hemen hissedilir | Yok |
 | 4 | Otomatik testler (G1, G2) | Bundan sonraki her iş güvenle birleşir | Yok |
@@ -145,11 +145,11 @@ Amaç (tasarım §17): kullanıcı burada kurar, mikser dosyasını alır, gerç
 
 ## E. Cihazlar
 
-**E1. Ortak cihaz yapısı (`packages/device-kit`)** · ⏸ · Ö1 · Mert'in onayını bekliyor
+**E1. Ortak cihaz yapısı (`packages/device-kit`)** · ✅ · Ö1 · 10 Aralık 2026 (sözleşme: `docs/device-contract.md`)
 - Bugün üç Rio vida/LED/XLR çizimini, jak tipini, sekme bilgisini üçer kez yazıyor; panel her yerde "D2 mi D3 mü" diye soruyor.
 - Yapılacak (tasarım §15): her cihaza bir "kimlik kartı" (ön/arka görünüm, tuval boyu, ayar kaydet/oku, UNIT ID, gain/+48V/HPF), ortak parçalar, ortak testler, yeni cihaz şablonu, `docs/device-contract.md`. Rio'ların görünüşü/davranışı ve kayıtlı projeler değişmez; CL5 bu adımda taşınmaz.
 - Kazanç: yeni cihaz = kartı doldur + katalogda bir satır.
-- Mert'ten: "başla".
+- Yapıldı: sözleşme, ortak parçalar, ortak testler, Rio'lar taşındı, panel cihazları listeden okur. Kalan: hazır klasör şablonu ve CL5'in sözleşmeye taşınması (E4'le birlikte).
 
 **E2. Rio3224-D (ilk nesil) ayar tutsun** · ⬜ · Ö2 · E1'den sonra
 - Bugün yalnız CL5'ten ayarlanıyor; D2 gibi kendi `deviceState`'i olmalı.
@@ -231,7 +231,7 @@ Sonrası:
 
 ## I. Mert'e açık sorular (tek yerde)
 
-1. E1 ortak cihaz yapısına başlansın mı?
+1. ~~E1 ortak cihaz yapısına başlansın mı?~~ Başlandı ve bitti (10 Aralık 2026).
 2. A3: sitede "Google ile giriş yap" görünüyor mu?
 3. C1: CL Editor örnek dosyalarını ne zaman verebilirsin?
 4. D2: yüklenen seslerde CL5 kanal adları dosya adından gelsin mi?

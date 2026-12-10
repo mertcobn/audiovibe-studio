@@ -1,0 +1,20 @@
+// The devices with a project of their own (packages/devices/<slug>), as the panel's rules see them:
+// pure models, no React (spec §15, docs/device-contract.md). Their views: screens/workspace/deviceViews.ts.
+// A new device: add its model here and its views there.
+
+import type { DeviceModel } from '@audiovibe/device-kit'
+import { rio3224dModel } from '@audiovibe/rio3224d/model'
+import { rio3224d2Model } from '@audiovibe/rio3224d2/model'
+import { rio3224d3Model } from '@audiovibe/rio3224d3/model'
+
+const MODELS: DeviceModel[] = [rio3224dModel, rio3224d2Model, rio3224d3Model]
+
+const byType = new Map(MODELS.map((m) => [m.type, m]))
+
+/** The device's model, or undefined for a type without its own project (or an unknown one). */
+export function deviceModel(type: string): DeviceModel | undefined {
+  return byType.get(type)
+}
+
+/** The Rio models by type, for the catalog. */
+export const RIO_MODELS = { '': rio3224dModel, '2': rio3224d2Model, '3': rio3224d3Model } as const

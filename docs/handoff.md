@@ -8,6 +8,7 @@
 - **DAW "Yakında" (10 Aralık 2026):** ses kaynağında DAW görünür ama seçilemez (`SOON_SOURCES`); eski projelerde ve dosyalarda DAW düşer, yalnız DAW seçiliyse Sessiz olur (`withoutSoonSources`). DAW gelince `SOON_SOURCES`'tan çıkar.
 - **Yol haritası (10 Aralık 2026):** bütün planlar, açık işler ve önerilen sıra tek yerde: `docs/roadmap.md`. Bir iş bitince oradaki durumu da güncelle.
 - **Güncelleme sonrası açılma (10 Aralık 2026):** site açıkken yeni sürüm yayınlanınca eski sayfa artık olmayan parçayı (`Cl5Tab-<hash>.js`) istiyordu → "Unexpected Application Error". Artık sayfa 30 sn'de en çok bir kez kendiliğinden yenilenir (`src/chunkReload.ts`, `vite:preloadError` + rotalardaki `errorElement` = `screens/RouteError.tsx`); olmazsa sade "Site güncellendi / Yenile" ekranı. `vercel.json` `/assets/` adreslerini `index.html`'e çevirmez (eksik parça gerçek 404).
+- **Ortak cihaz yapısı (10 Aralık 2026):** `packages/device-kit` (`@audiovibe/device-kit`): cihaz sözleşmesi, ortak rack çizimleri, ortak testler. Rio'lar ona taşındı (görünüş birebir aynı); panel cihazları `domain/deviceModels.ts` (saf model) ve `screens/workspace/deviceViews.ts` (görünüm) listelerinden okur. Yeni cihaz: `docs/device-contract.md`. Rio görünümleri artık sekmeyle yüklenir (ana paket 820 → 709 kB).
 - **Açık kalanlar (Mert yeni iş vermediyse buradan seç, önce ona sor):**
   - CL5'li proje tarayıcıda ~800 KB; localStorage'a ~6 tane sığar. Supabase'e geçiş ya da IndexedDB.
   - Splitter'ın kendi çizimi yok (ön/arka düğmesi de yok).
