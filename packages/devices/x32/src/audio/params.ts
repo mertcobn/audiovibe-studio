@@ -1,7 +1,7 @@
 // The X32 state as the mixer worklet runs it: filters and dynamics per node (the CL5's designs), the
 // levels as flat gain arrays, and which engine feeds each strip sums. Pure: the tests run it.
 
-import { designEq, type EqBandParams } from '@audiovibe/cl5/dsp/eqDsp'
+import { biquadMag, designEq, type EqBandParams } from '@audiovibe/cl5/dsp/eqDsp'
 import type { DynSettings } from '@audiovibe/cl5/dsp/dynDsp'
 import { mixGains, type MixGains, type TapSource } from '../model/gains'
 import { AUXES, CHANNELS, RATIOS, type Dyn, type Eq, type EqType, type Gate, type X32State } from '../model/state'
@@ -133,3 +133,13 @@ export function portGains(deviceId: string, s: X32State): Record<string, number>
 }
 
 export { N_NODES, STRIP_STRIDE, BUS_STRIDE }
+
+/** The response of an EQ (and low cut) in dB at each frequency: what the display draws is what is heard. */
+export function eqResponse(eq: Eq, lowCut: { on: boolean; freq: number } | null, freqs: number[], fs = 44100): number[] {
+  const d = eqDesign(fs, eq, lowCut)
+  return freqs.map((f) => {
+    let m = d.gain
+    for (const q of [...d.hpf, ...d.bands]) m *= biquadMag(q, f, fs)
+    return 20 * Math.log10(Math.max(m, 1e-9))
+  })
+}
