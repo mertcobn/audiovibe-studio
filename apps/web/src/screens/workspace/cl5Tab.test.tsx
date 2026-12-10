@@ -55,8 +55,14 @@ const fake = vi.hoisted(() => {
     startAudio: () => { api.started++ },
     suspendAudio: () => { api.suspended++ },
     setIoDevices: (list: { unit: number; model: string }[]) => { api.network.push(list) },
-    getHeadAmps: () => api.ha,
-    setHeadAmps: (ha: typeof api.ha) => { api.setHa++; api.ha = ha },
+    getHeadAmps: () => api.ha.map((h) => ({ ...h })),
+    // as the real console: a head amp edit is a change of the console (its record is saved)
+    setHeadAmps: (ha: typeof api.ha) => {
+      api.setHa++
+      const differs = JSON.stringify(ha) !== JSON.stringify(api.ha)
+      api.ha = ha
+      if (differs) listeners.forEach((l) => l())
+    },
     onHeadAmpChange: (cb: () => void) => { api.haSubs.add(cb); return () => api.haSubs.delete(cb) },
     setOtherConsole: (o: unknown) => { api.other.push(o) },
     setStartup: (m: string) => { api.startup.push(m) },
@@ -299,6 +305,21 @@ it('my sounds: each channel gets a starting gain by its own peak on the Rio inpu
   const set = fake.api.setHa
   act(() => app.store.getState().update(id, (w) => ({ ...w, notes: 'x' })))
   expect(fake.api.setHa).toBe(set)
+})
+
+it('my sounds: the starting gains set as the console opens are saved with it, so a project opened again keeps them', async () => {
+  // Mert, 10 Aralık 2026: on the next visit the console opened at factory gains, the starting gains
+  // counted as given: the Rio's inputs stayed almost silent
+  const app = await renderApp('/')
+  const id = idOf(app, FESTIVAL)
+  const { addUploads } = await import('../../domain/workspace')
+  act(() => app.store.getState().update(id, (w) => addUploads(toggleSource(w, 'upload'), [{ id: 'u1', name: 'Kick', seconds: 10, sounding: 10, peak: -6 }])))
+  await app.router.navigate(`/w/${id}?tab=cl5-1`)
+  await screen.findByTestId('cl5-console')
+  await waitFor(() => expect(fake.api.setHa).toBeGreaterThan(0))
+  await act(() => app.router.navigate('/'))
+  await waitFor(() => expect(fake.api.suspended).toBeGreaterThan(0))
+  expect(stateOf(app, id, 'cl5-1')).toBeDefined()
 })
 
 it('the mixer opens with the site\'s line check only with the site\'s sounds; otherwise factory, and a source change while open renames', async () => {
