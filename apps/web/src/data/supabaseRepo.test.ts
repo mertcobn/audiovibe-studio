@@ -1,5 +1,6 @@
 import { emptyWorkspace, type Workspace } from '../domain/workspace'
 import { fakeSupabase } from '../test/fakeSupabase'
+import { isPacked } from './pack'
 import { localRepo, memoryStorage } from './repo'
 import { moveLocalToAccount, supabaseRepo, type SupabaseLike } from './supabaseRepo'
 
@@ -19,7 +20,7 @@ it('save writes one row per workspace with content in data; list reads newest fi
   await repo.save(ws('a', '2026-12-01T00:00:00.000Z', { devices: [{ id: 'iem-1', type: 'iem', label: 'IEM 1' }], sources: ['upload'] }))
   await repo.save(ws('b', '2026-12-03T00:00:00.000Z'))
   expect(rows.get('a')).toMatchObject({
-    id: 'a', kind: 'project', name: 'a', notes: '', format_version: 1,
+    id: 'a', kind: 'project', name: 'a', notes: '', format_version: 2,
     data: { devices: [{ id: 'iem-1', type: 'iem', label: 'IEM 1' }], cables: [], sources: ['upload'] },
     created_at: '2026-12-01T00:00:00.000Z', updated_at: '2026-12-01T00:00:00.000Z',
   })
@@ -83,11 +84,37 @@ it('local work stays local if the account write fails', async () => {
   expect(await local.list()).toHaveLength(1)
 })
 
-it('device state rides in data', async () => {
+it('device state rides in data, gzip-packed (a CL5 save is ~800 KB raw)', async () => {
   const { repo, rows } = setup()
-  await repo.save(ws('a', '2026-12-01T00:00:00.000Z', { devices: [{ id: 'cl5-1', type: 'cl5', label: 'CL5 1' }], deviceState: { 'cl5-1': { v: 1 } } }))
-  expect(rows.get('a')).toMatchObject({ data: { deviceState: { 'cl5-1': { v: 1 } } } })
+  const cl5 = { scenes: Array.from({ length: 300 }, (_, i) => ({ n: i, name: `Scene ${i}`, fader: -96, on: false })) }
+  await repo.save(ws('a', '2026-12-01T00:00:00.000Z', { devices: [{ id: 'cl5-1', type: 'cl5', label: 'CL5 1' }], deviceState: { 'cl5-1': cl5 } }))
+  const stored = (rows.get('a') as { data: { deviceState: unknown } }).data.deviceState
+  expect(isPacked(stored)).toBe(true)
+  expect(JSON.stringify(rows.get('a')).length).toBeLessThan(JSON.stringify(cl5).length / 5)
+  expect((await repo.list())[0].deviceState).toEqual({ 'cl5-1': cl5 })
+  expect((await repo.get('a'))?.deviceState).toEqual({ 'cl5-1': cl5 })
+})
+
+it('old rows with plain device state still open', async () => {
+  const { repo, rows } = setup()
+  rows.set('old', {
+    id: 'old', kind: 'project', name: 'Eski', notes: '', format_version: 1,
+    data: { devices: [{ id: 'cl5-1', type: 'cl5', label: 'CL5 1' }], cables: [], sources: ['silent'], deviceState: { 'cl5-1': { v: 1 } } },
+    created_at: '2026-12-01T00:00:00.000Z', updated_at: '2026-12-01T00:00:00.000Z',
+  })
   expect((await repo.list())[0].deviceState).toEqual({ 'cl5-1': { v: 1 } })
+})
+
+it('a broken packed device state opens the project without it', async () => {
+  const { repo, rows } = setup()
+  rows.set('bad', {
+    id: 'bad', kind: 'project', name: 'Bozuk', notes: '', format_version: 2,
+    data: { devices: [{ id: 'cl5-1', type: 'cl5', label: 'CL5 1' }], cables: [], sources: ['silent'], deviceState: 'gz1:bozuk' },
+    created_at: '2026-12-01T00:00:00.000Z', updated_at: '2026-12-01T00:00:00.000Z',
+  })
+  const back = (await repo.list())[0]
+  expect(back.devices).toHaveLength(1)
+  expect(back.deviceState).toBeUndefined()
 })
 
 it('the uploaded channel list rides in data, with its cables (the sounds stay in the browser)', async () => {
@@ -108,4 +135,13 @@ it('listening rides in data', async () => {
   const listen = { hear: 'stage' as const, on: ['pa-1'], side: { 'pa-1': 'C' as const } }
   await repo.save(ws('a', '2026-12-01T00:00:00.000Z', { devices: [{ id: 'pa-1', type: 'pa', label: 'PA 1' }], listen }))
   expect((await repo.list())[0].listen).toEqual(listen)
+})
+
+it('two saves of one project land in order (packing takes time)', async () => {
+  const { repo } = setup()
+  const big = { x: Array.from({ length: 20000 }, (_, i) => i) }
+  const first = repo.save(ws('a', '2026-12-01T00:00:00.000Z', { name: 'eski', devices: [{ id: 'cl5-1', type: 'cl5', label: 'CL5 1' }], deviceState: { 'cl5-1': big } }))
+  const second = repo.save(ws('a', '2026-12-02T00:00:00.000Z', { name: 'yeni' }))
+  await Promise.all([first, second])
+  expect((await repo.get('a'))?.name).toBe('yeni')
 })

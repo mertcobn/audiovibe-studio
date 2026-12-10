@@ -112,7 +112,21 @@ await step('Rio3224-D2 tab: the Rio itself; its settings survive reload', async 
   await page.reload()
   await page.getByRole('tab', { name: 'Rio3224-D2 1', exact: true }).click()
   await page.locator('[data-control="master48v"]').waitFor()
-  const saved = await page.evaluate(() => Object.values(localStorage).join(' '))
+  // Device state is stored gzip-packed ("gz1:" + base64); open it to look inside.
+  const saved = await page.evaluate(async () => {
+    const open = async (v) => {
+      if (typeof v !== 'string' || !v.startsWith('gz1:')) return v
+      const bytes = Uint8Array.from(atob(v.slice(4)), (c) => c.charCodeAt(0))
+      return JSON.parse(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text())
+    }
+    const out = []
+    for (const [k, raw] of Object.entries(localStorage)) {
+      if (!k.startsWith('av.ws.')) { out.push(raw); continue }
+      const ws = JSON.parse(raw)
+      out.push(JSON.stringify({ ...ws, deviceState: await open(ws.deviceState) }))
+    }
+    return out.join(' ')
+  })
   expect(/master48v\\?":false/.test(saved), 'D2 state saved with the project')
 })
 await step('Rio3224-D3 tab: the Rio itself; its power survives reload', async () => {
