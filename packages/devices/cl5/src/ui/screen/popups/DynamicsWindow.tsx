@@ -73,7 +73,7 @@ function Dyn1ch({ id, d }: { id: string; d: 0 | 1 }) {
         <DynGraph dyn={dyn} size={220} labels />
       </div>
       <div className="dyn1-meters">
-        <LevelMeters id={id} gr />
+        <LevelMeters id={id} gr={d} />
       </div>
       <ScreenButton variant="on" on={dyn.on} className="dyn1-on" onPress={() => editDyn(id, d, (x) => void (x.on = !x.on))}>
         ON

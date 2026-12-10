@@ -24,6 +24,7 @@
 
 import { Reverb, type ReverbSettings } from './reverbDsp'
 import { FilterStage, type EqDesign } from './eqDsp'
+import { Dynamics, KEY_SELF_EQ, KEY_SELF_PRE, type DynSettings } from './dynDsp'
 
 declare class AudioWorkletProcessor {
   readonly port: MessagePort
@@ -52,6 +53,11 @@ export type ToMixWorklet =
   | { t: 'nodes'; rows: SparseRow[]; order: number[] }
   /** The HPF and EQ filters of each node (eqDsp.ts designEq), or null to keep a node's. */
   | { t: 'eq'; designs: (EqDesign | null)[] }
+  /**
+   * The dynamics of each node, after its EQ (dynDsp.ts; null: keep a node's): per processor its
+   * settings (null: off) and KEY IN (a column, KEY_SELF_PRE or KEY_SELF_EQ).
+   */
+  | { t: 'dyn'; nodes: ({ dyn: (DynSettings | null)[]; keys: number[] } | null)[] }
   | { t: 'stages'; stages: StageGains[] }
   /** taps[tap]: each tap's row; their count may change. play: the taps on output 0 L/R, then output 1 L/R. */
   | { t: 'taps'; taps: SparseRow[]; play: number[] }
@@ -74,7 +80,10 @@ const RTA_HOP = 2048
  * peaks[bus] = peak amplitude at PRE EQ, PRE FADER and POST ON since the last report;
  * taps[tap] = peak amplitude of each tap; nodes[2k], nodes[2k + 1] = peak of node k's PRE EQ and POST EQ.
  */
-export type FromMixWorklet = { t: 'peak'; peaks: StageGains[]; taps: number[]; nodes: number[] } | { t: 'rta'; samples: Float32Array }
+export type FromMixWorklet =
+  /** gr[2k + d]: lowest gain of node k's dynamics processor d (1 = none); eqOut[k]: peak after node k's EQ, before its dynamics. */
+  | { t: 'peak'; peaks: StageGains[]; taps: number[]; nodes: number[]; gr: number[]; eqOut: number[] }
+  | { t: 'rta'; samples: Float32Array }
 
 /** Meter updates per second (as the Rio inputs). */
 const METER_RATE = 30
@@ -170,6 +179,13 @@ class Node {
   live = false
   /** A design is set: the first one jumps in, later ones glide. */
   designed = false
+  /** Dynamics after the EQ, made when first switched on; keys: their KEY IN. */
+  dyn: Dynamics[] = []
+  keys: number[] = []
+  /** Any processor on. */
+  dynOn = false
+  /** The signal after the EQ, before the dynamics (a key, the EQ OUT meter). */
+  eqOut = new Float32Array(128)
   constructor(cols: number) {
     this.row = new GainRow(cols)
   }
@@ -222,6 +238,7 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
   private stageTarget: Float32Array
   private peak: Float32Array
   private nodePeak: Float32Array
+  private eqPeak: Float32Array
   private sincePeak = 0
   private rta: RtaTap | null = null
   private rtaBuf = new Float32Array(RTA_N)
@@ -248,10 +265,12 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
     this.stageTarget = new Float32Array(this.buses * 3)
     this.peak = new Float32Array(this.buses * 3)
     this.nodePeak = new Float32Array(nodes * 2)
+    this.eqPeak = new Float32Array(nodes)
     this.port.onmessage = (e: MessageEvent<ToMixWorklet>) => {
       const m = e.data
       if (m.t === 'nodes') this.setNodes(m.rows, m.order)
       else if (m.t === 'eq') this.setEq(m.designs)
+      else if (m.t === 'dyn') this.setDyn(m.nodes)
       else if (m.t === 'stages') m.stages.forEach((s, b) => b < this.buses && s.forEach((g, p) => (this.stageTarget[b * 3 + p] = safe(g))))
       else if (m.t === 'reverbs') this.setReverbs(m.reverbs)
       else if (m.t === 'rta') {
@@ -295,6 +314,19 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
     })
   }
 
+  private setDyn(list: ({ dyn: (DynSettings | null)[]; keys: number[] } | null)[]) {
+    list.forEach((e, k) => {
+      const n = this.nodes[k]
+      if (!e || !n) return
+      e.dyn.forEach((s, d) => {
+        if (!s && !n.dyn[d]) return
+        ;(n.dyn[d] ??= new Dynamics(sampleRate)).set(s)
+      })
+      n.keys = e.keys.map((c) => (Number.isInteger(c) && c < this.cols ? c : KEY_SELF_EQ))
+      n.dynOn = n.dyn.some((p) => p?.active)
+    })
+  }
+
   private setReverbs(list: ({ settings: ReverbSettings; row: SparseRow } | null)[]) {
     this.reverbs.forEach((r, k) => {
       const e = list[k] ?? null
@@ -332,6 +364,7 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
       if (n.pre.length !== frames) {
         n.pre = new Float32Array(frames)
         n.post = new Float32Array(frames)
+        n.eqOut = new Float32Array(frames)
       }
       const col = this.nodeColumn(k)
       const pre = n.pre
@@ -350,10 +383,24 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
       n.live = true
       n.hpf.process(pre, pre, frames)
       n.eq.process(pre, n.post, frames)
+      if (n.dynOn) this.runDyn(n, k, frames)
       this.src[col] = pre
       this.src[col + 1] = n.post
       this.nodePeak[2 * k] = peakOf(pre, frames, this.nodePeak[2 * k])
       this.nodePeak[2 * k + 1] = peakOf(n.post, frames, this.nodePeak[2 * k + 1])
+    }
+  }
+
+  /** The node's dynamics in order, on its POST EQ signal; the EQ output is kept for keys and meters. */
+  private runDyn(n: Node, k: number, frames: number) {
+    n.eqOut.set(n.post.subarray(0, frames))
+    this.eqPeak[k] = peakOf(n.eqOut, frames, this.eqPeak[k])
+    for (let d = 0; d < n.dyn.length; d++) {
+      const p = n.dyn[d]
+      if (!p?.active) continue
+      const c = n.keys[d] ?? KEY_SELF_EQ
+      const key = c === KEY_SELF_PRE ? n.pre : c === KEY_SELF_EQ ? n.eqOut : c >= 0 ? this.src[c] : null
+      p.process(n.post, key, n.post, frames)
     }
   }
 
@@ -480,7 +527,15 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
     if (this.sincePeak >= sampleRate / METER_RATE) {
       const peaks: StageGains[] = []
       for (let b = 0; b < this.buses; b++) peaks.push([this.peak[b * 3], this.peak[b * 3 + 1], this.peak[b * 3 + 2]])
-      this.port.postMessage({ t: 'peak', peaks, taps: Array.from(this.tapPeak), nodes: Array.from(this.nodePeak) } satisfies FromMixWorklet)
+      const gr: number[] = []
+      const eqOut: number[] = []
+      this.nodes.forEach((n, k) => {
+        gr.push(n.dyn[0]?.takeGr() ?? 1, n.dyn[1]?.takeGr() ?? 1)
+        // without dynamics the EQ output is POST EQ
+        eqOut.push(n.dynOn ? this.eqPeak[k] : this.nodePeak[2 * k + 1])
+      })
+      this.port.postMessage({ t: 'peak', peaks, taps: Array.from(this.tapPeak), nodes: Array.from(this.nodePeak), gr, eqOut } satisfies FromMixWorklet)
+      this.eqPeak.fill(0)
       this.peak.fill(0)
       this.tapPeak.fill(0)
       this.nodePeak.fill(0)

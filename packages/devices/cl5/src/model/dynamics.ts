@@ -1,11 +1,12 @@
 // Dynamics processors of a channel (RM p61-64, p299) and their tool buttons (OM p22, p26-27).
-// Processors do not change the sound (plan §4.2): these are settings and the response graph.
+// The mixer runs them (audio/dynDsp.ts, Mert 10 Dec 2026: all processors process the sound).
 
 import type { ChannelState } from './console'
 import { createChannel } from './console'
 import { clamp } from './fader'
 import { INPUT_IDS, isInput, OUTPUT_IDS } from './ids'
 import { logStep } from './eq'
+import { DYN_RATIOS, dynCurve } from '../audio/dynDsp'
 
 export type DynType = 'GATE' | 'DUCKING' | 'COMPRESSOR' | 'EXPANDER' | 'COMPANDER-H' | 'COMPANDER-S' | 'DE-ESSER'
 
@@ -60,7 +61,7 @@ export interface DynamicsState {
 }
 
 /** RATIO steps, 1:1 to ∞:1; COMPANDER stops at 20:1 (RM p299). TODO(verify): intermediate steps */
-export const RATIOS = [1, 1.1, 1.3, 1.5, 1.7, 2, 2.5, 3, 3.5, 4, 5, 6, 8, 10, 20, Infinity]
+export const RATIOS = DYN_RATIOS
 const RATIO_INDEX = (r: number) => RATIOS.indexOf(r)
 
 // Ranges from RM p299 (48 kHz).
@@ -320,38 +321,11 @@ export function dynParamPos(dyn: DynamicsState, p: DynParam, input: boolean, d: 
 }
 
 /**
- * Static input/output response drawn in the dynamics graph (RM p61-63), in dB.
- * TODO(verify): the drawn shapes of DUCKING, COMPANDER and DE-ESSER, and the soft knee width.
+ * Static input/output response drawn in the dynamics graph (RM p61-63), in dB: the same curve the
+ * mixer's gain computer reads (audio/dynDsp.ts dynCurve).
  */
 export function dynResponse(dyn: DynamicsState, x: number): number {
-  const t = dyn.threshold
-  const ratio = RATIOS[dyn.ratio]
-  const compress = (v: number) => (v <= t ? v : t + (ratio === Infinity ? 0 : (v - t) / ratio))
-  switch (dyn.type) {
-    case 'GATE':
-      return x < t ? x + dyn.range : x
-    case 'DUCKING':
-      return x >= t ? x + dyn.range : x
-    case 'COMPRESSOR': {
-      const w = dyn.knee * 3 // soft knee width in dB
-      if (w > 0 && Math.abs(x - t) < w / 2) {
-        const slope = ratio === Infinity ? 0 : 1 / ratio
-        return x + ((slope - 1) * (x - t + w / 2) ** 2) / (2 * w) + dyn.outGain
-      }
-      return compress(x) + dyn.outGain
-    }
-    case 'EXPANDER':
-      return x >= t ? x : ratio === Infinity ? -Infinity : t + (x - t) * ratio
-    case 'COMPANDER-H':
-    case 'COMPANDER-S': {
-      const low = t - dyn.width
-      if (x >= t) return compress(x) + dyn.outGain
-      if (x >= low) return x + dyn.outGain
-      return low + (x - low) * ratio + dyn.outGain
-    }
-    case 'DE-ESSER':
-      return x
-  }
+  return dynCurve({ ...dyn, ratio: RATIOS[dyn.ratio] ?? 1, outGain: dyn.type === 'GATE' || dyn.type === 'DUCKING' || dyn.type === 'DE-ESSER' ? 0 : dyn.outGain }, x)
 }
 
 /** Channels offered as KEY IN SOURCE: the block of eight holding the channel (RM p62 *1, p63). */

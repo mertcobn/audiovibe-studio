@@ -17,8 +17,10 @@ import type { ConsoleState } from './console'
 import { isInput } from './ids'
 import { consoleFeeds } from './rackPath'
 import { inputRow, type BusFeeds } from './signalPath'
-import { BUS_IDS, nodeBase, NODE_IDS } from './consoleSources'
+import { BUS_IDS, nodeBase, nodeColumn, NODE_IDS } from './consoleSources'
 import type { EqParams } from '../audio/eqDsp'
+import { KEY_SELF_EQ, KEY_SELF_PRE } from '../audio/dynDsp'
+import type { DynamicsState } from './dynamics'
 
 export interface ConsoleGraph {
   /** Graph-mode bus feeds: the base of every tap row (outputPorts.ts, monitorPath.ts, rackPath.ts). */
@@ -27,6 +29,10 @@ export interface ConsoleGraph {
   rows: (number[] | null)[]
   /** HPF and EQ settings of each node. */
   eq: EqParams[]
+  /** Dynamics of each node, after its EQ: two on input channels, one on output channels (RM p61). */
+  dyn: DynamicsState[][]
+  /** KEY IN of each processor: a node's POST EQ column, KEY_SELF_PRE or KEY_SELF_EQ (RM p62-63). */
+  keys: number[][]
   /** Order in which the mixer runs the nodes (node indexes). */
   order: number[]
 }
@@ -44,13 +50,18 @@ export function eqParams(c: ConsoleState, id: string): EqParams {
  * A running order for the nodes: each node after every node whose columns its row reads.
  * Nodes in a loop keep their NODE_IDS order (the first one reads the others one quantum late).
  */
-export function nodeOrder(rows: (number[] | null)[], inputs: number): number[] {
+export function nodeOrder(rows: (number[] | null)[], inputs: number, keys: number[][] = []): number[] {
   const base = nodeBase(inputs)
   const n = rows.length
   const deps: number[][] = rows.map((row, k) => {
     const d: number[] = []
     if (row)
       for (let j = 0; j < n; j++) if (j !== k && (row[base + 2 * j] || row[base + 2 * j + 1])) d.push(j)
+    // a processor keyed by another node runs after it
+    for (const col of keys[k] ?? []) {
+      const j = Math.floor((col - base) / 2)
+      if (col >= base && j !== k && j < n && !d.includes(j)) d.push(j)
+    }
     return d
   })
   const done = new Array<boolean>(n).fill(false)
@@ -73,9 +84,20 @@ export function nodeOrder(rows: (number[] | null)[], inputs: number): number[] {
   return order
 }
 
+/** KEY IN of a processor as the mixer reads it: SELF PRE/POST EQ, or a channel's POST EQ column. */
+export function keyColumn(inputs: number, keyIn: string): number {
+  if (keyIn === 'SELF PRE EQ') return KEY_SELF_PRE
+  if (keyIn === 'SELF POST EQ' || !NODE_IDS.includes(keyIn)) return KEY_SELF_EQ
+  return nodeColumn(inputs, keyIn, 'POST EQ')
+}
+
 /** The whole console as the mixer runs it. */
 export function consoleGraph(c: ConsoleState, device: Source, inputs: number): ConsoleGraph {
   const feeds = consoleFeeds(c, device, inputs, true)
   const rows = NODE_IDS.map((id) => (BUS_IDS.includes(id) ? feeds[id] : inputRow(c, feeds, id, device, inputs)))
-  return { feeds, rows, eq: NODE_IDS.map((id) => eqParams(c, id)), order: nodeOrder(rows, inputs) }
+  const dyn = NODE_IDS.map((id) => c.channels[id].dynamics.slice(0, isInput(id) ? 2 : 1))
+  const keys = dyn.map((ds) => ds.map((d) => keyColumn(inputs, d.keyIn)))
+  // only a processor that is on makes its key node run first
+  const deps = keys.map((ks, k) => ks.filter((col, d) => dyn[k][d].on && col >= 0))
+  return { feeds, rows, eq: NODE_IDS.map((id) => eqParams(c, id)), dyn, keys, order: nodeOrder(rows, inputs, deps) }
 }

@@ -4,6 +4,8 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import type { MixOptions, ToMixWorklet, FromMixWorklet } from './mixWorklet'
 import type { ReverbSettings } from './reverbDsp'
 import { designEq, type EqParams } from './eqDsp'
+import { dynSettings, KEY_SELF_EQ } from './dynDsp'
+import { createDynamics, RATIOS } from '../model/dynamics'
 
 const FS = 44100
 const Q = 128
@@ -367,5 +369,49 @@ describe('mixing worklet: processing nodes with HPF and EQ (nodeGraph.ts, eqDsp.
     const load = (performance.now() - t0) / 4000
     console.log(`mixer, busy show: ${(load * 100).toFixed(1)}% of real time`)
     expect(load).toBeLessThan(1 / 3)
+  })
+})
+
+describe('mixing worklet: dynamics after the EQ (dynDsp.ts)', () => {
+  const comp = dynSettings({ ...createDynamics('COMPRESSOR'), on: true, threshold: -30, ratio: RATIOS.indexOf(Infinity), knee: 0, attack: 0, release: 50 }, FS)!
+
+  it('a compressor on a node lowers its POST EQ column; PRE EQ is untouched; GR is reported', () => {
+    const { p, send, cols, node } = mixer(1, 0, 1)
+    const peaks: FromMixWorklet[] = []
+    p.port.postMessage = (m) => peaks.push(m)
+    send({ t: 'nodes', rows: [row(cols, { 0: 1 })], order: [0] })
+    send({ t: 'eq', designs: [designEq(FS, flat())] })
+    send({ t: 'dyn', nodes: [{ dyn: [comp], keys: [KEY_SELF_EQ] }] })
+    send({ t: 'taps', taps: [row(cols, { [node(0) + 1]: 1 }), row(cols, { [node(0)]: 1 })], play: [0, 1, 1, 1] })
+    const out = run(p, 1, 400, (b) => sineBlock(1000, b, 0.5))
+    expect(rmsDb(out.subarray(300 * Q))).toBeCloseTo(-30 - 3, 0) // a sine's RMS is 3 dB under its peak
+    const last = peaks.filter((m) => m.t === 'peak').at(-1) as Extract<FromMixWorklet, { t: 'peak' }>
+    expect(20 * Math.log10(last.gr[0])).toBeLessThan(-20)
+    expect(20 * Math.log10(last.eqOut[0])).toBeCloseTo(-6, 0)
+  })
+
+  it('switched off (null) the node is exactly as without dynamics', () => {
+    const { p, send, cols, node } = mixer(1, 0, 1)
+    send({ t: 'nodes', rows: [row(cols, { 0: 1 })], order: [0] })
+    send({ t: 'eq', designs: [designEq(FS, flat())] })
+    send({ t: 'dyn', nodes: [{ dyn: [comp], keys: [KEY_SELF_EQ] }] })
+    send({ t: 'dyn', nodes: [{ dyn: [null], keys: [KEY_SELF_EQ] }] })
+    play(send, row(cols, { [node(0) + 1]: 1 }))
+    const out = run(p, 1, 60, (b) => noiseBlock(b + 1))
+    for (let b = 40; b < 60; b++) {
+      const x = noiseBlock(b + 1)
+      for (let n = 0; n < Q; n++) expect(out[b * Q + n]).toBeCloseTo(x[n], 5)
+    }
+  })
+
+  it('DUCKING keyed by another node: the key node runs first and lowers this one', () => {
+    const duck = dynSettings({ ...createDynamics('DUCKING'), on: true, threshold: -40, range: -20, attack: 0, hold: 2, decay: 50 }, FS)!
+    const { p, send, cols, node } = mixer(2, 0, 2)
+    send({ t: 'nodes', rows: [row(cols, { 0: 1 }), row(cols, { 1: 1 })], order: [1, 0] })
+    send({ t: 'eq', designs: [designEq(FS, flat()), designEq(FS, flat())] })
+    send({ t: 'dyn', nodes: [{ dyn: [duck], keys: [node(1) + 1] }, null] })
+    play(send, row(cols, { [node(0) + 1]: 1 }))
+    const loud = run(p, 2, 300, (b, i) => sineBlock(i ? 300 : 1000, b, 0.25))
+    expect(rmsDb(loud.subarray(200 * Q))).toBeCloseTo(-12 - 3 - 20, 0)
   })
 })

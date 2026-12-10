@@ -1,0 +1,8 @@
+# CL5 mikser CPU (scripts/bench, bulut makinesi, 10 sn ses) — işlemcilerden önce (main 122e52a)
+line check (factory start)               306 ms / 10 s of sound (3.1% of one core)
+line check, 26 ch sent to MIX 1-8        485 ms / 10 s of sound (4.9% of one core)
+
+# Dinamiklerden sonra
+line check (factory start)               297 ms / 10 s of sound (3.0% of one core)
+line check, 26 ch sent to MIX 1-8        496 ms / 10 s of sound (5.0% of one core)
+all dynamics on (26 ch x 2, MIX 1-8)     944 ms / 10 s of sound (9.4% of one core)

@@ -6,7 +6,7 @@ import type { ReactNode } from 'react'
 import { channelLabel } from '../../../model/ids'
 import { dynResponse, type DynamicsState } from '../../../model/dynamics'
 import { useStore } from '../../store'
-import { useChannelDb } from '../../meters'
+import { useChannelDb, useEqOutDb, useGrDb } from '../../meters'
 import { dragProcChannel, pressProcChannel } from './procChannels'
 
 /** LIBRARY, DEFAULT, COPY, PASTE and COMPARE in the title bar (OM p22). Disabled buttons are grayed. */
@@ -69,18 +69,24 @@ export function MeterBar({ db, className }: { db: number; className?: string }) 
 }
 
 /**
- * IN/OUT level meters of a channel (EQ: RM p59 I, before and after the EQ; dynamics: RM p62 0, after
- * the EQ, which the dynamics do not change). GR meter stays at 0 dB.
+ * IN/OUT level meters of a channel. EQ (RM p59 I): before and after the EQ. Dynamics (RM p62 0,
+ * `gr` = the processor): IN after the EQ, OUT after the dynamics, and the GR meter.
  */
-export function LevelMeters({ id, gr }: { id: string; gr?: boolean }) {
-  const inDb = useChannelDb(id, gr ? 'POST EQ' : 'PRE EQ')
-  const outDb = useChannelDb(id, 'POST EQ')
+export function LevelMeters({ id, gr }: { id: string; gr?: 0 | 1 }) {
+  const dyn = gr !== undefined
+  const pre = useChannelDb(id, 'PRE EQ')
+  const post = useChannelDb(id, 'POST EQ')
+  const eqOut = useEqOutDb(id)
+  const reduction = useGrDb(id, gr ?? 0)
+  const inDb = dyn ? eqOut : pre
+  const outDb = dyn ? post : eqOut
   return (
     <div className="proc-meters">
-      {gr && (
+      {dyn && (
         <div className="proc-meter-col">
           <span>GR</span>
-          <MeterBar db={-Infinity} className="gr" />
+          {/* the bar grows downwards with the reduction, 0 to 60 dB */}
+          <MeterBar db={reduction < 0 ? -60 - reduction : -Infinity} className="gr" />
         </div>
       )}
       <div className="proc-meter-col">

@@ -1,0 +1,105 @@
+// The channel and rack processors process the sound in the real browser mixer (audio/dynDsp.ts and
+// the next processors, Mert 10 Dec 2026). Only CH1 (kick) goes to STEREO; PHONES play STEREO. Each
+// processor is switched on with a setting that must be heard, then off again: the level comes back.
+// The speaker output is recorded and checked for broken numbers, clipping and dropouts.
+// Needs the Opus copies (see README).
+import { start } from './lib.mjs'
+const t = await start({ audio: true, init: () => {
+  const orig = AudioNode.prototype.connect
+  AudioNode.prototype.connect = function (dest, ...rest) {
+    if (dest instanceof AudioDestinationNode && !window.__l) {
+      const c = this.context
+      const sp = c.createChannelSplitter(2)
+      window.__l = c.createAnalyser(); window.__l.fftSize = 4096
+      orig.call(this, sp); orig.call(sp, window.__l, 0)
+      const rec = c.createScriptProcessor(4096, 2, 2)
+      rec.onaudioprocess = (e) => { if (window.__rec) window.__rec.push(e.inputBuffer.getChannelData(0).slice()) }
+      const mute = c.createGain(); mute.gain.value = 0
+      orig.call(this, rec); orig.call(rec, mute); orig.call(mute, dest)
+    }
+    return orig.call(this, dest, ...rest)
+  }
+} })
+const { pg, run, check, st } = t
+const mod = (name) => `performance.getEntriesByType('resource').map((x) => x.name).filter((n) => n.includes('${name}')).pop() ?? '${name}'`
+const eng = (expr) => pg.evaluate(async ({ e, u }) => new Function('m', 'return ' + e)(await import(new Function('return ' + u)())), { e: expr, u: mod('/src/audio/engine.ts') })
+const edit = (code) => run(`m.useStore.getState().editConsole((c) => { ${code} })`)
+/** Peak dBFS of the left speaker over `ms`, and the lowest value of an engine expression. */
+const measure = (expr = '0', ms = 2500) => pg.evaluate(async ({ x, ms, u }) => {
+  const m = await import(new Function('return ' + u)())
+  const f = new Function('m', 'return ' + x)
+  let pk = 0, lo = Infinity
+  for (let k = 0; k < ms / 40; k++) {
+    const b = new Float32Array(4096); window.__l.getFloatTimeDomainData(b); for (const v of b) pk = Math.max(pk, Math.abs(v))
+    lo = Math.min(lo, f(m))
+    await new Promise((r) => setTimeout(r, 40))
+  }
+  return { db: pk > 0 ? 20 * Math.log10(pk) : -Infinity, lo }
+}, { x: expr, ms, u: mod('/src/audio/engine.ts') })
+const record = async (ms) => {
+  await pg.evaluate(() => (window.__rec = []))
+  await pg.waitForTimeout(ms)
+  return pg.evaluate(() => {
+    const blocks = window.__rec; window.__rec = null
+    let bad = 0, peak = 0, run = 0, longest = 0, n = 0
+    for (const L of blocks) for (const v of L) {
+      n++
+      if (!Number.isFinite(v)) bad++
+      peak = Math.max(peak, Math.abs(v))
+      if (v === 0) { run++; longest = Math.max(longest, run) } else run = 0
+    }
+    return { bad, peak, longest, n }
+  })
+}
+const clean = (r) => r.n > 44100 && r.bad === 0 && r.peak < 1 && r.longest < 64
+
+for (let i = 0; i < 120 && (await eng('m.transport.getState().status')) !== 'ready'; i++) await pg.waitForTimeout(1000)
+await pg.mouse.click(5, 5)
+const bar = await pg.locator('.sp-bar').boundingBox()
+await pg.mouse.click(bar.x + bar.width * 0.4, bar.y + bar.height / 2)
+await pg.waitForTimeout(1500)
+
+await edit(`for (let n = 2; n <= 26; n++) c.channels['CH' + n].toStereo = false`)
+await pg.waitForTimeout(1500)
+const ref = await measure()
+check('CH1 alone in STEREO is heard on PHONES', ref.db > -40, JSON.stringify(ref))
+
+// --- dynamics (dynDsp.ts) ---
+const CH1 = 'm.dynMeters.getState().gr[0] ?? 0'
+await edit(`Object.assign(c.channels.CH1.dynamics[1], { on: true, type: 'COMPRESSOR', threshold: -40, ratio: 15, knee: 0, attack: 0, release: 100, outGain: 0 })`)
+await pg.waitForTimeout(1500)
+const comp = await measure('m.dynMeters.getState().gr[1] ?? 0')
+check('COMPRESSOR -40 dB ∞:1 on CH1: at least 10 dB quieter', comp.db < ref.db - 10, `${ref.db.toFixed(1)} → ${comp.db.toFixed(1)}`)
+check('…its GR meter shows the reduction', comp.lo < -10, String(comp.lo))
+const rec = await record(3000)
+check('…3 s compressed: no broken samples, no clipping, no dropouts', clean(rec), JSON.stringify(rec))
+await edit(`c.channels.CH1.dynamics[1].on = false`)
+await pg.waitForTimeout(1500)
+const back = await measure()
+check('COMPRESSOR off: the level is back (±2 dB)', Math.abs(back.db - ref.db) < 2, `${ref.db.toFixed(1)} / ${back.db.toFixed(1)}`)
+
+await edit(`Object.assign(c.channels.CH1.dynamics[0], { on: true, type: 'GATE', threshold: 0, range: -Infinity, attack: 0, hold: 2, decay: 10 })`)
+await pg.waitForTimeout(1500)
+const gate = await measure(CH1)
+check('GATE with THRESHOLD 0 dB, RANGE -∞ on CH1: silent', gate.db < -90, String(gate.db))
+await edit(`c.channels.CH1.dynamics[0].threshold = -72`)
+await pg.waitForTimeout(1500)
+check('GATE THRESHOLD -72 dB: the kick passes', (await measure()).db > ref.db - 2)
+await edit(`c.channels.CH1.dynamics[0].on = false`)
+
+// ducking CH1 under CH2 (KEY IN CH2; CH2 itself is not in STEREO)
+await edit(`Object.assign(c.channels.CH1.dynamics[0], { on: true, type: 'DUCKING', threshold: -60, range: -30, attack: 0, hold: 50, decay: 300, keyIn: 'CH2' })`)
+await pg.waitForTimeout(1500)
+const duck = await measure()
+check('DUCKING KEY IN CH2: CH1 at least 20 dB quieter', duck.db < ref.db - 20, `${ref.db.toFixed(1)} → ${duck.db.toFixed(1)}`)
+await edit(`c.channels.CH1.dynamics[0].on = false`)
+
+// an output channel's compressor: STEREO L/R
+await edit(`for (const id of ['STL', 'STR']) Object.assign(c.channels[id].dynamics[0], { on: true, type: 'COMPRESSOR', threshold: -40, ratio: 15, knee: 0, attack: 0, release: 100, outGain: 0 })`)
+await pg.waitForTimeout(1500)
+check('STEREO COMPRESSOR: at least 10 dB quieter', (await measure()).db < ref.db - 10)
+await edit(`for (const id of ['STL', 'STR']) c.channels[id].dynamics[0].on = false`)
+await pg.waitForTimeout(1500)
+check('all dynamics off: the level is back (±2 dB)', Math.abs((await measure()).db - ref.db) < 2)
+
+await t.finish()

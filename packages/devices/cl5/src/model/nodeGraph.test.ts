@@ -4,6 +4,7 @@ import { createInitialConsole } from './console'
 import { applyLineCheck } from './lineCheck'
 import { UNITY_STEP } from './fader'
 import { consoleGraph, eqParams, nodeOrder } from './nodeGraph'
+import { KEY_SELF_EQ, KEY_SELF_PRE } from '../audio/dynDsp'
 import { consoleFeeds, rackPortRows, reverbFeeds } from './rackPath'
 import { portFeeds } from './outputPorts'
 import { monitorFeeds } from './monitorPath'
@@ -185,5 +186,22 @@ describe('mixer nodes: every channel and bus runs its HPF and EQ (nodeGraph.ts)'
     expect(eqParams(c, 'CH3').eq.bands[1].gain).toBe(6)
     expect(eqParams(c, 'MIX1').hpf).toBeNull()
     expect(consoleGraph(c, 1, N).eq[nodeIndex('CH3')].eq.bands[1].gain).toBe(6)
+  })
+
+  it('dynamics per node: two on input channels, one on output channels; KEY IN as a column, and the key node runs first', () => {
+    const c = produce(start, (x) => {
+      Object.assign(x.channels.CH5.dynamics[0], { on: true, type: 'DUCKING', keyIn: 'CH2' })
+      Object.assign(x.channels.CH5.dynamics[1], { on: true, keyIn: 'SELF PRE EQ' })
+      Object.assign(x.channels.MIX1.dynamics[0], { on: true, keyIn: 'MIX21' })
+    })
+    const g = consoleGraph(c, 1, N)
+    expect(g.dyn[nodeIndex('CH5')]).toHaveLength(2)
+    expect(g.dyn[nodeIndex('MIX1')]).toHaveLength(1)
+    expect(g.dyn[nodeIndex('CH5')][0].type).toBe('DUCKING')
+    expect(g.keys[nodeIndex('CH5')]).toEqual([nodeColumn(N, 'CH2', 'POST EQ'), KEY_SELF_PRE])
+    expect(g.keys[nodeIndex('MIX1')]).toEqual([nodeColumn(N, 'MIX21', 'POST EQ')])
+    expect(g.keys[nodeIndex('CH1')]).toEqual([KEY_SELF_EQ, KEY_SELF_EQ])
+    expect(g.order.indexOf(nodeIndex('CH2'))).toBeLessThan(g.order.indexOf(nodeIndex('CH5')))
+    expect(g.order.indexOf(nodeIndex('MIX21'))).toBeLessThan(g.order.indexOf(nodeIndex('MIX1')))
   })
 })
