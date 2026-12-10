@@ -189,3 +189,88 @@ describe('reverb (effect racks)', () => {
     expect(ms).toBeLessThan(5000 / 5)
   })
 })
+
+/** Energy (dB) of x in a band, by a crude one-pole split: 'lo' below ~300 Hz, 'hi' above ~4 kHz. */
+function bandDb(x: Float32Array, band: 'lo' | 'hi', from = 0, to = x.length): number {
+  const f = band === 'lo' ? 300 : 4000
+  const a = Math.exp((-2 * Math.PI * f) / FS)
+  let lp = 0
+  let e = 0
+  for (let i = 0; i < to; i++) {
+    lp = x[i] + (lp - x[i]) * a
+    const v = band === 'lo' ? lp : x[i] - lp
+    if (i >= from) e += v * v
+  }
+  return 10 * Math.log10(e + 1e-30)
+}
+
+/** Kurtosis: high for a sparse train of echoes, about 3 for a dense, noise-like tail. */
+function kurtosis(x: Float32Array, from: number, to: number): number {
+  let m2 = 0
+  let m4 = 0
+  for (let i = from; i < to; i++) {
+    m2 += x[i] ** 2
+    m4 += x[i] ** 4
+  }
+  const n = to - from
+  return m4 / n / (m2 / n) ** 2
+}
+
+describe('reverb parameters (RM p261-262 Data List)', () => {
+  const ir = (s: Partial<ReverbSettings>, sec = 1.5) => render(make(s), impulse(sec))[0]
+
+  it('HI. RATIO: the highs of the tail die away sooner at 0.2 than at 1.0', () => {
+    const late = (h: number) => {
+      const x = ir({ hiRatio: h })
+      return bandDb(x, 'hi', 0.6 * FS) - bandDb(x, 'hi', 0, 0.1 * FS)
+    }
+    expect(late(0.2)).toBeLessThan(late(1) - 10)
+  })
+
+  it('LO. RATIO: the lows below LO.FREQ last longer at 2.0 than at 1.0', () => {
+    const late = (l: number) => {
+      const x = ir({ hiRatio: 1, loRatio: l, loFreq: 300 })
+      return bandDb(x, 'lo', 0.8 * FS) - bandDb(x, 'lo', 0, 0.1 * FS)
+    }
+    expect(late(2)).toBeGreaterThan(late(1) + 4)
+  })
+
+  it('DIFF.: 10 makes a smoother (denser) early tail than 0', () => {
+    const k = (d: number) => kurtosis(ir({ diffusion: d }), 0.01 * FS, 0.08 * FS)
+    expect(k(10)).toBeLessThan(k(0))
+  })
+
+  it('ROOM SIZE: a bigger room answers later', () => {
+    const start = (size: number) => ir({ size }).findIndex((v) => Math.abs(v) > 1e-4)
+    expect(start(1)).toBeGreaterThan(start(0.3) * 1.5)
+  })
+
+  it('DENSITY: 0 % is sparser than 100 %', () => {
+    const k = (d: number) => kurtosis(ir({ density: d, diffusion: 0 }), 0.01 * FS, 0.2 * FS)
+    expect(k(0)).toBeGreaterThan(k(1))
+  })
+
+  it('E/R BAL. 100 %: early reflections only, no late tail; E/R DLY delays the reverb after them', () => {
+    const er = ir({ erBal: 1, erDelay: 0.05 })
+    expect(db(rms(er, 0.3 * FS, 0.6 * FS))).toBeLessThan(-80)
+    expect(db(rms(er, 0, 0.1 * FS))).toBeGreaterThan(-50)
+    const rev = ir({ erBal: 0, erDelay: 0.05 })
+    const first = (x: Float32Array) => x.findIndex((v) => Math.abs(v) > 1e-4)
+    expect(first(rev)).toBeGreaterThan(first(ir({ erBal: 0, erDelay: 0 })) + 0.04 * FS)
+  })
+
+  it('HPF and LPF on the reverb sound', () => {
+    const lows = (s: Partial<ReverbSettings>) => bandDb(render(make(s), noise(1))[0], 'lo', 0.5 * FS)
+    const highs = (s: Partial<ReverbSettings>) => bandDb(render(make(s), noise(1))[0], 'hi', 0.5 * FS)
+    expect(lows({ hpf: 2000 })).toBeLessThan(lows({}) - 10)
+    expect(highs({ lpf: 500 })).toBeLessThan(highs({}) - 10)
+  })
+
+  it('GATE LVL: the tail is cut soon after the input falls below the gate level', () => {
+    const x = noise(1.5)
+    x.fill(0, 0.5 * FS)
+    const tail = (s: Partial<ReverbSettings>) => db(rms(render(make(s), x)[0], 0.7 * FS, 1.2 * FS))
+    const gated = tail({ gate: { level: -20, attack: 0, hold: 0.01, decay: 0.02 } })
+    expect(gated).toBeLessThan(tail({}) - 40)
+  })
+})

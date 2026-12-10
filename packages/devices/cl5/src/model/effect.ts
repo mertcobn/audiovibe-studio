@@ -272,8 +272,20 @@ export interface EffectState {
   solo: string[]
 }
 
+/** Starting values of the reverbs: a usable hall, not the ends of the ranges. TODO(verify) against the library items. */
+const REVX_START: Record<string, ParamValue> = { 'HI. RATIO': 0.6, 'LO. RATIO': 1, 'LO.FREQ': 250, 'DIFF.': 10, 'ROOM SIZE': 20, DECAY: 32 }
+const REVERB_START: Record<string, ParamValue> = { 'HI. RATIO': 0.6, 'LO. RATIO': 1, 'DIFF.': 10, DENSITY: 100 }
+
 /** Factory values not in the manuals: values from the RM p140 screenshot (M.BAND COMP), else guesses. */
 const DEFAULT_OVERRIDES: Record<string, Record<string, ParamValue>> = {
+  'REV-X HALL': REVX_START,
+  'REV-X ROOM': REVX_START,
+  'REV-X PLATE': REVX_START,
+  'REVERB HALL': REVERB_START,
+  'REVERB ROOM': REVERB_START,
+  'REVERB STAGE': REVERB_START,
+  'REVERB PLATE': REVERB_START,
+  'ST REVERB': REVERB_START,
   'M.BAND COMP': {
     'L-M XOVER': 180,
     'M-H XOVER': 2000,

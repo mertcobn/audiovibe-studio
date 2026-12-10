@@ -501,3 +501,39 @@ describe('mixing worklet: delays (delayDsp.ts)', () => {
     expect(first(run(p, 1, 20, click(5, 3)))).toBe(5 * Q + 3)
   })
 })
+
+describe('mixing worklet: reverb knobs (reverbDsp.ts)', () => {
+  it('E/R BAL. 100 % sent while the reverb runs: the late tail goes away', () => {
+    const tail = (erBal: number) => {
+      const { p, send, cols } = mixer(1, 1)
+      play(send, row(cols, { 1: 1 }))
+      send({ t: 'reverbs', reverbs: [{ settings: { ...HALL, time: 2 }, row: row(cols, { 0: 1 }) }] })
+      run(p, 1, 10, () => null)
+      send({ t: 'reverbs', reverbs: [{ settings: { ...HALL, time: 2, erBal }, row: row(cols, { 0: 1 }) }] })
+      const out = run(p, 1, 400, (b) => (b < 100 ? noiseBlock(b + 3) : null))
+      let e = 0
+      for (let i = 200 * Q; i < 300 * Q; i++) e += out[i] ** 2
+      return e
+    }
+    expect(tail(1)).toBeLessThan(tail(0) * 1e-6)
+  })
+})
+
+describe('mixing worklet: a reverb rebuilt while playing (tone, ROOM SIZE)', () => {
+  it('no gap while the new reverb waits for its pre-delay: the old one rings until it starts', () => {
+    const { p, send, cols } = mixer(1, 1)
+    play(send, row(cols, { 1: 1 }))
+    const s = { ...HALL, time: 2, preDelay: 0.12 }
+    send({ t: 'reverbs', reverbs: [{ settings: s, row: row(cols, { 0: 1 }) }] })
+    run(p, 1, 200, (b) => noiseBlock(b + 5))
+    send({ t: 'reverbs', reverbs: [{ settings: { ...s, size: 1.3 }, row: row(cols, { 0: 1 }) }] })
+    const out = run(p, 1, 200, (b) => noiseBlock(b + 300))
+    let zeros = 0
+    let longest = 0
+    for (const v of out) {
+      zeros = v === 0 ? zeros + 1 : 0
+      longest = Math.max(longest, zeros)
+    }
+    expect(longest).toBeLessThan(8)
+  })
+})
