@@ -140,7 +140,8 @@
     "title": "Sign in to the panel",
     "google": "Sign in with Google",
     "googleLater": "Soon",
-    "preview": "Open preview"
+    "preview": "Open preview",
+    "privacy": "Privacy Notice"
   },
   "fit": {
     "fullscreen": "Full screen",
@@ -238,5 +239,41 @@
   "defaults": {
     "project": "Untitled project",
     "work": "Untitled work"
+  },
+  "landing": {
+    "signIn": "Sign in",
+    "start": "Get started",
+    "title": "Set up the mixer before the show.",
+    "lead": "Set up the mixer and stage boxes in your browser, run the cables, route, listen. Then take the mixer file with you.",
+    "desktop": "Runs in a desktop browser.",
+    "features": "What's inside",
+    "f1": {
+      "title": "Equipment",
+      "body": "Yamaha CL5, Rio3224-D, Rio3224-D2, splitter, IEMs, wedges and speakers."
+    },
+    "f2": {
+      "title": "Cables",
+      "body": "Click a jack, connect. Connections against the signal path are not allowed."
+    },
+    "f3": {
+      "title": "Listen",
+      "body": "The site's multitrack recordings or your own sounds; listen from FOH and monitors."
+    },
+    "f4": {
+      "title": "Files",
+      "body": "Take your project and mixer settings as a file, share it, load it back."
+    },
+    "steps": "How",
+    "s1": "Open a project",
+    "s2": "Add devices, run cables",
+    "s3": "Set up the mixer, listen",
+    "s4": "Take the file",
+    "ctaTitle": "Come ready to the next show.",
+    "privacy": "Privacy Notice",
+    "demoTabs": "Sample workspace"
+  },
+  "privacy": {
+    "back": "Home",
+    "address": "Address"
   }
 }
