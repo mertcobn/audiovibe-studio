@@ -87,9 +87,14 @@ export async function start({ audio = false, init = null, args = [], allowErrors
   }
   const fa = (t) => pg.locator('.fa-btn', { hasText: t }).first()
   const notice = async () => ((await ts.locator('.screen-notice').count()) ? await ts.locator('.screen-notice').textContent() : '')
+  /** Takes fader i by its cap and moves the cap's centre to `frac` of the track (only the cap is held). */
   const clickTrack = async (strips, i, frac = 0.1) => {
     const r = await strips.nth(i).locator('.fader-track').boundingBox()
-    await pg.mouse.click(r.x + r.width / 2, r.y + r.height * frac)
+    const c = await strips.nth(i).locator('.fader-cap').boundingBox()
+    await pg.mouse.move(c.x + c.width / 2, c.y + c.height / 2)
+    await pg.mouse.down()
+    await pg.mouse.move(r.x + r.width / 2, r.y + r.height * frac, { steps: 5 })
+    await pg.mouse.up()
   }
   const dragFader = async (strips, i, dy, shift = false) => {
     const r = await strips.nth(i).locator('.fader-cap').boundingBox()

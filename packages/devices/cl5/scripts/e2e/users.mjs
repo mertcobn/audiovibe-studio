@@ -41,7 +41,11 @@ await ts.locator('.win-close').first().click()
 // fader CH1 (first fader track) refused, CH2 allowed
 const caps = pg.locator('.fader-track')
 const capTop = (i) => caps.nth(i).locator('.fader-cap').evaluate((e) => e.style.top)
-const clickTrack = async (i) => { const r = await caps.nth(i).boundingBox(); await pg.mouse.click(r.x + r.width / 2, r.y + 5) }
+const clickTrack = async (i) => {
+  const r = await caps.nth(i).boundingBox(); const c = await caps.nth(i).locator('.fader-cap').boundingBox()
+  await pg.mouse.move(c.x + c.width / 2, c.y + c.height / 2); await pg.mouse.down()
+  await pg.mouse.move(r.x + r.width / 2, r.y + 5, { steps: 5 }); await pg.mouse.up()
+}
 const t0 = await capTop(0); await clickTrack(0)
 check('CH1 fader refused', (await capTop(0)) === t0)
 check('not allowed notice', (await notice()) === 'This operation is not allowed.')

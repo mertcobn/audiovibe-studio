@@ -364,8 +364,6 @@
   position: relative;
   width: 28px;
   height: 100%;
-  cursor: ns-resize;
-  touch-action: none;
 }
 .fader-slot {
   position: absolute;
@@ -389,7 +387,7 @@
   border: 1px solid #0c0c0c;
   box-shadow: 0 4px 5px rgba(0, 0, 0, 0.7);
   box-sizing: border-box;
-  pointer-events: none;
+  cursor: ns-resize;
 }
 
 /* ---------- strip ---------- */
