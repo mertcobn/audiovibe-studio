@@ -215,5 +215,10 @@
       "full": "yer kalmadı",
       "store": "tarayıcıya kaydedilemedi"
     }
+  },
+  "routeError": {
+    "updated": "Site güncellendi",
+    "failed": "Bir hata oldu",
+    "reload": "Yenile"
   }
 }
