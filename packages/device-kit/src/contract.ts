@@ -83,7 +83,7 @@ export interface HeadAmpState {
   ha: HeadAmp[]
 }
 
-// Signal LEDs. TODO(verify): the Rio3224-D2 owner's manual gives SIG at –40 dBFS; the PEAK threshold
-// and the Rio3224-D / D3 figures were not checked against their manuals.
+// Signal LEDs: SIG at –40 dBFS, PEAK at –3 dBFS (Rio3224-D2 Owner's Manual p.9, Rio3224-D3 Reference
+// Manual p.9). TODO(verify): not checked against the Rio3224-D owner's manual.
 export const SIG_DBFS = -40
 export const PEAK_DBFS = -3

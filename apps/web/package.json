@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@audiovibe/cl5": "workspace:*",
+    "@audiovibe/device-kit": "workspace:*",
     "@audiovibe/engine": "workspace:*",
     "@audiovibe/rio3224d": "workspace:*",
     "@audiovibe/rio3224d2": "workspace:*",

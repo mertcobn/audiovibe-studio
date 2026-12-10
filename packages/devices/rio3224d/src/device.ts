@@ -2,6 +2,7 @@
 // natural size. The panel scales it into the tab and owns the cables: the Rio only draws them and
 // reports clicks.
 
+import type { DeviceViewProps, DeviceViews, JackState } from '@audiovibe/device-kit'
 import { createElement, type JSX } from 'react'
 import { CANVAS } from './layout'
 import { FrontPanel } from './ui/FrontPanel'
@@ -10,22 +11,9 @@ import './ui/rio.css'
 
 export const RIO3224D_CANVAS: { width: number; height: number } = { width: CANVAS.width, height: CANVAS.height }
 
-export interface RioJack {
-  plugged: boolean
-  /** Name of the cable's other end, e.g. "Kick In". Not drawn: a real Rio carries no names (Mert, 8 Aralık 2026). */
-  to?: string
-}
+export type RioJack = JackState
 
-export interface RioViewProps {
-  /** The user's name for this unit, e.g. "Sahne Rio". */
-  label: string
-  /** Keys are the catalog jack ids (IN1…IN32, OUT1…OUT24). */
-  jacks: Record<string, RioJack>
-  selected?: string | null
-  /** Called with the jack id on click. Never called for the AES/EBU outputs (no cables yet). */
-  onJack?: (jackId: string) => void
-  /** Signal level per jack in dBFS, for the SIG / PEAK LEDs. Missing: LED off. */
-  levels?: Record<string, number>
+export type RioViewProps = DeviceViewProps<never> & {
   /** +48V per input jack. */
   phantom?: Record<string, boolean>
 }
@@ -39,4 +27,8 @@ export function RioRearView(props: { label: string }): JSX.Element {
   return createElement(RearPanel, props)
 }
 
+/** The views for the panel's device registry. */
+export const rio3224dViews: DeviceViews<never> = { View: RioView, RearView: RioRearView }
+
 export { jackName } from './layout'
+export { rio3224dModel } from './model'

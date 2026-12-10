@@ -1,0 +1,21 @@
+// The Rio3224-D2 as the panel's domain sees it (no React): canvas, jack names, its saved settings, its
+// UNIT ID (SETUP menu: `setup.unitId`) and the head amps it shares with the mixer.
+
+import type { DeviceModel } from '@audiovibe/device-kit'
+import { CANVAS, jackName } from './layout'
+import { createRio3224D2State, parseRio3224D2State, type Rio3224D2State } from './model/state'
+
+const obj = (x: unknown): Record<string, unknown> => (x && typeof x === 'object' ? (x as Record<string, unknown>) : {})
+const canvas = { width: CANVAS.width, height: CANVAS.height }
+
+export const rio3224d2Model: DeviceModel<Rio3224D2State> = {
+  type: 'rio3224d2',
+  canvas: { front: canvas, rear: canvas },
+  jackName,
+  settings: { create: createRio3224D2State, parse: parseRio3224D2State },
+  unitId: {
+    get: (raw) => obj(obj(raw).setup).unitId,
+    set: (raw, unit) => ({ ...obj(raw), setup: { ...obj(obj(raw).setup), unitId: unit } }),
+  },
+  headAmps: true,
+}

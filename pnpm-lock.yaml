@@ -13,6 +13,9 @@ importers:
       '@audiovibe/cl5':
         specifier: workspace:*
         version: link:../../packages/devices/cl5
+      '@audiovibe/device-kit':
+        specifier: workspace:*
+        version: link:../../packages/device-kit
       '@audiovibe/engine':
         specifier: workspace:*
         version: link:../../packages/engine
@@ -153,6 +156,9 @@ importers:
 
   packages/devices/rio3224d:
     dependencies:
+      '@audiovibe/device-kit':
+        specifier: workspace:*
+        version: link:../../device-kit
       react:
         specifier: ^19.3.0
         version: 19.3.1
@@ -190,6 +196,9 @@ importers:
 
   packages/devices/rio3224d2:
     dependencies:
+      '@audiovibe/device-kit':
+        specifier: workspace:*
+        version: link:../../device-kit
       react:
         specifier: ^19.3.0
         version: 19.3.1
@@ -227,6 +236,9 @@ importers:
 
   packages/devices/rio3224d3:
     dependencies:
+      '@audiovibe/device-kit':
+        specifier: workspace:*
+        version: link:../../device-kit
       react:
         specifier: ^19.3.0
         version: 19.3.1
