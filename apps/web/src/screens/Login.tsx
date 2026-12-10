@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Navigate, useNavigate, useSearchParams } from 'react-router'
 import { useSession } from '../state/session'
 import { Button } from '../ui/Button'
+import { LanguageToggle } from '../ui/LanguageToggle'
 import { ThemeToggle } from '../ui/ThemeToggle'
 
 /** Yalnızca kendi sitemizin içindeki bir adrese dönülür. */
@@ -21,7 +22,7 @@ export function Login() {
 
   return (
     <div className="relative grid min-h-full place-items-center bg-bg p-6">
-      <div className="absolute right-5 top-5"><ThemeToggle /></div>
+      <div className="absolute right-5 top-5 flex items-center gap-2"><LanguageToggle /><ThemeToggle /></div>
       <div className="w-full max-w-sm rounded-xl border border-border bg-card p-7 text-center shadow-[var(--shadow)]">
         <div className="font-mono text-xl font-medium">{t('app.name')}</div>
         <h1 className="mt-5 text-xl font-semibold">{t('login.title')}</h1>

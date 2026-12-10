@@ -95,9 +95,6 @@
     "projects": "Proje",
     "works": "Çalışma",
     "preferences": "Tercihler",
-    "language": "Dil",
-    "turkish": "Türkçe",
-    "englishSoon": "İngilizce (yakında)",
     "danger": "Hesap",
     "deleteAccount": "Hesabı sil",
     "preview": "Google girişi bağlı değil"
@@ -214,5 +211,32 @@
       "full": "yer kalmadı",
       "store": "tarayıcıya kaydedilemedi"
     }
+  },
+  "status": {
+    "empty": "Ekipman boş",
+    "connected": "{{name}} bağlı",
+    "noCable": "{{name}}: kablo yok",
+    "missing": "{{name}}: {{jacks}} kablo yok",
+    "noListener": "Dinleme cihazı yok"
+  },
+  "importError": {
+    "unreadable": "Dosya okunamadı.",
+    "foreign": "Bu bir audiovibe dosyası değil.",
+    "newer": "Bu dosya daha yeni bir sürümle kaydedilmiş.",
+    "broken": "Dosya bozuk.",
+    "tooMany": "Dosyada sınırdan fazla cihaz var.",
+    "unknownDevice": "Bilinmeyen cihaz: {{type}}"
+  },
+  "language": {
+    "label": "Dil",
+    "tr": "Türkçe",
+    "en": "English"
+  },
+  "time": {
+    "justNow": "az önce"
+  },
+  "defaults": {
+    "project": "Adsız proje",
+    "work": "Adsız çalışma"
   }
 }

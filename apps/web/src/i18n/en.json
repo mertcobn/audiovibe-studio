@@ -1,0 +1,242 @@
+{
+  "app": {
+    "name": "audiovibe"
+  },
+  "theme": {
+    "label": "Theme",
+    "system": "System",
+    "light": "Light",
+    "dark": "Dark",
+    "switchTo": "Switch to {{mode}} theme"
+  },
+  "common": {
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "remove": "Remove",
+    "create": "Create",
+    "edit": "Edit",
+    "back": "Back",
+    "close": "Close"
+  },
+  "sidebar": {
+    "newProject": "+ New project",
+    "openBlank": "Open blank page",
+    "projects": "Projects",
+    "works": "My work",
+    "emptyProjects": "No projects yet",
+    "emptyWorks": "No saved work",
+    "storageWarning": "Can't save: browser storage is off.",
+    "accountWarning": "Can't save: can't reach your account.",
+    "storageFull": "Can't save: browser storage is full."
+  },
+  "user": {
+    "menu": "Account menu",
+    "profile": "Profile",
+    "signOut": "Sign out",
+    "preview": "Preview",
+    "notConnected": "Google sign-in is not connected yet"
+  },
+  "home": {
+    "title": "Pick a project or start a new one"
+  },
+  "newProject": {
+    "title": "New project",
+    "name": "Project name",
+    "notes": "Notes"
+  },
+  "project": {
+    "kicker": "Project",
+    "workKicker": "Work",
+    "name": "Project name",
+    "lastChange": "Last change {{when}}",
+    "openWorkspace": "Open workspace →",
+    "equipment": "Equipment",
+    "equipmentEmpty": "No equipment",
+    "status": "Setup status",
+    "notes": "Notes",
+    "duplicate": "Duplicate",
+    "deleteTitle": "Delete project?",
+    "deleteBody": "\"{{name}}\" will be deleted.",
+    "notFound": "Project not found.",
+    "continueSetup": "Continue setup"
+  },
+  "equipment": {
+    "title": "Equipment",
+    "catalog": "Add device",
+    "added": "Added devices",
+    "empty": "No devices yet",
+    "add": "Add {{name}}",
+    "rename": "{{name}} name",
+    "remove": "Remove {{name}}",
+    "removeTitle": "Remove {{name}}?",
+    "removeCables": "{{count}} cables connected to this device will be removed too.",
+    "done": "Back to project",
+    "limitType": "At most {{max}} of this model",
+    "limit": {
+      "mixer": "At most {{max}} mixers",
+      "stagebox": "At most {{max}} stage boxes",
+      "iem": "At most {{max}} IEMs"
+    },
+    "category": {
+      "mixer": "Mixer",
+      "stagebox": "Stage box",
+      "splitter": "Splitter",
+      "iem": "IEM",
+      "speaker": "Speakers and monitors"
+    },
+    "removeOne": "Remove one {{name}}"
+  },
+  "account": {
+    "title": "Profile",
+    "name": "Name",
+    "email": "Email",
+    "memberSince": "Member since",
+    "unknown": "—",
+    "projects": "Projects",
+    "works": "Work",
+    "preferences": "Preferences",
+    "danger": "Account",
+    "deleteAccount": "Delete account",
+    "preview": "Google sign-in is not connected"
+  },
+  "workspace": {
+    "projectKicker": "Project · workspace",
+    "workKicker": "My work",
+    "blankKicker": "Blank page",
+    "autosave": "Saving automatically",
+    "unsaved": "Not saved",
+    "noChanges": "No changes",
+    "save": "Save",
+    "saveTitle": "Save work",
+    "saveName": "Work name",
+    "projectPage": "Project page",
+    "tabs": "Devices",
+    "addTab": "+ Device",
+    "addTitle": "Add device",
+    "deviceName": "Device name",
+    "leaveTitle": "Leave without saving?",
+    "leave": "Leave without saving",
+    "deleteTitle": "Delete work?",
+    "tabMenu": "Tab menu",
+    "tabName": "Tab name",
+    "renameTab": "Rename",
+    "moveLeft": "Move left",
+    "moveRight": "Move right",
+    "notFound": "Work not found.",
+    "unplug": "Unplug cable",
+    "used": "in use",
+    "off": "off",
+    "jackMenu": "Cable",
+    "notSaving": "Can't save"
+  },
+  "source": {
+    "title": "Sound source",
+    "builtin": "Site sounds",
+    "daw": "DAW (virtual sound card)",
+    "upload": "My uploaded sounds",
+    "silent": "Silent"
+  },
+  "login": {
+    "title": "Sign in to the panel",
+    "google": "Sign in with Google",
+    "googleLater": "Soon",
+    "preview": "Open preview"
+  },
+  "fit": {
+    "fullscreen": "Full screen",
+    "exitFullscreen": "Exit full screen",
+    "zoomFit": "Fit",
+    "showRear": "Rear panel",
+    "showFront": "Front panel"
+  },
+  "files": {
+    "import": "Import",
+    "importProject": "Import project",
+    "importMixer": "Import mixer file",
+    "export": "Export",
+    "exportProject": "Export project",
+    "exportWork": "Export work",
+    "exportMixer": "Export {{name}} file",
+    "later": "Soon"
+  },
+  "import": {
+    "unreadable": "Can't read the file.",
+    "notMixer": "This is not a supported mixer file."
+  },
+  "player": {
+    "bar": "Site sounds",
+    "play": "Play",
+    "pause": "Pause",
+    "stop": "Stop",
+    "start": "Back to start",
+    "back": "Back 10 s",
+    "forward": "Forward 10 s",
+    "loop": "Loop",
+    "position": "Position",
+    "loading": "Loading {{loaded}}/{{total}}",
+    "error": "Couldn't load the sounds",
+    "hear": "Listen",
+    "phones": "Headphones",
+    "foh": "FOH",
+    "mon": "Monitor",
+    "stage": "Stage"
+  },
+  "listen": {
+    "on": "Listen",
+    "foh": "FOH",
+    "mon": "MON",
+    "side": "Position"
+  },
+  "setup": {
+    "mixer": "Mixer",
+    "source": "Sound source",
+    "stage": "Stage box and splitter",
+    "scene": "Stage",
+    "no": {
+      "mixer": "No mixer chosen",
+      "source": "No sound source chosen"
+    }
+  },
+  "upload": {
+    "add": "Add files",
+    "busy": "Preparing {{done}}/{{total}}",
+    "total": "{{count}} channels · {{used}}/{{max}} min",
+    "missing": "not in this browser",
+    "remove": "Remove channel {{name}}",
+    "error": {
+      "unreadable": "can't be read",
+      "tooLong": "longer than {{minutes}} minutes",
+      "tooBig": "file too large",
+      "tooMany": "at most {{channels}} channels",
+      "full": "no room left",
+      "store": "couldn't save in the browser"
+    }
+  },
+  "status": {
+    "empty": "No equipment",
+    "connected": "{{name}} connected",
+    "noCable": "{{name}}: no cable",
+    "missing": "{{name}}: {{jacks}} no cable",
+    "noListener": "No listening device"
+  },
+  "importError": {
+    "unreadable": "Can't read the file.",
+    "foreign": "This is not an audiovibe file.",
+    "newer": "This file was saved by a newer version.",
+    "broken": "The file is damaged.",
+    "tooMany": "The file has more devices than allowed.",
+    "unknownDevice": "Unknown device: {{type}}"
+  },
+  "language": {
+    "label": "Language",
+    "tr": "Türkçe",
+    "en": "English"
+  },
+  "time": {
+    "justNow": "just now"
+  },
+  "defaults": {
+    "project": "Untitled project",
+    "work": "Untitled work"
+  }
+}

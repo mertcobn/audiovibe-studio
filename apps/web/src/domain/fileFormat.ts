@@ -1,4 +1,5 @@
 import { parseListen } from './listen'
+import type { Msg } from './message'
 import { findDeviceType } from './catalog'
 import { MAX_LABEL_LENGTH } from './limits'
 import { parseUploads } from './uploads'
@@ -8,13 +9,13 @@ import { connect, limitFor, normalizeWorkspace, SOURCE_KINDS, wireSource, type S
 export const FORMAT = { app: 'audiovibe-workspace', version: 1 } as const
 
 export const IMPORT_ERRORS = {
-  unreadable: 'Dosya okunamadı.',
-  foreign: 'Bu bir audiovibe dosyası değil.',
-  newer: 'Bu dosya daha yeni bir sürümle kaydedilmiş.',
-  broken: 'Dosya bozuk.',
-  tooMany: 'Dosyada sınırdan fazla cihaz var.',
-  unknownDevice: (type: string) => `Bilinmeyen cihaz: ${type}`,
-}
+  unreadable: { key: 'importError.unreadable' },
+  foreign: { key: 'importError.foreign' },
+  newer: { key: 'importError.newer' },
+  broken: { key: 'importError.broken' },
+  tooMany: { key: 'importError.tooMany' },
+  unknownDevice: (type: string): Msg => ({ key: 'importError.unknownDevice', params: { type } }),
+} satisfies Record<string, Msg | ((type: string) => Msg)>
 
 export function exportWorkspace(ws: Workspace): string {
   const { app, version } = FORMAT
@@ -37,7 +38,7 @@ export function importWorkspace(
   text: string,
   now: Date,
   newId: string = crypto.randomUUID(),
-): { ok: true; ws: Workspace } | { ok: false; error: string } {
+): { ok: true; ws: Workspace } | { ok: false; error: Msg } {
   let data: unknown
   try {
     data = JSON.parse(text)

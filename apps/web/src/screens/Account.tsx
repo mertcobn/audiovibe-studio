@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { currentLang, LANGS, setLanguage } from '../i18n'
 import { usePanel } from '../state/PanelProvider'
 import { useSession } from '../state/session'
 import { useTheme, type ThemeChoice } from '../state/theme'
@@ -8,7 +9,7 @@ import { Card } from '../ui/Card'
 import { Led } from '../ui/Led'
 
 export function Account() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { profile } = useSession()
   const { choice, setChoice } = useTheme()
   const workspaces = usePanel((s) => s.workspaces)
@@ -46,7 +47,7 @@ export function Account() {
         <div className="mt-4">
           {row(t('account.name'), profile?.name ?? dash)}
           {row(t('account.email'), profile?.email ?? dash)}
-          {row(t('account.memberSince'), profile?.createdAt ? new Date(profile.createdAt).toLocaleDateString('tr') : dash)}
+          {row(t('account.memberSince'), profile?.createdAt ? new Date(profile.createdAt).toLocaleDateString(currentLang()) : dash)}
         </div>
       </Card>
       <Card title={t('account.preferences')}>
@@ -62,8 +63,15 @@ export function Account() {
           </div>
         </div>
         <div className="flex items-center justify-between gap-4 py-2 text-sm">
-          <span className="text-muted">{t('account.language')}</span>
-          <span>{t('account.turkish')} <span className="text-muted">· {t('account.englishSoon')}</span></span>
+          <span className="text-muted">{t('language.label')}</span>
+          <div role="radiogroup" aria-label={t('language.label')} className="flex gap-1">
+            {LANGS.map((l) => (
+              <button key={l} type="button" role="radio" aria-checked={i18n.language === l} onClick={() => void setLanguage(l)}
+                className={`rounded px-3 py-1.5 text-xs ${i18n.language === l ? 'bg-accent text-accent-ink' : 'border border-border hover:bg-hover'}`}>
+                {t(`language.${l}`)}
+              </button>
+            ))}
+          </div>
         </div>
       </Card>
       <Card title={t('account.danger')}>

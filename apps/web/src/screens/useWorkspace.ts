@@ -1,3 +1,4 @@
+import i18n, { currentLang } from '../i18n'
 import { useParams } from 'react-router'
 import { shortName, findDeviceType } from '../domain/catalog'
 import type { Workspace } from '../domain/workspace'
@@ -18,11 +19,11 @@ export function equipmentSummary(ws: Workspace): string[] {
   })
 }
 
-const rtf = new Intl.RelativeTimeFormat('tr', { numeric: 'always' })
 export function relativeTime(iso: string, now = Date.now()): string {
+  const rtf = new Intl.RelativeTimeFormat(currentLang(), { numeric: 'always' })
   const s = Math.round((new Date(iso).getTime() - now) / 1000)
   const abs = Math.abs(s)
-  if (abs < 60) return 'az önce'
+  if (abs < 60) return i18n.t('time.justNow')
   if (abs < 3600) return rtf.format(Math.round(s / 60), 'minute')
   if (abs < 86400) return rtf.format(Math.round(s / 3600), 'hour')
   return rtf.format(Math.round(s / 86400), 'day')
