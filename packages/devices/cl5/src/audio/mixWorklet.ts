@@ -435,8 +435,8 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
       if (!e) return
       const s = e.settings
       const now = r.settings
-      if (now && s.tone === now.tone && s.time === now.time && s.preDelay === now.preDelay) return
-      if (now && s.tone !== now.tone) {
+      if (now && JSON.stringify(s) === JSON.stringify(now)) return
+      if (now && (s.tone !== now.tone || (s.size ?? 1) !== (now.size ?? 1))) {
         // the old reverb keeps ringing, the new one starts from silence and fades in
         const t = r.old
         r.old = r.dsp
@@ -444,7 +444,7 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
         r.dsp.configure(s)
         r.dsp.reset()
         r.fade = 0
-      } else r.dsp.configure(s) // same tone: REV TIME and INI. DLY change smoothly (reverbDsp.ts)
+      } else r.dsp.configure(s) // same tone and size: the other knobs change in place (reverbDsp.ts)
       r.settings = s
     })
   }
@@ -605,7 +605,10 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
         // crossfade, linear inside the quantum: new × fade + old × (1 − fade)
         r.old.process(input, r.oldL, r.oldR, !any)
         const from = r.fade
-        const to = Math.min(1, from + 1 / TONE_FADE)
+        // the new reverb is silent until its pre-delay and first echoes: the old one stays until then
+        let started = from > 0
+        for (let n = 0; n < frames && !started; n++) if (r.outL[n] !== 0 || r.outR[n] !== 0) started = true
+        const to = started ? Math.min(1, from + 1 / TONE_FADE) : from
         const step = (to - from) / frames
         for (let n = 0; n < frames; n++) {
           const g = from + step * n

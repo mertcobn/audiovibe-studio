@@ -26,3 +26,8 @@ line check, 26 ch sent to MIX 1-8        508 ms / 10 s
 all dynamics on (26 ch x 2, MIX 1-8)     874 ms / 10 s
 GEQ on MIX 1-8 + 8 PEQ                   801 ms / 10 s
 INPUT DELAY 100 ms on CH 1-26 + 16 port delays  526 ms / 10 s (delays add about 20 ms / 10 s; off: nothing)
+
+After the reverb knobs (Task 5), 8 reverbs together, 10 s of sound (node, reverbDsp only):
+REV TIME/INI. DLY only (as before, also the new starting values)  356-376 ms
+every knob in use (LO. RATIO, E/R, HPF, LPF, GATE)                702 ms
+Mixer bench: line check 308, sends 558, all dynamics 800, GEQ+PEQ 824, delays 640 ms / 10 s (noise ±15 %)

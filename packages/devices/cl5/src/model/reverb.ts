@@ -8,12 +8,14 @@
 // passes unprocessed. The reverb sound is a source column of its own (consoleSources.ts
 // fxWetColumn), so it reaches the buses, ports, jacks, stage and meters like any other signal.
 //
-// Only REV TIME and INI. DLY are used; the tone follows the type (HALL, ROOM, PLATE). The real
-// REV-X and REVERB algorithms and their other parameters are not modelled.
+// Every parameter of the reverb types reaches the reverb (audio/reverbDsp.ts says how each one
+// acts); REV-X DECAY (the envelope shape) is not modelled. The tone follows the type (HALL, ROOM,
+// PLATE).
 
 import type { ConsoleState } from './console'
 import { coveredBy, rackModule } from './rack'
 import type { ReverbSettings, ReverbTone } from '../audio/reverbDsp'
+import { createEffect, type ParamValue } from './effect'
 
 /** Effect types that make a reverb, and their tone (RM Data List: Effect Type List). */
 const REVERB_TYPES: Record<string, ReverbTone | 'st'> = {
@@ -42,11 +44,42 @@ export function rackReverb(c: ConsoleState, n: number): ReverbSettings | null {
   const r = c.racks.fx[n - 1]
   const t = REVERB_TYPES[r.effect]
   if (!t || r.bypass) return null
-  const p = r.fx.params
+  const p = startValues(r.effect, r.fx.params)
   const tone = t === 'st' ? (ST_TYPES[String(p['REV TYPE'])] ?? 'hall') : t
-  // times are kept in ms (effect.ts)
-  const ms = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? v : d) / 1000
-  return { tone, time: ms(p['REV TIME'], 2000), preDelay: ms(p['INI. DLY'], 0) }
+  // times are kept in ms, frequencies in Hz (effect.ts); a named value (THRU, OFF) or a missing knob is undefined
+  const num = (k: string) => (typeof p[k] === 'number' && Number.isFinite(p[k]) ? p[k] : undefined)
+  const sec = (k: string, d: number) => (num(k) ?? d) / 1000
+  const pct = (k: string) => (num(k) === undefined ? undefined : num(k)! / 100)
+  const gate = num('GATE LVL')
+  return {
+    tone,
+    time: sec('REV TIME', 2000),
+    preDelay: sec('INI. DLY', 0),
+    hiRatio: num('HI. RATIO'),
+    loRatio: num('LO. RATIO'),
+    loFreq: num('LO.FREQ'),
+    diffusion: num('DIFF.'),
+    // ROOM SIZE 0-28 (REV-X): 20 is the tone's own size. TODO(verify) the scale
+    size: num('ROOM SIZE') === undefined ? undefined : Math.min(1.4, Math.max(0.25, num('ROOM SIZE')! / 20)),
+    density: pct('DENSITY'),
+    erDelay: num('E/R DLY') === undefined ? undefined : num('E/R DLY')! / 1000,
+    erBal: pct('E/R BAL.'),
+    hpf: num('HPF') ?? 0,
+    lpf: num('LPF') ?? 0,
+    gate: gate === undefined ? null : { level: gate, attack: sec('ATTACK', 0), hold: sec('HOLD', 0), decay: sec('DECAY', 0) },
+  }
+}
+
+/**
+ * Racks made before the reverb knobs worked hold the ends of the ranges as guessed starting values
+ * (HI. RATIO and LO. RATIO 0.1, DIFF. 0, ...). Untouched, they play the starting values of today.
+ */
+function startValues(type: string, p: Record<string, ParamValue>): Record<string, ParamValue> {
+  if (!(p['HI. RATIO'] === 0.1 && p['LO. RATIO'] === 0.1 && p['DIFF.'] === 0)) return p
+  const fresh = createEffect(type).params
+  const out = { ...p }
+  for (const k of ['HI. RATIO', 'LO. RATIO', 'DIFF.', 'ROOM SIZE', 'DENSITY', 'DECAY']) if (k in fresh && (p[k] === 0 || p[k] === 0.1)) out[k] = fresh[k]
+  return out
 }
 
 /** MIX BAL. of rack n as a 0-1 share of the effect sound. */

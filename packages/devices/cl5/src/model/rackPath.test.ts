@@ -270,7 +270,7 @@ describe('reverb in the EFFECT racks (reverb.ts; RM p141 MIX BAL, Data List)', (
       x.racks.fx[0].fx.params['REV TIME'] = 1500
       x.racks.fx[0].fx.params['INI. DLY'] = 40
     })
-    expect(reverbFeeds(d, 1, 32, consoleFeeds(d, 1, 32))[0]!.settings).toEqual({ tone: 'hall', time: 1.5, preDelay: 0.04 })
+    expect(reverbFeeds(d, 1, 32, consoleFeeds(d, 1, 32))[0]!.settings).toMatchObject({ tone: 'hall', time: 1.5, preDelay: 0.04 })
   })
 
   it('ST REVERB: REV TYPE picks the tone; REVERB STAGE sounds as a hall', () => {
