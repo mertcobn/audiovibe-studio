@@ -38,4 +38,12 @@ export const scenarios: Record<string, (c: ConsoleState) => void> = {
       c.patch.input[`CH${r + 30}`] = `GEQ${r}L`
     }
   },
+  'INPUT DELAY 100 ms on CH 1-26, port delay on 16 Rio outs': (c) => {
+    sendAll(c)
+    for (let i = 1; i <= 26; i++) c.channels[`CH${i}`].delay = { on: true, ms: 100 }
+    for (let n = 1; n <= 16; n++) {
+      c.patch.output[`DANTE${n}`] = `MIX${((n - 1) % 8) + 1}`
+      c.patch.outPort[`DANTE${n}`] = { ...c.patch.outPort[`DANTE${n}`], delayOn: true, delayMs: 50 }
+    }
+  },
 }

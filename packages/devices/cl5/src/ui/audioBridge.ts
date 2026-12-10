@@ -17,6 +17,8 @@ import { BUS_IDS, outputStage } from '../model/signalPath'
 import { RACK_METER_PORTS, rackPortRows, rackProcFeeds, reverbFeeds } from '../model/rackPath'
 import { rackProcs } from '../model/rackProc'
 import { consoleGraph } from '../model/nodeGraph'
+import { deviceOutputDelays, inputDelays, portDelayMs } from '../model/delays'
+import { MAX_TAP_COLS } from '../audio/delayDsp'
 import { deviceOutputFeeds, portFeeds } from '../model/outputPorts'
 import { monitorFeeds } from '../model/monitorPath'
 import { oscPortRows, OSC_PORTS } from '../model/oscillator'
@@ -75,27 +77,41 @@ export function mixArgs(c: ConsoleState, panel: FrontPanelState, hear: Hear, lis
   // Each Rio's analog OUTPUT 1-16 through its OUTPUT PATCH (RM p155-156)
   const rioJacks: string[] = []
   const rioOut: number[][] = []
+  const rioDelays: number[] = []
   for (const d of devices) {
     if (!d.outputs) continue
+    const delays = deviceOutputDelays(c, d.id)
     deviceOutputFeeds(c, d.id, basis, n, feeds, monLevel)
       .slice(0, RIO_ANALOG_OUTS)
       .forEach((row, k) => {
         rioJacks.push(rioOutKey(d.id, k + 1))
         rioOut.push(row)
+        rioDelays.push(delays[k] ?? 0)
       })
   }
   const omni = portFeeds(c, basis, n, OMNI_JACKS, feeds, monLevel)
+  const omniDelays = OMNI_JACKS.map((j) => portDelayMs(c, j))
   const width = mon.phones[0].length
   const k = phonesLevelGain(panel.phonesLevel)
-  const jacks: Record<string, number[]> = { ...omni }
-  rioJacks.forEach((j, i) => (jacks[j] = rioOut[i]))
+  // A jack with a delay is heard through its delayed tap (mixWorklet.ts): Rio jacks, then OMNI OUT
+  const jacks: Record<string, number[]> = {}
+  const jackDelays = [...rioDelays, ...omniDelays]
+  let wide = width
+  ;[...rioJacks, ...OMNI_JACKS].forEach((j, t) => {
+    const row = t < rioJacks.length ? rioOut[t] : omni[j]
+    if (!(jackDelays[t] > 0) || t >= MAX_TAP_COLS) return void (jacks[j] = row)
+    const unit = Array<number>(width + t + 1).fill(0)
+    unit[width + t] = 1
+    jacks[j] = unit
+    wide = Math.max(wide, unit.length)
+  })
   const out =
     hear === 'stage'
-      ? listenRows(listeners, jacks, width)
+      ? listenRows(listeners, jacks, wide)
       : { main: mon.phones.map((r) => r.map((g) => g * k)), sub: [Array<number>(width).fill(0), Array<number>(width).fill(0)] }
   return {
     basis: ports,
-    graph: { rows: graph.rows, order: graph.order, eq: graph.eq, dyn: graph.dyn, keys: graph.keys, inserts: graph.inserts, racks: rackProcs(c) },
+    graph: { rows: graph.rows, order: graph.order, eq: graph.eq, dyn: graph.dyn, keys: graph.keys, inserts: graph.inserts, racks: rackProcs(c), delays: inputDelays(c) },
     stages: BUS_IDS.map((b) => {
       const s = outputStage(c, b)
       return [s.preEq, s.preFader, s.postOn] satisfies StageGains
@@ -104,6 +120,8 @@ export function mixArgs(c: ConsoleState, panel: FrontPanelState, hear: Hear, lis
       rioJacks,
       rioOut,
       omniOut: OMNI_JACKS.map((j) => omni[j]),
+      rioDelays,
+      omniDelays,
       cue: mon.cue,
       monitor: mon.monitor,
       // The computer's speakers: the console's PHONES output or the stage (Mert, decision 34)

@@ -172,16 +172,19 @@ export interface MixGraph {
   inserts: InsertRef[][]
   /** Rack units that process, per slot L and R (model/rackProc.ts rackProcs). */
   racks: [RackSideProc | null, RackSideProc | null][]
+  /** INPUT DELAY of each node, ms (model/delays.ts inputDelays). */
+  delays: number[]
 }
-let mixGraph: MixGraph = { rows: [], order: [], eq: [], dyn: [], keys: [], inserts: [], racks: [] }
+let mixGraph: MixGraph = { rows: [], order: [], eq: [], dyn: [], keys: [], inserts: [], racks: [], delays: [] }
 /** What a mixer already has, per node (JSON), so only changed filters and processors are sent. */
 export interface SentState {
   eq: string[]
   dyn: string[]
   racks: string[]
   inserts: string
+  delays: string
 }
-export const newSent = (): SentState => ({ eq: [], dyn: [], racks: [], inserts: '' })
+export const newSent = (): SentState => ({ eq: [], dyn: [], racks: [], inserts: '', delays: '' })
 let sentEq = newSent()
 
 /**
@@ -227,6 +230,12 @@ export interface MixTaps {
   rioJacks: string[]
   rioOut: number[][]
   omniOut: number[][]
+  /**
+   * Delay of each Rio jack and OMNI OUT, ms (model/delays.ts). Their taps come first, Rio jacks then
+   * OMNI OUT: a speaker row reads a delayed jack at column `width + tap`, after every model column (ui/audioBridge.ts).
+   */
+  rioDelays: number[]
+  omniDelays: number[]
   cue: number[][]
   monitor: number[][]
   speakers: [number[], number[]]
@@ -236,7 +245,7 @@ export interface MixTaps {
   rackPorts: string[]
   rack: number[][]
 }
-let mixTaps: MixTaps = { rioJacks: [], rioOut: [], omniOut: [], cue: [], monitor: [], speakers: [[], []], subs: [[], []], rackPorts: [], rack: [] }
+let mixTaps: MixTaps = { rioJacks: [], rioOut: [], omniOut: [], rioDelays: [], omniDelays: [], cue: [], monitor: [], speakers: [[], []], subs: [[], []], rackPorts: [], rack: [] }
 /** The reverb of each EFFECT rack: settings and input row per Rio input (model/rackPath.ts reverbFeeds), or null. */
 export type MixReverbs = ({ settings: ReverbSettings; row: number[] } | null)[]
 let mixReverbs: MixReverbs = []
@@ -314,6 +323,12 @@ function postMix(node: AudioWorkletNode, m: MixArgs, sent: SentState) {
   // Rack taps last: the played taps keep their place
   rows.push(...rack)
   node.port.postMessage({ t: 'taps', taps: byTrack(rows), play } satisfies ToMixWorklet)
+  const delays: ToMixWorklet = { t: 'delays', nodes: m.graph.delays ?? [], taps: [...(m.taps.rioDelays ?? []), ...(m.taps.omniDelays ?? [])] }
+  const dk = JSON.stringify(delays)
+  if (sent.delays !== dk) {
+    sent.delays = dk
+    node.port.postMessage(delays)
+  }
   node.port.postMessage({ t: 'reverbs', reverbs: m.reverbs.map((r) => (r ? { settings: r.settings, row: byRow(r.row) } : null)) } satisfies ToMixWorklet)
   node.port.postMessage({ t: 'racks', settings: [], rows: m.rackRows.map(([l, r]) => [byRow(l), byRow(r)]) } satisfies ToMixWorklet)
 }

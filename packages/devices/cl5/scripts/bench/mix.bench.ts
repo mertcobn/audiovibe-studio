@@ -50,6 +50,7 @@ export function mixerFor(c: ConsoleState) {
   const rows = [...t.rioOut, ...t.omniOut, ...t.cue, ...t.monitor, ...t.speakers, ...t.subs]
   const k = rows.length
   send({ t: 'taps', taps: rows.map(sparse), play: [k - 4, k - 3, k - 2, k - 1] })
+  send({ t: 'delays', nodes: m.graph.delays, taps: [...m.taps.rioDelays, ...m.taps.omniDelays] })
   send({ t: 'reverbs', reverbs: m.reverbs.map((r) => (r ? { settings: r.settings, row: sparse(r.row) } : null)) })
   return { p, inputs }
 }

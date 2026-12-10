@@ -26,6 +26,7 @@ import { Reverb, type ReverbSettings } from './reverbDsp'
 import { FilterStage, type EqDesign } from './eqDsp'
 import { Dynamics, KEY_SELF_EQ, KEY_SELF_PRE, type DynSettings } from './dynDsp'
 import { RackSide, type RackSideSettings } from './rackDsp'
+import { DelayLine, MAX_TAP_COLS } from './delayDsp'
 
 declare class AudioWorkletProcessor {
   readonly port: MessagePort
@@ -83,6 +84,12 @@ export type ToMixWorklet =
   | { t: 'inserts'; nodes: InsertRef[][] }
   /** The signal the real time analyzer reads (rta.ts), or null to stop. */
   | { t: 'rta'; src: RtaTap | null }
+  /**
+   * Delays in ms (0: none): each node's INPUT DELAY, after its dynamics and inserts (just before the
+   * fader, RM p119), and each tap's (OUTPUT PORT and MONITOR DELAY, RM p56, p105). Tap t below
+   * MAX_TAP_COLS is also column cols + t, which later taps can read.
+   */
+  | { t: 'delays'; nodes: number[]; taps: number[] }
 
 /**
  * What the RTA reads: the average of some nodes, each after its EQ (post) or after its HPF, times bus
@@ -102,6 +109,9 @@ export type FromMixWorklet =
   /** gr[2k + d]: lowest gain of node k's dynamics processor d (1 = none); eqOut[k]: peak after node k's EQ, before its dynamics. */
   | { t: 'peak'; peaks: StageGains[]; taps: number[]; nodes: number[]; gr: number[]; eqOut: number[] }
   | { t: 'rta'; samples: Float32Array }
+
+/** Longest delay: INPUT DELAY and OUTPUT PORT DELAY 1000 ms (RM p299), MONITOR DELAY 1000 ms; together 2000 ms. */
+const MAX_DELAY_S = 2
 
 /** Meter updates per second (as the Rio inputs). */
 const METER_RATE = 30
@@ -207,6 +217,8 @@ class Node {
   /** Inserts through rack units (InsertRef); eqIn: the signal into the EQ when one is PRE EQ. */
   inserts: InsertRef[] = []
   eqIn = new Float32Array(128)
+  /** INPUT DELAY, made when first set. */
+  delay: DelayLine | null = null
   constructor(cols: number) {
     this.row = new GainRow(cols)
   }
@@ -285,6 +297,9 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
   private tapPeak = new Float32Array(0)
   private tapSum = new Float32Array(128)
   private play: number[] = []
+  /** Per tap: its delay (made when first set) and delayed output, the tap's column. */
+  private tapDelay: (DelayLine | null)[] = []
+  private tapOut: (Float32Array | null)[] = []
 
   constructor(options: { processorOptions: MixOptions }) {
     super()
@@ -299,7 +314,7 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
     this.racks = Array.from({ length: o.racks ?? 0 }, () => new RackSlot(this.cols))
     this.nodes = Array.from({ length: nodes }, () => new Node(this.cols))
     this.order = this.nodes.map((_, k) => k)
-    this.src = new Array(this.cols).fill(null)
+    this.src = new Array(this.cols + MAX_TAP_COLS).fill(null)
     this.stage = new Float32Array(this.buses * 3)
     this.stageTarget = new Float32Array(this.buses * 3)
     this.peak = new Float32Array(this.buses * 3)
@@ -317,6 +332,7 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
         })
       else if (m.t === 'stages') m.stages.forEach((s, b) => b < this.buses && s.forEach((g, p) => (this.stageTarget[b * 3 + p] = safe(g))))
       else if (m.t === 'reverbs') this.setReverbs(m.reverbs)
+      else if (m.t === 'delays') this.setDelays(m.nodes, m.taps)
       else if (m.t === 'rta') {
         this.rta = m.src
         this.rtaBuf.fill(0)
@@ -436,10 +452,25 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
   private setTaps(taps: SparseRow[]) {
     if (taps.length !== this.taps.length) {
       // keep the glide of the taps that stay
-      this.taps = Array.from({ length: taps.length }, (_, t) => this.taps[t] ?? new GainRow(this.cols))
+      this.taps = Array.from({ length: taps.length }, (_, t) => this.taps[t] ?? new GainRow(this.cols + MAX_TAP_COLS))
       this.tapPeak = new Float32Array(taps.length)
     }
     taps.forEach((row, t) => this.taps[t].set(row))
+  }
+
+  private setDelays(nodes: number[], taps: number[]) {
+    const samples = (ms: number) => (Number.isFinite(ms) && ms > 0 ? (ms / 1000) * sampleRate : 0)
+    const max = Math.ceil(MAX_DELAY_S * sampleRate)
+    this.nodes.forEach((n, k) => {
+      const d = samples(nodes[k] ?? 0)
+      if (d > 0 && !n.delay) n.delay = new DelayLine(max)
+      n.delay?.set(d)
+    })
+    for (let t = 0; t < Math.max(taps.length, this.tapDelay.length); t++) {
+      const d = samples(taps[t] ?? 0)
+      if (d > 0 && !this.tapDelay[t]) this.tapDelay[t] = new DelayLine(max)
+      this.tapDelay[t]?.set(d)
+    }
   }
 
   /** Every node in order: sum, HPF → PRE EQ, ATT + EQ → POST EQ. */
@@ -456,7 +487,7 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
       const pre = n.pre
       pre.fill(0)
       const any = n.row.mix(this.src, pre, frames)
-      if (!any && !n.hpf.ringing && !n.eq.ringing) {
+      if (!any && !n.hpf.ringing && !n.eq.ringing && !n.delay?.ringing) {
         if (n.live) {
           n.hpf.reset()
           n.eq.reset()
@@ -476,6 +507,7 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
       } else n.eq.process(pre, n.post, frames)
       if (n.dynOn) this.runDyn(n, k, frames)
       if (n.inserts.length) this.runInserts(n, false, n.post, frames)
+      if (n.delay && (n.delay.samples > 0 || n.delay.ringing)) n.delay.process(n.post, frames)
       this.src[col] = pre
       this.src[col + 1] = n.post
       this.nodePeak[2 * k] = peakOf(pre, frames, this.nodePeak[2 * k])
@@ -525,9 +557,22 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
     const sum = this.tapSum
     for (let t = 0; t < this.taps.length; t++) {
       const row = this.taps[t]
-      if (row.empty) continue
+      const dl = this.tapDelay[t]
+      // a tap that has had a delay keeps its column (0 ms: the signal itself)
+      const delayed = dl !== null && dl !== undefined
+      if (t < MAX_TAP_COLS) this.src[this.cols + t] = null
+      if (row.empty && !delayed) continue
       sum.fill(0)
-      if (!row.mix(this.src, sum, frames)) continue
+      if (!row.mix(this.src, sum, frames) && !delayed) continue
+      if (delayed) {
+        dl.process(sum, frames)
+        if (t < MAX_TAP_COLS) {
+          let o = this.tapOut[t]
+          if (!o || o.length !== frames) o = this.tapOut[t] = new Float32Array(frames)
+          o.set(sum.subarray(0, frames))
+          this.src[this.cols + t] = o
+        }
+      }
       const k = this.play.indexOf(t)
       if (k >= 0) outputs[k >> 1]?.[k & 1]?.set(sum)
       const r = this.rta
