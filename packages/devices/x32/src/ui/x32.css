@@ -1,0 +1,167 @@
+/* X32. Everything lives under .x32-root / .x32-rear: no :root / html / body rules. The console keeps its
+   own colours in both panel themes (spec §14). */
+
+.x32-root {
+  position: relative;
+  width: 2250px;
+  height: 1320px;
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  user-select: none;
+  color: #d8d9dc;
+  overflow: hidden;
+}
+.x32-root * { box-sizing: border-box; }
+.x32-body {
+  position: absolute; inset: 0;
+  border-radius: 46px;
+  background: linear-gradient(180deg, #343538 0%, #2a2b2e 40%, #252629 100%);
+  box-shadow: inset 0 0 0 6px #1a1b1d, inset 0 0 0 9px #3d3e42;
+}
+.x32-logo {
+  position: absolute; font-size: 54px; font-style: italic; font-weight: 800; letter-spacing: -2px;
+  color: #e8e9eb; text-shadow: 0 1px 0 #000;
+}
+.x32-print { position: absolute; color: #d0d1d4; font-weight: 600; letter-spacing: 0.3px; line-height: 1.1; pointer-events: none; }
+.x32-tiny { font-size: 9px; font-weight: 500; color: #b9babd; }
+.x32-caption { font-size: 10.5px; text-align: center; }
+.x32-section { position: absolute; border-radius: 8px; background: #2e2f32; box-shadow: inset 0 0 0 1.5px #1c1d1f; }
+.x32-section-title { position: absolute; left: 0; right: 0; top: 6px; text-align: center; font-size: 12.5px; font-weight: 700; color: #e3e4e6; letter-spacing: 0.6px; }
+
+/* buttons: rubber caps that light */
+.x32-btn {
+  position: absolute; border: 0; border-radius: 4px; padding: 0; cursor: pointer;
+  font-size: 10px; font-weight: 700; color: #1a1a1a;
+  background: linear-gradient(180deg, #5b5c61, #46474b);
+  box-shadow: 0 2px 0 #151517, inset 0 1px 0 rgba(255, 255, 255, 0.15);
+}
+.x32-btn:disabled { cursor: default; opacity: 0.65; }
+.x32-btn:focus-visible { outline: 2px solid #ffb43c; outline-offset: 2px; }
+.x32-btn-white { color: #dcdde0; }
+.x32-btn-amber.is-lit { background: linear-gradient(180deg, #ffc35a, #f39c19); box-shadow: 0 2px 0 #151517, 0 0 14px rgba(255, 170, 40, 0.55); }
+.x32-btn-green.is-lit { background: linear-gradient(180deg, #7bf3a8, #2fd673); box-shadow: 0 2px 0 #151517, 0 0 14px rgba(60, 230, 120, 0.5); }
+.x32-btn-red.is-lit { background: linear-gradient(180deg, #ff8f86, #ef5147); box-shadow: 0 2px 0 #151517, 0 0 14px rgba(255, 80, 60, 0.5); }
+.x32-btn-white.is-lit { background: linear-gradient(180deg, #f2f3f5, #c7c8cc); color: #1a1a1a; }
+.x32-btn-blue.is-lit { background: linear-gradient(180deg, #8ac4ff, #3d8ef0); }
+
+/* knobs */
+.x32-knob { position: absolute; cursor: ns-resize; touch-action: none; outline: none; }
+.x32-knob.is-off { cursor: default; }
+.x32-knob:focus-visible { outline: 2px solid #ffb43c; border-radius: 50%; }
+.x32-knob svg { display: block; }
+.x32-collar { fill: #3a2c1c; }
+.x32-collar.is-on { fill: #ff7a1a; filter: drop-shadow(0 0 3px #ff6a00); }
+.x32-knob-skirt { fill: #1b1c1e; stroke: #0d0d0e; stroke-width: 2; }
+.x32-knob-cap { fill: #2b2c2f; stroke: #404145; stroke-width: 1.5; }
+.x32-knob-mark { stroke: #e7462b; stroke-width: 3.5; stroke-linecap: round; }
+.x32-knob.is-off .x32-knob-mark { stroke: #7a3a2e; }
+
+/* faders */
+.x32-fader { position: absolute; }
+.x32-fader-slot { position: absolute; left: 27px; width: 6px; border-radius: 3px; background: #0c0c0d; box-shadow: 0 0 0 2px #1d1e20; }
+.x32-fader-tick { position: absolute; left: -2px; width: 22px; text-align: right; font-size: 9px; color: #b5b6b9; }
+.x32-fader-cap {
+  position: absolute; left: 6px; width: 48px; height: 50px; border-radius: 5px; cursor: grab; touch-action: none;
+  background: linear-gradient(180deg, #f4f5f7 0%, #c9cace 20%, #8c8d92 48%, #d5d6d9 52%, #a7a8ac 80%, #e9eaec 100%);
+  box-shadow: 0 6px 10px rgba(0, 0, 0, 0.55), inset 0 0 0 1px #6e6f73;
+}
+.x32-fader-cap::after { content: ''; position: absolute; left: 4px; right: 4px; top: 24px; height: 2px; background: #2a2a2c; }
+.x32-fader-cap:focus-visible { outline: 2px solid #ffb43c; }
+
+/* meters */
+.x32-meter { position: absolute; }
+.x32-seg { position: absolute; left: 0; right: 0; border-radius: 1px; background: #1c2a20; }
+.x32-seg-amber { background: #2f2818; }
+.x32-seg-red { background: #321b1b; }
+.x32-seg-green.is-on { background: #46f08a; box-shadow: 0 0 4px #2fe070; }
+.x32-seg-amber.is-on { background: #ffc040; box-shadow: 0 0 4px #ffaa20; }
+.x32-seg-red.is-on { background: #ff4a3a; box-shadow: 0 0 4px #ff2a1a; }
+.x32-meter-label { position: absolute; left: -26px; width: 24px; text-align: right; font-size: 8px; color: #aaa; }
+.x32-dot { position: absolute; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #3a3020; }
+.x32-dot-green { background: #1f3326; }
+.x32-dot-amber.is-on { background: #ffb43c; box-shadow: 0 0 6px #ff9a1a; }
+.x32-dot-green.is-on { background: #48f08c; box-shadow: 0 0 6px #2fe070; }
+.x32-eqtype { position: absolute; display: flex; align-items: center; gap: 6px; }
+.x32-eqtype .x32-dot { position: static; }
+
+/* scribble strips */
+.x32-lcd {
+  position: absolute; border-radius: 3px; overflow: hidden; padding: 2px 4px;
+  background: #3a3c40; color: #101010; box-shadow: inset 0 0 0 2px #111;
+  font-family: 'Arial Narrow', Arial, sans-serif;
+}
+.x32-lcd.is-selected { box-shadow: inset 0 0 0 2px #111, 0 0 0 2px #e8e9eb; }
+.x32-lcd-num { font-size: 13px; font-weight: 700; line-height: 1.1; }
+.x32-lcd-name { font-size: 12px; font-weight: 700; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: clip; }
+.x32-lcd-red { background: #ff5b55; }
+.x32-lcd-green { background: #59e88c; }
+.x32-lcd-yellow { background: #ffe05a; }
+.x32-lcd-blue { background: #5b9cff; }
+.x32-lcd-magenta { background: #ef6ee8; }
+.x32-lcd-cyan { background: #5fe6ef; }
+.x32-lcd-white { background: #f0f1f3; }
+.x32-lcd-off { background: #2a2b2e; color: #6b6c70; }
+
+.x32-bank { position: absolute; border-radius: 6px; background: #252629; box-shadow: inset 0 0 0 1.5px #18191b; }
+.x32-bezel { position: absolute; border-radius: 26px; background: linear-gradient(180deg, #2b2c2f, #1b1c1e); box-shadow: inset 0 0 0 2px #3c3d41, 0 6px 12px rgba(0, 0, 0, 0.4); }
+.x32-usb { position: absolute; width: 50px; height: 18px; border-radius: 3px; background: #111; box-shadow: inset 0 0 0 2px #555; }
+.x32-xlr-top { position: absolute; width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(#2a2a2c, #0c0c0d); box-shadow: 0 0 0 3px #8d8e92; }
+.x32-assign-lcd { position: absolute; width: 58px; height: 36px; border-radius: 3px; background: #2b8a4a; box-shadow: inset 0 0 0 2px #111; }
+.x32-palm { position: absolute; border-radius: 26px; background: linear-gradient(180deg, #232426, #1a1b1d); box-shadow: inset 0 0 0 2px #333438; }
+
+/* the display */
+.x32-screen { position: absolute; display: block; border-radius: 4px; box-shadow: 0 0 0 3px #090909; }
+.x32-screen text { font-family: 'Helvetica Neue', Arial, sans-serif; }
+.x32d-bg { fill: #0f1b2e; }
+.x32d-status { fill: #1a2c48; stroke: #3d5c8a; }
+.x32d-chan { stroke: #000; }
+.x32d-c-OFF { fill: #3a3c40; } .x32d-c-RD { fill: #ff5b55; } .x32d-c-GN { fill: #59e88c; } .x32d-c-YE { fill: #ffe05a; }
+.x32d-c-BL { fill: #5b9cff; } .x32d-c-MG { fill: #ef6ee8; } .x32d-c-CY { fill: #5fe6ef; } .x32d-c-WH { fill: #f0f1f3; }
+.x32d-chnum { fill: #101010; font-size: 20px; font-weight: 700; }
+.x32d-chname { fill: #101010; font-size: 18px; font-weight: 700; }
+.x32d-scene { fill: #ffb43c; font-size: 18px; font-weight: 700; }
+.x32d-clock { fill: #e8f0ff; font-size: 22px; }
+.x32d-tab { fill: #1a2c48; } .x32d-tab.is-on { fill: #ffb43c; }
+.x32d-tabtext { fill: #e8f0ff; font-size: 14px; text-anchor: middle; }
+.x32d-box { fill: #13223a; stroke: #3d5c8a; }
+.x32d-boxhead { fill: #24406a; }
+.x32d-boxtitle { fill: #e8f0ff; font-size: 14px; font-weight: 700; }
+.x32d-big { fill: #e8f0ff; font-size: 20px; font-weight: 700; }
+.x32d-on { fill: #ffb43c; font-size: 14px; font-weight: 700; }
+.x32d-off { fill: #8aa0c4; font-size: 14px; }
+.x32d-mute { fill: #ff5b55; font-size: 14px; font-weight: 700; }
+.x32d-graph { fill: #0a1424; stroke: #3d5c8a; }
+.x32d-grid { stroke: #2b4166; stroke-width: 1; }
+.x32d-curve { fill: none; stroke: #ffb43c; stroke-width: 2.5; }
+.x32d-curve.is-off { stroke: #6d7d99; }
+.x32d-bar { fill: #59e88c; } .x32d-bar.is-off { fill: #4b5870; }
+.x32d-meter { fill: #46f08a; } .x32d-meter-hot { fill: #ffc040; }
+.x32d-tiny { fill: #b8c6e0; font-size: 10px; text-anchor: middle; }
+.x32d-tiny-left { fill: #b8c6e0; font-size: 13px; }
+.x32d-enc { fill: #1a2c48; stroke: #3d5c8a; } .x32d-enc.is-off { fill: #101a2b; }
+.x32d-encval { fill: #e8f0ff; font-size: 16px; text-anchor: middle; font-weight: 700; }
+.x32d-enclabel { fill: #ffb43c; font-size: 14px; text-anchor: middle; }
+
+/* rear */
+.x32-rear .x32-rear-hump { fill: #2a2b2e; }
+.x32-rear .x32-rear-body { fill: #2c2d30; stroke: #151516; stroke-width: 3; }
+.x32-rear .x32-rear-face { fill: #38393d; }
+.x32-rear .x32-grille { fill: #1d1e20; }
+.x32-rear .x32-rear-model { fill: #e6e7ea; font-size: 46px; font-style: italic; font-weight: 800; text-anchor: middle; }
+.x32-rear .x32-rear-frame { fill: none; stroke: #9fa0a4; stroke-width: 1.5; }
+.x32-rear .x32-rear-sec { fill: #e8e9eb; font-size: 11px; font-weight: 700; text-anchor: middle; }
+.x32-rear .x32-rear-sm { fill: #e8e9eb; font-size: 11px; text-anchor: middle; }
+.x32-rear .x32-rear-xs { fill: #d0d1d4; font-size: 9px; text-anchor: middle; }
+.x32-rear .x32-rear-tag { fill: #e6e7ea; }
+.x32-rear .x32-rear-tagtext { fill: #1a1a1b; font-size: 11px; font-weight: 700; text-anchor: middle; }
+.x32-rear .x32-rear-power { fill: #18191b; stroke: #555; }
+.x32-rear .x32-rear-card { fill: #202124; stroke: #77787c; }
+.x32-rear .x32-rear-rj { fill: #0e0e0f; stroke: #9fa0a4; }
+.x32-rear .x32-rear-din { fill: #111; stroke: #9fa0a4; stroke-width: 2; }
+.x32-rear .x32-trs-nut { fill: #b9babd; stroke: #555; }
+.x32-rear .x32-trs-ring { fill: #2a2a2c; }
+.x32-rear .x32-trs-hole { fill: #050506; }
+.x32-rear .x32-jack { cursor: pointer; }
+.x32-rear .x32-hit { fill: transparent; }
+.x32-rear .x32-jack-ring { fill: none; stroke: #ffb43c; stroke-width: 4; }
+.x32-rear .rio-xlr-num { fill: #3a3a3d; font-size: 8px; text-anchor: middle; }
+.x32-rear .rio-push { fill: #2a2a2c; font-size: 10px; font-weight: 700; text-anchor: middle; }

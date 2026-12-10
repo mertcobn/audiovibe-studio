@@ -17,6 +17,7 @@
     "@audiovibe/rio3224d": "workspace:*",
     "@audiovibe/rio3224d2": "workspace:*",
     "@audiovibe/rio3224d3": "workspace:*",
+    "@audiovibe/x32": "workspace:*",
     "@supabase/supabase-js": "^2.120.0",
     "i18next": "^27.2.11",
     "react": "^19.3.1",

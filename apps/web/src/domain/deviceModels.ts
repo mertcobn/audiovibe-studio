@@ -6,8 +6,9 @@ import type { DeviceModel } from '@audiovibe/device-kit'
 import { rio3224dModel } from '@audiovibe/rio3224d/model'
 import { rio3224d2Model } from '@audiovibe/rio3224d2/model'
 import { rio3224d3Model } from '@audiovibe/rio3224d3/model'
+import { X32_JACKS, x32Model } from '@audiovibe/x32/model'
 
-const MODELS: DeviceModel[] = [rio3224dModel, rio3224d2Model, rio3224d3Model]
+const MODELS: DeviceModel[] = [rio3224dModel, rio3224d2Model, rio3224d3Model, x32Model as DeviceModel]
 
 const byType = new Map(MODELS.map((m) => [m.type, m]))
 
@@ -18,3 +19,6 @@ export function deviceModel(type: string): DeviceModel | undefined {
 
 /** The Rio models by type, for the catalog. */
 export const RIO_MODELS = { '': rio3224dModel, '2': rio3224d2Model, '3': rio3224d3Model } as const
+
+/** The X32 for the catalog: its drawings and rear-panel jacks. */
+export const X32 = { model: x32Model, jacks: X32_JACKS } as const

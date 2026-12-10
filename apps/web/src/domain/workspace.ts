@@ -146,10 +146,17 @@ export function toggleSource(ws: Workspace, kind: SourceKind): Workspace {
 
 const isSourceEnd = (e: string) => e.startsWith(`${SOURCE_DEVICE_ID}:`) || e.startsWith(`${UPLOAD_DEVICE_ID}:`)
 
-/** Rio girişleri sırayla: ilk Rio'nun IN 1, 2, 3…, sonra sonraki Rio. */
+/** Kaynağın kendiliğinden takıldığı cihazlar: Rio'lar; Rio yoksa girişi arkasında olan mikser (X32). */
+function inputDevices(ws: Workspace): Device[] {
+  const rios = ws.devices.filter((d) => findDeviceType(d.type)?.category === 'stagebox')
+  if (rios.length) return rios
+  const direct = ws.devices.find((d) => findDeviceType(d.type)?.category === 'mixer' && jacksOf(ws, d).some((j) => j.direction === 'in' && j.id === 'IN1'))
+  return direct ? [direct] : []
+}
+
+/** Rio girişleri sırayla: ilk Rio'nun IN 1, 2, 3…, sonra sonraki Rio. Rio yoksa X32'nin IN 1, 2, 3… */
 function rioInputs(ws: Workspace): string[] {
-  return ws.devices
-    .filter((d) => findDeviceType(d.type)?.category === 'stagebox')
+  return inputDevices(ws)
     .flatMap((d) => jacksOf(ws, d).filter((j) => j.direction === 'in' && j.enabled && /^IN\d+$/.test(j.id)).map((j) => `${d.id}:${j.id}`))
 }
 
@@ -167,7 +174,7 @@ function plugInOrder(ws: Workspace, outs: string[]): Workspace {
 }
 
 /**
- * Seçili kaynağın hiç kablosu yoksa kanalları ilk Rio'nun girişlerine sırayla takılır. Sitenin
+ * Seçili kaynağın hiç kablosu yoksa kanalları ilk Rio'nun (Rio yoksa X32'nin) girişlerine sırayla takılır. Sitenin
  * sesleri: CH k → IN k (Rio1608'de ilk 16). Yüklediğim sesler: boş girişlere sırayla, ilk Rio
  * dolunca sonraki Rio'ya. Kullanıcının taşıdığı kablolara dokunulmaz.
  */
@@ -175,7 +182,7 @@ export function wireSource(ws: Workspace): Workspace {
   if (ws.cables.some((c) => isSourceEnd(c.from))) return ws
   if (ws.sources.includes('upload') && !ws.sources.includes('builtin')) return plugInOrder(ws, sourceOutputs(ws))
   if (!ws.sources.includes('builtin')) return ws
-  const rio = ws.devices.find((d) => findDeviceType(d.type)?.category === 'stagebox')
+  const rio = inputDevices(ws)[0]
   if (!rio) return ws
   let out = ws
   for (const j of deviceType('builtin').jacks) {

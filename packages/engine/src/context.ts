@@ -12,6 +12,7 @@ import { MeterPoint } from './meters'
 import { headAmpFactor, seekPosition, toBlocks, type SourceChannel, type SourceList } from './source'
 import { fetchCached, pruneSoundCaches, soundCacheName } from './soundCache'
 import { idleGate } from './idle'
+import { OwnedValues } from './ports'
 import type { PacketTrack } from './stream/packets'
 import type { FromStream, StreamInput, ToStream } from './stream/protocol'
 
@@ -491,7 +492,17 @@ async function streamSource(w: Worker, gen: number, live: () => boolean, want: n
 
 /** Head amp gain (dB) of each port the mixer controls ("Y1.5", "OMNI3"); a port without one is silent. */
 export function setHeadAmpGains(gains: Record<Port, number>): void {
-  gainDb = gains
+  setPortGains('default', gains)
+}
+
+const owners = new OwnedValues()
+
+/**
+ * Head amp gain (dB, Rio scale) of the ports one device sets itself (an X32's own inputs, "x32-1:IN5"),
+ * besides the CL5's (setHeadAmpGains): one never drops the other's. An empty record removes the owner's.
+ */
+export function setPortGains(owner: string, gains: Record<Port, number>): void {
+  gainDb = owners.set(owner, gains)
   pushGains()
 }
 
