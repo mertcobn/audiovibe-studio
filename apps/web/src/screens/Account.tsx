@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router'
 import { currentLang, LANGS, setLanguage } from '../i18n'
 import { usePanel } from '../state/PanelProvider'
 import { useSession } from '../state/session'
@@ -6,16 +8,42 @@ import { useTheme, type ThemeChoice } from '../state/theme'
 import { Avatar } from '../ui/Avatar'
 import { Button } from '../ui/Button'
 import { Card } from '../ui/Card'
+import { Dialog } from '../ui/Dialog'
 import { Led } from '../ui/Led'
 
 export function Account() {
   const { t, i18n } = useTranslation()
-  const { profile } = useSession()
+  const { profile, deleteAccount } = useSession()
   const { choice, setChoice } = useTheme()
   const workspaces = usePanel((s) => s.workspaces)
   const projects = workspaces.filter((w) => w.kind === 'project').length
   const works = workspaces.filter((w) => w.kind === 'work').length
   const dash = t('account.unknown')
+  const navigate = useNavigate()
+  const [ask, setAsk] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(false)
+  const discardDraft = usePanel((s) => s.discardDraft)
+  const removeWorkspace = usePanel((s) => s.remove)
+
+  async function remove() {
+    setBusy(true)
+    setError(false)
+    try {
+      discardDraft()
+      await deleteAccount()
+      // Önizlemede kayıtlar bu tarayıcıda; panel de boşalır (yeniden önizleme açılınca eskiler görünmesin).
+      if (!profile) for (const w of workspaces) await removeWorkspace(w.id)
+    } catch (e) {
+      console.warn('[audiovibe] account deletion failed:', e)
+      setError(true)
+      setAsk(false)
+      setBusy(false)
+      return
+    }
+    // Çıkışı ana adrese varınca RequireSession yapar; burada yapılsa panel giriş sayfasına yönlendirirdi.
+    navigate('/', { replace: true, state: { signOut: true } })
+  }
 
   const row = (k: string, v: string) => (
     <div className="flex justify-between gap-4 border-b border-border py-2 text-sm last:border-0">
@@ -76,10 +104,19 @@ export function Account() {
       </Card>
       <Card title={t('account.danger')}>
         <div className="flex items-center justify-between gap-4">
-          <span />
-          <Button disabled>{t('account.deleteAccount')}</Button>
+          <span className="text-sm text-muted">{error && <Led state="error" label={t('account.deleteFailed')} />}</span>
+          <Button onClick={() => setAsk(true)}>{t('account.deleteAccount')}</Button>
         </div>
       </Card>
+      {ask && (
+        <Dialog title={t('account.deleteTitle')} onClose={() => setAsk(false)}
+          actions={<>
+            <Button onClick={() => setAsk(false)}>{t('common.cancel')}</Button>
+            <Button variant="primary" disabled={busy} onClick={() => void remove()}>{t('account.deleteAccount')}</Button>
+          </>}>
+          <p className="text-sm">{t(profile ? 'account.deleteBody' : 'account.deletePreviewBody')}</p>
+        </Dialog>
+      )}
     </div>
   )
 }

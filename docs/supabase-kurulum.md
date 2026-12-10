@@ -53,6 +53,16 @@ Aşağıda `<site>` = Vercel'in verdiği adres, ör. `https://audiovibe-studio.v
 Siteyi aç → **Google ile giriş yap** → hesabını seç → panel açılır, sağ üstte fotoğrafın görünür.
 Bu tarayıcıda önizlemeyle yaptığın projeler ilk girişte hesabına taşınır.
 
+## 9. Hesabı sil (bir kez)
+Profil sayfasındaki "Hesabı sil" bu adım olmadan "Hesap silinemedi." der.
+1. Supabase → **SQL Editor** → **New query**.
+2. GitHub'da `supabase/migrations/0003_delete_account.sql` → **Raw** → hepsini kopyala, yapıştır → **Run**.
+3. "Success. No rows returned" görmelisin.
+
+## 10. Google giriş ekranına gizlilik adresi
+1. console.cloud.google.com → **Google Auth Platform** → **Branding**.
+2. **Application home page**: `<site>`; **Application privacy policy link**: `<site>/privacy` → **Save**.
+
 ## Alan adı değişince
 - Vercel → **Settings → Domains** → yeni adı ekle.
 - Supabase → **URL Configuration**: Site URL'yi yeni adres yap, Redirect URLs'e `https://yeni-adres/**` ekle.

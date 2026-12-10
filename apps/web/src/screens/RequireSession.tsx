@@ -10,8 +10,13 @@ import { Landing } from './public/Landing'
 
 /** Giriş yapılmamışsa giriş sayfasına gönderir (dönülecek adresle). Girişliyse kullanıcının kendi kayıtlarını açar. */
 export function RequireSession({ children }: { children: ReactNode }) {
-  const { status, profile, adapter } = useSession()
+  const { status, profile, adapter, signOut } = useSession()
   const location = useLocation()
+  // Hesap silindikten sonra: tanıtım sayfasına varınca oturum kapanır.
+  const signOutHere = (location.state as { signOut?: boolean } | null)?.signOut === true && location.pathname === '/'
+  useEffect(() => {
+    if (signOutHere && status !== 'signed-out') void signOut()
+  }, [signOutHere, status, signOut])
   if (status === 'loading') return null
   if (status === 'signed-out') {
     const here = location.pathname + location.search

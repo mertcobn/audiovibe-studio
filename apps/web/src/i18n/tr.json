@@ -97,7 +97,11 @@
     "preferences": "Tercihler",
     "danger": "Hesap",
     "deleteAccount": "Hesabı sil",
-    "preview": "Google girişi bağlı değil"
+    "preview": "Google girişi bağlı değil",
+    "deleteTitle": "Hesap silinsin mi?",
+    "deleteBody": "Hesabın, bütün projelerin ve çalışmaların kalıcı olarak silinecek. Bu tarayıcıdaki yüklenmiş sesler de silinecek. Geri alınamaz.",
+    "deletePreviewBody": "Bu tarayıcıdaki projeler ve sesler silinecek.",
+    "deleteFailed": "Hesap silinemedi."
   },
   "workspace": {
     "projectKicker": "Proje · çalışma alanı",

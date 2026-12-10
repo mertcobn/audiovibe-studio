@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { clearTracks } from '../data/audioStore'
+import { WORKSPACES_KEY } from '../data/repo'
 import { supabase } from '../data/supabase'
 import { supabaseAuth, type AuthAdapter } from './auth'
 import type { UserProfile } from './profile'
@@ -18,6 +20,17 @@ export interface Session {
   signIn(next?: string): Promise<void>
   startPreview(): void
   signOut(): Promise<void>
+  /** Hesabı siler; önizlemede bu tarayıcıdaki kayıtları siler. İkisinde de bu tarayıcıdaki yüklenmiş sesler gider. Oturumu kapatmaz: ardından signOut. */
+  deleteAccount(): Promise<void>
+}
+
+async function clearThisBrowser() {
+  try {
+    localStorage.removeItem(WORKSPACES_KEY)
+  } catch {
+    // Depolama kapalıysa silinecek bir şey yok.
+  }
+  await clearTracks().catch(() => {})
 }
 
 // ---- Giriş sağlayıcısı (Supabase) ----
@@ -107,6 +120,10 @@ export function useSession(): Session {
       signIn: (next = '/') => a.signInWithGoogle(next),
       startPreview: () => {},
       signOut: () => a.signOut(),
+      deleteAccount: async () => {
+        await a.deleteAccount()
+        await clearThisBrowser()
+      },
     }
   }
   return {
@@ -117,5 +134,6 @@ export function useSession(): Session {
     signIn: async () => {},
     startPreview: () => setPreview(true),
     signOut: async () => setPreview(false),
+    deleteAccount: clearThisBrowser,
   }
 }

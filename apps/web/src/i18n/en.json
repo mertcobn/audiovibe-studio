@@ -97,7 +97,11 @@
     "preferences": "Preferences",
     "danger": "Account",
     "deleteAccount": "Delete account",
-    "preview": "Google sign-in is not connected"
+    "preview": "Google sign-in is not connected",
+    "deleteTitle": "Delete account?",
+    "deleteBody": "Your account and all your projects and work will be deleted for good. Uploaded sounds in this browser will be deleted too. This can't be undone.",
+    "deletePreviewBody": "Projects and sounds in this browser will be deleted.",
+    "deleteFailed": "Couldn't delete the account."
   },
   "workspace": {
     "projectKicker": "Project · workspace",

@@ -30,7 +30,7 @@ if (!(await serverUp())) {
 }
 
 const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {})
-const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'light', acceptDownloads: true })
+const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'light', acceptDownloads: true, locale: 'tr-TR' })
 const page = await ctx.newPage()
 const errors = []
 page.on('pageerror', (e) => errors.push(String(e)))
@@ -38,8 +38,10 @@ page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
 const ledOf = (loc) => loc.locator('[data-led]').first().getAttribute('data-led')
 const NAME = 'E2E konseri'
 
-await step('signed out → login page', async () => {
+await step('signed out → landing page → login page', async () => {
   await page.goto(BASE + '/')
+  await page.getByRole('heading', { level: 1, name: 'Konserden önce mikseri kur.' }).waitFor()
+  await page.getByRole('link', { name: 'Başla' }).first().click()
   await page.waitForURL('**/login')
   expect(await page.getByRole('button', { name: /Google ile giriş yap/ }).isDisabled(), 'Google button should wait for Plan 2')
 })
@@ -231,7 +233,7 @@ await step('blank page warns before leaving unsaved work', async () => {
 // ---------- Ses (Plan 3b): ortak motor, sekmeler arası, PHONES ve Sahne ----------
 const OPUS = process.env.E2E_OPUS
 if (OPUS && existsSync(OPUS)) {
-  const sctx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+  const sctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'tr-TR' })
   const sp = await sctx.newPage()
   sp.on('pageerror', (e) => errors.push(String(e)))
   sp.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
@@ -257,7 +259,7 @@ if (OPUS && existsSync(OPUS)) {
   }, code)
 
   await step('sound: CL5 + Rio + the site\'s sounds → PHONES as in 3a (intro ≈ −39 dBFS)', async () => {
-    await sp.goto(BASE + '/')
+    await sp.goto(BASE + '/login')
     await sp.getByRole('button', { name: /Önizlemeyi aç/ }).click()
     await sp.getByRole('link', { name: '+ Yeni proje' }).first().click()
     await sp.getByLabel('Proje adı').fill('Ses denemesi')

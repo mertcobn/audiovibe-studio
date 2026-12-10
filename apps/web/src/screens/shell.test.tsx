@@ -46,7 +46,7 @@ it('account page counts projects and works', async () => {
   expect(screen.queryByText('Misafir')).toBeNull()
   expect(screen.getByTestId('count-projects')).toHaveTextContent('3')
   expect(screen.getByTestId('count-works')).toHaveTextContent('1')
-  expect(screen.getByRole('button', { name: 'Hesabı sil' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Hesabı sil' })).toBeEnabled()
 })
 
 it('sidebar lists projects and works separately', async () => {
