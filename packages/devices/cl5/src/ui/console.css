@@ -975,3 +975,18 @@
 .fe-hole { fill: #050505; }
 .fe-pin { fill: #0f0f10; stroke: #5d6167; }
 .fe-latch { fill: #c8cbd0; }
+
+/*
+ * Paint isolation (audiovibe studio roadmap B5): every meter change used to repaint the whole
+ * console (~30 times a second while playing). Each of these is its own stacking context, so the
+ * browser repaints only the strip or panel whose LED moved and reuses the rest. Measured pixel for
+ * pixel the same; not on .section, .display-frame or .main-area, whose overflow or z-index (the
+ * glass, CONSOLE LOCK) reaches past them.
+ */
+.console .strips,
+.console .strip,
+.console .mb-row,
+.console .faa,
+.console .sel-body {
+  isolation: isolate;
+}
