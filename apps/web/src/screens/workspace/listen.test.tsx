@@ -64,6 +64,7 @@ it('the position bar works from the keyboard: arrows 10 s, Home and End', async 
   const bar = await screen.findByRole('region', { name: 'Sitenin sesleri' })
   transport.setState({ status: 'ready', duration: 300, position: 90 })
   const slider = await within(bar).findByRole('slider', { name: /Konum|konum/ })
+  await waitFor(() => expect(slider).toHaveAttribute('tabindex', '0'))
   slider.focus()
   await app.user.keyboard('{ArrowRight}')
   expect(transport.getState().position).toBe(100)
