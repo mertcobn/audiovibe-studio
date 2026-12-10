@@ -138,6 +138,21 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
       setLiveCl5({ wsId, deviceId: active })
       if (canPlay) cl5.startAudio(AUDIO_BASE)
       mixer.current = cl5
+      // Saved from here on: what the panel sets as the console opens (the starting gains of the user's
+      // own sounds, a Rio's head amps) is the console's too; unsaved, the next visit lost it.
+      let timer: ReturnType<typeof setTimeout> | null = null
+      const save = () => {
+        if (!timer) return
+        clearTimeout(timer)
+        timer = null
+        const s = store.getState()
+        // Taslak atıldıysa ya da proje silindiyse yazılacak yer yok.
+        if (s.draft?.id !== wsId && !s.workspaces.some((w) => w.id === wsId)) return
+        s.update(wsId, (w) => setDeviceState(w, active, cl5.exportState()))
+      }
+      const off = cl5.onStateChange(() => {
+        if (!timer) timer = setTimeout(save, CL5_SAVE_MS)
+      })
       // The mixer drives the head amps of its Rios (a real CL sets the Rios it controls): CL5 → D2 / D3.
       const pushToRio = (only?: string) => {
         const s = store.getState()
@@ -160,19 +175,6 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
       const offHa = cl5.onHeadAmpChange(() => pushToRio())
       // after the subscription: the Rios follow the starting gains
       applyUploadGains(active)
-      let timer: ReturnType<typeof setTimeout> | null = null
-      const save = () => {
-        if (!timer) return
-        clearTimeout(timer)
-        timer = null
-        const s = store.getState()
-        // Taslak atıldıysa ya da proje silindiyse yazılacak yer yok.
-        if (s.draft?.id !== wsId && !s.workspaces.some((w) => w.id === wsId)) return
-        s.update(wsId, (w) => setDeviceState(w, active, cl5.exportState()))
-      }
-      const off = cl5.onStateChange(() => {
-        if (!timer) timer = setTimeout(save, CL5_SAVE_MS)
-      })
       stop = () => {
         offHa()
         pushRio.current = null

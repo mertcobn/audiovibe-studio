@@ -136,7 +136,10 @@ export function startAudio(): void {
   useStore.subscribe((st, old) => {
     const s = processing(st)
     const prev = processing(old)
-    if (s.dante.ha !== prev.dante.ha || s.omniHa !== prev.omniHa) pushGains(s)
+    // The gains follow the head amps and which Rios are live: a console loaded while its Rio is on
+    // the network mounts it afterwards (DEVICE MOUNT) without touching the head amps (Mert, 10 Aralık 2026:
+    // "riolar açık başlıyor ama ses gelmiyor")
+    if (s.dante !== prev.dante || s.omniHa !== prev.omniHa || s.system.danteSetup !== prev.system.danteSetup) pushGains(s)
     if (s.monitor.oscillator !== prev.monitor.oscillator) pushOsc(s)
     // The mic goes into the TALKBACK jack the first time talkback is turned on (decision 45)
     if (s.monitor.talkback.on && !prev.monitor.talkback.on) void connectMic()
