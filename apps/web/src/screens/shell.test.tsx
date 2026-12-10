@@ -61,7 +61,7 @@ it('sidebar lists projects and works separately', async () => {
 
 it('new project: set up top to bottom; it opens only with a mixer and a source (or Sessiz)', async () => {
   const { user, router } = await renderApp('/new')
-  await user.type(screen.getByLabelText('Proje adı'), 'Pazar konseri')
+  await user.type(await screen.findByLabelText('Proje adı'), 'Pazar konseri')
   await user.click(screen.getByRole('button', { name: 'Oluştur' }))
   expect(await screen.findByRole('heading', { name: 'Ekipman' })).toBeInTheDocument()
   expect(router.state.location.pathname).toMatch(/^\/p\/.+\/equipment$/)
