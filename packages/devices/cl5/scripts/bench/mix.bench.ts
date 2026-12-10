@@ -9,8 +9,8 @@ import { createInitialConsole, type ConsoleState } from '../../src/model/console
 import { createFrontPanel } from '../../src/model/frontPanel'
 import { applyLineCheck } from '../../src/model/lineCheck'
 import { mixArgs } from '../../src/ui/audioBridge'
-import { processingMessages } from '../../src/audio/engine'
-import { NODE_IDS } from '../../src/model/consoleSources'
+import { newSent, processingMessages } from '../../src/audio/engine'
+import { NODE_IDS, RACK_OUT_SOURCES } from '../../src/model/consoleSources'
 import { scenarios } from './scenarios'
 
 const FS = 44100
@@ -38,11 +38,13 @@ export function mixerFor(c: ConsoleState) {
   const width = m.taps.speakers[0].length
   const nodes = NODE_IDS.length
   const reverbs = m.reverbs.length
-  const inputs = width - 2 * nodes - 2 * reverbs
-  const p = new Ctor({ processorOptions: { inputs, reverbs, nodes, buses: m.stages.length } })
+  const racks = RACK_OUT_SOURCES.length / 2
+  const inputs = width - 2 * nodes - 2 * reverbs - 2 * racks
+  const p = new Ctor({ processorOptions: { inputs, reverbs, racks, nodes, buses: m.stages.length } })
   const send = (d: unknown) => p.port.onmessage({ data: d })
   send({ t: 'nodes', rows: m.graph.rows.map(sparse), order: m.graph.order })
-  for (const msg of processingMessages(m.graph, { eq: [], dyn: [] })) send(msg)
+  for (const msg of processingMessages(m.graph, newSent())) send(msg)
+  send({ t: 'racks', settings: [], rows: m.rackRows.map(([l, r]) => [sparse(l), sparse(r)]) })
   send({ t: 'stages', stages: m.stages })
   const t = m.taps
   const rows = [...t.rioOut, ...t.omniOut, ...t.cue, ...t.monitor, ...t.speakers, ...t.subs]

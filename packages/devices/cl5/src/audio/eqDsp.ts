@@ -179,7 +179,7 @@ export function eqResponseDb(p: EqParams, f: number, fs = 44100, d: EqDesign = d
 // Running the filters
 // ---------------------------------------------------------------------------
 
-/** Most biquads a stage holds: the HPF stage 1, the band stage 4. */
+/** Most biquads a channel stage holds: the HPF stage 1, the band stage 4 (racks make bigger ones). */
 const MAX_BIQUADS = 4
 /** State below this is silence (and keeps denormals away). */
 const TINY = 1e-15
@@ -191,17 +191,23 @@ const TINY = 1e-15
  * filters is stable too: no clicks, no blow-ups.
  */
 export class FilterStage {
-  private cur = new Float64Array(MAX_BIQUADS * 5)
-  private target = new Float64Array(MAX_BIQUADS * 5)
-  private z = new Float64Array(MAX_BIQUADS * 2)
+  private cur: Float64Array
+  private target: Float64Array
+  private z: Float64Array
+  /** Most biquads this stage holds. */
+  private max: number
   private gain = 1
   private gainTarget = 1
   /** Number of biquads in use (current or target). */
   private n = 0
   private settled = true
 
-  constructor() {
-    for (let k = 0; k < MAX_BIQUADS; k++) {
+  constructor(max = MAX_BIQUADS) {
+    this.max = max
+    this.cur = new Float64Array(max * 5)
+    this.target = new Float64Array(max * 5)
+    this.z = new Float64Array(max * 2)
+    for (let k = 0; k < max; k++) {
       this.cur[k * 5] = 1
       this.target[k * 5] = 1
     }
@@ -209,7 +215,7 @@ export class FilterStage {
 
   /** Sets the design to glide to; `immediate` jumps (a stage that was silent). */
   set(biquads: Biquad[], gain: number, immediate = false): void {
-    for (let k = 0; k < MAX_BIQUADS; k++) {
+    for (let k = 0; k < this.max; k++) {
       const q = biquads[k] ?? IDENTITY
       for (let j = 0; j < 5; j++) this.target[k * 5 + j] = Number.isFinite(q[j]) ? q[j] : IDENTITY[j]
     }
@@ -225,7 +231,7 @@ export class FilterStage {
   /** Number of trailing identity biquads that can be skipped. */
   private used() {
     let n = 0
-    for (let k = 0; k < MAX_BIQUADS; k++) {
+    for (let k = 0; k < this.max; k++) {
       for (let j = 0; j < 5; j++) {
         const id = IDENTITY[j]
         if (this.cur[k * 5 + j] !== id || this.target[k * 5 + j] !== id) {

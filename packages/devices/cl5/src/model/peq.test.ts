@@ -63,13 +63,13 @@ describe('8BandPEQ (RM p132-134)', () => {
     expect(peqOf(f, a).bands[7].gain).toBe(0)
   })
 
-  it('graph: a boost shows at its frequency, the HPF cuts below its frequency', () => {
+  it('graph: the filters the mixer runs; a boost shows at its frequency, the HPF cuts below its frequency', () => {
     const u = createPeqUnit()
     u.bands[3].gain = 6
-    expect(peqResponse(u, 630)).toBeCloseTo(6)
+    expect(peqResponse(u, 630)).toBeCloseTo(6, 1)
     u.bands[3].bypass = true
     expect(peqResponse(u, 630)).toBe(0)
     u.hpf.on = true
-    expect(peqResponse(u, 40)).toBeCloseTo(-12)
+    expect(peqResponse(u, 40)).toBeCloseTo(-12, 0)
   })
 })

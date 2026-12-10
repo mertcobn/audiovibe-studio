@@ -5,6 +5,7 @@ import type { MixOptions, ToMixWorklet, FromMixWorklet } from './mixWorklet'
 import type { ReverbSettings } from './reverbDsp'
 import { designEq, type EqParams } from './eqDsp'
 import { dynSettings, KEY_SELF_EQ } from './dynDsp'
+import { rackSideSettings } from './rackDsp'
 import { createDynamics, RATIOS } from '../model/dynamics'
 
 const FS = 44100
@@ -26,13 +27,15 @@ beforeAll(async () => {
 })
 
 /** A mixer with `inputs` node inputs, the given number of reverb racks and processing nodes (the last `buses` of them buses). */
-function mixer(inputs: number, reverbs: number, nodes = 0, buses = 0) {
-  const p = new Ctor({ processorOptions: { inputs, reverbs, nodes, buses } })
+function mixer(inputs: number, reverbs: number, nodes = 0, buses = 0, racks = 0) {
+  const p = new Ctor({ processorOptions: { inputs, reverbs, nodes, buses, racks } })
   const send = (m: ToMixWorklet) => p.port.onmessage!({ data: m })
-  const cols = inputs + 2 * reverbs + 2 * nodes
+  const cols = inputs + 2 * reverbs + 2 * racks + 2 * nodes
   /** Column of node k's PRE EQ (+1: POST EQ). */
-  const node = (k: number) => inputs + 2 * reverbs + 2 * k
-  return { p, send, cols, node }
+  const node = (k: number) => inputs + 2 * reverbs + 2 * racks + 2 * k
+  /** Column of rack slot k's output L (+1: R). */
+  const rack = (k: number) => inputs + 2 * reverbs + 2 * k
+  return { p, send, cols, node, rack }
 }
 
 /** A sparse row from column → gain. */
@@ -413,5 +416,37 @@ describe('mixing worklet: dynamics after the EQ (dynDsp.ts)', () => {
     play(send, row(cols, { [node(0) + 1]: 1 }))
     const loud = run(p, 2, 300, (b, i) => sineBlock(i ? 300 : 1000, b, 0.25))
     expect(rmsDb(loud.subarray(200 * Q))).toBeCloseTo(-12 - 3 - 20, 0)
+  })
+})
+
+describe('mixing worklet: rack units (rackDsp.ts)', () => {
+  const geq = rackSideSettings({ kind: 'geq', bands: Array.from({ length: 31 }, (_, i) => (i === 17 ? -12 : 0)) }, FS)
+
+  it('a GEQ fed by its patch: its output column carries the processed input, -12 dB at 1 kHz', () => {
+    const { p, send, cols, rack } = mixer(1, 0, 0, 0, 2)
+    send({ t: 'racks', settings: [null, [geq, null]], rows: [[[], []], [row(cols, { 0: 1 }), []]] })
+    play(send, row(cols, { [rack(1)]: 1 }))
+    const out = run(p, 1, 400, (b) => sineBlock(1000, b))
+    expect(rmsDb(out.subarray(300 * Q)) - rmsDb(Float32Array.from({ length: 100 * Q }, (_, i) => 0.25 * Math.sin((2 * Math.PI * 1000 * i) / FS)))).toBeCloseTo(-12, 0)
+  })
+
+  it('an idle rack (no settings) costs nothing: its columns stay silent', () => {
+    const { p, send, cols, rack } = mixer(1, 0, 0, 0, 1)
+    send({ t: 'racks', settings: [[null, null]], rows: [[row(cols, { 0: 1 }), []]] })
+    play(send, row(cols, { [rack(0)]: 1 }))
+    const out = run(p, 1, 50, (b) => noiseBlock(b))
+    expect(out.every((v) => v === 0)).toBe(true)
+  })
+
+  it('an insert through a rack unit processes the node: POST EQ lowered, PRE EQ untouched', () => {
+    const { p, send, cols, node } = mixer(1, 0, 1, 0, 1)
+    send({ t: 'nodes', rows: [row(cols, { 0: 1 })], order: [0] })
+    send({ t: 'eq', designs: [designEq(FS, flat())] })
+    send({ t: 'racks', settings: [[geq, null]], rows: [[[], []]] })
+    send({ t: 'inserts', nodes: [[{ slot: 0, side: 0, pre: true }]] })
+    send({ t: 'taps', taps: [row(cols, { [node(0) + 1]: 1 }), row(cols, { [node(0)]: 1 })], play: [0, 1, 1, 1] })
+    const ref = Float32Array.from({ length: 100 * Q }, (_, i) => 0.25 * Math.sin((2 * Math.PI * 1000 * i) / FS))
+    const out = run(p, 1, 400, (b) => sineBlock(1000, b))
+    expect(rmsDb(out.subarray(300 * Q)) - rmsDb(ref)).toBeCloseTo(-12, 0)
   })
 })

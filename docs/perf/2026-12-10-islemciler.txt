@@ -6,3 +6,9 @@ line check, 26 ch sent to MIX 1-8        485 ms / 10 s of sound (4.9% of one cor
 line check (factory start)               297 ms / 10 s of sound (3.0% of one core)
 line check, 26 ch sent to MIX 1-8        496 ms / 10 s of sound (5.0% of one core)
 all dynamics on (26 ch x 2, MIX 1-8)     944 ms / 10 s of sound (9.4% of one core)
+
+# GEQ/PEQ rack'lerinden sonra
+line check (factory start)               330 ms / 10 s of sound (3.3% of one core)
+line check, 26 ch sent to MIX 1-8        547 ms / 10 s of sound (5.5% of one core)
+all dynamics on (26 ch x 2, MIX 1-8)     861 ms / 10 s of sound (8.6% of one core)
+GEQ on MIX 1-8 (insert, 6 bands each) and 8 PEQ 820 ms / 10 s of sound (8.2% of one core)

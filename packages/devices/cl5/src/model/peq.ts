@@ -1,11 +1,12 @@
 // PEQ EDIT (RM p132-134): 8BandPEQ units A and B in a GEQ or EFFECT rack. Eight bands with Q,
 // FREQUENCY, GAIN and BYPASS, an HPF and an LPF (ON, frequency, -6 to -24 dB/oct) and three notch
-// filters. The PEQ does not process the sound (plan §4.2).
+// filters. The mixer runs it (audio/rackDsp.ts, rackProc.ts).
 
 import type { ConsoleState } from './console'
 import { EQ_FREQ_MAX, EQ_FREQ_MIN, EQ_GAIN_LIMIT, EQ_Q_MAX, EQ_Q_MIN, dbStep, logStep } from './eq'
 import { linkPartner, unitsOf, type GeqRef } from './geq'
 import { deepCopy } from './clone'
+import { cascadeDb, peqDesign } from '../audio/rackDsp'
 
 export interface PeqBand {
   q: number
@@ -98,25 +99,13 @@ export function flatPeq(u: PeqUnit): void {
   for (const n of u.notch) n.on = false
 }
 
-/** Approximate response in dB at frequency f, for the graph (RM p132 1). */
+/** Response in dB at frequency f, for the graph (RM p132 1): the filters the mixer runs (audio/rackDsp.ts). */
 export function peqResponse(u: PeqUnit, f: number): number {
-  let db = 0
-  for (const b of u.bands) {
-    if (b.bypass || b.gain === 0) continue
-    const x = Math.log2(f / b.freq)
-    db += b.gain * Math.exp(-(x * x) * b.q * b.q * 2)
-  }
-  const hx = Math.log2(f / u.hpf.freq)
-  if (u.hpf.on && hx < 0) db += -u.hpf.slope * hx
-  const lx = Math.log2(f / u.lpf.freq)
-  if (u.lpf.on && lx > 0) db += u.lpf.slope * lx
-  for (const n of u.notch) {
-    if (!n.on) continue
-    const x = Math.log2(f / n.freq)
-    db -= 30 * Math.exp(-(x * x) * n.q * n.q * 2)
-  }
-  return db
+  const d = peqDesign(PEQ_GRAPH_FS, u)
+  return d ? cascadeDb(d, f, PEQ_GRAPH_FS) : 0
 }
+
+const PEQ_GRAPH_FS = 44100
 
 /** COPY / PASTE / COMPARE and the PEQ library carry the whole unit (RM p133 6-8). */
 export function applyPeq(c: ConsoleState, r: GeqRef, s: PeqUnit): void {

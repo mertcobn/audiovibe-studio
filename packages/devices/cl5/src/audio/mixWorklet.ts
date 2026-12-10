@@ -25,6 +25,7 @@
 import { Reverb, type ReverbSettings } from './reverbDsp'
 import { FilterStage, type EqDesign } from './eqDsp'
 import { Dynamics, KEY_SELF_EQ, KEY_SELF_PRE, type DynSettings } from './dynDsp'
+import { RackSide, type RackSideSettings } from './rackDsp'
 
 declare class AudioWorkletProcessor {
   readonly port: MessagePort
@@ -38,6 +39,16 @@ export interface MixOptions {
   nodes: number
   /** The last `buses` nodes are the buses, metered at their output stage. */
   buses: number
+  /** Rack slots (model/rackProc.ts RACK_SLOTS); each adds an L and an R column after the reverbs. */
+  racks?: number
+}
+
+/** An insert of a node through a rack unit (model/rackProc.ts ChannelInsert). */
+export interface InsertRef {
+  slot: number
+  side: 0 | 1
+  /** Before the EQ (PRE EQ), else after the dynamics. */
+  pre: boolean
 }
 declare function registerProcessor(name: string, ctor: new (options: { processorOptions: MixOptions }) => AudioWorkletProcessor): void
 declare const sampleRate: number
@@ -63,6 +74,13 @@ export type ToMixWorklet =
   | { t: 'taps'; taps: SparseRow[]; play: number[] }
   /** Per rack: its reverb settings and input row, or null for none. */
   | { t: 'reverbs'; reverbs: ({ settings: ReverbSettings; row: SparseRow } | null)[] }
+  /**
+   * Rack units that process (rackDsp.ts): per slot its L and R settings (null: the unit passes; a
+   * null slot keeps its settings), and per slot the input row of L and R from its patch.
+   */
+  | { t: 'racks'; settings: ([RackSideSettings | null, RackSideSettings | null] | null)[]; rows?: [SparseRow, SparseRow][] }
+  /** The inserts of each node through rack units, in order. */
+  | { t: 'inserts'; nodes: InsertRef[][] }
   /** The signal the real time analyzer reads (rta.ts), or null to stop. */
   | { t: 'rta'; src: RtaTap | null }
 
@@ -186,8 +204,25 @@ class Node {
   dynOn = false
   /** The signal after the EQ, before the dynamics (a key, the EQ OUT meter). */
   eqOut = new Float32Array(128)
+  /** Inserts through rack units (InsertRef); eqIn: the signal into the EQ when one is PRE EQ. */
+  inserts: InsertRef[] = []
+  eqIn = new Float32Array(128)
   constructor(cols: number) {
     this.row = new GainRow(cols)
+  }
+}
+
+/** One rack slot's units in the mixer: L (unit A) and R (unit B), each with its patch input. */
+class RackSlot {
+  sides: [RackSide, RackSide]
+  rows: [GainRow, GainRow]
+  input = new Float32Array(128)
+  /** The output of the last render quantum: the slot's source columns. */
+  out: [Float32Array, Float32Array] = [new Float32Array(128), new Float32Array(128)]
+  live: [boolean, boolean] = [false, false]
+  constructor(cols: number) {
+    this.sides = [new RackSide(sampleRate), new RackSide(sampleRate)]
+    this.rows = [new GainRow(cols), new GainRow(cols)]
   }
 }
 
@@ -227,6 +262,8 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
   private inputs: number
   private cols: number
   private reverbs: RackReverb[]
+  private racks: RackSlot[]
+  private rackBase: number
   private nodes: Node[]
   private order: number[]
   private firstBus: number
@@ -256,8 +293,10 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
     const nodes = o.nodes ?? 0
     this.buses = Math.min(o.buses ?? 0, nodes)
     this.firstBus = nodes - this.buses
-    this.cols = o.inputs + 2 * (o.reverbs ?? 0) + 2 * nodes
+    this.cols = o.inputs + 2 * (o.reverbs ?? 0) + 2 * (o.racks ?? 0) + 2 * nodes
     this.reverbs = Array.from({ length: o.reverbs ?? 0 }, () => new RackReverb(this.cols))
+    this.rackBase = o.inputs + 2 * (o.reverbs ?? 0)
+    this.racks = Array.from({ length: o.racks ?? 0 }, () => new RackSlot(this.cols))
     this.nodes = Array.from({ length: nodes }, () => new Node(this.cols))
     this.order = this.nodes.map((_, k) => k)
     this.src = new Array(this.cols).fill(null)
@@ -271,6 +310,11 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
       if (m.t === 'nodes') this.setNodes(m.rows, m.order)
       else if (m.t === 'eq') this.setEq(m.designs)
       else if (m.t === 'dyn') this.setDyn(m.nodes)
+      else if (m.t === 'racks') this.setRacks(m.settings, m.rows)
+      else if (m.t === 'inserts')
+        m.nodes.forEach((list, k) => {
+          if (this.nodes[k]) this.nodes[k].inserts = (list ?? []).filter((x) => this.racks[x.slot] && (x.side === 0 || x.side === 1))
+        })
       else if (m.t === 'stages') m.stages.forEach((s, b) => b < this.buses && s.forEach((g, p) => (this.stageTarget[b * 3 + p] = safe(g))))
       else if (m.t === 'reverbs') this.setReverbs(m.reverbs)
       else if (m.t === 'rta') {
@@ -327,6 +371,47 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
     })
   }
 
+  private setRacks(settings: ([RackSideSettings | null, RackSideSettings | null] | null)[], rows?: [SparseRow, SparseRow][]) {
+    this.racks.forEach((r, k) => {
+      // a null slot keeps its settings
+      settings[k]?.forEach((x, side) => r.sides[side].set(x))
+      if (!rows) return
+      r.rows[0].set(rows[k]?.[0] ?? [])
+      r.rows[1].set(rows[k]?.[1] ?? [])
+    })
+  }
+
+  /** The node's inserts at one point (PRE EQ or after the dynamics), in place. */
+  private runInserts(n: Node, pre: boolean, x: Float32Array, frames: number) {
+    for (const ins of n.inserts) if (ins.pre === pre) this.racks[ins.slot].sides[ins.side].process(x, x, frames)
+  }
+
+  /** Every rack unit fed by its patch: sums its input, makes the output the next quantum reads. */
+  private runRacks(frames: number) {
+    for (const r of this.racks) {
+      for (const side of [0, 1] as const) {
+        const unit = r.sides[side]
+        // an idle unit, or one only used as an insert (it runs inside its node), is not run here
+        if (!unit.active || r.rows[side].empty) {
+          r.live[side] = false
+          continue
+        }
+        if (r.input.length !== frames) r.input = new Float32Array(frames)
+        if (r.out[side].length !== frames) r.out[side] = new Float32Array(frames)
+        const input = r.input
+        input.fill(0)
+        const any = r.rows[side].mix(this.src, input, frames)
+        if (!any && !unit.ringing) {
+          if (r.live[side]) r.out[side].fill(0)
+          r.live[side] = false
+          continue
+        }
+        unit.process(input, r.out[side], frames)
+        r.live[side] = true
+      }
+    }
+  }
+
   private setReverbs(list: ({ settings: ReverbSettings; row: SparseRow } | null)[]) {
     this.reverbs.forEach((r, k) => {
       const e = list[k] ?? null
@@ -365,6 +450,7 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
         n.pre = new Float32Array(frames)
         n.post = new Float32Array(frames)
         n.eqOut = new Float32Array(frames)
+        n.eqIn = new Float32Array(frames)
       }
       const col = this.nodeColumn(k)
       const pre = n.pre
@@ -382,8 +468,14 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
       }
       n.live = true
       n.hpf.process(pre, pre, frames)
-      n.eq.process(pre, n.post, frames)
+      if (n.inserts.length && n.inserts.some((x) => x.pre)) {
+        // INSERT at PRE EQ: the return feeds the EQ; PRE EQ sends and outs read before it
+        n.eqIn.set(pre.subarray(0, frames))
+        this.runInserts(n, true, n.eqIn, frames)
+        n.eq.process(n.eqIn, n.post, frames)
+      } else n.eq.process(pre, n.post, frames)
       if (n.dynOn) this.runDyn(n, k, frames)
+      if (n.inserts.length) this.runInserts(n, false, n.post, frames)
       this.src[col] = pre
       this.src[col + 1] = n.post
       this.nodePeak[2 * k] = peakOf(pre, frames, this.nodePeak[2 * k])
@@ -499,6 +591,10 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
       this.src[this.inputs + 2 * k] = r.live ? r.outL : null
       this.src[this.inputs + 2 * k + 1] = r.live ? r.outR : null
     })
+    this.racks.forEach((r, k) => {
+      this.src[this.rackBase + 2 * k] = r.live[0] ? r.out[0] : null
+      this.src[this.rackBase + 2 * k + 1] = r.live[1] ? r.out[1] : null
+    })
     if (this.rta) for (let i = 0; i < frames; i++) this.rtaBuf[(this.rtaPos + i) % RTA_N] = 0
     this.runNodes(frames)
     this.meterBuses(frames)
@@ -521,8 +617,9 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
       this.rtaSince = 0
     }
     if (rta) this.rtaPos = (this.rtaPos + frames) % RTA_N
-    // after the nodes and taps: they have read the reverb sound of the last quantum
+    // after the nodes and taps: they have read the reverb sound and rack outputs of the last quantum
     this.runReverbs(frames)
+    this.runRacks(frames)
     this.sincePeak += frames
     if (this.sincePeak >= sampleRate / METER_RATE) {
       const peaks: StageGains[] = []
