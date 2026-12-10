@@ -2,7 +2,7 @@ import { parseListen } from './listen'
 import { findDeviceType } from './catalog'
 import { MAX_LABEL_LENGTH } from './limits'
 import { parseUploads } from './uploads'
-import { connect, limitFor, normalizeWorkspace, SOURCE_KINDS, wireSource, type SourceKind, type Workspace } from './workspace'
+import { connect, limitFor, normalizeWorkspace, SOURCE_KINDS, wireSource, withoutSoonSources, type SourceKind, type Workspace } from './workspace'
 
 /** Paylaşım dosyası (spec §8). İçe aktarma her zaman yeni bir kopya oluşturur. */
 export const FORMAT = { app: 'audiovibe-workspace', version: 1 } as const
@@ -62,7 +62,7 @@ export function importWorkspace(
   const iso = now.toISOString()
   let ws: Workspace = {
     id: newId, kind, name: name.trim().slice(0, 120) || 'Adsız', notes: isStr(notes) ? notes : '',
-    devices: [], cables: [], sources: SOURCE_KINDS.filter((k): k is SourceKind => picked.has(k)), createdAt: iso, updatedAt: iso,
+    devices: [], cables: [], sources: withoutSoonSources(SOURCE_KINDS.filter((k): k is SourceKind => picked.has(k))), createdAt: iso, updatedAt: iso,
   }
   // Yüklediğim seslerin listesi (sesler dosyada değil, bu tarayıcıda olabilir ya da olmayabilir).
   const uploads = parseUploads(data.uploads)

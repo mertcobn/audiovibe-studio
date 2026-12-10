@@ -60,9 +60,9 @@ describe('parse rejects garbage', () => {
 })
 
 it('round-trip keeps the audio sources', () => {
-  const ws = { ...sample(), sources: ['builtin', 'daw'] as Workspace['sources'] }
+  const ws = { ...sample(), sources: ['upload'] as Workspace['sources'] }
   const r = importWorkspace(exportWorkspace(ws), now, 'x')
-  expect(r.ok && r.ws.sources).toEqual(['builtin', 'daw'])
+  expect(r.ok && r.ws.sources).toEqual(['upload'])
 })
 
 it('an older file with a band device imports with the built-in source', () => {
@@ -81,9 +81,17 @@ it('an older file with a band device imports with the built-in source', () => {
 })
 
 it('unknown source names in a file are dropped', () => {
-  const file = JSON.stringify({ app: FORMAT.app, version: 1, kind: 'work', name: 'A', notes: '', devices: [], cables: [], sources: ['daw', 'radio', 7] })
+  const file = JSON.stringify({ app: FORMAT.app, version: 1, kind: 'work', name: 'A', notes: '', devices: [], cables: [], sources: ['upload', 'radio', 7] })
   const r = importWorkspace(file, now, 'x')
-  expect(r.ok && r.ws.sources).toEqual(['daw'])
+  expect(r.ok && r.ws.sources).toEqual(['upload'])
+})
+
+it('DAW in an older file is dropped; DAW alone becomes Sessiz', () => {
+  const file = (sources: unknown[]) => JSON.stringify({ app: FORMAT.app, version: 1, kind: 'work', name: 'A', notes: '', devices: [], cables: [], sources })
+  const a = importWorkspace(file(['daw']), now, 'x')
+  expect(a.ok && a.ws.sources).toEqual(['silent'])
+  const b = importWorkspace(file(['builtin', 'daw']), now, 'x')
+  expect(b.ok && b.ws.sources).toEqual(['builtin'])
 })
 
 it('round-trip keeps device state of the devices in the file, drops others', () => {

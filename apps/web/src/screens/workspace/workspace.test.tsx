@@ -233,10 +233,13 @@ it('audio source: three sources or Sessiz, band is not equipment', async () => {
   await app.router.navigate(`/p/${id}/equipment`)
   const group = await screen.findByRole('group', { name: 'Ses kaynağı' })
   const options = within(group).getAllByRole('button')
-  expect(options.map((o) => o.textContent)).toEqual(['Sitenin sesleri', 'DAW (sanal ses kartı)', 'Yüklediğim sesler', 'Sessiz'])
-  await app.user.click(within(group).getByRole('button', { name: 'DAW (sanal ses kartı)' }))
-  expect(within(group).getByRole('button', { name: 'DAW (sanal ses kartı)' })).toHaveAttribute('aria-pressed', 'true')
-  expect(app.store.getState().workspaces.find((w) => w.id === id)?.sources).toEqual(['daw'])
+  expect(options.map((o) => o.textContent)).toEqual(['Sitenin sesleri', 'DAW (sanal ses kartı)Yakında', 'Yüklediğim sesler', 'Sessiz'])
+  const before = app.store.getState().workspaces.find((w) => w.id === id)?.sources
+  const daw = within(group).getByRole('button', { name: /DAW/ })
+  expect(daw).toBeDisabled()
+  await app.user.click(daw)
+  expect(daw).toHaveAttribute('aria-pressed', 'false')
+  expect(app.store.getState().workspaces.find((w) => w.id === id)?.sources).toEqual(before)
   expect(screen.queryByRole('button', { name: /Band/ })).toBeNull()
 })
 

@@ -34,6 +34,16 @@ export interface Workspace {
 export type SourceKind = 'builtin' | 'daw' | 'upload' | 'silent'
 export const SOURCE_KINDS: readonly SourceKind[] = ['builtin', 'daw', 'upload', 'silent']
 
+/** Listede görünür ama seçilemez, "Yakında" (Mert, 10 Aralık 2026: DAW henüz ses vermiyor). */
+export const SOON_SOURCES: readonly SourceKind[] = ['daw']
+
+/** Seçilemeyen kaynakları düşer; geriye bir şey kalmazsa Sessiz. Değişiklik yoksa aynı liste döner. */
+export function withoutSoonSources(sources: SourceKind[]): SourceKind[] {
+  if (!sources.some((k) => SOON_SOURCES.includes(k))) return sources
+  const kept = sources.filter((k) => !SOON_SOURCES.includes(k))
+  return kept.length ? kept : ['silent']
+}
+
 /** Çalışma alanı açılabilir mi: en az bir mikser ve seçilmiş bir ses kaynağı (Sessiz de seçimdir) (Mert, 9 Aralık 2026). */
 export function isReady(ws: Workspace): boolean {
   return ws.sources.length > 0 && ws.devices.some((d) => findDeviceType(d.type)?.category === 'mixer')
@@ -124,6 +134,7 @@ export function addDevice(
 const EXCLUSIVE: SourceKind[] = ['builtin', 'upload']
 
 export function toggleSource(ws: Workspace, kind: SourceKind): Workspace {
+  if (SOON_SOURCES.includes(kind)) return ws
   const on = ws.sources.includes(kind)
   const sources = kind === 'silent'
     ? (on ? [] : ['silent' as const])
@@ -230,6 +241,8 @@ export function normalizeWorkspace(ws: Workspace): Workspace {
       sources: bands.length && !sources.includes('builtin') ? SOURCE_KINDS.filter((k) => k === 'builtin' || sources.includes(k)) : sources,
     }
   }
+  const sources = withoutSoonSources(out.sources)
+  if (sources !== out.sources) out = { ...out, sources }
   // İkisi birlikte seçilmez: sitenin sesleri kalır.
   if (out.sources.includes('builtin') && out.sources.includes('upload')) out = { ...out, sources: out.sources.filter((k) => k !== 'upload') }
   // Sinyal kuralına aykırı eski kablolar (Rio'dan Rio'ya…), seçili olmayan kaynağın ve listede olmayan kanalın kabloları düşer.
