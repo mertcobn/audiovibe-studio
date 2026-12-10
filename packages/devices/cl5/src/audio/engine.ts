@@ -14,6 +14,7 @@ import type { FromMixWorklet, MixOptions, RtaTap, SparseRow, StageGains, ToMixWo
 import { bandLevels } from './rta'
 import type { ReverbSettings } from './reverbDsp'
 import { designEq, type EqParams } from './eqDsp'
+import { dynSettings, type DynSource } from './dynDsp'
 import type { ToOscWorklet } from './oscWorklet'
 import type { OscParams } from './oscillatorDsp'
 import { BUS_IDS, CONSOLE_SOURCES, FX_WET_SOURCES, NODE_IDS } from '../model/consoleSources'
@@ -46,6 +47,11 @@ export const busMeters = createStore<{ levels: StageGains[] }>(() => ({ levels: 
  * the EQ (PRE FADER, POST ON) and the EQ windows' IN/OUT meters (meter.ts).
  */
 export const nodeMeters = createStore<{ levels: number[] }>(() => ({ levels: [] }))
+/**
+ * Dynamics meters per node (NODE_IDS order): gr[2k + d] the gain reduction of processor d in dB
+ * (0 = none, negative = reducing), eqOut[k] the level after the EQ, before the dynamics, dBFS.
+ */
+export const dynMeters = createStore<{ gr: number[]; eqOut: number[] }>(() => ({ gr: [], eqOut: [] }))
 /** OMNI OUT 1-8 jack levels, dBFS, for the stage speakers' SIGNAL lamps. */
 export const omniOutMeters = createStore<{ levels: number[] }>(() => ({ levels: [] }))
 
@@ -93,6 +99,7 @@ export async function initAudio(): Promise<void> {
       updateBusMeters(m.peaks)
       updateTapMeters(m.taps)
       updateNodeMeters(m.nodes)
+      updateDynMeters(m.gr, m.eqOut)
     }
     for (let i = 0; i < tracks; i++) g.tracks.connect(mix, i, i)
     await startOscillator(ctx, mix)
@@ -156,10 +163,43 @@ export interface MixGraph {
   rows: (number[] | null)[]
   order: number[]
   eq: EqParams[]
+  /** Dynamics after the EQ and their KEY IN columns (model/nodeGraph.ts). */
+  dyn: DynSource[][]
+  keys: number[][]
 }
-let mixGraph: MixGraph = { rows: [], order: [], eq: [] }
-/** The EQ settings last sent per node (JSON), so only changed filters are designed and sent. */
-let sentEq: string[] = []
+let mixGraph: MixGraph = { rows: [], order: [], eq: [], dyn: [], keys: [] }
+/** What a mixer already has, per node (JSON), so only changed filters and processors are sent. */
+export interface SentState {
+  eq: string[]
+  dyn: string[]
+}
+const newSent = (): SentState => ({ eq: [], dyn: [] })
+let sentEq = newSent()
+
+/**
+ * The messages that set a mixer's node processing (EQ, dynamics) to `graph`, only for the nodes
+ * whose settings changed since `sent`; `col` maps a model column to the mixer's.
+ */
+export function processingMessages(graph: Pick<MixGraph, 'eq' | 'dyn' | 'keys'>, sent: SentState, col: (c: number) => number = (c) => c): ToMixWorklet[] {
+  const out: ToMixWorklet[] = []
+  const designs = graph.eq.map((p, k) => {
+    const key = JSON.stringify(p)
+    if (sent.eq[k] === key) return null
+    sent.eq[k] = key
+    return designEq(SAMPLE_RATE, p)
+  })
+  if (designs.some((d) => d)) out.push({ t: 'eq', designs })
+  const dyn = graph.dyn.map((ds, k) => {
+    const settings = ds.map((d) => dynSettings(d, SAMPLE_RATE))
+    const keys = (graph.keys[k] ?? []).map((c) => (c >= 0 ? col(c) : c))
+    const key = JSON.stringify([settings, keys])
+    if (sent.dyn[k] === key) return null
+    sent.dyn[k] = key
+    return { dyn: settings, keys }
+  })
+  if (dyn.some((d) => d)) out.push({ t: 'dyn', nodes: dyn })
+  return out
+}
 let mixStages: StageGains[] = []
 /** Measured mixes besides the buses, rows over the model's columns; `speakers` L/R are played. */
 export interface MixTaps {
@@ -213,8 +253,8 @@ export interface MixArgs {
   reverbs: MixReverbs
 }
 
-/** Sends a console model to a mixer worklet; `sent` keeps the EQ settings that node already has. */
-function postMix(node: AudioWorkletNode, m: MixArgs, sent: string[]) {
+/** Sends a console model to a mixer worklet; `sent` keeps the processing that node already has. */
+function postMix(node: AudioWorkletNode, m: MixArgs, sent: SentState) {
   // Worklet input k carries feed k: a track at the input the panel's cables say (`routing`). Column m
   // of the model is input basis[m]: it sums every feed at that input. The console sources follow
   // (their columns come after the inputs, model/consoleSources.ts), then the reverb sound of each
@@ -240,14 +280,8 @@ function postMix(node: AudioWorkletNode, m: MixArgs, sent: string[]) {
   }
   const byTrack = (rows: number[][]) => rows.map(byRow)
   node.port.postMessage({ t: 'nodes', rows: m.graph.rows.map(byRow), order: m.graph.order } satisfies ToMixWorklet)
-  // only the filters that changed are designed and sent
-  const designs = m.graph.eq.map((p, k) => {
-    const key = JSON.stringify(p)
-    if (sent[k] === key) return null
-    sent[k] = key
-    return designEq(SAMPLE_RATE, p)
-  })
-  if (designs.some((d) => d)) node.port.postMessage({ t: 'eq', designs } satisfies ToMixWorklet)
+  // only the filters and processors that changed are designed and sent
+  for (const msg of processingMessages(m.graph, sent, (c) => (c >= n ? c + shift : c))) node.port.postMessage(msg)
   node.port.postMessage({ t: 'stages', stages: m.stages } satisfies ToMixWorklet)
   const { rioOut, omniOut, cue, monitor, speakers, subs, rack } = m.taps
   const rows = [...rioOut, ...omniOut, ...cue, ...monitor, ...speakers, ...subs]
@@ -267,7 +301,7 @@ function postMix(node: AudioWorkletNode, m: MixArgs, sent: string[]) {
 let other: AudioWorkletNode | null = null
 let otherGains: GainNode[] = []
 let otherMix: MixArgs | null = null
-let otherSent: string[] = []
+let otherSent = newSent()
 
 /** The other console's model (null: there is none). Its mixer is built the first time, removed with null. */
 export function setOtherMix(m: MixArgs | null): void {
@@ -292,7 +326,7 @@ function buildOther() {
     other!.connect(gain, k)
     gain.connect(k === 0 ? g.main : g.sub)
   })
-  otherSent = []
+  otherSent = newSent()
   if (otherMix) postMix(other, otherMix, otherSent)
 }
 
@@ -434,6 +468,21 @@ function updateNodeMeters(peaks: number[]) {
 
 /** A meter still lit keeps the audio running (a reverb tail, a falling meter): it rests only once all are dark. */
 const lit = (v: number) => v > -Infinity
+
+const grMeter = new MeterPoint()
+const eqOutMeter = new MeterPoint()
+
+function updateDynMeters(gr: number[] | undefined, eqOut: number[] | undefined) {
+  if (!gr || !eqOut) return
+  const now = performance.now()
+  const prev = dynMeters.getState()
+  // GR: the reduction shown falls back to 0 dB like a meter falls
+  const grFall = grMeter.fall(now)
+  const grDb = gr.map((g, k) => -grMeter.level(k, g > 0 ? 1 / g : 1e9, -(prev.gr[k] ?? 0), now, grFall, false))
+  const fall = eqOutMeter.fall(now)
+  const eqDb = eqOut.map((p, k) => eqOutMeter.level(k, p, prev.eqOut[k] ?? -Infinity, now, fall, false))
+  dynMeters.setState({ gr: grDb.map((v) => (v > 0 ? 0 : v)), eqOut: eqDb })
+}
 
 const tapMeter = new MeterPoint()
 let tapLevels: number[] = []

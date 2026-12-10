@@ -92,7 +92,7 @@ export function mixArgs(c: ConsoleState, panel: FrontPanelState, hear: Hear, lis
       : { main: mon.phones.map((r) => r.map((g) => g * k)), sub: [Array<number>(width).fill(0), Array<number>(width).fill(0)] }
   return {
     basis: ports,
-    graph: { rows: graph.rows, order: graph.order, eq: graph.eq },
+    graph: { rows: graph.rows, order: graph.order, eq: graph.eq, dyn: graph.dyn, keys: graph.keys },
     stages: BUS_IDS.map((b) => {
       const s = outputStage(c, b)
       return [s.preEq, s.preFader, s.postOn] satisfies StageGains

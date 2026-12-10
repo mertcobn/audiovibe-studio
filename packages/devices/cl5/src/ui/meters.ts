@@ -3,7 +3,8 @@
 // the audio engine's mixer (mixWorklet.ts) at the output metering points.
 
 import { useStore as useZustand } from 'zustand'
-import { busMeters, monitorMeters, nodeMeters, rioMeters } from '../audio/engine'
+import { busMeters, dynMeters, monitorMeters, nodeMeters, rioMeters } from '../audio/engine'
+import { nodeIndex } from '../model/consoleSources'
 import { isDca, stripChannels, type StripTarget } from '../model/banks'
 import { ALL_CHANNEL_IDS, isInput } from '../model/ids'
 import { portKey } from '../model/sourceBasis'
@@ -120,7 +121,7 @@ export const barLed = (db: number) => BAR_METER_POINTS.find((p) => db >= p) ?? -
 /**
  * Level of a channel in whole dB before (PRE EQ) or after its EQ (POST EQ), for the IN/OUT meters
  * of the processor windows (RM p59 I, p62): an input channel's node after its digital gain, an
- * output channel's PRE EQ or PRE FADER meter. Dynamics do not change the sound.
+ * output channel's PRE EQ or PRE FADER meter. POST EQ is after the dynamics too.
  */
 export function useChannelDb(id: string, point: NodePoint): number {
   const c = useStore(processing)
@@ -146,4 +147,21 @@ export function byDevice(inputs: Record<string, number>): Record<number, number[
   }
   devicesOf.set(inputs, out)
   return out
+}
+
+/**
+ * Level after a channel's EQ and before its dynamics (the EQ window's OUT, the dynamics window's
+ * IN, RM p59, p62), whole dB; input channels after their digital gain.
+ */
+export function useEqOutDb(id: string): number {
+  const gain = useStore((s) => (isInput(id) ? s.console.channels[id].digitalGain : 0))
+  return useZustand(dynMeters, (m) => {
+    const db = m.eqOut[nodeIndex(id)] ?? -Infinity
+    return db === -Infinity ? db : Math.round(db + gain)
+  })
+}
+
+/** Gain reduction of a channel's dynamics processor d, dB (0 = none, negative = reducing), in 1 dB steps. */
+export function useGrDb(id: string, d: 0 | 1): number {
+  return useZustand(dynMeters, (m) => Math.round(m.gr[2 * nodeIndex(id) + d] ?? 0))
 }
