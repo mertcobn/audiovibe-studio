@@ -2,7 +2,7 @@
 // Çalıştırma: pnpm --filter web e2e  (dev sunucusu yoksa kendisi açar, port 5200)
 // Ses adımları için E2E_OPUS: public/cl5/audio'daki parçaların Opus kopyaları (Chromium AAC çözemez;
 // yapımı packages/devices/cl5/scripts/e2e/README.md). Yoksa ses adımları atlanır.
-import { spawn } from 'node:child_process'
+import { execSync, spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 
@@ -18,7 +18,7 @@ let pass = 0
 const fails = []
 async function step(name, fn) {
   try { await fn(); pass++; console.log(`  ok   ${name}`) }
-  catch (e) { fails.push(name); console.log(`  FAIL ${name}\n       ${String(e.message ?? e).split('\n')[0]}`) }
+  catch (e) { fails.push(name); console.log(`  FAIL ${name}\n       ${String(e.message ?? e).split('\n').slice(0, 3).join(' / ')}`) }
 }
 const expect = (cond, msg) => { if (!cond) throw new Error(msg) }
 
@@ -337,6 +337,34 @@ if (OPUS && existsSync(OPUS)) {
     await sp.waitForURL(/\/p\//)
     await sp.waitForTimeout(500)
     expect((await sp.evaluate(() => window.__a?.context.state)) === 'suspended', 'context not suspended')
+  })
+  await step('Yüklediğim sesler: a dropped wav is compressed in the background and plays; paused, the audio rests', async () => {
+    const wav = OUT + 'tone.wav'
+    execSync(`ffmpeg -loglevel error -y -f lavfi -i "sine=frequency=440:duration=8" -f lavfi -i "sine=frequency=660:duration=8" -filter_complex "[0][1]amerge=inputs=2,volume=0.5" -ar 48000 -c:a pcm_s24le ${wav}`)
+    const id = sp.url().match(/\/p\/([^/?#]+)/)[1]
+    await sp.goto(`${BASE}/p/${id}/equipment`)
+    await sp.getByRole('button', { name: 'Yüklediğim sesler' }).click()
+    await sp.locator('input[type=file][aria-label="Dosya ekle"]').setInputFiles(wav)
+    await sp.getByRole('group', { name: 'Yüklediğim sesler' }).getByText('tone L').waitFor({ timeout: 30000 })
+    const stored = await sp.evaluate(() => new Promise((res) => {
+      const req = indexedDB.open('audiovibe-audio')
+      req.onsuccess = () => { const g = req.result.transaction('tracks').objectStore('tracks').getAll(); g.onsuccess = () => res(g.result.map((t) => t.codec ?? 'pcm')) }
+    }))
+    expect(stored.length === 2 && stored.every((c) => c === 'opus'), `stored as ${stored}`)
+    await sp.waitForTimeout(1200) // otomatik kayıt (800 ms)
+    await sp.goto(`${BASE}/w/${id}`)
+    await sp.getByRole('tab', { name: 'CL5 1' }).click()
+    await sp.mouse.click(5, 300)
+    const ubar = sp.getByRole('region', { name: 'Yüklediğim sesler' })
+    await sp.waitForFunction(() => !document.querySelector('[role=region][aria-label="Yüklediğim sesler"]')?.textContent?.includes('Yükleniyor'), null, { timeout: 30000 })
+    await ubar.getByRole('button', { name: 'Başa al' }).click({ timeout: 10000 }).catch(async (e) => { throw new Error(`bar: ${await ubar.textContent()} ${e.message.split('\n')[0]}`) })
+    await sp.waitForTimeout(300)
+    const db = await peak(2000)
+    expect(db > -60, `uploads on PHONES ${db}`)
+    await ubar.getByRole('button', { name: 'Duraklat' }).click()
+    await sp.waitForFunction(() => window.__a?.context.state === 'suspended', null, { timeout: 15000 })
+    await ubar.getByRole('button', { name: 'Oynat' }).click()
+    await sp.waitForFunction(() => window.__a?.context.state === 'running', null, { timeout: 5000 })
   })
   await sctx.close()
 } else console.log('  skip sound steps (no E2E_OPUS)')

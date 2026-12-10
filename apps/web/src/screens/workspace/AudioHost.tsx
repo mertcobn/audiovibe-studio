@@ -240,7 +240,7 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
       const peaks = new Map<string, number>()
       for (const id of unmeasured.split(',')) {
         const t = await loadTrack(id).catch(() => null)
-        if (t) peaks.set(id, Math.max(SILENT_PEAK, peakDb(t.blocks)))
+        if (t && 'blocks' in t) peaks.set(id, Math.max(SILENT_PEAK, peakDb(t.blocks)))
       }
       if (!alive || !peaks.size) return
       store.getState().update(wsId, (x) => ({ ...x, uploads: x.uploads?.map((c) => (peaks.has(c.id) && c.peak === undefined ? { ...c, peak: peaks.get(c.id) } : c)) }))

@@ -1,7 +1,7 @@
 // The sounds of "Yüklediğim sesler" stay in this browser (Mert, 9 Aralık 2026: "kullanıcının
-// yükledikleri kendi lokalinde"): IndexedDB, one record per channel, already in the engine's form
-// (16-bit blocks, silence not kept), so a project opens without decoding again.
-import type { TrackData } from '@audiovibe/engine'
+// yükledikleri kendi lokalinde"): IndexedDB, one record per channel: Opus packets (roadmap B3, the
+// stream worker decodes them while playing) or, from before and where Opus is missing, 16-bit blocks.
+import type { PacketTrack, TrackData } from '@audiovibe/engine'
 
 const DB = 'audiovibe-audio'
 const STORE = 'tracks'
@@ -30,14 +30,16 @@ function run<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<
   }))
 }
 
-export async function saveTrack(id: string, track: TrackData): Promise<void> {
+export async function saveTrack(id: string, track: TrackData | PacketTrack): Promise<void> {
   await run('readwrite', (s) => s.put(track, id))
 }
 
 /** The channel's sound, or null when this browser does not have it. */
-export async function loadTrack(id: string): Promise<TrackData | null> {
-  const t = await run<TrackData>('readonly', (s) => s.get(id))
-  return t && Array.isArray(t.blocks) && typeof t.length === 'number' ? t : null
+export async function loadTrack(id: string): Promise<TrackData | PacketTrack | null> {
+  const t = await run<TrackData | PacketTrack>('readonly', (s) => s.get(id))
+  if (!t) return null
+  if ('codec' in t) return typeof t.bytes?.byteLength === 'number' && typeof t.sizes?.length === 'number' && typeof t.frames === 'number' ? t : null
+  return Array.isArray(t.blocks) && typeof t.length === 'number' ? t : null
 }
 
 /** Which of these channels this browser has. */

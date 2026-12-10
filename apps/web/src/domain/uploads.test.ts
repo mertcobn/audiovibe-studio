@@ -1,5 +1,6 @@
 import { trackFeeds } from './listen'
-import { channelNames, fitUpload, gainsToSet, MAX_CHANNEL_SECONDS, MAX_TOTAL_SECONDS, MAX_UPLOAD_CHANNELS, parseUploads, peakDb, START_PEAK_DB, startGain, UPLOAD_REF_GAIN, type UploadChannel } from './uploads'
+import { BLOCK } from '@audiovibe/engine'
+import { measureChannel, SILENT_PEAK, channelNames, fitUpload, gainsToSet, MAX_CHANNEL_SECONDS, MAX_TOTAL_SECONDS, MAX_UPLOAD_CHANNELS, parseUploads, peakDb, START_PEAK_DB, startGain, UPLOAD_REF_GAIN, type UploadChannel } from './uploads'
 import { addDevice, addUploads, allDevices, emptyWorkspace, findJack, normalizeWorkspace, removeUpload, toggleSource, UPLOAD_DEVICE_ID, type Workspace } from './workspace'
 import { readStored } from './stored'
 import { exportWorkspace, importWorkspace } from './fileFormat'
@@ -148,5 +149,22 @@ describe('starting gain of my sounds (Mert, 10 Aralık 2026: "sinyal azıcık g�
   it('keeps peak and gainAt through storage', () => {
     expect(parseUploads([{ ...ch('a'), peak: -6.5, gainAt: ['Y1.1', 5] }])).toEqual([{ ...ch('a'), peak: -6.5, gainAt: ['Y1.1'] }])
     expect(parseUploads([{ ...ch('a'), peak: 'x' }])).toEqual([ch('a')])
+  })
+})
+
+describe('measureChannel: a decoded channel, measured before it is compressed', () => {
+  it('peak in dBFS, sounding time without the silent blocks', () => {
+    const rate = 48000
+    const x = new Float32Array(BLOCK * 4)
+    x.fill(0.5, BLOCK, BLOCK * 2) // one block sounds
+    x[BLOCK * 3 + 7] = -0.25 // and one more, quietly
+    const m = measureChannel(x, rate)
+    expect(m.peak).toBeCloseTo(-6.02, 1)
+    expect(m.sounding).toBeCloseTo((2 * BLOCK) / rate, 6)
+  })
+  it('digital silence (±1 LSB) is silent', () => {
+    const m = measureChannel(new Float32Array(BLOCK * 2).fill(1 / 32767), 44100)
+    expect(m.sounding).toBe(0)
+    expect(m.peak).toBe(SILENT_PEAK)
   })
 })
