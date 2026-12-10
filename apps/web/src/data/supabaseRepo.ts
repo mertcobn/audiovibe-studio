@@ -1,5 +1,7 @@
 import { readStored } from '../domain/stored'
 import { normalizeWorkspace, type Workspace } from '../domain/workspace'
+import { isPacked, packJson, unpackJson } from './pack'
+import { keyedQueue } from './queue'
 import type { LocalRepo, WorkspaceRepo } from './repo'
 
 /** supabase-js istemcisinden kullandığımız kadarı (testler sahtesini verir). */
@@ -20,26 +22,29 @@ interface Row {
   kind: Workspace['kind']
   name: string
   notes: string
-  data: Pick<Workspace, 'devices' | 'cables' | 'sources' | 'deviceState' | 'listen' | 'uploads'>
+  /** deviceState: 2. sürümden beri gzip'li metin (packJson); 1. sürümde düz nesne. */
+  data: Pick<Workspace, 'devices' | 'cables' | 'sources' | 'listen' | 'uploads'> & { deviceState?: Workspace['deviceState'] | string }
   format_version: number
   created_at: string
   updated_at: string
 }
 
-const FORMAT_VERSION = 1
+const FORMAT_VERSION = 2
 
-const toRow = (ws: Workspace): Row => ({
+// Cihaz ayarları (CL5 kaydı ~800 KB) sıkıştırılarak yazılır; geri kalanı okunur hâlde kalır.
+const toRow = async (ws: Workspace): Promise<Row> => ({
   id: ws.id, kind: ws.kind, name: ws.name, notes: ws.notes,
-  data: { devices: ws.devices, cables: ws.cables, sources: ws.sources, ...(ws.deviceState && { deviceState: ws.deviceState }), ...(ws.listen && { listen: ws.listen }), ...(ws.uploads?.length && { uploads: ws.uploads }) },
+  data: { devices: ws.devices, cables: ws.cables, sources: ws.sources, ...(ws.deviceState && { deviceState: await packJson(ws.deviceState) }), ...(ws.listen && { listen: ws.listen }), ...(ws.uploads?.length && { uploads: ws.uploads }) },
   format_version: FORMAT_VERSION, created_at: ws.createdAt, updated_at: ws.updatedAt,
 })
 
 // Bozuk satır listede görünmez; bilinmeyen cihaz ve geçersiz kablo düşer (domain/stored.ts).
-const fromRow = (r: Row): Workspace | null => {
+const fromRow = async (r: Row): Promise<Workspace | null> => {
+  const ds = r.data?.deviceState
   const ws = readStored({
     id: r.id, kind: r.kind, name: r.name, notes: r.notes ?? '',
     devices: r.data?.devices ?? [], cables: r.data?.cables ?? [], sources: r.data?.sources,
-    deviceState: r.data?.deviceState, listen: r.data?.listen, uploads: r.data?.uploads,
+    deviceState: isPacked(ds) ? await unpackJson(ds) : ds, listen: r.data?.listen, uploads: r.data?.uploads,
     createdAt: r.created_at, updatedAt: r.updated_at,
   })
   return ws && normalizeWorkspace(ws)
@@ -55,13 +60,14 @@ export function supabaseRepo(client: SupabaseLike): LocalRepo {
     return !error
   }
   const table = () => client.from('workspaces')
+  const inOrder = keyedQueue()
 
   return {
     get available() { return available },
     async list() {
       try {
         const { data, error } = await table().select('*').order('updated_at', { ascending: false })
-        return ok(error) && data ? (data as Row[]).map(fromRow).filter((w): w is Workspace => w !== null) : []
+        return ok(error) && data ? (await Promise.all((data as Row[]).map(fromRow))).filter((w): w is Workspace => w !== null) : []
       } catch (e) {
         console.warn('[audiovibe] hesaba bağlanılamadı:', e)
         available = false
@@ -71,23 +77,25 @@ export function supabaseRepo(client: SupabaseLike): LocalRepo {
     async get(id) {
       try {
         const { data, error } = await table().select('*').eq('id', id).maybeSingle()
-        return ok(error) && data ? fromRow(data as Row) : null
+        return ok(error) && data ? await fromRow(data as Row) : null
       } catch (e) {
         console.warn('[audiovibe] hesaba bağlanılamadı:', e)
         available = false
         return null
       }
     },
-    async save(ws) {
-      try {
-        const { error } = await table().upsert(toRow(ws))
-        ok(error)
-      } catch (e) {
-        console.warn('[audiovibe] hesaba bağlanılamadı:', e)
-        available = false
-      }
+    save(ws) {
+      return inOrder(ws.id, async () => {
+        try {
+          const { error } = await table().upsert(await toRow(ws))
+          ok(error)
+        } catch (e) {
+          console.warn('[audiovibe] hesaba bağlanılamadı:', e)
+          available = false
+        }
+      })
     },
-    async remove(id) {
+    remove: (id) => inOrder(id, async () => {
       try {
         const { error } = await table().delete().eq('id', id)
         ok(error)
@@ -95,7 +103,7 @@ export function supabaseRepo(client: SupabaseLike): LocalRepo {
         console.warn('[audiovibe] hesaba bağlanılamadı:', e)
         available = false
       }
-    },
+    }),
   }
 }
 

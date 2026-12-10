@@ -1,5 +1,6 @@
 import { emptyWorkspace } from '../domain/workspace'
-import { localRepo, memoryStorage, WORKSPACES_KEY } from './repo'
+import { isPacked } from './pack'
+import { isWorkspaceKey, localRepo, memoryStorage, WORKSPACES_KEY } from './repo'
 
 const ws = (id: string, updatedAt: string) => ({ ...emptyWorkspace({ id, kind: 'project' as const, name: id, now: updatedAt }) })
 
@@ -69,7 +70,7 @@ it('two tabs on one storage: a save keeps what the other tab saved or removed', 
   expect((await a.list()).map((w) => w.id).sort()).toEqual(['p2', 'p3'])
 })
 
-it('a broken record hides only itself and stays in storage', async () => {
+it('an old single-key record with a broken item: the good ones move to their own keys, the broken one stays', async () => {
   const storage = memoryStorage()
   const good = { id: 'a', kind: 'project', name: 'A', notes: '', devices: [], cables: [], sources: ['silent'], createdAt: '2026-12-09T00:00:00.000Z', updatedAt: '2026-12-09T00:00:00.000Z' }
   storage.setItem(WORKSPACES_KEY, JSON.stringify([good, null, { id: 'b', devices: 'abc' }, [1, 'x']]))
@@ -77,8 +78,73 @@ it('a broken record hides only itself and stays in storage', async () => {
   expect((await repo.list()).map((w) => w.id)).toEqual(['a'])
   await repo.save({ ...(await repo.get('a'))!, name: 'A2' })
   const kept = JSON.parse(storage.getItem(WORKSPACES_KEY)!)
-  expect(kept).toHaveLength(4)
+  expect(kept).toHaveLength(3)
   expect(kept).toContainEqual({ id: 'b', devices: 'abc' })
+  expect((await localRepo(storage).get('a'))?.name).toBe('A2')
+})
+
+it('old single-key storage moves to one key per project and the old key goes away', async () => {
+  const storage = memoryStorage()
+  const cl5 = { big: Array.from({ length: 3000 }, (_, i) => ({ i, name: 'ch' })) }
+  const p1 = { ...ws('p1', '2026-12-01T00:00:00.000Z'), devices: [{ id: 'cl5-1', type: 'cl5', label: 'CL5 1' }], deviceState: { 'cl5-1': cl5 } }
+  storage.setItem(WORKSPACES_KEY, JSON.stringify([p1, ws('p2', '2026-12-02T00:00:00.000Z')]))
+  const before = storage.getItem(WORKSPACES_KEY)!.length
+  const repo = localRepo(storage)
+  expect((await repo.list()).map((w) => w.id)).toEqual(['p2', 'p1'])
+  expect(storage.getItem(WORKSPACES_KEY)).toBeNull()
+  expect(storage.getItem('av.ws.p1')).not.toBeNull()
+  expect(storage.getItem('av.ws.p2')).not.toBeNull()
+  // The console state is packed on the way, so the move frees space.
+  expect(storage.getItem('av.ws.p1')!.length + storage.getItem('av.ws.p2')!.length).toBeLessThan(before / 5)
+  expect((await repo.get('p1'))?.deviceState).toEqual({ 'cl5-1': cl5 })
+})
+
+it('saving one project writes only its own key', async () => {
+  const storage = memoryStorage()
+  const repo = localRepo(storage)
+  await repo.save(ws('a', '2026-12-01T00:00:00.000Z'))
+  await repo.save(ws('b', '2026-12-02T00:00:00.000Z'))
+  const written: string[] = []
+  const set = storage.setItem.bind(storage)
+  storage.setItem = (k, v) => { written.push(k); set(k, v) }
+  await repo.save({ ...ws('a', '2026-12-03T00:00:00.000Z'), name: 'yeni' })
+  expect(written).toEqual(['av.ws.a'])
+})
+
+it('device state is stored packed and reads back the same', async () => {
+  const storage = memoryStorage()
+  const repo = localRepo(storage)
+  const state = { 'cl5-1': { scenes: Array.from({ length: 500 }, (_, i) => ({ i, on: false })) } }
+  await repo.save({ ...ws('a', '2026-12-01T00:00:00.000Z'), devices: [{ id: 'cl5-1', type: 'cl5', label: 'CL5 1' }], deviceState: state })
+  expect(isPacked(JSON.parse(storage.getItem('av.ws.a')!).deviceState)).toBe(true)
+  expect((await localRepo(storage).list())[0].deviceState).toEqual(state)
+})
+
+it('a broken project key hides only itself and is left in storage', async () => {
+  const storage = memoryStorage()
+  storage.setItem('av.ws.x', '{bozuk')
+  const repo = localRepo(storage)
+  await repo.save(ws('a', '2026-12-01T00:00:00.000Z'))
+  expect((await repo.list()).map((w) => w.id)).toEqual(['a'])
+  expect(storage.getItem('av.ws.x')).toBe('{bozuk')
+})
+
+it('two saves of one project land in order', async () => {
+  const storage = memoryStorage()
+  const repo = localRepo(storage)
+  const big = { x: Array.from({ length: 20000 }, (_, i) => i) }
+  await Promise.all([
+    repo.save({ ...ws('a', '2026-12-01T00:00:00.000Z'), name: 'eski', devices: [{ id: 'cl5-1', type: 'cl5', label: 'CL5 1' }], deviceState: { 'cl5-1': big } }),
+    repo.save({ ...ws('a', '2026-12-02T00:00:00.000Z'), name: 'yeni' }),
+  ])
+  expect((await localRepo(storage).get('a'))?.name).toBe('yeni')
+})
+
+it('knows which storage keys are projects (other tabs reload on them)', () => {
+  expect(isWorkspaceKey('av.ws.abc')).toBe(true)
+  expect(isWorkspaceKey(WORKSPACES_KEY)).toBe(true)
+  expect(isWorkspaceKey(null)).toBe(true)
+  expect(isWorkspaceKey('av.theme')).toBe(false)
 })
 
 it('a full storage says so', async () => {
