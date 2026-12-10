@@ -181,14 +181,19 @@ it('band (multitrack) is not equipment any more', () => {
   expect(() => addDevice(base(), 'band-multitrack')).toThrow()
 })
 
-it('new workspace has no audio source; toggleSource keeps a fixed order', () => {
-  let ws = base()
-  expect(ws.sources).toEqual([])
-  ws = toggleSource(ws, 'daw')
-  ws = toggleSource(ws, 'builtin')
-  expect(ws.sources).toEqual(['builtin', 'daw'])
-  ws = toggleSource(ws, 'daw')
-  expect(ws.sources).toEqual(['builtin'])
+it('new workspace has no audio source', () => {
+  expect(base().sources).toEqual([])
+})
+
+it('DAW is "Yakında": it cannot be chosen (Mert, 10 Aralık 2026)', () => {
+  const ws = toggleSource(base(), 'builtin')
+  expect(toggleSource(ws, 'daw')).toBe(ws)
+  expect(toggleSource(base(), 'daw').sources).toEqual([])
+})
+
+it('an older workspace with DAW drops it; DAW alone becomes Sessiz', () => {
+  expect(normalizeWorkspace({ ...base(), sources: ['daw'] }).sources).toEqual(['silent'])
+  expect(normalizeWorkspace({ ...base(), sources: ['builtin', 'daw'] }).sources).toEqual(['builtin'])
 })
 
 it('moveDevice reorders tabs and keeps cables', () => {
@@ -301,8 +306,8 @@ it('Sessiz is a source of its own: it turns the others off, and they turn it off
   ws = toggleSource(ws, 'silent')
   expect(ws.sources).toEqual(['silent'])
   expect(ws.cables).toEqual([])
-  ws = toggleSource(ws, 'daw')
-  expect(ws.sources).toEqual(['daw'])
+  ws = toggleSource(ws, 'upload')
+  expect(ws.sources).toEqual(['upload'])
   ws = toggleSource(ws, 'silent')
   ws = toggleSource(ws, 'silent')
   expect(ws.sources).toEqual([])

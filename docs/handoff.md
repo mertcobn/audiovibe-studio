@@ -5,6 +5,7 @@
 - **Bitenler:** Plan 1 (panel), Plan 2 kodu (Google girişi; Supabase/Google anahtarları Mert'te, `docs/supabase-kurulum.md`), Plan 3a/3b (CL5 sekmede, ortak ses motoru `packages/engine`), Plan 4 (`docs/superpowers/plans/2026-12-09-plan4-cl5-birebir.md`: üç Rio D/D2/D3, CL5 birebir görünüm, ön/arka panel, OMNI) ve sonrasındaki kılavuz karşılaştırması + 5 ajanlı kara kutu testi düzeltmeleri (bu dosyanın en altı).
 - **Mert'in yapacağı:** `mertcobn/audiovibe-studio` deposu hâlâ herkese açık; API izni yetmiyor (403). GitHub → Settings → Change visibility → Make private.
 - **Sitenin sesleri önbellekte (9 Aralık 2026):** 26 parça ilk girişte indirilir, tarayıcının Cache Storage'ında (`audiovibe-site-sounds-v<channels.json version>`) saklanır; sonraki girişlerde ağdan istenmez, yalnız çözme (decode) süresi kalır. Dosyalar değişirse `apps/web/public/cl5/audio/channels.json` içindeki `version`'ı artır; eski önbellek silinir. Kod: `packages/engine/src/soundCache.ts`.
+- **DAW "Yakında" (10 Aralık 2026):** ses kaynağında DAW görünür ama seçilemez (`SOON_SOURCES`); eski projelerde ve dosyalarda DAW düşer, yalnız DAW seçiliyse Sessiz olur (`withoutSoonSources`). DAW gelince `SOON_SOURCES`'tan çıkar.
 - **Açık kalanlar (Mert yeni iş vermediyse buradan seç, önce ona sor):**
   - CL5'li proje tarayıcıda ~800 KB; localStorage'a ~6 tane sığar. Supabase'e geçiş ya da IndexedDB.
   - Splitter'ın kendi çizimi yok (ön/arka düğmesi de yok).

@@ -16,18 +16,18 @@ const setup = () => {
 
 it('save writes one row per workspace with content in data; list reads newest first', async () => {
   const { repo, rows } = setup()
-  await repo.save(ws('a', '2026-12-01T00:00:00.000Z', { devices: [{ id: 'iem-1', type: 'iem', label: 'IEM 1' }], sources: ['daw'] }))
+  await repo.save(ws('a', '2026-12-01T00:00:00.000Z', { devices: [{ id: 'iem-1', type: 'iem', label: 'IEM 1' }], sources: ['upload'] }))
   await repo.save(ws('b', '2026-12-03T00:00:00.000Z'))
   expect(rows.get('a')).toMatchObject({
     id: 'a', kind: 'project', name: 'a', notes: '', format_version: 1,
-    data: { devices: [{ id: 'iem-1', type: 'iem', label: 'IEM 1' }], cables: [], sources: ['daw'] },
+    data: { devices: [{ id: 'iem-1', type: 'iem', label: 'IEM 1' }], cables: [], sources: ['upload'] },
     created_at: '2026-12-01T00:00:00.000Z', updated_at: '2026-12-01T00:00:00.000Z',
   })
   expect(rows.get('a')).not.toHaveProperty('user_id')
   const list = await repo.list()
   expect(list.map((w) => w.id)).toEqual(['b', 'a'])
   expect(list[1].devices).toHaveLength(1)
-  expect(list[1].sources).toEqual(['daw'])
+  expect(list[1].sources).toEqual(['upload'])
   expect(await repo.get('a')).toEqual(list[1])
 })
 
