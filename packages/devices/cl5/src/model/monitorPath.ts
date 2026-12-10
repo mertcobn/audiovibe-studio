@@ -8,8 +8,8 @@
 //                  LEVEL LINK (RM p103)
 //   MONITOR OUT L/R/C ← CUE (with CUE INTERRUPTION) or MONITOR, × DIMMER × MONITOR FADER × ON
 //
-// MONITOR DELAY and the KEY IN / EFFECT cues (processor side-chains) carry no signal. OMNI IN and
-// PLAYBACK OUT sources have no signal on this site (plan §3.1).
+// The OTHER cue group (RM p110): KEY IN CUE hears the processor's KEY IN SOURCE (RM p62), EFFECT and
+// PREMIUM RACK CUE the rack's output (RM p141, p146). PLAYBACK OUT has no signal on this site.
 
 import type { Source } from './sourceBasis'
 import type { ConsoleState } from './console'
@@ -17,10 +17,11 @@ import { stepToDb } from './fader'
 import { activeCueGroup } from './monitor'
 import { INPUT_IDS, MONO_BUS_ID, OUTPUT_IDS } from './ids'
 import { insertBefore, insertPasses } from './insert'
-import { busFeeds, busRow, channelRow, inputChannelGain, outputStage, postDigitalGain, stereoSide, type BusFeeds } from './signalPath'
+import { rackOutRow } from './rackPath'
+import { NODE_IDS, zeroRow } from './consoleSources'
+import { busFeeds, busRow, channelRow, isBus, inputChannelGain, outputStage, postDigitalGain, stereoSide, type BusFeeds } from './signalPath'
 import { dcaLevelDb } from './groups'
 import { toStereoGains } from './stereo'
-import { zeroRow } from './consoleSources'
 
 const dbToLinear = (db: number) => (db === -Infinity ? 0 : Math.pow(10, db / 20))
 
@@ -102,7 +103,38 @@ export function cueFeeds(c: ConsoleState, device: Source, inputs: number, feeds:
       addScaled(L, out, g * l)
       addScaled(R, out, g * r)
     }
+  if (group === 'other' && cue.other) {
+    for (const [row, l, r] of otherCue(c, device, inputs, feeds, cue.other)) {
+      addScaled(L, row, l)
+      addScaled(R, row, r)
+    }
+  }
   return [L, R]
+}
+
+/**
+ * What the OTHER cue hears, as rows with their L/R gains. KEY IN CUE: the KEY IN SOURCE of the
+ * processor, SELF PRE EQ, SELF POST EQ or another channel's / MIX's POST EQ (RM p62), on both sides.
+ * TODO(verify): the KEY IN FILTER is not applied to the cue. EFFECT CUE: the rack's L/R outputs
+ * (RM p141). PREMIUM RACK CUE: L/R of a STEREO rack, the unit's own side (A = L, B = R) of a DUAL
+ * one on both sides (RM p146).
+ */
+function otherCue(c: ConsoleState, device: Source, inputs: number, feeds: BusFeeds, other: { id: string; d: 0 | 1 }): [Row, number, number][] {
+  const rack = /^(FX|PR)(\d+)$/.exec(other.id)
+  if (rack) {
+    const n = Number(rack[2])
+    const out = (s: 'L' | 'R') => rackOutRow(c, device, inputs, feeds, `${rack[1]}${n}${s}`)
+    if (rack[1] === 'FX' || c.racks.premium[n - 1]?.mount === 'STEREO') return [[out('L'), 1, 0], [out('R'), 0, 1]]
+    return [[out(other.d === 0 ? 'L' : 'R'), 1, 1]]
+  }
+  const ch = c.channels[other.id]
+  const keyIn = ch?.dynamics[other.d]?.keyIn
+  if (!keyIn) return []
+  const self = keyIn === 'SELF PRE EQ' || keyIn === 'SELF POST EQ' || !NODE_IDS.includes(keyIn)
+  const id = self ? other.id : keyIn
+  const point = keyIn === 'SELF PRE EQ' ? 'PRE EQ' : 'POST EQ'
+  const row = isBus(id) ? busRow(feeds, id, inputs, point) : channelRow(c, feeds, id, device, inputs, point)
+  return row ? [[row, 1, 1]] : []
 }
 
 /** The output of a bus channel (POST ON) as a row. */

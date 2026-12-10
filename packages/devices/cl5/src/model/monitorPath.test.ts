@@ -163,3 +163,42 @@ describe('CUE (RM p109-113)', () => {
     expect(portFeeds(start, 1, 32, ['DANTE36']).DANTE36[4]).toBeCloseTo(ST)
   })
 })
+
+describe('OTHER cue group: KEY IN, EFFECT and PREMIUM RACK CUE (RM p62, p110, p141)', () => {
+  const D0 = UNITY_STEP
+  const heard = (row: number[]) => row.some((g) => Math.abs(g) > 1e-6)
+
+  it('KEY IN CUE of CH5 DYNAMICS 1 (SELF POST EQ) puts CH5 on both sides of the cue', () => {
+    const c = produce(start, (x) => pressCue(x, ['OTHER'], { id: 'CH5', d: 0 }))
+    const f = mon(c)
+    expect(f.cueActive).toBe(true)
+    expect(f.phones[0][4]).toBeGreaterThan(0)
+    expect(f.phones[1][4]).toBeCloseTo(f.phones[0][4])
+  })
+
+  it('KEY IN CUE hears the KEY IN SOURCE: another channel of the block', () => {
+    const c = produce(start, (x) => {
+      x.channels.CH5.dynamics[0].keyIn = 'CH6'
+      pressCue(x, ['OTHER'], { id: 'CH5', d: 0 })
+    })
+    const f = mon(c)
+    expect(f.phones[0][5]).toBeGreaterThan(0)
+    expect(f.phones[0][4]).toBe(0)
+  })
+
+  it('EFFECT CUE: the rack output (CH5 → MIX 17 → FX 1)', () => {
+    const c = produce(start, (x) => {
+      x.channels.CH5.sends[16].on = true
+      x.channels.CH5.sends[16].level = D0
+      pressCue(x, ['OTHER'], { id: 'FX1', d: 0 })
+    })
+    const f = mon(c)
+    expect(f.cueActive).toBe(true)
+    expect(heard(f.phones[0]) || heard(f.phones[1])).toBe(true)
+  })
+
+  it('EFFECT CUE of a rack nothing is sent to: no input signal in the cue', () => {
+    const f = mon(produce(start, (x) => pressCue(x, ['OTHER'], { id: 'FX2', d: 0 })))
+    expect(heard(f.phones[0].slice(0, 32)) || heard(f.phones[1].slice(0, 32))).toBe(false)
+  })
+})
