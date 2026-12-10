@@ -21,6 +21,7 @@ import type { ConsoleState } from './console'
 import { effectType } from './effect'
 import { portFeeds } from './outputPorts'
 import { coveredBy, rackModule, type RackKind } from './rack'
+import { rackOutColumn, rackSideProc, RACK_SLOTS } from './rackProc'
 import { FX_INPUT_PORTS, fx, GEQ_INPUT_PORTS, GEQ_OUTPUT_PORTS, pr, PR_INPUT_PORTS } from './patch'
 import { busFeeds, type BusFeeds } from './signalPath'
 import { fxWetColumn, zeroRow } from './consoleSources'
@@ -89,6 +90,11 @@ export function rackReturns(c: ConsoleState, device: Source, inputs: number, bus
 function rackOutputRow(c: ConsoleState, out: string, ins: Record<string, Row>, inputs: number): Row {
   const row = zeroRow(inputs)
   const m = RACK_OUT.exec(out)
+  // a unit that processes: its output is made in the mixer (rackProc.ts)
+  if (m && rackSideProc(c, KIND[m[1]], Number(m[2]), m[3] as 'L' | 'R')) {
+    row[rackOutColumn(inputs, KIND[m[1]], Number(m[2]), m[3] as 'L' | 'R')] = 1
+    return row
+  }
   let dry = 1
   if (m && m[1] === 'FX' && rackReverb(c, Number(m[2]))) {
     const n = Number(m[2])
@@ -121,6 +127,25 @@ export function reverbFeeds(c: ConsoleState, device: Source, inputs: number, bus
     return { settings, row }
   })
 }
+
+/**
+ * The input of every rack unit that processes (rackProc.ts), per slot L and R (null: none), on the
+ * final bus feeds: what its patch sends it (rackThrough of its output).
+ */
+export function rackProcFeeds(c: ConsoleState, device: Source, inputs: number, bus: BusFeeds): [Row | null, Row | null][] {
+  const sides = RACK_SLOTS.map(({ kind, n }) => (['L', 'R'] as const).map((side) => (rackSideProc(c, kind, n, side) ? rackThrough(c, `${PREFIX[kind]}${n}${side}`) : null)))
+  const rows = portFeeds(c, device, inputs, [...new Set(sides.flat(2).filter((p): p is string => !!p))], bus)
+  return sides.map((pair) =>
+    pair.map((ports) => {
+      if (!ports) return null
+      const row = zeroRow(inputs)
+      for (const p of ports) rows[p]?.forEach((g, i) => (row[i] += g))
+      return row
+    }),
+  ) as [Row | null, Row | null][]
+}
+
+const PREFIX: Record<RackKind, string> = { geq: 'GEQ', fx: 'FX', premium: 'PR' }
 
 const rackOuts = (f: (n: number, side: 'L' | 'R') => string) => Array.from({ length: 8 }, (_, i) => [f(i + 1, 'L'), f(i + 1, 'R')]).flat()
 

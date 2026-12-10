@@ -1,5 +1,5 @@
 // GEQ EDIT (RM p129-131): 31BandGEQ and Flex15GEQ units, FLAT, GEQ ON, RACK LINK, FADER ASSIGN
-// on the Centralogic faders and the band [ON] keys. The GEQ does not process the sound (plan §4.2).
+// on the Centralogic faders and the band [ON] keys. The mixer runs it (audio/rackDsp.ts, rackProc.ts).
 
 import type { ConsoleState } from './console'
 import { FADER_TOP_STEP, type FaderStep } from './fader'

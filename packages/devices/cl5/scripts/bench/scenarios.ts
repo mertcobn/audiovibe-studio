@@ -20,4 +20,22 @@ export const scenarios: Record<string, (c: ConsoleState) => void> = {
     for (let i = 1; i <= 26; i++) for (const d of c.channels[`CH${i}`].dynamics) d.on = true
     for (let m = 1; m <= 8; m++) c.channels[`MIX${m}`].dynamics[0].on = true
   },
+  'GEQ on MIX 1-8 (insert, 6 bands each) and 8 PEQ': (c) => {
+    sendAll(c)
+    for (let m = 1; m <= 8; m++) {
+      const id = `MIX${m}`
+      c.channels[id].insertOn = true
+      c.patch.output[`GEQIN${m}L`] = `INS1:${id}`
+      c.channels[id].insertIn[0] = `GEQ${m}L`
+      for (const b of [3, 8, 12, 17, 22, 27]) c.racks.geq[m - 1].bands[0][b] = -4
+    }
+    for (let r = 9; r <= 16; r++) {
+      c.racks.geq[r - 1].module = '8BandPEQ'
+      c.racks.geq[r - 1].on = [true, true]
+      for (const u of [0, 1]) c.racks.geq[r - 1].peq[u].bands.forEach((b) => (b.gain = 3))
+      c.patch.output[`GEQIN${r}L`] = 'MIX1'
+      c.patch.output[`GEQIN${r}R`] = 'MIX2'
+      c.patch.input[`CH${r + 30}`] = `GEQ${r}L`
+    }
+  },
 }

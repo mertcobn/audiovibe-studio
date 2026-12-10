@@ -13,7 +13,8 @@ import { OMNI_COUNT } from '../model/patch'
 /** The engine's names of the OMNI IN jacks. */
 const OMNI_IN_PORTS = Array.from({ length: OMNI_COUNT }, (_, i) => omniInKey(i + 1))
 import { BUS_IDS, outputStage } from '../model/signalPath'
-import { RACK_METER_PORTS, rackPortRows, reverbFeeds } from '../model/rackPath'
+import { RACK_METER_PORTS, rackPortRows, rackProcFeeds, reverbFeeds } from '../model/rackPath'
+import { rackProcs } from '../model/rackProc'
 import { consoleGraph } from '../model/nodeGraph'
 import { deviceOutputFeeds, portFeeds } from '../model/outputPorts'
 import { monitorFeeds } from '../model/monitorPath'
@@ -51,7 +52,7 @@ function pushGains(c: ConsoleState) {
 function pushMix(c: ConsoleState, panel: FrontPanelState) {
   const { hear, listeners } = listening.getState()
   const m = mixArgs(c, panel, hear, listeners)
-  setMix(m.basis, m.graph, m.stages, m.taps, m.reverbs)
+  setMix(m.basis, m.graph, m.stages, m.taps, m.reverbs, m.rackRows)
 }
 
 /**
@@ -92,7 +93,7 @@ export function mixArgs(c: ConsoleState, panel: FrontPanelState, hear: Hear, lis
       : { main: mon.phones.map((r) => r.map((g) => g * k)), sub: [Array<number>(width).fill(0), Array<number>(width).fill(0)] }
   return {
     basis: ports,
-    graph: { rows: graph.rows, order: graph.order, eq: graph.eq, dyn: graph.dyn, keys: graph.keys },
+    graph: { rows: graph.rows, order: graph.order, eq: graph.eq, dyn: graph.dyn, keys: graph.keys, inserts: graph.inserts, racks: rackProcs(c) },
     stages: BUS_IDS.map((b) => {
       const s = outputStage(c, b)
       return [s.preEq, s.preFader, s.postOn] satisfies StageGains
@@ -111,6 +112,8 @@ export function mixArgs(c: ConsoleState, panel: FrontPanelState, hear: Hear, lis
     },
     // The reverbs of the EFFECT racks (model/reverb.ts)
     reverbs: reverbFeeds(c, basis, n, feeds),
+    // The rack units that process (model/rackProc.ts), fed by their patch
+    rackRows: rackProcFeeds(c, basis, n, feeds),
   }
 }
 

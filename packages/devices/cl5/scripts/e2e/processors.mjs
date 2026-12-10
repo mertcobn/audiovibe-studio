@@ -24,8 +24,16 @@ const { pg, run, check, st } = t
 const mod = (name) => `performance.getEntriesByType('resource').map((x) => x.name).filter((n) => n.includes('${name}')).pop() ?? '${name}'`
 const eng = (expr) => pg.evaluate(async ({ e, u }) => new Function('m', 'return ' + e)(await import(new Function('return ' + u)())), { e: expr, u: mod('/src/audio/engine.ts') })
 const edit = (code) => run(`m.useStore.getState().editConsole((c) => { ${code} })`)
-/** Peak dBFS of the left speaker over `ms`, and the lowest value of an engine expression. */
-const measure = (expr = '0', ms = 2500) => pg.evaluate(async ({ x, ms, u }) => {
+/**
+ * Peak dBFS of the left speaker over `ms`, and the lowest value of an engine expression. The source
+ * jumps to the same place first, so every measurement hears the same music.
+ */
+const measure = async (expr = '0', ms = 2500) => {
+  await eng('m.seekTo(30)')
+  await pg.waitForTimeout(500)
+  return measureNow(expr, ms)
+}
+const measureNow = (expr = '0', ms = 2500) => pg.evaluate(async ({ x, ms, u }) => {
   const m = await import(new Function('return ' + u)())
   const f = new Function('m', 'return ' + x)
   let pk = 0, lo = Infinity
@@ -101,5 +109,35 @@ check('STEREO COMPRESSOR: at least 10 dB quieter', (await measure()).db < ref.db
 await edit(`for (const id of ['STL', 'STR']) c.channels[id].dynamics[0].on = false`)
 await pg.waitForTimeout(1500)
 check('all dynamics off: the level is back (±2 dB)', Math.abs((await measure()).db - ref.db) < 2)
+
+// --- GEQ and PEQ racks (rackDsp.ts): inserted on CH1, then patched GEQ 2 → CH1 ---
+await edit(`c.channels.CH1.insertOn = true; c.channels.CH1.insertPoint = 'PRE FADER'
+  c.patch.output.GEQIN1L = 'INS1:CH1'; c.channels.CH1.insertIn[0] = 'GEQ1L'`)
+await pg.waitForTimeout(1500)
+check('GEQ 1 inserted on CH1, flat: the level stays (±1 dB)', Math.abs((await measure()).db - ref.db) < 1)
+await edit(`c.racks.geq[0].bands[0] = c.racks.geq[0].bands[0].map(() => -15)`)
+await pg.waitForTimeout(1500)
+const geq = await measure()
+check('GEQ 1 all bands -15 dB: CH1 at least 10 dB quieter', geq.db < ref.db - 10, `${ref.db.toFixed(1)} → ${geq.db.toFixed(1)}`)
+await edit(`c.racks.geq[0].on[0] = false`)
+await pg.waitForTimeout(1500)
+check('GEQ 1 OFF: the level is back (±1 dB)', Math.abs((await measure()).db - ref.db) < 1)
+await edit(`c.racks.geq[0].on[0] = true; c.racks.geq[0].bands[0] = c.racks.geq[0].bands[0].map(() => 0)
+  c.channels.CH1.insertOn = false; c.patch.output.GEQIN1L = null; c.channels.CH1.insertIn[0] = null`)
+
+// an 8BandPEQ in GEQ rack 2 between Rio input 1 and CH1: patched, not inserted
+await edit(`const r = c.racks.geq[1]; r.module = '8BandPEQ'; r.on = [true, true]
+  r.peq[0].hpf = { on: true, freq: 8000, slope: -24 }
+  c.patch.output.GEQIN2L = 'INS1:CH30'; c.patch.input.CH30 = c.patch.input.CH1
+  c.channels.CH30.insertOn = true; c.channels.CH30.toStereo = false
+  c.patch.input.CH1 = 'GEQ2L'; c.channels.CH30.insertIn[0] = null`)
+await pg.waitForTimeout(2000)
+const peq = await measure()
+check('8BandPEQ HPF 8 kHz -24 dB/oct between the kick and CH1: at least 15 dB quieter', peq.db < ref.db - 15, `${ref.db.toFixed(1)} → ${peq.db.toFixed(1)}`)
+await edit(`c.racks.geq[1].peq[0].hpf.on = false`)
+await pg.waitForTimeout(1500)
+check('…PEQ flat again: the kick is back through the rack (±1.5 dB)', Math.abs((await measure()).db - ref.db) < 1.5)
+const rec2 = await record(2000)
+check('…no broken samples, no clipping, no dropouts', clean(rec2), JSON.stringify(rec2))
 
 await t.finish()

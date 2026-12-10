@@ -21,6 +21,7 @@ import { BUS_IDS, nodeBase, nodeColumn, NODE_IDS } from './consoleSources'
 import type { EqParams } from '../audio/eqDsp'
 import { KEY_SELF_EQ, KEY_SELF_PRE } from '../audio/dynDsp'
 import type { DynamicsState } from './dynamics'
+import { channelInserts, type ChannelInsert } from './rackProc'
 
 export interface ConsoleGraph {
   /** Graph-mode bus feeds: the base of every tap row (outputPorts.ts, monitorPath.ts, rackPath.ts). */
@@ -33,6 +34,8 @@ export interface ConsoleGraph {
   dyn: DynamicsState[][]
   /** KEY IN of each processor: a node's POST EQ column, KEY_SELF_PRE or KEY_SELF_EQ (RM p62-63). */
   keys: number[][]
+  /** Inserts of each node through a rack unit that processes (rackProc.ts). */
+  inserts: ChannelInsert[][]
   /** Order in which the mixer runs the nodes (node indexes). */
   order: number[]
 }
@@ -99,5 +102,5 @@ export function consoleGraph(c: ConsoleState, device: Source, inputs: number): C
   const keys = dyn.map((ds) => ds.map((d) => keyColumn(inputs, d.keyIn)))
   // only a processor that is on makes its key node run first
   const deps = keys.map((ks, k) => ks.filter((col, d) => dyn[k][d].on && col >= 0))
-  return { feeds, rows, eq: NODE_IDS.map((id) => eqParams(c, id)), dyn, keys, order: nodeOrder(rows, inputs, deps) }
+  return { feeds, rows, eq: NODE_IDS.map((id) => eqParams(c, id)), dyn, keys, inserts: NODE_IDS.map((id) => channelInserts(c, id)), order: nodeOrder(rows, inputs, deps) }
 }

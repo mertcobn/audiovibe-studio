@@ -57,11 +57,11 @@ function sameAsFlat(c: C) {
 }
 
 describe('mixer nodes: every channel and bus runs its HPF and EQ (nodeGraph.ts)', () => {
-  it('node columns follow the sources: 88 input channels, then 35 buses, PRE EQ and POST EQ each', () => {
+  it('node columns follow the sources and the rack outputs: 88 input channels, then 35 buses, PRE EQ and POST EQ each', () => {
     expect(NODE_IDS).toHaveLength(123)
-    expect(nodeColumn(N, 'CH1', 'PRE EQ')).toBe(51)
-    expect(nodeColumn(N, 'CH1', 'POST EQ')).toBe(52)
-    expect(nodeColumn(N, 'STL', 'PRE EQ')).toBe(51 + 2 * 88)
+    expect(nodeColumn(N, 'CH1', 'PRE EQ')).toBe(115)
+    expect(nodeColumn(N, 'CH1', 'POST EQ')).toBe(116)
+    expect(nodeColumn(N, 'STL', 'PRE EQ')).toBe(115 + 2 * 88)
     expect(nodeColumn(N, 'MTRX8', 'POST EQ')).toBe(rowWidth(N) - 1)
   })
 

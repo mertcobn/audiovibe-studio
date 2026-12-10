@@ -10,14 +10,16 @@ import { createStore } from 'zustand/vanilla'
 import { engineGraph, feeds, MAX_FEEDS, MeterPoint, rioMeters, rioOutMeters, routing, SAMPLE_RATE, setSoundHold, startEngine } from '@audiovibe/engine'
 import mixWorkletUrl from './mixWorklet.ts?worker&url'
 import oscWorkletUrl from './oscWorklet.ts?worker&url'
-import type { FromMixWorklet, MixOptions, RtaTap, SparseRow, StageGains, ToMixWorklet } from './mixWorklet'
+import type { FromMixWorklet, InsertRef, MixOptions, RtaTap, SparseRow, StageGains, ToMixWorklet } from './mixWorklet'
+import type { RackSideSettings } from './rackDsp'
 import { bandLevels } from './rta'
 import type { ReverbSettings } from './reverbDsp'
 import { designEq, type EqParams } from './eqDsp'
 import { dynSettings, type DynSource } from './dynDsp'
+import { rackSideSettings, type RackSideProc } from './rackDsp'
 import type { ToOscWorklet } from './oscWorklet'
 import type { OscParams } from './oscillatorDsp'
-import { BUS_IDS, CONSOLE_SOURCES, FX_WET_SOURCES, NODE_IDS } from '../model/consoleSources'
+import { BUS_IDS, CONSOLE_SOURCES, FX_WET_SOURCES, NODE_IDS, RACK_OUT_SOURCES } from '../model/consoleSources'
 
 // The source player and the Rio input meters are the engine's; the screens read them from here.
 export {
@@ -135,7 +137,7 @@ function mixNode(c: AudioContext): AudioWorkletNode {
     outputChannelCount: [2, 2],
     channelCount: 1,
     channelCountMode: 'explicit',
-    processorOptions: { inputs, reverbs: FX_WET_SOURCES.length / 2, nodes: NODE_IDS.length, buses: BUS_IDS.length } satisfies MixOptions,
+    processorOptions: { inputs, reverbs: FX_WET_SOURCES.length / 2, racks: RACK_OUT_SOURCES.length / 2, nodes: NODE_IDS.length, buses: BUS_IDS.length } satisfies MixOptions,
   })
 }
 
@@ -166,21 +168,27 @@ export interface MixGraph {
   /** Dynamics after the EQ and their KEY IN columns (model/nodeGraph.ts). */
   dyn: DynSource[][]
   keys: number[][]
+  /** Inserts of each node through processing rack units (model/rackProc.ts). */
+  inserts: InsertRef[][]
+  /** Rack units that process, per slot L and R (model/rackProc.ts rackProcs). */
+  racks: [RackSideProc | null, RackSideProc | null][]
 }
-let mixGraph: MixGraph = { rows: [], order: [], eq: [], dyn: [], keys: [] }
+let mixGraph: MixGraph = { rows: [], order: [], eq: [], dyn: [], keys: [], inserts: [], racks: [] }
 /** What a mixer already has, per node (JSON), so only changed filters and processors are sent. */
 export interface SentState {
   eq: string[]
   dyn: string[]
+  racks: string[]
+  inserts: string
 }
-const newSent = (): SentState => ({ eq: [], dyn: [] })
+export const newSent = (): SentState => ({ eq: [], dyn: [], racks: [], inserts: '' })
 let sentEq = newSent()
 
 /**
  * The messages that set a mixer's node processing (EQ, dynamics) to `graph`, only for the nodes
  * whose settings changed since `sent`; `col` maps a model column to the mixer's.
  */
-export function processingMessages(graph: Pick<MixGraph, 'eq' | 'dyn' | 'keys'>, sent: SentState, col: (c: number) => number = (c) => c): ToMixWorklet[] {
+export function processingMessages(graph: Pick<MixGraph, 'eq' | 'dyn' | 'keys' | 'inserts' | 'racks'>, sent: SentState, col: (c: number) => number = (c) => c): ToMixWorklet[] {
   const out: ToMixWorklet[] = []
   const designs = graph.eq.map((p, k) => {
     const key = JSON.stringify(p)
@@ -198,6 +206,18 @@ export function processingMessages(graph: Pick<MixGraph, 'eq' | 'dyn' | 'keys'>,
     return { dyn: settings, keys }
   })
   if (dyn.some((d) => d)) out.push({ t: 'dyn', nodes: dyn })
+  const racks = graph.racks.map((pair, k) => {
+    const key = JSON.stringify(pair)
+    if (sent.racks[k] === key) return null
+    sent.racks[k] = key
+    return pair.map((p) => rackSideSettings(p, SAMPLE_RATE)) as [RackSideSettings | null, RackSideSettings | null]
+  })
+  if (racks.some((r) => r)) out.push({ t: 'racks', settings: racks })
+  const ins = JSON.stringify(graph.inserts)
+  if (sent.inserts !== ins) {
+    sent.inserts = ins
+    out.push({ t: 'inserts', nodes: graph.inserts })
+  }
   return out
 }
 let mixStages: StageGains[] = []
@@ -220,6 +240,7 @@ let mixTaps: MixTaps = { rioJacks: [], rioOut: [], omniOut: [], cue: [], monitor
 /** The reverb of each EFFECT rack: settings and input row per Rio input (model/rackPath.ts reverbFeeds), or null. */
 export type MixReverbs = ({ settings: ReverbSettings; row: number[] } | null)[]
 let mixReverbs: MixReverbs = []
+let mixRackRows: MixArgs['rackRows'] = []
 
 /** The inputs the model's first columns stand for, in order ("Y1.1" … , "OMNI1" …: model/sourceBasis.ts). */
 let mixBasis: string[] = []
@@ -229,18 +250,19 @@ let mixBasis: string[] = []
  * the inputs of `basis`, then the console's own sources and nodes; the nodes, the output stage of
  * each bus, the taps and the reverbs.
  */
-export function setMix(basis: string[], graph: MixGraph, stages: StageGains[], taps: MixTaps, reverbs: MixReverbs = []): void {
+export function setMix(basis: string[], graph: MixGraph, stages: StageGains[], taps: MixTaps, reverbs: MixReverbs = [], rackRows: MixArgs['rackRows'] = []): void {
   mixBasis = basis
   mixGraph = graph
   mixStages = stages
   mixTaps = taps
   mixReverbs = reverbs
+  mixRackRows = rackRows
   pushMix()
 }
 
 function pushMix() {
   if (!mix) return
-  postMix(mix, { basis: mixBasis, graph: mixGraph, stages: mixStages, taps: mixTaps, reverbs: mixReverbs }, sentEq)
+  postMix(mix, { basis: mixBasis, graph: mixGraph, stages: mixStages, taps: mixTaps, reverbs: mixReverbs, rackRows: mixRackRows }, sentEq)
   pushRta()
 }
 
@@ -251,6 +273,8 @@ export interface MixArgs {
   stages: StageGains[]
   taps: MixTaps
   reverbs: MixReverbs
+  /** The input rows of the processing rack units, per slot L and R (model/rackPath.ts rackProcFeeds). */
+  rackRows: [number[] | null, number[] | null][]
 }
 
 /** Sends a console model to a mixer worklet; `sent` keeps the processing that node already has. */
@@ -291,6 +315,7 @@ function postMix(node: AudioWorkletNode, m: MixArgs, sent: SentState) {
   rows.push(...rack)
   node.port.postMessage({ t: 'taps', taps: byTrack(rows), play } satisfies ToMixWorklet)
   node.port.postMessage({ t: 'reverbs', reverbs: m.reverbs.map((r) => (r ? { settings: r.settings, row: byRow(r.row) } : null)) } satisfies ToMixWorklet)
+  node.port.postMessage({ t: 'racks', settings: [], rows: m.rackRows.map(([l, r]) => [byRow(l), byRow(r)]) } satisfies ToMixWorklet)
 }
 
 // ---- the other console ----

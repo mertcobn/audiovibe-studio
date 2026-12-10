@@ -21,8 +21,8 @@ const osc = (fn: (o: OscillatorState) => void) => produce(start, (x) => fn(x.mon
 describe('oscillator (RM p114-118, OM p63)', () => {
   it('every signal row carries the device inputs and then the console sources', () => {
     const f = feeds(start)
-    // + OSC L, OSC R, TB IN, 16 reverb returns, then PRE EQ and POST EQ of 88 input channels and 35 buses
-    expect(rowWidth(N)).toBe(51 + 2 * (88 + 35))
+    // + OSC L, OSC R, TB IN, 16 reverb returns, 64 rack unit outputs, then PRE EQ and POST EQ of 88 input channels and 35 buses
+    expect(rowWidth(N)).toBe(115 + 2 * (88 + 35))
     expect(f.STL).toHaveLength(rowWidth(N))
     expect(consoleFeeds(start, 1, N).MIX1).toHaveLength(rowWidth(N))
   })
