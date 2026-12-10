@@ -1,28 +1,16 @@
-import { parseRio3224D2State } from '@audiovibe/rio3224d2'
-import { parseRio3224D3State } from '@audiovibe/rio3224d3'
+import type { HeadAmp, HeadAmpState } from '@audiovibe/device-kit'
+import { deviceModel } from '../../domain/deviceModels'
 
 /** The head amp settings the Rio and the mixer share (gain, +48V, HPF on/off). */
-export interface SharedHa {
-  gain: number
-  phantom: boolean
-  hpf: boolean
-}
+export type SharedHa = HeadAmp
 
 /** What the panel needs of a Rio that keeps its own settings (D2, D3): power and the head amps. */
-export interface RioState {
-  power: boolean
-  ha: SharedHa[]
-}
+export type RioState = HeadAmpState
 
-/** Rio models with their own settings, and how to read them (broken or missing data: factory state). */
-const PARSERS: Record<string, (raw: unknown) => RioState> = {
-  rio3224d2: parseRio3224D2State,
-  rio3224d3: parseRio3224D3State,
-}
-
-/** The Rio's settings, or undefined for a model without its own (Rio3224-D: the mixer alone sets it). */
+/** The Rio's settings (broken or missing data: factory state), or undefined for a model that shares no head amps (Rio3224-D: the mixer alone sets it). */
 export function rioState(type: string, raw: unknown): RioState | undefined {
-  return PARSERS[type]?.(raw)
+  const m = deviceModel(type)
+  return m?.headAmps && m.settings ? (m.settings.parse(raw) as RioState) : undefined
 }
 
 export function rioHa(state: RioState): SharedHa[] {

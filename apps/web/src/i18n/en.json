@@ -138,7 +138,8 @@
     "builtin": "Site sounds",
     "daw": "DAW (virtual sound card)",
     "upload": "My uploaded sounds",
-    "silent": "Silent"
+    "silent": "Silent",
+    "soon": "Soon"
   },
   "login": {
     "title": "Sign in to the panel",
@@ -279,5 +280,10 @@
   "privacy": {
     "back": "Home",
     "address": "Address"
+  },
+  "routeError": {
+    "updated": "The site was updated",
+    "failed": "Something went wrong",
+    "reload": "Reload"
   }
 }

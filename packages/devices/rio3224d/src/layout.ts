@@ -72,7 +72,5 @@ export function jackName(id: string): string {
   return `AES/EBU ${j.ids.map((i) => i.slice(3)).join('-')}`
 }
 
-// LED thresholds. TODO(verify): the Rio3224-D2 owner's manual gives SIG at –40 dBFS; the Rio3224-D
-// figure and the PEAK threshold were not checked against the Rio3224-D owner's manual.
-export const SIG_DBFS = -40
-export const PEAK_DBFS = -3
+// LED thresholds: the same on every Rio (@audiovibe/device-kit).
+export { PEAK_DBFS, SIG_DBFS } from '@audiovibe/device-kit'

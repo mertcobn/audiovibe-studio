@@ -15,6 +15,7 @@ Yalnız Rio3224-D2; Rio3224-D `packages/devices/rio3224d` içinde.
 - Renkler Yamaha'nın ürün fotoğraflarından.
 
 ## Yapı
+- Ortak dil: `docs/device-contract.md` ve `@audiovibe/device-kit` (sözleşme tipleri, vida/LED/XLR/fiş çizimi, LED eşikleri, ortak testler). `src/model.ts` panelin okuduğu saf model, `src/ui/parts.tsx` kit parçalarını bu cihazın ölçeğiyle sarar.
 - `src/layout.ts`: tuval 2400 × 1100 (480 × 220 mm, 5 px/mm), jakların yeri ve adı, LED eşikleri (SIG −40 dBFS, PEAK −3 dBFS), ekran penceresi.
 - `src/model/state.ts`: cihazın kaydedilen ayarları (`Rio3224D2State`, sürüm 1): güç, +48V MASTER, 32 girişin GAIN / +48V / HPF / HPF F / GC değerleri, SETUP. `parseRio3224D2State` bozuk veriyi onarır.
 - `src/model/panel.ts`: menüler ve ekranın durumu, saf `apply(durum, işlem, zaman)`. `src/model/buttons.ts`: tuş süreleri (birlikte basma, 1,5 sn basılı tutma, 3 sn kilit).

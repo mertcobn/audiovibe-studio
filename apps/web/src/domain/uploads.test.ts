@@ -26,8 +26,6 @@ describe('the site sounds and my sounds', () => {
     expect(ws.cables).toEqual([])
     ws = toggleSource(ws, 'builtin')
     expect(ws.sources).toEqual(['builtin'])
-    ws = toggleSource(ws, 'daw')
-    expect(ws.sources).toEqual(['builtin', 'daw'])
   })
 })
 

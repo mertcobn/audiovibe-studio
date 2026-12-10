@@ -11,12 +11,13 @@ CL5, Rio, splitter gibi cihazlar kendi görünümleriyle ayrı cihaz projeleridi
 - Tasarım (bağlayıcı): `docs/superpowers/specs/2026-12-07-mikser-paneli-design.md` (özellikle §14 görsel kararlar, §15 cihaz sözleşmesi ve yapım sırası)
 - Şu anki durum ve sıradaki işler: `docs/handoff.md` en üstteki "Şu an" bölümü (son plan: `docs/superpowers/plans/2026-12-09-plan4-cl5-birebir.md`)
 - Nerede kaldık: `docs/handoff.md`
+- Bütün işler, öncelik ve sıra: `docs/roadmap.md`
 
 ## Yapı
 - pnpm monorepo. `apps/web` = Vite + React 19 + TypeScript SPA (Next.js değil: CL5'in AudioWorklet importları ve e2e betikleri Vite'a bağlı).
 - İş kuralları `apps/web/src/domain/` altında, arayüzden bağımsız saf TypeScript.
 - Renkler yalnızca `apps/web/src/styles/tokens.css` içinde (açık/koyu). Bileşenlerde sabit renk yazma; vurgu rengi `--accent` token'ından okunur.
-- Cihazlar ileride `packages/devices/<slug>` altında (spec §15).
+- Cihazlar `packages/devices/<slug>` altında; ortak dilleri `@audiovibe/device-kit` ve `docs/device-contract.md` (spec §15).
 
 ## Giriş ve veri
 - Supabase + Google (Plan 2). `VITE_SUPABASE_URL` ve `VITE_SUPABASE_PUBLISHABLE_KEY` yoksa panel geçici önizlemeyle açılır (yerel ve testler). Kurulum: `docs/supabase-kurulum.md`.

@@ -7,15 +7,17 @@ import { NewProject } from './screens/NewProject'
 import { ProjectPage } from './screens/ProjectPage'
 import { RequireSession } from './screens/RequireSession'
 import { Privacy } from './screens/public/Privacy'
+import { RouteError } from './screens/RouteError'
 import { Shell } from './screens/Shell'
 import { WorkspaceScreen } from './screens/workspace/Workspace'
 
 export const routes: RouteObject[] = [
-  { path: '/login', element: <Login /> },
-  { path: '/privacy', element: <Privacy /> },
+  { path: '/login', element: <Login />, errorElement: <RouteError /> },
+  { path: '/privacy', element: <Privacy />, errorElement: <RouteError /> },
   {
     path: '/',
     element: <RequireSession><Shell /></RequireSession>,
+    errorElement: <RouteError />,
     children: [
       { index: true, element: <Home /> },
       { path: 'new', element: <NewProject /> },

@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CATALOG, findDeviceType, type Category } from '../domain/catalog'
-import { addDevice, limitFor, removeDevice, SOURCE_KINDS, toggleSource, type Device, type Workspace } from '../domain/workspace'
+import { addDevice, limitFor, removeDevice, SOON_SOURCES, SOURCE_KINDS, toggleSource, type Device, type Workspace } from '../domain/workspace'
 import { usePanel } from '../state/PanelProvider'
 import { Button } from '../ui/Button'
 import { Dialog } from '../ui/Dialog'
@@ -77,10 +77,12 @@ export function SetupSteps({ ws, warn = false }: { ws: Workspace; warn?: boolean
             <div role="group" aria-label={t('source.title')} className="flex flex-wrap gap-2">
               {SOURCE_KINDS.map((k) => {
                 const on = ws.sources.includes(k)
+                const soon = SOON_SOURCES.includes(k)
                 return (
-                  <button key={k} type="button" aria-pressed={on} onClick={() => update(ws.id, (w) => toggleSource(w, k))}
-                    className={`min-h-10 rounded-md border px-3.5 text-sm transition ${k === 'silent' ? 'sm:ml-auto' : ''} ${on ? 'border-accent bg-accent font-semibold text-accent-ink' : 'border-border-strong bg-card text-ink hover:bg-hover'}`}>
+                  <button key={k} type="button" aria-pressed={on} disabled={soon} onClick={() => update(ws.id, (w) => toggleSource(w, k))}
+                    className={`min-h-10 rounded-md border px-3.5 text-sm transition ${k === 'silent' ? 'sm:ml-auto' : ''} ${soon ? 'inline-flex cursor-not-allowed items-center gap-2 border-border bg-card text-muted' : on ? 'border-accent bg-accent font-semibold text-accent-ink' : 'border-border-strong bg-card text-ink hover:bg-hover'}`}>
                     {t(`source.${k}`)}
+                    {soon && <span className="rounded border border-border px-1.5 text-xs">{t('source.soon')}</span>}
                   </button>
                 )
               })}
