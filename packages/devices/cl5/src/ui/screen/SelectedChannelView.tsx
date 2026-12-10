@@ -24,6 +24,7 @@ import { LrMonoField } from './LrMono'
 import { openChannelLibrary } from './popups/libraryActions'
 import { dynParamPos, dynParams, formatDynParam, PARAM_CAPTION, thresholdMin } from '../../model/dynamics'
 import { openDynWindow, openEqWindow, withPartner } from './popups/procChannels'
+import { DynMeter } from './DynMeter'
 import { ScvSurround } from './SurroundParts'
 import { surroundOf } from '../../model/buses'
 import { knobWithHeldKey } from '../userKeys'
@@ -180,7 +181,7 @@ export function SelectedChannelView() {
       {[0, 1].map((d) => {
         const shown = d === 0 || input
         const dyn = ch.dynamics[d]
-        // Parameter read-outs of the current type (RM p10); processors do not change the sound yet
+        // Parameter read-outs of the current type (RM p10); the meter moves with the sound (RM p13)
         const params = dynParams(dyn.type).filter((p) => p !== 'threshold')
         return (
           <Field
@@ -194,8 +195,8 @@ export function SelectedChannelView() {
                 <span className="field-ind" style={{ left: 86 }}>
                   <Indicator>OVER</Indicator>
                 </span>
-                <div className="dyn-meter">
-                  <span className="dyn-thr-line" style={{ left: `${((dyn.threshold + 72) / 72) * 100}%` }} />
+                <div className="dyn-meter-box">
+                  <DynMeter id={selected} d={d as 0 | 1} on={dyn.on} threshold={dyn.threshold} line={dyn.type !== 'GATE'} className="dyn-meter" />
                   <span className="dyn-thr-val">{dyn.threshold}dB</span>
                 </div>
                 <ScreenButton variant="on" on={dyn.on} className="dyn-on" onPress={() => toggle((x) => void (x.dynamics[d].on = !x.dynamics[d].on))}>
