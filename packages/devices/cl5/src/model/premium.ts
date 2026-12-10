@@ -1,6 +1,6 @@
 // PREMIUM RACK processors (RM p145-152; parameters RM p273-274 Data List). Each window turns its
 // knobs with the multifunction knobs: the numbers ASSIST shows are the knob numbers (RM p146
-// screenshots). The processors do not process the sound (plan §4.2): a rack passes its input.
+// screenshots). The processors process the sound in the mixer (audio/premiumDsp.ts, rackProc.ts).
 
 import type { ConsoleState } from './console'
 import { formatParam, turnParam, type ParamSpec, type ParamValue } from './effect'
@@ -346,8 +346,8 @@ export function portico5033Response(u: PremiumParams, f: number): number {
 
 /**
  * Dynamic EQ graph (RM p150 C): the reference EQ graph of a band, or with SIDECHAIN CUE/LISTEN
- * on, its sidechain filter (LPF, BPF or HPF for Low Shelf, Bell, Hi Shelf). No signal flows
- * through the processor (plan §4.2), so the dynamic EQ gain stays at 0 dB.
+ * on, its sidechain filter (LPF, BPF or HPF for Low Shelf, Bell, Hi Shelf). The moving dynamic
+ * EQ curve is not drawn: the graph shows the reference (0 dB) line. TODO the live curve
  */
 export function dynEqCurve(u: PremiumParams, band: 1 | 2, f: number, sidechain: boolean): number {
   const fc = Number(u[`${band} FREQUENCY`])

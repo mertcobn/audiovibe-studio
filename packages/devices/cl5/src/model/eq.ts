@@ -1,6 +1,6 @@
 // 4-band EQ, attenuator and HPF of a channel (RM p58-60, p299), plus the EQ tool buttons
-// (DEFAULT, COPY, PASTE, COMPARE, OM p22, p26-27). Processors do not change the sound
-// (plan §4.2): these are settings only.
+// (DEFAULT, COPY, PASTE, COMPARE, OM p22, p26-27). The mixer makes the sound from these settings
+// (audio/eqDsp.ts).
 
 import { deepCopy } from './clone'
 import { createChannel, type ChannelState, type EqBand } from './console'

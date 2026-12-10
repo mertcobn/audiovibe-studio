@@ -25,7 +25,7 @@
 import { makeEffectUnit, needsNewUnit, type EffectUnit, type RackEffectSettings } from './rackEffect'
 import { FilterStage, type EqDesign } from './eqDsp'
 import { Dynamics, KEY_SELF_EQ, KEY_SELF_PRE, type DynSettings } from './dynDsp'
-import { RackSide, type RackSideSettings } from './rackDsp'
+import { AutomixBus, RackSide, type RackSideSettings } from './rackDsp'
 import { DelayLine, MAX_TAP_COLS } from './delayDsp'
 
 declare class AudioWorkletProcessor {
@@ -108,7 +108,7 @@ const RTA_HOP = 2048
  */
 export type FromMixWorklet =
   /** gr[2k + d]: lowest gain of node k's dynamics processor d (1 = none); eqOut[k]: peak after node k's EQ, before its dynamics. */
-  | { t: 'peak'; peaks: StageGains[]; taps: number[]; nodes: number[]; gr: number[]; eqOut: number[] }
+  | { t: 'peak'; peaks: StageGains[]; taps: number[]; nodes: number[]; gr: number[]; eqOut: number[]; racks: number[] }
   | { t: 'rta'; samples: Float32Array }
 
 /** Longest delay: INPUT DELAY and OUTPUT PORT DELAY 1000 ms (RM p299), MONITOR DELAY 1000 ms; together 2000 ms. */
@@ -233,8 +233,8 @@ class RackSlot {
   /** The output of the last render quantum: the slot's source columns. */
   out: [Float32Array, Float32Array] = [new Float32Array(128), new Float32Array(128)]
   live: [boolean, boolean] = [false, false]
-  constructor(cols: number) {
-    this.sides = [new RackSide(sampleRate), new RackSide(sampleRate)]
+  constructor(cols: number, bus: AutomixBus) {
+    this.sides = [new RackSide(sampleRate, bus), new RackSide(sampleRate, bus)]
     this.rows = [new GainRow(cols), new GainRow(cols)]
   }
 }
@@ -280,6 +280,8 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
   private inputs: number
   private cols: number
   private reverbs: RackReverb[]
+  /** The Automixer's shared levels (rackDsp.ts). */
+  private automix = new AutomixBus()
   private racks: RackSlot[]
   private rackBase: number
   private nodes: Node[]
@@ -317,7 +319,7 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
     this.cols = o.inputs + 2 * (o.reverbs ?? 0) + 2 * (o.racks ?? 0) + 2 * nodes
     this.reverbs = Array.from({ length: o.reverbs ?? 0 }, () => new RackReverb(this.cols))
     this.rackBase = o.inputs + 2 * (o.reverbs ?? 0)
-    this.racks = Array.from({ length: o.racks ?? 0 }, () => new RackSlot(this.cols))
+    this.racks = Array.from({ length: o.racks ?? 0 }, () => new RackSlot(this.cols, this.automix))
     this.nodes = Array.from({ length: nodes }, () => new Node(this.cols))
     this.order = this.nodes.map((_, k) => k)
     this.src = new Array(this.cols + MAX_TAP_COLS).fill(null)
@@ -652,6 +654,7 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
 
   process(inputs: Float32Array[][], outputs: Float32Array[][]): boolean {
     const frames = outputs[0][0].length
+    this.automix.tick(frames)
     // Sources: the node inputs, then the reverb sound of the last quantum; node columns keep their
     // last quantum until their node runs
     for (let i = 0; i < this.inputs; i++) this.src[i] = inputs[i]?.[0] ?? null
@@ -699,7 +702,10 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
         // without dynamics the EQ output is POST EQ
         eqOut.push(n.dynOn ? this.eqPeak[k] : this.nodePeak[2 * k + 1])
       })
-      this.port.postMessage({ t: 'peak', peaks, taps: Array.from(this.tapPeak), nodes: Array.from(this.nodePeak), gr, eqOut } satisfies FromMixWorklet)
+      // racks[6k + 3s …]: rack slot k side s, gain reduction dB, input and output peak (premium and automix units)
+      const racks: number[] = []
+      for (const r of this.racks) for (const u of r.sides) racks.push(...u.takeMeters())
+      this.port.postMessage({ t: 'peak', peaks, taps: Array.from(this.tapPeak), nodes: Array.from(this.nodePeak), gr, eqOut, racks } satisfies FromMixWorklet)
       this.eqPeak.fill(0)
       this.peak.fill(0)
       this.tapPeak.fill(0)

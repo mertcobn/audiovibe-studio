@@ -5,7 +5,7 @@ import { produce } from 'immer'
 import { createInitialConsole } from './console'
 import { applyLineCheck } from './lineCheck'
 import { UNITY_STEP } from './fader'
-import { mountRack } from './rack'
+import { mountPremium, mountRack } from './rack'
 import { channelInserts, rackOutColumn, rackProcs, RACK_SLOTS, rackSideProc, rackSlotIndex } from './rackProc'
 import { consoleGraph } from './nodeGraph'
 import { rackPortRows, RACK_METER_PORTS } from './rackPath'
@@ -75,5 +75,40 @@ describe('rack units that process (rackProc.ts)', () => {
     expect(consoleGraph(p, 1, N).inserts[nodeIndex('MIX3')]).toEqual([{ slot: rackSlotIndex('geq', 2), side: 0, pre: true }])
     const post = produce(p, (x) => void (x.channels.MIX3.insertPoint = 'PRE FADER'))
     expect(channelInserts(post, 'MIX3')[0].pre).toBe(false)
+  })
+
+  it('PREMIUM RACK: DUAL runs unit A on L and B on R; STEREO unit A on both; BYPASS passes (RM p145)', () => {
+    const d = produce(start, (x) => {
+      mountPremium(x, 1, 'Portico5043', 'DUAL')
+      x.racks.premium[0].units[1].THRESHOLD = -40
+    })
+    expect(rackSideProc(d, 'premium', 1, 'L')).toMatchObject({ kind: 'premium', type: 'Portico5043', params: { THRESHOLD: -20 } })
+    expect(rackSideProc(d, 'premium', 1, 'R')).toMatchObject({ params: { THRESHOLD: -40 } })
+    const st = produce(d, (x) => void (x.racks.premium[0].mount = 'STEREO'))
+    expect(rackSideProc(st, 'premium', 1, 'R')).toMatchObject({ params: { THRESHOLD: -20 } })
+    const by = produce(d, (x) => void (x.racks.premium[0].bypass[1] = true))
+    expect(rackSideProc(by, 'premium', 1, 'R')).toBeNull()
+    expect(rackSideProc(by, 'premium', 1, 'L')).not.toBeNull()
+    // a U76 takes two spaces: the lower one is no unit of its own
+    const u = produce(start, (x) => mountPremium(x, 1, 'U76', 'DUAL'))
+    expect(rackSideProc(u, 'premium', 1, 'L')).not.toBeNull()
+    expect(rackSideProc(u, 'premium', 2, 'L')).toBeNull()
+  })
+
+  it('Automixer: channel k is GEQ rack k/2 + 1, L then R, with its mode, group, weight and the group MUTE (RM p135-137)', () => {
+    const d = produce(start, (x) => {
+      mountRack(x, 'geq', 1, '8chAutomixer')
+      x.racks.automix.ch[3].weight = -6
+      x.racks.automix.ch[3].group = 'b'
+      x.racks.automix.ch[0].mode = 'man'
+      x.racks.automix.mute[1] = true
+    })
+    expect(rackSideProc(d, 'geq', 1, 'L')).toEqual({ kind: 'automix', ch: 0, group: 0, mode: 'man', weight: 0, mute: false })
+    expect(rackSideProc(d, 'geq', 2, 'R')).toEqual({ kind: 'automix', ch: 3, group: 1, mode: 'auto', weight: -6, mute: true })
+    // the 8ch module covers racks 1-4 only
+    expect(rackSideProc(d, 'geq', 5, 'L')).toBeNull()
+    // master OVERRIDE: channels without override go to mute
+    const ov = produce(d, (x) => void (x.racks.automix.override[0] = true))
+    expect(rackSideProc(ov, 'geq', 1, 'R')).toMatchObject({ mode: 'mute' })
   })
 })

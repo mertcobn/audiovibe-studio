@@ -1,6 +1,7 @@
 // Signal through the virtual racks (build step 6). A rack output carries what is patched to its
-// inputs (plan §4.2, CLAUDE.md signal rule 4), except the reverb of an EFFECT rack (reverb.ts):
-// its outputs carry the input × (1 − MIX BAL) and the reverb sound (a source column) × MIX BAL.
+// inputs, except where a unit processes: an EFFECT rack (rackEffect.ts) carries the input ×
+// (1 − MIX BAL) and the effect sound (a source column) × MIX BAL; GEQ, PEQ, Automixer and premium
+// units (rackProc.ts) carry their own output column.
 //
 //   EFFECT, 2 IN/2 OUT    both inputs patched: L → L, R → R (STEREO type effects, RM p138).
 //                         One input patched: mono in, stereo out, to both outputs (RM p138).

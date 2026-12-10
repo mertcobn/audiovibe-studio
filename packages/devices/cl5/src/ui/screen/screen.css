@@ -6101,3 +6101,42 @@
   font-size: 9.5px;
   letter-spacing: 0;
 }
+.pr-led-bar {
+  position: relative;
+  overflow: hidden;
+}
+.pr-led-fill {
+  height: 100%;
+  background: repeating-linear-gradient(90deg, #7be04a 0 12px, transparent 12px 16px);
+}
+.am-bar {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+}
+.am-fill {
+  width: 100%;
+}
+.am-bar-gain .am-fill {
+  background: #3fcf4a;
+}
+.am-bar-input .am-fill {
+  background: #e6d23c;
+}
+.am-bar-output .am-fill {
+  background: #3c8ee6;
+}
+.am-level.ok {
+  background: #3fcf4a;
+}
+.am-level.hot {
+  background: #e03a2f;
+}
+.am-level.low {
+  animation: am-blink 0.6s steps(1) infinite;
+}
+@keyframes am-blink {
+  50% {
+    background: #3fcf4a;
+  }
+}

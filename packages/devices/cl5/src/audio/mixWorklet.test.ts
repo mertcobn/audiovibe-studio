@@ -497,6 +497,53 @@ describe('mixing worklet: rack units (rackDsp.ts)', () => {
     const out = run(p, 1, 400, (b) => sineBlock(1000, b))
     expect(rmsDb(out.subarray(300 * Q)) - rmsDb(ref)).toBeCloseTo(-12, 0)
   })
+
+  it('rack meters: a premium processor reports its gain reduction and levels, an Automixer channel its automix gain', () => {
+    const { p, send, cols, rack } = mixer(2, 0, 0, 0, 2)
+    const comp = { kind: 'premium' as const, type: 'Portico5043', params: { IN: 'ON', FB: 'OFF', THRESHOLD: -30, RATIO: 10, ATTACK: 20, RELEASE: 100, GAIN: 0 } }
+    const ch = (k: number) => ({ kind: 'automix' as const, ch: k, group: 0, mode: 'auto' as const, weight: 0, mute: false })
+    send({ t: 'racks', settings: [[comp, null], [ch(0), ch(1)]], rows: [[row(cols, { 0: 1 }), []], [row(cols, { 0: 1 }), row(cols, { 1: 1 })]] })
+    play(send, row(cols, { [rack(0)]: 1, [rack(1)]: 1 }))
+    let last: number[] = []
+    p.port.postMessage = (m) => void (m.t === 'peak' && (last = m.racks))
+    run(p, 2, 400, (b) => sineBlock(1000, b, 0.5))
+    // slot 0 side L: GR about -21 dB, input peak 0.5
+    expect(last[0]).toBeLessThan(-15)
+    expect(last[1]).toBeCloseTo(0.5, 1)
+    expect(last[2]).toBeLessThan(0.1)
+    // slot 1: two equal talkers, -3 dB each
+    expect(last[6]).toBeCloseTo(-3, 0)
+    expect(last[9]).toBeCloseTo(-3, 0)
+  })
+
+  it('a PREMIUM RACK processor fed by its patch: Portico5043 turns a loud tone down', () => {
+    const { p, send, cols, rack } = mixer(1, 0, 0, 0, 1)
+    const comp = { kind: 'premium' as const, type: 'Portico5043', params: { IN: 'ON', FB: 'OFF', THRESHOLD: -30, RATIO: 10, ATTACK: 20, RELEASE: 100, GAIN: 0 } }
+    send({ t: 'racks', settings: [[comp, null]], rows: [[row(cols, { 0: 1 }), []]] })
+    play(send, row(cols, { [rack(0)]: 1 }))
+    const out = run(p, 1, 400, (b) => sineBlock(1000, b, 0.5))
+    expect(rmsDb(out.subarray(300 * Q))).toBeLessThan(-9 - 15)
+  })
+
+  it('Automixer: one talker 0 dB, two equal talkers -3 dB each (Dugan, RM p135); man stays at 0 dB, mute is silent', () => {
+    const ch = (k: number, mode: 'man' | 'auto' | 'mute' = 'auto') => ({ kind: 'automix' as const, ch: k, group: 0, mode, weight: 0, mute: false })
+    const level = (a: ReturnType<typeof ch>, b: ReturnType<typeof ch>, talkB: boolean) => {
+      const { p, send, cols, rack } = mixer(2, 0, 0, 0, 1)
+      send({ t: 'racks', settings: [[a, b]], rows: [[row(cols, { 0: 1 }), row(cols, { 1: 1 })]] })
+      play(send, row(cols, { [rack(0)]: 1 }))
+      const out = run(p, 2, 400, (blk, i) => (i === 0 ? sineBlock(1000, blk) : talkB ? sineBlock(700, blk) : null))
+      return rmsDb(out.subarray(300 * Q)) - rmsDb(Float32Array.from({ length: 100 * Q }, (_, i) => 0.25 * Math.sin((2 * Math.PI * 1000 * i) / FS)))
+    }
+    expect(level(ch(0), ch(1), false)).toBeCloseTo(0, 0)
+    expect(level(ch(0), ch(1), true)).toBeCloseTo(-3, 0)
+    expect(level(ch(0, 'man'), ch(1), true)).toBeCloseTo(0, 1)
+    expect(level(ch(0, 'mute'), ch(1), true)).toBeLessThan(-80)
+    // another group does not share
+    expect(level(ch(0), { ...ch(1), group: 1 }, true)).toBeCloseTo(0, 0)
+    // weight -10 dB on the other channel: this one keeps more of the gain
+    expect(level(ch(0), { ...ch(1), weight: -10 }, true)).toBeGreaterThan(-1)
+  })
+
 })
 
 describe('mixing worklet: delays (delayDsp.ts)', () => {

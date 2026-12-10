@@ -303,6 +303,9 @@ export class Compressor {
   private rel = 0
   private gDb = 0
   private env = 0
+  /** Linear level where the knee starts, for the threshold and knee it was worked out for. */
+  private kneeLin = 0
+  private kneeFor = NaN
   /** Lowest gain since the last read, dB (for meters). */
   minDb = 0
   private readonly fs: number
@@ -317,6 +320,14 @@ export class Compressor {
   gain(lvl: number): number {
     // the detector holds the peaks and falls with RELEASE: a tone is measured at its peak level
     this.env = lvl > this.env ? lvl : this.env * this.rel
+    // under the knee with no reduction left: nothing to compute
+    if (!this.expand && this.gDb === 0) {
+      if (this.kneeFor !== this.thr + this.knee * 1000) {
+        this.kneeFor = this.thr + this.knee * 1000
+        this.kneeLin = Math.pow(10, (this.thr - this.knee / 2) / 20)
+      }
+      if (this.env < this.kneeLin) return this.makeup
+    }
     const db = this.env > 1e-9 ? 20 * Math.log10(this.env) : -180
     const over = db - this.thr
     let target = 0
@@ -330,6 +341,8 @@ export class Compressor {
     // the gain falls with ATTACK and comes back with RELEASE
     const c = target < this.gDb ? this.att : this.rel
     this.gDb = target + (this.gDb - target) * c
+    // back within a hair of no reduction: exactly none (the fast path above takes over)
+    if (target === 0 && this.gDb > -1e-4) this.gDb = 0
     if (this.gDb < this.minDb) this.minDb = this.gDb
     return Math.pow(10, this.gDb / 20) * this.makeup
   }

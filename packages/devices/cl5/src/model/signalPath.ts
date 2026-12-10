@@ -1,8 +1,8 @@
 // The console signal path from the I/O device inputs to the buses (OM p63 Block Diagram:
 // CH 1-72, ST IN, MIX 1-24, MATRIX 1-8 and STEREO L,R,MONO(C) blocks).
 //
-// Input channel: patch → Ø → digital gain → HPF → PRE EQ → ATT + 4-band EQ → (dynamics: no
-// processing, plan §4.2) → insert → fader + DCA → [ON] → TO ST PAN / TO MONO / LCR+CSR → STEREO L,
+// Input channel: patch → Ø → digital gain → HPF → PRE EQ → ATT + 4-band EQ → dynamics (the
+// mixer's nodes, nodeGraph.ts) → insert → fader + DCA → [ON] → TO ST PAN / TO MONO / LCR+CSR → STEREO L,
 // R and MONO buses, and sends to the MIX and MATRIX buses (TO MIX / TO MATRIX, below).
 // Output channel (MIX, MATRIX, STEREO, MONO): bus → insert → EQ → (dynamics) → LEVEL → BAL
 // → [ON] → out. MIX channels also feed STEREO/MONO (TO ST) and MATRIX; STEREO/MONO feed MATRIX.

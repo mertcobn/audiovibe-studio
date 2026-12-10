@@ -42,3 +42,12 @@ INPUT DELAY + port delays                515 ms
 8 EFFECT racks fed (ST.DELAY, CHORUS, FLANGE, PHASER, HQ.PITCH, DELAY+REV, M.BAND COMP, AMP SIM.) 1065 ms
 One effect alone, 10 s of noise (node): heaviest M.BAND DYNA./COMP 165 ms, REV+SYMPHO. 125 ms,
 REV+CHORUS 100 ms, PHASER 90 ms; delays 11-35 ms; FREEZE 3 ms. BYPASS or no input: nothing.
+
+After PREMIUM RACK (premiumDsp.ts) and the Automixer (rackDsp.ts), mixer bench, 10 s of sound:
+line check 306, sends 469, all dynamics 793, GEQ+PEQ 804, delays 504 ms (unchanged)
+8 PREMIUM racks inserted on MIX 1-8 (every type, DUAL, 16 units)   1173-1224 ms
+16ch Automixer inserted on CH 1-16                                 572-605 ms
+One processor alone, 10 s of noise (node): Portico5033 3, EQ-1A 3, Opt-2A 5, U76 6, Portico5043 8,
+Dynamic EQ 9, Buss Comp 369 34 ms (auto release; cut by updating its times only when they move).
+Most of the 16-unit cost is the insert path of the nodes (the GEQ insert scenario costs the same per insert).
+BYPASS, BLANK or no input: nothing.

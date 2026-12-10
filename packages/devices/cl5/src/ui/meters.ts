@@ -3,7 +3,9 @@
 // the audio engine's mixer (mixWorklet.ts) at the output metering points.
 
 import { useStore as useZustand } from 'zustand'
-import { busMeters, dynMeters, monitorMeters, nodeMeters, rioMeters } from '../audio/engine'
+import { busMeters, dynMeters, monitorMeters, nodeMeters, rackMeters, rioMeters } from '../audio/engine'
+import { rackSlotIndex } from '../model/rackProc'
+import type { RackKind } from '../model/rack'
 import { nodeIndex } from '../model/consoleSources'
 import { isDca, stripChannels, type StripTarget } from '../model/banks'
 import { ALL_CHANNEL_IDS, isInput } from '../model/ids'
@@ -164,4 +166,15 @@ export function useEqOutDb(id: string): number {
 /** Gain reduction of a channel's dynamics processor d, dB (0 = none, negative = reducing), in 1 dB steps. */
 export function useGrDb(id: string, d: 0 | 1): number {
   return useZustand(dynMeters, (m) => Math.round(m.gr[2 * nodeIndex(id) + d] ?? 0))
+}
+
+/**
+ * A processing rack unit's meter (premium processors, Automixer channels; rackDsp.ts takeMeters):
+ * gain reduction or automix gain (dB ≤ 0, 0 = none), or input/output level, in 0.5 dB steps.
+ */
+export function useRackMeterDb(kind: RackKind, n: number, side: 0 | 1, what: 'gr' | 'in' | 'out'): number {
+  return useZustand(rackMeters, (m) => {
+    const v = m[what][2 * rackSlotIndex(kind, n) + side] ?? (what === 'gr' ? 0 : -Infinity)
+    return v === -Infinity ? v : Math.round(v * 2) / 2
+  })
 }

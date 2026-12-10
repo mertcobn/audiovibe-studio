@@ -21,13 +21,41 @@ import {
   AUTOMIX_MODES,
   WEIGHT_MAX,
   WEIGHT_MIN,
+  type AutomixMeter,
   type AutomixState,
 } from '../../../model/automix'
 import { knobFocus, useKnobFocusSubscription } from '../knobFocus'
+import { useRackMeterDb } from '../../meters'
 import { ConfirmDialog } from './Window'
 
 const editAm = (fn: (s: AutomixState) => void) => useStore.getState().editConsole((x) => void fn(x.racks.automix))
 const WEIGHT_ROW = 'am:w'
+
+/** Rack side of Automixer channel k (automix.ts automixPort). */
+const amSide = (k: number) => [Math.floor(k / 2) + 1, (k % 2) as 0 | 1] as const
+
+/**
+ * meters (RM p136 2): gain, the automix gain, 0 to -15 dB on the scale (green); input and output,
+ * the channel's level, 0 to -60 dBFS (yellow, blue).
+ */
+function AmBar({ k, meter }: { k: number; meter: AutomixMeter }) {
+  const [n, side] = amSide(k)
+  const db = useRackMeterDb('geq', n, side, meter === 'gain' ? 'gr' : meter === 'input' ? 'in' : 'out')
+  const fill = meter === 'gain' ? Math.max(0, 1 + db / 15) : db === -Infinity ? 0 : Math.max(0, Math.min(1, 1 + db / 60))
+  return (
+    <div className={`am-bar am-bar-${meter}`}>
+      <div className="am-fill" style={{ height: `${fill * 100}%` }} />
+    </div>
+  )
+}
+
+/** Level indicator (RM p136 1): green at a good level for Automix, flashing when too low, red when too high. TODO(verify) the limits */
+function AmLevel({ k }: { k: number }) {
+  const [n, side] = amSide(k)
+  const db = useRackMeterDb('geq', n, side, 'in')
+  const state = db > -6 ? 'hot' : db > -40 ? 'ok' : db > -70 ? 'low' : ''
+  return <span className={`am-level ${state}`} />
+}
 
 function ChannelStrip({ k, col }: { k: number; col: number }) {
   const c = useStore((s) => s.console)
@@ -41,7 +69,7 @@ function ChannelStrip({ k, col }: { k: number; col: number }) {
       <div className="am-ch-top">
         <div className="am-meter-col">
           <span className="am-cap">level</span>
-          <span className="am-level" />
+          <AmLevel k={k} />
           <span className="am-cap">auto mix gain</span>
           <div className="am-meter">
             <div className="am-scale">
@@ -49,7 +77,7 @@ function ChannelStrip({ k, col }: { k: number; col: number }) {
                 <span key={v}>{v}</span>
               ))}
             </div>
-            <div className={`am-bar am-bar-${s.meter}`} />
+            <AmBar k={k} meter={s.meter} />
           </div>
         </div>
         <div className={`am-weight ${f.selected ? 'sel' : f.assigned ? 'asg' : ''}`} onClick={f.onPress}>
