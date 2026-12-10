@@ -41,7 +41,7 @@ const server = spawn('pnpm', ['exec', 'vite', 'preview', '--port', String(PORT),
 for (let i = 0; i < 80; i++) { try { if ((await fetch(BASE)).ok) break } catch { /* not yet */ } await sleep(250) }
 const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] })
 const bcdp = await browser.newBrowserCDPSession()
-const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'tr-TR' })
 const page = await ctx.newPage()
 if (OPUS && existsSync(OPUS)) {
   await page.route(/\/audio\/ch\d+\.m4a$/, (r) => r.fulfill({ status: 200, contentType: 'audio/ogg', body: readFileSync(`${OPUS}/${r.request().url().match(/(ch\d+)\.m4a$/)[1]}.opus`) }))
@@ -151,6 +151,7 @@ if (OPUS && existsSync(OPUS)) {
   await cpuOver('Rio tab playing')
   await page.getByRole('tab', { name: 'CL5 1' }).click()
   await bar.getByRole('button', { name: 'Duraklat' }).click()
+  await sleep(7000) // meters fall, then the audio rests (B6)
   await cpuOver('CL5 tab paused')
 } else console.log('skip sound steps (no PERF_OPUS)')
 

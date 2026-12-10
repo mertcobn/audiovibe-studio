@@ -7,7 +7,7 @@
 // TALKBACK jack, played by the computer's microphone.
 
 import { createStore } from 'zustand/vanilla'
-import { engineGraph, feeds, MAX_FEEDS, MeterPoint, rioMeters, rioOutMeters, routing, SAMPLE_RATE, startEngine } from '@audiovibe/engine'
+import { engineGraph, feeds, MAX_FEEDS, MeterPoint, rioMeters, rioOutMeters, routing, SAMPLE_RATE, setSoundHold, startEngine } from '@audiovibe/engine'
 import mixWorkletUrl from './mixWorklet.ts?worker&url'
 import oscWorkletUrl from './oscWorklet.ts?worker&url'
 import type { FromMixWorklet, MixOptions, RtaTap, SparseRow, StageGains, ToMixWorklet } from './mixWorklet'
@@ -358,6 +358,8 @@ export function setOscillator(params: OscParams): void {
 }
 
 function pushOsc() {
+  // A running oscillator sounds while the source is paused: the audio must not rest (roadmap B6).
+  setSoundHold('cl5-osc', !!oscParams?.running)
   if (osc && oscParams) osc.port.postMessage({ t: 'params', params: oscParams } satisfies ToOscWorklet)
 }
 
@@ -393,6 +395,7 @@ export async function connectMic(): Promise<void> {
     ad.curve = new Float32Array([-1, 1])
     src.connect(micGain).connect(ad).connect(mix, 0, mixInput('TB IN'))
     talkbackMic.setState({ status: 'on' })
+    setSoundHold('cl5-mic', true)
   } catch (err) {
     console.warn('Talkback mic not available', err)
     talkbackMic.setState({ status: 'denied' })
@@ -415,6 +418,7 @@ function updateBusMeters(peaks: StageGains[]) {
   const prev = busMeters.getState().levels
   const levels = peaks.map((pts, b) => pts.map((p, k) => busMeter.level(b * 3 + k, p, prev[b]?.[k] ?? -Infinity, now, fall)) as StageGains)
   busMeters.setState({ levels })
+  setSoundHold('cl5-buses', levels.some((pts) => pts.some(lit)))
 }
 
 const nodeMeter = new MeterPoint()
@@ -423,8 +427,13 @@ function updateNodeMeters(peaks: number[]) {
   const now = performance.now()
   const fall = nodeMeter.fall(now)
   const prev = nodeMeters.getState().levels
-  nodeMeters.setState({ levels: peaks.map((p, k) => nodeMeter.level(k, p, prev[k] ?? -Infinity, now, fall, false)) })
+  const levels = peaks.map((p, k) => nodeMeter.level(k, p, prev[k] ?? -Infinity, now, fall, false))
+  nodeMeters.setState({ levels })
+  setSoundHold('cl5-nodes', levels.some(lit))
 }
+
+/** A meter still lit keeps the audio running (a reverb tail, a falling meter): it rests only once all are dark. */
+const lit = (v: number) => v > -Infinity
 
 const tapMeter = new MeterPoint()
 let tapLevels: number[] = []
@@ -445,4 +454,5 @@ function updateTapMeters(peaks: number[]) {
   monitorMeters.setState({ cue: tapLevels.slice(o, b), monitor: tapLevels.slice(b, b + mixTaps.monitor.length) })
   const r = b + mixTaps.monitor.length + 4 // speakers and subs
   rioMeters.setState({ ports: Object.fromEntries(mixTaps.rackPorts.map((p, k) => [p, tapLevels[r + k] ?? -Infinity])) })
+  setSoundHold('cl5-taps', tapLevels.some(lit))
 }
