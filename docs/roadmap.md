@@ -163,9 +163,9 @@ Bugün "dışa aktar" bizim kendi dosyamızı indiriyor ve gerçek konsol bunu a
 **E6. Kayıt cihazı (2-track recorder)** · ⬜ · Ö2
 - Bir Rio çıkışına ya da OMNI OUT'a takılır, o mix'i WAV olarak indirir.
 
-**E8. CL5 ses işleme araçlarını çalıştır** · ⬜ · Ö2
-- Ekranda olup sese etki etmeyenlerin tam listesi ve önerilen sıra: `docs/cl5-ses-isleme-durumu.md` (10 Aralık 2026): dinamikler (kompresör, gate…), gecikmeler, GEQ/PEQ rack'leri, Premium Rack, reverb dışı efektler, Automixer, head amp HPF, GC.
-- Mert'ten: hangilerinin çalışacağı (CL5 temel ilke 1 bunları bilerek işlemiyordu).
+**E8. CL5 ses işleme araçlarını çalıştır** · ✅ (10 Aralık 2026) · Ö2
+- Hepsi sesi işliyor: dinamikler (GR ve canlı göstergelerle), gecikmeler (INPUT, OUTPUT PORT, MONITOR), GEQ/PEQ, head amp HPF, GC, BAL, reverb'lerin bütün düğmeleri, diğer 46 efekt tipi, Premium Rack'in 7 işlemcisi ve Automixer. Güncel liste ve kalan küçük eksikler: `docs/cl5-ses-isleme-durumu.md`; ölçümler `docs/perf/2026-12-10-islemciler.txt`.
+- Kalan küçükler (⬜ Ö3): REV-X DECAY eğrisi, Premium STEREO LINK, Dynamic EQ SIDECHAIN CUE ve canlı grafik, M.BAND/COMP efekt penceresindeki GR çubukları. Surround ve recorder kapsam dışı.
 
 **E7. Bilinen cihaz kusurları** · ⬜ · Ö3
 - OMNI'nin sesi kulakla denenmedi.
