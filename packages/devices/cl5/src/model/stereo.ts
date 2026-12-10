@@ -91,6 +91,17 @@ export function balanceGain(bal: number, side: 'L' | 'R'): number {
   return side === 'L' ? l : r
 }
 
+/**
+ * BAL of a stereo MIX or MATRIX pair on its output (OM p63 MIX and MATRIX blocks: LEVEL → BAL → ON):
+ * 0 dB at the centre, the far side goes down to -∞ (the pan law relative to its centre value).
+ * TODO(verify) the curve.
+ */
+export function pairBalanceGain(bal: number, side: 'L' | 'R'): number {
+  const [l, r] = pan2(bal / PAN_LIMIT)
+  const [l0, r0] = pan2(0)
+  return Math.min(1, side === 'L' ? l / l0 : r / r0)
+}
+
 /** MODE button ST/MONO ↔ LCR, on every input channel including ST IN (RM p34, p39 screenshot). */
 export function pressLcrMode(ch: ChannelState, id: string): void {
   if (isInput(id)) ch.lcr = !ch.lcr

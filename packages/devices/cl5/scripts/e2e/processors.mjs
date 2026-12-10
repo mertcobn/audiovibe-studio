@@ -36,13 +36,13 @@ const measure = async (expr = '0', ms = 2500) => {
 const measureNow = (expr = '0', ms = 2500) => pg.evaluate(async ({ x, ms, u }) => {
   const m = await import(new Function('return ' + u)())
   const f = new Function('m', 'return ' + x)
-  let pk = 0, lo = Infinity
+  let pk = 0, lo = Infinity, e = 0, n = 0
   for (let k = 0; k < ms / 40; k++) {
-    const b = new Float32Array(4096); window.__l.getFloatTimeDomainData(b); for (const v of b) pk = Math.max(pk, Math.abs(v))
+    const b = new Float32Array(4096); window.__l.getFloatTimeDomainData(b); for (const v of b) (pk = Math.max(pk, Math.abs(v))), (e += v * v), n++
     lo = Math.min(lo, f(m))
     await new Promise((r) => setTimeout(r, 40))
   }
-  return { db: pk > 0 ? 20 * Math.log10(pk) : -Infinity, lo }
+  return { db: pk > 0 ? 20 * Math.log10(pk) : -Infinity, lo, rms: e > 0 ? 10 * Math.log10(e / n) : -Infinity }
 }, { x: expr, ms, u: mod('/src/audio/engine.ts') })
 const record = async (ms) => {
   await pg.evaluate(() => (window.__rec = []))
@@ -139,5 +139,46 @@ await pg.waitForTimeout(1500)
 check('…PEQ flat again: the kick is back through the rack (±1.5 dB)', Math.abs((await measure()).db - ref.db) < 1.5)
 const rec2 = await record(2000)
 check('…no broken samples, no clipping, no dropouts', clean(rec2), JSON.stringify(rec2))
+
+// --- head amp HPF and GC (gainComp.ts, the engine's Rio inputs) ---
+await edit(`c.patch.input.CH1 = 'DANTE1'; c.racks.geq[1].module = '31BandGEQ'; c.channels.CH30.insertOn = false; c.patch.output.GEQIN2L = null`)
+await pg.waitForTimeout(1500)
+// the bass DI (Rio input 15, CH15) alone: energy below 100 Hz and above 200 Hz, dB
+const bands = async () => {
+  await eng('m.seekTo(30)')
+  await pg.waitForTimeout(500)
+  return pg.evaluate(async () => {
+    const a = window.__l, b = new Float32Array(a.frequencyBinCount), hz = a.context.sampleRate / a.fftSize
+    let lo = 0, hi = 0
+    for (let k = 0; k < 50; k++) {
+      a.getFloatFrequencyData(b)
+      b.forEach((v, i) => { const e = 10 ** (v / 10); if (i * hz < 100) lo += e; else if (i * hz > 200) hi += e })
+      await new Promise((r) => setTimeout(r, 40))
+    }
+    return { lo: 10 * Math.log10(lo), hi: 10 * Math.log10(hi) }
+  })
+}
+await edit(`c.channels.CH1.toStereo = false; c.channels.CH15.toStereo = true`)
+await pg.waitForTimeout(1500)
+const bass = await bands()
+await edit(`c.dante.ha[1][14].hpf = true`)
+await pg.waitForTimeout(1500)
+const hpf = await bands()
+check('Rio input 15 head amp HPF: below 100 Hz at least 3 dB less', hpf.lo < bass.lo - 3, `${bass.lo.toFixed(1)} → ${hpf.lo.toFixed(1)}`)
+check('…above 200 Hz stays (±1.5 dB)', Math.abs(hpf.hi - bass.hi) < 1.5, `${bass.hi.toFixed(1)} → ${hpf.hi.toFixed(1)}`)
+await edit(`c.dante.ha[1][14].hpf = false; c.channels.CH1.toStereo = true; c.channels.CH15.toStereo = false`)
+await pg.waitForTimeout(1500)
+const dry = await measure()
+const g0 = await st('s.console.dante.ha[1][0].gain')
+// GC on as gainComp.ts setGc does it: the gain of this moment is kept
+await edit(`c.channels.CH1.gc = true; c.channels.CH1.gcGain = c.dante.ha[1][0].gain`)
+await edit(`c.dante.ha[1][0].gain = ${g0 + 12}`)
+await pg.waitForTimeout(1500)
+const gc = await measure()
+check('GC on, analog gain +12 dB: the level stays (±1 dB)', Math.abs(gc.db - dry.db) < 1, `${dry.db.toFixed(1)} / ${gc.db.toFixed(1)}`)
+await edit(`c.channels.CH1.gc = false; c.channels.CH1.gcGain = undefined`)
+await pg.waitForTimeout(1500)
+check('GC off: the +12 dB is heard', (await measure()).db > dry.db + 6)
+await edit(`c.dante.ha[1][0].gain = ${g0}`)
 
 await t.finish()

@@ -25,7 +25,7 @@ import { BUS_IDS, nodeColumn, zeroRow, type NodePoint } from './consoleSources'
 import { talkbackRow, talkbackTo } from './talkback'
 import { channelInputRow } from './lrMono'
 import { destPair, isFixedDest, isMatrixDest, isStereoDest, sendDestId, SEND_DEST_COUNT, sendSlot } from './buses'
-import { balanceGain, pairPan, toStereoGains } from './stereo'
+import { balanceGain, pairBalanceGain, pairPan, toStereoGains } from './stereo'
 
 const dbToLinear = (db: number) => (db === -Infinity ? 0 : Math.pow(10, db / 20))
 
@@ -192,14 +192,17 @@ export function outputStage(c: ConsoleState, id: BusId): OutputStage {
 }
 
 /**
- * LEVEL, BAL, [ON] and mute groups of an output channel; no insert rule. TODO(verify): BAL of a
- * STEREO MIX/MATRIX pair (OM p63 shows BAL in their blocks); only the STEREO channel's is applied.
+ * LEVEL, BAL, [ON] and mute groups of an output channel; no insert rule. BAL: the STEREO channel's,
+ * and a STEREO MIX/MATRIX pair's (OM p63; stereo.ts pairBalanceGain). `bal` false leaves BAL out:
+ * the TO ST of a stereo MIX pans with the same knob (toStereoGains), so it is not applied twice.
  */
-export function outputLevel(c: ConsoleState, id: BusId): number {
+export function outputLevel(c: ConsoleState, id: BusId, bal = true): number {
   const ch = c.channels[id]
   if (!ch.on) return 0
-  const bal = channelKind(id) === 'stereo' ? balanceGain(ch.pan, id === 'STL' ? 'L' : 'R') : 1
-  return dbToLinear(stepToDb(ch.fader) + dcaLevelDb(c, id)) * bal * groupGain(c, id)
+  const kind = channelKind(id)
+  const side = kind === 'mix' || kind === 'matrix' ? stereoSide(c, id) : null
+  const b = !bal ? 1 : kind === 'stereo' ? balanceGain(ch.pan, id === 'STL' ? 'L' : 'R') : side ? pairBalanceGain(ch.pan, side) : 1
+  return dbToLinear(stepToDb(ch.fader) + dcaLevelDb(c, id)) * b * groupGain(c, id)
 }
 
 /**
@@ -274,7 +277,8 @@ export function busFeeds(c: ConsoleState, device: Source, inputs: number, return
   }
   // MIX channels → STEREO/MONO (TO ST of the MIX block, after its [ON])
   for (const mix of MIX_IDS) {
-    const out = outputStage(c, mix).postOn
+    // the TO ST of a stereo pair pans with its BAL knob already (toStereoGains)
+    const out = insertPasses(c, mix) ? outputLevel(c, mix, false) : 0
     if (out === 0) continue
     const to = toStereoGains(c.channels[mix], stereoSide(c, mix))
     const from = busRow(feeds, mix, inputs, 'POST EQ')

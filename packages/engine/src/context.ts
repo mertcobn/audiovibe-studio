@@ -495,6 +495,14 @@ export function setHeadAmpGains(gains: Record<Port, number>): void {
   pushGains()
 }
 
+/** Head amp HPF cutoff (Hz) of each port that has it on ("Y1.5", "OMNI3"); others have none. */
+export function setHeadAmpHpf(freqs: Record<Port, number>): void {
+  hpfHz = freqs
+  pushGains()
+}
+
+let hpfHz: Record<Port, number> = {}
+
 /** Which track each output plays, then the gains. */
 function pushMap() {
   if (!graph) return
@@ -515,6 +523,7 @@ function pushGains() {
       return c ? headAmpFactor(gainDb[f.port] ?? -Infinity, c.refGain) : 0
     }),
   })
+  send({ t: 'hpf', freqs: Array.from({ length: MAX_FEEDS }, (_, k) => (list[k] ? (hpfHz[list[k].port] ?? 0) : 0)) })
 }
 
 // ---- meters ----
