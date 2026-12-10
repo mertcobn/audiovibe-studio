@@ -1,8 +1,8 @@
 // Reverb in the EFFECT racks (model/reverb.ts, audio/reverbDsp.ts, mixWorklet.ts): the factory send
 // and return MIX 17 → FX 1 (REV-X HALL, MIX BAL 100 %) → ST IN 1 L/R (RM p137, p141). The return is
 // the reverb sound, stereo; its tail rings on after the source stops and then falls to silence;
-// REV TIME sets how long; BYPASS and MIX BAL 0 % pass the input; other types (MONO DELAY) pass it
-// too; a type change while playing; a return sent back into its own reverb; the return through
+// REV TIME sets how long; BYPASS and MIX BAL 0 % pass the input; the other types (MONO DELAY,
+// CHORUS, …) make their own sound; a type change while playing; a return sent back into its own reverb; the return through
 // OMNI OUT 7/8 to the PA on the stage. The speaker output is recorded and checked for broken
 // numbers, clipping and dropouts.
 // Needs the Opus copies (see README).
@@ -195,12 +195,37 @@ const rec5 = await record(4000, async () => {
 check('every reverb knob turned while playing: clean', clean(rec5), JSON.stringify(rec5))
 check('…the reverb is heard', (await measure([], 1500)).l > -60)
 
-// other types still pass their input (MONO DELAY)
-await edit(`c.racks.fx[0].effect = 'MONO DELAY'`)
-await pg.waitForTimeout(800)
+// the other types make their own sound (audio/fxTypes.ts), picked as the EFFECT TYPE window does
+const setType = (ty) => pg.evaluate(async (ty) => {
+  const m = await import(window.storeUrl())
+  const r = await import(performance.getEntriesByType('resource').map((e) => e.name).filter((n) => n.includes('/src/model/rack.ts')).pop() ?? '/src/model/rack.ts')
+  m.useStore.getState().editConsole((c) => void r.setEffectType(c, 1, ty))
+}, ty)
+await setType('MONO DELAY')
+await pg.waitForTimeout(1200)
 const md = await measure([FXIN, FXL], 2000)
-check('MONO DELAY: FX 1 OUT = its input, unprocessed', Math.abs(md.e[1] - md.e[0]) < 1.5, JSON.stringify(md.e))
-await edit(`c.racks.fx[0].effect = 'REV-X HALL'; c.racks.fx[0].fx.params['REV TIME'] = 2797; c.racks.fx[0].fx.params['INI. DLY'] = 0`)
+check('MONO DELAY: FX 1 OUT heard, near its input (±10 dB)', md.e[1] > -60 && Math.abs(md.e[1] - md.e[0]) < 10, JSON.stringify(md.e))
+await eng('m.pause()')
+await pg.waitForTimeout(450)
+check('MONO DELAY: the repeats go on after the source stops', (await measure([], 300)).l > -80)
+await pg.waitForTimeout(4000)
+check('…then fall silent', await silentFor(600))
+await eng('m.play()')
+await pg.waitForTimeout(1500)
+const others = ['STEREO DELAY', 'CHORUS', 'FLANGE', 'PHASER', 'HQ.PITCH', 'DISTORTION', 'AMP SIMULATE', 'M.BAND COMP', 'DELAY+REV', 'REV->FLANGE', 'ROTARY', 'DYNA.FILTER']
+const heardTypes = []
+const rec6 = await record(others.length * 900, async () => {
+  for (const ty of others) {
+    await setType(ty)
+    await pg.waitForTimeout(500)
+    const o = await measure([FXL], 300)
+    if (o.e[0] > -60) heardTypes.push(ty)
+  }
+})
+check('12 other types switched while playing: clean (no NaN, clipping or dropout)', clean(rec6), JSON.stringify(rec6))
+check('…each one heard on FX 1 OUT', heardTypes.length === others.length, JSON.stringify(others.filter((x) => !heardTypes.includes(x))))
+await setType('REV-X HALL')
+await edit(`c.racks.fx[0].fx.params['REV TIME'] = 2797; c.racks.fx[0].fx.params['INI. DLY'] = 0`)
 
 // a return sent back into its own reverb (RM p138 NOTE): loud, but finite, and it recovers
 const rec3 = await record(4000, () => edit(`c.channels.STIN1L.sends[16].level = ${UNITY}; c.channels.STIN1R.sends[16].level = ${UNITY}`))

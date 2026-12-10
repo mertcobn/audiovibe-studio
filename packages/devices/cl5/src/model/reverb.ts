@@ -1,5 +1,5 @@
-// Reverb in the EFFECT racks (Mert, 15th session: the reverbs are heard; the other effects, the
-// EQ, dynamics, GEQ/PEQ and Premium Rack still pass their input unprocessed, CLAUDE.md rule 1).
+// Reverb in the EFFECT racks (Mert, 15th session: the reverbs are heard). The other effect types
+// are made by audio/fxTypes.ts; rackEffect.ts picks between the two.
 //
 // An EFFECT rack with a reverb type makes a reverb sound from its input (audio/reverbDsp.ts, in
 // the mixer). The rack's outputs carry the input × (100 − MIX BAL)% and the reverb × MIX BAL%

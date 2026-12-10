@@ -22,7 +22,7 @@
 //
 // Runs in the AudioWorkletGlobalScope, so it may not import anything with side effects.
 
-import { Reverb, type ReverbSettings } from './reverbDsp'
+import { makeEffectUnit, needsNewUnit, type EffectUnit, type RackEffectSettings } from './rackEffect'
 import { FilterStage, type EqDesign } from './eqDsp'
 import { Dynamics, KEY_SELF_EQ, KEY_SELF_PRE, type DynSettings } from './dynDsp'
 import { RackSide, type RackSideSettings } from './rackDsp'
@@ -74,7 +74,8 @@ export type ToMixWorklet =
   /** taps[tap]: each tap's row; their count may change. play: the taps on output 0 L/R, then output 1 L/R. */
   | { t: 'taps'; taps: SparseRow[]; play: number[] }
   /** Per rack: its reverb settings and input row, or null for none. */
-  | { t: 'reverbs'; reverbs: ({ settings: ReverbSettings; row: SparseRow } | null)[] }
+  /** The effect of each EFFECT rack (rackEffect.ts): settings, input row (L, or the mono input) and R row of a stereo-in effect. */
+  | { t: 'reverbs'; reverbs: RackEffectMsg[] }
   /**
    * Rack units that process (rackDsp.ts): per slot its L and R settings (null: the unit passes; a
    * null slot keeps its settings), and per slot the input row of L and R from its patch.
@@ -238,17 +239,23 @@ class RackSlot {
   }
 }
 
-/** One EFFECT rack's reverb in the mixer. */
+export type RackEffectMsg = { settings: RackEffectSettings; row: SparseRow; rowR?: SparseRow } | null
+
+/** One EFFECT rack's effect (a reverb or another type) in the mixer. */
 class RackReverb {
-  dsp: Reverb
-  /** A tone change: the old reverb rings out while the new one fades in (crossfade, no gap). */
-  old: Reverb
-  settings: ReverbSettings | null = null
-  /** Crossfade position, 0 → 1; 1 when no tone change is going on. */
+  dsp: EffectUnit | null = null
+  /** A type or tone change: the old effect rings out while the new one fades in (crossfade, no gap). */
+  old: EffectUnit | null = null
+  settings: RackEffectSettings | null = null
+  /** Crossfade position, 0 → 1; 1 when no change is going on. */
   fade = 1
   row: GainRow
+  /** The R input of a stereo-in effect (empty: the effect hears `row` on both sides). */
+  rowR: GainRow
+  stereo = false
   input = new Float32Array(128)
-  /** The reverb sound of the last render quantum: the source columns L and R. */
+  inputR = new Float32Array(128)
+  /** The effect sound of the last render quantum: the source columns L and R. */
   outL = new Float32Array(128)
   outR = new Float32Array(128)
   oldL = new Float32Array(128)
@@ -256,9 +263,8 @@ class RackReverb {
   /** False while outL/outR are all zero: the columns are skipped. */
   live = false
   constructor(cols: number) {
-    this.dsp = new Reverb(sampleRate)
-    this.old = new Reverb(sampleRate)
     this.row = new GainRow(cols)
+    this.rowR = new GainRow(cols)
   }
 }
 
@@ -428,23 +434,24 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
     }
   }
 
-  private setReverbs(list: ({ settings: ReverbSettings; row: SparseRow } | null)[]) {
+  private setReverbs(list: RackEffectMsg[]) {
     this.reverbs.forEach((r, k) => {
       const e = list[k] ?? null
       r.row.set(e ? e.row : [])
+      r.rowR.set(e?.rowR ?? [])
+      r.stereo = !!e?.rowR
       if (!e) return
       const s = e.settings
       const now = r.settings
       if (now && JSON.stringify(s) === JSON.stringify(now)) return
-      if (now && (s.tone !== now.tone || (s.size ?? 1) !== (now.size ?? 1))) {
-        // the old reverb keeps ringing, the new one starts from silence and fades in
-        const t = r.old
-        r.old = r.dsp
-        r.dsp = t
-        r.dsp.configure(s)
-        r.dsp.reset()
-        r.fade = 0
-      } else r.dsp.configure(s) // same tone and size: the other knobs change in place (reverbDsp.ts)
+      if (!r.dsp || !now || needsNewUnit(now, s)) {
+        // the old effect keeps ringing, the new one starts from silence and fades in
+        const unit = makeEffectUnit(s, sampleRate)
+        if (!unit) return
+        r.old = r.dsp && now ? r.dsp : null
+        r.dsp = unit
+        r.fade = r.old ? 0 : 1
+      } else r.dsp.configure(s) // same type (and reverb tone and size): the knobs change in place
       r.settings = s
     })
   }
@@ -581,11 +588,12 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
     }
   }
 
-  /** Every reverb: sums its input from the columns, then makes the sound the next quantum reads. */
+  /** Every rack effect: sums its input from the columns, then makes the sound the next quantum reads. */
   private runReverbs(frames: number) {
     for (const r of this.reverbs) {
       if (r.input.length !== frames) {
         r.input = new Float32Array(frames)
+        r.inputR = new Float32Array(frames)
         r.outL = new Float32Array(frames)
         r.outR = new Float32Array(frames)
         r.oldL = new Float32Array(frames)
@@ -594,20 +602,32 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
       const input = r.input
       input.fill(0)
       let any = r.row.mix(this.src, input, frames)
+      let inR = input
+      if (r.stereo) {
+        inR = r.inputR
+        inR.fill(0)
+        if (r.rowR.mix(this.src, inR, frames)) any = true
+      }
       if (any) {
         any = false
-        for (let n = 0; n < frames; n++) if (input[n] !== 0) any = true
+        for (let n = 0; n < frames && !any; n++) if (input[n] !== 0 || inR[n] !== 0) any = true
       }
-      if (!r.settings) continue
-      const wasActive = r.dsp.active
-      r.dsp.process(input, r.outL, r.outR, !any)
-      if (r.fade < 1) {
+      const dsp = r.dsp
+      if (!r.settings || !dsp) {
+        r.live = false
+        continue
+      }
+      const wasActive = dsp.active
+      dsp.process(input, inR, r.outL, r.outR, frames, !any)
+      if (r.fade < 1 && r.old) {
         // crossfade, linear inside the quantum: new × fade + old × (1 − fade)
-        r.old.process(input, r.oldL, r.oldR, !any)
+        r.old.process(input, inR, r.oldL, r.oldR, frames, !any)
         const from = r.fade
-        // the new reverb is silent until its pre-delay and first echoes: the old one stays until then
+        // the new effect is silent until its pre-delay and first echoes: the old one stays until then
         let started = from > 0
         for (let n = 0; n < frames && !started; n++) if (r.outL[n] !== 0 || r.outR[n] !== 0) started = true
+        // nothing comes in and the new one is quiet: no wait for a start that cannot come
+        if (!started && !any && !dsp.active) started = true
         const to = started ? Math.min(1, from + 1 / TONE_FADE) : from
         const step = (to - from) / frames
         for (let n = 0; n < frames; n++) {
@@ -616,11 +636,11 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
           r.outR[n] = r.outR[n] * g + r.oldR[n] * (1 - g)
         }
         r.fade = to
-        if (to === 1) r.old.reset()
+        if (to === 1) r.old = null
         r.live = true
         continue
       }
-      r.live = any || wasActive || r.dsp.active
+      r.live = any || wasActive || dsp.active
     }
   }
 

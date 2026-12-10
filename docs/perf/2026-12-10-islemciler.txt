@@ -31,3 +31,14 @@ After the reverb knobs (Task 5), 8 reverbs together, 10 s of sound (node, reverb
 REV TIME/INI. DLY only (as before, also the new starting values)  356-376 ms
 every knob in use (LO. RATIO, E/R, HPF, LPF, GATE)                702 ms
 Mixer bench: line check 308, sends 558, all dynamics 800, GEQ+PEQ 824, delays 640 ms / 10 s (noise ±15 %)
+
+After the other 46 effect types (Task 6, audio/fxTypes.ts), mixer bench, 10 s of sound:
+line check (factory start)               301 ms / 10 s (unchanged: an effect with no input computes nothing)
+line check, 26 ch sent to MIX 1-8        481 ms
+all dynamics on                          810 ms
+GEQ on MIX 1-8 + 8 PEQ                   799 ms
+INPUT DELAY + port delays                515 ms
+8 EFFECT racks fed (6 reverbs, ECHO, MONO DELAY)                      930 ms
+8 EFFECT racks fed (ST.DELAY, CHORUS, FLANGE, PHASER, HQ.PITCH, DELAY+REV, M.BAND COMP, AMP SIM.) 1065 ms
+One effect alone, 10 s of noise (node): heaviest M.BAND DYNA./COMP 165 ms, REV+SYMPHO. 125 ms,
+REV+CHORUS 100 ms, PHASER 90 ms; delays 11-35 ms; FREEZE 3 ms. BYPASS or no input: nothing.

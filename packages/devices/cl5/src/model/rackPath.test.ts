@@ -9,6 +9,8 @@ import { inputChannelLevel } from './meter'
 import { busFeeds, inputRow } from './signalPath'
 import { mountPremium, mountRack } from './rack'
 import { cueFeeds } from './monitorPath'
+import type { ReverbSettings } from '../audio/reverbDsp'
+import type { FxSettings } from '../audio/fxTypes'
 
 const start = produce(createInitialConsole(), applyLineCheck)
 type C = typeof start
@@ -229,7 +231,7 @@ describe('reverb in the EFFECT racks (reverb.ts; RM p141 MIX BAL, Data List)', (
   it('factory: no send, no reverb anywhere: every reverb column is silent', () => {
     const f = consoleFeeds(start, 1, 32)
     for (const row of Object.values(f)) for (let n = 1; n <= 8; n++) expect(row[WET(n)]).toBe(0)
-    expect(reverbFeeds(start, 1, 32, f).map((r) => (r ? r.row.some((g) => g !== 0) : null))).toEqual([false, false, false, false, false, false, null, null])
+    expect(reverbFeeds(start, 1, 32, f).map((r) => (r ? r.row.some((g) => g !== 0) : null))).toEqual([false, false, false, false, false, false, false, false])
   })
 
   it('MIX BAL: 100% reverb only (factory), 50% half and half, 0% the input only', () => {
@@ -247,10 +249,44 @@ describe('reverb in the EFFECT racks (reverb.ts; RM p141 MIX BAL, Data List)', (
     expect(reverbFeeds(dry, 1, 32, consoleFeeds(dry, 1, 32))[0]).toBeNull()
   })
 
-  it('other effect types still pass their input (ECHO in FX 7, MONO DELAY in FX 8)', () => {
+  it('the other effect types make their sound too (ECHO in FX 1): MIX BAL 100 % is the effect only', () => {
     const d = produce(fxSend, (x) => void (x.racks.fx[0].effect = 'ECHO'))
-    expect(ret(d)).toEqual({ dry: 1, wet: 0 })
-    expect(reverbFeeds(d, 1, 32, consoleFeeds(d, 1, 32))[0]).toBeNull()
+    expect(ret(d)).toEqual({ dry: 0, wet: 1 })
+    const fx = reverbFeeds(d, 1, 32, consoleFeeds(d, 1, 32))[0]!
+    expect(fx.settings).toMatchObject({ kind: 'fx', type: 'ECHO' })
+    // BYPASS: the input passes unprocessed
+    const by = produce(d, (x) => void (x.racks.fx[0].bypass = true))
+    expect(ret(by)).toEqual({ dry: 1, wet: 0 })
+    expect(reverbFeeds(by, 1, 32, consoleFeeds(by, 1, 32))[0]).toBeNull()
+  })
+
+  it('a 2 IN effect other than a reverb hears L and R apart; with one input patched, that one on both', () => {
+    const both = produce(fxSend, (x) => {
+      x.racks.fx[0].effect = 'STEREO DELAY'
+      x.patch.output.FXIN1R = 'MIX18'
+      x.channels.CH6.sends[17].level = UNITY_STEP
+      x.channels.MIX18.fader = UNITY_STEP
+    })
+    const two = reverbFeeds(both, 1, 32, consoleFeeds(both, 1, 32))[0]!
+    expect(two.row[4]).toBeCloseTo(1)
+    expect(two.row[5]).toBe(0)
+    expect(two.rowR![5]).toBeCloseTo(1)
+    expect(two.rowR![4]).toBe(0)
+    const one = produce(fxSend, (x) => void (x.racks.fx[0].effect = 'STEREO DELAY'))
+    const r1 = reverbFeeds(one, 1, 32, consoleFeeds(one, 1, 32))[0]!
+    expect(r1.row[4]).toBeCloseTo(1)
+    expect(r1.rowR![4]).toBeCloseTo(1)
+    // a 1 IN effect: mono, no R row
+    const mono = produce(fxSend, (x) => void (x.racks.fx[0].effect = 'MONO DELAY'))
+    expect(reverbFeeds(mono, 1, 32, consoleFeeds(mono, 1, 32))[0]!.rowR).toBeUndefined()
+  })
+
+  it('SOLO, PLAY and REC buttons reach the effect', () => {
+    const d = produce(fxSend, (x) => {
+      x.racks.fx[0].effect = 'M.BAND COMP'
+      x.racks.fx[0].fx.solo = ['HIGH']
+    })
+    expect((reverbFeeds(d, 1, 32, consoleFeeds(d, 1, 32))[0]!.settings as FxSettings).solo).toEqual(['HIGH'])
   })
 
   it('the reverb hears the rack input: FX 1 ← MIX 17 ← CH5 at 0 dB', () => {
@@ -264,8 +300,8 @@ describe('reverb in the EFFECT racks (reverb.ts; RM p141 MIX BAL, Data List)', (
 
   it('tone by type, REV TIME and INI. DLY from the parameters (kept in ms)', () => {
     const rv = reverbFeeds(start, 1, 32, consoleFeeds(start, 1, 32))
-    expect(rv.slice(0, 6).map((r) => r!.settings.tone)).toEqual(['hall', 'room', 'plate', 'hall', 'room', 'plate'])
-    expect(rv[0]!.settings.time).toBeCloseTo(start.racks.fx[0].fx.params['REV TIME'] as number / 1000)
+    expect(rv.slice(0, 6).map((r) => (r!.settings as ReverbSettings).tone)).toEqual(['hall', 'room', 'plate', 'hall', 'room', 'plate'])
+    expect((rv[0]!.settings as ReverbSettings).time).toBeCloseTo(start.racks.fx[0].fx.params['REV TIME'] as number / 1000)
     const d = produce(start, (x) => {
       x.racks.fx[0].fx.params['REV TIME'] = 1500
       x.racks.fx[0].fx.params['INI. DLY'] = 40
@@ -280,8 +316,8 @@ describe('reverb in the EFFECT racks (reverb.ts; RM p141 MIX BAL, Data List)', (
       x.racks.fx[1].effect = 'REVERB STAGE'
     })
     const rv = reverbFeeds(d, 1, 32, consoleFeeds(d, 1, 32))
-    expect(rv[0]!.settings.tone).toBe('plate')
-    expect(rv[1]!.settings.tone).toBe('hall')
+    expect((rv[0]!.settings as ReverbSettings).tone).toBe('plate')
+    expect((rv[1]!.settings as ReverbSettings).tone).toBe('hall')
   })
 
   it('inputs: a 1 IN reverb sums L and R; a 2 IN reverb with both inputs takes half of each', () => {
