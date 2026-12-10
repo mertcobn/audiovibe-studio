@@ -120,7 +120,16 @@ describe('signal through an active insert', () => {
     expect(lvl(d)).toBe(-10)
   })
 
-  it('a return from another rack or from an OMNI jack carries no signal', () => {
+  it('a return from an OMNI IN jack passes: the jack signal comes back (outboard gear; rackProc.ts channelInserts)', () => {
+    const d = edit((x) => {
+      x.channels.CH1.insertOn = true
+      pressSourcePort(x.patch, insertOutSource('CH1', 1), 'OMNIOUT1')
+      pressInsertIn(x.channels.CH1, 1, 'OMNI3')
+    })
+    expect(insertPasses(d, 'CH1')).toBe(true)
+  })
+
+  it('a return from another rack carries no signal', () => {
     const d = edit((x) => {
       x.channels.CH1.insertOn = true
       pressSourcePort(x.patch, insertOutSource('CH1', 1), 'FXIN2L')

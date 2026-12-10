@@ -6,6 +6,7 @@ import { createInitialConsole } from './console'
 import { applyLineCheck } from './lineCheck'
 import { UNITY_STEP } from './fader'
 import { mountPremium, mountRack } from './rack'
+import { makeBasis } from './sourceBasis'
 import { channelInserts, rackOutColumn, rackProcs, RACK_SLOTS, rackSideProc, rackSlotIndex } from './rackProc'
 import { consoleGraph } from './nodeGraph'
 import { rackPortRows, RACK_METER_PORTS } from './rackPath'
@@ -75,6 +76,19 @@ describe('rack units that process (rackProc.ts)', () => {
     expect(consoleGraph(p, 1, N).inserts[nodeIndex('MIX3')]).toEqual([{ slot: rackSlotIndex('geq', 2), side: 0, pre: true }])
     const post = produce(p, (x) => void (x.channels.MIX3.insertPoint = 'PRE FADER'))
     expect(channelInserts(post, 'MIX3')[0].pre).toBe(false)
+  })
+
+  it('an insert returning from an OMNI IN jack: the channel lists the jack column, in insert order (RM p21)', () => {
+    const basis = makeBasis(['Y1.1', 'Y1.2', 'OMNI1', 'OMNI2', 'OMNI3'])
+    const c = produce(start, (x) => {
+      x.channels.CH1.insertOn = true
+      x.channels.CH1.insertPoint = 'PRE FADER'
+      x.patch.output.OMNIOUT1 = 'INS1:CH1'
+      x.channels.CH1.insertIn[0] = 'OMNI3'
+    })
+    expect(channelInserts(c, 'CH1', basis)).toEqual([{ slot: -1, side: 0, pre: false, col: 4 }])
+    // the CL5 on its own (one device, no OMNI columns): the return is silent
+    expect(channelInserts(c, 'CH1', 1)).toEqual([{ slot: -1, side: 0, pre: false, col: -1 }])
   })
 
   it('PREMIUM RACK: DUAL runs unit A on L and B on R; STEREO unit A on both; BYPASS passes (RM p145)', () => {

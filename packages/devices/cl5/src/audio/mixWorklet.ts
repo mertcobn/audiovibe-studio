@@ -50,6 +50,8 @@ export interface InsertRef {
   side: 0 | 1
   /** Before the EQ (PRE EQ), else after the dynamics. */
   pre: boolean
+  /** A return from a source column (an OMNI IN jack) instead of a rack unit: it replaces the signal; -1 silence. */
+  col?: number
 }
 declare function registerProcessor(name: string, ctor: new (options: { processorOptions: MixOptions }) => AudioWorkletProcessor): void
 declare const sampleRate: number
@@ -336,7 +338,7 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
       else if (m.t === 'racks') this.setRacks(m.settings, m.rows)
       else if (m.t === 'inserts')
         m.nodes.forEach((list, k) => {
-          if (this.nodes[k]) this.nodes[k].inserts = (list ?? []).filter((x) => this.racks[x.slot] && (x.side === 0 || x.side === 1))
+          if (this.nodes[k]) this.nodes[k].inserts = (list ?? []).filter((x) => (typeof x.col === 'number' && Number.isInteger(x.col) && x.col < this.cols) || (this.racks[x.slot] && (x.side === 0 || x.side === 1)))
         })
       else if (m.t === 'stages') m.stages.forEach((s, b) => b < this.buses && s.forEach((g, p) => (this.stageTarget[b * 3 + p] = safe(g))))
       else if (m.t === 'reverbs') this.setReverbs(m.reverbs)
@@ -407,7 +409,16 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
 
   /** The node's inserts at one point (PRE EQ or after the dynamics), in place. */
   private runInserts(n: Node, pre: boolean, x: Float32Array, frames: number) {
-    for (const ins of n.inserts) if (ins.pre === pre) this.racks[ins.slot].sides[ins.side].process(x, x, frames)
+    for (const ins of n.inserts) {
+      if (ins.pre !== pre) continue
+      if (ins.col === undefined) {
+        this.racks[ins.slot].sides[ins.side].process(x, x, frames)
+        continue
+      }
+      const ret = ins.col >= 0 ? this.src[ins.col] : null
+      if (ret) x.set(ret.subarray(0, frames))
+      else x.fill(0, 0, frames)
+    }
   }
 
   /** Every rack unit fed by its patch: sums its input, makes the output the next quantum reads. */

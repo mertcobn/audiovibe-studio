@@ -6,6 +6,7 @@ import { monitorFeeds } from './monitorPath'
 import { portFeeds } from './outputPorts'
 import { dbToStep, PAN_LIMIT, UNITY_STEP } from './fader'
 import { pressCue } from './monitor'
+import { makeBasis } from './sourceBasis'
 
 const start = produce(createInitialConsole(), applyLineCheck)
 type C = typeof start
@@ -161,6 +162,27 @@ describe('CUE (RM p109-113)', () => {
     expect(p.DANTE36[0]).toBeCloseTo(1)
     expect(p.DANTE39[0]).toBeCloseTo(1)
     expect(portFeeds(start, 1, 32, ['DANTE36']).DANTE36[4]).toBeCloseTo(ST)
+  })
+})
+
+describe('MONITOR SOURCE OMNI (RM p105-106): the OMNI IN jacks of audiovibe studio', () => {
+  const basis = makeBasis(['Y1.1', 'Y1.2', 'OMNI1', 'OMNI2', 'OMNI3', 'OMNI4', 'OMNI5', 'OMNI6', 'OMNI7', 'OMNI8'])
+  const onBasis = (c: C) => monitorFeeds(c, basis, 10)
+
+  it('OMNI 3-4: OMNI IN 3 on L, 4 on R', () => {
+    const f = onBasis(produce(start, (x) => void (x.monitor.monitor.source = 'OMNI34')))
+    expect(f.phones[0][4]).toBe(1)
+    expect(f.phones[0][5]).toBe(0)
+    expect(f.phones[1][5]).toBe(1)
+  })
+
+  it('DEFINE with OMNI 7-8 and STEREO', () => {
+    const f = onBasis(produce(start, (x) => {
+      x.monitor.monitor.source = 'DEFINE'
+      x.monitor.monitor.define = ['OMNI78']
+    }))
+    expect(f.phones[0][8]).toBe(1)
+    expect(f.phones[1][9]).toBe(1)
   })
 })
 

@@ -7,7 +7,7 @@
 // audio engine applies the TALKBACK LEVEL knob and the AD (engine.ts), so the jack is one column of
 // the signal rows at unity (consoleSources.ts "TB IN").
 
-import { sourceColumnOf, type Source } from './sourceBasis'
+import { omniColumnOf, sourceColumnOf, type Source } from './sourceBasis'
 import type { ConsoleState } from './console'
 import { sourceColumn, zeroRow } from './consoleSources'
 
@@ -16,7 +16,7 @@ export const TB_PORT = 'TB IN'
 
 /**
  * The device input carried by the INPUT TO TALKBACK port: a DANTE IN port through the DANTE INPUT
- * PATCH. OMNI IN jacks carry nothing on this site. Null when none.
+ * PATCH. Null when none (an OMNI IN port is a column of its own, talkbackRow).
  */
 export function talkbackInputSource(c: ConsoleState): { device: number; ch: number } | null {
   const m = /^DANTE(\d+)$/.exec(c.monitor.talkback.inputPort ?? '')
@@ -28,7 +28,8 @@ export function talkbackRow(c: ConsoleState, device: Source, inputs: number): nu
   const row = zeroRow(inputs)
   row[sourceColumn(inputs, 'TB IN')] = 1
   const src = talkbackInputSource(c)
-  const col = src ? sourceColumnOf(device, src, inputs) : -1
+  const omni = /^OMNI(\d+)$/.exec(c.monitor.talkback.inputPort ?? '')
+  const col = src ? sourceColumnOf(device, src, inputs) : omni ? omniColumnOf(device, Number(omni[1])) : -1
   if (col >= 0) row[col] += 1
   return row
 }

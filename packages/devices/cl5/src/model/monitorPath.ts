@@ -9,9 +9,10 @@
 //   MONITOR OUT L/R/C ← CUE (with CUE INTERRUPTION) or MONITOR, × DIMMER × MONITOR FADER × ON
 //
 // The OTHER cue group (RM p110): KEY IN CUE hears the processor's KEY IN SOURCE (RM p62), EFFECT and
-// PREMIUM RACK CUE the rack's output (RM p141, p146). PLAYBACK OUT has no signal on this site.
+// PREMIUM RACK CUE the rack's output (RM p141, p146). MONITOR SOURCE OMNI hears the OMNI IN jacks;
+// PLAYBACK OUT has no signal on this site.
 
-import type { Source } from './sourceBasis'
+import { omniColumnOf, type Source } from './sourceBasis'
 import type { ConsoleState } from './console'
 import { stepToDb } from './fader'
 import { activeCueGroup } from './monitor'
@@ -145,7 +146,7 @@ const busOut = (c: ConsoleState, feeds: BusFeeds, inputs: number, id: string) =>
  * a mono bus feeds both sides. TODO(verify): MONO source on L and R; DEFINE side rules; MONO
  * MONITOR as (L + R) / 2.
  */
-export function monitorSourceFeeds(c: ConsoleState, inputs: number, feeds: BusFeeds): [Row, Row, Row] {
+export function monitorSourceFeeds(c: ConsoleState, inputs: number, feeds: BusFeeds, device: Source = 1): [Row, Row, Row] {
   const L = zero(inputs)
   const R = zero(inputs)
   const C = zero(inputs)
@@ -153,6 +154,15 @@ export function monitorSourceFeeds(c: ConsoleState, inputs: number, feeds: BusFe
     const out = busOut(c, feeds, inputs, id)
     addScaled(L, out, l)
     addScaled(R, out, r)
+  }
+  // OMNI 1-2 … 7-8: the odd jack on L, the even one on R (RM p105)
+  const omni = (src: string) => {
+    const o = /^OMNI(\d)(\d)$/.exec(src)
+    if (!o) return false
+    const [l, r] = [omniColumnOf(device, Number(o[1])), omniColumnOf(device, Number(o[2]))]
+    if (l >= 0) L[l] += 1
+    if (r >= 0) R[r] += 1
+    return true
   }
   const m = c.monitor.monitor
   switch (m.source) {
@@ -174,13 +184,15 @@ export function monitorSourceFeeds(c: ConsoleState, inputs: number, feeds: BusFe
           add('STL', 1, 0)
           add('STR', 0, 1)
         } else if (src === 'MONO') add(MONO_BUS_ID, 1, 1)
+        else if (omni(src)) continue
         else if (feeds[src]) {
           const [l, r] = cueSides(c, src)
           add(src, l, r)
         }
       }
       break
-    default: // OMNI IN, PLAYBACK OUT: no signal on this site
+    default: // OMNI IN pairs; PLAYBACK OUT has no signal on this site
+      omni(m.source)
   }
   if (m.mono) {
     const sum = L.map((l, i) => (l + R[i]) / 2)
@@ -196,7 +208,7 @@ export function monitorFeeds(c: ConsoleState, device: Source, inputs: number, fe
   const cs = c.monitor.cue
   const cueOutGain = cs.outputOn ? dbToLinear(stepToDb(cs.level)) : 0
   const cueOut: [Row, Row] = [scaled(cue[0], cueOutGain), scaled(cue[1], cueOutGain)]
-  const monitor = monitorSourceFeeds(c, inputs, feeds)
+  const monitor = monitorSourceFeeds(c, inputs, feeds, device)
   const m = c.monitor.monitor
   // MONITOR FADER in series with the MONITOR LEVEL knob (RM p103)
   const fader = dbToLinear(stepToDb(m.fader)) * monitorLevel
