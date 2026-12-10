@@ -1,16 +1,12 @@
 import type { RouteObject } from 'react-router'
-import { Account } from './screens/Account'
-import { EquipmentEditor } from './screens/EquipmentEditor'
 import { Home } from './screens/Home'
 import { Login } from './screens/Login'
-import { NewProject } from './screens/NewProject'
-import { ProjectPage } from './screens/ProjectPage'
 import { RequireSession } from './screens/RequireSession'
 import { Privacy } from './screens/public/Privacy'
 import { RouteError } from './screens/RouteError'
 import { Shell } from './screens/Shell'
-import { WorkspaceScreen } from './screens/workspace/Workspace'
 
+// Giriş, kabuk ve ana sayfa ilk pakette; diğer sayfalar açılınca yüklenir (roadmap B1).
 export const routes: RouteObject[] = [
   { path: '/login', element: <Login />, errorElement: <RouteError /> },
   { path: '/privacy', element: <Privacy />, errorElement: <RouteError /> },
@@ -20,12 +16,12 @@ export const routes: RouteObject[] = [
     errorElement: <RouteError />,
     children: [
       { index: true, element: <Home /> },
-      { path: 'new', element: <NewProject /> },
-      { path: 'p/:id', element: <ProjectPage /> },
-      { path: 'p/:id/equipment', element: <EquipmentEditor /> },
-      { path: 'w/:id', element: <WorkspaceScreen /> },
-      { path: 'blank', element: <WorkspaceScreen blank /> },
-      { path: 'account', element: <Account /> },
+      { path: 'new', lazy: async () => ({ Component: (await import('./screens/NewProject')).NewProject }) },
+      { path: 'p/:id', lazy: async () => ({ Component: (await import('./screens/ProjectPage')).ProjectPage }) },
+      { path: 'p/:id/equipment', lazy: async () => ({ Component: (await import('./screens/EquipmentEditor')).EquipmentEditor }) },
+      { path: 'w/:id', lazy: async () => ({ Component: (await import('./screens/workspace/Workspace')).WorkspaceScreen }) },
+      { path: 'blank', lazy: async () => { const { WorkspaceScreen } = await import('./screens/workspace/Workspace'); return { Component: () => <WorkspaceScreen blank /> } } },
+      { path: 'account', lazy: async () => ({ Component: (await import('./screens/Account')).Account }) },
       { path: '*', element: <Home /> },
     ],
   },

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { clearTracks } from '../data/audioStore'
 import { WORKSPACES_KEY } from '../data/repo'
-import { supabase } from '../data/supabase'
+import { loadSupabase } from '../data/supabase'
 import { supabaseAuth, type AuthAdapter } from './auth'
 import type { UserProfile } from './profile'
 
@@ -35,7 +35,7 @@ async function clearThisBrowser() {
 
 // ---- Giriş sağlayıcısı (Supabase) ----
 
-let adapter: AuthAdapter | null = supabase ? supabaseAuth(supabase) : null
+let adapter: AuthAdapter | null = loadSupabase ? supabaseAuth(loadSupabase) : null
 let snap: { status: 'loading' | 'signed-out' | 'signed-in'; profile: UserProfile | null } = { status: 'loading', profile: null }
 let started: AuthAdapter | null = null
 let stop: (() => void) | null = null

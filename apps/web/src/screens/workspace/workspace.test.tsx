@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { vi } from 'vitest'
 import { idOf, renderApp } from '../../test/renderApp'
 import { fitScale } from '../../ui/FitFrame'
@@ -110,7 +110,7 @@ it('leave unsaved work asks', async () => {
   expect(screen.getByRole('tab', { name: 'CL5 1' })).toBeInTheDocument()
   await app.user.click(screen.getByRole('link', { name: new RegExp(CONCERT) }))
   await app.user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Kaydetmeden çık' }))
-  expect(app.router.state.location.pathname).toMatch(/^\/p\//)
+  await waitFor(() => expect(app.router.state.location.pathname).toMatch(/^\/p\//))
   expect(app.store.getState().draft).toBeNull()
 })
 
