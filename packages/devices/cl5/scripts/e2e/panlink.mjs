@@ -5,7 +5,7 @@ const t = await start()
 const { pg, ts, st, run, check } = t
 const panelSendPan = pg.locator('.sel-send-grid .sel-send-cell').nth(0).locator('.encoder') // MIX 1/2 pan knob (left of the pair)
 const panelPan = pg.locator('.sel-box').filter({ hasText: 'PAN' }).first().locator('.encoder').first()
-const wheel = async (loc, n) => { for (let i = 0; i < Math.abs(n); i++) await loc.dispatchEvent('wheel', { deltaY: n > 0 ? -100 : 100 }) }
+const wheel = async (loc, n) => { for (let i = 0; i < Math.abs(n); i++) await loc.dispatchEvent('wheel', { deltaY: n > 0 ? -50 : 50 }) }
 await run(`m.useStore.getState().editSurface((s) => void (s.selected = 'CH5'))`)
 // BUS SETUP from the UI: MIX 1/2 STEREO, PAN LINK on
 await run(`m.useStore.getState().openPopup({ kind: 'BUS_SETUP', tab: 0 })`)

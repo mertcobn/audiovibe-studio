@@ -72,7 +72,7 @@ check('flat EQ: the sine is heard', flat > -60, flat)
 
 // the panel's LOW MID GAIN knob (SELECTED CHANNEL section, OM p13): 24 detents = +12 dB at 1.00 kHz
 const knob = (r, k) => pg.locator('.sel-box.eq .eq-band').nth(r).locator('.encoder').nth(k)
-for (let i = 0; i < 24; i++) await knob(2, 2).dispatchEvent('wheel', { deltaY: -100 })
+for (let i = 0; i < 24; i++) await knob(2, 2).dispatchEvent('wheel', { deltaY: -50 })
 check('LOW MID GAIN turned to +12.0 dB on the panel', (await st('s.console.channels.CH1.eq.bands[2].gain')) === 12)
 const boosted = await level()
 check('LOW MID +12 dB at 1 kHz: the sine is 12 dB louder (±1)', near(boosted - flat, 12), (boosted - flat).toFixed(2))

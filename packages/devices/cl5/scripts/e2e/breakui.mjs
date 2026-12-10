@@ -71,9 +71,9 @@ check('A fader dragged far below the bottom: −∞ (0)', (await st('s.console.c
 // multifunction knob spun 300 detents each way on the GAIN of the Centralogic strip
 await run('m.useStore.getState().setKnobFunction("A", "gain")')
 const enc = blockA.nth(0).locator('.encoder').first()
-for (let i = 0; i < 150; i++) await enc.dispatchEvent('wheel', { deltaY: -100 })
+for (let i = 0; i < 150; i++) await enc.dispatchEvent('wheel', { deltaY: -50 })
 const g1 = await st('s.console.dante.ha[1][0].gain')
-for (let i = 0; i < 300; i++) await enc.dispatchEvent('wheel', { deltaY: 100 })
+for (let i = 0; i < 300; i++) await enc.dispatchEvent('wheel', { deltaY: 50 })
 const g2 = await st('s.console.dante.ha[1][0].gain')
 check('A GAIN knob spun past both ends: stays in −6 … +66 dB', g1 === 66 && g2 === -6, `${g1} / ${g2}`)
 

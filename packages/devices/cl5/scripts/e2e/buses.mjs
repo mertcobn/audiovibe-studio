@@ -28,7 +28,7 @@ const stops = async (expr) => {
 const COL = { MIX1: 0, MIX2: 1, MTRX1: 24 } // Meter section columns: MIX 1-24, MATRIX 1-8, ST L/R, MONO
 const leds = (col) => pg.locator('.meter-section .mb-col').nth(col).locator('.mb-green, .mb-red').count()
 const maxLeds = async (col, ms = 2500) => { let m = 0; for (let k = 0; k < ms / 100; k++) { m = Math.max(m, await leds(COL[col])); await pg.waitForTimeout(100) } return m }
-const jack1 = 'm.rioOutMeters.getState().levels[0] ?? -Infinity'
+const jack1 = 'Array.from({length:24},(_,k)=>m.rioOutMeters.getState().jacks["Y1.OUT"+(k+1)] ?? -Infinity)[0] ?? -Infinity'
 const UNITY = await st('s.console.channels.CH1.fader') // line check: CH1 at 0 dB
 
 for (let i = 0; i < 120 && (await eng('m.transport.getState().status')) !== 'ready'; i++) await pg.waitForTimeout(1000)

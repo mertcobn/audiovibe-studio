@@ -67,7 +67,7 @@ const waitStatus = async (eng, pg) => {
   check('no oscillator: the player runs', p1 > p0, `${p0} → ${p1}`)
   const lvl = await peak(pg)
   check('no oscillator: the band is heard (PHONES)', lvl > -40, String(lvl))
-  check('no oscillator: Rio input meters move', (await eng('Math.max(...m.rioMeters.getState().levels)')) > -60)
+  check('no oscillator: Rio input meters move', (await eng('Math.max(...Array.from({length:32},(_,k)=>m.rioMeters.getState().inputs["Y1."+(k+1)] ?? -Infinity))')) > -60)
   // Turning the oscillator on does nothing, and breaks nothing
   await run(`m.useStore.getState().editMonitor((c) => { c.monitor.oscillator.output = true; c.monitor.oscillator.assign = ['STL'] })`)
   await pg.waitForTimeout(500)
@@ -75,16 +75,20 @@ const waitStatus = async (eng, pg) => {
   await t.finish()
 }
 
-// 2. The mixer worklet does not load: no sound is possible, the player says so
+// 2. The mixer worklet does not load. Since Plan 3b the source belongs to the shared engine
+// (packages/engine) and plays on; the console logs its failure and keeps working.
 {
-  const t = await start({ audio: true, init: tap, allowErrors: /Audio source failed to load/ })
+  const t = await start({ audio: true, init: tap, allowErrors: /Console mixer failed to start/ })
   const { pg, check } = t
+  let mixErr = false
+  pg.on('console', (m) => { if (/Console mixer failed to start/.test(m.text())) mixErr = true })
   await pg.addInitScript(failWorklet('mixWorklet'))
   await pg.reload({ waitUntil: 'domcontentloaded' })
   await pg.waitForSelector('.touch-screen')
   const eng = engOf(pg)
-  check('no mixer: status error', (await waitStatus(eng, pg)) === 'error')
-  check('no mixer: AUDIO FAILED TO LOAD shown', (await pg.locator('.sp-status').textContent()) === 'AUDIO FAILED TO LOAD')
+  await waitStatus(eng, pg)
+  await pg.waitForTimeout(1000)
+  check('no mixer: the failure is logged', mixErr)
   check('no mixer: the console still works (CH1 ON toggles)', await (async () => {
     const before = await t.st('s.console.channels.CH1.on')
     await t.press(t.blockA.nth(0).locator('.key-on'))

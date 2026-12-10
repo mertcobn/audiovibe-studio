@@ -10,10 +10,16 @@ const ts = pg.locator('.touch-screen')
 await pg.locator('button', { hasText: /^SETUP$/ }).first().click()
 await ts.locator('.setup-btn', { hasText: 'DANTE' }).click()
 await ts.locator('.win-tab', { hasText: 'DEVICE MOUNT' }).click()
+/** DEVICE SELECT's list is a drum (RM p231): clicking an item centres it, so walk down, then up, until the model shows. */
+const pickDevice = async (model) => {
+  const item = () => ts.locator('.ds-item', { hasText: new RegExp('^' + model + '$') })
+  for (let k = 0; k < 60 && !(await item().count()); k++) await ts.locator('.ds-item:not(.empty)').nth(k < 30 ? -1 : 0).click()
+  await item().click()
+}
 for (const [slot, model] of [[8, 'XMV4280-D'], [6, 'ULXD4Q']]) {
   await ts.locator('.ds-devbtn').nth(slot).click()
   await ts.locator('.ds-modes .mg-btn', { hasText: 'SUPPORTED' }).click()
-  await ts.locator('.ds-item', { hasText: new RegExp('^' + model + '$') }).click()
+  await pickDevice(model)
   await ts.locator('.ds-sel button', { hasText: /^OK$/ }).click()
 }
 await ts.locator('.ds-win > .win-title .win-close').click()
@@ -41,7 +47,7 @@ await ts.locator('.exha-rack').first().click()
 check('EXTERNAL HA window 16 ch', (await ts.locator('.exha-ch').count()) === 16)
 await ts.locator('.exha-ch').nth(2).locator('.mg-btn', { hasText: '+48V' }).click()
 await ts.locator('.exha-ch').nth(2).locator('.sk-wrap').first().click()
-for (let k = 0; k < 10; k++) await pg.locator('.centralogic .encoder').nth(2).dispatchEvent('wheel', { deltaY: -100 })
+for (let k = 0; k < 10; k++) await pg.locator('.centralogic .encoder').nth(2).dispatchEvent('wheel', { deltaY: -50 })
 check('ch3 gain 4', (await ts.locator('.exha-ch').nth(2).locator('.sk-value').first().textContent()) === '4', await ts.locator('.exha-ch').nth(2).locator('.sk-value').first().textContent())
 await ts.screenshot({ path: (process.argv[2] ?? '.') + '/io2.png' })
 await ts.locator('.exha-win .win-close').click()

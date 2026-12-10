@@ -16,7 +16,7 @@ const maxPair = async (a, b, ms = 2500) => {
   for (let k = 0; k < ms / 100; k++) { const v = await eng(`[${a}, ${b}]`); m[0] = Math.max(m[0], v[0]); m[1] = Math.max(m[1], v[1]); await pg.waitForTimeout(100) }
   return m
 }
-const jackExpr = (j) => `m.rioOutMeters.getState().levels[${j - 1}] ?? -Infinity`
+const jackExpr = (j) => `Array.from({length:24},(_,k)=>m.rioOutMeters.getState().jacks["Y1.OUT"+(k+1)] ?? -Infinity)[${j - 1}] ?? -Infinity`
 const jack = (j) => maxOf(jackExpr(j))
 /** Waits until a jack meter falls to -∞ (30 dB/s, off below -120 dB), then checks it stays there. */
 const stops = async (j) => {
@@ -33,7 +33,7 @@ await pg.mouse.click(bar.x + bar.width * 0.4, bar.y + bar.height / 2)
 await pg.waitForTimeout(1500)
 
 check('3 STEREO plays (meters move)', (await maxOf('m.busMeters.getState().levels[0]?.[2] ?? -Infinity')) > -40)
-check('3 factory: no Rio jack patched → every jack silent', (await eng('m.rioOutMeters.getState().levels.length')) === 24 && (await maxOf('Math.max(...m.rioOutMeters.getState().levels)', 1500)) === -Infinity)
+check('3 factory: no Rio jack patched → every jack silent', (await eng('Array.from({length:24},(_,k)=>m.rioOutMeters.getState().jacks["Y1.OUT"+(k+1)] ?? -Infinity).length')) === 24 && (await maxOf('Math.max(...Array.from({length:24},(_,k)=>m.rioOutMeters.getState().jacks["Y1.OUT"+(k+1)] ?? -Infinity))', 1500)) === -Infinity)
 
 // Rio OUT 1 ← DANTE 33 (= ST L on OUTPUT PORT, RM p16) through the I/O DEVICE screen
 await fa('I/O').click()
@@ -76,7 +76,7 @@ await edit(`c.patch.outPort.DANTE33.gain = 0`)
 // direct out: CH5 DIRECT OUT → DANTE 41 → Rio OUT 3
 await edit(`c.patch.output.DANTE41 = 'DO:CH5'; c.channels.CH5.directOutOn = true; c.channels.CH5.directOutPoint = 'PRE FADER'; c.dante.outputPatch[1][2] = 41`)
 await pg.waitForTimeout(300)
-const [rio5, j3] = await maxPair('m.rioMeters.getState().levels[4] ?? -Infinity', jackExpr(3))
+const [rio5, j3] = await maxPair('Array.from({length:32},(_,k)=>m.rioMeters.getState().inputs["Y1."+(k+1)] ?? -Infinity)[4] ?? -Infinity', jackExpr(3))
 check('3 CH5 direct out (PRE FADER, LEVEL 0 dB) on OUT 3 at the CH5 input level', Math.abs(j3 - rio5) < 1.5, `rio5 ${rio5.toFixed(1)} jack ${j3.toFixed(1)}`)
 await edit(`c.channels.CH5.on = false`)
 check('3 CH5 [ON] off: PRE FADER direct out still sends', (await jack(3)) > -50)

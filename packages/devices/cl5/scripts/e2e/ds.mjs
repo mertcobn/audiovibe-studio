@@ -29,7 +29,7 @@ await ts.locator('.ds-modes .mg-btn', { hasText: 'SUPPORTED' }).click()
 await ts.locator('.ds-item', { hasText: /^Rio1608-D$/ }).click()
 await ts.locator('.ds-unit .sk-wrap').click()
 // TOUCH AND TURN: user defined knob D
-await pg.locator('.user-knobs .encoder, .udk .encoder').last().dispatchEvent('wheel', { deltaY: -100 }).catch(() => {})
+await pg.locator('.user-knobs .encoder, .udk .encoder').last().dispatchEvent('wheel', { deltaY: -50 }).catch(() => {})
 await ts.locator('.ds-sel button', { hasText: /^OK$/ }).click()
 check('#5 Rio1608-D VIRTUAL', (await ts.locator('.ds-dev').nth(4).textContent()).includes('Rio1608-D') && (await ts.locator('.ds-dev').nth(4).textContent()).includes('VIRTUAL'), await ts.locator('.ds-dev').nth(4).textContent())
 await ts.screenshot({ path: (process.argv[2] ?? '.') + '/ds2.png' })

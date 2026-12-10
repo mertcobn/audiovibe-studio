@@ -109,6 +109,6 @@ check('LFE ON → CH2 LFE assign off, lamp dark', !(await st('s.console.channels
 // EXTERNAL HA knob
 await run("s.editUsers((u) => void (u.admin.knobs[0] = { fn: 'EXTERNAL HA', p1: 'GAIN3', p2: '# 2' }))")
 const g0 = await st('s.console.exHa.racks[1][2].gain')
-await pg.locator('.user-knobs .encoder').nth(0).dispatchEvent('wheel', { deltaY: -100 })
+await pg.locator('.user-knobs .encoder').nth(0).dispatchEvent('wheel', { deltaY: -50 })
 check('EXTERNAL HA knob: rack #2 GAIN3 +1 dB', (await st('s.console.exHa.racks[1][2].gain')) === g0 + 1)
 await t.finish()
