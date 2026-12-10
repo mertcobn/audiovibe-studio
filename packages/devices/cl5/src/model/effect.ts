@@ -1,5 +1,5 @@
 // Effects in the EFFECT racks (RM p137-144): parameters per effect type, knob steps, tempo
-// synchronization, EFFECT TYPE changes. Effects do not process the sound (plan §4.2).
+// synchronization, EFFECT TYPE changes. The mixer makes the sound (rackEffect.ts, audio/fxTypes.ts).
 
 import { EFFECT_PARAMS } from './effectData'
 import { RATIOS } from './dynamics'

@@ -1,6 +1,6 @@
 // DYNAMICS 1/2 window: 1ch, 8ch, CH 1-48, CH 49-72/ST IN and OUTPUT tabs (RM p61-64), the
-// KEY IN SOURCE SELECT window (RM p63) and the tool buttons (OM p22, p26-27). Dynamics do not
-// change the sound yet (plan §4.2).
+// KEY IN SOURCE SELECT window (RM p63) and the tool buttons (OM p22, p26-27). The mixer makes
+// the sound (audio/dynDsp.ts).
 
 import { ChannelIcon } from '../ChannelIcon'
 import { channelLabel, isInput } from '../../../model/ids'

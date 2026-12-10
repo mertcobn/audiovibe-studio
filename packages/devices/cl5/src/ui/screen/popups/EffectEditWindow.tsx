@@ -1,6 +1,6 @@
 // EFFECT EDIT window (RM p140-141; layout of the RM p140 screenshot) and the EFFECT TYPE window
 // (RM p140 screenshot). Parameters are turned with the multifunction knobs: pressing a knob
-// assigns its row (RM p141 8). Effects do not process the sound (plan §4.2).
+// assigns its row (RM p141 8). The mixer makes the sound (model/rackEffect.ts).
 
 import { useStore } from '../../store'
 import { channelLabel } from '../../../model/ids'

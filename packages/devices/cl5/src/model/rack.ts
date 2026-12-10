@@ -1,7 +1,7 @@
 // VIRTUAL RACK (RM p124-153): GEQ racks 1-16, EFFECT racks 1-8 and PREMIUM racks 1-8.
 // A rack holds a module; its inputs are output ports (GEQIN1L, FXIN1L, PRIN1L) fed by a
 // source, its outputs are input ports (GEQ1L, FX1L, PR1L) used by input channels or by
-// insert ins. Processing is not modeled (plan §4.2): a rack passes its input unprocessed.
+// insert ins. The units process the sound in the mixer (rackProc.ts, rackEffect.ts).
 
 import type { ConsoleState } from './console'
 import { MATRIX_IDS, MIX_IDS, MONO_INPUT_IDS, ST_IN_IDS } from './ids'

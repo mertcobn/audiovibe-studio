@@ -1,5 +1,6 @@
-// Rack units that process the sound (Mert, 10 Dec 2026: every processor processes). A unit with
-// nothing to do (GEQ flat, PEQ flat, OFF, BLANK) is not listed: the console passes its input as
+// Rack units that process the sound (Mert, 10 Dec 2026: every processor processes): GEQ, PEQ, the
+// Automixer and the PREMIUM RACK processors. A unit with nothing to do (GEQ flat, PEQ flat, OFF,
+// BLANK, a bypassed premium processor) is not listed: the console passes its input as
 // before (rackPath.ts rackThrough) and the mixer does no work for it. A unit that processes runs
 // in the mixer (audio/rackDsp.ts): fed through its patch, its output is a source column of its own
 // (consoleSources.ts RACK_OUT_SOURCES) that its output port carries; inserted on a channel, it
@@ -11,6 +12,7 @@ import { coveredBy, parseRackPort, rackModule, type RackKind, type RackSide } fr
 import { insertOutSource, insertPasses, portOfSource } from './insert'
 import { rackOutBase } from './consoleSources'
 import type { RackSideProc } from '../audio/rackDsp'
+import { AUTOMIX_GROUPS, automixCount, effectiveMode } from './automix'
 
 /** Every rack, in the mixer's order. */
 export const RACK_SLOTS: { kind: RackKind; n: number }[] = [
@@ -26,7 +28,16 @@ export const rackOutColumn = (inputs: number, kind: RackKind, n: number, side: R
 
 /** What a rack unit does to the sound, or null when it passes its input (or makes none). */
 export function rackSideProc(c: ConsoleState, kind: RackKind, n: number, side: RackSide): RackSideProc | null {
-  if (kind === 'premium' || coveredBy(c, kind, n) !== null) return null
+  if (kind === 'premium') return premiumProc(c, n, side)
+  // the Automixer in GEQ racks 1-8 (16ch) or 1-4 (8ch): channels L, R of rack 1, then rack 2 … (automix.ts automixPort)
+  const am = automixCount(c)
+  if (kind === 'geq' && am > 0 && n <= am / 2) {
+    const ch = (n - 1) * 2 + (side === 'R' ? 1 : 0)
+    const s = c.racks.automix
+    const group = AUTOMIX_GROUPS.indexOf(s.ch[ch].group)
+    return { kind: 'automix', ch, group, mode: effectiveMode(s, ch), weight: s.ch[ch].weight, mute: s.mute[group] }
+  }
+  if (coveredBy(c, kind, n) !== null) return null
   const m = rackModule(c, kind, n)
   const rack = kind === 'geq' ? c.racks.geq[n - 1] : c.racks.fx[n - 1]
   const u = side === 'L' ? 0 : 1
@@ -41,6 +52,19 @@ export function rackSideProc(c: ConsoleState, kind: RackKind, n: number, side: R
     return flat ? null : { kind: 'peq', unit: p }
   }
   return null
+}
+
+/**
+ * A premium processor (RM p145): DUAL, unit A on L and B on R; STEREO, unit A on both sides. BYPASS
+ * (the window's button) passes the sound; the lower space of a two-space U76 is not a unit of its own.
+ */
+function premiumProc(c: ConsoleState, n: number, side: RackSide): RackSideProc | null {
+  if (coveredBy(c, 'premium', n) !== null) return null
+  const r = c.racks.premium[n - 1]
+  if (r.module === 'BLANK') return null
+  const u = r.mount === 'STEREO' || side === 'L' ? 0 : 1
+  if (r.bypass[u]) return null
+  return { kind: 'premium', type: r.module, params: { ...r.units[u] } }
 }
 
 /** Every slot's units, L and R. */

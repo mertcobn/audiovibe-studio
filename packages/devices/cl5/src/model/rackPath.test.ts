@@ -9,6 +9,7 @@ import { inputChannelLevel } from './meter'
 import { busFeeds, inputRow } from './signalPath'
 import { mountPremium, mountRack } from './rack'
 import { cueFeeds } from './monitorPath'
+import { rackOutColumn } from './rackProc'
 import type { ReverbSettings } from '../audio/reverbDsp'
 import type { FxSettings } from '../audio/fxTypes'
 
@@ -197,7 +198,12 @@ describe('GEQ, PEQ and Premium racks pass their units side to side', () => {
       mountPremium(x, 1, 'Portico5033', 'DUAL')
       patch(x)
     })
-    expect(heard(d, 'CH30')).toBeCloseTo(1)
+    // the processor works in the mixer: CH30 hears its output column (rackProc.ts), not the input itself
+    expect(heard(d, 'CH30')).toBe(0)
+    expect(inputRow(d, consoleFeeds(d, 1, 32), 'CH30', 1, 32)![rackOutColumn(32, 'premium', 1, 'L')]).toBeCloseTo(1)
+    // BYPASS: A → A unprocessed
+    const by = produce(d, (x) => void (x.racks.premium[0].bypass[0] = true))
+    expect(heard(by, 'CH30')).toBeCloseTo(1)
   })
 })
 

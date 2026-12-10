@@ -1,6 +1,6 @@
 // Console states the bench runs. Each processor adds its "all on" state here.
 import type { ConsoleState } from '../../src/model/console'
-import { setEffectType } from '../../src/model/rack'
+import { mountPremium, mountRack, PREMIUM_TYPES, setEffectType } from '../../src/model/rack'
 
 /** CH 1-26 sent at 0 dB to MIX 1-8, MIX 1-8 up. */
 function sendAll(c: ConsoleState) {
@@ -63,5 +63,30 @@ export const scenarios: Record<string, (c: ConsoleState) => void> = {
   '8 EFFECT racks fed (STEREO DELAY, CHORUS, FLANGE, PHASER, HQ.PITCH, DELAY+REV, M.BAND COMP, AMP SIMULATE)': (c) => {
     feedRacks(c)
     ;['STEREO DELAY', 'CHORUS', 'FLANGE', 'PHASER', 'HQ.PITCH', 'DELAY+REV', 'M.BAND COMP', 'AMP SIMULATE'].forEach((t, k) => setEffectType(c, k + 1, t))
+  },
+  '8 PREMIUM racks inserted on MIX 1-8 (every type, DUAL, both units)': (c) => {
+    sendAll(c)
+    const types = PREMIUM_TYPES.filter((t) => t !== 'U76')
+    for (let n = 1; n <= 8; n++) {
+      mountPremium(c, n, types[(n - 1) % types.length], 'DUAL')
+      const id = `MIX${n}`
+      c.channels[id].insertOn = true
+      c.patch.output[`PRIN${n}L`] = `INS1:${id}`
+      c.channels[id].insertIn[0] = `PR${n}L`
+      c.patch.output[`PRIN${n}R`] = `INS2:${id}`
+      c.channels[id].insertIn[1] = `PR${n}R`
+    }
+  },
+  '16ch Automixer inserted on CH 1-16': (c) => {
+    sendAll(c)
+    mountRack(c, 'geq', 1, '16chAutomixer')
+    for (let k = 0; k < 16; k++) {
+      const id = `CH${k + 1}`
+      const port = `GEQ${Math.floor(k / 2) + 1}${k % 2 ? 'R' : 'L'}`
+      c.channels[id].insertOn = true
+      c.channels[id].insertPoint = 'POST ON'
+      c.patch.output[`GEQIN${port.slice(3)}`] = `INS1:${id}`
+      c.channels[id].insertIn[0] = port
+    }
   },
 }

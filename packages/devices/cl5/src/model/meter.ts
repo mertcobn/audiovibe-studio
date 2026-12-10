@@ -73,7 +73,7 @@ export function nodeLevel(nodes: NodeLevels, id: string, point: NodePoint): numb
  * Level of an input channel at the metering point, in dBFS (-Infinity: no signal). Up to POST D.GAIN
  * it follows the patched source; PRE FADER and POST ON come after the HPF and EQ, so they read the
  * channel's node as the mixer measured it (`nodes`), or without one the source (the EQ flat).
- * Dynamics do not change the sound (plan §4.2).
+ * The dynamics' effect reaches PRE FADER and POST ON through the node levels.
  */
 export function inputChannelLevel(c: ConsoleState, channelId: string, levels: DeviceInputLevels, point: InputMeterPoint, ports: PortLevels = {}, nodes: NodeLevels = []): number {
   if (!isInput(channelId)) return -Infinity

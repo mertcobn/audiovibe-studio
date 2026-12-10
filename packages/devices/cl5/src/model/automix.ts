@@ -1,8 +1,8 @@
 // Automixer (RM p135-137; parameters RM p275): a 16ch or 8ch Automixer mounted in GEQ rack 1.
 // Each channel is in man, auto or mute mode, belongs to group a, b or c and has a weight, an
 // override and a preset setting; the master field has OVERRIDE, PRESET and MUTE per group,
-// meters and reset. Automix gain is a processor and is not modeled (plan §4.2): the channels
-// pass their signal unchanged and the meters rest.
+// meters and reset. The automix gain (Dugan gain sharing) is made in the mixer (audio/rackDsp.ts);
+// the meters show its gain and the channels' levels.
 
 import type { ConsoleState } from './console'
 import { rackOutputDests } from './rack'

@@ -36,6 +36,7 @@ import { RackChSelect } from '../RackScreen'
 import { openPremiumUnit, premiumRow } from '../rackUi'
 import { LibraryWindow } from './LibraryWindow'
 import { ConfirmDialog } from './Window'
+import { useRackMeterDb } from '../../meters'
 import { closeProcLibrary, openProcLibrary } from './libraryActions'
 
 interface Ctx {
@@ -126,23 +127,48 @@ function Choice({ ctx, name, values, labels, className }: { ctx: Ctx; name: stri
   )
 }
 
-/** Analog VU or gain reduction meter at rest (no signal is processed). */
-function Vu({ label, gr }: { label?: string; gr?: boolean }) {
+/** What a meter shows: the unit's gain reduction, or its input or output level (VU: 0 VU = -18 dBFS + offset, RM p148). */
+interface MeterSrc {
+  ctx: Ctx
+  /** Rack side: the unit's own in DUAL mounting, 0 or 1 in STEREO. */
+  side?: 0 | 1
+  what: 'gr' | 'in' | 'out'
+  offset?: number
+}
+
+function useUnitMeter(src: MeterSrc | undefined): number | undefined {
+  const side = src ? (src.ctx.stereo ? (src.side ?? 0) : src.ctx.ref.u) : 0
+  const db = useRackMeterDb('premium', src?.ctx.ref.n ?? 1, side, src?.what ?? 'gr')
+  if (!src) return undefined
+  return src.what === 'gr' ? db : db + 18 - (src.offset ?? 0)
+}
+
+const clamp01 = (x: number) => Math.max(0, Math.min(1, x))
+
+/** Analog VU or gain reduction meter (premiumDsp.ts through rackDsp.ts takeMeters); at rest without a source. */
+function Vu({ label, gr, src }: { label?: string; gr?: boolean; src?: MeterSrc }) {
+  const v = useUnitMeter(src)
+  // GR: 0 to 20 dB across the scale; VU: -20 to +3 VU
+  const pos = v === undefined ? 0 : gr ? clamp01(-v / 20) : clamp01((v + 20) / 23)
   return (
     <div className={`pr-vu ${gr ? 'gr' : ''}`}>
       <div className="pr-vu-scale">{gr ? '0  4  8  12  16  20' : '-20 -10 -7 -5 -3 0 +3'}</div>
-      <div className="pr-vu-needle" style={{ transform: `rotate(${gr ? -50 : -50}deg)` }} />
+      <div className="pr-vu-needle" style={{ transform: `rotate(${-50 + 100 * pos}deg)` }} />
       {label && <div className="pr-vu-label">{label}</div>}
     </div>
   )
 }
 
-/** LED bar meter (Portico5043 INPUT / GAIN REDUCTION). */
-function LedBar({ marks }: { marks: string }) {
+/** LED bar meter (Portico5043 INPUT -22 … 0 dBFS / GAIN REDUCTION 0 … 22 dB). */
+function LedBar({ marks, src }: { marks: string; src?: MeterSrc }) {
+  const v = useUnitMeter(src)
+  const fill = v === undefined ? 0 : src?.what === 'gr' ? clamp01(-v / 22) : clamp01((v - 18 + 22) / 22)
   return (
     <div className="pr-led">
       <div className="pr-led-marks">{marks}</div>
-      <div className="pr-led-bar" />
+      <div className="pr-led-bar">
+        <div className="pr-led-fill" style={{ width: `${fill * 100}%` }} />
+      </div>
     </div>
   )
 }
@@ -259,13 +285,13 @@ function Portico5043({ ctx }: { ctx: Ctx }) {
         <div className="pr-col">
           <span className="pr-cap">INPUT</span>
           {(ctx.stereo ? [0, 1] : [0]).map((i) => (
-            <LedBar key={i} marks="-22 -18 -14 -10 -6 -4 -2 0" />
+            <LedBar key={i} marks="-22 -18 -14 -10 -6 -4 -2 0" src={{ ctx, side: i as 0 | 1, what: 'in' }} />
           ))}
         </div>
         <Lamp ctx={ctx} name="FB" label="FB" />
         <div className="pr-col">
           <span className="pr-cap">GAIN REDUCTION</span>
-          <LedBar marks="22 18 14 10 6 4 2 0" />
+          <LedBar marks="22 18 14 10 6 4 2 0" src={{ ctx, what: 'gr' }} />
         </div>
       </div>
       <div className="pr-row pr-5043-knobs">
@@ -296,7 +322,8 @@ function U76({ ctx }: { ctx: Ctx }) {
         <U76Buttons ctx={ctx} name="RATIO" values={['ALL', '20', '12', '8', '4']} />
       </div>
       <div className="pr-col pr-u76-mid">
-        <Vu />
+        {/* METER: GR, or the output with 0 VU at -18 dBFS +4 / +8 dB; OFF rests (RM p148 5) */}
+        <Vu gr={ctx.u.METER === 'GR'} src={ctx.u.METER === 'OFF' ? undefined : ctx.u.METER === 'GR' ? { ctx, what: 'gr' } : { ctx, what: 'out', offset: ctx.u.METER === '+8' ? 8 : 4 }} />
         <span className="pr-u76-name">U76 LIMITING AMPLIFIER</span>
       </div>
       <div className="pr-col">
@@ -343,7 +370,11 @@ function Opt2A({ ctx }: { ctx: Ctx }) {
       </div>
       <PrKnob ctx={ctx} name="GAIN" skin="black" size={50} caption="GAIN" />
       <PrKnob ctx={ctx} name="PEAK REDUCTION" skin="black" size={50} caption="PEAK REDUCTION" />
-      <Vu label="VU LEVEL INDICATOR" />
+      <Vu
+        label="VU LEVEL INDICATOR"
+        gr={ctx.u['METER SELECT'] === 'GAIN REDUCTION'}
+        src={ctx.u['METER SELECT'] === 'GAIN REDUCTION' ? { ctx, what: 'gr' } : { ctx, what: 'out', offset: ctx.u['METER SELECT'] === 'OUTPUT+10' ? 10 : 4 }}
+      />
       <PrKnob ctx={ctx} name="RATIO" skin="black" size={50} caption="RATIO" />
       <PrKnob ctx={ctx} name="METER SELECT" skin="black" size={40} caption={<>GAIN REDUCTION<br />OUTPUT+10 · OUTPUT+4</>} />
     </div>
@@ -483,8 +514,9 @@ function BussComp({ ctx }: { ctx: Ctx }) {
                 <Choice ctx={ctx} name="METER" values={['GR', 'IN', 'OUT']} labels={['gr', 'in', 'out']} className="pr-vert" />
               </div>
               {/* the meters switch their design with METER: VU / GR / VU (RM p152 8) */}
-              <Vu gr={ctx.u.METER === 'GR'} label={ctx.u.METER === 'GR' ? 'gain reduction 1' : 'vu meter 1'} />
-              <Vu gr={ctx.u.METER === 'GR'} label={ctx.u.METER === 'GR' ? 'gain reduction 2' : 'vu meter 2'} />
+              {([0, 1] as const).map((i) => (
+                <Vu key={i} gr={ctx.u.METER === 'GR'} label={ctx.u.METER === 'GR' ? `gain reduction ${i + 1}` : `vu meter ${i + 1}`} src={{ ctx, side: i, what: ctx.u.METER === 'GR' ? 'gr' : ctx.u.METER === 'IN' ? 'in' : 'out' }} />
+              ))}
             </>
           ) : (
             <>
@@ -492,8 +524,8 @@ function BussComp({ ctx }: { ctx: Ctx }) {
                 <span className="pr-cap">vu</span>
                 <Toggle ctx={ctx} name="VU" up="IN" labels={['in', 'out']} />
               </div>
-              <Vu label="vu meter" />
-              <Vu gr label="gain reduction" />
+              <Vu label="vu meter" src={{ ctx, what: ctx.u.VU === 'OUT' ? 'out' : 'in' }} />
+              <Vu gr label="gain reduction" src={{ ctx, what: 'gr' }} />
             </>
           )}
         </div>
