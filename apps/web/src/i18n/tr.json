@@ -95,12 +95,13 @@
     "projects": "Proje",
     "works": "Çalışma",
     "preferences": "Tercihler",
-    "language": "Dil",
-    "turkish": "Türkçe",
-    "englishSoon": "İngilizce (yakında)",
     "danger": "Hesap",
     "deleteAccount": "Hesabı sil",
-    "preview": "Google girişi bağlı değil"
+    "preview": "Google girişi bağlı değil",
+    "deleteTitle": "Hesap silinsin mi?",
+    "deleteBody": "Hesabın, bütün projelerin ve çalışmaların kalıcı olarak silinecek. Bu tarayıcıdaki yüklenmiş sesler de silinecek. Geri alınamaz.",
+    "deletePreviewBody": "Bu tarayıcıdaki projeler ve sesler silinecek.",
+    "deleteFailed": "Hesap silinemedi."
   },
   "workspace": {
     "projectKicker": "Proje · çalışma alanı",
@@ -144,7 +145,8 @@
     "title": "Panele giriş yap",
     "google": "Google ile giriş yap",
     "googleLater": "Yakında",
-    "preview": "Önizlemeyi aç"
+    "preview": "Önizlemeyi aç",
+    "privacy": "KVKK Aydınlatma Metni"
   },
   "fit": {
     "fullscreen": "Tam ekran",
@@ -215,6 +217,69 @@
       "full": "yer kalmadı",
       "store": "tarayıcıya kaydedilemedi"
     }
+  },
+  "status": {
+    "empty": "Ekipman boş",
+    "connected": "{{name}} bağlı",
+    "noCable": "{{name}}: kablo yok",
+    "missing": "{{name}}: {{jacks}} kablo yok",
+    "noListener": "Dinleme cihazı yok"
+  },
+  "importError": {
+    "unreadable": "Dosya okunamadı.",
+    "foreign": "Bu bir audiovibe dosyası değil.",
+    "newer": "Bu dosya daha yeni bir sürümle kaydedilmiş.",
+    "broken": "Dosya bozuk.",
+    "tooMany": "Dosyada sınırdan fazla cihaz var.",
+    "unknownDevice": "Bilinmeyen cihaz: {{type}}"
+  },
+  "language": {
+    "label": "Dil",
+    "tr": "Türkçe",
+    "en": "English"
+  },
+  "time": {
+    "justNow": "az önce"
+  },
+  "defaults": {
+    "project": "Adsız proje",
+    "work": "Adsız çalışma"
+  },
+  "landing": {
+    "signIn": "Giriş yap",
+    "start": "Başla",
+    "title": "Konserden önce mikseri kur.",
+    "lead": "Mikseri ve stage box'ları tarayıcıda kur, kabloları çek, route et, dinle. Sonra mikser dosyasını al.",
+    "desktop": "Masaüstü tarayıcıda çalışır.",
+    "features": "Neler var",
+    "f1": {
+      "title": "Ekipman",
+      "body": "Yamaha CL5, Rio3224-D, Rio3224-D2, splitter, IEM, wedge ve hoparlörler."
+    },
+    "f2": {
+      "title": "Kablo",
+      "body": "Jaka tıkla, bağla. Sinyal yoluna aykırı bağlantı yapılmaz."
+    },
+    "f3": {
+      "title": "Dinle",
+      "body": "Sitenin çok kanallı kayıtları ya da kendi seslerin; FOH ve monitörden dinle."
+    },
+    "f4": {
+      "title": "Dosya",
+      "body": "Projeyi ve mikser ayarlarını dosya olarak al, paylaş, geri yükle."
+    },
+    "steps": "Nasıl",
+    "s1": "Proje aç",
+    "s2": "Cihazları ekle, kabloları çek",
+    "s3": "Mikseri ayarla, dinle",
+    "s4": "Dosyayı al",
+    "ctaTitle": "Bir sonraki konsere hazır gel.",
+    "privacy": "KVKK Aydınlatma Metni",
+    "demoTabs": "Örnek çalışma alanı"
+  },
+  "privacy": {
+    "back": "Ana sayfa",
+    "address": "Adres"
   },
   "routeError": {
     "updated": "Site güncellendi",

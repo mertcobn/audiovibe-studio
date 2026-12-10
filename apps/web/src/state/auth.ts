@@ -10,6 +10,8 @@ export interface AuthAdapter {
   /** Google'a gider; dönüşte `next` adresi açılır. */
   signInWithGoogle(next: string): Promise<void>
   signOut(): Promise<void>
+  /** Hesabı ve hesaptaki bütün kayıtları siler (Supabase `delete_my_account`). Oturumu kapatmak için ardından signOut. */
+  deleteAccount(): Promise<void>
   /** Girişli kullanıcının kayıt yeri. */
   repo(): LocalRepo
 }
@@ -27,6 +29,7 @@ export function profileFromUser(u: User): UserProfile {
 }
 
 export function supabaseAuth(client: SupabaseClient): AuthAdapter {
+  let deleted = false
   return {
     async current() {
       const { data } = await client.auth.getSession()
@@ -40,7 +43,13 @@ export function supabaseAuth(client: SupabaseClient): AuthAdapter {
       await client.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `${window.location.origin}${next}` } })
     },
     async signOut() {
-      await client.auth.signOut()
+      // Silinen kullanıcı sunucuda yok: yalnızca bu tarayıcıdaki oturum silinir.
+      await client.auth.signOut(deleted ? { scope: 'local' } : undefined)
+    },
+    async deleteAccount() {
+      const { error } = await client.rpc('delete_my_account')
+      if (error) throw new Error(`delete_my_account: ${error.message}`)
+      deleted = true
     },
     repo: () => supabaseRepo(client as unknown as SupabaseLike),
   }

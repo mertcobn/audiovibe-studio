@@ -33,14 +33,14 @@ it('round-trip keeps devices, names and cables with a new id', () => {
 
 describe('parse rejects garbage', () => {
   it.each([
-    ['{', 'Dosya okunamadı.'],
-    ['null', 'Bu bir audiovibe dosyası değil.'],
-    ['[]', 'Bu bir audiovibe dosyası değil.'],
-    ['{"app":"x"}', 'Bu bir audiovibe dosyası değil.'],
-    ['{"app":"cl5-demo-learning","version":1}', 'Bu bir audiovibe dosyası değil.'],
-    ['{"app":"audiovibe-workspace","version":2}', 'Bu dosya daha yeni bir sürümle kaydedilmiş.'],
-    ['{"app":"audiovibe-workspace","version":1,"kind":"project","name":"a","devices":[{"id":"dm3-1","type":"dm3","label":"DM3"}],"cables":[]}', 'Bilinmeyen cihaz: dm3'],
-    ['{"app":"audiovibe-workspace","version":1,"kind":"project","name":"a","devices":"x","cables":[]}', 'Dosya bozuk.'],
+    ['{', { key: 'importError.unreadable' }],
+    ['null', { key: 'importError.foreign' }],
+    ['[]', { key: 'importError.foreign' }],
+    ['{"app":"x"}', { key: 'importError.foreign' }],
+    ['{"app":"cl5-demo-learning","version":1}', { key: 'importError.foreign' }],
+    ['{"app":"audiovibe-workspace","version":2}', { key: 'importError.newer' }],
+    ['{"app":"audiovibe-workspace","version":1,"kind":"project","name":"a","devices":[{"id":"dm3-1","type":"dm3","label":"DM3"}],"cables":[]}', { key: 'importError.unknownDevice', params: { type: 'dm3' } }],
+    ['{"app":"audiovibe-workspace","version":1,"kind":"project","name":"a","devices":"x","cables":[]}', { key: 'importError.broken' }],
   ])('%s', (text, error) => {
     expect(importWorkspace(text, now, 'n')).toEqual({ ok: false, error })
   })
@@ -48,14 +48,14 @@ describe('parse rejects garbage', () => {
   it('rejects a cable to a missing jack', () => {
     const data = JSON.parse(exportWorkspace(sample()))
     data.cables.push({ from: 'rio3224d3-1:OUT2', to: 'ghost-1:L' })
-    expect(importWorkspace(JSON.stringify(data), now, 'n')).toEqual({ ok: false, error: 'Dosya bozuk.' })
+    expect(importWorkspace(JSON.stringify(data), now, 'n')).toEqual({ ok: false, error: { key: 'importError.broken' } })
   })
 
   it('rejects files over the device limits', () => {
     const data = JSON.parse(exportWorkspace(sample()))
     data.devices = Array.from({ length: 16 }, (_, k) => ({ id: `iem-${k + 1}`, type: 'iem', label: `IEM ${k + 1}` }))
     data.cables = []
-    expect(importWorkspace(JSON.stringify(data), now, 'n')).toEqual({ ok: false, error: 'Dosyada sınırdan fazla cihaz var.' })
+    expect(importWorkspace(JSON.stringify(data), now, 'n')).toEqual({ ok: false, error: { key: 'importError.tooMany' } })
   })
 })
 
