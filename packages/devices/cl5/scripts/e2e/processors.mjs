@@ -20,7 +20,7 @@ const t = await start({ audio: true, init: () => {
     return orig.call(this, dest, ...rest)
   }
 } })
-const { pg, run, check, st } = t
+const { pg, ts, run, check, st } = t
 const mod = (name) => `performance.getEntriesByType('resource').map((x) => x.name).filter((n) => n.includes('${name}')).pop() ?? '${name}'`
 const eng = (expr) => pg.evaluate(async ({ e, u }) => new Function('m', 'return ' + e)(await import(new Function('return ' + u)())), { e: expr, u: mod('/src/audio/engine.ts') })
 const edit = (code) => run(`m.useStore.getState().editConsole((c) => { ${code} })`)
@@ -79,6 +79,24 @@ await pg.waitForTimeout(1500)
 const comp = await measure('m.dynMeters.getState().gr[1] ?? 0')
 check('COMPRESSOR -40 dB ∞:1 on CH1: at least 10 dB quieter', comp.db < ref.db - 10, `${ref.db.toFixed(1)} → ${comp.db.toFixed(1)}`)
 check('…its GR meter shows the reduction', comp.lo < -10, String(comp.lo))
+// the DYNAMICS fields move with it (RM p13): OVERVIEW and SELECTED CHANNEL VIEW, level green, GR orange
+const bars = async (sel) => {
+  let best = { lvl: 0, gr: 0 }
+  for (let k = 0; k < 20; k++) {
+    const v = await ts.locator(sel).first().evaluate((el) => ({ lvl: el.querySelector('.dyn-lvl')?.getBoundingClientRect().width ?? 0, gr: el.querySelector('.dyn-gr')?.getBoundingClientRect().width ?? 0 }))
+    best = { lvl: Math.max(best.lvl, v.lvl), gr: Math.max(best.gr, v.gr) }
+    await pg.waitForTimeout(50)
+  }
+  return best
+}
+// SELECTED CHANNEL VIEW (the power-on screen, CH1 selected), then OVERVIEW
+const scvBars = await bars('.dyn-meter >> nth=1')
+check('SELECTED CHANNEL VIEW DYNAMICS 2: level and gain reduction move', scvBars.lvl > 0 && scvBars.gr > 0, JSON.stringify(scvBars))
+await run("s.editSurface((x) => void ((x.screen = 'OVERVIEW'), (x.centralogic.overviewBank = { mode: 'input', key: 0 })))")
+await pg.waitForTimeout(500)
+const ov = await bars('.ov-dyn-meter >> nth=1')
+check('OVERVIEW CH1 DYNAMICS 2: level and gain reduction move', ov.lvl > 0 && ov.gr > 0, JSON.stringify(ov))
+await run("s.editSurface((x) => void (x.screen = 'SELECTED_CHANNEL_VIEW'))")
 const rec = await record(3000)
 check('…3 s compressed: no broken samples, no clipping, no dropouts', clean(rec), JSON.stringify(rec))
 await edit(`c.channels.CH1.dynamics[1].on = false`)
@@ -143,7 +161,7 @@ check('…no broken samples, no clipping, no dropouts', clean(rec2), JSON.string
 // --- head amp HPF and GC (gainComp.ts, the engine's Rio inputs) ---
 await edit(`c.patch.input.CH1 = 'DANTE1'; c.racks.geq[1].module = '31BandGEQ'; c.channels.CH30.insertOn = false; c.patch.output.GEQIN2L = null`)
 await pg.waitForTimeout(1500)
-// the bass DI (Rio input 15, CH15) alone: energy below 100 Hz and above 200 Hz, dB
+// the bass DI (Rio input 15, CH15) alone: energy below 60 Hz and above 200 Hz, dB
 const bands = async () => {
   await eng('m.seekTo(30)')
   await pg.waitForTimeout(500)
@@ -152,7 +170,7 @@ const bands = async () => {
     let lo = 0, hi = 0
     for (let k = 0; k < 50; k++) {
       a.getFloatFrequencyData(b)
-      b.forEach((v, i) => { const e = 10 ** (v / 10); if (i * hz < 100) lo += e; else if (i * hz > 200) hi += e })
+      b.forEach((v, i) => { const e = 10 ** (v / 10); if (i * hz < 60) lo += e; else if (i * hz > 200) hi += e })
       await new Promise((r) => setTimeout(r, 40))
     }
     return { lo: 10 * Math.log10(lo), hi: 10 * Math.log10(hi) }
@@ -164,7 +182,7 @@ const bass = await bands()
 await edit(`c.dante.ha[1][14].hpf = true`)
 await pg.waitForTimeout(1500)
 const hpf = await bands()
-check('Rio input 15 head amp HPF: below 100 Hz at least 3 dB less', hpf.lo < bass.lo - 3, `${bass.lo.toFixed(1)} → ${hpf.lo.toFixed(1)}`)
+check('Rio input 15 head amp HPF (80 Hz): below 60 Hz at least 4 dB less', hpf.lo < bass.lo - 4, `${bass.lo.toFixed(1)} → ${hpf.lo.toFixed(1)}`)
 check('…above 200 Hz stays (±1.5 dB)', Math.abs(hpf.hi - bass.hi) < 1.5, `${bass.hi.toFixed(1)} → ${hpf.hi.toFixed(1)}`)
 await edit(`c.dante.ha[1][14].hpf = false; c.channels.CH1.toStereo = true; c.channels.CH15.toStereo = false`)
 await pg.waitForTimeout(1500)

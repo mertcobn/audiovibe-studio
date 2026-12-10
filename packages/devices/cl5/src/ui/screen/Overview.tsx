@@ -20,6 +20,7 @@ import { EqGraph, GrayCircle, ScreenButton, ScreenKnob } from './widgets'
 import { OverIndicator } from './OverIndicator'
 import { LrMonoToggle } from './LrMono'
 import { openDynWindow, openEqWindow } from './popups/procChannels'
+import { DynMeter } from './DynMeter'
 
 /** Pressing a field of a channel selects it and opens the window. */
 function openProc(id: string, open: () => void) {
@@ -126,7 +127,7 @@ function OverviewColumn({ target, col }: { target: StripTarget; col: number }) {
           {(d === 0 || input) && (
             <>
               <span className="ov-dyn-thr">{ch.dynamics[d].threshold}dB</span>
-              <div className="ov-dyn-meter" />
+              <DynMeter id={id} d={d as 0 | 1} on={ch.dynamics[d].on} threshold={ch.dynamics[d].threshold} line={ch.dynamics[d].type !== 'GATE'} className="ov-dyn-meter" />
             </>
           )}
         </div>

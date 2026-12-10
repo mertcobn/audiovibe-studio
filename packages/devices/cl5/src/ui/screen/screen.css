@@ -290,14 +290,40 @@
   height: 22px;
 }
 
-.dyn-meter {
+.dyn-meter-box {
   position: absolute;
   left: 140px;
   top: 4px;
   width: 120px;
   height: 22px;
+}
+.dyn-meter {
+  position: absolute;
+  inset: 0;
   background: #0d0d0e;
   border-radius: 2px;
+  overflow: hidden;
+}
+/* live level (green) and gain reduction (orange) of the DYNAMICS fields (RM p13) */
+.dyn-lvl,
+.dyn-gr {
+  position: absolute;
+  left: 0;
+  bottom: 2px;
+  height: 4px;
+  background: #3fbf4a;
+}
+.dyn-gr {
+  background: #f08a1c;
+}
+.ov-dyn-meter .dyn-lvl,
+.ov-dyn-meter .dyn-gr {
+  bottom: 0;
+  height: 100%;
+}
+.ov-dyn-meter .dyn-thr-line {
+  top: 0;
+  bottom: 0;
 }
 .dyn-thr-line {
   position: absolute;
@@ -737,6 +763,7 @@
   right: 3px;
   bottom: 3px;
   height: 6px;
+  overflow: hidden;
   background: #0d0d0e;
 }
 .ov-sends {
