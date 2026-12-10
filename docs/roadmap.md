@@ -20,7 +20,7 @@ Bir işe başlanınca buradan seçilir ve kendi planı `docs/superpowers/plans/`
 | 5 | Gerçek CL5 dosyası (C1, C2) | Projenin asıl amacı | CL Editor'dan iki örnek dosya |
 | 6 | Yüklenen sesleri hesaba taşı (A4; sıkıştırma D3 bitti) | Başka bilgisayardan açma | Supabase depolama kararı |
 | 7 | Ek özellikler (F1 kanal listesi, F2 virtual soundcheck, E6 kayıt cihazı, F3 sahne haritası, F4 şablonlar) | Siteyi gerçek bir hazırlık aracına çevirir | Hangileri, hangi sırayla |
-| 8 | Yeni mikser ve cihazlar (E4: X32 ve diğerleri) | Ortak yapı hazır | Hangi cihazlar |
+| 8 | Yeni mikser ve cihazlar (E4: X32 ✅ ilk sürüm, diğerleri) | X32 sitede | Hangi cihazlar |
 
 ---
 
@@ -154,8 +154,10 @@ Bugün "dışa aktar" bizim kendi dosyamızı indiriyor ve gerçek konsol bunu a
 **E3. Analog splitter'ın kendi çizimi** · ⬜ · Ö2
 - Ön/arka düğmesi de yok. Mert'ten (isteğe bağlı): marka ve modeller. Vermezsen genel "Analog splitter 32" çizilir.
 
-**E4. Yeni mikserler ve cihazlar** · ⬜ · Ö3
-- Behringer X32 (kendi dosya biçimiyle), kablosuz mikrofon alıcısı, DI kutusu, Dante Virtual Soundcheck bilgisayarı, marka marka IEM'ler.
+**E4. Yeni mikserler ve cihazlar** · 🟡 · Ö3
+- ✅ Behringer X32 ilk sürüm (11 Aralık 2026, `packages/devices/x32`, tasarım `docs/superpowers/specs/2026-12-11-x32-design.md`): üst yüzey, ekran (HOME/METERS), arka panel; girişler doğrudan X32'nin arkasına (Rio yok); kanal/aux/FX return, gate, 4 bant EQ, kompresör, 16 bus, matrix, main LR + C, DCA, mute grup, solo, monitör/kulaklık; ses CL5'in EQ ve dinamik kodunu kullanır.
+- X32'de kalanlar: konsola yüklenecek sahne dosyası (.scn, bugün "Yakında"), efektler (FX 1-8), insert, AES50/kart, sahne kaydı (SCENES), ASSIGN, talkback, kanal kaynak patch'i, aynı projede CL5 + X32 ikisi birlikte çalsın (bugün yalnız ekrandaki çalar), low cut eğimi ve gain ölçeği (X32 gain + 7 = motorun ölçeği) gerçek konsolla doğrulansın.
+- Diğerleri: kablosuz mikrofon alıcısı, DI kutusu, Dante Virtual Soundcheck bilgisayarı, marka marka IEM'ler.
 - Mert'ten: hangileri, hangi sırayla.
 
 **E5. Dante ağı sekmesi** · ⬜ · Ö3 (bugün mikser ile Rio arasındaki bağ kendiliğinden kuruluyor)

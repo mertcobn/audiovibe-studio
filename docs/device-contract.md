@@ -22,5 +22,8 @@ Ortak çizim parçaları (vida, LED, XLR dişi/erkek, fiş, gradyanlar): `@audio
 
 Bu kadar: sekme, arka panel, UNIT ID ve mixer'la head amp eşitleme kartı okur, panelde başka yer değişmez.
 
+## Mikser (X32 örneği)
+Mikserin sesi motorun içinde değil, kendi worklet'inde: `packages/devices/x32/src/audio/engine.ts` motorun parçalarını (`engineGraph().tracks`) alır, çıkışını `main`/`sub`'a verir, `routing` (kablolar), `listening` (dinlenen hoparlörler) ve kendi canlı durumunu (`live.ts`) dinler. Panel tarafı: `screens/workspace/X32Host.tsx` (yükle, kaydet, sustur) ve `X32Tab.tsx`. Girişi arkasında olan mikserde `trackFeeds` portu kablo ucunun kendisidir (`x32-1:IN5`), `listeners` mikserin çıkış jakını (`OUT15`) döndürür.
+
 ## Henüz sözleşmede olmayanlar
 - CL5 (kendi `device.ts`'i farklı; sonra taşınacak), ses (motorda cihaz başına işleme), Dante kanalları, hazır klasör şablonu.

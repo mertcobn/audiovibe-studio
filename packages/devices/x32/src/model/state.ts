@@ -265,7 +265,7 @@ export function createX32State(): X32State {
     matrices: Array.from({ length: MATRICES }, () => createMaster(OFF_DB)),
     dcas: Array.from({ length: DCAS }, () => ({ name: '', color: 'WH' as ScribbleColor, fader: 0, mute: false })),
     muteGroups: flags(MUTE_GROUPS),
-    monitor: { phones: -20, level: -20, mono: false, dim: false },
+    monitor: { phones: 0, level: -20, mono: false, dim: false },
     ui: { inputLayer: 0, groupLayer: 0, selected: 'ch1', sendsOnFader: -1, sendBank: 0, eqBand: 0, screen: 'home' },
   }
 }
