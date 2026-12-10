@@ -21,7 +21,7 @@ describe('Behringer X32', () => {
     expect(t.jacks).toHaveLength(62)
     expect(t.jacks.filter((j) => j.direction === 'in').map((j) => j.id)).toContain('AUXIN6')
     expect(t.jacks.find((j) => j.id === 'OUT15')).toMatchObject({ label: 'OUT 15', direction: 'out' })
-    expect(t.view).toEqual({ width: 2250, height: 1320 })
+    expect(t.view).toEqual({ width: 2000, height: 1010 })
     expect(t.rear).toEqual({ width: 2250, height: 560 })
     expect(deviceModel('x32')?.type).toBe('x32')
   })

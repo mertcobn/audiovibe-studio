@@ -1,7 +1,8 @@
-// The X32's drawings and jacks (photos: top, rear; UM p17-18 "Rear Panel Connections"). The console is
-// 900 × 528 mm (UM p68): the top is drawn at 2.5 px/mm. Jack ids are the catalog's.
+// The X32's drawings and jacks (photos: top, rear; UM p17-18 "Rear Panel Connections"). The top is drawn
+// in the coordinates of the top-front photo (2000 px wide), so it looks as the photo does. Jack ids are
+// the catalog's.
 
-export const X32_CANVAS = { width: 2250, height: 1320 } as const
+export const X32_CANVAS = { width: 2000, height: 1010 } as const
 export const X32_REAR_CANVAS = { width: 2250, height: 560 } as const
 
 export interface X32Jack {
