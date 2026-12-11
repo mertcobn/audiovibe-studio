@@ -178,3 +178,8 @@ export function useRackMeterDb(kind: RackKind, n: number, side: 0 | 1, what: 'gr
     return v === -Infinity ? v : Math.round(v * 2) / 2
   })
 }
+
+/** A Dynamic EQ band's gain now (dB, 0.25 dB steps): the moving curve of its window (RM p150). */
+export function useDynEqDb(n: number, side: 0 | 1, band: 1 | 2): number {
+  return useZustand(rackMeters, (m) => m.dynEq[4 * rackSlotIndex('premium', n) + 2 * side + band - 1] ?? 0)
+}

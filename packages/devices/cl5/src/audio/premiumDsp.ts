@@ -58,6 +58,10 @@ export abstract class PremiumProc {
     }
     return m
   }
+  /** Dynamic EQ: each band's gain now, dB (the moving curve, RM p150); 0 for the others. */
+  bandGains(): [number, number] {
+    return [0, 0]
+  }
   protected abstract setup(): void
   /** In place is allowed (x === out). */
   abstract process(x: Float32Array, out: Float32Array, frames: number): void
@@ -350,6 +354,9 @@ class DynamicEq extends PremiumProc {
       }
       out[i] = listen ? heard : y
     }
+  }
+  bandGains(): [number, number] {
+    return [this.b[0].on ? this.b[0].gainDb : 0, this.b[1].on ? this.b[1].gainDb : 0]
   }
   reset(): void {
     for (const b of this.b) b.reset()

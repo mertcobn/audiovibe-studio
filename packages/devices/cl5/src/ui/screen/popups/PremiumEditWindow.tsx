@@ -36,7 +36,7 @@ import { RackChSelect } from '../RackScreen'
 import { openPremiumUnit, premiumRow } from '../rackUi'
 import { LibraryWindow } from './LibraryWindow'
 import { ConfirmDialog } from './Window'
-import { useRackMeterDb } from '../../meters'
+import { useDynEqDb, useRackMeterDb } from '../../meters'
 import { closeProcLibrary, openProcLibrary } from './libraryActions'
 
 interface Ctx {
@@ -45,7 +45,12 @@ interface Ctx {
   u: PremiumParams
   stereo: boolean
   assist: boolean
+  /** The OTHER cue now (Dynamic EQ SIDECHAIN CUE lights from it). */
+  cue?: { id: string; d: 0 | 1 } | null
 }
+
+/** Is band b's SIDECHAIN CUE the cue now (RM p150)? */
+const scCueOn = (ctx: Ctx, b: 1 | 2) => ctx.cue?.id === `PR${ctx.ref.n}SC${b}` && ctx.cue.d === ctx.ref.u
 
 function patchLabel(src: string | undefined | null): string {
   if (!src) return 'NO ASSIGN'
@@ -411,12 +416,15 @@ function Eq1A({ ctx }: { ctx: Ctx }) {
 
 function DynamicEq({ ctx }: { ctx: Ctx }) {
   const u = ctx.u
+  const side = ctx.stereo ? 0 : ctx.ref.u
+  // the bands' gains now, from the mixer: the moving curve (RM p150 C)
+  const live = [useDynEqDb(ctx.ref.n, side, 1), useDynEqDb(ctx.ref.n, side, 2)]
   const curves = ([1, 2] as const).map((b) => {
-    const sc = u[`${b} SC CUE`] === 'ON' || u[`${b} SC LISTEN`] === 'ON'
+    const sc = scCueOn(ctx, b) || u[`${b} SC LISTEN`] === 'ON'
     const pts: string[] = []
     for (let i = 0; i <= 160; i++) {
       const f = 20 * Math.pow(1000, i / 160)
-      pts.push(`${gx(f).toFixed(1)},${gy(dynEqCurve(u, b, f, sc), 20).toFixed(1)}`)
+      pts.push(`${gx(f).toFixed(1)},${gy(dynEqCurve(u, b, f, sc, u[`${b} ON`] === 'ON' ? live[b - 1] : 0), 20).toFixed(1)}`)
     }
     return { b, sc, pts: pts.join(' ') }
   })
@@ -466,7 +474,8 @@ function DynBand({ ctx, b }: { ctx: Ctx; b: 1 | 2 }) {
         <span className="pr-cap">IN-THRESH</span>
         <div className="pr-hbar" />
         <span className="pr-cap">SIDECHAIN</span>
-        <button type="button" className={`pr-btn ${ctx.u[n('SC CUE')] === 'ON' ? 'on' : ''}`} onClick={press(n('SC CUE'))}>
+        <button type="button" className={`pr-btn ${scCueOn(ctx, b) ? 'on' : ''}`} aria-label={`SIDECHAIN CUE ${b}`}
+          onClick={() => useStore.getState().editMonitor((x) => pressCue(x, ['OTHER'], { id: `PR${ctx.ref.n}SC${b}`, d: ctx.ref.u }))}>
           CUE
         </button>
         <div className="pr-row">
@@ -609,15 +618,16 @@ export function PremiumEditWindow() {
   const type = rack.module
   const stereo = rack.mount === 'STEREO'
   const u = rack.units[ref.u]
-  const ctx: Ctx = { type, ref, u, stereo, assist }
+  const ctx: Ctx = { type, ref, u, stereo, assist, cue: c.monitor.cue.other }
   const set = (fn: (x: Extract<typeof p, { kind: 'PREMIUM_EDIT' }>) => void) => editPopup((x) => x.kind === 'PREMIUM_EDIT' && void fn(x))
   const cueOn = c.monitor.cue.other?.id === `PR${ref.n}` && c.monitor.cue.other.d === ref.u
+  const scOn = !!c.monitor.cue.other?.id.startsWith(`PR${ref.n}SC`) && c.monitor.cue.other.d === ref.u
   const step = (d: number) => {
     const all = premiumUnitList(c)
     const i = all.findIndex((t) => t.n === ref.n && t.u === ref.u)
     if (!all.length) return
     // the cue follows the displayed processor. TODO(verify) on a rack change, like EFFECT EDIT
-    if (cueOn) editMonitor((x) => pressCue(x, ['OTHER']))
+    if (cueOn || scOn) editMonitor((x) => pressCue(x, ['OTHER']))
     openPremiumUnit(all[(i + d + all.length) % all.length])
   }
   const pasteOk = !!buffer && canRecallPremium(c, ref, buffer)

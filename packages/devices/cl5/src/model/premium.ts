@@ -345,15 +345,23 @@ export function portico5033Response(u: PremiumParams, f: number): number {
 }
 
 /**
- * Dynamic EQ graph (RM p150 C): the reference EQ graph of a band, or with SIDECHAIN CUE/LISTEN
- * on, its sidechain filter (LPF, BPF or HPF for Low Shelf, Bell, Hi Shelf). The moving dynamic
- * EQ curve is not drawn: the graph shows the reference (0 dB) line. TODO the live curve
+ * Dynamic EQ graph (RM p150 C): the band's EQ at its gain now (`live`, dB, from the mixer: the
+ * moving curve), or with SIDECHAIN CUE/LISTEN on, its sidechain filter (LPF, BPF or HPF for Low
+ * Shelf, Bell, Hi Shelf).
  */
-export function dynEqCurve(u: PremiumParams, band: 1 | 2, f: number, sidechain: boolean): number {
+export function dynEqCurve(u: PremiumParams, band: 1 | 2, f: number, sidechain: boolean, live = 0): number {
   const fc = Number(u[`${band} FREQUENCY`])
   const q = Number(u[`${band} Q`])
   const type = u[`${band} TYPE`]
-  if (!sidechain) return 0
+  if (!sidechain) {
+    if (!live) return 0
+    const r = f / fc
+    // the band's shape: a bell of its Q, or a shelf turning over at FREQUENCY
+    if (type === 'Low Shelf') return live / (1 + r * r)
+    if (type === 'Hi Shelf') return live / (1 + 1 / (r * r))
+    const x = q * (r - 1 / r)
+    return live / (1 + x * x)
+  }
   const x = Math.log2(f / fc)
   if (type === 'Bell') return -12 * Math.min(1, (x * x * q) / 4)
   if (type === 'Low Shelf') return x > 0 ? Math.max(-24, -12 * x) : 0

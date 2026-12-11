@@ -58,7 +58,8 @@ export const nodeMeters = createStore<{ levels: number[] }>(() => ({ levels: [] 
  * (model/rackProc.ts rackSlotIndex × 2 + side): gain reduction (or automix gain), input and output
  * level, dB.
  */
-export const rackMeters = createStore<{ gr: number[]; in: number[]; out: number[] }>(() => ({ gr: [], in: [], out: [] }))
+/** Rack units: gain reduction, input, output per side; dynEq: a Dynamic EQ's two band gains now per side (dB). */
+export const rackMeters = createStore<{ gr: number[]; in: number[]; out: number[]; dynEq: number[] }>(() => ({ gr: [], in: [], out: [], dynEq: [] }))
 export const dynMeters = createStore<{ gr: number[]; eqOut: number[] }>(() => ({ gr: [], eqOut: [] }))
 /** OMNI OUT 1-8 jack levels, dBFS, for the stage speakers' SIGNAL lamps. */
 export const omniOutMeters = createStore<{ levels: number[] }>(() => ({ levels: [] }))
@@ -108,7 +109,7 @@ export async function initAudio(): Promise<void> {
       updateTapMeters(m.taps)
       updateNodeMeters(m.nodes)
       updateDynMeters(m.gr, m.eqOut)
-      updateRackMeters(m.racks)
+      updateRackMeters(m.racks, m.dynEq)
     }
     for (let i = 0; i < tracks; i++) g.tracks.connect(mix, i, i)
     await startOscillator(ctx, mix)
@@ -547,7 +548,7 @@ const rackGrMeter = new MeterPoint()
 const rackInMeter = new MeterPoint()
 const rackOutMeter = new MeterPoint()
 
-function updateRackMeters(racks: number[] | undefined) {
+function updateRackMeters(racks: number[] | undefined, dynEq: number[] = []) {
   if (!racks) return
   const now = performance.now()
   const prev = rackMeters.getState()
@@ -564,7 +565,7 @@ function updateRackMeters(racks: number[] | undefined) {
     lin.push(rackInMeter.level(k, racks[3 * k + 1], prev.in[k] ?? -Infinity, now, inFall, false))
     lout.push(rackOutMeter.level(k, racks[3 * k + 2], prev.out[k] ?? -Infinity, now, outFall, false))
   }
-  rackMeters.setState({ gr, in: lin, out: lout })
+  rackMeters.setState({ gr, in: lin, out: lout, dynEq: dynEq.map((v) => Math.round(v * 4) / 4) })
 }
 
 const tapMeter = new MeterPoint()

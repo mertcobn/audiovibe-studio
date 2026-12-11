@@ -19,7 +19,8 @@ import { activeCueGroup } from './monitor'
 import { hasKeyIn } from './dynamics'
 import { INPUT_IDS, MONO_BUS_ID, OUTPUT_IDS } from './ids'
 import { insertBefore, insertPasses } from './insert'
-import { rackOutRow } from './rackPath'
+import { rackOutRow, rackProcFeeds } from './rackPath'
+import { rackSlotIndex } from './rackProc'
 import { NODE_IDS, zeroRow } from './consoleSources'
 import { busFeeds, busRow, channelRow, isBus, inputChannelGain, outputStage, postDigitalGain, stereoSide, type BusFeeds } from './signalPath'
 import { dcaLevelDb } from './groups'
@@ -122,6 +123,17 @@ export function cueFeeds(c: ConsoleState, device: Source, inputs: number, feeds:
  * one on both sides (RM p146).
  */
 function otherCue(c: ConsoleState, device: Source, inputs: number, feeds: BusFeeds, other: { id: string; d: 0 | 1 }): [Row, number, number][] {
+  // Dynamic EQ SIDECHAIN CUE (RM p150): the unit's input (both sides of a STEREO mount), heard
+  // through the band's sidechain filter (keyInCueFilter)
+  const sc = /^PR(\d+)SC([12])$/.exec(other.id)
+  if (sc) {
+    const n = Number(sc[1])
+    const r = c.racks.premium[n - 1]
+    if (!r || r.module !== 'Dynamic EQ') return []
+    const rows = rackProcFeeds(c, device, inputs, feeds)[rackSlotIndex('premium', n)] ?? [null, null]
+    const pick = r.mount === 'STEREO' ? [rows[0], rows[1]] : [rows[other.d]]
+    return pick.filter((x): x is Row => !!x).map((row) => [row, 1 / pick.length, 1 / pick.length])
+  }
   const rack = /^(FX|PR)(\d+)$/.exec(other.id)
   if (rack) {
     const n = Number(rack[2])
@@ -146,6 +158,16 @@ function otherCue(c: ConsoleState, device: Source, inputs: number, feeds: BusFee
 export function keyInCueFilter(c: ConsoleState): { type: 'HPF' | 'BPF' | 'LPF'; freq: number; q: number } | null {
   if (activeCueGroup(c) !== 'other') return null
   const o = c.monitor.cue.other
+  const sc = o && /^PR(\d+)SC([12])$/.exec(o.id)
+  if (sc) {
+    const r = c.racks.premium[Number(sc[1]) - 1]
+    const u = r?.units[r.mount === 'STEREO' ? 0 : o.d]
+    if (!u || r.module !== 'Dynamic EQ') return null
+    const b = sc[2]
+    const t = u[`${b} TYPE`]
+    const freq = Number(u[`${b} FREQUENCY`]) || 1000
+    return t === 'Low Shelf' ? { type: 'LPF', freq, q: Math.SQRT1_2 } : t === 'Hi Shelf' ? { type: 'HPF', freq, q: Math.SQRT1_2 } : { type: 'BPF', freq, q: Number(u[`${b} Q`]) || 5 }
+  }
   if (!o || /^(FX|PR)\d/.test(o.id)) return null
   const d = c.channels[o.id]?.dynamics[o.d]
   if (!d || !hasKeyIn(d.type) || !d.keyFilter.type) return null

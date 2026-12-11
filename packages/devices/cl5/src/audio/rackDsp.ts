@@ -295,6 +295,11 @@ export class RackSide {
     this.outPk = pk
   }
 
+  /** A Dynamic EQ's band gains now, dB (0 for any other unit). */
+  bandGains(): [number, number] {
+    return this.s?.kind === 'premium' && this.prem ? this.prem.bandGains() : [0, 0]
+  }
+
   /**
    * The meters since the last call: gain reduction (dB ≤ 0: a premium processor's compressors, or
    * an Automixer channel's automix gain), input and output peak (linear).
