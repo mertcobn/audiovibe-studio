@@ -123,7 +123,7 @@ function DeviceViewTab({ ws, device, view }: { ws: Workspace; device: Device; vi
             </Suspense>
           ) : rear ? (
             <Suspense fallback={null}>
-              {device.type === 'cl5' ? <Cl5RearTab ws={ws} device={device} selected={jack} onJack={pick} /> : <RearTab device={device} />}
+              {device.type === 'cl5' ? <Cl5RearTab ws={ws} device={device} selected={jack} onJack={pick} /> : deviceModel(device.type) ? <RioTab ws={ws} device={device} selected={jack} onJack={pick} rear /> : <RearTab device={device} />}
             </Suspense>
           ) : device.type === 'cl5' ? (
             <Suspense fallback={null}>

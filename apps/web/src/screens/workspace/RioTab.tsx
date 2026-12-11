@@ -29,13 +29,13 @@ function useLevels(unit: number | undefined): Record<string, number> | undefined
 }
 
 /**
- * Kendi görünümü olan cihazın ön paneli (packages/devices/<slug>; bugün Rio3224-D, D2, D3). Görünüm
+ * Kendi görünümü olan cihazın ön ya da arka paneli (packages/devices/<slug>; Rio3224-D, D2, D3, splitter). Görünüm
  * `deviceViews`'ten, ayarların okunması `deviceModels`'ten gelir. Kabloları panel tutar; cihaz yalnız
  * fişleri çizer ve tıklamayı bildirir. Ayarı olan cihazın (D2, D3: gain, +48V, HPF, SETUP…) ayarları
  * projenin `deviceState`'inde saklanır; gain, +48V ve HPF CL5'le aynı tutulur (AudioHost). Mixer'ın
  * ağındaki her Rio LED'lerinde sinyali gösterir.
  */
-export default function RioTab({ ws, device, selected, onJack }: { ws: Workspace; device: Device; selected: string | null; onJack: (jackId: string) => void }) {
+export default function RioTab({ ws, device, selected, onJack, rear = false }: { ws: Workspace; device: Device; selected: string | null; onJack: (jackId: string) => void; rear?: boolean }) {
   const update = usePanel((s) => s.update)
   const levels = useLevels(networkRios(ws, (id) => deviceOn(ws, id)).find((r) => r.device.id === device.id)?.unit)
   const jacks: Record<string, JackState> = {}
@@ -48,7 +48,8 @@ export default function RioTab({ ws, device, selected, onJack }: { ws: Workspace
   const state = useMemo(() => settings?.parse(saved), [settings, saved])
   const views = deviceViews(device.type)
   if (!views) return null
-  const { View } = views
+  const View = rear ? views.RearView : views.View
+  if (!View) return null
   const common = { label: device.label, jacks, selected, onJack, levels }
   if (!settings) return <View {...common} />
   return <View {...common} state={state} onStateChange={(s: unknown) => update(ws.id, (w) => setDeviceState(w, device.id, s))} />

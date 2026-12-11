@@ -24,11 +24,19 @@ it('tabs follow devices and + Cihaz adds a tab', async () => {
   expect(screen.getByRole('tab', { name: '+ Cihaz' })).toHaveAttribute('aria-selected', 'true')
 })
 
-it('device view tab (splitter, not drawn yet) fits its frame and has a fullscreen button', async () => {
+it('splitter tab: its own drawing, a fullscreen button; the rear has the B outputs and GND LIFT, kept with the project', async () => {
   const app = await renderApp('/')
-  await app.router.navigate(`/w/${idOf(app, 'Festival B sahnesi')}?tab=splitter-1`)
-  const view = await screen.findByTestId('device-view')
-  expect(view).toHaveTextContent('Analog splitter 32')
+  const id = idOf(app, 'Festival B sahnesi')
+  await app.router.navigate(`/w/${id}?tab=splitter-1`)
+  expect(await screen.findByRole('img', { name: /· Analog splitter 32$/ })).toBeInTheDocument()
+  expect(document.querySelector('[data-jack="IN1"]')).not.toBeNull()
+  expect(document.querySelector('[data-jack="B1"]')).toBeNull()
+  await app.user.click(screen.getByRole('button', { name: 'Arka panel' }))
+  await waitFor(() => expect(document.querySelector('[data-jack="B1"]')).not.toBeNull())
+  await app.user.click(document.querySelector('[data-control="lift4"]')!)
+  const saved = app.store.getState().workspaces.find((w) => w.id === id)!.deviceState?.['splitter-1'] as { lift: boolean[] }
+  expect(saved.lift[3]).toBe(true)
+  await app.user.click(screen.getByRole('button', { name: 'Ön panel' }))
   const request = vi.fn().mockResolvedValue(undefined)
   HTMLElement.prototype.requestFullscreen = request
   await app.user.click(screen.getByRole('button', { name: 'Tam ekran' }))

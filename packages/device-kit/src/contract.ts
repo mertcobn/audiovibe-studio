@@ -67,7 +67,8 @@ export interface DeviceModel<S = unknown> {
 /** The device's React views. */
 export interface DeviceViews<S = undefined> {
   View: ComponentType<DeviceViewProps<S>>
-  RearView?: ComponentType<{ label: string }>
+  /** The rear panel. It takes the same props as the front; a rear without jacks or settings reads only `label`. */
+  RearView?: ComponentType<DeviceViewProps<S>>
 }
 
 /** The head amp settings a stage box and its console share (gain, +48V, HPF on/off). */

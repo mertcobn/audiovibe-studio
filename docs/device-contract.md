@@ -10,7 +10,7 @@ Kendi görünümü olan her cihaz (`packages/devices/<slug>`) panelle aynı dili
    - `settings` (varsa): `create()` fabrika ayarı, `parse(ham)` kayıtlı veriyi okur; bozuk ya da eksik veri geçerli bir duruma döner. Ayarlar projenin `deviceState[cihazId]`'sinde düz JSON olarak saklanır.
    - `unitId` (varsa): ağ kimliğinin (Rio'da UNIT ID) ham kayıttaki yeri, `get` / `set`.
    - `headAmps: true`: ayarlarında `power` ve girişlerin `ha[]`'sı (gain, +48V, HPF) var; mixer'la paylaşılır.
-2. **Görünüm** (`src/device.ts`, paket girişi `@audiovibe/<slug>`): `DeviceViews` = `View` (ön) ve `RearView` (arka). `View`, `DeviceViewProps` alır: `label, jacks, selected, onJack, levels, state, onStateChange`. Kabloları panel tutar; cihaz fişleri çizer ve tıklamayı bildirir. Kendini ölçeklemez; panel sığdırır.
+2. **Görünüm** (`src/device.ts`, paket girişi `@audiovibe/<slug>`): `DeviceViews` = `View` (ön) ve `RearView` (arka). `View`, `DeviceViewProps` alır: `label, jacks, selected, onJack, levels, state, onStateChange`. `RearView` da aynı props'u alır (arkasında jak ya da anahtar yoksa yalnız `label`'ı okur; örnek: splitter32). Kabloları panel tutar; cihaz fişleri çizer ve tıklamayı bildirir. Kendini ölçeklemez; panel sığdırır.
 
 Ortak çizim parçaları (vida, LED, XLR dişi/erkek, fiş, gradyanlar): `@audiovibe/device-kit/ui`. LED eşikleri: `SIG_DBFS`, `PEAK_DBFS`.
 
