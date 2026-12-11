@@ -13,7 +13,7 @@ import { x32Meters, type X32Meters } from '../audio/engine'
 import { channelOf, draftChannel, groupBank, inputBank, meterNode, stripNumber } from '../model/banks'
 import { BUSES, defaultName, EQ_TYPES, GAIN_MAX, GAIN_MIN, isSelectable, OFF_DB, SCENE_SLOTS, stripIndex, type Bus, type Dyn, type Eq, type Master, type Page, type Strip, type X32State } from '../model/state'
 import { Button, Encoder, Fader, Knob, Print, Scribble, Section } from './controls'
-import { encoders, onUsbAddFile, openPage, pageStep, rowStep } from './screen/specs'
+import { encoders, onUsbAddFile, openPage, openUtility, pageStep, rowStep, SETUP_TAB } from './screen/specs'
 import { recallScene, undoRecall } from '../model/scenes'
 import { assignButtons, assignKnobs } from '../model/assign'
 import { usbAddFiles, usbInit, usbPlay, usbRecord, usbStop, usbStore } from '../audio/usb'
@@ -352,7 +352,7 @@ export function Front({ label }: { label: string }) {
           onClick={() => {
             if (page === 'mutegrp') setGroupPicked(null)
             // MUTE GRP pressed again leaves the mute group page
-            editX32((d) => (page === 'mutegrp' && d.ui.page === 'mutegrp' ? openPage(d, 'home') : openPage(d, page)))
+            editX32((d) => (page === 'utility' ? openUtility(d) : page === 'mutegrp' && d.ui.page === 'mutegrp' ? openPage(d, 'home') : openPage(d, page)))
           }} />
       ))}
       <Print x={1428} y={239} w={40} size={7}>LAYER</Print>
@@ -603,7 +603,7 @@ function UsbFilePicker() {
 
 /** While the scribble strip name pop-up is open the computer keyboard types into it too. */
 function useNameKeys(s: X32State) {
-  const open = !!s.ui.nameEdit && s.ui.page === 'setup' && s.ui.tab === 2
+  const open = !!s.ui.nameEdit && s.ui.page === 'setup' && s.ui.tab === SETUP_TAB.scribble
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => {

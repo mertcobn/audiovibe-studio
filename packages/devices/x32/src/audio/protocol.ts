@@ -33,6 +33,13 @@ export interface NodeProc {
   gate: DynSettings | null
   eq: { gain: number; bands: Biquad[] }
   dyn: DynSettings | null
+  /** HOME config/dyn: compressor before the EQ; insert after the compressor (else before the EQ). */
+  dynPre?: boolean
+  insPost?: boolean
+  /** Compressor parallel mix, 0-1 (1: all compressed). */
+  mix?: number
+  /** Channel delay in samples (0: off). */
+  delay?: number
 }
 
 /** The levels (model/gains.ts) as flat arrays. */

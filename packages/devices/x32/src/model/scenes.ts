@@ -4,11 +4,15 @@
 
 import type { Draft } from 'immer'
 import { FX_DEFS } from './fx'
-import { parseX32State, SCENE_SLOTS, stripIndex, type Preset, type Scene, type Strip, type X32State } from './state'
+import { CHAN_SAFE_IDS, PARAM_SAFE, parseX32State, SCENE_SLOTS, stripIndex, type Preset, type Scene, type Strip, type X32State } from './state'
 
 /** The mix part of a state, as a scene stores it. */
 export function snapOf(s: X32State): unknown {
-  const { ui: _ui, scenes: _scenes, library: _library, libFx: _lf, libRoute: _lr, ...mix } = s
+  const { ui: _ui, scenes: _scenes, library: _library, libFx: _lf, libRoute: _lr, sceneSkip: _sk, paramSafe: _ps, chanSafe: _cs, libScope: _ls, ...mix } = s
+  void _sk
+  void _ps
+  void _cs
+  void _ls
   void _ui
   void _scenes
   void _library
@@ -20,7 +24,7 @@ export function snapOf(s: X32State): unknown {
 /** A state with the mix of `snap` and everything else of `s` (a broken snap repairs like a save). */
 export function withSnap(s: X32State, snap: unknown): X32State {
   const mix = parseX32State({ ...(snap && typeof snap === 'object' ? snap : {}), version: 1 })
-  return { ...mix, ui: s.ui, scenes: s.scenes, library: s.library, libFx: s.libFx, libRoute: s.libRoute }
+  return { ...mix, ui: s.ui, scenes: s.scenes, library: s.library, libFx: s.libFx, libRoute: s.libRoute, sceneSkip: s.sceneSkip, paramSafe: s.paramSafe, chanSafe: s.chanSafe, libScope: s.libScope }
 }
 
 export function saveScene(s: X32State, slot: number, name: string): X32State {
@@ -32,12 +36,59 @@ export function saveScene(s: X32State, slot: number, name: string): X32State {
 
 let undo: unknown = null
 
-/** Recalls a scene (GO). Keeps what UNDO brings back. */
+/** Fields each param safe item keeps (UM 7.13.4), by PARAM_SAFE index. */
+const SAFE_FIELDS: Record<string, string[]> = {
+  HA: ['gain', 'phantom'],
+  Config: ['name', 'color', 'source', 'lowCut', 'delay', 'link', 'invert', 'tap'],
+  EQ: ['eq'],
+  'Gate/Comp': ['gate', 'dyn'],
+  Comp: ['dyn'],
+  Insert: ['insert', 'insertSlot', 'insertPos'],
+  Groups: ['dca', 'muteGroups'],
+  'Fader/Pan/Mute': ['fader', 'pan', 'mute', 'lr', 'mono', 'monoLevel'],
+  Sends: ['sends', 'matrix'],
+}
+
+/** A recalled mix with what SCENES › param safe and chan safe protect taken from the console as it was. */
+function withSafes(now: X32State, next: X32State): X32State {
+  const keep = <T>(cur: T[], nxt: T[], fields: string[]) =>
+    nxt.map((c, k) => ({ ...c, ...Object.fromEntries(fields.filter((f) => f in (cur[k] as object)).map((f) => [f, (cur[k] as Record<string, unknown>)[f]])) }))
+  let out = { ...next }
+  PARAM_SAFE.forEach((item, i) => {
+    if (!now.paramSafe[i]) return
+    const [area, what] = item.split(': ')
+    if (area === 'In') out.strips = keep(now.strips, out.strips, SAFE_FIELDS[what] ?? [])
+    else if (area === 'Bus') out.buses = keep(now.buses, out.buses, SAFE_FIELDS[what] ?? [])
+    else if (what === 'Config') out = { ...out, setup: now.setup, monitor: now.monitor }
+    else if (what === 'Solo') {
+      out.strips = keep(now.strips, out.strips, ['solo'])
+      out.buses = keep(now.buses, out.buses, ['solo'])
+      out.matrices = keep(now.matrices, out.matrices, ['solo'])
+      out = { ...out, main: { ...out.main, solo: now.main.solo }, mainC: { ...out.mainC, solo: now.mainC.solo } }
+    } else if (what === 'Routing') out.strips = keep(now.strips, out.strips, ['source'])
+    else if (what === 'Out Patch') out = { ...out, routing: now.routing }
+  })
+  CHAN_SAFE_IDS.forEach((id, i) => {
+    if (!now.chanSafe[i]) return
+    const n = Number(/\d+$/.exec(id)?.[0] ?? 0) - 1
+    const k = stripIndex(id)
+    if (k >= 0) out.strips = out.strips.map((c, j) => (j === k ? now.strips[k] : c))
+    else if (id.startsWith('bus')) out.buses = out.buses.map((c, j) => (j === n ? now.buses[n] : c))
+    else if (id.startsWith('mtx')) out.matrices = out.matrices.map((c, j) => (j === n ? now.matrices[n] : c))
+    else if (id.startsWith('dca')) out.dcas = out.dcas.map((c, j) => (j === n ? now.dcas[n] : c))
+    else if (id.startsWith('slot')) out.fx = out.fx.map((c, j) => (j === n ? now.fx[n] : c))
+    else if (id === 'main') out.main = now.main
+    else if (id === 'mainc') out.mainC = now.mainC
+  })
+  return out
+}
+
+/** Recalls a scene (GO), but not what the safes protect. Keeps what UNDO brings back. */
 export function recallScene(s: X32State, slot: number): X32State {
   const sc = s.scenes[slot]
   if (!sc) return s
   undo = snapOf(s)
-  const next = withSnap(s, sc.snap)
+  const next = withSafes(s, withSnap(s, sc.snap))
   return { ...next, ui: { ...next.ui, scene: slot, sceneLoaded: slot } }
 }
 
@@ -63,18 +114,26 @@ export const sceneName = (slot: number): string => `Scene ${String(slot).padStar
 
 // ---- library ----
 
-type Processing = Omit<Strip, 'fader' | 'mute' | 'solo' | 'source' | 'gain' | 'phantom'>
+type Processing = Omit<Strip, 'fader' | 'mute' | 'solo' | 'source'>
 
 function processingOf(c: Strip): Processing {
-  const { fader: _f, mute: _m, solo: _s, source: _src, gain: _g, phantom: _p, ...rest } = c
+  const { fader: _f, mute: _m, solo: _s, source: _src, ...rest } = c
   void _f
   void _m
   void _s
   void _src
-  void _g
-  void _p
   return JSON.parse(JSON.stringify(rest))
 }
+
+/** What each LIBRARY › channel recall item loads (LIB_CH_SCOPE order). */
+const PRESET_FIELDS: string[][] = [
+  ['gain', 'phantom'],
+  ['name', 'color', 'lowCut', 'delay', 'link', 'invert', 'insert', 'insertSlot', 'insertPos'],
+  ['gate'],
+  ['dyn'],
+  ['eq'],
+  ['sends', 'lr', 'pan', 'mono', 'monoLevel'],
+]
 
 export function savePreset(d: Draft<X32State>, slot: number, stripId: string): void {
   const k = stripIndex(stripId)
@@ -83,13 +142,16 @@ export function savePreset(d: Draft<X32State>, slot: number, stripId: string): v
   d.library[slot] = { name: (c.name || stripId).slice(0, 32), strip: processingOf(c) } satisfies Preset
 }
 
-/** Loads a preset into a strip: its processing, kept fader, mute, solo, input and preamp. */
+/** Loads a preset into a strip: what the recall list has on (UM 7.6.1); fader, mute, solo and input stay. */
 export function loadPreset(s: X32State, slot: number, stripId: string): X32State {
   const k = stripIndex(stripId)
   const p = s.library[slot]
   if (k < 0 || !p) return s
   const c = s.strips[k]
-  const raw = { ...s, strips: s.strips.map((x, i) => (i === k ? { ...(p.strip as object), fader: c.fader, mute: c.mute, solo: c.solo, source: c.source, gain: c.gain, phantom: c.phantom } : x)) }
+  const saved = (p.strip ?? {}) as Record<string, unknown>
+  const fields = PRESET_FIELDS.flatMap((f, i) => (s.libScope.ch[i] ? f : [])).filter((f) => f in saved)
+  const merged = { ...c, ...Object.fromEntries(fields.map((f) => [f, saved[f]])) }
+  const raw = { ...s, strips: s.strips.map((x, i) => (i === k ? merged : x)) }
   const parsed = parseX32State(raw)
   return { ...s, strips: s.strips.map((x, i) => (i === k ? parsed.strips[k] : x)) }
 }
@@ -115,17 +177,22 @@ export function loadFxPreset(d: Draft<X32State>, slot: number, fx: number): void
 /** Saves the routing (channel inputs, OUT 1-16, AUX OUT) as preset `slot`. */
 export function saveRoutePreset(d: Draft<X32State>, slot: number): void {
   if (slot < 0 || slot >= d.libRoute.length) return
-  d.libRoute[slot] = { name: `Routing ${slot + 1}`, routing: JSON.parse(JSON.stringify({ out: d.routing.out, aux: d.routing.aux, sources: d.strips.map((c) => c.source) })) }
+  d.libRoute[slot] = { name: `Routing ${slot + 1}`, routing: JSON.parse(JSON.stringify({ ...d.routing, sources: d.strips.map((c) => c.source) })) }
 }
 
-/** Loads routing preset `slot`. */
+/** What each LIBRARY › routing recall item loads (LIB_ROUTE_SCOPE order, after channel inputs). */
+const ROUTE_FIELDS: string[][] = [[], ['out', 'outTap', 'outDelay'], ['aux', 'auxTap'], ['p16', 'p16Tap'], ['card'], ['aes50a', 'aes50b'], ['xlr']]
+
+/** Loads routing preset `slot`: what the recall list has on (UM 7.6.3). */
 export function loadRoutePreset(d: Draft<X32State>, slot: number): void {
   const p = d.libRoute[slot]
   if (!p) return
-  const r = (p.routing ?? {}) as { out?: unknown; aux?: unknown; sources?: unknown[] }
-  const raw = JSON.parse(JSON.stringify(d)) as { routing: unknown; strips: { source: unknown }[] }
-  raw.routing = { out: r.out, aux: r.aux }
-  if (Array.isArray(r.sources)) raw.strips.forEach((c, k) => void (c.source = r.sources![k]))
+  const r = (p.routing ?? {}) as Record<string, unknown> & { sources?: unknown[] }
+  const raw = JSON.parse(JSON.stringify(d)) as { routing: Record<string, unknown>; strips: { source: unknown }[] }
+  ROUTE_FIELDS.forEach((fields, i) => {
+    if (d.libScope.route[i]) for (const f of fields) if (f in r) raw.routing[f] = r[f]
+  })
+  if (d.libScope.route[0] && Array.isArray(r.sources)) raw.strips.forEach((c, k) => void (c.source = r.sources![k]))
   const parsed = parseX32State(raw)
   d.routing = parsed.routing
   parsed.strips.forEach((c, k) => void (d.strips[k].source = c.source))
