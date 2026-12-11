@@ -56,11 +56,11 @@ Bir işe başlanınca buradan seçilir ve kendi planı `docs/superpowers/plans/`
 
 **A3. Supabase canlıda açık mı** · ✅ (Mert doğruladı; projeler `workspaces` tablosunda)
 
-**A4. Supabase'e bağlı işler (Mert: "Supabase gerektirenler taşındıktan sonra")** · ⬜ · Ö2
+**A4. Supabase'e bağlı işler (Mert: "Supabase gerektirenler taşındıktan sonra")** · 🔄 · Ö2
 - Yüklenen sesleri hesaba taşımak, böylece başka bilgisayardan açınca da gelsinler. Önce D3 (sıkıştırma) gerekiyor, çünkü ücretsiz planda toplam 1 GB yer var. Mert'ten: depolama kararı (ücretsiz plan mı, kullanıcı başına sınır ne).
 - Proje geçmişi / anlık görüntü ("dünkü hâline dön").
 - Hesap silinince projelerin ve seslerin silinmesi (H3 ile birlikte).
-- Tema ve dil tercihinin hesaba yazılması.
+- ✅ Tema ve dil tercihinin hesaba yazılması (11 Aralık 2026): Supabase kullanıcı verisinde (`user_metadata.av_theme`, `av_lang`), SQL gerekmedi; girişte hesabın seçimi gelir, değişiklik hesaba yazılır (`state/prefs.ts`).
 - Hesap başına sınırların sunucuda da uygulanması.
 
 **A5. Küçük saklama işleri** · ⬜ · Ö3

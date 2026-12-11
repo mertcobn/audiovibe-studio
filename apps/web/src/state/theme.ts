@@ -37,6 +37,21 @@ export function applyTheme(theme: ResolvedTheme) {
   document.documentElement.dataset.theme = theme
 }
 
+/** Bu tarayıcıdaki seçim (bileşen dışından okumak için). */
+export const getThemeChoice = (): ThemeChoice => readChoice()
+
+/** Seçimi değiştirir; açık bütün `useTheme`'ler görür (hesaptan gelen tercih için). */
+export function setThemeChoice(next: ThemeChoice) {
+  writeChoice(next)
+  window.dispatchEvent(new CustomEvent(SYNC_EVENT, { detail: next }))
+}
+
+/** Seçim değişince haber verir. */
+export function onThemeChoice(cb: () => void): () => void {
+  window.addEventListener(SYNC_EVENT, cb)
+  return () => window.removeEventListener(SYNC_EVENT, cb)
+}
+
 export function useTheme() {
   const [choice, setChoiceState] = useState<ThemeChoice>(readChoice)
   const [systemDark, setSystemDark] = useState(systemPrefersDark)
