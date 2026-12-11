@@ -1,19 +1,21 @@
-// The Rio3224-D as the panel's domain sees it (no React): canvas, jack names, where its UNIT ID lives.
-// It keeps no settings of its own: the mixer sets it; the UNIT ID (a rotary switch) is `unitId` in its
-// saved data.
+// The Rio3224-D as the panel's domain sees it (no React): canvas, jack names, its saved settings
+// (switches, and the head amps it shares with the mixer) and where its UNIT ID lives (`unitId`).
 
 import type { DeviceModel } from '@audiovibe/device-kit'
 import { CANVAS, jackName } from './layout'
+import { createRio3224DState, parseRio3224DState, type Rio3224DState } from './state'
 
 const obj = (x: unknown): Record<string, unknown> => (x && typeof x === 'object' ? (x as Record<string, unknown>) : {})
 const canvas = { width: CANVAS.width, height: CANVAS.height }
 
-export const rio3224dModel: DeviceModel<never> = {
+export const rio3224dModel: DeviceModel<Rio3224DState> = {
   type: 'rio3224d',
   canvas: { front: canvas, rear: canvas },
   jackName,
+  settings: { create: createRio3224DState, parse: parseRio3224DState },
   unitId: {
     get: (raw) => obj(raw).unitId,
     set: (raw, unit) => ({ ...obj(raw), unitId: unit }),
   },
+  headAmps: true,
 }

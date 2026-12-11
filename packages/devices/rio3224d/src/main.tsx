@@ -48,7 +48,7 @@ function Demo() {
                 jacks={st.jacks}
                 selected={selected}
                 levels={st.levels}
-                phantom={st.phantom}
+                state={st.state}
                 onJack={(id) => {
                   setClicked(id)
                   setSelected(id)

@@ -1,5 +1,5 @@
 // Demo states for the test page (not part of the panel's API).
-import type { RioJack } from './device'
+import { createRio3224DState, type RioJack, type Rio3224DState } from './device'
 
 // The panel's band channel names (apps/web/src/domain/catalog.ts BAND_CHANNELS); copied, not
 // imported, so that the Rio package does not depend on the panel.
@@ -15,7 +15,7 @@ export interface DemoState {
   jacks: Record<string, RioJack>
   selected?: string
   levels?: Record<string, number>
-  phantom?: Record<string, boolean>
+  state?: Rio3224DState
 }
 
 const band: Record<string, RioJack> = Object.fromEntries(BAND_CHANNELS.map((to, i) => [`IN${i + 1}`, { plugged: true, to }]))
@@ -32,7 +32,8 @@ const levels: Record<string, number> = {
   OUT1: -14, OUT2: -15, OUT5: -20, OUT9: -16, OUT10: -16,
   OUT17: -18, OUT18: -18,
 }
-const phantom: Record<string, boolean> = { IN8: true, IN9: true, IN17: true, IN18: true, IN19: true }
+const phantom: Rio3224DState = createRio3224DState()
+for (const n of [8, 9, 17, 18, 19]) phantom.ha[n - 1].phantom = true
 
 export const DEMO_STATES: DemoState[] = [
   { key: 'empty', title: 'Empty', jacks: {} },
@@ -40,5 +41,5 @@ export const DEMO_STATES: DemoState[] = [
   { key: 'outputs', title: 'Outputs plugged', jacks: outs },
   { key: 'selected', title: 'Selected jack', jacks: { ...band, ...outs }, selected: 'IN5' },
   { key: 'leds', title: 'LEDs lit', jacks: { ...band, ...outs }, levels },
-  { key: 'phantom', title: '+48V on', jacks: { ...band, ...outs }, levels, phantom },
+  { key: 'phantom', title: '+48V on', jacks: { ...band, ...outs }, levels, state: phantom },
 ]

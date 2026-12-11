@@ -109,3 +109,7 @@
 .rio-root .rio-fan-hub { fill: #e8e8e6; stroke: #b5b5b2; }
 .rio-root .rio-fan-print { stroke: #9c9c99; stroke-width: 3; }
 .rio-root .rio-fan-guard circle, .rio-root .rio-fan-guard path { fill: none; stroke: #d7d8da; stroke-width: 4; }
+
+/* switches the user can flip (POWER, +48V MASTER, UNIT ID, DIP) */
+.rio-root .rio-control { cursor: pointer; }
+.rio-root .rio-unitid-hit { fill: transparent; }

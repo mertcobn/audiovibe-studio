@@ -90,7 +90,7 @@ await step('CL5 and Rio tabs are fitted device views with fullscreen', async () 
   }
   await page.screenshot({ path: OUT + 'rio-light.png' })
 })
-await step('Rio3224-D tab: the Rio itself; plug a cable from its jack menu', async () => {
+await step('Rio3224-D tab: the Rio itself; plug a cable from its jack menu; its switches survive reload', async () => {
   await page.getByRole('tab', { name: '+ Cihaz' }).click()
   await page.getByRole('button', { name: 'Rio3224-D ekle' }).click()
   await page.getByRole('tab', { name: 'Rio3224-D 1', exact: true }).click()
@@ -102,6 +102,13 @@ await step('Rio3224-D tab: the Rio itself; plug a cable from its jack menu', asy
   await page.getByRole('button', { name: 'Kabloyu çıkar' }).click()
   await page.getByRole('button', { name: 'Kapat' }).click()
   expect(await page.locator('[data-jack="OUT1"]').getAttribute('data-selected') === 'false', 'menu closed')
+  await page.locator('[data-control="master48v"][data-on="true"]').click()
+  await page.locator('[data-control="dip2"]').click()
+  await page.waitForTimeout(2200) // otomatik kayıt (en geç 2 sn)
+  await page.reload()
+  await page.getByRole('tab', { name: 'Rio3224-D 1', exact: true }).click()
+  await page.locator('[data-control="master48v"][data-on="false"]').waitFor()
+  await page.locator('[data-control="dip2"][data-on="true"]').waitFor()
 })
 await step('Rio3224-D2 tab: the Rio itself; its settings survive reload', async () => {
   await page.getByRole('tab', { name: '+ Cihaz' }).click()
