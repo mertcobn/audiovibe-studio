@@ -5,7 +5,9 @@ Kaynak: Mert'in proje dosyalarındaki X32 kılavuzu ve fotoğraflar (proje dosya
 - `src/model/` saf: ayarlar (`state.ts`, sürüm 1, bozuk kayıt onarılır), kazanç hesabı (`gains.ts`), banklar, fader yasası (X32 OSC), açılış kanal listesi (`startup.ts`: sitenin sesleriyle line check, CL5'teki gain − 7).
 - `src/audio/`: `x32Worklet.ts` (miks), `params.ts` (ayarlar → worklet), `engine.ts` (motora bağlanır), `protocol.ts` (ortak tipler; worklet dosyasını testlerden başka yerde import etme).
 - EQ ve dinamik hesapları CL5'ten: `@audiovibe/cl5/dsp/eqDsp`, `dynDsp`. CL5'te değişirse X32 testlerini de çalıştır.
-- `src/ui/`: `Front.tsx` (üst yüzey, üst fotoğrafın koordinatlarında 2000×1010), `Display.tsx` + `screen/` (sayfalar; enkoderlerin ne yaptığı `screen/specs.ts`), `assign.ts`, `Rear.tsx` (2250×560, jak kimlikleri katalogdakiyle aynı), renkler cihazın kendi `x32.css`'inde.
+- `src/ui/`: `Front.tsx` (üst yüzey, üst fotoğrafın koordinatlarında 2000×1010), `Display.tsx` + `screen/` (sayfalar; enkoderlerin ne yaptığı `screen/specs.ts`), `Rear.tsx` (2250×560, jak kimlikleri katalogdakiyle aynı), renkler cihazın kendi `x32.css`'inde.
 - Efektler `model/fx.ts` (türler, 6 parametre) → `audio/fxParams.ts` (CL5'in `reverbDsp`/`fxTypes` ayarları). Sahneler ve kütüphane `model/scenes.ts`; gerçek konsolun `.scn` dosyası `model/scn.ts` (TODO(verify) konsolda).
+- ASSIGN: `model/assign.ts` + hedef listesi `model/targets.ts` (set A/B/C kullanıcı atar). Kanal adları `model/names.ts` (SETUP › scribble strip; klavyeden de yazılır). Osilatör `model/osc.ts` (worklet'te, bus'lardan önce düğümlere eklenir).
+- USB kaydedici: `audio/usb.ts` (dosyalar tarayıcının IndexedDB'sinde `audiovibe-x32-usb`, WAV `model/wav.ts`); çalar aux 7/8'e (kaynak USBL/USBR), kayıt post-fader (USB config'teki kaynaklar). TODO(verify) gerçek konsolun dokunma noktası seçimi yok.
 - Demo: `pnpm dev` (`?side=rear`). Kontrol: `npx vitest run && npx tsc -b && npx oxlint src`.
 - Cihaz/jak adları İngilizce. Logolar (Behringer, X32, MIDAS) fotoğraftan çizildi (`ui/logos.ts`); Mert birebir görünüm istiyor.

@@ -159,7 +159,8 @@ Bugün "dışa aktar" bizim kendi dosyamızı indiriyor ve gerçek konsol bunu a
 **E4. Yeni mikserler ve cihazlar** · 🟡 · Ö3
 - ✅ Behringer X32 ilk sürüm (11 Aralık 2026, `packages/devices/x32`, tasarım `docs/superpowers/specs/2026-12-11-x32-design.md`): üst yüzey, ekran (HOME/METERS), arka panel; girişler doğrudan X32'nin arkasına (Rio yok); kanal/aux/FX return, gate, 4 bant EQ, kompresör, 16 bus, matrix, main LR + C, DCA, mute grup, solo, monitör/kulaklık; ses CL5'in EQ ve dinamik kodunu kullanır.
 - ✅ X32 iç yapısı (11 Aralık 2026, plan `docs/superpowers/plans/2026-12-11-x32-ic-yapi.md`): ekranın 8 menü tuşu + SCENES VIEW sayfaları (HOME 7 sekme, METERS, ROUTING, SETUP, LIBRARY, EFFECTS, MUTE GRP, UTILITY, SCENES), PAGE ◀▶ / LAYER ▲▼ / 6 basılabilir enkoder, bölüm VIEW tuşları; kanal kaynağı ve OUT/AUX OUT routing'i (seste); FX 1-8 (11 tür, CL5'in efekt kodu; 1-4 bus'tan FX RTN'e, 5-8 insert); sahneler (100 yer, GO/PREV/NEXT/UNDO); kanal kütüphanesi; kopyala/yapıştır/sıfırla; ASSIGN A/B/C (sabit atamalar); talkback (mikrofon yok, monitörü DIM eder); özel solo; dışa/içe aktarmada X32 `.scn` sahne dosyası.
-- X32'de kalanlar: `.scn` dosyası gerçek konsolda denenmeli (TODO(verify)), USB kaydedici, AES50/kart, kanal adı yazma ekranı, GEQ efektleri, ASSIGN'ı kullanıcının ataması (CL5 + X32'nin aynı anda çalması gerekmiyor: Mert 11 Aralık, FOH/MON dinleme düğmeleri yeter), low cut eğimi ve gain ölçeği (X32 gain + 7 = motorun ölçeği) gerçek konsolla doğrulansın.
+- X32'de kalanlar: `.scn` dosyası gerçek konsolda denenmeli (TODO(verify)), AES50/kart/P16 routing sekmeleri, SETUP remote/network/card, RTA ölçer sekmesi, sahnelerde safes/snippets/MIDI, kanal adı ikonları, USB kaydın dokunma noktası seçimi (şimdilik post-fader), GEQ efektleri, low cut eğimi ve gain ölçeği (X32 gain + 7 = motorun ölçeği) gerçek konsolla doğrulansın. CL5 + X32'nin aynı anda çalması gerekmiyor (Mert 11 Aralık, FOH/MON dinleme düğmeleri yeter).
+- X32'de 11 Aralık 2026'da bitenler (kılavuz karşılaştırması): USB kaydedici/çalar (aux 7/8, kayıtlar tarayıcıda), kanal adı yazma ekranı (SETUP › scribble strip), preamps, MONITOR sayfası (solo yöntemleri, talkback A/B hedefleri, osilatör), ASSIGN'ı kullanıcının ataması (set A/B/C), efekt ve routing kütüphanesi.
 - Diğerleri: kablosuz mikrofon alıcısı, DI kutusu, Dante Virtual Soundcheck bilgisayarı, marka marka IEM'ler.
 - Mert'ten: hangileri, hangi sırayla.
 
@@ -170,7 +171,7 @@ Bugün "dışa aktar" bizim kendi dosyamızı indiriyor ve gerçek konsol bunu a
 
 **E8. CL5 ses işleme araçlarını çalıştır** · ✅ (10 Aralık 2026) · Ö2
 - Hepsi sesi işliyor: dinamikler (GR ve canlı göstergelerle), gecikmeler (INPUT, OUTPUT PORT, MONITOR), GEQ/PEQ, head amp HPF, GC, BAL, reverb'lerin bütün düğmeleri, diğer 46 efekt tipi, Premium Rack'in 7 işlemcisi ve Automixer. Güncel liste ve kalan küçük eksikler: `docs/cl5-ses-isleme-durumu.md`; ölçümler `docs/perf/2026-12-10-islemciler.txt`.
-- Kalan küçükler (⬜ Ö3): REV-X DECAY eğrisi, Premium STEREO LINK, Dynamic EQ SIDECHAIN CUE ve canlı grafik, M.BAND/COMP efekt penceresindeki GR çubukları. Surround ve recorder kapsam dışı.
+- Kalan küçükler ✅ (11 Aralık 2026): REV-X DECAY zarfı, Premium STEREO LINK, Dynamic EQ SIDECHAIN CUE ve canlı grafik, M.BAND/COMP efekt penceresindeki GR çubukları, KEY IN CUE artık KEY IN FILTER'dan geçer. Surround ve recorder kapsam dışı.
 
 **E7. Bilinen cihaz kusurları** · ⬜ · Ö3
 - OMNI'nin sesi kulakla denenmedi (MONITOR, talkback ve insert dönüşü 11 Aralık'ta bağlandı, birim testli).
