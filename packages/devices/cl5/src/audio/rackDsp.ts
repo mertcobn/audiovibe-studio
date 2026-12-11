@@ -47,6 +47,8 @@ export interface PremiumProcSettings {
   kind: 'premium'
   type: string
   params: PremiumSettingsParams
+  /** STEREO mount: both sides run linked (the mixer gives each the louder side's level). */
+  stereo?: boolean
 }
 
 /** One rack unit as the model gives it (model/rackProc.ts). */
@@ -256,6 +258,15 @@ export class RackSide {
     }
     this.eq.set(s.biquads, 1, !this.designed)
     this.designed = true
+  }
+
+  /** A premium unit of a STEREO mount: linked to the pair's level (premiumDsp.ts setLink). */
+  get stereo(): boolean {
+    return this.s?.kind === 'premium' && !!this.s.stereo && !!this.prem
+  }
+
+  setLink(abs: Float32Array | null, mid: Float32Array | null): void {
+    this.prem?.setLink(abs, mid)
   }
 
   process(x: Float32Array, out: Float32Array, frames: number): void {

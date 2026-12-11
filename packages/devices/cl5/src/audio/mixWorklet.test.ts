@@ -535,6 +535,18 @@ describe('mixing worklet: rack units (rackDsp.ts)', () => {
     expect(rmsDb(out.subarray(300 * Q))).toBeLessThan(-9 - 15)
   })
 
+  it('PREMIUM RACK STEREO: linked, a quiet R is turned down with a loud L (RM p145)', () => {
+    const level = (stereo: boolean) => {
+      const { p, send, cols, rack } = mixer(2, 0, 0, 0, 1)
+      const comp = { kind: 'premium' as const, type: 'Portico5043', params: { IN: 'ON', FB: 'OFF', THRESHOLD: -30, RATIO: 10, ATTACK: 20, RELEASE: 100, GAIN: 0 }, stereo }
+      send({ t: 'racks', settings: [[comp, comp]], rows: [[row(cols, { 0: 1 }), row(cols, { 1: 1 })]] })
+      play(send, row(cols, { [rack(0) + 1]: 1 }))
+      const out = run(p, 2, 400, (b, i) => sineBlock(1000, b, i === 0 ? 0.5 : 0.01))
+      return rmsDb(out.subarray(300 * Q))
+    }
+    expect(level(true)).toBeLessThan(level(false) - 10)
+  })
+
   it('Automixer: one talker 0 dB, two equal talkers -3 dB each (Dugan, RM p135); man stays at 0 dB, mute is silent', () => {
     const ch = (k: number, mode: 'man' | 'auto' | 'mute' = 'auto') => ({ kind: 'automix' as const, ch: k, group: 0, mode, weight: 0, mute: false })
     const level = (a: ReturnType<typeof ch>, b: ReturnType<typeof ch>, talkB: boolean) => {

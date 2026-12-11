@@ -113,3 +113,46 @@ describe('PREMIUM RACK processors (premiumDsp.ts)', () => {
     expect(change('Buss Comp 369', { 'LIMIT IN': 'OFF', 'COMP THRESHOLD': -30, 'COMP RECOVERY': 'a1' }, 1000, 0.25)).toBeLessThan(-6)
   })
 })
+
+describe('PREMIUM RACK STEREO LINK (RM p145: STEREO, one unit on both sides)', () => {
+  /** L loud, R quiet; each side its own processor, linked (shared detector) or not. */
+  function pair(type: PremiumType, set: Record<string, number | string>, linked: boolean): [Float32Array, Float32Array] {
+    const xl = sine(1000, 1, 0.9)
+    const xr = sine(1000, 1, 0.05)
+    const [pl, pr] = [makePremium(type, FS)!, makePremium(type, FS)!]
+    for (const p of [pl, pr]) p.configure({ ...createPremiumUnit(type), ...set })
+    const ol = new Float32Array(xl.length)
+    const or = new Float32Array(xr.length)
+    const abs = new Float32Array(Q)
+    const mid = new Float32Array(Q)
+    for (let i = 0; i < xl.length; i += Q) {
+      const l = xl.subarray(i, i + Q)
+      const r = xr.subarray(i, i + Q)
+      for (let k = 0; k < Q; k++) {
+        abs[k] = Math.max(Math.abs(l[k]), Math.abs(r[k]))
+        mid[k] = (l[k] + r[k]) / 2
+      }
+      pl.setLink(linked ? abs : null, linked ? mid : null)
+      pr.setLink(linked ? abs : null, linked ? mid : null)
+      pl.process(l, ol.subarray(i, i + Q), Q)
+      pr.process(r, or.subarray(i, i + Q), Q)
+    }
+    return [ol, or]
+  }
+  const gainDb = (out: Float32Array, amp: number) => db(rms(out, sec(0.5))) - db(amp * Math.SQRT1_2)
+
+  for (const [type, set] of [
+    ['U76', { INPUT: -10 }],
+    ['Opt-2A', { 'PEAK REDUCTION': 20 }],
+    ['Portico5043', { THRESHOLD: -30, GAIN: 0 }],
+    ['Buss Comp 369', { 'COMP THRESHOLD': -30 }],
+  ] as [PremiumType, Record<string, number | string>][]) {
+    it(`${type}: linked, the quiet side is turned down as much as the loud one`, () => {
+      const [ul, ur] = pair(type, set, false)
+      const [ll, lr] = pair(type, set, true)
+      // unlinked the quiet side keeps more gain than the loud one; linked both get the same
+      expect(gainDb(ur, 0.05) - gainDb(ul, 0.9)).toBeGreaterThan(3)
+      expect(Math.abs(gainDb(lr, 0.05) - gainDb(ll, 0.9))).toBeLessThan(1)
+    })
+  }
+})

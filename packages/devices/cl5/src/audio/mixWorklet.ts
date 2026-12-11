@@ -234,6 +234,10 @@ class RackSlot {
   sides: [RackSide, RackSide]
   rows: [GainRow, GainRow]
   input = new Float32Array(128)
+  /** STEREO premium: the R input, and the pair's link signals (louder level, mid). */
+  inputR = new Float32Array(128)
+  linkAbs = new Float32Array(128)
+  linkMid = new Float32Array(128)
   /** The output of the last render quantum: the slot's source columns. */
   out: [Float32Array, Float32Array] = [new Float32Array(128), new Float32Array(128)]
   live: [boolean, boolean] = [false, false]
@@ -435,6 +439,7 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
   /** Every rack unit fed by its patch: sums its input, makes the output the next quantum reads. */
   private runRacks(frames: number) {
     for (const r of this.racks) {
+      if (this.runLinked(r, frames)) continue
       for (const side of [0, 1] as const) {
         const unit = r.sides[side]
         // an idle unit, or one only used as an insert (it runs inside its node), is not run here
@@ -456,6 +461,52 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
         r.live[side] = true
       }
     }
+  }
+
+  /**
+   * A STEREO premium unit fed on both sides (RM p145): L and R are summed first, then both sides run
+   * with the louder side's level as their detector (linked). False: not such a slot.
+   */
+  private runLinked(r: RackSlot, frames: number): boolean {
+    const [a, b] = r.sides
+    if (!a.stereo || !b.stereo || r.rows[0].empty || r.rows[1].empty) {
+      a.setLink(null, null)
+      b.setLink(null, null)
+      return false
+    }
+    if (r.input.length !== frames) r.input = new Float32Array(frames)
+    if (r.inputR.length !== frames) r.inputR = new Float32Array(frames)
+    if (r.linkAbs.length !== frames) {
+      r.linkAbs = new Float32Array(frames)
+      r.linkMid = new Float32Array(frames)
+    }
+    for (const side of [0, 1] as const) if (r.out[side].length !== frames) r.out[side] = new Float32Array(frames)
+    r.input.fill(0)
+    r.inputR.fill(0)
+    const anyL = r.rows[0].mix(this.src, r.input, frames)
+    const anyR = r.rows[1].mix(this.src, r.inputR, frames)
+    const any = anyL || anyR
+    if (!any && !a.ringing && !b.ringing) {
+      for (const side of [0, 1] as const) {
+        if (r.live[side]) r.out[side].fill(0)
+        r.live[side] = false
+      }
+      return true
+    }
+    const L = r.input
+    const R = r.inputR
+    for (let i = 0; i < frames; i++) {
+      const l = L[i] < 0 ? -L[i] : L[i]
+      const rr = R[i] < 0 ? -R[i] : R[i]
+      r.linkAbs[i] = l > rr ? l : rr
+      r.linkMid[i] = (L[i] + R[i]) * 0.5
+    }
+    a.setLink(r.linkAbs, r.linkMid)
+    b.setLink(r.linkAbs, r.linkMid)
+    a.process(L, r.out[0], frames)
+    b.process(R, r.out[1], frames)
+    r.live[0] = r.live[1] = true
+    return true
   }
 
   private setReverbs(list: RackEffectMsg[]) {

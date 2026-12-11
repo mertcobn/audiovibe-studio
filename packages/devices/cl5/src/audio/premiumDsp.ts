@@ -2,8 +2,9 @@
 // rack side (DUAL: unit A on L, unit B on R; STEREO: unit A on both sides). The real VCM models
 // are not published: each processor is built from common blocks (fxBlocks.ts) so that every knob
 // does what the manual says. The transformer and tube colour is not modelled; "IN" off and
-// ALL BYPASS pass the sound unchanged. Stereo LINK and the sidechain CUE are not modelled
-// (each side has its own detector). TODO(verify) the curves against the real processors.
+// ALL BYPASS pass the sound unchanged. A STEREO-mounted processor is linked: both sides' detectors
+// hear the louder of L and R (setLink), so both sides are turned down alike. TODO(verify) the curves
+// against the real processors.
 //
 // Pure code without side effects: the mixing worklet runs it.
 
@@ -16,8 +17,22 @@ export type PremiumSettingsParams = Record<string, PremiumValue>
 export abstract class PremiumProc {
   protected readonly fs: number
   protected p: PremiumSettingsParams = {}
+  /** STEREO link: the louder side's level |L|,|R| (max) and the (L + R) / 2 signal, or null. */
+  protected linkAbs: Float32Array | null = null
+  protected linkMid: Float32Array | null = null
   constructor(fs: number) {
     this.fs = fs
+  }
+  /** Links the detector to both sides of a STEREO mount (null: its own side only). */
+  setLink(abs: Float32Array | null, mid: Float32Array | null): void {
+    this.linkAbs = abs
+    this.linkMid = mid
+  }
+  /** Detector level of sample i: the linked level, or the sample's own. */
+  protected det(v: number, i: number, gain = 1): number {
+    const l = this.linkAbs
+    if (l) return l[i] * gain
+    return v < 0 ? -v : v
   }
   configure(p: PremiumSettingsParams): void {
     this.p = p
@@ -96,6 +111,7 @@ class Portico5043 extends PremiumProc {
   private fb = false
   private gain = 1
   private last = 0
+  private lastG = 1
   protected setup(): void {
     this.in = this.on('IN')
     this.fb = this.on('FB')
@@ -109,15 +125,19 @@ class Portico5043 extends PremiumProc {
     if (!this.in) return copy(x, out, frames)
     for (let i = 0; i < frames; i++) {
       const v = x[i]
-      const det = this.fb ? this.last : v
-      const y = v * this.c.gain(det < 0 ? -det : det)
+      // FEEDBACK: the detector hears the output (linked: the louder input at the gain now)
+      const det = this.fb ? (this.linkAbs ? this.linkAbs[i] * this.lastG : this.last < 0 ? -this.last : this.last) : this.det(v, i)
+      const g = this.c.gain(det)
+      const y = v * g
       this.last = y
+      this.lastG = g
       out[i] = y * this.gain
     }
   }
   reset(): void {
     this.c.reset()
     this.last = 0
+    this.lastG = 1
   }
 }
 
@@ -148,7 +168,7 @@ class U76 extends PremiumProc {
   process(x: Float32Array, out: Float32Array, frames: number): void {
     for (let i = 0; i < frames; i++) {
       const v = x[i] * this.inG
-      let y = v * this.c.gain(v < 0 ? -v : v)
+      let y = v * this.c.gain(this.det(v, i, this.inG))
       // ALL mode: the overtones of the overdriven circuit
       if (this.all) y = Math.tanh(y * 1.5) / 1.5
       out[i] = y * this.outG
@@ -180,7 +200,7 @@ class Opt2A extends PremiumProc {
   process(x: Float32Array, out: Float32Array, frames: number): void {
     for (let i = 0; i < frames; i++) {
       const v = x[i]
-      out[i] = v * this.c.gain(v < 0 ? -v : v) * this.gain
+      out[i] = v * this.c.gain(this.det(v, i)) * this.gain
     }
   }
   reset(): void {
@@ -313,9 +333,10 @@ class DynamicEq extends PremiumProc {
       const v = x[i]
       let y = v
       let heard = 0
+      const key = this.linkMid ? this.linkMid[i] : v
       for (const b of this.b) {
         if (!b.on) continue
-        const s = b.sc.run(v)
+        const s = b.sc.run(key)
         if (b.listen) heard += s
         const a = s < 0 ? -s : s
         b.env = a > b.env ? a + (b.env - a) * b.att : a + (b.env - a) * b.rel
@@ -399,13 +420,15 @@ class BussComp369 extends PremiumProc {
     let reducing1 = false
     for (let i = 0; i < frames; i++) {
       let v = x[i] * this.inG
+      let before = this.inG
       if (this.compOn) {
-        const g = this.comp.gain(v < 0 ? -v : v)
+        const g = this.comp.gain(this.det(v, i, this.inG))
         if (g < 0.97) reducing0 = true
         v *= g * this.makeup
+        before *= g * this.makeup
       }
       if (this.limOn) {
-        const g = this.lim.gain(v < 0 ? -v : v)
+        const g = this.lim.gain(this.det(v, i, before))
         if (g < 0.97) reducing1 = true
         v *= g
       }
