@@ -2,20 +2,23 @@
 // looks as the photo does. Sections: channel strip (CONFIG/PREAMP,
 // GATE, DYNAMICS, EQUALIZER, BUS SENDS, MAIN BUS), the main display with its six encoders, MONITOR,
 // TALKBACK, the input bank (16 faders, 4 layers), the group bank (8 faders, 4 layers), MAIN, SCENES,
-// ASSIGN and MUTE GROUPS. What works is what the mixer hears (spec 2026-12-11); SCENES, ASSIGN,
-// TALKBACK, USB RECORDER and the display's other pages are drawn only.
+// ASSIGN and MUTE GROUPS. The display's pages and its six encoders are screen/specs.ts; only the
+// USB RECORDER is drawn only (no USB stick on the site).
 
 import { useState, useSyncExternalStore } from 'react'
 import type { Draft } from 'immer'
 import { useStore } from 'zustand'
-import { editX32, x32Live } from '../live'
+import { editX32, replaceX32, x32Live } from '../live'
 import { x32Meters, type X32Meters } from '../audio/engine'
 import { channelOf, draftChannel, groupBank, inputBank, meterNode, stripNumber } from '../model/banks'
-import { BUSES, defaultName, EQ_TYPES, GAIN_MAX, GAIN_MIN, isSelectable, OFF_DB, stripIndex, type Bus, type Dyn, type Eq, type Master, type Strip, type X32State } from '../model/state'
-import { Button, Fader, Knob, Print, Scribble, Section } from './controls'
+import { BUSES, defaultName, EQ_TYPES, GAIN_MAX, GAIN_MIN, isSelectable, OFF_DB, SCENE_SLOTS, stripIndex, type Bus, type Dyn, type Eq, type Master, type Page, type Strip, type X32State } from '../model/state'
+import { Button, Encoder, Fader, Knob, Print, Scribble, Section } from './controls'
+import { encoders, openPage, pageStep, rowStep } from './screen/specs'
+import { recallScene, undoRecall } from '../model/scenes'
+import { assignSet } from './assign'
 import { Display } from './Display'
 import { BEHRINGER_TOP, X32_TOP } from './logos'
-import { selection, type Sel } from './selection'
+import { selection } from './selection'
 
 /** Edits the selected channel's EQ / dynamics whatever it is. */
 function editSel(fn: (c: Draft<{ eq: Eq; dyn: Dyn }>) => void) {
@@ -53,17 +56,29 @@ const STRIP_BOTTOM = 845
 
 const LAYERS = ['CH 1-16', 'CH 17-32', 'AUX IN / USB\nFX RETURNS', 'BUS MASTER']
 const GROUP_LAYERS = ['GROUP\nDCA 1-8', 'BUS 1-8', 'BUS 9-16', 'MATRIX 1-6\nMAIN C']
-const CATEGORIES = ['HOME', 'METERS', 'ROUTING', 'SETUP', 'LIBRARY', 'EFFECTS', 'MUTE GRP', 'UTILITY']
+const CATEGORIES: [string, Page][] = [['HOME', 'home'], ['METERS', 'meters'], ['ROUTING', 'routing'], ['SETUP', 'setup'], ['LIBRARY', 'library'], ['EFFECTS', 'effects'], ['MUTE GRP', 'mutegrp'], ['UTILITY', 'utility']]
+
+/** A solo press: with exclusive solo (SETUP) the others go off. */
+function toggleSolo(id: string) {
+  editX32((d) => {
+    const c = draftChannel(d, id) as Draft<{ solo?: boolean }> | null
+    if (!c || c.solo === undefined) return
+    const on = !c.solo
+    if (on && d.setup.soloExclusive) for (const x of [...d.strips, ...d.buses, ...d.matrices, d.main, d.mainC]) x.solo = false
+    c.solo = on
+  })
+}
 
 /** A button by its centre (the photo's coordinates are centres). */
 const btn = (cx: number, cy: number, w = 26, h = 20) => ({ x: cx - w / 2, y: cy - h / 2, w, h })
 
-/** A small VIEW button with its label (drawn). */
-function View({ cx, cy }: { cx: number; cy: number }) {
+/** A small VIEW button with its label: opens the section's page on the display. */
+function View({ cx, cy, page, tab = 0, aria }: { cx: number; cy: number; page?: Page; tab?: number; aria?: string }) {
   return (
     <>
       <div className="x32-print x32-view" style={{ left: cx - 10, top: cy - 13, width: 20 }}>VIEW</div>
-      <div className="x32-viewbtn" style={{ left: cx - 8, top: cy - 6, width: 16, height: 12 }} />
+      <button type="button" className="x32-viewbtn" style={{ left: cx - 8, top: cy - 6, width: 16, height: 12 }} aria-label={aria ?? 'VIEW'} disabled={!page}
+        onClick={() => page && editX32((d) => openPage(d, page, tab))} />
     </>
   )
 }
@@ -118,7 +133,7 @@ function FaderStrip({ s, cx, id, held, onSelect }: { s: X32State; cx: number; id
       <Button {...btn(cx, ROW.select + 10)} color={dca ? 'white' : 'green'} lit={lit} aria={`SELECT ${stripNumber(id)}`} caption="SELECT" onClick={() => onSelect(id)} />
       <StripMeter cx={cx} id={id} />
       <Button {...btn(cx, ROW.solo + 10)} color="amber" lit={!!c.solo} aria={`SOLO ${stripNumber(id)}`} caption="SOLO"
-        onClick={() => !dca && editX32((d) => void (draftChannel(d, id)!.solo = !c.solo))} />
+        onClick={() => !dca && toggleSolo(id)} />
       <Scribble x={cx - 24} y={ROW.lcd} w={48} number={stripNumber(id)} name={c.name || defaultName(id)} color={c.color} selected={s.ui.selected === id} />
       <Button {...btn(cx, ROW.mute + 10)} color="red" lit={c.mute} aria={`MUTE ${stripNumber(id)}`} caption="MUTE" onClick={() => editX32((d) => void (draftChannel(d, id)!.mute = !c.mute))} />
       <Fader x={cx} y={ROW.fader} h={FADER_H} db={db} aria={`${sends ? `SEND ${sof + 1} ` : ''}${stripNumber(id)}`}
@@ -134,9 +149,9 @@ export function Front({ label }: { label: string }) {
   const s = useStore(x32Live, (l) => l.state)
   /** DCA whose SELECT is held (assigning channels to it), mute group being edited (MUTE GRP on). */
   const [dcaHeld, setDcaHeld] = useState<number | null>(null)
-  const [muteEdit, setMuteEdit] = useState(false)
   const [groupPicked, setGroupPicked] = useState<number | null>(null)
   if (!s) return null
+  const muteEdit = s.ui.page === 'mutegrp'
   const sel = selection(s)
   const strip = sel.kind === 'strip' ? sel.c : null
   const ui = s.ui
@@ -208,7 +223,7 @@ export function Front({ label }: { label: string }) {
         onClick={() => strip && editX32((d) => void (d.strips[stk].invert = !strip.invert))} />
       <Button {...btn(377, 186, 26, 22)} color="amber" lit={!!strip?.lowCut.on} caption="LOW CUT" disabled={!strip}
         onClick={() => strip && editX32((d) => void (d.strips[stk].lowCut.on = !strip.lowCut.on))} />
-      <View cx={427} cy={190} />
+      <View cx={427} cy={190} page="home" tab={1} aria="CONFIG VIEW" />
 
       {/* ---- GATE, DYNAMICS ---- */}
       <Section x={172} y={215} w={130} h={112} title="GATE" />
@@ -221,8 +236,8 @@ export function Front({ label }: { label: string }) {
       <Knob x={368} y={250} value={sel.c.dyn.threshold} min={-60} max={0} step={0.5} caption="THRESHOLD" aria="COMP THRESHOLD"
         onChange={(v) => editSel((c) => void (c.dyn.threshold = v))} />
       <Button {...btn(368, 298, 26, 20)} color="amber" lit={sel.c.dyn.on} caption="COMP / EXP" onClick={() => editSel((c) => void (c.dyn.on = !c.dyn.on))} />
-      <View cx={415} cy={305} />
-      <View cx={277} cy={305} />
+      <View cx={415} cy={305} page="home" tab={3} aria="DYNAMICS VIEW" />
+      <View cx={277} cy={305} page="home" tab={2} aria="GATE VIEW" />
 
       {/* ---- EQUALIZER ---- */}
       <Section x={437} y={102} w={308} h={225} title="EQUALIZER" />
@@ -267,7 +282,7 @@ export function Front({ label }: { label: string }) {
       <Print x={650} y={172} w={30} size={6.5}>HIGH 2</Print>
       <Print x={650} y={252} w={30} size={6.5}>LOW 2</Print>
       <Print x={600} y={108} w={140} size={7} align="right" className="x32-tiny">{`${band.type} ${band.freq >= 1000 ? `${(band.freq / 1000).toFixed(2)} k` : `${band.freq} Hz`}`}</Print>
-      <View cx={720} cy={305} />
+      <View cx={720} cy={305} page="home" tab={4} aria="EQ VIEW" />
 
       {/* ---- BUS SENDS ---- */}
       <Section x={748} y={102} w={150} h={225} title="BUS SENDS" />
@@ -284,7 +299,7 @@ export function Front({ label }: { label: string }) {
           </div>
         )
       })}
-      <View cx={876} cy={305} />
+      <View cx={876} cy={305} page="home" tab={5} aria="SENDS VIEW" />
 
       {/* ---- MAIN BUS ---- */}
       <Section x={901} y={102} w={130} h={225} title="MAIN BUS" />
@@ -296,7 +311,7 @@ export function Front({ label }: { label: string }) {
         onChange={panTarget ? (v) => editX32((d) => void ((draftChannel(d, ui.selected) as unknown as Draft<Strip>).pan = v)) : undefined} />
       <Button {...btn(956, 290, 26, 20)} color="amber" lit={monoTarget && sel.c.lr} caption="STEREO BUS" disabled={!monoTarget}
         onClick={() => editX32((d) => { const c = draftChannel(d, ui.selected) as unknown as Draft<Strip>; c.lr = !c.lr })} />
-      <View cx={1004} cy={305} />
+      <View cx={1004} cy={305} page="home" tab={6} aria="MAIN BUS VIEW" />
 
       {/* ---- USB RECORDER (drawn) ---- */}
       <Section x={905} y={40} w={124} h={58} title="USB RECORDER" />
@@ -312,19 +327,22 @@ export function Front({ label }: { label: string }) {
       <div className="x32-screenframe" style={{ left: 1068, top: 20, width: 422, height: 186 }} />
       <Display s={s} x={1076} y={27} w={300} h={170} />
       <MainMeters />
-      <DisplayEncoders s={s} sel={sel} />
+      <DisplayEncoders s={s} />
       <div className="x32-print x32-tiny" style={{ left: 1052, top: 291, width: 40, textAlign: 'left' }}>(( )) MIC</div>
-      {CATEGORIES.map((c, i) => (
-        <Button key={c} x={1509} y={10 + i * 24.6} w={70} h={20} color="cat" label={c}
-          lit={(c === 'HOME' && ui.screen === 'home') || (c === 'METERS' && ui.screen === 'meters') || (c === 'MUTE GRP' && muteEdit)}
-          onClick={c === 'HOME' || c === 'METERS' ? () => setUi((u) => void (u.screen = c === 'HOME' ? 'home' : 'meters')) : c === 'MUTE GRP' ? () => { setMuteEdit(!muteEdit); setGroupPicked(null) } : undefined} />
+      {CATEGORIES.map(([c, page], i) => (
+        <Button key={c} x={1509} y={10 + i * 24.6} w={70} h={20} color="cat" label={c} lit={ui.page === page}
+          onClick={() => {
+            if (page === 'mutegrp') setGroupPicked(null)
+            // MUTE GRP pressed again leaves the mute group page
+            editX32((d) => (page === 'mutegrp' && d.ui.page === 'mutegrp' ? openPage(d, 'home') : openPage(d, page)))
+          }} />
       ))}
       <Print x={1428} y={239} w={40} size={7}>LAYER</Print>
-      <Button {...btn(1482, 229, 24, 22)} color="white" label="▲" aria="LAYER UP" />
-      <Button {...btn(1482, 259, 24, 22)} color="white" label="▼" aria="LAYER DOWN" />
+      <Button {...btn(1482, 229, 24, 22)} color="white" label="▲" aria="LAYER UP" onClick={() => editX32((d) => rowStep(d, -1))} />
+      <Button {...btn(1482, 259, 24, 22)} color="white" label="▼" aria="LAYER DOWN" onClick={() => editX32((d) => rowStep(d, 1))} />
       <Print x={1520} y={221} w={70} size={7}>PAGE SELECT</Print>
-      <Button {...btn(1537, 243, 26, 20)} color="white" label="◀" aria="PAGE LEFT" />
-      <Button {...btn(1573, 243, 26, 20)} color="white" label="▶" aria="PAGE RIGHT" />
+      <Button {...btn(1537, 243, 26, 20)} color="white" label="◀" aria="PAGE LEFT" onClick={() => editX32((d) => pageStep(d, -1))} />
+      <Button {...btn(1573, 243, 26, 20)} color="white" label="▶" aria="PAGE RIGHT" onClick={() => editX32((d) => pageStep(d, 1))} />
       <Print x={1527} y={258} w={20} size={6}>NO</Print>
       <Print x={1563} y={258} w={20} size={6}>YES</Print>
 
@@ -337,7 +355,7 @@ export function Front({ label }: { label: string }) {
       <Print x={1640} y={220} w={80} size={5} className="x32-tiny">(JACKS IN SIDE CAPS)</Print>
       <Button {...btn(1688, 250, 26, 20)} color="amber" lit={s.monitor.mono} caption="MONO" onClick={() => editX32((d) => void (d.monitor.mono = !d.monitor.mono))} />
       <Button {...btn(1690, 289, 26, 20)} color="white" lit={s.monitor.dim} caption="DIM" onClick={() => editX32((d) => void (d.monitor.dim = !d.monitor.dim))} />
-      <View cx={1715} cy={302} />
+      <View cx={1715} cy={302} page="setup" aria="MONITOR VIEW" />
 
       {/* ---- TALKBACK (drawn) ---- */}
       <Section x={1726} y={34} w={128} h={290} />
@@ -347,11 +365,11 @@ export function Front({ label }: { label: string }) {
       <Print x={1726} y={92} w={128} size={8}>TALKBACK</Print>
       <div className="x32-xlr-top" style={{ left: 1755, top: 106 }} />
       <Print x={1745} y={148} w={60} size={6}>EXT MIC</Print>
-      <Knob x={1790} y={185} size={30} collar={false} value={0} min={0} max={1} step={0.1} caption="TALK LEVEL" aria="TALK LEVEL" />
+      <Knob x={1790} y={185} size={30} collar={false} value={s.talk.level} min={OFF_DB} max={10} step={0.5} caption="TALK LEVEL" aria="TALK LEVEL" onChange={(v) => editX32((d) => void (d.talk.level = v))} />
       <Print x={1765} y={200} w={50} size={5.5} className="x32-tiny">MIN&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;MAX</Print>
-      <Button {...btn(1797, 250, 26, 20)} color="white" caption="TALK A" />
-      <Button {...btn(1799, 289, 26, 20)} color="white" caption="TALK B" />
-      <View cx={1835} cy={302} />
+      <Button {...btn(1797, 250, 26, 20)} color="white" lit={s.talk.a} caption="TALK A" onClick={() => editX32((d) => void (d.talk.a = !d.talk.a))} />
+      <Button {...btn(1799, 289, 26, 20)} color="white" lit={s.talk.b} caption="TALK B" onClick={() => editX32((d) => void (d.talk.b = !d.talk.b))} />
+      <View cx={1835} cy={302} page="setup" aria="TALKBACK VIEW" />
 
       {/* ---- strip area ---- */}
       <div className="x32-stripbed" style={{ left: 132, top: STRIP_TOP - 6, width: 1455, height: STRIP_BOTTOM - STRIP_TOP + 12 }} />
@@ -404,34 +422,35 @@ export function Front({ label }: { label: string }) {
       <Fader x={MAIN_CX + 4} y={ROW.fader} h={FADER_H} db={s.main.fader} aria="MAIN" onChange={(v) => editX32((d) => void (d.main.fader = v))} />
       <div className="x32-mainbadge" style={{ left: MAIN_CX - 16, top: 826 }}>MAIN</div>
 
-      {/* ---- SCENES (drawn) ---- */}
+      {/* ---- SCENES ---- */}
       <Section x={1578} y={338} w={284} h={67} title="SCENES" />
-      {['PREV', 'NEXT'].map((t, i) => <Button key={t} {...btn(1616 + i * 49, 370, 18, 14)} color="white" caption={t} />)}
-      <Button {...btn(1717, 368, 26, 20)} color="white" caption="UNDO" />
+      {['PREV', 'NEXT'].map((t, i) => <Button key={t} {...btn(1616 + i * 49, 370, 18, 14)} color="white" caption={t}
+        onClick={() => editX32((d) => void (d.ui.scene = Math.max(0, Math.min(SCENE_SLOTS - 1, d.ui.scene + (i ? 1 : -1)))))} />)}
+      <Button {...btn(1717, 368, 26, 20)} color="white" caption="UNDO" onClick={() => replaceX32(undoRecall)} />
       <div className="x32-goframe" style={{ left: 1762, top: 355, width: 44, height: 32 }} />
-      <Button {...btn(1784, 369, 30, 22)} color="white" aria="GO" />
+      <Button {...btn(1784, 369, 30, 22)} color="white" aria="GO" onClick={() => replaceX32((x) => recallScene(x, x.ui.scene))} />
       <Print x={1770} y={390} w={30} size={6}>GO</Print>
-      <View cx={1840} cy={382} />
+      <View cx={1840} cy={382} page="scenes" aria="SCENES VIEW" />
 
-      {/* ---- ASSIGN (drawn) ---- */}
+      {/* ---- ASSIGN: three sets of 4 knobs and 8 buttons (assign.ts) ---- */}
       <Section x={1578} y={407} w={290} h={265} title="ASSIGN" />
-      {[0, 1, 2, 3].map((i) => (
+      {assignSet(s).knobs.map((k, i) => (
         <div key={i}>
-          <Knob x={1622 + i * 69.5} y={437} value={0} min={0} max={1} step={0.1} aria={`ASSIGN ${i + 1}`} />
+          <Knob x={1622 + i * 69.5} y={437} value={k.value} min={k.min} max={k.max} step={k.step} aria={`ASSIGN ${i + 1}`} onChange={(v) => editX32((d) => k.set(d, v))} />
           <Print x={1614 + i * 69.5} y={460} w={16} size={6}>{i + 1}</Print>
           <div className="x32-assign-lcd" style={{ left: 1601 + i * 69.5, top: 482 }}>
-            <div>FX01&nbsp;&nbsp;time</div><div>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;332ms</div><div>FX01&nbsp;&nbsp;mute</div>
+            <div>{k.name}</div><div style={{ textAlign: 'right' }}>{k.text}</div><div>{assignSet(s).buttons[i].name}</div>
           </div>
           <Print x={1588 + i * 69.5} y={482} w={12} size={5.5} className="x32-tiny">{[5, 6, 7, 8][i]}<br /><br />{[9, 10, 11, 12][i]}</Print>
         </div>
       ))}
-      {[5, 6, 7, 8, 9, 10, 11, 12].map((n, i) => (
-        <Button key={n} {...btn(1633 + (i % 4) * 69.5, 541 + Math.floor(i / 4) * 41, 26, 20)} color="amber" caption={String(n)} />
+      {assignSet(s).buttons.map((b, i) => (
+        <Button key={i} {...btn(1633 + (i % 4) * 69.5, 541 + Math.floor(i / 4) * 41, 26, 20)} color="amber" lit={b.on} caption={String(i + 5)} aria={`ASSIGN ${i + 5}`} onClick={() => editX32(b.press)} />
       ))}
       <div className="x32-setline" style={{ left: 1680, top: 628, width: 140 }} />
       <Print x={1625} y={624} w={20} size={6}>SET</Print>
-      {['A', 'B', 'C'].map((t, i) => <Button key={t} {...btn(1673 + i * 71, 629, 16, 13)} color="red" lit={i === 0} caption={t} />)}
-      <View cx={1878} cy={655} />
+      {['A', 'B', 'C'].map((t, i) => <Button key={t} {...btn(1673 + i * 71, 629, 16, 13)} color="red" lit={ui.assignSet === i} caption={t} aria={`SET ${t}`} onClick={() => setUi((u) => void (u.assignSet = i))} />)}
+      <View cx={1878} cy={655} page="setup" aria="ASSIGN VIEW" />
 
       {/* ---- MUTE GROUPS ---- */}
       <Section x={1606} y={676} w={134} h={168} title="MUTE GROUPS" />
@@ -526,24 +545,15 @@ function MainStripMeter({ cx }: { cx: number }) {
   )
 }
 
-/** The six push encoders under the display: on HOME, the selected channel's main controls. */
-function DisplayEncoders({ s, sel }: { s: X32State; sel: Sel }) {
-  const home = s.ui.screen === 'home'
-  const strip = sel.kind === 'strip' ? sel.c : null
-  const k = sel.kind === 'strip' ? sel.k : -1
-  const enc = [
-    { label: 'Gain', v: strip?.gain ?? 0, min: GAIN_MIN, max: GAIN_MAX, step: 0.25, set: strip ? (v: number) => editX32((d) => void (d.strips[k].gain = v)) : undefined },
-    { label: 'Lo Cut', v: strip?.lowCut.freq ?? 20, min: 20, max: 400, step: 1, set: strip ? (v: number) => editX32((d) => void (d.strips[k].lowCut.freq = v)) : undefined },
-    { label: 'Gate', v: strip?.gate.threshold ?? -80, min: -80, max: 0, step: 0.5, set: strip ? (v: number) => editX32((d) => void (d.strips[k].gate.threshold = v)) : undefined },
-    { label: 'Thresh', v: sel.c.dyn.threshold, min: -60, max: 0, step: 0.5, set: (v: number) => editSel((c) => void (c.dyn.threshold = v)) },
-    { label: 'Pan', v: sel.kind === 'mainc' || sel.kind === 'mtx' ? 0 : (sel.c as Strip).pan, min: -100, max: 100, step: 2, set: sel.kind === 'mainc' || sel.kind === 'mtx' ? undefined : (v: number) => editX32((d) => void ((draftChannel(d, d.ui.selected) as unknown as Draft<Strip>).pan = v)) },
-    { label: 'Fader', v: sel.c.fader, min: OFF_DB, max: 10, step: 0.5, set: (v: number) => editX32((d) => void (draftChannel(d, d.ui.selected)!.fader = v)) },
-  ]
+/** The six push encoders under the display: what they do is the page's (screen/specs.ts). */
+function DisplayEncoders({ s }: { s: X32State }) {
+  const enc = encoders(s)
   return (
     <>
       {enc.map((e, i) => (
-        <Knob key={e.label} x={1108 + i * 55.4} y={240} size={40} collar={false} plain value={e.v} min={e.min} max={e.max} step={e.step} bipolar={e.label === 'Pan'} aria={`ENCODER ${i + 1}`}
-          onChange={home ? e.set : undefined} />
+        <Encoder key={i} x={1108 + i * 55.4} y={240} size={40} aria={`ENCODER ${i + 1}`}
+          onTurn={e.turn ? (n) => editX32((d) => e.turn!(d, n)) : undefined}
+          onPush={e.push ? () => editX32((d) => e.push!(d)) : e.act ? () => replaceX32(e.act!) : undefined} />
       ))}
     </>
   )

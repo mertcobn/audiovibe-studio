@@ -3,6 +3,12 @@
 
 import type { Biquad } from '@audiovibe/cl5/dsp/eqDsp'
 import type { DynSettings } from '@audiovibe/cl5/dsp/dynDsp'
+import type { FxRun } from './fxParams'
+
+export type { FxRun }
+/** FX slots: 1-4 fed by a bus and returned on FX RTN 1L-4R (strips 40-47), 5-8 inserts. */
+export const N_FX = 8
+export const FX_RTN0 = 40
 
 export interface X32Options {
   inputs: number
@@ -43,6 +49,11 @@ export interface WorkletGains {
   matrices: number[]
   /** Source node of each jack: a node index for a bus/main/matrix out, -1 monitor L, -2 monitor R, -3 off. */
   jacks: number[]
+  /** Per FX 1-4: the bus (0-15) that feeds it and that bus's output gain into it. */
+  fxSrc: number[]
+  fxIn: number[]
+  /** Per strip and bus (64): the insert FX slot 4-7, or -1. */
+  inserts: number[]
   soloActive: boolean
   monitor: number
   phones: number
@@ -57,6 +68,8 @@ export type ToX32Worklet =
   | { t: 'inputs'; map: number[][] }
   | { t: 'proc'; nodes: (NodeProc | null)[] }
   | { t: 'gains'; gains: WorkletGains }
+  /** Effect settings per slot (null keeps a slot's). */
+  | { t: 'fx'; slots: (FxRun | null)[] }
   /**
    * What the computer plays: 'phones' the X32's phones; 'stage' rows over the jacks (main L, main R, sub L, sub R).
    */

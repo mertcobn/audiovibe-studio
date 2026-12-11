@@ -93,4 +93,18 @@ describe('X32 gains', () => {
     expect(g.monitor).toBeCloseTo(dbToGain(-30))
     expect(g.monitorMono).toBe(true)
   })
+
+  it('OUT and AUX OUT play what ROUTING patches; talkback dims the monitor', () => {
+    const s = createX32State()
+    s.routing.out[0] = 'mainL'
+    s.routing.aux[5] = 'mtx2'
+    const g = mixGains(s)
+    expect(g.outputs[0]).toBe('mainL')
+    expect(g.outputs[21]).toBe('mtx2')
+    expect(g.outputs[22]).toBe('monL')
+    s.monitor.level = 0
+    const loud = mixGains(s).monitor
+    s.talk.a = true
+    expect(mixGains(s).monitor).toBeCloseTo(loud * Math.pow(10, s.setup.dim / 20), 6)
+  })
 })

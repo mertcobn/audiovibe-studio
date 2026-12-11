@@ -5,8 +5,8 @@ import { mixerStartup, type Device, type Workspace } from '../domain/workspace'
 import { isLiveCl5 } from './workspace/cl5Live'
 import { MenuButton } from '../ui/Menu'
 
-function downloadText(name: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
+function downloadText(name: string, text: string, type = 'application/json') {
+  const url = URL.createObjectURL(new Blob([text], { type }))
   const a = document.createElement('a')
   a.href = url
   a.download = name
@@ -22,6 +22,16 @@ async function downloadMixer(ws: Workspace, m: Device) {
   downloadText(`${safe}.json`, JSON.stringify(state))
 }
 
+/** X32: gerçek konsolun sahne dosyası (.scn, USB bellekten yüklenir). Konsol ekrandaysa güncel hâli. */
+async function downloadX32(ws: Workspace, m: Device) {
+  const x32 = await import('@audiovibe/x32')
+  const live = x32.x32Live.getState()
+  const saved = ws.deviceState?.[m.id]
+  const state = live.deviceId === m.id && live.state ? live.state : saved !== undefined ? x32.parseX32State(saved) : x32.startupState(mixerStartup(ws))
+  const safe = m.label.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'X32'
+  downloadText(`${safe}.scn`, x32.writeScn(state, safe), 'text/plain')
+}
+
 /** Projeyi (ya da çalışmayı) dışa aktar; her mikser için kendi dosyası (gerçek konsoldaki dosya biçimi ileride). */
 export function ExportMenu({ ws }: { ws: Workspace }) {
   const { t } = useTranslation()
@@ -34,7 +44,9 @@ export function ExportMenu({ ws }: { ws: Workspace }) {
         ...mixers.map((m) =>
           m.type === 'cl5'
             ? { label: t('files.exportMixer', { name: m.label }), onSelect: () => void downloadMixer(ws, m) }
-            : { label: t('files.exportMixer', { name: m.label }), disabled: true, note: t('files.later') },
+            : m.type === 'x32'
+              ? { label: t('files.exportMixer', { name: m.label }), onSelect: () => void downloadX32(ws, m) }
+              : { label: t('files.exportMixer', { name: m.label }), disabled: true, note: t('files.later') },
         ),
       ]} />
   )

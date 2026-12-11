@@ -1,3 +1,4 @@
+import { vi } from 'vitest'
 import { screen, within } from '@testing-library/react'
 import { idOf, renderApp } from '../test/renderApp'
 
@@ -41,4 +42,19 @@ it('saved work export menu says Çalışmayı dışa aktar', async () => {
   await app.user.click(await screen.findByRole('button', { name: 'Dışa aktar' }))
   expect(screen.getByRole('menuitem', { name: 'Çalışmayı dışa aktar' })).toBeEnabled()
   expect(screen.getByRole('menuitem', { name: 'CL5 1 dosyasını dışa aktar' })).toBeEnabled()
+})
+
+it('an X32 scene file (.scn) opens a new project with that X32', async () => {
+  const x32 = await import('@audiovibe/x32')
+  const s = x32.createX32State()
+  s.strips[0].name = 'Vocal'
+  const app = await renderApp('/')
+  const before = app.store.getState().workspaces.length
+  const file = new File([x32.writeScn(s, 'Show')], 'Show.scn', { type: 'text/plain' })
+  await app.user.upload(screen.getByLabelText('Mikser dosyasını içe aktar'), file)
+  await vi.waitFor(() => expect(app.store.getState().workspaces.length).toBe(before + 1))
+  const ws = app.store.getState().workspaces.find((w) => w.name === 'Show')!
+  const dev = ws.devices.find((d) => d.type === 'x32')!
+  const saved = ws.deviceState![dev.id] as { strips: { name: string }[] }
+  expect(saved.strips[0].name).toBe('Vocal')
 })

@@ -4,7 +4,9 @@
 import { biquadMag, designEq, type EqBandParams } from '@audiovibe/cl5/dsp/eqDsp'
 import type { DynSettings } from '@audiovibe/cl5/dsp/dynDsp'
 import { mixGains, type MixGains, type TapSource } from '../model/gains'
-import { AUXES, CHANNELS, RATIOS, type Dyn, type Eq, type EqType, type Gate, type X32State } from '../model/state'
+import { fxRun, type FxRun } from './fxParams'
+import { FX_RTN0 } from './protocol'
+import { AUXES, CHANNELS, factorySource, RATIOS, type Dyn, type Eq, type EqType, type Gate, type X32State } from '../model/state'
 import { BUS_STRIDE, MAIN_C, MAIN_L, MAIN_R, MATRIX0, N_NODES, N_STRIPS, STRIP_STRIDE, type NodeProc, type WorkletGains } from './protocol'
 
 const TYPE: Record<EqType, EqBandParams['type']> = { LCut: 'hpf', LShv: 'lshelf', PEQ: 'peak', VEQ: 'peak', HShv: 'hshelf', HCut: 'lpf' }
@@ -96,6 +98,9 @@ export function workletGains(g: MixGains): WorkletGains {
     mainC: [g.mainC.l, g.mainC.solo],
     matrices: g.matrices.map((m) => m.l),
     jacks: g.outputs.map(tapNode),
+    fxSrc: [12, 13, 14, 15],
+    fxIn: [0, 0, 0, 0],
+    inserts: [],
     soloActive: g.soloActive,
     monitor: g.monitor,
     phones: g.phones,
@@ -103,24 +108,33 @@ export function workletGains(g: MixGains): WorkletGains {
   }
 }
 
-export const stateGains = (s: X32State): WorkletGains => workletGains(mixGains(s))
+export function stateGains(s: X32State): WorkletGains {
+  const g = mixGains(s)
+  const w = workletGains(g)
+  w.fxSrc = s.fx.slice(0, 4).map((f) => f.source)
+  w.fxIn = w.fxSrc.map((b) => g.buses[b]?.out ?? 0)
+  w.inserts = [...s.strips.map((c) => c.insert - 1), ...s.buses.map((b) => b.insert - 1)].map((v) => (v >= 4 ? v : -1))
+  return w
+}
+
+/** Each slot's effect settings. */
+export const fxRuns = (s: X32State): FxRun[] => s.fx.map(fxRun)
 
 /**
- * Which feeds each strip sums: a feed plugged into this X32's IN n plays channel n, AUX IN n aux n
- * (channel sources are fixed: CH n = IN n, AUX n = AUX IN n; USB and FX returns have none).
+ * Which feeds each strip sums: a strip plays the rear jack its source names (CONFIG / ROUTING; factory
+ * CH n = IN n, AUX n = AUX IN n). One jack may feed several strips. FX returns play their effect.
  */
-export function inputMap(deviceId: string, ports: (string | undefined)[]): number[][] {
-  const map: number[][] = Array.from({ length: N_STRIPS }, () => [])
+export function inputMap(deviceId: string, ports: (string | undefined)[], sources: string[] = s0()): number[][] {
+  const byJack = new Map<string, number[]>()
   ports.forEach((p, k) => {
     if (!p || !p.startsWith(`${deviceId}:`)) return
     const jack = p.slice(deviceId.length + 1)
-    const ch = /^IN(\d+)$/.exec(jack)
-    const aux = /^AUXIN(\d+)$/.exec(jack)
-    if (ch && Number(ch[1]) <= CHANNELS) map[Number(ch[1]) - 1].push(k)
-    else if (aux && Number(aux[1]) <= 6) map[CHANNELS + Number(aux[1]) - 1].push(k)
+    byJack.set(jack, [...(byJack.get(jack) ?? []), k])
   })
-  return map
+  return Array.from({ length: N_STRIPS }, (_, s) => (s < FX_RTN0 ? (byJack.get(sources[s]) ?? []).slice() : []))
 }
+
+const s0 = () => Array.from({ length: N_STRIPS }, (_, k) => factorySource(k))
 
 /** Preamp of each input port (engine head amp, dB on the Rio scale: X32 gain + X32_GAIN_OFFSET). */
 export const X32_GAIN_OFFSET = 7

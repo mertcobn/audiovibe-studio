@@ -1,7 +1,7 @@
 // The X32 mixer worklet run in Node: AudioWorkletProcessor, registerProcessor and sampleRate stubbed.
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { ToX32Worklet, X32Options, X32Peaks } from './protocol'
-import { inputMap, nodeProcs, portGains, stateGains } from './params'
+import { fxRuns, inputMap, nodeProcs, portGains, stateGains } from './params'
 import { createX32State, type X32State } from '../model/state'
 
 const FS = 44100
@@ -30,8 +30,9 @@ function run(s: X32State, opts: { blocks?: number; input?: number; hear?: 'phone
   const meters: X32Peaks[] = []
   p.port.postMessage = (m) => meters.push(m)
   const send = (m: ToX32Worklet) => p.port.onmessage!({ data: m })
-  send({ t: 'inputs', map: inputMap('x32-1', ['x32-1:IN1']) })
+  send({ t: 'inputs', map: inputMap('x32-1', ['x32-1:IN1'], s.strips.map((c) => c.source)) })
   send({ t: 'proc', nodes: nodeProcs(s, FS) })
+  send({ t: 'fx', slots: fxRuns(s) })
   send({ t: 'gains', gains: stateGains(s) })
   if (opts.hear) send({ t: 'listen', hear: opts.hear, rows: (opts.rows ?? [[], [], [], []]) as [number[], number[], number[], number[]] })
   let outs: Float32Array[][] = []
@@ -109,4 +110,38 @@ describe('X32 mixer worklet', () => {
     expect(g['x32-1:AUXIN1']).toBe(-5)
     expect(Object.keys(g)).toHaveLength(38)
   })
+
+  it('a channel plays the input its source names (ROUTING)', () => {
+    const s = open()
+    s.strips[0].fader = OFF
+    s.strips[1].fader = 0
+    s.strips[1].source = 'IN1'
+    const { outs } = run(s)
+    expect(outs[0][0][Q - 1]).toBeCloseTo(0.5 * Math.SQRT1_2, 4)
+  })
+
+  it('FX 1 fed by bus 13 returns on FX RTN 1L/1R (a delay)', () => {
+    const s = open()
+    s.strips[0].lr = false
+    s.strips[0].sends[12].level = 0
+    s.buses[12].fader = 0
+    s.fx[0] = { type: 'DLY', params: [5, 5, 0, 0, 10, 20000], source: 12 }
+    s.strips[40].fader = 0
+    s.strips[41].fader = 0
+    const { outs } = run(s, { blocks: 20 })
+    expect(Math.abs(outs[0][0][Q - 1])).toBeGreaterThan(0.05)
+    s.strips[40].mute = s.strips[41].mute = true
+    expect(Math.abs(run(s, { blocks: 20 }).outs[0][0][Q - 1])).toBe(0)
+  })
+
+  it('an insert (FX 5) changes the channel', () => {
+    const s = open()
+    s.fx[4] = { type: 'PAN', params: [10, 100, 0, 0, 0, 0], source: 12 }
+    s.strips[0].insert = 5
+    const a = run(open(), { blocks: 40 }).outs[0][0]
+    const b = run(s, { blocks: 40 }).outs[0][0]
+    expect(Math.abs(b[Q - 1] - a[Q - 1])).toBeGreaterThan(1e-3)
+  })
 })
+
+const OFF = -90

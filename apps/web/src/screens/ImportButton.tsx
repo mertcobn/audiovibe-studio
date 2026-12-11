@@ -36,7 +36,7 @@ export function ImportButton() {
     navigate(r.ws.kind === 'project' ? `/p/${r.ws.id}` : `/w/${r.ws.id}`)
   }
 
-  /** Mikser dosyası (bugün CL5'in kayıt dosyası): içinde o mikser olan yeni bir proje açılır. */
+  /** Mikser dosyası (CL5'in kayıt dosyası ya da X32'nin .scn sahne dosyası): içinde o mikser olan yeni bir proje açılır. */
   async function onMixerFile(file: File | undefined) {
     if (!file) return
     setError(null)
@@ -48,19 +48,29 @@ export function ImportButton() {
       setError(t('import.unreadable'))
       return
     }
-    const cl5 = await import('@audiovibe/cl5')
-    const r = cl5.parseFile(text)
-    if (!r.ok) {
+    // X32 sahne dosyası (.scn) ya da CL5'in kayıt dosyası
+    let type: 'cl5' | 'x32' = 'cl5'
+    let state: unknown
+    if (text.trimStart().startsWith('#')) {
+      const x32 = await import('@audiovibe/x32')
+      state = x32.readScn(text)
+      type = 'x32'
+    } else {
+      const cl5 = await import('@audiovibe/cl5')
+      const r = cl5.parseFile(text)
+      state = r.ok ? r.state : null
+    }
+    if (!state) {
       setError(t('import.notMixer'))
       return
     }
-    const ws = await createProject(file.name.replace(/(\.cl5)?\.json$/i, '') || 'CL5')
+    const ws = await createProject(file.name.replace(/(\.cl5)?\.(json|scn)$/i, '') || type.toUpperCase())
     let id = ''
     update(ws.id, (w) => {
-      const a = addDevice(w, 'cl5')
+      const a = addDevice(w, type)
       if (!a.ok) return w
       id = a.device.id
-      return setDeviceState(a.ws, id, r.state)
+      return setDeviceState(a.ws, id, state)
     })
     // Ses kaynağı seçilmeden açılmaz: kurulumda kaynağı (ya da Sessiz) seçer.
     navigate(id ? `/p/${ws.id}/equipment` : `/p/${ws.id}`)
@@ -76,7 +86,7 @@ export function ImportButton() {
         ]} />
       <input ref={input} type="file" aria-label={t('files.importProject')} accept=".json,application/json" className="sr-only" tabIndex={-1}
         onChange={(e) => void onFile(e.target.files?.[0])} />
-      <input ref={mixerInput} type="file" aria-label={t('files.importMixer')} accept=".json,application/json" className="sr-only" tabIndex={-1}
+      <input ref={mixerInput} type="file" aria-label={t('files.importMixer')} accept=".json,.scn,application/json,text/plain" className="sr-only" tabIndex={-1}
         onChange={(e) => void onMixerFile(e.target.files?.[0])} />
       {error && (
         <div role="alert" className="mx-1 mt-1 text-xs">
