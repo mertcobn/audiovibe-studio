@@ -16,6 +16,8 @@ export interface EffectUnit {
   configure(s: RackEffectSettings): void
   reset(): void
   process(inL: Float32Array, inR: Float32Array, outL: Float32Array, outR: Float32Array, frames: number, silentIn: boolean): void
+  /** Gain reduction since the last read (fxTypes.ts FxBase.takeGr); empty when the type has no meter. */
+  takeGr(): number[]
 }
 
 class ReverbUnit implements EffectUnit {
@@ -35,6 +37,9 @@ class ReverbUnit implements EffectUnit {
   process(inL: Float32Array, _inR: Float32Array, outL: Float32Array, outR: Float32Array, frames: number, silentIn: boolean): void {
     this.dsp.process(inL.length === frames ? inL : inL.subarray(0, frames), outL, outR, silentIn)
   }
+  takeGr(): number[] {
+    return []
+  }
 }
 
 class FxUnit implements EffectUnit {
@@ -53,6 +58,9 @@ class FxUnit implements EffectUnit {
   }
   process(inL: Float32Array, inR: Float32Array, outL: Float32Array, outR: Float32Array, frames: number, silentIn: boolean): void {
     this.fx.process(inL, inR, outL, outR, frames, silentIn)
+  }
+  takeGr(): number[] {
+    return this.fx.takeGr()
   }
 }
 

@@ -112,7 +112,7 @@ const RTA_HOP = 2048
  */
 export type FromMixWorklet =
   /** gr[2k + d]: lowest gain of node k's dynamics processor d (1 = none); eqOut[k]: peak after node k's EQ, before its dynamics. */
-  | { t: 'peak'; peaks: StageGains[]; taps: number[]; nodes: number[]; gr: number[]; eqOut: number[]; racks: number[]; dynEq?: number[] }
+  | { t: 'peak'; peaks: StageGains[]; taps: number[]; nodes: number[]; gr: number[]; eqOut: number[]; racks: number[]; dynEq?: number[]; fxGr?: number[][] }
   | { t: 'rta'; samples: Float32Array }
 
 /** Longest delay: INPUT DELAY and OUTPUT PORT DELAY 1000 ms (RM p299), MONITOR DELAY 1000 ms; together 2000 ms. */
@@ -785,7 +785,9 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
         racks.push(...u.takeMeters())
         dynEq.push(...u.bandGains())
       }
-      this.port.postMessage({ t: 'peak', peaks, taps: Array.from(this.tapPeak), nodes: Array.from(this.nodePeak), gr, eqOut, racks, dynEq } satisfies FromMixWorklet)
+      // fxGr[k]: EFFECT rack k+1's GAIN REDUCTION meters (COMP260/276, M.BAND), dB
+      const fxGr = this.reverbs.map((r) => r.dsp?.takeGr() ?? [])
+      this.port.postMessage({ t: 'peak', peaks, taps: Array.from(this.tapPeak), nodes: Array.from(this.nodePeak), gr, eqOut, racks, dynEq, fxGr } satisfies FromMixWorklet)
       this.eqPeak.fill(0)
       this.peak.fill(0)
       this.tapPeak.fill(0)

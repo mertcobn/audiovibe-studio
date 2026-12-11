@@ -104,6 +104,17 @@ describe('mixing worklet with reverbs', () => {
     expect(out.every((v) => Number.isFinite(v) && Math.abs(v) <= 4)).toBe(true)
   })
 
+  it('a COMP260 in EFFECT rack 2 reports its GAIN REDUCTION meters with the peaks', () => {
+    const { p, send, cols } = mixer(1, 8)
+    let fxGr: number[][] | undefined
+    p.port.postMessage = (m) => void (m.t === 'peak' && (fxGr = m.fxGr))
+    const params = { 'THRE.1': -30, RATIO1: 10, 'THRE.2': -30, RATIO2: 10, ATTACK1: 1, ATTACK2: 1 }
+    send({ t: 'reverbs', reverbs: [null, { settings: { kind: 'fx', type: 'COMP260', params }, row: row(cols, { 0: 1 }) }] })
+    run(p, 1, 200, (b) => Float32Array.from({ length: Q }, (_, i) => 0.5 * Math.sin((2 * Math.PI * 1000 * (b * Q + i)) / FS)))
+    expect(fxGr?.[0]).toEqual([])
+    expect(fxGr?.[1][0]).toBeLessThan(-10)
+  })
+
   it('no reverb input, no reverb sound: the wet columns stay exactly zero', () => {
     const { p, send, cols } = mixer(2, 8)
     play(send, row(cols, Object.fromEntries(Array.from({ length: 16 }, (_, k) => [2 + k, 1]))))
