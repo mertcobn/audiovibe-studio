@@ -87,21 +87,29 @@ export function Knob({ x, y, size = 40, value, min, max, step, onChange, bipolar
           else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') set(value - step)
         }}>
         <svg width={size + 24} height={size + 24} viewBox={`${-r - 12} ${-r - 12} ${size + 24} ${size + 24}`}>
+          {/* the dark collar the knob stands in; its LEDs show only when lit (top photo) */}
+          {collar && <circle r={r * 1.22} className="x32-knob-collar" />}
           {collar && Array.from({ length: LEDS }, (_, k) => {
-            // short red LED segments in a ring around the knob (top photo)
-            const a0 = ((-135 + (k / (LEDS - 1)) * 270 - 90 - 6) * Math.PI) / 180
-            const a1 = a0 + (12 * Math.PI) / 180
-            const R = r + 3.5
-            return <path key={k} d={`M${Math.cos(a0) * R} ${Math.sin(a0) * R}A${R} ${R} 0 0 1 ${Math.cos(a1) * R} ${Math.sin(a1) * R}`} className={lit(k) ? 'x32-collar is-on' : 'x32-collar'} />
+            const a0 = ((-135 + (k / (LEDS - 1)) * 270 - 90 - 5) * Math.PI) / 180
+            const a1 = a0 + (10 * Math.PI) / 180
+            const R = r * 1.1
+            return lit(k) ? <path key={k} d={`M${Math.cos(a0) * R} ${Math.sin(a0) * R}A${R} ${R} 0 0 1 ${Math.cos(a1) * R} ${Math.sin(a1) * R}`} className="x32-collar is-on" /> : null
           })}
           {!collar && !plain && Array.from({ length: 11 }, (_, k) => {
             const a = ((-135 + k * 27 - 90) * Math.PI) / 180
-            return <circle key={k} cx={Math.cos(a) * (r + 6)} cy={Math.sin(a) * (r + 6)} r={0.9} className="x32-knob-dot" />
+            return <circle key={k} cx={Math.cos(a) * (r + 5)} cy={Math.sin(a) * (r + 5)} r={0.9} className="x32-knob-dot" />
           })}
-          <circle r={r} className="x32-knob-skirt" />
-          {Array.from({ length: 24 }, (_, k) => <line key={k} x1={0} y1={-r} x2={0} y2={-r + 2.2} transform={`rotate(${k * 15})`} className="x32-knob-knurl" />)}
-          <circle r={r * 0.72} className="x32-knob-cap" />
-          <line x1={0} y1={-r * 0.3} x2={0} y2={-r * 0.95} transform={`rotate(${angle})`} className={collar ? 'x32-knob-mark' : plain ? 'x32-knob-mark is-plain' : 'x32-knob-mark is-white'} />
+          {/* a knurled black cylinder seen from a little above: its side, then its top face */}
+          <ellipse cy={r * 0.12} rx={r * 0.8} ry={r * 0.82} className="x32-knob-shadow" />
+          <ellipse cy={r * 0.06} rx={r * 0.76} ry={r * 0.78} className="x32-knob-side" />
+          {Array.from({ length: 13 }, (_, k) => {
+            const t = -0.9 + (k * 1.8) / 12
+            const xx = t * r * 0.76
+            const hh = Math.sqrt(Math.max(0, 1 - t * t)) * r * 0.74
+            return <line key={k} x1={xx} y1={-hh * 0.4 + r * 0.06} x2={xx} y2={hh + r * 0.06} className="x32-knob-knurl" />
+          })}
+          <circle cy={-r * 0.14} r={r * 0.6} className="x32-knob-cap" />
+          <line x1={0} y1={-r * 0.14} x2={0} y2={-r * 0.14 - r * 0.58} transform={`rotate(${angle} 0 ${-r * 0.14})`} className={collar ? 'x32-knob-mark' : plain ? 'x32-knob-mark is-plain' : 'x32-knob-mark is-white'} />
         </svg>
       </div>
       {caption && <div className="x32-print x32-caption" style={at(x - 60, y + r + 7, 120)}>{caption}</div>}
@@ -111,7 +119,7 @@ export function Knob({ x, y, size = 40, value, min, max, step, onChange, bipolar
 
 const SCALE = [10, 5, 0, -5, -10, -20, -30, -40, -50, -60]
 /** Height of the fader cap, canvas px. */
-const CAP_H = 34
+const CAP_H = 40
 
 /** A 100 mm motor fader: only the cap moves it (a click on the track does nothing). */
 export function Fader({ x, y, h, db, onChange, aria }: { x: number; y: number; h: number; db: number; onChange?: (db: number) => void; aria: string }) {
@@ -122,6 +130,18 @@ export function Fader({ x, y, h, db, onChange, aria }: { x: number; y: number; h
   const top = CAP_H / 2
   return (
     <div className="x32-fader" style={at(x - 24, y, 48, h)}>
+      {/* the two boxes printed around the 0 dB area, then the comb of ticks on both sides of the slot */}
+      <div className="x32-fader-box" style={{ top: top + (1 - faderPos(7)) * travel, height: ((faderPos(7) - faderPos(1)) * travel) }} />
+      <div className="x32-fader-box" style={{ top: top + (1 - faderPos(-1)) * travel, height: ((faderPos(-1) - faderPos(-7)) * travel) }} />
+      {Array.from({ length: 41 }, (_, k) => {
+        const yy = top + (k / 40) * travel
+        return (
+          <div key={k}>
+            <div className="x32-fader-comb" style={{ top: yy, left: 14 }} />
+            <div className="x32-fader-comb" style={{ top: yy, left: 29 }} />
+          </div>
+        )
+      })}
       <div className="x32-fader-slot" style={{ top: top - 4, height: travel + 8 }} />
       {SCALE.map((d) => (
         <div key={d}>

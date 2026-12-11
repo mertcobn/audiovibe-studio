@@ -99,8 +99,8 @@ function StripMeter({ cx, id }: { cx: number; id: string }) {
 }
 
 /** The lighter panel of one fader strip. */
-function StripPanel({ cx, w = 50 }: { cx: number; w?: number }) {
-  return <div className="x32-strip" style={{ left: cx - w / 2, top: STRIP_TOP, width: w, height: STRIP_BOTTOM - STRIP_TOP }} />
+function StripPanel({ cx, w = 47, dark }: { cx: number; w?: number; dark?: boolean }) {
+  return <div className={dark ? 'x32-strip is-dark' : 'x32-strip'} style={{ left: cx - w / 2, top: STRIP_TOP, width: w, height: STRIP_BOTTOM - STRIP_TOP }} />
 }
 
 /** One fader strip of either bank. */
@@ -357,12 +357,14 @@ export function Front({ label }: { label: string }) {
       <div className="x32-stripbed" style={{ left: 132, top: STRIP_TOP - 6, width: 1455, height: STRIP_BOTTOM - STRIP_TOP + 12 }} />
       <div className="x32-print x32-tiny" style={{ left: 150, top: 324, width: 40, textAlign: 'left' }}>◂ 🎧</div>
       <div className="x32-print x32-tiny" style={{ left: 1820, top: 324, width: 40, textAlign: 'right' }}>🎧 ▸</div>
-      <StripPanel cx={LEFT_CX + 5} w={56} />
+      <StripPanel cx={LEFT_CX + 5} w={56} dark />
       <Button {...btn(178, 368, 26, 22)} color="white" label="DAW REMOTE" className="x32-btn-print" />
       {LAYERS.map((l, i) => (
         <Button key={l} {...btn(LEFT_CX, [548, 598, 647, 697][i], 26, 20)} color="green" lit={ui.inputLayer === i} caption={l} onClick={() => setUi((u) => void (u.inputLayer = i as 0 | 1 | 2 | 3))} />
       ))}
-      {inputIds.map((_, i) => <StripPanel key={i} cx={inX(i)} />)}
+      {inputIds.map((_, i) => <StripPanel key={i} cx={inX(i)} dark={i % 2 === 1} />)}
+      {Array.from({ length: 8 }, (_, i) => <div key={`sc${i}`} className="x32-screw" style={{ left: inX(i * 2 + 1) + 22.6, top: 572 }} />)}
+      {[0, 4, 8, 12].map((i) => <div key={`st${i}`} className="x32-screw" style={{ left: inX(i) + 22.6, top: 330 }} />)}
       {inputIds.map((id, i) => <FaderStrip key={i} s={s} cx={inX(i)} id={id} held={held} onSelect={onSelect} />)}
 
       {/* ---- centre: SENDS ON FADER, group layers ---- */}
@@ -374,7 +376,7 @@ export function Front({ label }: { label: string }) {
       ))}
 
       {/* ---- group bank ---- */}
-      {groupIds.map((_, i) => <StripPanel key={i} cx={grpX(i)} />)}
+      {groupIds.map((_, i) => <StripPanel key={i} cx={grpX(i)} dark={i % 2 === 1} />)}
       {groupIds.map((id, i) => {
         const cx = grpX(i)
         if (id?.startsWith('dca')) {
@@ -389,7 +391,7 @@ export function Front({ label }: { label: string }) {
       })}
 
       {/* ---- MAIN ---- */}
-      <StripPanel cx={MAIN_CX} w={54} />
+      <StripPanel cx={MAIN_CX} w={54} dark />
       <Button {...btn(MAIN_CX, ROW.select + 10)} color="green" lit={ui.selected === 'main'} aria="SELECT MAIN" caption="SELECT" onClick={() => setUi((u) => void (u.selected = 'main'))} />
       <MainStripMeter cx={MAIN_CX} />
       <Button {...btn(MAIN_CX, 420)} color="amber" caption="CLEAR SOLO" lit={false}
