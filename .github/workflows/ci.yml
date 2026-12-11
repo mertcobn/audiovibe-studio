@@ -1,0 +1,104 @@
+# Her gönderimde ve main'e açılan her PR'da: birim testleri, tip denetimi, lint, build
+# ve panelin tarayıcı turları (panel.mjs, x32.mjs). CL5'in kendi e2e betikleri
+# (packages/devices/cl5/scripts/e2e) burada çalışmaz; bir kısmı eski (bkz. docs/roadmap.md G2).
+name: Testler
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  denetim:
+    name: Birim testleri, tip, lint, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Birim testleri
+        run: |
+          for p in packages/engine packages/device-kit packages/devices/rio3224d packages/devices/rio3224d2 packages/devices/rio3224d3 packages/devices/x32 packages/devices/cl5 apps/web; do
+            echo "::group::$p"
+            (cd "$p" && npx vitest run) || { echo "::error::$p testleri kırıldı"; exit 1; }
+            echo "::endgroup::"
+          done
+
+      - name: Tip denetimi
+        run: |
+          for p in packages/engine packages/device-kit packages/devices/rio3224d packages/devices/rio3224d2 packages/devices/rio3224d3 packages/devices/x32 packages/devices/cl5 apps/web; do
+            (cd "$p" && npx tsc -b) || { echo "::error::$p tip denetimi kırıldı"; exit 1; }
+          done
+
+      - name: Lint
+        run: |
+          for p in apps/web packages/devices/cl5 packages/devices/x32; do
+            (cd "$p" && npx oxlint src) || exit 1
+          done
+
+      - name: Build
+        run: pnpm --filter web build
+
+  tarayici:
+    name: Tarayıcı turları (panel, X32)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Playwright ve Chromium
+        run: |
+          mkdir -p /tmp/pw && cd /tmp/pw
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund playwright@1.63.0
+          npx playwright install --with-deps chromium
+
+      # Playwright'ın Chromium'u AAC çözemez: sitenin seslerinin Opus kopyaları.
+      - name: Seslerin Opus kopyaları
+        run: |
+          sudo apt-get install -y -qq ffmpeg > /dev/null
+          mkdir -p /tmp/e2e/opus
+          for f in apps/web/public/cl5/audio/ch*.m4a; do
+            ffmpeg -loglevel error -y -i "$f" -c:a libopus -b:a 48k /tmp/e2e/opus/$(basename "$f" .m4a).opus &
+          done
+          wait
+
+      - name: Panel turu
+        working-directory: apps/web
+        env:
+          NODE_PATH: /tmp/pw/node_modules
+          E2E_OPUS: /tmp/e2e/opus
+        run: node e2e/panel.mjs
+
+      - name: X32 turu
+        working-directory: apps/web
+        env:
+          NODE_PATH: /tmp/pw/node_modules
+          E2E_OPUS: /tmp/e2e/opus
+        run: node e2e/x32.mjs
+
+      - name: Ekran görüntüleri
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-ekran
+          path: apps/web/e2e/out/
+          retention-days: 7

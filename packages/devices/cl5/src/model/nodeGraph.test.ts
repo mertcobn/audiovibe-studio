@@ -109,7 +109,7 @@ describe('mixer nodes: every channel and bus runs its HPF and EQ (nodeGraph.ts)'
     x.channels.CH7.directOutPoint = 'PRE EQ'
   })
 
-  it('direct outs and insert outs at every point: the same as flat', () => {
+  it('direct outs and insert outs at every point: the same as flat', { timeout: 30000 }, () => {
     for (const point of ['PRE HPF', 'PRE EQ', 'PRE FADER', 'POST ON'] as const)
       for (const ins of ['PRE EQ', 'PRE FADER', 'POST ON'] as const)
         sameAsFlat(

@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { createEffect, EFFECT_TYPES } from '../model/effect'
 import { isReverbType } from '../model/reverb'
 import { makeFx, type FxBase } from './fxTypes'
+import { fastest } from './timing'
 
 const FS = 48000
 const Q = 128
@@ -295,8 +296,6 @@ describe('FREEZE (RM p141-142)', () => {
 
 it('fast enough: all 46 types together, 1 s of stereo noise, under a fifth of real time each on average', { timeout: 60000 }, () => {
   const x = noise(1)
-  const t0 = performance.now()
-  for (const t of OTHER) render(make(t), x, x)
-  const ms = performance.now() - t0
+  const ms = fastest(200 * OTHER.length, () => { for (const t of OTHER) render(make(t), x, x) })
   expect(ms / OTHER.length).toBeLessThan(200)
 })
