@@ -14,6 +14,7 @@ import { channelOf, draftChannel, groupBank, inputBank, meterNode, stripNumber }
 import { BUSES, defaultName, EQ_TYPES, GAIN_MAX, GAIN_MIN, isSelectable, OFF_DB, stripIndex, type Bus, type Dyn, type Eq, type Master, type Strip, type X32State } from '../model/state'
 import { Button, Fader, Knob, Print, Scribble, Section } from './controls'
 import { Display } from './Display'
+import { BEHRINGER_TOP, X32_TOP } from './logos'
 import { selection, type Sel } from './selection'
 
 /** Edits the selected channel's EQ / dynamics whatever it is. */
@@ -182,7 +183,14 @@ export function Front({ label }: { label: string }) {
       <div className="x32-top" />
       <div className="x32-vents" />
       <div className="x32-lip" />
-      <div className="x32-logo" style={{ left: 482, top: 40 }}><span className="x32-logo-x">X</span><span className="x32-logo-32">32</span></div>
+      <svg className="x32-logos" width={2000} height={1010} viewBox="0 0 2000 1010" aria-hidden>
+        <path d={BEHRINGER_TOP} className="x32-logo-fill" />
+        <path d={X32_TOP} className="x32-logo-fill" />
+        <text x={614} y={77.5} className="x32-powered" transform="translate(614 0) scale(1.55 1) translate(-614 0)">POWERED BY</text>
+        <circle cx={679} cy={74.8} r={3.8} className="x32-midas-mark" />
+        <circle cx={680} cy={74.8} r={1.3} className="x32-midas-dot" />
+        <text x={685} y={78.2} className="x32-midas" transform="translate(685 0) scale(1.4 1) translate(-685 0)">MIDAS</text>
+      </svg>
 
       {/* ---- CONFIG / PREAMP ---- */}
       <Section x={180} y={102} w={265} h={110} title="CONFIG / PREAMP" />
@@ -432,6 +440,12 @@ export function Front({ label }: { label: string }) {
       <div className="x32-palm" style={{ left: 1742, top: 676, width: 186, height: 316 }}>
         <div className="x32-palm-pad" />
       </div>
+      {/* the logo pressed into the palm rest */}
+      <svg className="x32-logos" width={2000} height={1010} viewBox="0 0 2000 1010" aria-hidden>
+        <g transform="translate(1838 826) rotate(-6) scale(1.75 1.65) translate(-256 -70)">
+          <path d={BEHRINGER_TOP} className="x32-palm-logo" />
+        </g>
+      </svg>
       {[200, 400, 600, 800, 1000, 1200, 1400].map((x) => <div key={x} className="x32-screw" style={{ left: x, top: 868 }} />)}
     </div>
   )

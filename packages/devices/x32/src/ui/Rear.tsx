@@ -6,6 +6,7 @@ import type { JackState } from '@audiovibe/device-kit'
 import { Defs, Ids, Plug, Screw, XlrFemale, XlrMale } from '@audiovibe/device-kit/ui'
 import { useId } from 'react'
 import { X32_REAR_CANVAS as C, jackName } from '../layout'
+import { BEHRINGER_REAR, CARD_BEHRINGER, CARD_XUSB } from './logos'
 
 const S = C.width / 2000
 const px = (x: number) => x * S
@@ -76,7 +77,13 @@ export function X32Rear({ label, jacks = {}, selected = null, onJack }: X32RearP
         </pattern>
         <rect x={px(200)} y={py(76)} width={px(665)} height={py(34)} fill={`url(#${prefix}-vent)`} />
         <rect x={px(1115)} y={py(76)} width={px(740)} height={py(34)} fill={`url(#${prefix}-vent)`} />
-        <text x={px(665)} y={py(52)} className="x32-rear-model">X32</text>
+        <linearGradient id={`${prefix}-chrome`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#f6f6f8" />
+          <stop offset="0.5" stopColor="#d9dadd" />
+          <stop offset="0.56" stopColor="#8e8f93" />
+          <stop offset="1" stopColor="#c4c5c8" />
+        </linearGradient>
+        <g transform={`scale(${S})`}><path d={BEHRINGER_REAR} fill={`url(#${prefix}-chrome)`} /></g>
         {[160, 400, 640, 880, 1120, 1360, 1600, 1840].map((x) => <Screw key={x} x={px(x)} y={py(135)} r={6 * S} />)}
 
         {/* section frames */}
@@ -140,7 +147,10 @@ export function X32Rear({ label, jacks = {}, selected = null, onJack }: X32RearP
         {[380, 650].map((x) => <Screw key={x} x={px(x)} y={py(395)} r={6 * S} />)}
         <text x={px(508)} y={py(352)} className="x32-rear-sec">SLOT</text>
         <text x={px(508)} y={py(375)} className="x32-rear-xs">32-CHANNEL  USB AUDIO INTERFACE</text>
-        <text x={px(470)} y={py(402)} className="x32-rear-cardlogo">X-USB</text>
+        <g transform={`scale(${S})`}>
+          <path d={CARD_BEHRINGER} className="x32-rear-cardlogo" />
+          <path d={CARD_XUSB} className="x32-rear-cardlogo" />
+        </g>
         <circle cx={px(540)} cy={py(408)} r={3 * S} className="x32-rear-led is-on" />
         <text x={px(578)} y={py(385)} className="x32-rear-xs">USB 2.0</text>
         <rect x={px(566)} y={py(390)} width={px(24)} height={py(22)} rx={2} className="x32-rear-usbb" />

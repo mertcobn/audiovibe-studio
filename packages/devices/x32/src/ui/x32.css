@@ -20,9 +20,13 @@
   background: radial-gradient(circle, #1d1d1f 1px, transparent 1.4px) 0 0 / 6px 6px; opacity: .8; }
 .x32-lip { position: absolute; left: 26px; right: 26px; top: 914px; height: 88px; border-radius: 4px 4px 20px 20px;
   background: linear-gradient(180deg, #5a5a5e 0%, #48484c 25%, #2e2e31 30%, #222224 100%); box-shadow: inset 0 1px 0 #6a6a6d; }
-.x32-logo { position: absolute; color: #e8e9eb; white-space: nowrap; text-shadow: 0 1px 0 #000; font-family: 'Helvetica Neue', Arial, sans-serif; }
-.x32-logo-x { display: inline-block; font-size: 56px; font-style: italic; font-weight: 200; transform: skewX(-18deg) scaleX(1.35); margin-right: 10px; }
-.x32-logo-32 { display: inline-block; font-size: 30px; font-weight: 800; letter-spacing: 2px; transform: scaleX(1.7); transform-origin: left; vertical-align: 6px; }
+.x32-logos { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+.x32-logo-fill { fill: #e9e7e3; }
+.x32-powered { fill: #9a9a9d; font-size: 5.2px; font-weight: 800; font-family: 'Arial', sans-serif; letter-spacing: .2px; }
+.x32-midas { fill: #9a9a9d; font-size: 8px; font-weight: 500; font-family: 'Arial Rounded MT Bold', 'Arial', sans-serif; letter-spacing: .4px; }
+.x32-midas-mark { fill: #9a9a9d; }
+.x32-midas-dot { fill: #444447; }
+.x32-palm-logo { fill: #1f1f21; stroke: #48484b; stroke-width: .5; }
 .x32-print { position: absolute; color: #e6e7ea; font-weight: 700; letter-spacing: 0.2px; line-height: 1.1; pointer-events: none; }
 .x32-tiny { font-size: 5.8px; font-weight: 700; color: #d9dadd; line-height: 1; }
 .x32-micro { font-size: 4.6px; font-weight: 700; color: #e6e7ea; line-height: 1; }
@@ -213,7 +217,8 @@
 .x32-rear .x32-rear-usbb { fill: #e2e3e6; stroke: #777; }
 .x32-rear .x32-rear-rjclip { fill: #9a9ba0; }
 .x32-rear .x32-rear-ethercon { fill: #1a1a1b; stroke: #9fa0a4; stroke-width: 1.5; }
-.x32-rear .x32-rear-cardlogo { fill: #e6e7ea; font-size: 16px; font-style: italic; font-weight: 700; text-anchor: middle; }
+.x32-rear .x32-rear-cardlogo { fill: #e6e7ea; }
+
 .x32-rear .x32-rear-xxs { fill: #d0d1d4; font-size: 7px; text-anchor: middle; }
 .x32-rear .x32-rear-model { fill: #e6e7ea; font-size: 46px; font-style: italic; font-weight: 800; text-anchor: middle; }
 .x32-rear .x32-rear-frame { fill: none; stroke: #9fa0a4; stroke-width: 1.5; }
