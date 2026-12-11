@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { produce } from 'immer'
 import { createInitialConsole } from './console'
 import { applyLineCheck } from './lineCheck'
-import { monitorFeeds } from './monitorPath'
+import { keyInCueFilter, monitorFeeds } from './monitorPath'
 import { portFeeds } from './outputPorts'
 import { dbToStep, PAN_LIMIT, UNITY_STEP } from './fader'
 import { pressCue } from './monitor'
@@ -196,6 +196,20 @@ describe('OTHER cue group: KEY IN, EFFECT and PREMIUM RACK CUE (RM p62, p110, p1
     expect(f.cueActive).toBe(true)
     expect(f.phones[0][4]).toBeGreaterThan(0)
     expect(f.phones[1][4]).toBeCloseTo(f.phones[0][4])
+  })
+
+  it('KEY IN CUE hears through the KEY IN FILTER of a GATE (RM p62)', () => {
+    const c = produce(start, (x) => {
+      x.channels.CH5.dynamics[0].type = 'GATE'
+      x.channels.CH5.dynamics[0].keyFilter = { type: 'HPF', freq: 1000, q: 0.7 }
+      pressCue(x, ['OTHER'], { id: 'CH5', d: 0 })
+    })
+    expect(keyInCueFilter(c)).toEqual({ type: 'HPF', freq: 1000, q: 0.7 })
+    const off = produce(c, (x) => void (x.channels.CH5.dynamics[0].keyFilter.type = null))
+    expect(keyInCueFilter(off)).toBeNull()
+    expect(keyInCueFilter(start)).toBeNull()
+    const fx = produce(start, (x) => pressCue(x, ['OTHER'], { id: 'FX1', d: 0 }))
+    expect(keyInCueFilter(fx)).toBeNull()
   })
 
   it('KEY IN CUE hears the KEY IN SOURCE: another channel of the block', () => {

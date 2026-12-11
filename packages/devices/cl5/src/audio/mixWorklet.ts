@@ -23,7 +23,7 @@
 // Runs in the AudioWorkletGlobalScope, so it may not import anything with side effects.
 
 import { makeEffectUnit, needsNewUnit, type EffectUnit, type RackEffectSettings } from './rackEffect'
-import { FilterStage, type EqDesign } from './eqDsp'
+import { FilterStage, type Biquad, type EqDesign } from './eqDsp'
 import { Dynamics, KEY_SELF_EQ, KEY_SELF_PRE, type DynSettings } from './dynDsp'
 import { AutomixBus, RackSide, type RackSideSettings } from './rackDsp'
 import { DelayLine, MAX_TAP_COLS } from './delayDsp'
@@ -93,6 +93,8 @@ export type ToMixWorklet =
    * MAX_TAP_COLS is also column cols + t, which later taps can read.
    */
   | { t: 'delays'; nodes: number[]; taps: number[] }
+  /** A filter on some taps (KEY IN CUE with its KEY IN FILTER, RM p62): null takes it off. */
+  | { t: 'tapFilter'; taps: number[]; biquad: Biquad | null }
 
 /**
  * What the RTA reads: the average of some nodes, each after its EQ (post) or after its HPF, times bus
@@ -309,6 +311,7 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
   private play: number[] = []
   /** Per tap: its delay (made when first set) and delayed output, the tap's column. */
   private tapDelay: (DelayLine | null)[] = []
+  private tapFilter: (FilterStage | null)[] = []
   private tapOut: (Float32Array | null)[] = []
 
   constructor(options: { processorOptions: MixOptions }) {
@@ -343,6 +346,14 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
       else if (m.t === 'stages') m.stages.forEach((s, b) => b < this.buses && s.forEach((g, p) => (this.stageTarget[b * 3 + p] = safe(g))))
       else if (m.t === 'reverbs') this.setReverbs(m.reverbs)
       else if (m.t === 'delays') this.setDelays(m.nodes, m.taps)
+      else if (m.t === 'tapFilter') {
+        this.tapFilter = []
+        if (m.biquad) for (const t of m.taps) {
+          const f = new FilterStage(1)
+          f.set([m.biquad], 1, true)
+          this.tapFilter[t] = f
+        }
+      }
       else if (m.t === 'rta') {
         this.rta = m.src
         this.rtaBuf.fill(0)
@@ -584,6 +595,8 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
       if (row.empty && !delayed) continue
       sum.fill(0)
       if (!row.mix(this.src, sum, frames) && !delayed) continue
+      const tf = this.tapFilter[t]
+      if (tf) tf.process(sum, sum, frames)
       if (delayed) {
         dl.process(sum, frames)
         if (t < MAX_TAP_COLS) {

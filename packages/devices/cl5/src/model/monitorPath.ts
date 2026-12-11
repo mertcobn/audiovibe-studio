@@ -16,6 +16,7 @@ import { omniColumnOf, type Source } from './sourceBasis'
 import type { ConsoleState } from './console'
 import { stepToDb } from './fader'
 import { activeCueGroup } from './monitor'
+import { hasKeyIn } from './dynamics'
 import { INPUT_IDS, MONO_BUS_ID, OUTPUT_IDS } from './ids'
 import { insertBefore, insertPasses } from './insert'
 import { rackOutRow } from './rackPath'
@@ -116,7 +117,7 @@ export function cueFeeds(c: ConsoleState, device: Source, inputs: number, feeds:
 /**
  * What the OTHER cue hears, as rows with their L/R gains. KEY IN CUE: the KEY IN SOURCE of the
  * processor, SELF PRE EQ, SELF POST EQ or another channel's / MIX's POST EQ (RM p62), on both sides.
- * TODO(verify): the KEY IN FILTER is not applied to the cue. EFFECT CUE: the rack's L/R outputs
+ * The KEY IN FILTER is applied after the mix (keyInCueFilter, a filter on the cue taps). EFFECT CUE: the rack's L/R outputs
  * (RM p141). PREMIUM RACK CUE: L/R of a STEREO rack, the unit's own side (A = L, B = R) of a DUAL
  * one on both sides (RM p146).
  */
@@ -136,6 +137,19 @@ function otherCue(c: ConsoleState, device: Source, inputs: number, feeds: BusFee
   const point = keyIn === 'SELF PRE EQ' ? 'PRE EQ' : 'POST EQ'
   const row = isBus(id) ? busRow(feeds, id, inputs, point) : channelRow(c, feeds, id, device, inputs, point)
   return row ? [[row, 1, 1]] : []
+}
+
+/**
+ * The KEY IN FILTER the KEY IN CUE hears through (RM p62: the cue monitors the key signal the
+ * processor detects, after its filter), or null. The mixer filters the cue taps with it.
+ */
+export function keyInCueFilter(c: ConsoleState): { type: 'HPF' | 'BPF' | 'LPF'; freq: number; q: number } | null {
+  if (activeCueGroup(c) !== 'other') return null
+  const o = c.monitor.cue.other
+  if (!o || /^(FX|PR)\d/.test(o.id)) return null
+  const d = c.channels[o.id]?.dynamics[o.d]
+  if (!d || !hasKeyIn(d.type) || !d.keyFilter.type) return null
+  return { type: d.keyFilter.type, freq: d.keyFilter.freq, q: d.keyFilter.q }
 }
 
 /** The output of a bus channel (POST ON) as a row. */

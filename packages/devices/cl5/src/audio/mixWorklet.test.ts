@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import type { MixOptions, ToMixWorklet, FromMixWorklet } from './mixWorklet'
 import type { ReverbSettings } from './reverbDsp'
 import { designEq, type EqParams } from './eqDsp'
-import { dynSettings, KEY_SELF_EQ } from './dynDsp'
+import { dynSettings, KEY_SELF_EQ, keyFilterBiquad } from './dynDsp'
 import { rackSideSettings } from './rackDsp'
 import { createDynamics, RATIOS } from '../model/dynamics'
 import { fastest } from './timing'
@@ -604,6 +604,31 @@ describe('mixing worklet: delays (delayDsp.ts)', () => {
     run(p, 1, 5, click(1, 0))
     send({ t: 'delays', nodes: [], taps: [0] })
     expect(first(run(p, 1, 20, click(5, 3)))).toBe(5 * Q + 3)
+  })
+})
+
+describe('mixing worklet: KEY IN FILTER on the cue (tapFilter)', () => {
+  const sine = (f: number) => (b: number) => Float32Array.from({ length: Q }, (_, i) => Math.sin((2 * Math.PI * f * (b * Q + i)) / FS))
+  const rms = (x: Float32Array) => Math.sqrt(x.slice(x.length / 2).reduce((a, v) => a + v * v, 0) / (x.length / 2))
+
+  it('a 1 kHz HPF on the played taps takes out 100 Hz and keeps 5 kHz', () => {
+    const hpf = keyFilterBiquad(FS, 'HPF', 1000, 0.7)!
+    for (const [f, lo, hi] of [[100, 0, 0.05], [5000, 0.6, 0.75]]) {
+      const { p, send, cols } = mixer(1, 0)
+      send({ t: 'taps', taps: [row(cols, { 0: 1 })], play: [0, 0, 0, 0] })
+      send({ t: 'tapFilter', taps: [0], biquad: hpf })
+      const v = rms(run(p, 1, 60, sine(f)))
+      expect(v).toBeGreaterThanOrEqual(lo)
+      expect(v).toBeLessThanOrEqual(hi)
+    }
+  })
+
+  it('no filter: the tap plays as it is', () => {
+    const { p, send, cols } = mixer(1, 0)
+    send({ t: 'taps', taps: [row(cols, { 0: 1 })], play: [0, 0, 0, 0] })
+    send({ t: 'tapFilter', taps: [0], biquad: keyFilterBiquad(FS, 'HPF', 1000, 0.7) })
+    send({ t: 'tapFilter', taps: [], biquad: null })
+    expect(rms(run(p, 1, 60, sine(100)))).toBeGreaterThan(0.6)
   })
 })
 
