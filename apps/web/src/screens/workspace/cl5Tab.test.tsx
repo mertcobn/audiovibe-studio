@@ -256,17 +256,17 @@ it('two CL5s: FOH and MON on their tabs; the one not on screen sounds from its s
   await screen.findByTestId('cl5-console')
   expect(screen.getByRole('tab', { name: 'CL5 1' })).toHaveTextContent('FOH')
   expect(screen.getByRole('tab', { name: 'CL5 2' })).toHaveTextContent('MON')
-  // the monitor console is on screen; FOH runs beside it, at first a factory console, on PHONES silent
-  await waitFor(() => expect(fake.api.other.at(-1)).toEqual({ state: { app: 'cl5-demo-learning', value: 0 }, hear: 'phones', listeners: [] }))
+  // the monitor console is on screen; FOH runs beside it (and keeps the Rio outputs both patch), at first a factory console, on PHONES silent
+  await waitFor(() => expect(fake.api.other.at(-1)).toEqual({ state: { app: 'cl5-demo-learning', value: 0 }, hear: 'phones', listeners: [], foh: true }))
   const bar = screen.getByRole('region', { name: 'Sitenin sesleri' })
   expect(within(bar).getByRole('button', { name: 'FOH' })).toHaveAttribute('aria-pressed', 'true')
   await app.user.click(within(bar).getByRole('button', { name: 'Monitör' }))
   expect(within(bar).getByRole('button', { name: 'Monitör' })).toHaveAttribute('aria-pressed', 'true')
-  await waitFor(() => expect(fake.api.other.at(-1)).toEqual({ state: { app: 'cl5-demo-learning', value: 0 }, hear: 'stage', listeners: [] }))
+  await waitFor(() => expect(fake.api.other.at(-1)).toEqual({ state: { app: 'cl5-demo-learning', value: 0 }, hear: 'stage', listeners: [], foh: true }))
   // FOH's settings follow it when the monitor tab is left
   act(() => fake.api.change(7))
   await app.user.click(screen.getByRole('tab', { name: 'CL5 1' }))
-  await waitFor(() => expect(fake.api.other.at(-1)).toMatchObject({ state: { app: 'cl5-demo-learning', value: 7 }, hear: 'phones' }))
+  await waitFor(() => expect(fake.api.other.at(-1)).toMatchObject({ state: { app: 'cl5-demo-learning', value: 7 }, hear: 'phones', foh: false }))
 })
 
 it('a Rio3224-D2 added while the CL5 plays joins its network with the console\'s head amps (REMOTE HA WITH RECALL), not its own factory ones', async () => {

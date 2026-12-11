@@ -15,7 +15,7 @@ import type { Hear, Listener } from '@audiovibe/engine'
 import { Console, CANVAS_H, CANVAS_W } from './ui/Console'
 import { RearPanel, REAR_H, REAR_W, type RearPanelProps } from './ui/RearPanel'
 import { useFrontPanel } from './ui/frontPanelStore'
-import { processing, useStore } from './ui/store'
+import { liveConsole, processing, useStore } from './ui/store'
 import { mountNetwork, setNetwork, useNetwork } from './ui/network'
 import type { ConsoleState } from './model/console'
 import type { FrontPanelState } from './model/frontPanel'
@@ -43,7 +43,7 @@ export function exportState(): unknown {
 
 /** The CL5's save file as text (SETUP → SAVE/LOAD, RM p211-216). */
 export function exportFile(): string {
-  return serializeConsole(useStore.getState().console, new Date(), useFrontPanel.getState().panel)
+  return serializeConsole(liveConsole(useStore.getState()), new Date(), useFrontPanel.getState().panel)
 }
 
 export function fileName(): string {
@@ -141,7 +141,7 @@ export function setIoDevices(list: { unit: number; model: string }[]): void {
 
 /** The head amps of Rio `unit` as the console sets them (index 0 = input 1); empty when it has none. */
 export function getHeadAmps(unit = 1): HeadAmpSetting[] {
-  return (useStore.getState().console.dante.ha[unit] ?? []).map(({ gain, phantom, hpf }) => ({ gain, phantom, hpf }))
+  return (processing(useStore.getState()).dante.ha[unit] ?? []).map(({ gain, phantom, hpf }) => ({ gain, phantom, hpf }))
 }
 
 /**

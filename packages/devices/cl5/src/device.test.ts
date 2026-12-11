@@ -95,3 +95,14 @@ it('the user\'s own sounds (plain start): a fresh console is factory-named with 
     setStartup('lineCheck')
   }
 })
+
+it('PREVIEW: the project keeps the live console, not the scene being looked at (RM p100)', () => {
+  setFader(100)
+  useStore.getState().togglePreview()
+  setFader(5) // a previewed scene on the surface
+  const saved = exportState() as { console: { channels: Record<string, { fader: number }> } }
+  expect(saved.console.channels[CH].fader).toBe(100)
+  expect(JSON.parse(exportFile()).console.channels[CH].fader).toBe(100)
+  useStore.getState().togglePreview()
+  expect(fader()).toBe(100)
+})

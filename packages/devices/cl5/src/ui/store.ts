@@ -198,21 +198,8 @@ export const useStore = create<Store>((set, get) => ({
     }
     // Leaving PREVIEW: the current scene comes back; scenes stored meanwhile stay (RM p100 step 6)
     // Only the scene parameters, patching and head amps go back (RM p100 NOTE); libraries, Recall Safe and the scene list stay
-    const p = preview.console
     set((st) => ({
-      console: {
-        ...st.console,
-        channels: p.channels,
-        patch: p.patch,
-        dante: { ...st.console.dante, ha: p.dante.ha },
-        omniHa: p.omniHa,
-        buses: p.buses,
-        links: p.links,
-        racks: p.racks,
-        dcas: p.dcas,
-        muteGroups: p.muteGroups,
-        scenes: { ...st.console.scenes, current: p.scenes.current, last: p.scenes.last, currentSetting: p.scenes.currentSetting, recallUndo: null },
-      },
+      console: liveConsole(st),
       surface: produce(st.surface, (s) => void (s.scene.edited = preview.edited)),
       preview: null,
     }))
@@ -580,6 +567,29 @@ export function stripName(c: ConsoleState, target: StripTarget): string {
 }
 
 /** The console whose settings process the sound and drive the meters (RM p101: the current scene in PREVIEW mode). */
+/**
+ * The live console: in PREVIEW mode the current scene comes back over the shown one (RM p100 step 6):
+ * only the scene parameters, patching and head amps (RM p100 NOTE); libraries, Recall Safe and scenes
+ * stored meanwhile stay. What leaving PREVIEW gives, and what the project saves (device.ts).
+ */
+export function liveConsole(st: { console: ConsoleState; preview: { console: ConsoleState } | null }): ConsoleState {
+  if (!st.preview) return st.console
+  const p = st.preview.console
+  return {
+    ...st.console,
+    channels: p.channels,
+    patch: p.patch,
+    dante: { ...st.console.dante, ha: p.dante.ha },
+    omniHa: p.omniHa,
+    buses: p.buses,
+    links: p.links,
+    racks: p.racks,
+    dcas: p.dcas,
+    muteGroups: p.muteGroups,
+    scenes: { ...st.console.scenes, current: p.scenes.current, last: p.scenes.last, currentSetting: p.scenes.currentSetting, recallUndo: null },
+  }
+}
+
 export function processing(st: { console: ConsoleState; preview: { console: ConsoleState } | null }): ConsoleState {
   return st.preview?.console ?? st.console
 }
