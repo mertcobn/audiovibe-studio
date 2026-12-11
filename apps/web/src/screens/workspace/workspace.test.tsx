@@ -159,7 +159,7 @@ it('leaving one saved work for another without saving opens the other', async ()
   await app.user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Kaydetmeden çık' }))
   expect(await screen.findByRole('heading', { name: 'Gain çalışması' })).toBeInTheDocument()
   expect(await screen.findByRole('tab', { name: 'IEM 1' })).toBeInTheDocument()
-})
+}, 15_000) // many clicks: the CI machine took 5.1 s once (11 Dec 2026)
 
 it('blank page can remove a device and its cables', async () => {
   const app = await renderApp('/blank')
