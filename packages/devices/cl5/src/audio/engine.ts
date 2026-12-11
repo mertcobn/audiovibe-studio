@@ -15,7 +15,7 @@ import type { RackSideSettings } from './rackDsp'
 import { bandLevels } from './rta'
 import type { RackEffectSettings } from './rackEffect'
 import { designEq, type EqParams } from './eqDsp'
-import { dynSettings, type DynSource } from './dynDsp'
+import { dynSettings, keyFilterBiquad, type DynSource } from './dynDsp'
 import { rackSideSettings, type RackSideProc } from './rackDsp'
 import type { ToOscWorklet } from './oscWorklet'
 import type { OscParams } from './oscillatorDsp'
@@ -58,7 +58,8 @@ export const nodeMeters = createStore<{ levels: number[] }>(() => ({ levels: [] 
  * (model/rackProc.ts rackSlotIndex × 2 + side): gain reduction (or automix gain), input and output
  * level, dB.
  */
-export const rackMeters = createStore<{ gr: number[]; in: number[]; out: number[] }>(() => ({ gr: [], in: [], out: [] }))
+/** Rack units: gain reduction, input, output per side; dynEq: a Dynamic EQ's two band gains now per side (dB); fxGr[n-1]: EFFECT rack n's GAIN REDUCTION meters (dB). */
+export const rackMeters = createStore<{ gr: number[]; in: number[]; out: number[]; dynEq: number[]; fxGr: number[][] }>(() => ({ gr: [], in: [], out: [], dynEq: [], fxGr: [] }))
 export const dynMeters = createStore<{ gr: number[]; eqOut: number[] }>(() => ({ gr: [], eqOut: [] }))
 /** OMNI OUT 1-8 jack levels, dBFS, for the stage speakers' SIGNAL lamps. */
 export const omniOutMeters = createStore<{ levels: number[] }>(() => ({ levels: [] }))
@@ -108,7 +109,7 @@ export async function initAudio(): Promise<void> {
       updateTapMeters(m.taps)
       updateNodeMeters(m.nodes)
       updateDynMeters(m.gr, m.eqOut)
-      updateRackMeters(m.racks)
+      updateRackMeters(m.racks, m.dynEq, m.fxGr)
     }
     for (let i = 0; i < tracks; i++) g.tracks.connect(mix, i, i)
     await startOscillator(ctx, mix)
@@ -190,8 +191,9 @@ export interface SentState {
   racks: string[]
   inserts: string
   delays: string
+  cueFilter: string
 }
-export const newSent = (): SentState => ({ eq: [], dyn: [], racks: [], inserts: '', delays: '' })
+export const newSent = (): SentState => ({ eq: [], dyn: [], racks: [], inserts: '', delays: '', cueFilter: '' })
 let sentEq = newSent()
 
 /**
@@ -251,6 +253,9 @@ export interface MixTaps {
   /** Rack inputs and outputs (model/rackPath.ts RACK_METER_PORTS) and the oscillator outputs (OSC_PORTS), measured only. */
   rackPorts: string[]
   rack: number[][]
+  /** KEY IN CUE: the KEY IN FILTER on CUE L/R (and on the speakers while they play the PHONES), RM p62. */
+  cueFilter?: { type: 'HPF' | 'BPF' | 'LPF'; freq: number; q: number } | null
+  cueFilterSpeakers?: boolean
 }
 let mixTaps: MixTaps = { rioJacks: [], rioOut: [], omniOut: [], rioDelays: [], omniDelays: [], cue: [], monitor: [], speakers: [[], []], subs: [[], []], rackPorts: [], rack: [] }
 /** The effect of each EFFECT rack: settings and input row (and R row of a stereo-in effect) per Rio input (model/rackPath.ts reverbFeeds), or null. */
@@ -335,6 +340,14 @@ function postMix(node: AudioWorkletNode, m: MixArgs, sent: SentState) {
   if (sent.delays !== dk) {
     sent.delays = dk
     node.port.postMessage(delays)
+  }
+  const cf = m.taps.cueFilter ?? null
+  const cueAt = rioOut.length + omniOut.length
+  const filtered = cf ? [cueAt, cueAt + 1, ...(m.taps.cueFilterSpeakers ? [k - 4, k - 3] : [])] : []
+  const fk = JSON.stringify([cf, filtered])
+  if (sent.cueFilter !== fk) {
+    sent.cueFilter = fk
+    node.port.postMessage({ t: 'tapFilter', taps: filtered, biquad: cf ? keyFilterBiquad(SAMPLE_RATE, cf.type, cf.freq, cf.q) : null } satisfies ToMixWorklet)
   }
   node.port.postMessage({ t: 'reverbs', reverbs: m.reverbs.map((r) => (r ? { settings: r.settings, row: byRow(r.row), ...(r.rowR ? { rowR: byRow(r.rowR) } : {}) } : null)) } satisfies ToMixWorklet)
   node.port.postMessage({ t: 'racks', settings: [], rows: m.rackRows.map(([l, r]) => [byRow(l), byRow(r)]) } satisfies ToMixWorklet)
@@ -535,7 +548,7 @@ const rackGrMeter = new MeterPoint()
 const rackInMeter = new MeterPoint()
 const rackOutMeter = new MeterPoint()
 
-function updateRackMeters(racks: number[] | undefined) {
+function updateRackMeters(racks: number[] | undefined, dynEq: number[] = [], fxGr: number[][] = []) {
   if (!racks) return
   const now = performance.now()
   const prev = rackMeters.getState()
@@ -552,7 +565,7 @@ function updateRackMeters(racks: number[] | undefined) {
     lin.push(rackInMeter.level(k, racks[3 * k + 1], prev.in[k] ?? -Infinity, now, inFall, false))
     lout.push(rackOutMeter.level(k, racks[3 * k + 2], prev.out[k] ?? -Infinity, now, outFall, false))
   }
-  rackMeters.setState({ gr, in: lin, out: lout })
+  rackMeters.setState({ gr, in: lin, out: lout, dynEq: dynEq.map((v) => Math.round(v * 4) / 4), fxGr: fxGr.map((r) => r.map((v) => Math.round(v))) })
 }
 
 const tapMeter = new MeterPoint()

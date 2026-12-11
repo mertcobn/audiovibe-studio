@@ -25,13 +25,16 @@ export function Section({ x, y, w, h, title }: { x: number; y: number; w: number
 /** cat: the display's category buttons (dark, the label lit in its own colour). */
 export type BtnColor = 'amber' | 'green' | 'red' | 'white' | 'blue' | 'cat'
 
-export function Button({ x, y, w = 26, h = 20, lit = false, color = 'amber', label, caption, onClick, disabled, aria, className = '' }: {
+export function Button({ x, y, w = 26, h = 20, lit = false, color = 'amber', label, caption, onClick, onHold, disabled, aria, className = '' }: {
   x: number; y: number; w?: number; h?: number; lit?: boolean; color?: BtnColor; label?: string; caption?: string; onClick?: () => void; disabled?: boolean; aria?: string; className?: string
+  /** A non-latching button: on while held (instead of onClick). */
+  onHold?: (down: boolean) => void
 }) {
   return (
     <>
       <button type="button" className={`x32-btn x32-btn-${color}${lit ? ' is-lit' : ''}${color === 'cat' && label ? ` x32-cat-${label.replace(' ', '')}` : ''} ${className}`} style={at(x, y, w, h)} disabled={disabled}
-        aria-label={aria ?? caption?.replace('\n', ' ') ?? label} aria-pressed={onClick ? lit : undefined} onClick={onClick}>
+        aria-label={aria ?? caption?.replace('\n', ' ') ?? label} aria-pressed={onClick || onHold ? lit : undefined} onClick={onHold ? undefined : onClick}
+        onPointerDown={onHold ? () => onHold(true) : undefined} onPointerUp={onHold ? () => onHold(false) : undefined} onPointerLeave={onHold && lit ? () => onHold(false) : undefined}>
         {label}
       </button>
       {caption && <div className="x32-print x32-caption" style={at(x - 30, y + h + 3, w + 60)}>{caption}</div>}

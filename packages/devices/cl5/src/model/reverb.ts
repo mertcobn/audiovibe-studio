@@ -9,7 +9,8 @@
 // fxWetColumn), so it reaches the buses, ports, jacks, stage and meters like any other signal.
 //
 // Every parameter of the reverb types reaches the reverb (audio/reverbDsp.ts says how each one
-// acts); REV-X DECAY (the envelope shape) is not modelled. The tone follows the type (HALL, ROOM,
+// acts); REV-X DECAY is the envelope: how slowly the late reverb swells in (0-53 → 0-0.15 s,
+// TODO(verify) the curve against a real REV-X). The tone follows the type (HALL, ROOM,
 // PLATE).
 
 import type { ConsoleState } from './console'
@@ -67,6 +68,8 @@ export function rackReverb(c: ConsoleState, n: number): ReverbSettings | null {
     hpf: num('HPF') ?? 0,
     lpf: num('LPF') ?? 0,
     gate: gate === undefined ? null : { level: gate, attack: sec('ATTACK', 0), hold: sec('HOLD', 0), decay: sec('DECAY', 0) },
+    // REV-X DECAY 0-53 (the REVERB types' DECAY is the gate's, above)
+    ...(r.effect.startsWith('REV-X') ? { envelope: ((num('DECAY') ?? 32) / 53) * 0.15 } : {}),
   }
 }
 

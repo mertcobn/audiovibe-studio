@@ -116,7 +116,8 @@ function bandPass(fs: number, f: number, q: number): Biquad {
   return [alpha / a0, 0, -alpha / a0, (-2 * Math.cos(w)) / a0, (1 - alpha) / a0]
 }
 
-function keyFilter(fs: number, type: 'HPF' | 'BPF' | 'LPF' | null, f: number, q: number): Biquad | null {
+/** The KEY IN FILTER (RM p62) as a biquad; also what the KEY IN CUE hears (monitorPath.ts). */
+export function keyFilterBiquad(fs: number, type: 'HPF' | 'BPF' | 'LPF' | null, f: number, q: number): Biquad | null {
   if (type === 'HPF') return pass2(fs, f, true)
   if (type === 'LPF') return pass2(fs, f, false)
   if (type === 'BPF') return bandPass(fs, f, q)
@@ -140,7 +141,7 @@ export function dynSettings(d: DynSource, fs: number): DynSettings | null {
     hold: s(d.hold),
     decay: s(d.decay),
     release: s(d.release),
-    filter: d.type === 'DE-ESSER' ? (d.deType === 'HPF' ? pass2(fs, d.freq, true) : bandPass(fs, d.freq, d.q)) : gating ? keyFilter(fs, d.keyFilter.type, d.keyFilter.freq, d.keyFilter.q) : null,
+    filter: d.type === 'DE-ESSER' ? (d.deType === 'HPF' ? pass2(fs, d.freq, true) : bandPass(fs, d.freq, d.q)) : gating ? keyFilterBiquad(fs, d.keyFilter.type, d.keyFilter.freq, d.keyFilter.q) : null,
   }
 }
 

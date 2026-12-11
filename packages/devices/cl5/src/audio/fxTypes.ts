@@ -43,6 +43,10 @@ export abstract class FxBase {
   }
 
   protected abstract setup(): void
+  /** Gain reduction since the last read, dB ≤ 0, for the window's GAIN REDUCTION meters (COMP260/276: per channel, M.BAND: LOW, MID, HIGH); empty for the others. */
+  takeGr(): number[] {
+    return []
+  }
   protected abstract render(inL: Float32Array, inR: Float32Array, outL: Float32Array, outR: Float32Array, frames: number): void
   abstract reset(): void
 
@@ -1663,6 +1667,11 @@ class Comp276 extends FxBase {
       }
     }
   }
+  takeGr(): number[] {
+    const a = this.c[0].takeMin()
+    const b = this.c[1].takeMin()
+    return this.stereo ? [a] : [a, b]
+  }
   reset(): void {
     for (const c of this.c) c.reset()
     for (const h of this.hp) h.reset()
@@ -1706,6 +1715,11 @@ class Comp260 extends FxBase {
         outR[i] = r * this.c[1].gain(Math.abs(r)) * this.out[1]
       }
     }
+  }
+  takeGr(): number[] {
+    const a = this.c[0].takeMin()
+    const b = this.c[1].takeMin()
+    return this.stereo ? [a] : this.link ? [a, a] : [a, b]
   }
   reset(): void {
     for (const c of this.c) c.reset()
@@ -1919,6 +1933,14 @@ class MultiBand extends FxBase {
       outL[i] = this.run(0, inL[i])
       outR[i] = this.run(1, inR[i])
     }
+  }
+  takeGr(): number[] {
+    // one meter a band: the deeper side, compressor and expander together
+    return [0, 1, 2].map((b) => {
+      let m = 0
+      for (let side = 0; side < 2; side++) m = Math.min(m, this.comp[side][b].takeMin() + this.exp[side][b].takeMin())
+      return m
+    })
   }
   reset(): void {
     for (const x of this.xl) for (const f of x) f.reset()

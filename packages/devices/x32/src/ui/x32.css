@@ -138,6 +138,8 @@
 .x32-screenframe { position: absolute; border-radius: 6px; background: #050506; box-shadow: inset 0 0 0 1px #2a2a2d; }
 .x32-usb { position: absolute; width: 24px; height: 12px; border-radius: 1px; background: #0c0c0d; box-shadow: inset 0 0 0 2px #b0b1b5; }
 .x32-usbled { position: absolute; width: 8px; height: 4px; border-radius: 1px; background: #2a2a2b; }
+.x32-usbled.is-on { background: #43d14a; box-shadow: 0 0 4px #43d14a; }
+.x32-usbled.is-rec { background: #ff3b30; box-shadow: 0 0 4px #ff3b30; }
 .x32-xlr-top { position: absolute; width: 38px; height: 38px; border-radius: 50%; background:
   radial-gradient(circle at 50% 30%, #000 2.2px, transparent 2.6px), radial-gradient(circle at 32% 60%, #000 2.2px, transparent 2.6px), radial-gradient(circle at 68% 60%, #000 2.2px, transparent 2.6px),
   radial-gradient(circle, #2b2b2d 52%, #b9babd 56%, #7b7c80 66%, #d5d6d9 74%, #55565a 86%, #1a1a1b 92%); }
@@ -263,3 +265,10 @@
 .x32d-bigtext { fill: #e8f1fb; font-size: 36px; text-anchor: middle; font-weight: 700; }
 button.x32-viewbtn { border: 0; padding: 0; cursor: pointer; }
 button.x32-viewbtn:disabled { cursor: default; }
+/* SETUP scribble strip name pop-up, USB recorder deck, ASSIGN */
+.x32d-cursor { fill: #ff8a00; }
+.x32d-reel { fill: #1d2a3d; stroke: #c9d6e8; stroke-width: 3; }
+.x32d-reelhub { fill: #c9d6e8; }
+.x32d-statustext.is-rec { fill: #ff4b3e; }
+.x32d-coltitle.is-on { fill: #ffd84a; }
+.x32d-tiny.is-hot { fill: #ff4b3e; }

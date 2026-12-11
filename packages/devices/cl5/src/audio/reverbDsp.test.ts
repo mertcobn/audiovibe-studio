@@ -234,6 +234,16 @@ describe('reverb parameters (RM p261-262 Data List)', () => {
     expect(late(2)).toBeGreaterThan(late(1) + 4)
   })
 
+  it('REV-X DECAY (envelope): a high DECAY swells in more slowly after a sound starts; sustained level is the same', () => {
+    const early = (e: number) => {
+      const x = render(make({ envelope: e }), noise(0.6))[0]
+      return db(rms(x, 0.01 * FS, 0.05 * FS)) - db(rms(x, 0.4 * FS, 0.6 * FS))
+    }
+    expect(early(0.15)).toBeLessThan(early(0) - 3)
+    const late = (e: number) => db(rms(render(make({ envelope: e }), noise(1.5))[0], FS, 1.5 * FS))
+    expect(Math.abs(late(0.15) - late(0))).toBeLessThan(1)
+  })
+
   it('DIFF.: 10 makes a smoother (denser) early tail than 0', () => {
     const k = (d: number) => kurtosis(ir({ diffusion: d }), 0.01 * FS, 0.08 * FS)
     expect(k(10)).toBeLessThan(k(0))

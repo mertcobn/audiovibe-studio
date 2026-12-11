@@ -5,7 +5,7 @@
 // ASSIGN and MUTE GROUPS. The display's pages and its six encoders are screen/specs.ts; only the
 // USB RECORDER is drawn only (no USB stick on the site).
 
-import { useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { Draft } from 'immer'
 import { useStore } from 'zustand'
 import { editX32, replaceX32, x32Live } from '../live'
@@ -13,9 +13,12 @@ import { x32Meters, type X32Meters } from '../audio/engine'
 import { channelOf, draftChannel, groupBank, inputBank, meterNode, stripNumber } from '../model/banks'
 import { BUSES, defaultName, EQ_TYPES, GAIN_MAX, GAIN_MIN, isSelectable, OFF_DB, SCENE_SLOTS, stripIndex, type Bus, type Dyn, type Eq, type Master, type Page, type Strip, type X32State } from '../model/state'
 import { Button, Encoder, Fader, Knob, Print, Scribble, Section } from './controls'
-import { encoders, openPage, pageStep, rowStep } from './screen/specs'
+import { encoders, onUsbAddFile, openPage, pageStep, rowStep } from './screen/specs'
 import { recallScene, undoRecall } from '../model/scenes'
-import { assignSet } from './assign'
+import { assignButtons, assignKnobs } from '../model/assign'
+import { usbAddFiles, usbInit, usbPlay, usbRecord, usbStop, usbStore } from '../audio/usb'
+import { namedOf, insertChar, backspace } from '../model/names'
+import { SCRIBBLE } from './screen/specs'
 import { Display } from './Display'
 import { BEHRINGER_TOP, X32_TOP } from './logos'
 import { selection } from './selection'
@@ -66,7 +69,18 @@ function toggleSolo(id: string) {
     const on = !c.solo
     if (on && d.setup.soloExclusive) for (const x of [...d.strips, ...d.buses, ...d.matrices, d.main, d.mainC]) x.solo = false
     c.solo = on
+    // MONITOR › Select Follows Solo (UM 7.10.1)
+    if (on && d.setup.selFollowsSolo && isSelectable(id)) d.ui.selected = id
   })
+}
+
+/** MONITOR › Solo Follows Select: the selected channel alone is soloed. */
+function soloFollow(d: Draft<X32State>, id: string) {
+  if (!d.setup.soloFollowsSel) return
+  const c = draftChannel(d, id) as Draft<{ solo?: boolean }> | null
+  if (!c || c.solo === undefined) return
+  for (const x of [...d.strips, ...d.buses, ...d.matrices, d.main, d.mainC]) x.solo = false
+  c.solo = true
 }
 
 /** A button by its centre (the photo's coordinates are centres). */
@@ -175,7 +189,10 @@ export function Front({ label }: { label: string }) {
       if (k >= 0) return editX32((d) => void (d.strips[k].muteGroups[groupPicked] = !d.strips[k].muteGroups[groupPicked]))
       if (b) return editX32((d) => void (d.buses[Number(b[1]) - 1].muteGroups[groupPicked] = !d.buses[Number(b[1]) - 1].muteGroups[groupPicked]))
     }
-    if (isSelectable(id)) setUi((u) => void (u.selected = id))
+    if (isSelectable(id)) editX32((d) => {
+      d.ui.selected = id
+      soloFollow(d, id)
+    })
   }
 
   // BUS SENDS: an input's sends to the bank's buses; a bus's or main LR's sends to the matrices
@@ -317,9 +334,10 @@ export function Front({ label }: { label: string }) {
       <Section x={905} y={40} w={124} h={58} title="USB RECORDER" />
       <div className="x32-usb" style={{ left: 915, top: 58 }} />
       <Print x={945} y={58} w={40} size={5.5} align="left" className="x32-tiny">DATA /<br />AUDIO</Print>
-      <div className="x32-usbled" style={{ left: 918, top: 82 }} />
+      <UsbLed />
       <Print x={930} y={82} w={30} size={5.5} align="left" className="x32-tiny">ACCESS</Print>
-      <Button {...btn(1003, 84, 16, 14)} color="amber" lit={false} aria="USB RECORDER VIEW" />
+      <Button {...btn(1003, 84, 16, 14)} color="amber" lit={ui.page === 'usb'} aria="USB RECORDER VIEW" onClick={() => editX32((d) => openPage(d, 'usb'))} />
+      <UsbFilePicker />
       <Print x={993} y={66} w={20} size={5} className="x32-tiny">VIEW</Print>
 
       {/* ---- display pod ---- */}
@@ -355,7 +373,7 @@ export function Front({ label }: { label: string }) {
       <Print x={1640} y={220} w={80} size={5} className="x32-tiny">(JACKS IN SIDE CAPS)</Print>
       <Button {...btn(1688, 250, 26, 20)} color="amber" lit={s.monitor.mono} caption="MONO" onClick={() => editX32((d) => void (d.monitor.mono = !d.monitor.mono))} />
       <Button {...btn(1690, 289, 26, 20)} color="white" lit={s.monitor.dim} caption="DIM" onClick={() => editX32((d) => void (d.monitor.dim = !d.monitor.dim))} />
-      <View cx={1715} cy={302} page="setup" aria="MONITOR VIEW" />
+      <View cx={1715} cy={302} page="monitor" aria="MONITOR VIEW" />
 
       {/* ---- TALKBACK (drawn) ---- */}
       <Section x={1726} y={34} w={128} h={290} />
@@ -367,9 +385,11 @@ export function Front({ label }: { label: string }) {
       <Print x={1745} y={148} w={60} size={6}>EXT MIC</Print>
       <Knob x={1790} y={185} size={30} collar={false} value={s.talk.level} min={OFF_DB} max={10} step={0.5} caption="TALK LEVEL" aria="TALK LEVEL" onChange={(v) => editX32((d) => void (d.talk.level = v))} />
       <Print x={1765} y={200} w={50} size={5.5} className="x32-tiny">MIN&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;MAX</Print>
-      <Button {...btn(1797, 250, 26, 20)} color="white" lit={s.talk.a} caption="TALK A" onClick={() => editX32((d) => void (d.talk.a = !d.talk.a))} />
-      <Button {...btn(1799, 289, 26, 20)} color="white" lit={s.talk.b} caption="TALK B" onClick={() => editX32((d) => void (d.talk.b = !d.talk.b))} />
-      <View cx={1835} cy={302} page="setup" aria="TALKBACK VIEW" />
+      <Button {...btn(1797, 250, 26, 20)} color="white" lit={s.talk.a} caption="TALK A" onClick={() => editX32((d) => void (d.talk.a = !d.talk.a))}
+        onHold={s.talk.latch ? undefined : (down) => editX32((d) => void (d.talk.a = down))} />
+      <Button {...btn(1799, 289, 26, 20)} color="white" lit={s.talk.b} caption="TALK B" onClick={() => editX32((d) => void (d.talk.b = !d.talk.b))}
+        onHold={s.talk.latch ? undefined : (down) => editX32((d) => void (d.talk.b = down))} />
+      <View cx={1835} cy={302} page="monitor" tab={1} aria="TALKBACK VIEW" />
 
       {/* ---- strip area ---- */}
       <div className="x32-stripbed" style={{ left: 132, top: STRIP_TOP - 6, width: 1455, height: STRIP_BOTTOM - STRIP_TOP + 12 }} />
@@ -434,23 +454,25 @@ export function Front({ label }: { label: string }) {
 
       {/* ---- ASSIGN: three sets of 4 knobs and 8 buttons (assign.ts) ---- */}
       <Section x={1578} y={407} w={290} h={265} title="ASSIGN" />
-      {assignSet(s).knobs.map((k, i) => (
+      {assignKnobs(s, ui.assignSet).map((k, i) => (
         <div key={i}>
-          <Knob x={1622 + i * 69.5} y={437} value={k.value} min={k.min} max={k.max} step={k.step} aria={`ASSIGN ${i + 1}`} onChange={(v) => editX32((d) => k.set(d, v))} />
+          <Knob x={1622 + i * 69.5} y={437} value={k.value} min={k.min} max={k.max} step={k.step} aria={`ASSIGN ${i + 1}`} onChange={k.name ? (v) => editX32((d) => k.set(d, v)) : undefined} />
           <Print x={1614 + i * 69.5} y={460} w={16} size={6}>{i + 1}</Print>
           <div className="x32-assign-lcd" style={{ left: 1601 + i * 69.5, top: 482 }}>
-            <div>{k.name}</div><div style={{ textAlign: 'right' }}>{k.text}</div><div>{assignSet(s).buttons[i].name}</div>
+            <div>{k.name}</div><div style={{ textAlign: 'right' }}>{k.text}</div><div>{assignButtons(s, ui.assignSet)[i].name}</div>
           </div>
           <Print x={1588 + i * 69.5} y={482} w={12} size={5.5} className="x32-tiny">{[5, 6, 7, 8][i]}<br /><br />{[9, 10, 11, 12][i]}</Print>
         </div>
       ))}
-      {assignSet(s).buttons.map((b, i) => (
-        <Button key={i} {...btn(1633 + (i % 4) * 69.5, 541 + Math.floor(i / 4) * 41, 26, 20)} color="amber" lit={b.on} caption={String(i + 5)} aria={`ASSIGN ${i + 5}`} onClick={() => editX32(b.press)} />
-      ))}
+      {assignButtons(s, ui.assignSet).map((b, i) => {
+        const target = s.assign.buttons[ui.assignSet * 8 + i]
+        const usb = usbButton(target)
+        return <AssignBtn key={i} i={i} lit={usb ? usb.lit : b.on} onClick={usb ? usb.press : () => editX32(b.press)} />
+      })}
       <div className="x32-setline" style={{ left: 1680, top: 628, width: 140 }} />
       <Print x={1625} y={624} w={20} size={6}>SET</Print>
       {['A', 'B', 'C'].map((t, i) => <Button key={t} {...btn(1673 + i * 71, 629, 16, 13)} color="red" lit={ui.assignSet === i} caption={t} aria={`SET ${t}`} onClick={() => setUi((u) => void (u.assignSet = i))} />)}
-      <View cx={1878} cy={655} page="setup" aria="ASSIGN VIEW" />
+      <View cx={1878} cy={655} page="assign" aria="ASSIGN VIEW" />
 
       {/* ---- MUTE GROUPS ---- */}
       <Section x={1606} y={676} w={134} h={168} title="MUTE GROUPS" />
@@ -545,15 +567,83 @@ function MainStripMeter({ cx }: { cx: number }) {
   )
 }
 
+/** An ASSIGN button (5-12). */
+function AssignBtn({ i, lit, onClick }: { i: number; lit: boolean; onClick: () => void }) {
+  return <Button {...btn(1633 + (i % 4) * 69.5, 541 + Math.floor(i / 4) * 41, 26, 20)} color="amber" lit={lit} caption={String(i + 5)} aria={`ASSIGN ${i + 5}`} onClick={onClick} />
+}
+
+/** ASSIGN targets that drive the USB recorder (outside the console's state). */
+function usbButton(target: string): { lit: boolean; press: () => void } | null {
+  const st = usbStore.getState().status
+  if (target === 'usbplay') return { lit: st === 'play', press: () => void usbPlay() }
+  if (target === 'usbrec') return { lit: st === 'rec', press: () => (st === 'rec' ? void usbStop() : usbRecord()) }
+  return null
+}
+
+/** USB RECORDER's ACCESS LED: lit while the recorder plays or records. */
+function UsbLed() {
+  const st = useStore(usbStore, (u) => u.status)
+  return <div className={`x32-usbled${st === 'play' || st === 'rec' ? ' is-on' : ''}${st === 'rec' ? ' is-rec' : ''}`} style={{ left: 918, top: 82 }} />
+}
+
+/** The USB page's "add file": a file picker for the browser's USB stick. */
+function UsbFilePicker() {
+  const ref = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    void usbInit()
+    onUsbAddFile(() => ref.current?.click())
+    return () => onUsbAddFile(() => {})
+  }, [])
+  return <input ref={ref} type="file" accept="audio/*,.wav" multiple hidden aria-label="USB file" onChange={(e) => {
+    const files = [...(e.target.files ?? [])]
+    e.target.value = ''
+    if (files.length) void usbAddFiles(files)
+  }} />
+}
+
+/** While the scribble strip name pop-up is open the computer keyboard types into it too. */
+function useNameKeys(s: X32State) {
+  const open = !!s.ui.nameEdit && s.ui.page === 'setup' && s.ui.tab === 2
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      const t = e.target as HTMLElement | null
+      // keys on the console's own controls (encoders, buttons, faders) are theirs
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'BUTTON' || t.getAttribute?.('role'))) return
+      const ok = e.key.length === 1 || ['Backspace', 'Enter', 'Escape', 'ArrowLeft', 'ArrowRight'].includes(e.key)
+      if (!ok) return
+      e.preventDefault()
+      editX32((d) => {
+        const ne = d.ui.nameEdit
+        const x = ne && namedOf(d as X32State, SCRIBBLE[d.ui.row] ?? 'ch1')
+        if (!ne || !x) return
+        if (e.key === 'Enter' || e.key === 'Escape') d.ui.nameEdit = null
+        else if (e.key === 'ArrowLeft') ne.cursor = Math.max(0, ne.cursor - 1)
+        else if (e.key === 'ArrowRight') ne.cursor = Math.min(x.name.length, ne.cursor + 1)
+        else {
+          const r = e.key === 'Backspace' ? backspace(x.name, ne.cursor) : insertChar(x.name, ne.cursor, e.key)
+          x.name = r.name
+          ne.cursor = r.cursor
+        }
+      })
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open])
+}
+
 /** The six push encoders under the display: what they do is the page's (screen/specs.ts). */
 function DisplayEncoders({ s }: { s: X32State }) {
+  useStore(usbStore)
+  useNameKeys(s)
   const enc = encoders(s)
   return (
     <>
       {enc.map((e, i) => (
         <Encoder key={i} x={1108 + i * 55.4} y={240} size={40} aria={`ENCODER ${i + 1}`}
-          onTurn={e.turn ? (n) => editX32((d) => e.turn!(d, n)) : undefined}
-          onPush={e.push ? () => editX32((d) => e.push!(d)) : e.act ? () => replaceX32(e.act!) : undefined} />
+          onTurn={e.turn ? (n) => editX32((d) => e.turn!(d, n)) : e.spin}
+          onPush={e.push ? () => editX32((d) => e.push!(d)) : e.act ? () => replaceX32(e.act!) : e.run} />
       ))}
     </>
   )

@@ -20,7 +20,7 @@ import { consoleGraph } from '../model/nodeGraph'
 import { deviceOutputDelays, inputDelays, portDelayMs } from '../model/delays'
 import { MAX_TAP_COLS } from '../audio/delayDsp'
 import { deviceOutputFeeds, portFeeds } from '../model/outputPorts'
-import { monitorFeeds } from '../model/monitorPath'
+import { keyInCueFilter, monitorFeeds } from '../model/monitorPath'
 import { oscPortRows, OSC_PORTS } from '../model/oscillator'
 import { talkbackJackRow, TB_PORT } from '../model/talkback'
 import { OMNI_JACKS, patchedRioJacks, RIO_ANALOG_OUTS, rioOutKey, yieldedJacks } from '../model/jacks'
@@ -145,6 +145,8 @@ export function mixArgs(c: ConsoleState, panel: FrontPanelState, hear: Hear, lis
       subs: [out.sub[0], out.sub[1]],
       rackPorts: [...RACK_METER_PORTS, ...OSC_PORTS, TB_PORT],
       rack: [...rackPortRows(c, basis, n, feeds), ...oscPortRows(c, n), talkbackJackRow(n)],
+      cueFilter: keyInCueFilter(c),
+      cueFilterSpeakers: hear === 'phones',
     },
     // The reverbs of the EFFECT racks (model/reverb.ts)
     reverbs: reverbFeeds(c, basis, n, feeds),

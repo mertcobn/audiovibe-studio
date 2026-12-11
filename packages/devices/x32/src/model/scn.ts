@@ -15,14 +15,16 @@ const sign = (v: number, d = 0) => `${v >= 0 ? '+' : ''}${v.toFixed(d)}`
 const num = (v: number, d = 1) => v.toFixed(d)
 const flags = (b: boolean[]) => `%${b.map((x) => (x ? '1' : '0')).join('')}`
 
-/** Channel source index of /ch/xx/config: 0 OFF, 1-32 In01-32, 33-38 Aux 1-6. */
+/** Channel source index of /ch/xx/config: 0 OFF, 1-32 In01-32, 33-38 Aux 1-6, 39-40 USB L/R (X32 OSC list). */
 function srcIndex(v: string): number {
   const ch = /^IN(\d+)$/.exec(v)
   if (ch) return Number(ch[1])
+  if (v === 'USBL') return 39
+  if (v === 'USBR') return 40
   const aux = /^AUXIN(\d+)$/.exec(v)
   return aux ? 32 + Number(aux[1]) : 0
 }
-const srcOf = (n: number): string => (n >= 1 && n <= 32 ? `IN${n}` : n >= 33 && n <= 38 ? `AUXIN${n - 32}` : 'OFF')
+const srcOf = (n: number): string => (n >= 1 && n <= 32 ? `IN${n}` : n >= 33 && n <= 38 ? `AUXIN${n - 32}` : n === 39 ? 'USBL' : n === 40 ? 'USBR' : 'OFF')
 
 /** Output source index of /outputs/main|aux/xx (0 OFF, 1-3 main L/R/C, 4-19 bus, 20-25 matrix, 74-75 monitor). */
 function outIndex(v: string): number {

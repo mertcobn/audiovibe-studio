@@ -3,10 +3,11 @@
 
 import { biquadMag, designEq, type EqBandParams } from '@audiovibe/cl5/dsp/eqDsp'
 import type { DynSettings } from '@audiovibe/cl5/dsp/dynDsp'
-import { mixGains, type MixGains, type TapSource } from '../model/gains'
+import { dbToGain, mixGains, type MixGains, type TapSource } from '../model/gains'
+import { oscFreq, oscGain, oscNode } from '../model/osc'
 import { fxRun, type FxRun } from './fxParams'
 import { FX_RTN0 } from './protocol'
-import { AUXES, CHANNELS, factorySource, RATIOS, type Dyn, type Eq, type EqType, type Gate, type X32State } from '../model/state'
+import { AUXES, CHANNELS, factorySource, OSC_TYPES, RATIOS, type Dyn, type Eq, type EqType, type Gate, type X32State } from '../model/state'
 import { BUS_STRIDE, MAIN_C, MAIN_L, MAIN_R, MATRIX0, N_NODES, N_STRIPS, STRIP_STRIDE, type NodeProc, type WorkletGains } from './protocol'
 
 const TYPE: Record<EqType, EqBandParams['type']> = { LCut: 'hpf', LShv: 'lshelf', PEQ: 'peak', VEQ: 'peak', HShv: 'hshelf', HCut: 'lpf' }
@@ -102,6 +103,9 @@ export function workletGains(g: MixGains): WorkletGains {
     fxIn: [0, 0, 0, 0],
     inserts: [],
     soloActive: g.soloActive,
+    usb: Array<number>(N_STRIPS).fill(-1),
+    osc: { gain: 0, nodes: [], type: 0, freq: 1000 },
+    rec: { src: [-3, -3], trim: 1 },
     monitor: g.monitor,
     phones: g.phones,
     monitorMono: g.monitorMono,
@@ -114,6 +118,9 @@ export function stateGains(s: X32State): WorkletGains {
   w.fxSrc = s.fx.slice(0, 4).map((f) => f.source)
   w.fxIn = w.fxSrc.map((b) => g.buses[b]?.out ?? 0)
   w.inserts = [...s.strips.map((c) => c.insert - 1), ...s.buses.map((b) => b.insert - 1)].map((v) => (v >= 4 ? v : -1))
+  w.usb = s.strips.map((c) => (c.source === 'USBL' ? 0 : c.source === 'USBR' ? 1 : -1))
+  w.osc = { gain: oscGain(s), nodes: oscNode(s.osc.dest), type: OSC_TYPES.indexOf(s.osc.type), freq: oscFreq(s) }
+  w.rec = { src: [tapNode(s.usb.src[0] as TapSource), tapNode(s.usb.src[1] as TapSource)], trim: dbToGain(s.usb.trim) }
   return w
 }
 

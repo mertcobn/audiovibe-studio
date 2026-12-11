@@ -25,6 +25,8 @@ declare const sampleRate: number
 
 const Q = 128
 const METER_RATE = 30
+/** Recorded samples per message to the main thread (128 quanta, about 0.3 s). */
+const RECORD_CHUNK = Q * 128
 
 class Node {
   buf = new Float32Array(Q)
@@ -129,6 +131,9 @@ const EMPTY_GAINS = (): WorkletGains => ({
   fxIn: [0, 0, 0, 0],
   inserts: Array<number>(N_STRIPS + N_BUSES).fill(-1),
   soloActive: false,
+  usb: Array<number>(N_STRIPS).fill(-1),
+  osc: { gain: 0, nodes: [], type: 0, freq: 1000 },
+  rec: { src: [-3, -3], trim: 1 },
   monitor: 0,
   phones: 0,
   monitorMono: false,
@@ -162,6 +167,23 @@ class X32Processor extends AudioWorkletProcessor {
   private pJack = new Float32Array(N_JACKS)
   private pMain = [0, 0]
   private since = 0
+  // oscillator
+  private oscBuf = new Float32Array(Q)
+  private oscPhase = 0
+  private pink = [0, 0, 0, 0, 0, 0, 0]
+  private seed = 22222
+  // USB recorder / player
+  private recOn = false
+  private recL = new Float32Array(RECORD_CHUNK)
+  private recR = new Float32Array(RECORD_CHUNK)
+  private recN = 0
+  private playL: Float32Array | null = null
+  private playR: Float32Array | null = null
+  private playPos = 0
+  private playing = false
+  private pRec = [0, 0]
+  private pPlay = [0, 0]
+  private usbBuf = [new Float32Array(Q), new Float32Array(Q)]
 
   constructor(options: { processorOptions: X32Options }) {
     super()
@@ -188,6 +210,19 @@ class X32Processor extends AudioWorkletProcessor {
         this.hear = m.hear
         m.rows.forEach((r, k) => this.rows[k].set(r.slice(0, N_JACKS)))
         break
+      case 'usbRec':
+        if (!m.on && this.recOn) this.flushRec()
+        this.recOn = m.on
+        this.recN = 0
+        break
+      case 'usbPlay':
+        if (m.l) {
+          this.playL = m.l
+          this.playR = m.r ?? m.l
+        }
+        if (m.pos !== undefined) this.playPos = Math.max(0, Math.floor(m.pos))
+        this.playing = m.playing && !!this.playL
+        break
     }
   }
 
@@ -208,6 +243,7 @@ class X32Processor extends AudioWorkletProcessor {
       claimed[slot] = true
       return this.fx[slot]
     }
+    this.runPlayer()
     for (let s = 0; s < N_STRIPS; s++) {
       const n = nodes[s]
       const src = this.map[s]
@@ -216,6 +252,11 @@ class X32Processor extends AudioWorkletProcessor {
       if (s >= FX_RTN0 && s < FX_RTN0 + 8) {
         if (this.fxLive[(s - FX_RTN0) >> 1]) {
           n.buf.set(this.fxRet[s - FX_RTN0])
+          has = true
+        }
+      } else if ((b.usb[s] ?? -1) >= 0) {
+        if (this.playing) {
+          n.buf.set(this.usbBuf[b.usb[s]])
           has = true
         }
       } else if (src) for (const i of src) {
@@ -238,6 +279,11 @@ class X32Processor extends AudioWorkletProcessor {
       addTo(this.soloL, n.buf, a.strips[o + 3], b.strips[o + 3])
       addTo(this.soloR, n.buf, a.strips[o + 3], b.strips[o + 3])
       for (let k = 0; k < N_BUSES; k++) addTo(nodes[N_STRIPS + k].buf, n.buf, a.strips[o + 4 + k], b.strips[o + 4 + k])
+    }
+    // ---- oscillator into its bus / main / matrix ----
+    if (b.osc.gain > 0 && b.osc.nodes.length) {
+      this.runOsc(b.osc.type, b.osc.freq, b.osc.gain)
+      for (const k of b.osc.nodes) if (nodes[k]) addTo(nodes[k].buf, this.oscBuf, 1, 1)
     }
     // ---- mix buses ----
     for (let k = 0; k < N_BUSES; k++) {
@@ -324,6 +370,7 @@ class X32Processor extends AudioWorkletProcessor {
       const p = peak(buf)
       if (p > this.pJack[j]) this.pJack[j] = p
     }
+    if (this.recOn || b.rec.src[0] !== -3) this.record(b)
     const pl = peak(this.outL)
     const pr = peak(this.outR)
     if (pl > this.pMain[0]) this.pMain[0] = pl
@@ -348,6 +395,100 @@ class X32Processor extends AudioWorkletProcessor {
     this.since += Q
     if (this.since >= sampleRate / METER_RATE) this.report()
     return true
+  }
+
+  /** The oscillator's next quantum (sine, pink or white noise) at gain g. */
+  private runOsc(type: number, freq: number, g: number) {
+    const o = this.oscBuf
+    if (type === 0) {
+      const inc = (2 * Math.PI * freq) / sampleRate
+      for (let i = 0; i < Q; i++) {
+        o[i] = Math.sin(this.oscPhase) * g
+        this.oscPhase += inc
+      }
+      if (this.oscPhase > 2 * Math.PI * 1000) this.oscPhase %= 2 * Math.PI
+      return
+    }
+    const p = this.pink
+    for (let i = 0; i < Q; i++) {
+      // xorshift white noise, −1…1
+      this.seed ^= this.seed << 13
+      this.seed ^= this.seed >>> 17
+      this.seed ^= this.seed << 5
+      const w = ((this.seed >>> 0) / 4294967296) * 2 - 1
+      if (type === 2) {
+        o[i] = w * g * 0.5
+        continue
+      }
+      // Paul Kellet's pink filter
+      p[0] = 0.99886 * p[0] + w * 0.0555179
+      p[1] = 0.99332 * p[1] + w * 0.0750759
+      p[2] = 0.969 * p[2] + w * 0.153852
+      p[3] = 0.8665 * p[3] + w * 0.3104856
+      p[4] = 0.55 * p[4] + w * 0.5329522
+      p[5] = -0.7616 * p[5] - w * 0.016898
+      o[i] = (p[0] + p[1] + p[2] + p[3] + p[4] + p[5] + p[6] + w * 0.5362) * 0.11 * g
+      p[6] = w * 0.115926
+    }
+  }
+
+  /** The USB player's next quantum into usbBuf (L, R); reports its position. */
+  private runPlayer() {
+    const [l, r] = this.usbBuf
+    l.fill(0)
+    r.fill(0)
+    if (!this.playing || !this.playL || !this.playR) return
+    const n = Math.min(Q, this.playL.length - this.playPos)
+    if (n > 0) {
+      l.set(this.playL.subarray(this.playPos, this.playPos + n))
+      r.set(this.playR.subarray(this.playPos, this.playPos + n))
+      this.playPos += n
+    }
+    const pl = peak(l)
+    const pr = peak(r)
+    if (pl > this.pPlay[0]) this.pPlay[0] = pl
+    if (pr > this.pPlay[1]) this.pPlay[1] = pr
+    if (this.playPos >= this.playL.length) {
+      this.playing = false
+      this.port.postMessage({ t: 'usbPos', pos: this.playPos, ended: true })
+    }
+  }
+
+  /** The recorder's taps (meter always, the file while recording). */
+  private record(b: WorkletGains) {
+    const take = (node: number, side: number): Float32Array | null => {
+      if (node === -1) return this.monL
+      if (node === -2) return this.monR
+      if (node < 0) return null
+      void side
+      return this.tapOf(b, node)[1]
+    }
+    const gain = (node: number) => (node < 0 ? b.monitor : this.tapOf(b, node)[0]) * b.rec.trim
+    const srcs = [take(b.rec.src[0], 0), take(b.rec.src[1], 1)]
+    const gs = [gain(b.rec.src[0]), gain(b.rec.src[1])]
+    const dst = [this.recL, this.recR]
+    for (let c = 0; c < 2; c++) {
+      const x = srcs[c]
+      let p = 0
+      for (let i = 0; i < Q; i++) {
+        const v = x ? x[i] * gs[c] : 0
+        if (this.recOn) dst[c][this.recN + i] = v
+        const a = v < 0 ? -v : v
+        if (a > p) p = a
+      }
+      if (p > this.pRec[c]) this.pRec[c] = p
+    }
+    if (!this.recOn) return
+    this.recN += Q
+    if (this.recN >= RECORD_CHUNK) this.flushRec()
+  }
+
+  private flushRec() {
+    if (this.recN <= 0) return
+    const l = this.recL.slice(0, this.recN)
+    const r = this.recR.slice(0, this.recN)
+    this.port.postMessage({ t: 'usbChunk', l, r }, [l.buffer, r.buffer])
+    this.recN = 0
   }
 
   /** The gain and signal of a bus, main or matrix output (a jack's source). */
@@ -378,7 +519,12 @@ class X32Processor extends AudioWorkletProcessor {
       comp: Array.from(this.pComp),
       jacks: Array.from(this.pJack),
       mainOut: [this.pMain[0], this.pMain[1]],
+      rec: [this.pRec[0], this.pRec[1]],
+      play: [this.pPlay[0], this.pPlay[1]],
     } satisfies X32Peaks)
+    if (this.playing) this.port.postMessage({ t: 'usbPos', pos: this.playPos, ended: false })
+    this.pRec = [0, 0]
+    this.pPlay = [0, 0]
     this.pIn.fill(0)
     this.pNode.fill(0)
     this.pGate.fill(1)

@@ -3,6 +3,7 @@ import { produce } from 'immer'
 import { createInitialConsole } from './console'
 import { mountPremium, PREMIUM_TYPES } from './rack'
 import {
+  dynEqCurve,
   canRecallPremium,
   createPremiumUnit,
   defaultPremium,
@@ -183,5 +184,17 @@ describe('premium rack units, library and tool buttons', () => {
       mountPremium(x, 5, 'EQ-1A', 'STEREO')
     })
     expect(d.racks.premium[4].units[0]).toEqual(createPremiumUnit('EQ-1A'))
+  })
+})
+
+describe('Dynamic EQ live curve (RM p150 C)', () => {
+  it('draws the band at its gain now: full at FREQUENCY, less away from it; 0 dB with no gain', () => {
+    const u = createPremiumUnit('Dynamic EQ')
+    expect(dynEqCurve(u, 2, 5000, false, -6)).toBeCloseTo(-6)
+    expect(Math.abs(dynEqCurve(u, 2, 1000, false, -6))).toBeLessThan(1)
+    expect(dynEqCurve(u, 2, 5000, false, 0)).toBe(0)
+    const shelf = { ...u, '1 TYPE': 'Low Shelf' }
+    expect(dynEqCurve(shelf, 1, 20, false, 6)).toBeGreaterThan(5)
+    expect(dynEqCurve(shelf, 1, 2000, false, 6)).toBeLessThan(0.5)
   })
 })

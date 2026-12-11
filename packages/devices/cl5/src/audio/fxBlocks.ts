@@ -312,6 +312,12 @@ export class Compressor {
   constructor(fs: number) {
     this.fs = fs
   }
+  /** The lowest gain since the last read (dB ≤ 0); the next read starts again. */
+  takeMin(): number {
+    const m = this.minDb
+    this.minDb = 0
+    return m
+  }
   setTimes(attack: number, release: number): void {
     this.att = Math.exp(-1 / Math.max(1, attack * this.fs))
     this.rel = Math.exp(-1 / Math.max(1, release * this.fs))

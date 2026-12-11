@@ -105,7 +105,8 @@ export function mixGains(s: X32State): MixGains {
       r: c.lr ? on * f * pr : 0,
       mono: c.mono ? on * f * dbToGain(c.monoLevel) : 0,
       sends: c.sends.map((x, b) => (x.on && b < BUSES ? on * dbToGain(x.level) * (s.buses[b].tap === 'pre' ? 1 : f) : 0)),
-      solo: c.solo ? Math.SQRT1_2 : 0,
+      // PFL (before the fader) or, with Channel Solo AFL, after the fader (UM 7.10.1)
+      solo: c.solo ? (s.setup.soloAfl ? on * f * Math.SQRT1_2 : Math.SQRT1_2) : 0,
     }
   })
   const buses = s.buses.map((b): BusGains => {

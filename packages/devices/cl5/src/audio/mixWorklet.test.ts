@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import type { MixOptions, ToMixWorklet, FromMixWorklet } from './mixWorklet'
 import type { ReverbSettings } from './reverbDsp'
 import { designEq, type EqParams } from './eqDsp'
-import { dynSettings, KEY_SELF_EQ } from './dynDsp'
+import { dynSettings, KEY_SELF_EQ, keyFilterBiquad } from './dynDsp'
 import { rackSideSettings } from './rackDsp'
 import { createDynamics, RATIOS } from '../model/dynamics'
 import { fastest } from './timing'
@@ -102,6 +102,17 @@ describe('mixing worklet with reverbs', () => {
     expect(rms(0.6, 0.9)).toBeGreaterThan(0.002) // tail
     expect(out.subarray(Math.round(7 * FS)).every((v) => v === 0)).toBe(true)
     expect(out.every((v) => Number.isFinite(v) && Math.abs(v) <= 4)).toBe(true)
+  })
+
+  it('a COMP260 in EFFECT rack 2 reports its GAIN REDUCTION meters with the peaks', () => {
+    const { p, send, cols } = mixer(1, 8)
+    let fxGr: number[][] | undefined
+    p.port.postMessage = (m) => void (m.t === 'peak' && (fxGr = m.fxGr))
+    const params = { 'THRE.1': -30, RATIO1: 10, 'THRE.2': -30, RATIO2: 10, ATTACK1: 1, ATTACK2: 1 }
+    send({ t: 'reverbs', reverbs: [null, { settings: { kind: 'fx', type: 'COMP260', params }, row: row(cols, { 0: 1 }) }] })
+    run(p, 1, 200, (b) => Float32Array.from({ length: Q }, (_, i) => 0.5 * Math.sin((2 * Math.PI * 1000 * (b * Q + i)) / FS)))
+    expect(fxGr?.[0]).toEqual([])
+    expect(fxGr?.[1][0]).toBeLessThan(-10)
   })
 
   it('no reverb input, no reverb sound: the wet columns stay exactly zero', () => {
@@ -535,6 +546,18 @@ describe('mixing worklet: rack units (rackDsp.ts)', () => {
     expect(rmsDb(out.subarray(300 * Q))).toBeLessThan(-9 - 15)
   })
 
+  it('PREMIUM RACK STEREO: linked, a quiet R is turned down with a loud L (RM p145)', () => {
+    const level = (stereo: boolean) => {
+      const { p, send, cols, rack } = mixer(2, 0, 0, 0, 1)
+      const comp = { kind: 'premium' as const, type: 'Portico5043', params: { IN: 'ON', FB: 'OFF', THRESHOLD: -30, RATIO: 10, ATTACK: 20, RELEASE: 100, GAIN: 0 }, stereo }
+      send({ t: 'racks', settings: [[comp, comp]], rows: [[row(cols, { 0: 1 }), row(cols, { 1: 1 })]] })
+      play(send, row(cols, { [rack(0) + 1]: 1 }))
+      const out = run(p, 2, 400, (b, i) => sineBlock(1000, b, i === 0 ? 0.5 : 0.01))
+      return rmsDb(out.subarray(300 * Q))
+    }
+    expect(level(true)).toBeLessThan(level(false) - 10)
+  })
+
   it('Automixer: one talker 0 dB, two equal talkers -3 dB each (Dugan, RM p135); man stays at 0 dB, mute is silent', () => {
     const ch = (k: number, mode: 'man' | 'auto' | 'mute' = 'auto') => ({ kind: 'automix' as const, ch: k, group: 0, mode, weight: 0, mute: false })
     const level = (a: ReturnType<typeof ch>, b: ReturnType<typeof ch>, talkB: boolean) => {
@@ -604,6 +627,31 @@ describe('mixing worklet: delays (delayDsp.ts)', () => {
     run(p, 1, 5, click(1, 0))
     send({ t: 'delays', nodes: [], taps: [0] })
     expect(first(run(p, 1, 20, click(5, 3)))).toBe(5 * Q + 3)
+  })
+})
+
+describe('mixing worklet: KEY IN FILTER on the cue (tapFilter)', () => {
+  const sine = (f: number) => (b: number) => Float32Array.from({ length: Q }, (_, i) => Math.sin((2 * Math.PI * f * (b * Q + i)) / FS))
+  const rms = (x: Float32Array) => Math.sqrt(x.slice(x.length / 2).reduce((a, v) => a + v * v, 0) / (x.length / 2))
+
+  it('a 1 kHz HPF on the played taps takes out 100 Hz and keeps 5 kHz', () => {
+    const hpf = keyFilterBiquad(FS, 'HPF', 1000, 0.7)!
+    for (const [f, lo, hi] of [[100, 0, 0.05], [5000, 0.6, 0.75]]) {
+      const { p, send, cols } = mixer(1, 0)
+      send({ t: 'taps', taps: [row(cols, { 0: 1 })], play: [0, 0, 0, 0] })
+      send({ t: 'tapFilter', taps: [0], biquad: hpf })
+      const v = rms(run(p, 1, 60, sine(f)))
+      expect(v).toBeGreaterThanOrEqual(lo)
+      expect(v).toBeLessThanOrEqual(hi)
+    }
+  })
+
+  it('no filter: the tap plays as it is', () => {
+    const { p, send, cols } = mixer(1, 0)
+    send({ t: 'taps', taps: [row(cols, { 0: 1 })], play: [0, 0, 0, 0] })
+    send({ t: 'tapFilter', taps: [0], biquad: keyFilterBiquad(FS, 'HPF', 1000, 0.7) })
+    send({ t: 'tapFilter', taps: [], biquad: null })
+    expect(rms(run(p, 1, 60, sine(100)))).toBeGreaterThan(0.6)
   })
 })
 

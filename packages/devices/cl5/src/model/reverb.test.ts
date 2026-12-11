@@ -29,6 +29,12 @@ describe('reverb parameters (reverb.ts)', () => {
     expect(x).toMatchObject({ tone: 'room', loFreq: 300, size: 0.5, hpf: 0, lpf: 8000 })
   })
 
+  it('REV-X DECAY 0-53 sets the envelope (onset swell up to 0.15 s); the REVERB types have none', () => {
+    expect(rackReverb(withFx('REV-X HALL', { DECAY: 53 }), 1)!.envelope).toBeCloseTo(0.15)
+    expect(rackReverb(withFx('REV-X HALL', { DECAY: 0 }), 1)!.envelope).toBe(0)
+    expect(rackReverb(withFx('REVERB HALL'), 1)!.envelope).toBeUndefined()
+  })
+
   it('a new reverb starts from usable values: full diffusion and density, lows as long as REV TIME', () => {
     const s = rackReverb(withFx('REVERB HALL'), 1)!
     expect(s.diffusion).toBe(10)

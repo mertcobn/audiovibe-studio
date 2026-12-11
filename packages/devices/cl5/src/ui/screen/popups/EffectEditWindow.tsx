@@ -35,6 +35,7 @@ import { LibraryWindow } from './LibraryWindow'
 import { ConfirmDialog } from './Window'
 import { closeProcLibrary, openProcLibrary } from './libraryActions'
 import { EffectIcon } from '../EffectIcon'
+import { useFxGrDb } from '../../meters'
 
 function patchLabel(c: ConsoleState, src: string | null | undefined): [string, string] | null {
   if (!src) return null
@@ -339,7 +340,7 @@ function SpecialField({ type, n, byName }: { type: string; n: number; byName: Re
             </button>
           ))}
         </div>
-        <GrMeters labels={['LOW', 'MID', 'HIGH']} />
+        <GrMeters n={n} labels={['LOW', 'MID', 'HIGH']} />
       </div>
     )
   }
@@ -347,7 +348,7 @@ function SpecialField({ type, n, byName }: { type: string; n: number; byName: Re
     return (
       <div className="fxe-special">
         <span className="fxe-sp-title">GAIN REDUCTION</span>
-        <GrMeters labels={type.endsWith('S') ? [''] : ['1', '2']} />
+        <GrMeters n={n} labels={type.endsWith('S') ? [''] : ['1', '2']} />
       </div>
     )
   }
@@ -373,15 +374,26 @@ function SpecialField({ type, n, byName }: { type: string; n: number; byName: Re
   return <div className="fxe-special fxe-special-empty" />
 }
 
-function GrMeters({ labels }: { labels: string[] }) {
+/** GAIN REDUCTION meters (RM p140-141): each bar fills down from the top, 0 to -30 dB. */
+function GrMeters({ n, labels }: { n: number; labels: string[] }) {
   return (
     <div className="fxe-gr">
       {labels.map((l, i) => (
-        <div key={i} className="fxe-gr-col">
-          <div className="fxe-gr-bar" />
-          <span>{l}</span>
-        </div>
+        <GrBar key={i} n={n} k={i} label={l} />
       ))}
+    </div>
+  )
+}
+
+function GrBar({ n, k, label }: { n: number; k: number; label: string }) {
+  const db = useFxGrDb(n, k)
+  const fill = Math.min(1, Math.max(0, -db / 30))
+  return (
+    <div className="fxe-gr-col">
+      <div className="fxe-gr-bar" data-gr={db}>
+        <div className="fxe-gr-fill" style={{ height: `${fill * 100}%` }} />
+      </div>
+      <span>{label}</span>
     </div>
   )
 }

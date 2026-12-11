@@ -65,7 +65,7 @@ function premiumProc(c: ConsoleState, n: number, side: RackSide): RackSideProc |
   if (r.module === 'BLANK') return null
   const u = r.mount === 'STEREO' || side === 'L' ? 0 : 1
   if (r.bypass[u]) return null
-  return { kind: 'premium', type: r.module, params: { ...r.units[u] } }
+  return { kind: 'premium', type: r.module, params: { ...r.units[u] }, ...(r.mount === 'STEREO' ? { stereo: true } : {}) }
 }
 
 /** Every slot's units, L and R. */

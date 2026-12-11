@@ -12,6 +12,7 @@ export const GAIN_MIN = -12
 export const GAIN_MAX = 60
 
 import { createFx, defaultParams, FX_DEFS, FX_SLOTS, FX_TYPES, type FxSlot } from './fx'
+import { BUTTON_TARGETS, factoryAssign, KNOB_TARGETS } from './targets'
 
 export type ScribbleColor = 'OFF' | 'RD' | 'GN' | 'YE' | 'BL' | 'MG' | 'CY' | 'WH'
 export const COLORS: ScribbleColor[] = ['OFF', 'RD', 'GN', 'YE', 'BL', 'MG', 'CY', 'WH']
@@ -150,8 +151,8 @@ export interface Dca {
 export type InputLayer = 0 | 1 | 2 | 3
 export type GroupLayer = 0 | 1 | 2 | 3
 /** The display's pages: the eight keys beside it, and SCENES' VIEW. */
-export type Page = 'home' | 'meters' | 'routing' | 'setup' | 'library' | 'effects' | 'mutegrp' | 'utility' | 'scenes'
-export const PAGES: Page[] = ['home', 'meters', 'routing', 'setup', 'library', 'effects', 'mutegrp', 'utility', 'scenes']
+export type Page = 'home' | 'meters' | 'routing' | 'setup' | 'library' | 'effects' | 'mutegrp' | 'utility' | 'scenes' | 'monitor' | 'usb' | 'assign'
+export const PAGES: Page[] = ['home', 'meters', 'routing', 'setup', 'library', 'effects', 'mutegrp', 'utility', 'scenes', 'monitor', 'usb', 'assign']
 
 /** What an output jack plays (ROUTING): a bus, main L/R/C, a matrix, the monitor, or nothing. */
 export const OUT_SOURCES = [
@@ -161,8 +162,18 @@ export const OUT_SOURCES = [
   ...Array.from({ length: 6 }, (_, i) => `mtx${i + 1}`),
   'monL', 'monR',
 ] as const
-/** A channel's input (CONFIG / ROUTING). */
-export const IN_SOURCES = ['OFF', ...Array.from({ length: 32 }, (_, i) => `IN${i + 1}`), ...Array.from({ length: 6 }, (_, i) => `AUXIN${i + 1}`)]
+/** A channel's input (CONFIG / ROUTING); USBL/USBR: the USB recorder's player (aux 7/8, UM 5.17). */
+export const IN_SOURCES = ['OFF', ...Array.from({ length: 32 }, (_, i) => `IN${i + 1}`), ...Array.from({ length: 6 }, (_, i) => `AUXIN${i + 1}`), 'USBL', 'USBR']
+
+/** Where the oscillator plays (UM 7.10.3). */
+export const OSC_DESTS = [...Array.from({ length: 16 }, (_, i) => `bus${i + 1}`), 'mainL', 'mainR', 'mainLR', 'mainC', ...Array.from({ length: 6 }, (_, i) => `mtx${i + 1}`)]
+export const OSC_TYPES = ['SINE', 'PINK', 'WHITE'] as const
+export type OscType = (typeof OSC_TYPES)[number]
+
+/** What the USB recorder records, a side (UM 7.11.2; post fader). */
+export const USB_SOURCES = OUT_SOURCES.filter((v) => v !== 'off')
+/** Talkback destinations: mix bus 1-16, LR, M/C (UM 7.10.2). */
+export const TALK_DESTS = 18
 
 export const SCENE_SLOTS = 100
 export const LIBRARY_SLOTS = 16
@@ -180,6 +191,18 @@ export interface Preset {
   strip: unknown
 }
 
+/** A saved effect slot (LIBRARY effects tab). */
+export interface FxPreset {
+  name: string
+  fx: unknown
+}
+
+/** A saved routing (LIBRARY routing tab). */
+export interface RoutePreset {
+  name: string
+  routing: unknown
+}
+
 export interface X32State {
   version: 1
   strips: Strip[]
@@ -194,9 +217,19 @@ export interface X32State {
   /** ROUTING: OUT 1-16 and AUX OUT 1-6 sources (OUT_SOURCES). */
   routing: { out: string[]; aux: string[] }
   fx: FxSlot[]
-  /** SETUP: dim amount (dB), exclusive solo. */
-  setup: { dim: number; soloExclusive: boolean }
-  talk: { a: boolean; b: boolean; level: number }
+  /** SETUP / MONITOR: dim amount (dB) and the solo methods (UM 7.10.1). */
+  setup: { dim: number; soloExclusive: boolean; soloFollowsSel: boolean; selFollowsSolo: boolean; soloAfl: boolean }
+  /** Talkback A/B: on, destinations (TALK_DESTS each), buttons latch. */
+  talk: { a: boolean; b: boolean; level: number; destA: boolean[]; destB: boolean[]; latch: boolean }
+  /** MONITOR oscillator (UM 7.10.3): level dB, two frequencies, which one plays, type, destination. */
+  osc: { on: boolean; level: number; f1: number; f2: number; alt: boolean; type: OscType; dest: string }
+  /** USB recorder (UM 7.11): record source L/R, input trim dB, play the whole folder. */
+  usb: { src: [string, string]; trim: number; folder: boolean }
+  /** ASSIGN (UM 7.12): per set A/B/C, 4 knob and 8 button targets (targets.ts). */
+  assign: { knobs: string[]; buttons: string[] }
+  /** LIBRARY: effect and routing presets. */
+  libFx: (FxPreset | null)[]
+  libRoute: (RoutePreset | null)[]
   /** SCENES: 100 places (null: empty). */
   scenes: (Scene | null)[]
   /** LIBRARY: channel presets. */
@@ -226,6 +259,10 @@ export interface X32State {
     sceneLoaded: number
     /** ASSIGN set A/B/C. */
     assignSet: number
+    /** SETUP scribble strip: the name edit pop-up (null: closed): cursor, character set, character picked. */
+    nameEdit: { cursor: number; set: number; pick: number } | null
+    /** SETUP scribble strip: the preset name the 4th encoder points at. */
+    namePreset: number
   }
 }
 
@@ -280,8 +317,9 @@ const dyn = (): Dyn => ({ on: false, mode: 'COMP', threshold: 0, ratio: 3, knee:
 const sends = (n: number): Send[] => Array.from({ length: n }, () => ({ level: OFF_DB, on: true }))
 const flags = (n: number) => Array<boolean>(n).fill(false)
 
-/** Factory input of a strip: CH n = IN n, AUX n = AUX IN n (aux 7-8 are USB: none), FX returns none. */
-export const factorySource = (k: number): string => (k < CHANNELS ? `IN${k + 1}` : k < CHANNELS + 6 ? `AUXIN${k - CHANNELS + 1}` : 'OFF')
+/** Factory input of a strip: CH n = IN n, AUX n = AUX IN n, aux 7/8 the USB player (UM 5.17), FX returns none. */
+export const factorySource = (k: number): string =>
+  k < CHANNELS ? `IN${k + 1}` : k < CHANNELS + 6 ? `AUXIN${k - CHANNELS + 1}` : k === CHANNELS + 6 ? 'USBL' : k === CHANNELS + 7 ? 'USBR' : 'OFF'
 
 export function createStrip(k: number): Strip {
   return {
@@ -334,11 +372,16 @@ export function createX32State(): X32State {
     monitor: { phones: 0, level: -20, mono: false, dim: false },
     routing: { out: factoryOut(), aux: factoryAux() },
     fx: createFx(),
-    setup: { dim: -20, soloExclusive: false },
-    talk: { a: false, b: false, level: 0 },
+    setup: { dim: -20, soloExclusive: false, soloFollowsSel: false, selFollowsSolo: false, soloAfl: false },
+    talk: { a: false, b: false, level: 0, destA: flags(TALK_DESTS), destB: flags(TALK_DESTS), latch: true },
+    osc: { on: false, level: -20, f1: 1000, f2: 100, alt: false, type: 'SINE', dest: 'mainLR' },
+    usb: { src: ['mainL', 'mainR'], trim: 0, folder: false },
+    assign: factoryAssign(),
+    libFx: Array<FxPreset | null>(LIBRARY_SLOTS).fill(null),
+    libRoute: Array<RoutePreset | null>(LIBRARY_SLOTS).fill(null),
     scenes: Array<Scene | null>(SCENE_SLOTS).fill(null),
     library: Array<Preset | null>(LIBRARY_SLOTS).fill(null),
-    ui: { inputLayer: 0, groupLayer: 0, selected: 'ch1', sendsOnFader: -1, sendBank: 0, eqBand: 0, page: 'home', tab: 0, row: 0, fxSlot: 0, scene: 0, sceneLoaded: -1, assignSet: 0 },
+    ui: { inputLayer: 0, groupLayer: 0, selected: 'ch1', sendsOnFader: -1, sendBank: 0, eqBand: 0, page: 'home', tab: 0, row: 0, fxSlot: 0, scene: 0, sceneLoaded: -1, assignSet: 0, nameEdit: null, namePreset: 0 },
   }
 }
 
@@ -349,7 +392,9 @@ const obj = (x: unknown): Raw => (x && typeof x === 'object' && !Array.isArray(x
 const arr = (x: unknown): unknown[] => (Array.isArray(x) ? x : [])
 const num = (x: unknown, d: number, lo: number, hi: number) => (typeof x === 'number' && Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d)
 const bool = (x: unknown, d: boolean) => (typeof x === 'boolean' ? x : d)
-const str = (x: unknown, d: string, max = 12) => (typeof x === 'string' ? x.slice(0, max) : d)
+/** Scribble strip names: 12 characters (UM 7.5.5). */
+export const NAME_LEN = 12
+const str = (x: unknown, d: string, max = NAME_LEN) => (typeof x === 'string' ? x.slice(0, max) : d)
 const pick = <T extends string>(x: unknown, list: readonly T[], d: T): T => (list.includes(x as T) ? (x as T) : d)
 const int = (x: unknown, d: number, lo: number, hi: number) => Math.round(num(x, d, lo, hi))
 const flagsOf = (x: unknown, d: boolean[]) => d.map((v, i) => bool(arr(x)[i], v))
@@ -509,12 +554,19 @@ export function parseX32State(raw: unknown): X32State {
   const rt = obj(r.routing)
   const su = obj(r.setup)
   const tk = obj(r.talk)
+  const os = obj(r.osc)
+  const us = obj(r.usb)
+  const as = obj(r.assign)
+  const ne = ui.nameEdit && typeof ui.nameEdit === 'object' ? obj(ui.nameEdit) : null
+  // saves from before the USB recorder had aux 7/8 on OFF: they play the USB player now
+  const strips = f.strips.map((d, k) => parseStrip(arr(r.strips)[k], d))
+  if (!('usb' in r)) for (const k of [38, 39]) if (strips[k].source === 'OFF') strips[k].source = f.strips[k].source
   // saves from before the pages: screen 'meters' is the METERS page
   const page = ui.page ?? (ui.screen === 'meters' ? 'meters' : undefined)
   const sel = typeof ui.selected === 'string' && isSelectable(ui.selected) ? ui.selected : f.ui.selected
   return {
     version: 1,
-    strips: f.strips.map((d, k) => parseStrip(arr(r.strips)[k], d)),
+    strips,
     buses: f.buses.map((d, k) => parseBus(arr(r.buses)[k], d)),
     main: parseMaster(r.main, f.main),
     mainC: parseMaster(r.mainC, f.mainC),
@@ -530,8 +582,32 @@ export function parseX32State(raw: unknown): X32State {
       aux: f.routing.aux.map((v, i) => pick(arr(rt.aux)[i], OUT_SOURCES as readonly string[], v)),
     },
     fx: parseFx(r.fx, f.fx),
-    setup: { dim: num(su.dim, f.setup.dim, -40, 0), soloExclusive: bool(su.soloExclusive, f.setup.soloExclusive) },
-    talk: { a: bool(tk.a, false), b: bool(tk.b, false), level: num(tk.level, f.talk.level, OFF_DB, FADER_MAX) },
+    setup: {
+      dim: num(su.dim, f.setup.dim, -40, 0),
+      soloExclusive: bool(su.soloExclusive, f.setup.soloExclusive),
+      soloFollowsSel: bool(su.soloFollowsSel, false),
+      selFollowsSolo: bool(su.selFollowsSolo, false),
+      soloAfl: bool(su.soloAfl, false),
+    },
+    talk: {
+      a: bool(tk.a, false), b: bool(tk.b, false), level: num(tk.level, f.talk.level, OFF_DB, FADER_MAX),
+      destA: flagsOf(tk.destA, f.talk.destA), destB: flagsOf(tk.destB, f.talk.destB), latch: bool(tk.latch, true),
+    },
+    osc: {
+      on: bool(os.on, false), level: num(os.level, f.osc.level, OFF_DB, 0), f1: num(os.f1, f.osc.f1, 20, 20000), f2: num(os.f2, f.osc.f2, 20, 20000),
+      alt: bool(os.alt, false), type: pick(os.type, OSC_TYPES, f.osc.type), dest: pick(os.dest, OSC_DESTS, f.osc.dest),
+    },
+    usb: {
+      src: [pick(arr(us.src)[0], USB_SOURCES as readonly string[], 'mainL'), pick(arr(us.src)[1], USB_SOURCES as readonly string[], 'mainR')],
+      trim: num(us.trim, 0, -18, 18),
+      folder: bool(us.folder, false),
+    },
+    assign: {
+      knobs: f.assign.knobs.map((v, i) => (typeof arr(as.knobs)[i] === 'string' ? pick(arr(as.knobs)[i], KNOB_TARGETS, 'none') : v)),
+      buttons: f.assign.buttons.map((v, i) => (typeof arr(as.buttons)[i] === 'string' ? pick(arr(as.buttons)[i], BUTTON_TARGETS, 'none') : v)),
+    },
+    libFx: listOf(r.libFx, LIBRARY_SLOTS, (x) => ('fx' in x ? { name: str(x.name, '', 32), fx: x.fx } : null)),
+    libRoute: listOf(r.libRoute, LIBRARY_SLOTS, (x) => ('routing' in x ? { name: str(x.name, '', 32), routing: x.routing } : null)),
     scenes: listOf(r.scenes, SCENE_SLOTS, (x) => ('snap' in x ? { name: str(x.name, '', 32), snap: x.snap } : null)),
     library: listOf(r.library, LIBRARY_SLOTS, (x) => ('strip' in x ? { name: str(x.name, '', 32), strip: x.strip } : null)),
     ui: {
@@ -548,6 +624,8 @@ export function parseX32State(raw: unknown): X32State {
       scene: int(ui.scene, 0, 0, SCENE_SLOTS - 1),
       sceneLoaded: int(ui.sceneLoaded, -1, -1, SCENE_SLOTS - 1),
       assignSet: int(ui.assignSet, 0, 0, 2),
+      namePreset: int(ui.namePreset, 0, 0, 99),
+      nameEdit: ne ? { cursor: int(ne.cursor, 0, 0, NAME_LEN), set: int(ne.set, 0, 0, 2), pick: int(ne.pick, 0, 0, 99) } : null,
     },
   }
 }

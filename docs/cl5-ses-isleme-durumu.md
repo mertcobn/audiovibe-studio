@@ -32,18 +32,18 @@ Her satır birim testleriyle (`packages/devices/cl5/src/**/*.test.ts`) ve taray�
 
 | Araç | Durum | Not |
 |---|---|---|
-| REV-X, REVERB HALL/ROOM/STAGE/PLATE, ST REVERB | 🟡 | Bütün düğmeler çalışıyor; yalnız REV-X **DECAY** (sönüm eğrisinin şekli) modellenmedi |
+| REV-X, REVERB HALL/ROOM/STAGE/PLATE, ST REVERB | ✅ | Bütün düğmeler çalışıyor; REV-X **DECAY** geç yankının yükselişini (zarfını) değiştirir (11 Aralık 2026) |
 | Diğer 46 tip (delay'ler, ECHO, CHORUS, FLANGE, PHASER, pitch'ler, TREMOLO, AUTO PAN, ROTARY, RING MOD., filtreler, ER/gate reverb'ler, kombinasyonlar, DISTORTION, AMP SIMULATE, COMP276/260, EQUALIZER601, OPENDECK, M.BAND, FREEZE) | ✅ | Her düğme adının söylediğini yapar; tip değişince boşluksuz geçiş; 2 IN tipler L ve R'yi ayrı duyar; FREEZE REC/PLAY ile kaydedip çalar |
 | TEMPO, NOTE, SYNC | ✅ | Gecikme ve hız değerlerine yansır |
 | MIDI CLK, MIDI tetikleri | ⛔ | Sitede MIDI kaynağı yok |
-| M.BAND ve COMP efektlerinin pencere içi GR göstergeleri | 🟡 | Ses işleniyor, pencere içindeki küçük GR çubukları henüz hareket etmiyor |
+| M.BAND ve COMP efektlerinin pencere içi GR göstergeleri | ✅ | Ses işleniyor, pencere içindeki GR çubukları gerçek kısmayı gösterir (11 Aralık 2026) |
 
 ## 4. GEQ rack'leri, Premium Rack, Automixer
 
 | Araç | Durum | Not |
 |---|---|---|
 | 31BandGEQ, Flex15GEQ, 8BandPEQ | ✅ | Insert ya da patch ile |
-| **Premium Rack**: Portico5033, Portico5043, U76, Opt-2A, EQ-1A, Dynamic EQ, Buss Comp 369 | 🟡 | Hepsi sesi işler, BYPASS geçirir, VU/GR/LED göstergeleri hareket eder. Eksik: STEREO'da LINK (iki yan ayrı algılar), Dynamic EQ'nun SIDECHAIN CUE'su ve grafikteki canlı eğri; trafo/lamba rengi yok |
+| **Premium Rack**: Portico5033, Portico5043, U76, Opt-2A, EQ-1A, Dynamic EQ, Buss Comp 369 | ✅ | Hepsi sesi işler, BYPASS geçirir, VU/GR/LED göstergeleri hareket eder; STEREO'da iki yan bağlı (LINK), Dynamic EQ SIDECHAIN CUE ve canlı eğri var (11 Aralık 2026). Trafo/lamba rengi yok |
 | **Automixer** (8ch / 16ch) | ✅ | Dugan kazanç paylaşımı: tek konuşan 0 dB, iki eşit konuşan -3 dB; man/auto/mute, grup a/b/c, weight, OVERRIDE, PRESET, master MUTE (0,5 sn); gain/input/output göstergeleri ve level ışığı |
 
 ## 5. Monitör ve diğerleri

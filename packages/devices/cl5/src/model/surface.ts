@@ -508,6 +508,17 @@ export function changeSceneSelect(s: SurfaceState, delta: number, extend = false
   s.scene.selectNumber = Math.min(300, Math.max(0, s.scene.selectNumber + delta))
 }
 
+/**
+ * ALTERNATE FUNCTION LATCH ends when the screen changes or a window opens (RM p197); while a key
+ * is held (UNLATCH: ALT only lasts while held) it stays.
+ */
+export function endAltLatch(prev: SurfaceState, next: SurfaceState): SurfaceState {
+  if (!next.userKeys.alt || !prev.userKeys.alt || next.userKeys.held !== null) return next
+  const opened = !!next.popup && next.popup.kind !== prev.popup?.kind
+  if (next.screen === prev.screen && !opened) return next
+  return { ...next, userKeys: { ...next.userKeys, alt: false } }
+}
+
 export function openPopup(s: SurfaceState, popup: Popup): void {
   // Opening DCA/MUTE GROUP ASSIGN MODE or RECALL SAFE MODE ends DCA Roll-out mode (RM p68 NOTE)
   if (popup.kind === 'GROUP_ASSIGN' || popup.kind === 'RECALL_SAFE') s.rollOut.dca = null

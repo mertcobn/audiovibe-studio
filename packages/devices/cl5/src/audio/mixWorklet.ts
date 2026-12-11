@@ -23,7 +23,7 @@
 // Runs in the AudioWorkletGlobalScope, so it may not import anything with side effects.
 
 import { makeEffectUnit, needsNewUnit, type EffectUnit, type RackEffectSettings } from './rackEffect'
-import { FilterStage, type EqDesign } from './eqDsp'
+import { FilterStage, type Biquad, type EqDesign } from './eqDsp'
 import { Dynamics, KEY_SELF_EQ, KEY_SELF_PRE, type DynSettings } from './dynDsp'
 import { AutomixBus, RackSide, type RackSideSettings } from './rackDsp'
 import { DelayLine, MAX_TAP_COLS } from './delayDsp'
@@ -93,6 +93,8 @@ export type ToMixWorklet =
    * MAX_TAP_COLS is also column cols + t, which later taps can read.
    */
   | { t: 'delays'; nodes: number[]; taps: number[] }
+  /** A filter on some taps (KEY IN CUE with its KEY IN FILTER, RM p62): null takes it off. */
+  | { t: 'tapFilter'; taps: number[]; biquad: Biquad | null }
 
 /**
  * What the RTA reads: the average of some nodes, each after its EQ (post) or after its HPF, times bus
@@ -110,7 +112,7 @@ const RTA_HOP = 2048
  */
 export type FromMixWorklet =
   /** gr[2k + d]: lowest gain of node k's dynamics processor d (1 = none); eqOut[k]: peak after node k's EQ, before its dynamics. */
-  | { t: 'peak'; peaks: StageGains[]; taps: number[]; nodes: number[]; gr: number[]; eqOut: number[]; racks: number[] }
+  | { t: 'peak'; peaks: StageGains[]; taps: number[]; nodes: number[]; gr: number[]; eqOut: number[]; racks: number[]; dynEq?: number[]; fxGr?: number[][] }
   | { t: 'rta'; samples: Float32Array }
 
 /** Longest delay: INPUT DELAY and OUTPUT PORT DELAY 1000 ms (RM p299), MONITOR DELAY 1000 ms; together 2000 ms. */
@@ -232,6 +234,10 @@ class RackSlot {
   sides: [RackSide, RackSide]
   rows: [GainRow, GainRow]
   input = new Float32Array(128)
+  /** STEREO premium: the R input, and the pair's link signals (louder level, mid). */
+  inputR = new Float32Array(128)
+  linkAbs = new Float32Array(128)
+  linkMid = new Float32Array(128)
   /** The output of the last render quantum: the slot's source columns. */
   out: [Float32Array, Float32Array] = [new Float32Array(128), new Float32Array(128)]
   live: [boolean, boolean] = [false, false]
@@ -309,6 +315,7 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
   private play: number[] = []
   /** Per tap: its delay (made when first set) and delayed output, the tap's column. */
   private tapDelay: (DelayLine | null)[] = []
+  private tapFilter: (FilterStage | null)[] = []
   private tapOut: (Float32Array | null)[] = []
 
   constructor(options: { processorOptions: MixOptions }) {
@@ -343,6 +350,14 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
       else if (m.t === 'stages') m.stages.forEach((s, b) => b < this.buses && s.forEach((g, p) => (this.stageTarget[b * 3 + p] = safe(g))))
       else if (m.t === 'reverbs') this.setReverbs(m.reverbs)
       else if (m.t === 'delays') this.setDelays(m.nodes, m.taps)
+      else if (m.t === 'tapFilter') {
+        this.tapFilter = []
+        if (m.biquad) for (const t of m.taps) {
+          const f = new FilterStage(1)
+          f.set([m.biquad], 1, true)
+          this.tapFilter[t] = f
+        }
+      }
       else if (m.t === 'rta') {
         this.rta = m.src
         this.rtaBuf.fill(0)
@@ -424,6 +439,7 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
   /** Every rack unit fed by its patch: sums its input, makes the output the next quantum reads. */
   private runRacks(frames: number) {
     for (const r of this.racks) {
+      if (this.runLinked(r, frames)) continue
       for (const side of [0, 1] as const) {
         const unit = r.sides[side]
         // an idle unit, or one only used as an insert (it runs inside its node), is not run here
@@ -445,6 +461,52 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
         r.live[side] = true
       }
     }
+  }
+
+  /**
+   * A STEREO premium unit fed on both sides (RM p145): L and R are summed first, then both sides run
+   * with the louder side's level as their detector (linked). False: not such a slot.
+   */
+  private runLinked(r: RackSlot, frames: number): boolean {
+    const [a, b] = r.sides
+    if (!a.stereo || !b.stereo || r.rows[0].empty || r.rows[1].empty) {
+      a.setLink(null, null)
+      b.setLink(null, null)
+      return false
+    }
+    if (r.input.length !== frames) r.input = new Float32Array(frames)
+    if (r.inputR.length !== frames) r.inputR = new Float32Array(frames)
+    if (r.linkAbs.length !== frames) {
+      r.linkAbs = new Float32Array(frames)
+      r.linkMid = new Float32Array(frames)
+    }
+    for (const side of [0, 1] as const) if (r.out[side].length !== frames) r.out[side] = new Float32Array(frames)
+    r.input.fill(0)
+    r.inputR.fill(0)
+    const anyL = r.rows[0].mix(this.src, r.input, frames)
+    const anyR = r.rows[1].mix(this.src, r.inputR, frames)
+    const any = anyL || anyR
+    if (!any && !a.ringing && !b.ringing) {
+      for (const side of [0, 1] as const) {
+        if (r.live[side]) r.out[side].fill(0)
+        r.live[side] = false
+      }
+      return true
+    }
+    const L = r.input
+    const R = r.inputR
+    for (let i = 0; i < frames; i++) {
+      const l = L[i] < 0 ? -L[i] : L[i]
+      const rr = R[i] < 0 ? -R[i] : R[i]
+      r.linkAbs[i] = l > rr ? l : rr
+      r.linkMid[i] = (L[i] + R[i]) * 0.5
+    }
+    a.setLink(r.linkAbs, r.linkMid)
+    b.setLink(r.linkAbs, r.linkMid)
+    a.process(L, r.out[0], frames)
+    b.process(R, r.out[1], frames)
+    r.live[0] = r.live[1] = true
+    return true
   }
 
   private setReverbs(list: RackEffectMsg[]) {
@@ -584,6 +646,8 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
       if (row.empty && !delayed) continue
       sum.fill(0)
       if (!row.mix(this.src, sum, frames) && !delayed) continue
+      const tf = this.tapFilter[t]
+      if (tf) tf.process(sum, sum, frames)
       if (delayed) {
         dl.process(sum, frames)
         if (t < MAX_TAP_COLS) {
@@ -715,8 +779,15 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
       })
       // racks[6k + 3s …]: rack slot k side s, gain reduction dB, input and output peak (premium and automix units)
       const racks: number[] = []
-      for (const r of this.racks) for (const u of r.sides) racks.push(...u.takeMeters())
-      this.port.postMessage({ t: 'peak', peaks, taps: Array.from(this.tapPeak), nodes: Array.from(this.nodePeak), gr, eqOut, racks } satisfies FromMixWorklet)
+      // dynEq[4k + 2s …]: rack slot k side s, a Dynamic EQ's two band gains now (dB)
+      const dynEq: number[] = []
+      for (const r of this.racks) for (const u of r.sides) {
+        racks.push(...u.takeMeters())
+        dynEq.push(...u.bandGains())
+      }
+      // fxGr[k]: EFFECT rack k+1's GAIN REDUCTION meters (COMP260/276, M.BAND), dB
+      const fxGr = this.reverbs.map((r) => r.dsp?.takeGr() ?? [])
+      this.port.postMessage({ t: 'peak', peaks, taps: Array.from(this.tapPeak), nodes: Array.from(this.nodePeak), gr, eqOut, racks, dynEq, fxGr } satisfies FromMixWorklet)
       this.eqPeak.fill(0)
       this.peak.fill(0)
       this.tapPeak.fill(0)

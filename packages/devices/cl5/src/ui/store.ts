@@ -12,6 +12,7 @@ import {
   stepSelected,
   changeSceneSelect,
   openPopup,
+  endAltLatch,
   closePopup,
   type Popup,
   type KnobFunction,
@@ -279,7 +280,7 @@ export const useStore = create<Store>((set, get) => ({
     set((st) => ({ console: produce(st.console, (c) => pressCue(c, keys)) }))
   },
 
-  editSurface: (fn) => set((st) => ({ surface: produce(st.surface, fn) })),
+  editSurface: (fn) => set((st) => ({ surface: endAltLatch(st.surface, produce(st.surface, fn)) })),
   sel: (target) => {
     // [SEL] while a SET BY SEL / SET NOMINAL VALUE USER DEFINED key is held (RM p202)
     if (selWithHeldKey(target)) return

@@ -124,6 +124,81 @@ describe('X32 display pages and encoders', () => {
   })
 })
 
+describe('X32 pages added from the manual (UM 7.5.5, 7.10, 7.11, 7.12)', () => {
+  const enc = (n: number) => screen.getByRole('button', { name: `ENCODER ${n}` })
+  const page = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+
+  it('SETUP scribble strip: the name pop-up types with the encoders and the keyboard', () => {
+    render(<X32View label="FOH" jacks={{}} />)
+    page('SETUP')
+    page('PAGE RIGHT')
+    page('PAGE RIGHT')
+    expect(state().ui.tab).toBe(2)
+    fireEvent.keyDown(enc(1), { key: 'ArrowUp' })
+    expect(state().ui.row).toBe(1)
+    fireEvent.keyDown(enc(5), { key: 'Enter' })
+    expect(state().ui.nameEdit).not.toBeNull()
+    const start = state().strips[1].name
+    fireEvent.keyDown(enc(4), { key: 'Enter' })
+    expect(state().strips[1].name).toBe(start.slice(0, -1))
+    fireEvent.keyDown(enc(5), { key: 'ArrowUp' })
+    fireEvent.keyDown(enc(5), { key: 'Enter' })
+    expect(state().strips[1].name).toBe(start.slice(0, -1) + 'B')
+    fireEvent.keyDown(window, { key: 'x' })
+    expect(state().strips[1].name).toBe(start.slice(0, -1) + 'Bx')
+    fireEvent.keyDown(enc(6), { key: 'Enter' })
+    expect(state().ui.nameEdit).toBeNull()
+    expect(screen.getAllByText(start.slice(0, -1) + 'Bx').length).toBeGreaterThan(0)
+  })
+
+  it('MONITOR VIEW opens the monitor page; the oscillator turns on into a bus', () => {
+    render(<X32View label="FOH" jacks={{}} />)
+    page('MONITOR VIEW')
+    expect(state().ui.page).toBe('monitor')
+    fireEvent.keyDown(enc(5), { key: 'Enter' })
+    expect(state().setup.soloAfl).toBe(true)
+    page('PAGE RIGHT')
+    page('PAGE RIGHT')
+    page('PAGE RIGHT')
+    fireEvent.keyDown(enc(1), { key: 'Enter' })
+    expect(state().osc.on).toBe(true)
+    fireEvent.keyDown(enc(6), { key: 'ArrowUp' })
+    expect(state().osc.dest).toBe('mainC')
+  })
+
+  it('TALKBACK VIEW opens talk A; a destination turns on', () => {
+    render(<X32View label="FOH" jacks={{}} />)
+    page('TALKBACK VIEW')
+    expect(state().ui.page).toBe('monitor')
+    expect(state().ui.tab).toBe(1)
+    fireEvent.keyDown(enc(4), { key: 'Enter' })
+    expect(state().talk.destA[0]).toBe(true)
+  })
+
+  it('USB RECORDER VIEW opens the recorder; config picks the record source', () => {
+    render(<X32View label="FOH" jacks={{}} />)
+    page('USB RECORDER VIEW')
+    expect(state().ui.page).toBe('usb')
+    expect(screen.getByText(/USB Recorder/)).toBeTruthy()
+    page('PAGE RIGHT')
+    fireEvent.keyDown(enc(3), { key: 'ArrowDown' })
+    expect(state().usb.src[0]).toBe('bus16')
+  })
+
+  it('ASSIGN VIEW: a control gets a new target and the knob follows it', () => {
+    render(<X32View label="FOH" jacks={{}} />)
+    page('ASSIGN VIEW')
+    expect(state().ui.page).toBe('assign')
+    fireEvent.keyDown(enc(6), { key: 'Enter' })
+    expect(state().ui.tab).toBe(1)
+    fireEvent.keyDown(enc(2), { key: 'ArrowUp' })
+    expect(state().assign.knobs[0]).toBe('fx2p')
+    fireEvent.click(screen.getByRole('button', { name: 'LAYER DOWN' }))
+    fireEvent.keyDown(enc(2), { key: 'Enter' })
+    expect(state().assign.knobs[1]).toBe('none')
+  })
+})
+
 describe('X32 rear panel', () => {
   it('reports clicks on its jacks and draws plugs', () => {
     const onJack = vi.fn()

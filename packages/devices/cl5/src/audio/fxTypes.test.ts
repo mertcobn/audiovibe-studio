@@ -276,6 +276,29 @@ describe('distortion, dynamics, EQ', () => {
     expect(db(rms(solo, sec(0.3)))).toBeLessThan(db(rms(lows)) - 30)
   })
 
+  it('GAIN REDUCTION meters: COMP260/276 report per channel, M.BAND per band, then start again', () => {
+    const loud = sine(1000, 0.3, 0.5)
+    const c260 = make('COMP260', { 'THRE.1': -30, RATIO1: 10, 'THRE.2': -30, RATIO2: 10 })
+    render(c260, loud, new Float32Array(loud.length))
+    const [g1, g2] = c260.takeGr()
+    expect(g1).toBeLessThan(-10)
+    expect(g2).toBe(0)
+    expect(c260.takeGr()).toEqual([0, 0])
+    const s = make('COMP276S', { RATIO: '20:1' })
+    render(s, loud)
+    expect(s.takeGr()).toHaveLength(1)
+    expect(s.takeGr()[0]).toBe(0)
+    render(s, loud)
+    expect(s.takeGr()[0]).toBeLessThan(-6)
+    const mb = make('M.BAND COMP', { 'LOW THRE': -30, 'LOW RAT': '20:1', 'LOW BYP': 'OFF', 'MID THRE': 0, 'HI. THRE': 0 })
+    render(mb, sine(80, 0.3, 0.5))
+    const [lo, mid, hi] = mb.takeGr()
+    expect(lo).toBeLessThan(-10)
+    expect(mid).toBeGreaterThan(-1)
+    expect(hi).toBeGreaterThan(-1)
+    expect(make('MONO DELAY').takeGr()).toEqual([])
+  })
+
   it('OPENDECK: REC LVL drives the tape into saturation', () => {
     const clean = render(make('OPENDECK', { 'REC LVL': -20, 'REPR LVL': 20 }), sine(500, 0.5))[0]
     const hot = render(make('OPENDECK', { 'REC LVL': 18, 'REPR LVL': -18 }), sine(500, 0.5))[0]

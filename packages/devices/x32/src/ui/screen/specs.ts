@@ -5,8 +5,12 @@
 import type { Draft } from 'immer'
 import { draftChannel } from '../../model/banks'
 import { defaultParams, formatParam, FX_DEFS, FX_SEND_SLOTS, FX_TYPES, stepParam, type FxSlot } from '../../model/fx'
-import { deleteScene, loadPreset, recallScene, saveScene, savePreset, sceneName, undoRecall } from '../../model/scenes'
-import { BUSES, COLORS, EQ_TYPES, GAIN_MAX, GAIN_MIN, IN_SOURCES, LIBRARY_SLOTS, OFF_DB, OUT_SOURCES, RATIOS, SCENE_SLOTS, createStrip, stripId, stripIndex, type Bus, type Dyn, type Eq, type Master, type Page, type Strip, type X32State } from '../../model/state'
+import { deleteScene, loadFxPreset, loadPreset, loadRoutePreset, recallScene, saveFxPreset, saveRoutePreset, saveScene, savePreset, sceneName, undoRecall } from '../../model/scenes'
+import { backspace, CHARSETS, insertChar, namedOf, PRESET_NAMES, scribbleTargets, targetName } from '../../model/names'
+import { BUTTON_TARGETS, factoryAssign, KNOB_TARGETS, assignKnobs, targetLabel } from '../../model/assign'
+import { oscDestName } from '../../model/osc'
+import { usbJump, usbPick, usbPlay, usbPlayPicked, usbRecord, usbStop, usbDownload, usbDelete, usbStore, clock } from '../../audio/usb'
+import { BUSES, COLORS, EQ_TYPES, OSC_DESTS, OSC_TYPES, TALK_DESTS, USB_SOURCES, GAIN_MAX, GAIN_MIN, IN_SOURCES, LIBRARY_SLOTS, OFF_DB, OUT_SOURCES, RATIOS, SCENE_SLOTS, createStrip, stripId, stripIndex, type Bus, type Dyn, type Eq, type Master, type Page, type Strip, type X32State } from '../../model/state'
 import { selection } from '../selection'
 
 export interface Enc {
@@ -22,18 +26,24 @@ export interface Enc {
   push?: (d: Draft<X32State>) => void
   /** Whole-state actions (scenes, library) after a push. */
   act?: (s: X32State) => X32State
+  /** Actions outside the state (the USB recorder) on a push or a turn. */
+  run?: () => void
+  spin?: (n: number) => void
 }
 
 export const TABS: Record<Page, string[]> = {
   home: ['home', 'config', 'gate', 'dyn', 'eq', 'sends', 'main'],
   meters: ['channel', 'mix bus', 'aux/fx', 'in/out'],
   routing: ['home', 'out 1-16', 'aux out'],
-  setup: ['global', 'config'],
-  library: ['channel'],
+  setup: ['global', 'config', 'scribble strip', 'preamps'],
+  library: ['channel', 'effects', 'routing'],
   effects: ['home', 'edit'],
   mutegrp: ['home'],
   utility: ['home'],
   scenes: ['home'],
+  monitor: ['monitor', 'talk a', 'talk b', 'oscillator'],
+  usb: ['home', 'config'],
+  assign: ['home', 'set a', 'set b', 'set c'],
 }
 
 /** Rows of the page's list (0: none). */
@@ -41,7 +51,12 @@ export function rows(s: X32State): number {
   const { page, tab } = s.ui
   if (page === 'routing') return tab === 0 ? 40 : tab === 1 ? 16 : 6
   if (page === 'setup' && tab === 1) return BUSES
+  if (page === 'setup' && tab === 2) return SCRIBBLE.length
+  if (page === 'setup' && tab === 3) return PREAMP_BLOCKS
   if (page === 'library') return LIBRARY_SLOTS
+  if (page === 'monitor' && (tab === 1 || tab === 2)) return TALK_DESTS
+  if (page === 'usb' && tab === 1) return USB_ACTIONS.length
+  if (page === 'assign' && tab > 0) return 12
   if (page === 'effects' && tab === 0) return 8
   if (page === 'scenes') return SCENE_SLOTS
   return 0
@@ -75,6 +90,8 @@ export function sourceName(v: string): string {
   if (v === 'OFF' || v === 'off') return 'OFF'
   if (/^IN\d+$/.test(v)) return `Local ${v.slice(2)}`
   if (/^AUXIN\d+$/.test(v)) return `Aux In ${v.slice(5)}`
+  if (v === 'USBL') return 'USB L'
+  if (v === 'USBR') return 'USB R'
   if (/^bus\d+$/.test(v)) return `MixBus ${v.slice(3).padStart(2, '0')}`
   if (/^mtx\d+$/.test(v)) return `Matrix ${v.slice(3)}`
   return { mainL: 'Main L', mainR: 'Main R', mainC: 'M/C', monL: 'Mon L', monR: 'Mon R' }[v] ?? v
@@ -234,6 +251,8 @@ function routing(s: X32State): Enc[] {
 }
 
 function setup(s: X32State): Enc[] {
+  if (s.ui.tab === 2) return scribble(s)
+  if (s.ui.tab === 3) return preamps(s)
   if (s.ui.tab === 1) {
     const b = s.buses[s.ui.row]
     return [rowEnc(s, 'Mix Bus', (k) => `MixBus ${String(k + 1).padStart(2, '0')}`), { label: 'Tap', text: b.tap.toUpperCase(), on: b.tap === 'pre', push: (d) => void (d.buses[s.ui.row].tap = b.tap === 'pre' ? 'post' : 'pre') }, blank, blank, blank, blank]
@@ -248,8 +267,203 @@ function setup(s: X32State): Enc[] {
   ]
 }
 
+/** SETUP › scribble strip targets (UM 7.5.5). */
+export const SCRIBBLE = scribbleTargets()
+/** SETUP › preamps: blocks of four inputs (CH 1-32, AUX 1-6). */
+export const PREAMP_BLOCKS = 10
+export const preampBlock = (b: number): number[] => (b < 8 ? [0, 1, 2, 3].map((i) => b * 4 + i) : b === 8 ? [32, 33, 34, 35] : [36, 37])
+
+function scribble(s: X32State): Enc[] {
+  const id = SCRIBBLE[s.ui.row] ?? 'ch1'
+  const t = namedOf(s, id)
+  const ne = s.ui.nameEdit
+  const draftT = (d: Draft<X32State>) => namedOf(d as X32State, id)!
+  if (ne && t) {
+    const name = t.name || ''
+    const set = CHARSETS[ne.set]
+    const ch = set[ne.pick % set.length]
+    return [
+      { label: 'Edit', text: id.toUpperCase() },
+      blank,
+      blank,
+      { label: 'Cursor', text: `${ne.cursor}`, t: ne.cursor / 12, turn: (d, n) => void (d.ui.nameEdit!.cursor = clamp(ne.cursor + n, 0, name.length)), push: (d) => {
+        const r = backspace(name, ne.cursor)
+        draftT(d).name = r.name
+        d.ui.nameEdit!.cursor = r.cursor
+      } },
+      { label: 'Char', text: ch === ' ' ? 'space' : ch, t: (ne.pick % set.length) / (set.length - 1), turn: (d, n) => void (d.ui.nameEdit!.pick = (((ne.pick + n) % set.length) + set.length) % set.length), push: (d) => {
+        const r = insertChar(name, ne.cursor, ch)
+        draftT(d).name = r.name
+        d.ui.nameEdit!.cursor = r.cursor
+      } },
+      { label: 'Keys', text: ['ABC', 'abc', '123'][ne.set], on: true, turn: (d, n) => {
+        d.ui.nameEdit!.set = clamp(ne.set + n, 0, 2)
+        d.ui.nameEdit!.pick = 1
+      }, push: (d) => void (d.ui.nameEdit = null) },
+    ]
+  }
+  const preset = PRESET_NAMES[s.ui.namePreset % PRESET_NAMES.length]
+  return [
+    rowEnc(s, 'Channel', (k) => `${SCRIBBLE[k].toUpperCase()}`),
+    t ? { label: 'Color', text: t.color, t: COLORS.indexOf(t.color) / (COLORS.length - 1), turn: (d, n) => void (draftT(d).color = cycle(COLORS, t.color, n)) } : blank,
+    blank,
+    { label: 'Preset', text: preset, t: s.ui.namePreset / (PRESET_NAMES.length - 1), turn: (d, n) => void (d.ui.namePreset = clamp(s.ui.namePreset + n, 0, PRESET_NAMES.length - 1)), push: (d) => void (draftT(d).name = preset) },
+    { label: 'Name', text: targetName(s, id), push: (d) => {
+      const x = draftT(d)
+      if (!x.name) x.name = targetName(d as X32State, id)
+      d.ui.nameEdit = { cursor: x.name.length, set: 0, pick: 1 }
+    } },
+    blank,
+  ]
+}
+
+function preamps(s: X32State): Enc[] {
+  const ks = preampBlock(s.ui.row)
+  const gain = (k: number): Enc => {
+    const c = s.strips[k]
+    return { label: stripId(k).toUpperCase(), text: db(c.gain), t: (c.gain - GAIN_MIN) / (GAIN_MAX - GAIN_MIN), on: c.phantom, turn: (d, n) => void (d.strips[k].gain = clamp(c.gain + n * 0.5, GAIN_MIN, GAIN_MAX)), push: (d) => void (d.strips[k].phantom = !c.phantom) }
+  }
+  return [rowEnc(s, 'Inputs', (b) => preampBlock(b).map((k) => stripId(k).toUpperCase()).join(' ').replace(/ .* /, '-')), ...[0, 1, 2, 3].map((i) => (ks[i] !== undefined ? gain(ks[i]) : blank)), blank]
+}
+
+// ---- MONITOR (UM 7.10) ----
+
+export const talkDestName = (i: number): string => (i < 16 ? `MixBus ${String(i + 1).padStart(2, '0')}` : i === 16 ? 'LR' : 'M/C')
+
+function monitor(s: X32State): Enc[] {
+  const tab = s.ui.tab
+  if (tab === 1 || tab === 2) {
+    const key = tab === 1 ? 'a' : 'b'
+    const dest = tab === 1 ? 'destA' : 'destB'
+    const r = s.ui.row
+    return [
+      { label: `Talk ${key.toUpperCase()}`, text: s.talk[key] ? 'ON' : 'OFF', on: s.talk[key], push: (d) => void (d.talk[key] = !s.talk[key]) },
+      { label: 'Source', text: 'Internal' },
+      { label: 'Level', text: db(s.talk.level), t: lvlT(s.talk.level), turn: (d, n) => void (d.talk.level = stepLevel(s.talk.level, n)) },
+      { label: 'Destination', text: talkDestName(r), t: r / (TALK_DESTS - 1), on: s.talk[dest][r], turn: (d, n) => void (d.ui.row = clamp(r + n, 0, TALK_DESTS - 1)), push: (d) => void (d.talk[dest][r] = !s.talk[dest][r]) },
+      { label: 'Latch', text: s.talk.latch ? 'ON' : 'OFF', on: s.talk.latch, push: (d) => void (d.talk.latch = !s.talk.latch) },
+      blank,
+    ]
+  }
+  if (tab === 3) {
+    const o = s.osc
+    const f = (k: 'f1' | 'f2'): Enc => ({ label: k === 'f1' ? 'Freq 1' : 'Freq 2', text: `${hz(o[k])} Hz`, t: logT(o[k], 20, 20000), on: k === 'f2' ? o.alt : !o.alt, turn: (d, n) => void (d.osc[k] = Math.round(logStep(o[k], n * 0.5, 20, 20000))), push: k === 'f2' ? (d) => void (d.osc.alt = !o.alt) : undefined })
+    return [
+      { label: 'Level', text: db(o.level), t: lvlT(o.level), on: o.on, turn: (d, n) => void (d.osc.level = Math.min(0, stepLevel(o.level, n))), push: (d) => void (d.osc.on = !o.on) },
+      f('f1'),
+      f('f2'),
+      { label: 'Type', text: o.type, turn: (d, n) => void (d.osc.type = cycle(OSC_TYPES, o.type, n)) },
+      blank,
+      { label: 'Destination', text: oscDestName(o.dest), t: OSC_DESTS.indexOf(o.dest) / (OSC_DESTS.length - 1), turn: (d, n) => void (d.osc.dest = cycle(OSC_DESTS, o.dest, n)) },
+    ]
+  }
+  const t = (k: 'soloExclusive' | 'soloFollowsSel' | 'selFollowsSolo' | 'soloAfl', label: string): Enc => ({ label, text: s.setup[k] ? 'ON' : 'OFF', on: s.setup[k], push: (d) => void (d.setup[k] = !s.setup[k]) })
+  return [
+    { label: 'Monitor', text: db(s.monitor.level), t: lvlT(s.monitor.level), turn: (d, n) => void (d.monitor.level = stepLevel(s.monitor.level, n)) },
+    t('soloExclusive', 'Excl. Solo'),
+    t('soloFollowsSel', 'Solo>Sel'),
+    t('selFollowsSolo', 'Sel>Solo'),
+    t('soloAfl', 'Ch Solo AFL'),
+    { label: 'Dim', text: `${s.setup.dim} dB`, t: (s.setup.dim + 40) / 40, on: s.monitor.dim, turn: (d, n) => void (d.setup.dim = clamp(s.setup.dim + n, -40, 0)), push: (d) => void (d.monitor.dim = !s.monitor.dim) },
+  ]
+}
+
+// ---- USB recorder (UM 7.11) ----
+
+export const USB_ACTIONS = ['Add file', 'Download', 'Delete'] as const
+/** The page's "add a file from the computer" (Front opens a file picker). */
+let addFile: () => void = () => {}
+export function onUsbAddFile(fn: () => void): void {
+  addFile = fn
+}
+
+function usb(s: X32State): Enc[] {
+  const u = usbStore.getState()
+  if (s.ui.tab === 1) {
+    const a = USB_ACTIONS[s.ui.row] ?? USB_ACTIONS[0]
+    const src = (i: 0 | 1): Enc => ({ label: i ? 'Source R' : 'Source L', text: sourceName(s.usb.src[i]), t: USB_SOURCES.indexOf(s.usb.src[i] as (typeof USB_SOURCES)[number]) / (USB_SOURCES.length - 1), turn: (d, n) => void (d.usb.src[i] = cycle(USB_SOURCES, s.usb.src[i] as (typeof USB_SOURCES)[number], n)) })
+    return [
+      { label: 'File', text: a, turn: (d, n) => void (d.ui.row = clamp(s.ui.row + n, 0, USB_ACTIONS.length - 1)), run: () => void (a === 'Add file' ? addFile() : a === 'Download' ? usbDownload() : usbDelete()) },
+      { label: 'Trim', text: `${s.usb.trim > 0 ? '+' : ''}${s.usb.trim.toFixed(1)}`, t: (s.usb.trim + 18) / 36, turn: (d, n) => void (d.usb.trim = clamp(s.usb.trim + n * 0.5, -18, 18)) },
+      src(0),
+      src(1),
+      blank,
+      { label: 'Folder', text: s.usb.folder ? 'ON' : 'OFF', on: s.usb.folder, push: (d) => void (d.usb.folder = !s.usb.folder) },
+    ]
+  }
+  const f = u.files[u.pick]
+  return [
+    { label: 'Stop', text: '■', on: u.status === 'stop', run: () => void usbStop() },
+    { label: 'Play', text: u.status === 'play' ? '❚❚' : '▶', on: u.status === 'play', run: () => void usbPlay() },
+    { label: 'Rew', text: '◀◀', run: () => usbJump(-1) },
+    { label: 'FF', text: '▶▶', run: () => usbJump(1) },
+    { label: 'Record', text: u.status === 'rec' ? clock(u.recSeconds) : '●', on: u.status === 'rec', run: () => usbRecord() },
+    { label: 'File', text: f ? f.name.slice(0, 12) : '—', t: u.files.length > 1 ? u.pick / (u.files.length - 1) : 0, spin: (n) => usbPick(n), run: () => void usbPlayPicked() },
+  ]
+}
+
+// ---- ASSIGN (UM 7.12) ----
+
+function assign(s: X32State): Enc[] {
+  const set = s.ui.assignSet
+  if (s.ui.tab === 0) {
+    const knobs = assignKnobs(s, set)
+    return [
+      { label: 'Set', text: 'ABC'[set], t: set / 2, turn: (d, n) => void (d.ui.assignSet = clamp(set + n, 0, 2)), push: (d) => void (d.ui.assignSet = (set + 1) % 3) },
+      ...knobs.map((k): Enc => (k.name ? { label: k.name, text: k.text, t: (k.value - k.min) / (k.max - k.min || 1), turn: (d, n) => k.set(d, clamp(k.value + n * k.step, k.min, k.max)) } : blank)),
+      { label: 'Edit', text: `Set ${'ABC'[set]}`, push: (d) => {
+        d.ui.tab = set + 1
+        d.ui.row = 0
+      } },
+    ]
+  }
+  const ts = s.ui.tab - 1
+  const r = s.ui.row
+  const isKnob = r < 4
+  const list = isKnob ? KNOB_TARGETS : BUTTON_TARGETS
+  const idx = isKnob ? ts * 4 + r : ts * 8 + (r - 4)
+  const cur = isKnob ? s.assign.knobs[idx] : s.assign.buttons[idx]
+  const setT = (d: Draft<X32State>, v: string) => {
+    if (isKnob) d.assign.knobs[idx] = v
+    else d.assign.buttons[idx] = v
+  }
+  return [
+    rowEnc(s, 'Control', (k) => (k < 4 ? `Encoder ${k + 1}` : `Button ${k + 1}`)),
+    { label: 'Target', text: targetLabel(s, cur, isKnob), t: list.indexOf(cur) / (list.length - 1), turn: (d, n) => setT(d, cycle(list, cur, n)), push: (d) => setT(d, 'none') },
+    { label: 'Jump', text: '×10', turn: (d, n) => setT(d, cycle(list, cur, n * 10)) },
+    blank,
+    blank,
+    { label: 'Reset', text: `Set ${'ABC'[ts]}`, push: (d) => {
+      const f = factoryAssign()
+      for (let i = 0; i < 4; i++) d.assign.knobs[ts * 4 + i] = f.knobs[ts * 4 + i]
+      for (let i = 0; i < 8; i++) d.assign.buttons[ts * 8 + i] = f.buttons[ts * 8 + i]
+    } },
+  ]
+}
+
 function library(s: X32State): Enc[] {
   const r = s.ui.row
+  if (s.ui.tab === 1) {
+    const k = s.ui.fxSlot
+    return [
+      rowEnc(s, 'Preset', (i) => `${i + 1}: ${s.libFx[i]?.name ?? '—'}`),
+      { label: 'FX', text: `FX ${k + 1}`, t: k / 7, turn: (d, n) => void (d.ui.fxSlot = clamp(k + n, 0, 7)) },
+      { label: 'Save', text: `FX ${k + 1}`, push: (d) => saveFxPreset(d, r, k) },
+      s.libFx[r] ? { label: 'Load', text: `FX ${k + 1}`, push: (d) => loadFxPreset(d, r, k) } : blank,
+      s.libFx[r] ? { label: 'Delete', text: '', push: (d) => void (d.libFx[r] = null) } : blank,
+      blank,
+    ]
+  }
+  if (s.ui.tab === 2) {
+    return [
+      rowEnc(s, 'Preset', (i) => `${i + 1}: ${s.libRoute[i]?.name ?? '—'}`),
+      blank,
+      { label: 'Save', text: 'routing', push: (d) => saveRoutePreset(d, r) },
+      s.libRoute[r] ? { label: 'Load', text: 'routing', push: (d) => loadRoutePreset(d, r) } : blank,
+      s.libRoute[r] ? { label: 'Delete', text: '', push: (d) => void (d.libRoute[r] = null) } : blank,
+      blank,
+    ]
+  }
   const id = s.ui.selected
   const strip = stripIndex(id) >= 0
   return [
@@ -341,6 +555,12 @@ export function encoders(s: X32State): Enc[] {
       return utility(s)
     case 'scenes':
       return scenes(s)
+    case 'monitor':
+      return monitor(s)
+    case 'usb':
+      return usb(s)
+    case 'assign':
+      return assign(s)
     default:
       return [blank, blank, blank, blank, blank, blank]
   }
@@ -351,12 +571,14 @@ export function openPage(d: Draft<X32State>, page: Page, tab = 0): void {
   d.ui.page = page
   d.ui.tab = tab
   d.ui.row = page === 'effects' ? d.ui.fxSlot : page === 'scenes' ? d.ui.scene : 0
+  d.ui.nameEdit = null
 }
 
 /** PAGE ◀ ▶. */
 export function pageStep(d: Draft<X32State>, n: number): void {
   const tabs = TABS[d.ui.page].length
   d.ui.tab = clamp(d.ui.tab + n, 0, tabs - 1)
+  d.ui.nameEdit = null
   d.ui.row = Math.min(d.ui.row, Math.max(0, rows(d as X32State) - 1))
 }
 

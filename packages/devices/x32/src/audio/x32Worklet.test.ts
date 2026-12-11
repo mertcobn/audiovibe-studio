@@ -145,3 +145,64 @@ describe('X32 mixer worklet', () => {
 })
 
 const OFF = -90
+
+describe('X32 worklet: oscillator and USB recorder', () => {
+  function mixer(s: X32State) {
+    const p = new Ctor({ processorOptions: { inputs: 4 } })
+    const got: unknown[] = []
+    p.port.postMessage = ((m: unknown) => got.push(m)) as Proc['port']['postMessage']
+    const send = (m: ToX32Worklet) => p.port.onmessage!({ data: m })
+    send({ t: 'inputs', map: inputMap('x32-1', ['x32-1:IN1'], s.strips.map((c) => c.source)) })
+    send({ t: 'proc', nodes: nodeProcs(s, FS) })
+    send({ t: 'fx', slots: fxRuns(s) })
+    send({ t: 'gains', gains: stateGains(s) })
+    const step = (input = 0) => {
+      const outs = [[new Float32Array(Q), new Float32Array(Q)], [new Float32Array(Q), new Float32Array(Q)]]
+      p.process([[dc(input)], [], [], []], outs)
+      return outs
+    }
+    return { send, step, got }
+  }
+
+  it('the oscillator plays into main LR when on', () => {
+    const s = open()
+    s.strips[0].fader = -90
+    s.osc = { ...s.osc, on: true, level: -6, dest: 'mainLR', type: 'SINE', f1: 1000 }
+    const m = mixer(s)
+    let peak = 0
+    for (let i = 0; i < 20; i++) for (const v of m.step()[0][0]) peak = Math.max(peak, Math.abs(v))
+    expect(peak).toBeGreaterThan(0.45)
+    expect(peak).toBeLessThan(0.52)
+  })
+
+  it('the USB player plays into aux 7/8 (USB L/R)', () => {
+    const s = open()
+    s.strips[0].fader = -90
+    s.strips[38].fader = 0
+    s.strips[39].fader = 0
+    s.strips[38].pan = -100
+    s.strips[39].pan = 100
+    const m = mixer(s)
+    m.send({ t: 'usbPlay', playing: true, l: new Float32Array(Q * 4).fill(0.25), r: new Float32Array(Q * 4).fill(0.5), pos: 0 })
+    m.step()
+    const out = m.step()
+    expect(out[0][0][Q - 1]).toBeCloseTo(0.25, 4)
+    expect(out[0][1][Q - 1]).toBeCloseTo(0.5, 4)
+    m.step()
+    m.step()
+    expect(m.got.some((x) => (x as { t: string; ended?: boolean }).t === 'usbPos' && (x as { ended: boolean }).ended)).toBe(true)
+  })
+
+  it('the recorder records main L/R after the fader and sends it on stop', () => {
+    const s = open()
+    s.strips[0].pan = -100
+    const m = mixer(s)
+    m.send({ t: 'usbRec', on: true })
+    for (let i = 0; i < 3; i++) m.step(0.5)
+    m.send({ t: 'usbRec', on: false })
+    const chunk = m.got.find((x) => (x as { t: string }).t === 'usbChunk') as { l: Float32Array; r: Float32Array }
+    expect(chunk.l.length).toBe(Q * 3)
+    expect(chunk.l[Q * 3 - 1]).toBeCloseTo(0.5, 4)
+    expect(chunk.r[Q * 3 - 1]).toBeCloseTo(0, 4)
+  })
+})

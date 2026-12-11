@@ -40,6 +40,11 @@ export interface ReverbSettings {
   lpf?: number
   /** Gate on the reverb sound, opened by the input: level dB, attack, hold, decay in seconds. */
   gate?: { level: number; attack: number; hold: number; decay: number } | null
+  /**
+   * REV-X DECAY, the envelope of the reverb (RM Data List: 0-53): how slowly the late reverb swells in
+   * after a sound starts, seconds (0 or missing: at once). TODO(verify) against a real REV-X.
+   */
+  envelope?: number
 }
 
 /** Freeverb's tuning at 44.1 kHz (Jezar at Dreampoint, public domain). */
@@ -141,6 +146,11 @@ export class Reverb {
   private gateEnv = 0
   private gateGain = 1
   private gateHeld = 0
+  /** REV-X DECAY: input envelope (fast: follows the input; slow: rises over `swell`), per-sample coefficients. */
+  private envFast = 0
+  private envSlow = 0
+  private swell = 0
+  private envRel = 0
   /** Render blocks since the input and the tail went silent. */
   private quiet = 0
   /** True while there is anything to compute (input or a ringing tail). */
@@ -200,6 +210,9 @@ export class Reverb {
     const lpf = s.lpf && s.lpf > 0 && s.lpf < this.fs * 0.45 ? s.lpf : 0
     this.hp = hpf ? biquad(this.fs, hpf, true) : null
     this.lp = lpf ? biquad(this.fs, lpf, false) : null
+    const ev = s.envelope && Number.isFinite(s.envelope) ? Math.min(0.5, Math.max(0, s.envelope)) : 0
+    this.swell = ev > 0 ? 1 - Math.exp(-1 / (ev * this.fs)) : 0
+    this.envRel = Math.exp(-1 / (0.3 * this.fs))
     const gt = s.gate
     if (gt && Number.isFinite(gt.level)) {
       const step = (sec: number) => 1 / Math.max(1, sec * this.fs)
@@ -222,6 +235,8 @@ export class Reverb {
     this.pre.fill(0)
     this.filt.fill(0)
     this.gateEnv = 0
+    this.envFast = 0
+    this.envSlow = 0
     this.gateGain = this.gate ? 0 : 1
     this.gateHeld = 0
     // nothing is in the pre-delay now: it may jump to its target
@@ -276,6 +291,16 @@ export class Reverb {
       if (revGain > 0) {
         l = runSide(L, x, diff, lpc, on, lowC) * revGain
         r = runSide(R, x, diff, lpc, on, lowC) * revGain
+        if (this.swell > 0) {
+          // REV-X DECAY: the late reverb swells in as a slow envelope catches up with the input's
+          const a = input[n] < 0 ? -input[n] : input[n]
+          this.envFast = a > this.envFast ? a : this.envFast * this.envRel
+          this.envSlow += (this.envFast - this.envSlow) * this.swell
+          if (this.envSlow > this.envFast) this.envSlow = this.envFast
+          const k = this.envFast > 1e-9 ? this.envSlow / this.envFast : 1
+          l *= k
+          r *= k
+        }
       }
       if (erBal > 0) {
         // early reflections after INI. DLY, alternating L and R

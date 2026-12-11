@@ -54,9 +54,14 @@ function altPress(ids: string[], param: ParamKey): void {
  * knob opens its 1ch window (SEND/PAN: 8ch). TODO(verify) the GAIN and PAN windows; HPF/EQ and
  * DYNAMICS open their windows.
  */
-function knobPopup(param: ParamKey): void {
+function knobPopup(param: ParamKey, dest?: number): void {
+  const st = useStore.getState()
   if (param === 'hpf' || param.startsWith('eq:')) openEqWindow('1ch')
   else if (param === 'dyn1' || param === 'dyn2') openDynWindow(param === 'dyn1' ? 0 : 1, '1ch')
+  else if (param === 'gain') st.openPopup({ kind: 'GAIN_PATCH', tab: '1ch', param: gainParam() === 'dgain' ? 'digital' : 'analog' })
+  // TODO(verify) the PAN knob's window: TO STEREO/MONO, as the PAN/BAL field leads there (RM p196)
+  else if (param === 'pan') st.openPopup({ kind: 'TO_STEREO', tab: '8ch' })
+  else if (dest !== undefined) st.openPopup({ kind: 'SEND', dest })
 }
 
 /**
@@ -66,8 +71,10 @@ function knobPopup(param: ParamKey): void {
  */
 function sofKnobPress(dest: number): void {
   const st = useStore.getState()
-  if (st.surface.sof.dest !== dest) st.sofSelect(dest)
-  st.openPopup({ kind: 'SEND', dest })
+  // the knob of the bus already selected: pressed again it cues that bus (OM p12)
+  const again = st.surface.sof.dest === dest
+  st.sofSelect(dest)
+  if (!again) st.openPopup({ kind: 'SEND', dest })
 }
 
 function SelKnob(props: { param: ParamKey; label?: string; size?: number; cap?: KnobCap; dest?: number }) {
@@ -97,7 +104,7 @@ function SelKnob(props: { param: ParamKey; label?: string; size?: number; cap?: 
         const pressIds = props.param === 'pan' ? panTargets(st.console.channels, selected, stereoPartner(selected)) : selectedIds(selected)
         if (knobWithHeldKey(pressIds, props.param === 'gain' ? gainParam() : props.param)) return
         if (st.surface.sof.active && props.dest !== undefined) return sofKnobPress(props.dest)
-        if (st.surface.screen === 'SELECTED_CHANNEL_VIEW' && activeUser(st.console.users).preference.popupOnKnob) return knobPopup(props.param)
+        if (st.surface.screen === 'SELECTED_CHANNEL_VIEW' && activeUser(st.console.users).preference.popupOnKnob) return knobPopup(props.param, props.dest)
         // Pressing any knob in this section opens SELECTED CHANNEL VIEW (OM p28)
         st.showMix('SELECTED_CHANNEL_VIEW')
       }}

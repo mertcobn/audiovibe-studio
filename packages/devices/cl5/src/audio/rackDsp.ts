@@ -47,6 +47,8 @@ export interface PremiumProcSettings {
   kind: 'premium'
   type: string
   params: PremiumSettingsParams
+  /** STEREO mount: both sides run linked (the mixer gives each the louder side's level). */
+  stereo?: boolean
 }
 
 /** One rack unit as the model gives it (model/rackProc.ts). */
@@ -258,6 +260,15 @@ export class RackSide {
     this.designed = true
   }
 
+  /** A premium unit of a STEREO mount: linked to the pair's level (premiumDsp.ts setLink). */
+  get stereo(): boolean {
+    return this.s?.kind === 'premium' && !!this.s.stereo && !!this.prem
+  }
+
+  setLink(abs: Float32Array | null, mid: Float32Array | null): void {
+    this.prem?.setLink(abs, mid)
+  }
+
   process(x: Float32Array, out: Float32Array, frames: number): void {
     const s = this.s
     if (!s || (s.kind === 'premium' && !this.prem) || (s.kind === 'automix' && !this.auto)) {
@@ -282,6 +293,11 @@ export class RackSide {
       if (a > pk) pk = a
     }
     this.outPk = pk
+  }
+
+  /** A Dynamic EQ's band gains now, dB (0 for any other unit). */
+  bandGains(): [number, number] {
+    return this.s?.kind === 'premium' && this.prem ? this.prem.bandGains() : [0, 0]
   }
 
   /**

@@ -2743,6 +2743,14 @@
   width: 8px;
   background: #111;
   border: 1px solid #555;
+  position: relative;
+}
+.fxe-gr-fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  background: #e8a33c;
 }
 .fxe-meters {
   width: 64px;

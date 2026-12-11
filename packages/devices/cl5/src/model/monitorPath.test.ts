@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { produce } from 'immer'
 import { createInitialConsole } from './console'
 import { applyLineCheck } from './lineCheck'
-import { monitorFeeds } from './monitorPath'
+import { keyInCueFilter, monitorFeeds } from './monitorPath'
 import { portFeeds } from './outputPorts'
 import { dbToStep, PAN_LIMIT, UNITY_STEP } from './fader'
 import { pressCue } from './monitor'
+import { mountPremium, rackIn } from './rack'
 import { makeBasis } from './sourceBasis'
 
 const start = produce(createInitialConsole(), applyLineCheck)
@@ -198,6 +199,20 @@ describe('OTHER cue group: KEY IN, EFFECT and PREMIUM RACK CUE (RM p62, p110, p1
     expect(f.phones[1][4]).toBeCloseTo(f.phones[0][4])
   })
 
+  it('KEY IN CUE hears through the KEY IN FILTER of a GATE (RM p62)', () => {
+    const c = produce(start, (x) => {
+      x.channels.CH5.dynamics[0].type = 'GATE'
+      x.channels.CH5.dynamics[0].keyFilter = { type: 'HPF', freq: 1000, q: 0.7 }
+      pressCue(x, ['OTHER'], { id: 'CH5', d: 0 })
+    })
+    expect(keyInCueFilter(c)).toEqual({ type: 'HPF', freq: 1000, q: 0.7 })
+    const off = produce(c, (x) => void (x.channels.CH5.dynamics[0].keyFilter.type = null))
+    expect(keyInCueFilter(off)).toBeNull()
+    expect(keyInCueFilter(start)).toBeNull()
+    const fx = produce(start, (x) => pressCue(x, ['OTHER'], { id: 'FX1', d: 0 }))
+    expect(keyInCueFilter(fx)).toBeNull()
+  })
+
   it('KEY IN CUE hears the KEY IN SOURCE: another channel of the block', () => {
     const c = produce(start, (x) => {
       x.channels.CH5.dynamics[0].keyIn = 'CH6'
@@ -217,6 +232,24 @@ describe('OTHER cue group: KEY IN, EFFECT and PREMIUM RACK CUE (RM p62, p110, p1
     const f = mon(c)
     expect(f.cueActive).toBe(true)
     expect(heard(f.phones[0]) || heard(f.phones[1])).toBe(true)
+  })
+
+  it('Dynamic EQ SIDECHAIN CUE: the unit input through the band sidechain filter (RM p150)', () => {
+    const c = produce(start, (x) => {
+      mountPremium(x, 1, 'Dynamic EQ', 'DUAL')
+      x.channels.CH5.sends[16].on = true
+      x.channels.CH5.sends[16].level = D0
+      x.channels.MIX17.fader = D0
+      x.patch.output[rackIn('premium', 1, 'L')] = 'MIX17'
+      pressCue(x, ['OTHER'], { id: 'PR1SC2', d: 0 })
+    })
+    const f = mon(c)
+    expect(f.cueActive).toBe(true)
+    expect(heard(f.phones[0])).toBe(true)
+    // band 2 starts as a Bell at 5 kHz (premium.ts): a band-pass at its FREQUENCY and Q
+    expect(keyInCueFilter(c)).toMatchObject({ type: 'BPF', freq: 5000 })
+    const shelf = produce(c, (x) => void (x.racks.premium[0].units[0]['2 TYPE'] = 'Hi Shelf'))
+    expect(keyInCueFilter(shelf)).toMatchObject({ type: 'HPF' })
   })
 
   it('EFFECT CUE of a rack nothing is sent to: no input signal in the cue', () => {
