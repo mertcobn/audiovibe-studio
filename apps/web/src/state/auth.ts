@@ -1,6 +1,7 @@
 import type { SupabaseClient, User } from '@supabase/supabase-js'
 import type { LocalRepo } from '../data/repo'
 import { supabaseRepo, type SupabaseLike } from '../data/supabaseRepo'
+import { readPrefs, type Prefs } from './prefs'
 import type { UserProfile } from './profile'
 
 /** Giriş sağlayıcısı. Uygulamada Supabase + Google; testlerde sahtesi. */
@@ -14,6 +15,8 @@ export interface AuthAdapter {
   deleteAccount(): Promise<void>
   /** Girişli kullanıcının kayıt yeri. */
   repo(): LocalRepo
+  /** Tema ve dili hesaba yazar. */
+  savePrefs?(p: Required<Prefs>): Promise<void>
 }
 
 export function profileFromUser(u: User): UserProfile {
@@ -25,6 +28,7 @@ export function profileFromUser(u: User): UserProfile {
     email: u.email ?? null,
     avatarUrl: str(m.avatar_url) ?? str(m.picture),
     createdAt: u.created_at ?? null,
+    prefs: readPrefs(m),
   }
 }
 
@@ -66,6 +70,10 @@ export function supabaseAuth(load: () => Promise<SupabaseClient>): AuthAdapter {
       const { error } = await (await client()).rpc('delete_my_account')
       if (error) throw new Error(`delete_my_account: ${error.message}`)
       deleted = true
+    },
+    async savePrefs(p) {
+      const { error } = await (await client()).auth.updateUser({ data: { av_theme: p.theme, av_lang: p.lang } })
+      if (error) throw new Error(`updateUser: ${error.message}`)
     },
     // Called only once signed in, so after `current()` loaded the client.
     repo: () => {

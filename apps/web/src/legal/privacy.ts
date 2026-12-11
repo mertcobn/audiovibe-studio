@@ -32,7 +32,7 @@ export const PRIVACY: Record<Lang, { title: string; updated: string; intro: stri
           'Kimlik ve iletişim: Google hesabınızdaki ad, e-posta adresi ve profil fotoğrafının adresi; hesabınıza verilen kullanıcı kimliği ve üyelik tarihi.',
           'Kullanım içeriği: oluşturduğunuz projeler ve çalışmalar (ad, notlar, cihazlar, kablolar, cihaz ayarları).',
           'İşlem güvenliği: oturum bilgileri ile sitenin barındırma ve veritabanı hizmetlerinin tuttuğu teknik kayıtlar (IP adresi, tarayıcı bilgisi, istek zamanı).',
-          'Yüklediğiniz ses dosyaları sunucuya gönderilmez; yalnızca kendi tarayıcınızda saklanır. Tema, dil ve önizleme kayıtları da yalnızca tarayıcınızda tutulur.',
+          'Yüklediğiniz ses dosyaları sunucuya gönderilmez; yalnızca kendi tarayıcınızda saklanır. Önizleme kayıtları da yalnızca tarayıcınızda tutulur. Giriş yaptıysanız tema ve dil tercihiniz, başka cihazda da aynı açılsın diye hesabınızda saklanır.',
         ],
       },
       {
@@ -90,7 +90,7 @@ export const PRIVACY: Record<Lang, { title: string; updated: string; intro: stri
           'Identity and contact: your name, email address and profile photo address from your Google account; the user ID given to your account and the date you joined.',
           'Content: the projects and work you create (names, notes, devices, cables, device settings).',
           'Security: session data and technical logs kept by the site\'s hosting and database services (IP address, browser details, time of request).',
-          'Audio files you upload are not sent to our servers; they stay in your own browser. Theme, language and preview data also stay only in your browser.',
+          'Audio files you upload are not sent to our servers; they stay in your own browser. Preview data also stays only in your browser. When you are signed in, your theme and language choice is kept with your account so that it opens the same on another device.',
         ],
       },
       {
