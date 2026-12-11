@@ -7,6 +7,7 @@ import { designEq, type EqParams } from './eqDsp'
 import { dynSettings, KEY_SELF_EQ } from './dynDsp'
 import { rackSideSettings } from './rackDsp'
 import { createDynamics, RATIOS } from '../model/dynamics'
+import { fastest } from './timing'
 
 const FS = 44100
 const Q = 128
@@ -415,9 +416,7 @@ describe('mixing worklet: processing nodes with HPF and EQ (nodeGraph.ts, eqDsp.
     ]
     for (let b = 0; b < 200; b++) p.process(ins, outs) // warm up
     const blocks = Math.round((4 * FS) / Q)
-    const t0 = performance.now()
-    for (let b = 0; b < blocks; b++) p.process(ins, outs)
-    const load = (performance.now() - t0) / 4000
+    const load = fastest(4000 / 3, () => { for (let b = 0; b < blocks; b++) p.process(ins, outs) }) / 4000
     console.log(`mixer, busy show: ${(load * 100).toFixed(1)}% of real time`)
     expect(load).toBeLessThan(1 / 3)
   })

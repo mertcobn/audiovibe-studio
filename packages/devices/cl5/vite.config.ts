@@ -23,5 +23,7 @@ export default defineConfig(() => ({
   },
   test: {
     include: ['src/**/*.test.{ts,tsx}'],
+    // Ağır ses hesapları paylaşılan makinede (CI) 5 sn'yi geçebiliyor.
+    testTimeout: 20000,
   },
 }))

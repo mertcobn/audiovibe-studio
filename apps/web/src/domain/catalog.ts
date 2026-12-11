@@ -1,6 +1,6 @@
 /** Cihaz kataloğu. Cihaz ve jak adları gerçek dünyadaki gibi her zaman İngilizce (spec §5). */
 
-import { RIO_MODELS, X32 } from './deviceModels'
+import { RIO_MODELS, SPLITTER32, X32 } from './deviceModels'
 
 export type Category = 'mixer' | 'stagebox' | 'splitter' | 'iem' | 'speaker' | 'source'
 export type JackKind = 'analog' | 'aes' | 'omni' | 'dante' | 'line'
@@ -93,7 +93,8 @@ export const CATALOG: DeviceType[] = [
   ...(['', '2', '3'] as const).map(rio),
   {
     type: 'splitter32', idPrefix: 'splitter', brand: '', model: 'Analog splitter 32', name: 'Analog splitter 32', category: 'splitter',
-    view: { width: 2400, height: 700 },
+    view: SPLITTER32.canvas.front,
+    rear: SPLITTER32.canvas.rear,
     // Her kanal: bir giriş, iki çıkış (A ve B). Bir kaynağı iki yere vermenin yolu budur.
     jacks: [
       ...jacks('IN', range(1, 32), 'in', 'analog'),

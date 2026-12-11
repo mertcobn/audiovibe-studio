@@ -1,0 +1,127 @@
+/* Analog splitter 32. Everything lives under .spl-root: no :root / html / body rules. The device keeps
+   its own colours in both panel themes (spec §14). The rack parts (rio-*) are @audiovibe/device-kit/ui. */
+
+.spl-root {
+  display: block;
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  user-select: none;
+}
+
+.spl-root .rio-face { fill: #1c1c1e; }
+.spl-root .rio-ear-plate { fill: #232325; }
+.spl-root .rio-seam { stroke: #0c0c0d; stroke-width: 2; }
+.spl-root .rio-ear-hole { fill: #f4f4f4; stroke: #0a0a0a; stroke-width: 1.5; }
+.spl-root .rio-foot path:first-child, .spl-root path.rio-foot { fill: #2a2a2c; }
+.spl-root .rio-foot-line { stroke: #1a1a1b; stroke-width: 2; }
+.spl-root .rio-bevel { fill: none; stroke: #0d0d0e; stroke-width: 2; }
+
+.spl-root .rio-yamaha circle { fill: none; stroke: #f2f2f2; stroke-width: 2.4; }
+.spl-root .rio-yamaha path { fill: none; stroke: #f2f2f2; stroke-width: 2; stroke-linecap: round; }
+.spl-root .rio-yamaha text { fill: #f2f2f2; font-weight: 700; font-size: 37px; letter-spacing: 0.5px; }
+
+.spl-root .rio-input-area { fill: #19191b; stroke: #4a4a4d; stroke-width: 1.5; }
+.spl-root .rio-output-area { fill: #3b3c3f; }
+.spl-root .rio-out-cell { fill: #37383b; }
+.spl-root .rio-tab-outline { fill: #19191b; stroke: #8e8e92; stroke-width: 1.2; }
+.spl-root .rio-tab-light { fill: #d9dadc; }
+.spl-root .rio-num-box-light { fill: #d3d4d6; }
+.spl-root .rio-frame { fill: none; stroke: #e8e8e8; stroke-width: 2; }
+.spl-root .rio-frame-light { fill: none; stroke: #cfd0d2; stroke-width: 2; }
+.spl-root .rio-line { fill: none; stroke: #e8e8e8; stroke-width: 1.8; }
+.spl-root .rio-white-box { fill: #e9e9e9; }
+.spl-root .rio-led-strip { fill: #111112; }
+.spl-root .rio-slot { fill: #08080a; }
+
+.spl-root .rio-label { fill: #ececec; text-anchor: middle; font-weight: 600; }
+.spl-root .rio-left { text-anchor: start; }
+.spl-root .rio-end { text-anchor: end; }
+.spl-root .rio-dark { fill: #1b1b1c; }
+.spl-root .rio-num { font-size: 21px; font-weight: 500; }
+.spl-root .rio-label-md { font-size: 17px; font-weight: 500; letter-spacing: 0.5px; }
+.spl-root .rio-sm { font-size: 11.5px; }
+.spl-root .rio-xs { font-size: 11.5px; }
+.spl-root .rio-xxs { font-size: 9px; }
+.spl-root .rio-rear-md { font-size: 22px; }
+.spl-root .rio-rear-sm { font-size: 12px; }
+.spl-root .rio-iorack { font-size: 15px; }
+.spl-root .rio-model {
+  font-family: 'Arial Black', 'Helvetica Neue', Arial, sans-serif;
+  font-weight: 900;
+  font-size: 46px;
+  letter-spacing: 1px;
+  fill: #e3e4e6;
+  stroke: #8c8d90;
+  stroke-width: 1;
+}
+
+.spl-root .rio-xlr-num { fill: #3a3a3d; font-size: 9px; text-anchor: middle; }
+.spl-root .rio-push { fill: #2a2a2c; font-size: 12px; font-weight: 700; text-anchor: middle; }
+
+.spl-root .rio-led-bezel { fill: #0b0b0c; }
+.spl-root .rio-led-spec { fill: rgba(255, 255, 255, 0.35); }
+.spl-root .rio-led-glow { opacity: 0.45; }
+.spl-root .rio-led-green .rio-led-lens { fill: #26302c; }
+.spl-root .rio-led-red .rio-led-lens { fill: #342224; }
+.spl-root .rio-led-orange .rio-led-lens { fill: #3a3129; }
+.spl-root .rio-led-green.is-on .rio-led-lens { fill: #7dffb0; }
+.spl-root .rio-led-green.is-on .rio-led-glow { fill: #3cff86; }
+.spl-root .rio-led-red.is-on .rio-led-lens { fill: #ff6a5c; }
+.spl-root .rio-led-red.is-on .rio-led-glow { fill: #ff2a1a; }
+.spl-root .rio-led-orange.is-on .rio-led-lens { fill: #ffc27a; }
+.spl-root .rio-led-orange.is-on .rio-led-glow { fill: #ff9a2a; }
+.spl-root .rio-led-glow { filter: blur(3px); }
+
+.spl-root .rio-unitid-frame { fill: #c7c8cb; }
+.spl-root .rio-unitid-well { fill: #151516; }
+.spl-root .rio-unitid-dial { fill: #1e1e20; stroke: #3c3c3f; stroke-width: 1.5; }
+.spl-root .rio-unitid-digit { fill: #8b8b8e; font-size: 8.5px; text-anchor: middle; }
+.spl-root .rio-unitid-knob { fill: #2d2d30; stroke: #555; }
+.spl-root .rio-unitid-arrow { stroke: #9a9a9d; stroke-width: 3; stroke-linecap: round; }
+.spl-root .rio-dip-body { fill: #0c0c0d; stroke: #2d2d30; }
+.spl-root .rio-dip-slot { fill: #1f1f22; }
+.spl-root .rio-dip-lever { fill: #e9e9e9; }
+.spl-root .rio-switch-icon path { stroke: #e8e8e8; stroke-width: 1.5; fill: none; }
+.spl-root .rio-switch-icon rect { fill: #e8e8e8; }
+
+.spl-root .rio-slide { fill: #060607; stroke: #333; }
+.spl-root .rio-slide-knob { fill: #8d8e91; }
+.spl-root .rio-power-bezel { fill: #2a2a2c; stroke: #3d3d40; stroke-width: 1.5; }
+.spl-root .rio-power-well { fill: #18181a; }
+.spl-root .rio-power-key { fill: #252527; stroke: #3a3a3d; stroke-width: 2; }
+.spl-root .rio-power-symbol { fill: none; stroke: #ececec; stroke-width: 2.6; stroke-linecap: round; }
+.spl-root .rio-dante text { fill: #f0f0f0; font-weight: 500; }
+.spl-root .rio-dante-arc { fill: none; stroke: #f0f0f0; stroke-width: 2.6; }
+
+
+.spl-root .rio-hit { fill: transparent; cursor: pointer; }
+.spl-root .rio-hit.is-disabled { cursor: default; }
+.spl-root .rio-hit:hover { fill: rgba(255, 255, 255, 0.06); }
+.spl-root .rio-selected { fill: none; stroke: #ffffff; stroke-width: 5; filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.85)); }
+.spl-root .rio-hover rect { fill: rgba(12, 12, 13, 0.94); stroke: #9a9a9d; stroke-width: 1.5; }
+.spl-root .rio-hover text { fill: #fff; font-size: 22px; font-weight: 600; text-anchor: middle; }
+
+.spl-root .rio-gnd-ring { fill: none; stroke: #e6e6e6; stroke-width: 2.5; }
+.spl-root .rio-ac-flange { fill: #2b2b2d; stroke: #3d3d40; stroke-width: 2; }
+.spl-root .rio-ac-body { fill: #333336; }
+.spl-root .rio-ac-socket { fill: #070708; }
+.spl-root .rio-ac-pin { fill: #bdbdbf; }
+.spl-root .rio-fan-blade { fill: #1b1b1d; stroke: #2c2c2f; stroke-width: 1.5; }
+.spl-root .rio-fan-hub { fill: #e8e8e6; stroke: #b5b5b2; }
+.spl-root .rio-fan-print { stroke: #9c9c99; stroke-width: 3; }
+.spl-root .rio-fan-guard circle, .spl-root .rio-fan-guard path { fill: none; stroke: #d7d8da; stroke-width: 4; }
+
+/* switches the user can flip (POWER, +48V MASTER, UNIT ID, DIP) */
+.spl-root .rio-control { cursor: pointer; }
+.spl-root .rio-unitid-hit { fill: transparent; }
+
+/* splitter's own pieces */
+.spl-root .spl-title { fill: #ececec; font-size: 30px; font-weight: 700; letter-spacing: 3px; }
+.spl-root .spl-sub { fill: #a9a9ad; font-size: 17px; font-weight: 500; letter-spacing: 1px; }
+.spl-root .spl-row { fill: #ececec; font-size: 18px; font-weight: 700; letter-spacing: 1px; text-anchor: start; }
+.spl-root .spl-num { fill: #ececec; font-size: 20px; font-weight: 600; text-anchor: middle; }
+.spl-root .spl-band { fill: #141416; }
+.spl-root .spl-line { stroke: #6d6e72; stroke-width: 1.5; fill: none; }
+.spl-root .spl-lift-body { fill: #0c0c0d; stroke: #3a3a3d; }
+.spl-root .spl-lift-lever { fill: #c9cacd; }
+.spl-root .spl-lift-text { fill: #a9a9ad; font-size: 11px; font-weight: 600; text-anchor: middle; }
+.spl-root .spl-control { cursor: pointer; }

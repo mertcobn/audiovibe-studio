@@ -1,6 +1,6 @@
 # audiovibe studio · Yol haritası
 
-Güncelleme: 10 Aralık 2026. Bu belge sohbetlere ve belgelere dağılmış bütün planları ve geliştirme ihtimallerini tek yerde toplar. Kaynaklar şunlar: tasarım belgesi (`docs/superpowers/specs/2026-12-07-mikser-paneli-design.md`), `docs/handoff.md`, 9-10 Aralık sohbetleri (eksikler, ek öneriler, performans ölçümü, dışarıya açılış, ortak cihaz yapısı, DAW, yüklenen sesler).
+Güncelleme: 11 Aralık 2026. Bu belge sohbetlere ve belgelere dağılmış bütün planları ve geliştirme ihtimallerini tek yerde toplar. Kaynaklar şunlar: tasarım belgesi (`docs/superpowers/specs/2026-12-07-mikser-paneli-design.md`), `docs/handoff.md`, 9-10 Aralık sohbetleri (eksikler, ek öneriler, performans ölçümü, dışarıya açılış, ortak cihaz yapısı, DAW, yüklenen sesler).
 
 Bir işe başlanınca buradan seçilir ve kendi planı `docs/superpowers/plans/` altında superpowers ile yazılır (önce tasarım, sonra plan, önce test). İş bitince buradaki durumu da güncellenir.
 
@@ -15,8 +15,8 @@ Bir işe başlanınca buradan seçilir ve kendi planı `docs/superpowers/plans/`
 |---|---|---|---|
 | 1 | Dışarıya açılışı bitir (H1-H4) | Sürüyor, yarım kalmasın | Yok |
 | 2 | ~~Performans işleri (B1-B7)~~ ✅ bitti | | |
-| 3 | Otomatik testler (G1, G2) | Bundan sonraki her iş güvenle birleşir | Yok |
-| 4 | Rio3224-D ayarlarını tutsun (E2), sonra Splitter çizimi (E3) | Ortak cihaz yapısının üstüne artık ucuz | Splitter marka/modelleri (isteğe bağlı) |
+| 3 | ~~Otomatik testler (G1, G2)~~ ✅ bitti (CL5'in eski e2e betikleri hariç) | | |
+| 4 | ~~Rio3224-D ayarlarını tutsun (E2), Splitter çizimi (E3)~~ ✅ bitti | | Splitter marka/modeli verilirse o çizilir |
 | 5 | Gerçek CL5 dosyası (C1, C2) | Projenin asıl amacı | CL Editor'dan iki örnek dosya |
 | 6 | Yüklenen sesleri hesaba taşı (A4; sıkıştırma D3 bitti) | Başka bilgisayardan açma | Supabase depolama kararı |
 | 7 | Ek özellikler (F1 kanal listesi, F2 virtual soundcheck, E6 kayıt cihazı, F3 sahne haritası, F4 şablonlar) | Siteyi gerçek bir hazırlık aracına çevirir | Hangileri, hangi sırayla |
@@ -148,11 +148,13 @@ Bugün "dışa aktar" bizim kendi dosyamızı indiriyor ve gerçek konsol bunu a
 **E1. Ortak cihaz yapısı (`packages/device-kit`)** · ✅
 - Kalan: hazır klasör şablonu ve CL5'in sözleşmeye taşınması (E4 ile birlikte).
 
-**E2. Rio3224-D (ilk nesil) ayarlarını tutsun** · ⬜ · Ö2
-- Bugün yalnız CL5'ten ayarlanıyor. D2 gibi kendi kaydı olmalı.
+**E2. Rio3224-D (ilk nesil) ayarlarını tutsun** · ✅ (11 Aralık 2026)
+- Kendi kaydı var (`packages/devices/rio3224d/src/state.ts`): POWER, +48V MASTER, UNIT ID döner anahtarı (tıklayınca 1…F), 8 DIP anahtarı ve CL5'in verdiği head amp'ler. +48V LED'leri konsolun +48V'si, +48V MASTER ve güç açıkken yanar. Eski projelerdeki Rio3224-D'ler fabrika ayarıyla açılır (UNIT ID korunur).
+- Kalan (⬜ Ö3): DIP anahtarlarının ne yaptığı kılavuzla doğrulanmalı (bugün yalnız konumları saklanıyor).
 
-**E3. Analog splitter'ın kendi çizimi** · ⬜ · Ö2
-- Ön/arka düğmesi de yok. Mert'ten (isteğe bağlı): marka ve modeller. Vermezsen genel "Analog splitter 32" çizilir.
+**E3. Analog splitter'ın kendi çizimi** · ✅ (11 Aralık 2026, genel "Analog splitter 32")
+- `packages/devices/splitter32`: ön panelde INPUT 1-32 ve A · DIRECT OUT 1-32, arkada B · ISOLATED OUT 1-32 ve her B'nin GND LIFT anahtarı (projeyle saklanır). Ön/arka düğmesi var, kablolar iki yüzden de takılır.
+- Mert'ten (isteğe bağlı): gerçek bir marka/model verilirse onun görünümüne geçilir.
 
 **E4. Yeni mikserler ve cihazlar** · 🟡 · Ö3
 - ✅ Behringer X32 ilk sürüm (11 Aralık 2026, `packages/devices/x32`, tasarım `docs/superpowers/specs/2026-12-11-x32-design.md`): üst yüzey, ekran (HOME/METERS), arka panel; girişler doğrudan X32'nin arkasına (Rio yok); kanal/aux/FX return, gate, 4 bant EQ, kompresör, 16 bus, matrix, main LR + C, DCA, mute grup, solo, monitör/kulaklık; ses CL5'in EQ ve dinamik kodunu kullanır.
@@ -192,8 +194,8 @@ Bugün "dışa aktar" bizim kendi dosyamızı indiriyor ve gerçek konsol bunu a
 
 ## G. Kalite ve güvenlik ağı
 
-**G1. GitHub Actions** · ⬜ · Ö1. Her gönderimde testler, tip denetimi, lint ve build çalışsın.
-**G2. Kırık ve kararsız testler** · ⬜ · Ö1. C3; `mixWorklet` hız testi ve `nodeGraph` zamanlaması yük altında ara ara kırılıyor.
+**G1. GitHub Actions** · ✅ (11 Aralık 2026). `.github/workflows/ci.yml` ("Testler"): her gönderimde bütün paketlerin birim testleri, tip denetimi, lint, build; ayrı işte panel ve X32 tarayıcı turları (sesli adımlar dahil). Sonuç GitHub'da depo → Actions sekmesinde; kırılırsa ekran görüntüleri orada indirilebilir.
+**G2. Kırık ve kararsız testler** · 🔄. ✅ CL5 hız testleri yavaş ölçümde en çok üç kez ölçer (`audio/timing.ts`), ağır testlere 20 sn, jsdom beklemesi 5 sn; panel turunda bulunan gerçek hata düzeldi (ses çalarken art arda değişiklikte otomatik kayıt hiç yazmayabiliyordu; artık en geç 2 sn'de yazar). ⬜ Kalan: C3 ve CL5'in eski e2e betikleri (ayrı iş).
 **G3. Hata izleme (Sentry)** · ⬜ · Ö2. Kişisel veri toplanmayacak; KVKK metnine eklenecek.
 
 ---

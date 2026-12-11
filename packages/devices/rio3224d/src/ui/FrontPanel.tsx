@@ -6,14 +6,26 @@ import { AES_CELLS, CANVAS, FRONT_JACKS, INPUT_CELLS, OUTPUT_CELLS, PEAK_DBFS, S
 import { Defs, Ids, useUrl, Led, Plug, Screw, XlrFemale, XlrMale } from './parts'
 import { Ear, Foot, rect, SwitchIcon } from './shared'
 import type { RioViewProps } from '../device'
+import { createRio3224DState, phantomOn, type Rio3224DState } from '../state'
 
 const sigOn = (db: number | undefined) => db !== undefined && db >= SIG_DBFS
 const peakOn = (db: number | undefined) => db !== undefined && db >= PEAK_DBFS
 
-export function FrontPanel({ label, jacks, selected = null, onJack, levels = {}, phantom = {} }: RioViewProps) {
+/** UNIT ID switch: one click turns it one step, 1…F (0 is not a UNIT ID on the panel's network). */
+export const nextUnitId = (unit: number) => (unit % 16 >= 15 ? 1 : (unit % 16) + 1)
+
+export function FrontPanel({ label, jacks, selected = null, onJack, levels: rawLevels = {}, state, onStateChange }: RioViewProps) {
   const prefix = 'rio' + useId().replace(/[^a-zA-Z0-9]/g, '')
   const [hover, setHover] = useState<JackPlace | null>(null)
-  const anyPhantom = Object.values(phantom).some(Boolean)
+  // device state: controlled (props.state) or kept here
+  const [inner, setInner] = useState<Rio3224DState>(() => state ?? createRio3224DState())
+  const dev = state ?? inner
+  const change = (next: Rio3224DState) => {
+    if (!state) setInner(next)
+    onStateChange?.(next)
+  }
+  const phantom = phantomOn(dev)
+  const levels = dev.power ? rawLevels : {}
 
   return (
     <Ids.Provider value={prefix}>
@@ -42,7 +54,7 @@ export function FrontPanel({ label, jacks, selected = null, onJack, levels = {},
         </g>
 
         <InputSection levels={levels} phantom={phantom} />
-        <TopRight anyPhantom={anyPhantom} />
+        <TopRight dev={dev} change={change} />
         <OutputSection levels={levels} />
 
         {/* plugs (cables) above the connectors */}
@@ -144,7 +156,7 @@ function InputSection({ levels, phantom }: { levels: Record<string, number>; pha
   )
 }
 
-function TopRight({ anyPhantom }: { anyPhantom: boolean }) {
+function TopRight({ dev, change }: { dev: Rio3224DState; change: (next: Rio3224DState) => void }) {
   return (
     <g className="rio-top-right">
       {/* vents: 2 rows of 5 */}
@@ -162,7 +174,7 @@ function TopRight({ anyPhantom }: { anyPhantom: boolean }) {
       <path d={`M${fx(1003)} ${fy(246)}H${fx(1083)}`} className="rio-line" />
       <path d={`M${fx(1075)} ${fy(246)}V${fy(270)}H${fx(1193)}V${fy(255)}`} className="rio-line" />
 
-      {/* UNIT ID: label box and hex rotary switch (TODO(verify) setting; drawn at 0) */}
+      {/* UNIT ID: label box and hex rotary switch, pointing at the unit's id (its last hex digit); a click turns it */}
       <rect {...rect(1094, 201, 1149, 211)} rx={2} className="rio-frame" />
       <text x={fx(1121)} y={fy(209.5)} className="rio-label rio-xs">UNIT ID</text>
       <path d={`M${fx(1121)} ${fy(211)}V${fy(214)}`} className="rio-line" />
@@ -177,15 +189,24 @@ function TopRight({ anyPhantom }: { anyPhantom: boolean }) {
           </text>
         )
       })}
-      <circle cx={fx(1121)} cy={fy(238)} r={fs(6.5)} className="rio-unitid-knob" />
-      <path d={`M${fx(1121)} ${fy(238) + fs(5)}V${fy(238) - fs(6)}`} className="rio-unitid-arrow" />
+      <g
+        className="rio-control"
+        data-control="unitId"
+        data-value={dev.unitId}
+        transform={`rotate(${((dev.unitId % 16) / 16) * 360} ${fx(1121)} ${fy(238)})`}
+        onClick={() => change({ ...dev, unitId: nextUnitId(dev.unitId) })}
+      >
+        <circle cx={fx(1121)} cy={fy(238)} r={fs(9)} className="rio-unitid-hit" />
+        <circle cx={fx(1121)} cy={fy(238)} r={fs(6.5)} className="rio-unitid-knob" />
+        <path d={`M${fx(1121)} ${fy(238) + fs(5)}V${fy(238) - fs(6)}`} className="rio-unitid-arrow" />
+      </g>
 
-      {/* DIP switches 1-8 (TODO(verify) settings; drawn all up) */}
+      {/* DIP switches 1-8: up at the factory, a click flips one (TODO(verify) what each sets) */}
       <rect {...rect(1153, 221, 1232, 255)} rx={2} className="rio-dip-body" />
       {Array.from({ length: 8 }, (_, k) => (
-        <g key={k}>
+        <g key={k} className="rio-control" data-control={`dip${k + 1}`} data-on={dev.dip[k] ? 'true' : 'false'} onClick={() => change({ ...dev, dip: dev.dip.map((d, i) => (i === k ? !d : d)) })}>
           <rect {...rect(1166 + k * 8.4, 225, 1172 + k * 8.4, 240)} className="rio-dip-slot" />
-          <rect {...rect(1166 + k * 8.4, 225, 1172 + k * 8.4, 231)} className="rio-dip-lever" />
+          <rect {...(dev.dip[k] ? rect(1166 + k * 8.4, 234, 1172 + k * 8.4, 240) : rect(1166 + k * 8.4, 225, 1172 + k * 8.4, 231))} className="rio-dip-lever" />
           <text x={fx(1169 + k * 8.4)} y={fy(252)} className="rio-label rio-xs">{k + 1}</text>
         </g>
       ))}
@@ -216,28 +237,32 @@ function TopRight({ anyPhantom }: { anyPhantom: boolean }) {
           model the Dante network yet, spec §16, so the unit is drawn powered and synced). */}
       <text x={fx(1446)} y={fy(223)} className="rio-label rio-sm">SYSTEM</text>
       <path d={`M${fx(1438)} ${fy(235)}V${fy(228)}H${fx(1457)}V${fy(235)}`} className="rio-line" />
-      <Led id="SYSTEM-GREEN" x={fx(1438)} y={fy(250)} color="green" on />
+      <Led id="SYSTEM-GREEN" x={fx(1438)} y={fy(250)} color="green" on={dev.power} />
       <Led id="SYSTEM-RED" x={fx(1457)} y={fy(250)} color="red" on={false} />
       <text x={fx(1491)} y={fy(223)} className="rio-label rio-sm">SYNC</text>
       <path d={`M${fx(1481)} ${fy(235)}V${fy(228)}H${fx(1500)}V${fy(235)}`} className="rio-line" />
-      <Led id="SYNC-GREEN" x={fx(1481)} y={fy(250)} color="green" on />
+      <Led id="SYNC-GREEN" x={fx(1481)} y={fy(250)} color="green" on={dev.power} />
       <Led id="SYNC-ORANGE" x={fx(1500)} y={fy(250)} color="orange" on={false} />
       <DanteMark x={fx(1433)} y={fy(283)} size={fs(19)} />
 
-      {/* +48V MASTER slide switch: ON when the console turns phantom on (TODO(verify)) */}
+      {/* +48V MASTER slide switch: off, no input gets the console's +48V */}
       <text x={fx(1548)} y={fy(223)} className="rio-label rio-sm">+48V MASTER</text>
-      <rect {...rect(1536, 234, 1561, 249)} rx={2} className="rio-slide" />
-      <rect {...(anyPhantom ? rect(1549, 236, 1559, 247) : rect(1538, 236, 1548, 247))} rx={1} className="rio-slide-knob" />
+      <g className="rio-control" data-control="master48v" data-on={dev.master48v ? 'true' : 'false'} onClick={() => change({ ...dev, master48v: !dev.master48v })}>
+        <rect {...rect(1536, 234, 1561, 249)} rx={2} className="rio-slide" />
+        <rect {...(dev.master48v ? rect(1549, 236, 1559, 247) : rect(1538, 236, 1548, 247))} rx={1} className="rio-slide-knob" />
+      </g>
       <text x={fx(1535)} y={fy(264)} className="rio-label rio-sm">OFF</text>
       <text x={fx(1556)} y={fy(264)} className="rio-label rio-sm">ON</text>
 
       {/* power indicator and switch */}
-      <Led id="POWER" x={fx(1617)} y={fy(248)} color="green" on />
+      <Led id="POWER" x={fx(1617)} y={fy(248)} color="green" on={dev.power} />
       <path d={`M${fx(1625)} ${fy(248)}H${fx(1637)}`} className="rio-line" />
       <PowerSymbol x={fx(1683)} y={fy(216)} r={fs(7)} />
-      <rect {...rect(1648, 236, 1720, 320)} rx={5} className="rio-power-bezel" />
-      <rect {...rect(1653, 242, 1715, 314)} rx={3} className="rio-power-well" />
-      <rect {...rect(1661, 256, 1708, 304)} rx={3} className="rio-power-key" />
+      <g className="rio-control" data-control="power" data-on={dev.power ? 'true' : 'false'} onClick={() => change({ ...dev, power: !dev.power })}>
+        <rect {...rect(1648, 236, 1720, 320)} rx={5} className="rio-power-bezel" />
+        <rect {...rect(1653, 242, 1715, 314)} rx={3} className="rio-power-well" />
+        <rect {...(dev.power ? rect(1661, 262, 1708, 304) : rect(1661, 256, 1708, 298))} rx={3} className="rio-power-key" />
+      </g>
 
       {/* model name */}
       <text x={fx(1515)} y={fy(402)} className="rio-label rio-iorack rio-end">I/O RACK</text>
