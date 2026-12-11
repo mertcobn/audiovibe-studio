@@ -73,9 +73,6 @@ export interface MixGains {
   monitorMono: boolean
 }
 
-/** Dim cut on the MONITOR outputs (UM p15 (23); TODO(verify): the amount is set on the monitor page). */
-const DIM_DB = -20
-
 function memberOf(s: X32State, dca: boolean[]): { db: number; mute: boolean } {
   let db = 0
   let mute = false
@@ -126,15 +123,10 @@ export function mixGains(s: X32State): MixGains {
     }
   })
   const soloActive = s.strips.some((c) => c.solo) || s.buses.some((b) => b.solo) || s.main.solo || s.mainC.solo || s.matrices.some((m) => m.solo)
-  const outputs: TapSource[] = [
-    ...Array.from({ length: 14 }, (_, i) => `bus${i + 1}` as TapSource),
-    'mainL',
-    'mainR',
-    ...Array.from({ length: 6 }, (_, i) => `bus${i + 1}` as TapSource),
-    'monL',
-    'monR',
-  ]
-  const dim = s.monitor.dim ? DIM_DB : 0
+  // ROUTING: OUT 1-16, AUX OUT 1-6; MONITOR L/R always play the monitor
+  const outputs = [...s.routing.out, ...s.routing.aux, 'monL', 'monR'] as TapSource[]
+  // talkback dims the monitor like DIM (TODO(verify) the X32's talkback dim)
+  const dim = s.monitor.dim || s.talk.a || s.talk.b ? s.setup.dim : 0
   return {
     strips,
     buses,

@@ -25,6 +25,14 @@ export function editX32(fn: (d: Draft<X32State>) => void): void {
   x32Live.setState({ state: produce(s, fn) })
 }
 
+/** A whole-state change of the console on screen (scenes, library). */
+export function replaceX32(fn: (s: X32State) => X32State): void {
+  const s = x32Live.getState().state
+  if (!s) return
+  const next = fn(s)
+  if (next !== s) x32Live.setState({ state: next })
+}
+
 /** Called after every edit of the console on screen (not when one is loaded). */
 export function onX32Edit(cb: (deviceId: string, state: X32State) => void): () => void {
   return x32Live.subscribe((s, old) => {

@@ -11,6 +11,8 @@ export const FADER_MAX = 10
 export const GAIN_MIN = -12
 export const GAIN_MAX = 60
 
+import { createFx, defaultParams, FX_DEFS, FX_SLOTS, FX_TYPES, type FxSlot } from './fx'
+
 export type ScribbleColor = 'OFF' | 'RD' | 'GN' | 'YE' | 'BL' | 'MG' | 'CY' | 'WH'
 export const COLORS: ScribbleColor[] = ['OFF', 'RD', 'GN', 'YE', 'BL', 'MG', 'CY', 'WH']
 
@@ -75,6 +77,10 @@ export interface Send {
 export interface Strip {
   name: string
   color: ScribbleColor
+  /** Input it plays (CONFIG / ROUTING): 'IN1'…'IN32', 'AUXIN1'…'AUXIN6' or 'OFF'. */
+  source: string
+  /** FX 5-8 inserted before the EQ (5-8), or 0. */
+  insert: number
   /** Preamp gain dB (channels and aux; FX returns ignore it). */
   gain: number
   phantom: boolean
@@ -102,6 +108,7 @@ export interface Strip {
 export interface Bus {
   name: string
   color: ScribbleColor
+  insert: number
   eq: Eq
   dyn: Dyn
   /** Where its channel sends are taken: before or after the channel fader. */
@@ -142,7 +149,36 @@ export interface Dca {
 
 export type InputLayer = 0 | 1 | 2 | 3
 export type GroupLayer = 0 | 1 | 2 | 3
-export type Screen = 'home' | 'meters'
+/** The display's pages: the eight keys beside it, and SCENES' VIEW. */
+export type Page = 'home' | 'meters' | 'routing' | 'setup' | 'library' | 'effects' | 'mutegrp' | 'utility' | 'scenes'
+export const PAGES: Page[] = ['home', 'meters', 'routing', 'setup', 'library', 'effects', 'mutegrp', 'utility', 'scenes']
+
+/** What an output jack plays (ROUTING): a bus, main L/R/C, a matrix, the monitor, or nothing. */
+export const OUT_SOURCES = [
+  'off',
+  ...Array.from({ length: 16 }, (_, i) => `bus${i + 1}`),
+  'mainL', 'mainR', 'mainC',
+  ...Array.from({ length: 6 }, (_, i) => `mtx${i + 1}`),
+  'monL', 'monR',
+] as const
+/** A channel's input (CONFIG / ROUTING). */
+export const IN_SOURCES = ['OFF', ...Array.from({ length: 32 }, (_, i) => `IN${i + 1}`), ...Array.from({ length: 6 }, (_, i) => `AUXIN${i + 1}`)]
+
+export const SCENE_SLOTS = 100
+export const LIBRARY_SLOTS = 16
+
+/** A saved scene: the mix (everything but the pages, scenes and library). */
+export interface Scene {
+  name: string
+  /** X32State without ui, scenes, library (parsed again on recall). */
+  snap: unknown
+}
+
+export interface Preset {
+  name: string
+  /** A strip's settings without its fader, mute, solo, source. */
+  strip: unknown
+}
 
 export interface X32State {
   version: 1
@@ -155,6 +191,16 @@ export interface X32State {
   /** Mute groups 1-6 on. */
   muteGroups: boolean[]
   monitor: { phones: number; level: number; mono: boolean; dim: boolean }
+  /** ROUTING: OUT 1-16 and AUX OUT 1-6 sources (OUT_SOURCES). */
+  routing: { out: string[]; aux: string[] }
+  fx: FxSlot[]
+  /** SETUP: dim amount (dB), exclusive solo. */
+  setup: { dim: number; soloExclusive: boolean }
+  talk: { a: boolean; b: boolean; level: number }
+  /** SCENES: 100 places (null: empty). */
+  scenes: (Scene | null)[]
+  /** LIBRARY: channel presets. */
+  library: (Preset | null)[]
   ui: {
     /** CH 1-16, CH 17-32, AUX IN/USB FX RET, BUS MASTER. */
     inputLayer: InputLayer
@@ -168,7 +214,18 @@ export interface X32State {
     sendBank: number
     /** EQUALIZER band picked: 0 LOW … 3 HIGH (buses: 0-5). */
     eqBand: number
-    screen: Screen
+    page: Page
+    /** Tab of the page (PAGE ◀ ▶). */
+    tab: number
+    /** Cursor row on list pages (LAYER ▲ ▼, encoder 1). */
+    row: number
+    /** EFFECTS: slot being edited, 0-7. */
+    fxSlot: number
+    /** SCENES: the scene picked, and the last one recalled (-1 none). */
+    scene: number
+    sceneLoaded: number
+    /** ASSIGN set A/B/C. */
+    assignSet: number
   }
 }
 
@@ -223,10 +280,15 @@ const dyn = (): Dyn => ({ on: false, mode: 'COMP', threshold: 0, ratio: 3, knee:
 const sends = (n: number): Send[] => Array.from({ length: n }, () => ({ level: OFF_DB, on: true }))
 const flags = (n: number) => Array<boolean>(n).fill(false)
 
+/** Factory input of a strip: CH n = IN n, AUX n = AUX IN n (aux 7-8 are USB: none), FX returns none. */
+export const factorySource = (k: number): string => (k < CHANNELS ? `IN${k + 1}` : k < CHANNELS + 6 ? `AUXIN${k - CHANNELS + 1}` : 'OFF')
+
 export function createStrip(k: number): Strip {
   return {
     name: '',
     color: k < CHANNELS ? 'BL' : k < CHANNELS + AUXES ? 'GN' : 'MG',
+    source: factorySource(k),
+    insert: 0,
     gain: 0,
     phantom: false,
     invert: false,
@@ -248,12 +310,16 @@ export function createStrip(k: number): Strip {
 }
 
 function createBus(): Bus {
-  return { name: '', color: 'BL', eq: busEq(), dyn: dyn(), tap: 'post', lr: false, pan: 0, mono: false, monoLevel: 0, matrix: sends(MATRICES), fader: OFF_DB, mute: false, solo: false, dca: flags(DCAS), muteGroups: flags(MUTE_GROUPS) }
+  return { name: '', color: 'BL', insert: 0, eq: busEq(), dyn: dyn(), tap: 'post', lr: false, pan: 0, mono: false, monoLevel: 0, matrix: sends(MATRICES), fader: OFF_DB, mute: false, solo: false, dca: flags(DCAS), muteGroups: flags(MUTE_GROUPS) }
 }
 
 function createMaster(fader: number): Master {
   return { name: '', color: 'WH', eq: busEq(), dyn: dyn(), matrix: sends(MATRICES), pan: 0, fader, mute: false, solo: false }
 }
+
+/** Factory output patch: OUT 1-14 bus 1-14, OUT 15/16 main L/R, AUX OUT 1-6 bus 1-6 (UM p17). */
+export const factoryOut = (): string[] => [...Array.from({ length: 14 }, (_, i) => `bus${i + 1}`), 'mainL', 'mainR']
+export const factoryAux = (): string[] => Array.from({ length: 6 }, (_, i) => `bus${i + 1}`)
 
 export function createX32State(): X32State {
   return {
@@ -266,7 +332,13 @@ export function createX32State(): X32State {
     dcas: Array.from({ length: DCAS }, () => ({ name: '', color: 'WH' as ScribbleColor, fader: 0, mute: false })),
     muteGroups: flags(MUTE_GROUPS),
     monitor: { phones: 0, level: -20, mono: false, dim: false },
-    ui: { inputLayer: 0, groupLayer: 0, selected: 'ch1', sendsOnFader: -1, sendBank: 0, eqBand: 0, screen: 'home' },
+    routing: { out: factoryOut(), aux: factoryAux() },
+    fx: createFx(),
+    setup: { dim: -20, soloExclusive: false },
+    talk: { a: false, b: false, level: 0 },
+    scenes: Array<Scene | null>(SCENE_SLOTS).fill(null),
+    library: Array<Preset | null>(LIBRARY_SLOTS).fill(null),
+    ui: { inputLayer: 0, groupLayer: 0, selected: 'ch1', sendsOnFader: -1, sendBank: 0, eqBand: 0, page: 'home', tab: 0, row: 0, fxSlot: 0, scene: 0, sceneLoaded: -1, assignSet: 0 },
   }
 }
 
@@ -329,12 +401,38 @@ const parseSends = (x: unknown, d: Send[]): Send[] => d.map((s, i) => {
 const level = (x: unknown, d: number) => num(x, d, OFF_DB, FADER_MAX)
 const color = (x: unknown, d: ScribbleColor) => pick(x, COLORS, d)
 
+const insertOf = (x: unknown) => (typeof x === 'number' && x >= 5 && x <= 8 ? Math.round(x) : 0)
+
+function parseFx(x: unknown, d: FxSlot[]): FxSlot[] {
+  return d.map((f, i) => {
+    const r = obj(arr(x)[i])
+    const type = pick(r.type, FX_TYPES, f.type)
+    const def = type === f.type ? f.params : defaultParams(type)
+    return {
+      type,
+      params: def.map((v, k) => {
+        const p = FX_DEFS[type].params[k]
+        return p ? num(arr(r.params)[k], v, p.min, p.max) : 0
+      }),
+      source: int(r.source, f.source, 0, BUSES - 1),
+    }
+  })
+}
+
+const listOf = <T>(x: unknown, n: number, f: (r: Raw) => T | null): (T | null)[] =>
+  Array.from({ length: n }, (_, i) => {
+    const v = arr(x)[i]
+    return v && typeof v === 'object' ? f(obj(v)) : null
+  })
+
 function parseStrip(x: unknown, d: Strip): Strip {
   const r = obj(x)
   const lc = obj(r.lowCut)
   return {
     name: str(r.name, d.name),
     color: color(r.color, d.color),
+    source: pick(r.source, IN_SOURCES, d.source),
+    insert: insertOf(r.insert),
     gain: num(r.gain, d.gain, GAIN_MIN, GAIN_MAX),
     phantom: bool(r.phantom, d.phantom),
     invert: bool(r.invert, d.invert),
@@ -360,6 +458,7 @@ function parseBus(x: unknown, d: Bus): Bus {
   return {
     name: str(r.name, d.name),
     color: color(r.color, d.color),
+    insert: insertOf(r.insert),
     eq: parseEq(r.eq, d.eq),
     dyn: parseDyn(r.dyn, d.dyn),
     tap: pick(r.tap, ['pre', 'post'] as const, d.tap),
@@ -407,6 +506,11 @@ export function parseX32State(raw: unknown): X32State {
   if (r.version !== 1) return f
   const ui = obj(r.ui)
   const mon = obj(r.monitor)
+  const rt = obj(r.routing)
+  const su = obj(r.setup)
+  const tk = obj(r.talk)
+  // saves from before the pages: screen 'meters' is the METERS page
+  const page = ui.page ?? (ui.screen === 'meters' ? 'meters' : undefined)
   const sel = typeof ui.selected === 'string' && isSelectable(ui.selected) ? ui.selected : f.ui.selected
   return {
     version: 1,
@@ -421,6 +525,15 @@ export function parseX32State(raw: unknown): X32State {
     }),
     muteGroups: flagsOf(r.muteGroups, f.muteGroups),
     monitor: { phones: level(mon.phones, f.monitor.phones), level: level(mon.level, f.monitor.level), mono: bool(mon.mono, f.monitor.mono), dim: bool(mon.dim, f.monitor.dim) },
+    routing: {
+      out: f.routing.out.map((v, i) => pick(arr(rt.out)[i], OUT_SOURCES as readonly string[], v)),
+      aux: f.routing.aux.map((v, i) => pick(arr(rt.aux)[i], OUT_SOURCES as readonly string[], v)),
+    },
+    fx: parseFx(r.fx, f.fx),
+    setup: { dim: num(su.dim, f.setup.dim, -40, 0), soloExclusive: bool(su.soloExclusive, f.setup.soloExclusive) },
+    talk: { a: bool(tk.a, false), b: bool(tk.b, false), level: num(tk.level, f.talk.level, OFF_DB, FADER_MAX) },
+    scenes: listOf(r.scenes, SCENE_SLOTS, (x) => ('snap' in x ? { name: str(x.name, '', 32), snap: x.snap } : null)),
+    library: listOf(r.library, LIBRARY_SLOTS, (x) => ('strip' in x ? { name: str(x.name, '', 32), strip: x.strip } : null)),
     ui: {
       inputLayer: int(ui.inputLayer, f.ui.inputLayer, 0, 3) as InputLayer,
       groupLayer: int(ui.groupLayer, f.ui.groupLayer, 0, 3) as GroupLayer,
@@ -428,7 +541,13 @@ export function parseX32State(raw: unknown): X32State {
       sendsOnFader: int(ui.sendsOnFader, f.ui.sendsOnFader, -1, BUSES - 1),
       sendBank: int(ui.sendBank, f.ui.sendBank, 0, 3),
       eqBand: int(ui.eqBand, f.ui.eqBand, 0, 5),
-      screen: pick(ui.screen, ['home', 'meters'] as const, f.ui.screen),
+      page: pick(page, PAGES, f.ui.page),
+      tab: int(ui.tab, 0, 0, 9),
+      row: int(ui.row, 0, 0, 99),
+      fxSlot: int(ui.fxSlot, 0, 0, FX_SLOTS - 1),
+      scene: int(ui.scene, 0, 0, SCENE_SLOTS - 1),
+      sceneLoaded: int(ui.sceneLoaded, -1, -1, SCENE_SLOTS - 1),
+      assignSet: int(ui.assignSet, 0, 0, 2),
     },
   }
 }

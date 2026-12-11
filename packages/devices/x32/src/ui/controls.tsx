@@ -2,7 +2,7 @@
 // knobs with an amber LED collar, lit buttons, motor faders (moved by their cap only, like the CL5's),
 // LED meters and colour scribble strips.
 
-import { useRef, type CSSProperties, type ReactNode } from 'react'
+import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { faderDb, faderPos } from '../model/fader'
 import type { ScribbleColor } from '../model/state'
 
@@ -201,5 +201,55 @@ export function Scribble({ x, y, w, h = 28, number, name, color, selected }: { x
       <div className="x32-lcd-num">{number}</div>
       <div className="x32-lcd-name">{name}</div>
     </div>
+  )
+}
+
+/**
+ * A push encoder under the display (endless, no scale): a drag of 8 px, a wheel step or an arrow key
+ * is one detent; a click without a drag, Enter or Space pushes it.
+ */
+export function Encoder({ x, y, size = 40, aria, onTurn, onPush }: { x: number; y: number; size?: number; aria: string; onTurn?: (detents: number) => void; onPush?: () => void }) {
+  const drag = useRef<{ y: number; moved: boolean } | null>(null)
+  const [turns, setTurns] = useState(0)
+  const r = size / 2
+  const turn = (n: number) => {
+    if (!n || !onTurn) return
+    setTurns((t) => t + n)
+    onTurn(n)
+  }
+  return (
+    <>
+      <Knob x={x} y={y} size={size} collar={false} plain value={(((turns % 20) + 20) % 20) / 20} min={0} max={1} step={0.05} aria={`${aria} knob`} />
+      <div className="x32-encoder" style={at(x - r - 4, y - r - 4, size + 8, size + 8)} role="button" tabIndex={0} aria-label={aria}
+        onPointerDown={(e) => {
+          e.preventDefault()
+          ;(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
+          drag.current = { y: e.clientY, moved: false }
+        }}
+        onPointerMove={(e) => {
+          const d = drag.current
+          if (!d) return
+          const n = Math.trunc((d.y - e.clientY) / 8)
+          if (n) {
+            d.y -= n * 8
+            d.moved = true
+            turn(n)
+          }
+        }}
+        onPointerUp={() => {
+          if (drag.current && !drag.current.moved) onPush?.()
+          drag.current = null
+        }}
+        onPointerCancel={() => (drag.current = null)}
+        onWheel={(e) => turn(e.deltaY < 0 ? 1 : -1)}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowUp' || e.key === 'ArrowRight') turn(1)
+          else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') turn(-1)
+          else if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            onPush?.()
+          }
+        }} />
+    </>
   )
 }

@@ -96,6 +96,35 @@ await step('the rear: IN 1 is plugged, a PA on OUT 16 / OUT 15 is heard on Sahne
   expect(db > -60, `PA ${db}`)
   await sp.getByRole('button', { name: 'Ön panel' }).click()
 })
+await step('ROUTING: OUT 15/16 patched to OFF silence the PAs; back to Main L/R they play', async () => {
+  await sp.getByRole('button', { name: 'ROUTING', exact: true }).click()
+  await sp.getByRole('button', { name: 'PAGE RIGHT' }).click()
+  const enc = (n) => sp.getByRole('button', { name: `ENCODER ${n}`, exact: true })
+  for (const [row, turns] of [[14, 17], [15, 18]]) {
+    await enc(1).focus()
+    for (let i = 0; i < 20; i++) await sp.keyboard.press('ArrowDown')
+    for (let i = 0; i < row; i++) await sp.keyboard.press('ArrowUp')
+    await enc(2).focus()
+    for (let i = 0; i < turns; i++) await sp.keyboard.press('ArrowDown')
+  }
+  await sp.waitForTimeout(600)
+  const off = await peak()
+  results.routedOff = off
+  expect(off === -Infinity || off < -90, `routed off ${off}`)
+  for (const [row, turns] of [[14, 17], [15, 18]]) {
+    await enc(1).focus()
+    for (let i = 0; i < 20; i++) await sp.keyboard.press('ArrowDown')
+    for (let i = 0; i < row; i++) await sp.keyboard.press('ArrowUp')
+    await enc(2).focus()
+    for (let i = 0; i < turns; i++) await sp.keyboard.press('ArrowUp')
+  }
+  await sp.waitForTimeout(600)
+  const on = await peak()
+  results.routedOn = on
+  await sp.screenshot({ path: OUT + 'x32-routing.png' })
+  expect(on > -60, `routed back ${on}`)
+  await sp.getByRole('button', { name: 'HOME', exact: true }).click()
+})
 await step('a change on the console is kept after a reload', async () => {
   await bar.getByRole('button', { name: 'Kulaklık' }).click()
   await sp.getByRole('button', { name: 'MUTE 05' }).click()

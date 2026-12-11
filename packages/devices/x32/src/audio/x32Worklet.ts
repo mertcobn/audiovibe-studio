@@ -12,6 +12,9 @@
 
 import { FilterStage } from '@audiovibe/cl5/dsp/eqDsp'
 import { Dynamics } from '@audiovibe/cl5/dsp/dynDsp'
+import { Reverb } from '@audiovibe/cl5/dsp/reverbDsp'
+import { makeFx, type FxBase } from '@audiovibe/cl5/dsp/fxTypes'
+import { FX_RTN0, N_FX, type FxRun } from './protocol'
 import { BUS_STRIDE, MAIN_C, MAIN_L, MAIN_R, MATRIX0, N_BUSES, N_JACKS, N_MATRICES, N_NODES, N_STRIPS, STRIP_STRIDE, type NodeProc, type ToX32Worklet, type WorkletGains, type X32Options, type X32Peaks } from './protocol'
 
 declare class AudioWorkletProcessor {
@@ -43,16 +46,55 @@ class Node {
     this.gate.set(p.gate)
     this.dyn.set(p.dyn)
   }
-  run() {
+  run(insert?: Fx | null) {
     const b = this.buf
     if (this.invert) for (let i = 0; i < Q; i++) b[i] = -b[i]
     if (!this.lowCut.passThrough) this.lowCut.process(b, b, Q)
     if (this.gate.active) this.gate.process(b, b, b, Q)
+    if (insert) insert.insert(b)
     if (!this.eq.passThrough) this.eq.process(b, b, Q)
     if (this.dyn.active) this.dyn.process(b, b, b, Q)
   }
   ringing(): boolean {
     return this.lowCut.ringing || this.eq.ringing
+  }
+}
+
+/** One effect slot: a reverb (reverbDsp) or another type (fxTypes), stereo out. */
+class Fx {
+  rev: Reverb | null = null
+  fx: FxBase | null = null
+  type = ''
+  outL = new Float32Array(Q)
+  outR = new Float32Array(Q)
+  private mono = new Float32Array(Q)
+  set(r: FxRun) {
+    if (r.kind === 'rev') {
+      this.fx = null
+      if (!this.rev) this.rev = new Reverb(sampleRate)
+      this.rev.configure(r.settings)
+      this.type = 'rev'
+    } else {
+      this.rev = null
+      if (!this.fx || this.type !== r.settings.type) this.fx = makeFx(r.settings.type, sampleRate)
+      this.fx?.configure(r.settings)
+      this.type = r.settings.type
+    }
+  }
+  /** Runs on a mono input; silent: nothing came in. */
+  run(input: Float32Array, silent: boolean) {
+    if (this.rev) this.rev.process(input, this.outL, this.outR, silent)
+    else if (this.fx) this.fx.process(input, input, this.outL, this.outR, Q, silent)
+    else {
+      this.outL.fill(0)
+      this.outR.fill(0)
+    }
+  }
+  /** As an insert: the mono signal replaced by the effect (both sides summed). */
+  insert(b: Float32Array) {
+    this.mono.set(b)
+    this.run(this.mono, false)
+    for (let i = 0; i < Q; i++) b[i] = (this.outL[i] + this.outR[i]) * 0.5
   }
 }
 
@@ -83,6 +125,9 @@ const EMPTY_GAINS = (): WorkletGains => ({
   mainC: [0, 0],
   matrices: Array<number>(N_MATRICES).fill(0),
   jacks: Array<number>(N_JACKS).fill(-3),
+  fxSrc: [12, 13, 14, 15],
+  fxIn: [0, 0, 0, 0],
+  inserts: Array<number>(N_STRIPS + N_BUSES).fill(-1),
   soloActive: false,
   monitor: 0,
   phones: 0,
@@ -104,6 +149,11 @@ class X32Processor extends AudioWorkletProcessor {
   private monL = new Float32Array(Q)
   private monR = new Float32Array(Q)
   private jackBufs = Array.from({ length: N_JACKS }, () => new Float32Array(Q))
+  private fx = Array.from({ length: N_FX }, () => new Fx())
+  private fxBuf = new Float32Array(Q)
+  /** FX 1-4 out of the last quantum: what FX RTN 1L-4R play (one quantum later). */
+  private fxRet = Array.from({ length: 8 }, () => new Float32Array(Q))
+  private fxLive = [false, false, false, false]
   // meters
   private pIn = new Float32Array(N_STRIPS)
   private pNode = new Float32Array(N_NODES)
@@ -131,6 +181,9 @@ class X32Processor extends AudioWorkletProcessor {
       case 'gains':
         this.next = m.gains
         break
+      case 'fx':
+        m.slots.forEach((r, k) => r && this.fx[k]?.set(r))
+        break
       case 'listen':
         this.hear = m.hear
         m.rows.forEach((r, k) => this.rows[k].set(r.slice(0, N_JACKS)))
@@ -148,21 +201,34 @@ class X32Processor extends AudioWorkletProcessor {
     this.soloR.fill(0)
     this.monoBus.fill(0)
     // ---- strips ----
+    const claimed = [false, false, false, false, false, false, false, false]
+    const insertOf = (k: number): Fx | null => {
+      const slot = b.inserts[k] ?? -1
+      if (slot < 4 || slot >= N_FX || claimed[slot]) return null
+      claimed[slot] = true
+      return this.fx[slot]
+    }
     for (let s = 0; s < N_STRIPS; s++) {
       const n = nodes[s]
       const src = this.map[s]
       let has = false
       n.buf.fill(0)
-      if (src) for (const i of src) {
+      if (s >= FX_RTN0 && s < FX_RTN0 + 8) {
+        if (this.fxLive[(s - FX_RTN0) >> 1]) {
+          n.buf.set(this.fxRet[s - FX_RTN0])
+          has = true
+        }
+      } else if (src) for (const i of src) {
         const x = inputs[i]?.[0]
         if (!x) continue
         has = true
         for (let j = 0; j < Q; j++) n.buf[j] += x[j]
       }
-      if (!has && !n.live) continue
+      const ins = insertOf(s)
+      if (!has && !n.live && !ins) continue
       const pin = peak(n.buf)
       if (pin > this.pIn[s]) this.pIn[s] = pin
-      n.run()
+      n.run(ins)
       n.live = has || n.ringing()
       this.meterNode(s)
       const o = s * STRIP_STRIDE
@@ -176,7 +242,7 @@ class X32Processor extends AudioWorkletProcessor {
     // ---- mix buses ----
     for (let k = 0; k < N_BUSES; k++) {
       const n = nodes[N_STRIPS + k]
-      n.run()
+      n.run(insertOf(N_STRIPS + k))
       this.meterNode(N_STRIPS + k)
       const o = k * BUS_STRIDE
       addTo(nodes[MAIN_L].buf, n.buf, a.buses[o], b.buses[o])
@@ -185,6 +251,18 @@ class X32Processor extends AudioWorkletProcessor {
       addTo(this.soloL, n.buf, a.buses[o + 4], b.buses[o + 4])
       addTo(this.soloR, n.buf, a.buses[o + 4], b.buses[o + 4])
       for (let m = 0; m < N_MATRICES; m++) addTo(nodes[MATRIX0 + m].buf, n.buf, a.buses[o + 5 + m], b.buses[o + 5 + m])
+    }
+    // ---- FX 1-4: fed by their bus (after its fader), heard on FX RTN next quantum ----
+    for (let f = 0; f < 4; f++) {
+      const fx = this.fx[f]
+      const src = nodes[N_STRIPS + (b.fxSrc[f] ?? 12)]
+      this.fxBuf.fill(0)
+      addTo(this.fxBuf, src.buf, a.fxIn[f] ?? 0, b.fxIn[f] ?? 0)
+      const silent = peak(this.fxBuf) < 1e-7
+      fx.run(this.fxBuf, silent)
+      this.fxRet[2 * f].set(fx.outL)
+      this.fxRet[2 * f + 1].set(fx.outR)
+      this.fxLive[f] = !silent || peak(fx.outL) > 1e-7 || peak(fx.outR) > 1e-7
     }
     // ---- main LR ----
     const L = nodes[MAIN_L]

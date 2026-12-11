@@ -5,7 +5,7 @@
 import { createStore } from 'zustand/vanilla'
 import { engineGraph, feeds, listening, listenRows, MAX_FEEDS, MeterPoint, routing, SAMPLE_RATE, setPortGains, setSoundHold, startEngine } from '@audiovibe/engine'
 import workletUrl from './x32Worklet.ts?worker&url'
-import { inputMap, nodeProcs, portGains, stateGains } from './params'
+import { fxRuns, inputMap, nodeProcs, portGains, stateGains } from './params'
 import { N_JACKS, N_NODES, type NodeProc, type ToX32Worklet, type X32Peaks } from './protocol'
 import { OUTPUT_JACKS } from '../layout'
 import { x32Live } from '../live'
@@ -66,6 +66,7 @@ export async function startX32Audio(): Promise<void> {
       gain.connect(k === 0 ? g.main : g.sub)
     })
     sentProc = []
+    sentFx = []
     pushAll()
     routing.subscribe(pushInputs)
     listening.subscribe(pushListen)
@@ -98,15 +99,21 @@ function pushAll() {
 function pushInputs() {
   const id = x32Live.getState().deviceId
   if (!node || !id) return
-  post({ t: 'inputs', map: inputMap(id, feeds().map((f) => f.port)) })
+  const state = x32Live.getState().state
+  post({ t: 'inputs', map: inputMap(id, feeds().map((f) => f.port), state?.strips.map((c) => c.source)) })
 }
+
+let sentSources = ''
+let sentFx: string[] = []
 
 let lastId: string | null = null
 
 function pushState() {
   const { deviceId, state } = x32Live.getState()
-  if (deviceId !== lastId) {
+  const sources = state ? state.strips.map((c) => c.source).join() : ''
+  if (deviceId !== lastId || sources !== sentSources) {
     lastId = deviceId
+    sentSources = sources
     pushInputs()
   }
   if (!state || !deviceId) return
@@ -120,6 +127,13 @@ function pushState() {
     return p
   })
   if (changed.some((p) => p)) post({ t: 'proc', nodes: changed })
+  const runs = fxRuns(state).map((r, k) => {
+    const key = JSON.stringify(r)
+    if (sentFx[k] === key) return null
+    sentFx[k] = key
+    return r
+  })
+  if (runs.some((r) => r)) post({ t: 'fx', slots: runs })
   post({ t: 'gains', gains: stateGains(state) })
 }
 

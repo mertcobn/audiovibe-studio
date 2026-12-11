@@ -2,14 +2,15 @@
 // channel (UM p46: In, Gate, EQ, Dyn, Out, Sends) with the six encoder fields; METERS shows every
 // channel, bus and main LR. The curves are the mixer's own filters and dynamics (params.ts).
 
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useState } from 'react'
 import { dynCurve } from '@audiovibe/cl5/dsp/dynDsp'
-import { x32Meters } from '../audio/engine'
 import { dynSettings, eqResponse, gateSettings } from '../audio/params'
 import { defaultName, OFF_DB, type X32State } from '../model/state'
 import { faderPos } from '../model/fader'
 import { stripNumber } from '../model/banks'
 import { selection } from './selection'
+import { encoders, TABS } from './screen/specs'
+import { EffectsPage, HomeDetail, LibraryPage, MetersPage, MuteGroupPage, RoutingPage, ScenesPage, SetupPage, UtilityPage } from './screen/Pages'
 
 const W = 800
 const H = 480
@@ -195,54 +196,16 @@ function Home({ s }: { s: X32State }) {
   )
 }
 
-function Bar({ x, y, h, node, label }: { x: number; y: number; h: number; node: number; label: string }) {
-  const lvl = useSyncExternalStore(x32Meters.subscribe, () => Math.round(x32Meters.getState().nodes[node] ?? -Infinity))
-  const t = lvl === -Infinity ? 0 : Math.max(0, (lvl + 60) / 60)
-  return (
-    <g>
-      <rect x={x} y={y} width={12} height={h} className="x32d-graph" />
-      <rect x={x} y={y + h * (1 - t)} width={12} height={h * t} className={lvl > -6 ? 'x32d-meter-hot' : 'x32d-meter'} />
-      <text x={x + 6} y={y + h + 14} className="x32d-tiny">{label}</text>
-    </g>
-  )
-}
-
-function Meters() {
-  return (
-    <g>
-      <rect x={4} y={88} width={792} height={290} rx={8} className="x32d-panel" />
-      <text x={14} y={114} className="x32d-boxtitle">Channel</text>
-      {Array.from({ length: 32 }, (_, k) => <Bar key={k} x={14 + k * 24} y={122} h={100} node={k} label={String(k + 1)} />)}
-      <text x={14} y={266} className="x32d-boxtitle">Aux / Mix Bus / Main</text>
-      {Array.from({ length: 8 }, (_, k) => <Bar key={`a${k}`} x={14 + k * 24} y={274} h={90} node={32 + k} label={`A${k + 1}`} />)}
-      {Array.from({ length: 16 }, (_, k) => <Bar key={`b${k}`} x={220 + k * 24} y={274} h={90} node={48 + k} label={`${k + 1}`} />)}
-      <Bar x={620} y={274} h={90} node={64} label="L" />
-      <Bar x={644} y={274} h={90} node={65} label="R" />
-    </g>
-  )
-}
-
-const ENCODERS_HOME = ['Gain', 'Threshold', 'Insert', 'Dynamics', 'Threshold', 'Pan']
-const ENCODER_TAGS = ['Link', 'Gate', 'Insert', 'EQ', 'Dynamics', 'LR']
-
 export function Display({ s, x, y, w, h }: { s: X32State; x: number; y: number; w: number; h: number }) {
   const clock = useClock()
   const sel = selection(s)
   const id = s.ui.selected
-  const home = s.ui.screen === 'home'
+  const { page, tab } = s.ui
   const c = sel.c
-  const strip = sel.kind === 'strip' ? sel.c : null
-  const pan = 'pan' in c ? c.pan : 0
-  const values = [
-    strip ? `${strip.gain >= 0 ? '+' : ''}${strip.gain.toFixed(1)}` : '',
-    strip ? strip.gate.threshold.toFixed(1) : '',
-    'PRE',
-    'POST',
-    c.dyn.threshold.toFixed(1),
-    panText(pan),
-  ]
-  const dial = [strip ? (strip.gain + 12) / 72 : 0, strip ? (strip.gate.threshold + 80) / 80 : 0, 0, 0, (c.dyn.threshold + 60) / 60, (pan + 100) / 200]
-  const tagOn = [false, !!strip?.gate.on, false, c.eq.on, c.dyn.on, 'lr' in c ? c.lr : true]
+  const encs = encoders(s)
+  const tabs = TABS[page]
+  const loaded = s.ui.sceneLoaded
+  const next = Math.min(s.scenes.length - 1, s.ui.scene)
   return (
     <svg className="x32-screen" style={{ left: x, top: y, width: w, height: h }} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label="X32 display">
       <rect width={W} height={H} className="x32d-bg" />
@@ -252,34 +215,68 @@ export function Display({ s, x, y, w, h }: { s: X32State; x: number; y: number; 
       <circle cx={52} cy={38} r={9} className="x32d-micicon" />
       <rect x={104} y={4} width={5} height={60} className={`x32d-c-${c.color}`} />
       <text x={122} y={44} className="x32d-chnum">{stripNumber(id) || id}</text>
-      <text x={180} y={30} className="x32d-scene">00: Default</text>
+      <text x={180} y={30} className="x32d-scene">{loaded >= 0 ? `${String(loaded).padStart(2, '0')}: ${s.scenes[loaded]?.name ?? ''}` : '00: Default'}</text>
       <rect x={178} y={36} width={136} height={16} rx={3} className="x32d-status" />
-      <text x={184} y={48} className="x32d-statustext">next scene</text>
+      <text x={184} y={48} className="x32d-statustext">{`next: ${String(next).padStart(2, '0')} ${s.scenes[next]?.name ?? ''}`}</text>
       <rect x={320} y={8} width={176} height={44} rx={4} className="x32d-status" />
       <text x={330} y={26} className="x32d-statustext">USB  —</text>
       <rect x={502} y={8} width={154} height={44} rx={4} className="x32d-status" />
       <text x={512} y={26} className="x32d-statustext">A: 48K   B: —</text>
       <text x={664} y={44} className="x32d-clock">{clock.slice(0, 5)}</text>
       <text x={758} y={44} className="x32d-clocksec">{clock.slice(6, 8)}</text>
-      {/* the page tab */}
-      <path d="M100 88 V70 Q100 66 104 66 H190 Q194 66 196 70 L204 88 Z" className="x32d-pagetab" />
-      <text x={150} y={83} className="x32d-pagetabtext">{home ? 'home' : 'meters'}</text>
-      {home ? <Home s={s} /> : <Meters />}
-      {/* encoder fields */}
-      {ENCODERS_HOME.map((l, i) => (
+      {/* the page's tabs (PAGE ◀ ▶) */}
+      {tabs.map((t, i) => (
+        <g key={t} transform={`translate(${8 + i * 112} 0)`}>
+          <path d="M0 88 V70 Q0 66 4 66 H100 Q104 66 106 70 L108 88 Z" className={i === tab ? 'x32d-pagetab' : 'x32d-pagetab is-off'} />
+          <text x={54} y={83} className={i === tab ? 'x32d-pagetabtext' : 'x32d-pagetabtext is-off'}>{t}</text>
+        </g>
+      ))}
+      <Body s={s} />
+      {/* encoder fields: what the six encoders under the screen do on this page */}
+      {encs.map((e, i) => (
         <g key={i} transform={`translate(${4 + i * 133} 386)`}>
           <rect width={128} height={78} rx={5} className="x32d-enc" />
-          {home && (
+          {e.label && (
             <>
-              <Dial cx={22} cy={30} t={dial[i]} r={14} />
-              <text x={82} y={18} className="x32d-enclabel">{l}</text>
-              <Field x={46} w={70} y={24} value={values[i]} />
-              <rect x={6} y={54} width={116} height={18} rx={2} className={tagOn[i] ? 'x32d-tag is-on' : 'x32d-tag'} />
-              <text x={64} y={68} className={tagOn[i] ? 'x32d-tagtext is-on' : 'x32d-tagtext'}>{ENCODER_TAGS[i]}</text>
+              {e.t !== undefined && <Dial cx={22} cy={30} t={e.t} r={14} />}
+              <text x={e.t !== undefined ? 82 : 64} y={18} className="x32d-enclabel">{e.label}</text>
+              <Field x={e.t !== undefined ? 46 : 10} w={e.t !== undefined ? 76 : 108} y={24} value={e.text} />
+              <rect x={6} y={54} width={116} height={18} rx={2} className={e.on ? 'x32d-tag is-on' : 'x32d-tag'} />
+              <text x={64} y={68} className={e.on ? 'x32d-tagtext is-on' : 'x32d-tagtext'}>{e.push || e.act ? 'push' : ''}</text>
             </>
           )}
         </g>
       ))}
     </svg>
   )
+}
+
+function Body({ s }: { s: X32State }) {
+  const { page, tab } = s.ui
+  const sel = selection(s)
+  switch (page) {
+    case 'meters':
+      return <MetersPage tab={tab} />
+    case 'routing':
+      return <RoutingPage s={s} />
+    case 'setup':
+      return <SetupPage s={s} />
+    case 'library':
+      return <LibraryPage s={s} />
+    case 'effects':
+      return <EffectsPage s={s} />
+    case 'mutegrp':
+      return <MuteGroupPage s={s} />
+    case 'utility':
+      return <UtilityPage s={s} />
+    case 'scenes':
+      return <ScenesPage s={s} />
+  }
+  if (tab === 0) return <Home s={s} />
+  const graph =
+    tab === 2 && sel.kind === 'strip' ? <DynGraph x={20} y={126} w={300} h={240} settings={gateSettings({ ...sel.c.gate, on: true })} on={sel.c.gate.on} />
+    : tab === 3 ? <DynGraph x={20} y={126} w={300} h={240} settings={dynSettings({ ...sel.c.dyn, on: true })} on={sel.c.dyn.on} />
+    : tab === 4 ? <EqGraph x={20} y={126} w={760} h={240} s={s} />
+    : null
+  return <HomeDetail s={s} tab={tab} graph={graph} />
 }

@@ -246,3 +246,20 @@
 .x32-rear .x32-jack-ring { fill: none; stroke: #ffb43c; stroke-width: 4; }
 .x32-rear .rio-xlr-num { fill: #3a3a3d; font-size: 8px; text-anchor: middle; }
 .x32-rear .rio-push { fill: #2a2a2c; font-size: 10px; font-weight: 700; text-anchor: middle; }
+.x32-encoder { position: absolute; cursor: ns-resize; touch-action: none; border-radius: 50%; outline: none; }
+.x32-encoder:focus-visible { box-shadow: 0 0 0 2px #ffb43c; }
+.x32d-pagetab.is-off { fill: #1d3d6e; stroke: #3769b4; }
+.x32d-pagetabtext.is-off { fill: #9bbde6; }
+.x32d-listhead { fill: #e8f1fb; font-size: 11px; font-weight: 700; }
+.x32d-row { fill: #7fb3ec; }
+.x32d-row.is-on { fill: #ffd84a; }
+.x32d-rowtext { fill: #10284f; font-size: 12px; }
+.x32d-rowtext.is-on { font-weight: 700; }
+.x32d-col.is-on { fill: #ffe38a; }
+.x32d-col.is-mute { fill: #ff8c80; }
+.x32d-col.is-off { fill: #5b7fae; }
+.x32d-fxnum { fill: #10284f; font-size: 14px; font-weight: 700; }
+.x32d-bigfield { fill: #1a1a1a; font-size: 16px; text-anchor: middle; font-weight: 700; font-family: 'Courier New', monospace; }
+.x32d-bigtext { fill: #e8f1fb; font-size: 36px; text-anchor: middle; font-weight: 700; }
+button.x32-viewbtn { border: 0; padding: 0; cursor: pointer; }
+button.x32-viewbtn:disabled { cursor: default; }

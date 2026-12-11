@@ -158,7 +158,8 @@ Bugün "dışa aktar" bizim kendi dosyamızı indiriyor ve gerçek konsol bunu a
 
 **E4. Yeni mikserler ve cihazlar** · 🟡 · Ö3
 - ✅ Behringer X32 ilk sürüm (11 Aralık 2026, `packages/devices/x32`, tasarım `docs/superpowers/specs/2026-12-11-x32-design.md`): üst yüzey, ekran (HOME/METERS), arka panel; girişler doğrudan X32'nin arkasına (Rio yok); kanal/aux/FX return, gate, 4 bant EQ, kompresör, 16 bus, matrix, main LR + C, DCA, mute grup, solo, monitör/kulaklık; ses CL5'in EQ ve dinamik kodunu kullanır.
-- X32'de kalanlar: konsola yüklenecek sahne dosyası (.scn, bugün "Yakında"), efektler (FX 1-8), insert, AES50/kart, sahne kaydı (SCENES), ASSIGN, talkback, kanal kaynak patch'i, aynı projede CL5 + X32 ikisi birlikte çalsın (bugün yalnız ekrandaki çalar), low cut eğimi ve gain ölçeği (X32 gain + 7 = motorun ölçeği) gerçek konsolla doğrulansın.
+- ✅ X32 iç yapısı (11 Aralık 2026, plan `docs/superpowers/plans/2026-12-11-x32-ic-yapi.md`): ekranın 8 menü tuşu + SCENES VIEW sayfaları (HOME 7 sekme, METERS, ROUTING, SETUP, LIBRARY, EFFECTS, MUTE GRP, UTILITY, SCENES), PAGE ◀▶ / LAYER ▲▼ / 6 basılabilir enkoder, bölüm VIEW tuşları; kanal kaynağı ve OUT/AUX OUT routing'i (seste); FX 1-8 (11 tür, CL5'in efekt kodu; 1-4 bus'tan FX RTN'e, 5-8 insert); sahneler (100 yer, GO/PREV/NEXT/UNDO); kanal kütüphanesi; kopyala/yapıştır/sıfırla; ASSIGN A/B/C (sabit atamalar); talkback (mikrofon yok, monitörü DIM eder); özel solo; dışa/içe aktarmada X32 `.scn` sahne dosyası.
+- X32'de kalanlar: `.scn` dosyası gerçek konsolda denenmeli (TODO(verify)), USB kaydedici, AES50/kart, kanal adı yazma ekranı, GEQ efektleri, ASSIGN'ı kullanıcının ataması, aynı projede CL5 + X32 ikisi birlikte çalsın (bugün yalnız ekrandaki çalar), low cut eğimi ve gain ölçeği (X32 gain + 7 = motorun ölçeği) gerçek konsolla doğrulansın.
 - Diğerleri: kablosuz mikrofon alıcısı, DI kutusu, Dante Virtual Soundcheck bilgisayarı, marka marka IEM'ler.
 - Mert'ten: hangileri, hangi sırayla.
 
