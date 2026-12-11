@@ -1,0 +1,205 @@
+// The display menus against the X32 user manual (UM ch. 7) and firmware 4.00: tabs, what each of the
+// six encoders turns and pushes, the second encoder row (LAYER), and the pages' YES/NO questions.
+
+import { describe, expect, it } from 'vitest'
+import { produce, type Draft } from 'immer'
+import { createX32State, CHAN_SAFE_IDS, PARAM_SAFE, type X32State } from './model/state'
+import { encoders, openPage, openUtility, pageStep, rowStep, TABS, type Enc } from './ui/screen/specs'
+import { saveScene, recallScene, savePreset, loadPreset } from './model/scenes'
+import { nodeProcs } from './audio/params'
+
+const edit = (s: X32State, f: (d: Draft<X32State>) => void) => produce(s, f)
+const on = (s: X32State, page: Parameters<typeof openPage>[1], tab = 0) => edit(s, (d) => openPage(d, page, tab))
+const enc = (s: X32State, i: number): Enc => encoders(s)[i - 1]
+const turn = (s: X32State, i: number, n = 1) => edit(s, (d) => enc(s, i).turn!(d, n))
+const push = (s: X32State, i: number) => {
+  const e = enc(s, i)
+  return e.act ? e.act(s) : edit(s, (d) => e.push!(d))
+}
+const labels = (s: X32State) => encoders(s).map((e) => e.label)
+
+describe('tabs (UM 7.2-7.13, FW 4.00)', () => {
+  it('every page has the console\'s tabs', () => {
+    expect(TABS.routing).toEqual(['home', 'out 1-16', 'aux out', 'p16 out', 'card out', 'aes50-a', 'aes50-b', 'xlr out'])
+    expect(TABS.setup).toEqual(['global', 'config', 'remote', 'network', 'scribble strip', 'preamps', 'card'])
+    expect(TABS.effects).toEqual(['home', 'fx1', 'fx2', 'fx3', 'fx4', 'fx5', 'fx6', 'fx7', 'fx8'])
+    expect(TABS.scenes).toEqual(['home', 'scenes', 'bits', 'param safe', 'chan safe', 'midi'])
+  })
+})
+
+describe('HOME', () => {
+  const s0 = on(createX32State(), 'home')
+
+  it('home tab: gain/link, gate, insert position/insert, dyn position/EQ, compressor, pan/LR', () => {
+    expect(labels(s0)).toEqual(['Gain', 'Gate', 'Ins Pos', 'Dyn Pos', 'Dynamics', 'Pan'])
+    expect(encoders(s0).map((e) => e.pushLabel)).toEqual(['Link', 'Gate', 'Insert', 'EQ', 'Comp', 'LR'])
+    let s = push(s0, 1)
+    expect(s.strips[0].link).toBe(true)
+    expect(s.strips[0].phantom).toBe(false)
+    s = turn(s, 3)
+    expect(s.strips[0].insertPos).toBe('post')
+    s = push(s, 3)
+    expect(s.strips[0].insert).toBe(5)
+    s = turn(s, 4)
+    expect(s.strips[0].dyn.pos).toBe('pre')
+  })
+
+  it('LAYER ▼ opens page 2: channel/48V, phase, DCA, mute group, solo, fader/mute', () => {
+    const s = edit(s0, (d) => rowStep(d, 1))
+    expect(s.ui.layer).toBe(1)
+    expect(labels(s)).toEqual(['Channel', 'Phase', 'DCA', 'Mute Grp', 'Solo', 'Fader'])
+    let x = push(s, 1)
+    expect(x.strips[0].phantom).toBe(true)
+    x = turn(x, 3, 2)
+    x = push(x, 3)
+    expect(x.strips[0].dca[2]).toBe(true)
+    x = push(x, 5)
+    expect(x.strips[0].solo).toBe(true)
+    x = turn(x, 1)
+    expect(x.ui.selected).toBe('ch2')
+  })
+
+  it('config tab: gain, lo cut, source, delay, insert position, insert', () => {
+    const s = on(createX32State(), 'home', 1)
+    expect(labels(s)).toEqual(['Gain', 'Lo Cut', 'Source', 'Delay', 'Ins Pos', 'Insert'])
+    let x = turn(s, 6, 2)
+    x = push(x, 6)
+    expect(x.strips[0].insert).toBe(7)
+    x = push(x, 4)
+    expect(x.strips[0].delay.on).toBe(true)
+    const p = nodeProcs(x, 48000)[0]
+    expect(p.delay).toBeGreaterThan(0)
+  })
+
+  it('gate: threshold, mode (gate, duck, three expanders), attack, hold, release, range; layer 2 key filter', () => {
+    const s = on(createX32State(), 'home', 2)
+    expect(labels(s)).toEqual(['Thresh', 'Mode', 'Attack', 'Hold', 'Release', 'Range'])
+    let x = turn(s, 2, 2)
+    expect(x.strips[0].gate.mode).toBe('EXP2')
+    x = edit(x, (d) => rowStep(d, 1))
+    expect(labels(x)).toEqual(['Thresh', 'Mode', '', 'Filter', 'Type', 'Key Src'])
+    x = push(x, 4)
+    x = push(edit(x, (d) => void (d.strips[0].gate.on = true)), 4)
+    expect(x.strips[0].gate.key.on).toBe(false)
+    x = push(x, 4)
+    expect(nodeProcs(x, 48000)[0].gate?.filter).not.toBeNull()
+  })
+
+  it('dyn: ratio/comp-exp, attack/peak-rms, hold/lin-log, release/auto, gain; layer 2 mix, knee/pre-post', () => {
+    const s = on(createX32State(), 'home', 3)
+    expect(labels(s)).toEqual(['Thresh', 'Ratio', 'Attack', 'Hold', 'Release', 'Gain'])
+    let x = push(push(push(s, 3), 4), 5)
+    expect([x.strips[0].dyn.det, x.strips[0].dyn.env, x.strips[0].dyn.auto]).toEqual(['RMS', 'LIN', true])
+    x = edit(x, (d) => rowStep(d, 1))
+    expect(labels(x).slice(0, 3)).toEqual(['Thresh', 'Mix', 'Knee'])
+    x = turn(x, 2, -4)
+    expect(x.strips[0].dyn.mix).toBe(80)
+    expect(nodeProcs(x, 48000)[0].mix).toBeCloseTo(0.8)
+  })
+
+  it('eq: lo cut, freq, gain, Q/reset, type/reset all, band/EQ; LAYER steps the bands', () => {
+    const s = on(createX32State(), 'home', 4)
+    expect(labels(s)).toEqual(['Lo Cut', 'Freq', 'Gain', 'Q', 'Type', 'Band'])
+    let x = turn(s, 3, 8)
+    expect(x.strips[0].eq.bands[0].gain).toBe(2)
+    x = push(x, 4)
+    expect(x.strips[0].eq.bands[0].gain).toBe(0)
+    x = edit(x, (d) => rowStep(d, 1))
+    expect(x.ui.eqBand).toBe(1)
+  })
+
+  it('sends: four sends, the 6th shifts by two (turn) or four (push); layer 2 tap points', () => {
+    const s = on(createX32State(), 'home', 5)
+    expect(labels(s)).toEqual(['Bus 1', 'Bus 2', 'Bus 3', 'Bus 4', '', 'Sends'])
+    expect(labels(turn(s, 6))[0]).toBe('Bus 3')
+    expect(labels(push(s, 6))[0]).toBe('Bus 5')
+    const x = edit(s, (d) => rowStep(d, 1))
+    expect(labels(x)).toEqual(['Tap 1-2', '', 'Tap 3-4', '', '', 'Sends'])
+    const y = turn(x, 1)
+    expect([y.buses[0].tap, y.buses[1].tap]).toEqual(['pre', 'pre'])
+  })
+
+  it('main: pan/LR, M/C level/mono, solo, fader/mute', () => {
+    const s = on(createX32State(), 'home', 6)
+    expect(labels(s)).toEqual(['Pan', 'M/C', '', '', 'Solo', 'Fader'])
+  })
+})
+
+describe('UTILITY (UM 7.9)', () => {
+  it('is a shortcut: HOME → library channel, ROUTING → library routing, EFFECTS → library effects', () => {
+    const s = createX32State()
+    expect(edit(s, (d) => openUtility(d)).ui).toMatchObject({ page: 'library', tab: 0 })
+    expect(edit(on(s, 'routing'), (d) => openUtility(d)).ui).toMatchObject({ page: 'library', tab: 2 })
+    expect(edit(on(s, 'effects'), (d) => openUtility(d)).ui).toMatchObject({ page: 'library', tab: 1 })
+    expect(edit(on(s, 'scenes'), (d) => openUtility(d)).ui.page).toBe('utility')
+  })
+})
+
+describe('SETUP', () => {
+  it('global: system, sample rate, initialize (asks YES/NO), brightness', () => {
+    const s = on(createX32State(), 'setup')
+    expect(labels(s)).toEqual(['System', 'Rate', '', 'Initialize', '', 'LCD'])
+    let x = edit(s, (d) => void (d.strips[0].fader = 0))
+    x = push(x, 4)
+    expect(x.ui.confirm).toBe('init:0')
+    const no = edit(x, (d) => pageStep(d, -1))
+    expect(no.strips[0].fader).toBe(0)
+    const yes = edit(x, (d) => pageStep(d, 1))
+    expect(yes.strips[0].fader).toBe(createX32State().strips[0].fader)
+    expect(yes.ui.tab).toBe(0)
+  })
+
+  it('preamps: blocks of eight, LAYER picks the top or bottom four', () => {
+    const s = on(createX32State(), 'setup', 5)
+    expect(labels(s)).toEqual(['Block', 'CH1', 'CH2', 'CH3', 'CH4', 'Options'])
+    expect(labels(edit(s, (d) => rowStep(d, 1))).slice(1, 5)).toEqual(['CH5', 'CH6', 'CH7', 'CH8'])
+  })
+})
+
+describe('SCENES', () => {
+  it('home: scene/GO, skip, undo; scenes tab: load, save, delete (YES/NO)', () => {
+    const s = on(createX32State(), 'scenes')
+    expect(labels(s)).toEqual(['Scene', 'Skip', '', '', '', 'Undo'])
+    let x = on(s, 'scenes', 1)
+    x = push(x, 2)
+    expect(x.scenes[0]).not.toBeNull()
+    x = push(x, 3)
+    expect(x.ui.confirm).toBe('scene:0')
+    x = edit(x, (d) => pageStep(d, 1))
+    expect(x.scenes[0]).toBeNull()
+  })
+
+  it('param safe keeps the safe parameters on a recall; chan safe keeps the safe channels', () => {
+    let s = createX32State()
+    s = saveScene(s, 1, 'A')
+    s = edit(s, (d) => {
+      d.strips[0].gain = 30
+      d.strips[0].fader = -5
+      d.strips[1].fader = -7
+      d.paramSafe[PARAM_SAFE.indexOf('In: HA')] = true
+      d.chanSafe[CHAN_SAFE_IDS.indexOf('ch2')] = true
+    })
+    const r = recallScene(s, 1)
+    expect(r.strips[0].gain).toBe(30)
+    expect(r.strips[0].fader).toBe(createX32State().strips[0].fader)
+    expect(r.strips[1].fader).toBe(-7)
+  })
+})
+
+describe('LIBRARY', () => {
+  it('channel: recall list, load, save, delete; a preset loads only what the recall list has on', () => {
+    const s = on(createX32State(), 'library')
+    expect(labels(s)).toEqual(['Recall', 'Load', 'Save', '', '', ''])
+    let x = edit(s, (d) => {
+      d.strips[0].eq.on = false
+      d.strips[0].gate.on = true
+      savePreset(d, 0, 'ch1')
+      d.strips[0].eq.on = true
+      d.strips[0].gate.on = false
+      d.libScope.ch[4] = false
+    })
+    x = loadPreset(x, 0, 'ch1')
+    expect(x.strips[0].gate.on).toBe(true)
+    expect(x.strips[0].eq.on).toBe(true)
+  })
+})

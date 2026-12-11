@@ -89,7 +89,7 @@ describe('monitor solo modes (UM 7.10.1)', () => {
 describe('ASSIGN sets (UM 7.12)', () => {
   it('factory sets are what the console had before (FX, buses, matrices)', () => {
     const s = createX32State()
-    expect(s.assign).toEqual(factoryAssign())
+    expect({ knobs: s.assign.knobs, buttons: s.assign.buttons }).toEqual(factoryAssign())
     expect(assignKnobs(s, 0).map((k) => k.name)[0]).toMatch(/^FX1/)
     expect(assignKnobs(s, 1)[0].name).toBe('Bus1 lvl')
     expect(assignButtons(s, 2)[7].name).toBe('Talk A')

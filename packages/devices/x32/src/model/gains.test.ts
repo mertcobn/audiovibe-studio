@@ -87,7 +87,7 @@ describe('X32 gains', () => {
 
   it('monitor and phones levels, dim −20 dB, mono', () => {
     const s = open()
-    s.monitor = { phones: 0, level: -10, mono: true, dim: true }
+    s.monitor = { ...s.monitor, phones: 0, level: -10, mono: true, dim: true }
     const g = mixGains(s)
     expect(g.phones).toBeCloseTo(1)
     expect(g.monitor).toBeCloseTo(dbToGain(-30))

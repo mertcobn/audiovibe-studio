@@ -41,21 +41,58 @@ class Node {
     this.gate = new Dynamics(fs)
     this.dyn = new Dynamics(fs)
   }
+  dynPre = false
+  insPost = false
+  mix = 1
+  private dry = new Float32Array(Q)
+  /** Channel delay line (made when a delay first turns on). */
+  private line: Float32Array | null = null
+  private lineAt = 0
+  delay = 0
   set(p: NodeProc) {
     this.invert = p.invert
     this.lowCut.set(p.pre, 1)
     this.eq.set(p.eq.bands, p.eq.gain)
     this.gate.set(p.gate)
     this.dyn.set(p.dyn)
+    this.dynPre = !!p.dynPre
+    this.insPost = !!p.insPost
+    this.mix = p.mix ?? 1
+    this.delay = Math.max(0, Math.round(p.delay ?? 0))
+    if (this.delay && (!this.line || this.line.length < this.delay + Q)) this.line = new Float32Array(this.delay + Q)
+  }
+  private runDyn(b: Float32Array) {
+    if (!this.dyn.active) return
+    if (this.mix >= 1) {
+      this.dyn.process(b, b, b, Q)
+      return
+    }
+    this.dry.set(b)
+    this.dyn.process(b, b, b, Q)
+    const m = this.mix
+    for (let i = 0; i < Q; i++) b[i] = this.dry[i] * (1 - m) + b[i] * m
   }
   run(insert?: Fx | null) {
     const b = this.buf
     if (this.invert) for (let i = 0; i < Q; i++) b[i] = -b[i]
     if (!this.lowCut.passThrough) this.lowCut.process(b, b, Q)
     if (this.gate.active) this.gate.process(b, b, b, Q)
-    if (insert) insert.insert(b)
+    if (insert && !this.insPost) insert.insert(b)
+    if (this.dynPre) this.runDyn(b)
     if (!this.eq.passThrough) this.eq.process(b, b, Q)
-    if (this.dyn.active) this.dyn.process(b, b, b, Q)
+    if (!this.dynPre) this.runDyn(b)
+    if (insert && this.insPost) insert.insert(b)
+    if (this.delay && this.line) {
+      const line = this.line
+      const n = line.length
+      for (let i = 0; i < Q; i++) {
+        line[this.lineAt] = b[i]
+        let r = this.lineAt - this.delay
+        if (r < 0) r += n
+        b[i] = line[r]
+        this.lineAt = this.lineAt + 1 === n ? 0 : this.lineAt + 1
+      }
+    }
   }
   ringing(): boolean {
     return this.lowCut.ringing || this.eq.ringing
