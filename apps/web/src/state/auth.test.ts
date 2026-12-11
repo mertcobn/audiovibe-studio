@@ -78,3 +78,14 @@ test('repo() before the client loaded is an error', () => {
   const auth = supabaseAuth(() => new Promise<SupabaseClient>(() => {}))
   expect(() => auth.repo()).toThrow()
 })
+
+it('the account keeps the theme and language: read from the user data, saved with updateUser', async () => {
+  const { profileFromUser } = await import('./auth')
+  const base = { id: 'u1', email: 'a@b.c', created_at: '2026-01-01', app_metadata: {}, aud: '' }
+  expect(profileFromUser({ ...base, user_metadata: { av_theme: 'dark', av_lang: 'en' } } as never).prefs).toEqual({ theme: 'dark', lang: 'en' })
+  expect(profileFromUser({ ...base, user_metadata: { av_theme: 'pink', av_lang: 'de' } } as never).prefs).toEqual({})
+  const updateUser = vi.fn(async () => ({ data: {}, error: null }))
+  const c = { auth: { updateUser } } as unknown as SupabaseClient
+  await supabaseAuth(async () => c).savePrefs!({ theme: 'light', lang: 'tr' })
+  expect(updateUser).toHaveBeenCalledWith({ data: { av_theme: 'light', av_lang: 'tr' } })
+})

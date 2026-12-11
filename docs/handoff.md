@@ -20,6 +20,7 @@
 - **Otomatik kayıt en geç 2 sn (11 Aralık 2026):** `store.ts` `AUTOSAVE_MAX_MS`: art arda gelen değişiklikler (CL5 kaydı 1,5 sn'de bir) 800 ms'lik beklemeyi hep yeniden başlatıyordu; o arada sayfa yenilenirse eklenen cihaz kayboluyordu (panel turu yakaladı).
 - **Rio3224-D kendi ayarını tutar (11 Aralık 2026, E2):** `packages/devices/rio3224d/src/state.ts` (POWER, +48V MASTER, UNIT ID, DIP, head amp'ler; `headAmps: true`, CL5 eşitlemesi D2/D3 gibi). Eski kayıtlarda yalnız `unitId` vardı. CL5 hız testleri `audio/timing.ts` `fastest()` ile ölçer.
 - **Analog splitter 32 çizildi (11 Aralık 2026, E3):** `packages/devices/splitter32` (`@audiovibe/splitter32`, kendi `CLAUDE.md`'si). Arka paneli olan modelli cihazların arkası artık `RioTab` (`rear`) ile çizilir ve jak alır; sözleşmede `RearView` ön yüzle aynı props'u alır.
+- **Tema ve dil hesapta (11 Aralık 2026, A4):** `state/prefs.ts` `startPrefsSync` (`RequireSession` `AccountPanel`'de): girişte hesabın `user_metadata.av_theme`/`av_lang`'i bu tarayıcıya gelir, yoksa bu tarayıcınınki yazılır; sonraki değişiklikler `auth.updateUser` ile. KVKK metnine eklendi.
 - **Açık kalanlar (Mert yeni iş vermediyse buradan seç, önce ona sor):**
   - Küçükler: sekmeler arasında ok tuşu, aynı adlı iki cihaz, önizleme yeni sekmeye taşınmaz, 600 px altı düzen (masaüstü hedefli).
   - CL5 `scripts/e2e/saveload.mjs` sahne kaydetme adımında kırılıyor (betik eski).
