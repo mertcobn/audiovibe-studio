@@ -9,7 +9,7 @@ const dir = process.argv[2] ?? '/tmp'
 const sel = pg.locator('.sel-box.eq .eq-band')
 /** Panel EQ knob of band row r (0 HIGH … 3 LOW), knob k (0 Q, 1 FREQUENCY, 2 GAIN). */
 const panelKnob = (r, k) => sel.nth(r).locator('.encoder').nth(k)
-const wheel = async (loc, n, shift = false) => { for (let i = 0; i < Math.abs(n); i++) await loc.dispatchEvent('wheel', { deltaY: n > 0 ? -100 : 100, shiftKey: shift }) }
+const wheel = async (loc, n, shift = false) => { for (let i = 0; i < Math.abs(n); i++) await loc.dispatchEvent('wheel', { deltaY: n > 0 ? -50 : 50, shiftKey: shift }) }
 const band = (b) => st(`JSON.stringify(s.console.channels.CH1.eq.bands[${b}])`).then(JSON.parse)
 await run(`m.useStore.getState().editSurface((s) => void (s.selected = 'CH1')); m.useStore.getState().openPopup({ kind: 'EQ', tab: '1ch', range: [], confirm: false, lib: null })`)
 await pg.waitForTimeout(200)

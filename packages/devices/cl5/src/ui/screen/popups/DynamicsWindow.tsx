@@ -79,7 +79,7 @@ function Dyn1ch({ id, d }: { id: string; d: 0 | 1 }) {
         ON
       </ScreenButton>
       {hasKeyCue(dyn.type) && (
-        // KEY IN CUE monitors the key-in signal (RM p62). TODO: cue output comes with the MONITOR section
+        // KEY IN CUE monitors the key-in signal (RM p62) (monitorPath.ts otherCue)
         <ScreenButton
           variant="plain"
           on={cueOn}

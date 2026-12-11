@@ -108,6 +108,11 @@ function rackOutputRow(c: ConsoleState, out: string, ins: Record<string, Row>, i
   return row
 }
 
+/** What one rack output (FX1L, PR3R…) carries on the given bus feeds: what the CUE button of the rack's window hears (RM p141, p146). */
+export function rackOutRow(c: ConsoleState, device: Source, inputs: number, bus: BusFeeds, out: string): Row {
+  return rackOutputRow(c, out, portFeeds(c, device, inputs, rackThrough(c, out), bus), inputs)
+}
+
 /** What goes into the effect of each EFFECT rack 1-8 (null: none), on the final bus feeds. */
 export interface RackReverbFeed {
   settings: RackEffectSettings

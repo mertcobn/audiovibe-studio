@@ -20,7 +20,7 @@ for (let i = 0; i < N; i++) {
   const errsBefore = t.errs.length
   try {
     if (tg.kind === 'key') { await loc.dispatchEvent('pointerdown'); await loc.dispatchEvent('pointerup') }
-    else if (tg.kind === 'enc') { if (rnd() < 0.5) await loc.click({ timeout: 1000 }); else for (let j = 0; j < 1 + Math.floor(rnd() * 6); j++) await loc.dispatchEvent('wheel', { deltaY: rnd() < 0.5 ? -100 : 100 }) }
+    else if (tg.kind === 'enc') { if (rnd() < 0.5) await loc.click({ timeout: 1000 }); else for (let j = 0; j < 1 + Math.floor(rnd() * 6); j++) await loc.dispatchEvent('wheel', { deltaY: rnd() < 0.5 ? -50 : 50 }) }
     else await loc.click({ timeout: 1000, force: true })
   } catch { /* covered or gone */ }
   log.push(`${i} ${tg.kind} ${tg.cls} "${tg.txt}"`)

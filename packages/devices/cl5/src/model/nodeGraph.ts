@@ -102,5 +102,5 @@ export function consoleGraph(c: ConsoleState, device: Source, inputs: number): C
   const keys = dyn.map((ds) => ds.map((d) => keyColumn(inputs, d.keyIn)))
   // only a processor that is on makes its key node run first
   const deps = keys.map((ks, k) => ks.filter((col, d) => dyn[k][d].on && col >= 0))
-  return { feeds, rows, eq: NODE_IDS.map((id) => eqParams(c, id)), dyn, keys, inserts: NODE_IDS.map((id) => channelInserts(c, id)), order: nodeOrder(rows, inputs, deps) }
+  return { feeds, rows, eq: NODE_IDS.map((id) => eqParams(c, id)), dyn, keys, inserts: NODE_IDS.map((id) => channelInserts(c, id, device)), order: nodeOrder(rows, inputs, deps) }
 }

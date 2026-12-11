@@ -8,13 +8,14 @@ import { clearLineCheckNames, fillLineCheckNames, setStartupMode, startupConsole
 import { parseConsole, saveFileName, serializeConsole } from './model/saveLoad'
 import { createFrontPanel } from './model/frontPanel'
 import { setAudioActive, setAudioBase, setOtherMix } from './audio/engine'
-import { mixArgs, startAudio as bridge } from './ui/audioBridge'
+import { mixArgs, setOtherClaim, startAudio as bridge } from './ui/audioBridge'
+import { yieldedJacks } from './model/jacks'
 import { mountOnline } from './model/danteSetup'
 import type { Hear, Listener } from '@audiovibe/engine'
 import { Console, CANVAS_H, CANVAS_W } from './ui/Console'
 import { RearPanel, REAR_H, REAR_W, type RearPanelProps } from './ui/RearPanel'
 import { useFrontPanel } from './ui/frontPanelStore'
-import { useStore } from './ui/store'
+import { liveConsole, processing, useStore } from './ui/store'
 import { mountNetwork, setNetwork, useNetwork } from './ui/network'
 import type { ConsoleState } from './model/console'
 import type { FrontPanelState } from './model/frontPanel'
@@ -42,7 +43,7 @@ export function exportState(): unknown {
 
 /** The CL5's save file as text (SETUP → SAVE/LOAD, RM p211-216). */
 export function exportFile(): string {
-  return serializeConsole(useStore.getState().console, new Date(), useFrontPanel.getState().panel)
+  return serializeConsole(liveConsole(useStore.getState()), new Date(), useFrontPanel.getState().panel)
 }
 
 export function fileName(): string {
@@ -140,7 +141,7 @@ export function setIoDevices(list: { unit: number; model: string }[]): void {
 
 /** The head amps of Rio `unit` as the console sets them (index 0 = input 1); empty when it has none. */
 export function getHeadAmps(unit = 1): HeadAmpSetting[] {
-  return (useStore.getState().console.dante.ha[unit] ?? []).map(({ gain, phantom, hpf }) => ({ gain, phantom, hpf }))
+  return (processing(useStore.getState()).dante.ha[unit] ?? []).map(({ gain, phantom, hpf }) => ({ gain, phantom, hpf }))
 }
 
 /**
@@ -173,6 +174,8 @@ export interface OtherConsole {
   /** 'phones': the computer's speakers play its PHONES; 'stage' its jacks the `listeners` are plugged into. */
   hear: Hear
   listeners: Listener[]
+  /** The other console is the project's FOH (its first CL5): it keeps a Rio output both consoles patch (model/jacks.ts yieldedJacks). */
+  foh?: boolean
 }
 
 let otherParsed: { state: unknown; console: ConsoleState; panel: FrontPanelState } | null = null
@@ -191,6 +194,7 @@ function pushOther() {
   const o = otherWanted
   if (!o) {
     otherParsed = null
+    setOtherClaim(null)
     setOtherMix(null)
     return
   }
@@ -208,7 +212,13 @@ function pushOther() {
   // the Rios of the project, as on the loaded console (DEVICE MOUNT)
   const p = otherParsed!
   const c = produce(p.console, (d) => void mountOnline(d.dante, d.system.danteSetup))
-  setOtherMix(mixArgs(c, p.panel, o.hear, o.listeners))
+  const foh = !!o.foh
+  setOtherClaim({ console: c, foh })
+  setOtherMix(mixArgs(c, p.panel, o.hear, o.listeners, yieldedJacks(c, processing(useStore.getState()), foh)))
 }
 
 useNetwork.subscribe(pushOther)
+// the loaded console patches a Rio output: the other one may have to give it up, or may take it back
+useStore.subscribe((s, old) => {
+  if (otherWanted && processing(s).dante.outputPatch !== processing(old).dante.outputPatch) pushOther()
+})

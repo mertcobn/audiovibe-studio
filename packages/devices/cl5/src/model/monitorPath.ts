@@ -8,19 +8,21 @@
 //                  LEVEL LINK (RM p103)
 //   MONITOR OUT L/R/C ← CUE (with CUE INTERRUPTION) or MONITOR, × DIMMER × MONITOR FADER × ON
 //
-// MONITOR DELAY and the KEY IN / EFFECT cues (processor side-chains) carry no signal. OMNI IN and
-// PLAYBACK OUT sources have no signal on this site (plan §3.1).
+// The OTHER cue group (RM p110): KEY IN CUE hears the processor's KEY IN SOURCE (RM p62), EFFECT and
+// PREMIUM RACK CUE the rack's output (RM p141, p146). MONITOR SOURCE OMNI hears the OMNI IN jacks;
+// PLAYBACK OUT has no signal on this site.
 
-import type { Source } from './sourceBasis'
+import { omniColumnOf, type Source } from './sourceBasis'
 import type { ConsoleState } from './console'
 import { stepToDb } from './fader'
 import { activeCueGroup } from './monitor'
 import { INPUT_IDS, MONO_BUS_ID, OUTPUT_IDS } from './ids'
 import { insertBefore, insertPasses } from './insert'
-import { busFeeds, busRow, channelRow, inputChannelGain, outputStage, postDigitalGain, stereoSide, type BusFeeds } from './signalPath'
+import { rackOutRow } from './rackPath'
+import { NODE_IDS, zeroRow } from './consoleSources'
+import { busFeeds, busRow, channelRow, isBus, inputChannelGain, outputStage, postDigitalGain, stereoSide, type BusFeeds } from './signalPath'
 import { dcaLevelDb } from './groups'
 import { toStereoGains } from './stereo'
-import { zeroRow } from './consoleSources'
 
 const dbToLinear = (db: number) => (db === -Infinity ? 0 : Math.pow(10, db / 20))
 
@@ -102,7 +104,38 @@ export function cueFeeds(c: ConsoleState, device: Source, inputs: number, feeds:
       addScaled(L, out, g * l)
       addScaled(R, out, g * r)
     }
+  if (group === 'other' && cue.other) {
+    for (const [row, l, r] of otherCue(c, device, inputs, feeds, cue.other)) {
+      addScaled(L, row, l)
+      addScaled(R, row, r)
+    }
+  }
   return [L, R]
+}
+
+/**
+ * What the OTHER cue hears, as rows with their L/R gains. KEY IN CUE: the KEY IN SOURCE of the
+ * processor, SELF PRE EQ, SELF POST EQ or another channel's / MIX's POST EQ (RM p62), on both sides.
+ * TODO(verify): the KEY IN FILTER is not applied to the cue. EFFECT CUE: the rack's L/R outputs
+ * (RM p141). PREMIUM RACK CUE: L/R of a STEREO rack, the unit's own side (A = L, B = R) of a DUAL
+ * one on both sides (RM p146).
+ */
+function otherCue(c: ConsoleState, device: Source, inputs: number, feeds: BusFeeds, other: { id: string; d: 0 | 1 }): [Row, number, number][] {
+  const rack = /^(FX|PR)(\d+)$/.exec(other.id)
+  if (rack) {
+    const n = Number(rack[2])
+    const out = (s: 'L' | 'R') => rackOutRow(c, device, inputs, feeds, `${rack[1]}${n}${s}`)
+    if (rack[1] === 'FX' || c.racks.premium[n - 1]?.mount === 'STEREO') return [[out('L'), 1, 0], [out('R'), 0, 1]]
+    return [[out(other.d === 0 ? 'L' : 'R'), 1, 1]]
+  }
+  const ch = c.channels[other.id]
+  const keyIn = ch?.dynamics[other.d]?.keyIn
+  if (!keyIn) return []
+  const self = keyIn === 'SELF PRE EQ' || keyIn === 'SELF POST EQ' || !NODE_IDS.includes(keyIn)
+  const id = self ? other.id : keyIn
+  const point = keyIn === 'SELF PRE EQ' ? 'PRE EQ' : 'POST EQ'
+  const row = isBus(id) ? busRow(feeds, id, inputs, point) : channelRow(c, feeds, id, device, inputs, point)
+  return row ? [[row, 1, 1]] : []
 }
 
 /** The output of a bus channel (POST ON) as a row. */
@@ -113,7 +146,7 @@ const busOut = (c: ConsoleState, feeds: BusFeeds, inputs: number, id: string) =>
  * a mono bus feeds both sides. TODO(verify): MONO source on L and R; DEFINE side rules; MONO
  * MONITOR as (L + R) / 2.
  */
-export function monitorSourceFeeds(c: ConsoleState, inputs: number, feeds: BusFeeds): [Row, Row, Row] {
+export function monitorSourceFeeds(c: ConsoleState, inputs: number, feeds: BusFeeds, device: Source = 1): [Row, Row, Row] {
   const L = zero(inputs)
   const R = zero(inputs)
   const C = zero(inputs)
@@ -121,6 +154,15 @@ export function monitorSourceFeeds(c: ConsoleState, inputs: number, feeds: BusFe
     const out = busOut(c, feeds, inputs, id)
     addScaled(L, out, l)
     addScaled(R, out, r)
+  }
+  // OMNI 1-2 … 7-8: the odd jack on L, the even one on R (RM p105)
+  const omni = (src: string) => {
+    const o = /^OMNI(\d)(\d)$/.exec(src)
+    if (!o) return false
+    const [l, r] = [omniColumnOf(device, Number(o[1])), omniColumnOf(device, Number(o[2]))]
+    if (l >= 0) L[l] += 1
+    if (r >= 0) R[r] += 1
+    return true
   }
   const m = c.monitor.monitor
   switch (m.source) {
@@ -142,13 +184,15 @@ export function monitorSourceFeeds(c: ConsoleState, inputs: number, feeds: BusFe
           add('STL', 1, 0)
           add('STR', 0, 1)
         } else if (src === 'MONO') add(MONO_BUS_ID, 1, 1)
+        else if (omni(src)) continue
         else if (feeds[src]) {
           const [l, r] = cueSides(c, src)
           add(src, l, r)
         }
       }
       break
-    default: // OMNI IN, PLAYBACK OUT: no signal on this site
+    default: // OMNI IN pairs; PLAYBACK OUT has no signal on this site
+      omni(m.source)
   }
   if (m.mono) {
     const sum = L.map((l, i) => (l + R[i]) / 2)
@@ -164,7 +208,7 @@ export function monitorFeeds(c: ConsoleState, device: Source, inputs: number, fe
   const cs = c.monitor.cue
   const cueOutGain = cs.outputOn ? dbToLinear(stepToDb(cs.level)) : 0
   const cueOut: [Row, Row] = [scaled(cue[0], cueOutGain), scaled(cue[1], cueOutGain)]
-  const monitor = monitorSourceFeeds(c, inputs, feeds)
+  const monitor = monitorSourceFeeds(c, inputs, feeds, device)
   const m = c.monitor.monitor
   // MONITOR FADER in series with the MONITOR LEVEL knob (RM p103)
   const fader = dbToLinear(stepToDb(m.fader)) * monitorLevel

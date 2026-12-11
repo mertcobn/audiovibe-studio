@@ -148,7 +148,8 @@ function rackInputOf(port: string): string | null {
  * Does the channel signal survive an active insert? Inserts 1 and 2 are in series (RM p21).
  * An unused insert passes the signal. An insert with a return port carries what comes back:
  * a rack fed by this same insert passes it through unprocessed (CLAUDE.md signal rule 4);
- * any other return has no source in the virtual system, so the signal is lost. An insert
+ * an OMNI IN return brings back what is plugged into the jack (in audiovibe studio a cable from
+ * the panel); any other return has no source in the virtual system, so the signal is lost. An insert
  * with a send but no return loses the signal, and so does an insert switched on with nothing
  * patched at all (plan §4.1).
  */
@@ -161,6 +162,8 @@ export function insertPasses(c: ConsoleState, id: string): boolean {
     const ret = ch.insertIn[n - 1]
     if (!out && !ret) continue
     used = true
+    // an OMNI IN return: what comes back from the jack replaces the signal (rackProc.ts channelInserts)
+    if (ret && /^OMNI\d+$/.test(ret)) continue
     if (!ret || !out || rackInputOf(ret) !== out) return false
   }
   return used

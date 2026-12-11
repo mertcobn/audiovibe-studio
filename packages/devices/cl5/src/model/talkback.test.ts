@@ -5,7 +5,8 @@ import { applyLineCheck } from './lineCheck'
 import { busFeeds } from './signalPath'
 import { monitorFeeds } from './monitorPath'
 import { sourceColumn } from './consoleSources'
-import { talkbackInputSource, talkbackJackRow } from './talkback'
+import { talkbackInputSource, talkbackJackRow, talkbackRow } from './talkback'
+import { makeBasis } from './sourceBasis'
 import { createFrontPanel, talkbackLevelGain, TALKBACK_LEVEL_UNITY } from './frontPanel'
 import type { TalkbackState } from './monitor'
 
@@ -52,8 +53,20 @@ describe('talkback (RM p114-116)', () => {
     expect(f.MIX3[6]).toBe(1)
     expect(f.MIX3[TB]).toBe(1)
     const omni = produce(c, (x) => void (x.monitor.talkback.inputPort = 'OMNI1'))
-    expect(talkbackInputSource(omni)).toBeNull() // OMNI IN carries nothing on this site
+    expect(talkbackInputSource(omni)).toBeNull()
     expect(feeds(omni).MIX3[6]).toBe(0)
+  })
+
+  it('INPUT TO TALKBACK from an OMNI IN jack: the jack is added (audiovibe studio: OMNI IN takes a cable)', () => {
+    const basis = makeBasis(['Y1.1', 'Y1.2', 'OMNI1', 'OMNI2'])
+    const c = tb((t) => {
+      t.assign = ['MIX3']
+      t.inputPort = 'OMNI2'
+      t.on = true
+    })
+    const row = talkbackRow(c, basis, 4)
+    expect(row[3]).toBe(1)
+    expect(row[sourceColumn(4, 'TB IN')]).toBe(1)
   })
 
   it('a MIX bus with talkback goes on through its channel: MIX 1 → STEREO with TO ST', () => {

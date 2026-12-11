@@ -26,7 +26,7 @@ const rms = () => pg.evaluate(async () => {
   return Math.sqrt(sum / 10)
 })
 /** Highest Rio input level (dBFS) seen over ms. */
-const peak = async (input, ms = 2000) => { let m = -Infinity; for (let k = 0; k < ms / 100; k++) { m = Math.max(m, await eng(`m.rioMeters.getState().levels[${input - 1}] ?? -Infinity`)); await pg.waitForTimeout(100) } return m }
+const peak = async (input, ms = 2000) => { let m = -Infinity; for (let k = 0; k < ms / 100; k++) { m = Math.max(m, await eng(`Array.from({length:32},(_,k)=>m.rioMeters.getState().inputs["Y1."+(k+1)] ?? -Infinity)[${input - 1}] ?? -Infinity`)); await pg.waitForTimeout(100) } return m }
 const leds = (i) => blockA.nth(i).locator('.strip-meter .led-green, .strip-meter .led-red').count()
 const maxLeds = async (i, ms = 1500) => { let m = 0; for (let k = 0; k < ms / 100; k++) { m = Math.max(m, await leds(i)); await pg.waitForTimeout(100) } return m }
 const time = () => pg.locator('.sp-time span').first().textContent()
@@ -49,14 +49,14 @@ check('12 strip LEDs move (CH1 kick)', (await maxLeds(0, 3000)) > 0)
 const ha = 'Object.values(s.console.dante.ha)[0][0].gain'
 const g0 = await st(ha)
 const pk0 = await peak(1)
-for (let i = 0; i < 12; i++) await blockA.nth(0).locator('.encoder').dispatchEvent('wheel', { deltaY: -100 })
+for (let i = 0; i < 12; i++) await blockA.nth(0).locator('.encoder').dispatchEvent('wheel', { deltaY: -50 })
 const pk1 = await peak(1)
 check('12 GAIN +12 → Rio 1 about +12 dB', (await st(ha)) === g0 + 12 && pk1 - pk0 > 7 && pk1 - pk0 < 17, `${pk0.toFixed(1)} → ${pk1.toFixed(1)}`)
-for (let i = 0; i < 40; i++) await blockA.nth(0).locator('.encoder').dispatchEvent('wheel', { deltaY: -100 })
+for (let i = 0; i < 40; i++) await blockA.nth(0).locator('.encoder').dispatchEvent('wheel', { deltaY: -50 })
 let over = false
 for (let k = 0; k < 30 && !over; k++) { over = (await blockA.nth(0).locator('.strip-meter .led-red').count()) > 0; await pg.waitForTimeout(100) }
 check('12 +40 more → OVER LED (AD clip)', over)
-for (let i = 0; i < 52; i++) await blockA.nth(0).locator('.encoder').dispatchEvent('wheel', { deltaY: 100 })
+for (let i = 0; i < 52; i++) await blockA.nth(0).locator('.encoder').dispatchEvent('wheel', { deltaY: 50 })
 check('12 gain back', (await st(ha)) === g0)
 // meter follows patch
 await press(pg.locator('.cl-bank-row').nth(0).locator('.key'))

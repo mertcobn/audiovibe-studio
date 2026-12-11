@@ -75,6 +75,38 @@ describe('scene memory (RM p86-89)', () => {
     expect(back.dante.ha[1][0].gain).toBe(base.dante.ha[1][0].gain)
   })
 
+  it('OUTPUT PORT delay, gain and phase are not scene data: a recall leaves them (RM p86 list, p213)', () => {
+    const c = produce(withScene1((x) => (x.channels.CH1.fader = 500)), (x) => {
+      x.patch.outPort.DANTE1 = { delayOn: true, delayMs: 12, phase: true, gain: -20 }
+      recallScene(x, x.scenes, 1)
+    })
+    expect(c.patch.outPort.DANTE1).toEqual({ delayOn: true, delayMs: 12, phase: true, gain: -20 })
+  })
+
+  it('a Rio mounted after the scene was stored keeps its head amps on recall', () => {
+    const c = produce(withScene1((x) => (x.channels.CH1.fader = 500)), (x) => {
+      x.dante.ha[2] = x.dante.ha[1].map((h) => ({ ...h, gain: 30 }))
+      x.system.danteSetup.remoteHa[1] = { device: 2, withRecall: true }
+      recallScene(x, x.scenes, 1)
+    })
+    expect(c.dante.ha[2]?.[0].gain).toBe(30)
+  })
+
+  it('REMOTE HA ASSIGN without WITH RECALL: the Rio keeps its head amps on recall (RM p234)', () => {
+    const scene = withScene1((x) => (x.dante.ha[1][0].gain = 10))
+    const off = produce(scene, (x) => {
+      x.dante.ha[1][0].gain = 40
+      x.system.danteSetup.remoteHa[0] = { device: 1, withRecall: false }
+      recallScene(x, x.scenes, 1)
+    })
+    expect(off.dante.ha[1][0].gain).toBe(40)
+    const on = produce(scene, (x) => {
+      x.dante.ha[1][0].gain = 40
+      recallScene(x, x.scenes, 1)
+    })
+    expect(on.dante.ha[1][0].gain).toBe(10)
+  })
+
   it('recall does not touch libraries, monitor, Recall Safe or cues', () => {
     const c = produce(base, (x) => {
       x.channels.CH2.cue = true

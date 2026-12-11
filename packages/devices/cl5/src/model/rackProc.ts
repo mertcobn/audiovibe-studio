@@ -10,6 +10,7 @@
 import type { ConsoleState } from './console'
 import { coveredBy, parseRackPort, rackModule, type RackKind, type RackSide } from './rack'
 import { insertOutSource, insertPasses, portOfSource } from './insert'
+import { omniColumnOf, type Source } from './sourceBasis'
 import { rackOutBase } from './consoleSources'
 import type { RackSideProc } from '../audio/rackDsp'
 import { AUTOMIX_GROUPS, automixCount, effectiveMode } from './automix'
@@ -72,19 +73,29 @@ export function rackProcs(c: ConsoleState): [RackSideProc | null, RackSideProc |
   return RACK_SLOTS.map(({ kind, n }) => [rackSideProc(c, kind, n, 'L'), rackSideProc(c, kind, n, 'R')])
 }
 
-/** An insert through a processing rack unit: which unit, and whether it sits before the EQ. */
+/**
+ * An insert through a processing rack unit: which unit, and whether it sits before the EQ. `col`:
+ * an insert returning from an OMNI IN jack instead: the source column whose signal replaces the
+ * channel's from there on (-1: the jack has no column, silence); `slot` is then -1.
+ */
 export interface ChannelInsert {
   slot: number
   side: 0 | 1
   pre: boolean
+  col?: number
 }
 
-/** The processing rack units a channel's inserts go through, in order (INSERT 1, then 2; RM p21). */
-export function channelInserts(c: ConsoleState, id: string): ChannelInsert[] {
+/** The processing rack units and OMNI IN returns a channel's inserts go through, in order (INSERT 1, then 2; RM p21). */
+export function channelInserts(c: ConsoleState, id: string, device: Source = 1): ChannelInsert[] {
   const ch = c.channels[id]
   if (!ch.insertOn || !insertPasses(c, id)) return []
   const out: ChannelInsert[] = []
   for (const k of [1, 2] as const) {
+    const omni = /^OMNI(\d+)$/.exec(ch.insertIn[k - 1] ?? '')
+    if (omni) {
+      out.push({ slot: -1, side: 0, pre: ch.insertPoint === 'PRE EQ', col: omniColumnOf(device, Number(omni[1])) })
+      continue
+    }
     const port = portOfSource(c.patch, insertOutSource(id, k))
     const r = port ? parseRackPort(port) : null
     if (!r || !r.input) continue

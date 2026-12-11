@@ -3,7 +3,7 @@ import { loadTrack } from '../../data/audioStore'
 import { gainsToSet, peakDb, SILENT_PEAK, UPLOAD_REF_GAIN, type UploadChannel } from '../../domain/uploads'
 import { useEffect, useRef, useState } from 'react'
 import { deviceType } from '../../domain/catalog'
-import { deviceOn, mixerHearing, trackFeeds } from '../../domain/listen'
+import { deviceOn, mixerHearing, mixerRole, trackFeeds } from '../../domain/listen'
 import { networkRios } from '../../domain/units'
 import { mixerStartup, setDeviceState, type Workspace } from '../../domain/workspace'
 import { usePanelStore } from '../../state/PanelProvider'
@@ -276,7 +276,8 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
   // The other CL5 (FOH ↔ monitor): its own mixer, from its saved state.
   const other = active ? (cl5s.find((d) => d.id !== active)?.id ?? null) : null
   const otherState = other ? ws.deviceState?.[other] : undefined
-  const otherHearing = other ? JSON.stringify(mixerHearing(ws, other)) : ''
+  // foh: the other CL5 is the FOH and keeps a Rio output both consoles patch (cl5 yieldedJacks)
+  const otherHearing = other ? JSON.stringify({ ...mixerHearing(ws, other), foh: mixerRole(ws, other) === 'foh' }) : ''
   useEffect(() => {
     if (!other || !canPlay) return
     let alive = true

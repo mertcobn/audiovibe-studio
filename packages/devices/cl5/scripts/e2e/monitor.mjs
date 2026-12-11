@@ -67,7 +67,7 @@ await pg.waitForTimeout(300)
 check('5 CH5 [CUE] lit, METER field shows IN', (await st('s.console.channels.CH5.cue')) && (await pg.locator('.fa-meter-title').textContent()) === 'IN')
 await edit(`c.channels.CH5.fader = 0; c.channels.CH5.on = false`)
 await pg.waitForTimeout(300)
-const o1 = await measure('m.rioMeters.getState().levels[4] ?? -Infinity')
+const o1 = await measure('Array.from({length:32},(_,k)=>m.rioMeters.getState().inputs["Y1."+(k+1)] ?? -Infinity)[4] ?? -Infinity')
 check('5 PFL: CH5 heard with fader −∞ and [ON] off, at its input level', o1.l > -60 && Math.abs(o1.l - (o1.e + TRIM_DB)) < 2 && Math.abs(o1.l - o1.r) < 0.5, JSON.stringify(o1))
 const cueBars = async () => { let h = 0; for (let k = 0; k < 25; k++) { h = Math.max(h, await pg.locator('.fa-meter .fa-bar-level').first().evaluate((e) => parseFloat(e.style.height) || 0)); await pg.waitForTimeout(100) } return h }
 check('5 METER field L bar shows the cue', (await cueBars()) > 0)
@@ -82,7 +82,7 @@ await edit(`c.channels.CH5.on = true; c.channels.CH5.fader = ${UNITY}`)
 // MONITOR OUT on a port: DANTE 36 (MONITOR OUT L) → Rio OUT 1; CUE INTERRUPTION
 await edit(`c.dante.outputPatch[1][0] = 36`)
 await edit(`for (let n = 1; n <= 26; n++) c.channels['CH' + n].fader = ${UNITY}`)
-check('5 Rio OUT 1 ← MONITOR OUT L carries the cue (CUE INTERRUPTION on)', (await maxOf('m.rioOutMeters.getState().levels[0] ?? -Infinity')) > -50)
+check('5 Rio OUT 1 ← MONITOR OUT L carries the cue (CUE INTERRUPTION on)', (await maxOf('Array.from({length:24},(_,k)=>m.rioOutMeters.getState().jacks["Y1.OUT"+(k+1)] ?? -Infinity)[0] ?? -Infinity')) > -50)
 
 // cancel the cue from the METER field (RM p112 NOTE)
 await pg.locator('.fa-meter').click()

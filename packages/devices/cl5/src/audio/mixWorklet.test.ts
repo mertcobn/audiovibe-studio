@@ -497,6 +497,17 @@ describe('mixing worklet: rack units (rackDsp.ts)', () => {
     expect(rmsDb(out.subarray(300 * Q)) - rmsDb(ref)).toBeCloseTo(-12, 0)
   })
 
+  it('an insert returning from a source column (OMNI IN): the node carries that column from the insert on', () => {
+    const { p, send, cols, node } = mixer(2, 0, 1, 0, 0)
+    send({ t: 'nodes', rows: [row(cols, { 0: 1 })], order: [0] })
+    send({ t: 'eq', designs: [designEq(FS, flat((x) => (x.hpf = null)))] })
+    send({ t: 'inserts', nodes: [[{ slot: -1, side: 0, pre: false, col: 1 }]] })
+    play(send, row(cols, { [node(0) + 1]: 1 }))
+    const out = run(p, 2, 60, (b, i) => (i === 0 ? noiseBlock(b + 1) : sineBlock(1000, b)))
+    const ref = sineBlock(1000, 50)
+    for (let n = 0; n < Q; n++) expect(out[50 * Q + n]).toBeCloseTo(ref[n], 5)
+  })
+
   it('rack meters: a premium processor reports its gain reduction and levels, an Automixer channel its automix gain', () => {
     const { p, send, cols, rack } = mixer(2, 0, 0, 0, 2)
     const comp = { kind: 'premium' as const, type: 'Portico5043', params: { IN: 'ON', FB: 'OFF', THRESHOLD: -30, RATIO: 10, ATTACK: 20, RELEASE: 100, GAIN: 0 } }

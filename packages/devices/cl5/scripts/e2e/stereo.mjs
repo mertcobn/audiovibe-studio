@@ -71,7 +71,7 @@ check('2 DONE: STEREO master strip LEDs lit', (await maxCount(masterLeds)) > 0)
 const withRio5 = async (b) => {
   let a = -Infinity, x = -Infinity
   for (let k = 0; k < 25; k++) {
-    const [r, l] = await eng(`[m.rioMeters.getState().levels[4] ?? -Infinity, m.busMeters.getState().levels[${b}]?.[2] ?? -Infinity]`)
+    const [r, l] = await eng(`[Array.from({length:32},(_,k)=>m.rioMeters.getState().inputs["Y1."+(k+1)] ?? -Infinity)[4] ?? -Infinity, m.busMeters.getState().levels[${b}]?.[2] ?? -Infinity]`)
     a = Math.max(a, r); x = Math.max(x, l)
     await pg.waitForTimeout(100)
   }

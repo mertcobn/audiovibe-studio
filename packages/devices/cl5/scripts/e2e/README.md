@@ -19,6 +19,8 @@ for s in panel screens patch chjob proc monmeter rack rack2 scene usersetup save
 mkdir -p /tmp/e2e/opus && for f in <repo>/public/audio/ch*.m4a; do ffmpeg -loglevel error -y -i $f -c:a libopus -b:a 48k /tmp/e2e/opus/$(basename $f .m4a).opus & done; wait
 ```
 
+Knob tekerleği (9 Aralık 2026'dan beri, `src/ui/panel/turn.ts`): bir detent `deltaY` 50; betikler bir tık için ±50 gönderir. Rio ölçerleri ortak motorda: giriş `rioMeters.inputs["Y1.n"]`, çıkış jakı `rioOutMeters.jacks["Y1.OUTn"]` (betiklerde 32/24 elemanlı diziye çevrilir). Güncelleme: 10 Aralık 2026, bütün betikler geçiyor (`breaklong` 10 dakikalık, ayrıca çalıştırılır).
+
 Dikkat: kaynak dosya değiştikten sonra Vite modülü `?t=…` ile yeniden yükler; `lib.mjs` store'u bu yüzden sayfanın yüklediği adresten alır. Dev sunucusunu kapatırken `pkill -f "[v]ite --port"` komutunu sunucuyu açan komutla aynı satıra yazma (kendi kabuğunu da öldürür).
 
 `talkback.mjs` Chromium'un sahte mikrofonunu kullanır; önce 600 Hz'lik dosyayı yap: `ffmpeg -f lavfi -i "sine=frequency=600:duration=30" -ar 48000 -ac 1 /tmp/e2e/tb600.wav` (başka yerdeyse `E2E_TB_WAV`). `lib.mjs start({ args })` Chromium'a ek bayrak verir.

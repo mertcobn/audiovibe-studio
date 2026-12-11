@@ -7,7 +7,7 @@ const check = (name, ok, extra = '') => { if (ok) pass++; else fail++; console.l
 await pg.goto('http://localhost:5199/'); await pg.waitForTimeout(1200)
 const ts = pg.locator('.touch-screen')
 const mf = (i) => pg.locator('.centralogic .encoder').nth(i)
-const wheel = async (i, n) => { for (let k = 0; k < Math.abs(n); k++) await mf(i).dispatchEvent('wheel', { deltaY: n > 0 ? -100 : 100 }) }
+const wheel = async (i, n) => { for (let k = 0; k < Math.abs(n); k++) await mf(i).dispatchEvent('wheel', { deltaY: n > 0 ? -50 : 50 }) }
 const type = async (s) => { for (const ch of s) await ts.locator('.kb-key', { hasText: new RegExp('^' + ch + '$') }).first().click() }
 await pg.locator('button', { hasText: /^SETUP$/ }).first().click()
 // DATE/TIME

@@ -25,10 +25,16 @@ await pg.locator('button', { hasText: /^SETUP$/ }).first().click()
 await ts.locator('.setup-btn', { hasText: 'DANTE' }).click()
 await ts.locator('.win-tab', { hasText: 'DEVICE MOUNT' }).click()
 const rowH = await box(ts.locator('.ds-devbtn').nth(1))
+/** DEVICE SELECT's list is a drum (RM p231): clicking an item centres it, so walk down, then up, until the model shows. */
+const pickDevice = async (model) => {
+  const item = () => ts.locator('.ds-item', { hasText: new RegExp('^' + model + '$') })
+  for (let k = 0; k < 60 && !(await item().count()); k++) await ts.locator('.ds-item:not(.empty)').nth(k < 30 ? -1 : 0).click()
+  await item().click()
+}
 for (const [slot, model] of [[1, 'Rio1608-D'], [3, 'Ri8-D'], [4, 'XMV4280-D'], [5, 'ULXD4Q'], [6, 'CL5']]) {
   await ts.locator('.ds-devbtn').nth(slot).click()
   await ts.locator('.ds-modes .mg-btn', { hasText: 'SUPPORTED' }).click()
-  await ts.locator('.ds-item', { hasText: new RegExp('^' + model + '$') }).click()
+  await pickDevice(model)
   await ts.locator('.ds-sel button', { hasText: /^OK$/ }).click()
 }
 await ts.locator('.ds-devbtn').nth(2).click()

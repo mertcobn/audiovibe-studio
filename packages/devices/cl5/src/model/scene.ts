@@ -363,13 +363,20 @@ export function recallScene(c: ConsoleState, m: SceneMemory, n: number): boolean
   if (rackKept(r.geq, focus?.geq, 0)) next.racks.automix = prev.racks.automix
 
   Object.assign(c, { channels: next.channels, patch: next.patch, buses: next.buses, links: next.links, racks: next.racks, dcas: next.dcas, muteGroups: next.muteGroups })
+  // OUTPUT PORT delay, gain and phase are not scene data (RM p86 list; SAVE/LOAD keeps them apart, p213)
+  c.patch.outPort = deepCopy(prev.patch.outPort)
   // custom fader banks (RM p210) unless Recall Safe / Focus CUSTOM BANK keeps them (RM p74, p95)
   const user = activeUser(c.users)
   if (next.custom && !(r.global['CUSTOM BANK'] || (focus && !focus.global['CUSTOM BANK']))) user.custom = next.custom
   // MASTER fader assignment goes with FADER BANK SELECT (RM p74). TODO(verify): which of A/B/C covers it (C here)
   if (next.master && !r.faderBank[2]) user.master = next.master
   if (!keepHa) {
-    c.dante.ha = next.ha
+    // a Rio's head amps follow the scene only with REMOTE HA ASSIGN WITH RECALL (RM p234); a Rio the
+    // scene does not know (mounted later) keeps its own
+    const withRecall = (unit: number) => c.system.danteSetup.remoteHa.some((x) => x?.device === unit && x.withRecall)
+    const ha = deepCopy(prev.ha)
+    for (const [unit, list] of Object.entries(next.ha)) if (withRecall(Number(unit))) ha[Number(unit)] = list
+    c.dante.ha = ha
     c.omniHa = next.omniHa
     if (next.exHa) c.exHa = next.exHa
   }

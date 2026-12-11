@@ -6,7 +6,7 @@ let pass = 0, fail = 0
 const check = (n, ok, x = '') => { if (ok) pass++; else fail++; console.log((ok ? 'PASS ' : 'FAIL ') + n + ' ' + x) }
 await pg.goto('http://localhost:5199/'); await pg.waitForTimeout(1200)
 const ts = pg.locator('.touch-screen')
-const wheel = async (i, n) => { for (let k = 0; k < Math.abs(n); k++) await pg.locator('.centralogic .encoder').nth(i).dispatchEvent('wheel', { deltaY: n > 0 ? -100 : 100 }) }
+const wheel = async (i, n) => { for (let k = 0; k < Math.abs(n); k++) await pg.locator('.centralogic .encoder').nth(i).dispatchEvent('wheel', { deltaY: n > 0 ? -50 : 50 }) }
 await pg.locator('button', { hasText: /^SETUP$/ }).first().click()
 await ts.locator('.setup-btn', { hasText: 'MIDI' }).click()
 await ts.locator('.win-tab', { hasText: 'PROGRAM' }).click()

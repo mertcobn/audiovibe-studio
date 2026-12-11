@@ -83,7 +83,7 @@ export async function start({ audio = false, init = null, args = [], allowErrors
   /** Turns multifunction knob n (0-7) by clicks (+ = clockwise). */
   const mf = async (n, clicks = 1) => {
     const enc = central.nth(n).locator('.encoder')
-    for (let i = 0; i < Math.abs(clicks); i++) await enc.dispatchEvent('wheel', { deltaY: clicks > 0 ? -100 : 100 })
+    for (let i = 0; i < Math.abs(clicks); i++) await enc.dispatchEvent('wheel', { deltaY: clicks > 0 ? -50 : 50 })
   }
   const fa = (t) => pg.locator('.fa-btn', { hasText: t }).first()
   const notice = async () => ((await ts.locator('.screen-notice').count()) ? await ts.locator('.screen-notice').textContent() : '')

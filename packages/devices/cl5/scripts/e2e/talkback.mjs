@@ -56,7 +56,7 @@ await pg.mouse.click(5, 5)
 await pg.waitForTimeout(800)
 
 check('the site does not ask for the mic on opening', (await eng('m.talkbackMic.getState().status')) === 'none')
-check('site box: TALKBACK LEVEL knob at 6.0 (0 dB)', (await pg.locator('.bar-tblevel .encoder-label').textContent()) === '6.0')
+check('front edge: TALKBACK LEVEL knob at 6.0 (0 dB)', (await sg('g.panel.talkbackLevel')) === 6)
 await edit(`for (let n = 1; n <= 26; n++) c.channels['CH' + n].fader = 0`)
 await pg.waitForTimeout(600)
 check('band faders down: speakers silent', (await measure('-Infinity', 800)).l === -Infinity)
@@ -76,18 +76,18 @@ check('TALKBACK IN bar in the window moves', (await barMax(win().locator('.tbw-i
 check('the mic on the left speaker only (ST L), 600 Hz, at mic level - 3 dB BAL', near(s1.l, -18 - 3 + TRIM_DB, 1.5) && near(s1.hzL, 600, 20) && s1.r === -Infinity, JSON.stringify(s1))
 
 // TALKBACK LEVEL knob: 10 detents down = 2 steps = -10 dB
-const knob = pg.locator('.bar-tblevel .encoder')
-for (let k = 0; k < 10; k++) await knob.dispatchEvent('wheel', { deltaY: 100 })
+const knob = pg.locator('.fe-knob .encoder').nth(1) // front edge: PHONES LEVEL, TALKBACK LEVEL (OM p16)
+for (let k = 0; k < 10; k++) await knob.dispatchEvent('wheel', { deltaY: 50 })
 check('TALKBACK LEVEL turned to 4.0', (await sg('g.panel.talkbackLevel')) === 4)
 await pg.waitForTimeout(3000) // the meter falls 30 dB/s
 const s2 = await measure(TB_IN)
 check('TALKBACK LEVEL 4 → mic 10 dB lower on the meter and the speaker', near(s2.e, s1.e - 10, 1) && near(s2.l, s1.l - 10, 1), JSON.stringify({ s1, s2 }))
 // AD: fully up (+20 dB) → the -18 dBFS sine clips at 0 dBFS
-for (let k = 0; k < 40; k++) await knob.dispatchEvent('wheel', { deltaY: -100 })
+for (let k = 0; k < 40; k++) await knob.dispatchEvent('wheel', { deltaY: -50 })
 await pg.waitForTimeout(500)
 const s3 = await measure(TB_IN)
 check('TALKBACK LEVEL 10: the AD clips at 0 dBFS (OVER)', (await sg('g.panel.talkbackLevel')) === 10 && s3.e === 0, JSON.stringify(s3))
-for (let k = 0; k < 20; k++) await knob.dispatchEvent('wheel', { deltaY: 100 })
+for (let k = 0; k < 20; k++) await knob.dispatchEvent('wheel', { deltaY: 50 })
 check('TALKBACK LEVEL back to 6.0', (await sg('g.panel.talkbackLevel')) === 6)
 
 // STEREO [ON] off cuts it (talkback rides the bus)
@@ -115,7 +115,7 @@ check('TALKBACK ON with DANTE 5: louder than the mic alone (snare added)', s5.l 
 await editMon(`c.monitor.talkback.on = false; c.monitor.talkback.inputPort = null`)
 await edit(`for (let n = 1; n <= 26; n++) c.channels['CH' + n].fader = c.channels.STL.fader; c.patch.output.DANTE36 = 'MONIL'; c.dante.outputPatch[1][0] = 36`)
 await pg.waitForTimeout(1500)
-const jack = 'm.rioOutMeters.getState().levels[0] ?? -Infinity'
+const jack = 'Array.from({length:24},(_,k)=>m.rioOutMeters.getState().jacks["Y1.OUT"+(k+1)] ?? -Infinity)[0] ?? -Infinity'
 const d0 = (await measure(jack, 2500)).e
 await editMon(`c.monitor.talkback.on = true`)
 await pg.waitForTimeout(3000)

@@ -124,7 +124,7 @@ Bugün "dışa aktar" bizim kendi dosyamızı indiriyor ve gerçek konsol bunu a
 **C2. CL5 dosyasını içe aktar ("CL5 çıktılarını açacak")** · ⬜ · Ö2
 - C1'den sonra. Mert: "CL5 kaydetme kısmını ileride yapacağız."
 
-**C3. CL5'in kaydet/yükle e2e betiği kırık** · ⬜ · Ö2 (C1'den önce onarılmalı)
+**C3. CL5'in kaydet/yükle e2e betiği kırık** · ✅ (11 Aralık 2026: bütün CL5 tarayıcı betikleri güncellendi ve geçiyor)
 
 ---
 
@@ -172,7 +172,8 @@ Bugün "dışa aktar" bizim kendi dosyamızı indiriyor ve gerçek konsol bunu a
 - Kalan küçükler (⬜ Ö3): REV-X DECAY eğrisi, Premium STEREO LINK, Dynamic EQ SIDECHAIN CUE ve canlı grafik, M.BAND/COMP efekt penceresindeki GR çubukları. Surround ve recorder kapsam dışı.
 
 **E7. Bilinen cihaz kusurları** · ⬜ · Ö3
-- OMNI'nin sesi kulakla denenmedi.
+- OMNI'nin sesi kulakla denenmedi (MONITOR, talkback ve insert dönüşü 11 Aralık'ta bağlandı, birim testli).
+- CL5 denetiminin kalanları (11 Aralık 2026): proje dosyalarında `cl5-denetim/cl5-tam-denetim.md`.
 - Ekranda olmayan ikinci CL5'in osilatörü, talkback'i ve ölçerleri yok.
 
 ---
