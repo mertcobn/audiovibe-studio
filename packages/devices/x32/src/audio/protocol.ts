@@ -55,6 +55,12 @@ export interface WorkletGains {
   /** Per strip and bus (64): the insert FX slot 4-7, or -1. */
   inserts: number[]
   soloActive: boolean
+  /** Per strip: plays the USB player's left (0) or right (1) side, or -1 (aux 7/8 source USBL/USBR). */
+  usb: number[]
+  /** Oscillator (UM 7.10.3): level (linear, 0 off), nodes it plays into, type 0 sine 1 pink 2 white, Hz. */
+  osc: { gain: number; nodes: number[]; type: number; freq: number }
+  /** USB recorder: the two taps it records (jack source encoding) and its input trim (linear). */
+  rec: { src: [number, number]; trim: number }
   monitor: number
   phones: number
   monitorMono: boolean
@@ -74,6 +80,24 @@ export type ToX32Worklet =
    * What the computer plays: 'phones' the X32's phones; 'stage' rows over the jacks (main L, main R, sub L, sub R).
    */
   | { t: 'listen'; hear: 'phones' | 'stage'; rows: [number[], number[], number[], number[]] }
+  /** USB recorder: record on/off (chunks come back as X32UsbChunk). */
+  | { t: 'usbRec'; on: boolean }
+  /** USB player: a new file (l, r) from `pos` samples, or the transport only. */
+  | { t: 'usbPlay'; playing: boolean; l?: Float32Array; r?: Float32Array; pos?: number }
+
+/** Recorded audio (about a second, L and R), and the player's position, from the worklet. */
+export interface X32UsbChunk {
+  t: 'usbChunk'
+  l: Float32Array
+  r: Float32Array
+}
+export interface X32UsbPos {
+  t: 'usbPos'
+  /** Samples played; ended: the file played to its end. */
+  pos: number
+  ended: boolean
+}
+export type FromX32Worklet = X32Peaks | X32UsbChunk | X32UsbPos
 
 /** Peaks (linear) since the last report: strips in/out, gate and comp gain, nodes out, jacks. */
 export interface X32Peaks {
@@ -88,5 +112,8 @@ export interface X32Peaks {
   jacks: number[]
   /** Main L/R after the fader, monitor L/R. */
   mainOut: [number, number]
+  /** USB recorder input and player output, L/R. */
+  rec: [number, number]
+  play: [number, number]
 }
 

@@ -10,7 +10,9 @@ import { faderPos } from '../model/fader'
 import { stripNumber } from '../model/banks'
 import { selection } from './selection'
 import { encoders, TABS } from './screen/specs'
-import { EffectsPage, HomeDetail, LibraryPage, MetersPage, MuteGroupPage, RoutingPage, ScenesPage, SetupPage, UtilityPage } from './screen/Pages'
+import { AssignPage, EffectsPage, HomeDetail, LibraryPage, LibraryTabs, MetersPage, MonitorPage, MuteGroupPage, PreampsPage, RoutingPage, ScenesPage, ScribblePage, SetupPage, UsbPage, UtilityPage } from './screen/Pages'
+import { useStore } from 'zustand'
+import { clock, usbStore } from '../audio/usb'
 
 const W = 800
 const H = 480
@@ -219,7 +221,7 @@ export function Display({ s, x, y, w, h }: { s: X32State; x: number; y: number; 
       <rect x={178} y={36} width={136} height={16} rx={3} className="x32d-status" />
       <text x={184} y={48} className="x32d-statustext">{`next: ${String(next).padStart(2, '0')} ${s.scenes[next]?.name ?? ''}`}</text>
       <rect x={320} y={8} width={176} height={44} rx={4} className="x32d-status" />
-      <text x={330} y={26} className="x32d-statustext">USB  —</text>
+      <UsbStatus />
       <rect x={502} y={8} width={154} height={44} rx={4} className="x32d-status" />
       <text x={512} y={26} className="x32d-statustext">A: 48K   B: —</text>
       <text x={664} y={44} className="x32d-clock">{clock.slice(0, 5)}</text>
@@ -251,6 +253,19 @@ export function Display({ s, x, y, w, h }: { s: X32State; x: number; y: number; 
   )
 }
 
+/** The status bar's player box: what the USB recorder does. */
+function UsbStatus() {
+  const u = useStore(usbStore)
+  const f = u.loaded >= 0 ? u.files[u.loaded] : u.files[u.pick]
+  const icon = { stop: '■', play: '▶', pause: '❚❚', rec: '●' }[u.status]
+  return (
+    <g>
+      <text x={330} y={26} className={u.status === 'rec' ? 'x32d-statustext is-rec' : 'x32d-statustext'}>{`USB ${icon} ${u.status === 'rec' ? 'REC' : (f?.name ?? '—').slice(0, 14)}`}</text>
+      <text x={330} y={44} className="x32d-statustext">{u.status === 'rec' ? clock(u.recSeconds) : `${clock(u.pos)}  -${clock(Math.max(0, u.length - u.pos))}`}</text>
+    </g>
+  )
+}
+
 function Body({ s }: { s: X32State }) {
   const { page, tab } = s.ui
   const sel = selection(s)
@@ -260,9 +275,15 @@ function Body({ s }: { s: X32State }) {
     case 'routing':
       return <RoutingPage s={s} />
     case 'setup':
-      return <SetupPage s={s} />
+      return tab === 2 ? <ScribblePage s={s} /> : tab === 3 ? <PreampsPage s={s} /> : <SetupPage s={s} />
     case 'library':
-      return <LibraryPage s={s} />
+      return tab === 0 ? <LibraryPage s={s} /> : <LibraryTabs s={s} />
+    case 'monitor':
+      return <MonitorPage s={s} />
+    case 'usb':
+      return <UsbPage s={s} />
+    case 'assign':
+      return <AssignPage s={s} />
     case 'effects':
       return <EffectsPage s={s} />
     case 'mutegrp':

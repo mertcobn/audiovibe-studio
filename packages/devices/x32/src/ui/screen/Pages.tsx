@@ -5,10 +5,14 @@
 import { useSyncExternalStore } from 'react'
 import { x32Meters } from '../../audio/engine'
 import { FX_DEFS, FX_SEND_SLOTS, formatParam } from '../../model/fx'
-import { defaultName, OFF_DB, RATIOS, stripId, stripIndex, type X32State } from '../../model/state'
+import { defaultName, GAIN_MAX, GAIN_MIN, OFF_DB, RATIOS, stripId, stripIndex, type X32State } from '../../model/state'
+import { CHARSETS, namedOf, targetName } from '../../model/names'
+import { oscDestName } from '../../model/osc'
+import { targetLabel } from '../../model/assign'
+import { clock, usbStore } from '../../audio/usb'
 import { OUTPUT_JACKS, jackName } from '../../layout'
 import { selection } from '../selection'
-import { panText, sourceName } from './specs'
+import { panText, preampBlock, SCRIBBLE, sourceName, talkDestName, USB_ACTIONS } from './specs'
 
 /** The blue area between the page tabs and the encoder boxes. */
 export const BODY = { x: 4, y: 88, w: 792, h: 290 }
@@ -254,3 +258,213 @@ export function HomeDetail({ s, tab, graph }: { s: X32State; tab: number; graph:
 }
 
 const lvl = (db: number) => (db <= OFF_DB ? 0 : Math.max(0, Math.min(1, (db + 60) / 70)))
+
+/** A grid of six field boxes (title over a value). */
+function Fields({ items }: { items: [string, string][] }) {
+  return (
+    <g>
+      {items.map(([k, v], i) => (
+        <g key={k} transform={`translate(${20 + (i % 3) * 258} ${130 + Math.floor(i / 3) * 110})`}>
+          <rect width={246} height={96} rx={6} className="x32d-col" />
+          <text x={123} y={30} className="x32d-coltitle">{k}</text>
+          <rect x={40} y={48} width={166} height={28} className="x32d-field" />
+          <text x={123} y={68} className="x32d-bigfield">{v}</text>
+        </g>
+      ))}
+    </g>
+  )
+}
+
+const dbText = (v: number) => (v <= OFF_DB ? '-∞' : `${v > 0 ? '+' : ''}${v.toFixed(1)} dB`)
+
+// ---- SETUP › scribble strip, preamps (UM 7.5.5, 7.5.6) ----
+
+export function ScribblePage({ s }: { s: X32State }) {
+  const id = SCRIBBLE[s.ui.row] ?? 'ch1'
+  const t = namedOf(s, id)
+  const ne = s.ui.nameEdit
+  const name = t?.name || ''
+  if (ne && t) {
+    const set = CHARSETS[ne.set]
+    const pick = ne.pick % set.length
+    return (
+      <Panel>
+        <text x={20} y={114} className="x32d-boxtitle">{`Edit name · ${id.toUpperCase()}`}</text>
+        <rect x={150} y={128} width={500} height={44} className="x32d-field" />
+        {Array.from({ length: 12 }, (_, i) => (
+          <g key={i}>
+            <text x={176 + i * 38} y={160} className="x32d-bigfield">{name[i] ?? ''}</text>
+            {i === ne.cursor && <rect x={158 + i * 38} y={164} width={36} height={4} className="x32d-cursor" />}
+          </g>
+        ))}
+        {ne.cursor === 12 && <rect x={158 + 12 * 38 - 2} y={164} width={4} height={4} className="x32d-cursor" />}
+        {[...set].map((ch, i) => (
+          <g key={i} transform={`translate(${24 + (i % 18) * 42} ${196 + Math.floor(i / 18) * 46})`}>
+            <rect width={38} height={38} rx={4} className={i === pick ? 'x32d-num is-on' : 'x32d-num'} />
+            <text x={19} y={26} className="x32d-numtext">{ch === ' ' ? '␣' : ch}</text>
+          </g>
+        ))}
+      </Panel>
+    )
+  }
+  return (
+    <List title="Scribble strip" count={SCRIBBLE.length} cursor={s.ui.row} cols={['Channel', 'Name', 'Color']}
+      row={(k) => [SCRIBBLE[k].toUpperCase(), targetName(s, SCRIBBLE[k]), namedOf(s, SCRIBBLE[k])?.color ?? '']} />
+  )
+}
+
+export function PreampsPage({ s }: { s: X32State }) {
+  const block = preampBlock(s.ui.row)
+  const inputs = [...Array.from({ length: 32 }, (_, k) => k), 32, 33, 34, 35, 36, 37]
+  return (
+    <Panel>
+      <text x={20} y={114} className="x32d-boxtitle">Preamps · Local</text>
+      {inputs.map((k, i) => {
+        const c = s.strips[k]
+        const on = block.includes(k)
+        const t = (c.gain - GAIN_MIN) / (GAIN_MAX - GAIN_MIN)
+        return (
+          <g key={k} transform={`translate(${20 + (i % 19) * 40} ${126 + Math.floor(i / 19) * 124})`}>
+            <rect width={36} height={116} rx={4} className={on ? 'x32d-col is-on' : 'x32d-col'} />
+            <text x={18} y={16} className="x32d-tiny">{stripId(k).replace('ch', '').replace('aux', 'A')}</text>
+            <rect x={12} y={22} width={12} height={60} className="x32d-graph" />
+            <rect x={12} y={22 + 60 * (1 - t)} width={12} height={60 * t} className="x32d-send" />
+            <text x={18} y={96} className="x32d-tiny">{c.gain.toFixed(0)}</text>
+            <text x={18} y={110} className={c.phantom ? 'x32d-tiny is-hot' : 'x32d-tiny'}>{c.phantom ? '48V' : ''}</text>
+          </g>
+        )
+      })}
+    </Panel>
+  )
+}
+
+// ---- LIBRARY › effects, routing (UM 7.6) ----
+
+export function LibraryTabs({ s }: { s: X32State }) {
+  if (s.ui.tab === 1) return <List title={`Effects presets · FX ${s.ui.fxSlot + 1}`} count={s.libFx.length} cursor={s.ui.row} cols={['#', 'Preset']} row={(k) => [`${k + 1}`, s.libFx[k]?.name ?? '—']} />
+  return <List title="Routing presets" count={s.libRoute.length} cursor={s.ui.row} cols={['#', 'Preset']} row={(k) => [`${k + 1}`, s.libRoute[k]?.name ?? '—']} />
+}
+
+// ---- MONITOR (UM 7.10) ----
+
+export function MonitorPage({ s }: { s: X32State }) {
+  const { tab, row } = s.ui
+  if (tab === 1 || tab === 2) {
+    const dest = tab === 1 ? s.talk.destA : s.talk.destB
+    const on = tab === 1 ? s.talk.a : s.talk.b
+    return (
+      <Panel>
+        <text x={20} y={114} className="x32d-boxtitle">{`Talkback ${tab === 1 ? 'A' : 'B'}${on ? ' · ON' : ''}`}</text>
+        {dest.map((d, i) => (
+          <g key={i} transform={`translate(${20 + (i % 6) * 128} ${130 + Math.floor(i / 6) * 74})`}>
+            <rect width={120} height={64} rx={6} className={i === row ? 'x32d-col is-on' : 'x32d-col'} />
+            <text x={60} y={26} className="x32d-coltitle">{talkDestName(i)}</text>
+            <rect x={30} y={36} width={60} height={18} rx={2} className={d ? 'x32d-tag is-on' : 'x32d-tag'} />
+            <text x={60} y={50} className={d ? 'x32d-tagtext is-on' : 'x32d-tagtext'}>{d ? 'ON' : 'OFF'}</text>
+          </g>
+        ))}
+      </Panel>
+    )
+  }
+  if (tab === 3) {
+    const o = s.osc
+    return (
+      <Panel>
+        <text x={20} y={114} className="x32d-boxtitle">{`Oscillator${o.on ? ' · ON' : ''}`}</text>
+        <Fields items={[['Level', dbText(o.level)], ['Freq 1', `${Math.round(o.f1)} Hz`], ['Freq 2', `${Math.round(o.f2)} Hz`], ['Playing', o.alt ? 'Freq 2' : 'Freq 1'], ['Type', o.type], ['Destination', oscDestName(o.dest)]]} />
+      </Panel>
+    )
+  }
+  const on = (v: boolean) => (v ? 'ON' : 'OFF')
+  return (
+    <Panel>
+      <text x={20} y={114} className="x32d-boxtitle">Monitor</text>
+      <Fields items={[['Monitor Level', dbText(s.monitor.level)], ['Exclusive Solo', on(s.setup.soloExclusive)], ['Solo Follows Sel', on(s.setup.soloFollowsSel)], ['Sel Follows Solo', on(s.setup.selFollowsSolo)], ['Channel Solo AFL', on(s.setup.soloAfl)], ['Dim', `${s.setup.dim} dB${s.monitor.dim ? ' · ON' : ''}`]]} />
+    </Panel>
+  )
+}
+
+// ---- USB recorder (UM 7.11) ----
+
+function UsbMeter({ x, side, kind }: { x: number; side: 0 | 1; kind: 'rec' | 'play' }) {
+  return <Bar x={x} y={140} h={200} w={16} pick={(m) => m[kind]?.[side]} label={side ? 'R' : 'L'} />
+}
+
+export function UsbPage({ s }: { s: X32State }) {
+  const u = useSyncExternalStore(usbStore.subscribe, usbStore.getState)
+  if (s.ui.tab === 1) {
+    return (
+      <Panel>
+        <text x={20} y={114} className="x32d-boxtitle">USB Recorder · Config</text>
+        <UsbMeter x={24} side={0} kind="rec" />
+        <UsbMeter x={46} side={1} kind="rec" />
+        <g transform="translate(60 0)">
+          <Fields items={[['File', USB_ACTIONS[s.ui.row] ?? ''], ['Input Trim', `${s.usb.trim.toFixed(1)} dB`], ['Source L', sourceName(s.usb.src[0])], ['Source R', sourceName(s.usb.src[1])], ['Tap', 'Post Fader'], ['Playback Folder', s.usb.folder ? 'ON' : 'OFF']]} />
+        </g>
+      </Panel>
+    )
+  }
+  const status = { stop: 'STOP', play: 'PLAY', pause: 'PAUSE', rec: 'RECORDING' }[u.status]
+  const playing = u.loaded >= 0 ? u.files[u.loaded] : null
+  return (
+    <Panel>
+      <text x={20} y={114} className="x32d-boxtitle">{`USB Recorder · ${status}`}</text>
+      {/* the tape deck */}
+      <rect x={90} y={128} width={360} height={150} rx={10} className="x32d-col" />
+      {[180, 360].map((cx) => (
+        <g key={cx}>
+          <circle cx={cx} cy={192} r={44} className="x32d-reel" />
+          <circle cx={cx} cy={192} r={12} className="x32d-reelhub" />
+        </g>
+      ))}
+      <text x={270} y={150} className="x32d-coltitle">{u.status === 'rec' ? 'REC' : playing?.name.slice(0, 24) ?? '—'}</text>
+      <text x={270} y={266} className="x32d-bigfield">{u.status === 'rec' ? clock(u.recSeconds) : `${clock(u.pos)} / -${clock(Math.max(0, u.length - u.pos))}`}</text>
+      <UsbMeter x={24} side={0} kind="rec" />
+      <UsbMeter x={46} side={1} kind="rec" />
+      <UsbMeter x={460} side={0} kind="play" />
+      <UsbMeter x={482} side={1} kind="play" />
+      <text x={520} y={130} className="x32d-listhead">Files</text>
+      {u.files.slice(Math.max(0, u.pick - 5), Math.max(0, u.pick - 5) + 12).map((f, i) => {
+        const k = Math.max(0, u.pick - 5) + i
+        return (
+          <g key={f.id} transform={`translate(0 ${136 + i * 18})`}>
+            <rect x={514} y={0} width={272} height={17} rx={2} className={k === u.pick ? 'x32d-row is-on' : 'x32d-row'} />
+            <text x={520} y={13} className={k === u.pick ? 'x32d-rowtext is-on' : 'x32d-rowtext'}>{`${k === u.loaded ? '▶ ' : ''}${f.name.slice(0, 26)}`}</text>
+            <text x={780} y={13} textAnchor="end" className={k === u.pick ? 'x32d-rowtext is-on' : 'x32d-rowtext'}>{f.seconds ? clock(f.seconds) : ''}</text>
+          </g>
+        )
+      })}
+      {!u.files.length && <text x={520} y={150} className="x32d-rowtext">—</text>}
+    </Panel>
+  )
+}
+
+// ---- ASSIGN (UM 7.12) ----
+
+export function AssignPage({ s }: { s: X32State }) {
+  const { tab, row } = s.ui
+  const sets = tab === 0 ? [0, 1, 2] : [tab - 1]
+  return (
+    <Panel>
+      <text x={20} y={114} className="x32d-boxtitle">{tab === 0 ? 'Assign · Sets A B C' : `Assign · Set ${'ABC'[tab - 1]}`}</text>
+      {sets.map((set, j) => (
+        <g key={set} transform={`translate(${20 + j * 258} 124)`}>
+          {tab === 0 && <text x={0} y={14} className={set === s.ui.assignSet ? 'x32d-coltitle is-on' : 'x32d-coltitle'} textAnchor="start">{`Set ${'ABC'[set]}`}</text>}
+          {Array.from({ length: 12 }, (_, i) => {
+            const isKnob = i < 4
+            const t = isKnob ? s.assign.knobs[set * 4 + i] : s.assign.buttons[set * 8 + i - 4]
+            const on = tab > 0 && i === row
+            const w = tab === 0 ? 246 : 760
+            return (
+              <g key={i} transform={`translate(0 ${22 + i * 18.5})`}>
+                <rect width={w} height={17} rx={2} className={on ? 'x32d-row is-on' : 'x32d-row'} />
+                <text x={6} y={13} className={on ? 'x32d-rowtext is-on' : 'x32d-rowtext'}>{`${i + 1}`}</text>
+                <text x={36} y={13} className={on ? 'x32d-rowtext is-on' : 'x32d-rowtext'}>{targetLabel(s, t, isKnob)}</text>
+              </g>
+            )
+          })}
+        </g>
+      ))}
+    </Panel>
+  )
+}

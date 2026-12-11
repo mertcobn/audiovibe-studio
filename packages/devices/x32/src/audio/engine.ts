@@ -6,7 +6,7 @@ import { createStore } from 'zustand/vanilla'
 import { engineGraph, feeds, listening, listenRows, MAX_FEEDS, MeterPoint, routing, SAMPLE_RATE, setPortGains, setSoundHold, startEngine } from '@audiovibe/engine'
 import workletUrl from './x32Worklet.ts?worker&url'
 import { fxRuns, inputMap, nodeProcs, portGains, stateGains } from './params'
-import { N_JACKS, N_NODES, type NodeProc, type ToX32Worklet, type X32Peaks } from './protocol'
+import { N_JACKS, N_NODES, type FromX32Worklet, type NodeProc, type ToX32Worklet, type X32Peaks } from './protocol'
 import { OUTPUT_JACKS } from '../layout'
 import { x32Live } from '../live'
 
@@ -18,9 +18,31 @@ export interface X32Meters {
   comp: number[]
   jacks: number[]
   main: [number, number]
+  /** USB recorder input and player output, L/R. */
+  rec: [number, number]
+  play: [number, number]
 }
 
-export const x32Meters = createStore<X32Meters>(() => ({ stripIn: [], nodes: [], gate: [], comp: [], jacks: [], main: [-Infinity, -Infinity] }))
+export const x32Meters = createStore<X32Meters>(() => ({ stripIn: [], nodes: [], gate: [], comp: [], jacks: [], main: [-Infinity, -Infinity], rec: [-Infinity, -Infinity], play: [-Infinity, -Infinity] }))
+
+/** The USB recorder's listener for recorded audio and the player's position (usb.ts). */
+let usbListener: ((m: FromX32Worklet) => void) | null = null
+export function onUsbMessage(cb: ((m: FromX32Worklet) => void) | null): void {
+  usbListener = cb
+}
+
+/** A message to the mixer for the USB recorder/player; false: the mixer is not running. */
+export function postUsb(m: Extract<ToX32Worklet, { t: 'usbRec' | 'usbPlay' }>, transfer: Transferable[] = []): boolean {
+  if (!node) return false
+  node.port.postMessage(m, transfer)
+  return true
+}
+
+/** The mixer's sample rate (the engine's). */
+export const x32SampleRate = (): number => ctx?.sampleRate ?? SAMPLE_RATE
+
+/** The engine's AudioContext (decodes files for the USB player), or null before it starts. */
+export const x32Context = (): AudioContext | null => ctx
 
 let node: AudioWorkletNode | null = null
 let ctx: AudioContext | null = null
@@ -57,7 +79,10 @@ export async function startX32Audio(): Promise<void> {
       channelCountMode: 'explicit',
       processorOptions: { inputs: MAX_FEEDS },
     })
-    node.port.onmessage = (e: MessageEvent<X32Peaks>) => updateMeters(e.data)
+    node.port.onmessage = (e: MessageEvent<FromX32Worklet>) => {
+      if (e.data.t === 'meters') updateMeters(e.data)
+      else usbListener?.(e.data)
+    }
     for (let i = 0; i < MAX_FEEDS; i++) g.tracks.connect(node, i, i)
     outs = [ctx.createGain(), ctx.createGain()]
     outs.forEach((gain, k) => {
@@ -84,6 +109,7 @@ export function stopX32Audio(): void {
   setOutputs()
   setPortGains('x32', {})
   setSoundHold('x32-meters', false)
+  setSoundHold('x32-osc', false)
 }
 
 function setOutputs() {
@@ -118,6 +144,7 @@ function pushState() {
   }
   if (!state || !deviceId) return
   if (active) setPortGains('x32', portGains(deviceId, state))
+  setSoundHold('x32-osc', active && state.osc.on)
   if (!node) return
   const procs = nodeProcs(state, SAMPLE_RATE)
   const changed: (NodeProc | null)[] = procs.map((p, k) => {
@@ -145,7 +172,7 @@ function pushListen() {
   post({ t: 'listen', hear, rows: [rows.main[0], rows.main[1], rows.sub[0], rows.sub[1]] })
 }
 
-const points = { in: new MeterPoint(), nodes: new MeterPoint(), jacks: new MeterPoint(), main: new MeterPoint(), gate: new MeterPoint(), comp: new MeterPoint() }
+const points = { in: new MeterPoint(), nodes: new MeterPoint(), jacks: new MeterPoint(), main: new MeterPoint(), gate: new MeterPoint(), comp: new MeterPoint(), rec: new MeterPoint(), play: new MeterPoint() }
 
 function updateMeters(m: X32Peaks) {
   if (!active) return
@@ -167,6 +194,8 @@ function updateMeters(m: X32Peaks) {
     comp: gr(points.comp, m.comp, prev.comp),
     jacks: level(points.jacks, m.jacks, prev.jacks),
     main: level(points.main, m.mainOut, prev.main) as [number, number],
+    rec: level(points.rec, m.rec, prev.rec) as [number, number],
+    play: level(points.play, m.play, prev.play) as [number, number],
   }
   x32Meters.setState(next)
   const lit = (v: number) => v > -Infinity
