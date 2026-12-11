@@ -37,3 +37,22 @@ export function jackFeeds(c: ConsoleState, rio: number, inputs: number, bus?: Bu
 
 /** A Rio's analog output jack on stage: "Y1.OUT3" (UNIT ID 1, OUTPUT 3), as the panel names it. */
 export const rioOutKey = (unit: number, n: number): string => `Y${unit}.OUT${n}`
+
+/** The Rio output jacks this console's Dante OUTPUT PATCH drives ("Y1.OUT3"), in unit and output order. */
+export function patchedRioJacks(c: ConsoleState): string[] {
+  return Object.entries(c.dante.outputPatch)
+    .sort(([a], [b]) => Number(a) - Number(b))
+    .flatMap(([unit, patch]) => patch.flatMap((n, k) => (n === null ? [] : [rioOutKey(Number(unit), k + 1)])))
+}
+
+/**
+ * Two consoles on one network (FOH and monitor, audiovibe studio): a Rio output subscribes to one
+ * Dante channel (RM p155-156), so when both consoles patch the same output only one of them drives
+ * it. The FOH console (the project's first CL5) keeps it; these are the jacks `mine` gives up.
+ * TODO(verify): on a real network the last console to patch the output wins.
+ */
+export function yieldedJacks(mine: ConsoleState, theirs: ConsoleState, iAmFoh: boolean): string[] {
+  if (iAmFoh) return []
+  const taken = new Set(patchedRioJacks(theirs))
+  return patchedRioJacks(mine).filter((j) => taken.has(j))
+}

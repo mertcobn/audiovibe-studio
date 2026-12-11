@@ -4,6 +4,7 @@ import { createInitialConsole } from '../model/console'
 import { createFrontPanel } from '../model/frontPanel'
 import { applyLineCheck } from '../model/lineCheck'
 import { mixArgs } from './audioBridge'
+import { UNITY_STEP } from '../model/fader'
 
 // A project with two CL5s runs the second one from its saved state with the same mixArgs (device.ts).
 const c = produce(createInitialConsole(), applyLineCheck)
@@ -36,4 +37,20 @@ it('delays: INPUT DELAY per node; a listened jack with a delay is played from it
   // without a delay the jack's own row, as before
   const plain = mixArgs(c, createFrontPanel(), 'stage', [{ place: 'L', sub: false, inputs: ['OMNIOUT1', null] }])
   expect(plain.taps.speakers[0].length).toBe(width)
+})
+
+it('a Rio output the other console keeps (two CL5s, FOH first) carries nothing from this one', () => {
+  const d = produce(c, (x) => {
+    x.channels.CH5.sends[0].level = UNITY_STEP
+    x.channels.MIX1.fader = UNITY_STEP
+    x.dante.outputPatch[1][0] = 1
+    x.dante.outputPatch[1][1] = 1
+  })
+  const all = mixArgs(d, createFrontPanel(), 'stage', [])
+  const k1 = all.taps.rioJacks.indexOf('Y1.OUT1')
+  const k2 = all.taps.rioJacks.indexOf('Y1.OUT2')
+  expect(loud(all.taps.rioOut[k1])).toBe(true)
+  const m = mixArgs(d, createFrontPanel(), 'stage', [], ['Y1.OUT1'])
+  expect(loud(m.taps.rioOut[k1])).toBe(false)
+  expect(m.taps.rioOut[k2]).toEqual(all.taps.rioOut[k2])
 })

@@ -23,7 +23,7 @@ import { deviceOutputFeeds, portFeeds } from '../model/outputPorts'
 import { monitorFeeds } from '../model/monitorPath'
 import { oscPortRows, OSC_PORTS } from '../model/oscillator'
 import { talkbackJackRow, TB_PORT } from '../model/talkback'
-import { OMNI_JACKS, RIO_ANALOG_OUTS, rioOutKey } from '../model/jacks'
+import { OMNI_JACKS, patchedRioJacks, RIO_ANALOG_OUTS, rioOutKey, yieldedJacks } from '../model/jacks'
 import { monitorLevelGain, phonesLevelGain, talkbackLevelGain, type FrontPanelState } from '../model/frontPanel'
 import type { ConsoleState } from '../model/console'
 import { processing, useStore } from './store'
@@ -53,9 +53,23 @@ function pushGains(c: ConsoleState) {
   setHeadAmpHpf(headAmpHpf(c, liveDevices(c).map((d) => d.id)))
 }
 
+/** The project's other CL5 (device.ts setOtherConsole) and whether it is the FOH: the Rio outputs it keeps. */
+let otherClaim: { console: ConsoleState; foh: boolean } | null = null
+let otherKey = ''
+let repush: (() => void) | null = null
+
+export function setOtherClaim(x: { console: ConsoleState; foh: boolean } | null): void {
+  otherClaim = x
+  const key = x ? JSON.stringify([x.foh, patchedRioJacks(x.console)]) : ''
+  if (key === otherKey) return
+  otherKey = key
+  repush?.()
+}
+
 function pushMix(c: ConsoleState, panel: FrontPanelState) {
   const { hear, listeners } = listening.getState()
-  const m = mixArgs(c, panel, hear, listeners)
+  const yielded = otherClaim ? yieldedJacks(c, otherClaim.console, !otherClaim.foh) : []
+  const m = mixArgs(c, panel, hear, listeners, yielded)
   setMix(m.basis, m.graph, m.stages, m.taps, m.reverbs, m.rackRows)
 }
 
@@ -63,7 +77,7 @@ function pushMix(c: ConsoleState, panel: FrontPanelState) {
  * The console model as a mixer runs it: what the computer's speakers play is the console's PHONES
  * output × PHONES LEVEL (`hear` 'phones') or the listened speakers plugged into its jacks ('stage').
  */
-export function mixArgs(c: ConsoleState, panel: FrontPanelState, hear: Hear, listeners: Listener[]): MixArgs {
+export function mixArgs(c: ConsoleState, panel: FrontPanelState, hear: Hear, listeners: Listener[], yielded: readonly string[] = []): MixArgs {
   const devices = liveDevices(c)
   const ports = inputPorts(devices)
   const basis = makeBasis(ports)
@@ -84,8 +98,10 @@ export function mixArgs(c: ConsoleState, panel: FrontPanelState, hear: Hear, lis
     deviceOutputFeeds(c, d.id, basis, n, feeds, monLevel)
       .slice(0, RIO_ANALOG_OUTS)
       .forEach((row, k) => {
-        rioJacks.push(rioOutKey(d.id, k + 1))
-        rioOut.push(row)
+        const jack = rioOutKey(d.id, k + 1)
+        rioJacks.push(jack)
+        // a jack the other console drives (model/jacks.ts yieldedJacks) carries nothing from this one
+        rioOut.push(yielded.includes(jack) ? row.map(() => 0) : row)
         rioDelays.push(delays[k] ?? 0)
       })
   }
@@ -154,6 +170,7 @@ export function startAudio(): void {
   setTalkbackGain(talkbackLevelGain(useFrontPanel.getState().panel.talkbackLevel))
   const panel = () => useFrontPanel.getState().panel
   const push = () => pushMix(processing(useStore.getState()), panel())
+  repush = push
   push()
   // In PREVIEW mode the sound follows the current scene, not the previewed one (RM p100)
   useStore.subscribe((st, old) => {
