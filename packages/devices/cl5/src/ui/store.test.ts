@@ -36,3 +36,21 @@ describe('scene FADE in the store (RM p96-97)', () => {
     expect(s().console.channels.CH1.fader).toBe(0)
   })
 })
+
+describe('ALTERNATE FUNCTION LATCH (RM p197)', () => {
+  it('ends when the screen changes or a window opens; a held UNLATCH key keeps it', () => {
+    const s = () => useStore.getState()
+    s().editSurface((x) => void ((x.userKeys.alt = true), (x.userKeys.held = null)))
+    s().editSurface((x) => void (x.popup = null))
+    expect(s().surface.userKeys.alt).toBe(true)
+    s().functionButton(s().surface.screen === 'OVERVIEW' ? 'SELECTED_CHANNEL_VIEW' : 'OVERVIEW')
+    expect(s().surface.userKeys.alt).toBe(false)
+    s().editSurface((x) => void (x.userKeys.alt = true))
+    s().openPopup({ kind: 'INPUT_DELAY', tab: '8ch' })
+    expect(s().surface.userKeys.alt).toBe(false)
+    s().editSurface((x) => void ((x.popup = null), (x.userKeys.alt = true), (x.userKeys.held = 0)))
+    s().openPopup({ kind: 'INPUT_DELAY', tab: '8ch' })
+    expect(s().surface.userKeys.alt).toBe(true)
+    s().editSurface((x) => void ((x.popup = null), (x.userKeys.alt = false), (x.userKeys.held = null)))
+  })
+})
