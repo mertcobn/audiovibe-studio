@@ -2,11 +2,59 @@
 // knobs with an amber LED collar, lit buttons, motor faders (moved by their cap only, like the CL5's),
 // LED meters and colour scribble strips.
 
-import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode, type WheelEvent as ReactWheelEvent } from 'react'
 import { faderDb, faderPos } from '../model/fader'
 import type { ScribbleColor } from '../model/state'
 
 const at = (x: number, y: number, w?: number, h?: number): CSSProperties => ({ left: x, top: y, width: w, height: h })
+
+/**
+ * A press held by one pointer (knob, encoder, fader cap). It ends on the release, wherever it
+ * happens, on a lost pointer capture, and on a move with no button held: a knob must never stay "in
+ * the hand" after a release the control did not see (Mert, 11 Dec 2026).
+ */
+function useHold<T>() {
+  const ref = useRef<(T & { id: number }) | null>(null)
+  const off = useRef<(() => void) | null>(null)
+  const end = () => {
+    ref.current = null
+    off.current?.()
+    off.current = null
+  }
+  const start = (e: ReactPointerEvent, data: T) => {
+    end()
+    ref.current = { ...data, id: e.pointerId }
+    ;(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
+    const up = (ev: PointerEvent) => {
+      if (ev.pointerId === undefined || ev.pointerId === ref.current?.id) end()
+    }
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', up)
+    off.current = () => {
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', up)
+    }
+  }
+  /** The press this move belongs to, or null; a move with no button held ends it. */
+  const held = (e: ReactPointerEvent) => {
+    const d = ref.current
+    if (!d) return null
+    if (e.buttons === 0) {
+      end()
+      return null
+    }
+    return d
+  }
+  useEffect(() => end, [])
+  return { start, held, end, ref }
+}
+
+/** A wheel event's delta in pixels (deltaMode 1 = lines, 2 = pages), up = positive. */
+const wheelUp = (e: ReactWheelEvent) => -(e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 800 : e.deltaY)
+/** Knob wheel: a mouse notch (100 px) turns 4 % of the range; touchpad deltas add up. */
+const KNOB_WHEEL_PX = 2500
+/** Encoder wheel: a detent every 50 px, so a notch is two (as the CL5's encoders). */
+const ENCODER_WHEEL_PX = 50
 
 /** Text printed on the panel. */
 export function Print({ x, y, w, children, align = 'center', size = 13, className = '' }: { x: number; y: number; w: number; children: ReactNode; align?: 'left' | 'center' | 'right'; size?: number; className?: string }) {
@@ -43,8 +91,8 @@ export function Button({ x, y, w = 26, h = 20, lit = false, color = 'amber', lab
 }
 
 /**
- * Endless knob with a 15-LED amber collar. Drag up/down (200 px from end to end), the wheel or the
- * arrow keys turn it; `bipolar` lights the collar from the middle (pan, EQ gain). Without `onChange`
+ * Endless knob with a 15-LED amber collar. Held and dragged up/down (200 px from end to end), the
+ * wheel (a notch is 4 % of the range) or the arrow keys turn it; it stops when let go; `bipolar` lights the collar from the middle (pan, EQ gain). Without `onChange`
  * the collar is dark (UM p6: a dark collar is a parameter the selected channel has not).
  */
 export function Knob({ x, y, size = 40, value, min, max, step, onChange, bipolar = false, caption, aria, collar = true, plain = false }: {
@@ -54,9 +102,17 @@ export function Knob({ x, y, size = 40, value, min, max, step, onChange, bipolar
   /** No scale either (the display encoders). */
   plain?: boolean
 }) {
-  const drag = useRef<{ y: number; v: number } | null>(null)
+  const drag = useHold<{ y: number; v: number }>()
+  const wheel = useRef(0)
+  // the value last set: wheel events can come faster than the console re-renders
+  const latest = useRef(value)
+  latest.current = value
   const t = max > min ? (Math.max(min, Math.min(max, value)) - min) / (max - min) : 0
-  const set = (v: number) => onChange?.(Math.round(Math.max(min, Math.min(max, v)) / step) * step)
+  const set = (v: number) => {
+    const next = Math.round(Math.max(min, Math.min(max, v)) / step) * step
+    latest.current = next
+    onChange?.(next)
+  }
   const LEDS = 15
   const lit = (k: number) => {
     if (!onChange) return false
@@ -68,23 +124,31 @@ export function Knob({ x, y, size = 40, value, min, max, step, onChange, bipolar
   const angle = -135 + t * 270
   return (
     <>
-      <div className={`x32-knob${onChange ? '' : ' is-off'}`} style={at(x - r - 12, y - r - 12, size + 24, size + 24)}
+      <div className={`x32-knob${onChange ? '' : ' is-off'}`} style={{ ...at(x - r - 12, y - r - 12, size + 24, size + 24), touchAction: onChange ? 'none' : undefined }}
         role="slider" aria-label={aria} aria-valuemin={min} aria-valuemax={max} aria-valuenow={value} tabIndex={onChange ? 0 : -1}
+        data-wheel={onChange ? '' : undefined}
         onPointerDown={(e) => {
-          if (!onChange) return
+          if (!onChange || e.button !== 0) return
           e.preventDefault()
-          ;(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
-          drag.current = { y: e.clientY, v: value }
+          drag.start(e, { y: e.clientY, v: value })
         }}
         onPointerMove={(e) => {
-          const d = drag.current
+          const d = drag.held(e)
           if (!d) return
           // the console is scaled into the tab: a drag is measured on screen
           set(d.v + ((d.y - e.clientY) / 200) * (max - min))
         }}
-        onPointerUp={() => (drag.current = null)}
-        onPointerCancel={() => (drag.current = null)}
-        onWheel={(e) => onChange && set(value + (e.deltaY < 0 ? step : -step))}
+        onPointerUp={drag.end}
+        onPointerCancel={drag.end}
+        onLostPointerCapture={drag.end}
+        onWheel={(e) => {
+          if (!onChange) return
+          wheel.current += (wheelUp(e) / KNOB_WHEEL_PX) * (max - min) * (e.shiftKey ? 0.2 : 1)
+          const n = Math.trunc(wheel.current / step)
+          if (!n) return
+          wheel.current -= n * step
+          set(latest.current + n * step)
+        }}
         onKeyDown={(e) => {
           if (e.key === 'ArrowUp' || e.key === 'ArrowRight') set(value + step)
           else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') set(value - step)
@@ -126,7 +190,7 @@ const CAP_H = 40
 
 /** A 100 mm motor fader: only the cap moves it (a click on the track does nothing). */
 export function Fader({ x, y, h, db, onChange, aria }: { x: number; y: number; h: number; db: number; onChange?: (db: number) => void; aria: string }) {
-  const drag = useRef<{ y: number; pos: number; scale: number } | null>(null)
+  const drag = useHold<{ y: number; pos: number; scale: number }>()
   const travel = h - CAP_H
   const pos = faderPos(db)
   const capY = (1 - pos) * travel
@@ -154,24 +218,24 @@ export function Fader({ x, y, h, db, onChange, aria }: { x: number; y: number; h
         </div>
       ))}
       <div className="x32-fader-tick" style={{ top: top + travel - 4 }}>-∞</div>
-      <div className="x32-fader-cap" style={{ top: capY }} role="slider" aria-label={aria} aria-valuemin={-90} aria-valuemax={10} aria-valuenow={Math.round(db * 10) / 10}
+      <div className="x32-fader-cap" style={{ top: capY, touchAction: 'none' }} role="slider" aria-label={aria} aria-valuemin={-90} aria-valuemax={10} aria-valuenow={Math.round(db * 10) / 10}
         tabIndex={0}
         onPointerDown={(e) => {
-          if (!onChange) return
+          if (!onChange || e.button !== 0) return
           e.preventDefault()
           e.stopPropagation()
-          ;(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
           const rect = (e.currentTarget.parentElement as HTMLElement).getBoundingClientRect()
           // screen px per canvas px (the console is scaled into the tab)
-          drag.current = { y: e.clientY, pos, scale: rect.height / h || 1 }
+          drag.start(e, { y: e.clientY, pos, scale: rect.height / h || 1 })
         }}
         onPointerMove={(e) => {
-          const d = drag.current
+          const d = drag.held(e)
           if (!d || !onChange) return
           onChange(faderDb(d.pos - (e.clientY - d.y) / d.scale / travel))
         }}
-        onPointerUp={() => (drag.current = null)}
-        onPointerCancel={() => (drag.current = null)}
+        onPointerUp={drag.end}
+        onPointerCancel={drag.end}
+        onLostPointerCapture={drag.end}
         onKeyDown={(e) => {
           if (!onChange) return
           if (e.key === 'ArrowUp') onChange(faderDb(pos + 0.01))
@@ -208,11 +272,12 @@ export function Scribble({ x, y, w, h = 28, number, name, color, selected }: { x
 }
 
 /**
- * A push encoder under the display (endless, no scale): a drag of 8 px, a wheel step or an arrow key
- * is one detent; a click without a drag, Enter or Space pushes it.
+ * A push encoder under the display (endless, no scale): a drag of 8 px, 50 px of wheel (a notch is two)
+ * or an arrow key is one detent; a click without a drag, Enter or Space pushes it.
  */
 export function Encoder({ x, y, size = 40, aria, onTurn, onPush }: { x: number; y: number; size?: number; aria: string; onTurn?: (detents: number) => void; onPush?: () => void }) {
-  const drag = useRef<{ y: number; moved: boolean } | null>(null)
+  const drag = useHold<{ y: number; moved: boolean }>()
+  const wheel = useRef(0)
   const [turns, setTurns] = useState(0)
   const r = size / 2
   const turn = (n: number) => {
@@ -223,14 +288,15 @@ export function Encoder({ x, y, size = 40, aria, onTurn, onPush }: { x: number; 
   return (
     <>
       <Knob x={x} y={y} size={size} collar={false} plain value={(((turns % 20) + 20) % 20) / 20} min={0} max={1} step={0.05} aria={`${aria} knob`} />
-      <div className="x32-encoder" style={at(x - r - 4, y - r - 4, size + 8, size + 8)} role="button" tabIndex={0} aria-label={aria}
+      <div className="x32-encoder" style={{ ...at(x - r - 4, y - r - 4, size + 8, size + 8), touchAction: 'none' }} role="button" tabIndex={0} aria-label={aria}
+        data-wheel=""
         onPointerDown={(e) => {
+          if (e.button !== 0) return
           e.preventDefault()
-          ;(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
-          drag.current = { y: e.clientY, moved: false }
+          drag.start(e, { y: e.clientY, moved: false })
         }}
         onPointerMove={(e) => {
-          const d = drag.current
+          const d = drag.held(e)
           if (!d) return
           const n = Math.trunc((d.y - e.clientY) / 8)
           if (n) {
@@ -240,11 +306,17 @@ export function Encoder({ x, y, size = 40, aria, onTurn, onPush }: { x: number; 
           }
         }}
         onPointerUp={() => {
-          if (drag.current && !drag.current.moved) onPush?.()
-          drag.current = null
+          if (drag.ref.current && !drag.ref.current.moved) onPush?.()
+          drag.end()
         }}
-        onPointerCancel={() => (drag.current = null)}
-        onWheel={(e) => turn(e.deltaY < 0 ? 1 : -1)}
+        onPointerCancel={drag.end}
+        onLostPointerCapture={drag.end}
+        onWheel={(e) => {
+          wheel.current += wheelUp(e)
+          const n = Math.trunc(wheel.current / ENCODER_WHEEL_PX)
+          wheel.current -= n * ENCODER_WHEEL_PX
+          turn(n)
+        }}
         onKeyDown={(e) => {
           if (e.key === 'ArrowUp' || e.key === 'ArrowRight') turn(1)
           else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') turn(-1)
