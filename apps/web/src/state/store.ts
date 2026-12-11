@@ -7,6 +7,8 @@ import type { Msg } from '../domain/message'
 import { emptyWorkspace, type Workspace, normalizeWorkspace } from '../domain/workspace'
 
 export const AUTOSAVE_MS = 800
+/** Durmadan gelen değişiklikler (çalarken cihaz ayarları) kaydı bundan uzun bekletemez. */
+export const AUTOSAVE_MAX_MS = 2000
 
 export interface PanelState {
   workspaces: Workspace[]
@@ -63,6 +65,7 @@ export function createPanelStore(deps: { repo: LocalRepo; newId?: () => string; 
   const newId = deps.newId ?? (() => crypto.randomUUID())
   const now = deps.now ?? (() => new Date())
   const timers = new Map<string, ReturnType<typeof setTimeout>>()
+  const firstPending = new Map<string, number>()
 
   return createStore<PanelState>()((set, get) => {
     const persist = async (ws: Workspace) => {
@@ -137,12 +140,16 @@ export function createPanelStore(deps: { repo: LocalRepo; newId?: () => string; 
         }
         const ws = { ...fn(find(id)), updatedAt: now().toISOString() }
         add(ws)
+        const t = Date.now()
+        const first = firstPending.get(id) ?? t
+        firstPending.set(id, first)
         clearTimeout(timers.get(id))
         timers.set(id, setTimeout(() => {
           timers.delete(id)
+          firstPending.delete(id)
           const latest = get().workspaces.find((w) => w.id === id)
           if (latest) void persist(latest)
-        }, AUTOSAVE_MS))
+        }, Math.max(0, Math.min(AUTOSAVE_MS, first + AUTOSAVE_MAX_MS - t))))
       },
 
       async duplicate(id) {
@@ -157,6 +164,7 @@ export function createPanelStore(deps: { repo: LocalRepo; newId?: () => string; 
       async remove(id) {
         clearTimeout(timers.get(id))
         timers.delete(id)
+        firstPending.delete(id)
         const gone = get().workspaces.find((w) => w.id === id)
         set({ workspaces: get().workspaces.filter((w) => w.id !== id) })
         // Its uploaded sounds leave this browser too, unless a copy of the project still uses them.
@@ -179,6 +187,7 @@ export function createPanelStore(deps: { repo: LocalRepo; newId?: () => string; 
         for (const id of ids) {
           clearTimeout(timers.get(id))
           timers.delete(id)
+          firstPending.delete(id)
           const ws = get().workspaces.find((w) => w.id === id)
           if (ws) await persist(ws)
         }

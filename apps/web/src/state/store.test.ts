@@ -59,6 +59,18 @@ it('update autosaves project after 800 ms', async () => {
   expect((await repo.get(ws.id))?.notes).toBe('Soundcheck 15:00')
 })
 
+it('steady updates cannot hold the autosave back: it still saves within 2 s', async () => {
+  const { store, repo } = setup()
+  const ws = await store.getState().createProject('P')
+  store.getState().update(ws.id, (w) => ({ ...w, notes: 'a' }))
+  for (let i = 0; i < 6; i++) {
+    await vi.advanceTimersByTimeAsync(300)
+    store.getState().update(ws.id, (w) => ({ ...w, notes: w.notes + 'a' }))
+  }
+  await vi.advanceTimersByTimeAsync(200)
+  expect((await repo.get(ws.id))?.notes.length).toBeGreaterThan(1)
+})
+
 it('draft is not persisted until saveDraft', async () => {
   const { store, repo } = setup()
   const draft = store.getState().openBlank()
