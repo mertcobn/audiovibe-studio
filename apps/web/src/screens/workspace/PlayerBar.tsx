@@ -2,7 +2,7 @@ import { formatTime, pause, play, seekBy, seekTo, setLoop, stop, transport } fro
 import { type KeyboardEvent, type PointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useStore } from 'zustand'
-import { listenOf, mixerRole, phonesMixer, setHear, setPhones } from '../../domain/listen'
+import { listenOf, mixerRole, phonesMixer, setHear, setPhones, soundTogether } from '../../domain/listen'
 import type { Workspace } from '../../domain/workspace'
 import { usePanel } from '../../state/PanelProvider'
 import { Segmented } from '../../ui/Segmented'
@@ -27,7 +27,7 @@ function IconButton({ label, d, onClick, disabled }: { label: string; d: string;
 }
 
 /** "Sitenin sesleri" ya da "Yüklediğim sesler" seçiliyken üst şerit: kaynak (kanal ölçerleri), oynatıcı ve bilgisayarın hoparlöründen ne dinleneceği. */
-export function PlayerBar({ ws }: { ws: Workspace }) {
+export function PlayerBar({ ws, onMixer }: { ws: Workspace; onMixer?: (mixerId: string) => void }) {
   const { t } = useTranslation()
   const update = usePanel((s) => s.update)
   const tr = useStore(transport)
@@ -39,7 +39,11 @@ export function PlayerBar({ ws }: { ws: Workspace }) {
     ? roles.map((d) => ({ value: d.id, text: t(`player.${mixerRole(ws, d.id)}`) }))
     : [{ value: 'phones', text: t('player.phones') }]
   const hearValue = hear === 'stage' ? 'stage' : roles.length ? (phonesMixer(ws) ?? 'phones') : 'phones'
-  const pick = (v: string) => update(ws.id, (w) => (v === 'stage' ? setHear(w, 'stage') : v === 'phones' ? setHear(w, 'phones') : setPhones(w, v)))
+  const pick = (v: string) => {
+    update(ws.id, (w) => (v === 'stage' ? setHear(w, 'stage') : v === 'phones' ? setHear(w, 'phones') : setPhones(w, v)))
+    // CL5 + X32 cannot sound together: FOH / MON brings that console on screen
+    if (roles.some((d) => d.id === v) && !soundTogether(ws)) onMixer?.(v)
+  }
   const seekAt = (e: PointerEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect()
     if (r.width > 0) seekTo(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * tr.duration)

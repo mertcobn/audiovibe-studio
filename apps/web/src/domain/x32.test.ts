@@ -1,6 +1,6 @@
-import { addDevice, addUploads, cableInto, connect, emptyWorkspace, toggleSource, type Workspace } from './workspace'
+import { addDevice, addUploads, cableInto, connect, emptyWorkspace, removeDevice, toggleSource, type Workspace } from './workspace'
 import { gainsToSet, startGain } from './uploads'
-import { listeners, setHear, trackFeeds } from './listen'
+import { followMixer, listenOf, listeners, mixerHearing, phonesMixer, setHear, setPhones, soundTogether, trackFeeds } from './listen'
 import { deviceType } from './catalog'
 import { deviceModel } from './deviceModels'
 
@@ -31,12 +31,6 @@ describe('Behringer X32', () => {
     expect(cableInto(ws, 'x32-1:IN1')?.from).toBe('builtin:CH1')
     expect(cableInto(ws, 'x32-1:IN26')?.from).toBe('builtin:CH26')
     expect(trackFeeds(ws, 'x32-1')).toEqual(Array.from({ length: 26 }, (_, i) => ({ track: i, port: `x32-1:IN${i + 1}` })))
-  })
-
-  it('a Rio in the project still takes the source, as before', () => {
-    const ws = toggleSource(add(base(), 'x32', 'rio3224d'), 'builtin')
-    expect(cableInto(ws, 'rio3224d-1:IN1')?.from).toBe('builtin:CH1')
-    expect(cableInto(ws, 'x32-1:IN1')).toBeUndefined()
   })
 
   it('uploads plug into the X32\'s free inputs in order', () => {
@@ -76,5 +70,105 @@ describe('X32 starting gains of the user\'s own sounds', () => {
     expect(gainsToSet(list, [{ track: 0, port: 'x32-1:IN1' }], isX32)).toEqual([{ id: 'a', ports: ['x32-1:IN1'], gain: startGain(-6) }])
     expect(gainsToSet([{ ...list[0], gainAt: ['x32-1:IN1'] }], [{ track: 0, port: 'x32-1:IN1' }], isX32)).toEqual([])
     expect(gainsToSet(list, [{ track: 0, port: 'x32-1:IN1' }])).toEqual([])
+  })
+})
+
+// Mert, 11 Aralık 2026: CL5 FOH (Rio ile) + X32 monitör, sitenin sesleri: X32 sinyal alıyordu, Rio ve CL5 almıyordu.
+// Gerçekte bir kaynağı iki konsola vermenin yolu splitter: A → Rio (CL5), B → X32.
+describe('CL5 with a Rio and an X32 share the source through a splitter', () => {
+  const through = (ws: Workspace, n: number) => [cableInto(ws, `splitter-1:IN${n}`)?.from, cableInto(ws, `rio3224d-1:IN${n}`)?.from, cableInto(ws, `x32-1:IN${n}`)?.from]
+
+  it('adding a Rio to a project whose source plays straight into the X32 adds a splitter and wires it', () => {
+    let ws = toggleSource(add(base(), 'cl5', 'x32'), 'builtin')
+    expect(cableInto(ws, 'x32-1:IN1')?.from).toBe('builtin:CH1')
+    ws = add(ws, 'rio3224d')
+    expect(ws.devices.map((d) => d.type)).toEqual(['cl5', 'x32', 'rio3224d', 'splitter32'])
+    expect(through(ws, 1)).toEqual(['builtin:CH1', 'splitter-1:A1', 'splitter-1:B1'])
+    expect(through(ws, 26)).toEqual(['builtin:CH26', 'splitter-1:A26', 'splitter-1:B26'])
+    // both consoles hear all 26 tracks
+    expect(trackFeeds(ws, 'cl5-1').filter((f) => f.port.startsWith('Y'))).toHaveLength(26)
+    expect(trackFeeds(ws, 'x32-1').filter((f) => f.port.startsWith('x32-1:'))).toHaveLength(26)
+  })
+
+  it('adding an X32 to a CL5 + Rio project does the same', () => {
+    let ws = toggleSource(add(base(), 'cl5', 'rio3224d'), 'builtin')
+    ws = add(ws, 'x32')
+    expect(ws.devices.filter((d) => d.type === 'splitter32')).toHaveLength(1)
+    expect(through(ws, 5)).toEqual(['builtin:CH5', 'splitter-1:A5', 'splitter-1:B5'])
+  })
+
+  it('picking the source after the devices goes through a splitter too', () => {
+    const ws = toggleSource(add(base(), 'x32', 'rio3224d'), 'builtin')
+    expect(through(ws, 1)).toEqual(['builtin:CH1', 'splitter-1:A1', 'splitter-1:B1'])
+  })
+
+  it('a splitter added by hand to such a project takes the source over', () => {
+    // a project saved before this fix: source straight into the X32, the Rio empty, no splitter
+    let ws = toggleSource(add(base(), 'cl5', 'x32'), 'builtin')
+    ws = { ...ws, devices: [...ws.devices, { id: 'rio3224d-1', type: 'rio3224d', label: 'Rio3224-D 1' }] }
+    expect(cableInto(ws, 'rio3224d-1:IN1')).toBeUndefined()
+    ws = add(ws, 'splitter32')
+    expect(through(ws, 1)).toEqual(['builtin:CH1', 'splitter-1:A1', 'splitter-1:B1'])
+  })
+
+  it('the user\'s own sounds go through the splitter in order', () => {
+    let ws = toggleSource(add(base(), 'x32'), 'upload')
+    ws = addUploads(ws, [{ id: 'a', name: 'A', seconds: 10 }, { id: 'b', name: 'B', seconds: 10 }] as never)
+    ws = add(ws, 'rio3224d')
+    expect([cableInto(ws, 'splitter-1:IN1')?.from, cableInto(ws, 'splitter-1:IN2')?.from]).toEqual(['upload:a', 'upload:b'])
+    expect(cableInto(ws, 'rio3224d-1:IN2')?.from).toBe('splitter-1:A2')
+    expect(cableInto(ws, 'x32-1:IN2')?.from).toBe('splitter-1:B2')
+  })
+
+  it('cables the user moved by hand stay where they are', () => {
+    let ws = toggleSource(add(base(), 'cl5', 'x32'), 'builtin')
+    ws = { ...ws, cables: ws.cables.filter((c) => c.to !== 'x32-1:IN1') }
+    const r = connect(ws, 'builtin:CH1', 'x32-1:AUXIN1')
+    if (!r.ok) throw new Error(r.error)
+    ws = add(r.ws, 'rio3224d')
+    expect(cableInto(ws, 'x32-1:AUXIN1')?.from).toBe('builtin:CH1')
+    expect(ws.devices.some((d) => d.type === 'splitter32')).toBe(false)
+  })
+
+  it('a splitter taken out is not put back by adding a wedge', () => {
+    let ws = add(toggleSource(add(base(), 'cl5', 'x32'), 'builtin'), 'rio3224d')
+    ws = removeDevice(ws, 'splitter-1')
+    ws = add(ws, 'wedge')
+    expect(ws.devices.some((d) => d.type === 'splitter32')).toBe(false)
+  })
+})
+
+// CL5 FOH + X32 MON: bir CL5 ile bir X32 birlikte çalmaz; çalan mikser ekrandaki (ya da FOH/MON'da seçilen).
+// Kulaklık (PHONES) hep çalanınki; iki CL5'te olduğu gibi FOH/MON düğmesi mikseri değiştirir.
+describe('FOH CL5 and monitor X32: listening', () => {
+  const pair = () => add(toggleSource(add(base(), 'cl5', 'x32'), 'builtin'), 'rio3224d')
+
+  it('the two cannot sound together; two CL5s can', () => {
+    expect(soundTogether(pair())).toBe(false)
+    expect(soundTogether(add(base(), 'cl5', 'cl5'))).toBe(true)
+    expect(soundTogether(add(base(), 'x32'))).toBe(true)
+  })
+
+  it('the mixer that plays is heard on PHONES even when the other one is picked', () => {
+    const ws = setPhones(pair(), 'cl5-1')
+    expect(mixerHearing(ws, 'x32-1').hear).toBe('phones')
+    expect(mixerHearing(ws, 'cl5-1').hear).toBe('phones')
+  })
+
+  it('opening a mixer tab makes it the PHONES that is heard (FOH / MON follow)', () => {
+    let ws = pair()
+    expect(phonesMixer(ws)).toBe('cl5-1')
+    ws = followMixer(ws, 'x32-1')
+    expect(phonesMixer(ws)).toBe('x32-1')
+    expect(listenOf(ws).hear).toBe('phones')
+    // stage listening stays on the stage
+    ws = followMixer(setHear(ws, 'stage'), 'cl5-1')
+    expect(listenOf(ws).hear).toBe('stage')
+    expect(phonesMixer(ws)).toBe('cl5-1')
+  })
+
+  it('two CL5s keep the picked PHONES when a tab opens', () => {
+    const ws = setPhones(add(base(), 'cl5', 'cl5'), 'cl5-2')
+    expect(followMixer(ws, 'cl5-1')).toBe(ws)
   })
 })

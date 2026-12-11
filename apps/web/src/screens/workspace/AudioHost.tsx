@@ -3,7 +3,7 @@ import { loadTrack } from '../../data/audioStore'
 import { gainsToSet, peakDb, SILENT_PEAK, UPLOAD_REF_GAIN, type UploadChannel } from '../../domain/uploads'
 import { useEffect, useRef, useState } from 'react'
 import { deviceType } from '../../domain/catalog'
-import { deviceOn, mixerHearing, mixerRole, trackFeeds } from '../../domain/listen'
+import { deviceOn, followMixer, mixerHearing, mixerRole, phonesMixer, soundTogether, trackFeeds } from '../../domain/listen'
 import { networkRios } from '../../domain/units'
 import { mixerStartup, setDeviceState, type Workspace } from '../../domain/workspace'
 import { usePanelStore } from '../../state/PanelProvider'
@@ -48,10 +48,22 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
   // The mixer that plays: the last opened mixer tab (CL5 or X32), else the first mixer.
   const mixers = ws.devices.filter((d) => deviceType(d.type).category === 'mixer')
   const [picked, setPicked] = useState(() => (mixers.some((d) => d.id === tab) ? tab : null))
+  const isMixerTab = ws.devices.some((d) => d.id === tab && deviceType(d.type).category === 'mixer')
   useEffect(() => {
-    if (ws.devices.some((d) => d.id === tab && deviceType(d.type).category === 'mixer')) setPicked(tab)
-  }, [tab, ws.devices])
-  const playingMixer = mixers.find((d) => d.id === picked) ?? mixers[0] ?? null
+    if (!isMixerTab) return
+    setPicked(tab)
+    // CL5 + X32 (they cannot sound together): the opened mixer's PHONES is heard, FOH / MON show it
+    const s = store.getState()
+    const id = latest.current.id
+    const w = s.draft?.id === id ? s.draft : s.workspaces.find((x) => x.id === id)
+    if (w && followMixer(w, tab) !== w) s.update(id, (x) => followMixer(x, tab))
+  }, [tab, isMixerTab, store])
+  // CL5 + X32: FOH / MON picked on the player bar is the mixer that plays
+  const followed = soundTogether(ws) ? null : (phonesMixer(ws) ?? null)
+  useEffect(() => {
+    if (followed) setPicked(followed)
+  }, [followed])
+  const playingMixer = mixers.find((d) => d.id === picked) ?? mixers.find((d) => d.id === phonesMixer(ws)) ?? mixers[0] ?? null
   /** The CL5 that plays (none while an X32 plays: one mixer on screen sounds). */
   const active = playingMixer?.type === 'cl5' ? playingMixer.id : null
   const x32 = playingMixer?.type === 'x32' ? playingMixer.id : null

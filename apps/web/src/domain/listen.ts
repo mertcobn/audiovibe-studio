@@ -45,13 +45,32 @@ export function setPhones(ws: Workspace, deviceId: string): Workspace {
 }
 
 /**
+ * Can the project's mixers sound at the same time: two CL5s can (the other one plays from its saved state,
+ * cl5 `setOtherConsole`); a CL5 and an X32 cannot: only the one that plays sounds (AudioHost).
+ */
+export function soundTogether(ws: Workspace): boolean {
+  const list = mixers(ws)
+  return list.length < 2 || list.every((d) => d.type === 'cl5')
+}
+
+/**
+ * A mixer tab opened (or picked as FOH / MON) where the mixers cannot sound together (CL5 + X32, Mert
+ * 11 Aralık 2026): its PHONES is the one heard from now on. Two CL5s keep the PHONES picked by hand.
+ */
+export function followMixer(ws: Workspace, mixerId: string): Workspace {
+  if (soundTogether(ws) || !mixers(ws).some((d) => d.id === mixerId) || phonesMixer(ws) === mixerId) return ws
+  return { ...ws, listen: { ...listenOf(ws), phones: mixerId } }
+}
+
+/**
  * What one mixer gives the computer's speakers: on the stage, the listened speakers plugged into its
  * jacks (both mixers sound); on PHONES, its PHONES if it is the picked one, else nothing (a stage with
  * no listeners is silent).
  */
 export function mixerHearing(ws: Workspace, mixerId: string): { hear: Hear; listeners: Listener[] } {
   const hear = listenOf(ws).hear
-  if (hear === 'phones' && phonesMixer(ws) !== mixerId) return { hear: 'stage', listeners: [] }
+  // CL5 + X32: only the mixer that plays sounds, so its PHONES is the one heard
+  if (hear === 'phones' && soundTogether(ws) && phonesMixer(ws) !== mixerId) return { hear: 'stage', listeners: [] }
   return { hear, listeners: listeners(ws, mixerId) }
 }
 
