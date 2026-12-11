@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate, useBlocker, useNavigate, useParams, useSearchParams } from 'react-router'
 import { isReady, type Workspace as WorkspaceData } from '../../domain/workspace'
+import { findDeviceType } from '../../domain/catalog'
 import { usePanel } from '../../state/PanelProvider'
 import { Button } from '../../ui/Button'
 import { Dialog } from '../../ui/Dialog'
@@ -130,7 +131,7 @@ export function WorkspaceScreen({ blank = false }: { blank?: boolean }) {
 
       {ready ? (
         <>
-          {(ws.sources.includes('builtin') || ws.sources.includes('upload')) && <PlayerBar ws={ws} />}
+          {(ws.sources.includes('builtin') || ws.sources.includes('upload')) && <PlayerBar ws={ws} onMixer={(id) => { if (device && findDeviceType(device.type)?.category === 'mixer') setTab(id) }} />}
 
           <TabStrip ws={ws} tab={tab} onSelect={setTab} />
 

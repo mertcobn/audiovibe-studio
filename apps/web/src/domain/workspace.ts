@@ -127,7 +127,8 @@ export function addDevice(
   const device: Device = { id: `${t.idPrefix}-${n}`, type, label: `${shortName(t)} ${n}` }
   // Yeni PA ve Sub, açılıştaki gibi dinlenir.
   const listen = ws.listen && (type === 'pa' || type === 'sub') ? { ...ws.listen, on: [...ws.listen.on, device.id] } : ws.listen
-  return { ok: true, ws: withUnits(wireSource({ ...ws, devices: [...ws.devices, device], ...(listen && { listen }) })), device }
+  const next = { ...ws, devices: [...ws.devices, device], ...(listen && { listen }) }
+  return { ok: true, ws: withUnits(wireSource((['stagebox', 'mixer', 'splitter'].includes(t.category) ? shareSource(next, type === SPLITTER ? device.id : undefined) : next))), device }
 }
 
 /** Sitenin sesleri ile yüklediğim sesler birlikte seçilmez: biri seçilince öteki kalkar (Mert, 9 Aralık 2026). */
@@ -141,23 +142,69 @@ export function toggleSource(ws: Workspace, kind: SourceKind): Workspace {
     : SOURCE_KINDS.filter((k) => k !== 'silent' && (k === kind ? !on : ws.sources.includes(k) && !(!on && EXCLUSIVE.includes(kind) && EXCLUSIVE.includes(k))))
   const keep = sourceDevices({ ...ws, sources }).map((d) => `${d.id}:`)
   const cables = ws.cables.filter((c) => !isSourceEnd(c.from) || keep.some((p) => c.from.startsWith(p)))
-  return wireSource({ ...ws, sources, cables })
+  return wireSource(shareSource({ ...ws, sources, cables }))
 }
 
 const isSourceEnd = (e: string) => e.startsWith(`${SOURCE_DEVICE_ID}:`) || e.startsWith(`${UPLOAD_DEVICE_ID}:`)
 
+const stageboxes = (ws: Workspace) => ws.devices.filter((d) => findDeviceType(d.type)?.category === 'stagebox')
+/** Girişi arkasında olan mikser (X32): Rio'suz, kaynak doğrudan ona takılır. */
+const directMixer = (ws: Workspace) => ws.devices.find((d) => findDeviceType(d.type)?.category === 'mixer' && jacksOf(ws, d).some((j) => j.direction === 'in' && j.id === 'IN1'))
+
 /** Kaynağın kendiliğinden takıldığı cihazlar: Rio'lar; Rio yoksa girişi arkasında olan mikser (X32). */
 function inputDevices(ws: Workspace): Device[] {
-  const rios = ws.devices.filter((d) => findDeviceType(d.type)?.category === 'stagebox')
+  const rios = stageboxes(ws)
   if (rios.length) return rios
-  const direct = ws.devices.find((d) => findDeviceType(d.type)?.category === 'mixer' && jacksOf(ws, d).some((j) => j.direction === 'in' && j.id === 'IN1'))
+  const direct = directMixer(ws)
   return direct ? [direct] : []
 }
 
+const inputsOf = (ws: Workspace, list: Device[]) =>
+  list.flatMap((d) => jacksOf(ws, d).filter((j) => j.direction === 'in' && j.enabled && /^IN\d+$/.test(j.id)).map((j) => `${d.id}:${j.id}`))
+
 /** Rio girişleri sırayla: ilk Rio'nun IN 1, 2, 3…, sonra sonraki Rio. Rio yoksa X32'nin IN 1, 2, 3… */
 function rioInputs(ws: Workspace): string[] {
-  return inputDevices(ws)
-    .flatMap((d) => jacksOf(ws, d).filter((j) => j.direction === 'in' && j.enabled && /^IN\d+$/.test(j.id)).map((j) => `${d.id}:${j.id}`))
+  return inputsOf(ws, inputDevices(ws))
+}
+
+const SPLITTER = 'splitter32'
+const splitterOf = (ws: Workspace, id?: string) => ws.devices.find((d) => (id ? d.id === id : d.type === SPLITTER))
+const hasCables = (ws: Workspace, deviceId: string) => ws.cables.some((c) => c.from.startsWith(`${deviceId}:`) || c.to.startsWith(`${deviceId}:`))
+
+/**
+ * Rio'lu bir mikser (CL5) ile girişi arkasında olan bir mikser (X32) aynı kaynağı ister (Mert, 11 Aralık 2026):
+ * gerçekte olduğu gibi splitter'dan geçer. Kaynak seçili, kabloları kendiliğinden takılmış hâlde (her biri bir
+ * Rio'nun ya da X32'nin IN n'ine) ve splitter yoksa bir "Analog splitter 32" eklenir; boş splitter (yeni eklenen
+ * ya da `splitterId`) kaynağı devralır: kaynak → IN n, A n → Rio, B n → X32. Elle taşınmış kablolara dokunulmaz.
+ */
+function shareSource(ws: Workspace, splitterId?: string): Workspace {
+  const direct = directMixer(ws)
+  const rios = stageboxes(ws)
+  const outs = sourceOutputs(ws)
+  if (!direct || !rios.length || !outs.length) return ws
+  const src = ws.cables.filter((c) => isSourceEnd(c.from))
+  const auto = (to: string) => /^IN\d+$/.test(to.slice(to.indexOf(':') + 1)) && [direct, ...rios].some((d) => to.startsWith(`${d.id}:`))
+  if (!src.every((c) => auto(c.to))) return ws
+  let out = ws
+  let splitter = splitterOf(ws, splitterId)
+  if (!splitter) {
+    if (splitterId || limitFor(ws, SPLITTER)) return ws
+    const n = nextNumber(ws, deviceType(SPLITTER).idPrefix)
+    splitter = { id: `${deviceType(SPLITTER).idPrefix}-${n}`, type: SPLITTER, label: `${shortName(deviceType(SPLITTER))} ${n}` }
+    out = { ...out, devices: [...out.devices, splitter] }
+  } else if (hasCables(ws, splitter.id)) return ws
+  out = { ...out, cables: out.cables.filter((c) => !isSourceEnd(c.from)) }
+  const a = inputsOf(out, rios).filter((e) => !cableInto(out, e))
+  const b = inputsOf(out, [direct]).filter((e) => !cableInto(out, e))
+  outs.slice(0, 32).forEach((from, i) => {
+    const n = i + 1
+    for (const [f, t] of [[from, `${splitter.id}:IN${n}`], [`${splitter.id}:A${n}`, a[i]], [`${splitter.id}:B${n}`, b[i]]]) {
+      if (!t) continue
+      const r = connect(out, f, t)
+      if (r.ok) out = r.ws
+    }
+  })
+  return out
 }
 
 /** Bu kaynak çıkışlarını boş Rio girişlerine sırayla takar. */
