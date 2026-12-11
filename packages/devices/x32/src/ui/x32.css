@@ -3,149 +3,218 @@
 
 .x32-root {
   position: relative;
-  width: 2250px;
-  height: 1320px;
+  width: 2000px;
+  height: 1010px;
   font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
   user-select: none;
   color: #d8d9dc;
   overflow: hidden;
 }
 .x32-root * { box-sizing: border-box; }
-.x32-body {
-  position: absolute; inset: 0;
-  border-radius: 46px;
-  background: linear-gradient(180deg, #343538 0%, #2a2b2e 40%, #252629 100%);
-  box-shadow: inset 0 0 0 6px #1a1b1d, inset 0 0 0 9px #3d3e42;
-}
-.x32-logo {
-  position: absolute; font-size: 54px; font-style: italic; font-weight: 800; letter-spacing: -2px;
-  color: #e8e9eb; text-shadow: 0 1px 0 #000;
-}
-.x32-print { position: absolute; color: #d0d1d4; font-weight: 600; letter-spacing: 0.3px; line-height: 1.1; pointer-events: none; }
-.x32-tiny { font-size: 9px; font-weight: 500; color: #b9babd; }
-.x32-caption { font-size: 10.5px; text-align: center; }
-.x32-section { position: absolute; border-radius: 8px; background: #2e2f32; box-shadow: inset 0 0 0 1.5px #1c1d1f; }
-.x32-section-title { position: absolute; left: 0; right: 0; top: 6px; text-align: center; font-size: 12.5px; font-weight: 700; color: #e3e4e6; letter-spacing: 0.6px; }
+/* the chassis: black side cheeks and rim, a mid-grey top, the front arm rest (top photo) */
+.x32-body { position: absolute; left: 6px; top: 4px; right: 6px; bottom: 2px; border-radius: 34px 34px 22px 22px; background: linear-gradient(90deg, #121213 0%, #222224 3%, #1b1b1d 50%, #222224 97%, #121213 100%); box-shadow: 0 4px 10px rgba(0,0,0,.5); }
+.x32-top { position: absolute; left: 34px; top: 14px; right: 34px; height: 900px; border-radius: 26px 26px 6px 6px;
+  background: linear-gradient(180deg, #3c3c3f 0%, #444447 30%, #4a4a4d 70%, #4d4d50 100%);
+  box-shadow: inset 0 1px 0 #5a5a5d, inset 0 0 0 1px #2b2b2d; }
+.x32-vents { position: absolute; left: 300px; right: 300px; top: 17px; height: 6px;
+  background: radial-gradient(circle, #1d1d1f 1px, transparent 1.4px) 0 0 / 6px 6px; opacity: .8; }
+.x32-lip { position: absolute; left: 26px; right: 26px; top: 914px; height: 88px; border-radius: 4px 4px 20px 20px;
+  background: linear-gradient(180deg, #5a5a5e 0%, #48484c 25%, #2e2e31 30%, #222224 100%); box-shadow: inset 0 1px 0 #6a6a6d; }
+.x32-logo { position: absolute; color: #e8e9eb; white-space: nowrap; text-shadow: 0 1px 0 #000; font-family: 'Helvetica Neue', Arial, sans-serif; }
+.x32-logo-x { display: inline-block; font-size: 56px; font-style: italic; font-weight: 200; transform: skewX(-18deg) scaleX(1.35); margin-right: 10px; }
+.x32-logo-32 { display: inline-block; font-size: 30px; font-weight: 800; letter-spacing: 2px; transform: scaleX(1.7); transform-origin: left; vertical-align: 6px; }
+.x32-print { position: absolute; color: #e6e7ea; font-weight: 700; letter-spacing: 0.2px; line-height: 1.1; pointer-events: none; }
+.x32-tiny { font-size: 5.8px; font-weight: 700; color: #d9dadd; line-height: 1; }
+.x32-micro { font-size: 4.6px; font-weight: 700; color: #e6e7ea; line-height: 1; }
+.x32-caption { font-size: 6.2px; text-align: center; line-height: 1.1; white-space: pre-line; }
+.x32-btn-print { font-size: 4.6px; line-height: 1.1; color: #e6e7ea; padding: 0 2px; }
+.x32-view { font-size: 4.5px; color: #cfd0d3; text-align: center; }
+.x32-viewbtn { position: absolute; border-radius: 2px; background: linear-gradient(180deg, #5c5c60, #424245); box-shadow: 0 1px 0 #111; }
+.x32-section { position: absolute; border-radius: 7px; background: linear-gradient(180deg, #252527, #1f1f21); box-shadow: inset 0 0 0 1px #4a4a4e, 0 1px 0 #555; }
+.x32-section-title { position: absolute; left: 0; right: 0; top: 4px; text-align: center; font-size: 7.5px; font-weight: 800; color: #eeeff1; letter-spacing: 0.4px; }
+.x32-eqlines { position: absolute; pointer-events: none; }
+.x32-eqlines path { fill: none; stroke: #6d6e72; stroke-width: 1; }
+.x32-eqtypes { position: absolute; border-radius: 2px; background: #161617; box-shadow: inset 0 0 0 1px #3a3a3d; }
 
-/* buttons: rubber caps that light */
+/* buttons: grey rubber caps that light */
 .x32-btn {
-  position: absolute; border: 0; border-radius: 4px; padding: 0; cursor: pointer;
-  font-size: 10px; font-weight: 700; color: #1a1a1a;
-  background: linear-gradient(180deg, #5b5c61, #46474b);
-  box-shadow: 0 2px 0 #151517, inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  position: absolute; border: 0; border-radius: 3px; padding: 0; cursor: pointer;
+  font-size: 7px; font-weight: 800; color: #1a1a1a;
+  background: linear-gradient(180deg, #7a7a7f 0%, #616165 45%, #535357 100%);
+  box-shadow: 0 1.5px 0 #141415, 0 0 0 1px #2a2a2c, inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
-.x32-btn:disabled { cursor: default; opacity: 0.65; }
-.x32-btn:focus-visible { outline: 2px solid #ffb43c; outline-offset: 2px; }
-.x32-btn-white { color: #dcdde0; }
-.x32-btn-amber.is-lit { background: linear-gradient(180deg, #ffc35a, #f39c19); box-shadow: 0 2px 0 #151517, 0 0 14px rgba(255, 170, 40, 0.55); }
-.x32-btn-green.is-lit { background: linear-gradient(180deg, #7bf3a8, #2fd673); box-shadow: 0 2px 0 #151517, 0 0 14px rgba(60, 230, 120, 0.5); }
-.x32-btn-red.is-lit { background: linear-gradient(180deg, #ff8f86, #ef5147); box-shadow: 0 2px 0 #151517, 0 0 14px rgba(255, 80, 60, 0.5); }
-.x32-btn-white.is-lit { background: linear-gradient(180deg, #f2f3f5, #c7c8cc); color: #1a1a1a; }
+.x32-btn:disabled { cursor: default; }
+.x32-btn:focus-visible { outline: 2px solid #ffb43c; outline-offset: 1px; }
+.x32-btn-white { color: #e8e9eb; }
+.x32-btn-amber.is-lit { background: radial-gradient(ellipse at 50% 40%, #ffe7a6 0%, #ffc547 45%, #f2a21c 100%); box-shadow: 0 1.5px 0 #141415, 0 0 10px rgba(255, 180, 40, 0.75); }
+.x32-btn-green.is-lit { background: radial-gradient(ellipse at 50% 40%, #d8ffe9 0%, #6ff4a8 45%, #2ad172 100%); box-shadow: 0 1.5px 0 #141415, 0 0 10px rgba(60, 240, 140, 0.7); }
+.x32-btn-red.is-lit { background: radial-gradient(ellipse at 50% 40%, #ffd8d4 0%, #ff8d86 45%, #f0574e 100%); box-shadow: 0 1.5px 0 #141415, 0 0 10px rgba(255, 90, 70, 0.7); }
+.x32-btn-white.is-lit { background: linear-gradient(180deg, #f6f7f8, #cfd0d3); color: #1a1a1a; }
 .x32-btn-blue.is-lit { background: linear-gradient(180deg, #8ac4ff, #3d8ef0); }
+.x32-btn-cat { border-radius: 4px; background: linear-gradient(180deg, #3a3a3d, #29292b); box-shadow: 0 0 0 1px #5a5a5e, 0 1.5px 0 #0c0c0d; color: #e9eaec; font-size: 7.5px; letter-spacing: .3px; }
+.x32-btn-cat.x32-cat-HOME, .x32-btn-cat.x32-cat-UTILITY { color: #51f08c; }
+.x32-btn-cat.x32-cat-METERS { color: #ffd23a; }
+.x32-btn-cat.x32-cat-MUTEGRP { color: #ff4b3e; }
+.x32-btn-cat.is-lit { box-shadow: 0 0 0 1px #9a9ba0, 0 0 8px rgba(255,255,255,.25); background: linear-gradient(180deg, #4a4a4e, #333336); }
 
-/* knobs */
+/* knobs: black knurled caps, red pointer, red LED ring */
 .x32-knob { position: absolute; cursor: ns-resize; touch-action: none; outline: none; }
 .x32-knob.is-off { cursor: default; }
 .x32-knob:focus-visible { outline: 2px solid #ffb43c; border-radius: 50%; }
-.x32-knob svg { display: block; }
-.x32-collar { fill: #3a2c1c; }
-.x32-collar.is-on { fill: #ff7a1a; filter: drop-shadow(0 0 3px #ff6a00); }
-.x32-knob-skirt { fill: #1b1c1e; stroke: #0d0d0e; stroke-width: 2; }
-.x32-knob-cap { fill: #2b2c2f; stroke: #404145; stroke-width: 1.5; }
-.x32-knob-mark { stroke: #e7462b; stroke-width: 3.5; stroke-linecap: round; }
-.x32-knob.is-off .x32-knob-mark { stroke: #7a3a2e; }
+.x32-knob svg { display: block; overflow: visible; }
+.x32-collar { fill: none; stroke: #3a1712; stroke-width: 2.6; }
+.x32-collar.is-on { stroke: #ff3a1c; filter: drop-shadow(0 0 2px #ff2a0a); }
+.x32-knob-dot { fill: #d8d9dc; }
+.x32-knob-skirt { fill: #0e0e0f; stroke: #000; stroke-width: 1; }
+.x32-knob-knurl { stroke: #2b2b2e; stroke-width: 1.4; }
+.x32-knob-cap { fill: url(#x32-cap); fill: #1c1c1e; stroke: #333336; stroke-width: 1; }
+.x32-knob-mark { stroke: #ff3b20; stroke-width: 2.4; stroke-linecap: round; filter: drop-shadow(0 0 1.5px #ff2a0a); }
+.x32-knob-mark.is-white { stroke: #e5e6e8; filter: none; }
+.x32-knob-mark.is-plain { stroke: #3a3a3d; stroke-width: 1.5; filter: none; }
+.x32-knob.is-off .x32-knob-mark:not(.is-white) { stroke: #8a2a1e; filter: none; }
 
 /* faders */
 .x32-fader { position: absolute; }
-.x32-fader-slot { position: absolute; left: 27px; width: 6px; border-radius: 3px; background: #0c0c0d; box-shadow: 0 0 0 2px #1d1e20; }
-.x32-fader-tick { position: absolute; left: -2px; width: 22px; text-align: right; font-size: 9px; color: #b5b6b9; }
+.x32-fader-slot { position: absolute; left: 22px; width: 4px; border-radius: 2px; background: #050505; box-shadow: 0 0 0 1px #262628; }
+.x32-fader-tick { position: absolute; left: 0px; width: 14px; text-align: right; font-size: 5.5px; font-weight: 700; color: #d8d9dc; }
+.x32-fader-line { position: absolute; left: 15px; width: 6px; height: 0.8px; background: #a9aaad; opacity: .8; }
+.x32-fader-line-r { left: 28px; }
 .x32-fader-cap {
-  position: absolute; left: 6px; width: 48px; height: 50px; border-radius: 5px; cursor: grab; touch-action: none;
-  background: linear-gradient(180deg, #f4f5f7 0%, #c9cace 20%, #8c8d92 48%, #d5d6d9 52%, #a7a8ac 80%, #e9eaec 100%);
-  box-shadow: 0 6px 10px rgba(0, 0, 0, 0.55), inset 0 0 0 1px #6e6f73;
+  position: absolute; left: 6px; width: 36px; height: 34px; border-radius: 4px; cursor: grab; touch-action: none;
+  background: linear-gradient(180deg, #fbfbfc 0%, #d9dadd 14%, #8e8f93 40%, #6e6f73 50%, #9fa0a4 60%, #e2e3e6 86%, #b9babd 100%);
+  box-shadow: 0 5px 7px rgba(0, 0, 0, 0.6), inset 0 0 0 1px #5f6064;
 }
-.x32-fader-cap::after { content: ''; position: absolute; left: 4px; right: 4px; top: 24px; height: 2px; background: #2a2a2c; }
+.x32-fader-cap::after { content: ''; position: absolute; left: 3px; right: 3px; top: 16px; height: 1.5px; background: #2a2a2c; }
 .x32-fader-cap:focus-visible { outline: 2px solid #ffb43c; }
 
-/* meters */
+/* LED meters */
+.x32-meterslot { position: absolute; border-radius: 1px; background: #0b0b0c; box-shadow: inset 0 0 0 1px #2d2d30; }
+.x32-led { position: absolute; width: 5px; height: 3px; border-radius: 0.5px; background: #2a2a2b; }
+.x32-led-green.is-on { background: #3cf07a; box-shadow: 0 0 3px #22e060; }
+.x32-led-amber.is-on { background: #ffb02a; box-shadow: 0 0 3px #ff9a10; }
+.x32-led-red.is-on { background: #ff3b2b; box-shadow: 0 0 3px #ff2010; }
+.x32-mseg { position: absolute; width: 9px; height: 3.6px; border-radius: .5px; background: #202021; }
+.x32-mseg-green.is-on { background: #36ec74; box-shadow: 0 0 3px #1fd85c; }
+.x32-mseg-amber.is-on { background: #ffa21f; box-shadow: 0 0 3px #ff8a00; }
+.x32-mseg-red.is-on { background: #ff3524; box-shadow: 0 0 3px #ff1a00; }
 .x32-meter { position: absolute; }
 .x32-seg { position: absolute; left: 0; right: 0; border-radius: 1px; background: #1c2a20; }
-.x32-seg-amber { background: #2f2818; }
-.x32-seg-red { background: #321b1b; }
-.x32-seg-green.is-on { background: #46f08a; box-shadow: 0 0 4px #2fe070; }
-.x32-seg-amber.is-on { background: #ffc040; box-shadow: 0 0 4px #ffaa20; }
-.x32-seg-red.is-on { background: #ff4a3a; box-shadow: 0 0 4px #ff2a1a; }
-.x32-meter-label { position: absolute; left: -26px; width: 24px; text-align: right; font-size: 8px; color: #aaa; }
-.x32-dot { position: absolute; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #3a3020; }
-.x32-dot-green { background: #1f3326; }
-.x32-dot-amber.is-on { background: #ffb43c; box-shadow: 0 0 6px #ff9a1a; }
-.x32-dot-green.is-on { background: #48f08c; box-shadow: 0 0 6px #2fe070; }
-.x32-eqtype { position: absolute; display: flex; align-items: center; gap: 6px; }
-.x32-eqtype .x32-dot { position: static; }
+.x32-dot { position: absolute; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #3a3020; }
 
-/* scribble strips */
+/* scribble strips: backlit colour LCDs */
 .x32-lcd {
-  position: absolute; border-radius: 3px; overflow: hidden; padding: 2px 4px;
-  background: #3a3c40; color: #101010; box-shadow: inset 0 0 0 2px #111;
+  position: absolute; border-radius: 2px; overflow: hidden; padding: 2px 3px;
+  color: #eaf4ff; box-shadow: 0 0 0 1.5px #0c0c0d, 0 0 6px rgba(80, 150, 255, 0.35);
   font-family: 'Arial Narrow', Arial, sans-serif;
 }
-.x32-lcd.is-selected { box-shadow: inset 0 0 0 2px #111, 0 0 0 2px #e8e9eb; }
-.x32-lcd-num { font-size: 13px; font-weight: 700; line-height: 1.1; }
-.x32-lcd-name { font-size: 12px; font-weight: 700; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: clip; }
-.x32-lcd-red { background: #ff5b55; }
-.x32-lcd-green { background: #59e88c; }
-.x32-lcd-yellow { background: #ffe05a; }
-.x32-lcd-blue { background: #5b9cff; }
-.x32-lcd-magenta { background: #ef6ee8; }
-.x32-lcd-cyan { background: #5fe6ef; }
-.x32-lcd-white { background: #f0f1f3; }
-.x32-lcd-off { background: #2a2b2e; color: #6b6c70; }
+.x32-lcd.is-selected { box-shadow: 0 0 0 1.5px #0c0c0d, 0 0 0 2.5px #e8e9eb; }
+.x32-lcd-num { font-size: 7.5px; font-weight: 800; line-height: 1.1; }
+.x32-lcd-name { position: absolute; left: 3px; bottom: 2px; font-size: 6.5px; font-weight: 800; line-height: 1; white-space: nowrap; overflow: hidden; max-width: 42px; }
+.x32-lcd::after { content: ''; position: absolute; right: 4px; top: 9px; width: 6px; height: 1px; background: currentColor; box-shadow: 0 2.5px 0 currentColor, 0 5px 0 currentColor; opacity: .8; }
+.x32-lcd-blue { background: radial-gradient(ellipse at 50% 45%, #4f86ea 0%, #2c5fcf 60%, #1f47a8 100%); color: #d9e8ff; }
+.x32-lcd-red { background: radial-gradient(ellipse at 50% 40%, #ff8d84, #e5463c); }
+.x32-lcd-green { background: radial-gradient(ellipse at 50% 40%, #7ef7a6, #24c45e); }
+.x32-lcd-yellow { background: radial-gradient(ellipse at 50% 40%, #fff19a, #e7c72b); color: #222; }
+.x32-lcd-magenta { background: radial-gradient(ellipse at 50% 40%, #b48cff, #6e43d8); }
+.x32-lcd-cyan { background: radial-gradient(ellipse at 50% 40%, #8ff2fb, #29bcd0); color: #0d2a33; }
+.x32-lcd-white { background: radial-gradient(ellipse at 50% 40%, #ffffff, #c9d3e0); color: #1a1a1a; }
+.x32-lcd-off { background: #1d1e21; color: #55575c; box-shadow: 0 0 0 1.5px #0c0c0d; }
 
-.x32-bank { position: absolute; border-radius: 6px; background: #252629; box-shadow: inset 0 0 0 1.5px #18191b; }
-.x32-bezel { position: absolute; border-radius: 26px; background: linear-gradient(180deg, #2b2c2f, #1b1c1e); box-shadow: inset 0 0 0 2px #3c3d41, 0 6px 12px rgba(0, 0, 0, 0.4); }
-.x32-usb { position: absolute; width: 50px; height: 18px; border-radius: 3px; background: #111; box-shadow: inset 0 0 0 2px #555; }
-.x32-xlr-top { position: absolute; width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(#2a2a2c, #0c0c0d); box-shadow: 0 0 0 3px #8d8e92; }
-.x32-assign-lcd { position: absolute; width: 58px; height: 36px; border-radius: 3px; background: #2b8a4a; box-shadow: inset 0 0 0 2px #111; }
-.x32-palm { position: absolute; border-radius: 26px; background: linear-gradient(180deg, #232426, #1a1b1d); box-shadow: inset 0 0 0 2px #333438; }
+.x32-stripbed { position: absolute; border-radius: 6px; background: #2a2a2c; box-shadow: inset 0 0 0 1px #202022; }
+.x32-strip { position: absolute; border-radius: 6px 6px 8px 8px; background: linear-gradient(180deg, #4a4a4d 0%, #444447 40%, #3e3e41 100%); box-shadow: inset 0 1px 0 #5e5e62, 0 0 0 1px #202022; }
+.x32-mainbadge { position: absolute; width: 32px; height: 12px; border-radius: 2px; background: #2c2c2e; box-shadow: 0 0 0 1px #77787c; color: #e6e7ea; font-size: 6.5px; font-weight: 800; text-align: center; line-height: 12px; }
+.x32-pod { position: absolute; border-radius: 26px; background: linear-gradient(180deg, #2f2f32 0%, #1e1e20 100%); box-shadow: inset 0 0 0 1.5px #4a4a4e, 0 8px 16px rgba(0, 0, 0, 0.55); }
+.x32-screenframe { position: absolute; border-radius: 6px; background: #050506; box-shadow: inset 0 0 0 1px #2a2a2d; }
+.x32-usb { position: absolute; width: 24px; height: 12px; border-radius: 1px; background: #0c0c0d; box-shadow: inset 0 0 0 2px #b0b1b5; }
+.x32-usbled { position: absolute; width: 8px; height: 4px; border-radius: 1px; background: #2a2a2b; }
+.x32-xlr-top { position: absolute; width: 38px; height: 38px; border-radius: 50%; background:
+  radial-gradient(circle at 50% 30%, #000 2.2px, transparent 2.6px), radial-gradient(circle at 32% 60%, #000 2.2px, transparent 2.6px), radial-gradient(circle at 68% 60%, #000 2.2px, transparent 2.6px),
+  radial-gradient(circle, #2b2b2d 52%, #b9babd 56%, #7b7c80 66%, #d5d6d9 74%, #55565a 86%, #1a1a1b 92%); }
+.x32-assign-lcd { position: absolute; width: 48px; height: 32px; border-radius: 2px; padding: 2px 2px; background: radial-gradient(ellipse at 50% 40%, #7af590, #2fbf55); box-shadow: 0 0 0 1.5px #0c0c0d, 0 0 6px rgba(80, 240, 120, .35); color: #0c2a14; font-size: 6px; font-weight: 800; line-height: 1.25; overflow: hidden; white-space: nowrap; }
+.x32-setline { position: absolute; height: 1px; background: #7a7b7f; }
+.x32-goframe { position: absolute; border-radius: 3px; box-shadow: 0 0 0 1px #9a9ba0; }
+.x32-palm { position: absolute; border-radius: 26px 26px 34px 34px; background: linear-gradient(180deg, #2a2a2c, #1a1a1c); box-shadow: inset 0 0 0 2px #0e0e0f, 0 2px 0 #555; }
+.x32-palm-pad { position: absolute; left: 10px; right: 10px; top: 10px; bottom: 40px; border-radius: 18px; background: radial-gradient(circle, #29292b 0.8px, #232325 1.2px) 0 0 / 4px 4px; box-shadow: inset 0 0 0 1px #3a3a3d; }
+.x32-screw { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: radial-gradient(circle, #555 30%, #222 70%); }
 
-/* the display */
-.x32-screen { position: absolute; display: block; border-radius: 4px; box-shadow: 0 0 0 3px #090909; }
-.x32-screen text { font-family: 'Helvetica Neue', Arial, sans-serif; }
-.x32d-bg { fill: #0f1b2e; }
-.x32d-status { fill: #1a2c48; stroke: #3d5c8a; }
-.x32d-chan { stroke: #000; }
+/* the display: the X32's light blue screen (top photo) */
+.x32-screen { position: absolute; display: block; }
+.x32-screen text { font-family: 'Arial', 'Helvetica Neue', sans-serif; }
+.x32d-bg { fill: #050608; }
+.x32d-chbox { fill: #3f7fd6; stroke: #8cc0ff; stroke-width: 1.5; }
+.x32d-chsmall { fill: #0b1d3c; font-size: 11px; font-weight: 700; }
+.x32d-micicon { fill: #1b2a44; stroke: #cfe3ff; stroke-width: 2; }
+.x32d-chnum { fill: #ff9a1e; font-size: 34px; font-weight: 700; }
+.x32d-scene { fill: #ff9a1e; font-size: 14px; font-weight: 700; }
+.x32d-status { fill: #2e5fa8; stroke: #6b9de0; }
+.x32d-statustext { fill: #b9d4f6; font-size: 11px; }
+.x32d-clock { fill: #ff9a1e; font-size: 34px; font-weight: 700; letter-spacing: -1px; }
+.x32d-clocksec { fill: #ff9a1e; font-size: 14px; font-weight: 700; }
+.x32d-pagetab { fill: #3f7fd6; stroke: #8cc0ff; }
+.x32d-pagetabtext { fill: #13305e; font-size: 13px; font-weight: 700; text-anchor: middle; }
+.x32d-panel { fill: #2c64b8; stroke: #8cc0ff; stroke-width: 2; }
+.x32d-col { fill: #7fb3ec; stroke: #3769b4; stroke-width: 1.5; }
+.x32d-coltitle { fill: #10284f; font-size: 13px; font-weight: 700; text-anchor: middle; }
+.x32d-graph { fill: #1a1f26; stroke: #3769b4; }
+.x32d-grid { stroke: #33404f; stroke-width: 1; }
+.x32d-curve { fill: none; stroke: #ffab2e; stroke-width: 3; }
+.x32d-curve.is-off { stroke: #8d7f6a; }
+.x32d-tag { fill: #24364f; }
+.x32d-tag.is-on { fill: #ffd84a; }
+.x32d-tagtext { fill: #b9d4f6; font-size: 12px; font-weight: 700; text-anchor: middle; }
+.x32d-tagtext.is-on { fill: #2a1d00; }
+.x32d-field { fill: #f4f8fd; stroke: #3769b4; }
+.x32d-fieldtext { fill: #1a1a1a; font-size: 11px; text-anchor: middle; font-family: 'Courier New', monospace; font-weight: 700; }
+.x32d-dial { fill: #9bc6f3; stroke: #23467e; stroke-width: 2; }
+.x32d-dialarc { fill: none; stroke: #ffd84a; stroke-width: 4; }
+.x32d-dialmark { stroke: #10284f; stroke-width: 2.5; stroke-linecap: round; }
+.x32d-label { fill: #10284f; font-size: 12px; font-weight: 700; text-anchor: middle; }
+.x32d-small { fill: #10284f; font-size: 11px; }
+.x32d-check { fill: #e8f1fb; stroke: #23467e; }
+.x32d-check.is-on { fill: #ffb12e; }
+.x32d-check.is-mute { fill: #ff4b3e; }
+.x32d-wire { stroke: #23467e; stroke-width: 2; }
+.x32d-port { fill: #e8f1fb; stroke: #23467e; stroke-width: 1.5; }
+.x32d-cap { fill: #cfd3d8; stroke: #23467e; }
+.x32d-num { fill: #24364f; }
+.x32d-num.is-on { fill: #ffd84a; }
+.x32d-numtext { fill: #e8f1fb; font-size: 10px; font-weight: 700; text-anchor: middle; }
+.x32d-sendbg { fill: #24364f; }
+.x32d-send { fill: #ffb12e; }
+.x32d-safe { fill: #e8f1fb; font-size: 20px; font-weight: 700; }
+.x32d-enc { fill: #3f7fd6; stroke: #8cc0ff; stroke-width: 1.5; }
+.x32d-enclabel { fill: #10284f; font-size: 12px; font-weight: 700; text-anchor: middle; }
 .x32d-c-OFF { fill: #3a3c40; } .x32d-c-RD { fill: #ff5b55; } .x32d-c-GN { fill: #59e88c; } .x32d-c-YE { fill: #ffe05a; }
-.x32d-c-BL { fill: #5b9cff; } .x32d-c-MG { fill: #ef6ee8; } .x32d-c-CY { fill: #5fe6ef; } .x32d-c-WH { fill: #f0f1f3; }
-.x32d-chnum { fill: #101010; font-size: 20px; font-weight: 700; }
-.x32d-chname { fill: #101010; font-size: 18px; font-weight: 700; }
-.x32d-scene { fill: #ffb43c; font-size: 18px; font-weight: 700; }
-.x32d-clock { fill: #e8f0ff; font-size: 22px; }
-.x32d-tab { fill: #1a2c48; } .x32d-tab.is-on { fill: #ffb43c; }
-.x32d-tabtext { fill: #e8f0ff; font-size: 14px; text-anchor: middle; }
-.x32d-box { fill: #13223a; stroke: #3d5c8a; }
-.x32d-boxhead { fill: #24406a; }
-.x32d-boxtitle { fill: #e8f0ff; font-size: 14px; font-weight: 700; }
-.x32d-big { fill: #e8f0ff; font-size: 20px; font-weight: 700; }
-.x32d-on { fill: #ffb43c; font-size: 14px; font-weight: 700; }
-.x32d-off { fill: #8aa0c4; font-size: 14px; }
-.x32d-mute { fill: #ff5b55; font-size: 14px; font-weight: 700; }
-.x32d-graph { fill: #0a1424; stroke: #3d5c8a; }
-.x32d-grid { stroke: #2b4166; stroke-width: 1; }
-.x32d-curve { fill: none; stroke: #ffb43c; stroke-width: 2.5; }
-.x32d-curve.is-off { stroke: #6d7d99; }
+.x32d-c-BL { fill: #5b9cff; } .x32d-c-MG { fill: #b48cff; } .x32d-c-CY { fill: #5fe6ef; } .x32d-c-WH { fill: #f0f1f3; }
+.x32d-boxtitle { fill: #e8f1fb; font-size: 14px; font-weight: 700; }
 .x32d-bar { fill: #59e88c; } .x32d-bar.is-off { fill: #4b5870; }
 .x32d-meter { fill: #46f08a; } .x32d-meter-hot { fill: #ffc040; }
 .x32d-tiny { fill: #b8c6e0; font-size: 10px; text-anchor: middle; }
-.x32d-tiny-left { fill: #b8c6e0; font-size: 13px; }
-.x32d-enc { fill: #1a2c48; stroke: #3d5c8a; } .x32d-enc.is-off { fill: #101a2b; }
-.x32d-encval { fill: #e8f0ff; font-size: 16px; text-anchor: middle; font-weight: 700; }
-.x32d-enclabel { fill: #ffb43c; font-size: 14px; text-anchor: middle; }
 
 /* rear */
-.x32-rear .x32-rear-hump { fill: #2a2b2e; }
-.x32-rear .x32-rear-body { fill: #2c2d30; stroke: #151516; stroke-width: 3; }
-.x32-rear .x32-rear-face { fill: #38393d; }
-.x32-rear .x32-grille { fill: #1d1e20; }
+.x32-rear .x32-rear-hump { fill: #2b2b2d; }
+.x32-rear text { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; }
+.x32-rear .x32-rear-auxlabel { fill: #6a6a6e; }
+.x32-rear .x32-rear-body { fill: #444447; stroke: #151516; stroke-width: 2; }
+.x32-rear .x32-rear-cap { fill: #232325; }
+.x32-rear .x32-rear-face { fill: #3c3c3f; stroke: #2a2a2c; stroke-width: 2; }
+.x32-rear .x32-grille { fill: #151516; }
+.x32-rear .x32-rear-foot { fill: #1c1c1e; }
+.x32-rear .x32-rear-numbox { fill: none; stroke: #d0d1d4; stroke-width: 1; }
+.x32-rear .x32-rear-numtext { fill: #e8e9eb; font-size: 9px; font-weight: 700; text-anchor: middle; }
+.x32-rear .x32-rca-red { fill: #c0281f; stroke: #777; stroke-width: 1.5; }
+.x32-rear .x32-rca-white { fill: #e4e5e8; stroke: #777; stroke-width: 1.5; }
+.x32-rear .x32-rear-led { fill: #5a1a16; }
+.x32-rear .x32-rear-led.is-on { fill: #ff3324; }
+.x32-rear .x32-rear-rocker { fill: #0d0d0e; stroke: #555; }
+.x32-rear .x32-rear-mark { fill: #d8d9dc; }
+.x32-rear .x32-rear-iec { fill: #121213; stroke: #666; }
+.x32-rear .x32-rear-pin { fill: #9a9ba0; }
+.x32-rear .x32-rear-usbb { fill: #e2e3e6; stroke: #777; }
+.x32-rear .x32-rear-rjclip { fill: #9a9ba0; }
+.x32-rear .x32-rear-ethercon { fill: #1a1a1b; stroke: #9fa0a4; stroke-width: 1.5; }
+.x32-rear .x32-rear-cardlogo { fill: #e6e7ea; font-size: 16px; font-style: italic; font-weight: 700; text-anchor: middle; }
+.x32-rear .x32-rear-xxs { fill: #d0d1d4; font-size: 7px; text-anchor: middle; }
 .x32-rear .x32-rear-model { fill: #e6e7ea; font-size: 46px; font-style: italic; font-weight: 800; text-anchor: middle; }
 .x32-rear .x32-rear-frame { fill: none; stroke: #9fa0a4; stroke-width: 1.5; }
 .x32-rear .x32-rear-sec { fill: #e8e9eb; font-size: 11px; font-weight: 700; text-anchor: middle; }

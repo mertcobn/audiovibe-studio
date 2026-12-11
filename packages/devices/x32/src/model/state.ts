@@ -226,7 +226,7 @@ const flags = (n: number) => Array<boolean>(n).fill(false)
 export function createStrip(k: number): Strip {
   return {
     name: '',
-    color: k < CHANNELS ? 'YE' : k < CHANNELS + AUXES ? 'GN' : 'MG',
+    color: k < CHANNELS ? 'BL' : k < CHANNELS + AUXES ? 'GN' : 'MG',
     gain: 0,
     phantom: false,
     invert: false,
