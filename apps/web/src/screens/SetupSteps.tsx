@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CATALOG, findDeviceType, type Category } from '../domain/catalog'
-import { addDevice, limitFor, removeDevice, SOON_SOURCES, SOURCE_KINDS, toggleSource, type Device, type Workspace } from '../domain/workspace'
+import { addDevice, isRequiredSplitter, limitFor, removeDevice, SOON_SOURCES, SOURCE_KINDS, toggleSource, type Device, type Workspace } from '../domain/workspace'
 import { usePanel } from '../state/PanelProvider'
 import { Button } from '../ui/Button'
 import { Dialog } from '../ui/Dialog'
@@ -98,6 +98,9 @@ export function SetupSteps({ ws, warn = false }: { ws: Workspace; warn?: boolean
                     {CATALOG.filter((d) => d.category === cat).map((d) => {
                       const limit = limitFor(ws, d.type)
                       const count = ws.devices.filter((x) => x.type === d.type).length
+                      // CL5 (Rio) + X32: the last splitter stays (workspace.ts needsSplitter)
+                      const lastOne = ws.devices.filter((x) => x.type === d.type).at(-1)
+                      const required = !!lastOne && isRequiredSplitter(ws, lastOne.id)
                       return (
                         <li key={d.type} className="col-span-3 grid grid-cols-subgrid items-center text-sm">
                           <span className={count ? 'font-medium' : ''}>{d.name}</span>
@@ -106,9 +109,10 @@ export function SetupSteps({ ws, warn = false }: { ws: Workspace; warn?: boolean
                             {count > 0 && (
                               <>
                                 <span className="min-w-6 text-xs tabular-nums text-muted">×{count}</span>
-                                <Button aria-label={t('equipment.removeOne', { name: d.name })} onClick={() => removeLast(d.type)} size="sm">−</Button>
+                                <Button aria-label={t('equipment.removeOne', { name: d.name })} disabled={required} onClick={() => removeLast(d.type)} size="sm">−</Button>
                               </>
                             )}
+                            {required && <span className="text-xs text-muted">{t('equipment.required')}</span>}
                             {limit && <span className="text-xs text-muted">{limitText(d.type, limit)}</span>}
                           </span>
                         </li>
