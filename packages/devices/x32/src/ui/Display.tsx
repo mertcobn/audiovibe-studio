@@ -9,7 +9,7 @@ import { defaultName, OFF_DB, type X32State } from '../model/state'
 import { faderPos } from '../model/fader'
 import { stripNumber } from '../model/banks'
 import { selection } from './selection'
-import { encoders, TABS } from './screen/specs'
+import { encoders, INIT_ITEMS, SETUP_TAB, TABS } from './screen/specs'
 import { AssignPage, EffectsPage, HomeDetail, LibraryPage, LibraryTabs, MetersPage, MonitorPage, MuteGroupPage, PreampsPage, RoutingPage, ScenesPage, ScribblePage, SetupPage, UsbPage, UtilityPage } from './screen/Pages'
 import { useStore } from 'zustand'
 import { clock, usbStore } from '../audio/usb'
@@ -209,7 +209,7 @@ export function Display({ s, x, y, w, h }: { s: X32State; x: number; y: number; 
   const loaded = s.ui.sceneLoaded
   const next = Math.min(s.scenes.length - 1, s.ui.scene)
   return (
-    <svg className="x32-screen" style={{ left: x, top: y, width: w, height: h }} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label="X32 display">
+    <svg className="x32-screen" style={{ left: x, top: y, width: w, height: h, filter: s.setup.lcd === 70 ? undefined : `brightness(${Math.min(1.15, 0.5 + s.setup.lcd / 140)})` }} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label="X32 display">
       <rect width={W} height={H} className="x32d-bg" />
       {/* status bar: channel, scene, player, clock */}
       <rect x={4} y={4} width={98} height={60} rx={4} className="x32d-chbox" />
@@ -227,13 +227,23 @@ export function Display({ s, x, y, w, h }: { s: X32State; x: number; y: number; 
       <text x={664} y={44} className="x32d-clock">{clock.slice(0, 5)}</text>
       <text x={758} y={44} className="x32d-clocksec">{clock.slice(6, 8)}</text>
       {/* the page's tabs (PAGE ◀ ▶) */}
-      {tabs.map((t, i) => (
-        <g key={t} transform={`translate(${8 + i * 112} 0)`}>
-          <path d="M0 88 V70 Q0 66 4 66 H100 Q104 66 106 70 L108 88 Z" className={i === tab ? 'x32d-pagetab' : 'x32d-pagetab is-off'} />
-          <text x={54} y={83} className={i === tab ? 'x32d-pagetabtext' : 'x32d-pagetabtext is-off'}>{t}</text>
+      {tabs.map((t, i) => {
+        const tw = Math.min(112, 792 / tabs.length)
+        return (
+          <g key={t} transform={`translate(${8 + i * tw} 0)`}>
+            <path d={`M0 88 V70 Q0 66 4 66 H${tw - 12} Q${tw - 8} 66 ${tw - 6} 70 L${tw - 4} 88 Z`} className={i === tab ? 'x32d-pagetab' : 'x32d-pagetab is-off'} />
+            <text x={(tw - 4) / 2} y={83} className={i === tab ? 'x32d-pagetabtext' : 'x32d-pagetabtext is-off'}>{t}</text>
+          </g>
+        )
+      })}
+      <Body s={s} clock={clock} />
+      {s.ui.confirm && (
+        <g>
+          <rect x={200} y={180} width={400} height={110} rx={8} className="x32d-col is-on" />
+          <text x={400} y={224} className="x32d-coltitle">{confirmText(s.ui.confirm)}</text>
+          <text x={400} y={262} className="x32d-coltitle">◀ NO · YES ▶</text>
         </g>
-      ))}
-      <Body s={s} />
+      )}
       {/* encoder fields: what the six encoders under the screen do on this page */}
       {encs.map((e, i) => (
         <g key={i} transform={`translate(${4 + i * 133} 386)`}>
@@ -244,7 +254,7 @@ export function Display({ s, x, y, w, h }: { s: X32State; x: number; y: number; 
               <text x={e.t !== undefined ? 82 : 64} y={18} className="x32d-enclabel">{e.label}</text>
               <Field x={e.t !== undefined ? 46 : 10} w={e.t !== undefined ? 76 : 108} y={24} value={e.text} />
               <rect x={6} y={54} width={116} height={18} rx={2} className={e.on ? 'x32d-tag is-on' : 'x32d-tag'} />
-              <text x={64} y={68} className={e.on ? 'x32d-tagtext is-on' : 'x32d-tagtext'}>{e.push || e.act ? 'push' : ''}</text>
+              <text x={64} y={68} className={e.on ? 'x32d-tagtext is-on' : 'x32d-tagtext'}>{e.push || e.act || e.run ? e.pushLabel ?? 'push' : ''}</text>
             </>
           )}
         </g>
@@ -266,7 +276,14 @@ function UsbStatus() {
   )
 }
 
-function Body({ s }: { s: X32State }) {
+/** The question a YES/NO box asks. */
+function confirmText(what: string): string {
+  const [kind, arg] = what.split(':')
+  if (kind === 'scene') return `Delete scene ${String(Number(arg)).padStart(2, '0')}?`
+  return `Initialize ${INIT_ITEMS[Number(arg)] ?? ''}?`
+}
+
+function Body({ s, clock }: { s: X32State; clock: string }) {
   const { page, tab } = s.ui
   const sel = selection(s)
   switch (page) {
@@ -275,7 +292,7 @@ function Body({ s }: { s: X32State }) {
     case 'routing':
       return <RoutingPage s={s} />
     case 'setup':
-      return tab === 2 ? <ScribblePage s={s} /> : tab === 3 ? <PreampsPage s={s} /> : <SetupPage s={s} />
+      return tab === SETUP_TAB.scribble ? <ScribblePage s={s} /> : tab === SETUP_TAB.preamps ? <PreampsPage s={s} /> : <SetupPage s={s} clock={clock} />
     case 'library':
       return tab === 0 ? <LibraryPage s={s} /> : <LibraryTabs s={s} />
     case 'monitor':

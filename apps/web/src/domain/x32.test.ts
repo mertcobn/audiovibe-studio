@@ -1,4 +1,4 @@
-import { addDevice, addUploads, cableInto, connect, emptyWorkspace, removeDevice, toggleSource, type Workspace } from './workspace'
+import { addDevice, addUploads, cableInto, connect, emptyWorkspace, isRequiredSplitter, needsSplitter, normalizeWorkspace, removeDevice, toggleSource, type Workspace } from './workspace'
 import { gainsToSet, startGain } from './uploads'
 import { followMixer, listenOf, listeners, mixerHearing, phonesMixer, setHear, setPhones, soundTogether, trackFeeds } from './listen'
 import { deviceType } from './catalog'
@@ -127,14 +127,33 @@ describe('CL5 with a Rio and an X32 share the source through a splitter', () => 
     if (!r.ok) throw new Error(r.error)
     ws = add(r.ws, 'rio3224d')
     expect(cableInto(ws, 'x32-1:AUXIN1')?.from).toBe('builtin:CH1')
-    expect(ws.devices.some((d) => d.type === 'splitter32')).toBe(false)
+    // the splitter is still required, it just takes no cables
+    expect(ws.devices.some((d) => d.type === 'splitter32')).toBe(true)
+    expect(cableInto(ws, 'splitter-1:IN1')).toBeUndefined()
   })
 
-  it('a splitter taken out is not put back by adding a wedge', () => {
-    let ws = add(toggleSource(add(base(), 'cl5', 'x32'), 'builtin'), 'rio3224d')
-    ws = removeDevice(ws, 'splitter-1')
-    ws = add(ws, 'wedge')
-    expect(ws.devices.some((d) => d.type === 'splitter32')).toBe(false)
+  // Mert, 11 Aralık 2026: "kullanıcı bilmeyebilir, seçmek zorunlu olsun splitter"
+  it('the splitter is required: it comes even with no source, and the last one cannot be taken out', () => {
+    let ws = add(base(), 'cl5', 'rio3224d', 'x32')
+    expect(needsSplitter(ws)).toBe(true)
+    expect(ws.devices.filter((d) => d.type === 'splitter32')).toHaveLength(1)
+    expect(isRequiredSplitter(ws, 'splitter-1')).toBe(true)
+    expect(removeDevice(ws, 'splitter-1')).toBe(ws)
+    // a second one can go; without the X32 the splitter is free again
+    ws = add(ws, 'splitter32')
+    expect(isRequiredSplitter(ws, 'splitter-2')).toBe(false)
+    ws = removeDevice(ws, 'splitter-2')
+    ws = removeDevice(ws, 'x32-1')
+    expect(needsSplitter(ws)).toBe(false)
+    expect(removeDevice(ws, 'splitter-1').devices.some((d) => d.type === 'splitter32')).toBe(false)
+  })
+
+  it('a project saved before (source straight into the X32, Rio empty) gets its splitter when opened', () => {
+    let ws = toggleSource(add(base(), 'cl5', 'x32'), 'builtin')
+    ws = { ...ws, devices: [...ws.devices, { id: 'rio3224d-1', type: 'rio3224d', label: 'Rio3224-D 1' }] }
+    ws = normalizeWorkspace(ws)
+    expect(through(ws, 1)).toEqual(['builtin:CH1', 'splitter-1:A1', 'splitter-1:B1'])
+    expect(normalizeWorkspace(ws)).toBe(ws)
   })
 })
 

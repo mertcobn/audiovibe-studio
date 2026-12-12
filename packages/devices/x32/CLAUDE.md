@@ -7,6 +7,7 @@ Kaynak: Mert'in proje dosyalarındaki X32 kılavuzu ve fotoğraflar (proje dosya
 - EQ ve dinamik hesapları CL5'ten: `@audiovibe/cl5/dsp/eqDsp`, `dynDsp`. CL5'te değişirse X32 testlerini de çalıştır.
 - `src/ui/`: `Front.tsx` (üst yüzey, üst fotoğrafın koordinatlarında 2000×1010), `Display.tsx` + `screen/` (sayfalar; enkoderlerin ne yaptığı `screen/specs.ts`), `Rear.tsx` (2250×560, jak kimlikleri katalogdakiyle aynı), renkler cihazın kendi `x32.css`'inde.
 - Efektler `model/fx.ts` (türler, 6 parametre) → `audio/fxParams.ts` (CL5'in `reverbDsp`/`fxTypes` ayarları). Sahneler ve kütüphane `model/scenes.ts`; gerçek konsolun `.scn` dosyası `model/scn.ts` (TODO(verify) konsolda).
+- Ekran menüleri kılavuz bölüm 7 ve FW 4.00 ile birebir (`ui/screen/specs.ts`, testler `src/menus.test.ts`); bir menüyü değiştirmeden önce kılavuzdaki enkoder sırasına bak.
 - ASSIGN: `model/assign.ts` + hedef listesi `model/targets.ts` (set A/B/C kullanıcı atar). Kanal adları `model/names.ts` (SETUP › scribble strip; klavyeden de yazılır). Osilatör `model/osc.ts` (worklet'te, bus'lardan önce düğümlere eklenir).
 - USB kaydedici: `audio/usb.ts` (dosyalar tarayıcının IndexedDB'sinde `audiovibe-x32-usb`, WAV `model/wav.ts`); çalar aux 7/8'e (kaynak USBL/USBR), kayıt post-fader (USB config'teki kaynaklar). TODO(verify) gerçek konsolun dokunma noktası seçimi yok.
 - Demo: `pnpm dev` (`?side=rear`). Kontrol: `npx vitest run && npx tsc -b && npx oxlint src`.

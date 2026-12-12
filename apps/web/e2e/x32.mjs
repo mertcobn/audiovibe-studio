@@ -100,23 +100,30 @@ await step('ROUTING: OUT 15/16 patched to OFF silence the PAs; back to Main L/R 
   await sp.getByRole('button', { name: 'ROUTING', exact: true }).click()
   await sp.getByRole('button', { name: 'PAGE RIGHT' }).click()
   const enc = (n) => sp.getByRole('button', { name: `ENCODER ${n}`, exact: true })
-  for (const [row, turns] of [[14, 17], [15, 18]]) {
+  // out 1-16 (UM 7.4.2): 1st encoder the output, 3rd the category, 4th the source, its push connects
+  const row = async (r) => {
     await enc(1).focus()
     for (let i = 0; i < 20; i++) await sp.keyboard.press('ArrowDown')
-    for (let i = 0; i < row; i++) await sp.keyboard.press('ArrowUp')
-    await enc(2).focus()
-    for (let i = 0; i < turns; i++) await sp.keyboard.press('ArrowDown')
+    for (let i = 0; i < r; i++) await sp.keyboard.press('ArrowUp')
+  }
+  for (const r of [14, 15]) {
+    await row(r)
+    await enc(3).focus()
+    await sp.keyboard.press('ArrowDown')
+    await enc(4).focus()
+    await sp.keyboard.press('Enter')
   }
   await sp.waitForTimeout(600)
   const off = await peak()
   results.routedOff = off
   expect(off === -Infinity || off < -90, `routed off ${off}`)
-  for (const [row, turns] of [[14, 17], [15, 18]]) {
-    await enc(1).focus()
-    for (let i = 0; i < 20; i++) await sp.keyboard.press('ArrowDown')
-    for (let i = 0; i < row; i++) await sp.keyboard.press('ArrowUp')
-    await enc(2).focus()
-    for (let i = 0; i < turns; i++) await sp.keyboard.press('ArrowUp')
+  for (const [r, n] of [[14, 0], [15, 1]]) {
+    await row(r)
+    await enc(3).focus()
+    await sp.keyboard.press('ArrowUp')
+    await enc(4).focus()
+    for (let i = 0; i < n; i++) await sp.keyboard.press('ArrowUp')
+    await sp.keyboard.press('Enter')
   }
   await sp.waitForTimeout(600)
   const on = await peak()

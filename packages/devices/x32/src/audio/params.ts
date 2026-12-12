@@ -2,18 +2,26 @@
 // levels as flat gain arrays, and which engine feeds each strip sums. Pure: the tests run it.
 
 import { biquadMag, designEq, type EqBandParams } from '@audiovibe/cl5/dsp/eqDsp'
-import type { DynSettings } from '@audiovibe/cl5/dsp/dynDsp'
+import { keyFilterBiquad, type DynSettings } from '@audiovibe/cl5/dsp/dynDsp'
 import { dbToGain, mixGains, type MixGains, type TapSource } from '../model/gains'
 import { oscFreq, oscGain, oscNode } from '../model/osc'
 import { fxRun, type FxRun } from './fxParams'
 import { FX_RTN0 } from './protocol'
-import { AUXES, CHANNELS, factorySource, OSC_TYPES, RATIOS, type Dyn, type Eq, type EqType, type Gate, type X32State } from '../model/state'
+import { AUXES, CHANNELS, factorySource, OSC_TYPES, RATIOS, type Dyn, type Eq, type EqType, type Gate, type Key, type X32State } from '../model/state'
 import { BUS_STRIDE, MAIN_C, MAIN_L, MAIN_R, MATRIX0, N_NODES, N_STRIPS, STRIP_STRIDE, type NodeProc, type WorkletGains } from './protocol'
 
 const TYPE: Record<EqType, EqBandParams['type']> = { LCut: 'hpf', LShv: 'lshelf', PEQ: 'peak', VEQ: 'peak', HShv: 'hshelf', HCut: 'lpf' }
 
-/** Expander ratio of the gate's EXP mode (UM gate modes EXP2/3/4: this is EXP3). */
-const GATE_EXP_RATIO = 3
+/** Expander ratio of the gate's EXP2/3/4 modes. */
+const GATE_EXP_RATIO: Record<string, number> = { EXP2: 2, EXP3: 3, EXP4: 4 }
+
+/** The side chain filter of a gate or compressor (TODO(verify) 6 dB slopes are 12 dB here). */
+function keyFilter(k: Key, fs = 48000) {
+  if (!k.on) return null
+  if (k.type.startsWith('LC')) return keyFilterBiquad(fs, 'HPF', k.freq, 0.7)
+  if (k.type.startsWith('HC')) return keyFilterBiquad(fs, 'LPF', k.freq, 0.7)
+  return keyFilterBiquad(fs, 'BPF', k.freq, Number(k.type))
+}
 
 function eqDesign(fs: number, eq: Eq, lowCut: { on: boolean; freq: number } | null) {
   // TODO(verify) the low cut slope (12 dB/oct here) and the VEQ curve (a plain peak here).
@@ -23,14 +31,14 @@ function eqDesign(fs: number, eq: Eq, lowCut: { on: boolean; freq: number } | nu
   })
 }
 
-export function gateSettings(g: Gate): DynSettings | null {
+export function gateSettings(g: Gate, fs?: number): DynSettings | null {
   if (!g.on) return null
   const s = (ms: number) => ms / 1000
   return {
-    type: g.mode === 'DUCK' ? 'DUCKING' : g.mode === 'EXP' ? 'EXPANDER' : 'GATE',
+    type: g.mode === 'DUCK' ? 'DUCKING' : g.mode.startsWith('EXP') ? 'EXPANDER' : 'GATE',
     threshold: g.threshold,
     range: -g.range,
-    ratio: g.mode === 'EXP' ? GATE_EXP_RATIO : 1,
+    ratio: GATE_EXP_RATIO[g.mode] ?? 1,
     knee: 0,
     width: 0,
     outGain: 0,
@@ -38,11 +46,11 @@ export function gateSettings(g: Gate): DynSettings | null {
     hold: s(g.hold),
     decay: s(g.release),
     release: s(g.release),
-    filter: null,
+    filter: g.key ? keyFilter(g.key, fs) : null,
   }
 }
 
-export function dynSettings(d: Dyn): DynSettings | null {
+export function dynSettings(d: Dyn, fs?: number): DynSettings | null {
   if (!d.on) return null
   const s = (ms: number) => ms / 1000
   return {
@@ -57,7 +65,7 @@ export function dynSettings(d: Dyn): DynSettings | null {
     hold: s(d.hold),
     decay: s(d.release),
     release: s(d.release),
-    filter: null,
+    filter: d.key ? keyFilter(d.key, fs) : null,
   }
 }
 
@@ -66,11 +74,14 @@ export function nodeProcs(s: X32State, fs: number): NodeProc[] {
   const out: NodeProc[] = []
   for (const c of s.strips) {
     const d = eqDesign(fs, c.eq, c.lowCut)
-    out.push({ invert: c.invert, pre: d.hpf, gate: gateSettings(c.gate), eq: { gain: d.gain, bands: d.bands }, dyn: dynSettings(c.dyn) })
+    out.push({
+      invert: c.invert, pre: d.hpf, gate: gateSettings(c.gate, fs), eq: { gain: d.gain, bands: d.bands }, dyn: dynSettings(c.dyn, fs),
+      dynPre: c.dyn.pos === 'pre', insPost: c.insertPos === 'post', mix: c.dyn.mix / 100, delay: c.delay.on ? (c.delay.ms * fs) / 1000 : 0,
+    })
   }
-  const outNode = (m: { eq: Eq; dyn: Dyn }): NodeProc => {
+  const outNode = (m: { eq: Eq; dyn: Dyn; insertPos?: 'pre' | 'post' }): NodeProc => {
     const d = eqDesign(fs, m.eq, null)
-    return { invert: false, pre: [], gate: null, eq: { gain: d.gain, bands: d.bands }, dyn: dynSettings(m.dyn) }
+    return { invert: false, pre: [], gate: null, eq: { gain: d.gain, bands: d.bands }, dyn: dynSettings(m.dyn, fs), dynPre: m.dyn.pos === 'pre', insPost: m.insertPos === 'post', mix: m.dyn.mix / 100 }
   }
   for (const b of s.buses) out.push(outNode(b))
   out.push(outNode(s.main), outNode(s.main), outNode(s.mainC))

@@ -50,12 +50,10 @@ function outOf(n: number): string {
   return 'off'
 }
 
-const GATE_MODE = { GATE: 'GATE', DUCK: 'DUCK', EXP: 'EXP3' } as const
-
-function proc(out: string[], base: string, eq: Eq, dyn: Dyn, gate: Gate | null, insert: number) {
-  if (gate) out.push(`${base}/gate ${onOff(gate.on)} ${GATE_MODE[gate.mode]} ${num(gate.threshold)} ${num(gate.range)} ${num(gate.attack, 0)} ${num(gate.hold, 2)} ${num(gate.release, 0)} 0`)
-  out.push(`${base}/dyn ${onOff(dyn.on)} ${dyn.mode} RMS LOG ${num(dyn.threshold)} ${RATIOS[dyn.ratio]} ${num(dyn.knee, 0)} ${num(dyn.makeup, 2)} ${num(dyn.attack, 0)} ${num(dyn.hold, 2)} ${num(dyn.release, 0)} POST 0 100 OFF`)
-  out.push(`${base}/insert ${onOff(insert > 0)} PRE ${insert > 0 ? `FX${insert}L` : 'OFF'}`)
+function proc(out: string[], base: string, eq: Eq, dyn: Dyn, gate: Gate | null, insert: number, insPos: 'pre' | 'post' = 'pre') {
+  if (gate) out.push(`${base}/gate ${onOff(gate.on)} ${gate.mode} ${num(gate.threshold)} ${num(gate.range)} ${num(gate.attack, 0)} ${num(gate.hold, 2)} ${num(gate.release, 0)} 0`)
+  out.push(`${base}/dyn ${onOff(dyn.on)} ${dyn.mode} ${dyn.det} ${dyn.env} ${num(dyn.threshold)} ${RATIOS[dyn.ratio]} ${num(dyn.knee, 0)} ${num(dyn.makeup, 2)} ${num(dyn.attack, 0)} ${num(dyn.hold, 2)} ${num(dyn.release, 0)} ${dyn.pos.toUpperCase()} 0 ${num(dyn.mix, 0)} ${onOff(dyn.auto)}`)
+  out.push(`${base}/insert ${onOff(insert > 0)} ${insPos.toUpperCase()} ${insert > 0 ? `FX${insert}L` : 'OFF'}`)
   out.push(`${base}/eq ${onOff(eq.on)}`)
   eq.bands.forEach((b, i) => out.push(`${base}/eq/${i + 1} ${b.type} ${num(b.freq, 1)} ${sign(b.gain, 2)} ${num(b.q, 1)}`))
 }
@@ -74,7 +72,7 @@ export function writeScn(s: X32State, name = 'audiovibe'): string {
     out.push(`${base}/config ${q(c.name)} 1 ${c.color} ${isCh || isAux ? srcIndex(c.source) : 0}`)
     if (isCh) {
       out.push(`${base}/preamp +0.0 ${onOff(c.invert)} ${onOff(c.lowCut.on)} 12 ${num(c.lowCut.freq, 1)}`)
-      proc(out, base, c.eq, c.dyn, c.gate, c.insert)
+      proc(out, base, c.eq, c.dyn, c.gate, c.insert, c.insertPos)
     } else {
       out.push(`${base}/preamp ${sign(isAux ? c.gain : 0, 1)} ${onOff(c.invert)}`)
       out.push(`${base}/eq ${onOff(c.eq.on)}`)
@@ -89,7 +87,7 @@ export function writeScn(s: X32State, name = 'audiovibe'): string {
   s.buses.forEach((b, k) => {
     const base = `/bus/${pad(k + 1)}`
     out.push(`${base}/config ${q(b.name)} 1 ${b.color}`)
-    proc(out, base, b.eq, b.dyn, null, b.insert)
+    proc(out, base, b.eq, b.dyn, null, b.insert, b.insertPos)
     out.push(`${base}/mix ${onOff(!b.mute)} ${db(b.fader)} ${onOff(b.lr)} ${sign(b.pan)} ${onOff(b.mono)} ${db(b.monoLevel)}`)
     sends(out, base, b.matrix)
     out.push(`${base}/grp ${flags(b.dca)} ${flags(b.muteGroups)}`)
@@ -229,16 +227,17 @@ export function readScn(text: string, base: X32State = createX32State()): X32Sta
   return parseX32State(raw)
 }
 
-const GATE_MODES: Record<string, Gate['mode']> = { GATE: 'GATE', DUCK: 'DUCK', EXP2: 'EXP', EXP3: 'EXP', EXP4: 'EXP' }
+const GATE_MODES: Record<string, Gate['mode']> = { GATE: 'GATE', DUCK: 'DUCK', EXP2: 'EXP2', EXP3: 'EXP3', EXP4: 'EXP4' }
 
-function readProc(c: { eq: Eq; dyn: Dyn; gate?: Gate; insert?: number }, p: string[], v: string[]) {
+function readProc(c: { eq: Eq; dyn: Dyn; gate?: Gate; insert?: number; insertPos?: 'pre' | 'post' }, p: string[], v: string[]) {
   if (p[0] === 'gate' && !p[1] && c.gate) Object.assign(c.gate, { on: isOn(v[0]), mode: GATE_MODES[v[1]] ?? 'GATE', threshold: Number(v[2]), range: Number(v[3]), attack: Number(v[4]), hold: Number(v[5]), release: Number(v[6]) })
   else if (p[0] === 'dyn' && !p[1]) {
     const r = RATIOS.indexOf(Number(v[5]))
-    Object.assign(c.dyn, { on: isOn(v[0]), mode: v[1] === 'EXP' ? 'EXP' : 'COMP', threshold: Number(v[4]), ratio: r >= 0 ? r : c.dyn.ratio, knee: Number(v[6]), makeup: Number(v[7]), attack: Number(v[8]), hold: Number(v[9]), release: Number(v[10]) })
+    Object.assign(c.dyn, { on: isOn(v[0]), mode: v[1] === 'EXP' ? 'EXP' : 'COMP', threshold: Number(v[4]), ratio: r >= 0 ? r : c.dyn.ratio, knee: Number(v[6]), makeup: Number(v[7]), attack: Number(v[8]), hold: Number(v[9]), release: Number(v[10]), det: v[2] === 'PEAK' ? 'PEAK' : 'RMS', env: v[3] === 'LIN' ? 'LIN' : 'LOG', pos: v[11] === 'PRE' ? 'pre' : 'post', mix: v[13] !== undefined ? Number(v[13]) : c.dyn.mix, auto: isOn(v[14] ?? 'OFF') })
   } else if (p[0] === 'insert' && c.insert !== undefined) {
     const f = /^FX(\d)/.exec(v[2] ?? '')
     c.insert = isOn(v[0]) && f && Number(f[1]) >= 5 ? Number(f[1]) : 0
+    if (c.insertPos !== undefined) c.insertPos = v[1] === 'POST' ? 'post' : 'pre'
   } else if (p[0] === 'eq' && !p[1]) c.eq.on = isOn(v[0])
   else if (p[0] === 'eq' && p[1]) {
     const b = c.eq.bands[Number(p[1]) - 1]

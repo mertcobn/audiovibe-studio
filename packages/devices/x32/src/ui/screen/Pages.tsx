@@ -5,14 +5,14 @@
 import { useSyncExternalStore } from 'react'
 import { x32Meters } from '../../audio/engine'
 import { FX_DEFS, FX_SEND_SLOTS, formatParam } from '../../model/fx'
-import { defaultName, GAIN_MAX, GAIN_MIN, OFF_DB, RATIOS, stripId, stripIndex, type X32State } from '../../model/state'
+import { CHAN_SAFE_IDS, defaultName, GAIN_MAX, GAIN_MIN, LIB_CH_SCOPE, MIDI_OPTIONS, OFF_DB, PARAM_SAFE, RATIOS, stripId, type X32State } from '../../model/state'
 import { CHARSETS, namedOf, targetName } from '../../model/names'
 import { oscDestName } from '../../model/osc'
 import { targetLabel } from '../../model/assign'
 import { clock, usbStore } from '../../audio/usb'
 import { OUTPUT_JACKS, jackName } from '../../layout'
 import { selection } from '../selection'
-import { panText, preampBlock, SCRIBBLE, sourceName, talkDestName, USB_ACTIONS } from './specs'
+import { CHAN_COLS, chanSafeName, PARAM_COLS, panText, preampBlock, SCRIBBLE, SETUP_TAB, SOLO_OPTIONS, sourceName, talkDestName, USB_ACTIONS } from './specs'
 
 /** The blue area between the page tabs and the encoder boxes. */
 export const BODY = { x: 4, y: 88, w: 792, h: 290 }
@@ -88,51 +88,88 @@ export function MetersPage({ tab }: { tab: number }) {
 
 export function RoutingPage({ s }: { s: X32State }) {
   const { tab, row } = s.ui
+  const r = s.routing
   if (tab === 0) {
     return <List title="Channel inputs" count={40} cursor={row} cols={['Channel', 'Name', 'Source']} row={(k) => [stripId(k).toUpperCase(), s.strips[k].name || defaultName(stripId(k)), sourceName(s.strips[k].source)]} />
   }
-  const list = tab === 1 ? s.routing.out : s.routing.aux
-  return <List title={tab === 1 ? 'Out 1-16' : 'Aux Out 1-6'} count={list.length} cursor={row} cols={['Output', 'Source']} row={(k) => [tab === 1 ? `Out ${k + 1}` : `Aux Out ${k + 1}`, sourceName(list[k])]} />
-}
-
-export function SetupPage({ s }: { s: X32State }) {
-  if (s.ui.tab === 1) return <List title="Mix Bus taps" count={16} cursor={s.ui.row} cols={['Mix Bus', 'Name', 'Tap']} row={(k) => [`${k + 1}`, s.buses[k].name || defaultName(`bus${k + 1}`), s.buses[k].tap.toUpperCase()]} />
-  const items: [string, string][] = [
-    ['Dim', `${s.setup.dim} dB`],
-    ['Exclusive Solo', s.setup.soloExclusive ? 'ON' : 'OFF'],
-    ['Monitor Mono', s.monitor.mono ? 'ON' : 'OFF'],
-    ['Monitor Level', s.monitor.level <= OFF_DB ? '-∞' : `${s.monitor.level.toFixed(1)} dB`],
-    ['Phones Level', s.monitor.phones <= OFF_DB ? '-∞' : `${s.monitor.phones.toFixed(1)} dB`],
-    ['Talkback Level', s.talk.level <= OFF_DB ? '-∞' : `${s.talk.level.toFixed(1)} dB`],
-  ]
+  if (tab <= 3) {
+    const list = tab === 1 ? r.out : tab === 2 ? r.aux : r.p16
+    const taps = tab === 1 ? r.outTap : tab === 2 ? r.auxTap : r.p16Tap
+    const name = (k: number) => (tab === 1 ? `Out ${k + 1}` : tab === 2 ? `Aux Out ${k + 1}` : `P16 ${k + 1}`)
+    return <List title={['', 'Out 1-16', 'Aux Out 1-6', 'P16 Out 1-16'][tab]} count={list.length} cursor={row} cols={['Output', 'Source', 'Tap']} row={(k) => [name(k), sourceName(list[k]), taps[k]]} />
+  }
+  const blocks = tab === 4 ? r.card : tab === 5 ? r.aes50a : tab === 6 ? r.aes50b : r.xlr
+  const size = tab === 7 ? 4 : 8
+  const title = ['', '', '', '', 'Card Out 1-32', 'AES50-A Out 1-48', 'AES50-B Out 1-48', 'XLR Out 1-16'][tab]
   return (
     <Panel>
-      <text x={20} y={114} className="x32d-boxtitle">Global</text>
-      {items.map(([k, v], i) => (
-        <g key={k} transform={`translate(${20 + (i % 3) * 258} ${130 + Math.floor(i / 3) * 110})`}>
-          <rect width={246} height={96} rx={6} className="x32d-col" />
-          <text x={123} y={30} className="x32d-coltitle">{k}</text>
-          <rect x={40} y={48} width={166} height={28} className="x32d-field" />
-          <text x={123} y={68} className="x32d-bigfield">{v}</text>
+      <text x={20} y={114} className="x32d-boxtitle">{title}</text>
+      <Fields items={blocks.map((v, b): [string, string] => [`${tab === 7 ? 'Out ' : ''}${b * size + 1}-${b * size + size}`, v])} />
+    </Panel>
+  )
+}
+
+export function SetupPage({ s, clock }: { s: X32State; clock: string }) {
+  const tab = s.ui.tab
+  const on = (v: boolean) => (v ? 'ON' : 'OFF')
+  if (tab === SETUP_TAB.remote) {
+    const r = s.setup.remote
+    return <Panel><text x={20} y={114} className="x32d-boxtitle">Remote</text><Fields items={[['Remote', on(r.on)], ['Protocol', r.protocol], ['Port', r.port], ...MIDI_OPTIONS.slice(0, 3).map((m, i): [string, string] => [m, on(r.midi[i])])]} /></Panel>
+  }
+  if (tab === SETUP_TAB.network) {
+    const n = s.setup.net
+    return <Panel><text x={20} y={114} className="x32d-boxtitle">Network</text><Fields items={[['IP Address', n.ip.join('.')], ['Subnet Mask', n.mask.join('.')], ['Gateway', n.gw.join('.')]]} /></Panel>
+  }
+  if (tab === SETUP_TAB.card) {
+    return <Panel><text x={20} y={114} className="x32d-boxtitle">Card · X-USB</text><Fields items={[['Port', s.setup.card.port], ['Configuration', `${s.setup.card.config} ch`]]} /></Panel>
+  }
+  if (tab === SETUP_TAB.global) {
+    return <Panel><text x={20} y={114} className="x32d-boxtitle">Global</text><Fields items={[['Sample Rate', s.setup.rate], ['Clock', clock], ['LCD Brightness', `${Math.round(s.setup.lcd)} %`], ['LED Brightness', `${Math.round(s.setup.led)} %`]]} /></Panel>
+  }
+  if (tab === SETUP_TAB.config) return <List title="Mix Bus taps" count={16} cursor={s.ui.row} cols={['Mix Bus', 'Name', 'Tap']} row={(k) => [`${k + 1}`, s.buses[k].name || defaultName(`bus${k + 1}`), s.buses[k].tap.toUpperCase()]} />
+  return null
+}
+
+export function LibraryPage({ s }: { s: X32State }) {
+  const recall = LIB_CH_SCOPE.filter((_, i) => s.libScope.ch[i]).join(', ')
+  return <List title={`Channel presets · ${s.ui.selected.toUpperCase()} · ${recall || '—'}`} count={s.library.length} cursor={s.ui.row} cols={['#', 'Preset']} row={(k) => [`${k + 1}`, s.library[k]?.name ?? '—']} />
+}
+
+/** Check boxes in columns (SCENES param safe / chan safe). */
+function Checks({ title, cols, names, flags, picks }: { title: string; cols: [number, number][]; names: (i: number) => string; flags: boolean[]; picks: number[] }) {
+  const w = 760 / cols.length
+  return (
+    <Panel>
+      <text x={20} y={114} className="x32d-boxtitle">{title}</text>
+      {cols.map(([a, b], c) => (
+        <g key={c} transform={`translate(${20 + c * w} 124)`}>
+          {Array.from({ length: b - a }, (_, i) => (
+            <g key={i} transform={`translate(0 ${i * 15.5})`}>
+              <rect width={w - 8} height={14} rx={2} className={i === picks[c] ? 'x32d-row is-on' : 'x32d-row'} />
+              <rect x={3} y={2} width={10} height={10} className={flags[a + i] ? 'x32d-check is-on' : 'x32d-check'} />
+              <text x={18} y={11} className={i === picks[c] ? 'x32d-rowtext is-on' : 'x32d-rowtext'}>{names(a + i)}</text>
+            </g>
+          ))}
         </g>
       ))}
     </Panel>
   )
 }
 
-export function LibraryPage({ s }: { s: X32State }) {
-  return <List title={`Channel presets · ${s.ui.selected.toUpperCase()}`} count={s.library.length} cursor={s.ui.row} cols={['#', 'Preset']} row={(k) => [`${k + 1}`, s.library[k]?.name ?? '—']} />
-}
-
 export function ScenesPage({ s }: { s: X32State }) {
+  const tab = s.ui.tab
+  if (tab === 2) return <Panel><text x={20} y={114} className="x32d-boxtitle">Snippets</text></Panel>
+  if (tab === 3) return <Checks title="Parameter Safe" cols={PARAM_COLS} names={(i) => PARAM_SAFE[i]} flags={s.paramSafe} picks={s.ui.picks} />
+  if (tab === 4) return <Checks title="Channel Safe" cols={CHAN_COLS} names={(i) => chanSafeName(CHAN_SAFE_IDS[i])} flags={s.chanSafe} picks={s.ui.picks} />
+  if (tab === 5) return <Panel><text x={20} y={114} className="x32d-boxtitle">MIDI</text><Fields items={[['Receive', s.midi.rx ? 'ON' : 'OFF'], ['Transmit', s.midi.tx ? 'ON' : 'OFF'], ['Channel', `${s.midi.channel}`]]} /></Panel>
   return <List title={s.ui.sceneLoaded >= 0 ? `Scenes · loaded ${String(s.ui.sceneLoaded).padStart(2, '0')}` : 'Scenes'} count={s.scenes.length} cursor={s.ui.scene} cols={['#', 'Name', 'State']}
-    row={(k) => [String(k).padStart(2, '0'), s.scenes[k]?.name ?? '—', k === s.ui.sceneLoaded ? 'loaded' : '']} />
+    row={(k) => [String(k).padStart(2, '0'), s.scenes[k]?.name ?? '—', [k === s.ui.sceneLoaded ? 'loaded' : '', s.sceneSkip[k] ? 'skip' : ''].filter(Boolean).join(' · ')]} />
 }
 
 export function EffectsPage({ s }: { s: X32State }) {
-  const k = s.ui.fxSlot
+  const k = s.ui.tab > 0 ? s.ui.tab - 1 : s.ui.fxSlot
   const f = s.fx[k]
-  if (s.ui.tab === 1) {
+  if (s.ui.tab > 0) {
     const def = FX_DEFS[f.type]
     return (
       <Panel>
@@ -199,14 +236,9 @@ export function MuteGroupPage({ s }: { s: X32State }) {
   )
 }
 
+/** UTILITY on the scenes page: copy, paste, load and save scenes (UM 7.9). */
 export function UtilityPage({ s }: { s: X32State }) {
-  const k = stripIndex(s.ui.selected)
-  return (
-    <Panel>
-      <text x={20} y={114} className="x32d-boxtitle">Utility · Copy / Paste / Reset</text>
-      <text x={400} y={240} className="x32d-bigtext">{k >= 0 ? s.strips[k].name || defaultName(s.ui.selected) : '—'}</text>
-    </Panel>
-  )
+  return <List title="Scenes · Utility" count={s.scenes.length} cursor={s.ui.scene} cols={['#', 'Name']} row={(k) => [String(k).padStart(2, '0'), s.scenes[k]?.name ?? '—']} />
 }
 
 /** HOME's tabs after the first: the selected channel's section, big. */
@@ -221,7 +253,7 @@ export function HomeDetail({ s, tab, graph }: { s: X32State; tab: number; graph:
       {graph}
       {tab === 1 && sel.kind === 'strip' && (
         <g>
-          {[['Source', sourceName(sel.c.source)], ['Gain', `${sel.c.gain.toFixed(1)} dB`], ['48V', sel.c.phantom ? 'ON' : 'OFF'], ['Phase', sel.c.invert ? 'INV' : 'NORM'], ['Lo Cut', sel.c.lowCut.on ? `${Math.round(sel.c.lowCut.freq)} Hz` : 'OFF'], ['Color', sel.c.color]].map(([k, v], i) => (
+          {[['Gain', `${sel.c.gain.toFixed(1)} dB${sel.c.link ? ' · Link' : ''}`], ['Lo Cut', sel.c.lowCut.on ? `${Math.round(sel.c.lowCut.freq)} Hz` : 'OFF'], ['Source', sourceName(sel.c.source)], ['Delay', sel.c.delay.on ? `${sel.c.delay.ms.toFixed(1)} ms` : 'OFF'], ['Ins Pos', sel.c.insertPos.toUpperCase()], ['Insert', sel.c.insert ? `FX${sel.c.insert}` : 'OFF']].map(([k, v], i) => (
             <g key={k} transform={`translate(${20 + (i % 3) * 258} ${130 + Math.floor(i / 3) * 110})`}>
               <rect width={246} height={96} rx={6} className="x32d-col" />
               <text x={123} y={30} className="x32d-coltitle">{k}</text>
@@ -314,17 +346,18 @@ export function ScribblePage({ s }: { s: X32State }) {
 }
 
 export function PreampsPage({ s }: { s: X32State }) {
-  const block = preampBlock(s.ui.row)
-  const inputs = [...Array.from({ length: 32 }, (_, k) => k), 32, 33, 34, 35, 36, 37]
+  const block = preampBlock(s.ui.row).slice(s.ui.layer * 4, s.ui.layer * 4 + 4)
+  const inputs = Array.from({ length: 32 }, (_, k) => k)
+  const p = s.setup.preamp
   return (
     <Panel>
-      <text x={20} y={114} className="x32d-boxtitle">Preamps · Local</text>
+      <text x={20} y={114} className="x32d-boxtitle">{`Preamps · Local${p.lock ? ' · Lock Stagebox' : ''}${p.split ? ' · HA Gain Split' : ''}${p.remote ? ' · HA Remote' : ''}`}</text>
       {inputs.map((k, i) => {
         const c = s.strips[k]
         const on = block.includes(k)
         const t = (c.gain - GAIN_MIN) / (GAIN_MAX - GAIN_MIN)
         return (
-          <g key={k} transform={`translate(${20 + (i % 19) * 40} ${126 + Math.floor(i / 19) * 124})`}>
+          <g key={k} transform={`translate(${20 + (i % 16) * 47} ${126 + Math.floor(i / 16) * 124})`}>
             <rect width={36} height={116} rx={4} className={on ? 'x32d-col is-on' : 'x32d-col'} />
             <text x={18} y={16} className="x32d-tiny">{stripId(k).replace('ch', '').replace('aux', 'A')}</text>
             <rect x={12} y={22} width={12} height={60} className="x32d-graph" />
@@ -375,11 +408,10 @@ export function MonitorPage({ s }: { s: X32State }) {
       </Panel>
     )
   }
-  const on = (v: boolean) => (v ? 'ON' : 'OFF')
   return (
     <Panel>
       <text x={20} y={114} className="x32d-boxtitle">Monitor</text>
-      <Fields items={[['Monitor Level', dbText(s.monitor.level)], ['Exclusive Solo', on(s.setup.soloExclusive)], ['Solo Follows Sel', on(s.setup.soloFollowsSel)], ['Sel Follows Solo', on(s.setup.selFollowsSolo)], ['Channel Solo AFL', on(s.setup.soloAfl)], ['Dim', `${s.setup.dim} dB${s.monitor.dim ? ' · ON' : ''}`]]} />
+      <Fields items={[['Monitor Level', dbText(s.monitor.level)], ['Solo', SOLO_OPTIONS.filter(([, k]) => s.setup[k]).map(([n]) => n).join(', ') || '—'], ['Delay', s.monitor.delay.on ? `${s.monitor.delay.ms.toFixed(1)} ms` : 'OFF'], ['Dim', `${s.setup.dim} dB${s.monitor.dim ? ' · ON' : ''}`], ['Trim', `${s.monitor.trim.toFixed(1)} dB${s.monitor.mono ? ' · Mono' : ''}`], ['Source', s.monitor.source]]} />
     </Panel>
   )
 }
@@ -399,7 +431,7 @@ export function UsbPage({ s }: { s: X32State }) {
         <UsbMeter x={24} side={0} kind="rec" />
         <UsbMeter x={46} side={1} kind="rec" />
         <g transform="translate(60 0)">
-          <Fields items={[['File', USB_ACTIONS[s.ui.row] ?? ''], ['Input Trim', `${s.usb.trim.toFixed(1)} dB`], ['Source L', sourceName(s.usb.src[0])], ['Source R', sourceName(s.usb.src[1])], ['Tap', 'Post Fader'], ['Playback Folder', s.usb.folder ? 'ON' : 'OFF']]} />
+          <Fields items={[['Folder', USB_ACTIONS[s.ui.row] ?? ''], ['Input Trim', `${s.usb.trim.toFixed(1)} dB`], ['Source L', `${sourceName(s.usb.src[0])} · ${s.usb.tap[0]}`], ['Source R', `${sourceName(s.usb.src[1])} · ${s.usb.tap[1]}`], ['Playback Folder', s.usb.folder ? 'ON' : 'OFF']]} />
         </g>
       </Panel>
     )

@@ -5,7 +5,7 @@ import { deviceType } from '../../domain/catalog'
 import { deviceModel } from '../../domain/deviceModels'
 import { deviceOn } from '../../domain/listen'
 import { setupStatus } from '../../domain/status'
-import { removeDevice, renameDevice, type Device, type Workspace } from '../../domain/workspace'
+import { isRequiredSplitter, removeDevice, renameDevice, type Device, type Workspace } from '../../domain/workspace'
 import { usePanel } from '../../state/PanelProvider'
 import { Button } from '../../ui/Button'
 import { Dialog } from '../../ui/Dialog'
@@ -34,7 +34,8 @@ function DeviceHeader({ ws, device, children }: { ws: Workspace; device: Device;
       <span className="text-sm text-muted">{deviceType(device.type).name}</span>
       <div className="ml-auto flex items-center gap-3">
         {children}
-        <Button variant="ghost" size="sm" aria-label={t('equipment.remove', { name: device.label })} onClick={() => setRemoving(true)}>{t('common.remove')}</Button>
+        {isRequiredSplitter(ws, device.id) && <span className="text-xs text-muted">{t('equipment.required')}</span>}
+        <Button variant="ghost" size="sm" aria-label={t('equipment.remove', { name: device.label })} disabled={isRequiredSplitter(ws, device.id)} onClick={() => setRemoving(true)}>{t('common.remove')}</Button>
       </div>
       {removing && (
         <Dialog title={t('equipment.removeTitle', { name: device.label })} onClose={() => setRemoving(false)}

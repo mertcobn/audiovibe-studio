@@ -84,7 +84,8 @@
       "iem": "IEM",
       "speaker": "Hoparlör ve monitör"
     },
-    "removeOne": "Bir {{name}} çıkar"
+    "removeOne": "Bir {{name}} çıkar",
+    "required": "X32 ile gerekli"
   },
   "account": {
     "title": "Profil",

@@ -84,7 +84,8 @@
       "iem": "IEM",
       "speaker": "Speakers and monitors"
     },
-    "removeOne": "Remove one {{name}}"
+    "removeOne": "Remove one {{name}}",
+    "required": "required with X32"
   },
   "account": {
     "title": "Profile",

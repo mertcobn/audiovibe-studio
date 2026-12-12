@@ -4,6 +4,9 @@ import { idOf, renderApp, type App } from '../../test/renderApp'
 
 const NAME = 'Cumartesi provası'
 
+// With a CL5 beside the X32, AudioHost loads the CL5 module lazily; loaded up front, it never lands after the tests end.
+beforeAll(async () => { await import('@audiovibe/cl5') }, 60_000)
+
 /** The project with its mixers swapped for one X32. */
 function withX32(app: App): string {
   const id = idOf(app, NAME)
@@ -58,4 +61,17 @@ it('CL5 FOH and X32 monitor: the open console is the PHONES heard; FOH on the ba
   await app.user.click(within(bar).getByRole('button', { name: 'FOH' }))
   await waitFor(() => expect(app.router.state.location.search).toContain('tab=cl5-1'))
   expect(within(bar).getByRole('button', { name: 'FOH' })).toHaveAttribute('aria-pressed', 'true')
+})
+
+it('CL5 with a Rio and an X32: the splitter cannot be taken out', async () => {
+  const app = await renderApp('/')
+  const id = idOf(app, NAME)
+  act(() => app.store.getState().update(id, (w) => {
+    const r = addDevice(w, 'x32')
+    if (!r.ok) throw new Error(r.error)
+    return r.ws
+  }))
+  await app.router.navigate(`/w/${id}?tab=splitter-1`)
+  expect(await screen.findByText('X32 ile gerekli')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: /Analog splitter 32 1/ })).toBeDisabled()
 })
