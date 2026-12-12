@@ -37,7 +37,12 @@
     "notConnected": "Google girişi henüz bağlı değil"
   },
   "home": {
-    "title": "Bir proje seç ya da yeni proje aç"
+    "hello": "Merhaba, {{name}}",
+    "helloAnon": "Merhaba",
+    "projectCount": "{{count}} proje",
+    "recent": "Son projeler",
+    "devices": "Cihazlar",
+    "source": "Kaynak"
   },
   "newProject": {
     "title": "Yeni proje",

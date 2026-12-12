@@ -4,7 +4,7 @@ import { createStore } from 'zustand'
 import { isWorkspaceKey, localRepo, type LocalRepo } from '../data/repo'
 import { importWorkspace } from '../domain/fileFormat'
 import type { Msg } from '../domain/message'
-import { emptyWorkspace, type Workspace, normalizeWorkspace } from '../domain/workspace'
+import { addDevice, emptyWorkspace, type Workspace, normalizeWorkspace } from '../domain/workspace'
 
 export const AUTOSAVE_MS = 800
 /** Durmadan gelen değişiklikler (çalarken cihaz ayarları) kaydı bundan uzun bekletemez. */
@@ -23,6 +23,8 @@ export interface PanelState {
   load(): Promise<void>
   createProject(name: string): Promise<Workspace>
   openBlank(): Workspace
+  /** Ana ekrandaki cihazdan: boş sayfa o cihazla açılır (kablo takılmaz); kaydedilmemiş boş sayfa varsa ona eklenir. */
+  openBlankWith(type: string): Workspace
   /** Kaydedilmiş bir çalışmayı düzenlemek için taslak olarak açar; "Kaydet"e kadar kayda geçmez. */
   editWork(id: string): Workspace
   discardDraft(): void
@@ -105,6 +107,15 @@ export function createPanelStore(deps: { repo: LocalRepo; newId?: () => string; 
       openBlank() {
         const ws = emptyWorkspace({ id: newId(), kind: 'work', name: i18n.t('defaults.work'), now: now().toISOString() })
         set({ draft: ws, draftDirty: false })
+        return ws
+      },
+
+      openBlankWith(type) {
+        const draft = get().draft
+        const base = draft && !get().workspaces.some((w) => w.id === draft.id) ? draft : get().openBlank()
+        const r = addDevice(base, type)
+        const ws = r.ok ? r.ws : base
+        set({ draft: ws, draftDirty: r.ok || get().draftDirty })
         return ws
       },
 

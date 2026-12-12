@@ -108,8 +108,8 @@ it('a project name is kept while typing, without leaving the field; Esc brings t
 it('project page shows equipment summary and status', async () => {
   const { store, router } = await renderApp('/')
   router.navigate(`/p/${projectId(store, '13 Aralık 2026 · XX grubu konseri')}`)
-  expect(await screen.findByText('Rio3224-D3 ×2')).toBeInTheDocument()
-  expect(screen.getByText('Vokal IEM bağlı')).toBeInTheDocument()
+  expect(await screen.findByText('Vokal IEM bağlı')).toBeInTheDocument()
+  expect(screen.getByText('Rio3224-D3 ×2')).toBeInTheDocument()
   expect(screen.getByText('Wedge 2: kablo yok')).toBeInTheDocument()
 })
 
