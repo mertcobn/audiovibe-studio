@@ -1,0 +1,29 @@
+import type { Category } from '../domain/catalog'
+
+const body = { fill: 'var(--ink-soft)' }
+const part = { fill: 'var(--chip)' }
+const glow = { fill: 'var(--muted)' }
+
+/** Ana ekrandaki cihaz kartlarının sade çizimi; türe göre (renkler token'lardan). */
+export function DeviceIcon({ category, type }: { category: Category; type: string }) {
+  const row = (n: number, x0: number, dx: number, y: number, w: number, h: number) =>
+    Array.from({ length: n }, (_, i) => <rect key={i} x={x0 + i * dx} y={y} width={w} height={h} rx={1} style={part} />)
+  const dots = (n: number, x0: number, dx: number, y: number, r: number) =>
+    Array.from({ length: n }, (_, i) => <circle key={i} cx={x0 + i * dx} cy={y} r={r} style={part} />)
+  let inner
+  if (category === 'mixer') {
+    inner = <><rect x={2} y={8} width={76} height={34} rx={3} style={body} />{row(type === 'x32' ? 8 : 9, 8, 7.5, 26, 3, 12)}<rect x={48} y={12} width={24} height={11} rx={1} style={glow} /></>
+  } else if (category === 'stagebox') {
+    inner = <><rect x={2} y={12} width={76} height={26} rx={2} style={body} />{dots(8, 10, 8, 25, 2.6)}</>
+  } else if (category === 'splitter') {
+    inner = <><rect x={2} y={16} width={76} height={18} rx={2} style={body} />{dots(10, 9, 6.9, 25, 2)}</>
+  } else if (category === 'iem') {
+    inner = <><rect x={28} y={6} width={24} height={36} rx={4} style={body} /><circle cx={40} cy={14} r={3} style={glow} /><rect x={33} y={22} width={14} height={2} style={part} /></>
+  } else {
+    const sub = type === 'sub'
+    inner = sub
+      ? <><rect x={20} y={8} width={40} height={36} rx={3} style={body} /><circle cx={40} cy={26} r={12} style={part} /></>
+      : <><rect x={25} y={4} width={30} height={40} rx={3} style={body} /><circle cx={40} cy={29} r={9} style={part} /><circle cx={40} cy={12} r={4} style={part} /></>
+  }
+  return <svg aria-hidden viewBox="0 0 80 48" className="h-12 w-20">{inner}</svg>
+}

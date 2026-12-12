@@ -37,7 +37,12 @@
     "notConnected": "Google sign-in is not connected yet"
   },
   "home": {
-    "title": "Pick a project or start a new one"
+    "hello": "Hello, {{name}}",
+    "helloAnon": "Hello",
+    "projectCount": "Projects: {{count}}",
+    "recent": "Recent projects",
+    "devices": "Devices",
+    "source": "Source"
   },
   "newProject": {
     "title": "New project",

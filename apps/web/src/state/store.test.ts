@@ -159,3 +159,21 @@ it('load turns an old band device into the built-in source and saves it', async 
   expect(store.getState().workspaces[0]).toMatchObject({ devices: [], sources: ['builtin'] })
   expect((await localRepo(storage).get('old'))?.sources).toEqual(['builtin'])
 })
+
+it('openBlankWith: fresh blank page with the device, no cables; an unsaved blank page gets it added', async () => {
+  const { store, repo } = setup()
+  const a = store.getState().openBlankWith('cl5')
+  expect(a.devices.map((d) => d.type)).toEqual(['cl5'])
+  expect(a.cables).toEqual([])
+  expect(store.getState().draftDirty).toBe(true)
+  const b = store.getState().openBlankWith('iem')
+  expect(b.id).toBe(a.id)
+  expect(b.devices.map((d) => d.type)).toEqual(['cl5', 'iem'])
+  // kaydedilmiş bir çalışma düzenleniyorsa ona eklenmez, yeni boş sayfa açılır
+  const saved = await store.getState().saveDraft('Deneme')
+  store.getState().editWork(saved.id)
+  const c = store.getState().openBlankWith('x32')
+  expect(c.id).not.toBe(saved.id)
+  expect(c.devices.map((d) => d.type)).toEqual(['x32'])
+  expect((await repo.get(saved.id))?.devices).toHaveLength(2)
+})
