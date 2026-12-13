@@ -2,7 +2,7 @@
  * Sahne sekmesi (sahne tasarımı §6-§8): üstte ekleme çubuğu, durduğun yer ve plan düğmesi; ortada sahne;
  * bir öğe seçilince sağ üstte menüsü (ad, kablolar, dinle, dizilim, çıkar), bir kablo seçilince çıkarma şeridi.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { deviceType } from '../../../domain/catalog'
 import { isHeard, toggleListen } from '../../../domain/listen'
@@ -11,6 +11,8 @@ import {
   stageOf, STAGE_TYPES, SUB_BOXES, SUB_KINDS, type PaKind, type StageKind, type SubArray, type SubKind,
 } from '../../../domain/stage'
 import { setRoom } from '../../../domain/stageListen'
+import { hotCables, outputLabel } from '../../../domain/stageSignal'
+import { rioOutMeters } from '@audiovibe/engine'
 import { disconnect, jacksOf, renameDevice, type Device, type Workspace } from '../../../domain/workspace'
 import { usePanel } from '../../../state/PanelProvider'
 import { Button } from '../../../ui/Button'
@@ -132,7 +134,7 @@ function ItemMenu({ ws, device, host, edit, onClose }: { ws: Workspace; device: 
       )}
       {inputs.map((j) => (
         <section key={j.id} aria-label={`${device.label} ${j.label}`} className="rounded-md border border-border p-2.5">
-          <JackDetail ws={ws} device={device} jack={j} onChange={edit} only={host ?? undefined} />
+          <JackDetail ws={ws} device={device} jack={j} onChange={edit} only={host ?? undefined} describe={(e) => outputLabel(ws, e)} />
         </section>
       ))}
       <Button className="self-start" onClick={() => (cables ? setRemoving(true) : remove())}>{t('common.remove')}</Button>
@@ -202,6 +204,23 @@ export default function StageTab({ ws }: { ws: Workspace }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [cable, update, ws.id])
 
+  // sinyali olan kablolar saniyede 10 kez (sekme açıkken)
+  const [hot, setHot] = useState<ReadonlySet<string>>(() => new Set())
+  const wsRef = useRef(ws)
+  wsRef.current = ws
+  useEffect(() => {
+    let last = ''
+    const id = setInterval(() => {
+      const next = hotCables(wsRef.current, rioOutMeters.getState().jacks)
+      const key = [...next].sort().join('|')
+      if (key !== last) {
+        last = key
+        setHot(next)
+      }
+    }, 100)
+    return () => clearInterval(id)
+  }, [])
+
   const into = cable && ws.cables.find((c) => c.to === cable)
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
@@ -221,12 +240,12 @@ export default function StageTab({ ws }: { ws: Workspace }) {
           onSelectCable={(to) => { setCable(to); if (to) setSelected(null) }}
           onMoveSlot={(id, k) => edit((w) => moveSlot(w, id, k))}
           onCableDrop={(target, h) => { setSelected(target); setHost(h); setCable(null) }}
-          onStand={(spot) => edit((w) => setRoom(setStandAt(w, spot)))} />
+          onStand={(spot) => edit((w) => setRoom(setStandAt(w, spot)))} hot={hot} />
         {device && <ItemMenu key={device.id} ws={ws} device={device} host={host} edit={edit} onClose={() => select(null)} />}
         {into && (
           <div role="region" aria-label={t('stage.cable')} onClick={(e) => e.stopPropagation()}
             className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-3 rounded-lg border border-border bg-card px-4 py-2 text-sm text-ink shadow-lg">
-            <span>{endLabel(ws, into.from)} → {endLabel(ws, into.to)}</span>
+            <span>{endLabel(ws, into.from)}{outputLabel(ws, into.from) && <span className="text-muted"> · {outputLabel(ws, into.from)}</span>} → {endLabel(ws, into.to)}</span>
             <Button onClick={() => { edit((w) => disconnect(w, into.to)); setCable(null) }}>{t('workspace.unplug')}</Button>
           </div>
         )}

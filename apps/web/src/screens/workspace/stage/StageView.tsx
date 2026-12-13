@@ -190,7 +190,7 @@ export function StageView({ ws, view, selected, selectedCable, onSelect, onSelec
             <g key={c.to}>
               <path role="button" aria-label={`${endLabel(ws, c.from)} → ${endLabel(ws, c.to)}`} aria-pressed={sel} d={d} fill="none" stroke="transparent" strokeWidth={10} className="cursor-pointer"
                 onClick={(e) => { e.stopPropagation(); onSelectCable(c.to) }} />
-              <path data-cable={c.to} d={d} fill="none" strokeLinejoin="round" strokeLinecap="round" pointerEvents="none"
+              <path data-cable={c.to} data-hot={on ? '' : undefined} d={d} fill="none" strokeLinejoin="round" strokeLinecap="round" pointerEvents="none"
                 stroke={sel ? 'var(--stage-select)' : on ? 'var(--stage-cable-hot)' : 'var(--stage-cable)'} strokeWidth={sel ? 3 : 2}
                 opacity={on || sel ? 1 : 0.85} />
             </g>

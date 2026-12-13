@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { idOf, renderApp } from '../../../test/renderApp'
 
 const CONCERT = '13 Aralık 2026 · XX grubu konseri'
@@ -125,4 +125,14 @@ it('standing somewhere sets room hearing; IEM takılı only at an IEM spot', asy
   await app.user.selectOptions(screen.getByLabelText('Neredesin'), 'iem-2')
   await app.user.click(screen.getByRole('button', { name: 'IEM takılı' }))
   expect(wsOf(app, CONCERT).stage).toMatchObject({ at: 'iem-2', ears: true })
+})
+
+it('a cable glows while its Rio output has signal', async () => {
+  const { rioOutMeters } = await import('@audiovibe/engine')
+  await openStage(CONCERT)
+  expect(document.querySelector('[data-cable="wedge-1:IN"]')).not.toHaveAttribute('data-hot')
+  rioOutMeters.setState({ jacks: { 'Y1.OUT5': -10 } })
+  await waitFor(() => expect(document.querySelector('[data-cable="wedge-1:IN"]')).toHaveAttribute('data-hot'))
+  expect(document.querySelector('[data-cable="pa-1:IN"]')).not.toHaveAttribute('data-hot')
+  rioOutMeters.setState({ jacks: {} })
 })

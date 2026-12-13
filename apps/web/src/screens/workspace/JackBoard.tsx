@@ -61,7 +61,8 @@ export function JackBoard({ ws, device }: { ws: Workspace; device: Device }) {
 }
 
 /** `only`: yalnız bu cihazın jakları (sahnede kablo bir cihaza bırakılınca). */
-export function JackDetail({ ws, device, jack, onChange, only }: { ws: Workspace; device: Device; jack: JackSpec; onChange: (fn: (w: Workspace) => Workspace) => void; only?: string }) {
+/** `describe`: bir çıkışta mikserin verdiği sinyalin adı (sahnede, X32 routing'i). */
+export function JackDetail({ ws, device, jack, onChange, only, describe }: { ws: Workspace; device: Device; jack: JackSpec; onChange: (fn: (w: Workspace) => Workspace) => void; only?: string; describe?: (end: string) => string | undefined }) {
   const { t } = useTranslation()
   const me = end(device, jack)
   const other = otherEnd(ws, device, jack)
@@ -70,7 +71,7 @@ export function JackDetail({ ws, device, jack, onChange, only }: { ws: Workspace
     return (
       <div>
         <div className="font-semibold">{nameOf(device)} {jack.label}</div>
-        <p className="mt-2 text-sm">→ {endLabel(ws, other)}</p>
+        <p className="mt-2 text-sm">→ {endLabel(ws, other)}{describe?.(other) && <span className="text-muted"> · {describe(other)}</span>}</p>
         <Button className="mt-3" onClick={() => onChange((w) => disconnect(w, jack.direction === 'in' ? me : other))}>{t('workspace.unplug')}</Button>
       </div>
     )
@@ -100,7 +101,7 @@ export function JackDetail({ ws, device, jack, onChange, only }: { ws: Workspace
                   <button key={j.id} type="button" aria-label={`${nameOf(d)} ${j.label}`} disabled={!!err}
                     onClick={() => onChange((w) => { const r = connect(w, from, to); return r.ok ? r.ws : w })}
                     className="flex items-center justify-between rounded px-2 py-1.5 text-left text-sm hover:bg-hover disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent">
-                    <span>{j.label}</span>
+                    <span>{j.label}{describe?.(end(d, j)) && <span className="text-muted"> · {describe(end(d, j))}</span>}</span>
                     {err && <span className="text-xs text-muted">{err === 'used' ? t('workspace.used') : t('workspace.off')}</span>}
                   </button>
                 )
