@@ -43,14 +43,4 @@ describe('listening on the computer speakers (the old STAGE mix, CL5 CLAUDE.md s
     const r = listenRows([{ place: 'ST', sub: false, inputs: [null, 'NOPE'] }], jacks, N)
     expect(r.main).toEqual([[0, 0, 0, 0], [0, 0, 0, 0]])
   })
-
-  it('gains place a mono speaker by their L/R values (where you stand on the stage)', () => {
-    const { main } = listenRows([{ place: 'C', sub: false, inputs: ['RIO1'], gains: [0.5, 0.25] }], jacks, N)
-    expect(main).toEqual([[0.5, 0, 0, 0], [0.25, 0, 0, 0]])
-  })
-
-  it('gains scale a stereo in-ear', () => {
-    const { main } = listenRows([{ place: 'ST', sub: false, inputs: ['RIO3', 'RIO4'], gains: [0.5, 0.5] }], jacks, N)
-    expect(main).toEqual([[0, 0, 0.5, 0], [0, 0, 0, 0.5]])
-  })
 })

@@ -64,8 +64,7 @@ await step('X32 + 2 PA + the site\'s sounds: the source plugs into X32 IN 1-26; 
   await sp.getByRole('link', { name: 'Projeye dön' }).click()
   await sp.getByRole('link', { name: 'Çalışma alanını aç →' }).click()
   await sp.getByRole('tab', { name: 'Sahne', exact: true }).click()
-  await sp.getByRole('button', { name: 'PA ekle', exact: true }).click()
-  await sp.getByRole('dialog', { name: 'PA türü' }).getByRole('button', { name: 'Line array' }).click()
+  await sp.getByRole('button', { name: 'PA L dinle', exact: true }).waitFor() // PA and subs come ready
   await sp.getByRole('tab', { name: 'X32 1' }).click()
   await sp.getByRole('button', { name: 'MUTE 01' }).waitFor()
   await sp.mouse.click(5, 300)
@@ -88,12 +87,11 @@ await step('MUTE MAIN silences the PHONES (the monitor hears the main bus)', asy
 await step('the rear: IN 1 is plugged, a PA on OUT 16 / OUT 15 is heard on Sahne', async () => {
   await sp.getByRole('tab', { name: 'Sahne', exact: true }).click()
   for (const [pa, out] of [['PA L', 'OUT 16'], ['PA R', 'OUT 15']]) {
-    // keyboard: the flown array's item is tall (its jack is on the floor), its middle is empty air
-    await sp.getByRole('button', { name: pa, exact: true }).press('Enter')
-    const pick = sp.getByRole('region', { name: `${pa} IN` }).getByRole('button', { name: `X32 1 ${out}`, exact: true })
-    expect((await pick.textContent()).includes('Main'), `${out} shows the Main bus: ${await pick.textContent()}`)
-    await pick.click()
-    await sp.getByRole('button', { name: 'Kapat' }).click()
+    const jack = sp.getByRole('button', { name: `X32 1 ${out}`, exact: true })
+    // the jack names the bus it carries (X32 routing)
+    expect((await jack.locator('title').textContent()).includes('Main'), `${out} shows the Main bus`)
+    await sp.getByRole('button', { name: `${pa} IN`, exact: true }).click()
+    await jack.click()
   }
   expect(await sp.locator('[data-cable="pa-1:IN"]').count() === 1, 'PA L cable on the floor')
   await sp.getByRole('tab', { name: 'X32 1' }).click()

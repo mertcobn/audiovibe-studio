@@ -1,17 +1,14 @@
-Dolu sahne ölçümü — 13 Aralık 2026 (scripts/perf/sahne.mjs, prod build, 4 çekirdekli bulut makinesi, Chromium)
-Sahne: CL5 + 3 Rio3224-D3; 2 PA (line array), 2 Sub (cardioid, 8 kutu), 2 Side fill, 16 wedge, 15 IEM (sınırların hepsi dolu), 52 kablo.
+Sade sahne ölçümü — 13 Aralık 2026 (scripts/perf/sahne.mjs, prod build, 4 çekirdekli bulut makinesi, Chromium)
+Sahne: CL5 + 3 Rio3224-D3; PA L/R, Sub L/R, side fill çifti, 8 wedge, 7 IEM + Tonmeister IEM (sınırlar dolu), her girişte kablo.
 
-Dolu sahne: 55 çizilen öğe, 52 kablo
-Sahne sekmesine geçiş (CL5'ten, kablolar çizilene kadar): 66 / 57 / 87 ms
-Plan açma / kapama: 39 / 49 ms
-Bir wedge seçme (menü açılana kadar): 10 ms
-Çalarken, Sahne sekmesi salondan bakış, Sahne dinleme (37 hoparlör/IEM): ana iş parçacığı %1.2
-Çalarken, plan görünümü: ana iş parçacığı %1.5
-Çalarken, IEM 3 yerinde duruyor: ana iş parçacığı %1.8
-Boşta Sahne sekmesi: ana iş parçacığı %1.3
-JS belleği: 17 MB
+Dolu sahne: 22 kart, 30 kablo
+Sahne sekmesine geçiş (CL5'ten, kablolar çizilene kadar): 74 / 82 / 46 ms
+Bir girişi eline alma: 46 ms
+Çalarken, Sahne sekmesi, Sahne dinleme (PA ve sub): ana iş parçacığı %2.7
+Sahne sekmesi açık: ana iş parçacığı %2.0
+JS belleği: 28 MB
 Konsol hataları: 0
 
-Paket: giriş JS 503.08 kB (main, 3e5a64e) → 513.22 kB (gzip 162.67 → 166.18 kB). Sahne sekmesi ayrı parça: 22.14 kB (gzip 7.81 kB).
-Not: ses AudioWorklet'te çalışır; durduğun yer değişince yalnız kazanç matrisi yeniden kurulur, bu yüzden ana iş parçacığı düşük kalır.
+Paket: giriş JS 503.08 kB (main, 3e5a64e, Sahne'den önce) → 503.49 kB. Sahne sekmesi ayrı parça: 13.82 kB (gzip 5.39 kB).
+(İlk, üç boyutlu Sahne: giriş 513.22 kB, sekme 22.14 kB; kaldırıldı.)
 Dizüstü bilgisayarlarda 1.5-3 kat yavaş beklenir.

@@ -52,59 +52,55 @@ it('Rio tab is its own device view like CL5, not a jack grid in the panel', asyn
   expect(screen.queryByRole('button', { name: 'OUT 1' })).toBeNull()
 })
 
-it('from IEM 1 L pick Rio OUT 1, then R from OUT 2: IEM LED turns green', async () => {
+it('from IEM 1 L pick Rio OUT 1, then R from OUT 2: both cables on the stage', async () => {
   const app = await renderApp('/')
   const id = idOf(app, REHEARSAL)
   // an old address of a device without a tab opens the Sahne tab
   await app.router.navigate(`/w/${id}?tab=iem-1`)
   expect(await screen.findByRole('tab', { name: 'Sahne' })).toHaveAttribute('aria-selected', 'true')
-  await app.user.click(await screen.findByRole('button', { name: 'IEM 1' }))
-  await app.user.click(within(screen.getByRole('region', { name: 'IEM 1 L' })).getByRole('button', { name: 'Rio3224-D 1 OUT 1' }))
-  await app.user.click(within(screen.getByRole('region', { name: 'IEM 1 R' })).getByRole('button', { name: 'Rio3224-D 1 OUT 2' }))
+  await app.user.click(await screen.findByRole('button', { name: 'IEM 1 L' }))
+  await app.user.click(screen.getByRole('button', { name: 'Rio3224-D 1 OUT 1' }))
+  await app.user.click(screen.getByRole('button', { name: 'IEM 1 R' }))
+  await app.user.click(screen.getByRole('button', { name: 'Rio3224-D 1 OUT 2' }))
   expect(app.store.getState().workspaces.find((w) => w.id === id)!.cables).toEqual(
     expect.arrayContaining([{ from: 'rio3224d-1:OUT1', to: 'iem-1:L' }, { from: 'rio3224d-1:OUT2', to: 'iem-1:R' }]),
   )
 })
 
-it('a used output is shown disabled', async () => {
+it('a used jack shows its plug', async () => {
   const app = await renderApp('/')
   await app.router.navigate(`/w/${idOf(app, CONCERT)}?tab=stage`)
-  await app.user.click(await screen.findByRole('button', { name: 'Wedge 2' }))
-  const input = within(screen.getByRole('region', { name: 'Wedge 2 IN' }))
-  const used = input.getByRole('button', { name: 'Rio3224-D3 1 OUT 1' })
-  expect(used).toBeDisabled()
-  expect(used).toHaveTextContent('dolu')
-  expect(input.getByRole('button', { name: 'Rio3224-D3 1 OUT 6' })).toBeEnabled()
+  expect(await screen.findByRole('button', { name: 'Rio3224-D3 1 OUT 1' })).toHaveAttribute('data-used')
+  expect(screen.getByRole('button', { name: 'Rio3224-D3 1 OUT 6' })).not.toHaveAttribute('data-used')
 })
 
-it('unplug from listener tab', async () => {
+it('pressing a used jack pulls its cable out', async () => {
   const app = await renderApp('/')
   const id = idOf(app, CONCERT)
   await app.router.navigate(`/w/${id}?tab=stage`)
-  await app.user.click(await screen.findByRole('button', { name: 'Vokal IEM' }))
-  await app.user.click(within(screen.getByRole('region', { name: 'Vokal IEM L' })).getByRole('button', { name: 'Kabloyu çıkar' }))
+  await app.user.click(await screen.findByRole('button', { name: 'Rio3224-D3 1 OUT 1' }))
   expect(app.store.getState().workspaces.find((w) => w.id === id)!.cables.some((c) => c.to === 'iem-1:L')).toBe(false)
 })
 
 it('panel has no explanatory copy: no hints, no placeholders', async () => {
   const app = await renderApp('/')
   await app.router.navigate(`/w/${idOf(app, CONCERT)}?tab=stage`)
-  await app.user.click(await screen.findByRole('button', { name: 'IEM 2' }))
+  await app.user.click(await screen.findByRole('button', { name: 'IEM 2 L' }))
   expect(screen.queryByText(/Nereye bağlansın|Nereden gelsin|Bir jaka tıkla|Dinlemek/)).toBeNull()
   await app.router.navigate('/new')
   expect(await screen.findByLabelText('Proje adı')).not.toHaveAttribute('placeholder')
   expect(screen.getByLabelText('Notlar')).not.toHaveAttribute('placeholder')
 })
 
-it('rename device from its tab', async () => {
+it('rename a stage device: double-click its name', async () => {
   const app = await renderApp('/')
   const id = idOf(app, CONCERT)
   await app.router.navigate(`/w/${id}?tab=stage`)
-  await app.user.click(await screen.findByRole('button', { name: 'Wedge 1' }))
+  await app.user.dblClick(await screen.findByText('Wedge 1'))
   const name = await screen.findByRole('textbox', { name: 'Cihaz adı' })
   await app.user.clear(name)
   await app.user.type(name, 'Davul monitörü{Enter}')
-  expect(await screen.findByRole('button', { name: 'Davul monitörü' })).toBeInTheDocument()
+  expect(await screen.findByRole('button', { name: 'Davul monitörü dinle' })).toBeInTheDocument()
 })
 
 it('leave unsaved work asks', async () => {
@@ -136,7 +132,7 @@ it('save blank page moves it to Kendi çalışmalarım', async () => {
   expect(within(works).getByRole('link', { name: /Gain çalışması/ })).toBeInTheDocument()
   expect(app.router.state.location.pathname).toMatch(/^\/w\//)
   await app.user.click(await screen.findByRole('tab', { name: 'Sahne' }))
-  expect(await screen.findByRole('button', { name: 'IEM 1' })).toBeInTheDocument()
+  expect(await screen.findByRole('button', { name: 'IEM 1 dinle' })).toBeInTheDocument()
 }, 15_000) // the Sahne tab loads lazily
 
 it('project workspace shows autosave state, no Kaydet button', async () => {
