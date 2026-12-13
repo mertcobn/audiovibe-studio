@@ -137,7 +137,9 @@
     "used": "in use",
     "off": "off",
     "jackMenu": "Cable",
-    "notSaving": "Can't save"
+    "notSaving": "Can't save",
+    "deviceBroken": "This device's saved state could not be read",
+    "deviceFactory": "Back to factory settings"
   },
   "source": {
     "title": "Sound source",

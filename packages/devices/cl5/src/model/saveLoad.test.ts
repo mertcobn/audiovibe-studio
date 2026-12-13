@@ -121,3 +121,34 @@ describe('SAVE/LOAD (CLAUDE.md rule 6)', () => {
     expect(on.system.danteSetup.consoleId).toBe(2)
   })
 })
+
+describe('a damaged file (security scan, 13 Dec 2026)', () => {
+  const file = () => JSON.parse(serializeConsole(createInitialConsole(), new Date()))
+  const load = (f: unknown) => parseConsole(JSON.stringify(f))
+
+  it('a number out of its range takes the factory value back', () => {
+    const f = file()
+    f.console.users.admin.keyBank = 7
+    f.console.channels.CH1.eq.bands[0].freq = -99999
+    const r = load(f)
+    expect(r.ok && r.console.users.admin.keyBank).toBe(0)
+    expect(r.ok && r.console.channels.CH1.eq.bands[0].freq).toBe(createInitialConsole().channels.CH1.eq.bands[0].freq)
+  })
+
+  it('an empty number takes the factory value back; ∞ only where it means something', () => {
+    const f = file()
+    f.console.users.admin.keyBank = null
+    f.console.channels.CH1.eq.bands[0].q = '__Infinity__'
+    f.console.muteGroups[0].dimmer = '__-Infinity__'
+    const r = load(f)
+    expect(r.ok && r.console.users.admin.keyBank).toBe(0)
+    expect(r.ok && r.console.channels.CH1.eq.bands[0].q).toBe(createInitialConsole().channels.CH1.eq.bands[0].q)
+    expect(r.ok && r.console.muteGroups[0].dimmer).toBe(-Infinity)
+  })
+
+  it('an item of a list may be empty only where the list holds optional things', () => {
+    const f = file()
+    f.console.users.admin.keys[0][3] = null
+    expect(load(f).ok).toBe(false)
+  })
+})

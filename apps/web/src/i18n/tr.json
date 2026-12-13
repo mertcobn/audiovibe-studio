@@ -137,7 +137,9 @@
     "used": "dolu",
     "off": "kapalı",
     "jackMenu": "Kablo",
-    "notSaving": "Kaydedilemiyor"
+    "notSaving": "Kaydedilemiyor",
+    "deviceBroken": "Bu cihazın kaydı okunamadı",
+    "deviceFactory": "Fabrika ayarına dön"
   },
   "source": {
     "title": "Ses kaynağı",
