@@ -1,0 +1,21 @@
+{
+  "entry JS (kB)": 497.67578125,
+  "entry JS gzip (kB)": 159.2216796875,
+  "all JS (kB)": 1936.275390625,
+  "DAW searching, CL5 tab CPU by thread": "Realtime AudioW 14, chrome-headless 4, ThreadPoolForeg 3, DedicatedWorker 1",
+  "DAW searching, CL5 tab CPU renderer (%)": 22.625,
+  "DAW searching, CL5 tab CPU main thread (%)": 4.0606124999999995,
+  "DAW 72 ch, CL5 tab CPU by thread": "Realtime AudioW 17, DedicatedWorker 13, ThreadPoolForeg 5, chrome-headless 4, Chrome_ChildIOT 1",
+  "DAW 72 ch, CL5 tab CPU renderer (%)": 40.60000000000001,
+  "DAW 72 ch, CL5 tab CPU main thread (%)": 3.7968899999999994,
+  "DAW seconds": 600,
+  "DAW underruns": 0,
+  "DAW fill min (ms)": 95,
+  "DAW fill max (ms)": 122,
+  "DAW fill samples (ms)": "117 110 109 108 100 105 105 95 106 102 97 104 110 100 102 108 98 105 111 101 103 109 104 111 112 107 108 114 103 104 109 115 104 110 111 105 110 111 100 111 112 101 106 111 110 109 106 105 109 99 105 107 103 107 106 110 122 109 113 113",
+  "DAW 72 ch, Rio tab CPU by thread": "Realtime AudioW 16, DedicatedWorker 13, chrome-headless 8, ThreadPoolForeg 6, Chrome_ChildIOT 1",
+  "DAW 72 ch, Rio tab CPU renderer (%)": 44.499999999999886,
+  "DAW 72 ch, Rio tab CPU main thread (%)": 8.789259999999999,
+  "DAW hub frames sent": 123160,
+  "DAW hub longest timer gap (ms)": 16.830106000066735
+}

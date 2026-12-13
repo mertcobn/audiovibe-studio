@@ -1,0 +1,80 @@
+# audiovibe Send (DAW eklentisi): çekirdek testleri Linux'ta, eklenti Mac'te (AU + VST3, universal)
+# ve Windows'ta (VST3) derlenir, pluginval ile denetlenir; derlemeler "Artifacts" olarak indirilir.
+# Yalnız packages/daw-plugin değişince çalışır (macOS dakikaları pahalı).
+name: DAW eklentisi
+
+on:
+  push:
+    branches: ['**']
+    paths: ['packages/daw-plugin/**', '.github/workflows/daw-plugin.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: daw-plugin-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    name: Çekirdek testleri (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S packages/daw-plugin -B build -DAV_CORE_ONLY=ON -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build -j4
+      - run: ctest --test-dir build --output-on-failure
+
+  mac:
+    name: Mac (AU + VST3)
+    needs: core
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S packages/daw-plugin -B build -G Xcode -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+      - run: cmake --build build --config Release --target AudiovibeSend_AU AudiovibeSend_VST3 -- -quiet
+      - name: Paketle
+        run: |
+          mkdir -p out
+          cp -R "build/plugin/AudiovibeSend_artefacts/Release/AU/audiovibe Send.component" out/
+          cp -R "build/plugin/AudiovibeSend_artefacts/Release/VST3/audiovibe Send.vst3" out/
+          codesign --force --deep -s - "out/audiovibe Send.component" "out/audiovibe Send.vst3"
+      - name: auval
+        run: |
+          mkdir -p ~/Library/Audio/Plug-Ins/Components
+          cp -R "out/audiovibe Send.component" ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar || true
+          auval -v aufx AvSd Avib
+      - name: pluginval
+        run: |
+          curl -sL -o pv.zip https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_macOS.zip
+          unzip -q pv.zip
+          ./pluginval.app/Contents/MacOS/pluginval --strictness-level 5 --skip-gui-tests --validate "out/audiovibe Send.vst3"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: audiovibe-send-mac
+          path: out/
+
+  win:
+    name: Windows (VST3)
+    needs: core
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S packages/daw-plugin -B build -A x64
+      - run: cmake --build build --config Release --target AudiovibeSend_VST3
+      - name: pluginval
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip -OutFile pv.zip
+          Expand-Archive pv.zip -DestinationPath pv
+          # pluginval.exe's exit code is not reliable under PowerShell: judge by its own verdict.
+          $out = & ./pv/pluginval.exe --strictness-level 5 --skip-gui-tests --validate "build/plugin/AudiovibeSend_artefacts/Release/VST3/audiovibe Send.vst3" 2>&1 | Out-String
+          Write-Output $out
+          if ($out -notmatch '(?m)^SUCCESS') { exit 1 }
+          exit 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: audiovibe-send-win
+          path: build/plugin/AudiovibeSend_artefacts/Release/VST3/

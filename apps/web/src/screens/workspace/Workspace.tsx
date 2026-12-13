@@ -158,7 +158,7 @@ export function WorkspaceScreen({ blank = false }: { blank?: boolean }) {
 
       {ready ? (
         <>
-          {(ws.sources.includes('builtin') || ws.sources.includes('upload')) && <PlayerBar ws={ws} onMixer={(id) => { if (device && findDeviceType(device.type)?.category === 'mixer') setTab(id) }} />}
+          {(ws.sources.includes('builtin') || ws.sources.includes('upload') || ws.sources.includes('daw')) && <PlayerBar ws={ws} onMixer={(id) => { if (device && findDeviceType(device.type)?.category === 'mixer') setTab(id) }} />}
 
           <TabStrip ws={ws} tab={tab} onSelect={setTab} />
 

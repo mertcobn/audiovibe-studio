@@ -5,11 +5,13 @@ import { useEffect, useRef, useState } from 'react'
 import { deviceType } from '../../domain/catalog'
 import { deviceOn, followMixer, mixerHearing, mixerRole, phonesMixer, soundTogether, trackFeeds } from '../../domain/listen'
 import { networkRios } from '../../domain/units'
-import { mixerStartup, setDeviceState, type Workspace } from '../../domain/workspace'
+import { dawChannelCount, mixerStartup, setDeviceState, type Workspace } from '../../domain/workspace'
+import { dawSource } from '../../domain/daw'
 import { usePanelStore } from '../../state/PanelProvider'
 import { setLiveCl5 } from './cl5Live'
 import { haKey, rioHa, rioState, withMixerHa } from './rioSync'
 import { X32Host } from './X32Host'
+import { setDawWanted } from '../../daw/useDaw'
 
 /** Konsoldaki değişiklik en geç bu kadar sonra projeye yazılır; CL5 değişince ya da çıkınca hemen. */
 export const CL5_SAVE_MS = 1500
@@ -72,6 +74,8 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
   latest.current = ws
   /** The tracks that play: the site's, the user's (never both, `toggleSource`), or none. */
   const playing = ws.sources.includes('builtin') ? 'builtin' : ws.sources.includes('upload') ? 'upload' : null
+  /** DAW: as many tracks as DAW jacks (their gains follow the head amps like any source). */
+  const dawChannels = ws.sources.includes('daw') ? dawChannelCount(ws) : 0
   const uploadKey = playing === 'upload' ? (ws.uploads ?? []).map((c) => c.id).join(',') : ''
   /** The loaded CL5 module, for the Rio ↔ CL5 head amp sync. */
   const mixer = useRef<typeof import('@audiovibe/cl5') | null>(null)
@@ -132,9 +136,18 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
   }, [ws.id])
   useEffect(() => {
     if (playing === 'builtin') setAudioBase(AUDIO_BASE)
-    setSource(playing === 'builtin' ? null : playing === 'upload' ? uploadSource(latest.current.uploads ?? []) : NO_TRACKS)
+    setSource(playing === 'builtin' ? null : playing === 'upload' ? uploadSource(latest.current.uploads ?? []) : dawChannels ? dawSource(dawChannels) : NO_TRACKS)
     if (playing && canPlay) void startEngine()
-  }, [playing, uploadKey])
+  }, [playing, uploadKey, dawChannels])
+
+  // DAW: the plugin's channels play live into the Rio inputs (no player); off when the source changes or the page closes
+  const daw = ws.sources.includes('daw')
+  useEffect(() => {
+    if (!daw || !canPlay) return
+    void startEngine()
+    setDawWanted(true)
+    return () => setDawWanted(false)
+  }, [daw])
 
   // Çalan CL5: yükle, değişince kaydet, değişince/çıkınca son durumu yaz.
   const wsId = ws.id

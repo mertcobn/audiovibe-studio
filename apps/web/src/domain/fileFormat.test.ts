@@ -86,10 +86,10 @@ it('unknown source names in a file are dropped', () => {
   expect(r.ok && r.ws.sources).toEqual(['upload'])
 })
 
-it('DAW in an older file is dropped; DAW alone becomes Sessiz', () => {
+it('DAW in a file is kept (13 Dec 2026: DAW plugin); with the site sounds only one stays', () => {
   const file = (sources: unknown[]) => JSON.stringify({ app: FORMAT.app, version: 1, kind: 'work', name: 'A', notes: '', devices: [], cables: [], sources })
   const a = importWorkspace(file(['daw']), now, 'x')
-  expect(a.ok && a.ws.sources).toEqual(['silent'])
+  expect(a.ok && a.ws.sources).toEqual(['daw'])
   const b = importWorkspace(file(['builtin', 'daw']), now, 'x')
   expect(b.ok && b.ws.sources).toEqual(['builtin'])
 })

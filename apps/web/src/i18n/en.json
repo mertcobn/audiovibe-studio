@@ -147,7 +147,7 @@
   "source": {
     "title": "Sound source",
     "builtin": "Site sounds",
-    "daw": "DAW (virtual sound card)",
+    "daw": "DAW",
     "upload": "My uploaded sounds",
     "silent": "Silent",
     "soon": "Soon"
@@ -295,5 +295,16 @@
     "formant": "Vocal formant shifter",
     "saturate": "Harmonic saturation",
     "compress": "Transparent compressor"
+  },
+  "daw": {
+    "status": {
+      "off": "Off",
+      "searching": "Looking for the plugin",
+      "connected": "Connected · {{n}} channels",
+      "denied": "Permission needed",
+      "needBridge": "Bridge closed"
+    },
+    "connect": "Connect",
+    "openBridge": "Open bridge"
   }
 }

@@ -4,6 +4,7 @@ import i18n from '../../i18n'
 import type { JackSpec } from '../../domain/catalog'
 import { allDevices, cableInto, jacksOf, cablesFrom, canConnect, connect, disconnect, feeds, type Device, type Workspace } from '../../domain/workspace'
 import { usePanel } from '../../state/PanelProvider'
+import { dawStore, useDaw } from '../../daw/useDaw'
 import { Button } from '../../ui/Button'
 
 const end = (d: Device, j: JackSpec) => `${d.id}:${j.id}`
@@ -11,12 +12,20 @@ const end = (d: Device, j: JackSpec) => `${d.id}:${j.id}`
 /** Kaynakların adı panelin dilinde; cihaz adları olduğu gibi. */
 export const nameOf = (d: Device) => (d.type === 'builtin' ? i18n.t('source.builtin') : d.type === 'upload' ? i18n.t('source.upload') : d.label)
 
-/** 'rio-1:OUT3' → "Rio3224-D 1 OUT 3" */
+/** A jack's own label; a DAW channel with its track name: "DAW 5 · Kick In". */
+export function jackLabel(d: Device, j: JackSpec, names: Record<number, string> = dawStore.get().names): string {
+  if (d.type !== 'daw') return j.label
+  const name = names[Number(j.id.slice(1)) - 1]
+  return name ? `${j.label} · ${name}` : j.label
+}
+
+/** 'rio-1:OUT3' → "Rio3224-D 1 OUT 3"; 'daw:D5' → "DAW 5 · Kick In" */
 export function endLabel(ws: Workspace, e: string): string {
   const [id, jack] = e.split(':')
   const d = allDevices(ws).find((x) => x.id === id)
   const j = d && jacksOf(ws, d).find((x) => x.id === jack)
-  return d && j ? `${nameOf(d)} ${j.label}` : e
+  if (!d || !j) return e
+  return d.type === 'daw' ? jackLabel(d, j) : `${nameOf(d)} ${j.label}`
 }
 
 /** Bu jaka bağlı kablonun öbür ucu. */
@@ -31,7 +40,8 @@ export function JackBoard({ ws, device }: { ws: Workspace; device: Device }) {
   const [selected, setSelected] = useState<string | null>(null)
   const jacks = jacksOf(ws, device)
   const jack = jacks.find((j) => j.id === selected)
-
+  // DAW track names come live from the plugin
+  const { names } = useDaw()
 
   const jackButton = (j: JackSpec) => {
     const other = otherEnd(ws, device, j)
@@ -42,7 +52,7 @@ export function JackBoard({ ws, device }: { ws: Workspace; device: Device }) {
       <button key={j.id} type="button" aria-label={j.label} aria-pressed={isSel} disabled={!j.enabled}
         onClick={() => setSelected(isSel ? null : j.id)} className={`${base} flex w-full items-center gap-2.5 px-3 py-2`}>
         {dot}
-        <span className="w-24 flex-none text-sm font-semibold">{j.label}</span>
+        <span className={`${device.type === 'daw' ? 'w-44 truncate' : 'w-24'} flex-none text-sm font-semibold`}>{jackLabel(device, j, names)}</span>
         <span className="min-w-0 truncate text-sm text-muted">{other ? endLabel(ws, other) : '—'}</span>
       </button>
     )
@@ -70,7 +80,7 @@ export function JackDetail({ ws, device, jack, onChange, only, describe }: { ws:
   if (other) {
     return (
       <div>
-        <div className="font-semibold">{nameOf(device)} {jack.label}</div>
+        <div className="font-semibold">{endLabel(ws, me)}</div>
         <p className="mt-2 text-sm">→ {endLabel(ws, other)}{describe?.(other) && <span className="text-muted"> · {describe(other)}</span>}</p>
         <Button className="mt-3" onClick={() => onChange((w) => disconnect(w, jack.direction === 'in' ? me : other))}>{t('workspace.unplug')}</Button>
       </div>
@@ -86,7 +96,7 @@ export function JackDetail({ ws, device, jack, onChange, only, describe }: { ws:
 
   return (
     <div className="flex max-h-[60vh] flex-col">
-      <div className="font-semibold">{nameOf(device)} {jack.label}</div>
+      <div className="font-semibold">{endLabel(ws, me)}</div>
       <div className="-mx-1 mt-2 flex flex-col gap-3 overflow-y-auto px-1">
         {candidates.length === 0 && <p className="text-sm text-muted">—</p>}
         {candidates.map(({ d, jacks }) => (

@@ -1,0 +1,293 @@
+#include "Hub.h"
+
+#include <algorithm>
+#include <cstdint>
+#include <cstdio>
+#include <chrono>
+#include <cmath>
+#include <deque>
+#include <map>
+#include <thread>
+#include <vector>
+
+#include "Dither.h"
+#include "Frame.h"
+#include "Resampler.h"
+#include "WsServer.h"
+
+namespace {
+constexpr int64_t kSilenceHold = 22050;   // 0.5 s at 44.1 kHz
+constexpr int64_t kSlack = kFrameSamples; // wait this long for late slots before cutting a frame
+constexpr int64_t kJump = 44100;          // further than this from the cursor: start over there
+constexpr float kSilent = 1.0f / 65536;   // below one 16-bit step
+
+std::mutex gMu;
+std::weak_ptr<Hub> gHub;
+
+std::string jsonEscape(const std::string& s) {
+  std::string o;
+  for (char c : s) {
+    if (c == '"' || c == '\\') { o += '\\'; o += c; }
+    else if ((unsigned char)c < 0x20) { char b[8]; snprintf(b, sizeof b, "\\u%04x", c); o += b; }
+    else o += c;
+  }
+  return o;
+}
+}  // namespace
+
+void Slot::setName(std::string name, uint32_t rgb) {
+  std::lock_guard<std::mutex> g(nameMu_);
+  name_ = std::move(name);
+  rgb_ = rgb;
+  nameDirty_ = true;
+}
+
+void Slot::prepare(double rate, int) {
+  rate_ = rate;
+  unsupported = rate < kMinRate || rate > kMaxRate;
+}
+
+bool Slot::write(const float* left, int n, int64_t pos) {
+  if (n <= 0 || unsupported.load(std::memory_order_relaxed)) return true;
+  if (samples_.freeSpace() < (size_t)n || markers_.freeSpace() < 1) return false;
+  samples_.push(left, (size_t)n);
+  const Marker m{pos, (uint32_t)n, (float)rate_.load(std::memory_order_relaxed)};
+  markers_.push(&m, 1);
+  return true;
+}
+
+struct Hub::Impl {
+  // Hub-thread state of one slot.
+  struct Track {
+    Slot* slot;
+    std::unique_ptr<Resampler> rs;
+    float rate = 0;
+    int64_t lastRaw = INT64_MIN;
+    double nextOut = 0;    // expected 44.1 kHz position of the next block
+    bool started = false;
+    int64_t start = 0;     // 44.1 kHz position of pending[0]
+    std::deque<float> pending;
+    int64_t lastLoud = INT64_MIN / 2;
+  };
+
+  WsServer server;
+  std::mutex mu;  // slots/tracks list; held by the hub thread for a whole tick
+  std::vector<std::unique_ptr<Slot>> slots;
+  /** slots.size(), read by /hello on the server's IO thread without the hub lock (lock order). */
+  std::atomic<size_t> instances{0};
+  std::map<Slot*, Track> tracks;
+  uint64_t nextOrder = 0;
+  std::atomic<bool> running{true};
+  std::atomic<bool> metaDirty{true};
+  std::thread thread;
+  int64_t cursor = 0;
+  bool cursorSet = false;
+  uint16_t seq = 0;
+  Dither dither;
+  std::vector<float> in, out;
+
+  void drain(Track& t) {
+    Slot& s = *t.slot;
+    Slot::Marker m;
+    while (s.markers_.pop(&m, 1)) {
+      in.resize(m.n);
+      s.samples_.pop(in.data(), m.n);
+      if (m.rate != t.rate || !t.rs) {
+        // New DAW rate: new converter; the timeline continues where it was (see the jump check below).
+        t.rs = std::make_unique<Resampler>(m.rate, 44100);
+        t.rate = m.rate;
+      }
+      // Where this block sits on the 44.1 kHz timeline: the DAW position if it moves, else continue.
+      const bool moving = m.pos >= 0 && m.pos != t.lastRaw;
+      double at = moving ? (double)m.pos * 44100.0 / m.rate : t.nextOut;
+      if (t.started && std::fabs(at - t.nextOut) > 64) {  // seek, loop, rate change
+        t.rs->reset();
+        t.pending.clear();
+        t.started = false;
+      }
+      if (!t.started) {
+        // Stopped transport or no position: positions mean nothing, so join the others where the hub
+        // is now (a track switched on while stopped is heard at once, not dropped behind the cursor).
+        if (cursorSet && (m.pos < 0 || !s.playing.load(std::memory_order_relaxed))) at = (double)(cursor + kSlack);
+        t.started = true;
+        t.start = (int64_t)std::llround(at);
+        t.nextOut = at;
+      }
+      t.lastRaw = m.pos;
+      t.nextOut += m.n * 44100.0 / m.rate;
+      out.resize(m.n * 44100 / (size_t)std::max(1.0f, m.rate) + 64);
+      const size_t k = t.rs->process(in.data(), m.n, out.data(), out.size());
+      const int64_t end = t.start + (int64_t)t.pending.size();
+      for (size_t i = 0; i < k; ++i) {
+        if (std::fabs(out[i]) >= kSilent) t.lastLoud = end + (int64_t)i;
+        t.pending.push_back(out[i]);
+      }
+    }
+  }
+
+  void resolveChannels() {
+    std::map<int, Slot*> owner;
+    std::vector<Slot*> byOrder;
+    for (auto& s : slots) byOrder.push_back(s.get());
+    std::sort(byOrder.begin(), byOrder.end(), [](Slot* a, Slot* b) { return a->order_ < b->order_; });
+    for (Slot* s : byOrder) {
+      const int ch = s->channel.load();
+      const bool taken = ch >= 0 && owner.count(ch);
+      if (ch >= 0 && !taken) owner[ch] = s;
+      if (s->inUse.exchange(taken) != taken) metaDirty = true;
+    }
+  }
+
+  bool sends(Slot* s) const {
+    const int ch = s->channel.load();
+    return ch >= 0 && ch <= kMaxChannel && !s->inUse && !s->unsupported;
+  }
+
+  void sendMeta() {
+    std::string j = "{\"t\":\"meta\",\"channels\":[";
+    bool first = true;
+    for (auto& s : slots) {
+      if (!sends(s.get())) continue;
+      std::string name;
+      uint32_t rgb;
+      {
+        std::lock_guard<std::mutex> g(s->nameMu_);
+        name = s->name_;
+        rgb = s->rgb_;
+      }
+      char color[8];
+      snprintf(color, sizeof color, "#%06x", rgb & 0xffffff);
+      j += std::string(first ? "" : ",") + "{\"ch\":" + std::to_string(s->channel.load()) + ",\"name\":\"" + jsonEscape(name) +
+           "\",\"color\":\"" + color + "\"}";
+      first = false;
+    }
+    server.broadcastText(j + "]}");
+  }
+
+  void tick() {
+    std::lock_guard<std::mutex> g(mu);
+    resolveChannels();
+    int64_t maxEnd = INT64_MIN, minStart = INT64_MAX;
+    bool playing = false;
+    for (auto& [slot, t] : tracks) {
+      drain(t);
+      if (slot->nameDirty_.exchange(false)) metaDirty = true;
+      playing = playing || slot->playing;
+      if (!t.started || t.pending.empty()) continue;
+      maxEnd = std::max(maxEnd, t.start + (int64_t)t.pending.size());
+      minStart = std::min(minStart, t.start);
+    }
+    if (metaDirty.exchange(false) && server.clients()) sendMeta();
+    if (maxEnd == INT64_MIN) return;
+    if (!cursorSet || cursor < minStart - kJump || cursor > maxEnd + kJump) {
+      cursor = minStart;
+      cursorSet = true;
+    }
+    if (cursor < maxEnd - kSlack - kJump) cursor = maxEnd - kSlack - kFrameSamples;  // fell far behind
+    static std::vector<int16_t> buf;
+    while (cursor + kFrameSamples + kSlack <= maxEnd) {
+      std::vector<uint8_t> chans;
+      std::vector<const int16_t*> data;
+      buf.assign((size_t)(kMaxChannel + 1) * kFrameSamples, 0);
+      for (auto& [slot, t] : tracks) {
+        // Drop what lies before the cursor (late or already sent).
+        while (!t.pending.empty() && t.start < cursor) { t.pending.pop_front(); ++t.start; }
+        const bool loud = cursor - t.lastLoud < kSilenceHold;
+        slot->signal = loud;
+        if (!sends(slot) || !t.started || !loud) {
+          const size_t drop = (size_t)std::min<int64_t>(std::max<int64_t>(0, cursor + kFrameSamples - t.start), (int64_t)t.pending.size());
+          t.pending.erase(t.pending.begin(), t.pending.begin() + drop);
+          t.start += drop;
+          continue;
+        }
+        const int ch = slot->channel.load();
+        int16_t* dst = buf.data() + (size_t)chans.size() * kFrameSamples;
+        for (int i = 0; i < kFrameSamples; ++i) {
+          const int64_t at = cursor + i;
+          float v = 0;
+          if (at >= t.start && at - t.start < (int64_t)t.pending.size()) v = t.pending[(size_t)(at - t.start)];
+          dst[i] = dither.toInt16(v);
+        }
+        const size_t drop = (size_t)std::min<int64_t>(std::max<int64_t>(0, cursor + kFrameSamples - t.start), (int64_t)t.pending.size());
+        t.pending.erase(t.pending.begin(), t.pending.begin() + drop);
+        t.start += drop;
+        chans.push_back((uint8_t)ch);
+        data.push_back(dst);
+      }
+      if (!chans.empty() && server.clients()) {
+        FrameHeader h{(uint8_t)(playing ? kFlagPlaying : 0), (uint64_t)cursor, (uint16_t)kFrameSamples, seq++};
+        const auto bytes = encodeFrame(h, chans, data);
+        server.broadcastBinary(bytes.data(), bytes.size());
+      }
+      cursor += kFrameSamples;
+    }
+  }
+
+  void loop() {
+    auto next = std::chrono::steady_clock::now();
+    while (running) {
+      tick();
+      next += std::chrono::milliseconds(5);
+      std::this_thread::sleep_until(next);
+      if (std::chrono::steady_clock::now() - next > std::chrono::milliseconds(100)) next = std::chrono::steady_clock::now();
+    }
+  }
+};
+
+Hub::Hub() : impl_(std::make_unique<Impl>()) {
+  impl_->server.onClientOpen = [this] { impl_->metaDirty = true; };
+  impl_->server.helloJson = [this] {
+    // Never take the hub lock here: the server holds its own lock while it answers, and the hub
+    // thread holds the hub lock while it broadcasts (which takes the server lock).
+    const size_t n = impl_->instances.load();
+    return "{\"app\":\"audiovibe-send\",\"v\":1,\"port\":" + std::to_string(impl_->server.port()) +
+           ",\"instances\":" + std::to_string(n) + "}";
+  };
+  impl_->server.start();
+  impl_->thread = std::thread([this] { impl_->loop(); });
+}
+
+Hub::~Hub() {
+  impl_->running = false;
+  impl_->thread.join();
+  if (impl_->server.clients()) {
+    const auto bytes = encodeFrame({kFlagClosing, (uint64_t)impl_->cursor, 0, impl_->seq}, {}, {});
+    impl_->server.broadcastBinary(bytes.data(), bytes.size());
+    std::this_thread::sleep_for(std::chrono::milliseconds(20));  // let the IO thread send it
+  }
+  impl_->server.stop();
+}
+
+std::shared_ptr<Hub> Hub::acquire() {
+  std::lock_guard<std::mutex> g(gMu);
+  auto h = gHub.lock();
+  if (!h) {
+    h = std::shared_ptr<Hub>(new Hub());
+    gHub = h;
+  }
+  return h;
+}
+
+Slot* Hub::attach() {
+  std::lock_guard<std::mutex> g(impl_->mu);
+  impl_->slots.push_back(std::make_unique<Slot>());
+  Slot* s = impl_->slots.back().get();
+  s->order_ = impl_->nextOrder++;
+  impl_->tracks[s] = Impl::Track{s};
+  impl_->instances = impl_->slots.size();
+  impl_->metaDirty = true;
+  return s;
+}
+
+void Hub::detach(Slot* s) {
+  std::lock_guard<std::mutex> g(impl_->mu);
+  impl_->tracks.erase(s);
+  auto& v = impl_->slots;
+  v.erase(std::remove_if(v.begin(), v.end(), [s](auto& p) { return p.get() == s; }), v.end());
+  impl_->instances = v.size();
+  impl_->metaDirty = true;
+}
+
+int Hub::port() const { return impl_->server.port(); }
+
+bool Hub::connected() const { return impl_->server.clients() > 0; }

@@ -3,6 +3,7 @@ import { withUnits } from './units'
 import { deviceType, FEEDS, findDeviceType, shortName, type JackSpec } from './catalog'
 import { CATEGORY_LIMITS, MAX_LABEL_LENGTH } from './limits'
 import { uploadJacks, type UploadChannel } from './uploads'
+import { DAW_DEVICE_ID, DEFAULT_DAW_CHANNELS, MAX_DAW_CHANNELS, dawJacks } from './daw'
 
 export interface Device { id: string; type: string; label: string }
 /** Uçlar 'cihazId:jakId' biçiminde: 'rio-1:OUT1' → 'iem-1:L'. Kablo her zaman çıkıştan girişe. */
@@ -28,14 +29,14 @@ export interface Workspace {
 }
 
 /**
- * builtin: sitenin sesleri · daw: sanal ses kartıyla DAW'dan · upload: kullanıcının yüklediği sesler (ileride,
+ * builtin: sitenin sesleri · daw: DAW eklentisinden canlı (audiovibe Send) · upload: kullanıcının yüklediği sesler (ileride,
  * kanal başı süre sınırıyla) · silent: ses yok, yalnız mikser ve cihazlarla çalışmak için (diğerleriyle birlikte seçilmez).
  */
 export type SourceKind = 'builtin' | 'daw' | 'upload' | 'silent'
 export const SOURCE_KINDS: readonly SourceKind[] = ['builtin', 'daw', 'upload', 'silent']
 
 /** Listede görünür ama seçilemez, "Yakında" (Mert, 10 Aralık 2026: DAW henüz ses vermiyor). */
-export const SOON_SOURCES: readonly SourceKind[] = ['daw']
+export const SOON_SOURCES: readonly SourceKind[] = []
 
 /** Seçilemeyen kaynakları düşer; geriye bir şey kalmazsa Sessiz. Değişiklik yoksa aynı liste döner. */
 export function withoutSoonSources(sources: SourceKind[]): SourceKind[] {
@@ -63,12 +64,15 @@ export const UPLOAD_DEVICE_ID = 'upload'
 export function sourceDevices(ws: Workspace): Device[] {
   if (ws.sources.includes('builtin')) return [{ id: SOURCE_DEVICE_ID, type: 'builtin', label: 'Sitenin sesleri' }]
   if (ws.sources.includes('upload')) return [{ id: UPLOAD_DEVICE_ID, type: 'upload', label: 'Yüklediğim sesler' }]
+  if (ws.sources.includes('daw')) return [{ id: DAW_DEVICE_ID, type: 'daw', label: 'DAW' }]
   return []
 }
 
 /** Bir cihazın jakları; yüklediğim seslerinki kanal listesinden gelir. */
 export function jacksOf(ws: Workspace, device: Device): JackSpec[] {
-  return device.type === 'upload' ? uploadJacks(ws.uploads) : (findDeviceType(device.type)?.jacks ?? [])
+  if (device.type === 'upload') return uploadJacks(ws.uploads)
+  if (device.type === 'daw') return dawJacks(dawChannelCount(ws))
+  return findDeviceType(device.type)?.jacks ?? []
 }
 
 /** Kablo alan kaynağın çıkışları, çalma sırasıyla (motorun parça sırası). */
@@ -131,8 +135,8 @@ export function addDevice(
   return { ok: true, ws: withUnits(wireSource(shareSource(next, type === SPLITTER ? device.id : undefined))), device }
 }
 
-/** Sitenin sesleri ile yüklediğim sesler birlikte seçilmez: biri seçilince öteki kalkar (Mert, 9 Aralık 2026). */
-const EXCLUSIVE: SourceKind[] = ['builtin', 'upload']
+/** Sitenin sesleri, yüklediğim sesler ve DAW birlikte seçilmez: biri seçilince öteki kalkar (Mert, 9 Aralık 2026). */
+const EXCLUSIVE: SourceKind[] = ['builtin', 'upload', 'daw']
 
 export function toggleSource(ws: Workspace, kind: SourceKind): Workspace {
   if (SOON_SOURCES.includes(kind)) return ws
@@ -145,7 +149,7 @@ export function toggleSource(ws: Workspace, kind: SourceKind): Workspace {
   return wireSource(shareSource({ ...ws, sources, cables }))
 }
 
-const isSourceEnd = (e: string) => e.startsWith(`${SOURCE_DEVICE_ID}:`) || e.startsWith(`${UPLOAD_DEVICE_ID}:`)
+const isSourceEnd = (e: string) => e.startsWith(`${SOURCE_DEVICE_ID}:`) || e.startsWith(`${UPLOAD_DEVICE_ID}:`) || e.startsWith(`${DAW_DEVICE_ID}:`)
 
 const stageboxes = (ws: Workspace) => ws.devices.filter((d) => findDeviceType(d.type)?.category === 'stagebox')
 /** Girişi arkasında olan mikser (X32): Rio'suz, kaynak doğrudan ona takılır. */
@@ -165,6 +169,12 @@ const inputsOf = (ws: Workspace, list: Device[]) =>
 /** Rio girişleri sırayla: ilk Rio'nun IN 1, 2, 3…, sonra sonraki Rio. Rio yoksa X32'nin IN 1, 2, 3… */
 function rioInputs(ws: Workspace): string[] {
   return inputsOf(ws, inputDevices(ws))
+}
+
+/** DAW kaynağının kanal sayısı: kaynağın kendiliğinden takılabildiği girişler (en çok 144; mikser yoksa 32). */
+export function dawChannelCount(ws: Workspace): number {
+  const n = rioInputs(ws).length
+  return n ? Math.min(MAX_DAW_CHANNELS, n) : DEFAULT_DAW_CHANNELS
 }
 
 const SPLITTER = 'splitter32'
@@ -239,7 +249,7 @@ function plugInOrder(ws: Workspace, outs: string[]): Workspace {
  */
 export function wireSource(ws: Workspace): Workspace {
   if (ws.cables.some((c) => isSourceEnd(c.from))) return ws
-  if (ws.sources.includes('upload') && !ws.sources.includes('builtin')) return plugInOrder(ws, sourceOutputs(ws))
+  if ((ws.sources.includes('upload') || ws.sources.includes('daw')) && !ws.sources.includes('builtin')) return plugInOrder(ws, sourceOutputs(ws))
   if (!ws.sources.includes('builtin')) return ws
   const rio = inputDevices(ws)[0]
   if (!rio) return ws
@@ -310,7 +320,10 @@ export function normalizeWorkspace(ws: Workspace): Workspace {
   const sources = withoutSoonSources(out.sources)
   if (sources !== out.sources) out = { ...out, sources }
   // İkisi birlikte seçilmez: sitenin sesleri kalır.
-  if (out.sources.includes('builtin') && out.sources.includes('upload')) out = { ...out, sources: out.sources.filter((k) => k !== 'upload') }
+  // Only one of the exclusive sources (the first in EXCLUSIVE's order) stays.
+  const first = EXCLUSIVE.find((k) => out.sources.includes(k))
+  if (first && out.sources.some((k) => k !== first && EXCLUSIVE.includes(k)))
+    out = { ...out, sources: out.sources.filter((k) => k === first || !EXCLUSIVE.includes(k)) }
   // Sinyal kuralına aykırı eski kablolar (Rio'dan Rio'ya…), seçili olmayan kaynağın ve listede olmayan kanalın kabloları düşer.
   const known = (e: string) => categoryOf(out, e) !== undefined
   const cables = out.cables.filter((c) => (isSourceEnd(c.from) ? !!findJack(out, c.from) : true) && (!known(c.from) || !known(c.to) || feeds(out, c.from, c.to)))

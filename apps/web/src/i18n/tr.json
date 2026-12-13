@@ -147,7 +147,7 @@
   "source": {
     "title": "Ses kaynağı",
     "builtin": "Sitenin sesleri",
-    "daw": "DAW (sanal ses kartı)",
+    "daw": "DAW",
     "upload": "Yüklediğim sesler",
     "silent": "Sessiz",
     "soon": "Yakında"
@@ -295,5 +295,16 @@
     "formant": "Vokal formant kaydırıcı",
     "saturate": "Harmonik saturasyon",
     "compress": "Şeffaf kompresör"
+  },
+  "daw": {
+    "status": {
+      "off": "Kapalı",
+      "searching": "Eklenti aranıyor",
+      "connected": "Bağlı · {{n}} kanal",
+      "denied": "İzin gerekiyor",
+      "needBridge": "Köprü kapalı"
+    },
+    "connect": "Bağlan",
+    "openBridge": "Köprüyü aç"
   }
 }

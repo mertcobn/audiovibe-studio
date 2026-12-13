@@ -1,5 +1,6 @@
 // Performans ölçümü (roadmap B7): sitenin üretim yapısını gerçek Chromium'da açar ve sayıları yazar.
 // Çalıştırma (depo kökünden): node scripts/perf/measure.mjs [--no-build] [--uploads=10] [--json=out.json]
+// DAW eklentisi: --daw=72 [--seconds=60]: sahte hub (apps/web/e2e/fakeHub.mjs) 72 kanal yollar; işlemci, kopma, tampon.
 // Ses adımları için PERF_AAC=1 (gerçek m4a dosyaları, WebCodecs ile akış) ya da PERF_OPUS (ya da E2E_OPUS): public/cl5/audio parçalarının Opus kopyaları; Playwright'ın
 // Chromium'u AAC'yi decodeAudioData ile çözemez (yapımı packages/devices/cl5/scripts/e2e/README.md).
 // Yükleme adımı ffmpeg ister (yoksa atlanır). Sayılar bulut makinesinde; dizüstünde 1,5-3 kat kötü olabilir.
@@ -111,6 +112,58 @@ const longTasks = () => page.evaluate(() => {
   list.length = 0
   return out
 })
+
+// ---- DAW eklentisi (--daw=N): yalnız bu ölçülür ----
+const DAW = Number(arg('daw', 0))
+if (DAW) {
+  const SECONDS = Number(arg('seconds', 60))
+  const { startFakeHub } = await import(WEB + 'e2e/fakeHub.mjs')
+  await page.goto(BASE + '/login')
+  await page.getByRole('button', { name: /Önizlemeyi aç/ }).click()
+  await page.getByRole('link', { name: '+ Yeni proje' }).first().click()
+  await page.getByLabel('Proje adı').fill('DAW ölçümü')
+  await page.getByRole('button', { name: 'Oluştur' }).click()
+  // 72 channels need 72 Rio inputs: CL5 + three Rio3224-D2 (96)
+  await page.getByRole('button', { name: 'Yamaha CL5 ekle', exact: true }).click()
+  for (let i = 0; i < Math.ceil(DAW / 32); i++) await page.getByRole('button', { name: 'Yamaha Rio3224-D2 ekle', exact: true }).click()
+  await page.getByRole('button', { name: 'DAW', exact: true }).click()
+  await page.getByRole('link', { name: 'Projeye dön' }).click()
+  await page.getByRole('link', { name: 'Çalışma alanını aç →' }).click()
+  await page.getByRole('tab', { name: 'CL5 1' }).click()
+  await page.locator('.cl5-root').waitFor()
+  await page.mouse.click(5, 300)
+  const status = page.locator('[data-daw-underruns]')
+  await page.getByText('Eklenti aranıyor').waitFor()
+  await sleep(3000)
+  await cpuOver('DAW searching, CL5 tab')
+  const hub = await startFakeHub({ channels: DAW })
+  await page.getByText(`Bağlı · ${DAW} kanal`).waitFor({ timeout: 15000 })
+  await sleep(3000)
+  const u0 = Number(await status.getAttribute('data-daw-underruns'))
+  const fills = []
+  const t0 = Date.now()
+  let measured = false
+  while (Date.now() - t0 < SECONDS * 1000) {
+    if (!measured) { await cpuOver(`DAW ${DAW} ch, CL5 tab`, 10000); measured = true }
+    else await sleep(Math.min(10000, SECONDS * 1000 - (Date.now() - t0)))
+    fills.push(Number(await status.getAttribute('data-daw-fill')))
+  }
+  log('DAW seconds', SECONDS)
+  log('DAW underruns', Number(await status.getAttribute('data-daw-underruns')) - u0)
+  log('DAW fill min (ms)', Math.min(...fills))
+  log('DAW fill max (ms)', Math.max(...fills))
+  log('DAW fill samples (ms)', fills.join(' '))
+  await page.getByRole('tab', { name: 'Rio3224-D2 1', exact: true }).click()
+  await cpuOver(`DAW ${DAW} ch, Rio tab`, 10000)
+  log('DAW hub frames sent', hub.stats.frames)
+  log('DAW hub longest timer gap (ms)', hub.stats.maxLagMs)
+  await hub.stop()
+  await browser.close()
+  server.kill()
+  const out = arg('json', null)
+  if (out) writeFileSync(out, JSON.stringify(result, null, 2))
+  process.exit(0)
+}
 
 // ---- 2. giriş sayfası ----
 let loginBytes = 0

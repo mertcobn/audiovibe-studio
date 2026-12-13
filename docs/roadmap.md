@@ -36,7 +36,7 @@ Bir işe başlanınca buradan seçilir ve kendi planı `docs/superpowers/plans/`
 - ✅ Sitenin sesleri tarayıcıda önbellekte (bir kez iner).
 - ✅ Yüklediğim sesler (144 kanal, kanal başı 5 dk, toplam 150 dk; tarayıcıda) ve başlangıç gain'i (tepe −24 dBFS).
 - ✅ Sitenin sesleri dışında CL5 fabrika ayarıyla açılır (fader'lar 0 dB).
-- ✅ DAW "Yakında" (görünür ama seçilemez).
+- ✅ DAW "Yakında" (görünür ama seçilemez); 13 Aralık 2026'dan beri seçilebilir (D1).
 - ✅ Performans ölçümü (sonuçlar B bölümünde).
 - ✅ F6 Sahne (13 Aralık 2026): wedge/IEM/hoparlör sekmeleri yerine tek gerçekçi sahne.
 - ✅ Giriş yalnız Google (Mert: e-postayla giriş yapılmayacak).
@@ -131,10 +131,10 @@ Bugün "dışa aktar" bizim kendi dosyamızı indiriyor ve gerçek konsol bunu a
 
 ## D. Ses kaynakları
 
-**D1. DAW (sanal ses kartı)** · ✅ "Yakında" · ⬜ asıl iş · Ö2
-- Mert: DAW'ın sesi dışarıdan, kullanıcının kendi bilgisayarından gelecek.
-- İlk adım bir deneme: Chrome, BlackHole gibi çok kanallı bir girişten kaç kanal okuyabiliyor? Ardından kanallar Rio girişlerine takılır.
-- Mert'ten: kendi bilgisayarında bir kez deneme.
+**D1. DAW eklentisi (audiovibe Send)** · 🟡 faz 0-1 bitti (13 Aralık 2026), Mert'in Mac denemesi bekliyor · Ö2
+- Mert seçti: sanal ses kartı değil, kendi DAW eklentimiz (JUCE; Mac AU+VST3, Windows VST3; AAX sonra). Her DAW kanalına takılır, kanal numarası seçilir, sinyal olduğu gibi (yalnız sol kanal) bilgisayarın içinden siteye gider; sitede "DAW" kaynağı, kanallar Rio / X32 / splitter'a kendiliğinden takılır.
+- Tasarım `docs/superpowers/specs/2026-12-13-daw-eklentisi-design.md`, plan `docs/superpowers/plans/2026-12-13-daw-eklentisi.md`; eklenti `packages/daw-plugin` (CI "DAW eklentisi" Mac/Windows derler, imzasız).
+- Kalan: Mert'in Logic/Reaper denemesi (Safari köprüsü dahil), Apple imzası/notarization ve kurulum paketi (faz 2), AAX (faz 3).
 
 **D2. Yüklenen seslerde CL5 kanal adlarını dosya adlarından vermek** · ⏸ · Ö2 (önerildi, cevap bekliyor)
 
