@@ -11,7 +11,7 @@ afterEach(async () => {
 it('signed out: the home address shows the landing page, not the panel', async () => {
   const app = await renderApp('/', undefined, { signedIn: false })
   expect(screen.getByRole('heading', { level: 1, name: 'Canlı ses mikseri simülatörü' })).toBeInTheDocument()
-  expect(screen.getByText('Tarayıcıda çalışır.')).toBeInTheDocument()
+  expect(screen.queryByText('Tarayıcıda çalışır.')).toBeNull()
   expect(screen.getByText('Masaüstü tarayıcıda çalışır.')).toBeInTheDocument()
   expect(app.router.state.location.pathname).toBe('/')
   expect(screen.queryByRole('navigation', { name: 'Projeler' })).toBeNull()
