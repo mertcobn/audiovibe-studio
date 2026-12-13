@@ -20,3 +20,10 @@ it('cables to missing devices or jacks, and a second cable into one input, are d
   })!
   expect(ws.cables).toEqual([{ from: 'cl5-1:OMNIOUT1', to: 'wedge-1:IN' }])
 })
+
+it('the stage is read back; a broken one is dropped', () => {
+  const devices = [{ id: 'wedge-1', type: 'wedge', label: 'Wedge 1' }]
+  const stage = { pa: 'point', subs: { kind: 'endfire', boxes: 3 }, order: ['wedge-1'], at: 'wedge-1' }
+  expect(readStored({ ...base, devices, cables: [], stage })?.stage).toEqual(stage)
+  expect(readStored({ ...base, devices, cables: [], stage: { pa: 1 } })?.stage).toBeUndefined()
+})

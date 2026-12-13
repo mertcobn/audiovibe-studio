@@ -127,3 +127,9 @@ it('round-trip keeps what is listened to', () => {
   const r = importWorkspace(exportWorkspace(ws), now, 'x')
   expect(r.ok && r.ws.listen).toEqual({ hear: 'stage', on: ['iem-1'], side: {} })
 })
+
+it('round-trip keeps the stage', () => {
+  const ws: Workspace = { ...sample(), stage: { pa: 'array', subs: { kind: 'cardioid', boxes: 6 }, order: ['iem-1'], at: 'iem-1', ears: true } }
+  const r = importWorkspace(exportWorkspace(ws), now, 'x')
+  expect(r.ok && r.ws.stage).toEqual(ws.stage)
+})

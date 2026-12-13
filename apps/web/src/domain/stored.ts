@@ -1,5 +1,6 @@
 import { findDeviceType } from './catalog'
 import { parseListen } from './listen'
+import { parseStage } from './stage'
 import { MAX_LABEL_LENGTH } from './limits'
 import { parseUploads } from './uploads'
 import { connect, LEGACY_BAND, RETIRED, SOURCE_KINDS, type Workspace } from './workspace'
@@ -50,5 +51,7 @@ export function readStored(raw: unknown): Workspace | null {
   }
   const listen = parseListen(raw.listen, ws)
   if (listen) ws = { ...ws, listen }
+  const stage = parseStage(raw.stage, ws)
+  if (stage) ws = { ...ws, stage }
   return ws
 }
