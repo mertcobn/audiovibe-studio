@@ -2,7 +2,7 @@ import { screen } from '@testing-library/react'
 import { idOf, renderApp } from '../../test/renderApp'
 
 it('a cable can be made from the keyboard: Enter on the input, then Enter on the jack', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   const id = idOf(app, '13 Aralık 2026 · XX grubu konseri')
   await app.router.navigate(`/w/${id}?tab=stage`)
   // on the stage: focus the wedge's input, Enter picks its cable up; Enter on a jack plugs it

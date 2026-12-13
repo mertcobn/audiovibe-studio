@@ -7,7 +7,7 @@ import { ThemeToggle } from '../ui/ThemeToggle'
 
 /** Yalnızca kendi sitemizin içindeki bir adrese dönülür. */
 function safeNext(v: string | null): string {
-  return v && v.startsWith('/') && !v.startsWith('//') ? v : '/'
+  return v && v.startsWith('/') && !v.startsWith('//') ? v : '/panel'
 }
 
 /** Giriş sayfası. Panel yalnızca girişten sonra açılır. */

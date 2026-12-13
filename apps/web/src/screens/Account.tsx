@@ -41,7 +41,7 @@ export function Account() {
       setBusy(false)
       return
     }
-    // Çıkışı ana adrese varınca RequireSession yapar; burada yapılsa panel giriş sayfasına yönlendirirdi.
+    // Çıkışı tanıtım sayfası (Landing) yapar; burada yapılsa panel giriş sayfasına yönlendirirdi.
     navigate('/', { replace: true, state: { signOut: true } })
   }
 

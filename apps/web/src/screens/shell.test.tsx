@@ -16,12 +16,12 @@ it('signed out: panel redirects to the login page, Google button waits for Plan 
 it('preview opens the panel from the login page', async () => {
   const { router, user } = await renderApp('/login', memoryStorage(), { signedIn: false })
   await user.click(screen.getByRole('button', { name: /Önizlemeyi aç/ }))
-  expect(router.state.location.pathname).toBe('/')
+  expect(router.state.location.pathname).toBe('/panel')
   expect(screen.getByRole('navigation', { name: 'Projeler' })).toBeInTheDocument()
 })
 
 it('no guest user: avatar is a placeholder and sign-out ends the preview', async () => {
-  const { user, router } = await renderApp('/')
+  const { user, router } = await renderApp('/panel')
   const avatar = screen.getByRole('button', { name: 'Hesap menüsü' })
   expect(screen.queryByText('Misafir')).toBeNull()
   await user.click(avatar)
@@ -35,7 +35,7 @@ it('no guest user: avatar is a placeholder and sign-out ends the preview', async
 })
 
 it('empty panel shows no projects until the user creates one', async () => {
-  await renderApp('/', memoryStorage(), { fixtures: false })
+  await renderApp('/panel', memoryStorage(), { fixtures: false })
   expect(within(screen.getByRole('navigation', { name: 'Projeler' })).queryAllByRole('link')).toHaveLength(0)
   expect(screen.getByText('Henüz proje yok')).toBeInTheDocument()
 })
@@ -50,7 +50,7 @@ it('account page counts projects and works', async () => {
 })
 
 it('sidebar lists projects and works separately', async () => {
-  await renderApp('/')
+  await renderApp('/panel')
   const projects = screen.getByRole('navigation', { name: 'Projeler' })
   const works = screen.getByRole('navigation', { name: 'Kendi çalışmalarım' })
   expect(within(projects).getAllByRole('link')).toHaveLength(3)
@@ -86,7 +86,7 @@ it('new project: set up top to bottom; it opens only with a mixer and a source (
 
 it('rename project updates sidebar', async () => {
   const storage = memoryStorage()
-  const first = await renderApp('/', storage)
+  const first = await renderApp('/panel', storage)
   const id = projectId(first.store, 'Cumartesi provası')
   first.router.navigate(`/p/${id}`)
   const title = await screen.findByLabelText('Proje adı')
@@ -96,7 +96,7 @@ it('rename project updates sidebar', async () => {
 })
 
 it('a project name is kept while typing, without leaving the field; Esc brings the old one back', async () => {
-  const { store, router, user } = await renderApp('/')
+  const { store, router, user } = await renderApp('/panel')
   const id = projectId(store, 'Cumartesi provası')
   router.navigate(`/p/${id}`)
   const title = await screen.findByLabelText('Proje adı')
@@ -108,7 +108,7 @@ it('a project name is kept while typing, without leaving the field; Esc brings t
 })
 
 it('project page shows equipment summary and status', async () => {
-  const { store, router } = await renderApp('/')
+  const { store, router } = await renderApp('/panel')
   router.navigate(`/p/${projectId(store, '13 Aralık 2026 · XX grubu konseri')}`)
   expect(await screen.findByText('Vokal IEM bağlı')).toBeInTheDocument()
   expect(screen.getByText('Rio3224-D3 ×2')).toBeInTheDocument()
@@ -116,7 +116,7 @@ it('project page shows equipment summary and status', async () => {
 })
 
 it('delete asks for confirmation', async () => {
-  const { store, router, user } = await renderApp('/')
+  const { store, router, user } = await renderApp('/panel')
   const id = projectId(store, 'Festival B sahnesi')
   router.navigate(`/p/${id}`)
   await user.click(await screen.findByRole('button', { name: 'Sil' }))
@@ -127,11 +127,11 @@ it('delete asks for confirmation', async () => {
   await user.click(screen.getByRole('button', { name: 'Sil' }))
   await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Sil' }))
   expect(store.getState().workspaces.some((w) => w.id === id)).toBe(false)
-  expect(router.state.location.pathname).toBe('/')
+  expect(router.state.location.pathname).toBe('/panel')
 })
 
 it('third mixer add button disabled with reason', async () => {
-  const { store, router } = await renderApp('/')
+  const { store, router } = await renderApp('/panel')
   router.navigate(`/p/${projectId(store, 'Festival B sahnesi')}/equipment`)
   expect(await screen.findByRole('button', { name: 'Yamaha CL5 ekle' })).toBeDisabled()
   expect(screen.getByRole('button', { name: 'Behringer X32 ekle' })).toBeDisabled()
@@ -140,7 +140,7 @@ it('third mixer add button disabled with reason', async () => {
 })
 
 it('equipment: + next to the name, ×N for how many, − takes the last one off (with its cables, after asking)', async () => {
-  const { store, router, user } = await renderApp('/')
+  const { store, router, user } = await renderApp('/panel')
   const id = projectId(store, '13 Aralık 2026 · XX grubu konseri')
   router.navigate(`/p/${id}/equipment`)
   const row = (await screen.findByRole('button', { name: 'Yamaha Rio3224-D3 ekle' })).closest('li')!
@@ -161,7 +161,7 @@ it('equipment: + next to the name, ×N for how many, − takes the last one off 
 
 it('sidebar warns when browser storage is blocked', async () => {
   const broken = { getItem: () => { throw new Error() }, setItem: () => { throw new Error() }, removeItem: () => {} } as unknown as Storage
-  await renderApp('/', broken)
+  await renderApp('/panel', broken)
   expect(screen.getByText(/Kayıt yapılamıyor/)).toBeInTheDocument()
 })
 
@@ -173,7 +173,7 @@ const leave = () => {
 }
 
 it('closing the page while a change is still being saved asks first', async () => {
-  const { store } = await renderApp('/')
+  const { store } = await renderApp('/panel')
   const id = projectId(store, 'Cumartesi provası')
   expect(leave()).toBe(false)
   store.getState().update(id, (w) => ({ ...w, notes: 'son' }))
@@ -183,7 +183,7 @@ it('closing the page while a change is still being saved asks first', async () =
 })
 
 it('leaving the tab writes pending changes at once', async () => {
-  const { store, repo } = await renderApp('/')
+  const { store, repo } = await renderApp('/panel')
   const id = projectId(store, 'Cumartesi provası')
   store.getState().update(id, (w) => ({ ...w, notes: 'hemen' }))
   Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
@@ -194,7 +194,7 @@ it('leaving the tab writes pending changes at once', async () => {
 
 it('a full storage shows a warning at the top and closing the page asks', async () => {
   const storage = memoryStorage()
-  const { store } = await renderApp('/', storage)
+  const { store } = await renderApp('/panel', storage)
   storage.setItem = () => { throw new DOMException('full', 'QuotaExceededError') }
   const id = projectId(store, 'Cumartesi provası')
   store.getState().update(id, (w) => ({ ...w, notes: 'x' }))

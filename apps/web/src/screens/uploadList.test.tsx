@@ -14,7 +14,7 @@ vi.mock('../data/decodeUpload', () => ({
 const REHEARSAL = 'Cumartesi provası'
 
 it('Yüklediğim sesler: files become channels in this browser, plugged into the Rio; the site sounds drop them', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   const id = idOf(app, REHEARSAL)
   const ws = () => app.store.getState().workspaces.find((w) => w.id === id)!
   await app.router.navigate(`/p/${id}/equipment`)

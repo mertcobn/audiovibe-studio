@@ -123,7 +123,7 @@ export function WorkspaceScreen({ blank = false }: { blank?: boolean }) {
     leaving.current = true
     discardDraft()
     await removeWork(ws.id)
-    navigate('/')
+    navigate('/panel')
   }
 
   const kicker = blank ? t('workspace.blankKicker') : draftMode ? t('workspace.workKicker') : t('workspace.projectKicker')

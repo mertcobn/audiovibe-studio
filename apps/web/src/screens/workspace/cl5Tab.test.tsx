@@ -89,7 +89,7 @@ beforeEach(() => {
 })
 
 it('every switched-on Rio of the project is on the CL5\'s network with its UNIT ID', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   const id = idOf(app, FESTIVAL)
   await app.router.navigate(`/w/${id}?tab=cl5-1`)
   await screen.findByTestId('cl5-console')
@@ -104,7 +104,7 @@ const stateOf = (app: Awaited<ReturnType<typeof renderApp>>, id: string, dev: st
   app.store.getState().workspaces.find((w) => w.id === id)?.deviceState?.[dev]
 
 it('CL5 tab shows the console in a fitted frame and starts the sound', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   await app.router.navigate(`/w/${idOf(app, FESTIVAL)}?tab=cl5-1`)
   expect(await screen.findByTestId('cl5-console')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Tam ekran' })).toBeInTheDocument()
@@ -112,7 +112,7 @@ it('CL5 tab shows the console in a fitted frame and starts the sound', async () 
 })
 
 it('the flip button turns the CL5 round: OMNI IN/OUT on the rear take cables; the side is kept per tab', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   const id = idOf(app, FESTIVAL)
   await app.router.navigate(`/w/${id}?tab=cl5-1`)
   await screen.findByTestId('cl5-console')
@@ -139,7 +139,7 @@ it('the flip button turns the CL5 round: OMNI IN/OUT on the rear take cables; th
 })
 
 it('two CL5s keep their own settings when switching tabs', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   const id = idOf(app, FESTIVAL)
   await app.router.navigate(`/w/${id}?tab=cl5-1`)
   await screen.findByTestId('cl5-console')
@@ -154,7 +154,7 @@ it('two CL5s keep their own settings when switching tabs', async () => {
 })
 
 it('changes are saved by themselves after a short while', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   const id = idOf(app, FESTIVAL)
   await app.router.navigate(`/w/${id}?tab=cl5-1`)
   await screen.findByTestId('cl5-console')
@@ -163,7 +163,7 @@ it('changes are saved by themselves after a short while', async () => {
 })
 
 it('opening and closing the tab without changes does not save the console; the sound goes on in other tabs and stops on leaving', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   const id = idOf(app, FESTIVAL)
   await app.router.navigate(`/w/${id}?tab=cl5-1`)
   await screen.findByTestId('cl5-console')
@@ -171,12 +171,12 @@ it('opening and closing the tab without changes does not save the console; the s
   // only the Rio takes the console's head amps; the console's own record is not written
   expect(stateOf(app, id, 'cl5-1')).toBeUndefined()
   expect(fake.api.suspended).toBe(0)
-  await act(() => app.router.navigate('/'))
+  await act(() => app.router.navigate('/panel'))
   await waitFor(() => expect(fake.api.suspended).toBeGreaterThan(0))
 })
 
 it('the CL5 stays loaded while another tab is open: a change there is saved', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   const id = idOf(app, FESTIVAL)
   await app.router.navigate(`/w/${id}?tab=cl5-1`)
   await screen.findByTestId('cl5-console')
@@ -187,14 +187,14 @@ it('the CL5 stays loaded while another tab is open: a change there is saved', as
 })
 
 it('export menu: the CL5 file is ready to download', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   await app.router.navigate(`/p/${idOf(app, FESTIVAL)}`)
   await app.user.click(await screen.findByRole('button', { name: 'Dışa aktar' }))
   expect(screen.getByRole('menuitem', { name: 'CL5 1 dosyasını dışa aktar' })).toBeEnabled()
 })
 
 it('import a CL5 file: a new project with that CL5, its source picked, opens', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   const file = new File([JSON.stringify({ app: 'cl5-demo-learning', version: 1, value: 42 })], 'Kulüp sahnesi.json', { type: 'application/json' })
   await app.user.upload(screen.getByLabelText('Mikser dosyasını içe aktar'), file)
   await app.user.click(within(await screen.findByRole('group', { name: 'Ses kaynağı' })).getByRole('button', { name: 'Sessiz' }))
@@ -206,14 +206,14 @@ it('import a CL5 file: a new project with that CL5, its source picked, opens', a
 })
 
 it('import a foreign file as a mixer file shows an error', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   await app.user.upload(screen.getByLabelText('Mikser dosyasını içe aktar'), new File(['{"app":"x"}'], 'x.json'))
   expect(await screen.findByText('Bu dosya desteklenen bir mikser dosyası değil.')).toBeInTheDocument()
   expect(within(screen.getByRole('navigation', { name: 'Projeler' })).queryByText('x')).toBeNull()
 })
 
 it('the CL5 and its Rio3224-D2 keep the same head amps, both ways, without a loop', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   const id = idOf(app, FESTIVAL)
   await app.router.navigate(`/w/${id}?tab=cl5-1`)
   await screen.findByTestId('cl5-console')
@@ -236,7 +236,7 @@ it('the CL5 and its Rio3224-D2 keep the same head amps, both ways, without a loo
 })
 
 it('the Rio switched off and on again (REFRESH: factory head amps) takes the console\'s settings back', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   const id = idOf(app, FESTIVAL)
   await app.router.navigate(`/w/${id}?tab=rio3224d2-1`)
   await waitFor(() => expect((stateOf(app, id, 'rio3224d2-1') as { ha: { gain: number }[] } | undefined)?.ha[0].gain).toBe(20))
@@ -249,7 +249,7 @@ it('the Rio switched off and on again (REFRESH: factory head amps) takes the con
 })
 
 it('two CL5s: FOH and MON on their tabs; the one not on screen sounds from its saved state', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   const id = idOf(app, FESTIVAL)
   act(() => app.store.getState().update(id, (w) => toggleSource(w, 'builtin')))
   await app.router.navigate(`/w/${id}?tab=cl5-2`)
@@ -270,7 +270,7 @@ it('two CL5s: FOH and MON on their tabs; the one not on screen sounds from its s
 })
 
 it('a Rio3224-D2 added while the CL5 plays joins its network with the console\'s head amps (REMOTE HA WITH RECALL), not its own factory ones', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   const id = idOf(app, FESTIVAL)
   await app.router.navigate(`/w/${id}?tab=cl5-1`)
   await screen.findByTestId('cl5-console')
@@ -286,7 +286,7 @@ it('a Rio3224-D2 added while the CL5 plays joins its network with the console\'s
 })
 
 it('my sounds: each channel gets a starting gain by its own peak on the Rio input it is plugged into, once', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   const id = idOf(app, FESTIVAL)
   const { addUploads } = await import('../../domain/workspace')
   const { startGain } = await import('../../domain/uploads')
@@ -310,20 +310,20 @@ it('my sounds: each channel gets a starting gain by its own peak on the Rio inpu
 it('my sounds: the starting gains set as the console opens are saved with it, so a project opened again keeps them', async () => {
   // Mert, 10 Aralık 2026: on the next visit the console opened at factory gains, the starting gains
   // counted as given: the Rio's inputs stayed almost silent
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   const id = idOf(app, FESTIVAL)
   const { addUploads } = await import('../../domain/workspace')
   act(() => app.store.getState().update(id, (w) => addUploads(toggleSource(w, 'upload'), [{ id: 'u1', name: 'Kick', seconds: 10, sounding: 10, peak: -6 }])))
   await app.router.navigate(`/w/${id}?tab=cl5-1`)
   await screen.findByTestId('cl5-console')
   await waitFor(() => expect(fake.api.setHa).toBeGreaterThan(0))
-  await act(() => app.router.navigate('/'))
+  await act(() => app.router.navigate('/panel'))
   await waitFor(() => expect(fake.api.suspended).toBeGreaterThan(0))
   expect(stateOf(app, id, 'cl5-1')).toBeDefined()
 })
 
 it('the mixer opens with the site\'s line check only with the site\'s sounds; otherwise factory, and a source change while open renames', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   const id = idOf(app, FESTIVAL)
   const src = () => app.store.getState().workspaces.find((w) => w.id === id)!.sources
   if (src().includes('builtin')) act(() => app.store.getState().update(id, (w) => toggleSource(w, 'builtin')))

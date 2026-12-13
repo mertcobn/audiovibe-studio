@@ -7,7 +7,7 @@ type App = Awaited<ReturnType<typeof renderApp>>
 const wsOf = (app: App, name: string) => app.store.getState().workspaces.find((w) => w.name === name)!
 
 async function openStage(name: string) {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   await app.router.navigate(`/w/${idOf(app, name)}?tab=stage`)
   await screen.findByRole('group', { name: 'Sahne' })
   return app

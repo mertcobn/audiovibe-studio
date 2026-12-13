@@ -22,7 +22,7 @@ function withX32(app: App): string {
 const stateOf = (app: App, id: string) => app.store.getState().workspaces.find((w) => w.id === id)?.deviceState?.['x32-1'] as { strips: { mute: boolean }[] } | undefined
 
 it('the X32 tab shows the console; a change on it is saved to the project', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   const id = withX32(app)
   await app.router.navigate(`/w/${id}?tab=x32-1`)
   const mute = await screen.findByRole('button', { name: 'MUTE 01' })
@@ -32,7 +32,7 @@ it('the X32 tab shows the console; a change on it is saved to the project', asyn
 })
 
 it('the X32 rear takes the cables: IN 1 shows the source plugged into it', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   const id = withX32(app)
   await app.router.navigate(`/w/${id}?tab=x32-1`)
   await screen.findByRole('button', { name: 'MUTE 01' })
@@ -44,7 +44,7 @@ it('the X32 rear takes the cables: IN 1 shows the source plugged into it', async
 
 // Mert, 11 Aralık 2026: CL5 FOH + X32 monitör birlikte çalmaz; açılan mikser çalar, FOH / MON onu gösterir ve değiştirir.
 it('CL5 FOH and X32 monitor: the open console is the PHONES heard; FOH on the bar brings the CL5 back', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   const id = idOf(app, NAME)
   act(() => app.store.getState().update(id, (w) => {
     const r = addDevice(toggleSource(w, 'builtin'), 'x32')
@@ -64,7 +64,7 @@ it('CL5 FOH and X32 monitor: the open console is the PHONES heard; FOH on the ba
 })
 
 it('CL5 with a Rio and an X32: the splitter cannot be taken out', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   const id = idOf(app, NAME)
   act(() => app.store.getState().update(id, (w) => {
     const r = addDevice(w, 'x32')
