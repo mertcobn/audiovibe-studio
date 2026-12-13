@@ -223,10 +223,10 @@ Bugün "dışa aktar" bizim kendi dosyamızı indiriyor ve gerçek konsol bunu a
 
 Sonrası:
 **H5. Dil ülkeye göre seçilsin** (Türkiye'den Türkçe, başka yerden İngilizce, elle değiştirilebilir) · ⬜ · Ö3
-**H6. Alan adı** · ⏸ · Ö3. Mert'ten: alan adı.
+**H6. Alan adı** · ✅ audiovibe.dev (13 Aralık 2026). Mert: Vercel'de domain "web" projesine, Supabase URL ayarları.
 **H7. Depoyu gizli yap** · ⏸. Mert: "sonra yaparız."
 **H8. Güvenlik başlıkları; çerez bandı yalnız analitik eklenirse** · 🔄 · Ö3. ✅ Güvenlik başlıkları (13 Aralık 2026, `apps/web/vercel.json`: CSP, nosniff, Referrer/Permissions-Policy, HSTS). ⬜ Çerez bandı (analitik gelirse).
-**H9. Eski audiovibe.dev/cl5 demosu ne olacak** · ⏸ · Ö3
+**H9. Eski audiovibe.dev/cl5 demosu** · ✅ kaldırıldı, yönlendirme yok (13 Aralık 2026). audiovibe-dev ve cl5_web Vercel projeleri silinebilir.
 
 ---
 

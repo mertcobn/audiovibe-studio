@@ -262,7 +262,8 @@
     "lead": "Mikseri ve stage box'ları tarayıcıda kur, kabloları çek, route et, dinle. Sonra mikser dosyasını al.",
     "desktop": "Masaüstü tarayıcıda çalışır.",
     "privacy": "KVKK Aydınlatma Metni",
-    "demoTabs": "Örnek çalışma alanı"
+    "demoTabs": "Örnek çalışma alanı",
+    "plugins": "Plugins"
   },
   "privacy": {
     "back": "Ana sayfa",
@@ -284,5 +285,13 @@
     "listen": "{{name}} dinle",
     "remove": "{{name}} çıkar",
     "signal": "SIGNAL"
+  },
+  "plugins": {
+    "title": "Plugins",
+    "soon": "Yakında",
+    "gainer": "Temiz kazanç",
+    "formant": "Vokal formant kaydırıcı",
+    "saturate": "Harmonik saturasyon",
+    "compress": "Şeffaf kompresör"
   }
 }

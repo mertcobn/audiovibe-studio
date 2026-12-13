@@ -262,7 +262,8 @@
     "lead": "Set up the mixer and stage boxes in your browser, run the cables, route, listen. Then take the mixer file with you.",
     "desktop": "Runs in a desktop browser.",
     "privacy": "Privacy Notice",
-    "demoTabs": "Sample workspace"
+    "demoTabs": "Sample workspace",
+    "plugins": "Plugins"
   },
   "privacy": {
     "back": "Home",
@@ -284,5 +285,13 @@
     "listen": "Listen to {{name}}",
     "remove": "Remove {{name}}",
     "signal": "SIGNAL"
+  },
+  "plugins": {
+    "title": "Plugins",
+    "soon": "Coming soon",
+    "gainer": "Clean utility gain",
+    "formant": "Vocal formant shifter",
+    "saturate": "Harmonic saturation",
+    "compress": "Transparent compressor"
   }
 }
