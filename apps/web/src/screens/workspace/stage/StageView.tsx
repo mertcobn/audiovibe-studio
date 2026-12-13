@@ -1,7 +1,8 @@
 /**
- * Sahnenin üstten planı (sade tasarım; eski CL5 sitesindeki sahne gibi). Hoparlörün girişine bas, kablo fareyi izler,
- * bir jaka bas (ya da girişten jaka sürükle): takılır. Dolu jaka basınca kablo çıkar. Esc ya da boş yere basmak
- * eldeki kabloyu bırakır. Kartın kulaklık düğmesi o cihazı bilgisayarın hoparlöründe dinletir.
+ * Sahnenin üstten planı (sade tasarım; eski CL5 sitesindeki sahne gibi). Kablo iki yönlü (Mert, 13 Aralık 2026):
+ * hoparlörün girişine ya da boş bir çıkış jakına bas, kablo fareyi izler; öbür uca bas (ya da sürükleyip bırak):
+ * takılır. Dolu jaka basınca kablo çıkar; dolu jaktan sürüklemek kabloyu başka girişe taşır. Esc ya da boş yere
+ * basmak eldeki kabloyu bırakır. Kartın kulaklık düğmesi o cihazı bilgisayarın hoparlöründe dinletir.
  */
 import { memo, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -12,6 +13,8 @@ import { cablePath, layoutStage, type Card, type Layout, type Plate, type Pt } f
 import { renameDevice, type Workspace } from '../../../domain/workspace'
 
 type Edit = (fn: (w: Workspace) => Workspace) => void
+/** Elde tutulan kablo ucu: bir hoparlör girişi ya da bir çıkış jakı. */
+type Held = { end: string; from: 'input' | 'jack' }
 /** Basılıp bu kadar piksel kayınca sürükleme sayılır (eski sitedeki gibi). */
 const DRAG_PX = 8
 
@@ -107,8 +110,9 @@ const SpeakerCard = memo(function SpeakerCard({ card, heard, hot, plugged, picke
   )
 })
 
-const JackPlate = memo(function JackPlate({ plate, used, describe, onJack }: {
-  plate: Plate; used: ReadonlySet<string>; describe: (end: string) => string | undefined; onJack: (end: string) => void
+const JackPlate = memo(function JackPlate({ plate, used, picked, describe, onJack, onJackDown }: {
+  plate: Plate; used: ReadonlySet<string>; picked: string | null; describe: (end: string) => string | undefined
+  onJack: (end: string) => void; onJackDown: (e: ReactPointerEvent, end: string) => void
 }) {
   return (
     <g data-plate={plate.deviceId}>
@@ -118,11 +122,14 @@ const JackPlate = memo(function JackPlate({ plate, used, describe, onJack }: {
         const on = used.has(j.end)
         const name = describe(j.end)
         return (
-          <g key={j.end} {...press(() => onJack(j.end))} aria-label={`${plate.title} ${j.label}`} data-jack={j.end} data-used={on ? '' : undefined}
-            onClick={(e) => { e.stopPropagation(); onJack(j.end) }} className="cursor-pointer outline-none">
+          <g key={j.end} {...press(() => onJack(j.end))} aria-label={`${plate.title} ${j.label}`} aria-pressed={picked === j.end}
+            data-jack={j.end} data-used={on ? '' : undefined}
+            onPointerDown={(e) => onJackDown(e, j.end)} onClick={(e) => { e.stopPropagation(); onJack(j.end) }} className="cursor-pointer outline-none">
             {name && <title>{name}</title>}
             <text x={j.x} y={plate.foh ? j.y + 34 : j.y - 24} textAnchor="middle" fontSize={12} fontWeight={700} fill={ink}>{j.short}</text>
-            <circle cx={j.x} cy={j.y} r={16} fill={on ? 'var(--stage-jack-ring)' : 'var(--stage-jack-hole)'} stroke="var(--stage-jack-ring)" strokeWidth={3} />
+            <circle cx={j.x} cy={j.y} r={16} fill={on ? 'var(--stage-jack-ring)' : 'var(--stage-jack-hole)'}
+              stroke={picked === j.end ? 'var(--stage-pick)' : 'var(--stage-jack-ring)'} strokeWidth={3} />
+            {picked === j.end && <circle cx={j.x} cy={j.y} r={21} fill="none" stroke="var(--stage-pick)" strokeOpacity={0.35} strokeWidth={4} />}
             {on && <circle cx={j.x} cy={j.y} r={6} fill="var(--stage-jack-hole)" />}
           </g>
         )
@@ -152,13 +159,13 @@ export function StageView({ ws, hot, edit }: { ws: Workspace; hot: ReadonlySet<s
   const { t } = useTranslation()
   const svg = useRef<SVGSVGElement>(null)
   const layout = layoutStage(ws)
-  const [picked, setPicked] = useState<string | null>(null)
+  const [held, setHeld] = useState<Held | null>(null)
   const [mouse, setMouse] = useState<Pt | null>(null)
-  const drag = useRef<{ end: string; x: number; y: number; moving: boolean } | null>(null)
+  const drag = useRef<Held & { x: number; y: number; moving: boolean } | null>(null)
   const swallow = useRef(false)
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setPicked(null) }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setHeld(null) }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
@@ -179,25 +186,33 @@ export function StageView({ ws, hot, edit }: { ws: Workspace; hot: ReadonlySet<s
     return { x: r.x, y: r.y }
   }
   const plug = (input: string, jack: string) => edit((w) => plugCable(w, input, jack))
-  const onInput = (end: string) => {
+  /** Bir uca basıldı: elde öbür tarafın ucu varsa takar, aynı taraftansa eldekini değiştirir (aynısıysa bırakır). */
+  const onEnd = (end: string, from: Held['from']) => {
     if (swallow.current) { swallow.current = false; return }
-    setPicked((p) => (p === end ? null : end))
+    if (held && held.from !== from) {
+      if (from === 'jack') plug(held.end, end)
+      else plug(end, held.end)
+      setHeld(null)
+    } else if (held?.end === end) setHeld(null)
+    else if (from === 'jack' && !held && used.has(end)) edit((w) => unplugJack(w, end))
+    else setHeld({ end, from })
   }
-  const onJack = (end: string) => {
-    if (picked) { plug(picked, end); setPicked(null) } else if (used.has(end)) edit((w) => unplugJack(w, end))
-  }
-  const onInputDown = (e: ReactPointerEvent, end: string) => {
+  const onInput = (end: string) => onEnd(end, 'input')
+  const onJack = (end: string) => onEnd(end, 'jack')
+  const onDown = (e: ReactPointerEvent, end: string, from: Held['from']) => {
     if (e.button !== 0) return
-    drag.current = { end, x: e.clientX, y: e.clientY, moving: false }
+    drag.current = { end, from, x: e.clientX, y: e.clientY, moving: false }
     setMouse(toSvg(e.clientX, e.clientY))
   }
+  const onInputDown = (e: ReactPointerEvent, end: string) => onDown(e, end, 'input')
+  const onJackDown = (e: ReactPointerEvent, end: string) => onDown(e, end, 'jack')
   const onMove = (e: ReactPointerEvent) => {
     const d = drag.current
     if (d && !d.moving && Math.hypot(e.clientX - d.x, e.clientY - d.y) >= DRAG_PX) {
       d.moving = true
-      setPicked(d.end)
+      setHeld({ end: d.end, from: d.from })
     }
-    if (picked || d?.moving) setMouse(toSvg(e.clientX, e.clientY))
+    if (held || d?.moving) setMouse(toSvg(e.clientX, e.clientY))
   }
   const onUp = (e: ReactPointerEvent) => {
     const d = drag.current
@@ -205,22 +220,31 @@ export function StageView({ ws, hot, edit }: { ws: Workspace; hot: ReadonlySet<s
     if (!d?.moving) return
     swallow.current = true
     const el = typeof document.elementFromPoint === 'function' ? document.elementFromPoint(e.clientX, e.clientY) : null
-    const jack = el?.closest('[data-jack]')?.getAttribute('data-jack')
-    if (jack) plug(d.end, jack)
-    setPicked(null)
+    if (d.from === 'input') {
+      const jack = el?.closest('[data-jack]')?.getAttribute('data-jack')
+      if (jack) plug(d.end, jack)
+    } else {
+      const input = el?.closest('[data-input]')?.getAttribute('data-input')
+      if (input) plug(input, d.end)
+    }
+    setHeld(null)
   }
 
   const faces = (jack: string) => (jacks.get(jack)!.plate.foh ? 'up' : 'down')
-  const loose = picked && mouse && inputs.get(picked)
+  const pickedInput = held?.from === 'input' ? held.end : null
+  const pickedJack = held?.from === 'jack' ? held.end : null
+  const looseIn = pickedInput && mouse ? inputs.get(pickedInput) : undefined
+  const looseJack = pickedJack && mouse ? jacks.get(pickedJack) : undefined
   return (
     <svg ref={svg} role="group" aria-label={t('stage.view')} viewBox={`0 0 ${layout.width} ${layout.height}`} preserveAspectRatio="xMidYMin meet"
-      className={`h-full w-full select-none ${picked ? 'cursor-crosshair' : ''}`} style={{ background: 'var(--stage-bg)' }}
+      className={`h-full w-full select-none ${held ? 'cursor-crosshair' : ''}`} style={{ background: 'var(--stage-bg)' }}
       onPointerMove={onMove} onPointerUp={onUp}
-      onClick={() => { if (swallow.current) { swallow.current = false; return } setPicked(null) }}>
+      onClick={() => { if (swallow.current) { swallow.current = false; return } setHeld(null) }}>
       <Areas layout={layout} />
-      {layout.plates.map((p) => <JackPlate key={p.deviceId} plate={p} used={used} describe={(end) => outputLabel(ws, end)} onJack={onJack} />)}
+      {layout.plates.map((p) => <JackPlate key={p.deviceId} plate={p} used={used} picked={pickedJack} describe={(end) => outputLabel(ws, end)}
+        onJack={onJack} onJackDown={onJackDown} />)}
       {layout.cards.map((c) => (
-        <SpeakerCard key={c.deviceId} card={c} heard={isHeard(ws, c.deviceId)} hot={c.inputs.some((i) => hot.has(i.end))} plugged={plugged} picked={picked}
+        <SpeakerCard key={c.deviceId} card={c} heard={isHeard(ws, c.deviceId)} hot={c.inputs.some((i) => hot.has(i.end))} plugged={plugged} picked={pickedInput}
           onListen={(id) => edit((w) => toggleListen(w, id))}
           onRename={(id, name) => edit((w) => renameDevice(w, id, name))}
           onRemove={isFixed(ws.devices.find((d) => d.id === c.deviceId)!) ? null : (id) => edit((w) => removeStageItem(w, id))}
@@ -239,10 +263,16 @@ export function StageView({ ws, hot, edit }: { ws: Workspace; hot: ReadonlySet<s
             </g>
           )
         })}
-        {loose && (
+        {looseIn && mouse && (
           <g data-loose="">
-            <path d={cablePath(loose.at, mouse, 'none')} fill="none" stroke={cableColor(loose.card.kind)} strokeWidth={7} strokeLinecap="round" />
-            <circle cx={mouse.x} cy={mouse.y} r={13} fill={cableColor(loose.card.kind)} stroke="var(--stage-plug-edge)" strokeWidth={3} />
+            <path d={cablePath(looseIn.at, mouse, 'none')} fill="none" stroke={cableColor(looseIn.card.kind)} strokeWidth={7} strokeLinecap="round" />
+            <circle cx={mouse.x} cy={mouse.y} r={13} fill={cableColor(looseIn.card.kind)} stroke="var(--stage-plug-edge)" strokeWidth={3} />
+          </g>
+        )}
+        {looseJack && mouse && (
+          <g data-loose="">
+            <path d={cablePath(mouse, looseJack.at, looseJack.plate.foh ? 'up' : 'down')} fill="none" stroke="var(--stage-pick)" strokeWidth={7} strokeLinecap="round" />
+            <circle cx={mouse.x} cy={mouse.y} r={11} fill="var(--stage-pick)" stroke="var(--stage-plug-edge)" strokeWidth={3} />
           </g>
         )}
       </g>

@@ -61,10 +61,27 @@ export function needsBasics(ws: Workspace): boolean {
   return FIXED.some((t) => ofType(ws, t).length < 2)
 }
 
-/** Eksik PA L/R ve Sub L/R'yi kablosuz ekler; eksik yoksa aynı çalışma alanı döner. */
+/** Sahne ilk kurulurken hazır gelenler (Mert, 13 Aralık 2026: 2 sub, 3 wedge, 1 Tonmeister, 2 IEM). */
+const STARTER: readonly [StageKind, number][] = [['wedge', 3], ['iem', 2], ['tonmeister', 1]]
+
+/** Sayısı hedefin altındaysa tamamlar. */
+function topUp(ws: Workspace, [type, n]: readonly [StageKind, number]): Workspace {
+  let out = ws
+  while (ofType(out, type).length < n) {
+    const one = addOne(out, type)
+    if (!one) break
+    out = one.ws
+  }
+  return out
+}
+
+/**
+ * Sahne ilk kurulurken: eksik PA L/R ve Sub L/R ile 3 wedge, 2 IEM ve 1 Tonmeister IEM'e tamamlar, hepsi kablosuz.
+ * PA ve sub zaten varsa (sahne önceden kurulmuş) aynı çalışma alanı döner: kullanıcının çıkardığı geri gelmez.
+ */
 export function withBasics(ws: Workspace): Workspace {
   if (!needsBasics(ws)) return ws
-  return FIXED.reduce(fillPair, ws)
+  return STARTER.reduce(topUp, FIXED.reduce(fillPair, ws))
 }
 
 /** Eklenebilir mi: side fill bir kez (çift), wedge ve IEM sınıra kadar; PA ve sub eklenmez. */
