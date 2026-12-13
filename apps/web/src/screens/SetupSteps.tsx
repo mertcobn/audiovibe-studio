@@ -7,6 +7,7 @@ import { Button } from '../ui/Button'
 import { Dialog } from '../ui/Dialog'
 import { useLimitText } from './limitText'
 import { UploadList } from './UploadList'
+import { DawStatus } from './workspace/DawStatus'
 
 type Step = 'mixer' | 'source' | 'stage'
 /**
@@ -89,6 +90,7 @@ export function SetupSteps({ ws, warn = false }: { ws: Workspace; warn?: boolean
               })}
             </div>
             {ws.sources.includes('upload') && <UploadList ws={ws} />}
+            {ws.sources.includes('daw') && <DawStatus />}
             </>
           ) : (
             <div className={`grid grid-cols-1 gap-x-8 gap-y-3 ${categories.length > 1 ? 'md:grid-cols-2' : ''}`}>

@@ -10,6 +10,7 @@ import { usePanelStore } from '../../state/PanelProvider'
 import { setLiveCl5 } from './cl5Live'
 import { haKey, rioHa, rioState, withMixerHa } from './rioSync'
 import { X32Host } from './X32Host'
+import { setDawWanted } from '../../daw/useDaw'
 
 /** Konsoldaki değişiklik en geç bu kadar sonra projeye yazılır; CL5 değişince ya da çıkınca hemen. */
 export const CL5_SAVE_MS = 1500
@@ -135,6 +136,15 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
     setSource(playing === 'builtin' ? null : playing === 'upload' ? uploadSource(latest.current.uploads ?? []) : NO_TRACKS)
     if (playing && canPlay) void startEngine()
   }, [playing, uploadKey])
+
+  // DAW: the plugin's channels play live into the Rio inputs (no player); off when the source changes or the page closes
+  const daw = ws.sources.includes('daw')
+  useEffect(() => {
+    if (!daw || !canPlay) return
+    void startEngine()
+    setDawWanted(true)
+    return () => setDawWanted(false)
+  }, [daw])
 
   // Çalan CL5: yükle, değişince kaydet, değişince/çıkınca son durumu yaz.
   const wsId = ws.id
