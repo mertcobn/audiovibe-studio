@@ -303,6 +303,7 @@
     "area": "STAGE",
     "audience": "AUDIENCE",
     "foh": "FOH",
+    "mon": "MON",
     "listen": "Listen to {{name}}",
     "remove": "Remove {{name}}",
     "signal": "SIGNAL"
