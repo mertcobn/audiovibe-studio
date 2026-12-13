@@ -37,6 +37,7 @@ export const MAX_WIDTH = 24
 export const WEDGE_Y = -0.8
 export const MUSICIAN_Y = -1.8
 export const IEM_Y = -2.6
+const BOX_GAP = 1.8
 export const FOH: Pt = { x: 0, y: 18 }
 
 const BACK = Math.PI
@@ -140,12 +141,13 @@ export function layoutStage(ws: Workspace): Layout {
   mixers.forEach((d, i) => items.push({ id: d.id, deviceId: d.id, kind: 'mixer', at: i === 0 ? { x: FOH.x, y: FOH.y - 0.8 } : { x: monX, y: -1 + (i - 1) * 1.2 }, facing: i === 0 ? BACK : RIGHT }))
 
   // stage box'lar ve splitter'lar arka duvarın önünde, iki köşeden içeri doğru
+  // a label is about 1.6 m wide at the back line: boxes stand that far apart so names don't overlap
   const boxes = ws.devices.filter((d) => ['stagebox', 'splitter'].includes(findDeviceType(d.type)?.category ?? ''))
   boxes.forEach((d, i) => {
     const sign = i % 2 ? 1 : -1
     items.push({
       id: d.id, deviceId: d.id, kind: findDeviceType(d.type)?.category === 'splitter' ? 'splitter' : 'rio',
-      at: { x: round(sign * (half - 0.8 - Math.floor(i / 2) * 1.1)), y: -DEPTH + 0.5 }, facing: 0,
+      at: { x: round(sign * (half - 0.8 - Math.floor(i / 2) * BOX_GAP)), y: -DEPTH + 0.5 }, facing: 0,
     })
   })
 

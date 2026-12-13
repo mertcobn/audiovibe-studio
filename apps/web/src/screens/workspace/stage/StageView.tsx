@@ -124,6 +124,8 @@ export function StageView({ ws, view, selected, selectedCable, onSelect, onSelec
   const stage = stageOf(ws)
   const [drag, setDrag] = useState<{ kind: 'cable' | 'slot'; id: string; from: { x: number; y: number }; to: { x: number; y: number } } | null>(null)
   const frame = useRef(0)
+  // the click that ends a drag must not also clear the selection
+  const dragged = useRef(false)
 
   const toSvg = (clientX: number, clientY: number) => {
     const el = svg.current
@@ -142,7 +144,7 @@ export function StageView({ ws, view, selected, selectedCable, onSelect, onSelec
   const start = (kind: 'cable' | 'slot') => (e: ReactPointerEvent, id: string) => {
     if (e.button !== 0) return
     const p = toSvg(e.clientX, e.clientY)
-    svg.current?.setPointerCapture?.(e.pointerId)
+    dragged.current = false
     setDrag({ kind, id, from: p, to: p })
   }
   const startCable = useMemo(() => start('cable'), []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -151,6 +153,11 @@ export function StageView({ ws, view, selected, selectedCable, onSelect, onSelec
   const onMove = (e: ReactPointerEvent) => {
     if (!drag) return
     const p = toSvg(e.clientX, e.clientY)
+    // capture only once it is a drag: a plain click must still reach the item
+    if (!dragged.current && Math.hypot(p.x - drag.from.x, p.y - drag.from.y) > 6) {
+      dragged.current = true
+      svg.current?.setPointerCapture?.(e.pointerId)
+    }
     cancelAnimationFrame(frame.current)
     frame.current = requestAnimationFrame(() => setDrag((d) => (d ? { ...d, to: p } : d)))
   }
@@ -176,7 +183,10 @@ export function StageView({ ws, view, selected, selectedCable, onSelect, onSelec
     <svg ref={svg} role="img" aria-label={t('stage.view')} viewBox={viewBoxOf(view, layout)} preserveAspectRatio="xMidYMid meet"
       className="h-full w-full touch-none select-none" style={{ background: 'var(--stage-bg)' }}
       onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => setDrag(null)}
-      onClick={() => { onSelect(null); onSelectCable(null) }}>
+      onClick={() => {
+        if (dragged.current) { dragged.current = false; return }
+        onSelect(null); onSelectCable(null)
+      }}>
       <Scenery view={view} width={layout.width} crowd={view === 'room'} />
       <g>
         {cables.map((c) => {

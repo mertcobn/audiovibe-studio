@@ -195,7 +195,8 @@ export const Scenery = memo(function Scenery({ view, width, crowd }: { view: Vie
       })}
       {view === 'room' && <ellipse cx={P(0, -DEPTH / 2).x} cy={P(0, -DEPTH / 2).y} rx={P(0, -DEPTH / 2).s * half * 0.9} ry={P(0, -DEPTH / 2).s * 2.4} fill="var(--stage-light)" />}
       {heads.map((h, i) => {
-        const p = P(h.x, h.y, view === 'room' ? 1.6 : 0)
+        // the house floor is a metre below the deck: heads at 1.6 m stand at deck height + 0.6
+        const p = P(h.x, h.y, view === 'room' ? 0.6 : 0)
         return <ellipse key={i} cx={p.x} cy={p.y} rx={p.s * 0.2} ry={p.s * (view === 'room' ? 0.24 : 0.2)} fill="var(--stage-crowd)" />
       })}
     </g>
@@ -219,9 +220,11 @@ export function Listener({ view, at }: { view: ViewKind; at: Pt }) {
 export function viewBoxOf(view: ViewKind, layout: Layout): string {
   // salondan bakışta FOH kameranın yanında: görüntü seyircinin ilk sıralarında kesilir
   const b = view === 'room' ? { ...layout.bounds, maxY: Math.min(layout.bounds.maxY, ROOM_NEAR_Y) } : layout.bounds
+  // the top of the picture: the flown arrays when there are any, otherwise just above the back line
+  const top = view === 'room' ? (layout.items.some((i) => i.flown) ? 8.8 : 4.6) : 0
   const corners = [
-    project(view, { x: b.minX - 1, y: b.minY - 0.6 }, view === 'room' ? 8.8 : 0),
-    project(view, { x: b.maxX + 1, y: b.minY - 0.6 }, view === 'room' ? 8.8 : 0),
+    project(view, { x: b.minX - 1, y: b.minY - 0.6 }, top),
+    project(view, { x: b.maxX + 1, y: b.minY - 0.6 }, top),
     project(view, { x: b.minX - 1, y: b.maxY + 1 }, 0),
     project(view, { x: b.maxX + 1, y: b.maxY + 1 }, 0),
   ]
