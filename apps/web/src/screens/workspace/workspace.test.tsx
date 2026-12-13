@@ -297,3 +297,77 @@ it('fullscreen: pinch / Ctrl + wheel zooms, the % pill fits back; a plain wheel 
   fireEvent(document, new Event('fullscreenchange'))
   expect(pill()).toBeNull()
 })
+
+describe('fullscreen across tabs', () => {
+  const setFull = (el: Element | null) => {
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => el })
+    fireEvent(document, new Event('fullscreenchange'))
+  }
+  afterEach(() => setFull(null))
+  /** jsdom has no Fullscreen API: record which element asks for it. */
+  const fakeRequest = (asked: Element[]) => {
+    Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', {
+      configurable: true, value(this: HTMLElement) { asked.push(this); return Promise.resolve() },
+    })
+    return () => Reflect.deleteProperty(HTMLElement.prototype, 'requestFullscreen')
+  }
+
+  it('the Sahne tab has a fullscreen button; the whole tab area goes fullscreen', async () => {
+    const app = await renderApp('/')
+    await app.router.navigate(`/w/${idOf(app, REHEARSAL)}?tab=stage`)
+    await screen.findByRole('group', { name: 'Sahne' })
+    const asked: Element[] = []
+    const spy = fakeRequest(asked)
+    await app.user.click(screen.getByRole('button', { name: 'Tam ekran' }))
+    expect(asked).toEqual([screen.getByRole('tabpanel')])
+    setFull(screen.getByRole('tabpanel'))
+    expect(await screen.findByRole('button', { name: 'Tam ekrandan çık' })).toBeInTheDocument()
+    spy()
+  })
+
+  it('a device view goes fullscreen with the whole tab area too, so switching tabs stays fullscreen', async () => {
+    const app = await renderApp('/')
+    await app.router.navigate(`/w/${idOf(app, REHEARSAL)}?tab=rio3224d-1`)
+    const asked: Element[] = []
+    const spy = fakeRequest(asked)
+    await app.user.click(await screen.findByRole('button', { name: 'Tam ekran' }))
+    expect(asked).toEqual([screen.getByRole('tabpanel')])
+    spy()
+  })
+
+  it('in fullscreen the left/right arrows go through the tabs; not on a slider, not outside fullscreen', async () => {
+    const app = await renderApp('/')
+    await app.router.navigate(`/w/${idOf(app, REHEARSAL)}?tab=stage`)
+    await screen.findByRole('group', { name: 'Sahne' })
+    const selected = () => screen.getAllByRole('tab').find((t) => t.getAttribute('aria-selected') === 'true')?.textContent
+    // not fullscreen: nothing happens
+    fireEvent.keyDown(document.body, { key: 'ArrowRight' })
+    expect(selected()).toBe('Sahne')
+    setFull(screen.getByRole('tabpanel'))
+    fireEvent.keyDown(document.body, { key: 'ArrowRight' })
+    await waitFor(() => expect(selected()).toBe('CL5 1'))
+    fireEvent.keyDown(document.body, { key: 'ArrowRight' })
+    await waitFor(() => expect(selected()).toBe('Rio3224-D 1'))
+    // the last one wraps round to Sahne (+ Cihaz is skipped)
+    fireEvent.keyDown(document.body, { key: 'ArrowRight' })
+    await waitFor(() => expect(selected()).toBe('Sahne'))
+    fireEvent.keyDown(document.body, { key: 'ArrowLeft' })
+    await waitFor(() => expect(selected()).toBe('Rio3224-D 1'))
+    // a fader or knob keeps its arrows
+    const knob = document.createElement('div')
+    knob.setAttribute('role', 'slider')
+    knob.tabIndex = 0
+    screen.getByRole('tabpanel').appendChild(knob)
+    fireEvent.keyDown(knob, { key: 'ArrowLeft' })
+    // a control that used the key itself (Rio front panel) keeps it too
+    const used = document.createElement('div')
+    screen.getByRole('tabpanel').appendChild(used)
+    used.addEventListener('keydown', (e) => e.preventDefault())
+    fireEvent.keyDown(used, { key: 'ArrowLeft' })
+    fireEvent.keyDown(document.body, { key: 'ArrowLeft', shiftKey: true })
+    await new Promise((r) => setTimeout(r, 30))
+    expect(selected()).toBe('Rio3224-D 1')
+    knob.remove()
+    used.remove()
+  })
+})

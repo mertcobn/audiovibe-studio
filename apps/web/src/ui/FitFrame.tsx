@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { FullscreenButton, useFullscreen } from './fullscreen'
 import { approach, FIT, panBy, transformOf, zoomAt, type View } from './zoom'
 
 /** Ctrl + / Ctrl − step. */
@@ -28,7 +29,8 @@ export function FitFrame({ width, height, children, overlay, controls }: { width
   const ref = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
   const [box, setBox] = useState({ w: 0, h: 0 })
-  const [full, setFull] = useState(false)
+  // Tam ekran sekme alanının tamamına uygulanır (sekme değişince sürsün diye); alan yoksa kendi kutusu.
+  const { full, toggle } = useFullscreen(ref)
   /** Shown zoom, %; updated when the target changes (not every frame). */
   const [zoom, setZoom] = useState(100)
 
@@ -89,11 +91,8 @@ export function FitFrame({ width, height, children, overlay, controls }: { width
   useEffect(() => () => cancelAnimationFrame(frame.current), [])
 
   useEffect(() => {
-    const onChange = () => {
-      setFull(document.fullscreenElement === ref.current)
-      // Tam ekrandan çıkınca sığdırılmış görünüme döner.
-      goRef.current(FIT, false)
-    }
+    // Tam ekrana girince ya da çıkınca sığdırılmış görünüme döner.
+    const onChange = () => goRef.current(FIT, false)
     document.addEventListener('fullscreenchange', onChange)
     return () => document.removeEventListener('fullscreenchange', onChange)
   }, [])
@@ -161,11 +160,6 @@ export function FitFrame({ width, height, children, overlay, controls }: { width
   }
   const onUp = () => { drag.current = null }
 
-  const toggle = () => {
-    if (document.fullscreenElement) void document.exitFullscreen?.()
-    else void ref.current?.requestFullscreen?.()
-  }
-
   return (
     <div ref={ref} className="relative h-full w-full overflow-hidden rounded-lg bg-[#08090b]"
       onPointerDownCapture={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
@@ -181,17 +175,7 @@ export function FitFrame({ width, height, children, overlay, controls }: { width
           </button>
         )}
         {controls}
-        <button
-          type="button"
-          onClick={toggle}
-          aria-label={full ? t('fit.exitFullscreen') : t('fit.fullscreen')}
-          title={full ? t('fit.exitFullscreen') : t('fit.fullscreen')}
-          className="grid size-9 place-items-center rounded-md bg-[#16181b] text-white shadow-lg ring-1 ring-white/20 hover:bg-[#2a2d33]"
-        >
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-            {full ? <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /> : <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />}
-          </svg>
-        </button>
+        <FullscreenButton full={full} onToggle={toggle} />
       </div>
     </div>
   )

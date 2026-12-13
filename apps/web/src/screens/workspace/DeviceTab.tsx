@@ -11,6 +11,7 @@ import { usePanel } from '../../state/PanelProvider'
 import { Button } from '../../ui/Button'
 import { Dialog } from '../../ui/Dialog'
 import { FitFrame } from '../../ui/FitFrame'
+import { useFullscreen } from '../../ui/fullscreen'
 import { Led } from '../../ui/Led'
 import { JackBoard, JackDetail } from './JackBoard'
 import { ListenControls } from './ListenControls'
@@ -112,9 +113,10 @@ function DeviceViewTab({ ws, device, view }: { ws: Workspace; device: Device; vi
   const size = rear ? rearView : view
   const enabled = (id: string) => deviceType(device.type).jacks.some((j) => j.id === id && j.enabled)
   const pick = (id: string) => setJack((cur) => (cur === id || !enabled(id) ? null : id))
+  const { full } = useFullscreen()
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
-      <DeviceHeader ws={ws} device={device} />
+      {!full && <DeviceHeader ws={ws} device={device} />}
       <div className="min-h-[320px] flex-1">
         <FitFrame width={size.width} height={size.height}
           overlay={jack && <JackMenu ws={ws} device={device} jackId={jack} onClose={close} />}

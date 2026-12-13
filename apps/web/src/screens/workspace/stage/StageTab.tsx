@@ -11,6 +11,7 @@ import { hotCables } from '../../../domain/stageSignal'
 import type { Workspace } from '../../../domain/workspace'
 import { usePanel } from '../../../state/PanelProvider'
 import { Button } from '../../../ui/Button'
+import { FullscreenButton, useFullscreen } from '../../../ui/fullscreen'
 import { StageView } from './StageView'
 
 export default function StageTab({ ws }: { ws: Workspace }) {
@@ -18,6 +19,7 @@ export default function StageTab({ ws }: { ws: Workspace }) {
   const update = usePanel((s) => s.update)
   const edit = (fn: (w: Workspace) => Workspace) => update(ws.id, fn)
   const missing = needsBasics(ws)
+  const { full, toggle } = useFullscreen()
 
   // PA ve sub hazır gelir (Mert, 13 Aralık 2026)
   useEffect(() => {
@@ -52,8 +54,13 @@ export default function StageTab({ ws }: { ws: Workspace }) {
           )
         })}
       </div>
-      <div className="min-h-[420px] flex-1 overflow-auto rounded-lg border border-border">
-        <StageView ws={ws} hot={hot} edit={edit} />
+      <div className="relative min-h-[420px] flex-1 overflow-hidden rounded-lg border border-border">
+        <div className="h-full overflow-auto">
+          <StageView ws={ws} hot={hot} edit={edit} />
+        </div>
+        <div className="absolute bottom-3 right-3">
+          <FullscreenButton full={full} onToggle={toggle} />
+        </div>
       </div>
     </div>
   )

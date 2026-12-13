@@ -7,13 +7,14 @@ import { isStageType } from '../../domain/stage'
 import { usePanel } from '../../state/PanelProvider'
 import { Button } from '../../ui/Button'
 import { Dialog } from '../../ui/Dialog'
+import { FullscreenHost } from '../../ui/fullscreen'
 import { Led } from '../../ui/Led'
 import { ExportMenu } from '../ExportMenu'
 import { SetupSteps } from '../SetupSteps'
 import { AudioHost } from './AudioHost'
 import { DeviceTab } from './DeviceTab'
 import { PlayerBar } from './PlayerBar'
-import { STAGE_TAB, TabStrip } from './TabStrip'
+import { FullscreenTabKeys, STAGE_TAB, TabStrip } from './TabStrip'
 
 const StageTab = lazy(() => import('./stage/StageTab'))
 
@@ -58,6 +59,8 @@ export function WorkspaceScreen({ blank = false }: { blank?: boolean }) {
   const [askName, setAskName] = useState(false)
   const [askDelete, setAskDelete] = useState(false)
   const saving = useRef(false)
+  /** Sekme alanı: tam ekran bunun tamamına uygulanır, sekme değişince sürer. */
+  const panel = useRef<HTMLDivElement>(null)
   const [name, setName] = useState('')
 
   const blocker = useBlocker(({ currentLocation, nextLocation }) => !leaving.current && draftMode && dirty && currentLocation.pathname !== nextLocation.pathname)
@@ -142,11 +145,14 @@ export function WorkspaceScreen({ blank = false }: { blank?: boolean }) {
 
           <TabStrip ws={ws} tab={tab} onSelect={setTab} />
 
-          <div role="tabpanel" className="min-h-0 flex-1">
-            {device ? <DeviceTab key={device.id} ws={ws} device={device} />
-              : tab === STAGE_TAB ? <Suspense fallback={null}><StageTab ws={ws} /></Suspense>
-              : <div className="max-w-3xl"><SetupSteps ws={ws} /></div>}
+          <div ref={panel} role="tabpanel" className="min-h-0 flex-1 [&:fullscreen]:bg-bg [&:fullscreen]:p-3">
+            <FullscreenHost value={panel}>
+              {device ? <DeviceTab key={device.id} ws={ws} device={device} />
+                : tab === STAGE_TAB ? <Suspense fallback={null}><StageTab ws={ws} /></Suspense>
+                : <div className="max-w-3xl"><SetupSteps ws={ws} /></div>}
+            </FullscreenHost>
           </div>
+          <FullscreenTabKeys host={panel} order={[STAGE_TAB, ...tabbed.map((d) => d.id)]} tab={tab} onSelect={setTab} />
 
           <AudioHost key={ws.id} ws={ws} tab={tab} />
         </>

@@ -12,7 +12,7 @@ describe('PA and subs come ready', () => {
     const ws = add(base(), 'cl5')
     expect(needsBasics(ws)).toBe(true)
     const next = withBasics(ws)
-    expect(labels(next)).toEqual(['CL5 1', 'PA L', 'PA R', 'Sub L', 'Sub R'])
+    expect(labels(next)).toEqual(['CL5 1', 'PA L', 'PA R', 'Sub L', 'Sub R', 'Wedge 1', 'Wedge 2', 'Wedge 3', 'IEM 1', 'IEM 2', 'Tonmeister IEM 1'])
     expect(next.cables).toEqual([])
     expect(listenOf(next).side).toMatchObject({ 'pa-1': 'L', 'pa-2': 'R', 'sub-1': 'L', 'sub-2': 'R' })
     expect(needsBasics(next)).toBe(false)
@@ -21,6 +21,11 @@ describe('PA and subs come ready', () => {
   it('an old project with one sub gets the second one', () => {
     const next = withBasics(add(base(), 'pa', 'pa', 'sub'))
     expect(next.devices.filter((d) => d.type === 'sub').map((d) => d.label)).toEqual(['Sub 1', 'Sub R'])
+  })
+  it('a stage that already has some gear is only topped up to 3 wedges, 2 IEMs, 1 Tonmeister', () => {
+    const next = withBasics(add(base(), 'wedge', 'wedge', 'wedge', 'wedge', 'iem'))
+    const count = (t: string) => next.devices.filter((d) => d.type === t).length
+    expect([count('wedge'), count('iem'), count('tonmeister')]).toEqual([4, 2, 1])
   })
   it('PA and subs are not added again nor removed', () => {
     const ws = withBasics(base())

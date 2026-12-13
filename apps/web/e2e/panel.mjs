@@ -70,13 +70,10 @@ await step('workspace tabs follow equipment', async () => {
   const tabs = await page.getByRole('tab').allTextContents()
   expect(JSON.stringify(tabs) === JSON.stringify(['Sahne', 'CL5 1', 'Rio3224-D3 1', 'Analog splitter 32 1', '+ Cihaz']), `tabs: ${tabs}`)
 })
-await step('Sahne: PA and subs are there; IEMs are added on stage', async () => {
+await step('Sahne: PA, subs, 3 wedges, 2 IEMs and a Tonmeister come ready', async () => {
   await page.getByRole('tab', { name: 'Sahne', exact: true }).click()
-  await page.getByRole('button', { name: 'IEM ekle', exact: true }).click()
-  await page.getByRole('button', { name: 'IEM ekle', exact: true }).click()
-  await page.getByRole('button', { name: 'IEM 2 dinle', exact: true }).waitFor()
-  // PA L/R and Sub L/R come ready
-  for (const n of ['PA L', 'PA R', 'Sub L', 'Sub R']) await page.getByRole('button', { name: `${n} dinle`, exact: true }).waitFor()
+  for (const n of ['PA L', 'PA R', 'Sub L', 'Sub R', 'Wedge 3', 'IEM 2', 'Tonmeister IEM 1']) await page.getByRole('button', { name: `${n} dinle`, exact: true }).waitFor()
+  expect(await page.getByRole('button', { name: 'Wedge 4 dinle', exact: true }).count() === 0, 'only 3 wedges')
   await page.screenshot({ path: OUT + 'stage.png' })
 })
 await step('tabs: drag to reorder, right-click to rename', async () => {
@@ -197,19 +194,39 @@ await step('flip: the CL5 rear has OMNI IN/OUT 1-8 with cable menus; the Rio3224
 })
 await step('Sahne: IEM L/R from Rio OUT 1/2, PA and subs from OUT 3-6 → cables on the floor, LED green', async () => {
   await page.getByRole('tab', { name: 'Sahne', exact: true }).click()
-  await page.getByRole('button', { name: 'IEM 2 çıkar', exact: true }).click()
-  // press the input, then the jack; the second one is dragged from the input onto the jack
-  await page.getByRole('button', { name: 'IEM 1 L', exact: true }).click()
+  for (const n of ['Wedge 1', 'Wedge 2', 'Wedge 3', 'IEM 2', 'Tonmeister IEM 1']) await page.getByRole('button', { name: `${n} çıkar`, exact: true }).click()
+  // cables go both ways: press the jack, then the input; drag from the input onto a jack; drag from a jack onto an input
   await page.getByRole('button', { name: 'Rio3224-D3 1 OUT 1', exact: true }).click()
+  await page.getByRole('button', { name: 'IEM 1 L', exact: true }).click()
   await page.getByRole('button', { name: 'IEM 1 R', exact: true }).dragTo(page.getByRole('button', { name: 'Rio3224-D3 1 OUT 2', exact: true }))
-  // the PA and subs too, so the project is fully wired (sidebar LED green)
-  for (const [n, out] of [['PA L', 3], ['PA R', 4], ['Sub L', 5], ['Sub R', 6]]) {
+  await page.getByRole('button', { name: 'Rio3224-D3 1 OUT 3', exact: true }).dragTo(page.getByRole('button', { name: 'PA L IN', exact: true }))
+  // the rest of the PA and subs too, so the project is fully wired (sidebar LED green)
+  for (const [n, out] of [['PA R', 4], ['Sub L', 5], ['Sub R', 6]]) {
     await page.getByRole('button', { name: `${n} IN`, exact: true }).click()
     await page.getByRole('button', { name: `Rio3224-D3 1 OUT ${out}`, exact: true }).click()
   }
+  expect(await page.locator('[data-cable="pa-1:IN"]').count() === 1, 'PA L cable dragged from the jack')
   expect(await page.locator('[data-cable="iem-1:L"]').count() === 1 && await page.locator('[data-cable="iem-1:R"]').count() === 1, 'cables drawn')
   await page.waitForTimeout(1000) // otomatik kayıt (800 ms)
   expect((await ledOf(page.getByRole('navigation', { name: 'Projeler' }).getByRole('link', { name: NAME }))) === 'ok', 'sidebar LED')
+})
+await step('Sahne fullscreen: the arrows go through the tabs and fullscreen stays', async () => {
+  await page.getByRole('tab', { name: 'Sahne', exact: true }).click()
+  await page.getByRole('button', { name: 'Tam ekran', exact: true }).click()
+  await page.waitForFunction(() => document.fullscreenElement?.getAttribute('role') === 'tabpanel')
+  // the order of the tab row, without + Cihaz (the row is outside the fullscreen area, so it is read, not seen)
+  const order = (await page.getByRole('tab').allTextContents()).slice(0, -1)
+  const selected = (name) => page.getByRole('tab', { name, exact: true, selected: true }).waitFor({ state: 'attached' })
+  await page.keyboard.press('ArrowRight')
+  await selected(order[1])
+  await page.keyboard.press('ArrowLeft')
+  await selected('Sahne')
+  await page.keyboard.press('ArrowLeft') // wraps round to the last device
+  await selected(order.at(-1))
+  expect(await page.evaluate(() => document.fullscreenElement?.getAttribute('role')) === 'tabpanel', 'still fullscreen')
+  await page.screenshot({ path: OUT + 'fullscreen.png' })
+  await page.evaluate(() => document.exitFullscreen())
+  await page.waitForFunction(() => !document.fullscreenElement)
 })
 await step('dark mode + reload keeps cables and theme', async () => {
   await page.getByRole('button', { name: 'Hesap menüsü' }).click()
@@ -327,7 +344,6 @@ if (OPUS && existsSync(OPUS)) {
     // CH5 → MIX 1 → DANTE 1 → Rio OUTPUT 1 (RM p16 factory patch; the Rio OUTPUT PATCH is empty at the factory)
     await editCl5(`c.dante.outputPatch[1][0] = 1; c.channels.CH5.sends[0].level = 823; c.channels.CH5.sends[0].on = true; c.channels.MIX1.fader = 823; c.channels.MIX1.on = true; c.dante.ha[1][4].gain = 40`)
     await sp.getByRole('tab', { name: 'Sahne', exact: true }).click()
-    await sp.getByRole('button', { name: 'Wedge ekle', exact: true }).click()
     await sp.getByRole('button', { name: 'Wedge 1 IN', exact: true }).click()
     await sp.getByRole('button', { name: 'Rio3224-D2 1 OUT 1', exact: true }).click()
     await sp.getByRole('button', { name: 'Wedge 1 dinle', exact: true }).click()

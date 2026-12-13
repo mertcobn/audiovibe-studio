@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { mixerRole } from '../../domain/listen'
 import { isStageType } from '../../domain/stage'
 import { moveDevice, renameDevice, type Workspace } from '../../domain/workspace'
 import { usePanel } from '../../state/PanelProvider'
+import { keyBelongsToControl } from '../../ui/fullscreen'
 import { Led } from '../../ui/Led'
 import { deviceLed } from './DeviceTab'
 
@@ -48,9 +49,16 @@ export function TabStrip({ ws, tab, onSelect }: { ws: Workspace; tab: string; on
       <div role="tablist" aria-label={t('workspace.tabs')}
         onWheel={(e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY }}
         className="flex gap-1 overflow-x-auto border-b border-border">
-        <button type="button" role="tab" aria-selected={tab === STAGE_TAB} onClick={() => onSelect(STAGE_TAB)} className={tabClass(tab === STAGE_TAB)}>
+        {/* Sahne bir cihaz değil (Mert, 13 Aralık 2026: "bir ekipman gibi kalmış"): kendi simgesiyle, çerçeveli, cihazlardan bir çizgiyle ayrı */}
+        <button type="button" role="tab" aria-selected={tab === STAGE_TAB} onClick={() => onSelect(STAGE_TAB)} data-stage-tab=""
+          className={`mb-1.5 mr-1 flex flex-none items-center gap-2 rounded-md border px-3.5 py-1.5 text-[13px] font-semibold ${tab === STAGE_TAB ? 'border-accent bg-accent text-accent-ink' : 'border-border-strong bg-card text-ink hover:bg-hover'}`}>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M2 17h20M4 17v3M20 17v3M6 13l1.5-6h3L12 13M13.5 13l1.5-4h3l1.5 4" />
+            <path d="M2 13h20v4H2z" />
+          </svg>
           {t('stage.tab')}
         </button>
+        <span aria-hidden="true" className="mb-1.5 mr-1 w-px flex-none self-stretch bg-border-strong" />
         {ws.devices.filter((d) => !isStageType(d.type)).map((d) =>
           editing === d.id ? (
             <TabNameInput key={d.id} initial={d.label} label={t('workspace.tabName')}
@@ -120,4 +128,29 @@ function TabNameInput({ initial, label, onDone }: { initial: string; label: stri
       }}
       className="-mb-px w-44 flex-none rounded-t-md border border-border bg-card px-3 py-2 text-[13px] font-semibold outline-none" />
   )
+}
+
+/**
+ * Tam ekrandayken sağ/sol ok tuşu sekmeler arasında gezer (Mert, 13 Aralık 2026); sondan başa döner, "+ Cihaz"
+ * atlanır. Fader, knob, yazı alanı ya da tuşu kendisi kullanan bir panel (Rio ön paneli) odaktaysa ok onlarındır.
+ */
+export function FullscreenTabKeys({ host, order, tab, onSelect }: {
+  host: RefObject<HTMLElement | null>; order: string[]; tab: string; onSelect: (id: string) => void
+}) {
+  const now = useRef({ order, tab, onSelect })
+  now.current = { order, tab, onSelect }
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+      if (!host.current || document.fullscreenElement !== host.current || keyBelongsToControl(e)) return
+      const { order, tab, onSelect } = now.current
+      if (order.length < 2) return
+      const at = Math.max(0, order.indexOf(tab))
+      e.preventDefault()
+      onSelect(order[(at + (e.key === 'ArrowRight' ? 1 : -1) + order.length) % order.length])
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [host])
+  return null
 }

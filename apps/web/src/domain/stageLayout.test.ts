@@ -11,14 +11,14 @@ const inside = (a: Rect, w: number, h: number) => a.x >= 0 && a.y >= 0 && a.x + 
 
 function full() {
   let ws = withBasics(add(base(), 'cl5', 'x32', 'rio3224d', 'rio3224d2', 'rio3224d3'))
-  ws = stage(ws, 'sidefill', ...Array<StageKind>(8).fill('wedge'), ...Array<StageKind>(7).fill('iem'), 'tonmeister')
+  ws = stage(ws, 'sidefill', ...Array<StageKind>(5).fill('wedge'), ...Array<StageKind>(5).fill('iem'))
   return ws
 }
 
 describe('layoutStage', () => {
   it('draws a card for each speaker and in-ear, a plate for each stage box and mixer', () => {
-    const l = layoutStage(stage(withBasics(add(base(), 'cl5', 'rio3224d3')), 'wedge', 'iem'))
-    expect(l.cards.map((c) => c.deviceId).sort()).toEqual(['iem-1', 'pa-1', 'pa-2', 'sub-1', 'sub-2', 'wedge-1'])
+    const l = layoutStage(withBasics(add(base(), 'cl5', 'rio3224d3')))
+    expect(l.cards.map((c) => c.deviceId).sort()).toEqual(['iem-1', 'iem-2', 'pa-1', 'pa-2', 'sub-1', 'sub-2', 'tonmeister-1', 'wedge-1', 'wedge-2', 'wedge-3'])
     expect(l.plates.map((p) => [p.deviceId, p.jacks.length, p.foh])).toEqual([['rio3224d3-1', 16, false], ['cl5-1', 8, true]])
   })
   it('stage boxes upstage, IEMs behind the wedges, PA and sub at the corners, mixers at FOH', () => {

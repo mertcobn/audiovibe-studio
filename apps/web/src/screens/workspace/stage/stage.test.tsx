@@ -13,11 +13,13 @@ async function openStage(name: string) {
   return app
 }
 
-it('PA L/R and Sub L/R are there when the stage opens, without cables, and cannot be removed', async () => {
+it('the stage opens with PA L/R, 2 subs, 3 wedges, 2 IEMs and a Tonmeister, without cables; PA and subs cannot be removed', async () => {
   const app = await openStage(REHEARSAL)
   await screen.findByRole('button', { name: 'PA L dinle' })
   const ws = wsOf(app, REHEARSAL)
   expect(ws.devices.filter((d) => d.type === 'pa' || d.type === 'sub').map((d) => d.label)).toEqual(['PA L', 'PA R', 'Sub L', 'Sub R'])
+  for (const name of ['Wedge 3', 'IEM 2', 'Tonmeister IEM 1']) expect(screen.getByRole('button', { name: `${name} dinle` })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Wedge 4 dinle' })).toBeNull()
   expect(ws.cables).toEqual([])
   expect(screen.queryByRole('button', { name: 'PA L çıkar' })).toBeNull()
   expect(screen.queryByRole('button', { name: 'PA ekle' })).toBeNull()
@@ -31,7 +33,7 @@ it('PA L/R and Sub L/R are there when the stage opens, without cables, and canno
 it('wedges are added one by one up to 8 and removed with their cable', async () => {
   const app = await openStage(REHEARSAL)
   const add = screen.getByRole('button', { name: 'Wedge ekle' })
-  for (let i = 0; i < 8; i++) await app.user.click(add)
+  for (let i = 0; i < 5; i++) await app.user.click(add)
   expect(add).toBeDisabled()
   expect(screen.getByRole('button', { name: 'Wedge 8 dinle' })).toBeInTheDocument()
   await app.user.click(screen.getByRole('button', { name: 'Wedge 3 IN' }))
@@ -65,6 +67,41 @@ it('press an input, then a jack: the cable is plugged and drawn; pressing the ja
   expect(wsOf(app, REHEARSAL).cables).toEqual([{ from: 'cl5-1:OMNIOUT2', to: 'iem-1:L' }])
   await app.user.click(screen.getByRole('button', { name: 'CL5 1 OMNI OUT 2' }))
   expect(wsOf(app, REHEARSAL).cables).toEqual([])
+})
+
+it('the cable starts from a jack too: press an output, then an input', async () => {
+  const app = await openStage(REHEARSAL)
+  const jack = screen.getByRole('button', { name: 'Rio3224-D 1 OUT 7' })
+  await app.user.click(jack)
+  expect(jack).toHaveAttribute('aria-pressed', 'true')
+  await app.user.click(screen.getByRole('button', { name: 'IEM 1 L' }))
+  expect(wsOf(app, REHEARSAL).cables).toEqual([{ from: 'rio3224d-1:OUT7', to: 'iem-1:L' }])
+  expect(screen.getByRole('button', { name: 'Rio3224-D 1 OUT 7' })).toHaveAttribute('aria-pressed', 'false')
+  // pressing the picked jack again puts it down; pressing another free jack picks that one instead
+  const free = screen.getByRole('button', { name: 'CL5 1 OMNI OUT 3' })
+  await app.user.click(free)
+  await app.user.click(screen.getByRole('button', { name: 'CL5 1 OMNI OUT 4' }))
+  expect(free).toHaveAttribute('aria-pressed', 'false')
+  expect(screen.getByRole('button', { name: 'CL5 1 OMNI OUT 4' })).toHaveAttribute('aria-pressed', 'true')
+  await app.user.click(screen.getByRole('button', { name: 'CL5 1 OMNI OUT 4' }))
+  expect(screen.getByRole('button', { name: 'CL5 1 OMNI OUT 4' })).toHaveAttribute('aria-pressed', 'false')
+  expect(wsOf(app, REHEARSAL).cables).toHaveLength(1)
+})
+
+it('dragging from a jack onto an input plugs it; dragging a used jack moves its cable', async () => {
+  const app = await openStage(REHEARSAL)
+  const drag = (from: Element, to: Element) => {
+    fireEvent.pointerDown(from, { button: 0, clientX: 10, clientY: 10 })
+    fireEvent.pointerMove(from, { clientX: 40, clientY: 40 })
+    document.elementFromPoint = () => to
+    fireEvent.pointerUp(to, { clientX: 40, clientY: 40 })
+    fireEvent.click(to)
+  }
+  drag(screen.getByRole('button', { name: 'Rio3224-D 1 OUT 2' }), screen.getByRole('button', { name: 'Wedge 2 IN' }))
+  expect(wsOf(app, REHEARSAL).cables).toEqual([{ from: 'rio3224d-1:OUT2', to: 'wedge-2:IN' }])
+  drag(screen.getByRole('button', { name: 'Rio3224-D 1 OUT 2' }), screen.getByRole('button', { name: 'Wedge 3 IN' }))
+  expect(wsOf(app, REHEARSAL).cables).toEqual([{ from: 'rio3224d-1:OUT2', to: 'wedge-3:IN' }])
+  Reflect.deleteProperty(document, 'elementFromPoint')
 })
 
 it('Escape puts the picked cable down; the keyboard works too', async () => {
