@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { PublicFrame } from './PublicFrame'
+import { useTitle } from '../../ui/useTitle'
 
 /** Pluginler: henüz indirilemez, hepsi "yakında". Adlar İngilizce. */
 const PLUGINS = [
@@ -11,6 +12,7 @@ const PLUGINS = [
 
 export function Plugins() {
   const { t } = useTranslation()
+  useTitle(t('plugins.title'))
   return (
     <PublicFrame>
       <section className="mx-auto w-full max-w-6xl px-5 py-10">

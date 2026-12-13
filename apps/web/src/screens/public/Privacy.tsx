@@ -2,11 +2,13 @@ import { useTranslation } from 'react-i18next'
 import { currentLang } from '../../i18n'
 import { CONTROLLER, PRIVACY, PRIVACY_UPDATED } from '../../legal/privacy'
 import { PublicFrame } from './PublicFrame'
+import { useTitle } from '../../ui/useTitle'
 
 /** KVKK aydınlatma metni; girişsiz açılır, iki dilli. */
 export function Privacy() {
   const { t, i18n } = useTranslation()
   const doc = PRIVACY[i18n.language === 'en' ? 'en' : 'tr']
+  useTitle(t('landing.privacy'))
   return (
     <PublicFrame>
       <article className="mx-auto w-full max-w-3xl px-5 py-10">

@@ -199,7 +199,7 @@ Bugün "dışa aktar" bizim kendi dosyamızı indiriyor ve gerçek konsol bunu a
 - Sekmeler arasında ok tuşuyla geçiş.
 - Aynı adlı iki cihaz.
 - Önizleme yeni tarayıcı sekmesine taşınmıyor.
-- 600 px altındaki düzen.
+- ~~600 px altındaki düzen.~~ Bitti (13 Aralık 2026): telefonda düzenli görünüm (handoff "Telefon düzeni"); tam mobil mikser deneyimi hedef değil.
 - Tam ekran reddedilince ne olacağı.
 
 ---

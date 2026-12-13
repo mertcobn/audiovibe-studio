@@ -14,9 +14,9 @@ export function ThemeToggle() {
       type="button"
       onClick={() => setChoice(next)}
       title={t('theme.switchTo', { mode: t(`theme.${next}`) })}
-      className="rounded-full border border-border-strong bg-card px-2.5 py-0.5 text-xs text-ink hover:bg-hover"
+      className="whitespace-nowrap rounded-full border border-border-strong bg-card px-2.5 py-0.5 text-xs text-ink hover:bg-hover"
     >
-      {icon[choice]} {t(`theme.${choice}`)}
+      {icon[choice]} <span className="max-sm:sr-only">{t(`theme.${choice}`)}</span>
     </button>
   )
 }

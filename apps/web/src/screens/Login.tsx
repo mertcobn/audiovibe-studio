@@ -4,6 +4,7 @@ import { useSession } from '../state/session'
 import { Button } from '../ui/Button'
 import { LanguageToggle } from '../ui/LanguageToggle'
 import { ThemeToggle } from '../ui/ThemeToggle'
+import { useTitle } from '../ui/useTitle'
 
 /** Yalnızca kendi sitemizin içindeki bir adrese dönülür. */
 function safeNext(v: string | null): string {
@@ -17,6 +18,7 @@ export function Login() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const next = safeNext(params.get('next'))
+  useTitle(t('landing.signIn'))
   if (status === 'loading') return null
   if (status !== 'signed-out') return <Navigate to={next} replace />
 

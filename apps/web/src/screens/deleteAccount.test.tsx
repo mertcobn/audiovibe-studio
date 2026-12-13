@@ -21,7 +21,7 @@ it('signed in: deleting the account asks first, then deletes it and shows the la
   await app.user.click(within(dialog).getByRole('button', { name: 'Hesabı sil' }))
   await waitFor(() => expect(adapter.deleteAccount).toHaveBeenCalled())
   await waitFor(() => expect(adapter.signOut).toHaveBeenCalled())
-  expect(await screen.findByRole('heading', { level: 1, name: 'Konserden önce mikseri kur.' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { level: 1, name: 'Canlı ses mikseri simülatörü' })).toBeInTheDocument()
   expect(app.router.state.location.pathname).toBe('/')
 })
 
@@ -44,7 +44,7 @@ it('preview: deleting removes the work kept in this browser and ends the preview
   const dialog = await openDelete(app)
   expect(dialog).toHaveTextContent('Bu tarayıcıdaki projeler ve sesler silinecek.')
   await app.user.click(within(dialog).getByRole('button', { name: 'Hesabı sil' }))
-  expect(await screen.findByRole('heading', { level: 1, name: 'Konserden önce mikseri kur.' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { level: 1, name: 'Canlı ses mikseri simülatörü' })).toBeInTheDocument()
   expect(localStorage.getItem('av.workspaces.v1')).toBeNull()
   expect(app.store.getState().workspaces).toEqual([])
   expect(await app.repo.list()).toEqual([])

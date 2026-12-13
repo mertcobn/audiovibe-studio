@@ -15,11 +15,11 @@ export function PublicFrame({ children }: { children: ReactNode }) {
     <div className="flex min-h-full flex-col bg-bg">
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-5 py-4">
         <Link to="/" className="font-mono text-lg font-medium">{t('app.name')}</Link>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 max-sm:gap-1.5">
           <Link to="/plugins" className="mr-1 hidden px-2 py-1.5 text-sm text-ink-soft hover:text-ink sm:inline">{t('landing.plugins')}</Link>
           <LanguageToggle />
           <ThemeToggle />
-          <Link to={inside ? '/panel' : '/login'} className="ml-1 rounded-md border border-border-strong bg-card px-3 py-1.5 text-sm hover:bg-hover">{t(inside ? 'landing.openPanel' : 'landing.signIn')}</Link>
+          <Link to={inside ? '/panel' : '/login'} className="ml-1 whitespace-nowrap rounded-md border border-border-strong bg-card px-3 py-1.5 text-sm hover:bg-hover">{t(inside ? 'landing.openPanel' : 'landing.signIn')}</Link>
         </div>
       </header>
       <main className="flex-1">{children}</main>

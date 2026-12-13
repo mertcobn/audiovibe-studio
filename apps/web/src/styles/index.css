@@ -2,6 +2,17 @@
 @import 'tailwindcss';
 @import './tokens.css';
 
+/* Telefon: dar ekran ya da yan çevrilmiş telefon (kısa ve dokunmatik). Masaüstü (fare) hep `desk`. */
+@custom-variant phone {
+  @media (max-width: 767.98px) { @slot; }
+  @media (max-height: 500px) and (pointer: coarse) { @slot; }
+}
+@custom-variant desk {
+  @media (min-width: 768px) and (min-height: 500.02px) { @slot; }
+  @media (min-width: 768px) and (pointer: fine) { @slot; }
+  @media (min-width: 768px) and (pointer: none) { @slot; }
+}
+
 @theme inline {
   --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
@@ -24,6 +35,9 @@
 }
 
 html, body, #root { height: 100%; }
+/* iPhone Safari: görünen alan (adres/alt çubuk açıkken de). */
+#root { height: 100dvh; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body {
   margin: 0;
   background: var(--bg);
@@ -32,3 +46,12 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Fullscreen API'si olmayan yerde (iPhone) tam ekran: öğe sayfayı kaplar, çentik ve alt çubuk payı bırakılır. */
+[data-pseudo-full] {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: var(--bg);
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+}

@@ -129,7 +129,7 @@ export function WorkspaceScreen({ blank = false }: { blank?: boolean }) {
   const kicker = blank ? t('workspace.blankKicker') : draftMode ? t('workspace.workKicker') : t('workspace.projectKicker')
 
   return (
-    <div className="flex h-full min-h-[calc(100vh-56px-40px)] flex-col gap-3">
+    <div className="flex h-full min-h-[calc(100dvh-56px-40px)] flex-col gap-3">
       <div className="flex flex-wrap items-end gap-3">
         <div className="min-w-0">
           <div className="text-xs text-muted">{kicker}</div>
