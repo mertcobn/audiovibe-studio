@@ -23,6 +23,12 @@ efekt), ama dinlediği ortam site olur: PA, wedge, IEM, FOH. "Dawdaki handleleri
 3. **Taşıma yolu (seçenek 1):** Chrome, Edge, Firefox eklentiye doğrudan bağlanır (`ws://127.0.0.1`);
    Safari'de eklentinin sunduğu küçük bir **köprü penceresi** açılır ve ses ondan siteye geçer.
 4. Ses internete çıkmaz; her şey kullanıcının bilgisayarında kalır.
+5. **Her kanal mono** (Mert, 13 Aralık 2026 20:43): stereo kanalda eklenti yalnız **sol** kanalı gönderir;
+   stereo isteyen DAW'da kanalı ikiye böler, her birine ayrı eklenti takar. Eklentide Mono/Stereo seçimi yok.
+6. **DAW kanalları mixere kendiliğinden bağlanır**, projenin kurulumuna göre: Rio varsa Rio girişlerine,
+   X32 ise doğrudan X32 girişlerine, ikisine de gidiyorsa splitter üzerinden (yüklediğim seslerin
+   bugünkü kuralları: `wireSource`/`plugInOrder`/`shareSource`). Kullanıcı kabloyu sonra taşıyabilir.
+7. Deneme DAW'ları: **Reaper ve Logic** (Mert'te kurulu).
 
 ## 3. Amaçlar, amaç dışı, başarısızlık sayılacaklar
 
@@ -68,12 +74,10 @@ Araştırma notları (13 Aralık 2026):
 ### 5.1 Kullanıcının gördüğü
 Küçük bir pencere, açıklama cümlesi yok (panel kuralı: etiket ve düğme yeter):
 - **Kanal**: 1…144 (seçici). Aynı numarayı iki eklenti seçerse ikincisinde kırmızı "Kanal 5 kullanımda".
-- **Mono / Stereo**: Stereo seçilince kanal N ve N+1 kullanılır (sitede iki ayrı mono kaynak gibi,
-  gerçek sahnede stereo klavyenin iki DI'si gibi). Varsayılan kanalın kendi düzenine göre (mono parça →
-  Mono, stereo parça → Stereo).
+- Mono/Stereo seçimi **yok**: eklenti her zaman girişin ilk (sol) kanalını gönderir.
 - **Durum ışığı**: Bağlı (site dinliyor) / Bekliyor (site açık değil) / ses var ışığı.
 - Kanal adı: DAW'dan otomatik (JUCE `updateTrackProperties`: VST3, AU'da host verirse). Ayrıca düzenlenmez.
-- Metinler İngilizce (cihaz/eklenti adları kuralı); "Send", "Channel", "Mono/Stereo", "Connected",
+- Metinler İngilizce (cihaz/eklenti adları kuralı); "Send", "Channel", "Connected",
   "Waiting".
 
 ### 5.2 Ses yolu
@@ -81,7 +85,7 @@ Küçük bir pencere, açıklama cümlesi yok (panel kuralı: etiket ve düğme 
   eklenti DAW çıkışını susturmaz (Claude'un kararı: kullanıcı istediği an DAW'dan da dinleyebilsin).
 - Ses iş parçacığında yalnız kopyalama: her `processBlock` bloğu kilitsiz, tek yazar/tek okur bir halka
   belleğe (instance başına) yazılır. Ağ, ayırma (malloc), kilit, log yok.
-- Kanal metadatası (ad, renk, numara, mono/stereo) ses iş parçacığı dışında atomik olarak güncellenir.
+- Kanal metadatası (ad, renk, numara) ses iş parçacığı dışında atomik olarak güncellenir.
 - DAW çevrimdışı bounce yaparken (`isNonRealtime()`) gönderim durur (gerçek zamandan hızlı akardı).
 - DAW durunca (transport stop) bazı DAW'lar processBlock çağırmaya devam eder (sessizlik), bazıları
   çağırmaz. İkisi de olağan: site sessizlik ya da "veri yok" görür, ikisinde de sessiz çalar.
@@ -124,7 +128,7 @@ u16 seq
 [count × u8 kanal numarası (0-143)]
 [count × frames × int16]   (planar, kanal kanal)
 ```
-Kanal metadatası (ad, renk, mono/stereo, örnek kimliği) ayrı, seyrek bir JSON metin mesajıyla değişince
+Kanal metadatası (ad, renk, örnek kimliği) ayrı, seyrek bir JSON metin mesajıyla değişince
 gönderilir.
 
 ### 5.6 Biçim ve bant genişliği
@@ -163,14 +167,15 @@ Dosyalar GitHub Releases'ta değil (depo gizli), Vercel'de statik dosya ya da Su
 - Ses kaynağında **DAW** artık seçilebilir (`SOON_SOURCES`'tan çıkar). Yüklediğim seslerle birlikte
   seçilemez (`EXCLUSIVE` listesine girer: aynı anda tek "çok kanallı kaynak"). Sitenin sesleriyle de
   birlikte olmaz (Claude'un kararı: karışık iki zaman çizelgesi anlamsız).
-- Kaynak cihazı "DAW" (`id: 'daw'`), jakları `DAW 1` … `DAW N`, N = projedeki mikserlerin toplam giriş
-  sayısı (en çok 144). Jak etiketi DAW'dan gelen kanal adıyla zenginleşir (`DAW 5 · Kick In`); ad
+- Kaynak cihazı "DAW" (`id: 'daw'`), jakları `DAW 1` … `DAW N`, N = kaynağın kendiliğinden takılabildiği
+  giriş sayısı (Rio'ların girişleri toplamı, Rio yoksa X32'nin 32 girişi; en çok 144; mikser yoksa 32).
+  Eklentide N'den büyük numara seçilirse o kanal sitede duyulmaz. Jak etiketi DAW'dan gelen kanal adıyla zenginleşir (`DAW 5 · Kick In`); ad
   projeye kaydedilmez (canlı bilgi).
-- Kablolama: DAW jakları **kendiliğinden takılmaz**; kullanıcı DAW n → Rio IN m (ya da Rio yoksa X32
-  IN m) kablosunu kendisi çeker ("kurmayan dinleyemez"). Kablo kuralları (jak başına tek kablo,
-  splitter) mevcut haliyle geçerli.
-  > Not: yüklediğim seslerde şu an sıralı otomatik takma var (`plugInOrder`). DAW'da bu bilerek yok
-  > (Claude'un kararı, §10; Mert isterse ikisi aynı yapılır).
+- Kablolama (Mert): DAW jakları yüklediğim sesler gibi **kendiliğinden takılır**: `wireSource` DAW
+  kaynağında `plugInOrder` ile DAW 1…N'yi boş girişlere sırayla (ilk Rio dolunca sonraki Rio; Rio yoksa
+  X32 IN 1…); `shareSource` X32 + Rio varsa splitter üzerinden (kaynak → splitter IN n, A n → Rio, B n →
+  X32; splitter 32 kanal). Bütün jaklar takılır (ses gelsin gelmesin), böylece eklentide kanal 5 seçen
+  kişi sesi hemen Rio IN 5'te bulur. Kullanıcının taşıdığı kablolara dokunulmaz (bugünkü kural).
 - Bağlantı göstergesi: kaynak seçicinin yanında küçük ışık + durum: `Bağlı · 24 kanal` / `Eklenti
   bulunamadı` / `İzin gerekiyor` / `Safari köprüsü kapalı`. i18n anahtarlarıyla, açıklama cümlesi yok.
 - Chrome'un `loopback-network` izni kullanıcı hareketi ister: DAW kaynağı seçildiğinde ya da "Bağlan"
@@ -256,7 +261,7 @@ sesleri çalarkenkinden fazla değil. Eklenti: 72 örnek DAW'da toplam CPU artı
 - Mac'te JUCE ile en küçük eklenti (AU + VST3): tek kanal, hub, `/bridge`. Sitenin dev sürümünde
   geçici bir sayfa sesi doğrudan çalar (motor değişikliği yok).
 - Ölçülecekler: Chrome, Safari (köprü), Firefox'ta bağlantı kuruluyor mu; Safari'de köprü penceresi arka
-  plandayken ses kopuyor mu; uçtan uca gecikme; Mert'in Mac'indeki DAW'larda yükleniyor mu.
+  plandayken ses kopuyor mu; uçtan uca gecikme; Logic ve Reaper'da (Mert'in Mac'i) yükleniyor mu.
 - Derleme GitHub Actions macOS'ta; Mert'in Mac'ine kurulum imzasız olduğu için karantina kaldırma
   gerekir: bunu Remote Control oturumu Mert'in Mac'inde yapar (Mert'e komut yazdırılmaz).
 - Çıkış ölçütü: üç tarayıcıda ses geliyor, Safari köprüsü arka planda ≥ 10 dk kopmadan. Safari köprüsü
@@ -269,8 +274,8 @@ sesleri çalarkenkinden fazla değil. Eklenti: 72 örnek DAW'da toplam CPU artı
   sahte saatle), worklet canlı mod; eklenti tarafında JUCE birim testleri (halka bellek, çerçeve);
   e2e: CI'da sahte hub (Node betiği aynı protokolü konuşur) + Chromium; 72 kanal 10 dk akış, kopma yok.
 - Performans ölçümü (§6.4 bütçe).
-- Kabul: Mert'in Mac ve Windows bilgisayarlarındaki DAW'larda (kurulum ve deneme Remote Control oturumuyla)
-  + Reaper (ücretsiz deneme sürümü, iki işletim sisteminde) 72 kanal 10 dk kopmadan; Chrome, Edge,
+- Kabul: Mac'te Logic ve Reaper, Windows'ta Reaper (kurulum ve deneme Remote Control oturumuyla) 72 kanal
+  10 dk kopmadan; Chrome, Edge,
   Firefox, Safari. Ayrı süreçte eklenti çalıştıran bir DAW (ör. Bitwig ya da Reaper'ın "ayrı süreçte
   çalıştır" ayarı) ile çok hub denenir.
 
@@ -304,9 +309,7 @@ sesleri çalarkenkinden fazla değil. Eklenti: 72 örnek DAW'da toplam CPU artı
 
 ## 10. Claude'un kararları (Mert kontrol etsin)
 - Eklenti DAW çıkışını susturmaz; kullanıcı DAW çıkışını kendisi kapatır.
-- Mono/Stereo seçimi: stereo kanal iki ardışık site kanalını kullanır.
 - 16-bit taşıma, sıkıştırma yok; hedef gecikme ~70–90 ms.
 - DAW kaynağı, yüklediğim sesler ve sitenin sesleriyle birlikte seçilemez.
-- DAW kanalları Rio'ya **kendiliğinden takılmaz** (yüklediğim seslerde sıralı takma var; farklı).
 - DAW kanal adı önce yalnız jak etiketinde; mikser kanal adına yazma 2. aşamada.
 - Oynatıcı DAW seçiliyken devre dışı.
