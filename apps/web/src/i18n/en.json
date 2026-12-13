@@ -147,7 +147,7 @@
   "source": {
     "title": "Sound source",
     "builtin": "Site sounds",
-    "daw": "DAW (virtual sound card)",
+    "daw": "DAW",
     "upload": "My uploaded sounds",
     "silent": "Silent",
     "soon": "Soon"

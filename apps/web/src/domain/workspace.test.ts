@@ -186,17 +186,6 @@ it('new workspace has no audio source', () => {
   expect(base().sources).toEqual([])
 })
 
-it('DAW is "Yakında": it cannot be chosen (Mert, 10 Aralık 2026)', () => {
-  const ws = toggleSource(base(), 'builtin')
-  expect(toggleSource(ws, 'daw')).toBe(ws)
-  expect(toggleSource(base(), 'daw').sources).toEqual([])
-})
-
-it('an older workspace with DAW drops it; DAW alone becomes Sessiz', () => {
-  expect(normalizeWorkspace({ ...base(), sources: ['daw'] }).sources).toEqual(['silent'])
-  expect(normalizeWorkspace({ ...base(), sources: ['builtin', 'daw'] }).sources).toEqual(['builtin'])
-})
-
 it('moveDevice reorders tabs and keeps cables', () => {
   let ws = base()
   for (const t of ['cl5', 'iem', 'cl5', 'rio3224d', 'splitter32']) ws = add(ws, t).ws

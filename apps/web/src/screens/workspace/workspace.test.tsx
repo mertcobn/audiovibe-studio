@@ -239,19 +239,18 @@ it('drag a tab onto another to reorder', async () => {
   expect(tabNames()).toEqual(['Sahne', 'Rio3224-D 1', 'CL5 1', '+ Cihaz'])
 })
 
-it('audio source: three sources or Sessiz, band is not equipment', async () => {
+it('audio source: three sources or Sessiz, band is not equipment; DAW can be chosen (13 Dec 2026)', async () => {
   const app = await renderApp('/panel')
   const id = idOf(app, REHEARSAL)
   await app.router.navigate(`/p/${id}/equipment`)
   const group = await screen.findByRole('group', { name: 'Ses kaynağı' })
   const options = within(group).getAllByRole('button')
-  expect(options.map((o) => o.textContent)).toEqual(['Sitenin sesleri', 'DAW (sanal ses kartı)Yakında', 'Yüklediğim sesler', 'Sessiz'])
-  const before = app.store.getState().workspaces.find((w) => w.id === id)?.sources
+  expect(options.map((o) => o.textContent)).toEqual(['Sitenin sesleri', 'DAW', 'Yüklediğim sesler', 'Sessiz'])
   const daw = within(group).getByRole('button', { name: /DAW/ })
-  expect(daw).toBeDisabled()
+  expect(daw).toBeEnabled()
   await app.user.click(daw)
-  expect(daw).toHaveAttribute('aria-pressed', 'false')
-  expect(app.store.getState().workspaces.find((w) => w.id === id)?.sources).toEqual(before)
+  expect(daw).toHaveAttribute('aria-pressed', 'true')
+  expect(app.store.getState().workspaces.find((w) => w.id === id)?.sources).toEqual(['daw'])
   expect(screen.queryByRole('button', { name: /Band/ })).toBeNull()
 })
 

@@ -127,6 +127,8 @@ export const SOURCE_TYPES: DeviceType[] = [
   },
   // Kanalları kullanıcının yüklediği dosyalardan gelir (workspace.ts `jacksOf`).
   { type: 'upload', idPrefix: 'upload', brand: '', model: 'Yüklediğim sesler', name: 'Yüklediğim sesler', category: 'source', jacks: [] },
+  // DAW eklentisinin kanalları; sayısı projeye göre (workspace.ts `jacksOf`).
+  { type: 'daw', idPrefix: 'daw', brand: '', model: 'DAW', name: 'DAW', category: 'source', jacks: [] },
 ]
 
 /**

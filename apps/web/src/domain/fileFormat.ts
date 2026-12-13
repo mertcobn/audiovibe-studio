@@ -69,7 +69,9 @@ export function importWorkspace(
   // Yüklediğim seslerin listesi (sesler dosyada değil, bu tarayıcıda olabilir ya da olmayabilir).
   const uploads = parseUploads(data.uploads)
   if (uploads.length) ws = { ...ws, uploads }
-  if (ws.sources.includes('builtin')) ws = { ...ws, sources: ws.sources.filter((k) => k !== 'upload') }
+  // Only one of site sounds / uploads / DAW (in that order of preference).
+  const first = (['builtin', 'upload', 'daw'] as const).find((k) => ws.sources.includes(k))
+  if (first) ws = { ...ws, sources: ws.sources.filter((k) => k === first || !['builtin', 'upload', 'daw'].includes(k)) }
 
   const seen = new Set<string>()
   for (const d of devices) {
