@@ -35,6 +35,11 @@ class SpscRing {
     return (write_.load(std::memory_order_acquire) - read_.load(std::memory_order_acquire)) & mask_;
   }
 
+  /** Producer side: room for at least this many items (the consumer can only make more). */
+  size_t freeSpace() const {
+    return mask_ - ((write_.load(std::memory_order_relaxed) - read_.load(std::memory_order_acquire)) & mask_);
+  }
+
   /** Consumer side only. */
   void clear() { read_.store(write_.load(std::memory_order_acquire), std::memory_order_release); }
 

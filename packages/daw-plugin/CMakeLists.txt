@@ -18,6 +18,7 @@ add_library(av_core STATIC
   core/Sha1Base64.cpp
   core/WsServer.cpp
   core/BridgePage.cpp
+  core/Hub.cpp
 )
 target_include_directories(av_core PUBLIC core)
 if(AV_DEV_ORIGINS)
@@ -45,6 +46,7 @@ if(AV_CORE_ONLY OR BUILD_TESTING)
     tests/resampler_test.cpp
     tests/frame_test.cpp
     tests/ws_test.cpp
+    tests/hub_test.cpp
   )
   target_link_libraries(av_tests PRIVATE av_core doctest::doctest)
   add_test(NAME av_tests COMMAND av_tests)

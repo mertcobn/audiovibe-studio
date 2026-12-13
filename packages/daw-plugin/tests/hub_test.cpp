@@ -1,0 +1,223 @@
+#include <doctest/doctest.h>
+#include "Frame.h"
+#include "Hub.h"
+#include "net_util.h"
+
+#include <cmath>
+#include <map>
+
+namespace {
+std::vector<float> sine(double f, double rate, size_t n, size_t from = 0, float amp = 0.5f) {
+  std::vector<float> v(n);
+  for (size_t i = 0; i < n; ++i) v[i] = amp * (float)std::sin(2 * M_PI * f * (i + from) / rate);
+  return v;
+}
+
+// Writes `total` samples in DAW-sized blocks starting at DAW position `pos` (-1: no position).
+// rate > 0: paced like a real DAW (one block per block duration).
+void feed(Slot* s, const std::vector<float>& x, int64_t pos, int block = 512, double rate = 0) {
+  auto next = std::chrono::steady_clock::now();
+  for (size_t i = 0; i < x.size(); i += block) {
+    const int n = (int)std::min<size_t>(block, x.size() - i);
+    while (!s->write(x.data() + i, n, pos < 0 ? -1 : pos + (int64_t)i)) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    if (rate > 0) {
+      next += std::chrono::microseconds((int64_t)(n * 1e6 / rate));
+      std::this_thread::sleep_until(next);
+    }
+  }
+}
+
+struct Received {
+  std::map<int, std::vector<int16_t>> byChannel;  // concatenated samples per channel, from the first frame on
+  std::vector<FrameHeader> headers;
+  std::vector<std::vector<uint8_t>> channels;
+  std::vector<std::string> texts;
+};
+
+// Collects frames for `ms` milliseconds.
+Received collect(int sock, int ms) {
+  Received r;
+  const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds(ms);
+  timeval tv{0, 100000};
+  setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
+  std::vector<uint8_t> buf;
+  while (std::chrono::steady_clock::now() < end) {
+    const int op = readFrame(sock, buf);
+    if (op == 1) r.texts.emplace_back(buf.begin(), buf.end());
+    if (op != 2) continue;
+    FrameHeader h;
+    std::vector<uint8_t> ch;
+    std::vector<int16_t> d;
+    REQUIRE(decodeFrame(buf.data(), buf.size(), h, ch, d));
+    r.headers.push_back(h);
+    r.channels.push_back(ch);
+    for (size_t c = 0; c < ch.size(); ++c) {
+      auto& v = r.byChannel[ch[c]];
+      v.insert(v.end(), d.begin() + c * h.frames, d.begin() + (c + 1) * h.frames);
+    }
+  }
+  return r;
+}
+}  // namespace
+
+TEST_CASE("two slots write the same pos: one frame holds both channels sample-aligned") {
+  auto hub = Hub::acquire();
+  Slot* a = hub->attach();
+  Slot* b = hub->attach();
+  a->channel = 0;
+  b->channel = 5;
+  int s = upgrade(hub->port(), "https://audiovibe.dev");
+  REQUIRE(waitFor([&] { return hub->connected(); }));
+  auto x = sine(440, 44100, 22050);
+  std::thread ta([&] { feed(a, x, 1000); });
+  std::thread tb([&] { feed(b, x, 1000); });
+  ta.join();
+  tb.join();
+  auto r = collect(s, 800);
+  REQUIRE(r.byChannel.count(0));
+  REQUIRE(r.byChannel.count(5));
+  bool both = false;
+  for (auto& ch : r.channels) both = both || ch.size() == 2;
+  CHECK(both);
+  const auto& c0 = r.byChannel[0];
+  const auto& c5 = r.byChannel[5];
+  const size_t n = std::min(c0.size(), c5.size());
+  CHECK(n > 10000);
+  int maxDiff = 0;
+  for (size_t i = 0; i < n; ++i) maxDiff = std::max(maxDiff, std::abs(c0[i] - c5[i]));
+  CHECK(maxDiff <= 2);  // dither only
+  hub->detach(a);
+  hub->detach(b);
+  close(s);
+}
+
+TEST_CASE("slot silent 0.5 s is left out of frames") {
+  auto hub = Hub::acquire();
+  Slot* a = hub->attach();
+  Slot* b = hub->attach();
+  a->channel = 1;
+  b->channel = 2;
+  int s = upgrade(hub->port(), "https://audiovibe.dev");
+  REQUIRE(waitFor([&] { return hub->connected(); }));
+  auto x = sine(440, 44100, 44100);
+  std::vector<float> zeros(44100, 0.0f);
+  std::thread ta([&] { feed(a, x, 0); });
+  std::thread tb([&] { feed(b, zeros, 0); });
+  ta.join();
+  tb.join();
+  auto r = collect(s, 800);
+  REQUIRE(r.channels.size() > 10);
+  // The last frames carry only channel 1.
+  CHECK(r.channels.back() == std::vector<uint8_t>{1});
+  hub->detach(a);
+  hub->detach(b);
+  close(s);
+}
+
+TEST_CASE("same channel twice: the later one is inUse and not sent") {
+  auto hub = Hub::acquire();
+  Slot* a = hub->attach();
+  Slot* b = hub->attach();
+  a->channel = 3;
+  b->channel = 3;
+  int s = upgrade(hub->port(), "https://audiovibe.dev");
+  REQUIRE(waitFor([&] { return hub->connected(); }));
+  auto x = sine(440, 44100, 8820);
+  std::vector<float> y(8820, 0.25f);
+  std::thread ta([&] { feed(a, x, 0); });
+  std::thread tb([&] { feed(b, y, 0); });
+  ta.join();
+  tb.join();
+  CHECK(waitFor([&] { return b->inUse.load(); }));
+  CHECK_FALSE(a->inUse.load());
+  auto r = collect(s, 500);
+  for (auto& ch : r.channels) CHECK(ch.size() <= 1);
+  hub->detach(a);
+  CHECK(waitFor([&] { return !b->inUse.load(); }));  // freed channel goes to the other one
+  hub->detach(b);
+  close(s);
+}
+
+TEST_CASE("instance removed mid-stream") {
+  auto hub = Hub::acquire();
+  int s = upgrade(hub->port(), "https://audiovibe.dev");
+  auto x = sine(440, 48000, 256);
+  for (int i = 0; i < 1000; ++i) {
+    Slot* a = hub->attach();
+    a->channel = i % 144;
+    a->write(x.data(), 256, i * 256);
+    if (i % 7 == 0) std::this_thread::sleep_for(std::chrono::microseconds(500));
+    hub->detach(a);
+  }
+  CHECK(true);
+  close(s);
+}
+
+TEST_CASE("rate change rebuilds resampler") {
+  auto hub = Hub::acquire();
+  Slot* a = hub->attach();
+  a->channel = 7;
+  int s = upgrade(hub->port(), "https://audiovibe.dev");
+  REQUIRE(waitFor([&] { return hub->connected(); }));
+  Received r;
+  std::thread reader([&] { r = collect(s, 2500); });  // read while writing: a client that lags 200 ms loses frames
+  a->prepare(48000, 512);
+  feed(a, sine(1000, 48000, 24000), -1, 512, 48000);
+  a->prepare(96000, 512);
+  feed(a, sine(1000, 96000, 96000), -1, 512, 96000);
+  reader.join();
+  const auto& v = r.byChannel[7];
+  REQUIRE(v.size() > 44100);
+  // The 96 kHz part, converted to 44.1 kHz, is still 1 kHz.
+  const size_t from = v.size() - 30000, n = 26000;
+  size_t crossings = 0;
+  for (size_t i = from + 1; i < from + n; ++i) if ((v[i - 1] < 0) != (v[i] < 0)) ++crossings;
+  CHECK(crossings / 2.0 / (n / 44100.0) == doctest::Approx(1000).epsilon(0.01));
+  CHECK_FALSE(a->unsupported.load());
+  a->prepare(192000, 512);
+  CHECK(a->unsupported.load());
+  hub->detach(a);
+  close(s);
+}
+
+TEST_CASE("pos missing uses own counter, and a stopped transport (same pos) keeps flowing") {
+  auto hub = Hub::acquire();
+  Slot* a = hub->attach();
+  a->channel = 9;
+  int s = upgrade(hub->port(), "https://audiovibe.dev");
+  REQUIRE(waitFor([&] { return hub->connected(); }));
+  auto x = sine(1000, 44100, 22050);
+  for (size_t i = 0; i < x.size(); i += 441)  // same DAW position every block
+    while (!a->write(x.data() + i, 441, 5000)) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+  auto r = collect(s, 800);
+  const auto& v = r.byChannel[9];
+  CHECK(v.size() >= 20000);
+  size_t crossings = 0;
+  for (size_t i = 1; i < v.size(); ++i) if ((v[i - 1] < 0) != (v[i] < 0)) ++crossings;
+  CHECK(crossings / 2.0 / (v.size() / 44100.0) == doctest::Approx(1000).epsilon(0.02));
+  hub->detach(a);
+  close(s);
+}
+
+TEST_CASE("meta text lists channel names; acquire twice returns the same hub; dropping both stops it") {
+  int port;
+  {
+    auto h1 = Hub::acquire();
+    auto h2 = Hub::acquire();
+    CHECK(h1.get() == h2.get());
+    port = h1->port();
+    Slot* a = h1->attach();
+    a->channel = 4;
+    a->setName("Kick In", 0xff0000);
+    int s = upgrade(port, "https://audiovibe.dev");
+    auto r = collect(s, 400);
+    bool found = false;
+    for (auto& t : r.texts) found = found || (t.find("\"ch\":4") != std::string::npos && t.find("Kick In") != std::string::npos && t.find("#ff0000") != std::string::npos);
+    CHECK(found);
+    h1->detach(a);
+    close(s);
+  }
+  int s = dial(port);
+  CHECK(s < 0);
+  if (s >= 0) close(s);
+}
