@@ -69,8 +69,11 @@ jobs:
         run: |
           Invoke-WebRequest https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip -OutFile pv.zip
           Expand-Archive pv.zip -DestinationPath pv
-          ./pv/pluginval.exe --strictness-level 5 --skip-gui-tests --validate "build/plugin/AudiovibeSend_artefacts/Release/VST3/audiovibe Send.vst3"
-          if ($LASTEXITCODE -ne 0) { exit 1 }
+          # pluginval.exe's exit code is not reliable under PowerShell: judge by its own verdict.
+          $out = & ./pv/pluginval.exe --strictness-level 5 --skip-gui-tests --validate "build/plugin/AudiovibeSend_artefacts/Release/VST3/audiovibe Send.vst3" 2>&1 | Out-String
+          Write-Output $out
+          if ($out -notmatch '(?m)^SUCCESS') { exit 1 }
+          exit 0
       - uses: actions/upload-artifact@v4
         with:
           name: audiovibe-send-win
