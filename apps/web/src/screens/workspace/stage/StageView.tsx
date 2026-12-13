@@ -1,113 +1,129 @@
 /**
- * Sahnenin SVG görünümü (sahne tasarımı §4, §5, §7): cihazlar yerlerinde, kablolar yerde, durduğun yer.
- * Etkileşim: öğeye tıkla seç; wedge/IEM'i başka bir yere sürükle ya da Alt + ←/→ ile sırasını değiştir;
- * hoparlörün jakından bir Rio'ya, splitter'a ya da miksere sürükle (kablo menüsü açılır); kabloya tıkla seç.
+ * Sahnenin üstten planı (sade tasarım; eski CL5 sitesindeki sahne gibi). Hoparlörün girişine bas, kablo fareyi izler,
+ * bir jaka bas (ya da girişten jaka sürükle): takılır. Dolu jaka basınca kablo çıkar. Esc ya da boş yere basmak
+ * eldeki kabloyu bırakır. Kartın kulaklık düğmesi o cihazı bilgisayarın hoparlöründe dinletir.
  */
-import { memo, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { memo, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { stageOf, SUB_BOXES } from '../../../domain/stage'
-import { cablePath, layoutStage, type Layout, type Pt, type StageItem } from '../../../domain/stageLayout'
-import type { Workspace } from '../../../domain/workspace'
-import { endLabel } from '../JackBoard'
-import { ItemArt, Listener, Scenery, viewBoxOf } from './art'
-import { project, ROOM_NEAR_Y, type ViewKind } from './project'
+import { isHeard, toggleListen } from '../../../domain/listen'
+import { isFixed, plugCable, removeStageItem, unplugJack, type StageKind } from '../../../domain/stage'
+import { outputLabel } from '../../../domain/stageSignal'
+import { cablePath, layoutStage, type Card, type Layout, type Plate, type Pt } from '../../../domain/stageLayout'
+import { renameDevice, type Workspace } from '../../../domain/workspace'
 
-/** Salondan bakışta kameranın arkasında kalan (FOH) şeyler çizilmez; kablo görüntünün altından gelir. */
-const BEHIND = ROOM_NEAR_Y + 2
-const inView = (view: ViewKind, p: Pt) => view === 'plan' || p.y <= BEHIND
+type Edit = (fn: (w: Workspace) => Workspace) => void
+/** Basılıp bu kadar piksel kayınca sürükleme sayılır (eski sitedeki gibi). */
+const DRAG_PX = 8
 
-const HOSTS = ['rio', 'splitter', 'mixer']
-const TARGETS = ['wedge', 'pa', 'sub', 'sidefill', 'tx']
+const ink = 'var(--stage-label)'
+const dim = 'var(--stage-label-dim)'
+const cableColor = (kind: StageKind) => `var(--stage-cable-${kind})`
 
-export interface StageCable { from: string; to: string; fromDevice: string; toDevice: string; path: Pt[] }
+function Icon({ kind, x, y }: { kind: StageKind; x: number; y: number }) {
+  // 80×60 kutu; PA: tiz üstte, bas altta (gerçek kabin gibi)
+  const shape = (() => {
+    if (kind === 'iem' || kind === 'tonmeister')
+      return <><rect x="22" y="6" width="36" height="46" rx="5" /><circle cx="40" cy="20" r="5" /><path d="M10 56 C 4 40, 4 30, 14 26 M70 56 C 76 40, 76 30, 66 26" fill="none" /></>
+    if (kind === 'sub') return <><rect x="12" y="4" width="56" height="52" rx="3" /><circle cx="40" cy="30" r="19" /><circle cx="40" cy="30" r="6" /></>
+    if (kind === 'wedge') return <><path d="M6 54 L22 10 L74 22 L74 54 Z" /><circle cx="46" cy="36" r="11" /></>
+    return <><rect x="22" y="2" width="36" height="56" rx="3" /><circle cx="40" cy="14" r="5" /><circle cx="40" cy="38" r="12" /></>
+  })()
+  return (
+    <g transform={`translate(${x - 40} ${y}) scale(1)`} fill="var(--stage-icon)" stroke="var(--stage-icon-line)" strokeWidth={2} aria-hidden="true">
+      {shape}
+    </g>
+  )
+}
 
-/** Sahnede çizilen kablolar: çıkışı bir Rio/splitter/mikserde, girişi bir hoparlörde ya da IEM vericisinde. */
-export function stageCables(ws: Workspace, layout: Layout): StageCable[] {
-  const hosts = new Set(layout.items.filter((i) => HOSTS.includes(i.kind)).map((i) => i.deviceId))
-  const targets = new Set(layout.items.filter((i) => TARGETS.includes(i.kind)).map((i) => i.deviceId))
-  const lanes = new Map<string, number>()
-  const out: StageCable[] = []
-  for (const c of ws.cables) {
-    const fromDevice = c.from.slice(0, c.from.indexOf(':'))
-    const toDevice = c.to.slice(0, c.to.indexOf(':'))
-    if (!hosts.has(fromDevice) || !targets.has(toDevice)) continue
-    const side = (layout.items.find((i) => i.deviceId === toDevice && i.kind === 'tx') ?? layout.items.find((i) => i.deviceId === toDevice))!.at.x < 0 ? 'L' : 'R'
-    const lane = lanes.get(side) ?? 0
-    lanes.set(side, lane + 1)
-    out.push({ ...c, fromDevice, toDevice, path: cablePath(layout, fromDevice, toDevice, lane) })
+/** Klavyeyle de basılan SVG düğmesi. */
+function press(fn: () => void) {
+  return {
+    role: 'button' as const,
+    tabIndex: 0,
+    onKeyDown: (e: ReactKeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn() } },
   }
-  return out
 }
 
-interface Props {
-  ws: Workspace
-  view: ViewKind
-  selected: string | null
-  selectedCable: string | null
-  onSelect: (id: string | null) => void
-  onSelectCable: (to: string | null) => void
-  onMoveSlot: (deviceId: string, toIndex: number) => void
-  /** Hoparlörün jakı bir cihaza bırakıldı: kablo menüsünü o cihazla aç. */
-  onCableDrop: (target: string, host: string) => void
-  onStand: (spot: string) => void
-  /** Sinyali olan kablolar (girişlerinin uçları). */
-  hot?: ReadonlySet<string>
+/** Kartın adı; çift tıklayınca yazılır (Enter ya da dışarı tıklamak kaydeder, Esc vazgeçer). */
+function CardName({ card, onRename }: { card: Card; onRename: (id: string, name: string) => void }) {
+  const { t } = useTranslation()
+  const [editing, setEditing] = useState(false)
+  const { x, y, w, label } = card
+  if (editing) {
+    const done = (name: string | null) => { setEditing(false); if (name?.trim() && name.trim() !== label) onRename(card.deviceId, name) }
+    return (
+      <foreignObject x={x + 8} y={y + 8} width={w - 16} height={28}>
+        <input aria-label={t('workspace.deviceName')} defaultValue={label} maxLength={40} autoFocus
+          onClick={(e) => e.stopPropagation()} onBlur={(e) => done(e.currentTarget.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') done(e.currentTarget.value); if (e.key === 'Escape') { e.stopPropagation(); done(null) } }}
+          style={{ width: '100%', height: '100%', fontSize: 15, fontWeight: 700, textAlign: 'center', borderRadius: 4, border: '1px solid var(--stage-pick)', background: 'var(--stage-btn)', color: 'var(--stage-label)' }} />
+      </foreignObject>
+    )
+  }
+  return (
+    <text x={x + w / 2} y={y + 26} textAnchor="middle" fontSize={16} fontWeight={700} fill={ink} className="cursor-text"
+      onDoubleClick={(e) => { e.stopPropagation(); setEditing(true) }}>{label.length > 16 ? `${label.slice(0, 15)}…` : label}</text>
+  )
 }
 
-const labelOf = (ws: Workspace, id?: string) => ws.devices.find((d) => d.id === id)?.label ?? ''
-
-/** Öğelerin ve kabloların yeri değişmedikçe yeniden çizilmeyen katman. */
-const Items = memo(function Items({ ws, layout, view, selected, onSelect, onMoveSlot, startCable, startSlot }: {
-  ws: Workspace; layout: Layout; view: ViewKind; selected: string | null
-  onSelect: (id: string | null) => void; onMoveSlot: (deviceId: string, toIndex: number) => void
-  startCable: (e: ReactPointerEvent, deviceId: string) => void
-  startSlot: (e: ReactPointerEvent, deviceId: string) => void
+const SpeakerCard = memo(function SpeakerCard({ card, heard, hot, plugged, picked, onListen, onRemove, onRename, onInput, onInputDown }: {
+  card: Card; heard: boolean; hot: boolean; plugged: ReadonlySet<string>; picked: string | null
+  onListen: (id: string) => void; onRemove: ((id: string) => void) | null; onRename: (id: string, name: string) => void
+  onInput: (end: string) => void; onInputDown: (e: ReactPointerEvent, end: string) => void
 }) {
   const { t } = useTranslation()
-  const order = stageOf(ws).order
-  const stackH = SUB_BOXES[stageOf(ws).subs.kind].sides === 2 ? (stageOf(ws).subs.boxes / 2) * 0.6 : 0
-  const hasStack = (it: StageItem) => layout.items.some((s) => s.kind === 'sub' && s.at.x === it.at.x && s.at.y === it.at.y && (s.boxes?.length ?? 0) > 0)
+  const { x, y, w, h, label } = card
+  const cx = x + w / 2
   return (
-    <g>
-      {layout.items.filter((it) => inView(view, it.at)).map((it) => {
-        const label = it.kind === 'riser' ? '' : labelOf(ws, it.deviceId)
-        const isSel = !!it.deviceId && selected === it.deviceId && it.kind !== 'tx'
-        const ground = project(view, it.at, 0)
-        const slot = order.indexOf(it.deviceId ?? '')
-        const art = <ItemArt item={it} view={view} stackH={it.kind === 'pa' && hasStack(it) ? stackH : 0} />
-        if (it.kind === 'riser') return <g key={it.id}>{art}</g>
-        const jack = TARGETS.includes(it.kind) && it.kind !== 'tx' ? true : it.kind === 'tx'
-        const host = HOSTS.includes(it.kind)
-        const lbl = it.kind === 'tx' ? `${label} TX` : label
-        // the label sits under the item; a PA's above it (its subs stand under it); the IEM rack has one label
-        const firstTx = layout.items.find((x) => x.kind === 'tx')
-        const shown = it.kind === 'tx' ? (it === firstTx ? 'IEM TX' : '') : label
-        const top = it.kind === 'pa' ? project(view, it.at, it.flown ? 8.9 : (hasStack(it) ? stackH : 0) + 1.25) : null
+    <g data-card={card.deviceId}>
+      <rect x={x} y={y} width={w} height={h} rx={10} fill="var(--stage-card)" stroke="var(--stage-card-edge)" strokeWidth={2} />
+      <CardName card={card} onRename={onRename} />
+      <Icon kind={card.kind} x={cx} y={y + 34} />
+      <circle cx={x + 22} cy={y + 106} r={5} fill={hot ? 'var(--stage-led)' : 'var(--stage-led-off)'} data-signal={hot ? 'on' : 'off'} />
+      <text x={x + 32} y={y + 110} fontSize={10} letterSpacing={1} fill={dim}>{t('stage.signal')}</text>
+      <g {...press(() => onListen(card.deviceId))} aria-label={t('stage.listen', { name: label })} aria-pressed={heard}
+        onClick={(e) => { e.stopPropagation(); onListen(card.deviceId) }} className="cursor-pointer outline-none">
+        <rect x={x + w - 54} y={y + 92} width={38} height={28} rx={6} fill={heard ? 'var(--stage-pick)' : 'var(--stage-btn)'} stroke={heard ? 'var(--stage-pick)' : 'var(--stage-btn-edge)'} />
+        <path transform={`translate(${x + w - 46} ${y + 95}) scale(0.92)`} d="M4 15v-3a8 8 0 0 1 16 0v3M4 15h3v5H4zM17 15h3v5h-3z" fill="none"
+          stroke={heard ? 'var(--stage-pick-ink)' : dim} strokeWidth={2} />
+      </g>
+      {onRemove && (
+        <g {...press(() => onRemove(card.deviceId))} aria-label={t('stage.remove', { name: label })} onClick={(e) => { e.stopPropagation(); onRemove(card.deviceId) }}
+          className="cursor-pointer outline-none">
+          <circle cx={x + w - 14} cy={y + 14} r={10} fill="transparent" />
+          <path d={`M${x + w - 18} ${y + 10} l8 8 m0 -8 l-8 8`} stroke={dim} strokeWidth={2} />
+        </g>
+      )}
+      {card.inputs.map((i) => (
+        <g key={i.end} {...press(() => onInput(i.end))} aria-label={`${label} ${i.label}`} aria-pressed={picked === i.end}
+          data-input={i.end} data-plugged={plugged.has(i.end) ? '' : undefined}
+          onPointerDown={(e) => onInputDown(e, i.end)} onClick={(e) => { e.stopPropagation(); onInput(i.end) }} className="cursor-pointer outline-none">
+          <text x={i.x} y={i.y - 20} textAnchor="middle" fontSize={11} fontWeight={700} fill={dim}>{i.label}</text>
+          <circle cx={i.x} cy={i.y} r={16} fill="var(--stage-jack-hole)" stroke={picked === i.end ? 'var(--stage-pick)' : 'var(--stage-socket-ring)'} strokeWidth={3} />
+          {picked === i.end && <circle cx={i.x} cy={i.y} r={21} fill="none" stroke="var(--stage-pick)" strokeOpacity={0.35} strokeWidth={4} />}
+        </g>
+      ))}
+    </g>
+  )
+})
+
+const JackPlate = memo(function JackPlate({ plate, used, describe, onJack }: {
+  plate: Plate; used: ReadonlySet<string>; describe: (end: string) => string | undefined; onJack: (end: string) => void
+}) {
+  return (
+    <g data-plate={plate.deviceId}>
+      <rect x={plate.x} y={plate.y} width={plate.w} height={plate.h} rx={8} fill="var(--stage-plate)" stroke="var(--stage-plate-edge)" strokeWidth={2} />
+      <text x={plate.x + 18} y={plate.foh ? plate.y + plate.h - 12 : plate.y + 24} fontSize={15} fontWeight={700} letterSpacing={1.5} fill={ink}>{plate.title}</text>
+      {plate.jacks.map((j) => {
+        const on = used.has(j.end)
+        const name = describe(j.end)
         return (
-          <g key={it.id} data-item={it.deviceId} data-host={host ? it.deviceId : undefined} data-slot={slot >= 0 && it.kind !== 'tx' ? it.deviceId : undefined}
-            role="button" tabIndex={0} aria-label={lbl} aria-pressed={isSel}
-            className="cursor-pointer outline-none [&:focus-visible>.sel]:opacity-100"
-            onClick={(e) => { e.stopPropagation(); onSelect(it.deviceId ?? null) }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(it.deviceId ?? null) }
-              if (e.altKey && slot >= 0 && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
-                e.preventDefault()
-                onMoveSlot(it.deviceId!, slot + (e.key === 'ArrowLeft' ? -1 : 1))
-              }
-            }}
-            onPointerDown={(e) => { if (slot >= 0 && it.kind !== 'tx') startSlot(e, it.deviceId!) }}>
-            <ellipse className="sel" cx={ground.x} cy={ground.y} rx={ground.s * 0.75} ry={ground.s * (view === 'room' ? 0.28 : 0.75)}
-              fill="none" stroke="var(--stage-select)" strokeWidth={2} strokeDasharray="5 4" opacity={isSel ? 1 : 0} />
-            {art}
-            {shown && (
-              <text x={ground.x} y={top && view === 'room' ? top.y - 6 : ground.y + Math.max(11, ground.s * 0.42)} textAnchor="middle" fontSize={Math.max(10, ground.s * (view === 'plan' ? 0.32 : 0.26))}
-                fill={isSel ? 'var(--stage-select)' : 'var(--stage-label)'} style={{ pointerEvents: 'none', userSelect: 'none' }}>{shown}</text>
-            )}
-            {jack && it.deviceId && (
-              <circle role="button" aria-label={t('stage.dragCable', { name: lbl })} cx={ground.x + ground.s * 0.42} cy={ground.y - ground.s * 0.08} r={Math.max(4, ground.s * 0.1)}
-                fill="var(--stage-cable-hot)" stroke="var(--stage-bg)" strokeWidth={1.5} className="cursor-crosshair"
-                onPointerDown={(e) => { e.stopPropagation(); startCable(e, it.deviceId!) }} />
-            )}
+          <g key={j.end} {...press(() => onJack(j.end))} aria-label={`${plate.title} ${j.label}`} data-jack={j.end} data-used={on ? '' : undefined}
+            onClick={(e) => { e.stopPropagation(); onJack(j.end) }} className="cursor-pointer outline-none">
+            {name && <title>{name}</title>}
+            <text x={j.x} y={plate.foh ? j.y + 34 : j.y - 24} textAnchor="middle" fontSize={12} fontWeight={700} fill={ink}>{j.short}</text>
+            <circle cx={j.x} cy={j.y} r={16} fill={on ? 'var(--stage-jack-ring)' : 'var(--stage-jack-hole)'} stroke="var(--stage-jack-ring)" strokeWidth={3} />
+            {on && <circle cx={j.x} cy={j.y} r={6} fill="var(--stage-jack-hole)" />}
           </g>
         )
       })}
@@ -115,112 +131,121 @@ const Items = memo(function Items({ ws, layout, view, selected, onSelect, onMove
   )
 })
 
-export function StageView({ ws, view, selected, selectedCable, onSelect, onSelectCable, onMoveSlot, onCableDrop, onStand, hot }: Props) {
+function Areas({ layout }: { layout: Layout }) {
+  const { t } = useTranslation()
+  const { stage, audience, foh } = layout.areas
+  const planks = Array.from({ length: Math.floor(stage.w / 120) }, (_, i) => stage.x + (i + 1) * 120).filter((x) => x < stage.x + stage.w - 4)
+  return (
+    <g aria-hidden="true">
+      <rect x={audience.x} y={audience.y} width={audience.w} height={audience.h} rx={10} fill="var(--stage-audience)" />
+      <rect x={stage.x} y={stage.y} width={stage.w} height={stage.h} rx={10} fill="var(--stage-floor)" />
+      {planks.map((x) => <line key={x} x1={x} y1={stage.y + 2} x2={x} y2={stage.y + stage.h - 2} stroke="var(--stage-floor-line)" strokeWidth={2} />)}
+      <text x={stage.x + 18} y={stage.y + stage.h - 14} fontSize={30} fontWeight={700} letterSpacing={8} fill="var(--stage-area-label)">{t('stage.area')}</text>
+      <text x={audience.x + 18} y={audience.y + 40} fontSize={30} fontWeight={700} letterSpacing={8} fill="var(--stage-area-label)">{t('stage.audience')}</text>
+      <rect x={foh.x} y={foh.y} width={foh.w} height={foh.h} rx={10} fill="none" stroke="var(--stage-foh-line)" strokeWidth={2} strokeDasharray="8 6" />
+      <text x={foh.x + 14} y={foh.y + 26} fontSize={18} fontWeight={700} letterSpacing={4} fill="var(--stage-area-label)">{t('stage.foh')}</text>
+    </g>
+  )
+}
+
+export function StageView({ ws, hot, edit }: { ws: Workspace; hot: ReadonlySet<string>; edit: Edit }) {
   const { t } = useTranslation()
   const svg = useRef<SVGSVGElement>(null)
-  // the layout only depends on devices, cables are drawn over it
-  const layout = useMemo(() => layoutStage(ws), [ws.devices, ws.stage, ws.listen]) // eslint-disable-line react-hooks/exhaustive-deps
-  const cables = useMemo(() => stageCables(ws, layout), [ws.cables, layout]) // eslint-disable-line react-hooks/exhaustive-deps
-  const stage = stageOf(ws)
-  const [drag, setDrag] = useState<{ kind: 'cable' | 'slot'; id: string; from: { x: number; y: number }; to: { x: number; y: number } } | null>(null)
-  const frame = useRef(0)
-  // the click that ends a drag must not also clear the selection
-  const dragged = useRef(false)
+  const layout = layoutStage(ws)
+  const [picked, setPicked] = useState<string | null>(null)
+  const [mouse, setMouse] = useState<Pt | null>(null)
+  const drag = useRef<{ end: string; x: number; y: number; moving: boolean } | null>(null)
+  const swallow = useRef(false)
 
-  const toSvg = (clientX: number, clientY: number) => {
-    const el = svg.current
-    const m = el?.getScreenCTM?.()
-    if (!el || !m || !el.createSVGPoint) return { x: clientX, y: clientY }
-    const p = el.createSVGPoint()
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setPicked(null) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  const inputs = new Map(layout.cards.flatMap((c) => c.inputs.map((i) => [i.end, { card: c, at: i }] as const)))
+  const jacks = new Map(layout.plates.flatMap((p) => p.jacks.map((j) => [j.end, { plate: p, at: j }] as const)))
+  const cables = ws.cables.filter((c) => inputs.has(c.to) && jacks.has(c.from))
+  const plugged = new Set(cables.map((c) => c.to))
+  const used = new Set(cables.map((c) => c.from))
+
+  const toSvg = (clientX: number, clientY: number): Pt => {
+    const m = svg.current?.getScreenCTM?.()
+    if (!svg.current || !m || !svg.current.createSVGPoint) return { x: clientX, y: clientY }
+    const p = svg.current.createSVGPoint()
     p.x = clientX
     p.y = clientY
     const r = p.matrixTransform(m.inverse())
     return { x: r.x, y: r.y }
   }
-  const under = (e: { clientX: number; clientY: number }, attr: string): string | null => {
-    const el = typeof document.elementFromPoint === 'function' ? document.elementFromPoint(e.clientX, e.clientY) : null
-    return el?.closest(`[${attr}]`)?.getAttribute(attr) ?? null
+  const plug = (input: string, jack: string) => edit((w) => plugCable(w, input, jack))
+  const onInput = (end: string) => {
+    if (swallow.current) { swallow.current = false; return }
+    setPicked((p) => (p === end ? null : end))
   }
-  const start = (kind: 'cable' | 'slot') => (e: ReactPointerEvent, id: string) => {
+  const onJack = (end: string) => {
+    if (picked) { plug(picked, end); setPicked(null) } else if (used.has(end)) edit((w) => unplugJack(w, end))
+  }
+  const onInputDown = (e: ReactPointerEvent, end: string) => {
     if (e.button !== 0) return
-    const p = toSvg(e.clientX, e.clientY)
-    dragged.current = false
-    setDrag({ kind, id, from: p, to: p })
+    drag.current = { end, x: e.clientX, y: e.clientY, moving: false }
+    setMouse(toSvg(e.clientX, e.clientY))
   }
-  const startCable = useMemo(() => start('cable'), []) // eslint-disable-line react-hooks/exhaustive-deps
-  const startSlot = useMemo(() => start('slot'), []) // eslint-disable-line react-hooks/exhaustive-deps
-
   const onMove = (e: ReactPointerEvent) => {
-    if (!drag) return
-    const p = toSvg(e.clientX, e.clientY)
-    // capture only once it is a drag: a plain click must still reach the item
-    if (!dragged.current && Math.hypot(p.x - drag.from.x, p.y - drag.from.y) > 6) {
-      dragged.current = true
-      svg.current?.setPointerCapture?.(e.pointerId)
+    const d = drag.current
+    if (d && !d.moving && Math.hypot(e.clientX - d.x, e.clientY - d.y) >= DRAG_PX) {
+      d.moving = true
+      setPicked(d.end)
     }
-    cancelAnimationFrame(frame.current)
-    frame.current = requestAnimationFrame(() => setDrag((d) => (d ? { ...d, to: p } : d)))
+    if (picked || d?.moving) setMouse(toSvg(e.clientX, e.clientY))
   }
   const onUp = (e: ReactPointerEvent) => {
-    if (!drag) return
-    cancelAnimationFrame(frame.current)
-    const end = toSvg(e.clientX, e.clientY)
-    const moved = Math.hypot(end.x - drag.from.x, end.y - drag.from.y) > 6
-    setDrag(null)
-    if (!moved) return
-    if (drag.kind === 'cable') {
-      const host = under(e, 'data-host')
-      if (host) onCableDrop(drag.id, host)
-    } else {
-      const target = under(e, 'data-slot')
-      const k = target ? stage.order.indexOf(target) : -1
-      if (target && target !== drag.id && k >= 0) onMoveSlot(drag.id, k)
-    }
+    const d = drag.current
+    drag.current = null
+    if (!d?.moving) return
+    swallow.current = true
+    const el = typeof document.elementFromPoint === 'function' ? document.elementFromPoint(e.clientX, e.clientY) : null
+    const jack = el?.closest('[data-jack]')?.getAttribute('data-jack')
+    if (jack) plug(d.end, jack)
+    setPicked(null)
   }
 
-  const spotAt = layout.spots.find((s) => s.id === stage.at) ?? layout.spots[0]
+  const faces = (jack: string) => (jacks.get(jack)!.plate.foh ? 'up' : 'down')
+  const loose = picked && mouse && inputs.get(picked)
   return (
-    <svg ref={svg} role="img" aria-label={t('stage.view')} viewBox={viewBoxOf(view, layout)} preserveAspectRatio="xMidYMid meet"
-      className="h-full w-full touch-none select-none" style={{ background: 'var(--stage-bg)' }}
-      onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => setDrag(null)}
-      onClick={() => {
-        if (dragged.current) { dragged.current = false; return }
-        onSelect(null); onSelectCable(null)
-      }}>
-      <Scenery view={view} width={layout.width} crowd={view === 'room'} />
-      <g>
+    <svg ref={svg} role="group" aria-label={t('stage.view')} viewBox={`0 0 ${layout.width} ${layout.height}`} preserveAspectRatio="xMidYMin meet"
+      className={`h-full w-full select-none ${picked ? 'cursor-crosshair' : ''}`} style={{ background: 'var(--stage-bg)' }}
+      onPointerMove={onMove} onPointerUp={onUp}
+      onClick={() => { if (swallow.current) { swallow.current = false; return } setPicked(null) }}>
+      <Areas layout={layout} />
+      {layout.plates.map((p) => <JackPlate key={p.deviceId} plate={p} used={used} describe={(end) => outputLabel(ws, end)} onJack={onJack} />)}
+      {layout.cards.map((c) => (
+        <SpeakerCard key={c.deviceId} card={c} heard={isHeard(ws, c.deviceId)} hot={c.inputs.some((i) => hot.has(i.end))} plugged={plugged} picked={picked}
+          onListen={(id) => edit((w) => toggleListen(w, id))}
+          onRename={(id, name) => edit((w) => renameDevice(w, id, name))}
+          onRemove={isFixed(ws.devices.find((d) => d.id === c.deviceId)!) ? null : (id) => edit((w) => removeStageItem(w, id))}
+          onInput={onInput} onInputDown={onInputDown} />
+      ))}
+      <g pointerEvents="none">
         {cables.map((c) => {
-          const d = c.path.map((p, i) => {
-            const q = project(view, view === 'room' ? { x: p.x, y: Math.min(p.y, BEHIND) } : p, 0.03)
-            return `${i ? 'L' : 'M'} ${q.x.toFixed(1)} ${q.y.toFixed(1)}`
-          }).join(' ')
-          const sel = selectedCable === c.to
-          const on = hot?.has(c.to)
+          const from = inputs.get(c.to)!
+          const to = jacks.get(c.from)!.at
+          const color = cableColor(from.card.kind)
           return (
-            <g key={c.to}>
-              <path role="button" aria-label={`${endLabel(ws, c.from)} → ${endLabel(ws, c.to)}`} aria-pressed={sel} d={d} fill="none" stroke="transparent" strokeWidth={10} className="cursor-pointer"
-                onClick={(e) => { e.stopPropagation(); onSelectCable(c.to) }} />
-              <path data-cable={c.to} data-hot={on ? '' : undefined} d={d} fill="none" strokeLinejoin="round" strokeLinecap="round" pointerEvents="none"
-                stroke={sel ? 'var(--stage-select)' : on ? 'var(--stage-cable-hot)' : 'var(--stage-cable)'} strokeWidth={sel ? 3 : 2}
-                opacity={on || sel ? 1 : 0.85} />
+            <g key={c.to} data-cable={c.to} data-hot={hot.has(c.to) ? '' : undefined}>
+              <path d={cablePath(from.at, to, faces(c.from))} fill="none" stroke={color} strokeWidth={7} strokeLinecap="round" opacity={hot.has(c.to) ? 1 : 0.8} />
+              <circle cx={from.at.x} cy={from.at.y} r={11} fill={color} stroke="var(--stage-plug-edge)" strokeWidth={3} />
+              <circle cx={to.x} cy={to.y} r={13} fill={color} stroke="var(--stage-plug-edge)" strokeWidth={3} />
             </g>
           )
         })}
+        {loose && (
+          <g data-loose="">
+            <path d={cablePath(loose.at, mouse, 'none')} fill="none" stroke={cableColor(loose.card.kind)} strokeWidth={7} strokeLinecap="round" />
+            <circle cx={mouse.x} cy={mouse.y} r={13} fill={cableColor(loose.card.kind)} stroke="var(--stage-plug-edge)" strokeWidth={3} />
+          </g>
+        )}
       </g>
-      {layout.spots.filter((s) => s.id !== stage.at && inView(view, s.at)).map((s) => {
-        const p = project(view, s.at, 0)
-        const name = s.id === 'foh' ? t('stage.foh') : s.id === 'side' ? t('stage.side') : labelOf(ws, s.id)
-        return (
-          <circle key={s.id} role="button" aria-label={t('stage.standHere', { name })} cx={p.x} cy={p.y} r={Math.max(5, p.s * 0.16)}
-            fill="none" stroke="var(--stage-label-dim)" strokeWidth={1.2} strokeDasharray="3 3" className="cursor-pointer"
-            onClick={(e) => { e.stopPropagation(); onStand(s.id) }} />
-        )
-      })}
-      <Items ws={ws} layout={layout} view={view} selected={selected} onSelect={onSelect} onMoveSlot={onMoveSlot} startCable={startCable} startSlot={startSlot} />
-      {inView(view, spotAt.at) && <Listener view={view} at={spotAt.at} />}
-      {drag?.kind === 'cable' && (
-        <line x1={drag.from.x} y1={drag.from.y} x2={drag.to.x} y2={drag.to.y} stroke="var(--stage-cable-hot)" strokeWidth={2.5} strokeDasharray="6 4" pointerEvents="none" />
-      )}
     </svg>
   )
 }

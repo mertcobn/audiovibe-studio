@@ -294,23 +294,13 @@
   },
   "stage": {
     "tab": "Sahne",
-    "view": "Sahne görünümü",
-    "plan": "Plan",
+    "view": "Sahne",
     "add": "Sahneye ekle",
-    "paKind": "PA türü",
-    "subs": "Sub dizilimi",
-    "boxes": "Kutu",
-    "addSub": "Ekle",
-    "at": "Neredesin",
+    "area": "SAHNE",
+    "audience": "SEYİRCİ",
     "foh": "FOH",
-    "side": "Yan sahne",
-    "ears": "IEM takılı",
-    "solo": "Yalnız bunu dinle",
-    "standHere": "{{name}} yerinde dur",
-    "dragCable": "{{name}} kablosunu çek",
-    "cable": "Kablo",
-    "moveLeft": "Sola",
-    "moveRight": "Sağa",
-    "input": "Giriş"
+    "listen": "{{name}} dinle",
+    "remove": "{{name}} çıkar",
+    "signal": "SIGNAL"
   }
 }

@@ -124,6 +124,8 @@ it('saved listening is checked: unknown devices and bad values drop, broken give
   expect(parseListen({ hear: 'stage', on: ['wedge-1', 'gone-1', 5], side: { 'pa-1': 'R', 'wedge-1': 'X', 'gone-1': 'L' } }, ws))
     .toEqual({ hear: 'stage', on: ['wedge-1'], side: { 'pa-1': 'R' } })
   expect(parseListen({ hear: 'loud', on: [] }, ws)).toBeUndefined()
+  // 'room' (where you stand) lived on main for a few hours on 13 Dec 2026: it reads as the stage
+  expect(parseListen({ hear: 'room', on: ['wedge-1'] }, ws)?.hear).toBe('stage')
   expect(parseListen(null, ws)).toBeUndefined()
 })
 

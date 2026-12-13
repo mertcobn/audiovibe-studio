@@ -27,14 +27,14 @@ it('each Rio model max 3, all stage boxes max 8 (CL5 REMOTE HA)', () => {
   expect(addDevice(ws, 'rio3224d2')).toEqual({ ok: false, error: 'limit', limit: { scope: 'category', max: 8 } })
 })
 
-it('IEMs (with tonmeister) max 15; wedges max 16 (stage design §6.3)', () => {
+it('IEMs (with tonmeister) max 8; wedges max 8 (Mert, 13 Dec 2026: halved)', () => {
   let ws = base()
-  for (let i = 0; i < 14; i++) ws = add(ws, 'iem').ws
+  for (let i = 0; i < 7; i++) ws = add(ws, 'iem').ws
   ws = add(ws, 'tonmeister').ws
   expect(addDevice(ws, 'iem')).toMatchObject({ ok: false, error: 'limit' })
-  for (let i = 0; i < 16; i++) ws = add(ws, 'wedge').ws
-  expect(ws.devices.filter((d) => d.type === 'wedge')).toHaveLength(16)
-  expect(addDevice(ws, 'wedge')).toEqual({ ok: false, error: 'limit', limit: { scope: 'type', max: 16 } })
+  for (let i = 0; i < 8; i++) ws = add(ws, 'wedge').ws
+  expect(ws.devices.filter((d) => d.type === 'wedge')).toHaveLength(8)
+  expect(addDevice(ws, 'wedge')).toEqual({ ok: false, error: 'limit', limit: { scope: 'type', max: 8 } })
 })
 
 it('limitFor tells the UI why add is disabled', () => {

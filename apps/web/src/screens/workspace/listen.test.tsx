@@ -17,42 +17,23 @@ it('the player bar is there only with the site\'s sounds', async () => {
   expect(screen.queryByRole('region', { name: 'Sitenin sesleri' })).toBeNull()
 })
 
-it('Sahne: the stage from where you stand; Yalnız bunu dinle: that wedge alone', async () => {
+it('Sahne: the speakers listened to; a wedge listened to: the engine hears the Rio OUT it is plugged into', async () => {
   const app = await renderApp('/')
   await app.router.navigate(`/w/${idOf(app, CONCERT)}?tab=stage`)
   const bar = await screen.findByRole('region', { name: 'Sitenin sesleri' })
   await app.user.click(within(bar).getByRole('button', { name: 'Sahne' }))
-  expect(wsOf(app, CONCERT).listen?.hear).toBe('room')
+  expect(wsOf(app, CONCERT).listen?.hear).toBe('stage')
   expect(listening.getState().hear).toBe('stage')
-  // at FOH: the PA (on the second Rio, UNIT ID 2) and the cabled wedge, each with its own gains; IEMs are not worn
-  const heard = listening.getState().listeners
-  expect(heard.map((l) => l.inputs)).toEqual(expect.arrayContaining([['Y2.OUT1'], ['Y2.OUT2'], ['Y1.OUT5']]))
-  expect(heard.some((l) => l.place === 'ST')).toBe(false)
-  const paL = heard.find((l) => l.inputs[0] === 'Y2.OUT1')!
-  expect(paL.gains![0]).toBeGreaterThan(paL.gains![1])
-  await app.user.click(await screen.findByRole('button', { name: 'Wedge 1' }))
-  const solo = screen.getByRole('button', { name: 'Yalnız bunu dinle' })
-  expect(solo).toHaveAttribute('aria-pressed', 'false')
-  await app.user.click(solo)
-  expect(solo).toHaveAttribute('aria-pressed', 'true')
-  expect(listening.getState().listeners).toEqual([{ place: 'C', sub: false, inputs: ['Y1.OUT5'] }])
-  expect(within(bar).getByRole('button', { name: 'Sahne' })).toHaveAttribute('aria-pressed', 'true')
-})
-
-it('standing at a wedge brings it close: the wedge is louder there than at FOH', async () => {
-  const app = await renderApp('/')
-  await app.router.navigate(`/w/${idOf(app, CONCERT)}?tab=stage`)
-  const bar = await screen.findByRole('region', { name: 'Sitenin sesleri' })
-  await app.user.click(within(bar).getByRole('button', { name: 'Sahne' }))
-  const wedge = () => listening.getState().listeners.find((l) => l.inputs[0] === 'Y1.OUT5')!.gains!
-  const atFoh = Math.hypot(...wedge())
-  await app.user.selectOptions(screen.getByLabelText('Neredesin'), 'wedge-1')
-  expect(wsOf(app, CONCERT).stage?.at).toBe('wedge-1')
-  expect(Math.hypot(...wedge())).toBeGreaterThan(atFoh * 4)
-  // at an in-ear's place with the IEM in, only the in-ear is heard
-  await app.user.click(screen.getByRole('button', { name: 'Vokal IEM yerinde dur' }))
-  await app.user.click(screen.getByRole('button', { name: 'IEM takılı' }))
-  expect(listening.getState().listeners).toEqual([{ place: 'ST', sub: false, inputs: ['Y1.OUT1', 'Y1.OUT2'], gains: [1, 1] }])
+  // the PA hangs on the second Rio (UNIT ID 2): every Rio on the network is heard
+  expect(listening.getState().listeners).toEqual(expect.arrayContaining([
+    { place: 'L', sub: false, inputs: ['Y2.OUT1'] },
+    { place: 'R', sub: false, inputs: ['Y2.OUT2'] },
+  ]))
+  const listen = await screen.findByRole('button', { name: 'Wedge 1 dinle' })
+  expect(listen).toHaveAttribute('aria-pressed', 'false')
+  await app.user.click(listen)
+  expect(screen.getByRole('button', { name: 'Wedge 1 dinle' })).toHaveAttribute('aria-pressed', 'true')
+  expect(listening.getState().listeners).toContainEqual({ place: 'C', sub: false, inputs: ['Y1.OUT5'] })
 })
 
 it('each project keeps its own place in the song: a new project starts at 0:00', async () => {

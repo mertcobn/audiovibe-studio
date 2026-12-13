@@ -104,11 +104,11 @@ export const CATALOG: DeviceType[] = [
       ]),
     ],
   },
-  // Sahne sınırları (Claude, 13 Aralık 2026, sahne tasarımı §6.3): bir PA çifti, sub girişleri L/R, bir side fill çifti, 16 wedge.
+  // Sahne sınırları (Mert, 13 Aralık 2026: "yarıya indir"): bir PA çifti, Sub L/R, bir side fill çifti, 8 wedge.
   speaker('pa', 'PA', 2),
   speaker('sub', 'Sub', 2),
   speaker('sidefill', 'Side fill', 2),
-  speaker('wedge', 'Wedge', 16),
+  speaker('wedge', 'Wedge', 8),
   { type: 'iem', idPrefix: 'iem', brand: '', model: 'IEM', name: 'IEM', category: 'iem', jacks: stereoIn },
   { type: 'tonmeister', idPrefix: 'tonmeister', brand: '', model: 'Tonmeister IEM', name: 'Tonmeister IEM', category: 'iem', jacks: stereoIn },
 ]

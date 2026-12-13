@@ -1,6 +1,6 @@
-// Dolu sahnenin ölçümü: en çok cihaz (2 PA, 2 Sub cardioid 8 kutu, 2 Side fill, 16 wedge, 15 IEM) ve 52 kablo.
+// Dolu sahnenin ölçümü (sade sahne): en çok cihaz (PA L/R, Sub L/R, side fill çifti, 8 wedge, 7 IEM + Tonmeister) ve her girişte kablo.
 // Çalıştırma (depo kökünden, önce `pnpm --filter web build`): PERF_OPUS=/tmp/e2e/opus node scripts/perf/sahne.mjs
-// Ölçülenler: Sahne sekmesinin açılışı, plan geçişi, bir cihaz seçme, çalarken ana iş parçacığı (salondan / plandan), JS belleği.
+// Ölçülenler: Sahne sekmesinin açılışı, bir girişi eline alma, kablo takma, çalarken ana iş parçacığı, JS belleği.
 import { spawn } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -42,35 +42,25 @@ await page.getByRole('group', { name: 'Ses kaynağı' }).getByRole('button', { n
 await page.getByRole('link', { name: 'Projeye dön' }).click()
 await page.getByRole('link', { name: 'Çalışma alanını aç →' }).click()
 await page.getByRole('tab', { name: 'Sahne', exact: true }).click()
-const view = page.getByRole('img', { name: 'Sahne görünümü' })
-await view.waitFor()
-await page.getByRole('button', { name: 'PA ekle' }).click()
-await page.getByRole('button', { name: 'Line array' }).click()
-await page.getByRole('button', { name: 'Sub ekle' }).click()
-await page.getByRole('button', { name: 'Cardioid' }).click()
-const more = page.getByRole('button', { name: 'Kutu +' })
-while (await more.isEnabled()) await more.click()
-await page.getByRole('button', { name: 'Ekle', exact: true }).click()
+const view = page.getByRole('group', { name: 'Sahne', exact: true })
+await page.getByRole('button', { name: 'PA L dinle' }).waitFor()
 await page.getByRole('button', { name: 'Side fill ekle' }).click()
 const wedge = page.getByRole('button', { name: 'Wedge ekle', exact: true })
 while (await wedge.isEnabled()) await wedge.click()
 const iem = page.getByRole('button', { name: 'IEM ekle', exact: true })
-while (await iem.isEnabled()) await iem.click()
+for (let i = 0; i < 7; i++) await iem.click()
+await page.getByRole('button', { name: 'Tonmeister IEM ekle' }).click()
 
-// ---- 52 kablo: her girişe ilk boş çıkış ----
+// ---- her girişe ilk boş jak ----
 let cables = 0
-const items = await view.locator('g[role=button]').evaluateAll((gs) => gs.map((g) => g.getAttribute('aria-label')))
-for (const label of items.filter((l) => /^(PA|Sub|Side fill|Wedge|IEM) /.test(l) && !l.endsWith(' TX'))) {
-  await page.getByRole('button', { name: label, exact: true }).dispatchEvent('click')
-  const menu = page.getByRole('complementary', { name: label })
-  for (const region of await menu.getByRole('region').all()) {
-    const free = region.locator('button:not([disabled])').first()
-    if (await free.count()) { await free.click(); cables++ }
-  }
-  await page.getByRole('button', { name: 'Kapat' }).click()
+const ends = await view.locator('[data-input]').evaluateAll((gs) => gs.map((g) => g.getAttribute('data-input')))
+for (const end of ends) {
+  await view.locator(`[data-input="${end}"]`).click()
+  await view.locator('[data-jack]:not([data-used])').first().click()
+  cables++
 }
-const devices = await view.locator('g[role=button]').count()
-log(`Dolu sahne: ${devices} çizilen öğe, ${cables} kablo`)
+const devices = await view.locator('[data-card]').count()
+log(`Dolu sahne: ${devices} kart, ${cables} kablo`)
 
 // ---- açılış ----
 const open = async () => {
@@ -78,7 +68,7 @@ const open = async () => {
   await page.locator('.cl5-root').waitFor()
   const t0 = Date.now()
   await page.getByRole('tab', { name: 'Sahne', exact: true }).click()
-  await page.waitForFunction((n) => document.querySelectorAll('svg[aria-label="Sahne görünümü"] [data-cable]').length >= n, cables)
+  await page.waitForFunction((n) => document.querySelectorAll('[data-cable]').length >= n, cables)
   return Date.now() - t0
 }
 const opens = []
@@ -86,12 +76,8 @@ for (let i = 0; i < 3; i++) opens.push(await open())
 log(`Sahne sekmesine geçiş (CL5'ten, kablolar çizilene kadar): ${opens.join(' / ')} ms`)
 
 const timed = async (fn) => { const t0 = Date.now(); await fn(); return Date.now() - t0 }
-const plan = page.getByRole('button', { name: 'Plan', exact: true })
-const vb = () => view.getAttribute('viewBox')
-const flip = async () => { const before = await vb(); await plan.click(); await page.waitForFunction((b) => document.querySelector('svg[aria-label="Sahne görünümü"]').getAttribute('viewBox') !== b, before) }
-log(`Plan açma / kapama: ${await timed(flip)} / ${await timed(flip)} ms`)
-log(`Bir wedge seçme (menü açılana kadar): ${await timed(async () => { await page.getByRole('button', { name: 'Wedge 8', exact: true }).dispatchEvent('click'); await page.getByRole('complementary', { name: 'Wedge 8' }).waitFor() })} ms`)
-await page.getByRole('button', { name: 'Kapat' }).click()
+log(`Bir girişi eline alma: ${await timed(async () => { await view.locator('[data-input="wedge-8:IN"]').click(); await page.waitForSelector('[data-input="wedge-8:IN"][aria-pressed="true"]') })} ms`)
+await page.keyboard.press('Escape')
 
 // ---- çalarken ----
 const busy = async (label, secs = 8) => {
@@ -106,14 +92,9 @@ if (OPUS && existsSync(OPUS)) {
   await page.waitForFunction(() => !document.querySelector('[role=region][aria-label="Sitenin sesleri"]')?.textContent?.includes('Yükleniyor'), null, { timeout: 90000 })
   await bar.getByRole('button', { name: 'Sahne' }).click()
   await sleep(1500)
-  await busy('Çalarken, Sahne sekmesi salondan bakış, Sahne dinleme (37 hoparlör/IEM)')
-  await plan.click()
-  await busy('Çalarken, plan görünümü')
-  await plan.click()
-  await page.getByLabel('Neredesin').selectOption({ label: 'IEM 3' })
-  await busy('Çalarken, IEM 3 yerinde duruyor')
+  await busy('Çalarken, Sahne sekmesi, Sahne dinleme (PA ve sub)')
 } else log('ses adımları atlandı (PERF_OPUS yok)')
-await busy('Duraklatılmış değil, boşta Sahne sekmesi', 4)
+await busy('Sahne sekmesi açık', 4)
 log(`JS belleği: ${((await metric('JSHeapUsedSize')) / 1048576).toFixed(0)} MB`)
 log(`Konsol hataları: ${errors.length}`)
 await browser.close()

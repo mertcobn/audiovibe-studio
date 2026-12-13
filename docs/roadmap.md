@@ -188,12 +188,11 @@ Bugün "dışa aktar" bizim kendi dosyamızı indiriyor ve gerçek konsol bunu a
 **F1. Kanal listesi ve patch çıktısı (yazdır / PDF)** · ⬜ · Ö2. Input list, Rio patch'i, IEM/wedge listesi tek sayfada.
 **F2. Virtual soundcheck** · ⬜ · Ö2. Gerçek konser kaydı yüklenir, kanallar adlarına göre doğru Rio girişlerine kendiliğinden takılır.
 **F3. Sahne haritası sekmesi** · ✅ F6'ya katıldı. Sahnedeki kablolar Rio/mikser çıkışından hoparlöre ve IEM'e yerde çizilir; kaynak → splitter → Rio kabloları hâlâ cihaz sekmelerinde.
-**F6. Sahne** · ✅ 13 Aralık 2026 · Tasarım `docs/superpowers/specs/2026-12-13-sahne-design.md`, plan `docs/superpowers/plans/2026-12-13-sahne.md`, ölçüm `docs/perf/2026-12-13-sahne.txt`.
-- Tek "Sahne" sekmesi: FOH'tan hafif yukarıdan bakış ve düğmeyle üstten plan. PA eklenince L+R, Sub dizilimi (stacks, center, end-fire, cardioid), side fill çifti; wedge ve IEM kendi yerine gider, sahne büyür (10-24 m).
-- Sınırlar: wedge 16, sub kutusu toplam 8, PA/side fill birer çift, IEM 15.
-- Kablolar kendiliğinden takılmaz: cihazın jakından Rio/mikserin üstüne sürüklenir ya da menüden seçilir. Sinyal olan kablo parlar (CL5'in Rio çıkış ölçerleri). X32 çıkışlarında MixBus/Matrix adı görünür.
-- Durduğun yerden dinleme: FOH, yan sahne, her wedge/IEM yeri; uzaklık, arkada kalma, sub dizilimi seviyeyi değiştirir; IEM takılıysa yalnız IEM.
-- Açık: CL5 çıkışlarında mix adı (yalnız X32'de var), uzaklık gecikmesi yok, Rio OUT dışındaki çıkış ölçerleri parlamaz.
+**F6. Sahne** · ✅ 13 Aralık 2026 · Sade tasarım `docs/superpowers/specs/2026-12-13-sahne-sade-design.md` (ilk üç boyutlu tasarımın yerini aldı: Mert "çok karışık"), ölçüm `docs/perf/2026-12-13-sahne.txt`.
+- Tek "Sahne" sekmesi, eski CL5 sitesindeki gibi üstten iki boyutlu plan: arkada stage box çıkış plakaları, sahnede IEM ve wedge kartları, köşelerde PA ve Sub, FOH'ta mikser çıkışları ve Tonmeister IEM.
+- PA L/R ve Sub L/R hazır gelir (çıkarılmaz); side fill çifti, en çok 8 wedge ve 8 IEM (Tonmeister dahil). Sub dizilimi yok.
+- Kablolar kendiliğinden takılmaz: girişe bas, jaka bas (ya da sürükle); dolu jaka basınca çıkar. Sinyal olan kablo ve SIGNAL ışığı yanar (CL5'in Rio çıkış ölçerleri). X32 jakının üstünde bus adı.
+- Açık: CL5 çıkışlarında mix adı (yalnız X32'de), OMNI OUT ölçerleri ışık yakmıyor.
 
 **F4. Kendi şablonlarım** · ⬜ · Ö3. "Bu kurulumu şablon olarak kaydet."
 **F5. Küçükler** · ⬜ · Ö3

@@ -2,12 +2,10 @@
 // panel listens either to the mixer's PHONES or to the speakers and in-ears on stage.
 import type { Feed, Listener, Place } from '@audiovibe/engine'
 import { findDeviceType } from './catalog'
-import { roomListeners } from './stageListen'
 import { networkRios, rioPort } from './units'
 import { cableInto, cablesFrom, sourceOutputs, type Device, type Workspace } from './workspace'
 
-/** phones: the mixer's PHONES · stage: the devices listened to by hand · room: the stage from where you stand (stageListen.ts). */
-export type Hear = 'phones' | 'stage' | 'room'
+export type Hear = 'phones' | 'stage'
 /** Where a PA, sub or side fill plays in the computer's stereo image. */
 export type Side = 'L' | 'C' | 'R'
 
@@ -69,10 +67,8 @@ export function followMixer(ws: Workspace, mixerId: string): Workspace {
  * jacks (both mixers sound); on PHONES, its PHONES if it is the picked one, else nothing (a stage with
  * no listeners is silent).
  */
-export function mixerHearing(ws: Workspace, mixerId: string): { hear: 'phones' | 'stage'; listeners: Listener[] } {
+export function mixerHearing(ws: Workspace, mixerId: string): { hear: Hear; listeners: Listener[] } {
   const hear = listenOf(ws).hear
-  // where you stand: the engine plays it as stage listening, every speaker with its own L/R gains
-  if (hear === 'room') return { hear: 'stage', listeners: roomListeners(ws, mixerId) }
   // CL5 + X32: only the mixer that plays sounds, so its PHONES is the one heard
   if (hear === 'phones' && soundTogether(ws) && phonesMixer(ws) !== mixerId) return { hear: 'stage', listeners: [] }
   return { hear, listeners: listeners(ws, mixerId) }
@@ -105,9 +101,7 @@ export function toggleListen(ws: Workspace, deviceId: string): Workspace {
   const iem = (id: string) => ws.devices.some((d) => d.id === id && categoryOf(d) === 'iem')
   const heard = l.hear === 'stage' && l.on.includes(deviceId)
   let on: string[]
-  // from where you stand, Dinle listens to that one device alone
-  if (l.hear === 'room') on = [deviceId]
-  else if (heard) on = l.on.filter((id) => id !== deviceId)
+  if (heard) on = l.on.filter((id) => id !== deviceId)
   else if (iem(deviceId)) on = [deviceId]
   else on = [...l.on.filter((id) => id !== deviceId && !iem(id)), deviceId]
   return { ...ws, listen: { ...l, hear: on.length ? 'stage' : 'phones', on } }
@@ -195,16 +189,8 @@ export function listenerPlace(ws: Workspace, deviceId: string): Place {
  * ID u is the mixer's 'Y<u>.OUT<n>', a mixer's OMNI OUT n its 'OMNIOUTn' (`mixerId`: the mixer that plays).
  */
 export function listeners(ws: Workspace, mixerId?: string): Listener[] {
-  const on = listenOf(ws).on
-  const inputs = listenerInputs(ws, mixerId)
-  return ws.devices
-    .filter((d) => isListener(d) && on.includes(d.id))
-    .map((d) => ({ place: listenerPlace(ws, d.id), sub: d.type === 'sub', inputs: inputs(d) }))
-}
-
-/** For each input of a speaker or in-ear, the mixer jack its cable hears (see `listeners`). */
-export function listenerInputs(ws: Workspace, mixerId?: string): (d: Device) => (string | null)[] {
   const units = new Map(networkRios(ws, (id) => deviceOn(ws, id)).map((r) => [r.device.id, r.unit]))
+  const on = listenOf(ws).on
   const source = (end: string): string | null => {
     const from = cableInto(ws, end)?.from
     if (!from) return null
@@ -215,18 +201,24 @@ export function listenerInputs(ws: Workspace, mixerId?: string): (d: Device) => 
     if (mixerId && dev === mixerId && /^(OMNIOUT|OUT|AUXOUT)\d+$|^MON[LR]$/.test(jack)) return jack
     return null
   }
-  return (d) => findDeviceType(d.type)!.jacks.filter((j) => j.direction === 'in').map((j) => source(`${d.id}:${j.id}`))
+  return ws.devices
+    .filter((d) => isListener(d) && on.includes(d.id))
+    .map((d) => {
+      const ins = findDeviceType(d.type)!.jacks.filter((j) => j.direction === 'in')
+      return { place: listenerPlace(ws, d.id), sub: d.type === 'sub', inputs: ins.map((j) => source(`${d.id}:${j.id}`)) }
+    })
 }
 
 /** Saved listening from a file or a database row; anything broken gives the opening listening (undefined). */
 export function parseListen(x: unknown, ws: Workspace): Listen | undefined {
   if (!x || typeof x !== 'object') return undefined
   const { hear, on, side, phones } = x as Record<string, unknown>
+  // 'room' (listening from where you stand) was on main for a few hours on 13 Dec 2026: read as the stage
   if ((hear !== 'phones' && hear !== 'stage' && hear !== 'room') || !Array.isArray(on)) return undefined
   const known = (id: unknown): id is string => typeof id === 'string' && ws.devices.some((d) => d.id === id)
   const sides: Record<string, Side> = {}
   if (side && typeof side === 'object') {
     for (const [id, v] of Object.entries(side)) if (known(id) && (v === 'L' || v === 'C' || v === 'R')) sides[id] = v
   }
-  return { hear, on: on.filter(known), side: sides, ...(known(phones) && { phones }) }
+  return { hear: hear === 'phones' ? 'phones' : 'stage', on: on.filter(known), side: sides, ...(known(phones) && { phones }) }
 }

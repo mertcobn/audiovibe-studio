@@ -145,10 +145,3 @@ it('two saves of one project land in order (packing takes time)', async () => {
   await Promise.all([first, second])
   expect((await repo.get('a'))?.name).toBe('yeni')
 })
-
-it('the stage rides in data', async () => {
-  const { repo } = setup()
-  const stage = { pa: 'array' as const, subs: { kind: 'stacks' as const, boxes: 4 }, order: ['wedge-1'], at: 'foh' }
-  await repo.save(ws('a', '2026-12-01T00:00:00.000Z', { devices: [{ id: 'wedge-1', type: 'wedge', label: 'Wedge 1' }], stage }))
-  expect((await repo.list())[0].stage).toEqual(stage)
-})

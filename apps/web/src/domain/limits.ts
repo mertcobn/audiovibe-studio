@@ -9,7 +9,8 @@ export const CATEGORY_LIMITS: Partial<Record<Category, number>> = {
   mixer: 2,
   // CL5 en fazla 8 I/O cihazının head amp'ini yönetir (REMOTE HA ASSIGN #1-#8, CL RM p.234).
   stagebox: 8,
-  iem: 15,
+  // IEM ve Tonmeister IEM birlikte (Mert, 13 Aralık 2026: wedge ve IEM yarıya)
+  iem: 8,
 }
 
 export const MAX_LABEL_LENGTH = 40

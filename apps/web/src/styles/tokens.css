@@ -50,32 +50,36 @@
   --shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
 }
 
-/* Sahne görünümü (sahne tasarımı §7): cihaz görünümleri gibi açık ve koyu modda aynı. */
+/* Sahne (sade tasarım, eski CL5 sitesinin sahnesi gibi): cihaz görünümleri gibi açık ve koyu modda aynı. */
 :root {
-  --stage-bg: #0b0c0f;
-  --stage-floor: #24201c;
-  --stage-floor-line: #2f2a24;
-  --stage-edge: #2c2722;
-  --stage-wall: #121318;
-  --stage-wing: #16171b;
-  --stage-light: rgba(255, 236, 196, 0.07);
-  --stage-box: #1c1d21;
-  --stage-box-side: #131417;
-  --stage-box-edge: #3a3c42;
-  --stage-grille: #2b2d33;
-  --stage-metal: #8c9099;
-  --stage-rear: #26282e;
-  --stage-riser: #2e2924;
-  --stage-drum: #6b6259;
-  --stage-cable: #80858f;
-  --stage-cable-hot: #ffcf5a;
-  --stage-label: #c9ccd2;
-  --stage-label-dim: #7d828b;
-  --stage-crowd: #22242a;
-  --stage-spot: #ffcf5a;
-  --stage-select: #ffffff;
-  --stage-led: #3ee08f;
-  --stage-desk: #202226;
-  --stage-plan-floor: #1b1d21;
-  --stage-plan-grid: #24272c;
+  --stage-bg: #141517;
+  --stage-floor: #2c2722;
+  --stage-floor-line: #29241f;
+  --stage-audience: #1a1c20;
+  --stage-area-label: rgba(255, 255, 255, 0.08);
+  --stage-foh-line: #3a3f46;
+  --stage-card: #16181b;
+  --stage-card-edge: #3a3f46;
+  --stage-icon: #2b2f35;
+  --stage-icon-line: #7d8692;
+  --stage-label: #d9dde2;
+  --stage-label-dim: #8f97a3;
+  --stage-plate: #33363b;
+  --stage-plate-edge: #4b5058;
+  --stage-jack-ring: #9aa2ad;
+  --stage-jack-hole: #050506;
+  --stage-socket-ring: #6b737e;
+  --stage-pick: #5fd6d0;
+  --stage-pick-ink: #0d1a1c;
+  --stage-led: #46e06a;
+  --stage-led-off: #1e3a24;
+  --stage-btn: #2a2d32;
+  --stage-btn-edge: #4a5059;
+  --stage-plug-edge: #1c1e21;
+  --stage-cable-pa: #e05a4a;
+  --stage-cable-sub: #a46be0;
+  --stage-cable-sidefill: #f08a3c;
+  --stage-cable-wedge: #e6c544;
+  --stage-cable-iem: #5b9bf0;
+  --stage-cable-tonmeister: #4fc3a1;
 }
