@@ -1,10 +1,11 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
-import { deviceType } from '../../domain/catalog'
+import { DANTE_MIXERS, deviceType } from '../../domain/catalog'
 import { deviceModel } from '../../domain/deviceModels'
 import { deviceOn } from '../../domain/listen'
 import { setupStatus } from '../../domain/status'
+import { networkRios } from '../../domain/units'
 import { isRequiredSplitter, removeDevice, renameDevice, type Device, type Workspace } from '../../domain/workspace'
 import { usePanel } from '../../state/PanelProvider'
 import { Button } from '../../ui/Button'
@@ -170,5 +171,7 @@ export function deviceLed(ws: Workspace, device: Device) {
   if (!deviceOn(ws, device.id)) return 'off'
   const line = setupStatus(ws).lines.find((l) => l.deviceId === device.id)
   if (line) return line.led
+  // CL5 ile Rio arasında kablo yok, Dante var: ağda açık bir Rio varsa bağlıdır
+  if (DANTE_MIXERS.has(device.type) && networkRios(ws, (id) => deviceOn(ws, id)).length > 0) return 'ok'
   return ws.cables.some((c) => c.from.startsWith(`${device.id}:`) || c.to.startsWith(`${device.id}:`)) ? 'ok' : 'off'
 }

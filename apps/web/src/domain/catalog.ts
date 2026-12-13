@@ -74,6 +74,9 @@ const stereoIn: JackSpec[] = [
   { id: 'R', label: 'R', direction: 'in', kind: 'analog', enabled: true },
 ]
 
+/** Dante ile stagebox'a bağlanan mikserler (X32'de Dante yok): Rio ile aralarında kablo olmaz. */
+export const DANTE_MIXERS: ReadonlySet<string> = new Set(['cl5'])
+
 export const CATALOG: DeviceType[] = [
   {
     type: 'cl5', idPrefix: 'cl5', brand: 'Yamaha', model: 'CL5', name: 'Yamaha CL5', category: 'mixer',
