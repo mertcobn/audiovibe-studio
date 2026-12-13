@@ -4,6 +4,7 @@
 #include "Sha1Base64.h"
 
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <deque>
 #include <mutex>

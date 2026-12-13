@@ -4,6 +4,7 @@
 #include <cmath>
 
 namespace {
+constexpr double kPi = 3.14159265358979323846;
 constexpr int kZeros = 24;      // sinc zero crossings on each side
 constexpr int kPerUnit = 1024;  // table points per zero crossing
 constexpr double kBeta = 8.6;   // Kaiser, about -85 dB stopband
@@ -29,7 +30,7 @@ Resampler::Resampler(double inRate, double outRate)
     const double u = (double)i / kPerUnit;
     const double r = u / kZeros;
     const double win = r >= 1 ? 0 : besselI0(kBeta * std::sqrt(1 - r * r)) / i0b;
-    const double sinc = u == 0 ? 1 : std::sin(M_PI * u) / (M_PI * u);
+    const double sinc = u == 0 ? 1 : std::sin(kPi * u) / (kPi * u);
     table_[i] = (float)(sinc * win);
   }
   reset();

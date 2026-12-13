@@ -1,6 +1,8 @@
 #include "Hub.h"
 
 #include <algorithm>
+#include <cstdint>
+#include <cstdio>
 #include <chrono>
 #include <cmath>
 #include <deque>
