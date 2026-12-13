@@ -268,7 +268,7 @@ sesleri çalarkenkinden fazla değil. Eklenti: 72 örnek DAW'da toplam CPU artı
   tutmazsa WebRTC (yol 3) denemesi açılır, Mert'e sorulur.
 
 **1. Çok kanal, panelde (Mac + Windows, imzasız)**
-- Tam eklenti (kanal seçici, mono/stereo, durum), hub çok örnek + çok süreç, çerçeve biçimi.
+- Tam eklenti (kanal seçici, durum), hub çok örnek + çok süreç, çerçeve biçimi.
 - Site: DAW kaynağı, işçi, titreşim tamponu + saat düzeltme, worklet canlı mod, panel durumu, CSP.
 - Testler: domain (DAW kaynağı, jaklar, EXCLUSIVE), işçi (çerçeve çözme, tampon, oran denetleyici;
   sahte saatle), worklet canlı mod; eklenti tarafında JUCE birim testleri (halka bellek, çerçeve);
