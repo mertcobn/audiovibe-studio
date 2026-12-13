@@ -38,7 +38,9 @@ if(AV_CORE_ONLY OR BUILD_TESTING)
   enable_testing()
   FetchContent_Declare(doctest
     GIT_REPOSITORY https://github.com/doctest/doctest.git
-    GIT_TAG v2.4.11)
+    GIT_TAG v2.4.12)
+  # CMake 4 dropped < 3.5 compatibility that older dependencies still declare.
+  set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
   FetchContent_MakeAvailable(doctest)
   add_executable(av_tests
     tests/main.cpp
