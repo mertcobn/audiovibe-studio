@@ -8,6 +8,8 @@ import type { UserProfile } from './profile'
 export interface AuthAdapter {
   current(): Promise<UserProfile | null>
   onChange(cb: (profile: UserProfile | null) => void): () => void
+  /** Bu tarayıcıda kayıtlı bir oturum var mı (ağa sormadan, hemen). Oturum okunurken düğmeyi seçmek için. */
+  remembered?(): boolean
   /** Google'a gider; dönüşte `next` adresi açılır. */
   signInWithGoogle(next: string): Promise<void>
   signOut(): Promise<void>
@@ -42,6 +44,14 @@ export function supabaseAuth(load: () => Promise<SupabaseClient>): AuthAdapter {
   let loading: Promise<SupabaseClient> | null = null
   const client = () => (loading ??= load().then((c) => (loaded = c), (err: unknown) => { loading = null; throw err }))
   return {
+    remembered() {
+      try {
+        for (let i = 0; i < localStorage.length; i++) if (/^sb-.+-auth-token$/.test(localStorage.key(i) ?? '')) return true
+      } catch {
+        // Depolama kapalı: kayıtlı oturum yok.
+      }
+      return false
+    },
     async current() {
       const { data } = await (await client()).auth.getSession()
       return data.session ? profileFromUser(data.session.user) : null

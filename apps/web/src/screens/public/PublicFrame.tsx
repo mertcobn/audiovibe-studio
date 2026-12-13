@@ -9,9 +9,8 @@ import { ThemeToggle } from '../../ui/ThemeToggle'
 /** Tanıtım ve KVKK sayfalarının üst ve alt şeridi (girişsiz). */
 export function PublicFrame({ children }: { children: ReactNode }) {
   const { t } = useTranslation()
-  const { status } = useSession()
-  const inside = status === 'signed-in' || status === 'preview'
-  return (
+  const { likelyInside: inside } = useSession()
+    return (
     <div className="flex min-h-full flex-col bg-bg">
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-5 py-4">
         <Link to="/" className="font-mono text-lg font-medium">{t('app.name')}</Link>

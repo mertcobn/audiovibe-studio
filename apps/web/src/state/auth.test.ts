@@ -89,3 +89,14 @@ it('the account keeps the theme and language: read from the user data, saved wit
   await supabaseAuth(async () => c).savePrefs!({ theme: 'light', lang: 'tr' })
   expect(updateUser).toHaveBeenCalledWith({ data: { av_theme: 'light', av_lang: 'tr' } })
 })
+
+it('remembered: true only when this browser holds a saved Supabase session, without loading the SDK', () => {
+  const load = vi.fn()
+  const a = supabaseAuth(load)
+  localStorage.clear()
+  expect(a.remembered?.()).toBe(false)
+  localStorage.setItem('sb-abcdefgh-auth-token', '{}')
+  expect(a.remembered?.()).toBe(true)
+  expect(load).not.toHaveBeenCalled()
+  localStorage.clear()
+})

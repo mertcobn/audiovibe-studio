@@ -83,3 +83,21 @@ it('signed out: the panel address asks to sign in, then returns to the panel', a
   expect(app.router.state.location.pathname).toBe('/login')
   expect(app.router.state.location.search).toBe('?next=%2Fpanel')
 })
+
+it('returning visitor: while the saved sign-in is still being checked, the landing offers Panele gir, not Giriş yap', async () => {
+  const { adapter, release } = fakeAuth(MERT, { pending: true, remembered: true })
+  await renderApp('/', undefined, { auth: adapter, fixtures: false })
+  expect(screen.getByRole('heading', { level: 1, name: 'Canlı ses mikseri simülatörü' })).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: 'Giriş yap' })).toBeNull()
+  expect(screen.queryByRole('link', { name: 'Başla' })).toBeNull()
+  expect(screen.getAllByRole('link', { name: 'Panele gir' }).length).toBe(2)
+  release()
+  expect(await screen.findAllByRole('link', { name: 'Panele gir' })).toHaveLength(2)
+})
+
+it('new visitor: while the sign-in check runs, the landing offers Giriş yap', async () => {
+  const { adapter } = fakeAuth(null, { pending: true })
+  await renderApp('/', undefined, { auth: adapter, fixtures: false })
+  expect(screen.getByRole('link', { name: 'Giriş yap' })).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: 'Panele gir' })).toBeNull()
+})
