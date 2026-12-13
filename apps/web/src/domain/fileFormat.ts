@@ -1,7 +1,7 @@
 import { parseListen } from './listen'
 import type { Msg } from './message'
 import { findDeviceType } from './catalog'
-import { MAX_LABEL_LENGTH } from './limits'
+import { MAX_LABEL_LENGTH, NOTES_MAX } from './limits'
 import { parseUploads } from './uploads'
 import { connect, limitFor, normalizeWorkspace, SOURCE_KINDS, wireSource, withoutSoonSources, type SourceKind, type Workspace } from './workspace'
 
@@ -14,6 +14,7 @@ export const IMPORT_ERRORS = {
   newer: { key: 'importError.newer' },
   broken: { key: 'importError.broken' },
   tooMany: { key: 'importError.tooMany' },
+  notSaved: { key: 'importError.notSaved' },
   unknownDevice: (type: string): Msg => ({ key: 'importError.unknownDevice', params: { type } }),
 } satisfies Record<string, Msg | ((type: string) => Msg)>
 
@@ -62,7 +63,7 @@ export function importWorkspace(
 
   const iso = now.toISOString()
   let ws: Workspace = {
-    id: newId, kind, name: name.trim().slice(0, 120) || 'Adsız', notes: isStr(notes) ? notes : '',
+    id: newId, kind, name: name.trim().slice(0, 120) || 'Adsız', notes: isStr(notes) ? notes.slice(0, NOTES_MAX) : '',
     devices: [], cables: [], sources: withoutSoonSources(SOURCE_KINDS.filter((k): k is SourceKind => picked.has(k))), createdAt: iso, updatedAt: iso,
   }
   // Yüklediğim seslerin listesi (sesler dosyada değil, bu tarayıcıda olabilir ya da olmayabilir).

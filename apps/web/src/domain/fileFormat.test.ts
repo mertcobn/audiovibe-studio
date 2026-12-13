@@ -127,3 +127,10 @@ it('round-trip keeps what is listened to', () => {
   const r = importWorkspace(exportWorkspace(ws), now, 'x')
   expect(r.ok && r.ws.listen).toEqual({ hear: 'stage', on: ['iem-1'], side: {} })
 })
+
+// Güvenlik taraması (13 Aralık 2026): hesap notu 20 000 karakterle sınırlar; uzun notlu proje hesaba yazılamıyordu.
+it('import cuts notes at the account limit', () => {
+  const text = exportWorkspace({ ...sample(), notes: 'x'.repeat(4_900_000) })
+  const r = importWorkspace(text, now, 'new')
+  expect(r.ok && r.ws.notes.length).toBe(20000)
+})

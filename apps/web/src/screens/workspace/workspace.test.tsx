@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { vi } from 'vitest'
 import { idOf, renderApp } from '../../test/renderApp'
 import { fitScale } from '../../ui/FitFrame'
@@ -138,8 +138,12 @@ it('save blank page moves it to Kendi çalışmalarım', async () => {
 it('project workspace shows autosave state, no Kaydet button', async () => {
   const app = await renderApp('/')
   await app.router.navigate(`/w/${idOf(app, CONCERT)}`)
-  expect(await screen.findByText('Otomatik kaydediliyor')).toBeInTheDocument()
+  expect(await screen.findByText('Kaydedildi')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Kaydet' })).toBeNull()
+  // Kullanıcı testi (13 Aralık 2026): yazı kaydın bittiğini düşündürüyordu; kayıt sürerken "Kaydediliyor"
+  act(() => app.store.getState().update(idOf(app, CONCERT), (w) => ({ ...w, notes: 'x' })))
+  expect(screen.getByText('Kaydediliyor…')).toBeInTheDocument()
+  expect(await screen.findByText('Kaydedildi', {}, { timeout: 3000 })).toBeInTheDocument()
 })
 
 it('leaving one saved work for another without saving opens the other', async () => {

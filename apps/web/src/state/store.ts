@@ -2,7 +2,7 @@ import i18n from '../i18n'
 import { deleteTracks } from '../data/audioStore'
 import { createStore } from 'zustand'
 import { isWorkspaceKey, localRepo, type LocalRepo } from '../data/repo'
-import { importWorkspace } from '../domain/fileFormat'
+import { IMPORT_ERRORS, importWorkspace } from '../domain/fileFormat'
 import type { Msg } from '../domain/message'
 import { addDevice, emptyWorkspace, type Workspace, normalizeWorkspace } from '../domain/workspace'
 
@@ -17,6 +17,8 @@ export interface PanelState {
   storageOk: boolean
   /** Kayıt yapılamıyorsa sebebi: depolama dolu. */
   storageFull: boolean
+  /** Yazılmayı bekleyen ya da yazılmakta olan değişiklik var: sayfa kapanırsa kaybolabilir. */
+  pending: boolean
   /** Kaydedilmemiş boş sayfa. */
   draft: Workspace | null
   draftDirty: boolean
@@ -68,11 +70,18 @@ export function createPanelStore(deps: { repo: LocalRepo; newId?: () => string; 
   const now = deps.now ?? (() => new Date())
   const timers = new Map<string, ReturnType<typeof setTimeout>>()
   const firstPending = new Map<string, number>()
+  let writing = 0
 
   return createStore<PanelState>()((set, get) => {
+    const isPending = () => timers.size > 0 || writing > 0
     const persist = async (ws: Workspace) => {
-      await repo.save(ws)
-      set({ storageOk: repo.available, storageFull: !!repo.full })
+      writing++
+      try {
+        await repo.save(ws)
+      } finally {
+        writing--
+        set({ storageOk: repo.available, storageFull: !!repo.full, pending: isPending() })
+      }
     }
     const add = (ws: Workspace) => set({ workspaces: byNewest([ws, ...get().workspaces.filter((w) => w.id !== ws.id)]) })
     const find = (id: string) => {
@@ -86,6 +95,7 @@ export function createPanelStore(deps: { repo: LocalRepo; newId?: () => string; 
       loaded: false,
       storageOk: repo.available,
       storageFull: !!repo.full,
+      pending: false,
       draft: null,
       draftDirty: false,
 
@@ -155,11 +165,13 @@ export function createPanelStore(deps: { repo: LocalRepo; newId?: () => string; 
         const first = firstPending.get(id) ?? t
         firstPending.set(id, first)
         clearTimeout(timers.get(id))
+        set({ pending: true })
         timers.set(id, setTimeout(() => {
           timers.delete(id)
           firstPending.delete(id)
           const latest = get().workspaces.find((w) => w.id === id)
           if (latest) void persist(latest)
+          else set({ pending: isPending() })
         }, Math.max(0, Math.min(AUTOSAVE_MS, first + AUTOSAVE_MAX_MS - t))))
       },
 
@@ -176,6 +188,7 @@ export function createPanelStore(deps: { repo: LocalRepo; newId?: () => string; 
         clearTimeout(timers.get(id))
         timers.delete(id)
         firstPending.delete(id)
+        set({ pending: isPending() })
         const gone = get().workspaces.find((w) => w.id === id)
         set({ workspaces: get().workspaces.filter((w) => w.id !== id) })
         // Its uploaded sounds leave this browser too, unless a copy of the project still uses them.
@@ -188,8 +201,14 @@ export function createPanelStore(deps: { repo: LocalRepo; newId?: () => string; 
       async importFile(text) {
         const r = importWorkspace(text, now(), newId())
         if (!r.ok) return r
-        add(r.ws)
+        if (!repo.available) return { ok: false, error: IMPORT_ERRORS.notSaved }
         await persist(r.ws)
+        // Yazılamadı (depo dolu, bağlantı yok): yalnız bellekte kalırdı, yenileyince kaybolurdu.
+        if (!repo.available) {
+          await repo.remove(r.ws.id)
+          return { ok: false, error: IMPORT_ERRORS.notSaved }
+        }
+        add(r.ws)
         return r
       },
 
@@ -202,6 +221,7 @@ export function createPanelStore(deps: { repo: LocalRepo; newId?: () => string; 
           const ws = get().workspaces.find((w) => w.id === id)
           if (ws) await persist(ws)
         }
+        set({ pending: isPending() })
       },
     }
   })

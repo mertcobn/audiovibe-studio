@@ -55,6 +55,7 @@ export function WorkspaceScreen({ blank = false }: { blank?: boolean }) {
   const dirty = usePanel((s) => s.draftDirty)
   const saveDraft = usePanel((s) => s.saveDraft)
   const storageOk = usePanel((s) => s.storageOk)
+  const pending = usePanel((s) => s.pending)
   const discardDraft = usePanel((s) => s.discardDraft)
   const removeWork = usePanel((s) => s.remove)
   const update = usePanel((s) => s.update)
@@ -148,7 +149,7 @@ export function WorkspaceScreen({ blank = false }: { blank?: boolean }) {
             </>
           ) : (
             <>
-              {storageOk ? <Led state="ok" label={t('workspace.autosave')} /> : <Led state="warn" label={t('workspace.notSaving')} />}
+              {!storageOk ? <Led state="warn" label={t('workspace.notSaving')} /> : pending ? <Led state="off" label={t('workspace.saving')} /> : <Led state="ok" label={t('workspace.saved')} />}
               <Link to={`/p/${ws.id}`} className="rounded-md border border-border-strong bg-card px-3 py-2 hover:bg-hover">{t('workspace.projectPage')}</Link>
             </>
           )}

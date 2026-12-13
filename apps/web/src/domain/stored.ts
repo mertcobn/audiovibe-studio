@@ -1,6 +1,6 @@
 import { findDeviceType } from './catalog'
 import { parseListen } from './listen'
-import { MAX_LABEL_LENGTH } from './limits'
+import { MAX_LABEL_LENGTH, NOTES_MAX } from './limits'
 import { parseUploads } from './uploads'
 import { connect, LEGACY_BAND, RETIRED, SOURCE_KINDS, type Workspace } from './workspace'
 
@@ -28,7 +28,7 @@ export function readStored(raw: unknown): Workspace | null {
   }
   const sources = Array.isArray(raw.sources) ? raw.sources.filter((k): k is Workspace['sources'][number] => SOURCE_KINDS.includes(k as never)) : []
   let ws: Workspace = {
-    id, kind, name, notes: isStr(notes) ? notes : '', devices, cables: [], sources, createdAt, updatedAt,
+    id, kind, name, notes: isStr(notes) ? notes.slice(0, NOTES_MAX) : '', devices, cables: [], sources, createdAt, updatedAt,
   }
   const uploads = parseUploads(raw.uploads)
   if (uploads.length) ws = { ...ws, uploads }

@@ -177,3 +177,36 @@ it('openBlankWith: fresh blank page with the device, no cables; an unsaved blank
   expect(c.devices.map((d) => d.type)).toEqual(['x32'])
   expect((await repo.get(saved.id))?.devices).toHaveLength(2)
 })
+
+// Kullanıcı testi (13 Aralık 2026): hızlı çıkınca son değişiklik kayboluyordu.
+it('pending tells whether a change is still on its way to storage', async () => {
+  const { store } = setup()
+  const ws = await store.getState().createProject('P')
+  expect(store.getState().pending).toBe(false)
+  store.getState().update(ws.id, (w) => ({ ...w, notes: 'x' }))
+  expect(store.getState().pending).toBe(true)
+  await vi.advanceTimersByTimeAsync(800)
+  expect(store.getState().pending).toBe(false)
+})
+
+it('flush writes the pending change at once and clears pending', async () => {
+  const { store, repo } = setup()
+  const ws = await store.getState().createProject('P')
+  store.getState().update(ws.id, (w) => ({ ...w, notes: 'son' }))
+  await store.getState().flush()
+  expect((await repo.get(ws.id))?.notes).toBe('son')
+  expect(store.getState().pending).toBe(false)
+})
+
+// Depo dolunca içe aktarılan proje yalnız bellekte kalıyor, yenileyince "bulunamadı" oluyordu.
+it('an import that cannot be saved is refused, not kept in memory only', async () => {
+  const storage = memoryStorage()
+  const { store } = setup(storage)
+  await store.getState().load()
+  storage.setItem = () => { throw new DOMException('full', 'QuotaExceededError') }
+  const text = exportWorkspace(emptyWorkspace({ id: 'src', kind: 'project', name: 'Konser', now: '2026-12-01T00:00:00.000Z' }))
+  const r = await store.getState().importFile(text)
+  expect(r).toEqual({ ok: false, error: { key: 'importError.notSaved' } })
+  expect(store.getState().workspaces).toEqual([])
+  expect(store.getState().storageFull).toBe(true)
+})

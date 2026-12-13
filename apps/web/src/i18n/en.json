@@ -113,7 +113,6 @@
     "projectKicker": "Project · workspace",
     "workKicker": "My work",
     "blankKicker": "Blank page",
-    "autosave": "Saving automatically",
     "unsaved": "Not saved",
     "noChanges": "No changes",
     "save": "Save",
@@ -139,7 +138,9 @@
     "jackMenu": "Cable",
     "notSaving": "Can't save",
     "deviceBroken": "This device's saved state could not be read",
-    "deviceFactory": "Back to factory settings"
+    "deviceFactory": "Back to factory settings",
+    "saving": "Saving…",
+    "saved": "Saved"
   },
   "source": {
     "title": "Sound source",
@@ -239,7 +240,8 @@
     "newer": "This file was saved by a newer version.",
     "broken": "The file is damaged.",
     "tooMany": "The file has more devices than allowed.",
-    "unknownDevice": "Unknown device: {{type}}"
+    "unknownDevice": "Unknown device: {{type}}",
+    "notSaved": "Could not be saved: storage is full or there is no connection."
   },
   "language": {
     "label": "Language",
