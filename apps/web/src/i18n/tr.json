@@ -263,7 +263,8 @@
     "desktop": "Masaüstü tarayıcıda çalışır.",
     "privacy": "KVKK Aydınlatma Metni",
     "demoTabs": "Örnek çalışma alanı",
-    "plugins": "Plugins"
+    "plugins": "Plugins",
+    "openPanel": "Panele gir"
   },
   "privacy": {
     "back": "Ana sayfa",

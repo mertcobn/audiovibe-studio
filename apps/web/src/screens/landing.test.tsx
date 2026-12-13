@@ -34,11 +34,16 @@ it('landing reads in English', async () => {
   expect(await screen.findByRole('heading', { level: 1, name: 'Set up the mixer before the show.' })).toBeInTheDocument()
 })
 
-it('signed in: the home address opens the panel', async () => {
+it('signed in: the home address still shows the landing page; Panele gir opens the panel', async () => {
   const { adapter } = fakeAuth(MERT)
-  await renderApp('/', undefined, { auth: adapter, fixtures: false })
+  const app = await renderApp('/', undefined, { auth: adapter, fixtures: false })
+  expect(await screen.findByRole('heading', { level: 1, name: 'Konserden önce mikseri kur.' })).toBeInTheDocument()
+  expect(screen.queryByRole('navigation', { name: 'Projeler' })).toBeNull()
+  expect(screen.queryByRole('link', { name: 'Başla' })).toBeNull()
+  expect(screen.queryByRole('link', { name: 'Giriş yap' })).toBeNull()
+  await app.user.click(screen.getAllByRole('link', { name: 'Panele gir' })[0])
+  expect(app.router.state.location.pathname).toBe('/panel')
   expect(await screen.findByRole('navigation', { name: 'Projeler' })).toBeInTheDocument()
-  expect(screen.queryByRole('heading', { name: 'Konserden önce mikseri kur.' })).toBeNull()
 })
 
 it('the privacy page opens without signing in, in both languages, with the contact address', async () => {
@@ -60,4 +65,19 @@ it('landing: only the hero, no feature or step lists', async () => {
   expect(screen.queryByRole('heading', { name: 'Neler var' })).toBeNull()
   expect(screen.queryByRole('heading', { name: 'Nasıl' })).toBeNull()
   expect(screen.getAllByRole('link', { name: 'Başla' })).toHaveLength(1)
+})
+
+it('signed in: the logo in the panel goes back to the landing page', async () => {
+  const { adapter } = fakeAuth(MERT)
+  const app = await renderApp('/panel', undefined, { auth: adapter, fixtures: false })
+  await screen.findByRole('navigation', { name: 'Projeler' })
+  await app.user.click(screen.getByRole('link', { name: 'audiovibe' }))
+  expect(app.router.state.location.pathname).toBe('/')
+  expect(await screen.findByRole('heading', { level: 1, name: 'Konserden önce mikseri kur.' })).toBeInTheDocument()
+})
+
+it('signed out: the panel address asks to sign in, then returns to the panel', async () => {
+  const app = await renderApp('/panel', undefined, { signedIn: false })
+  expect(app.router.state.location.pathname).toBe('/login')
+  expect(app.router.state.location.search).toBe('?next=%2Fpanel')
 })

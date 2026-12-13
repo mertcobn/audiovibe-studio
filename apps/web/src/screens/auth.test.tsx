@@ -24,7 +24,7 @@ it('with Google sign-in there is no preview button', async () => {
 
 it('while the session is being read, the login page does not flash', async () => {
   const { adapter, release } = fakeAuth(MERT, { pending: true })
-  await renderApp('/', undefined, { auth: adapter, fixtures: false })
+  await renderApp('/panel', undefined, { auth: adapter, fixtures: false })
   expect(screen.queryByRole('button', { name: /Google ile giriş yap/ })).toBeNull()
   expect(screen.queryByRole('navigation', { name: 'Projeler' })).toBeNull()
   await act(async () => release())
@@ -33,7 +33,7 @@ it('while the session is being read, the login page does not flash', async () =>
 
 it('signed in: account menu shows the Google name, e-mail and photo', async () => {
   const { adapter } = fakeAuth(MERT)
-  const app = await renderApp('/', undefined, { auth: adapter, fixtures: false })
+  const app = await renderApp('/panel', undefined, { auth: adapter, fixtures: false })
   await app.user.click(await screen.findByRole('button', { name: 'Hesap menüsü' }))
   const menu = screen.getByRole('menu')
   expect(within(menu).getByText('Deneme Kullanıcı')).toBeInTheDocument()
@@ -53,7 +53,7 @@ it('preview work in this browser moves to the account on sign-in', async () => {
   const old = emptyWorkspace({ id: 'local-1', kind: 'project', name: 'Önizleme projesi', now: '2026-12-01T00:00:00.000Z' })
   localStorage.setItem('av.workspaces.v1', JSON.stringify([old]))
   const { adapter, db } = fakeAuth(MERT)
-  await renderApp('/', undefined, { auth: adapter, fixtures: false })
+  await renderApp('/panel', undefined, { auth: adapter, fixtures: false })
   const projects = await screen.findByRole('navigation', { name: 'Projeler' })
   expect(await within(projects).findByRole('link', { name: /Önizleme projesi/ })).toBeInTheDocument()
   expect(db.rows.has('local-1')).toBe(true)
@@ -86,7 +86,7 @@ it('account write failure shows an account warning, not a browser-storage one', 
   const { adapter, db } = fakeAuth(MERT)
   db.state.fail = true
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-  await renderApp('/', undefined, { auth: adapter, fixtures: false })
+  await renderApp('/panel', undefined, { auth: adapter, fixtures: false })
   expect(await screen.findByText('Kayıt yapılamıyor: hesaba bağlanılamadı.')).toBeInTheDocument()
   expect(screen.queryByText(/tarayıcı depolaması/)).toBeNull()
   expect(warn).toHaveBeenCalled()

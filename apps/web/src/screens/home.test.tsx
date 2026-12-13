@@ -3,7 +3,7 @@ import { memoryStorage } from '../data/repo'
 import { idOf, renderApp } from '../test/renderApp'
 
 it('home shows the 3 latest projects as cards with a wiring sketch, newest first', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Merhaba')
   expect(screen.getByText('3 proje')).toBeInTheDocument()
   const recent = screen.getByRole('region', { name: 'Son projeler' })
@@ -20,7 +20,7 @@ it('home shows the 3 latest projects as cards with a wiring sketch, newest first
 })
 
 it('clicking a device opens a blank page with that device and no cables', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   const devices = screen.getByRole('region', { name: 'Cihazlar' })
   // sahne içi ekipman (PA, sub, wedge, IEM…) burada değil, Sahne sekmesinden eklenir (Mert, 13 Aralık 2026)
   expect(within(devices).getAllByRole('button').map((b) => b.textContent)).toEqual([
@@ -34,7 +34,7 @@ it('clicking a device opens a blank page with that device and no cables', async 
 })
 
 it('no projects yet: the start buttons stay, no recent cards', async () => {
-  await renderApp('/', memoryStorage(), { fixtures: false })
+  await renderApp('/panel', memoryStorage(), { fixtures: false })
   expect(screen.queryByRole('region', { name: 'Son projeler' })).toBeNull()
   const main = screen.getByRole('main')
   expect(within(main).getByRole('link', { name: '+ Yeni proje' })).toBeInTheDocument()
@@ -43,7 +43,7 @@ it('no projects yet: the start buttons stay, no recent cards', async () => {
 })
 
 it('project cards list only mixers, stage boxes and splitters, not the stage gear', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   const { addStageItem, withBasics } = await import('../domain/stage')
   app.store.getState().update(idOf(app, '13 Aralık 2026 · XX grubu konseri'), (w) => addStageItem(withBasics(w), 'sidefill'))
   const recent = screen.getByRole('region', { name: 'Son projeler' })

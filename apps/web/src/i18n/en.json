@@ -263,7 +263,8 @@
     "desktop": "Runs in a desktop browser.",
     "privacy": "Privacy Notice",
     "demoTabs": "Sample workspace",
-    "plugins": "Plugins"
+    "plugins": "Plugins",
+    "openPanel": "Open panel"
   },
   "privacy": {
     "back": "Home",

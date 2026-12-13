@@ -14,7 +14,7 @@ it('the catalog frame is the Rio3224-D canvas', () => {
 })
 
 it('Rio3224-D tab shows the Rio itself in a fitted frame', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   await app.router.navigate(`/w/${idOf(app, REHEARSAL)}?tab=rio3224d-1`)
   expect(await screen.findByRole('img', { name: 'Rio3224-D 1 · Rio3224-D' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Tam ekran' })).toBeInTheDocument()
@@ -22,7 +22,7 @@ it('Rio3224-D tab shows the Rio itself in a fitted frame', async () => {
 })
 
 it('the flip button shows the Rio\'s rear panel and back', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   await app.router.navigate(`/w/${idOf(app, REHEARSAL)}?tab=rio3224d-1`)
   await screen.findByRole('img', { name: 'Rio3224-D 1 · Rio3224-D' })
   await app.user.click(screen.getByRole('button', { name: 'Arka panel' }))
@@ -32,7 +32,7 @@ it('the flip button shows the Rio\'s rear panel and back', async () => {
 })
 
 it('click a Rio jack, pick a target: the cable is plugged, then pulled out', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   const id = idOf(app, REHEARSAL)
   await app.router.navigate(`/w/${id}?tab=rio3224d-1`)
   await app.user.click(await screen.findByLabelText('OUTPUT 3'))
@@ -46,7 +46,7 @@ it('click a Rio jack, pick a target: the cable is plugged, then pulled out', asy
 })
 
 it('the jack menu closes with its close button, Escape and a second click', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   await app.router.navigate(`/w/${idOf(app, REHEARSAL)}?tab=rio3224d-1`)
   const jack = await screen.findByLabelText('INPUT 1')
   await app.user.click(jack)
@@ -62,7 +62,7 @@ it('the jack menu closes with its close button, Escape and a second click', asyn
 })
 
 it('AES/EBU outputs take no cable', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   await app.router.navigate(`/w/${idOf(app, REHEARSAL)}?tab=rio3224d-1`)
   await app.user.click(await screen.findByLabelText('AES/EBU 17-18'))
   expect(screen.queryByRole('button', { name: 'Kabloyu çıkar' })).not.toBeInTheDocument()
@@ -78,7 +78,7 @@ it('the catalog frame is the Rio3224-D2 canvas', () => {
 })
 
 it('Rio3224-D2 tab shows the Rio itself; its jack menu plugs cables', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   const id = idOf(app, FESTIVAL)
   await app.router.navigate(`/w/${id}?tab=rio3224d2-1`)
   expect(await screen.findByRole('img', { name: 'Rio3224-D2 1 · Rio3224-D2' })).toBeInTheDocument()
@@ -88,7 +88,7 @@ it('Rio3224-D2 tab shows the Rio itself; its jack menu plugs cables', async () =
 })
 
 it('Rio3224-D2 settings are saved with the project and come back', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   const id = idOf(app, FESTIVAL)
   await app.router.navigate(`/w/${id}?tab=rio3224d2-1`)
   await screen.findByRole('img', { name: 'Rio3224-D2 1 · Rio3224-D2' })
@@ -102,7 +102,7 @@ it('Rio3224-D2 settings are saved with the project and come back', async () => {
 })
 
 it('with the site\'s sounds chosen, the Rio\'s IN 1-26 are plugged and its menus follow the signal', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   const id = idOf(app, REHEARSAL)
   app.store.getState().update(id, (w) => toggleSource(w, 'builtin'))
   await app.router.navigate(`/w/${id}?tab=rio3224d-1`)
@@ -125,7 +125,7 @@ it('with the site\'s sounds chosen, the Rio\'s IN 1-26 are plugged and its menus
 })
 
 it('a Rio OUT is never offered to another Rio', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   await app.router.navigate(`/w/${idOf(app, FESTIVAL)}?tab=rio3224d2-1`)
   await app.user.click(await screen.findByLabelText('OUTPUT 1'))
   expect(within(screen.getByRole('complementary', { name: 'Kablo' })).queryByText('Rio3224-D3 1')).toBeNull()
@@ -135,7 +135,7 @@ const d3State = (app: Awaited<ReturnType<typeof renderApp>>, id: string) =>
   app.store.getState().workspaces.find((w) => w.id === id)!.deviceState?.['rio3224d3-1'] as { power?: boolean } | undefined
 
 it('Rio3224-D3 tab shows the Rio itself; its jack menu plugs cables and its settings are saved', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   const id = idOf(app, FESTIVAL)
   await app.router.navigate(`/w/${id}?tab=rio3224d3-1`)
   expect(await screen.findByRole('img', { name: 'Rio3224-D3 1 · Rio3224-D3' })).toBeInTheDocument()

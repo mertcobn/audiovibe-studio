@@ -7,7 +7,7 @@ const REHEARSAL = 'Cumartesi provası'
 const wsOf = (app: Awaited<ReturnType<typeof renderApp>>, name: string) => app.store.getState().workspaces.find((w) => w.name === name)!
 
 it('the player bar is there only with the site\'s sounds', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   await app.router.navigate(`/w/${idOf(app, CONCERT)}?tab=wedge-1`)
   const bar = await screen.findByRole('region', { name: 'Sitenin sesleri' })
   expect(within(bar).getByRole('button', { name: 'Duraklat' })).toBeInTheDocument()
@@ -18,7 +18,7 @@ it('the player bar is there only with the site\'s sounds', async () => {
 })
 
 it('Sahne: the speakers listened to; a wedge listened to: the engine hears the Rio OUT it is plugged into', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   await app.router.navigate(`/w/${idOf(app, CONCERT)}?tab=stage`)
   const bar = await screen.findByRole('region', { name: 'Sitenin sesleri' })
   await app.user.click(within(bar).getByRole('button', { name: 'Sahne' }))
@@ -37,7 +37,7 @@ it('Sahne: the speakers listened to; a wedge listened to: the engine hears the R
 })
 
 it('each project keeps its own place in the song: a new project starts at 0:00', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   await app.router.navigate(`/w/${idOf(app, CONCERT)}?tab=wedge-1`)
   await screen.findByRole('region', { name: 'Sitenin sesleri' })
   transport.setState({ duration: 300, position: 90 })
@@ -50,7 +50,7 @@ it('each project keeps its own place in the song: a new project starts at 0:00',
 })
 
 it('the position bar works from the keyboard: arrows 10 s, Home and End', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   await app.router.navigate(`/w/${idOf(app, CONCERT)}?tab=wedge-1`)
   const bar = await screen.findByRole('region', { name: 'Sitenin sesleri' })
   transport.setState({ status: 'ready', duration: 300, position: 90 })

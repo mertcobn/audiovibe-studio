@@ -13,7 +13,7 @@ it('fitScale fits the console canvas inside the box', () => {
 })
 
 it('tabs follow devices and + Cihaz adds a tab', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   await app.router.navigate(`/w/${idOf(app, REHEARSAL)}`)
   const tabs = await screen.findByRole('tablist')
   // speakers and in-ears live on the Sahne tab, which always comes first
@@ -26,7 +26,7 @@ it('tabs follow devices and + Cihaz adds a tab', async () => {
 })
 
 it('splitter tab: its own drawing, a fullscreen button; the rear has the B outputs and GND LIFT, kept with the project', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   const id = idOf(app, 'Festival B sahnesi')
   await app.router.navigate(`/w/${id}?tab=splitter-1`)
   expect(await screen.findByRole('img', { name: /· Analog splitter 32$/ })).toBeInTheDocument()
@@ -45,7 +45,7 @@ it('splitter tab: its own drawing, a fullscreen button; the rear has the B outpu
 })
 
 it('Rio tab is its own device view like CL5, not a jack grid in the panel', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   await app.router.navigate(`/w/${idOf(app, REHEARSAL)}?tab=rio3224d-1`)
   expect(await screen.findByRole('img', { name: 'Rio3224-D 1 · Rio3224-D' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Tam ekran' })).toBeInTheDocument()
@@ -53,7 +53,7 @@ it('Rio tab is its own device view like CL5, not a jack grid in the panel', asyn
 })
 
 it('from IEM 1 L pick Rio OUT 1, then R from OUT 2: both cables on the stage', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   const id = idOf(app, REHEARSAL)
   // an old address of a device without a tab opens the Sahne tab
   await app.router.navigate(`/w/${id}?tab=iem-1`)
@@ -68,14 +68,14 @@ it('from IEM 1 L pick Rio OUT 1, then R from OUT 2: both cables on the stage', a
 })
 
 it('a used jack shows its plug', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   await app.router.navigate(`/w/${idOf(app, CONCERT)}?tab=stage`)
   expect(await screen.findByRole('button', { name: 'Rio3224-D3 1 OUT 1' })).toHaveAttribute('data-used')
   expect(screen.getByRole('button', { name: 'Rio3224-D3 1 OUT 6' })).not.toHaveAttribute('data-used')
 })
 
 it('pressing a used jack pulls its cable out', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   const id = idOf(app, CONCERT)
   await app.router.navigate(`/w/${id}?tab=stage`)
   await app.user.click(await screen.findByRole('button', { name: 'Rio3224-D3 1 OUT 1' }))
@@ -83,7 +83,7 @@ it('pressing a used jack pulls its cable out', async () => {
 })
 
 it('panel has no explanatory copy: no hints, no placeholders', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   await app.router.navigate(`/w/${idOf(app, CONCERT)}?tab=stage`)
   await app.user.click(await screen.findByRole('button', { name: 'IEM 2 L' }))
   expect(screen.queryByText(/Nereye bağlansın|Nereden gelsin|Bir jaka tıkla|Dinlemek/)).toBeNull()
@@ -93,7 +93,7 @@ it('panel has no explanatory copy: no hints, no placeholders', async () => {
 })
 
 it('rename a stage device: double-click its name', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   const id = idOf(app, CONCERT)
   await app.router.navigate(`/w/${id}?tab=stage`)
   await app.user.dblClick(await screen.findByText('Wedge 1'))
@@ -136,7 +136,7 @@ it('save blank page moves it to Kendi çalışmalarım', async () => {
 }, 15_000) // the Sahne tab loads lazily
 
 it('project workspace shows autosave state, no Kaydet button', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   await app.router.navigate(`/w/${idOf(app, CONCERT)}`)
   expect(await screen.findByText('Kaydedildi')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Kaydet' })).toBeNull()
@@ -181,14 +181,14 @@ it('blank page can remove a device and its cables', async () => {
 })
 
 it('saved work can be exported and deleted from its header', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   const id = idOf(app, 'Matrix denemesi')
   await app.router.navigate(`/w/${id}`)
   expect(await screen.findByRole('button', { name: 'Dışa aktar' })).toBeInTheDocument()
   await app.user.click(screen.getByRole('button', { name: 'Sil' }))
   await app.user.click(within(screen.getByRole('dialog', { name: 'Çalışma silinsin mi?' })).getByRole('button', { name: 'Sil' }))
   expect(app.store.getState().workspaces.some((w) => w.id === id)).toBe(false)
-  expect(app.router.state.location.pathname).toBe('/')
+  expect(app.router.state.location.pathname).toBe('/panel')
 })
 
 const tabNames = () => within(screen.getByRole('tablist')).getAllByRole('tab').map((t) => t.textContent)
@@ -205,7 +205,7 @@ it('adding from + Cihaz stays on the add tab so many devices can be added in a r
 })
 
 it('right-click a tab to rename it', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   await app.router.navigate(`/w/${idOf(app, REHEARSAL)}`)
   fireEvent.contextMenu(await screen.findByRole('tab', { name: 'Rio3224-D 1' }))
   await app.user.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: 'Adını değiştir' }))
@@ -217,7 +217,7 @@ it('right-click a tab to rename it', async () => {
 })
 
 it('right-click menu moves a tab left and right', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   await app.router.navigate(`/w/${idOf(app, REHEARSAL)}`)
   fireEvent.contextMenu(await screen.findByRole('tab', { name: 'Rio3224-D 1' }))
   await app.user.click(screen.getByRole('menuitem', { name: 'Sola taşı' }))
@@ -229,7 +229,7 @@ it('right-click menu moves a tab left and right', async () => {
 })
 
 it('drag a tab onto another to reorder', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   await app.router.navigate(`/w/${idOf(app, REHEARSAL)}`)
   const data = new Map<string, string>()
   const dataTransfer = { setData: (k: string, v: string) => data.set(k, v), getData: (k: string) => data.get(k) ?? '', effectAllowed: '', dropEffect: '' }
@@ -240,7 +240,7 @@ it('drag a tab onto another to reorder', async () => {
 })
 
 it('audio source: three sources or Sessiz, band is not equipment', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   const id = idOf(app, REHEARSAL)
   await app.router.navigate(`/p/${id}/equipment`)
   const group = await screen.findByRole('group', { name: 'Ses kaynağı' })
@@ -264,7 +264,7 @@ it('blank page picks its audio source on the + Cihaz tab', async () => {
 })
 
 it('fullscreen: pinch / Ctrl + wheel zooms, the % pill fits back; a plain wheel pans only when zoomed', async () => {
-  const app = await renderApp('/')
+  const app = await renderApp('/panel')
   await app.router.navigate(`/w/${idOf(app, REHEARSAL)}?tab=rio3224d-1`)
   const enter = await screen.findByRole('button', { name: 'Tam ekran' })
   const frame = enter.parentElement!.parentElement! // the buttons sit in a row at the bottom right of the frame
@@ -317,7 +317,7 @@ describe('fullscreen across tabs', () => {
   }
 
   it('the Sahne tab has a fullscreen button; the whole tab area goes fullscreen', async () => {
-    const app = await renderApp('/')
+    const app = await renderApp('/panel')
     await app.router.navigate(`/w/${idOf(app, REHEARSAL)}?tab=stage`)
     await screen.findByRole('group', { name: 'Sahne' })
     const asked: Element[] = []
@@ -330,7 +330,7 @@ describe('fullscreen across tabs', () => {
   })
 
   it('a device view goes fullscreen with the whole tab area too, so switching tabs stays fullscreen', async () => {
-    const app = await renderApp('/')
+    const app = await renderApp('/panel')
     await app.router.navigate(`/w/${idOf(app, REHEARSAL)}?tab=rio3224d-1`)
     const asked: Element[] = []
     const spy = fakeRequest(asked)
@@ -340,7 +340,7 @@ describe('fullscreen across tabs', () => {
   })
 
   it('in fullscreen the left/right arrows go through the tabs; not on a slider, not outside fullscreen', async () => {
-    const app = await renderApp('/')
+    const app = await renderApp('/panel')
     await app.router.navigate(`/w/${idOf(app, REHEARSAL)}?tab=stage`)
     await screen.findByRole('group', { name: 'Sahne' })
     const selected = () => screen.getAllByRole('tab').find((t) => t.getAttribute('aria-selected') === 'true')?.textContent

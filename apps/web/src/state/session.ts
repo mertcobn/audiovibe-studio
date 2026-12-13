@@ -117,7 +117,7 @@ export function useSession(): Session {
       profile: auth.profile,
       canPreview: false,
       adapter: a,
-      signIn: (next = '/') => a.signInWithGoogle(next),
+      signIn: (next = '/panel') => a.signInWithGoogle(next),
       startPreview: () => {},
       signOut: () => a.signOut(),
       deleteAccount: async () => {

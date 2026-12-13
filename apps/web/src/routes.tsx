@@ -2,6 +2,7 @@ import type { RouteObject } from 'react-router'
 import { Home } from './screens/Home'
 import { Login } from './screens/Login'
 import { RequireSession } from './screens/RequireSession'
+import { Landing } from './screens/public/Landing'
 import { Plugins } from './screens/public/Plugins'
 import { Privacy } from './screens/public/Privacy'
 import { RouteError } from './screens/RouteError'
@@ -12,12 +13,12 @@ export const routes: RouteObject[] = [
   { path: '/login', element: <Login />, errorElement: <RouteError /> },
   { path: '/privacy', element: <Privacy />, errorElement: <RouteError /> },
   { path: '/plugins', element: <Plugins />, errorElement: <RouteError /> },
+  { path: '/', element: <Landing />, errorElement: <RouteError /> },
   {
-    path: '/',
     element: <RequireSession><Shell /></RequireSession>,
     errorElement: <RouteError />,
     children: [
-      { index: true, element: <Home /> },
+      { path: 'panel', element: <Home /> },
       { path: 'new', lazy: async () => ({ Component: (await import('./screens/NewProject')).NewProject }) },
       { path: 'p/:id', lazy: async () => ({ Component: (await import('./screens/ProjectPage')).ProjectPage }) },
       { path: 'p/:id/equipment', lazy: async () => ({ Component: (await import('./screens/EquipmentEditor')).EquipmentEditor }) },
