@@ -13,6 +13,7 @@ export function PublicFrame({ children }: { children: ReactNode }) {
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-5 py-4">
         <Link to="/" className="font-mono text-lg font-medium">{t('app.name')}</Link>
         <div className="flex items-center gap-2">
+          <Link to="/plugins" className="mr-1 hidden px-2 py-1.5 text-sm text-ink-soft hover:text-ink sm:inline">{t('landing.plugins')}</Link>
           <LanguageToggle />
           <ThemeToggle />
           <Link to="/login" className="ml-1 rounded-md border border-border-strong bg-card px-3 py-1.5 text-sm hover:bg-hover">{t('landing.signIn')}</Link>
@@ -23,6 +24,7 @@ export function PublicFrame({ children }: { children: ReactNode }) {
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-6 text-sm text-muted">
           <span>© 2026 {CONTROLLER.name}</span>
           <div className="flex flex-wrap items-center gap-4">
+            <Link to="/plugins" className="hover:text-ink hover:underline">{t('landing.plugins')}</Link>
             <Link to="/privacy" className="hover:text-ink hover:underline">{t('landing.privacy')}</Link>
             <a href={`mailto:${CONTROLLER.email}`} className="hover:text-ink hover:underline">{CONTROLLER.email}</a>
           </div>

@@ -2,6 +2,7 @@ import type { RouteObject } from 'react-router'
 import { Home } from './screens/Home'
 import { Login } from './screens/Login'
 import { RequireSession } from './screens/RequireSession'
+import { Plugins } from './screens/public/Plugins'
 import { Privacy } from './screens/public/Privacy'
 import { RouteError } from './screens/RouteError'
 import { Shell } from './screens/Shell'
@@ -10,6 +11,7 @@ import { Shell } from './screens/Shell'
 export const routes: RouteObject[] = [
   { path: '/login', element: <Login />, errorElement: <RouteError /> },
   { path: '/privacy', element: <Privacy />, errorElement: <RouteError /> },
+  { path: '/plugins', element: <Plugins />, errorElement: <RouteError /> },
   {
     path: '/',
     element: <RequireSession><Shell /></RequireSession>,
