@@ -35,6 +35,8 @@ export type ToWorklet =
   | { t: 'blocks'; index: number; first: number; blocks: (ArrayBuffer | null)[] }
   /** Streaming: blocks first… of a track are not needed any more. */
   | { t: 'drop'; index: number; first: number; count: number }
+  /** Live: the DAW worker's port (the 'live' messages below, and 'liveFill' back). */
+  | { t: 'livePort'; port: MessagePort }
   /** Live DAW sound (daw/worker.ts): files are not played; the track index is the DAW channel (0-143). */
   | { t: 'live'; on: boolean }
   /** Live: the next `frames` samples of these DAW channels (planar); channels not listed are silent. */
@@ -75,6 +77,8 @@ class RioInputProcessor extends AudioWorkletProcessor {
   private liveRings: (Int16Array | undefined)[] = []
   private liveWrite = 0
   private liveRead = 0
+  private livePort: MessagePort | null = null
+  private sinceFill = 0
 
   constructor(options: { processorOptions: { tracks: number; outputs: number } }) {
     super()
@@ -112,6 +116,10 @@ class RioInputProcessor extends AudioWorkletProcessor {
         m.blocks.forEach((b, k) => (t[m.first + k] = b ? new Int16Array(b) : null))
         return
       }
+      case 'livePort':
+        this.livePort = m.port
+        m.port.onmessage = (e: MessageEvent<ToWorklet>) => this.receive(e.data)
+        return
       case 'live':
         this.live = m.on
         this.liveRings = []
@@ -246,6 +254,11 @@ class RioInputProcessor extends AudioWorkletProcessor {
       this.peak[i] = peak
     }
     this.liveRead += have
+    // Tell the DAW worker how much is queued (~every 6 ms): it tops the rings up on the audio clock.
+    if (++this.sinceFill >= 2 && this.livePort) {
+      this.sinceFill = 0
+      this.livePort.postMessage({ t: 'liveFill', fill: this.liveWrite - this.liveRead })
+    }
   }
 
   /** Streaming: are the blocks of the next `frames` there for every track that plays (else wait for them). */

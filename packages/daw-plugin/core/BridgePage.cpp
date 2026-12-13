@@ -13,8 +13,11 @@ let site=null;const socks={};const dot=document.getElementById('d');
 addEventListener('message',e=>{if(!SITES.includes(e.origin)||!e.data||e.data.av!=='hello')return;
 site=e.origin;if(window.opener)window.opener.postMessage({av:'ready'},site);scan();});
 function lit(){dot.className=Object.values(socks).some(s=>s.readyState===1)?'on':'';}
+function state(p,open){const o=window.opener;if(site&&o)o.postMessage({av:'daw',port:p,state:open?'open':'close'},site);}
 function scan(){for(let p=FIRST;p<=LAST;p++){if(socks[p])continue;const w=new WebSocket('ws://127.0.0.1:'+p);
-w.binaryType='arraybuffer';socks[p]=w;w.onopen=lit;w.onclose=()=>{delete socks[p];lit();};
+w.binaryType='arraybuffer';socks[p]=w;w.onopen=()=>{lit();state(p,true);};
+w.onclose=()=>{const was=w.readyState===3&&w.__open;delete socks[p];lit();if(was)state(p,false);};
+w.addEventListener('open',()=>{w.__open=true;});
 w.onmessage=m=>{const o=window.opener;if(!site||!o)return;const d=m.data;
 o.postMessage({av:'daw',port:p,data:d},site,d instanceof ArrayBuffer?[d]:[]);};}}
 setInterval(()=>{const o=window.opener;if(!o||o.closed){window.close();return;}if(site)scan();},2000);

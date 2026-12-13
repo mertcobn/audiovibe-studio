@@ -15,6 +15,7 @@ import { idleGate } from './idle'
 import { OwnedValues } from './ports'
 import type { PacketTrack } from './stream/packets'
 import type { FromStream, StreamInput, ToStream } from './stream/protocol'
+import type { FromDaw, ToDaw } from './daw/protocol'
 
 /** The files are 44.1 kHz; running the context at the same rate avoids resampling on decode. */
 export const SAMPLE_RATE = 44100
@@ -249,6 +250,7 @@ async function build(): Promise<void> {
     pushMap()
     window.addEventListener('pointerdown', resumeEngine, { capture: true })
     await setupStream(tracks)
+    resumeDaw()
     void loadSource()
   } catch (err) {
     console.error('Audio engine failed to start', err)
@@ -603,4 +605,61 @@ export function setLoop(on: boolean): void {
   transport.setState({ loop: on })
   send({ t: 'loop', on })
   stream?.postMessage({ t: 'loop', on } satisfies ToStream)
+}
+
+// ---- DAW plugin (daw/worker.ts, spec 2026-12-13-daw-eklentisi §6) ----
+
+let daw: Worker | null = null
+let dawWanted: { direct: boolean } | null = null
+const dawListeners = new Set<(m: FromDaw) => void>()
+
+function ensureDaw(): Worker | null {
+  if (daw || !graph || typeof Worker === 'undefined') return daw
+  const w = new Worker(new URL('./daw/worker.ts', import.meta.url), { type: 'module' })
+  const ch = new MessageChannel()
+  graph.tracks.port.postMessage({ t: 'livePort', port: ch.port1 } satisfies ToWorklet, [ch.port1])
+  w.postMessage({ t: 'port', port: ch.port2 } satisfies ToDaw, [ch.port2])
+  w.onmessage = (e: MessageEvent<FromDaw>) => {
+    const m = e.data
+    if (m.t === 'status') setSoundHold('daw', m.status === 'connected')
+    dawListeners.forEach((f) => f(m))
+  }
+  daw = w
+  return w
+}
+
+/**
+ * Live sound from the DAW plugin into the Rio inputs (the track index is the DAW channel). direct:
+ * connect to the plugin on 127.0.0.1 from a worker (Chrome asks for permission once: call from a
+ * click); false (Safari): wait for relayDaw from the bridge window.
+ */
+export function startDaw(o: { direct: boolean }): void {
+  dawWanted = o
+  ensureDaw()?.postMessage({ t: 'start', direct: o.direct } satisfies ToDaw)
+}
+
+export function stopDaw(): void {
+  dawWanted = null
+  daw?.postMessage({ t: 'stop' } satisfies ToDaw)
+  setSoundHold('daw', false)
+}
+
+/** Safari bridge: a message the bridge window got from the hub on hubPort. */
+export function relayDaw(hubPort: number, data: ArrayBuffer | string): void {
+  daw?.postMessage({ t: 'relay', hubPort, data } satisfies ToDaw, data instanceof ArrayBuffer ? [data] : [])
+}
+
+/** Safari bridge: its socket to hubPort opened or closed. */
+export function relayDawState(hubPort: number, open: boolean): void {
+  daw?.postMessage({ t: 'relayState', hubPort, open } satisfies ToDaw)
+}
+
+export function onDawMessage(cb: (m: FromDaw) => void): () => void {
+  dawListeners.add(cb)
+  return () => dawListeners.delete(cb)
+}
+
+/** Called once the graph exists: a start asked for before it was built. */
+function resumeDaw(): void {
+  if (dawWanted) startDaw(dawWanted)
 }
