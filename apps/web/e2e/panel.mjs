@@ -43,7 +43,7 @@ const NAME = 'E2E konseri'
 
 await step('signed out → landing page → login page', async () => {
   await page.goto(BASE + '/')
-  await page.getByRole('heading', { level: 1, name: 'Konserden önce mikseri kur.' }).waitFor()
+  await page.getByRole('heading', { level: 1, name: 'Canlı ses mikseri simülatörü' }).waitFor()
   await page.getByRole('link', { name: 'Başla' }).first().click()
   await page.waitForURL('**/login')
   expect(await page.getByRole('button', { name: /Google ile giriş yap/ }).isDisabled(), 'Google button should wait for Plan 2')

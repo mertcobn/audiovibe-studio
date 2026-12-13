@@ -20,6 +20,8 @@
   },
   "sidebar": {
     "newProject": "+ Yeni proje",
+    "menu": "Menü",
+    "closeMenu": "Menüyü kapat",
     "openBlank": "Boş sayfa aç",
     "projects": "Projeler",
     "works": "Kendi çalışmalarım",
@@ -258,8 +260,8 @@
   "landing": {
     "signIn": "Giriş yap",
     "start": "Başla",
-    "title": "Konserden önce mikseri kur.",
-    "lead": "Mikseri ve stage box'ları tarayıcıda kur, kabloları çek, route et, dinle. Sonra mikser dosyasını al.",
+    "title": "Canlı ses mikseri simülatörü",
+    "lead": "Tarayıcıda çalışır.",
     "desktop": "Masaüstü tarayıcıda çalışır.",
     "privacy": "KVKK Aydınlatma Metni",
     "demoTabs": "Örnek çalışma alanı",

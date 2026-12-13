@@ -329,6 +329,18 @@ describe('fullscreen across tabs', () => {
     spy()
   })
 
+  it('iPhone (no Fullscreen API): the tab area covers the page instead, and the same button brings it back', async () => {
+    const app = await renderApp('/panel')
+    await app.router.navigate(`/w/${idOf(app, REHEARSAL)}?tab=rio3224d-1`)
+    await app.user.click(await screen.findByRole('button', { name: 'Tam ekran' }))
+    const panel = screen.getByRole('tabpanel')
+    expect(panel).toHaveAttribute('data-pseudo-full')
+    expect(screen.getByRole('tab', { name: 'Sahne' })).toBeInTheDocument()
+    await app.user.click(await screen.findByRole('button', { name: 'Tam ekrandan çık' }))
+    expect(panel).not.toHaveAttribute('data-pseudo-full')
+    expect(screen.getByRole('button', { name: 'Tam ekran' })).toBeInTheDocument()
+  })
+
   it('a device view goes fullscreen with the whole tab area too, so switching tabs stays fullscreen', async () => {
     const app = await renderApp('/panel')
     await app.router.navigate(`/w/${idOf(app, REHEARSAL)}?tab=rio3224d-1`)

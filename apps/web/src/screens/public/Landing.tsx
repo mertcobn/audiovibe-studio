@@ -4,6 +4,7 @@ import { Link, useLocation } from 'react-router'
 import { useSession } from '../../state/session'
 import { Led } from '../../ui/Led'
 import { PublicFrame } from './PublicFrame'
+import { useTitle } from '../../ui/useTitle'
 
 const cta = 'inline-flex min-h-11 items-center justify-center rounded-md bg-accent px-5 text-sm font-semibold text-accent-ink hover:opacity-90'
 
@@ -11,6 +12,7 @@ const cta = 'inline-flex min-h-11 items-center justify-center rounded-md bg-acce
 export function Landing() {
   const { t } = useTranslation()
   const { status, signOut } = useSession()
+  useTitle()
   const inside = status === 'signed-in' || status === 'preview'
   // Hesap silindikten sonra buraya gelinir; oturum burada kapanır (panelin içinde kapansa giriş sayfasına atardı).
   const signOutHere = (useLocation().state as { signOut?: boolean } | null)?.signOut === true

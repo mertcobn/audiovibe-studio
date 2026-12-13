@@ -14,11 +14,33 @@ function target(host: RefObject<HTMLElement | null> | null, own?: RefObject<HTML
   return host?.current ?? own?.current ?? null
 }
 
+/**
+ * iPhone'da (Safari) Fullscreen API yok: öğe sayfayı kaplar (`data-pseudo-full`, `index.css`). Aynı
+ * `fullscreenchange` olayı gönderilir; dinleyenler gerçek tam ekrandaki gibi davranır.
+ */
+let pseudo: HTMLElement | null = null
+
+/** Tam ekrandaki öğe: tarayıcınınki ya da sayfayı kaplayan. */
+export function fullscreenElement(): Element | null {
+  if (pseudo && !pseudo.isConnected) pseudo = null // sayfadan çıkıldı
+  return (typeof document === 'undefined' ? null : document.fullscreenElement) ?? pseudo
+}
+
+function setPseudo(el: HTMLElement | null) {
+  pseudo?.removeAttribute('data-pseudo-full')
+  pseudo = el
+  el?.setAttribute('data-pseudo-full', '')
+  document.dispatchEvent(new Event('fullscreenchange'))
+}
+
+// Esc, gerçek tam ekrandaki gibi çıkarır.
+if (typeof window !== 'undefined') window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && pseudo) setPseudo(null) })
+
 /** `el` ya da sekme alanı tam ekranda mı; değişince yeniden çizer. */
 export function useFullscreen(own?: RefObject<HTMLElement | null>): { full: boolean; toggle: () => void } {
   const host = useContext(HostContext)
   const check = () => {
-    const el = typeof document === 'undefined' ? null : document.fullscreenElement
+    const el = fullscreenElement()
     return !!el && (el === host?.current || el === own?.current)
   }
   const [full, setFull] = useState(false)
@@ -30,8 +52,14 @@ export function useFullscreen(own?: RefObject<HTMLElement | null>): { full: bool
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   const toggle = () => {
-    if (document.fullscreenElement) void document.exitFullscreen?.()
-    else void target(host, own)?.requestFullscreen?.()
+    if (fullscreenElement() === pseudo && pseudo) setPseudo(null)
+    else if (document.fullscreenElement) void document.exitFullscreen?.()
+    else {
+      const el = target(host, own)
+      if (!el) return
+      if (typeof el.requestFullscreen === 'function') void el.requestFullscreen()
+      else setPseudo(el)
+    }
   }
   return { full, toggle }
 }

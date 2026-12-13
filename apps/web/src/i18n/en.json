@@ -20,6 +20,8 @@
   },
   "sidebar": {
     "newProject": "+ New project",
+    "menu": "Menu",
+    "closeMenu": "Close menu",
     "openBlank": "Open blank page",
     "projects": "Projects",
     "works": "My work",
@@ -258,8 +260,8 @@
   "landing": {
     "signIn": "Sign in",
     "start": "Get started",
-    "title": "Set up the mixer before the show.",
-    "lead": "Set up the mixer and stage boxes in your browser, run the cables, route, listen. Then take the mixer file with you.",
+    "title": "Live sound mixer simulator",
+    "lead": "Runs in your browser.",
     "desktop": "Runs in a desktop browser.",
     "privacy": "Privacy Notice",
     "demoTabs": "Sample workspace",

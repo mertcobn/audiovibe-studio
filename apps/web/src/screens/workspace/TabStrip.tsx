@@ -4,7 +4,7 @@ import { mixerRole } from '../../domain/listen'
 import { isStageType } from '../../domain/stage'
 import { moveDevice, renameDevice, type Workspace } from '../../domain/workspace'
 import { usePanel } from '../../state/PanelProvider'
-import { keyBelongsToControl } from '../../ui/fullscreen'
+import { fullscreenElement, keyBelongsToControl } from '../../ui/fullscreen'
 import { Led } from '../../ui/Led'
 import { deviceLed } from './DeviceTab'
 
@@ -142,7 +142,7 @@ export function FullscreenTabKeys({ host, order, tab, onSelect }: {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
-      if (!host.current || document.fullscreenElement !== host.current || keyBelongsToControl(e)) return
+      if (!host.current || fullscreenElement() !== host.current || keyBelongsToControl(e)) return
       const { order, tab, onSelect } = now.current
       if (order.length < 2) return
       const at = Math.max(0, order.indexOf(tab))
