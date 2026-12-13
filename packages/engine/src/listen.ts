@@ -16,6 +16,8 @@ export interface Listener {
   sub: boolean
   /** The jack each input's cable is plugged into ('RIO3', 'OMNIOUT1'), or null. */
   inputs: (string | null)[]
+  /** Where you stand on the stage (panel stageListen.ts): left and right gains; replaces `place` for a mono speaker. */
+  gains?: [number, number]
 }
 
 export type Hear = 'phones' | 'stage'
@@ -45,7 +47,16 @@ export function listenRows(listeners: Listener[], jacks: Record<string, Row>, co
   for (const l of listeners) {
     const [L, R] = l.sub ? out.sub : out.main
     const [a, b] = l.inputs
-    if (l.place === 'L') add(L, a, 1)
+    if (l.gains) {
+      const [gl, gr] = l.gains
+      if (l.place === 'ST') {
+        add(L, a, gl)
+        add(R, b, gr)
+      } else {
+        add(L, a, gl)
+        add(R, a, gr)
+      }
+    } else if (l.place === 'L') add(L, a, 1)
     else if (l.place === 'R') add(R, a, 1)
     else if (l.place === 'C') {
       add(L, a, CENTRE)
