@@ -61,7 +61,14 @@ export function clampSubs(subs: SubArray): SubArray {
 
 /** Kayıtlı sahne ya da eski projeler için açılış (tasarım §10). */
 export function stageOf(ws: Workspace): Stage {
-  if (ws.stage) return ws.stage
+  if (ws.stage) {
+    // sırada olmayan (başka yoldan eklenen) wedge/IEM sona, artık olmayanlar dışarı
+    const have = slotted(ws)
+    const s = ws.stage
+    if (s.order.length === have.length && s.order.every((id) => have.includes(id))) return s
+    const kept = s.order.filter((id) => have.includes(id))
+    return { ...s, order: [...kept, ...have.filter((id) => !kept.includes(id))] }
+  }
   const subs = ofType(ws, 'sub').length
   return { pa: 'point', subs: clampSubs({ kind: 'stacks', boxes: subs || 2 }), order: slotted(ws), at: 'foh' }
 }

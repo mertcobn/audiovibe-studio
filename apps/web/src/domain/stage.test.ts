@@ -145,3 +145,11 @@ it('parseStage drops unknown ids and bad kinds', () => {
   expect(parseStage({ pa: 'point', subs: { kind: 'stacks', boxes: 99 }, order: ['wedge-2', 'ghost'], at: 'ghost', plan: true }, ws))
     .toEqual({ pa: 'point', subs: { kind: 'stacks', boxes: 8 }, order: ['wedge-2', 'wedge-1'], at: 'foh', plan: true })
 })
+
+it('wedges added some other way join the end of the order', () => {
+  let ws = addStageItem(base(), 'wedge')
+  const r = addDevice(ws, 'wedge')
+  if (!r.ok) throw new Error()
+  ws = r.ws
+  expect(stageOf(ws).order).toEqual(['wedge-1', 'wedge-2'])
+})
