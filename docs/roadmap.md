@@ -1,6 +1,6 @@
 # audiovibe studio · Yol haritası
 
-Güncelleme: 11 Aralık 2026. Bu belge sohbetlere ve belgelere dağılmış bütün planları ve geliştirme ihtimallerini tek yerde toplar. Kaynaklar şunlar: tasarım belgesi (`docs/superpowers/specs/2026-12-07-mikser-paneli-design.md`), `docs/handoff.md`, 9-10 Aralık sohbetleri (eksikler, ek öneriler, performans ölçümü, dışarıya açılış, ortak cihaz yapısı, DAW, yüklenen sesler).
+Güncelleme: 13 Aralık 2026. Bu belge sohbetlere ve belgelere dağılmış bütün planları ve geliştirme ihtimallerini tek yerde toplar. Kaynaklar şunlar: tasarım belgesi (`docs/superpowers/specs/2026-12-07-mikser-paneli-design.md`), `docs/handoff.md`, 9-10 Aralık sohbetleri (eksikler, ek öneriler, performans ölçümü, dışarıya açılış, ortak cihaz yapısı, DAW, yüklenen sesler).
 
 Bir işe başlanınca buradan seçilir ve kendi planı `docs/superpowers/plans/` altında superpowers ile yazılır (önce tasarım, sonra plan, önce test). İş bitince buradaki durumu da güncellenir.
 
@@ -19,7 +19,7 @@ Bir işe başlanınca buradan seçilir ve kendi planı `docs/superpowers/plans/`
 | 4 | ~~Rio3224-D ayarlarını tutsun (E2), Splitter çizimi (E3)~~ ✅ bitti | | Splitter marka/modeli verilirse o çizilir |
 | 5 | Gerçek CL5 dosyası (C1, C2) | Projenin asıl amacı | CL Editor'dan iki örnek dosya |
 | 6 | Yüklenen sesleri hesaba taşı (A4; sıkıştırma D3 bitti) | Başka bilgisayardan açma | Supabase depolama kararı |
-| 7 | Ek özellikler (F1 kanal listesi, F2 virtual soundcheck, E6 kayıt cihazı, F3 sahne haritası, F4 şablonlar) | Siteyi gerçek bir hazırlık aracına çevirir | Hangileri, hangi sırayla |
+| 7 | Ek özellikler (F1 kanal listesi, F2 virtual soundcheck, E6 kayıt cihazı, ~~F3 sahne haritası~~ F6'ya katıldı, F4 şablonlar; F6 Sahne ✅) | Siteyi gerçek bir hazırlık aracına çevirir | Hangileri, hangi sırayla |
 | 8 | Yeni mikser ve cihazlar (E4: X32 ✅ ilk sürüm, diğerleri) | X32 sitede | Hangi cihazlar |
 
 ---
@@ -38,6 +38,7 @@ Bir işe başlanınca buradan seçilir ve kendi planı `docs/superpowers/plans/`
 - ✅ Sitenin sesleri dışında CL5 fabrika ayarıyla açılır (fader'lar 0 dB).
 - ✅ DAW "Yakında" (görünür ama seçilemez).
 - ✅ Performans ölçümü (sonuçlar B bölümünde).
+- ✅ F6 Sahne (13 Aralık 2026): wedge/IEM/hoparlör sekmeleri yerine tek gerçekçi sahne.
 - ✅ Giriş yalnız Google (Mert: e-postayla giriş yapılmayacak).
 - ✅ Kayıt küçüldü: cihaz ayarları sıkıştırılıyor (CL5'li proje ~800 KB → ~30 KB), tarayıcıda her proje ayrı kayıt, bir kayıt yalnız kendi projesini yazıyor (A1, A2).
 - ✅ Site güncellenince çıkan hata ("Unexpected Application Error") düzeldi: sayfa bir kez kendiliğinden yenilenir, olmazsa "Site güncellendi / Yenile" ekranı.
@@ -186,7 +187,14 @@ Bugün "dışa aktar" bizim kendi dosyamızı indiriyor ve gerçek konsol bunu a
 
 **F1. Kanal listesi ve patch çıktısı (yazdır / PDF)** · ⬜ · Ö2. Input list, Rio patch'i, IEM/wedge listesi tek sayfada.
 **F2. Virtual soundcheck** · ⬜ · Ö2. Gerçek konser kaydı yüklenir, kanallar adlarına göre doğru Rio girişlerine kendiliğinden takılır.
-**F3. Sahne haritası sekmesi** · ⬜ · Ö2. Bütün kablolar tek ekranda görünür: kaynak → splitter → Rio → konsol → hoparlör.
+**F3. Sahne haritası sekmesi** · ✅ F6'ya katıldı. Sahnedeki kablolar Rio/mikser çıkışından hoparlöre ve IEM'e yerde çizilir; kaynak → splitter → Rio kabloları hâlâ cihaz sekmelerinde.
+**F6. Sahne** · ✅ 13 Aralık 2026 · Tasarım `docs/superpowers/specs/2026-12-13-sahne-design.md`, plan `docs/superpowers/plans/2026-12-13-sahne.md`, ölçüm `docs/perf/2026-12-13-sahne.txt`.
+- Tek "Sahne" sekmesi: FOH'tan hafif yukarıdan bakış ve düğmeyle üstten plan. PA eklenince L+R, Sub dizilimi (stacks, center, end-fire, cardioid), side fill çifti; wedge ve IEM kendi yerine gider, sahne büyür (10-24 m).
+- Sınırlar: wedge 16, sub kutusu toplam 8, PA/side fill birer çift, IEM 15.
+- Kablolar kendiliğinden takılmaz: cihazın jakından Rio/mikserin üstüne sürüklenir ya da menüden seçilir. Sinyal olan kablo parlar (CL5'in Rio çıkış ölçerleri). X32 çıkışlarında MixBus/Matrix adı görünür.
+- Durduğun yerden dinleme: FOH, yan sahne, her wedge/IEM yeri; uzaklık, arkada kalma, sub dizilimi seviyeyi değiştirir; IEM takılıysa yalnız IEM.
+- Açık: CL5 çıkışlarında mix adı (yalnız X32'de var), uzaklık gecikmesi yok, Rio OUT dışındaki çıkış ölçerleri parlamaz.
+
 **F4. Kendi şablonlarım** · ⬜ · Ö3. "Bu kurulumu şablon olarak kaydet."
 **F5. Küçükler** · ⬜ · Ö3
 - Sekmeler arasında ok tuşuyla geçiş.

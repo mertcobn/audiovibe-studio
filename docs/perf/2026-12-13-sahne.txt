@@ -1,0 +1,17 @@
+Dolu sahne ölçümü — 13 Aralık 2026 (scripts/perf/sahne.mjs, prod build, 4 çekirdekli bulut makinesi, Chromium)
+Sahne: CL5 + 3 Rio3224-D3; 2 PA (line array), 2 Sub (cardioid, 8 kutu), 2 Side fill, 16 wedge, 15 IEM (sınırların hepsi dolu), 52 kablo.
+
+Dolu sahne: 55 çizilen öğe, 52 kablo
+Sahne sekmesine geçiş (CL5'ten, kablolar çizilene kadar): 66 / 57 / 87 ms
+Plan açma / kapama: 39 / 49 ms
+Bir wedge seçme (menü açılana kadar): 10 ms
+Çalarken, Sahne sekmesi salondan bakış, Sahne dinleme (37 hoparlör/IEM): ana iş parçacığı %1.2
+Çalarken, plan görünümü: ana iş parçacığı %1.5
+Çalarken, IEM 3 yerinde duruyor: ana iş parçacığı %1.8
+Boşta Sahne sekmesi: ana iş parçacığı %1.3
+JS belleği: 17 MB
+Konsol hataları: 0
+
+Paket: giriş JS 503.08 kB (main, 3e5a64e) → 513.22 kB (gzip 162.67 → 166.18 kB). Sahne sekmesi ayrı parça: 22.14 kB (gzip 7.81 kB).
+Not: ses AudioWorklet'te çalışır; durduğun yer değişince yalnız kazanç matrisi yeniden kurulur, bu yüzden ana iş parçacığı düşük kalır.
+Dizüstü bilgisayarlarda 1.5-3 kat yavaş beklenir.
