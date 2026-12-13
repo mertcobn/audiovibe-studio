@@ -291,5 +291,26 @@
     "updated": "Site güncellendi",
     "failed": "Bir hata oldu",
     "reload": "Yenile"
+  },
+  "stage": {
+    "tab": "Sahne",
+    "view": "Sahne görünümü",
+    "plan": "Plan",
+    "add": "Sahneye ekle",
+    "paKind": "PA türü",
+    "subs": "Sub dizilimi",
+    "boxes": "Kutu",
+    "addSub": "Ekle",
+    "at": "Neredesin",
+    "foh": "FOH",
+    "side": "Yan sahne",
+    "ears": "IEM takılı",
+    "solo": "Yalnız bunu dinle",
+    "standHere": "{{name}} yerinde dur",
+    "dragCable": "{{name}} kablosunu çek",
+    "cable": "Kablo",
+    "moveLeft": "Sola",
+    "moveRight": "Sağa",
+    "input": "Giriş"
   }
 }

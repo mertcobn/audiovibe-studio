@@ -60,7 +60,8 @@ export function JackBoard({ ws, device }: { ws: Workspace; device: Device }) {
   )
 }
 
-export function JackDetail({ ws, device, jack, onChange }: { ws: Workspace; device: Device; jack: JackSpec; onChange: (fn: (w: Workspace) => Workspace) => void }) {
+/** `only`: yalnız bu cihazın jakları (sahnede kablo bir cihaza bırakılınca). */
+export function JackDetail({ ws, device, jack, onChange, only }: { ws: Workspace; device: Device; jack: JackSpec; onChange: (fn: (w: Workspace) => Workspace) => void; only?: string }) {
   const { t } = useTranslation()
   const me = end(device, jack)
   const other = otherEnd(ws, device, jack)
@@ -78,7 +79,7 @@ export function JackDetail({ ws, device, jack, onChange }: { ws: Workspace; devi
   const wantDir = jack.direction === 'out' ? 'in' : 'out'
   // Yalnız sinyalin gidebildiği cihazlar (kaynak → Rio girişi, Rio çıkışı → sahne…; `FEEDS`).
   const candidates = allDevices(ws)
-    .filter((d) => d.id !== device.id)
+    .filter((d) => d.id !== device.id && (!only || d.id === only))
     .map((d) => ({ d, jacks: jacksOf(ws, d).filter((j) => j.direction === wantDir && j.enabled && (wantDir === 'in' ? feeds(ws, me, end(d, j)) : feeds(ws, end(d, j), me))) }))
     .filter((c) => c.jacks.length > 0)
 

@@ -17,32 +17,42 @@ it('the player bar is there only with the site\'s sounds', async () => {
   expect(screen.queryByRole('region', { name: 'Sitenin sesleri' })).toBeNull()
 })
 
-it('Dinle: Sahne, and a wedge listened to: the engine hears the Rio OUT it is plugged into', async () => {
+it('Sahne: the stage from where you stand; Yalnız bunu dinle: that wedge alone', async () => {
   const app = await renderApp('/')
-  await app.router.navigate(`/w/${idOf(app, CONCERT)}?tab=wedge-1`)
+  await app.router.navigate(`/w/${idOf(app, CONCERT)}?tab=stage`)
   const bar = await screen.findByRole('region', { name: 'Sitenin sesleri' })
   await app.user.click(within(bar).getByRole('button', { name: 'Sahne' }))
-  expect(wsOf(app, CONCERT).listen?.hear).toBe('stage')
+  expect(wsOf(app, CONCERT).listen?.hear).toBe('room')
   expect(listening.getState().hear).toBe('stage')
-  // the PA hangs on the second Rio (UNIT ID 2): every Rio on the network is heard
-  expect(listening.getState().listeners).toEqual([
-    { place: 'L', sub: false, inputs: ['Y2.OUT1'] },
-    { place: 'R', sub: false, inputs: ['Y2.OUT2'] },
-  ])
-  const listen = screen.getByRole('button', { name: 'Dinle' })
-  expect(listen).toHaveAttribute('aria-pressed', 'false')
-  await app.user.click(listen)
-  expect(listen).toHaveAttribute('aria-pressed', 'true')
-  expect(listening.getState().listeners).toContainEqual({ place: 'C', sub: false, inputs: ['Y1.OUT5'] })
+  // at FOH: the PA (on the second Rio, UNIT ID 2) and the cabled wedge, each with its own gains; IEMs are not worn
+  const heard = listening.getState().listeners
+  expect(heard.map((l) => l.inputs)).toEqual(expect.arrayContaining([['Y2.OUT1'], ['Y2.OUT2'], ['Y1.OUT5']]))
+  expect(heard.some((l) => l.place === 'ST')).toBe(false)
+  const paL = heard.find((l) => l.inputs[0] === 'Y2.OUT1')!
+  expect(paL.gains![0]).toBeGreaterThan(paL.gains![1])
+  await app.user.click(await screen.findByRole('button', { name: 'Wedge 1' }))
+  const solo = screen.getByRole('button', { name: 'Yalnız bunu dinle' })
+  expect(solo).toHaveAttribute('aria-pressed', 'false')
+  await app.user.click(solo)
+  expect(solo).toHaveAttribute('aria-pressed', 'true')
+  expect(listening.getState().listeners).toEqual([{ place: 'C', sub: false, inputs: ['Y1.OUT5'] }])
+  expect(within(bar).getByRole('button', { name: 'Sahne' })).toHaveAttribute('aria-pressed', 'true')
 })
 
-it('a PA can be moved to the centre or the other side', async () => {
+it('standing at a wedge brings it close: the wedge is louder there than at FOH', async () => {
   const app = await renderApp('/')
-  await app.router.navigate(`/w/${idOf(app, CONCERT)}?tab=pa-1`)
-  const side = await screen.findByRole('group', { name: 'Yer' })
-  expect(within(side).getByRole('button', { name: 'L' })).toHaveAttribute('aria-pressed', 'true')
-  await app.user.click(within(side).getByRole('button', { name: 'C' }))
-  expect(wsOf(app, CONCERT).listen?.side).toEqual({ 'pa-1': 'C' })
+  await app.router.navigate(`/w/${idOf(app, CONCERT)}?tab=stage`)
+  const bar = await screen.findByRole('region', { name: 'Sitenin sesleri' })
+  await app.user.click(within(bar).getByRole('button', { name: 'Sahne' }))
+  const wedge = () => listening.getState().listeners.find((l) => l.inputs[0] === 'Y1.OUT5')!.gains!
+  const atFoh = Math.hypot(...wedge())
+  await app.user.selectOptions(screen.getByLabelText('Neredesin'), 'wedge-1')
+  expect(wsOf(app, CONCERT).stage?.at).toBe('wedge-1')
+  expect(Math.hypot(...wedge())).toBeGreaterThan(atFoh * 4)
+  // at an in-ear's place with the IEM in, only the in-ear is heard
+  await app.user.click(screen.getByRole('button', { name: 'Vokal IEM yerinde dur' }))
+  await app.user.click(screen.getByRole('button', { name: 'IEM takılı' }))
+  expect(listening.getState().listeners).toEqual([{ place: 'ST', sub: false, inputs: ['Y1.OUT1', 'Y1.OUT2'], gains: [1, 1] }])
 })
 
 it('each project keeps its own place in the song: a new project starts at 0:00', async () => {

@@ -291,5 +291,26 @@
     "updated": "The site was updated",
     "failed": "Something went wrong",
     "reload": "Reload"
+  },
+  "stage": {
+    "tab": "Stage",
+    "view": "Stage view",
+    "plan": "Plan",
+    "add": "Add to stage",
+    "paKind": "PA type",
+    "subs": "Sub arrangement",
+    "boxes": "Boxes",
+    "addSub": "Add",
+    "at": "Where you stand",
+    "foh": "FOH",
+    "side": "Side stage",
+    "ears": "IEM in",
+    "solo": "Listen to this only",
+    "standHere": "Stand at {{name}}",
+    "dragCable": "Pull the cable of {{name}}",
+    "cable": "Cable",
+    "moveLeft": "Left",
+    "moveRight": "Right",
+    "input": "Input"
   }
 }

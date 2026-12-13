@@ -3,6 +3,7 @@ import { type KeyboardEvent, type PointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useStore } from 'zustand'
 import { listenOf, mixerRole, phonesMixer, setHear, setPhones, soundTogether } from '../../domain/listen'
+import { setRoom } from '../../domain/stageListen'
 import type { Workspace } from '../../domain/workspace'
 import { usePanel } from '../../state/PanelProvider'
 import { Segmented } from '../../ui/Segmented'
@@ -38,9 +39,10 @@ export function PlayerBar({ ws, onMixer }: { ws: Workspace; onMixer?: (mixerId: 
   const phones = roles.length
     ? roles.map((d) => ({ value: d.id, text: t(`player.${mixerRole(ws, d.id)}`) }))
     : [{ value: 'phones', text: t('player.phones') }]
-  const hearValue = hear === 'stage' ? 'stage' : roles.length ? (phonesMixer(ws) ?? 'phones') : 'phones'
+  // Sahne: the stage from where you stand (stage tab); a device listened to alone shows as Sahne too
+  const hearValue = hear === 'stage' || hear === 'room' ? 'room' : roles.length ? (phonesMixer(ws) ?? 'phones') : 'phones'
   const pick = (v: string) => {
-    update(ws.id, (w) => (v === 'stage' ? setHear(w, 'stage') : v === 'phones' ? setHear(w, 'phones') : setPhones(w, v)))
+    update(ws.id, (w) => (v === 'room' ? setRoom(w) : v === 'phones' ? setHear(w, 'phones') : setPhones(w, v)))
     // CL5 + X32 cannot sound together: FOH / MON brings that console on screen
     if (roles.some((d) => d.id === v) && !soundTogether(ws)) onMixer?.(v)
   }
@@ -93,7 +95,7 @@ export function PlayerBar({ ws, onMixer }: { ws: Workspace; onMixer?: (mixerId: 
       <div className="flex items-center gap-2 text-sm">
         <span className="text-muted">{t('player.hear')}</span>
         <Segmented<string> label={t('player.hear')} value={hearValue} onPick={pick}
-          options={[...phones, { value: 'stage', text: t('player.stage') }]} />
+          options={[...phones, { value: 'room', text: t('player.stage') }]} />
       </div>
     </div>
   )
