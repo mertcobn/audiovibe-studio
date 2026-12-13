@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next'
 import { isHeard, toggleListen } from '../../../domain/listen'
 import { isFixed, plugCable, removeStageItem, unplugJack, type StageKind } from '../../../domain/stage'
 import { outputLabel } from '../../../domain/stageSignal'
-import { cablePath, layoutStage, type Card, type Layout, type Plate, type Pt } from '../../../domain/stageLayout'
+import { cablePath, facesOf, layoutStage, type Card, type Layout, type Plate, type Pt } from '../../../domain/stageLayout'
 import { renameDevice, type Workspace } from '../../../domain/workspace'
 
 type Edit = (fn: (w: Workspace) => Workspace) => void
@@ -115,9 +115,9 @@ const JackPlate = memo(function JackPlate({ plate, used, picked, describe, onJac
   onJack: (end: string) => void; onJackDown: (e: ReactPointerEvent, end: string) => void
 }) {
   return (
-    <g data-plate={plate.deviceId}>
+    <g data-plate={plate.deviceId} data-at={plate.at}>
       <rect x={plate.x} y={plate.y} width={plate.w} height={plate.h} rx={8} fill="var(--stage-plate)" stroke="var(--stage-plate-edge)" strokeWidth={2} />
-      <text x={plate.x + 18} y={plate.foh ? plate.y + plate.h - 12 : plate.y + 24} fontSize={15} fontWeight={700} letterSpacing={1.5} fill={ink}>{plate.title}</text>
+      <text x={plate.x + 18} y={plate.at === 'foh' ? plate.y + plate.h - 12 : plate.y + 24} fontSize={15} fontWeight={700} letterSpacing={1.5} fill={ink}>{plate.title}</text>
       {plate.jacks.map((j) => {
         const on = used.has(j.end)
         const name = describe(j.end)
@@ -126,7 +126,7 @@ const JackPlate = memo(function JackPlate({ plate, used, picked, describe, onJac
             data-jack={j.end} data-used={on ? '' : undefined}
             onPointerDown={(e) => onJackDown(e, j.end)} onClick={(e) => { e.stopPropagation(); onJack(j.end) }} className="cursor-pointer outline-none">
             {name && <title>{name}</title>}
-            <text x={j.x} y={plate.foh ? j.y + 34 : j.y - 24} textAnchor="middle" fontSize={12} fontWeight={700} fill={ink}>{j.short}</text>
+            <text x={j.x} y={plate.at === 'foh' ? j.y + 34 : j.y - 24} textAnchor="middle" fontSize={12} fontWeight={700} fill={ink}>{j.short}</text>
             <circle cx={j.x} cy={j.y} r={16} fill={on ? 'var(--stage-jack-ring)' : 'var(--stage-jack-hole)'}
               stroke={picked === j.end ? 'var(--stage-pick)' : 'var(--stage-jack-ring)'} strokeWidth={3} />
             {picked === j.end && <circle cx={j.x} cy={j.y} r={21} fill="none" stroke="var(--stage-pick)" strokeOpacity={0.35} strokeWidth={4} />}
@@ -140,7 +140,7 @@ const JackPlate = memo(function JackPlate({ plate, used, picked, describe, onJac
 
 function Areas({ layout }: { layout: Layout }) {
   const { t } = useTranslation()
-  const { stage, audience, foh } = layout.areas
+  const { stage, audience, foh, mon } = layout.areas
   const planks = Array.from({ length: Math.floor(stage.w / 120) }, (_, i) => stage.x + (i + 1) * 120).filter((x) => x < stage.x + stage.w - 4)
   return (
     <g aria-hidden="true">
@@ -151,6 +151,12 @@ function Areas({ layout }: { layout: Layout }) {
       <text x={audience.x + 18} y={audience.y + 40} fontSize={30} fontWeight={700} letterSpacing={8} fill="var(--stage-area-label)">{t('stage.audience')}</text>
       <rect x={foh.x} y={foh.y} width={foh.w} height={foh.h} rx={10} fill="none" stroke="var(--stage-foh-line)" strokeWidth={2} strokeDasharray="8 6" />
       <text x={foh.x + 14} y={foh.y + 26} fontSize={18} fontWeight={700} letterSpacing={4} fill="var(--stage-area-label)">{t('stage.foh')}</text>
+      {mon && (
+        <>
+          <rect x={mon.x} y={mon.y} width={mon.w} height={mon.h} rx={10} fill="var(--stage-floor)" stroke="var(--stage-foh-line)" strokeWidth={2} strokeDasharray="8 6" />
+          <text x={mon.x + 14} y={mon.y + mon.h - 14} fontSize={18} fontWeight={700} letterSpacing={4} fill="var(--stage-area-label)">{t('stage.mon')}</text>
+        </>
+      )}
     </g>
   )
 }
@@ -230,7 +236,7 @@ export function StageView({ ws, hot, edit }: { ws: Workspace; hot: ReadonlySet<s
     setHeld(null)
   }
 
-  const faces = (jack: string) => (jacks.get(jack)!.plate.foh ? 'up' : 'down')
+  const faces = (jack: string) => facesOf(jacks.get(jack)!.plate)
   const pickedInput = held?.from === 'input' ? held.end : null
   const pickedJack = held?.from === 'jack' ? held.end : null
   const looseIn = pickedInput && mouse ? inputs.get(pickedInput) : undefined
@@ -271,7 +277,7 @@ export function StageView({ ws, hot, edit }: { ws: Workspace; hot: ReadonlySet<s
         )}
         {looseJack && mouse && (
           <g data-loose="">
-            <path d={cablePath(mouse, looseJack.at, looseJack.plate.foh ? 'up' : 'down')} fill="none" stroke="var(--stage-pick)" strokeWidth={7} strokeLinecap="round" />
+            <path d={cablePath(mouse, looseJack.at, facesOf(looseJack.plate))} fill="none" stroke="var(--stage-pick)" strokeWidth={7} strokeLinecap="round" />
             <circle cx={mouse.x} cy={mouse.y} r={11} fill="var(--stage-pick)" stroke="var(--stage-plug-edge)" strokeWidth={3} />
           </g>
         )}

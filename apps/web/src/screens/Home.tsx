@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
 import { CATALOG } from '../domain/catalog'
+import { isStageType } from '../domain/stage'
 import { setupStatus } from '../domain/status'
 import { usePanel } from '../state/PanelProvider'
 import { useSession } from '../state/session'
@@ -12,7 +13,10 @@ import { WiringSketch } from './WiringSketch'
 
 const RECENT = 3
 
-/** Girişten sonraki ana ekran: son projeler ve cihazlar (Mert, 12 Aralık 2026; hazır kurulum yok). */
+/**
+ * Girişten sonraki ana ekran: son projeler ve cihazlar (Mert, 12 Aralık 2026; hazır kurulum yok). Cihazlarda ve proje
+ * kartlarında yalnız mikser, Rio ve splitter; sahne içi ekipman Sahne sekmesinden eklenir (Mert, 13 Aralık 2026).
+ */
 export function Home() {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -59,7 +63,7 @@ export function Home() {
       <section aria-labelledby="home-devices">
         <h2 id="home-devices" className={section}>{t('home.devices')}</h2>
         <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-2.5">
-          {CATALOG.map((d) => (
+          {CATALOG.filter((d) => !isStageType(d.type)).map((d) => (
             <button
               key={d.type}
               type="button"

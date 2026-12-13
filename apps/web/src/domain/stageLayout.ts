@@ -1,10 +1,12 @@
 /**
  * Sahnenin üstten planı (sade tasarım, eski CL5 sitesinin sahnesi gibi), tuval pikseliyle. Sahnenin arkasında
  * stage box'ların çıkış plakaları; sahnede arka sırada IEM'ler, uçlarda side fill, ön sırada wedge'ler; sahnenin
- * iki yanında PA ve altında Sub; seyircinin arkasında FOH: mikserlerin çıkış plakaları ve Tonmeister IEM.
+ * iki yanında PA ve altında Sub; seyircinin arkasında FOH: mikserlerin çıkış plakaları ve Tonmeister IEM. İki mikser
+ * varsa ikincisi (sekme sırasıyla, listen.ts `mixerRole`) monitör mikseridir: plakası sahnenin sağ kenarında (MON).
  * Konumlar saklanmaz, her çizimde buradan hesaplanır; cihaz eklendikçe sahne genişler.
  */
 import { findDeviceType } from './catalog'
+import { mixerRole } from './listen'
 import { isStageType, type StageKind } from './stage'
 import { jacksOf, type Device, type Workspace } from './workspace'
 
@@ -13,13 +15,15 @@ export interface Pt { x: number; y: number }
 export interface CardInput extends Pt { end: string; label: string }
 export interface Card extends Rect { deviceId: string; kind: StageKind; label: string; inputs: CardInput[] }
 export interface PlateJack extends Pt { end: string; label: string; short: string }
-export interface Plate extends Rect { deviceId: string; title: string; foh: boolean; jacks: PlateJack[] }
+/** Plakanın yeri: sahnede stage box, salonda FOH mikseri, sahne kenarında monitör mikseri. */
+export type PlateAt = 'box' | 'foh' | 'mon'
+export interface Plate extends Rect { deviceId: string; title: string; at: PlateAt; jacks: PlateJack[] }
 export interface Layout {
   width: number
   height: number
   cards: Card[]
   plates: Plate[]
-  areas: { stage: Rect; audience: Rect; foh: Rect }
+  areas: { stage: Rect; audience: Rect; foh: Rect; mon: Rect | null }
 }
 
 export const CARD_W = 150
@@ -34,6 +38,9 @@ const SIDE_COL = CARD_W + 80
 const MIN_STAGE = 1100
 const MAX_ROW = 1900
 const INSET = 40
+/** MON plakasında bir sıradaki jak sayısı (sahne kenarı dar). */
+const MON_ROW = 4
+const MON_ROW_H = 64
 
 const widthOf = (d: Device) => (isStereo(d) ? STEREO_W : CARD_W)
 const isStereo = (d: Device) => d.type === 'iem' || d.type === 'tonmeister'
@@ -52,13 +59,13 @@ function outJacks(ws: Workspace, d: Device): { end: string; label: string }[] {
 }
 
 /** Satırlara böler: bir satır MAX_ROW'u geçmez. */
-function wrap<T>(items: T[], width: (t: T) => number): T[][] {
+function wrap<T>(items: T[], width: (t: T) => number, max = MAX_ROW): T[][] {
   const rows: T[][] = []
   let row: T[] = []
   let used = 0
   for (const it of items) {
     const w = width(it)
-    if (row.length && used + GAP + w > MAX_ROW) { rows.push(row); row = []; used = 0 }
+    if (row.length && used + GAP + w > max) { rows.push(row); row = []; used = 0 }
     used += (row.length ? GAP : 0) + w
     row.push(it)
   }
@@ -76,13 +83,26 @@ function card(d: Device, x: number, y: number): Card {
   return { deviceId: d.id, kind: d.type as StageKind, label: d.label, x, y, w, h: CARD_H, inputs }
 }
 
-function plate(ws: Workspace, d: Device, x: number, y: number, foh: boolean): Plate {
+function plate(ws: Workspace, d: Device, x: number, y: number, at: 'box' | 'foh'): Plate {
   const jacks = outJacks(ws, d)
   const w = plateW(jacks.length)
-  const jy = foh ? y + 34 : y + PLATE_H - 30
+  const jy = at === 'foh' ? y + 34 : y + PLATE_H - 30
   return {
-    deviceId: d.id, title: d.label, foh, x, y, w, h: PLATE_H,
+    deviceId: d.id, title: d.label, at, x, y, w, h: PLATE_H,
     jacks: jacks.map((j, i) => ({ ...j, short: shortJack(j.label), x: x + PLATE_PAD + 10 + i * JACK, y: jy })),
+  }
+}
+
+/** Monitör mikserinin plakası: sahne kenarına sığsın diye jaklar dörtlü sıralarda, ad üstte. */
+const monRows = (n: number) => Math.max(1, Math.ceil(n / MON_ROW))
+const monPlateW = plateW(MON_ROW)
+const monPlateH = (n: number) => 82 + (monRows(n) - 1) * MON_ROW_H + 30
+
+function monPlate(ws: Workspace, d: Device, x: number, y: number): Plate {
+  const jacks = outJacks(ws, d)
+  return {
+    deviceId: d.id, title: d.label, at: 'mon', x, y, w: monPlateW, h: monPlateH(jacks.length),
+    jacks: jacks.map((j, i) => ({ ...j, short: shortJack(j.label), x: x + PLATE_PAD + 10 + (i % MON_ROW) * JACK, y: y + 82 + Math.floor(i / MON_ROW) * MON_ROW_H })),
   }
 }
 
@@ -90,13 +110,16 @@ export function layoutStage(ws: Workspace): Layout {
   const cat = (d: Device) => findDeviceType(d.type)?.category
   const of = (type: string) => ws.devices.filter((d) => d.type === type)
   const boxes = ws.devices.filter((d) => cat(d) === 'stagebox')
-  const mixers = ws.devices.filter((d) => cat(d) === 'mixer')
+  const mon = ws.devices.find((d) => mixerRole(ws, d.id) === 'mon')
+  const mixers = ws.devices.filter((d) => cat(d) === 'mixer' && d !== mon)
   const wedges = of('wedge')
   const iems = of('iem')
   const tms = of('tonmeister')
   const fills = of('sidefill')
 
-  const plateRows = wrap(boxes, (d) => plateW(outJacks(ws, d).length))
+  // Sahne kenarı yer kaplar: sahne o kadar daralır (stage box plakaları daha çok sıraya bölünür), tuval büyümez
+  const monW = mon ? monPlateW + 2 * INSET : 0
+  const plateRows = wrap(boxes, (d) => plateW(outJacks(ws, d).length), MAX_ROW - monW)
   const platesW = Math.max(0, ...plateRows.map((r) => rowWidth(r.map((d) => plateW(outJacks(ws, d).length)))))
   const iemW = rowWidth(iems.map(widthOf))
   const fillW = fills.length ? 2 * (CARD_W + GAP) : 0
@@ -108,7 +131,7 @@ export function layoutStage(ws: Workspace): Layout {
   for (const row of plateRows) {
     let x = stage.x + (stageW - rowWidth(row.map((d) => plateW(outJacks(ws, d).length)))) / 2
     for (const d of row) {
-      const p = plate(ws, d, x, y, false)
+      const p = plate(ws, d, x, y, 'box')
       plates.push(p)
       x += p.w + GAP
     }
@@ -116,7 +139,8 @@ export function layoutStage(ws: Workspace): Layout {
   }
   const backY = (plateRows.length ? y : y + 10) + 16
   const frontY = backY + CARD_H + 50
-  stage.h = frontY + CARD_H + 40 - stage.y
+  const monH = mon ? monPlateH(outJacks(ws, mon).length) : 0
+  stage.h = Math.max(frontY + CARD_H + 40 - stage.y, monH + 80)
 
   const cards: Card[] = []
   const centred = (list: Device[], at: number) => {
@@ -128,7 +152,10 @@ export function layoutStage(ws: Workspace): Layout {
   centred(iems, backY)
   centred(wedges, frontY)
 
-  const width = stage.x + stageW + SIDE_COL + MARGIN
+  // Sahne kenarı (MON): sağdaki PA/Sub sütununun yanında, sahneyle aynı hizada
+  const monArea: Rect | null = mon ? { x: stage.x + stageW + SIDE_COL, y: stage.y, w: monW, h: stage.h } : null
+  const plates2: Plate[] = mon && monArea ? [monPlate(ws, mon, monArea.x + INSET, monArea.y + 40)] : []
+  const width = (monArea ? monArea.x + monArea.w : stage.x + stageW + SIDE_COL) + MARGIN
   const leftX = MARGIN + (SIDE_COL - CARD_W) / 2
   const rightX = stage.x + stageW + (SIDE_COL - CARD_W) / 2
   for (const [type, at] of [['pa', backY], ['sub', frontY]] as const) {
@@ -147,7 +174,7 @@ export function layoutStage(ws: Workspace): Layout {
   for (const row of fohRows) {
     let x = foh.x + INSET + (fohInner - rowWidth(row.map((i) => i.w))) / 2
     for (const { d, w } of row) {
-      if (cat(d) === 'mixer') plates.push(plate(ws, d, x, fy + (CARD_H - PLATE_H) / 2, true))
+      if (cat(d) === 'mixer') plates.push(plate(ws, d, x, fy + (CARD_H - PLATE_H) / 2, 'foh'))
       else cards.push(card(d, x, fy))
       x += w + GAP
     }
@@ -156,17 +183,23 @@ export function layoutStage(ws: Workspace): Layout {
   foh.h = Math.max(CARD_H + 24, fy - foh.y) + 10
   audience.h = foh.y + foh.h + 30 - audience.y
 
-  return { width, height: audience.y + audience.h + MARGIN, cards, plates, areas: { stage, audience, foh } }
+  return { width, height: audience.y + audience.h + MARGIN, cards, plates: [...plates, ...plates2], areas: { stage, audience, foh, mon: monArea } }
 }
 
+export type Faces = 'down' | 'up' | 'left' | 'none'
+
 /**
- * Yerdeki kablo: girişten aşağı çıkar, jaka açık tarafından girer (stage box jakları aşağı, FOH jakları yukarı bakar;
- * elde tutulan kablonun ucu için 'none').
+ * Yerdeki kablo: girişten aşağı çıkar, jaka açık tarafından girer (stage box jakları aşağı, FOH jakları yukarı,
+ * sahne kenarındaki MON jakları sahneye, sola bakar; elde tutulan kablonun ucu için 'none').
  */
-export function cablePath(from: Pt, to: Pt, faces: 'down' | 'up' | 'none'): string {
-  const into = faces === 'down' ? 140 : faces === 'up' ? -140 : 0
-  return `M${from.x} ${from.y} C${from.x} ${from.y + 110}, ${to.x} ${to.y + into}, ${to.x} ${to.y}`
+export function cablePath(from: Pt, to: Pt, faces: Faces): string {
+  const dy = faces === 'down' ? 140 : faces === 'up' ? -140 : 0
+  const dx = faces === 'left' ? -140 : 0
+  return `M${from.x} ${from.y} C${from.x} ${from.y + 110}, ${to.x + dx} ${to.y + dy}, ${to.x} ${to.y}`
 }
+
+/** Plakanın jakları hangi yana bakar. */
+export const facesOf = (p: Plate): Faces => (p.at === 'foh' ? 'up' : p.at === 'mon' ? 'left' : 'down')
 
 /** Sahnede kartı olan cihazlar. */
 export function stageDevices(ws: Workspace): Device[] {

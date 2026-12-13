@@ -22,7 +22,10 @@ it('home shows the 3 latest projects as cards with a wiring sketch, newest first
 it('clicking a device opens a blank page with that device and no cables', async () => {
   const app = await renderApp('/')
   const devices = screen.getByRole('region', { name: 'Cihazlar' })
-  expect(within(devices).getAllByRole('button').length).toBeGreaterThanOrEqual(10)
+  // sahne içi ekipman (PA, sub, wedge, IEM…) burada değil, Sahne sekmesinden eklenir (Mert, 13 Aralık 2026)
+  expect(within(devices).getAllByRole('button').map((b) => b.textContent)).toEqual([
+    'Yamaha CL5', 'Behringer X32', 'Yamaha Rio3224-D', 'Yamaha Rio3224-D2', 'Yamaha Rio3224-D3', 'Analog splitter 32',
+  ])
   await app.user.click(within(devices).getByRole('button', { name: 'Behringer X32' }))
   await waitFor(() => expect(app.router.state.location.pathname).toBe('/blank'))
   const draft = app.store.getState().draft!
@@ -37,4 +40,16 @@ it('no projects yet: the start buttons stay, no recent cards', async () => {
   expect(within(main).getByRole('link', { name: '+ Yeni proje' })).toBeInTheDocument()
   expect(within(main).getByRole('link', { name: 'Boş sayfa aç' })).toBeInTheDocument()
   expect(within(main).getByRole('region', { name: 'Cihazlar' })).toBeInTheDocument()
+})
+
+it('project cards list only mixers, stage boxes and splitters, not the stage gear', async () => {
+  const app = await renderApp('/')
+  const { addStageItem, withBasics } = await import('../domain/stage')
+  app.store.getState().update(idOf(app, '13 Aralık 2026 · XX grubu konseri'), (w) => addStageItem(withBasics(w), 'sidefill'))
+  const recent = screen.getByRole('region', { name: 'Son projeler' })
+  await waitFor(() => expect(within(recent).getAllByRole('link')[0]).toHaveTextContent('Rio3224-D3 ×2'))
+  const card = within(recent).getAllByRole('link')[0]
+  // ekipman çipleri (kablolama çizimi ayrı: sahneye takılanları da çizer)
+  const chips = within(card).getAllByText(/ ×\d+$/).filter((el) => !el.closest('[role="img"]')).map((el) => el.textContent)
+  expect(chips).toEqual(['CL5 ×1', 'Rio3224-D3 ×2'])
 })

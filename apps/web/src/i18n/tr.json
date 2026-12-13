@@ -303,6 +303,7 @@
     "area": "SAHNE",
     "audience": "SEYİRCİ",
     "foh": "FOH",
+    "mon": "MON",
     "listen": "{{name}} dinle",
     "remove": "{{name}} çıkar",
     "signal": "SIGNAL"

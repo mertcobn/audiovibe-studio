@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { idOf, renderApp } from '../../../test/renderApp'
 
 const CONCERT = '13 Aralık 2026 · XX grubu konseri'
@@ -131,4 +131,17 @@ it('a cable and the SIGNAL lamp light while its Rio output has signal', async ()
   expect(document.querySelector('[data-card="wedge-1"] [data-signal]')).toHaveAttribute('data-signal', 'on')
   expect(document.querySelector('[data-cable="pa-1:IN"]')).not.toHaveAttribute('data-hot')
   rioOutMeters.setState({ jacks: {} })
+})
+
+it('the monitor mixer (second tab) is at the side of the stage; moving the tabs moves it', async () => {
+  const app = await openStage(REHEARSAL)
+  const id = idOf(app, REHEARSAL)
+  const { addDevice, moveDevice } = await import('../../../domain/workspace')
+  app.store.getState().update(id, (w) => { const r = addDevice(w, 'x32'); return r.ok ? r.ws : w })
+  await waitFor(() => expect(document.querySelector('[data-plate="x32-1"]')?.getAttribute('data-at')).toBe('mon'))
+  expect(document.querySelector('[data-plate="cl5-1"]')?.getAttribute('data-at')).toBe('foh')
+  expect(within(screen.getByRole('group', { name: 'Sahne' })).getByText('MON')).toBeInTheDocument()
+  app.store.getState().update(id, (w) => moveDevice(w, 'x32-1', 0))
+  await waitFor(() => expect(document.querySelector('[data-plate="cl5-1"]')?.getAttribute('data-at')).toBe('mon'))
+  expect(document.querySelector('[data-plate="x32-1"]')?.getAttribute('data-at')).toBe('foh')
 })
