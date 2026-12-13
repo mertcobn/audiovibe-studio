@@ -18,7 +18,10 @@ let pass = 0
 const fails = []
 async function step(name, fn) {
   try { await fn(); pass++; console.log(`  ok   ${name}`) }
-  catch (e) { fails.push(name); console.log(`  FAIL ${name}\n       ${String(e.message ?? e).split('\n').slice(0, 3).join(' / ')}`) }
+  catch (e) {
+    fails.push(name); console.log(`  FAIL ${name}\n       ${String(e.message ?? e).split('\n').slice(0, 3).join(' / ')}`)
+    await sp?.screenshot({ path: OUT + `x32-fail-${fails.length}.png` }).catch(() => {})
+  }
 }
 const expect = (cond, msg) => { if (!cond) throw new Error(msg) }
 
@@ -56,10 +59,13 @@ await step('X32 + 2 PA + the site\'s sounds: the source plugs into X32 IN 1-26; 
   await sp.getByRole('link', { name: '+ Yeni proje' }).first().click()
   await sp.getByLabel('Proje adı').fill('X32 denemesi')
   await sp.getByRole('button', { name: 'Oluştur' }).click()
-  for (const n of ['Behringer X32', 'PA', 'PA']) await sp.getByRole('button', { name: `${n} ekle`, exact: true }).click()
+  await sp.getByRole('button', { name: 'Behringer X32 ekle', exact: true }).click()
   await sp.getByRole('button', { name: 'Sitenin sesleri' }).click()
   await sp.getByRole('link', { name: 'Projeye dön' }).click()
   await sp.getByRole('link', { name: 'Çalışma alanını aç →' }).click()
+  await sp.getByRole('tab', { name: 'Sahne', exact: true }).click()
+  await sp.getByRole('button', { name: 'PA ekle', exact: true }).click()
+  await sp.getByRole('dialog', { name: 'PA türü' }).getByRole('button', { name: 'Line array' }).click()
   await sp.getByRole('tab', { name: 'X32 1' }).click()
   await sp.getByRole('button', { name: 'MUTE 01' }).waitFor()
   await sp.mouse.click(5, 300)
@@ -80,11 +86,16 @@ await step('MUTE MAIN silences the PHONES (the monitor hears the main bus)', asy
   await sp.getByRole('button', { name: 'MUTE MAIN' }).click()
 })
 await step('the rear: IN 1 is plugged, a PA on OUT 16 / OUT 15 is heard on Sahne', async () => {
-  for (const [pa, out] of [['PA 1', 'OUT 16'], ['PA 2', 'OUT 15']]) {
-    await sp.getByRole('tab', { name: pa }).click()
-    await sp.getByRole('button', { name: 'IN', exact: true }).click()
-    await sp.getByRole('button', { name: `X32 1 ${out}`, exact: true }).click()
+  await sp.getByRole('tab', { name: 'Sahne', exact: true }).click()
+  for (const [pa, out] of [['PA L', 'OUT 16'], ['PA R', 'OUT 15']]) {
+    // keyboard: the flown array's item is tall (its jack is on the floor), its middle is empty air
+    await sp.getByRole('button', { name: pa, exact: true }).press('Enter')
+    const pick = sp.getByRole('region', { name: `${pa} IN` }).getByRole('button', { name: `X32 1 ${out}`, exact: true })
+    expect((await pick.textContent()).includes('Main'), `${out} shows the Main bus: ${await pick.textContent()}`)
+    await pick.click()
+    await sp.getByRole('button', { name: 'Kapat' }).click()
   }
+  expect(await sp.locator('[data-cable="pa-1:IN"]').count() === 1, 'PA L cable on the floor')
   await sp.getByRole('tab', { name: 'X32 1' }).click()
   await sp.getByRole('button', { name: 'Arka panel' }).click()
   await sp.waitForTimeout(400)
