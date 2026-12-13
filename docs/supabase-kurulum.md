@@ -63,6 +63,13 @@ Profil sayfasındaki "Hesabı sil" bu adım olmadan "Hesap silinemedi." der.
 1. console.cloud.google.com → **Google Auth Platform** → **Branding**.
 2. **Application home page**: `<site>`; **Application privacy policy link**: `<site>/privacy` → **Save**.
 
+## 11. Boyut ve adet sınırı (bir kez)
+Biri veritabanını çok büyük ya da çok sayıda projeyle doldurup herkesin kaydını durduramasın diye.
+1. Supabase → **SQL Editor** → **New query**.
+2. GitHub'da `supabase/migrations/0004_limits.sql` → **Raw** → hepsini kopyala, yapıştır → **Run**.
+3. "Success. No rows returned" görmelisin. (Proje başına 2 MB, kişi başına 300 proje; bugünkü projeler 100 KB'ın altında.)
+4. **Authentication** → **Rate Limits**: varsayılan değerler kalsın (sıfır ya da çok büyük yapılmasın).
+
 ## Alan adı değişince
 - Vercel → **Settings → Domains** → yeni adı ekle.
 - Supabase → **URL Configuration**: Site URL'yi yeni adres yap, Redirect URLs'e `https://yeni-adres/**` ekle.
