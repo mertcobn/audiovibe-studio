@@ -20,3 +20,7 @@ it('cables to missing devices or jacks, and a second cable into one input, are d
   })!
   expect(ws.cables).toEqual([{ from: 'cl5-1:OMNIOUT1', to: 'wedge-1:IN' }])
 })
+
+it('stored notes longer than the account limit are cut, so the project can still be saved to the account', () => {
+  expect(readStored({ ...base, notes: 'y'.repeat(30000), devices: [], cables: [] })!.notes).toHaveLength(20000)
+})

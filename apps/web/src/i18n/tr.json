@@ -113,7 +113,6 @@
     "projectKicker": "Proje · çalışma alanı",
     "workKicker": "Kendi çalışmam",
     "blankKicker": "Boş sayfa",
-    "autosave": "Otomatik kaydediliyor",
     "unsaved": "Kaydedilmedi",
     "noChanges": "Değişiklik yok",
     "save": "Kaydet",
@@ -137,7 +136,11 @@
     "used": "dolu",
     "off": "kapalı",
     "jackMenu": "Kablo",
-    "notSaving": "Kaydedilemiyor"
+    "notSaving": "Kaydedilemiyor",
+    "deviceBroken": "Bu cihazın kaydı okunamadı",
+    "deviceFactory": "Fabrika ayarına dön",
+    "saving": "Kaydediliyor…",
+    "saved": "Kaydedildi"
   },
   "source": {
     "title": "Ses kaynağı",
@@ -237,7 +240,8 @@
     "newer": "Bu dosya daha yeni bir sürümle kaydedilmiş.",
     "broken": "Dosya bozuk.",
     "tooMany": "Dosyada sınırdan fazla cihaz var.",
-    "unknownDevice": "Bilinmeyen cihaz: {{type}}"
+    "unknownDevice": "Bilinmeyen cihaz: {{type}}",
+    "notSaved": "Kaydedilemedi: depo dolu ya da bağlantı yok."
   },
   "language": {
     "label": "Dil",

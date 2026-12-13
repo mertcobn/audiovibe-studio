@@ -9,6 +9,7 @@
 import type { ConsoleState } from './console'
 import { createInitialConsole } from './console'
 import { createFrontPanel, type FrontPanelState } from './frontPanel'
+import { fixNumber } from './fileRanges'
 
 export const SAVE_APP = 'cl5-demo-learning'
 export const SAVE_VERSION = 1
@@ -38,15 +39,22 @@ const kind = (v: unknown) => (v === null ? 'null' : Array.isArray(v) ? 'array' :
  * whole file invalid: loading it would take the console down. Values may be empty (null) where
  * the console has a value (an empty patch), and lists of devices may change size (DEVICE MOUNT).
  * Break session, 7 Oct 2026: a damaged file used to load and crash the page on the next render.
+ *
+ * Security scan, 13 Dec 2026: a number out of its range (-99999, NaN, ∞ where ∞ means nothing)
+ * takes the factory value back (`fixNumber`), and an empty (null) item in a list of objects makes
+ * the file invalid. Items of a list are checked, not filled: they may differ in shape (effect types).
  */
-function mergeDefaults(def: unknown, got: unknown, path = ''): unknown {
+function mergeDefaults(def: unknown, got: unknown, path = '', fill = true): unknown {
   if (got === undefined || def === undefined || def === null) return got === undefined ? def : got
   const d = kind(def)
   const g = kind(got)
   if (d === 'object') {
     if (g !== 'object') throw new BadFile(path)
-    const out: Record<string, unknown> = { ...(def as Record<string, unknown>) }
-    for (const [k, v] of Object.entries(got as Record<string, unknown>)) out[k] = mergeDefaults((def as Record<string, unknown>)[k], v, `${path}.${k}`)
+    const out: Record<string, unknown> = fill ? { ...(def as Record<string, unknown>) } : {}
+    for (const [k, v] of Object.entries(got as Record<string, unknown>)) {
+      if (k === '__proto__') continue
+      out[k] = mergeDefaults((def as Record<string, unknown>)[k], v, `${path}.${k}`, fill)
+    }
     return out
   }
   if (d === 'array') {
@@ -54,12 +62,20 @@ function mergeDefaults(def: unknown, got: unknown, path = ''): unknown {
     const b = got as unknown[]
     // lists sized by the mounted I/O devices (DEVICE MOUNT, RM p231) change size; every other list has the console's size
     if (g !== 'array' || (a.length > 0 && b.length !== a.length && !/^\.dante\./.test(path))) throw new BadFile(path)
-    // items keep their type; an item may be empty where a list holds optional things (REMOTE HA, keys)
-    b.forEach((x, i) => x !== null && mergeDefaults(a[i] ?? a[0], x, `${path}[${i}]`))
-    return got
+    // an item may be empty where a list holds optional things (REMOTE HA, keys, patch points), never in a list of objects
+    const emptyOk = a.length === 0 || a.some((x) => x === null) || !['object', 'array'].includes(kind(a[0]))
+    return b.map((x, i) => {
+      if (x === null) {
+        if (!emptyOk) throw new BadFile(`${path}[${i}]`)
+        return x
+      }
+      return mergeDefaults(a[i] ?? a[0], x, `${path}[${i}]`, false)
+    })
   }
   // effect and Premium Rack parameters are numbers or text depending on the type (RATIO: COMP260S 2.5, COMP276S "4")
   if (g !== d && g !== 'null' && !/\.params\.|\.units\[/.test(path)) throw new BadFile(path)
+  // a number may not be empty: the factory value comes back
+  if (d === 'number' && g !== 'string') return g === 'null' ? def : fixNumber(def as number, got as number, path)
   return got
 }
 

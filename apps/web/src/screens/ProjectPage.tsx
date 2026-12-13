@@ -11,6 +11,7 @@ import { Dialog } from '../ui/Dialog'
 import { Led } from '../ui/Led'
 import { ExportMenu } from './ExportMenu'
 import { equipmentSummary, relativeTime, useRouteWorkspace } from './useWorkspace'
+import { NOTES_MAX } from '../domain/limits'
 
 export function ProjectPage() {
   const { t } = useTranslation()
@@ -95,6 +96,7 @@ export function ProjectPage() {
         <textarea
           aria-label={t('project.notes')}
           value={ws.notes}
+          maxLength={NOTES_MAX}
           onChange={(e) => update(ws.id, (w) => ({ ...w, notes: e.target.value }))}
           rows={5}
           className="w-full resize-y bg-transparent text-sm outline-none"

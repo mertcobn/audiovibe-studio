@@ -164,3 +164,43 @@ it('sidebar warns when browser storage is blocked', async () => {
   await renderApp('/', broken)
   expect(screen.getByText(/Kayıt yapılamıyor/)).toBeInTheDocument()
 })
+
+// Kullanıcı testi (13 Aralık 2026): hızlı çıkınca son değişiklik kayboluyor, depo dolu uyarısı görünmüyordu.
+const leave = () => {
+  const e = new Event('beforeunload', { cancelable: true })
+  window.dispatchEvent(e)
+  return e.defaultPrevented
+}
+
+it('closing the page while a change is still being saved asks first', async () => {
+  const { store } = await renderApp('/')
+  const id = projectId(store, 'Cumartesi provası')
+  expect(leave()).toBe(false)
+  store.getState().update(id, (w) => ({ ...w, notes: 'son' }))
+  expect(leave()).toBe(true)
+  await waitFor(() => expect(store.getState().pending).toBe(false))
+  expect(leave()).toBe(false)
+})
+
+it('leaving the tab writes pending changes at once', async () => {
+  const { store, repo } = await renderApp('/')
+  const id = projectId(store, 'Cumartesi provası')
+  store.getState().update(id, (w) => ({ ...w, notes: 'hemen' }))
+  Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+  document.dispatchEvent(new Event('visibilitychange'))
+  Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
+  await waitFor(async () => expect((await repo.get(id))?.notes).toBe('hemen'), { timeout: 300 })
+})
+
+it('a full storage shows a warning at the top and closing the page asks', async () => {
+  const storage = memoryStorage()
+  const { store } = await renderApp('/', storage)
+  storage.setItem = () => { throw new DOMException('full', 'QuotaExceededError') }
+  const id = projectId(store, 'Cumartesi provası')
+  store.getState().update(id, (w) => ({ ...w, notes: 'x' }))
+  await store.getState().flush()
+  const alert = await screen.findByRole('alert')
+  expect(alert).toHaveTextContent('Kayıt yapılamıyor: tarayıcı depolaması dolu.')
+  expect(alert.closest('main')).not.toBeNull()
+  expect(leave()).toBe(true)
+})

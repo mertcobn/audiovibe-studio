@@ -208,6 +208,7 @@ Bugün "dışa aktar" bizim kendi dosyamızı indiriyor ve gerçek konsol bunu a
 
 **G1. GitHub Actions** · ✅ (11 Aralık 2026). `.github/workflows/ci.yml` ("Testler"): her gönderimde bütün paketlerin birim testleri, tip denetimi, lint, build; ayrı işte panel ve X32 tarayıcı turları (sesli adımlar dahil). Sonuç GitHub'da depo → Actions sekmesinde; kırılırsa ekran görüntüleri orada indirilebilir.
 **G2. Kırık ve kararsız testler** · 🔄. ✅ CL5 hız testleri yavaş ölçümde en çok üç kez ölçer (`audio/timing.ts`), ağır testlere 20 sn, jsdom beklemesi 5 sn; panel turunda bulunan gerçek hata düzeldi (ses çalarken art arda değişiklikte otomatik kayıt hiç yazmayabiliyordu; artık en geç 2 sn'de yazar). ⬜ Kalan: C3 ve CL5'in eski e2e betikleri (ayrı iş).
+**G4. Geçiş öncesi düzeltmeler (13 Aralık 2026)** · ✅. Güvenlik taraması ve kullanıcı testindeki veri kaybı/çökme maddeleri: hızlı çıkış, depo dolu, uzun not, bozuk CL5 dosyası, çift tık, veritabanı sınırı (`0004_limits.sql`, Mert SQL Editor'de çalıştırır), güvenlik başlıkları.
 **G3. Hata izleme (Sentry)** · ⬜ · Ö2. Kişisel veri toplanmayacak; KVKK metnine eklenecek.
 
 ---
@@ -224,7 +225,7 @@ Sonrası:
 **H5. Dil ülkeye göre seçilsin** (Türkiye'den Türkçe, başka yerden İngilizce, elle değiştirilebilir) · ⬜ · Ö3
 **H6. Alan adı** · ⏸ · Ö3. Mert'ten: alan adı.
 **H7. Depoyu gizli yap** · ⏸. Mert: "sonra yaparız."
-**H8. Güvenlik başlıkları; çerez bandı yalnız analitik eklenirse** · ⬜ · Ö3
+**H8. Güvenlik başlıkları; çerez bandı yalnız analitik eklenirse** · 🔄 · Ö3. ✅ Güvenlik başlıkları (13 Aralık 2026, `apps/web/vercel.json`: CSP, nosniff, Referrer/Permissions-Policy, HSTS). ⬜ Çerez bandı (analitik gelirse).
 **H9. Eski audiovibe.dev/cl5 demosu ne olacak** · ⏸ · Ö3
 
 ---

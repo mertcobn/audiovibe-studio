@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, NavLink, Outlet } from 'react-router'
 import { setupStatus } from '../domain/status'
 import type { Workspace } from '../domain/workspace'
-import { usePanel } from '../state/PanelProvider'
+import { usePanel, usePanelStore } from '../state/PanelProvider'
 import { useSession } from '../state/session'
 import { Led } from '../ui/Led'
 import { ThemeToggle } from '../ui/ThemeToggle'
@@ -40,11 +40,27 @@ export function Shell() {
     if (!loaded) void load()
   }, [loaded, load])
 
+  const store = usePanelStore()
   useEffect(() => {
     const onHide = () => void flush()
+    // Sekme gizlenince (kapatmadan önce de) bekleyen kayıt hemen yazılır: kapanış anı yazmaya yetmeyebilir.
+    const onHidden = () => { if (document.visibilityState === 'hidden') void flush() }
+    // Kayıt sürüyorsa ya da yapılamıyorsa tarayıcı çıkmadan önce sorar (kullanıcı testi, 13 Aralık 2026).
+    const onLeave = (e: BeforeUnloadEvent) => {
+      const s = store.getState()
+      if (!s.pending && s.storageOk) return
+      void flush()
+      e.preventDefault()
+    }
     window.addEventListener('pagehide', onHide)
-    return () => window.removeEventListener('pagehide', onHide)
-  }, [flush])
+    document.addEventListener('visibilitychange', onHidden)
+    window.addEventListener('beforeunload', onLeave)
+    return () => {
+      window.removeEventListener('pagehide', onHide)
+      document.removeEventListener('visibilitychange', onHidden)
+      window.removeEventListener('beforeunload', onLeave)
+    }
+  }, [flush, store])
 
   const projects = workspaces.filter((w) => w.kind === 'project')
   const works = workspaces.filter((w) => w.kind === 'work')
@@ -72,17 +88,17 @@ export function Shell() {
           {loaded && works.length === 0 && <div className="px-2 py-1 text-xs text-muted">{t('sidebar.emptyWorks')}</div>}
         </nav>
 
-        {!storageOk && (
-          <div role="status" className="mt-auto rounded-md border border-border bg-card p-2.5 text-xs">
-            <Led state="warn" label={t(account ? 'sidebar.accountWarning' : storageFull ? 'sidebar.storageFull' : 'sidebar.storageWarning')} />
-          </div>
-        )}
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-14 flex-none items-center justify-end px-5">
           <UserMenu />
         </header>
         <main className="min-h-0 flex-1 overflow-y-auto px-7 pb-10">
+          {!storageOk && (
+            <div role="alert" className="mb-4 rounded-md border border-border-strong bg-card px-3 py-2.5 text-sm font-medium">
+              <Led state="warn" label={t(account ? 'sidebar.accountWarning' : storageFull ? 'sidebar.storageFull' : 'sidebar.storageWarning')} />
+            </div>
+          )}
           <Outlet />
         </main>
       </div>

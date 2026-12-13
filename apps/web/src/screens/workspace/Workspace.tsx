@@ -12,6 +12,7 @@ import { Led } from '../../ui/Led'
 import { ExportMenu } from '../ExportMenu'
 import { SetupSteps } from '../SetupSteps'
 import { AudioHost } from './AudioHost'
+import { DeviceErrorBoundary } from './DeviceErrorBoundary'
 import { DeviceTab } from './DeviceTab'
 import { PlayerBar } from './PlayerBar'
 import { FullscreenTabKeys, STAGE_TAB, TabStrip } from './TabStrip'
@@ -54,8 +55,24 @@ export function WorkspaceScreen({ blank = false }: { blank?: boolean }) {
   const dirty = usePanel((s) => s.draftDirty)
   const saveDraft = usePanel((s) => s.saveDraft)
   const storageOk = usePanel((s) => s.storageOk)
+  const pending = usePanel((s) => s.pending)
   const discardDraft = usePanel((s) => s.discardDraft)
   const removeWork = usePanel((s) => s.remove)
+  const update = usePanel((s) => s.update)
+  const flush = usePanel((s) => s.flush)
+  const [resets, setResets] = useState(0)
+  /** Bozuk kaydı olan cihaz fabrika ayarına döner: kaydı silinir, proje yeniden açılır (canlı cihaz da sıfırlansın). */
+  const resetDevice = async (deviceId: string) => {
+    if (!ws) return
+    update(ws.id, (w) => {
+      const { [deviceId]: _gone, ...rest } = w.deviceState ?? {}
+      return { ...w, deviceState: rest }
+    })
+    if (!draftMode) {
+      await flush()
+      window.location.reload()
+    } else setResets((n) => n + 1)
+  }
   const [askName, setAskName] = useState(false)
   const [askDelete, setAskDelete] = useState(false)
   const saving = useRef(false)
@@ -132,7 +149,7 @@ export function WorkspaceScreen({ blank = false }: { blank?: boolean }) {
             </>
           ) : (
             <>
-              {storageOk ? <Led state="ok" label={t('workspace.autosave')} /> : <Led state="warn" label={t('workspace.notSaving')} />}
+              {!storageOk ? <Led state="warn" label={t('workspace.notSaving')} /> : pending ? <Led state="off" label={t('workspace.saving')} /> : <Led state="ok" label={t('workspace.saved')} />}
               <Link to={`/p/${ws.id}`} className="rounded-md border border-border-strong bg-card px-3 py-2 hover:bg-hover">{t('workspace.projectPage')}</Link>
             </>
           )}
@@ -147,7 +164,11 @@ export function WorkspaceScreen({ blank = false }: { blank?: boolean }) {
 
           <div ref={panel} role="tabpanel" className="min-h-0 flex-1 [&:fullscreen]:bg-bg [&:fullscreen]:p-3">
             <FullscreenHost value={panel}>
-              {device ? <DeviceTab key={device.id} ws={ws} device={device} />
+              {device ? (
+                <DeviceErrorBoundary key={`${device.id}-${resets}`} onReset={() => void resetDevice(device.id)}>
+                  <DeviceTab ws={ws} device={device} />
+                </DeviceErrorBoundary>
+              )
                 : tab === STAGE_TAB ? <Suspense fallback={null}><StageTab ws={ws} /></Suspense>
                 : <div className="max-w-3xl"><SetupSteps ws={ws} /></div>}
             </FullscreenHost>

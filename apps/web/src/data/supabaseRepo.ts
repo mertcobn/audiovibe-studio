@@ -1,4 +1,5 @@
 import { readStored } from '../domain/stored'
+import { NOTES_MAX } from '../domain/limits'
 import { normalizeWorkspace, type Workspace } from '../domain/workspace'
 import { isPacked, packJson, unpackJson } from './pack'
 import { keyedQueue } from './queue'
@@ -33,7 +34,7 @@ const FORMAT_VERSION = 2
 
 // Cihaz ayarları (CL5 kaydı ~800 KB) sıkıştırılarak yazılır; geri kalanı okunur hâlde kalır.
 const toRow = async (ws: Workspace): Promise<Row> => ({
-  id: ws.id, kind: ws.kind, name: ws.name, notes: ws.notes,
+  id: ws.id, kind: ws.kind, name: ws.name.slice(0, 200), notes: ws.notes.slice(0, NOTES_MAX),
   data: { devices: ws.devices, cables: ws.cables, sources: ws.sources, ...(ws.deviceState && { deviceState: await packJson(ws.deviceState) }), ...(ws.listen && { listen: ws.listen }), ...(ws.uploads?.length && { uploads: ws.uploads }) },
   format_version: FORMAT_VERSION, created_at: ws.createdAt, updated_at: ws.updatedAt,
 })

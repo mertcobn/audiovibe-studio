@@ -14,3 +14,6 @@ export const CATEGORY_LIMITS: Partial<Record<Category, number>> = {
 }
 
 export const MAX_LABEL_LENGTH = 40
+
+/** Proje notu: hesaptaki sınırla aynı (supabase 0001, `notes` 20 000 karakter); uzunu hesaba yazılamazdı. */
+export const NOTES_MAX = 20000
