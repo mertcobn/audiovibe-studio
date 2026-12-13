@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate, useBlocker, useNavigate, useParams, useSearchParams } from 'react-router'
 import { isReady, type Workspace as WorkspaceData } from '../../domain/workspace'
 import { findDeviceType } from '../../domain/catalog'
+import { isStageType } from '../../domain/stage'
 import { usePanel } from '../../state/PanelProvider'
 import { Button } from '../../ui/Button'
 import { Dialog } from '../../ui/Dialog'
@@ -12,7 +13,9 @@ import { SetupSteps } from '../SetupSteps'
 import { AudioHost } from './AudioHost'
 import { DeviceTab } from './DeviceTab'
 import { PlayerBar } from './PlayerBar'
-import { TabStrip } from './TabStrip'
+import { STAGE_TAB, TabStrip } from './TabStrip'
+
+const StageTab = lazy(() => import('./stage/StageTab'))
 
 const ADD = 'add'
 
@@ -72,9 +75,13 @@ export function WorkspaceScreen({ blank = false }: { blank?: boolean }) {
   if (!ready && !draftMode) return <Navigate to={`/p/${ws.id}/equipment`} replace />
 
   const tabParam = params.get('tab')
-  const tab = tabParam && (tabParam === ADD || ws.devices.some((d) => d.id === tabParam)) ? tabParam : (ws.devices[0]?.id ?? ADD)
+  // sahnedeki cihazların sekmesi yok: onlara gelen adres Sahne'yi açar
+  const tabbed = ws.devices.filter((d) => !isStageType(d.type))
+  const tab = tabParam && (tabParam === ADD || tabParam === STAGE_TAB || tabbed.some((d) => d.id === tabParam))
+    ? tabParam
+    : tabParam && ws.devices.some((d) => d.id === tabParam) ? STAGE_TAB : (tabbed[0]?.id ?? STAGE_TAB)
   const setTab = (next: string) => setParams((p) => { p.set('tab', next); return p }, { replace: true })
-  const device = ws.devices.find((d) => d.id === tab)
+  const device = tabbed.find((d) => d.id === tab)
 
   const save = async () => {
     if (savedBefore) {
@@ -136,7 +143,9 @@ export function WorkspaceScreen({ blank = false }: { blank?: boolean }) {
           <TabStrip ws={ws} tab={tab} onSelect={setTab} />
 
           <div role="tabpanel" className="min-h-0 flex-1">
-            {device ? <DeviceTab key={device.id} ws={ws} device={device} /> : <div className="max-w-3xl"><SetupSteps ws={ws} /></div>}
+            {device ? <DeviceTab key={device.id} ws={ws} device={device} />
+              : tab === STAGE_TAB ? <Suspense fallback={null}><StageTab ws={ws} /></Suspense>
+              : <div className="max-w-3xl"><SetupSteps ws={ws} /></div>}
           </div>
 
           <AudioHost key={ws.id} ws={ws} tab={tab} />

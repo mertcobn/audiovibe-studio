@@ -1,4 +1,5 @@
 import type { Listen } from './listen'
+import { forgetInStage, type Stage } from './stage'
 import { withUnits } from './units'
 import { deviceType, FEEDS, findDeviceType, shortName, type JackSpec } from './catalog'
 import { CATEGORY_LIMITS, MAX_LABEL_LENGTH } from './limits'
@@ -23,6 +24,8 @@ export interface Workspace {
   uploads?: UploadChannel[]
   /** Bilgisayarın hoparlöründen ne dinlenir (listen.ts); yoksa açılış: PHONES, PA ve Sub. */
   listen?: Listen
+  /** Sahnenin seçimleri (stage.ts): PA türü, sub dizilimi, wedge/IEM sırası, durulan yer. Yoksa açılış. */
+  stage?: Stage
   createdAt: string
   updatedAt: string
 }
@@ -335,7 +338,7 @@ export function removeDevice(ws: Workspace, deviceId: string): Workspace {
   const p = `${deviceId}:`
   const { [deviceId]: _gone, ...deviceState } = ws.deviceState ?? {}
   return wireSource({
-    ...ws,
+    ...forgetInStage(ws, deviceId),
     ...(ws.deviceState && { deviceState }),
     ...(ws.listen && { listen: { ...ws.listen, on: ws.listen.on.filter((id) => id !== deviceId) } }),
     devices: ws.devices.filter((d) => d.id !== deviceId),

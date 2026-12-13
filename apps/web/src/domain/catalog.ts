@@ -64,8 +64,8 @@ function rio(gen: '' | '2' | '3'): DeviceType {
   }
 }
 
-const speaker = (type: string, name: string): DeviceType => ({
-  type, idPrefix: type, brand: '', model: name, name, category: 'speaker',
+const speaker = (type: string, name: string, max?: number): DeviceType => ({
+  type, idPrefix: type, brand: '', model: name, name, category: 'speaker', ...(max !== undefined && { maxPerWorkspace: max }),
   jacks: [{ id: 'IN', label: 'IN', direction: 'in', kind: 'analog', enabled: true }],
 })
 
@@ -104,10 +104,11 @@ export const CATALOG: DeviceType[] = [
       ]),
     ],
   },
-  speaker('pa', 'PA'),
-  speaker('sub', 'Sub'),
-  speaker('sidefill', 'Side fill'),
-  speaker('wedge', 'Wedge'),
+  // Sahne sınırları (Claude, 13 Aralık 2026, sahne tasarımı §6.3): bir PA çifti, sub girişleri L/R, bir side fill çifti, 16 wedge.
+  speaker('pa', 'PA', 2),
+  speaker('sub', 'Sub', 2),
+  speaker('sidefill', 'Side fill', 2),
+  speaker('wedge', 'Wedge', 16),
   { type: 'iem', idPrefix: 'iem', brand: '', model: 'IEM', name: 'IEM', category: 'iem', jacks: stereoIn },
   { type: 'tonmeister', idPrefix: 'tonmeister', brand: '', model: 'Tonmeister IEM', name: 'Tonmeister IEM', category: 'iem', jacks: stereoIn },
 ]

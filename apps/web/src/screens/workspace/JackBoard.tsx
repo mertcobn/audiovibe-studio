@@ -60,7 +60,9 @@ export function JackBoard({ ws, device }: { ws: Workspace; device: Device }) {
   )
 }
 
-export function JackDetail({ ws, device, jack, onChange }: { ws: Workspace; device: Device; jack: JackSpec; onChange: (fn: (w: Workspace) => Workspace) => void }) {
+/** `only`: yalnız bu cihazın jakları (sahnede kablo bir cihaza bırakılınca). */
+/** `describe`: bir çıkışta mikserin verdiği sinyalin adı (sahnede, X32 routing'i). */
+export function JackDetail({ ws, device, jack, onChange, only, describe }: { ws: Workspace; device: Device; jack: JackSpec; onChange: (fn: (w: Workspace) => Workspace) => void; only?: string; describe?: (end: string) => string | undefined }) {
   const { t } = useTranslation()
   const me = end(device, jack)
   const other = otherEnd(ws, device, jack)
@@ -69,7 +71,7 @@ export function JackDetail({ ws, device, jack, onChange }: { ws: Workspace; devi
     return (
       <div>
         <div className="font-semibold">{nameOf(device)} {jack.label}</div>
-        <p className="mt-2 text-sm">→ {endLabel(ws, other)}</p>
+        <p className="mt-2 text-sm">→ {endLabel(ws, other)}{describe?.(other) && <span className="text-muted"> · {describe(other)}</span>}</p>
         <Button className="mt-3" onClick={() => onChange((w) => disconnect(w, jack.direction === 'in' ? me : other))}>{t('workspace.unplug')}</Button>
       </div>
     )
@@ -78,7 +80,7 @@ export function JackDetail({ ws, device, jack, onChange }: { ws: Workspace; devi
   const wantDir = jack.direction === 'out' ? 'in' : 'out'
   // Yalnız sinyalin gidebildiği cihazlar (kaynak → Rio girişi, Rio çıkışı → sahne…; `FEEDS`).
   const candidates = allDevices(ws)
-    .filter((d) => d.id !== device.id)
+    .filter((d) => d.id !== device.id && (!only || d.id === only))
     .map((d) => ({ d, jacks: jacksOf(ws, d).filter((j) => j.direction === wantDir && j.enabled && (wantDir === 'in' ? feeds(ws, me, end(d, j)) : feeds(ws, end(d, j), me))) }))
     .filter((c) => c.jacks.length > 0)
 
@@ -99,7 +101,7 @@ export function JackDetail({ ws, device, jack, onChange }: { ws: Workspace; devi
                   <button key={j.id} type="button" aria-label={`${nameOf(d)} ${j.label}`} disabled={!!err}
                     onClick={() => onChange((w) => { const r = connect(w, from, to); return r.ok ? r.ws : w })}
                     className="flex items-center justify-between rounded px-2 py-1.5 text-left text-sm hover:bg-hover disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent">
-                    <span>{j.label}</span>
+                    <span>{j.label}{describe?.(end(d, j)) && <span className="text-muted"> · {describe(end(d, j))}</span>}</span>
                     {err && <span className="text-xs text-muted">{err === 'used' ? t('workspace.used') : t('workspace.off')}</span>}
                   </button>
                 )

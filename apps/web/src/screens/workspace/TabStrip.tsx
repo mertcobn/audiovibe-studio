@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { mixerRole } from '../../domain/listen'
+import { isStageType } from '../../domain/stage'
 import { moveDevice, renameDevice, type Workspace } from '../../domain/workspace'
 import { usePanel } from '../../state/PanelProvider'
 import { Led } from '../../ui/Led'
 import { deviceLed } from './DeviceTab'
 
 const ADD = 'add'
+/** Sahne sekmesi (sahne tasarımı): hep ilk sırada; hoparlör, wedge ve IEM'in kendi sekmesi yok. */
+export const STAGE_TAB = 'stage'
 const DRAG_TYPE = 'application/x-audiovibe-tab'
 
 /** Cihaz sekmeleri: sürükleyerek sırala, sağ tıkla adını değiştir ya da taşı; tekerlekle yatay kaydır. */
@@ -45,7 +48,10 @@ export function TabStrip({ ws, tab, onSelect }: { ws: Workspace; tab: string; on
       <div role="tablist" aria-label={t('workspace.tabs')}
         onWheel={(e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY }}
         className="flex gap-1 overflow-x-auto border-b border-border">
-        {ws.devices.map((d) =>
+        <button type="button" role="tab" aria-selected={tab === STAGE_TAB} onClick={() => onSelect(STAGE_TAB)} className={tabClass(tab === STAGE_TAB)}>
+          {t('stage.tab')}
+        </button>
+        {ws.devices.filter((d) => !isStageType(d.type)).map((d) =>
           editing === d.id ? (
             <TabNameInput key={d.id} initial={d.label} label={t('workspace.tabName')}
               onDone={(name) => { if (name !== null) update(ws.id, (w) => renameDevice(w, d.id, name)); setEditing(null) }} />

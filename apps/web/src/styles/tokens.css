@@ -49,3 +49,33 @@
   --led-off: #3a4047;
   --shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
 }
+
+/* Sahne görünümü (sahne tasarımı §7): cihaz görünümleri gibi açık ve koyu modda aynı. */
+:root {
+  --stage-bg: #0b0c0f;
+  --stage-floor: #24201c;
+  --stage-floor-line: #2f2a24;
+  --stage-edge: #2c2722;
+  --stage-wall: #121318;
+  --stage-wing: #16171b;
+  --stage-light: rgba(255, 236, 196, 0.07);
+  --stage-box: #1c1d21;
+  --stage-box-side: #131417;
+  --stage-box-edge: #3a3c42;
+  --stage-grille: #2b2d33;
+  --stage-metal: #8c9099;
+  --stage-rear: #26282e;
+  --stage-riser: #2e2924;
+  --stage-drum: #6b6259;
+  --stage-cable: #80858f;
+  --stage-cable-hot: #ffcf5a;
+  --stage-label: #c9ccd2;
+  --stage-label-dim: #7d828b;
+  --stage-crowd: #22242a;
+  --stage-spot: #ffcf5a;
+  --stage-select: #ffffff;
+  --stage-led: #3ee08f;
+  --stage-desk: #202226;
+  --stage-plan-floor: #1b1d21;
+  --stage-plan-grid: #24272c;
+}

@@ -1,4 +1,5 @@
 import { parseListen } from './listen'
+import { parseStage } from './stage'
 import type { Msg } from './message'
 import { findDeviceType } from './catalog'
 import { MAX_LABEL_LENGTH } from './limits'
@@ -20,7 +21,7 @@ export const IMPORT_ERRORS = {
 export function exportWorkspace(ws: Workspace): string {
   const { app, version } = FORMAT
   return JSON.stringify(
-    { app, version, kind: ws.kind, name: ws.name, notes: ws.notes, devices: ws.devices, cables: ws.cables, sources: ws.sources, ...(ws.uploads?.length && { uploads: ws.uploads }), deviceState: ws.deviceState ?? {}, ...(ws.listen && { listen: ws.listen }), exportedAt: new Date().toISOString() },
+    { app, version, kind: ws.kind, name: ws.name, notes: ws.notes, devices: ws.devices, cables: ws.cables, sources: ws.sources, ...(ws.uploads?.length && { uploads: ws.uploads }), deviceState: ws.deviceState ?? {}, ...(ws.listen && { listen: ws.listen }), ...(ws.stage && { stage: ws.stage }), exportedAt: new Date().toISOString() },
     null,
     2,
   )
@@ -97,5 +98,7 @@ export function importWorkspace(
   }
   const listen = parseListen(data.listen, ws)
   if (listen) ws = { ...ws, listen }
+  const stage = parseStage(data.stage, ws)
+  if (stage) ws = { ...ws, stage }
   return { ok: true, ws }
 }

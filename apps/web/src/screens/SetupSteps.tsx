@@ -8,13 +8,15 @@ import { Dialog } from '../ui/Dialog'
 import { useLimitText } from './limitText'
 import { UploadList } from './UploadList'
 
-type Step = 'mixer' | 'source' | 'stage' | 'scene'
-/** Yukarıdan aşağı kurulum sırası (Mert, 9 Aralık 2026): mikser, ses kaynağı, stage box / splitter, sahne. */
+type Step = 'mixer' | 'source' | 'stage'
+/**
+ * Yukarıdan aşağı kurulum sırası (Mert, 9 Aralık 2026): mikser, ses kaynağı, stage box / splitter. Hoparlör, wedge
+ * ve IEM artık yalnız Sahne sekmesinde eklenir (sahne tasarımı §6.1, 13 Aralık 2026).
+ */
 const STEPS: { step: Step; categories: Category[] }[] = [
   { step: 'mixer', categories: ['mixer'] },
   { step: 'source', categories: [] },
   { step: 'stage', categories: ['stagebox', 'splitter'] },
-  { step: 'scene', categories: ['iem', 'speaker'] },
 ]
 
 function StepCard({ n, step, done, warn, children }: { n: number; step: Step; done: boolean; warn: boolean; children: ReactNode }) {
@@ -39,7 +41,7 @@ export function missingSteps(ws: Workspace): Step[] {
 }
 
 /**
- * Projenin kurulumu, yukarıdan aşağı: 1 mikser, 2 ses kaynağı, 3 stage box ve splitter, 4 sahne.
+ * Projenin kurulumu, yukarıdan aşağı: 1 mikser, 2 ses kaynağı, 3 stage box ve splitter.
  * Her cihazın yanında "+" ve kaç tane eklendiği (×2, "−" sonuncuyu çıkarır); adlar sekmelerde değişir.
  * `warn`: açılmak istendi ama eksik var; eksik adımlar kırmızı çerçeveli.
  */
@@ -65,7 +67,6 @@ export function SetupSteps({ ws, warn = false }: { ws: Workspace; warn?: boolean
     mixer: hasMixer,
     source: ws.sources.length > 0,
     stage: ws.devices.some((d) => ['stagebox', 'splitter'].includes(findDeviceType(d.type)?.category ?? '')),
-    scene: ws.devices.some((d) => ['iem', 'speaker'].includes(findDeviceType(d.type)?.category ?? '')),
   }
 
   return (

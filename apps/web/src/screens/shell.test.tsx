@@ -66,10 +66,12 @@ it('new project: set up top to bottom; it opens only with a mixer and a source (
   expect(await screen.findByRole('heading', { name: 'Ekipman' })).toBeInTheDocument()
   expect(router.state.location.pathname).toMatch(/^\/p\/.+\/equipment$/)
   const steps = screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'))
-  expect(steps).toEqual(['Mikser', 'Ses kaynağı', 'Stage box ve splitter', 'Sahne'])
+  // speakers and in-ears are added on the Sahne tab of the workspace
+  expect(steps).toEqual(['Mikser', 'Ses kaynağı', 'Stage box ve splitter'])
+  expect(screen.queryByRole('button', { name: 'IEM ekle' })).toBeNull()
   const open = () => screen.getByRole('button', { name: 'Çalışma alanını aç →' })
   // stage equipment can be added before the mixer; opening says what is missing
-  await user.click(screen.getByRole('button', { name: 'IEM ekle' }))
+  await user.click(screen.getByRole('button', { name: 'Yamaha Rio3224-D ekle' }))
   await user.click(open())
   expect(screen.getByRole('alert')).toHaveTextContent('Mikser seçmediniz · Ses kaynağı seçmediniz')
   expect(router.state.location.pathname).toMatch(/\/equipment$/)
@@ -134,18 +136,18 @@ it('third mixer add button disabled with reason', async () => {
   expect(await screen.findByRole('button', { name: 'Yamaha CL5 ekle' })).toBeDisabled()
   expect(screen.getByRole('button', { name: 'Behringer X32 ekle' })).toBeDisabled()
   expect(screen.getAllByText('En fazla 2 mikser')).toHaveLength(2)
-  expect(screen.getByRole('button', { name: 'IEM ekle' })).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'Yamaha Rio3224-D ekle' })).toBeEnabled()
 })
 
 it('equipment: + next to the name, ×N for how many, − takes the last one off (with its cables, after asking)', async () => {
   const { store, router, user } = await renderApp('/')
   const id = projectId(store, '13 Aralık 2026 · XX grubu konseri')
   router.navigate(`/p/${id}/equipment`)
-  const row = (await screen.findByRole('button', { name: 'IEM ekle' })).closest('li')!
+  const row = (await screen.findByRole('button', { name: 'Yamaha Rio3224-D3 ekle' })).closest('li')!
   expect(row).toHaveTextContent('×2')
-  await user.click(within(row).getByRole('button', { name: 'IEM ekle' }))
+  await user.click(within(row).getByRole('button', { name: 'Yamaha Rio3224-D3 ekle' }))
   expect(row).toHaveTextContent('×3')
-  await user.click(within(row).getByRole('button', { name: 'Bir IEM çıkar' }))
+  await user.click(within(row).getByRole('button', { name: 'Bir Yamaha Rio3224-D3 çıkar' }))
   expect(row).toHaveTextContent('×2')
   await user.click(screen.getByRole('button', { name: 'Bir Yamaha Rio3224-D3 çıkar' }))
   const dialog = screen.getByRole('dialog', { name: 'Rio3224-D3 2 çıkarılsın mı?' })
