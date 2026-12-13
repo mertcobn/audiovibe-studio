@@ -24,7 +24,6 @@ export function Landing() {
       <section className="mx-auto grid w-full max-w-6xl items-center gap-10 px-5 pb-16 pt-10 md:grid-cols-[1.1fr_1fr] md:pt-20">
         <div>
           <h1 className="text-4xl font-semibold leading-tight tracking-tight md:text-5xl">{t('landing.title')}</h1>
-          <p className="mt-5 max-w-xl text-lg text-ink-soft">{t('landing.lead')}</p>
           <div className="mt-8 flex flex-wrap items-center gap-4">
             {inside ? <Link to="/panel" className={cta}>{t('landing.openPanel')}</Link> : <Link to="/login" className={cta}>{t('landing.start')}</Link>}
             <span className="text-sm text-muted">{t('landing.desktop')}</span>
