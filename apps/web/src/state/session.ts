@@ -14,6 +14,8 @@ export type SessionStatus = 'loading' | 'signed-out' | 'preview' | 'signed-in'
 export interface Session {
   status: SessionStatus
   profile: UserProfile | null
+  /** Girişli ya da (oturum okunurken) bu tarayıcıda kayıtlı oturum var: tanıtımda "Panele gir" gösterilir. */
+  likelyInside: boolean
   /** Önizleme yalnızca giriş sağlayıcısı yokken var. */
   canPreview: boolean
   adapter: AuthAdapter | null
@@ -115,6 +117,7 @@ export function useSession(): Session {
     return {
       status: auth.status,
       profile: auth.profile,
+      likelyInside: auth.status === 'signed-in' || (auth.status === 'loading' && (a.remembered?.() ?? false)),
       canPreview: false,
       adapter: a,
       signIn: (next = '/panel') => a.signInWithGoogle(next),
@@ -129,6 +132,7 @@ export function useSession(): Session {
   return {
     status: preview ? 'preview' : 'signed-out',
     profile: null,
+    likelyInside: preview,
     canPreview: true,
     adapter: null,
     signIn: async () => {},

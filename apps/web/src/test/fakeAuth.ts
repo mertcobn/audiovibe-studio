@@ -10,7 +10,7 @@ export const MERT: UserProfile = {
 }
 
 /** Sahte giriş sağlayıcısı; kayıtlar sahte Supabase tablosunda. `pending` ile oturum okuması bekletilir. */
-export function fakeAuth(initial: UserProfile | null, opts: { pending?: boolean } = {}) {
+export function fakeAuth(initial: UserProfile | null, opts: { pending?: boolean; remembered?: boolean } = {}) {
   let current = initial
   const subs = new Set<(p: UserProfile | null) => void>()
   const db = fakeSupabase()
@@ -18,6 +18,7 @@ export function fakeAuth(initial: UserProfile | null, opts: { pending?: boolean 
   let release: () => void = () => {}
   const gate = opts.pending ? new Promise<void>((r) => { release = r }) : Promise.resolve()
   const adapter: AuthAdapter = {
+    remembered: () => opts.remembered ?? false,
     current: async () => { await gate; return current },
     onChange: (cb) => { subs.add(cb); return () => subs.delete(cb) },
     signInWithGoogle: vi.fn(async () => {}),

@@ -11,10 +11,9 @@ const cta = 'inline-flex min-h-11 items-center justify-center rounded-md bg-acce
 /** Girişsiz ziyaretçinin gördüğü tek sayfalık tanıtım (spec §4.1). */
 export function Landing() {
   const { t } = useTranslation()
-  const { status, signOut } = useSession()
+  const { status, signOut, likelyInside: inside } = useSession()
   useTitle()
-  const inside = status === 'signed-in' || status === 'preview'
-  // Hesap silindikten sonra buraya gelinir; oturum burada kapanır (panelin içinde kapansa giriş sayfasına atardı).
+    // Hesap silindikten sonra buraya gelinir; oturum burada kapanır (panelin içinde kapansa giriş sayfasına atardı).
   const signOutHere = (useLocation().state as { signOut?: boolean } | null)?.signOut === true
   useEffect(() => {
     if (signOutHere && status !== 'signed-out') void signOut()
