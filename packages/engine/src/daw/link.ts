@@ -8,7 +8,8 @@ import { HUB_PORTS, type DawStatus, type FromDaw, type HubMeta, type ToWorkletLi
 
 /** Samples the worklet should hold (~30 ms); it reports every ~6 ms. */
 const WORKLET_TARGET = 1323
-const MIN_PULL = 128
+/** The worklet is topped up in ~10 ms packets (spec §6.3): fewer, larger messages. */
+const MIN_PULL = 441
 
 export interface DawLinkDeps {
   post(m: FromDaw): void
@@ -26,7 +27,8 @@ export interface DawLink {
   stop(): void
   relay(hubPort: number, data: ArrayBuffer | string): void
   relayState(hubPort: number, open: boolean): void
-  workletFill(fill: number): void
+  /** The worklet's report: queued samples, and all it has received (what was sent beyond that is in flight). */
+  workletFill(fill: number, written: number): void
 }
 
 const defaultHello = async (port: number) => {
@@ -55,6 +57,8 @@ export function createDawLink(deps: DawLinkDeps): DawLink {
   let scanTimer: ReturnType<typeof setInterval> | undefined
   let statusTimer: ReturnType<typeof setInterval> | undefined
   let lastStatus = ''
+  /** Samples sent to the worklet since start (it counts what it received the same way). */
+  let sent = 0
   let lastInUse = ''
   let lastNames = ''
 
@@ -111,7 +115,7 @@ export function createDawLink(deps: DawLinkDeps): DawLink {
     if (!f) return
     if (f.closing) return dropHub(port)
     buffer.push(hubs.filter(port, f), Date.now())
-    report()
+    // inUse / names are looked at on the status tick (4×/s), not 200× a second per hub
   }
 
   async function connect(port: number): Promise<void> {
@@ -141,6 +145,7 @@ export function createDawLink(deps: DawLinkDeps): DawLink {
     start(d) {
       if (running) this.stop()
       running = true
+      sent = 0
       direct = d
       denied = false
       deps.postWorklet({ t: 'live', on: true })
@@ -153,7 +158,13 @@ export function createDawLink(deps: DawLinkDeps): DawLink {
         scan()
         scanTimer = setInterval(scan, scanMs)
       }
-      statusTimer = setInterval(status, 250)
+      let ticks = 0
+      statusTimer = setInterval(() => {
+        status()
+        report()
+        // the jitter buffer's health, once a second (the panel shows it to tests and measurements)
+        if (++ticks % 4 === 0) deps.post({ t: 'stats', underruns: buffer.underruns, fillMs: Math.round(buffer.fillMs()) })
+      }, 250)
     },
     stop() {
       running = false
@@ -181,12 +192,14 @@ export function createDawLink(deps: DawLinkDeps): DawLink {
       else return dropHub(hubPort)
       status()
     },
-    workletFill(fill) {
+    workletFill(fill, written) {
       if (!running) return
-      const want = WORKLET_TARGET - fill
+      // Reports queued behind a busy moment would each ask for a full top-up: count what is on its way.
+      const want = WORKLET_TARGET - fill - Math.max(0, sent - written)
       if (want < MIN_PULL) return
       const out = buffer.pull(want)
       if (!out) return
+      sent += want
       deps.postWorklet({ t: 'liveBlocks', frames: want, channels: out.channels, data: out.data }, [out.data.buffer])
     },
   }

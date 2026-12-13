@@ -72,14 +72,14 @@ describe('LiveBuffer: jitter buffer with drift correction (spec §6.3)', () => {
     expect(maxErr).toBeLessThan(2)
   })
 
-  it('fill converges to 60±5 ms when the producer is 150 ppm fast', () => {
+  it('fill converges to 100±6 ms when the producer is 150 ppm fast', () => {
     const { fills } = simulate(150, 600)
-    for (const f of fills.slice(-60)) expect(Math.abs(f - 60)).toBeLessThanOrEqual(5)
+    for (const f of fills.slice(-60)) expect(Math.abs(f - 100)).toBeLessThanOrEqual(6) // 4 ms deadband + read granularity
   })
 
-  it('fill converges to 60±5 ms when the producer is 150 ppm slow', () => {
+  it('fill converges to 100±6 ms when the producer is 150 ppm slow', () => {
     const { fills } = simulate(-150, 600)
-    for (const f of fills.slice(-60)) expect(Math.abs(f - 60)).toBeLessThanOrEqual(5)
+    for (const f of fills.slice(-60)) expect(Math.abs(f - 100)).toBeLessThanOrEqual(6) // 4 ms deadband + read granularity
   })
 
   it('ratio stays within ±200 ppm', () => {
@@ -88,7 +88,7 @@ describe('LiveBuffer: jitter buffer with drift correction (spec §6.3)', () => {
   })
 
   it('underrun fades out, gives nothing until the target is back, then fades in', () => {
-    const b = new LiveBuffer()
+    const b = new LiveBuffer({ targetMs: 60 })
     const dc = () => 10000
     for (let p = 0; p < 4410; p += FRAME) b.push(frame(p, [0], dc), 0) // 100 ms
     const outs = [] as Int16Array[]
@@ -108,6 +108,21 @@ describe('LiveBuffer: jitter buffer with drift correction (spec §6.3)', () => {
     expect(back.data[440]).toBeGreaterThan(9000)
   })
 
+  it('underruns counts each drop-out while playing, not the first fill', () => {
+    const b = new LiveBuffer({ targetMs: 60 })
+    const dc = () => 10000
+    expect(b.pull(441)).toBeNull()
+    for (let p = 0; p < 4410; p += FRAME) b.push(frame(p, [0], dc), 0)
+    while (b.pull(441)) { /* drain */ }
+    expect(b.underruns).toBe(1)
+    expect(b.pull(441)).toBeNull()
+    expect(b.underruns).toBe(1)
+  })
+
+  it('a steady producer never underruns (60 s, 150 ppm fast)', () => {
+    expect(simulate(150, 60).buf.underruns).toBe(0)
+  })
+
   it('long gap resets instead of bursting', () => {
     const b = new LiveBuffer()
     for (let p = 0; p < 4410; p += FRAME) b.push(frame(p, [0], (_c, at) => sine(at)), 0)
@@ -115,7 +130,7 @@ describe('LiveBuffer: jitter buffer with drift correction (spec §6.3)', () => {
     // 5 s of nothing, then 5 s worth at once.
     for (let p = 4410; p < 4410 + 5 * RATE; p += FRAME) b.push(frame(p, [0], (_c, at) => sine(at)), 5000)
     expect(b.pull(441)).not.toBeNull()
-    expect(b.fillMs()).toBeLessThanOrEqual(65)
+    expect(b.fillMs()).toBeLessThanOrEqual(105)
   })
 
   it('a channel that stops sending goes silent and drops out', () => {
@@ -128,7 +143,7 @@ describe('LiveBuffer: jitter buffer with drift correction (spec §6.3)', () => {
   })
 
   it('a jump in position (DAW seek) restarts at the new place', () => {
-    const b = new LiveBuffer()
+    const b = new LiveBuffer({ targetMs: 60 })
     for (let p = 0; p < 4410; p += FRAME) b.push(frame(p, [0], () => 1000), 0)
     b.pull(441)
     for (let p = 10 * RATE; p < 10 * RATE + 4410; p += FRAME) b.push(frame(p, [0], () => 2000), 0)

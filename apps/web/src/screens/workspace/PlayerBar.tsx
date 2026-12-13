@@ -1,3 +1,4 @@
+import { DawStatus } from './DawStatus'
 import { formatTime, pause, play, seekBy, seekTo, setLoop, stop, transport } from '@audiovibe/engine'
 import { type KeyboardEvent, type PointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -64,13 +65,17 @@ export function PlayerBar({ ws, onMixer }: { ws: Workspace; onMixer?: (mixerId: 
     e.preventDefault()
     seekTo(Math.min(tr.duration, Math.max(0, to)))
   }
+  // DAW: the plugin plays live, nothing to start or seek; only where it is heard
+  const daw = ws.sources.includes('daw')
+  const title = daw ? 'source.daw' : ws.sources.includes('upload') ? 'source.upload' : 'player.bar'
   const status = tr.status === 'loading' ? t('player.loading', { loaded: tr.loaded, total: tr.total }) : tr.status === 'error' ? t('player.error') : null
   return (
-    <div role="region" aria-label={t(ws.sources.includes('upload') ? 'source.upload' : 'player.bar')} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-border bg-card px-4 py-2.5">
+    <div role="region" aria-label={t(title)} className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-border bg-card px-4 py-2.5">
       <div className="flex items-center gap-3">
         <svg viewBox="0 0 24 24" className="size-5 fill-current text-ink" aria-hidden="true"><path d="M9 3v11.6A3.5 3.5 0 1 0 11 18V8h6V3z" /></svg>
-        <span className="text-sm font-semibold">{t(ws.sources.includes('upload') ? 'source.upload' : 'player.bar')}</span>
+        <span className="text-sm font-semibold">{t(title)}</span>
       </div>
+      {daw ? <div className="flex flex-1 items-center"><DawStatus /></div> : <>
       <div className="flex items-center">
         <IconButton label={t('player.start')} d={ICONS.start} onClick={() => seekTo(0)} disabled={!ready} />
         <IconButton label={t('player.back')} d={ICONS.back} onClick={() => seekBy(-SKIP)} disabled={!ready} />
@@ -90,6 +95,7 @@ export function PlayerBar({ ws, onMixer }: { ws: Workspace; onMixer?: (mixerId: 
         <span className="font-mono text-xs tabular-nums text-muted">{formatTime(tr.duration)}</span>
         {status && <span className="text-xs text-muted">{status}</span>}
       </div>
+      </>}
       <div className="flex items-center gap-2 text-sm">
         <span className="text-muted">{t('player.hear')}</span>
         <Segmented<string> label={t('player.hear')} value={hearValue} onPick={pick}

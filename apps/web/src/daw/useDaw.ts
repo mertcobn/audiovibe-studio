@@ -11,9 +11,12 @@ export interface DawState {
   /** DAW track names by wire channel. */
   names: Record<number, string>
   inUse: number[]
+  /** Jitter buffer: drop-outs since connecting, queued audio (ms). */
+  underruns: number
+  fillMs: number
 }
 
-const OFF: DawState = { status: 'off', hubs: 0, channels: [], names: {}, inUse: [] }
+const OFF: DawState = { status: 'off', hubs: 0, channels: [], names: {}, inUse: [], underruns: 0, fillMs: 0 }
 let state = OFF
 const subs = new Set<() => void>()
 const set = (next: DawState) => {
@@ -30,7 +33,8 @@ export const dawStore = {
   receive(m: FromDaw) {
     if (m.t === 'status') set({ ...state, status: m.status, hubs: m.hubs, channels: m.channels })
     else if (m.t === 'names') set({ ...state, names: m.names })
-    else set({ ...state, inUse: m.channels })
+    else if (m.t === 'inUse') set({ ...state, inUse: m.channels })
+    else set({ ...state, underruns: m.underruns, fillMs: m.fillMs })
   },
   reset: () => set(OFF),
 }

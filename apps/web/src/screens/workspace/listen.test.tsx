@@ -66,3 +66,16 @@ it('the position bar works from the keyboard: arrows 10 s, Home and End', async 
   await app.user.keyboard('{Home}')
   expect(transport.getState().position).toBe(0)
 })
+
+it('DAW: the bar has no player buttons, shows the plugin status and keeps Dinle (13 Dec 2026)', async () => {
+  const app = await renderApp('/panel')
+  const id = idOf(app, CONCERT)
+  app.store.getState().update(id, (w) => ({ ...w, sources: ['daw'] }))
+  await app.router.navigate(`/w/${id}?tab=stage`)
+  const bar = await screen.findByRole('region', { name: 'DAW' })
+  expect(within(bar).queryByRole('button', { name: /Oynat|Duraklat|Başa al/ })).toBeNull()
+  expect(within(bar).queryByRole('slider')).toBeNull()
+  expect(within(bar).getByText('Kapalı')).toBeInTheDocument()
+  await app.user.click(within(bar).getByRole('button', { name: 'Sahne' }))
+  expect(wsOf(app, CONCERT).listen?.hear).toBe('stage')
+})

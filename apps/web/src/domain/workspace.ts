@@ -29,7 +29,7 @@ export interface Workspace {
 }
 
 /**
- * builtin: sitenin sesleri · daw: sanal ses kartıyla DAW'dan · upload: kullanıcının yüklediği sesler (ileride,
+ * builtin: sitenin sesleri · daw: DAW eklentisinden canlı (audiovibe Send) · upload: kullanıcının yüklediği sesler (ileride,
  * kanal başı süre sınırıyla) · silent: ses yok, yalnız mikser ve cihazlarla çalışmak için (diğerleriyle birlikte seçilmez).
  */
 export type SourceKind = 'builtin' | 'daw' | 'upload' | 'silent'

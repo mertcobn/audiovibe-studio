@@ -257,7 +257,7 @@ class RioInputProcessor extends AudioWorkletProcessor {
     // Tell the DAW worker how much is queued (~every 6 ms): it tops the rings up on the audio clock.
     if (++this.sinceFill >= 2 && this.livePort) {
       this.sinceFill = 0
-      this.livePort.postMessage({ t: 'liveFill', fill: this.liveWrite - this.liveRead })
+      this.livePort.postMessage({ t: 'liveFill', fill: this.liveWrite - this.liveRead, written: this.liveWrite })
     }
   }
 

@@ -20,12 +20,15 @@ export type FromDaw =
   | { t: 'names'; names: Record<number, string> }
   /** Channels that two DAW processes both send (the first one wins). */
   | { t: 'inUse'; channels: number[] }
+  /** Jitter buffer health, about once a second: drop-outs since connecting, queued audio (ms). */
+  | { t: 'stats'; underruns: number; fillMs: number }
 
 /** What the DAW worker sends the worklet. */
 export type ToWorkletLive = Extract<ToWorklet, { t: 'live' } | { t: 'liveBlocks' }>
 
 /** The worklet's report on the live port: samples queued in its rings. */
-export type FromWorkletLive = { t: 'liveFill'; fill: number }
+/** fill: samples queued in its rings; written: samples received since live mode began. */
+export type FromWorkletLive = { t: 'liveFill'; fill: number; written: number }
 
 export interface HubMeta {
   t: 'meta'

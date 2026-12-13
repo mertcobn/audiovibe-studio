@@ -138,6 +138,8 @@ export interface TrackSource {
   channels: SourceChannel[]
   /** 16-bit blocks, or compressed packets (played only where the stream worker runs). */
   load: (index: number) => Promise<TrackData | PacketTrack | null>
+  /** Live (the DAW plugin): the channels sound from startDaw, nothing is loaded or played. */
+  live?: boolean
 }
 
 const isPackets = (t: TrackData | PacketTrack): t is PacketTrack => 'codec' in t
@@ -266,6 +268,14 @@ async function loadSource(): Promise<void> {
   if (key === loadedKey) return
   loadedKey = key
   const gen = ++generation
+  if (custom?.live) {
+    send({ t: 'clear' })
+    held = null
+    pendingSeek = null
+    transport.setState({ status: 'ready', loaded: 0, total: 0, channels: custom.channels, position: 0, duration: 0 })
+    pushGains()
+    return
+  }
   const live = () => gen === generation
   // Where to be once loaded: the place asked for (a project's own), else where the song was.
   const want = pendingSeek ?? transport.getState().position

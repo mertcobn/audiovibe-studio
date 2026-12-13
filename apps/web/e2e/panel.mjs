@@ -411,6 +411,57 @@ if (OPUS && existsSync(OPUS)) {
   await sctx.close()
 } else console.log('  skip sound steps (no E2E_OPUS)')
 
+// DAW eklentisi (spec 2026-12-13-daw-eklentisi): sahte hub 8 kanal yollar; ses dosyası gerekmez.
+{
+  const { startFakeHub } = await import('./fakeHub.mjs')
+  let hub = await startFakeHub({ channels: 8 })
+  const dctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'tr-TR' })
+  const dp = await dctx.newPage()
+  dp.on('pageerror', (e) => errors.push(String(e)))
+  dp.on('console', (m) => m.type() === 'error' && !/127\.0\.0\.1:474|ERR_CONNECTION_REFUSED/.test(m.text() + (m.location()?.url ?? '')) && errors.push(m.text()))
+  await dp.addInitScript(() => {
+    const orig = AudioNode.prototype.connect
+    AudioNode.prototype.connect = function (dest, ...rest) {
+      if (dest instanceof AudioDestinationNode && !window.__a) { window.__a = this.context.createAnalyser(); window.__a.fftSize = 4096; orig.call(this, window.__a) }
+      return orig.call(this, dest, ...rest)
+    }
+  })
+  const dpeak = () => dp.evaluate(async () => {
+    let p = 0
+    for (let k = 0; k < 40; k++) { const d = new Float32Array(4096); window.__a?.getFloatTimeDomainData(d); for (const v of d) p = Math.max(p, Math.abs(v)); await new Promise((r) => setTimeout(r, 40)) }
+    return p ? 20 * Math.log10(p) : -Infinity
+  })
+  const dbar = dp.getByRole('region', { name: 'DAW' })
+  await step('DAW: the fake plugin connects, 8 channels, Rio IN 1 SIG lights, PHONES hears it', async () => {
+    await dp.goto(BASE + '/login')
+    await dp.getByRole('button', { name: /Önizlemeyi aç/ }).click()
+    await dp.getByRole('link', { name: '+ Yeni proje' }).first().click()
+    await dp.getByLabel('Proje adı').fill('DAW denemesi')
+    await dp.getByRole('button', { name: 'Oluştur' }).click()
+    for (const n of ['Yamaha CL5', 'Yamaha Rio3224-D2']) await dp.getByRole('button', { name: `${n} ekle`, exact: true }).click()
+    await dp.getByRole('button', { name: 'DAW', exact: true }).click()
+    await dp.getByRole('link', { name: 'Projeye dön' }).click()
+    await dp.getByRole('link', { name: 'Çalışma alanını aç →' }).click()
+    await dp.getByRole('tab', { name: 'Rio3224-D2 1' }).click()
+    await dp.mouse.click(5, 300) // tarayıcı sesi ilk tıklamayla açar
+    await dbar.getByText('Bağlı · 8 kanal').waitFor({ timeout: 10000 })
+    await dp.locator('[data-led="IN1-SIG"][data-on="true"]').waitFor({ timeout: 5000 })
+    expect(await dbar.getByRole('button', { name: 'Oynat' }).count() === 0, 'no player buttons')
+    const db = await dpeak()
+    expect(db > -60, `PHONES ${db}`)
+    await dp.screenshot({ path: OUT + 'daw.png' })
+    await dp.getByRole('tab', { name: '+ Cihaz' }).click()
+  })
+  await step('DAW: the plugin closes → Eklenti aranıyor; it comes back → Bağlı', async () => {
+    await hub.stop()
+    await dbar.getByText('Eklenti aranıyor').waitFor({ timeout: 10000 })
+    hub = await startFakeHub({ channels: 8, port: 47411 })
+    await dbar.getByText('Bağlı · 8 kanal').waitFor({ timeout: 10000 })
+  })
+  await hub.stop()
+  await dctx.close()
+}
+
 await step('no console errors', async () => expect(errors.length === 0, errors.join(' | ')))
 
 await browser.close()

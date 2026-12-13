@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DAW_DEVICE_ID, dawJacks } from './daw'
+import { DAW_DEVICE_ID, DAW_REF_GAIN, dawJacks, dawSource } from './daw'
 import { addDevice, cableInto, dawChannelCount, connect, disconnect, emptyWorkspace, normalizeWorkspace, sourceDevices, toggleSource, type Workspace } from './workspace'
 
 const base = () => emptyWorkspace({ id: 'w1', kind: 'project', name: 'Test', now: '2026-12-13T00:00:00.000Z' })
@@ -82,5 +82,16 @@ describe('DAW source (spec 2026-12-13-daw-eklentisi §6.1)', () => {
 
   it('an old project with DAW keeps it now', () => {
     expect(normalizeWorkspace({ ...base(), sources: ['daw'] }).sources).toEqual(['daw'])
+  })
+})
+
+describe('dawSource (the engine source while DAW is selected)', () => {
+  it('has one channel per DAW jack, at unity on a factory head amp (-6 dB), nothing to load', async () => {
+    const s = dawSource(3)
+    expect(s.key).toBe('daw:3')
+    expect(s.channels).toEqual([1, 2, 3].map((n) => ({ input: n, file: `daw${n}`, name: `DAW ${n}`, refGain: DAW_REF_GAIN })))
+    expect(DAW_REF_GAIN).toBe(-6)
+    expect(await s.load(0)).toBeNull()
+    expect(s.live).toBe(true)
   })
 })

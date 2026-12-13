@@ -157,8 +157,8 @@ describe('live mode: fill report for the DAW worker', () => {
   it('reports the ring fill on the live port', () => {
     const p = new Ctor({ processorOptions: { tracks: 0, outputs: 1 } })
     const send = (m: ToWorklet) => p.port.onmessage!({ data: m })
-    const got: { t: string; fill?: number }[] = []
-    const port = { onmessage: null as ((e: { data: ToWorklet }) => void) | null, postMessage: (m: { t: string; fill?: number }) => got.push(m) }
+    const got: { t: string; fill?: number; written?: number }[] = []
+    const port = { onmessage: null as ((e: { data: ToWorklet }) => void) | null, postMessage: (m: { t: string; fill?: number; written?: number }) => got.push(m) }
     send({ t: 'livePort', port: port as unknown as MessagePort })
     port.onmessage!({ data: { t: 'live', on: true } })
     port.onmessage!({ data: { t: 'liveBlocks', frames: 1000, channels: new Uint8Array([0]), data: new Int16Array(1000) } })
@@ -166,5 +166,7 @@ describe('live mode: fill report for the DAW worker', () => {
     const fills = got.filter((m) => m.t === 'liveFill')
     expect(fills.length).toBeGreaterThan(0)
     expect(fills[fills.length - 1].fill).toBe(1000 - 4 * Q)
+    // all it has received since live mode began: the worker subtracts it from what it sent (in flight)
+    expect(fills[fills.length - 1].written).toBe(1000)
   })
 })
