@@ -146,3 +146,16 @@ TEST_CASE("server binds 127.0.0.1 only") {
   }
   freeifaddrs(list);
 }
+
+TEST_CASE("malformed request lines get 400 and the server keeps running") {
+  WsServer srv;
+  REQUIRE(srv.start());
+  for (const char* bad : {"GET\r\n\r\n", "\r\n\r\n", "x\r\n\r\n", " \r\n\r\n"}) {
+    int s = dial(srv.port());
+    REQUIRE(s >= 0);
+    sendAll(s, bad);
+    CHECK(readAll(s).find("400") != std::string::npos);
+    close(s);
+  }
+  CHECK(get(srv.port(), "/bridge", "").find("200") != std::string::npos);
+}

@@ -73,6 +73,8 @@ struct Hub::Impl {
   WsServer server;
   std::mutex mu;  // slots/tracks list; held by the hub thread for a whole tick
   std::vector<std::unique_ptr<Slot>> slots;
+  /** slots.size(), read by /hello on the server's IO thread without the hub lock (lock order). */
+  std::atomic<size_t> instances{0};
   std::map<Slot*, Track> tracks;
   uint64_t nextOrder = 0;
   std::atomic<bool> running{true};
@@ -104,6 +106,9 @@ struct Hub::Impl {
         t.started = false;
       }
       if (!t.started) {
+        // Stopped transport or no position: positions mean nothing, so join the others where the hub
+        // is now (a track switched on while stopped is heard at once, not dropped behind the cursor).
+        if (cursorSet && (m.pos < 0 || !s.playing.load(std::memory_order_relaxed))) at = (double)(cursor + kSlack);
         t.started = true;
         t.start = (int64_t)std::llround(at);
         t.nextOut = at;
@@ -232,11 +237,9 @@ struct Hub::Impl {
 Hub::Hub() : impl_(std::make_unique<Impl>()) {
   impl_->server.onClientOpen = [this] { impl_->metaDirty = true; };
   impl_->server.helloJson = [this] {
-    size_t n;
-    {
-      std::lock_guard<std::mutex> g(impl_->mu);
-      n = impl_->slots.size();
-    }
+    // Never take the hub lock here: the server holds its own lock while it answers, and the hub
+    // thread holds the hub lock while it broadcasts (which takes the server lock).
+    const size_t n = impl_->instances.load();
     return "{\"app\":\"audiovibe-send\",\"v\":1,\"port\":" + std::to_string(impl_->server.port()) +
            ",\"instances\":" + std::to_string(n) + "}";
   };
@@ -271,6 +274,7 @@ Slot* Hub::attach() {
   Slot* s = impl_->slots.back().get();
   s->order_ = impl_->nextOrder++;
   impl_->tracks[s] = Impl::Track{s};
+  impl_->instances = impl_->slots.size();
   impl_->metaDirty = true;
   return s;
 }
@@ -280,6 +284,7 @@ void Hub::detach(Slot* s) {
   impl_->tracks.erase(s);
   auto& v = impl_->slots;
   v.erase(std::remove_if(v.begin(), v.end(), [s](auto& p) { return p.get() == s; }), v.end());
+  impl_->instances = v.size();
   impl_->metaDirty = true;
 }
 

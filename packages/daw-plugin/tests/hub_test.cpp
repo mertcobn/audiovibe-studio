@@ -3,7 +3,9 @@
 #include "Hub.h"
 #include "net_util.h"
 
+#include <atomic>
 #include <cmath>
+#include <thread>
 #include <map>
 
 namespace {
@@ -220,4 +222,59 @@ TEST_CASE("meta text lists channel names; acquire twice returns the same hub; dr
   int s = dial(port);
   CHECK(s < 0);
   if (s >= 0) close(s);
+}
+
+TEST_CASE("/hello while streaming to a client answers (no lock-order deadlock)") {
+  auto hub = Hub::acquire();
+  std::vector<Slot*> slots;
+  for (int c = 0; c < 72; ++c) { slots.push_back(hub->attach()); slots.back()->channel = c; }
+  int s = upgrade(hub->port(), "https://audiovibe.dev");
+  REQUIRE(waitFor([&] { return hub->connected(); }));
+  std::atomic<bool> go{true};
+  std::thread daw([&] {
+    auto x = sine(1000, 44100, 441);
+    int64_t pos = 0;
+    while (go) {
+      for (Slot* sl : slots) sl->write(x.data(), 441, pos);
+      pos += 441;
+      std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+  });
+  std::thread reader([&] { collect(s, 1500); });
+  for (int i = 0; i < 40; ++i) CHECK(get(hub->port(), "/hello", "https://audiovibe.dev").find("\"instances\":72") != std::string::npos);
+  go = false;
+  daw.join();
+  reader.join();
+  for (Slot* sl : slots) hub->detach(sl);
+  close(s);
+}
+
+TEST_CASE("a slot that starts while the transport is stopped is heard at once") {
+  auto hub = Hub::acquire();
+  Slot* a = hub->attach();
+  a->channel = 1;
+  int s = upgrade(hub->port(), "https://audiovibe.dev");
+  REQUIRE(waitFor([&] { return hub->connected(); }));
+  std::atomic<bool> go{true};
+  Slot* b = nullptr;
+  std::thread daw([&] {
+    auto x = sine(1000, 44100, 441);
+    const auto t0 = std::chrono::steady_clock::now();
+    auto next = t0;
+    while (go) {
+      a->write(x.data(), 441, 5000);  // stopped: the same position every block
+      if (!b && std::chrono::steady_clock::now() - t0 > std::chrono::milliseconds(1000)) { b = hub->attach(); b->channel = 2; }
+      if (b) b->write(x.data(), 441, 5000);
+      next += std::chrono::milliseconds(10);
+      std::this_thread::sleep_until(next);
+    }
+  });
+  std::this_thread::sleep_for(std::chrono::milliseconds(1100));
+  auto r = collect(s, 800);
+  go = false;
+  daw.join();
+  CHECK(r.byChannel[2].size() >= 20000);
+  hub->detach(a);
+  hub->detach(b);
+  close(s);
 }

@@ -114,7 +114,10 @@ export function createDawLink(deps: DawLinkDeps): DawLink {
     const f = decodeFrame(data)
     if (!f) return
     if (f.closing) return dropHub(port)
-    buffer.push(hubs.filter(port, f), Date.now())
+    const now = Date.now()
+    const g = hubs.filter(port, f, now)
+    // one timeline for every hub: a second DAW is glued on, it never restarts the first one's sound
+    buffer.push({ ...g, pos: hubs.place(port, f.pos, f.frames, now, buffer.end()) }, now)
     // inUse / names are looked at on the status tick (4×/s), not 200× a second per hub
   }
 

@@ -167,6 +167,11 @@ export class LiveBuffer {
     return { channels: new Uint8Array(channels), data }
   }
 
+  /** End of the timeline written so far (-1 before the first frame). */
+  end(): number {
+    return this.writeEnd
+  }
+
   fillMs(): number {
     return this.writeEnd < 0 ? 0 : ((this.writeEnd - this.read) / RATE) * 1000
   }

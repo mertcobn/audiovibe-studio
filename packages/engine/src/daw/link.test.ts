@@ -118,6 +118,36 @@ describe('DAW link (worker logic)', () => {
     h.link.stop()
   })
 
+  it('two hubs at unrelated positions (two DAWs) both keep sounding', async () => {
+    const a = await fakeHub(47430)
+    const b = await fakeHub(47432)
+    const h = harness()
+    h.link.start(true)
+    await until(() => h.last()?.hubs === 2)
+    a.send(tone(10000, [0]))
+    await until(() => h.last()?.channels.length === 1)
+    b.send(tone(5_000_000, [1]))
+    await until(() => h.last()?.channels.length === 2)
+    for (let k = 1; k < 60; k++) {
+      a.send(tone(10000 + k * 220, [0]))
+      b.send(tone(5_000_000 + k * 220, [1]))
+    }
+    await new Promise((r) => setTimeout(r, 300))
+    const blocks = () => h.toWorklet.filter((m) => m.t === 'liveBlocks') as Extract<ToWorkletLive, { t: 'liveBlocks' }>[]
+    let written = 0
+    for (let k = 0; k < 4; k++) {
+      h.link.workletFill(0, written)
+      written = blocks().reduce((n, m) => n + m.frames, 0)
+    }
+    const blk = blocks()[blocks().length - 1]
+    expect([...blk.channels]).toEqual([0, 1])
+    // both channels carry sound: the second DAW did not wipe the first one's timeline
+    const n = blk.frames
+    expect(blk.data.subarray(n - 10, n).some((v) => v !== 0)).toBe(true)
+    expect(blk.data.subarray(2 * n - 10, 2 * n).some((v) => v !== 0)).toBe(true)
+    h.link.stop()
+  })
+
   it('meta JSON updates names', async () => {
     const hub = await fakeHub(47430)
     const h = harness()

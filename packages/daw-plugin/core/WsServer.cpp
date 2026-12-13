@@ -132,8 +132,12 @@ struct WsServer::Impl {
     const std::string req = c.in.substr(0, end + 2);
     c.in.erase(0, end + 4);
     const std::string line = req.substr(0, req.find("\r\n"));
-    const std::string method = line.substr(0, line.find(' '));
-    std::string path = line.substr(method.size() + 1);
+    const size_t sp = line.find(' ');
+    // "METHOD /path ..." or nothing: anything else on this port is not ours
+    if (sp == std::string::npos || sp == 0 || sp + 1 >= line.size() || line[sp + 1] != '/')
+      return respond(c, "400 Bad Request", "text/plain", "");
+    const std::string method = line.substr(0, sp);
+    std::string path = line.substr(sp + 1);
     path = path.substr(0, path.find(' '));
     path = path.substr(0, path.find('?'));
     const std::string origin = header(req, "Origin");
@@ -257,7 +261,14 @@ struct WsServer::Impl {
     if (c.ws) return readWs(c);
     if (c.in.size() > 16384) { c.closing = true; c.in.clear(); return; }
     if (c.in.find("\r\n\r\n") == std::string::npos) return;
-    handleRequest(c);
+    try {
+      handleRequest(c);
+    } catch (...) {
+      // A request we cannot parse must never take the DAW down.
+      c.in.clear();
+      c.ws = false;
+      respond(c, "400 Bad Request", "text/plain", "");
+    }
     if (c.ws && self.onClientOpen) {
       // Let onClientOpen broadcast: release the lock while it runs.
       mu.unlock();
