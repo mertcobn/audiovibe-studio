@@ -8,8 +8,6 @@ const cta = 'inline-flex min-h-11 items-center justify-center rounded-md bg-acce
 /** Girişsiz ziyaretçinin gördüğü tek sayfalık tanıtım (spec §4.1). */
 export function Landing() {
   const { t } = useTranslation()
-  const features = ['f1', 'f2', 'f3', 'f4'] as const
-  const steps = ['s1', 's2', 's3', 's4'] as const
   return (
     <PublicFrame>
       <section className="mx-auto grid w-full max-w-6xl items-center gap-10 px-5 pb-16 pt-10 md:grid-cols-[1.1fr_1fr] md:pt-20">
@@ -24,38 +22,6 @@ export function Landing() {
         <DemoPanel />
       </section>
 
-      <section aria-labelledby="features" className="border-t border-border bg-panel">
-        <div className="mx-auto w-full max-w-6xl px-5 py-14">
-          <h2 id="features" className="text-sm font-medium uppercase tracking-wider text-muted">{t('landing.features')}</h2>
-          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {features.map((f) => (
-              <div key={f} className="rounded-xl border border-border bg-card p-5">
-                <h3 className="font-semibold">{t(`landing.${f}.title`)}</h3>
-                <p className="mt-2 text-sm text-ink-soft">{t(`landing.${f}.body`)}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section aria-labelledby="steps" className="mx-auto w-full max-w-6xl px-5 py-14">
-        <h2 id="steps" className="text-sm font-medium uppercase tracking-wider text-muted">{t('landing.steps')}</h2>
-        <ol className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {steps.map((s, i) => (
-            <li key={s} className="flex items-center gap-3">
-              <span className="grid size-8 flex-none place-items-center rounded-full border border-border-strong font-mono text-sm">{i + 1}</span>
-              <span className="font-medium">{t(`landing.${s}`)}</span>
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      <section className="border-t border-border">
-        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-6 px-5 py-14">
-          <h2 className="text-2xl font-semibold">{t('landing.ctaTitle')}</h2>
-          <Link to="/login" className={cta}>{t('landing.start')}</Link>
-        </div>
-      </section>
     </PublicFrame>
   )
 }

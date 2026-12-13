@@ -54,3 +54,10 @@ it('the login page links the privacy notice', async () => {
   await renderApp('/login', undefined, { signedIn: false })
   expect(screen.getByRole('link', { name: 'KVKK Aydınlatma Metni' })).toHaveAttribute('href', '/privacy')
 })
+
+it('landing: only the hero, no feature or step lists', async () => {
+  await renderApp('/', undefined, { signedIn: false })
+  expect(screen.queryByRole('heading', { name: 'Neler var' })).toBeNull()
+  expect(screen.queryByRole('heading', { name: 'Nasıl' })).toBeNull()
+  expect(screen.getAllByRole('link', { name: 'Başla' })).toHaveLength(1)
+})

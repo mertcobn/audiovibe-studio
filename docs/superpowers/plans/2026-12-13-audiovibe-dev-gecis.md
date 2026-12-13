@@ -19,7 +19,6 @@
 - Signed-in user opening `/plugins` still sees the plugins page (it is outside `RequireSession`), not the panel. Test in Task 2.
 - `/plugins` in English. Test in Task 2.
 - Images load from `/plugins/<file>.png` under the CSP `img-src 'self'`. Covered by putting them in `apps/web/public/plugins/`.
-- Studio itself serves sounds under `/cl5/audio/` (engine `audioBase`): the redirect must hit only `/cl5` and `/cl5/`, never `/cl5/:path*`. Task 3 checks it.
 - Phone width: cards stack in one column (`sm:grid-cols-2`).
 
 ---
@@ -39,9 +38,7 @@
 - [ ] Implement: route next to `/privacy`; page in `PublicFrame`, grid of cards (image, name, tagline, `VST3 · AU · macOS · Windows`, soon chip).
 - [ ] Run, expect PASS. Commit.
 
-### Task 3: Old /cl5 redirect
-**Files:** Modify `apps/web/vercel.json`
-- [ ] Add `redirects`: only `/cl5` and `/cl5/` → `/`, `permanent: true` (no wildcard: `/cl5/audio/` is studio's own). Check the JSON parses (`node -e`). Commit.
+### Task 3: (dropped) Mert wants no /cl5 redirect.
 
 ### Task 4: Verify, merge, notes
 - [ ] `pnpm --filter web test`, `lint`, `build` all pass.
