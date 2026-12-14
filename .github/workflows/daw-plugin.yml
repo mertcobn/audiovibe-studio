@@ -1,11 +1,13 @@
 # audiovibe Send (DAW eklentisi): çekirdek testleri Linux'ta, eklenti Mac'te (AU + VST3, universal)
 # ve Windows'ta (VST3) derlenir, pluginval ile denetlenir; derlemeler "Artifacts" olarak indirilir.
-# Yalnız packages/daw-plugin değişince çalışır (macOS dakikaları pahalı).
+# Yalnız packages/daw-plugin değişince çalışır (macOS dakikaları pahalı). Kurulum dosyaları (.pkg, .exe) da
+# üretilir; "daw-v0.1.0" gibi bir etiket gönderilince GitHub'da sürüm (Release) olarak yayınlanır (imzasız).
 name: DAW eklentisi
 
 on:
   push:
     branches: ['**']
+    tags: ['daw-v*']
     paths: ['packages/daw-plugin/**', '.github/workflows/daw-plugin.yml']
   workflow_dispatch:
 
@@ -50,10 +52,20 @@ jobs:
           curl -sL -o pv.zip https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_macOS.zip
           unzip -q pv.zip
           ./pluginval.app/Contents/MacOS/pluginval --strictness-level 5 --skip-gui-tests --validate "out/audiovibe Send.vst3"
+      - name: Kurulum dosyası (.pkg)
+        run: |
+          v=$(sed -n 's/^project(AudiovibeSend VERSION \([0-9.]*\).*/\1/p' packages/daw-plugin/CMakeLists.txt)
+          mkdir -p dist
+          packages/daw-plugin/installer/mac/build-pkg.sh out "$v" dist/audiovibe-Send-mac.pkg
+          pkgutil --payload-files dist/audiovibe-Send-mac.pkg | grep -q 'Components/audiovibe Send.component'
       - uses: actions/upload-artifact@v4
         with:
           name: audiovibe-send-mac
           path: out/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: audiovibe-send-mac-pkg
+          path: dist/audiovibe-Send-mac.pkg
 
   win:
     name: Windows (VST3)
@@ -74,7 +86,44 @@ jobs:
           Write-Output $out
           if ($out -notmatch '(?m)^SUCCESS') { exit 1 }
           exit 0
+      - name: Kurulum dosyası (.exe)
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          $v = (Select-String -Path packages/daw-plugin/CMakeLists.txt -Pattern 'project\(AudiovibeSend VERSION ([0-9.]+)').Matches[0].Groups[1].Value
+          & $iscc /Qp "/DVersion=$v" "/DSource=$PWD\build\plugin\AudiovibeSend_artefacts\Release\VST3\audiovibe Send.vst3" "/DOutDir=$PWD\dist" packages/daw-plugin/installer/win/audiovibe-send.iss
+          if (-not (Test-Path dist/audiovibe-Send-win.exe)) { exit 1 }
       - uses: actions/upload-artifact@v4
         with:
           name: audiovibe-send-win
           path: build/plugin/AudiovibeSend_artefacts/Release/VST3/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: audiovibe-send-win-exe
+          path: dist/audiovibe-Send-win.exe
+
+  release:
+    name: GitHub sürümü
+    if: startsWith(github.ref, 'refs/tags/daw-v')
+    needs: [mac, win]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: audiovibe-send-mac-pkg
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: audiovibe-send-win-exe
+          path: dist
+      - name: Yayınla
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la dist
+          gh release create "$GITHUB_REF_NAME" dist/audiovibe-Send-mac.pkg dist/audiovibe-Send-win.exe \
+            --repo "$GITHUB_REPOSITORY" --title "audiovibe Send ${GITHUB_REF_NAME#daw-v}" --latest \
+            --notes "audiovibe Send (DAW eklentisi). Mac: AU + VST3 (.pkg). Windows: VST3 (.exe). Henüz imzasız."

@@ -1,0 +1,4 @@
+#!/bin/bash
+# Logic yeni AU'yu hemen görsün: ses bileşeni kaydını yeniden okutur.
+killall -9 AudioComponentRegistrar 2>/dev/null || true
+exit 0
