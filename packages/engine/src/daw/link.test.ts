@@ -75,7 +75,7 @@ describe('DAW link (worker logic)', () => {
     await until(() => h.last()?.status === 'connected')
     for (let p = 0; p < 4410 * 2; p += 220) hub.send(tone(p, [0, 3]))
     await until(() => h.last()?.channels.length === 2)
-    h.link.workletFill(0, 0)
+    h.link.workletFill(0, 0, 0)
     await until(() => h.toWorklet.some((m) => m.t === 'liveBlocks'))
     const blk = h.toWorklet.find((m) => m.t === 'liveBlocks') as Extract<ToWorkletLive, { t: 'liveBlocks' }>
     expect([...blk.channels]).toEqual([0, 3])
@@ -94,6 +94,19 @@ describe('DAW link (worker logic)', () => {
     const s = h.statuses.find((m) => m.t === 'stats') as Extract<FromDaw, { t: 'stats' }>
     expect(s.underruns).toBe(0)
     expect(s.fillMs).toBeGreaterThan(0)
+    expect(s.starved).toBe(0)
+    h.link.stop()
+  })
+
+  it("passes on the worklet's drop-out count in the stats", async () => {
+    await fakeHub(47432)
+    const h = harness()
+    h.link.start(true)
+    await until(() => h.last()?.status === 'connected')
+    h.link.workletFill(0, 0, 3)
+    await until(() => h.statuses.some((m) => m.t === 'stats'), 2500)
+    const s = h.statuses.find((m) => m.t === 'stats') as Extract<FromDaw, { t: 'stats' }>
+    expect(s.starved).toBe(3)
     h.link.stop()
   })
 
@@ -105,15 +118,15 @@ describe('DAW link (worker logic)', () => {
     for (let p = 0; p < 4410 * 4; p += 220) hub.send(tone(p, [0]))
     await until(() => h.last()?.channels.length === 1)
     const blocks = () => h.toWorklet.filter((m) => m.t === 'liveBlocks') as Extract<ToWorkletLive, { t: 'liveBlocks' }>[]
-    h.link.workletFill(0, 0)
+    h.link.workletFill(0, 0, 0)
     expect(blocks().length).toBe(1)
     const sent = blocks()[0].frames
     // queued reports from before that block arrived: nothing more is needed
-    h.link.workletFill(0, 0)
-    h.link.workletFill(0, 0)
+    h.link.workletFill(0, 0, 0)
+    h.link.workletFill(0, 0, 0)
     expect(blocks().length).toBe(1)
     // the block arrived and was half played
-    h.link.workletFill(sent / 2, sent)
+    h.link.workletFill(sent / 2, sent, 0)
     expect(blocks().length).toBe(2)
     h.link.stop()
   })
@@ -136,7 +149,7 @@ describe('DAW link (worker logic)', () => {
     const blocks = () => h.toWorklet.filter((m) => m.t === 'liveBlocks') as Extract<ToWorkletLive, { t: 'liveBlocks' }>[]
     let written = 0
     for (let k = 0; k < 4; k++) {
-      h.link.workletFill(0, written)
+      h.link.workletFill(0, written, 0)
       written = blocks().reduce((n, m) => n + m.frames, 0)
     }
     const blk = blocks()[blocks().length - 1]

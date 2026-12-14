@@ -28,7 +28,7 @@ export interface DawLink {
   relay(hubPort: number, data: ArrayBuffer | string): void
   relayState(hubPort: number, open: boolean): void
   /** The worklet's report: queued samples, and all it has received (what was sent beyond that is in flight). */
-  workletFill(fill: number, written: number): void
+  workletFill(fill: number, written: number, starved: number): void
 }
 
 const defaultHello = async (port: number) => {
@@ -59,6 +59,8 @@ export function createDawLink(deps: DawLinkDeps): DawLink {
   let lastStatus = ''
   /** Samples sent to the worklet since start (it counts what it received the same way). */
   let sent = 0
+  /** The worklet's drop-out count, from its last report. */
+  let starved = 0
   let lastInUse = ''
   let lastNames = ''
 
@@ -149,6 +151,7 @@ export function createDawLink(deps: DawLinkDeps): DawLink {
       if (running) this.stop()
       running = true
       sent = 0
+      starved = 0
       direct = d
       denied = false
       deps.postWorklet({ t: 'live', on: true })
@@ -166,7 +169,7 @@ export function createDawLink(deps: DawLinkDeps): DawLink {
         status()
         report()
         // the jitter buffer's health, once a second (the panel shows it to tests and measurements)
-        if (++ticks % 4 === 0) deps.post({ t: 'stats', underruns: buffer.underruns, fillMs: Math.round(buffer.fillMs()) })
+        if (++ticks % 4 === 0) deps.post({ t: 'stats', underruns: buffer.underruns, fillMs: Math.round(buffer.fillMs()), starved })
       }, 250)
     },
     stop() {
@@ -195,8 +198,9 @@ export function createDawLink(deps: DawLinkDeps): DawLink {
       else return dropHub(hubPort)
       status()
     },
-    workletFill(fill, written) {
+    workletFill(fill, written, dry) {
       if (!running) return
+      starved = dry
       // Reports queued behind a busy moment would each ask for a full top-up: count what is on its way.
       const want = WORKLET_TARGET - fill - Math.max(0, sent - written)
       if (want < MIN_PULL) return

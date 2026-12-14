@@ -24,7 +24,7 @@ self.onmessage = (e: MessageEvent<ToDaw>) => {
     case 'port':
       live = m.port
       live.onmessage = (ev: MessageEvent<FromWorkletLive>) => {
-        if (ev.data.t === 'liveFill') link.workletFill(ev.data.fill, ev.data.written)
+        if (ev.data.t === 'liveFill') link.workletFill(ev.data.fill, ev.data.written, ev.data.starved)
       }
       break
     case 'start':

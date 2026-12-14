@@ -19,7 +19,10 @@ const arg = (name, def) => process.argv.find((a) => a.startsWith(`--${name}=`))?
 const flag = (name) => process.argv.includes(`--${name}`)
 const OPUS = process.env.PERF_OPUS ?? process.env.E2E_OPUS
 const UPLOADS = Number(arg('uploads', 10))
-const PORT = 5300
+// --hub=sim: the real hub under Reaper-like load (packages/daw-plugin tests/hubsim.cpp, built with
+// -DAV_DEV_ORIGINS=ON, path in --hubsim=...): it only lets http://localhost:5173 in, so the site is served there.
+const SIM = arg('hub', 'fake') === 'sim'
+const PORT = SIM ? 5173 : 5300
 const BASE = `http://localhost:${PORT}`
 const result = {}
 const log = (k, v) => { result[k] = v; console.log(`${k.padEnd(34)} ${typeof v === 'number' ? Math.round(v * 10) / 10 : v}`) }
@@ -143,10 +146,19 @@ if (DAW) {
   await page.getByText('Eklenti aranıyor').waitFor()
   await sleep(3000)
   await cpuOver(`DAW searching, ${TAB} tab`)
-  const hub = await startFakeHub({ channels: DAW })
+  let hub
+  if (SIM) {
+    // --sim-rt: the DAW side at real-time priority (as a DAW's audio threads are), so only the browser is measured
+    const cmd = [arg('hubsim', '/tmp/dpsim/hubsim'), `--channels=${DAW}`, `--seconds=${SECONDS + 120}`]
+    const sim = flag('sim-rt') ? spawn('chrt', ['-f', '50', ...cmd], { stdio: 'ignore' }) : spawn(cmd[0], cmd.slice(1), { stdio: 'ignore' })
+    hub = { stats: { frames: 'n/a', maxLagMs: 'n/a' }, stop: async () => sim.kill() }
+  } else hub = await startFakeHub({ channels: DAW })
   await page.getByText(`Bağlı · ${DAW} kanal`).waitFor({ timeout: 15000 })
   await sleep(3000)
   const u0 = Number(await status.getAttribute('data-daw-underruns'))
+  const s0 = Number(await status.getAttribute('data-daw-starved'))
+  // --stress=N: N busy processes beside the browser (a DAW and other programs using the CPU)
+  const hogs = Array.from({ length: Number(arg('stress', 0)) }, () => spawn(process.execPath, ['-e', 'for(;;){}'], { stdio: 'ignore' }))
   const fills = []
   const t0 = Date.now()
   let measured = false
@@ -157,6 +169,8 @@ if (DAW) {
   }
   log('DAW seconds', SECONDS)
   log('DAW underruns', Number(await status.getAttribute('data-daw-underruns')) - u0)
+  log('DAW worklet drop-outs', Number(await status.getAttribute('data-daw-starved')) - s0)
+  hogs.forEach((h) => h.kill())
   log('DAW fill min (ms)', Math.min(...fills))
   log('DAW fill max (ms)', Math.max(...fills))
   log('DAW fill samples (ms)', fills.join(' '))

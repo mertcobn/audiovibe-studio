@@ -43,9 +43,10 @@ it('jack label shows DAW name', () => {
 it('buffer stats ride on the status element (for measurements), inUse is kept apart', () => {
   const { container } = render(<DawStatus />)
   act(() => dawStore.receive({ t: 'inUse', channels: [2] }))
-  act(() => dawStore.receive({ t: 'stats', underruns: 1, fillMs: 61 }))
+  act(() => dawStore.receive({ t: 'stats', underruns: 1, fillMs: 61, starved: 4 }))
   const el = container.querySelector('[data-daw-underruns]')!
   expect(el.getAttribute('data-daw-underruns')).toBe('1')
   expect(el.getAttribute('data-daw-fill')).toBe('61')
+  expect(el.getAttribute('data-daw-starved')).toBe('4')
   expect(dawStore.get().inUse).toEqual([2])
 })

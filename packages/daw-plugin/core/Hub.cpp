@@ -10,6 +10,19 @@
 #include <thread>
 #include <vector>
 
+#if defined(__APPLE__)
+#include <pthread.h>
+#include <pthread/qos.h>
+#elif defined(_WIN32)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#else
+#include <pthread.h>
+#include <sched.h>
+#endif
+
 #include "Dither.h"
 #include "Frame.h"
 #include "Resampler.h"
@@ -87,6 +100,7 @@ struct Hub::Impl {
   std::map<Slot*, Track> tracks;
   uint64_t nextOrder = 0;
   std::atomic<bool> running{true};
+  std::atomic<bool> raised{false};
   std::atomic<bool> metaDirty{true};
   std::thread thread;
   int64_t cursor = 0;
@@ -245,7 +259,23 @@ struct Hub::Impl {
     }
   }
 
+  // Under a busy CPU (the DAW itself, a browser, other programs) a normal thread can wait tens of ms for a
+  // core: frames then reach the browser in bursts and its buffer runs dry (crackle). The hub's work is a
+  // few ms every 5 ms, so it runs above normal programs but below the DAW's real-time audio threads.
+  static bool raisePriority() {
+#if defined(__APPLE__)
+    return pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0) == 0;
+#elif defined(_WIN32)
+    return SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST) != 0;
+#else
+    sched_param sp{};
+    sp.sched_priority = sched_get_priority_min(SCHED_FIFO);  // the lowest real-time level
+    return pthread_setschedparam(pthread_self(), SCHED_FIFO, &sp) == 0;
+#endif
+  }
+
   void loop() {
+    raised = raisePriority();
     auto next = std::chrono::steady_clock::now();
     while (running) {
       tick();
@@ -313,3 +343,4 @@ void Hub::detach(Slot* s) {
 int Hub::port() const { return impl_->server.port(); }
 
 bool Hub::connected() const { return impl_->server.clients() > 0; }
+bool Hub::priorityRaised() const { return impl_->raised; }

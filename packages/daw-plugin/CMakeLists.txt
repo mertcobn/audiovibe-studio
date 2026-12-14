@@ -52,6 +52,9 @@ if(AV_CORE_ONLY OR BUILD_TESTING)
   )
   target_link_libraries(av_tests PRIVATE av_core doctest::doctest)
   add_test(NAME av_tests COMMAND av_tests)
+  # Reaper-like load for the browser measurement (scripts/perf/measure.mjs --hub=sim); not a test.
+  add_executable(hubsim tests/hubsim.cpp)
+  target_link_libraries(hubsim PRIVATE av_core)
 endif()
 
 if(NOT AV_CORE_ONLY)

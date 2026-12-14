@@ -7,6 +7,7 @@
 #include <cmath>
 #include <thread>
 #include <map>
+#include <unistd.h>
 
 namespace {
 std::vector<float> sine(double f, double rate, size_t n, size_t from = 0, float amp = 0.5f) {
@@ -355,4 +356,13 @@ TEST_CASE("a track that stops writing (bypassed, DAW stopped rendering it) does 
   CHECK(r.byChannel[0].size() > 44100 - 2 * 220 - 4410);
   hub->detach(a);
   hub->detach(b);
+}
+
+TEST_CASE("the hub's thread runs above normal programs (a busy computer must not make it late)") {
+  auto hub = Hub::acquire();
+#if defined(__linux__)
+  if (geteuid() == 0) CHECK(waitFor([&] { return hub->priorityRaised(); }));  // Linux needs the right to
+#else
+  CHECK(waitFor([&] { return hub->priorityRaised(); }));
+#endif
 }
