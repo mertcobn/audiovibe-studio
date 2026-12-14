@@ -35,6 +35,7 @@ struct Received {
   std::vector<FrameHeader> headers;
   std::vector<std::vector<uint8_t>> channels;
   std::vector<std::string> texts;
+  std::vector<std::chrono::steady_clock::time_point> at;  // arrival of each frame
 };
 
 // Collects frames for `ms` milliseconds.
@@ -53,6 +54,7 @@ Received collect(int sock, int ms) {
     std::vector<int16_t> d;
     REQUIRE(decodeFrame(buf.data(), buf.size(), h, ch, d));
     r.headers.push_back(h);
+    r.at.push_back(std::chrono::steady_clock::now());
     r.channels.push_back(ch);
     for (size_t c = 0; c < ch.size(); ++c) {
       auto& v = r.byChannel[ch[c]];
@@ -365,4 +367,91 @@ TEST_CASE("the hub's thread runs above normal programs (a busy computer must not
 #else
   CHECK(waitFor([&] { return hub->priorityRaised(); }));
 #endif
+}
+
+namespace {
+// Writes x at DAW positions from..from+len, paced in 1024-sample blocks starting at t0 + delay.
+void feedAt(Slot* s, const std::vector<float>& x, int64_t from, std::chrono::steady_clock::time_point t0) {
+  for (size_t i = 0; i < x.size(); i += 1024) {
+    const int n = (int)std::min<size_t>(1024, x.size() - i);
+    std::this_thread::sleep_until(t0 + std::chrono::microseconds((int64_t)(i * 1e6 / 44100)));
+    while (!s->write(x.data() + i, n, from + (int64_t)i)) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+  }
+}
+}  // namespace
+
+TEST_CASE("loop: the end of the region is sent whole on every track, though one renders 80 ms later, and a short loop plays again") {
+  auto hub = Hub::acquire();
+  Slot* a = hub->attach();
+  Slot* b = hub->attach();
+  a->channel = 0;
+  b->channel = 1;
+  a->playing = true;
+  b->playing = true;
+  int s = upgrade(hub->port(), "https://audiovibe.dev");
+  REQUIRE(waitFor([&] { return hub->connected(); }));
+  // region 100000..122050 (0.5 s), then the loop wraps to 100000 again
+  const int64_t S = 100000;
+  auto x = sine(440, 44100, 22050 * 2);
+  std::vector<float> first(x.begin(), x.begin() + 22050), again(x.begin(), x.begin() + 22050);
+  auto t0 = std::chrono::steady_clock::now();
+  auto play = [&](Slot* sl, std::chrono::milliseconds lag) {
+    feedAt(sl, first, S, t0 + lag);
+    feedAt(sl, again, S, t0 + lag + std::chrono::milliseconds(500));
+  };
+  std::thread ta([&] { play(a, std::chrono::milliseconds(0)); });
+  std::thread tb([&] { play(b, std::chrono::milliseconds(80)); });
+  auto r = collect(s, 1700);
+  ta.join();
+  tb.join();
+  // Per channel: the last loud sample before the wrap (the region's end must be whole), and the loud samples
+  // after it (a loop shorter than a second must play again, not stall).
+  for (int ch : {0, 1}) {
+    int64_t lastBeforeWrap = -1, after = 0, prevPos = -1;
+    size_t k = 0;
+    bool wrapped = false;
+    for (size_t f = 0; f < r.headers.size(); ++f) {
+      const auto& h = r.headers[f];
+      if (prevPos >= 0 && (int64_t)h.pos < prevPos) wrapped = true;
+      prevPos = (int64_t)h.pos;
+      for (size_t c = 0; c < r.channels[f].size(); ++c) {
+        if (r.channels[f][c] != ch) continue;
+        for (int i = 0; i < h.frames; ++i, ++k) {
+          if (std::abs(r.byChannel[ch][k]) <= 100) continue;
+          if (wrapped) ++after;
+          else lastBeforeWrap = (int64_t)h.pos + i;
+        }
+      }
+    }
+    CHECK_MESSAGE(lastBeforeWrap > S + 22050 - 2 * 220 - 64, "channel ", ch, " ends at ", lastBeforeWrap);
+    CHECK_MESSAGE(after > 18000, "channel ", ch, " after the wrap: ", after);
+  }
+  hub->detach(a);
+  hub->detach(b);
+}
+
+TEST_CASE("a track that stops writing in mid-play holds the others for at most ~60 ms") {
+  auto hub = Hub::acquire();
+  Slot* a = hub->attach();
+  Slot* b = hub->attach();
+  a->channel = 0;
+  b->channel = 1;
+  a->playing = true;
+  b->playing = true;
+  int s = upgrade(hub->port(), "https://audiovibe.dev");
+  REQUIRE(waitFor([&] { return hub->connected(); }));
+  auto x = sine(440, 44100, 44100);
+  std::vector<float> y(x.begin(), x.begin() + 13230);  // B stops after 0.3 s (bypassed)
+  auto t0 = std::chrono::steady_clock::now();
+  std::thread ta([&] { feedAt(a, x, 0, t0); });
+  std::thread tb([&] { feedAt(b, y, 0, t0); });
+  auto r = collect(s, 1300);
+  ta.join();
+  tb.join();
+  REQUIRE(r.at.size() > 100);
+  double worst = 0;
+  for (size_t i = 1; i < r.at.size(); ++i) worst = std::max(worst, std::chrono::duration<double, std::milli>(r.at[i] - r.at[i - 1]).count());
+  CHECK(worst < 75);
+  hub->detach(a);
+  hub->detach(b);
 }

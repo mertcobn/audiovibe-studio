@@ -16,11 +16,12 @@ bool SendProcessor::isBusesLayoutSupported(const BusesLayout& l) const {
   return in == out && (in == juce::AudioChannelSet::mono() || in == juce::AudioChannelSet::stereo());
 }
 
-void SendProcessor::prepareToPlay(double sampleRate, int samplesPerBlock) { slot_->prepare(sampleRate, samplesPerBlock); }
+void SendProcessor::prepareToPlay(double sampleRate, int samplesPerBlock) {
+  slot_->prepare(sampleRate, samplesPerBlock);
+  zeros_.assign((size_t)std::max(samplesPerBlock, 1), 0.0f);
+}
 
-void SendProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&) {
-  // The audio is not changed. Only channel 0 (left) is sent (Mert: stereo tracks send the left side).
-  if (isNonRealtime() || getTotalNumInputChannels() == 0 || slot_->channel.load(std::memory_order_relaxed) < 0) return;
+int64_t SendProcessor::position() {
   int64_t pos = -1;
   bool playing = false;
   if (auto* head = getPlayHead())
@@ -29,7 +30,21 @@ void SendProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuf
       playing = p->getIsPlaying();
     }
   slot_->playing.store(playing, std::memory_order_relaxed);
-  slot_->write(buffer.getReadPointer(0), buffer.getNumSamples(), pos);
+  return pos;
+}
+
+void SendProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&) {
+  // The audio is not changed. Only channel 0 (left) is sent (Mert: stereo tracks send the left side).
+  if (isNonRealtime() || getTotalNumInputChannels() == 0 || slot_->channel.load(std::memory_order_relaxed) < 0) return;
+  slot_->write(buffer.getReadPointer(0), buffer.getNumSamples(), position());
+}
+
+void SendProcessor::processBlockBypassed(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&) {
+  // A track that stops writing holds every channel until it counts as gone (~60 ms): send silence instead.
+  if (isNonRealtime() || zeros_.empty() || slot_->channel.load(std::memory_order_relaxed) < 0) return;
+  const int64_t pos = position();
+  const int n = buffer.getNumSamples(), step = (int)zeros_.size();
+  for (int i = 0; i < n; i += step) slot_->write(zeros_.data(), std::min(step, n - i), pos < 0 ? -1 : pos + i);
 }
 
 void SendProcessor::setChannel(int wire) { slot_->channel = (wire >= 0 && wire <= kMaxChannel) ? wire : -1; }

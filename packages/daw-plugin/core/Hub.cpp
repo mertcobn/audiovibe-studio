@@ -37,11 +37,12 @@ constexpr int64_t kSlack = kFrameSamples; // a slot that starts while stopped jo
 // The DAW renders tracks on several threads and ahead of time (Reaper's anticipative FX): one track's block
 // can come tens of ms after another's for the same position. A frame is cut only when every live track has
 // reached its end, or when the furthest track is this far ahead (a stuck track must not hold the rest).
-constexpr int64_t kMaxWait = 13230;        // 300 ms
+constexpr int64_t kMaxWait = 6615;         // 150 ms (the browser holds 150 ms: liveBuffer.ts TARGET_MS)
 // After a (re)start the first frame waits this long, so tracks whose first block comes a little later are in it.
 constexpr int64_t kStartHold = 4410;       // 100 ms
-// A track that wrote nothing for this long (transport off, plugin bypassed, DAW not rendering it) is not waited for.
-constexpr auto kStale = std::chrono::milliseconds(150);
+// A track that wrote nothing for 3 of its blocks, and at least this long (transport off, plugin removed, the
+// DAW not rendering it), is not waited for.
+constexpr auto kStale = std::chrono::milliseconds(60);
 constexpr int64_t kJump = 44100;          // further than this from the cursor: start over there
 constexpr float kSilent = 1.0f / 65536;   // below one 16-bit step
 
@@ -93,7 +94,20 @@ struct Hub::Impl {
     std::deque<float> pending;
     int64_t lastLoud = INT64_MIN / 2;
     std::chrono::steady_clock::time_point lastIn{};  // when the DAW last wrote a block
+    std::chrono::steady_clock::duration block{};      // the DAW's last block, as time
+    // After a seek or loop: the new part, kept apart until every track has left the old one (each track
+    // jumps on its own render thread, so the others may still be sending the old part's end).
+    struct Seg {
+      int64_t start;
+      std::deque<float> s;
+      int64_t lastLoud;
+    };
+    std::deque<Seg> next;
   };
+
+  bool live(Slot* slot, const Track& t) const {
+    return t.started && sends(slot) && now - t.lastIn < std::max<std::chrono::steady_clock::duration>(kStale, 3 * t.block);
+  }
 
   WsServer server;
   std::mutex mu;  // slots/tracks list; held by the hub thread for a whole tick
@@ -119,6 +133,7 @@ struct Hub::Impl {
     Slot::Marker m;
     while (s.markers_.pop(&m, 1)) {
       t.lastIn = now;
+      t.block = std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(m.n / (double)m.rate));
       in.resize(m.n);
       s.samples_.pop(in.data(), m.n);
       if (m.rate != t.rate || !t.rs) {
@@ -129,12 +144,11 @@ struct Hub::Impl {
       // Where this block sits on the 44.1 kHz timeline: the DAW position if it moves, else continue.
       const bool moving = m.pos >= 0 && m.pos != t.lastRaw;
       double at = moving ? (double)m.pos * 44100.0 / m.rate : t.nextOut;
-      if (t.started && std::fabs(at - t.nextOut) > 64) {  // seek, loop, rate change
+      if (t.started && std::fabs(at - t.nextOut) > 64) {  // seek, loop, rate change: a new part
         t.rs->reset();
-        t.pending.clear();
-        t.started = false;
-      }
-      if (!t.started) {
+        t.next.push_back({(int64_t)std::llround(at), {}, INT64_MIN / 2});
+        t.nextOut = at;
+      } else if (!t.started) {
         // Stopped transport or no position: positions mean nothing, so join the others where the hub
         // is now (a track switched on while stopped is heard at once, not dropped behind the cursor).
         if (cursorSet && (m.pos < 0 || !s.playing.load(std::memory_order_relaxed))) at = (double)(cursor + kSlack);
@@ -146,10 +160,12 @@ struct Hub::Impl {
       t.nextOut += m.n * 44100.0 / m.rate;
       out.resize(m.n * 44100 / (size_t)std::max(1.0f, m.rate) + 64);
       const size_t k = t.rs->process(in.data(), m.n, out.data(), out.size());
-      const int64_t end = t.start + (int64_t)t.pending.size();
+      auto& dst = t.next.empty() ? t.pending : t.next.back().s;
+      int64_t& loud = t.next.empty() ? t.lastLoud : t.next.back().lastLoud;
+      const int64_t end = (t.next.empty() ? t.start : t.next.back().start) + (int64_t)dst.size();
       for (size_t i = 0; i < k; ++i) {
-        if (std::fabs(out[i]) >= kSilent) t.lastLoud = end + (int64_t)i;
-        t.pending.push_back(out[i]);
+        if (std::fabs(out[i]) >= kSilent) loud = end + (int64_t)i;
+        dst.push_back(out[i]);
       }
     }
   }
@@ -207,11 +223,40 @@ struct Hub::Impl {
       maxEnd = std::max(maxEnd, t.start + (int64_t)t.pending.size());
       minStart = std::min(minStart, t.start);
     }
-    // How far every live, sent track has reached: frames up to there are whole.
+    // How far every live, sent track still in this part has reached: frames up to there are whole.
     int64_t liveEnd = INT64_MAX;
-    for (auto& [slot, t] : tracks)
-      if (t.started && sends(slot) && now - t.lastIn < kStale) liveEnd = std::min(liveEnd, t.start + (int64_t)t.pending.size());
+    bool switching = false;
+    int64_t ahead = 0;
+    for (auto& [slot, t] : tracks) {
+      if (!t.next.empty()) {
+        switching = true;
+        for (auto& g : t.next) ahead = std::max(ahead, (int64_t)g.s.size());
+      } else if (live(slot, t)) {
+        liveEnd = std::min(liveEnd, t.start + (int64_t)t.pending.size());
+      }
+    }
     if (metaDirty.exchange(false) && server.clients()) sendMeta();
+    // A seek or loop: once no live track is left in the old part and it is sent (or the new part has waited
+    // kMaxWait), every track starts its new part together, at once (it has been gathering meanwhile).
+    if (switching && ((liveEnd == INT64_MAX && (maxEnd == INT64_MIN || !cursorSet || cursor + kFrameSamples > maxEnd)) || ahead > kMaxWait)) {
+      int64_t from = INT64_MAX;
+      for (auto& [slot, t] : tracks) {
+        if (t.next.empty()) {  // gone quiet in the old part: it rejoins when it writes again
+          t.pending.clear();
+          t.started = false;
+          continue;
+        }
+        t.pending = std::move(t.next.front().s);
+        t.start = t.next.front().start;
+        t.lastLoud = t.next.front().lastLoud;
+        t.next.pop_front();
+        from = std::min(from, t.start);
+      }
+      cursorSet = from != INT64_MAX;
+      cursor = from;
+      holding = false;
+      return;
+    }
     if (maxEnd == INT64_MIN) return;
     if (!cursorSet || cursor < minStart - kJump || cursor > maxEnd + kJump) {
       cursor = minStart;
