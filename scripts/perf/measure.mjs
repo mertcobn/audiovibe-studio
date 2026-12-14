@@ -123,19 +123,26 @@ if (DAW) {
   await page.getByRole('link', { name: '+ Yeni proje' }).first().click()
   await page.getByLabel('Proje adı').fill('DAW ölçümü')
   await page.getByRole('button', { name: 'Oluştur' }).click()
-  // 72 channels need 72 Rio inputs: CL5 + three Rio3224-D2 (96)
-  await page.getByRole('button', { name: 'Yamaha CL5 ekle', exact: true }).click()
-  for (let i = 0; i < Math.ceil(DAW / 32); i++) await page.getByRole('button', { name: 'Yamaha Rio3224-D2 ekle', exact: true }).click()
+  const X32 = arg('mixer', 'cl5') === 'x32'
+  if (X32) await page.getByRole('button', { name: 'Behringer X32 ekle', exact: true }).click()
+  else {
+    // 72 channels need 72 Rio inputs: CL5 + three Rio3224-D2 (96)
+    await page.getByRole('button', { name: 'Yamaha CL5 ekle', exact: true }).click()
+    for (let i = 0; i < Math.ceil(DAW / 32); i++) await page.getByRole('button', { name: 'Yamaha Rio3224-D2 ekle', exact: true }).click()
+  }
   await page.getByRole('button', { name: 'DAW', exact: true }).click()
   await page.getByRole('link', { name: 'Projeye dön' }).click()
   await page.getByRole('link', { name: 'Çalışma alanını aç →' }).click()
-  await page.getByRole('tab', { name: 'CL5 1' }).click()
-  await page.locator('.cl5-root').waitFor()
+  const TAB = X32 ? 'X32 1' : 'CL5 1'
+  await page.getByRole('tab', { name: TAB }).click()
+  if (X32) await page.getByRole('button', { name: 'MUTE 01' }).waitFor()
+  else await page.locator('.cl5-root').waitFor()
   await page.mouse.click(5, 300)
+  if (X32) await page.getByRole('button', { name: 'Kulaklık', exact: true }).first().click({ timeout: 5000 }).catch(() => log('phones', 'not found'))
   const status = page.locator('[data-daw-underruns]')
   await page.getByText('Eklenti aranıyor').waitFor()
   await sleep(3000)
-  await cpuOver('DAW searching, CL5 tab')
+  await cpuOver(`DAW searching, ${TAB} tab`)
   const hub = await startFakeHub({ channels: DAW })
   await page.getByText(`Bağlı · ${DAW} kanal`).waitFor({ timeout: 15000 })
   await sleep(3000)
@@ -144,7 +151,7 @@ if (DAW) {
   const t0 = Date.now()
   let measured = false
   while (Date.now() - t0 < SECONDS * 1000) {
-    if (!measured) { await cpuOver(`DAW ${DAW} ch, CL5 tab`, 10000); measured = true }
+    if (!measured) { await cpuOver(`DAW ${DAW} ch, ${TAB} tab`, 10000); measured = true }
     else await sleep(Math.min(10000, SECONDS * 1000 - (Date.now() - t0)))
     fills.push(Number(await status.getAttribute('data-daw-fill')))
   }
@@ -153,8 +160,10 @@ if (DAW) {
   log('DAW fill min (ms)', Math.min(...fills))
   log('DAW fill max (ms)', Math.max(...fills))
   log('DAW fill samples (ms)', fills.join(' '))
-  await page.getByRole('tab', { name: 'Rio3224-D2 1', exact: true }).click()
-  await cpuOver(`DAW ${DAW} ch, Rio tab`, 10000)
+  if (!X32) {
+    await page.getByRole('tab', { name: 'Rio3224-D2 1', exact: true }).click()
+    await cpuOver(`DAW ${DAW} ch, Rio tab`, 10000)
+  }
   log('DAW hub frames sent', hub.stats.frames)
   log('DAW hub longest timer gap (ms)', hub.stats.maxLagMs)
   await hub.stop()

@@ -17,7 +17,15 @@
 
 namespace {
 constexpr int64_t kSilenceHold = 22050;   // 0.5 s at 44.1 kHz
-constexpr int64_t kSlack = kFrameSamples; // wait this long for late slots before cutting a frame
+constexpr int64_t kSlack = kFrameSamples; // a slot that starts while stopped joins this far after the cursor
+// The DAW renders tracks on several threads and ahead of time (Reaper's anticipative FX): one track's block
+// can come tens of ms after another's for the same position. A frame is cut only when every live track has
+// reached its end, or when the furthest track is this far ahead (a stuck track must not hold the rest).
+constexpr int64_t kMaxWait = 13230;        // 300 ms
+// After a (re)start the first frame waits this long, so tracks whose first block comes a little later are in it.
+constexpr int64_t kStartHold = 4410;       // 100 ms
+// A track that wrote nothing for this long (transport off, plugin bypassed, DAW not rendering it) is not waited for.
+constexpr auto kStale = std::chrono::milliseconds(150);
 constexpr int64_t kJump = 44100;          // further than this from the cursor: start over there
 constexpr float kSilent = 1.0f / 65536;   // below one 16-bit step
 
@@ -68,6 +76,7 @@ struct Hub::Impl {
     int64_t start = 0;     // 44.1 kHz position of pending[0]
     std::deque<float> pending;
     int64_t lastLoud = INT64_MIN / 2;
+    std::chrono::steady_clock::time_point lastIn{};  // when the DAW last wrote a block
   };
 
   WsServer server;
@@ -82,14 +91,17 @@ struct Hub::Impl {
   std::thread thread;
   int64_t cursor = 0;
   bool cursorSet = false;
+  bool holding = false;  // the cursor was just (re)set: wait kStartHold before the first frame
   uint16_t seq = 0;
   Dither dither;
+  std::chrono::steady_clock::time_point now{};
   std::vector<float> in, out;
 
   void drain(Track& t) {
     Slot& s = *t.slot;
     Slot::Marker m;
     while (s.markers_.pop(&m, 1)) {
+      t.lastIn = now;
       in.resize(m.n);
       s.samples_.pop(in.data(), m.n);
       if (m.rate != t.rate || !t.rs) {
@@ -167,6 +179,7 @@ struct Hub::Impl {
   void tick() {
     std::lock_guard<std::mutex> g(mu);
     resolveChannels();
+    now = std::chrono::steady_clock::now();
     int64_t maxEnd = INT64_MIN, minStart = INT64_MAX;
     bool playing = false;
     for (auto& [slot, t] : tracks) {
@@ -177,15 +190,24 @@ struct Hub::Impl {
       maxEnd = std::max(maxEnd, t.start + (int64_t)t.pending.size());
       minStart = std::min(minStart, t.start);
     }
+    // How far every live, sent track has reached: frames up to there are whole.
+    int64_t liveEnd = INT64_MAX;
+    for (auto& [slot, t] : tracks)
+      if (t.started && sends(slot) && now - t.lastIn < kStale) liveEnd = std::min(liveEnd, t.start + (int64_t)t.pending.size());
     if (metaDirty.exchange(false) && server.clients()) sendMeta();
     if (maxEnd == INT64_MIN) return;
     if (!cursorSet || cursor < minStart - kJump || cursor > maxEnd + kJump) {
       cursor = minStart;
       cursorSet = true;
+      holding = true;
     }
-    if (cursor < maxEnd - kSlack - kJump) cursor = maxEnd - kSlack - kFrameSamples;  // fell far behind
+    if (holding) {
+      if (cursor + kStartHold > maxEnd) return;
+      holding = false;
+    }
+    if (cursor < maxEnd - kMaxWait - kJump) cursor = maxEnd - kMaxWait - kFrameSamples;  // fell far behind
     static std::vector<int16_t> buf;
-    while (cursor + kFrameSamples + kSlack <= maxEnd) {
+    while (cursor + kFrameSamples <= std::min(liveEnd, maxEnd) || cursor + kFrameSamples + kMaxWait <= maxEnd) {
       std::vector<uint8_t> chans;
       std::vector<const int16_t*> data;
       buf.assign((size_t)(kMaxChannel + 1) * kFrameSamples, 0);

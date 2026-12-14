@@ -278,3 +278,81 @@ TEST_CASE("a slot that starts while the transport is stopped is heard at once") 
   hub->detach(b);
   close(s);
 }
+
+TEST_CASE("a track rendered up to 40 ms after the others (Reaper anticipative FX) arrives whole, not with holes") {
+  auto hub = Hub::acquire();
+  Slot* a = hub->attach();
+  Slot* b = hub->attach();
+  a->channel = 0;
+  b->channel = 1;
+  a->playing = true;  // the DAW plays: positions are real
+  b->playing = true;
+  int s = upgrade(hub->port(), "https://audiovibe.dev");
+  REQUIRE(waitFor([&] { return hub->connected(); }));
+  const int64_t P = 50000;
+  auto x = sine(440, 44100, 44100);  // 1 s
+  std::thread ta([&] { feed(a, x, P, 1024, 44100); });
+  std::thread tb([&] {
+    // Each block of B comes 0-40 ms after A's, in order (another render thread).
+    const auto t0 = std::chrono::steady_clock::now();
+    auto last = t0;
+    for (size_t i = 0; i < x.size(); i += 1024) {
+      const int n = (int)std::min<size_t>(1024, x.size() - i);
+      const auto due = t0 + std::chrono::microseconds((int64_t)(i * 1e6 / 44100)) +
+                       std::chrono::milliseconds(i == 0 ? 40 : (int)((i / 1024 * 37) % 41));
+      last = std::max(last, due);
+      std::this_thread::sleep_until(last);
+      while (!b->write(x.data() + i, n, P + (int64_t)i)) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+  });
+  auto r = collect(s, 1600);
+  ta.join();
+  tb.join();
+  // A is on time. B went through the same converter, so wherever A has the sine, B must have the same
+  // samples at the same positions (dither aside), not zeros where its late blocks were cut away.
+  std::map<int64_t, int> av, bv;
+  size_t ka = 0, kb = 0;
+  for (size_t f = 0; f < r.headers.size(); ++f) {
+    const auto& h = r.headers[f];
+    for (auto c : r.channels[f]) {
+      auto& dst = c == 0 ? av : bv;
+      auto& src = r.byChannel[c];
+      auto& k = c == 0 ? ka : kb;
+      for (int i = 0; i < h.frames; ++i, ++k) dst[(int64_t)h.pos + i] = src[k];
+    }
+  }
+  size_t checked = 0, wrong = 0;
+  for (auto [p, v] : av) {
+    if (std::abs(v) < 2000) continue;  // A's loud samples only
+    ++checked;
+    auto it = bv.find(p);
+    if (it == bv.end() || std::abs(it->second - v) > 3) ++wrong;
+  }
+  CHECK(checked > 30000);
+  CHECK(wrong == 0);
+  hub->detach(a);
+  hub->detach(b);
+}
+
+TEST_CASE("a track that stops writing (bypassed, DAW stopped rendering it) does not hold the others") {
+  auto hub = Hub::acquire();
+  Slot* a = hub->attach();
+  Slot* b = hub->attach();
+  a->channel = 0;
+  b->channel = 1;
+  a->playing = true;
+  b->playing = true;
+  int s = upgrade(hub->port(), "https://audiovibe.dev");
+  REQUIRE(waitFor([&] { return hub->connected(); }));
+  auto x = sine(440, 44100, 44100);  // 1 s
+  auto y = sine(440, 44100, 8820);   // 0.2 s, then nothing
+  std::thread ta([&] { feed(a, x, 1000, 512, 44100); });
+  std::thread tb([&] { feed(b, y, 1000, 512, 44100); });
+  auto r = collect(s, 1400);
+  ta.join();
+  tb.join();
+  // A keeps flowing: all but its last ~10 ms are sent within the collection window.
+  CHECK(r.byChannel[0].size() > 44100 - 2 * 220 - 4410);
+  hub->detach(a);
+  hub->detach(b);
+}
