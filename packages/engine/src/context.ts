@@ -217,7 +217,9 @@ export function startEngine(): Promise<void> {
 
 async function build(): Promise<void> {
   try {
-    const ctx = new AudioContext({ sampleRate: SAMPLE_RATE })
+    // 'playback': the browser's larger output buffer. With a DAW (or anything busy) beside it, the default
+    // smallest buffer misses its deadline now and then and crackles; ~20 ms more latency is not heard here.
+    const ctx = new AudioContext({ sampleRate: SAMPLE_RATE, latencyHint: 'playback' })
     if (!gate.wanted()) void ctx.suspend()
     await ctx.audioWorklet.addModule(workletUrl)
     const tracks = new AudioWorkletNode(ctx, 'rio-input', {
