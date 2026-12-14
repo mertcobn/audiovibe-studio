@@ -294,7 +294,12 @@
     "gainer": "Clean utility gain",
     "formant": "Vocal formant shifter",
     "saturate": "Harmonic saturation",
-    "compress": "Transparent compressor"
+    "compress": "Transparent compressor",
+    "send": "Sends DAW channels to audiovibe studio",
+    "downloadMac": "Download for macOS",
+    "downloadWin": "Download for Windows",
+    "unsignedMac": "Unsigned: System Settings → Privacy & Security → Open Anyway",
+    "unsignedWin": "Unsigned: More info → Run anyway"
   },
   "daw": {
     "status": {

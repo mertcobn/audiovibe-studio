@@ -134,7 +134,9 @@ Bugün "dışa aktar" bizim kendi dosyamızı indiriyor ve gerçek konsol bunu a
 **D1. DAW eklentisi (audiovibe Send)** · 🟡 faz 0-1 bitti (13 Aralık 2026), Mert'in Mac denemesi bekliyor · Ö2
 - Mert seçti: sanal ses kartı değil, kendi DAW eklentimiz (JUCE; Mac AU+VST3, Windows VST3; AAX sonra). Her DAW kanalına takılır, kanal numarası seçilir, sinyal olduğu gibi (yalnız sol kanal) bilgisayarın içinden siteye gider; sitede "DAW" kaynağı, kanallar Rio / X32 / splitter'a kendiliğinden takılır.
 - Tasarım `docs/superpowers/specs/2026-12-13-daw-eklentisi-design.md`, plan `docs/superpowers/plans/2026-12-13-daw-eklentisi.md`; eklenti `packages/daw-plugin` (CI "DAW eklentisi" Mac/Windows derler, imzasız).
-- Kalan: Mert'in Logic/Reaper denemesi (Safari köprüsü dahil), Apple imzası/notarization ve kurulum paketi (faz 2), AAX (faz 3).
+- Kurulum dosyaları (14 Aralık 2026, imzasız): Mac `.pkg` (AU + VST3), Windows `.exe` (VST3, Inno Setup); `daw-v*` etiketi GitHub Release yapar (`.github/workflows/daw-plugin.yml`), `/plugins` sayfası son sürüme bağlanır. Depo gizli yapılırsa bu bağlantılar çalışmaz (dosyalar başka yere taşınmalı).
+- Kalan: Mert'in Logic/Reaper denemesi (Safari köprüsü dahil); imza: Apple Developer (yılda 99 $, Developer ID + notarization), Windows kod imzalama sertifikası (faz 2); Pro Tools/AAX (faz 3).
+- Pro Tools (AAX) için Mert'in yapacakları: (1) Avid geliştirici programına başvuru (developer.avid.com, AAX SDK isteği), (2) onaydan sonra AAX SDK ve PACE imza aracını (Eden/wraptool) almak, (3) iLok hesabı ve PACE imza sözleşmesi. Sonra bizde: JUCE'ta AAX biçimini açmak, wraptool ile imzalamak, Pro Tools'ta denemek.
 
 **D2. Yüklenen seslerde CL5 kanal adlarını dosya adlarından vermek** · ⏸ · Ö2 (önerildi, cevap bekliyor)
 
