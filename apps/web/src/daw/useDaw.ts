@@ -13,10 +13,11 @@ export interface DawState {
   inUse: number[]
   /** Jitter buffer: drop-outs since connecting, queued audio (ms). */
   underruns: number
+  starved: number
   fillMs: number
 }
 
-const OFF: DawState = { status: 'off', hubs: 0, channels: [], names: {}, inUse: [], underruns: 0, fillMs: 0 }
+const OFF: DawState = { status: 'off', hubs: 0, channels: [], names: {}, inUse: [], underruns: 0, fillMs: 0, starved: 0 }
 let state = OFF
 const subs = new Set<() => void>()
 const set = (next: DawState) => {
@@ -34,7 +35,7 @@ export const dawStore = {
     if (m.t === 'status') set({ ...state, status: m.status, hubs: m.hubs, channels: m.channels })
     else if (m.t === 'names') set({ ...state, names: m.names })
     else if (m.t === 'inUse') set({ ...state, inUse: m.channels })
-    else set({ ...state, underruns: m.underruns, fillMs: m.fillMs })
+    else set({ ...state, underruns: m.underruns, fillMs: m.fillMs, starved: m.starved })
   },
   reset: () => set(OFF),
 }

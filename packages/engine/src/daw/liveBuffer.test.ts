@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { DawFrame } from './frame'
-import { LiveBuffer } from './liveBuffer'
+import { LiveBuffer, TARGET_MS } from './liveBuffer'
 
 const RATE = 44100
 const FRAME = 220
@@ -39,6 +39,26 @@ function simulate(ppm: number, seconds: number, buf = new LiveBuffer()) {
 }
 
 describe('LiveBuffer: jitter buffer with drift correction (spec §6.3)', () => {
+  it("rides out the plugin's longest wait for a late track (150 ms without frames, then a burst)", () => {
+    const b = new LiveBuffer()
+    let produced = 0
+    let skipped = false
+    for (let step = 0; step < 300; step++) {
+      // frames arrive on time, except nothing from 1.0 s to 1.15 s, then all of it at once
+      const t = (step + 1) * 10
+      const due = t >= 1000 && t < 1150 ? 0 : Math.floor((t / 1000) * RATE)
+      while (due && produced + FRAME <= due) {
+        b.push(frame(produced, [0], (_c, at) => sine(at)), t)
+        produced += FRAME
+      }
+      const before = b.fillMs()
+      b.pull(441)
+      if (b.fillMs() < before - 50) skipped = true // the backlog was thrown away
+    }
+    expect(b.underruns).toBe(0)
+    expect(skipped).toBe(false)
+  })
+
   it('two hubs whose frames share a position come out aligned in one pull', () => {
     const b = new LiveBuffer({ targetMs: 10 })
     for (let p = 0; p < 4410; p += FRAME) {
@@ -72,14 +92,14 @@ describe('LiveBuffer: jitter buffer with drift correction (spec §6.3)', () => {
     expect(maxErr).toBeLessThan(2)
   })
 
-  it('fill converges to 100±6 ms when the producer is 150 ppm fast', () => {
+  it('fill converges to the target ±6 ms when the producer is 150 ppm fast', () => {
     const { fills } = simulate(150, 600)
-    for (const f of fills.slice(-60)) expect(Math.abs(f - 100)).toBeLessThanOrEqual(6) // 4 ms deadband + read granularity
+    for (const f of fills.slice(-60)) expect(Math.abs(f - TARGET_MS)).toBeLessThanOrEqual(6) // 4 ms deadband + read granularity
   })
 
-  it('fill converges to 100±6 ms when the producer is 150 ppm slow', () => {
+  it('fill converges to the target ±6 ms when the producer is 150 ppm slow', () => {
     const { fills } = simulate(-150, 600)
-    for (const f of fills.slice(-60)) expect(Math.abs(f - 100)).toBeLessThanOrEqual(6) // 4 ms deadband + read granularity
+    for (const f of fills.slice(-60)) expect(Math.abs(f - TARGET_MS)).toBeLessThanOrEqual(6) // 4 ms deadband + read granularity
   })
 
   it('ratio stays within ±200 ppm', () => {
@@ -125,12 +145,13 @@ describe('LiveBuffer: jitter buffer with drift correction (spec §6.3)', () => {
 
   it('long gap resets instead of bursting', () => {
     const b = new LiveBuffer()
-    for (let p = 0; p < 4410; p += FRAME) b.push(frame(p, [0], (_c, at) => sine(at)), 0)
+    const start = Math.ceil((TARGET_MS / 1000) * RATE / FRAME) * FRAME + 441
+    for (let p = 0; p < start; p += FRAME) b.push(frame(p, [0], (_c, at) => sine(at)), 0)
     for (let i = 0; i < 20; i++) b.pull(441)
     // 5 s of nothing, then 5 s worth at once.
-    for (let p = 4410; p < 4410 + 5 * RATE; p += FRAME) b.push(frame(p, [0], (_c, at) => sine(at)), 5000)
+    for (let p = start; p < start + 5 * RATE; p += FRAME) b.push(frame(p, [0], (_c, at) => sine(at)), 5000)
     expect(b.pull(441)).not.toBeNull()
-    expect(b.fillMs()).toBeLessThanOrEqual(105)
+    expect(b.fillMs()).toBeLessThanOrEqual(TARGET_MS + 5)
   })
 
   it('a channel that stops sending goes silent and drops out', () => {

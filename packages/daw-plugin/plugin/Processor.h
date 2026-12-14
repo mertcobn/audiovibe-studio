@@ -4,6 +4,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 
 #include <memory>
+#include <vector>
 
 #include "Hub.h"
 
@@ -16,7 +17,10 @@ class SendProcessor : public juce::AudioProcessor {
   void prepareToPlay(double sampleRate, int samplesPerBlock) override;
   void releaseResources() override {}
   void processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+  /** Bypassed: the audio passes untouched and silence is sent, so the hub never waits for this track. */
+  void processBlockBypassed(juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
   using AudioProcessor::processBlock;
+  using AudioProcessor::processBlockBypassed;
 
   juce::AudioProcessorEditor* createEditor() override;
   bool hasEditor() const override { return true; }
@@ -45,4 +49,7 @@ class SendProcessor : public juce::AudioProcessor {
  private:
   std::shared_ptr<Hub> hub_;
   Slot* slot_;
+  /** Audio thread: the DAW position and transport, onto the slot; the block's position. */
+  int64_t position();
+  std::vector<float> zeros_;
 };

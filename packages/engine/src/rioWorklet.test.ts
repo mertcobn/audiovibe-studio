@@ -169,4 +169,22 @@ describe('live mode: fill report for the DAW worker', () => {
     // all it has received since live mode began: the worker subtracts it from what it sent (in flight)
     expect(fills[fills.length - 1].written).toBe(1000)
   })
+
+  it('counts each time the rings run dry while playing (the worker was late), once per drop-out', () => {
+    const p = new Ctor({ processorOptions: { tracks: 0, outputs: 1 } })
+    const send = (m: ToWorklet) => p.port.onmessage!({ data: m })
+    const got: { t: string; starved?: number }[] = []
+    const port = { onmessage: null as ((e: { data: ToWorklet }) => void) | null, postMessage: (m: { t: string; starved?: number }) => got.push(m) }
+    send({ t: 'livePort', port: port as unknown as MessagePort })
+    const run = (n: number) => { for (let i = 0; i < n; i++) p.process([], [[new Float32Array(Q)]]) }
+    port.onmessage!({ data: { t: 'live', on: true } })
+    run(4) // nothing yet: not a drop-out
+    const block = () => port.onmessage!({ data: { t: 'liveBlocks', frames: 300, channels: new Uint8Array([0]), data: new Int16Array(300) } })
+    block()
+    run(6) // 300 samples last 2.3 quanta: then dry for several quanta, one drop-out
+    block()
+    run(6) // a second one
+    const last = got.filter((m) => m.t === 'liveFill').pop()!
+    expect(last.starved).toBe(2)
+  })
 })

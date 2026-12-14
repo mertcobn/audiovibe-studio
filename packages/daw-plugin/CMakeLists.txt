@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(AudiovibeSend VERSION 0.1.0 LANGUAGES C CXX)
+project(AudiovibeSend VERSION 0.1.1 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -52,6 +52,9 @@ if(AV_CORE_ONLY OR BUILD_TESTING)
   )
   target_link_libraries(av_tests PRIVATE av_core doctest::doctest)
   add_test(NAME av_tests COMMAND av_tests)
+  # Reaper-like load for the browser measurement (scripts/perf/measure.mjs --hub=sim); not a test.
+  add_executable(hubsim tests/hubsim.cpp)
+  target_link_libraries(hubsim PRIVATE av_core)
 endif()
 
 if(NOT AV_CORE_ONLY)

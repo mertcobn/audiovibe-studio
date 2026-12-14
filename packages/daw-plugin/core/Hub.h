@@ -64,6 +64,8 @@ class Hub {
   /** 0 if no port in 47410-47419 was free. */
   int port() const;
   bool connected() const;
+  /** The hub's thread got its raised priority (above normal programs, below the DAW's audio threads). */
+  bool priorityRaised() const;
 
   struct Impl;
 

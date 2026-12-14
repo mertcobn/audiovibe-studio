@@ -204,6 +204,10 @@ Dosyalar GitHub Releases'ta değil (depo gizli), Vercel'de statik dosya ya da Su
 - Her hub için bir **titreşim tamponu**. Motorun dosya bloğu (4096 örnek ≈ 93 ms) canlı ses için büyük;
   canlı yol kendi küçük halkasını kullanır (§6.4). Hedef doluluk **~60 ms** (Claude'un kararı;
   "abartılı değil" ve akıcı arasında). Toplam gecikme DAW tamponu + ~5 ms hub + ~60 ms ≈ **70–90 ms**.
+  **14 Ara 2026 güncellemesi (Reaper çıtırtısı):** hedef **150 ms**. Hub bir kareyi ancak son ~60 ms'de
+  yazan bütün kanallar oraya varınca keser (en çok 150 ms bekler; Reaper kanalları farklı iş
+  parçacıklarında, önden işler). Hub iş parçacığı yüksek öncelikte, tarayıcı çıkışı `latencyHint:
+  'playback'`. Toplam gecikme ≈ **200–350 ms** (Mert: akıcılık önce).
 - **Saat düzeltme işçide**: gelen ses zaten 44,1 kHz (§5.6). İki saat arasındaki küçük farkı (±200 ppm
   içinde) **yeni, küçük bir değişken oranlı ara değerleyici** düzeltir (kübik/Hermite; oran 1'e çok yakın
   olduğundan kalite yeter, kanal başına örnek başına ~4 çarpma). Mevcut `stream/resample.ts` kullanılmaz:

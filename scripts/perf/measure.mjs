@@ -19,7 +19,10 @@ const arg = (name, def) => process.argv.find((a) => a.startsWith(`--${name}=`))?
 const flag = (name) => process.argv.includes(`--${name}`)
 const OPUS = process.env.PERF_OPUS ?? process.env.E2E_OPUS
 const UPLOADS = Number(arg('uploads', 10))
-const PORT = 5300
+// --hub=sim: the real hub under Reaper-like load (packages/daw-plugin tests/hubsim.cpp, built with
+// -DAV_DEV_ORIGINS=ON, path in --hubsim=...): it only lets http://localhost:5173 in, so the site is served there.
+const SIM = arg('hub', 'fake') === 'sim'
+const PORT = SIM ? 5173 : 5300
 const BASE = `http://localhost:${PORT}`
 const result = {}
 const log = (k, v) => { result[k] = v; console.log(`${k.padEnd(34)} ${typeof v === 'number' ? Math.round(v * 10) / 10 : v}`) }
@@ -123,38 +126,58 @@ if (DAW) {
   await page.getByRole('link', { name: '+ Yeni proje' }).first().click()
   await page.getByLabel('Proje adı').fill('DAW ölçümü')
   await page.getByRole('button', { name: 'Oluştur' }).click()
-  // 72 channels need 72 Rio inputs: CL5 + three Rio3224-D2 (96)
-  await page.getByRole('button', { name: 'Yamaha CL5 ekle', exact: true }).click()
-  for (let i = 0; i < Math.ceil(DAW / 32); i++) await page.getByRole('button', { name: 'Yamaha Rio3224-D2 ekle', exact: true }).click()
+  const X32 = arg('mixer', 'cl5') === 'x32'
+  if (X32) await page.getByRole('button', { name: 'Behringer X32 ekle', exact: true }).click()
+  else {
+    // 72 channels need 72 Rio inputs: CL5 + three Rio3224-D2 (96)
+    await page.getByRole('button', { name: 'Yamaha CL5 ekle', exact: true }).click()
+    for (let i = 0; i < Math.ceil(DAW / 32); i++) await page.getByRole('button', { name: 'Yamaha Rio3224-D2 ekle', exact: true }).click()
+  }
   await page.getByRole('button', { name: 'DAW', exact: true }).click()
   await page.getByRole('link', { name: 'Projeye dön' }).click()
   await page.getByRole('link', { name: 'Çalışma alanını aç →' }).click()
-  await page.getByRole('tab', { name: 'CL5 1' }).click()
-  await page.locator('.cl5-root').waitFor()
+  const TAB = X32 ? 'X32 1' : 'CL5 1'
+  await page.getByRole('tab', { name: TAB }).click()
+  if (X32) await page.getByRole('button', { name: 'MUTE 01' }).waitFor()
+  else await page.locator('.cl5-root').waitFor()
   await page.mouse.click(5, 300)
+  if (X32) await page.getByRole('button', { name: 'Kulaklık', exact: true }).first().click({ timeout: 5000 }).catch(() => log('phones', 'not found'))
   const status = page.locator('[data-daw-underruns]')
   await page.getByText('Eklenti aranıyor').waitFor()
   await sleep(3000)
-  await cpuOver('DAW searching, CL5 tab')
-  const hub = await startFakeHub({ channels: DAW })
+  await cpuOver(`DAW searching, ${TAB} tab`)
+  let hub
+  if (SIM) {
+    // --sim-rt: the DAW side at real-time priority (as a DAW's audio threads are), so only the browser is measured
+    const cmd = [arg('hubsim', '/tmp/dpsim/hubsim'), `--channels=${DAW}`, `--seconds=${SECONDS + 120}`]
+    const sim = flag('sim-rt') ? spawn('chrt', ['-f', '50', ...cmd], { stdio: 'ignore' }) : spawn(cmd[0], cmd.slice(1), { stdio: 'ignore' })
+    hub = { stats: { frames: 'n/a', maxLagMs: 'n/a' }, stop: async () => sim.kill() }
+  } else hub = await startFakeHub({ channels: DAW })
   await page.getByText(`Bağlı · ${DAW} kanal`).waitFor({ timeout: 15000 })
   await sleep(3000)
   const u0 = Number(await status.getAttribute('data-daw-underruns'))
+  const s0 = Number(await status.getAttribute('data-daw-starved'))
+  // --stress=N: N busy processes beside the browser (a DAW and other programs using the CPU)
+  const hogs = Array.from({ length: Number(arg('stress', 0)) }, () => spawn(process.execPath, ['-e', 'for(;;){}'], { stdio: 'ignore' }))
   const fills = []
   const t0 = Date.now()
   let measured = false
   while (Date.now() - t0 < SECONDS * 1000) {
-    if (!measured) { await cpuOver(`DAW ${DAW} ch, CL5 tab`, 10000); measured = true }
+    if (!measured) { await cpuOver(`DAW ${DAW} ch, ${TAB} tab`, 10000); measured = true }
     else await sleep(Math.min(10000, SECONDS * 1000 - (Date.now() - t0)))
     fills.push(Number(await status.getAttribute('data-daw-fill')))
   }
   log('DAW seconds', SECONDS)
   log('DAW underruns', Number(await status.getAttribute('data-daw-underruns')) - u0)
+  log('DAW worklet drop-outs', Number(await status.getAttribute('data-daw-starved')) - s0)
+  hogs.forEach((h) => h.kill())
   log('DAW fill min (ms)', Math.min(...fills))
   log('DAW fill max (ms)', Math.max(...fills))
   log('DAW fill samples (ms)', fills.join(' '))
-  await page.getByRole('tab', { name: 'Rio3224-D2 1', exact: true }).click()
-  await cpuOver(`DAW ${DAW} ch, Rio tab`, 10000)
+  if (!X32) {
+    await page.getByRole('tab', { name: 'Rio3224-D2 1', exact: true }).click()
+    await cpuOver(`DAW ${DAW} ch, Rio tab`, 10000)
+  }
   log('DAW hub frames sent', hub.stats.frames)
   log('DAW hub longest timer gap (ms)', hub.stats.maxLagMs)
   await hub.stop()

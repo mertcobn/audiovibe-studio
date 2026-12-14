@@ -78,6 +78,9 @@ class RioInputProcessor extends AudioWorkletProcessor {
   private liveWrite = 0
   private liveRead = 0
   private livePort: MessagePort | null = null
+  /** Live: the rings ran dry while sound was flowing, since live mode began. */
+  private liveStarved = 0
+  private liveFlowing = false
   private sinceFill = 0
 
   constructor(options: { processorOptions: { tracks: number; outputs: number } }) {
@@ -124,6 +127,8 @@ class RioInputProcessor extends AudioWorkletProcessor {
         this.live = m.on
         this.liveRings = []
         this.liveWrite = this.liveRead = 0
+        this.liveStarved = 0
+        this.liveFlowing = false
         return
       case 'liveBlocks':
         this.liveBlocks(m.frames, m.channels, m.data)
@@ -254,10 +259,13 @@ class RioInputProcessor extends AudioWorkletProcessor {
       this.peak[i] = peak
     }
     this.liveRead += have
+    // A drop-out: the rings ran dry while sound was flowing (the worker was late), counted once until it flows again.
+    if (have < frames && this.liveFlowing) this.liveStarved++
+    this.liveFlowing = have === frames
     // Tell the DAW worker how much is queued (~every 6 ms): it tops the rings up on the audio clock.
     if (++this.sinceFill >= 2 && this.livePort) {
       this.sinceFill = 0
-      this.livePort.postMessage({ t: 'liveFill', fill: this.liveWrite - this.liveRead, written: this.liveWrite })
+      this.livePort.postMessage({ t: 'liveFill', fill: this.liveWrite - this.liveRead, written: this.liveWrite, starved: this.liveStarved })
     }
   }
 

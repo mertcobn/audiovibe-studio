@@ -33,12 +33,31 @@ Resampler::Resampler(double inRate, double outRate)
     const double sinc = u == 0 ? 1 : std::sin(kPi * u) / (kPi * u);
     table_[i] = (float)(sinc * win);
   }
+  // Polyphase for whole-number rates with few phases (every DAW rate to 44.1 kHz: 147 at most).
+  const double ri = std::round(inRate), ro = std::round(outRate);
+  if (!identity_ && ri == inRate && ro == outRate && ri > 0 && ro > 0) {
+    long a = (long)ri, b = (long)ro;
+    while (b) { const long r = a % b; a = b; b = r; }
+    const long L = (long)ro / a, M = (long)ri / a;
+    if (L <= 1024) {
+      L_ = L;
+      M_ = M;
+      const int taps = 2 * half_;
+      phases_.resize((size_t)L * taps);
+      for (long p = 0; p < L; ++p) {
+        const double f = (double)p / L;
+        for (int j = -half_ + 1; j <= half_; ++j) phases_[(size_t)p * taps + (j + half_ - 1)] = (float)(kernel((f - j) * scale_) * scale_);
+      }
+    }
+  }
   reset();
 }
 
 void Resampler::reset() {
   hist_.assign(half_, 0.0f);
   t_ = half_;
+  c_ = half_;
+  p_ = 0;
 }
 
 float Resampler::kernel(double u) const {
@@ -58,6 +77,34 @@ size_t Resampler::process(const float* in, size_t n, float* out, size_t maxOut) 
   }
   hist_.insert(hist_.end(), in, in + n);
   size_t produced = 0;
+  if (L_) {
+    const int taps = 2 * half_;
+    const long size = (long)hist_.size();
+    while (produced < maxOut && c_ + half_ < size) {
+      const float* h = hist_.data() + (c_ - half_ + 1);
+      const float* w = phases_.data() + (size_t)p_ * taps;
+      // four running sums: the compiler can keep them in one vector register
+      float a0 = 0, a1 = 0, a2 = 0, a3 = 0;
+      int k = 0;
+      for (; k + 4 <= taps; k += 4) {
+        a0 += h[k] * w[k];
+        a1 += h[k + 1] * w[k + 1];
+        a2 += h[k + 2] * w[k + 2];
+        a3 += h[k + 3] * w[k + 3];
+      }
+      for (; k < taps; ++k) a0 += h[k] * w[k];
+      out[produced++] = (a0 + a1) + (a2 + a3);
+      p_ += M_;
+      c_ += p_ / L_;
+      p_ %= L_;
+    }
+    const long keepFrom = std::max(0L, c_ - half_ + 1);
+    if (keepFrom > 0) {
+      hist_.erase(hist_.begin(), hist_.begin() + keepFrom);
+      c_ -= keepFrom;
+    }
+    return produced;
+  }
   while (produced < maxOut) {
     const long c = (long)std::floor(t_);
     if (c + half_ >= (long)hist_.size()) break;

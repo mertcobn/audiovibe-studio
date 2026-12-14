@@ -14,8 +14,11 @@ const JUMP = RATE
 /** A channel absent this long is dropped. */
 const IDLE = RATE / 2
 const FADE = 220 // 5 ms
-/** Audio held against jitter (ms). 100, not the spec's 60: Mert prefers smooth over fast (13 Dec 2026); 60 dropped out 5× in a 10 min 72-channel soak. */
-export const TARGET_MS = 100
+/**
+ * Audio held against jitter (ms). Mert prefers smooth over fast (13 Dec 2026): 60 dropped out 5× in a 10 min
+ * 72-channel soak; 150 covers the plugin hub's longest wait for a late track (Hub.cpp kMaxWait).
+ */
+export const TARGET_MS = 150
 const MAX_PPM = 200e-6
 /** Fill error (s) inside which the controller holds its correction. */
 const DEADBAND = 0.004
