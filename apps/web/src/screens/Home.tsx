@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
-import { CATALOG } from '../domain/catalog'
+import { CATALOG, type Category } from '../domain/catalog'
 import { isStageType } from '../domain/stage'
 import { setupStatus } from '../domain/status'
 import { usePanel } from '../state/PanelProvider'
@@ -12,6 +12,9 @@ import { equipmentSummary, relativeTime } from './useWorkspace'
 import { WiringSketch } from './WiringSketch'
 
 const RECENT = 3
+
+/** Cihazlar türüne göre, bu sırayla (Mert, 14 Aralık 2026). Sahne ekipmanı (hoparlör, IEM) Sahne sekmesinde. */
+const DEVICE_GROUPS: Category[] = ['mixer', 'stagebox', 'splitter']
 
 /**
  * Girişten sonraki ana ekran: son projeler ve cihazlar (Mert, 12 Aralık 2026; hazır kurulum yok). Cihazlarda ve proje
@@ -62,19 +65,24 @@ export function Home() {
 
       <section aria-labelledby="home-devices">
         <h2 id="home-devices" className={section}>{t('home.devices')}</h2>
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-2.5">
-          {CATALOG.filter((d) => !isStageType(d.type)).map((d) => (
-            <button
-              key={d.type}
-              type="button"
-              onClick={() => { openBlankWith(d.type); navigate('/blank') }}
-              className="flex flex-col items-center gap-1.5 rounded-lg border border-border bg-card px-2 py-3 text-xs hover:border-border-strong"
-            >
-              <DeviceIcon category={d.category} type={d.type} />
-              <span>{d.name}</span>
-            </button>
-          ))}
-        </div>
+        {DEVICE_GROUPS.map((cat) => (
+          <div key={cat} role="group" aria-labelledby={`home-devices-${cat}`} className="mb-4">
+            <h3 id={`home-devices-${cat}`} className="mb-1.5 text-xs text-muted">{t(`equipment.category.${cat}`)}</h3>
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-2.5">
+              {CATALOG.filter((d) => d.category === cat && !isStageType(d.type)).map((d) => (
+                <button
+                  key={d.type}
+                  type="button"
+                  onClick={() => { openBlankWith(d.type); navigate('/blank') }}
+                  className="flex flex-col items-center gap-1.5 rounded-lg border border-border bg-card px-2 py-3 text-xs hover:border-border-strong"
+                >
+                  <DeviceIcon category={d.category} type={d.type} />
+                  <span>{d.name}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
       </section>
     </div>
   )
