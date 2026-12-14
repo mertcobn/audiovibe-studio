@@ -25,7 +25,17 @@ it('plugins page lists the four plugins, each coming soon', async () => {
     expect(within(card).getByText('VST3 · AU · macOS · Windows')).toBeInTheDocument()
     expect(within(card).getByRole('img', { name })).toHaveAttribute('src', `/plugins/${name.toLowerCase()}.png`)
   }
-  expect(screen.queryByRole('link', { name: /download|indir/i })).toBeNull()
+})
+
+it('audiovibe Send can be downloaded for macOS and Windows from the GitHub release', async () => {
+  await renderApp('/plugins', undefined, { signedIn: false })
+  const card = screen.getByRole('heading', { level: 2, name: 'audiovibe Send' }).closest('li') as HTMLElement
+  const base = 'https://github.com/mertcobn/audiovibe-studio/releases/latest/download/'
+  expect(within(card).getByRole('link', { name: /macOS/ })).toHaveAttribute('href', base + 'audiovibe-Send-mac.pkg')
+  expect(within(card).getByRole('link', { name: /Windows/ })).toHaveAttribute('href', base + 'audiovibe-Send-win.exe')
+  expect(within(card).getByText('AU · VST3 · macOS')).toBeInTheDocument()
+  expect(within(card).getByText('VST3 · Windows')).toBeInTheDocument()
+  expect(within(card).queryByText('Yakında')).toBeNull()
 })
 
 it('plugins page reads in English', async () => {

@@ -294,7 +294,12 @@
     "gainer": "Temiz kazanç",
     "formant": "Vokal formant kaydırıcı",
     "saturate": "Harmonik saturasyon",
-    "compress": "Şeffaf kompresör"
+    "compress": "Şeffaf kompresör",
+    "send": "DAW kanallarını audiovibe studio'ya gönderir",
+    "downloadMac": "macOS için indir",
+    "downloadWin": "Windows için indir",
+    "unsignedMac": "İmzasız: Sistem Ayarları → Gizlilik ve Güvenlik → Yine de Aç",
+    "unsignedWin": "İmzasız: Ek bilgi → Yine de çalıştır"
   },
   "daw": {
     "status": {
