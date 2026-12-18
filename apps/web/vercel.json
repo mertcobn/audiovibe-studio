@@ -1,7 +1,6 @@
 {
   "redirects": [
-    { "source": "/:path*", "has": [{ "type": "host", "value": "web-nine-azure-23.vercel.app" }], "destination": "https://audiovibe.dev/:path*", "permanent": false },
-    { "source": "/:path*", "has": [{ "type": "host", "value": "www.audiovibe.dev" }], "destination": "https://audiovibe.dev/:path*", "permanent": false }
+    { "source": "/:path*", "has": [{ "type": "host", "value": "web-nine-azure-23.vercel.app" }], "destination": "https://audiovibe.dev/:path*", "permanent": false }
   ],
   "rewrites": [{ "source": "/((?!assets/).*)", "destination": "/index.html" }],
   "headers": [
