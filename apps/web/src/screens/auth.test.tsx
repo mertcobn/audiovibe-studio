@@ -92,3 +92,21 @@ it('account write failure shows an account warning, not a browser-storage one', 
   expect(warn).toHaveBeenCalled()
   warn.mockRestore()
 })
+
+it('login: if this browser cannot save data, the page says the sign-in will not be kept', async () => {
+  const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError') })
+  try {
+    const { adapter } = fakeAuth(null)
+    await renderApp('/login', undefined, { auth: adapter, fixtures: false, signedIn: false })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Bu tarayıcı site verisini saklamıyor; giriş yenileyince kapanır.')
+  } finally {
+    spy.mockRestore()
+  }
+})
+
+it('login: no storage warning when the browser saves data', async () => {
+  const { adapter } = fakeAuth(null)
+  await renderApp('/login', undefined, { auth: adapter, fixtures: false })
+  await screen.findByRole('button', { name: /Google ile giriş yap/ })
+  expect(screen.queryByRole('alert')).toBeNull()
+})
