@@ -1,5 +1,6 @@
 import type { SupabaseClient, User } from '@supabase/supabase-js'
 import type { LocalRepo } from '../data/repo'
+import { logAuth } from './authLog'
 import { supabaseRepo, type SupabaseLike } from '../data/supabaseRepo'
 import { readPrefs, type Prefs } from './prefs'
 import type { UserProfile } from './profile'
@@ -61,7 +62,7 @@ export function supabaseAuth(load: () => Promise<SupabaseClient>): AuthAdapter {
       let unsubscribe: (() => void) | null = null
       client().then((c) => {
         if (stopped) return
-        const { data } = c.auth.onAuthStateChange((_e, session) => cb(session ? profileFromUser(session.user) : null))
+        const { data } = c.auth.onAuthStateChange((e, session) => { logAuth('auth event', e, session ? 'session' : 'no session'); cb(session ? profileFromUser(session.user) : null) })
         unsubscribe = () => data.subscription.unsubscribe()
       }, () => {})
       return () => {
