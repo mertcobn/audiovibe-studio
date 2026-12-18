@@ -155,6 +155,7 @@
   "login": {
     "title": "Sign in to the panel",
     "google": "Sign in with Google",
+    "storageBlocked": "This browser does not save site data; sign-in ends on reload.",
     "googleLater": "Soon",
     "preview": "Open preview",
     "privacy": "Privacy Notice"

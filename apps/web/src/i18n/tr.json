@@ -155,6 +155,7 @@
   "login": {
     "title": "Panele giriş yap",
     "google": "Google ile giriş yap",
+    "storageBlocked": "Bu tarayıcı site verisini saklamıyor; giriş yenileyince kapanır.",
     "googleLater": "Yakında",
     "preview": "Önizlemeyi aç",
     "privacy": "KVKK Aydınlatma Metni"
