@@ -9,6 +9,7 @@ import { useRef, useState, useSyncExternalStore, type PointerEvent as RPointerEv
 import { produce, type Draft } from 'immer'
 import { dm7Live } from '../live'
 import { syncLinks } from '../model/chjob'
+import { syncPairs } from '../model/pairs'
 import { DM7_CANVAS as C } from '../layout'
 import { createDm7State, GAIN_MAX, GAIN_MIN, OFF_DB, type Dm7State } from '../model/state'
 import { OverviewScreen, SelectedScreen, UtilityScreen } from './Screens'
@@ -135,7 +136,7 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
   const latest = useRef(state)
   latest.current = state
   const set = (edited: Dm7State) => {
-    const next = syncLinks(latest.current, edited)
+    const next = syncPairs(latest.current, syncLinks(latest.current, edited))
     latest.current = next
     if (!given) setOwn(next)
     onStateChange?.(next)

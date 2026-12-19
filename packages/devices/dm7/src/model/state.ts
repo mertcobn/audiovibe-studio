@@ -46,7 +46,8 @@ export interface Channel {
   phantom: boolean
   invert: boolean
   hpf: { on: boolean; freq: number }
-  eq: { on: boolean; bands: EqBand[] }
+  /** `type`: PRECISE, AGGRESSIVE, SMOOTH or LEGACY (model/eq.ts). */
+  eq: { on: boolean; type: string; bands: EqBand[] }
   dyn1: Dynamics
   dyn2: Dynamics
   fader: number
@@ -189,7 +190,7 @@ function channel(i: number): Channel {
     phantom: false,
     invert: false,
     hpf: { on: false, freq: 80 },
-    eq: { on: true, bands: EQ_FACTORY.map(([q, freq]) => ({ freq, gain: 0, q })) },
+    eq: { on: true, type: 'PRECISE', bands: EQ_FACTORY.map(([q, freq]) => ({ freq, gain: 0, q })) },
     dyn1: dyn(),
     dyn2: dyn(),
     fader: OFF_DB,

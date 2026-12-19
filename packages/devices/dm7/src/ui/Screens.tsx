@@ -8,10 +8,11 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { type Dm7Meters } from '../meters'
 import { frac, Meter, useLevel } from './screen/Meter'
 import { OFF_DB, type Channel, type Dm7State } from '../model/state'
+import { eqCurve, eqTypeOf, nextEqType } from '../model/eq'
 import { MenuBar, ScreenWindow, type Edit } from './screen/Pages'
 import { openScreen, screenOf, toggleMenu, type ScreenId } from './screen/specs'
 import {
-  bayStrips, channelColor, eqResponse, fmtDb, fmtFreq, fmtPan, kbdOpen, kbdType, MIX_COLOR, setTt, udkLit, udkPress, UDK_BANKS, type BayStrip,
+  bayStrips, channelColor, fmtDb, fmtFreq, fmtPan, kbdOpen, kbdType, MIX_COLOR, setTt, udkLit, udkPress, UDK_BANKS, type BayStrip,
 } from './screen/touch'
 
 export const SCREEN_W = 516
@@ -64,10 +65,15 @@ function Btn({ id, x, y, w, h, text, cls = 'dm7-s-btn', tcls = 'dm7-s-t4', onTap
 }
 
 /** The EQ + HPF curve of a channel as a path over [x0, x1] (20 Hz…20 kHz), 0 dB at y0, `px` per dB. */
+const eqFreqs = (n: number) => range(n + 1).map((k) => 20 * Math.pow(1000, k / n))
+const FREQS = new Map<number, number[]>()
+
+/** The EQ curve as an SVG path: one filter design for all its points (model/eq.ts). */
 function eqPath(c: Channel, x0: number, x1: number, y0: number, px: number, n = 60): string {
-  return range(n + 1).map((k) => {
-    const f = 20 * Math.pow(1000, k / n)
-    const db = Math.max(-24, Math.min(24, eqResponse(c, f)))
+  let freqs = FREQS.get(n)
+  if (!freqs) FREQS.set(n, (freqs = eqFreqs(n)))
+  return eqCurve(c, freqs).map((v, k) => {
+    const db = Math.max(-24, Math.min(24, v))
     return `${k ? 'L' : 'M'}${(x0 + ((x1 - x0) * k) / n).toFixed(1)} ${(y0 - db * px).toFixed(1)}`
   }).join(' ')
 }
@@ -163,7 +169,7 @@ function OverviewColumn({ s, t, i, edit }: { s: Dm7State; t: BayStrip; i: number
           <rect x={1} y={156.5} width={37} height={23.5} className="dm7-s-graph" />
           <text x={2} y={161} className="dm7-s-t3 is-left">EQ</text>
           <path d={eqPath(ch, 1, 38, 170, 0.45, 30)} className={ch.eq.on ? 'dm7-s-eq' : 'dm7-s-eq is-off'} />
-          <text x={37.5} y={178.5} className="dm7-s-t3 is-end">PRECISE</text>
+          <text x={37.5} y={178.5} className="dm7-s-t3 is-end">{eqTypeOf(ch)}</text>
         </Touch>
         <Touch id={`ov-dyn2-${k}`} onTap={() => edit((d) => setTt(d, t.n, 'dyn2'))}>
           <rect x={1} y={181} width={37} height={23} className="dm7-s-graph" />
@@ -362,9 +368,11 @@ export function SelectedScreen({ x, y, state: s, units = [], edit }: { x: number
       <rect x={79} y={87} width={27} height={15} className="dm7-s-sta" />
       <text x={92.5} y={96.6} className="dm7-s-t4 is-dark is-bold">Bank A</text>
       <Btn id="sc-bankb" x={106.5} y={87} w={24.5} h={15} text="Bank B" />
-      <rect x={136.5} y={87} width={71} height={15} rx={1} className="dm7-s-btn" />
-      <text x={172} y={93} className="dm7-s-t3">Type</text>
-      <text x={172} y={100} className="dm7-s-t4 is-bold">PRECISE</text>
+      <Touch id="sc-eqtype" onTap={() => edit((d) => { d.channels[sel].eq.type = nextEqType(eqTypeOf(c)) })}>
+        <rect x={136.5} y={87} width={71} height={15} rx={1} className="dm7-s-btn" />
+        <text x={172} y={93} className="dm7-s-t3">Type</text>
+        <text x={172} y={100} className="dm7-s-t4 is-bold">{eqTypeOf(c)}</text>
+      </Touch>
       <Btn id="sc-flat" x={213.4} y={87} w={27} h={15} text="Flat" onTap={() => edit((d) => { d.channels[sel].eq.bands.forEach((b) => { b.gain = 0 }) })} />
       <rect x={248} y={87} width={25} height={15} className="dm7-s-sta" />
       <text x={260.5} y={96.6} className="dm7-s-t4 is-dark">RTA</text>
