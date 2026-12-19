@@ -16,6 +16,9 @@ importers:
       '@audiovibe/device-kit':
         specifier: workspace:*
         version: link:../../packages/device-kit
+      '@audiovibe/dm7':
+        specifier: workspace:*
+        version: link:../../packages/devices/dm7
       '@audiovibe/engine':
         specifier: workspace:*
         version: link:../../packages/engine

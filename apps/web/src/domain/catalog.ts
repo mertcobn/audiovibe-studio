@@ -1,6 +1,6 @@
 /** Cihaz kataloğu. Cihaz ve jak adları gerçek dünyadaki gibi her zaman İngilizce (spec §5). */
 
-import { RIO_MODELS, SPLITTER32, X32 } from './deviceModels'
+import { DM7, RIO_MODELS, SPLITTER32, X32 } from './deviceModels'
 
 export type Category = 'mixer' | 'stagebox' | 'splitter' | 'iem' | 'speaker' | 'source'
 export type JackKind = 'analog' | 'aes' | 'omni' | 'dante' | 'line'
@@ -74,8 +74,11 @@ const stereoIn: JackSpec[] = [
   { id: 'R', label: 'R', direction: 'in', kind: 'analog', enabled: true },
 ]
 
-/** Dante ile stagebox'a bağlanan mikserler (X32'de Dante yok): Rio ile aralarında kablo olmaz. */
-export const DANTE_MIXERS: ReadonlySet<string> = new Set(['cl5'])
+/**
+ * Dante ile stagebox'a bağlanan mikserler (X32'de Dante yok): Rio ile aralarında kablo olmaz. Kaynak varsayılan
+ * olarak Rio'ya takılır (Mert, 19 Aralık 2026: "gerçek dünyada nasılsa"); arkaya isteyen elle ya da splitter'la bağlar.
+ */
+export const DANTE_MIXERS: ReadonlySet<string> = new Set(['cl5', 'dm7'])
 
 export const CATALOG: DeviceType[] = [
   {
@@ -92,6 +95,13 @@ export const CATALOG: DeviceType[] = [
     view: X32.model.canvas.front,
     rear: X32.model.canvas.rear,
     jacks: X32.jacks.map((j) => ({ ...j, kind: 'analog' as const, enabled: true })),
+  },
+  {
+    // Yamaha DM7 (OM s.12-13, spec 2026-12-19-dm7-design.md): INPUT 1-32, OMNI OUT 1-16, AES/EBU; Rio'lar Dante ile.
+    type: 'dm7', idPrefix: 'dm7', brand: 'Yamaha', model: 'DM7', name: 'Yamaha DM7', category: 'mixer',
+    view: DM7.model.canvas.front,
+    rear: DM7.model.canvas.rear,
+    jacks: DM7.jacks.map((j) => ({ ...j, enabled: true })),
   },
   ...(['', '2', '3'] as const).map(rio),
   {

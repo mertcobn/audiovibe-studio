@@ -1,0 +1,259 @@
+// AudioWorklet: the DM7's mixing engine (spec 2026-12-19-dm7-design.md §Ses), in the shared engine's
+// AudioContext; a smaller copy of the X32's (x32Worklet.ts). Inputs: the engine's feeds (a source track
+// after the head amp). The processing is the CL5's (eqDsp FilterStage, dynDsp Dynamics); the levels come
+// from the main thread as linear gains (model/gains.ts), so this file only sums, filters and multiplies.
+//
+// Nodes: channels 0-119, MIX 120-167, STEREO L 168 / R 169, MATRIX 170-181. Channel: invert → HPF →
+// Dynamics 1 → 4-band EQ → Dynamics 2. A channel with no signal and nothing ringing costs nothing.
+// Outputs: 0 = what the computer's speakers play (L, R), 1 = the stage subs (L, R).
+//
+// Runs in the AudioWorkletGlobalScope, so it may not import anything with side effects.
+
+import { FilterStage } from '@audiovibe/cl5/dsp/eqDsp'
+import { Dynamics } from '@audiovibe/cl5/dsp/dynDsp'
+import { MATRIX0, MIX0, MIX_STRIDE, N_JACKS, N_MATRICES, N_MIXES, N_NODES, N_STRIPS, ST_L, ST_R, STRIP_STRIDE, type Dm7Peaks, type StripProc, type ToDm7Worklet, type WorkletGains } from './protocol'
+
+declare class AudioWorkletProcessor {
+  readonly port: MessagePort
+}
+declare function registerProcessor(name: string, ctor: new (options: { processorOptions: { inputs: number } }) => AudioWorkletProcessor): void
+declare const sampleRate: number
+
+const Q = 128
+const METER_RATE = 30
+
+class Strip {
+  buf = new Float32Array(Q)
+  hpf = new FilterStage(1)
+  eq = new FilterStage(4)
+  gate: Dynamics
+  dyn: Dynamics
+  invert = false
+  live = false
+  constructor(fs: number) {
+    this.gate = new Dynamics(fs)
+    this.dyn = new Dynamics(fs)
+  }
+  set(p: StripProc) {
+    this.invert = p.invert
+    this.hpf.set(p.pre, 1)
+    this.eq.set(p.eq.bands, p.eq.gain)
+    this.gate.set(p.gate)
+    this.dyn.set(p.dyn)
+  }
+  run() {
+    const b = this.buf
+    if (this.invert) for (let i = 0; i < Q; i++) b[i] = -b[i]
+    if (!this.hpf.passThrough) this.hpf.process(b, b, Q)
+    if (this.gate.active) this.gate.process(b, b, b, Q)
+    if (!this.eq.passThrough) this.eq.process(b, b, Q)
+    if (this.dyn.active) this.dyn.process(b, b, b, Q)
+  }
+  ringing(): boolean {
+    return this.hpf.ringing || this.eq.ringing
+  }
+}
+
+function peak(b: Float32Array): number {
+  let p = 0
+  for (let i = 0; i < Q; i++) {
+    const a = b[i] < 0 ? -b[i] : b[i]
+    if (a > p) p = a
+  }
+  return p
+}
+
+/** dst += src × gain, ramped from g0 to g1 over the quantum (no zipper noise). */
+function addTo(dst: Float32Array, src: Float32Array, g0: number, g1: number) {
+  if (g0 === 0 && g1 === 0) return
+  if (g0 === g1) {
+    for (let i = 0; i < Q; i++) dst[i] += src[i] * g1
+    return
+  }
+  const d = (g1 - g0) / Q
+  for (let i = 0; i < Q; i++) dst[i] += src[i] * (g0 + d * i)
+}
+
+const EMPTY_GAINS = (): WorkletGains => ({
+  strips: Array<number>(N_STRIPS * STRIP_STRIDE).fill(0),
+  mixes: Array<number>(N_MIXES * MIX_STRIDE).fill(0),
+  stereo: Array<number>(2 + N_MATRICES).fill(0),
+  matrices: Array<number>(N_MATRICES).fill(0),
+  jacks: Array<number>(N_JACKS).fill(-1),
+  phones: 0,
+})
+
+class Dm7Processor extends AudioWorkletProcessor {
+  private strips: Strip[]
+  /** MIX, STEREO and MATRIX sums. */
+  private bufs = Array.from({ length: N_NODES - N_STRIPS }, () => new Float32Array(Q))
+  private map: number[][] = []
+  private cur: WorkletGains = EMPTY_GAINS()
+  private next: WorkletGains = EMPTY_GAINS()
+  private hear: 'phones' | 'stage' = 'phones'
+  private rows = [new Float32Array(N_JACKS), new Float32Array(N_JACKS), new Float32Array(N_JACKS), new Float32Array(N_JACKS)]
+  private outL = new Float32Array(Q)
+  private outR = new Float32Array(Q)
+  private jackBufs = Array.from({ length: N_JACKS }, () => new Float32Array(Q))
+  private pIn = new Float32Array(N_STRIPS)
+  private pNode = new Float32Array(N_NODES)
+  private pGate = new Float32Array(N_STRIPS).fill(1)
+  private pComp = new Float32Array(N_STRIPS).fill(1)
+  private pJack = new Float32Array(N_JACKS)
+  private pSt = [0, 0]
+  private since = 0
+
+  constructor(options: { processorOptions: { inputs: number } }) {
+    super()
+    void options
+    this.strips = Array.from({ length: N_STRIPS }, () => new Strip(sampleRate))
+    this.port.onmessage = (e: MessageEvent<ToDm7Worklet>) => this.receive(e.data)
+  }
+
+  private receive(m: ToDm7Worklet) {
+    switch (m.t) {
+      case 'inputs':
+        this.map = m.map.map((l) => l.slice())
+        break
+      case 'proc':
+        m.strips.forEach((p, k) => p && this.strips[k]?.set(p))
+        break
+      case 'gains':
+        this.next = m.gains
+        break
+      case 'listen':
+        this.hear = m.hear
+        m.rows.forEach((r, k) => {
+          this.rows[k].fill(0)
+          this.rows[k].set(r.slice(0, N_JACKS))
+        })
+        break
+    }
+  }
+
+  private node(k: number): Float32Array {
+    return this.bufs[k - N_STRIPS]
+  }
+
+  private meter(k: number, b: Float32Array) {
+    const p = peak(b)
+    if (p > this.pNode[k]) this.pNode[k] = p
+  }
+
+  process(inputs: Float32Array[][], outputs: Float32Array[][]): boolean {
+    const a = this.cur
+    const b = this.next
+    for (const x of this.bufs) x.fill(0)
+    const L = this.node(ST_L)
+    const R = this.node(ST_R)
+    for (let s = 0; s < N_STRIPS; s++) {
+      const n = this.strips[s]
+      const src = this.map[s]
+      let has = false
+      n.buf.fill(0)
+      if (src) for (const i of src) {
+        const x = inputs[i]?.[0]
+        if (!x) continue
+        has = true
+        for (let j = 0; j < Q; j++) n.buf[j] += x[j]
+      }
+      if (!has && !n.live) continue
+      const pin = peak(n.buf)
+      if (pin > this.pIn[s]) this.pIn[s] = pin
+      n.run()
+      n.live = has || n.ringing()
+      this.meter(s, n.buf)
+      if (n.gate.active) this.pGate[s] = Math.min(this.pGate[s], n.gate.takeGr())
+      if (n.dyn.active) this.pComp[s] = Math.min(this.pComp[s], n.dyn.takeGr())
+      const o = s * STRIP_STRIDE
+      addTo(L, n.buf, a.strips[o], b.strips[o])
+      addTo(R, n.buf, a.strips[o + 1], b.strips[o + 1])
+      for (let k = 0; k < N_MIXES; k++) addTo(this.node(MIX0 + k), n.buf, a.strips[o + 2 + k], b.strips[o + 2 + k])
+    }
+    for (let k = 0; k < N_MIXES; k++) {
+      const m = this.node(MIX0 + k)
+      this.meter(MIX0 + k, m)
+      const o = k * MIX_STRIDE
+      addTo(L, m, a.mixes[o], b.mixes[o])
+      addTo(R, m, a.mixes[o + 1], b.mixes[o + 1])
+      for (let x = 0; x < N_MATRICES; x++) addTo(this.node(MATRIX0 + x), m, a.mixes[o + 3 + x], b.mixes[o + 3 + x])
+    }
+    this.meter(ST_L, L)
+    this.meter(ST_R, R)
+    this.outL.fill(0)
+    this.outR.fill(0)
+    addTo(this.outL, L, a.stereo[0], b.stereo[0])
+    addTo(this.outR, R, a.stereo[1], b.stereo[1])
+    for (let x = 0; x < N_MATRICES; x++) {
+      const g0 = a.stereo[2 + x] * Math.SQRT1_2
+      const g1 = b.stereo[2 + x] * Math.SQRT1_2
+      addTo(this.node(MATRIX0 + x), L, g0, g1)
+      addTo(this.node(MATRIX0 + x), R, g0, g1)
+      this.meter(MATRIX0 + x, this.node(MATRIX0 + x))
+    }
+    for (let j = 0; j < N_JACKS; j++) {
+      const buf = this.jackBufs[j]
+      buf.fill(0)
+      const s1 = b.jacks[j]
+      if (s1 >= 0) {
+        const [g1, src] = this.tapOf(b, s1)
+        const g0 = a.jacks[j] === s1 ? this.tapOf(a, s1)[0] : g1
+        if (src) addTo(buf, src, g0, g1)
+      }
+      const p = peak(buf)
+      if (p > this.pJack[j]) this.pJack[j] = p
+    }
+    const pl = peak(this.outL)
+    const pr = peak(this.outR)
+    if (pl > this.pSt[0]) this.pSt[0] = pl
+    if (pr > this.pSt[1]) this.pSt[1] = pr
+    const o0 = outputs[0]
+    const o1 = outputs[1]
+    if (this.hear === 'phones') {
+      // PHONES plays STEREO (TODO(verify) CUE takes over when a channel is cued)
+      if (o0[0]) addTo(o0[0], this.outL, a.phones, b.phones)
+      if (o0[1]) addTo(o0[1], this.outR, a.phones, b.phones)
+    } else {
+      const targets = [o0[0], o0[1], o1?.[0], o1?.[1]]
+      targets.forEach((t, r) => {
+        if (!t) return
+        const row = this.rows[r]
+        for (let j = 0; j < N_JACKS; j++) if (row[j] !== 0) addTo(t, this.jackBufs[j], row[j], row[j])
+      })
+    }
+    this.cur = b
+    this.since += Q
+    if (this.since >= sampleRate / METER_RATE) this.report()
+    return true
+  }
+
+  /** The gain and signal of a MIX, STEREO or MATRIX output (a jack's source). */
+  private tapOf(g: WorkletGains, k: number): [number, Float32Array | null] {
+    if (k >= MIX0 && k < ST_L) return [g.mixes[(k - MIX0) * MIX_STRIDE + 2], this.node(k)]
+    if (k === ST_L) return [1, this.outL]
+    if (k === ST_R) return [1, this.outR]
+    if (k >= MATRIX0 && k < N_NODES) return [g.matrices[k - MATRIX0], this.node(k)]
+    return [0, null]
+  }
+
+  private report() {
+    this.port.postMessage({
+      t: 'meters',
+      stripIn: Array.from(this.pIn),
+      nodes: Array.from(this.pNode),
+      gate: Array.from(this.pGate),
+      comp: Array.from(this.pComp),
+      jacks: Array.from(this.pJack),
+      stereo: [this.pSt[0], this.pSt[1]],
+    } satisfies Dm7Peaks)
+    this.pIn.fill(0)
+    this.pNode.fill(0)
+    this.pGate.fill(1)
+    this.pComp.fill(1)
+    this.pJack.fill(0)
+    this.pSt = [0, 0]
+    this.since = 0
+  }
+}
+
+registerProcessor('dm7-mix', Dm7Processor)

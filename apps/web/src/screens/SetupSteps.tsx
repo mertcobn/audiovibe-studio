@@ -2,7 +2,9 @@ import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CATALOG, findDeviceType, type Category } from '../domain/catalog'
 import { addDevice, isRequiredSplitter, limitFor, removeDevice, SOON_SOURCES, SOURCE_KINDS, toggleSource, type Device, type Workspace } from '../domain/workspace'
+import { rioLines } from '../domain/status'
 import { usePanel } from '../state/PanelProvider'
+import { Led } from '../ui/Led'
 import { Button } from '../ui/Button'
 import { Dialog } from '../ui/Dialog'
 import { useLimitText } from './limitText'
@@ -123,6 +125,9 @@ export function SetupSteps({ ws, warn = false }: { ws: Workspace; warn?: boolean
                     })}
                   </ul>
                 </div>
+              ))}
+              {categories.includes('stagebox') && rioLines(ws).map((l) => (
+                <p key={l.msg.key} className="text-sm md:col-span-2"><Led state={l.led} label={t(l.msg.key, l.msg.params ?? {})} /></p>
               ))}
             </div>
           )}

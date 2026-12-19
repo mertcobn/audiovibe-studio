@@ -31,6 +31,7 @@
   },
   "exports": {
     ".": "./src/device.ts",
-    "./model": "./src/model.ts"
+    "./model": "./src/model.ts",
+    "./host": "./src/host.ts"
   }
 }

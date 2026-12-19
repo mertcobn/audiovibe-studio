@@ -1,0 +1,159 @@
+// The DM7's mixer in the shared audio engine (@audiovibe/engine): the engine plays the source into the
+// DM7's inputs (head amp per port, "dm7-1:IN5"), this mixer worklet mixes them (dm7Worklet.ts) and
+// plays the phones or the listened stage on the computer's speakers. A copy of the X32's (x32 engine.ts).
+
+import { createStore } from 'zustand/vanilla'
+import { engineGraph, feeds, listening, listenRows, MAX_FEEDS, MeterPoint, routing, SAMPLE_RATE, setPortGains, setSoundHold, startEngine } from '@audiovibe/engine'
+import workletUrl from './dm7Worklet.ts?worker&url'
+import { inputMap, portGains, stateGains, stripProcs } from './params'
+import { N_JACKS, type Dm7Peaks, type StripProc, type ToDm7Worklet } from './protocol'
+import { OUTPUT_JACKS } from '../layout'
+import { dm7Live } from '../live'
+
+/** Meter levels, dBFS (ballistics of the engine's meters); gate/comp gain reduction in dB (≤ 0). */
+export interface Dm7Meters {
+  stripIn: number[]
+  nodes: number[]
+  gate: number[]
+  comp: number[]
+  jacks: number[]
+  stereo: [number, number]
+}
+
+export const dm7Meters = createStore<Dm7Meters>(() => ({ stripIn: [], nodes: [], gate: [], comp: [], jacks: [], stereo: [-Infinity, -Infinity] }))
+
+let node: AudioWorkletNode | null = null
+let ctx: AudioContext | null = null
+let outs: GainNode[] = []
+let started = false
+let active = false
+/** What the worklet already has, per channel. */
+let sentProc: string[] = []
+let lastId: string | null = null
+
+function post(m: ToDm7Worklet) {
+  node?.port.postMessage(m)
+}
+
+/** Start the shared engine and build the DM7's mixer in its context. Safe to call more than once. */
+export async function startDm7Audio(): Promise<void> {
+  active = true
+  if (started) {
+    setOutputs()
+    pushAll()
+    return
+  }
+  started = true
+  await startEngine()
+  const g = engineGraph()
+  if (!g) return
+  try {
+    ctx = g.ctx
+    await ctx.audioWorklet.addModule(workletUrl)
+    node = new AudioWorkletNode(ctx, 'dm7-mix', {
+      numberOfInputs: MAX_FEEDS,
+      numberOfOutputs: 2,
+      outputChannelCount: [2, 2],
+      channelCount: 1,
+      channelCountMode: 'explicit',
+      processorOptions: { inputs: MAX_FEEDS },
+    })
+    node.port.onmessage = (e: MessageEvent<Dm7Peaks>) => {
+      if (e.data.t === 'meters') updateMeters(e.data)
+    }
+    for (let i = 0; i < MAX_FEEDS; i++) g.tracks.connect(node, i, i)
+    outs = [ctx.createGain(), ctx.createGain()]
+    outs.forEach((gain, k) => {
+      gain.gain.value = active ? 1 : 0
+      node!.connect(gain, k)
+      gain.connect(k === 0 ? g.main : g.sub)
+    })
+    sentProc = []
+    pushAll()
+    routing.subscribe(pushInputs)
+    listening.subscribe(pushListen)
+    dm7Live.subscribe((s, old) => {
+      if (s.state !== old.state || s.deviceId !== old.deviceId) pushState()
+    })
+  } catch (err) {
+    console.error('DM7 mixer failed to start', err)
+  }
+}
+
+/** Silences the DM7 (another mixer plays, or the workspace closed); its ports lose their gains. */
+export function stopDm7Audio(): void {
+  active = false
+  setOutputs()
+  setPortGains('dm7', {})
+  setSoundHold('dm7-meters', false)
+}
+
+function setOutputs() {
+  if (ctx) for (const g of outs) g.gain.setTargetAtTime(active ? 1 : 0, ctx.currentTime, 0.01)
+}
+
+function pushAll() {
+  pushInputs()
+  pushState()
+  pushListen()
+}
+
+function pushInputs() {
+  const id = dm7Live.getState().deviceId
+  if (!node || !id) return
+  post({ t: 'inputs', map: inputMap(id, feeds().map((f) => f.port)) })
+}
+
+function pushState() {
+  const { deviceId, state } = dm7Live.getState()
+  if (deviceId !== lastId) {
+    lastId = deviceId
+    pushInputs()
+  }
+  if (!state || !deviceId) return
+  if (active) setPortGains('dm7', portGains(deviceId, state))
+  if (!node) return
+  const changed: (StripProc | null)[] = stripProcs(state, SAMPLE_RATE).map((p, k) => {
+    const key = JSON.stringify(p)
+    if (sentProc[k] === key) return null
+    sentProc[k] = key
+    return p
+  })
+  if (changed.some((p) => p)) post({ t: 'proc', strips: changed })
+  post({ t: 'gains', gains: stateGains(state) })
+}
+
+/** The listened stage: each listener hears the DM7 jack its cable is plugged into (OMNI OUT 3…). */
+function pushListen() {
+  const { hear, listeners } = listening.getState()
+  const jacks = Object.fromEntries(OUTPUT_JACKS.map((j, k) => [j, Array.from({ length: N_JACKS }, (_, i) => (i === k ? 1 : 0))]))
+  const rows = listenRows(listeners, jacks, N_JACKS)
+  post({ t: 'listen', hear, rows: [rows.main[0], rows.main[1], rows.sub[0], rows.sub[1]] })
+}
+
+const points = { in: new MeterPoint(), nodes: new MeterPoint(), jacks: new MeterPoint(), st: new MeterPoint(), gate: new MeterPoint(), comp: new MeterPoint() }
+
+function updateMeters(m: Dm7Peaks) {
+  if (!active) return
+  const now = performance.now()
+  const prev = dm7Meters.getState()
+  const level = (p: MeterPoint, peaks: number[], old: number[]) => {
+    const fall = p.fall(now)
+    return peaks.map((v, k) => p.level(k, v, old[k] ?? -Infinity, now, fall))
+  }
+  const gr = (p: MeterPoint, gains: number[], old: number[]) => {
+    const fall = p.fall(now)
+    return gains.map((g, k) => Math.min(0, -p.level(k, g > 0 ? 1 / g : 1e9, -(old[k] ?? 0), now, fall, false)))
+  }
+  const next: Dm7Meters = {
+    stripIn: level(points.in, m.stripIn, prev.stripIn),
+    nodes: level(points.nodes, m.nodes, prev.nodes),
+    gate: gr(points.gate, m.gate, prev.gate),
+    comp: gr(points.comp, m.comp, prev.comp),
+    jacks: level(points.jacks, m.jacks, prev.jacks),
+    stereo: level(points.st, m.stereo, prev.stereo) as [number, number],
+  }
+  dm7Meters.setState(next)
+  const lit = (v: number) => v > -Infinity
+  setSoundHold('dm7-meters', next.nodes.some(lit) || next.jacks.some(lit))
+}

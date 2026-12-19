@@ -62,12 +62,23 @@ export interface Bus {
   toStereo: boolean
 }
 
+/** A send into MATRIX 1-12 (from a MIX or STEREO). */
+export interface MatrixSend {
+  level: number
+  on: boolean
+}
+
+/** MIX 1-48: a bus with its sends into the matrices. */
+export interface MixBus extends Bus {
+  matrix: MatrixSend[]
+}
+
 export interface Dm7State {
   version: number
   channels: Channel[]
-  mixes: Bus[]
+  mixes: MixBus[]
   matrices: Bus[]
-  stereo: { fader: number; mute: boolean }
+  stereo: { fader: number; mute: boolean; matrix: MatrixSend[] }
   mono: { fader: number; mute: boolean }
   dcas: { name: string; fader: number; mute: boolean }[]
   muteGroups: boolean[]
@@ -99,15 +110,16 @@ function channel(i: number): Channel {
   }
 }
 
+const matrixSends = (): MatrixSend[] => times(MATRICES, () => ({ level: OFF_DB, on: true }))
 const bus = (name: string): Bus => ({ name, fader: 0, mute: false, pan: 0, toStereo: false })
 
 export function createDm7State(): Dm7State {
   return {
     version: VERSION,
     channels: times(CHANNELS, channel),
-    mixes: times(MIXES, (i) => bus(`MIX ${i + 1}`)),
+    mixes: times(MIXES, (i) => ({ ...bus(`MIX ${i + 1}`), matrix: matrixSends() })),
     matrices: times(MATRICES, (i) => bus(`MTRX ${i + 1}`)),
-    stereo: { fader: 0, mute: false },
+    stereo: { fader: 0, mute: false, matrix: matrixSends() },
     mono: { fader: 0, mute: false },
     dcas: times(DCAS, (i) => ({ name: `DCA ${i + 1}`, fader: 0, mute: false })),
     muteGroups: times(MUTE_GROUPS, () => false),

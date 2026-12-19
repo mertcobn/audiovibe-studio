@@ -7,5 +7,7 @@ Kaynak: Mert'in proje dosyalarındaki `ekipman/yamaha-dm7/` (OM `kilavuz.pdf`, R
 - `src/model/state.ts` saf, sürüm 1: 120 kanal, 48 MIX, 12 MATRIX, 24 DCA, 12 mute grup. `parseDm7State` bozuk kaydı onarır, aralıkları kırpar (`RANGES`).
 - HA −6…+66 dB (Rio ölçeği): motor kazancı = DM7 gain.
 - Aşama 1'de görünümler yer tutucu (`device.ts`); aşama 2 `ui/Front.tsx`, `ui/Rear.tsx`, `ui/dm7.css`.
+- Ses (aşama 3): `model/gains.ts` (main thread'de lineer kazançlar), `audio/dm7Worklet.ts` (X32'nin küçük kopyası, CL5 DSP; düğümler CH 0-119, MIX 120-167, ST L/R 168-169, MATRIX 170-181), `audio/engine.ts`, `live.ts`. Panel `@audiovibe/dm7/host`'u kullanır (görünüm `device.ts`'ten ayrı). Fabrika çıkış: OMNI OUT 1-16 = MIX 1-16 (TODO(verify)).
+- Kaynak varsayılan Rio'dan (Mert 19 Ara): DM7 INPUT'u elle bağlanır; aşama 4 Rio→Dante sesini ekler.
 - Demo: `pnpm dev` (`?side=rear`). Kontrol: `npx vitest run && npx tsc -b && npx oxlint src`.
 - Cihaz/jak adları İngilizce.

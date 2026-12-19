@@ -1,0 +1,98 @@
+// The DM7's levels as linear gains (spec 2026-12-19-dm7-design.md §Ses): faders, pans, sends, DCAs
+// and mutes are worked out here, on the main thread; the mixer worklet only multiplies.
+//
+// A channel's processed signal goes to STEREO (fader, pan) and every MIX (send level; pre-fader sends
+// before the fader). Mute, a muted DCA or an active mute group silences all of them
+// (TODO(verify) pre-fader sends when muted, RM). MIX and STEREO feed MATRIX 1-12 through their sends.
+
+import { DCAS, MIXES, OFF_DB, type Dm7State, type MatrixSend } from './state'
+
+export function dbToGain(db: number): number {
+  return db <= OFF_DB ? 0 : Math.pow(10, db / 20)
+}
+
+/** Equal-power pan, −63 (L) … +63 (R): centre is −3 dB a side. */
+export function panGains(pan: number): [number, number] {
+  const a = ((Math.max(-63, Math.min(63, pan)) + 63) / 126) * (Math.PI / 2)
+  const l = Math.cos(a)
+  const r = Math.sin(a)
+  return [Math.abs(l) < 1e-12 ? 0 : l, Math.abs(r) < 1e-12 ? 0 : r]
+}
+
+export interface StripGains {
+  l: number
+  r: number
+  /** Per MIX 1-48. */
+  sends: number[]
+}
+
+export interface BusGains {
+  /** Into STEREO L/R. */
+  l: number
+  r: number
+  /** Its output (the OUT jacks it is patched to). */
+  out: number
+  /** Per MATRIX 1-12. */
+  matrix: number[]
+}
+
+/** What an output jack plays: a MIX, STEREO L/R, a MATRIX or nothing. */
+export type TapSource = `mix${number}` | 'stL' | 'stR' | `mtx${number}` | 'off'
+
+export interface MixGains {
+  strips: StripGains[]
+  mixes: BusGains[]
+  /** STEREO out L/R and its matrix sends. */
+  stereo: { l: number; r: number; matrix: number[] }
+  /** MATRIX 1-12 out. */
+  matrices: number[]
+  /** Source of each output jack, in OUTPUT_JACKS order (OMNI OUT 1-16, AES/EBU OUT 1/2, 3/4). */
+  outputs: TapSource[]
+  phones: number
+}
+
+function dcaOf(s: Dm7State, member: boolean[]): { db: number; mute: boolean } {
+  let db = 0
+  let mute = false
+  member.forEach((on, i) => {
+    if (!on || i >= DCAS) return
+    const d = s.dcas[i]
+    db += d.fader
+    if (d.mute || d.fader <= OFF_DB) mute = true
+  })
+  return { db, mute }
+}
+
+const sendGains = (list: MatrixSend[], out: number) => list.map((x) => (x.on ? out * dbToGain(x.level) : 0))
+
+/** Factory output patch (TODO(verify) RM PATCH): OMNI OUT 1-16 = MIX 1-16, AES/EBU OUT off. */
+export const FACTORY_OUTPUTS: TapSource[] = [...Array.from({ length: 16 }, (_, k) => `mix${k + 1}` as TapSource), 'off', 'off']
+
+export function mixGains(s: Dm7State): MixGains {
+  const strips = s.channels.map((c): StripGains => {
+    const dca = dcaOf(s, c.dca)
+    const silent = c.mute || dca.mute || c.muteGroups.some((on, i) => on && s.muteGroups[i])
+    const on = silent ? 0 : 1
+    const f = c.fader <= OFF_DB ? 0 : dbToGain(c.fader + dca.db)
+    const [pl, pr] = panGains(c.pan)
+    return {
+      l: c.toStereo ? on * f * pl : 0,
+      r: c.toStereo ? on * f * pr : 0,
+      sends: c.sends.map((x, b) => (x.on && b < MIXES ? on * dbToGain(x.level) * (x.pre ? 1 : f) : 0)),
+    }
+  })
+  const mixes = s.mixes.map((b): BusGains => {
+    const out = b.mute ? 0 : dbToGain(b.fader)
+    const [pl, pr] = panGains(b.pan)
+    return { l: b.toStereo ? out * pl : 0, r: b.toStereo ? out * pr : 0, out, matrix: sendGains(b.matrix, out) }
+  })
+  const st = s.stereo.mute ? 0 : dbToGain(s.stereo.fader)
+  return {
+    strips,
+    mixes,
+    stereo: { l: st, r: st, matrix: sendGains(s.stereo.matrix, st) },
+    matrices: s.matrices.map((m) => (m.mute ? 0 : dbToGain(m.fader))),
+    outputs: FACTORY_OUTPUTS,
+    phones: dbToGain(s.monitor.phones),
+  }
+}

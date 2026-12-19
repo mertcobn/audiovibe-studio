@@ -235,7 +235,9 @@
     "connected": "{{name}} connected",
     "noCable": "{{name}}: no cable",
     "missing": "{{name}}: {{jacks}} no cable",
-    "noListener": "No listening device"
+    "noListener": "No listening device",
+    "noRio": "{{name}}: no Rio",
+    "rioShort": "{{name}}: no Rio input for {{n}} channels"
   },
   "importError": {
     "unreadable": "Can't read the file.",

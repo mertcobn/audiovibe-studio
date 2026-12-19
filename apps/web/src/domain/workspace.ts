@@ -1,6 +1,6 @@
 import type { Listen } from './listen'
 import { withUnits } from './units'
-import { deviceType, FEEDS, findDeviceType, shortName, type JackSpec } from './catalog'
+import { DANTE_MIXERS, deviceType, FEEDS, findDeviceType, shortName, type JackSpec } from './catalog'
 import { CATEGORY_LIMITS, MAX_LABEL_LENGTH } from './limits'
 import { uploadJacks, type UploadChannel } from './uploads'
 import { DAW_DEVICE_ID, DEFAULT_DAW_CHANNELS, MAX_DAW_CHANNELS, dawJacks } from './daw'
@@ -152,8 +152,11 @@ export function toggleSource(ws: Workspace, kind: SourceKind): Workspace {
 const isSourceEnd = (e: string) => e.startsWith(`${SOURCE_DEVICE_ID}:`) || e.startsWith(`${UPLOAD_DEVICE_ID}:`) || e.startsWith(`${DAW_DEVICE_ID}:`)
 
 const stageboxes = (ws: Workspace) => ws.devices.filter((d) => findDeviceType(d.type)?.category === 'stagebox')
-/** Girişi arkasında olan mikser (X32): Rio'suz, kaynak doğrudan ona takılır. */
-const directMixer = (ws: Workspace) => ws.devices.find((d) => findDeviceType(d.type)?.category === 'mixer' && jacksOf(ws, d).some((j) => j.direction === 'in' && j.id === 'IN1'))
+/**
+ * Girişi arkasında olan Dante'siz mikser (X32): Rio'suz, kaynak doğrudan ona takılır. Dante'li mikserin (DM7)
+ * arkası elle bağlanır; kaynağı Rio'dan gelir.
+ */
+const directMixer = (ws: Workspace) => ws.devices.find((d) => findDeviceType(d.type)?.category === 'mixer' && !DANTE_MIXERS.has(d.type) && jacksOf(ws, d).some((j) => j.direction === 'in' && j.id === 'IN1'))
 
 /** Kaynağın kendiliğinden takıldığı cihazlar: Rio'lar; Rio yoksa girişi arkasında olan mikser (X32). */
 function inputDevices(ws: Workspace): Device[] {

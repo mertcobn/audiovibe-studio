@@ -52,7 +52,7 @@ jobs:
         run: pnpm --filter web build
 
   tarayici:
-    name: Tarayıcı turları (panel, X32)
+    name: Tarayıcı turları (panel, X32, DM7)
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -94,6 +94,12 @@ jobs:
           NODE_PATH: /tmp/pw/node_modules
           E2E_OPUS: /tmp/e2e/opus
         run: node e2e/x32.mjs
+
+      - name: DM7 turu
+        working-directory: apps/web
+        env:
+          NODE_PATH: /tmp/pw/node_modules
+        run: node e2e/dm7.mjs
 
       - name: Ekran görüntüleri
         if: failure()
