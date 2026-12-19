@@ -62,12 +62,12 @@ export function stateGains(s: Dm7State): WorkletGains {
  * Which feeds each channel sums: the feeds playing into its port (model/patch.ts), a Rio input over Dante
  * ('Y1.5', `units`: the Rios on the network) or the rear INPUT ('dm7-1:IN5', the cable end).
  */
-export function inputMap(deviceId: string, ports: (string | undefined)[], units: readonly number[] = []): number[][] {
+export function inputMap(deviceId: string, ports: (string | undefined)[], units: readonly number[] = [], patch: readonly string[] = []): number[][] {
   const byPort = new Map<string, number[]>()
   ports.forEach((p, k) => {
     if (p) byPort.set(p, [...(byPort.get(p) ?? []), k])
   })
-  return channelPorts(deviceId, units).map((p) => (p ? (byPort.get(p) ?? []).slice() : []))
+  return channelPorts(deviceId, units, patch).map((p) => (p ? (byPort.get(p) ?? []).slice() : []))
 }
 
 /**
@@ -76,7 +76,7 @@ export function inputMap(deviceId: string, ports: (string | undefined)[], units:
  */
 export function portGains(deviceId: string, s: Dm7State, units: readonly number[] = []): Record<string, number> {
   const out: Record<string, number> = {}
-  channelPorts(deviceId, units).forEach((p, k) => {
+  channelPorts(deviceId, units, s.patch.inputs).forEach((p, k) => {
     if (p) out[p] = s.channels[k].gain
   })
   return out

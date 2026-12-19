@@ -3,7 +3,9 @@
 // Left bay: CH 1-12 under the OVERVIEW screen; centre bay: CH 13-24 under SELECTED CHANNEL VIEW;
 // right bay A-D: MIX 1, MON A, ST A, ST B under the 7" utility screen. Screens are static pictures.
 
-import { useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
+import { produce, type Draft } from 'immer'
+import { dm7Live } from '../live'
 import { DM7_CANVAS as C } from '../layout'
 import { createDm7State, OFF_DB, type Dm7State } from '../model/state'
 import { CentreScreen, OverviewScreen, UtilityScreen } from './Screens'
@@ -152,6 +154,9 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
     onStateChange?.(next)
   }
   const select = (ch: number) => set({ ...state, ui: { ...state.ui, selected: ch } })
+  const edit = (fn: (d: Draft<Dm7State>) => void) => set(produce(state, fn))
+  // Rio UNIT IDs on the Dante network, for what the PATCH screen names (DANTE n or OMNI n)
+  const units = useSyncExternalStore(dm7Live.subscribe, () => dm7Live.getState().units)
 
   const strips = (bay: 'l' | 'c') => {
     const { x0, first } = BAYS[bay]
@@ -212,7 +217,7 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
       <rect x={77} y={210} width={571} height={256} rx={4} className="dm7-bezel" />
       <OverviewScreen x={88} y={218} />
       <rect x={737} y={210} width={556} height={256} rx={4} className="dm7-bezel" />
-      <CentreScreen x={745} y={218} state={state} />
+      <CentreScreen x={745} y={218} state={state} units={units} edit={edit} />
       <rect x={1388} y={226} width={214} height={240} rx={4} className="dm7-bezel" />
       <UtilityScreen x={1397} y={235} />
       <SideKeys x={682} />

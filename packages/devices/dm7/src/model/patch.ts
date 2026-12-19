@@ -5,6 +5,9 @@
 // TODO(verify) the DM7's factory input patch. Here, like a CL's DANTE INPUT PATCH by UNIT ID: the Rio
 // with UNIT ID u fills DANTE (u-1)*32+1 … u*32 and DANTE n plays on CH n. A channel with no Rio input on
 // the network plays INPUT n of the rear (CH 1-32), else nothing.
+//
+// The PATCH screen (ui/screen) sets a channel's Input A by hand: 'OMNI n' (rear INPUT n), 'DANTE n' (the
+// Rio input behind DANTE n), 'NONE'; '' keeps the factory rule above.
 
 import { N_STRIPS } from '../audio/protocol'
 
@@ -15,16 +18,89 @@ export const DANTE_PER_UNIT = 32
 /** Analog OUTPUT jacks of a Rio3224. */
 export const RIO_OUTS = 16
 
+/** Dante inputs of the DM7 (data sheet: 144 in). */
+export const DANTE_INPUTS = 144
+
+/** Input port categories the patch selection window offers, with their port count (RM p.162). */
+export const INPUT_CATEGORIES: readonly { name: 'OMNI' | 'DANTE'; count: number }[] = [
+  { name: 'OMNI', count: LOCAL_INPUTS },
+  { name: 'DANTE', count: DANTE_INPUTS },
+]
+
+/** A hand-set Input A as [category, port number], null for '' or a broken entry, 'NONE' for none. */
+function parseSource(src: string): ['OMNI' | 'DANTE', number] | 'NONE' | null {
+  if (src === 'NONE') return 'NONE'
+  const m = /^(OMNI|DANTE) (\d+)$/.exec(src)
+  if (!m) return null
+  const cat = INPUT_CATEGORIES.find((c) => c.name === m[1])!
+  const n = Number(m[2])
+  return n >= 1 && n <= cat.count ? [cat.name, n] : null
+}
+
+/** Port of DANTE n: the input of the Rio whose UNIT ID covers it, when that Rio is on the network. */
+function dantePort(n: number, units: readonly number[]): string | null {
+  const unit = Math.floor((n - 1) / DANTE_PER_UNIT) + 1
+  return units.includes(unit) ? `Y${unit}.${((n - 1) % DANTE_PER_UNIT) + 1}` : null
+}
+
 /** The engine's port of CH `ch` (0-based): 'Y<unit>.<n>' for a Rio input, '<device>:IN<n>' for the rear, null for none. */
-export function channelPort(deviceId: string, ch: number, units: readonly number[]): string | null {
+export function channelPort(deviceId: string, ch: number, units: readonly number[], src = ''): string | null {
+  const set = parseSource(src)
+  if (set === 'NONE') return null
+  if (set) return set[0] === 'OMNI' ? `${deviceId}:IN${set[1]}` : dantePort(set[1], units)
   const unit = Math.floor(ch / DANTE_PER_UNIT) + 1
   if (units.includes(unit)) return `Y${unit}.${(ch % DANTE_PER_UNIT) + 1}`
   return ch < LOCAL_INPUTS ? `${deviceId}:IN${ch + 1}` : null
 }
 
-/** Every channel's port (N_STRIPS). */
-export function channelPorts(deviceId: string, units: readonly number[]): (string | null)[] {
-  return Array.from({ length: N_STRIPS }, (_, ch) => channelPort(deviceId, ch, units))
+/** Every channel's port (N_STRIPS); `inputs`: the saved Input A patch (Dm7State.patch.inputs). */
+export function channelPorts(deviceId: string, units: readonly number[], inputs: readonly string[] = []): (string | null)[] {
+  return Array.from({ length: N_STRIPS }, (_, ch) => channelPort(deviceId, ch, units, inputs[ch] ?? ''))
+}
+
+/** What the Input A button of CH `ch` shows: 'OMNI 5', 'DANTE 33' or '----'. */
+export function patchLabel(ch: number, units: readonly number[], src: string): string {
+  const set = parseSource(src)
+  if (set === 'NONE') return '----'
+  if (set) return `${set[0]} ${set[1]}`
+  const unit = Math.floor(ch / DANTE_PER_UNIT) + 1
+  if (units.includes(unit)) return `DANTE ${ch + 1}`
+  return ch < LOCAL_INPUTS ? `OMNI ${ch + 1}` : '----'
+}
+
+/**
+ * Patches `src` to CH `ch` and, with Sequential Patch `seq` > 1, the next port of the same category to
+ * each next channel, stopping at the last port or channel (RM p.162).
+ */
+export function patchInputs(inputs: string[], ch: number, src: string, seq = 1): void {
+  const set = parseSource(src)
+  for (let k = 0; k < seq && ch + k < inputs.length; k++) {
+    if (set === 'NONE' || !set) {
+      inputs[ch + k] = set === 'NONE' ? 'NONE' : ''
+      continue
+    }
+    const n = set[1] + k
+    if (n > INPUT_CATEGORIES.find((c) => c.name === set[0])!.count) break
+    inputs[ch + k] = `${set[0]} ${n}`
+  }
+}
+
+/** What an output port can play (RM p.166): MIX 1-48, MATRIX 1-12, STEREO L/R, or nothing. */
+export const OUTPUT_SOURCES: readonly string[] = [
+  ...Array.from({ length: 48 }, (_, k) => `mix${k + 1}`),
+  ...Array.from({ length: 12 }, (_, k) => `mtx${k + 1}`),
+  'stL',
+  'stR',
+  'off',
+]
+
+/** An output port's source as the console names it. */
+export function outputLabel(src: string): string {
+  if (!OUTPUT_SOURCES.includes(src) || src === 'off') return '----'
+  if (src === 'stL') return 'ST L'
+  if (src === 'stR') return 'ST R'
+  const m = /^(mix|mtx)(\d+)$/.exec(src)!
+  return `${m[1] === 'mix' ? 'MIX' : 'MATRIX'} ${m[2]}`
 }
 
 /**

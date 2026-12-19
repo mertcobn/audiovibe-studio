@@ -150,3 +150,8 @@
 .dm7-screen .is-bold { font-weight: 700; }
 .dm7-screen .is-left { text-anchor: start; }
 .dm7-screen .is-dark { fill: #0b0b0c; }
+/* centre screen menus (screen/Pages.tsx) */
+.dm7-s-hitbox { fill: transparent; cursor: pointer; }
+.dm7-s-hit[role='button'] { cursor: pointer; }
+.dm7-s-btnon { fill: #55b9e8; stroke: #8fd3f2; stroke-width: .5; }
+.dm7-s-win { fill: #1b1f22; stroke: #6c7277; stroke-width: .8; }

@@ -42,3 +42,37 @@ describe('DM7 top', () => {
     expect(container.querySelector('[data-key="sel-l-2"]')!.getAttribute('class')).not.toContain('is-on')
   })
 })
+
+describe('DM7 centre screen menus', () => {
+  const click = (c: HTMLElement, id: string) => fireEvent.click(c.querySelector(`[data-screen-btn="${id}"]`)!)
+
+  it('menu button pulls down the menu bar; Monitor opens the MONITOR screen; × closes it', () => {
+    let state: Dm7State = createDm7State()
+    const { container, rerender } = render(<Dm7Front label="DM7" state={state} onStateChange={(s) => (state = s)} />)
+    const again = () => rerender(<Dm7Front label="DM7" state={state} onStateChange={(s) => (state = s)} />)
+    click(container, 'tool-menu')
+    again()
+    expect(container.querySelector('[data-screen-btn="menu-monitor"]')).not.toBeNull()
+    click(container, 'menu-monitor')
+    again()
+    expect(container.querySelector('[data-screen="monitor"]')).not.toBeNull()
+    click(container, 'screen-close')
+    again()
+    expect(container.querySelector('[data-screen]')).toBeNull()
+  })
+
+  it('PATCH: CH 1 Input A → OMNI 5 reaches the saved patch', () => {
+    let state: Dm7State = createDm7State()
+    const { container, rerender } = render(<Dm7Front label="DM7" state={state} onStateChange={(s) => (state = s)} />)
+    const again = () => rerender(<Dm7Front label="DM7" state={state} onStateChange={(s) => (state = s)} />)
+    click(container, 'tool-patch')
+    again()
+    expect(container.querySelector('[data-screen-btn="inA-1"]')!.textContent).toBe('OMNI 1')
+    click(container, 'inA-1')
+    again()
+    click(container, 'port-OMNI 5')
+    again()
+    expect(state.patch.inputs[0]).toBe('OMNI 5')
+    expect(container.querySelector('[data-screen-btn="inA-1"]')!.textContent).toBe('OMNI 5')
+  })
+})

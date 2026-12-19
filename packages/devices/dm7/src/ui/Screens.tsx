@@ -3,13 +3,18 @@
 // utility screen. Local coordinates: canvas pixels from each screen's top-left corner.
 
 import type { Dm7State } from '../model/state'
+import { MenuBar, ScreenWindow, type Edit } from './screen/Pages'
+import { openScreen, screenOf, toggleMenu, type ScreenId } from './screen/specs'
 
 const range = (n: number) => Array.from({ length: n }, (_, i) => i)
 /** Channel colours as set on the photo's console (name tiles, knob rings). */
 const LEFT_COLOR = (i: number) => (i < 4 ? '#1d8cff' : i < 8 ? '#f2d100' : '#ff4fa8')
 const CENTRE_COLOR = (i: number) => (i < 4 ? '#e23ee0' : i < 7 ? '#24d6e8' : '#26d07c')
 
-function TopBar({ w, meters, x0 }: { w: number; meters: string[]; x0: number }) {
+/** Toolbar (RM p.52): scene area → SCENE, meters → METER, Patch, Rack, menu button. */
+function TopBar({ w, meters, x0, onTool }: { w: number; meters: string[]; x0: number; onTool?: (id: ScreenId | 'menu') => void }) {
+  const hit = (id: ScreenId | 'menu', x: number, width: number) =>
+    onTool && <rect data-screen-btn={`tool-${id}`} x={x} y={0} width={width} height={19} className="dm7-s-hitbox" role="button" onClick={() => onTool(id)} />
   return (
     <g>
       <rect width={w} height={19} className="dm7-s-bar" />
@@ -30,6 +35,11 @@ function TopBar({ w, meters, x0 }: { w: number; meters: string[]; x0: number }) 
       ))}
       <rect x={w - 21} y={3} width={18} height={12} rx={1} className="dm7-s-btn" />
       {[6, 9, 12].map((y) => <rect key={y} x={w - 17} y={y} width={10} height={1.2} className="dm7-s-white" />)}
+      {hit('scene', 0, x0 - 4)}
+      {hit('meter', x0, meters.length * 26.2)}
+      {hit('patch', w - 66, 20)}
+      {hit('rack', w - 44, 20)}
+      {hit('menu', w - 22, 20)}
     </g>
   )
 }
@@ -110,7 +120,7 @@ export function OverviewScreen({ x, y }: { x: number; y: number }) {
   )
 }
 
-export function CentreScreen({ x, y, state }: { x: number; y: number; state: Dm7State }) {
+export function CentreScreen({ x, y, state, units = [], edit }: { x: number; y: number; state: Dm7State; units?: readonly number[]; edit?: Edit }) {
   const sel = state.ui.selected
   const name = state.channels[sel]?.name.replace(' ', '') ?? 'ch13'
   const meters = ['CH 1-12', 'CH13-24', 'CH25-36', 'CH37-48', 'CH49-60', 'CH61-72', 'CH73-84', 'CH85-96', 'CH97-108', 'CH109-120']
@@ -119,7 +129,7 @@ export function CentreScreen({ x, y, state }: { x: number; y: number; state: Dm7
   return (
     <g transform={`translate(${x} ${y})`} className="dm7-screen">
       <rect width={540} height={244} className="dm7-s-bg" />
-      <TopBar w={540} meters={meters} x0={122} />
+      <TopBar w={540} meters={meters} x0={122} onTool={edit && ((id) => edit((d) => (id === 'menu' ? toggleMenu(d) : openScreen(d, id))))} />
       <rect y={19} width={44} height={22} className="dm7-s-ch" />
       <text x={22} y={27} className="dm7-s-t4 is-bold">CH{sel + 1}</text>
       <text x={22} y={38} className="dm7-s-t6 is-bold">{name}</text>
@@ -217,6 +227,8 @@ export function CentreScreen({ x, y, state }: { x: number; y: number; state: Dm7
           </g>
         )
       })}
+      {edit && screenOf(state) && <ScreenWindow s={state} units={units} edit={edit} />}
+      {edit && state.ui.menu && <MenuBar edit={edit} />}
     </g>
   )
 }

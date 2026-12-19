@@ -1,4 +1,4 @@
-import { StrictMode } from 'react'
+import { StrictMode, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createDm7State, Dm7RearView, Dm7View } from './device'
 
@@ -6,11 +6,15 @@ import { createDm7State, Dm7RearView, Dm7View } from './device'
 // the photo's console: every fader at 0 dB
 const photo = createDm7State()
 for (const f of [...photo.channels, ...photo.mixes, photo.stereo, photo.mono]) f.fader = 0
+function Top() {
+  const [state, setState] = useState(photo)
+  return <Dm7View label="DM7" jacks={{}} state={state} onStateChange={setState} />
+}
 const rear = new URLSearchParams(location.search).get('side') === 'rear'
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <div style={{ background: '#e9e9ea', padding: 0, width: 'max-content' }}>
-      {rear ? <Dm7RearView label="DM7" jacks={{}} /> : <Dm7View label="DM7" jacks={{}} state={photo} />}
+      {rear ? <Dm7RearView label="DM7" jacks={{}} /> : <Top />}
     </div>
   </StrictMode>,
 )
