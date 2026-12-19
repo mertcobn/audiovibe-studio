@@ -39,6 +39,10 @@ export interface WorkletGains {
   /** Source node of each jack (a MIX, STEREO L/R or MATRIX node), or -1 off. */
   jacks: number[]
   phones: number
+  /** MONITOR (RM p.225): PHONES source (-1 STEREO, else a MIX node), cued channel (-1 none), CUE gain, AFL, mono, dimmer gain. */
+  mon: { src: number; cue: number; cueGain: number; cuePost: boolean; mono: boolean; dim: number }
+  /** OSCILLATOR (RM p.235): 0 off, sine (type 0) or pink noise (1), into the MIX buses / STEREO it is assigned to. */
+  osc: { gain: number; type: number; freq: number; mixes: number[]; st: number }
 }
 
 export const STRIP_STRIDE = 2 + N_MIXES

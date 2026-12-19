@@ -81,7 +81,40 @@ const EMPTY_GAINS = (): WorkletGains => ({
   matrices: Array<number>(N_MATRICES).fill(0),
   jacks: Array<number>(N_JACKS).fill(-1),
   phones: 0,
+  mon: { src: -1, cue: -1, cueGain: 1, cuePost: false, mono: false, dim: 1 },
+  osc: { gain: 0, type: 0, freq: 1000, mixes: Array<number>(N_MIXES).fill(0), st: 0 },
 })
+
+/** OSCILLATOR: a sine or pink noise (Paul Kellet's filter) into one quantum. */
+class Osc {
+  buf = new Float32Array(Q)
+  private ph = 0
+  private b = [0, 0, 0, 0, 0, 0, 0]
+  run(type: number, freq: number) {
+    const o = this.buf
+    if (type === 0) {
+      const d = (2 * Math.PI * freq) / sampleRate
+      for (let i = 0; i < Q; i++) {
+        o[i] = Math.sin(this.ph)
+        this.ph += d
+      }
+      this.ph %= 2 * Math.PI
+      return
+    }
+    const b = this.b
+    for (let i = 0; i < Q; i++) {
+      const w = Math.random() * 2 - 1
+      b[0] = 0.99886 * b[0] + w * 0.0555179
+      b[1] = 0.99332 * b[1] + w * 0.0750759
+      b[2] = 0.969 * b[2] + w * 0.153852
+      b[3] = 0.8665 * b[3] + w * 0.3104856
+      b[4] = 0.55 * b[4] + w * 0.5329522
+      b[5] = -0.7616 * b[5] - w * 0.016898
+      o[i] = (b[0] + b[1] + b[2] + b[3] + b[4] + b[5] + b[6] + w * 0.5362) * 0.11
+      b[6] = w * 0.115926
+    }
+  }
+}
 
 class Dm7Processor extends AudioWorkletProcessor {
   private strips: Strip[]
@@ -94,6 +127,9 @@ class Dm7Processor extends AudioWorkletProcessor {
   private rows = [new Float32Array(N_JACKS), new Float32Array(N_JACKS), new Float32Array(N_JACKS), new Float32Array(N_JACKS)]
   private outL = new Float32Array(Q)
   private outR = new Float32Array(Q)
+  private osc = new Osc()
+  private phL = new Float32Array(Q)
+  private phR = new Float32Array(Q)
   private jackBufs = Array.from({ length: N_JACKS }, () => new Float32Array(Q))
   private pIn = new Float32Array(N_STRIPS)
   private pNode = new Float32Array(N_NODES)
@@ -170,6 +206,14 @@ class Dm7Processor extends AudioWorkletProcessor {
       addTo(R, n.buf, a.strips[o + 1], b.strips[o + 1])
       for (let k = 0; k < N_MIXES; k++) addTo(this.node(MIX0 + k), n.buf, a.strips[o + 2 + k], b.strips[o + 2 + k])
     }
+    if (b.osc.gain > 0 || a.osc.gain > 0) {
+      this.osc.run(b.osc.type, b.osc.freq)
+      for (let k = 0; k < N_MIXES; k++) if (b.osc.mixes[k]) addTo(this.node(MIX0 + k), this.osc.buf, a.osc.gain, b.osc.gain)
+      if (b.osc.st) {
+        addTo(L, this.osc.buf, a.osc.gain, b.osc.gain)
+        addTo(R, this.osc.buf, a.osc.gain, b.osc.gain)
+      }
+    }
     for (let k = 0; k < N_MIXES; k++) {
       const m = this.node(MIX0 + k)
       this.meter(MIX0 + k, m)
@@ -210,9 +254,32 @@ class Dm7Processor extends AudioWorkletProcessor {
     const o0 = outputs[0]
     const o1 = outputs[1]
     if (this.hear === 'phones') {
-      // PHONES plays STEREO (TODO(verify) CUE takes over when a channel is cued)
-      if (o0[0]) addTo(o0[0], this.outL, a.phones, b.phones)
-      if (o0[1]) addTo(o0[1], this.outR, a.phones, b.phones)
+      // PHONES: the cued channel (CUE takes over), else the MONITOR source (STEREO or a MIX)
+      const m = b.mon
+      const pl = this.phL
+      const pr = this.phR
+      pl.fill(0)
+      pr.fill(0)
+      const cue = m.cue >= 0 ? this.strips[m.cue] : null
+      if (cue) {
+        const o = m.cue * STRIP_STRIDE
+        const gl = m.cuePost ? b.strips[o] * Math.SQRT2 : 1
+        const gr = m.cuePost ? b.strips[o + 1] * Math.SQRT2 : 1
+        if (cue.live) {
+          addTo(pl, cue.buf, gl * m.cueGain, gl * m.cueGain)
+          addTo(pr, cue.buf, gr * m.cueGain, gr * m.cueGain)
+        }
+      } else if (m.src >= MIX0 && m.src < ST_L) {
+        const g = b.mixes[(m.src - MIX0) * MIX_STRIDE + 2]
+        addTo(pl, this.node(m.src), g, g)
+        addTo(pr, this.node(m.src), g, g)
+      } else {
+        pl.set(this.outL)
+        pr.set(this.outR)
+      }
+      if (m.mono) for (let i = 0; i < Q; i++) pl[i] = pr[i] = (pl[i] + pr[i]) / 2
+      if (o0[0]) addTo(o0[0], pl, a.phones * a.mon.dim, b.phones * m.dim)
+      if (o0[1]) addTo(o0[1], pr, a.phones * a.mon.dim, b.phones * m.dim)
     } else {
       const targets = [o0[0], o0[1], o1?.[0], o1?.[1]]
       targets.forEach((t, r) => {

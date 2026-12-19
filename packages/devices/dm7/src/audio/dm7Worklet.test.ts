@@ -143,3 +143,29 @@ describe('DM7 jacks the stage hears', () => {
     expect(j['Y2.OUT3']).toBeUndefined()
   })
 })
+
+describe('DM7 MONITOR: CUE, source, oscillator', () => {
+  it('a cued channel plays in the phones (PFL), even with its fader down', () => {
+    const s = open()
+    s.channels[0].fader = -138
+    s.ui.cue = 0
+    const { outs } = run(s)
+    expect(outs[0][0][Q - 1]).toBeCloseTo(0.5, 3)
+  })
+  it('monitor source MIX 2 puts MIX 2 in the phones instead of STEREO', () => {
+    const s = open()
+    s.channels[0].toStereo = false
+    s.channels[0].sends[1] = { level: 0, on: true, pre: false }
+    s.monitor.source = 'mix2'
+    expect(run(s).outs[0][0][Q - 1]).toBeCloseTo(0.5, 3)
+    s.monitor.source = 'st'
+    expect(run(s).outs[0][0][Q - 1]).toBe(0)
+  })
+  it('the oscillator plays into STEREO with no input', () => {
+    const s = open()
+    s.channels[0].mute = true
+    s.monitor.osc = { ...s.monitor.osc, on: true, level: 0, st: true }
+    const { outs } = run(s, { blocks: 8 })
+    expect(Math.max(...outs[0][0].map(Math.abs))).toBeGreaterThan(0.5)
+  })
+})

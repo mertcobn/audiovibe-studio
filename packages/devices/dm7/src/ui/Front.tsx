@@ -8,6 +8,7 @@
 import { useRef, useState, useSyncExternalStore, type PointerEvent as RPointerEvent, type WheelEvent as RWheelEvent } from 'react'
 import { produce, type Draft } from 'immer'
 import { dm7Live } from '../live'
+import { syncLinks } from '../model/chjob'
 import { DM7_CANVAS as C } from '../layout'
 import { createDm7State, GAIN_MAX, GAIN_MIN, OFF_DB, type Dm7State } from '../model/state'
 import { OverviewScreen, SelectedScreen, UtilityScreen } from './Screens'
@@ -138,7 +139,8 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
   // the latest state, also for edits that come later (scene fades) or twice before a render
   const latest = useRef(state)
   latest.current = state
-  const set = (next: Dm7State) => {
+  const set = (edited: Dm7State) => {
+    const next = syncLinks(latest.current, edited)
     latest.current = next
     if (!given) setOwn(next)
     onStateChange?.(next)
