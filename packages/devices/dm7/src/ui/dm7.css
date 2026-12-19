@@ -1,0 +1,152 @@
+/* Yamaha DM7. Everything lives under .dm7-root / .dm7-rear: no :root / html / body rules. The console
+   keeps its own colours in both panel themes (spec §14); values sampled from the photos. */
+
+.dm7-root, .dm7-rear { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; user-select: none; display: block; }
+.dm7-root text, .dm7-rear text { text-anchor: middle; }
+
+/* ---- rear ---- */
+.dm7-rear-body { fill: #3b3b3b; }
+.dm7-rear-face { fill: #3e3e3e; }
+.dm7-rear-deck { fill: #2e2e2e; }
+.dm7-rear .rio-xlr-num { fill: #3a3a3d; font-size: 5px; }
+.dm7-rear .rio-push { fill: #2a2a2c; font-size: 4.6px; font-weight: 700; }
+.dm7-rear-edge { stroke: #5a5a5a; stroke-width: 1; }
+.dm7-foot { fill: #111; }
+.dm7-logo { fill: #f4f4f4; }
+.dm7-frame { fill: none; stroke: #c9c9c9; stroke-width: 1.2; }
+.dm7-sec { fill: #e6e6e6; font-size: 7.5px; font-weight: 700; }
+.dm7-xs { fill: #d0d0d0; font-size: 5px; font-weight: 700; }
+.dm7-dante { fill: #e6e6e6; font-size: 9px; font-weight: 700; font-style: italic; }
+.dm7-flange { fill: #121213; stroke: #262628; stroke-width: 1; }
+.dm7-flange-screw { fill: #3a3a3c; stroke: #0b0b0c; stroke-width: .8; }
+.dm7-tab { fill: #f2f2f2; }
+.dm7-tab-num { fill: #111; font-size: 7.5px; font-weight: 800; }
+.dm7-bnc { fill: #b9babd; stroke: #5d5e62; stroke-width: 1; }
+.dm7-bnc-in { fill: #1a1a1b; }
+.dm7-pin { fill: #c9c9cb; }
+.dm7-ethercon { fill: #161617; stroke: #9a9b9e; stroke-width: 1.5; }
+.dm7-rj { fill: #0c0c0d; stroke: #4a4a4c; stroke-width: 1; }
+.dm7-rj-clip { fill: #3a3a3c; }
+.dm7-latch { fill: #8d8e91; }
+.dm7-usbc { fill: #0c0c0d; stroke: #8d8e91; stroke-width: 1; }
+.dm7-dsub { fill: #1c1c1d; stroke: #b4b5b8; stroke-width: 1.5; }
+.dm7-rear-led { fill: #2fd46a; }
+.dm7-pyslot { fill: #2e2e2e; stroke: #4a4a4c; stroke-width: 1; }
+.dm7-fan { fill: #1b1b1c; }
+.dm7-fan-ring { fill: none; stroke: #d8d8da; stroke-width: 2.6; }
+.dm7-fan-boss { fill: #d0d0d2; stroke: #8a8a8c; stroke-width: 1; }
+.dm7-inlet-plate { fill: #1d1d1e; stroke: #3a3a3c; stroke-width: 1; }
+.dm7-iec { fill: #0b0b0c; stroke: #4a4a4c; stroke-width: 1; }
+.dm7-switch { fill: #d6d6d8; stroke: #8a8a8c; stroke-width: 1; }
+.dm7-rocker { fill: #0e0e0f; stroke: #2e2e30; stroke-width: 1.5; }
+.dm7-ground { fill: #9c9da0; stroke: #2a2a2b; stroke-width: 2; }
+.dm7-jack { cursor: pointer; }
+.dm7-hit { fill: transparent; }
+.dm7-jack-ring { fill: none; stroke: var(--accent, #2fd4a6); stroke-width: 3; }
+.dm7-jack:hover .dm7-hit { fill: rgba(255, 255, 255, .08); }
+
+/* ---- top ---- */
+.dm7-body { fill: #252525; }
+.dm7-face { fill: #464646; }
+.dm7-numrow { fill: #646464; }
+.dm7-rail { fill: #3a3a3a; }
+.dm7-deck { fill: #474747; }
+.dm7-strip { fill: #666; stroke: #3c3c3c; stroke-width: .8; }
+.dm7-strip.is-dark { fill: #454545; }
+.dm7-peek { fill: #c4c4c6; stroke: #77777a; stroke-width: .8; }
+.dm7-bezel { fill: #121212; stroke: #2c2c2c; stroke-width: 1; }
+.dm7-num { fill: #e2e2e2; font-size: 7px; font-weight: 600; }
+.dm7-print { fill: #e6e6e6; font-size: 6px; font-weight: 600; letter-spacing: .1px; }
+.dm7-sep { stroke: #5e5e5e; stroke-width: 1; }
+.dm7-knob-skirt { fill: #0d0d0d; }
+.dm7-knob-ridge { fill: #1c1c1c; stroke: #3d3d3d; stroke-width: 1.4; stroke-dasharray: 1.4 1.4; }
+.dm7-knob-cap { fill: #262626; stroke: #111; stroke-width: 1; }
+.dm7-knob-dot { fill: #d8d8d8; }
+.dm7-key { cursor: default; }
+.dm7-key[role='button'] { cursor: pointer; }
+.dm7-key-well { fill: #121212; }
+.dm7-key-face { fill: #8f8f8f; stroke: #c9c9c9; stroke-width: .8; }
+.dm7-key-text { fill: #f4f4f4; font-size: 8.5px; font-weight: 800; }
+.dm7-key-cue .dm7-key-face { fill: #737373; }
+.dm7-key-cue .dm7-key-text { font-size: 5.5px; fill: #e6e6e6; }
+.dm7-key-on .dm7-key-face { fill: #6d5d59; stroke: #b08a7c; }
+.dm7-key-on.is-on .dm7-key-face { fill: #e9a88c; stroke: #ffd3bf; }
+.dm7-key-on .dm7-key-text { fill: #1c1c1c; }
+.dm7-key-sel.is-on .dm7-key-face { fill: #18bb92; stroke: #6ff0cf; }
+.dm7-key-sq .dm7-key-face { fill: #b9b9b9; stroke: #e2e2e2; }
+.dm7-key-sq.is-on .dm7-key-face { fill: #19c79a; stroke: #7af5d6; }
+.dm7-key-led { fill: #555; }
+.dm7-key-sq.is-on .dm7-key-led { fill: #0c4f3e; }
+.dm7-tick { stroke: #bdbdbd; stroke-width: .8; }
+.dm7-tick-minor { stroke: #8d8d8d; stroke-width: .6; }
+.dm7-scale { fill: #dcdcdc; font-size: 5.5px; font-weight: 600; }
+.dm7-slot { fill: #0c0c0c; stroke: #2a2a2a; stroke-width: 1; }
+.dm7-cap-top, .dm7-cap-bottom { fill: url(#dm7-capg); stroke: #5a5a5a; stroke-width: .8; }
+.dm7-cap-line { fill: #3d3d3d; }
+.dm7-tt-plate { fill: #9a9a9a; stroke: #c8c8c8; stroke-width: 1; }
+.dm7-tt-ring { fill: #2c2c2c; stroke: #e6e6e6; stroke-width: 2; }
+.dm7-tt-ring.is-red { stroke: #ff4a3f; }
+.dm7-tt-knob { fill: #d8d8d8; stroke: #8a8a8a; stroke-width: 1; }
+.dm7-tt-cap { fill: #f6f6f6; }
+.dm7-bankbox { fill: #575757; }
+.dm7-udk-frame { fill: #111; }
+.dm7-udk { fill: #dde9f8; }
+.dm7-udk.is-alt { fill: #4f56c9; }
+.dm7-udk-small { fill: #6a74b8; font-size: 5px; }
+.dm7-udk-big { fill: #3b46b0; font-size: 10px; font-weight: 700; }
+.dm7-udk.is-alt + .dm7-udk-small + .dm7-udk-big { fill: #fff; font-size: 7px; }
+.dm7-udk-sub { font-size: 5px; font-weight: 400; }
+.dm7-udk.is-alt ~ .dm7-udk-small { fill: #fff; font-size: 9px; }
+.dm7-udk-bar { fill: #19c79a; }
+.dm7-udk-bar.is-off { fill: #a9a9a9; }
+
+/* ---- screens ---- */
+.dm7-screen text { fill: #f0f0f0; font-family: Arial, sans-serif; }
+.dm7-s-bg { fill: #2a2f33; }
+.dm7-s-bar, .dm7-s-black { fill: #0b0b0c; }
+.dm7-s-col { fill: #1f2326; stroke: #3a4045; stroke-width: .6; }
+.dm7-s-btn { fill: #4d5358; stroke: #6c7277; stroke-width: .5; }
+.dm7-s-field { fill: #15181a; stroke: #4d5358; stroke-width: .5; }
+.dm7-s-empty { fill: #33393e; }
+.dm7-s-name { fill: #15181a; }
+.dm7-s-namesel { fill: #1d8cff; }
+.dm7-s-ch { fill: #e23ee0; }
+.dm7-s-gain { fill: #0d0f10; stroke: #f0f0f0; stroke-width: 1; }
+.dm7-s-gain.is-sel { stroke: #e23ee0; stroke-width: 1.4; }
+.dm7-s-meter { fill: #0d0f10; }
+.dm7-s-meterlit { fill: #5bd34a; }
+.dm7-s-mt { fill: #b6e34a; }
+.dm7-s-mt.is-y { fill: #e8e24a; }
+.dm7-s-tab { fill: #3b4146; }
+.dm7-s-tabsel { fill: #2a7fc0; }
+.dm7-s-graph { fill: #262b2f; stroke: #4a5056; stroke-width: .5; }
+.dm7-s-gate { fill: #d07a2a; opacity: .85; }
+.dm7-s-comp { fill: #2c6fd0; opacity: .85; }
+.dm7-s-eq { fill: none; stroke: #4fd45a; stroke-width: 1.2; }
+.dm7-s-orange { fill: #ef8a2c; }
+.dm7-s-pan { fill: #0d0f10; stroke: #8b9196; stroke-width: .5; }
+.dm7-s-sta { fill: #55b9e8; }
+.dm7-s-on { fill: #2fd06a; }
+.dm7-s-tile { fill: #2b3034; stroke: #434a50; stroke-width: .6; }
+.dm7-s-tilesel { fill: #1d8cff; }
+.dm7-s-tilech { fill: #e23ee0; }
+.dm7-s-eqbox { fill: #1a1e21; stroke: #2fd06a; stroke-width: 1.6; }
+.dm7-s-rta { fill: #6b7a86; }
+.dm7-s-grid { stroke: #3e454b; stroke-width: .5; }
+.dm7-s-eqcurve { fill: none; stroke: #39e05a; stroke-width: 1.4; }
+.dm7-s-dot { stroke: #fff; stroke-width: .6; }
+.dm7-s-title { font-size: 18px; fill: #aab3ba !important; font-weight: 700; }
+.dm7-s-dyn1 { fill: #ef8a2c; }
+.dm7-s-dyn2 { fill: #2c8ef0; }
+.dm7-s-bands { fill: #20262a; stroke: #2fd06a; stroke-width: 1; }
+.dm7-s-udk { fill: #3b4146; stroke: #596067; stroke-width: .5; }
+.dm7-s-white { fill: #f0f0f0; }
+.dm7-s-clock { font-size: 14px; font-weight: 700; }
+.dm7-s-t3 { font-size: 3.6px; }
+.dm7-s-t4 { font-size: 4.6px; }
+.dm7-s-t5 { font-size: 5.6px; }
+.dm7-s-t6 { font-size: 6.4px; }
+.dm7-s-t7 { font-size: 8px; }
+.dm7-screen .is-bold { font-weight: 700; }
+.dm7-screen .is-left { text-anchor: start; }
+.dm7-screen .is-dark { fill: #0b0b0c; }
