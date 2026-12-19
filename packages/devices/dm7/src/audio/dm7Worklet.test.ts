@@ -98,3 +98,38 @@ describe('DM7 mixer worklet', () => {
     expect(Object.keys(g)).toHaveLength(32)
   })
 })
+
+describe('DM7 over Dante (Rio)', () => {
+  it('a source in Rio Y1 input 1 reaches CH 1', () => {
+    const p = new Ctor({ processorOptions: { inputs: 2 } })
+    const send = (m: ToDm7Worklet) => p.port.onmessage!({ data: m })
+    const s = open()
+    send({ t: 'inputs', map: inputMap('dm7-1', ['Y1.1'], [1]) })
+    send({ t: 'proc', strips: stripProcs(s, FS) })
+    send({ t: 'gains', gains: stateGains(s) })
+    let outs: Float32Array[][] = []
+    for (let b = 0; b < 4; b++) {
+      outs = [[new Float32Array(Q), new Float32Array(Q)], [new Float32Array(Q), new Float32Array(Q)]]
+      p.process([[dc(0.5)], []], outs)
+    }
+    expect(outs[0][0][Q - 1]).toBeCloseTo(0.5 * Math.SQRT1_2, 4)
+  })
+
+  it('the DM7 sets the Rio head amps: CH 5 gain → Y1.5, not INPUT 5', () => {
+    const s = createDm7State()
+    s.channels[4].gain = 30
+    const g = portGains('dm7-1', s, [1])
+    expect(g['Y1.5']).toBe(30)
+    expect(g['dm7-1:IN5']).toBeUndefined()
+  })
+})
+
+describe('DM7 jacks the stage hears', () => {
+  it('Rio Y1 OUTPUT 3 is the same jack column as OMNI OUT 3', async () => {
+    const { listenJacks } = await import('./params')
+    const j = listenJacks([1])
+    expect(j['Y1.OUT3']).toEqual(j.OUT3)
+    expect(j.OUT3.indexOf(1)).toBe(2)
+    expect(j['Y2.OUT3']).toBeUndefined()
+  })
+})

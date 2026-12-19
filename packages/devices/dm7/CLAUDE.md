@@ -8,6 +8,6 @@ Kaynak: Mert'in proje dosyalarındaki `ekipman/yamaha-dm7/` (OM `kilavuz.pdf`, R
 - HA −6…+66 dB (Rio ölçeği): motor kazancı = DM7 gain.
 - Görünüm (aşama 2): `ui/Front.tsx` (üst, SEL kanal seçer, faderler durumdan), `ui/Rear.tsx` (52 kablolu jak + TC/WC/GPI/Dante/USB/güç çizimi), `ui/Screens.tsx` (üç ekran statik resim), `ui/logos.ts` (YAMAHA ve DM7 logoları arka fotoğraftan potrace ile), `ui/dm7.css` (renkler fotoğraftan örneklendi). Koordinatlar doğrudan tuval pikseli (= fotoğraf pikseli). Karşılaştırma: proje dosyaları `ekipman/yamaha-dm7/karsilastirma-on.png`, `-arka.png` (üstte foto, altta çizim).
 - Ses (aşama 3): `model/gains.ts` (main thread'de lineer kazançlar), `audio/dm7Worklet.ts` (X32'nin küçük kopyası, CL5 DSP; düğümler CH 0-119, MIX 120-167, ST L/R 168-169, MATRIX 170-181), `audio/engine.ts`, `live.ts`. Panel `@audiovibe/dm7/host`'u kullanır (görünüm `device.ts`'ten ayrı). Fabrika çıkış: OMNI OUT 1-16 = MIX 1-16 (TODO(verify)).
-- Kaynak varsayılan Rio'dan (Mert 19 Ara): DM7 INPUT'u elle bağlanır; aşama 4 Rio→Dante sesini ekler.
+- Kaynak varsayılan Rio'dan (Mert 19 Ara): DM7 INPUT'u elle bağlanır. Dante (aşama 4): `model/patch.ts` CH n = UNIT ID'ye göre Rio girişi (Y1 → CH 1-32, Y2 → 33-64…), o Rio ağda yoksa arkadaki INPUT n; Rio OUTPUT k = OMNI OUT k (ikisi de TODO(verify)). DM7 Rio head amp'ını yönetir (`portGains`), panel D2/D3 ayarını iki yönlü eşitler (`apps/web` `Dm7Host`, `dm7Rio.ts`).
 - Demo: `pnpm dev` (`?side=rear`). Kontrol: `npx vitest run && npx tsc -b && npx oxlint src`.
 - Cihaz/jak adları İngilizce.

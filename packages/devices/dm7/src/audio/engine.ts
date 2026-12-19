@@ -3,9 +3,10 @@
 // plays the phones or the listened stage on the computer's speakers. A copy of the X32's (x32 engine.ts).
 
 import { createStore } from 'zustand/vanilla'
-import { engineGraph, feeds, listening, listenRows, MAX_FEEDS, MeterPoint, routing, SAMPLE_RATE, setPortGains, setSoundHold, startEngine } from '@audiovibe/engine'
+import { engineGraph, feeds, listening, listenRows, MAX_FEEDS, MeterPoint, rioOutMeters, routing, SAMPLE_RATE, setPortGains, setSoundHold, startEngine } from '@audiovibe/engine'
 import workletUrl from './dm7Worklet.ts?worker&url'
-import { inputMap, portGains, stateGains, stripProcs } from './params'
+import { inputMap, listenJacks, portGains, stateGains, stripProcs } from './params'
+import { rioOutJacks } from '../model/patch'
 import { N_JACKS, type Dm7Peaks, type StripProc, type ToDm7Worklet } from './protocol'
 import { OUTPUT_JACKS } from '../layout'
 import { dm7Live } from '../live'
@@ -74,6 +75,11 @@ export async function startDm7Audio(): Promise<void> {
     listening.subscribe(pushListen)
     dm7Live.subscribe((s, old) => {
       if (s.state !== old.state || s.deviceId !== old.deviceId) pushState()
+      if (s.units !== old.units) {
+        pushInputs()
+        pushState()
+        pushListen()
+      }
     })
   } catch (err) {
     console.error('DM7 mixer failed to start', err)
@@ -86,6 +92,7 @@ export function stopDm7Audio(): void {
   setOutputs()
   setPortGains('dm7', {})
   setSoundHold('dm7-meters', false)
+  if (dm7Live.getState().units.length) rioOutMeters.setState({ jacks: {} })
 }
 
 function setOutputs() {
@@ -99,19 +106,19 @@ function pushAll() {
 }
 
 function pushInputs() {
-  const id = dm7Live.getState().deviceId
+  const { deviceId: id, units } = dm7Live.getState()
   if (!node || !id) return
-  post({ t: 'inputs', map: inputMap(id, feeds().map((f) => f.port)) })
+  post({ t: 'inputs', map: inputMap(id, feeds().map((f) => f.port), units) })
 }
 
 function pushState() {
-  const { deviceId, state } = dm7Live.getState()
+  const { deviceId, state, units } = dm7Live.getState()
   if (deviceId !== lastId) {
     lastId = deviceId
     pushInputs()
   }
   if (!state || !deviceId) return
-  if (active) setPortGains('dm7', portGains(deviceId, state))
+  if (active) setPortGains('dm7', portGains(deviceId, state, units))
   if (!node) return
   const changed: (StripProc | null)[] = stripProcs(state, SAMPLE_RATE).map((p, k) => {
     const key = JSON.stringify(p)
@@ -123,10 +130,10 @@ function pushState() {
   post({ t: 'gains', gains: stateGains(state) })
 }
 
-/** The listened stage: each listener hears the DM7 jack its cable is plugged into (OMNI OUT 3…). */
+/** The listened stage: each listener hears the DM7 jack its cable is plugged into (OMNI OUT 3…, a Rio's OUTPUT 3 over Dante). */
 function pushListen() {
   const { hear, listeners } = listening.getState()
-  const jacks = Object.fromEntries(OUTPUT_JACKS.map((j, k) => [j, Array.from({ length: N_JACKS }, (_, i) => (i === k ? 1 : 0))]))
+  const jacks = listenJacks(dm7Live.getState().units)
   const rows = listenRows(listeners, jacks, N_JACKS)
   post({ t: 'listen', hear, rows: [rows.main[0], rows.main[1], rows.sub[0], rows.sub[1]] })
 }
@@ -154,6 +161,10 @@ function updateMeters(m: Dm7Peaks) {
     stereo: level(points.st, m.stereo, prev.stereo) as [number, number],
   }
   dm7Meters.setState(next)
+  // the Rio OUTPUT LEDs (rioLevels) read the jacks the DM7 drives over Dante
+  const rio: Record<string, number> = {}
+  for (const r of rioOutJacks(dm7Live.getState().units)) rio[r.jack] = next.jacks[OUTPUT_JACKS.indexOf(r.omni)] ?? -Infinity
+  if (Object.keys(rio).length || Object.keys(rioOutMeters.getState().jacks).length) rioOutMeters.setState({ jacks: rio })
   const lit = (v: number) => v > -Infinity
   setSoundHold('dm7-meters', next.nodes.some(lit) || next.jacks.some(lit))
 }

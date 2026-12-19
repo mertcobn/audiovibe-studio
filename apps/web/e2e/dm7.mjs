@@ -1,7 +1,8 @@
 // DM7 turu (gerçek tarayıcıda): DM7 kataloğda, kaynak Rio'dan gelir (Mert 19 Aralık 2026); Rio yoksa uyarı.
-// Ses (Rio → Dante → DM7) aşama 4'te bu tura eklenir. Çalıştırma: node e2e/dm7.mjs (port 5202)
+// Ses (aşama 4): kaynak Rio'ya takılı, Dante ile DM7'ye gelir, DM7 Rio'nun head amp'ını açar, PHONES duyulur
+// (E2E_OPUS gerekir, panel.mjs gibi). Çalıştırma: node e2e/dm7.mjs (port 5202)
 import { spawn } from 'node:child_process'
-import { mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 
 const require = createRequire(import.meta.url)
@@ -32,6 +33,25 @@ if (!(await serverUp())) {
 const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {})
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'tr-TR' })
 const sp = await ctx.newPage()
+const OPUS = process.env.E2E_OPUS
+const withSound = !!(OPUS && existsSync(OPUS))
+if (withSound) {
+  // Chromium cannot decode AAC: Opus copies of the site's tracks
+  await sp.route(/\/audio\/ch\d+\.m4a$/, (r) => r.fulfill({ status: 200, contentType: 'audio/ogg', body: readFileSync(`${OPUS}/${r.request().url().match(/(ch\d+)\.m4a$/)[1]}.opus`) }))
+  // measures what goes to the computer's speakers
+  await sp.addInitScript(() => {
+    const orig = AudioNode.prototype.connect
+    AudioNode.prototype.connect = function (dest, ...rest) {
+      if (dest instanceof AudioDestinationNode && !window.__a) { window.__a = this.context.createAnalyser(); window.__a.fftSize = 4096; orig.call(this, window.__a) }
+      return orig.call(this, dest, ...rest)
+    }
+  })
+}
+const peak = (ms = 1500) => sp.evaluate(async (ms) => {
+  let p = 0
+  for (let k = 0; k < ms / 40; k++) { const d = new Float32Array(4096); window.__a?.getFloatTimeDomainData(d); for (const v of d) p = Math.max(p, Math.abs(v)); await new Promise((r) => setTimeout(r, 40)) }
+  return p ? 20 * Math.log10(p) : -Infinity
+}, ms)
 const errors = []
 sp.on('pageerror', (e) => errors.push(String(e)))
 sp.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
@@ -62,6 +82,16 @@ await step('the DM7 tab opens front and rear', async () => {
   await sp.screenshot({ path: OUT + 'dm7-rear.png' })
   expect(errors.length === 0, `console errors: ${errors[0]}`)
 })
+if (withSound) {
+  await step('sound: source → Rio → Dante → DM7 → PHONES (the DM7 opens the Rio head amps)', async () => {
+    await sp.getByRole('button', { name: 'Ön panel' }).click().catch(() => {})
+    await sp.mouse.click(5, 300) // the browser allows sound after a click
+    await sp.waitForFunction(() => !document.querySelector('[role=region][aria-label="Sitenin sesleri"]')?.textContent?.includes('Yükleniyor'), null, { timeout: 60000 })
+    await sp.waitForTimeout(500)
+    const db = await peak(3000)
+    expect(db > -60, `PHONES ${db} dBFS`)
+  })
+}
 
 console.log(errors.length ? `console errors:\n${errors.slice(0, 5).join('\n')}` : 'no console errors')
 console.log(`${pass} ok, ${fails.length} fail`)

@@ -5,10 +5,11 @@ import { designEq } from '@audiovibe/cl5/dsp/eqDsp'
 import type { DynSettings } from '@audiovibe/cl5/dsp/dynDsp'
 import { mixGains, type TapSource } from '../model/gains'
 import type { Dm7State, Dynamics } from '../model/state'
-import { MATRIX0, MIX0, N_STRIPS, ST_L, ST_R, type StripProc, type WorkletGains } from './protocol'
+import { channelPorts, rioOutJacks } from '../model/patch'
+import { OUTPUT_JACKS } from '../layout'
+import { MATRIX0, MIX0, N_JACKS, ST_L, ST_R, type StripProc, type WorkletGains } from './protocol'
 
-/** Inputs on the back (INPUT 1-32): factory patch CH n = INPUT n (TODO(verify) RM PATCH p.159-168). */
-export const LOCAL_INPUTS = 32
+export { LOCAL_INPUTS } from '../model/patch'
 
 const sec = (ms: number) => ms / 1000
 
@@ -57,20 +58,33 @@ export function stateGains(s: Dm7State): WorkletGains {
   }
 }
 
-/** Which feeds each channel sums: CH n plays INPUT n (a feed named by its cable end, 'dm7-1:IN5'). */
-export function inputMap(deviceId: string, ports: (string | undefined)[]): number[][] {
-  const byJack = new Map<string, number[]>()
+/**
+ * Which feeds each channel sums: the feeds playing into its port (model/patch.ts), a Rio input over Dante
+ * ('Y1.5', `units`: the Rios on the network) or the rear INPUT ('dm7-1:IN5', the cable end).
+ */
+export function inputMap(deviceId: string, ports: (string | undefined)[], units: readonly number[] = []): number[][] {
+  const byPort = new Map<string, number[]>()
   ports.forEach((p, k) => {
-    if (!p || !p.startsWith(`${deviceId}:`)) return
-    const jack = p.slice(deviceId.length + 1)
-    byJack.set(jack, [...(byJack.get(jack) ?? []), k])
+    if (p) byPort.set(p, [...(byPort.get(p) ?? []), k])
   })
-  return Array.from({ length: N_STRIPS }, (_, s) => (s < LOCAL_INPUTS ? (byJack.get(`IN${s + 1}`) ?? []).slice() : []))
+  return channelPorts(deviceId, units).map((p) => (p ? (byPort.get(p) ?? []).slice() : []))
 }
 
-/** Head amp of each input port: the Rio's scale, so engine gain = DM7 gain. */
-export function portGains(deviceId: string, s: Dm7State): Record<string, number> {
+/**
+ * Head amp of each port a channel takes (the Rio's scale, so engine gain = DM7 gain): the DM7 sets the
+ * head amps of its Rios over Dante (a real DM7 controls the Rio's HA) and of its rear INPUTs.
+ */
+export function portGains(deviceId: string, s: Dm7State, units: readonly number[] = []): Record<string, number> {
   const out: Record<string, number> = {}
-  for (let n = 1; n <= LOCAL_INPUTS; n++) out[`${deviceId}:IN${n}`] = s.channels[n - 1].gain
+  channelPorts(deviceId, units).forEach((p, k) => {
+    if (p) out[p] = s.channels[k].gain
+  })
   return out
+}
+
+/** Each jack a listener can hear, as a row over the mixer's jacks: OMNI OUT / AES OUT, then the Rio OUTPUTs (model/patch.ts). */
+export function listenJacks(units: readonly number[]): Record<string, number[]> {
+  const jacks: Record<string, number[]> = Object.fromEntries(OUTPUT_JACKS.map((j, k) => [j, Array.from({ length: N_JACKS }, (_, i) => (i === k ? 1 : 0))]))
+  for (const r of rioOutJacks(units)) if (jacks[r.omni]) jacks[r.jack] = jacks[r.omni]
+  return jacks
 }

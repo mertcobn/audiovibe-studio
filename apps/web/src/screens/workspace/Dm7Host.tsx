@@ -1,5 +1,8 @@
 import { useEffect, useRef } from 'react'
-import { trackFeeds } from '../../domain/listen'
+import { deviceOn, trackFeeds } from '../../domain/listen'
+import { networkRios } from '../../domain/units'
+import { haKey, rioHa, rioState, withMixerHa } from './rioSync'
+import { dm7ToRio, rioToDm7 } from './dm7Rio'
 import { gainsToSet } from '../../domain/uploads'
 import { mixerStartup, setDeviceState, type Workspace } from '../../domain/workspace'
 import { usePanelStore } from '../../state/PanelProvider'
@@ -12,7 +15,9 @@ const canPlay = typeof AudioContext !== 'undefined'
 /**
  * Çalan mikser DM7 olduğunda (AudioHost; X32Host'un kopyası): konsolu kaydından (yoksa açılış listesiyle) ekrana yükler,
  * sesini açar, değişiklikleri biraz sonra projeye yazar; başka mikser çalınca ya da çıkınca kaydedip susar.
- * Yüklediğim seslerin başlangıç gain'i DM7'nin INPUT'larına (elle arkasına takılmışsa) bir kez yazılır.
+ * Yüklediğim seslerin başlangıç gain'i kanalın girişine (Rio ya da arkadaki INPUT) bir kez yazılır.
+ * Rio'lar DM7'nin Dante ağıdır (Mert, 19 Aralık 2026: Rio'lu mikserde kaynak Rio'dan): DM7 Rio'ların head
+ * amp'ını yönetir, Rio'nun kendi panelinde çevrilen gain de DM7 kanalına gelir.
  */
 export function Dm7Host({ ws, deviceId }: { ws: Workspace; deviceId: string }) {
   const store = usePanelStore()
@@ -20,6 +25,62 @@ export function Dm7Host({ ws, deviceId }: { ws: Workspace; deviceId: string }) {
   latest.current = ws
   const mod = useRef<typeof import('@audiovibe/dm7/host') | null>(null)
   const wsId = ws.id
+  /** Per Rio (device id): the head amps last seen in sync with the DM7. */
+  const rioSeen = useRef(new Map<string, string>())
+
+  const unitsOf = (w: Workspace) => networkRios(w, (id) => deviceOn(w, id)).map((r) => r.unit)
+  /** Each DM7 channel's port on this project's network. */
+  const portsOf = (w: Workspace) => mod.current?.channelPorts(deviceId, unitsOf(w)) ?? []
+
+  /** The DM7 sets the head amps of its Rios (D2 / D3 keep their own copy, shown on their panel). */
+  const pushToRio = (only?: string) => {
+    const dm7 = mod.current
+    const w = stored()
+    const state = dm7?.dm7Live.getState().state
+    if (!dm7 || !w || !state) return
+    const ports = portsOf(w)
+    for (const { device: rio, unit } of networkRios(w, (id) => deviceOn(w, id))) {
+      if (only && rio.id !== only) continue
+      const cur = rioState(rio.type, w.deviceState?.[rio.id])
+      if (!cur) continue
+      const ha = dm7ToRio(state.channels, ports, unit, rioHa(cur))
+      rioSeen.current.set(rio.id, haKey(ha))
+      const next = withMixerHa(cur, ha)
+      if (next !== cur) store.getState().update(wsId, (x) => setDeviceState(x, rio.id, next))
+    }
+  }
+
+  /** The network → DM7; a Rio's own panel change → DM7; a Rio that joins takes the DM7's head amps. */
+  const syncRios = () => {
+    const dm7 = mod.current
+    const w = stored()
+    if (!dm7 || !w) return
+    const rios = networkRios(w, (id) => deviceOn(w, id))
+    dm7.setDm7Network(rios.map((r) => r.unit))
+    for (const id of rioSeen.current.keys()) if (!rios.some((r) => r.device.id === id)) rioSeen.current.delete(id)
+    const ports = portsOf(w)
+    for (const { device: rio, unit } of rios) {
+      const cur = rioState(rio.type, w.deviceState?.[rio.id])
+      if (!cur) continue
+      if (!rioSeen.current.has(rio.id)) {
+        pushToRio(rio.id)
+        continue
+      }
+      const ha = rioHa(cur)
+      const key = haKey(ha)
+      if (key === rioSeen.current.get(rio.id)) continue
+      rioSeen.current.set(rio.id, key)
+      const edits = rioToDm7(ports, unit, ha)
+      const state = dm7.dm7Live.getState().state
+      if (!state || edits.every((e) => state.channels[e.ch].gain === e.gain && state.channels[e.ch].phantom === e.phantom)) continue
+      dm7.editDm7((d) => {
+        for (const e of edits) {
+          d.channels[e.ch].gain = e.gain
+          d.channels[e.ch].phantom = e.phantom
+        }
+      })
+    }
+  }
 
   const stored = () => {
     const s = store.getState()
@@ -31,22 +92,23 @@ export function Dm7Host({ ws, deviceId }: { ws: Workspace; deviceId: string }) {
     const w = stored()
     if (!dm7 || !w?.sources.includes('upload') || !w.uploads?.length) return
     const feeds = trackFeeds(w, deviceId)
-    const todo = gainsToSet(w.uploads, feeds, (p) => p.startsWith(`${deviceId}:`))
+    // the ports the DM7's channels take: a Rio input over Dante or a rear INPUT
+    const ports = portsOf(w)
+    const taken = (p: string) => ports.includes(p)
+    const todo = gainsToSet(w.uploads, feeds, taken)
     if (!todo.length) return
     dm7.editDm7((d) => {
       for (const t of todo) {
         for (const port of t.ports) {
-          const jack = port.slice(deviceId.length + 1)
-          const ch = /^IN(\d+)$/.exec(jack)
-          const k = ch ? Number(ch[1]) - 1 : -1
+          const k = ports.indexOf(port)
           // the Rio's scale: engine gain = DM7 gain
           if (k >= 0 && d.channels[k]) d.channels[k].gain = Math.max(dm7.GAIN_MIN, Math.min(dm7.GAIN_MAX, t.gain))
         }
       }
     })
     const done = new Set(todo.map((t) => t.id))
-    const portsOf = (track: number) => feeds.filter((f) => f.track === track && f.port.startsWith(`${deviceId}:`)).map((f) => f.port)
-    store.getState().update(w.id, (x) => ({ ...x, uploads: x.uploads?.map((c, i) => (done.has(c.id) ? { ...c, gainAt: portsOf(i) } : c)) }))
+    const gainAt = (track: number) => feeds.filter((f) => f.track === track && taken(f.port)).map((f) => f.port)
+    store.getState().update(w.id, (x) => ({ ...x, uploads: x.uploads?.map((c, i) => (done.has(c.id) ? { ...c, gainAt: gainAt(i) } : c)) }))
   }
 
   useEffect(() => {
@@ -71,12 +133,15 @@ export function Dm7Host({ ws, deviceId }: { ws: Workspace; deviceId: string }) {
       }
       const off = dm7.onDm7Edit(() => {
         if (!timer) timer = setTimeout(save, SAVE_MS)
+        pushToRio()
       })
+      syncRios()
       applyUploadGains()
       stop = () => {
         off()
         save()
         mod.current = null
+        rioSeen.current.clear()
         if (canPlay) dm7.stopDm7Audio()
         dm7.loadDm7(null, null)
       }
@@ -89,6 +154,7 @@ export function Dm7Host({ ws, deviceId }: { ws: Workspace; deviceId: string }) {
   }, [store, wsId, deviceId])
 
   useEffect(() => {
+    syncRios()
     applyUploadGains()
     // oxlint-disable-next-line exhaustive-deps
   }, [ws])

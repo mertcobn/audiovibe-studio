@@ -9,13 +9,21 @@ import type { Dm7State } from './model/state'
 export interface Dm7Live {
   deviceId: string | null
   state: Dm7State | null
+  /** UNIT IDs of the Rios on the DM7's Dante network (the panel's switched-on Rios). */
+  units: number[]
 }
 
-export const dm7Live = createStore<Dm7Live>(() => ({ deviceId: null, state: null }))
+export const dm7Live = createStore<Dm7Live>(() => ({ deviceId: null, state: null, units: [] }))
 
 /** Puts a console on screen (or none, with null). */
 export function loadDm7(deviceId: string | null, state: Dm7State | null): void {
   dm7Live.setState({ deviceId, state: deviceId ? state : null })
+}
+
+/** The Rios on the network (UNIT IDs); the same list changes nothing. */
+export function setDm7Network(units: number[]): void {
+  const sorted = [...units].sort((a, b) => a - b)
+  if (JSON.stringify(sorted) !== JSON.stringify(dm7Live.getState().units)) dm7Live.setState({ units: sorted })
 }
 
 /** One edit of the console on screen. */
