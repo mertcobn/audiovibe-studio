@@ -1,0 +1,55 @@
+// CH JOB (RM p.214-224): CH COPY, CH DEFAULT, CH MOVE and CH LINK. DCA GROUP ASSIGN and MUTE GROUP
+// ASSIGN edit channels[].dca / muteGroups directly (ui/screen/JobPages.tsx).
+
+import { produce, type Draft } from 'immer'
+import { createDm7State, type Channel, type Dm7State } from './state'
+
+const copy = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T
+
+/** CH COPY: every parameter of channel `src` onto `dsts` (name included, patch not). */
+export function copyChannel(d: Draft<Dm7State>, src: number, dsts: number[]): void {
+  const c = copy(d.channels[src] as Channel)
+  for (const t of dsts) if (t !== src && d.channels[t]) d.channels[t] = { ...copy(c), link: d.channels[t].link }
+}
+
+/** CH DEFAULT: channels back to factory settings; names and links stay. */
+export function defaultChannels(d: Draft<Dm7State>, list: number[]): void {
+  const f = createDm7State()
+  for (const i of list) {
+    if (!d.channels[i]) continue
+    const { name, link } = d.channels[i]
+    d.channels[i] = { ...f.channels[i], name, link }
+  }
+}
+
+/** CH MOVE: channel `src` (with its Input A patch) to position `dst`; the channels between move one along. */
+export function moveChannel(d: Draft<Dm7State>, src: number, dst: number): void {
+  if (src === dst || !d.channels[src] || !d.channels[dst]) return
+  const [c] = d.channels.splice(src, 1)
+  d.channels.splice(dst, 0, c)
+  const [p] = d.patch.inputs.splice(src, 1)
+  d.patch.inputs.splice(dst, 0, p)
+}
+
+/** What CH LINK shares between the channels of a group (RM p.218: HA, EQ, dynamics, fader, ON, sends). */
+const LINKED: (keyof Channel)[] = ['gain', 'dgain', 'phantom', 'hpf', 'eq', 'dyn1', 'dyn2', 'fader', 'mute', 'sends']
+
+/** After an edit (prev → next): a linked channel's changed parameters copied to its group. */
+export function syncLinks(prev: Dm7State, next: Dm7State): Dm7State {
+  if (prev.channels === next.channels) return next
+  const changes: [number, keyof Channel][] = []
+  next.channels.forEach((c, i) => {
+    const o = prev.channels[i]
+    if (!c.link || c === o) return
+    for (const k of LINKED) if (c[k] !== o[k] && JSON.stringify(c[k]) !== JSON.stringify(o[k])) changes.push([i, k])
+  })
+  if (!changes.length) return next
+  return produce(next, (d) => {
+    for (const [i, k] of changes) {
+      const g = next.channels[i].link
+      d.channels.forEach((t, j) => {
+        if (j !== i && t.link === g) (t as unknown as Record<string, unknown>)[k] = copy(next.channels[i][k])
+      })
+    }
+  })
+}

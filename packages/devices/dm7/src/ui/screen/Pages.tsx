@@ -11,6 +11,7 @@ import {
 
 import { Btn, H, W, type Edit } from './parts'
 import { MeterPage, ScenePage } from './ScenePages'
+import { ChJobPage, MonitorPage } from './JobPages'
 
 export type { Edit } from './parts'
 
@@ -105,6 +106,8 @@ function PickWindow({ s, edit }: { s: Dm7State; edit: Edit }) {
   )
 }
 
+const DRAWN: ScreenId[] = ['scene', 'meter', 'chjob', 'monitor']
+
 /** A screen window opened from the toolbar or the menu bar. */
 export function ScreenWindow({ s, units, edit }: { s: Dm7State; units: readonly number[]; edit: Edit }) {
   const id = screenOf(s) as ScreenId
@@ -131,7 +134,9 @@ export function ScreenWindow({ s, units, edit }: { s: Dm7State; units: readonly 
       )}
       {id === 'scene' && <ScenePage s={s} edit={edit} />}
       {id === 'meter' && <MeterPage s={s} />}
-      {!listed && id !== 'scene' && id !== 'meter' && <rect x={6} y={48} width={W - 12} height={H - 52} className="dm7-s-field" />}
+      {id === 'chjob' && <ChJobPage s={s} edit={edit} />}
+      {id === 'monitor' && <MonitorPage s={s} edit={edit} />}
+      {!listed && !DRAWN.includes(id) && <rect x={6} y={48} width={W - 12} height={H - 52} className="dm7-s-field" />}
       {patch && s.ui.pick >= 0 && listed && <PickWindow s={s} edit={edit} />}
     </g>
   )

@@ -54,6 +54,25 @@ export interface Channel {
   sends: Send[]
   dca: boolean[]
   muteGroups: boolean[]
+  /** CH LINK group (RM p.218): 0 none, 1-8 = A-H. */
+  link: number
+}
+
+/** MONITOR screen (RM p.225-244): what PHONES plays, CUE, OSCILLATOR, TALKBACK. */
+export interface Monitor {
+  phones: number
+  level: number
+  /** 'st' STEREO or 'mix n'. */
+  source: string
+  dim: boolean
+  dimLevel: number
+  mono: boolean
+  /** CUE: 'mix' (all cued) or 'last' (last cued), level, AFL (post fader) or PFL. */
+  cueMode: string
+  cueLevel: number
+  cuePost: boolean
+  osc: { on: boolean; type: string; freq: number; level: number; mixes: boolean[]; st: boolean }
+  talkback: { level: number; mixes: boolean[]; st: boolean }
 }
 
 export interface Bus {
@@ -109,7 +128,7 @@ export interface Dm7State {
   mono: { fader: number; mute: boolean }
   dcas: { name: string; fader: number; mute: boolean }[]
   muteGroups: boolean[]
-  monitor: { phones: number; level: number }
+  monitor: Monitor
   /**
    * PATCH screen (RM p.159-168). `inputs`: each channel's Input A, '' = factory (model/patch.ts),
    * 'OMNI n', 'DANTE n' or 'NONE'. `outputs`: what OMNI OUT 1-16 and AES/EBU OUT 1/2, 3/4 play.
@@ -158,6 +177,7 @@ function channel(i: number): Channel {
     sends: times(MIXES, () => ({ level: OFF_DB, on: true, pre: false })),
     dca: times(DCAS, () => false),
     muteGroups: times(MUTE_GROUPS, () => false),
+    link: 0,
   }
 }
 
@@ -174,7 +194,11 @@ export function createDm7State(): Dm7State {
     mono: { fader: 0, mute: false },
     dcas: times(DCAS, (i) => ({ name: `DCA ${i + 1}`, fader: 0, mute: false })),
     muteGroups: times(MUTE_GROUPS, () => false),
-    monitor: { phones: -20, level: -20 },
+    monitor: {
+      phones: -20, level: -20, source: 'st', dim: false, dimLevel: -20, mono: false, cueMode: 'last', cueLevel: 0, cuePost: false,
+      osc: { on: false, type: 'sine', freq: 1000, level: -20, mixes: times(MIXES, () => false), st: false },
+      talkback: { level: -10, mixes: times(MIXES, () => false), st: false },
+    },
     patch: { inputs: times(CHANNELS, () => ''), outputs: [...FACTORY_OUTPUT_PATCH] },
     scenes: [],
     safe: { ch: times(CHANNELS, () => false), mix: times(MIXES, () => false) },
@@ -200,6 +224,9 @@ const RANGES: Record<string, Range> = {
   attack: [0, 120],
   release: [5, 4000],
   phones: [OFF_DB, 10],
+  link: [0, 8],
+  dimLevel: [-40, 0],
+  cueLevel: [-30, 10],
   selected: [0, CHANNELS - 1],
   bank: [0, 99],
   tab: [0, 15],

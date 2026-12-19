@@ -3,7 +3,7 @@
 
 import { designEq } from '@audiovibe/cl5/dsp/eqDsp'
 import type { DynSettings } from '@audiovibe/cl5/dsp/dynDsp'
-import { mixGains, type TapSource } from '../model/gains'
+import { dbToGain, mixGains, type TapSource } from '../model/gains'
 import type { Dm7State, Dynamics } from '../model/state'
 import { channelPorts, rioOutJacks } from '../model/patch'
 import { OUTPUT_JACKS } from '../layout'
@@ -55,6 +55,21 @@ export function stateGains(s: Dm7State): WorkletGains {
     matrices: g.matrices,
     jacks: g.outputs.map(tapNode),
     phones: g.phones,
+    mon: {
+      src: /^mix(\d+)$/.test(s.monitor.source) ? MIX0 + Number(s.monitor.source.slice(3)) - 1 : -1,
+      cue: s.ui.cue,
+      cueGain: dbToGain(s.monitor.cueLevel),
+      cuePost: s.monitor.cuePost,
+      mono: s.monitor.mono,
+      dim: s.monitor.dim ? dbToGain(s.monitor.dimLevel) : 1,
+    },
+    osc: {
+      gain: s.monitor.osc.on ? dbToGain(s.monitor.osc.level) : 0,
+      type: s.monitor.osc.type === 'pink' ? 1 : 0,
+      freq: s.monitor.osc.freq,
+      mixes: s.monitor.osc.mixes.map((on) => (on ? 1 : 0)),
+      st: s.monitor.osc.st ? 1 : 0,
+    },
   }
 }
 
