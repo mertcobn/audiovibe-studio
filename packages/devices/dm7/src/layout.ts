@@ -1,8 +1,8 @@
-// The DM7's drawings and jacks (OM p12-14). The top is drawn in the coordinates of the top photo at half
-// scale (ekipman/yamaha-dm7/foto-ust.jpg 4000 px: product box x 333…3666, y 849…3150), the rear in the
+// The DM7's drawings and jacks (OM p12-14). The top is the operator's view, the front photo at half
+// scale (ekipman/yamaha-dm7/foto-on.jpg 4000 px: product box x 333…3669, y 951…3051), the rear in the
 // rear photo's (foto-arka.jpg 2000 px: x 166…1833, y 657…1342). Jack ids are the catalog's.
 
-export const DM7_CANVAS = { width: 1668, height: 1152 } as const
+export const DM7_CANVAS = { width: 1668, height: 1050 } as const
 export const DM7_REAR_CANVAS = { width: 1668, height: 686 } as const
 
 export interface Dm7Jack {

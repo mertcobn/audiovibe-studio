@@ -13,7 +13,7 @@ function Top() {
 const rear = new URLSearchParams(location.search).get('side') === 'rear'
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <div style={{ background: '#e9e9ea', padding: 0, width: 'max-content' }}>
+    <div style={{ background: '#2b2c30', padding: 0, width: 'max-content' }}>
       {rear ? <Dm7RearView label="DM7" jacks={{}} /> : <Top />}
     </div>
   </StrictMode>,
