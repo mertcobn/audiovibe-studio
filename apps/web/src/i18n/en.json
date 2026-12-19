@@ -164,6 +164,9 @@
     "fullscreen": "Full screen",
     "exitFullscreen": "Exit full screen",
     "zoomFit": "Fit",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "navigator": "Visible part: click or drag (Shift + arrows, space + drag)",
     "showRear": "Rear panel",
     "showFront": "Front panel"
   },
