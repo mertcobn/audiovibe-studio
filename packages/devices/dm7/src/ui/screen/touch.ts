@@ -4,6 +4,7 @@
 // USER DEFINED KEYS banks and the name keyboard.
 
 import type { Draft } from 'immer'
+import { turnRack } from '../../model/rack'
 import { storeScene } from '../../model/scenes'
 import { CHANNELS, GAIN_MAX, GAIN_MIN, MIXES, OFF_DB, type Channel, type Dm7State } from '../../model/state'
 
@@ -77,8 +78,9 @@ export function setTt(d: Draft<Dm7State>, ch: number, id: string): void {
  * eq{b}q (band 0-3), dyn1 / dyn2 (threshold), send{m} (MIX m+1).
  */
 export function turnTt(d: Draft<Dm7State>, n: number): void {
-  const c = d.channels[d.ui.selected]
   const id = d.ui.tt
+  if (turnRack(d, id, n)) return
+  const c = d.channels[d.ui.selected]
   if (!c) return
   const eq = /^eq(\d)([fgq])$/.exec(id)
   const send = /^send(\d+)$/.exec(id)
