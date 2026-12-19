@@ -73,6 +73,7 @@ export function stateGains(s: Dm7State): WorkletGains {
       mixes: s.monitor.talkback.mixes.map((on) => (on ? 1 : 0)),
       st: s.monitor.talkback.st ? 1 : 0,
     },
+    rta: s.ui.rta ? s.ui.selected : -1,
   }
 }
 

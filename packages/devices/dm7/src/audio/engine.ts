@@ -161,6 +161,7 @@ function updateMeters(m: Dm7Peaks) {
     comp: gr(points.comp, m.comp, prev.comp),
     jacks: level(points.jacks, m.jacks, prev.jacks),
     stereo: level(points.st, m.stereo, prev.stereo) as [number, number],
+    rta: m.rta.map((v, k) => Math.max(v, (prev.rta[k] ?? -Infinity) - 1)),
   }
   dm7Meters.setState(next)
   // the Rio OUTPUT LEDs (rioLevels) read the jacks the DM7 drives over Dante

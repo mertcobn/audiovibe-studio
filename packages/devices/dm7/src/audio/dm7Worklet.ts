@@ -15,6 +15,7 @@ import { Reverb } from '@audiovibe/cl5/dsp/reverbDsp'
 import { makeFx, type FxBase } from '@audiovibe/cl5/dsp/fxTypes'
 import { makePremium, type PremiumSettingsParams } from '@audiovibe/cl5/dsp/premiumDsp'
 import { Danse } from './danse'
+import { RtaBank } from './rta'
 import { MATRIX0, MIX0, MIX_STRIDE, N_JACKS, N_MATRICES, N_MIXES, N_NODES, N_STRIPS, ST_L, ST_R, STRIP_STRIDE, type Dm7Peaks, type FxRun, type StripProc, type ToDm7Worklet, type WorkletGains } from './protocol'
 
 declare class AudioWorkletProcessor {
@@ -101,6 +102,7 @@ const EMPTY_GAINS = (): WorkletGains => ({
   mon: { src: -1, cue: -1, cueGain: 1, cuePost: false, mono: false, dim: 1 },
   osc: { gain: 0, type: 0, freq: 1000, mixes: Array<number>(N_MIXES).fill(0), st: 0 },
   tb: { gain: 0, src: 0, mixes: Array<number>(N_MIXES).fill(0), st: 0 },
+  rta: -1,
 })
 
 /** The TALKBACK jack with no microphone: a test voice, pink-ish noise in syllables (about 4 a second). */
@@ -216,11 +218,15 @@ class Dm7Processor extends AudioWorkletProcessor {
   private pJack = new Float32Array(N_JACKS)
   private pSt = [0, 0]
   private since = 0
+  private rta: RtaBank
+  private rtaCh = -1
+  private rtaOut: number[] = []
 
   constructor(options: { processorOptions: { inputs: number } }) {
     super()
     void options
     this.strips = Array.from({ length: N_STRIPS }, () => new Strip(sampleRate))
+    this.rta = new RtaBank(sampleRate)
     this.port.onmessage = (e: MessageEvent<ToDm7Worklet>) => this.receive(e.data)
   }
 
@@ -292,6 +298,10 @@ class Dm7Processor extends AudioWorkletProcessor {
     for (const x of this.bufs) x.fill(0)
     const L = this.node(ST_L)
     const R = this.node(ST_R)
+    if (b.rta !== this.rtaCh) {
+      this.rtaCh = b.rta
+      this.rta.reset()
+    }
     for (let s = 0; s < N_STRIPS; s++) {
       const n = this.strips[s]
       const src = this.map[s]
@@ -315,6 +325,7 @@ class Dm7Processor extends AudioWorkletProcessor {
       const pin = peak(n.buf)
       if (pin > this.pIn[s]) this.pIn[s] = pin
       n.run()
+      if (s === this.rtaCh) this.rta.process(n.buf, Q)
       n.live = has || n.ringing()
       this.meter(s, n.buf)
       if (n.gate.active) this.pGate[s] = Math.min(this.pGate[s], n.gate.takeGr())
@@ -466,6 +477,7 @@ class Dm7Processor extends AudioWorkletProcessor {
       comp: Array.from(this.pComp),
       jacks: Array.from(this.pJack),
       stereo: [this.pSt[0], this.pSt[1]],
+      rta: this.rtaCh >= 0 ? this.rta.read(this.rtaOut) : [],
     } satisfies Dm7Peaks)
     this.pIn.fill(0)
     this.pNode.fill(0)

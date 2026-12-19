@@ -51,6 +51,8 @@ export interface WorkletGains {
   osc: { gain: number; type: number; freq: number; mixes: number[]; st: number }
   /** TALKBACK (RM p.243): 0 while off; source 0 the TALKBACK jack (a test voice: no microphone here), n INPUT n (the `inputs` map's last row). */
   tb: { gain: number; src: number; mixes: number[]; st: number }
+  /** RTA (audio/rta.ts): the channel it analyses, -1 off. */
+  rta: number
 }
 
 export const STRIP_STRIDE = 2 + N_MIXES
@@ -82,4 +84,6 @@ export interface Dm7Peaks {
   jacks: number[]
   /** STEREO L/R after the fader. */
   stereo: [number, number]
+  /** RTA bands, dBFS (audio/rta.ts RTA_FREQS); empty while off. */
+  rta: number[]
 }

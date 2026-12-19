@@ -4,9 +4,10 @@
 // coordinates are canvas pixels from each screen's top-left corner (12.1": 516 × 324, 7": 178.5 × 299).
 // What a touch does lives in screen/touch.ts; the centre screen's menus in screen/Pages.tsx.
 
-import { useEffect, useState, type ReactNode } from 'react'
-import { type Dm7Meters } from '../meters'
-import { frac, Meter, useLevel } from './screen/Meter'
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { dm7Meters, type Dm7Meters } from '../meters'
+import { RTA_FREQS } from '../audio/rta'
+import { frac, Meter } from './screen/Meter'
 import { OFF_DB, type Channel, type Dm7State } from '../model/state'
 import { eqCurve, eqTypeOf, nextEqType } from '../model/eq'
 import { MenuBar, ScreenWindow, type Edit } from './screen/Pages'
@@ -227,16 +228,25 @@ export function OverviewScreen({ x, y, state: s, edit }: { x: number; y: number;
 const fx = (f: number) => 57.7 + (Math.log10(f / 20) / 3) * 276.9
 const gy = (db: number) => 155.3 - db * 2.37
 
-/** A gray "RTA" hill over the EQ graph, as high as the channel's input meter. */
-function Rta({ ch }: { ch: number }) {
-  const db = useLevel((m) => m.stripIn[ch])
-  const f = frac(db)
-  if (f <= 0) return null
+/** The RTA bands, quantized to 1.5 dB as one string so the bars redraw only when one visibly moves. */
+function useRta(): number[] {
+  const key = useSyncExternalStore(dm7Meters.subscribe, () => dm7Meters.getState().rta.map((v) => (v > -72 ? Math.round(v / 1.5) : -48)).join(','))
+  return key ? key.split(',').map((v) => Number(v) * 1.5) : []
+}
+
+/** RTA over the EQ graph (audio/rta.ts): 31 third-octave bars of what the selected channel plays, −72…0 dBFS. */
+function Rta() {
+  const bands = useRta()
+  if (!bands.length) return null
   return (
     <g pointerEvents="none">
-      {range(84).map((k) => {
-        const h = f * 80 * (0.2 + 0.8 * Math.exp(-(((k - 30) / 26) ** 2))) * (0.75 + 0.25 * Math.abs(Math.sin(k * 1.7)))
-        return <rect key={k} x={58 + k * 3.3} y={206 - h} width={2.6} height={h} className="dm7-s-rta" />
+      {bands.map((db, k) => {
+        const h = Math.max(0, Math.min(1, (db + 72) / 72)) * 100
+        if (h <= 0) return null
+        const f = RTA_FREQS[k]
+        const x0 = fx(Math.max(20, f / 1.12))
+        const x1 = fx(Math.min(20000, f * 1.12))
+        return <rect key={k} x={x0 + 0.3} y={206 - h} width={Math.max(0.8, x1 - x0 - 0.6)} height={h} className="dm7-s-rta" />
       })}
     </g>
   )
@@ -374,8 +384,10 @@ export function SelectedScreen({ x, y, state: s, units = [], edit }: { x: number
         <text x={172} y={100} className="dm7-s-t4 is-bold">{eqTypeOf(c)}</text>
       </Touch>
       <Btn id="sc-flat" x={213.4} y={87} w={27} h={15} text="Flat" onTap={() => edit((d) => { d.channels[sel].eq.bands.forEach((b) => { b.gain = 0 }) })} />
-      <rect x={248} y={87} width={25} height={15} className="dm7-s-sta" />
-      <text x={260.5} y={96.6} className="dm7-s-t4 is-dark">RTA</text>
+      <Touch id="sc-rta" onTap={() => edit((d) => { d.ui.rta = !s.ui.rta })}>
+        <rect x={248} y={87} width={25} height={15} className={s.ui.rta ? 'dm7-s-sta' : 'dm7-s-btn'} />
+        <text x={260.5} y={96.6} className={s.ui.rta ? 'dm7-s-t4 is-dark' : 'dm7-s-t4'}>RTA</text>
+      </Touch>
       <Btn id="sc-eq" x={304} y={87} w={29} h={15} text="EQ" cls={c.eq.on ? 'dm7-s-onbtn' : 'dm7-s-btn'} tcls="dm7-s-t4 is-bold" onTap={() => edit((d) => { d.channels[sel].eq.on = !c.eq.on })} />
       <rect x={54} y={106} width={280.6} height={100} className="dm7-s-graph" />
       {[20, 10, 0, -10, -20].map((db) => (
@@ -390,7 +402,7 @@ export function SelectedScreen({ x, y, state: s, units = [], edit }: { x: number
           <text x={fx(f as number)} y={211} className="dm7-s-t3">{l}</text>
         </g>
       ))}
-      <Rta ch={sel} />
+      {s.ui.rta && <Rta />}
       <text x={194} y={124} className="dm7-s-wm">{c.name}</text>
       <path d={`${eqPath(c, fx(20), fx(20000), gy(0), 2.37, 120)} L${fx(20000)} ${gy(0)} L${fx(20)} ${gy(0)} Z`} className="dm7-s-eqfill" />
       <path d={eqPath(c, fx(20), fx(20000), gy(0), 2.37, 120)} className={c.eq.on ? 'dm7-s-eqcurve' : 'dm7-s-eqcurve is-off'} />
