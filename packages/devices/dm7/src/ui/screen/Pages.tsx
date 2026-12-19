@@ -13,6 +13,7 @@ import { Btn, H, W, type Edit } from './parts'
 import { MeterPage, ScenePage } from './ScenePages'
 import { ChJobPage, MonitorPage } from './JobPages'
 import { RackPage } from './RackPage'
+import { IoDevicePage, LiveRecPage, OutputChList, RecorderPage, SetupPage } from './SetupPages'
 
 export type { Edit } from './parts'
 
@@ -107,7 +108,7 @@ function PickWindow({ s, edit }: { s: Dm7State; edit: Edit }) {
   )
 }
 
-const DRAWN: ScreenId[] = ['scene', 'meter', 'chjob', 'monitor', 'rack']
+const DRAWN: ScreenId[] = ['scene', 'meter', 'chjob', 'monitor', 'rack', 'setup', 'iodevice', 'recorder', 'liverec', 'patch']
 
 /** A screen window opened from the toolbar or the menu bar. */
 export function ScreenWindow({ s, units, edit }: { s: Dm7State; units: readonly number[]; edit: Edit }) {
@@ -138,6 +139,12 @@ export function ScreenWindow({ s, units, edit }: { s: Dm7State; units: readonly 
       {id === 'chjob' && <ChJobPage s={s} edit={edit} />}
       {id === 'monitor' && <MonitorPage s={s} edit={edit} />}
       {id === 'rack' && <RackPage s={s} edit={edit} />}
+      {id === 'setup' && <SetupPage s={s} edit={edit} />}
+      {id === 'iodevice' && <IoDevicePage s={s} units={units} edit={edit} />}
+      {id === 'recorder' && <RecorderPage />}
+      {id === 'liverec' && <LiveRecPage s={s} />}
+      {patch && s.ui.tab === PATCH_TAB.outputCh && <OutputChList s={s} />}
+      {patch && (s.ui.tab === PATCH_TAB.recording || s.ui.tab === PATCH_TAB.subIn) && <text x={W / 2} y={120} className="dm7-s-t7">----</text>}
       {!listed && !DRAWN.includes(id) && <rect x={6} y={48} width={W - 12} height={H - 52} className="dm7-s-field" />}
       {patch && s.ui.pick >= 0 && listed && <PickWindow s={s} edit={edit} />}
     </g>

@@ -5,6 +5,7 @@
 import { engineGraph, feeds, listening, listenRows, MAX_FEEDS, MeterPoint, rioOutMeters, routing, SAMPLE_RATE, setPortGains, setSoundHold, startEngine } from '@audiovibe/engine'
 import workletUrl from './dm7Worklet.ts?worker&url'
 import { rackMessage } from './rackParams'
+import { recEnded, setRecorderBackend, type RecorderBackend } from '../recorder'
 import { inputMap, listenJacks, portGains, stateGains, stripProcs } from './params'
 import { rioOutJacks } from '../model/patch'
 import { N_JACKS, type Dm7Peaks, type StripProc, type ToDm7Worklet } from './protocol'
@@ -64,6 +65,7 @@ export async function startDm7Audio(): Promise<void> {
     })
     sentProc = []
     sentRack = ''
+    setRecorderBackend(recorderBackend(ctx, outs[0]))
     pushAll()
     routing.subscribe(pushInputs)
     listening.subscribe(pushListen)
@@ -167,4 +169,46 @@ function updateMeters(m: Dm7Peaks) {
   if (Object.keys(rio).length || Object.keys(rioOutMeters.getState().jacks).length) rioOutMeters.setState({ jacks: rio })
   const lit = (v: number) => v > -Infinity
   setSoundHold('dm7-meters', next.nodes.some(lit) || next.jacks.some(lit))
+}
+
+/** RECORDER (recorder.ts): records the DM7's main output with a MediaRecorder; a take plays on the computer. */
+function recorderBackend(c: AudioContext, src: AudioNode): RecorderBackend {
+  let rec: MediaRecorder | null = null
+  let dest: MediaStreamAudioDestinationNode | null = null
+  let chunks: Blob[] = []
+  let t0 = 0
+  const audio = new Audio()
+  audio.onended = recEnded
+  return {
+    start() {
+      dest = c.createMediaStreamDestination()
+      src.connect(dest)
+      rec = new MediaRecorder(dest.stream)
+      chunks = []
+      rec.ondataavailable = (e) => chunks.push(e.data)
+      rec.start()
+      t0 = performance.now()
+    },
+    stop() {
+      const r = rec
+      const d = dest
+      rec = null
+      dest = null
+      if (!r) return Promise.resolve(null)
+      return new Promise((done) => {
+        r.onstop = () => {
+          if (d) src.disconnect(d)
+          done({ url: URL.createObjectURL(new Blob(chunks, { type: r.mimeType })), seconds: (performance.now() - t0) / 1000 })
+        }
+        r.stop()
+      })
+    },
+    play(url) {
+      audio.src = url
+      void audio.play()
+    },
+    pause() {
+      audio.pause()
+    },
+  }
 }

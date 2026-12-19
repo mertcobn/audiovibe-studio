@@ -211,6 +211,7 @@ export function OverviewScreen({ x, y, state: s, edit }: { x: number; y: number;
         onTab={(k) => edit((d) => { d.ui.bank = 0; d.ui.layerL = k })} onTool={toolEdit(edit)} />
       <rect y={26} width={13} height={SCREEN_H - 26} className="dm7-s-black" />
       {strips.map((t, i) => <OverviewColumn key={i} s={s} t={t} i={i} edit={edit} />)}
+      <rect width={SCREEN_W} height={SCREEN_H} className="dm7-s-dimmer" style={{ opacity: (4 - s.setup.brightness) * 0.17 }} pointerEvents="none" />
     </g>
   )
 }
@@ -342,6 +343,7 @@ export function SelectedScreen({ x, y, state: s, units = [], edit }: { x: number
         <g key={l}>
           <text x={68 + k * 48} y={70} className="dm7-s-t5 is-gray">{l}</text>
           <rect x={73 + k * 48} y={61} width={34} height={14} rx={1} className="dm7-s-rack" />
+          {k === 0 && <text x={90} y={70} className="dm7-s-t3 is-bold">{s.rack.premium.find((p) => p.ch === sel && p.type)?.type ?? ''}</text>}
         </g>
       ))}
       <rect x={261.5} y={61} width={23} height={15} rx={1} className="dm7-s-sta" />
@@ -479,6 +481,7 @@ export function SelectedScreen({ x, y, state: s, units = [], edit }: { x: number
         <rect data-screen-btn="tool-patch" x={462} y={0} width={22} height={19} className="dm7-s-hitbox" onClick={toolEdit(edit).bind(null, 'patch')} />
       </g>
       {s.ui.kbdOn && <Keyboard s={s} edit={edit} />}
+      <rect width={SCREEN_W} height={SCREEN_H} className="dm7-s-dimmer" style={{ opacity: (4 - s.setup.brightness) * 0.17 }} pointerEvents="none" />
     </g>
   )
 }
@@ -574,6 +577,7 @@ export function UtilityScreen({ x, y, state: s, edit }: { x: number; y: number; 
           </g>
         )
       })}
+      <rect width={UTIL_W} height={UTIL_H} className="dm7-s-dimmer" style={{ opacity: (4 - s.setup.brightness) * 0.17 }} pointerEvents="none" />
     </g>
   )
 }

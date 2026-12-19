@@ -144,6 +144,16 @@ export interface Dm7State {
    */
   patch: { inputs: string[]; outputs: string[] }
   rack: { fx: FxRack[]; premium: PremiumRack[]; geq: GeqRack[] }
+  /**
+   * SETUP (RM p.93-158): screen brightness 1-4, GENERAL / USER SETUP / DM7 CONTROL switches, BUS SETUP
+   * (MIX FIXED, stereo pairs), WORD CLOCK master, MIDI, date format, network.
+   */
+  setup: {
+    brightness: number; general: boolean[]; user: boolean[]; control: boolean[]; fixed: boolean[]; pair: boolean[]
+    clock: string; midiCh: number; midiPc: boolean; midiCc: boolean; dateFmt: string; h24: boolean; dhcp: boolean; ip: string
+  }
+  /** I/O DEVICE > DANTE SETUP (RM p.169-174). */
+  dante: { consoleId: number; secondary: string; latency: number; bits: number }
   /** Stored scenes, sorted by number. */
   scenes: SceneEntry[]
   /** Recall Safe (RM p.86) per channel and per MIX. */
@@ -215,6 +225,11 @@ export function createDm7State(): Dm7State {
       premium: times(8, () => ({ type: '', on: true, ch: -1, params: '{}' })),
       geq: times(16, () => ({ node: -1, on: true, bands: times(31, () => 0) })),
     },
+    setup: {
+      brightness: 4, general: times(8, (i) => i < 4), user: times(8, () => true), control: times(6, () => false), fixed: times(MIXES, () => false),
+      pair: times(MIXES / 2, () => false), clock: 'INT 48k', midiCh: 1, midiPc: true, midiCc: false, dateFmt: 'YYYY/MM/DD', h24: true, dhcp: false, ip: '192.168.0.128',
+    },
+    dante: { consoleId: 1, secondary: 'DAISY CHAIN', latency: 1, bits: 24 },
     scenes: [],
     safe: { ch: times(CHANNELS, () => false), mix: times(MIXES, () => false) },
     ui: { selected: 0, bank: 0, screen: 'home', tab: 0, menu: false, top: 0, pick: -1, pickCat: 'OMNI', seq: 1, layerL: 0, layerC: 1, cue: -1, sof: -1, encoder: 'gain', talkback: false, scene: 0, tt: 'gain', udkBank: 1, kbd: '', kbdOn: false, sceneCur: 0, sceneTop: 0, kbdFor: 'ch' },
@@ -240,6 +255,11 @@ const RANGES: Record<string, Range> = {
   release: [5, 4000],
   phones: [OFF_DB, 10],
   link: [0, 8],
+  brightness: [1, 4],
+  midiCh: [1, 16],
+  consoleId: [1, 8],
+  latency: [0.25, 5],
+  bits: [16, 32],
   src: [-1, 47],
   ret: [OFF_DB, 10],
   ch: [-1, CHANNELS - 1],
