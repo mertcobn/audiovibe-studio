@@ -20,7 +20,7 @@
 .dm7-cue-lit { fill: rgba(255, 150, 40, .7); mix-blend-mode: screen; }
 
 /* ---- screens ---- */
-.dm7-screen text { fill: #f0f0f0; font-family: Arial, sans-serif; }
+.dm7-screen text { fill: #f0f0f0; font-family: 'Roboto Condensed', 'Arial Narrow', Arial, sans-serif; font-stretch: condensed; }
 .dm7-s-bg { fill: #2a2f33; }
 .dm7-s-bar, .dm7-s-black { fill: #0b0b0c; }
 .dm7-s-col { fill: #1f2326; stroke: #3a4045; stroke-width: .6; }
@@ -74,3 +74,34 @@
 .dm7-s-hit[role='button'] { cursor: pointer; }
 .dm7-s-btnon { fill: #55b9e8; stroke: #8fd3f2; stroke-width: .5; }
 .dm7-s-win { fill: #1b1f22; stroke: #6c7277; stroke-width: .8; }
+
+/* live screens (Screens.tsx) */
+.dm7-screen .is-end { text-anchor: end; }
+.dm7-screen .is-gray { fill: #aab1b7; }
+.dm7-s-t2 { font-size: 2.8px; }
+.dm7-s-scene { fill: #2b3034; stroke: #4d5358; stroke-width: .5; }
+.dm7-s-tool { fill: #3b4146; stroke: #5a6066; stroke-width: .5; }
+.dm7-s-line { fill: none; stroke: #e8e8e8; stroke-width: .9; }
+.dm7-s-darkline { fill: none; stroke: #0b0b0c; stroke-width: 1.2; }
+.dm7-s-myel { fill: #d9d84a; }
+.dm7-s-mred { fill: #ff3b30; }
+.dm7-s-cell { fill: #3b4146; stroke: #262b2f; stroke-width: .3; }
+.dm7-s-lit48 { fill: #e0393e; stroke: #ff7a7e; stroke-width: .5; }
+.dm7-s-onbtn { fill: #2fd06a; stroke: #7ee8a4; stroke-width: .5; }
+.dm7-s-is-off, .dm7-screen .is-off { opacity: .35; }
+.dm7-s-eqbox.is-off { stroke: #4d5358; opacity: 1; }
+.dm7-s-field.is-tt, .dm7-s-pan.is-tt, .dm7-s-gain.is-tt { stroke: #e23ee0; stroke-width: 1.5; }
+.dm7-s-knot { fill: #f29a1d; stroke: #fff; stroke-width: .6; }
+.dm7-s-wm { font-size: 16px; font-weight: 700; fill: #4b545b !important; }
+.dm7-s-eqfill { fill: rgba(47, 208, 106, .18); }
+.dm7-s-grid0 { stroke: #7a8289; stroke-width: .6; }
+.dm7-s-hpfbox { fill: #2fd06a; }
+.dm7-s-rack { fill: #3b4146; stroke: #6c7277; stroke-width: .5; }
+.dm7-s-send { fill: #2c8ef0; }
+.dm7-s-sendtt { fill: #e23ee0; }
+.dm7-s-muted { fill: rgba(0, 0, 0, .45); pointer-events: none; }
+.dm7-s-ubg { fill: #565c61; }
+.dm7-s-udk.is-lit { fill: #2a8fb0; stroke: #8fd3f2; }
+.dm7-s-udkbank { fill: #1596b8; stroke: #55c4e4; stroke-width: .5; }
+.dm7-s-yellow { fill: #f2d100; }
+.dm7-s-knobs { fill: #6a7075; }

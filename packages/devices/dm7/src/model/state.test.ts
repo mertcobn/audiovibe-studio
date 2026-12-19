@@ -26,6 +26,13 @@ describe('DM7 state', () => {
     expect(ch.eq.bands).toHaveLength(4)
   })
 
+  it('factory names and EQ as the photo\'s screens show them (ch 9, ch10; Q 4.0 / 1.4 / 1.4 / 4.0 at 125, 355, 3.55k, 6.30k)', () => {
+    const s = createDm7State()
+    expect(s.channels[8].name).toBe('ch 9')
+    expect(s.channels[12].name).toBe('ch13')
+    expect(s.channels[0].eq.bands.map((b) => [b.q, b.freq])).toEqual([[4, 125], [1.4, 355], [1.4, 3550], [4, 6300]])
+  })
+
   it('broken or unknown data gives the factory state', () => {
     expect(parseDm7State(null)).toEqual(createDm7State())
     expect(parseDm7State('x')).toEqual(createDm7State())

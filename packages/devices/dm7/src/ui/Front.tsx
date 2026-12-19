@@ -10,7 +10,8 @@ import { produce, type Draft } from 'immer'
 import { dm7Live } from '../live'
 import { DM7_CANVAS as C } from '../layout'
 import { createDm7State, GAIN_MAX, GAIN_MIN, OFF_DB, type Dm7State } from '../model/state'
-import { CentreScreen } from './Screens'
+import { OverviewScreen, SelectedScreen, UtilityScreen } from './Screens'
+import { turnTt } from './screen/touch'
 import capUrl from './img/cap.webp'
 import cueOffUrl from './img/cue-off.webp'
 import dkeyOffUrl from './img/dkey-off.webp'
@@ -218,7 +219,8 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
     else d.ui.layerL = k
   })
   const layerOn = (k: number) => ui.bank !== 1 && ui.bank !== 2 && (k === 5 ? ui.layerC >= 5 : (k % 2 ? ui.layerC : ui.layerL) === k)
-  const ttTurn = (n: number) => edit((d) => { const t = d.channels[ui.selected]; t.gain = clampGain(t.gain + n) })
+  /** TOUCH AND TURN turns the screen field touched last (ui.tt; gain by default). */
+  const ttTurn = (n: number) => edit((d) => turnTt(d, n))
 
   return (
     <svg className="dm7-root" width={C.width} height={C.height} viewBox={`0 0 ${C.width} ${C.height}`} role="img" aria-label={`${label} · DM7`}>
@@ -245,9 +247,11 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
       {dk('udk-r-4', 1341, 772.5, state.muteGroups[0], () => edit((d) => { d.muteGroups[0] = !d.muteGroups[0] }))}
       {dk('udk-r-5', 1296, 866, false, () => edit((d) => { d.ui.scene = Math.max(0, d.ui.scene - 1) }))}
       {dk('udk-r-6', 1350, 866, false, () => edit((d) => { d.ui.scene = Math.min(300, d.ui.scene + 1) }))}
-      <g transform="translate(745.5 127.5) scale(0.9222 1.334)">
-        <CentreScreen photo x={0} y={0} state={state} units={units} edit={edit} />
+      <OverviewScreen x={140.5} y={132} state={state} edit={edit} />
+      <g transform="translate(748.5 132) scale(0.9952 1)">
+        <SelectedScreen x={0} y={0} state={state} units={units} edit={edit} />
       </g>
+      <UtilityScreen x={1357.5} y={158.5} state={state} edit={edit} />
     </svg>
   )
 }

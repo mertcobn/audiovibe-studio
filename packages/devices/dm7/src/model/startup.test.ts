@@ -14,5 +14,5 @@ it('line check: CH 1-26 named like the site\'s tracks, CL5 head amps (same scale
   expect(s.channels[24]).toMatchObject({ name: 'Lead Vox', gain: 35 })
   expect(s.channels[7].pan).toBe(-63)
   expect(s.channels[8].pan).toBe(63)
-  expect(s.channels[26].name).toBe('ch 27')
+  expect(s.channels[26].name).toBe('ch27')
 })

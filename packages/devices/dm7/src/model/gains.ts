@@ -76,7 +76,7 @@ export function mixGains(s: Dm7State): MixGains {
   const strips = s.channels.map((c): StripGains => {
     const dca = dcaOf(s, c.dca)
     const silent = c.mute || dca.mute || c.muteGroups.some((on, i) => on && s.muteGroups[i])
-    const on = silent ? 0 : 1
+    const on = silent ? 0 : dbToGain(c.dgain)
     const f = c.fader <= OFF_DB ? 0 : dbToGain(c.fader + dca.db)
     const [pl, pr] = panGains(c.pan)
     return {
