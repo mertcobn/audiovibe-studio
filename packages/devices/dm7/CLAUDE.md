@@ -1,0 +1,11 @@
+# @audiovibe/dm7 — Yamaha DM7
+
+Kaynak: Mert'in proje dosyalarındaki `ekipman/yamaha-dm7/` (OM `kilavuz.pdf`, RM `kilavuz-referans.pdf`, `veri-sayfasi.pdf`, `foto-*.jpg`, `bilgi.md` içinde RM sayfa haritası). Kılavuzu ve fotoğrafları herkese açık yere koyma. Tasarım `docs/superpowers/specs/2026-12-19-dm7-design.md`, plan (aşamalar, her biri ayrı başlık) `docs/superpowers/plans/2026-12-19-dm7.md`.
+
+- Mert: görünüm fotoğraflarla birebir (renkler, logolar, her şey). Kaynak hem INPUT 1-32'ye hem Rio üzerinden Dante ile.
+- `src/layout.ts`: tuvaller (üst foto yarı ölçek 1668×1152, arka foto 1668×686; kökenler dosyada) ve 52 kablolu jak (`IN1-32`, `OUT1-16`, `AESIN12/34`, `AESOUT12/34`).
+- `src/model/state.ts` saf, sürüm 1: 120 kanal, 48 MIX, 12 MATRIX, 24 DCA, 12 mute grup. `parseDm7State` bozuk kaydı onarır, aralıkları kırpar (`RANGES`).
+- HA −6…+66 dB (Rio ölçeği): motor kazancı = DM7 gain.
+- Aşama 1'de görünümler yer tutucu (`device.ts`); aşama 2 `ui/Front.tsx`, `ui/Rear.tsx`, `ui/dm7.css`.
+- Demo: `pnpm dev` (`?side=rear`). Kontrol: `npx vitest run && npx tsc -b && npx oxlint src`.
+- Cihaz/jak adları İngilizce.
