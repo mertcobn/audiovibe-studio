@@ -4,20 +4,119 @@
 .dm7-root, .dm7-rear { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; user-select: none; display: block; }
 .dm7-root text, .dm7-rear text { text-anchor: middle; }
 
-/* ---- the photo panels' moving parts (Front.tsx, Rear.tsx) ---- */
+/* ---- front (Body.tsx, Front.tsx): the operator's view of the front photo ---- */
+.dm7-shell { stroke: #3c3c3e; stroke-width: 1.5; }
+.dm7-logo { fill: #f2f2f2; }
+.dm7-usb-sym { fill: none; stroke: #e6e6e6; stroke-width: .9; }
+.dm7-usb { fill: #0b0b0b; stroke: #8c8c8e; stroke-width: 1.2; }
+.dm7-usb-tongue { fill: #2c2c2e; }
+.dm7-bezel { fill: #0c0c0d; stroke: #2a2a2b; stroke-width: 1; }
+.dm7-numrow { fill: #444445; }
+.dm7-numbox { fill: #5d5d5e; stroke: #333; stroke-width: .6; }
+.dm7-num { fill: #e8e8e8; font-size: 6.6px; font-weight: 600; }
+.dm7-print { fill: #e6e6e6; font-size: 5.6px; font-weight: 600; letter-spacing: .15px; }
+.dm7-group { fill: #4b4b4c; stroke: #5b5b5c; stroke-width: .6; }
+.dm7-dot { fill: #d8d8d8; }
+.dm7-sof-line { fill: none; stroke: #bdbdbd; stroke-width: .7; }
+.dm7-rail { fill: #2b2b2b; }
+.dm7-rail-hi { stroke: #7a7a7a; stroke-width: 1; }
+.dm7-deck { fill: #3a3a3b; }
+.dm7-side { fill: #262626; }
+.dm7-lane { fill: #656566; }
+.dm7-lane.is-dark { fill: #535354; }
+.dm7-lane-hi { stroke: #8c8c8d; stroke-width: .8; }
+.dm7-lane-line { stroke: #2d2d2e; stroke-width: 1; }
+.dm7-ring { filter: drop-shadow(0 0 1.5px rgba(255, 255, 255, .35)); }
+.dm7-knob-shadow { fill: rgba(0, 0, 0, .45); }
+.dm7-knob-body { fill: #161617; stroke: #303033; stroke-width: 1; stroke-dasharray: 1.2 1.1; }
+.dm7-knob-sheen { fill: url(#dm7-knobg); }
+.dm7-knob-base { fill: #0c0c0d; }
+.dm7-knob-top { fill: #2a2a2c; stroke: #8a8a8d; stroke-width: .9; }
+.dm7-knob-line { fill: #d9d9d9; }
+.dm7-tick { stroke: #c9c9c9; stroke-width: .7; }
+.dm7-tick-minor { stroke: #8d8d8d; stroke-width: .5; }
+.dm7-scale { fill: #dcdcdc; font-size: 5px; font-weight: 600; }
+.dm7-slot { fill: #080808; }
+.dm7-tt-plate { fill: #8f8f91; stroke: #b5b5b7; stroke-width: .8; }
+.dm7-chrome, .dm7-chrome-base { fill: url(#dm7-chromeg); stroke: #555; stroke-width: .5; }
+.dm7-chrome-top { fill: #f6f6f8; stroke: #9a9a9c; stroke-width: .5; }
+.dm7-bankbox { fill: #575758; }
+.dm7-udk-frame { fill: #121213; }
+.dm7-udk { fill: #dfeaf8; }
+.dm7-udk.is-alt { fill: #4d55cc; }
+.dm7-udk-split { stroke: #3b46b0; stroke-width: 1.2; }
+.dm7-udk-t { fill: #6c76b9; font-size: 4.4px; font-weight: 600; }
+.dm7-udk-b { fill: #3b46b0; font-size: 6.8px; font-weight: 700; }
+.dm7-udk-t.is-alt, .dm7-udk-b.is-alt { fill: #fff; }
+.dm7-sep { stroke: #5c5c5d; stroke-width: .8; }
+.dm7-arm-hi { stroke: #4b4b4b; stroke-width: 1.2; }
+/* keys: well, cap, cap side, printing / LED window; lit colours as on the photo */
+.dm7-key-well { fill: #0e0e0f; }
+.dm7-key-cap { fill: #a3a3a4; stroke: #d2d2d3; stroke-width: .7; }
+.dm7-key-side { fill: rgba(0, 0, 0, .25); }
+.dm7-key-text { fill: #fafafa; font-size: 7.4px; font-weight: 800; letter-spacing: .2px; }
+.dm7-key-led { fill: #303031; stroke: #8b8b8c; stroke-width: .5; }
+.dm7-key-sel.is-on .dm7-key-cap { fill: #1dc597; stroke: #7ef3d2; }
+.dm7-key-cue .dm7-key-cap { fill: #6a6a6b; stroke: #9c9c9d; }
+.dm7-key-cue .dm7-key-text { font-size: 4.8px; }
+.dm7-key-cue.is-on .dm7-key-cap { fill: #f2a63a; stroke: #ffd38b; }
+.dm7-key-on .dm7-key-cap { fill: #6e5d58; stroke: #9a817a; }
+.dm7-key-on .dm7-key-text { fill: #2a2220; }
+.dm7-key-on.is-on .dm7-key-cap { fill: #f4a888; stroke: #ffd9c8; filter: drop-shadow(0 0 2px rgba(255, 150, 110, .55)); }
+.dm7-key-sq.is-on .dm7-key-cap, .dm7-key-dk.is-on .dm7-key-cap { fill: #1dc597; stroke: #84f6d6; }
+.dm7-key-sq.is-on .dm7-key-led, .dm7-key-dk.is-on .dm7-key-led { fill: #0b5442; stroke: #0b5442; }
+.dm7-cap-shadow { fill: rgba(0, 0, 0, .5); }
+.dm7-cap-top { fill: url(#dm7-capg); stroke: #8a8a8c; stroke-width: .5; }
+.dm7-cap-front { fill: url(#dm7-capf); stroke: #5a5a5c; stroke-width: .5; }
+.dm7-cap-line { fill: #2e2e30; }
+.dm7-cap-hi { fill: #ffffff; opacity: .7; }
+.dm7-key[role='button'] { cursor: pointer; }
+.dm7-hitbox { fill: transparent; }
+.dm7-cap { pointer-events: none; }
+.dm7-fader, .dm7-knob-hit { cursor: ns-resize; touch-action: none; }
+.dm7-knob-hit { fill: transparent; }
+
+/* ---- rear ---- */
+.dm7-rear-body { fill: #3b3b3b; }
+.dm7-rear-face { fill: #3e3e3e; }
+.dm7-rear-deck { fill: #2e2e2e; }
+.dm7-rear .rio-xlr-num { fill: #3a3a3d; font-size: 5px; }
+.dm7-rear .rio-push { fill: #2a2a2c; font-size: 4.6px; font-weight: 700; }
+.dm7-rear-edge { stroke: #5a5a5a; stroke-width: 1; }
+.dm7-foot { fill: #111; }
+.dm7-logo { fill: #f4f4f4; }
+.dm7-frame { fill: none; stroke: #c9c9c9; stroke-width: 1.2; }
+.dm7-sec { fill: #e6e6e6; font-size: 7.5px; font-weight: 700; }
+.dm7-xs { fill: #d0d0d0; font-size: 5px; font-weight: 700; }
+.dm7-dante { fill: #e6e6e6; font-size: 9px; font-weight: 700; font-style: italic; }
+.dm7-flange { fill: #121213; stroke: #262628; stroke-width: 1; }
+.dm7-flange-screw { fill: #3a3a3c; stroke: #0b0b0c; stroke-width: .8; }
+.dm7-tab { fill: #f2f2f2; }
+.dm7-tab-num { fill: #111; font-size: 7.5px; font-weight: 800; }
+.dm7-bnc { fill: #b9babd; stroke: #5d5e62; stroke-width: 1; }
+.dm7-bnc-in { fill: #1a1a1b; }
+.dm7-pin { fill: #c9c9cb; }
+.dm7-ethercon { fill: #161617; stroke: #9a9b9e; stroke-width: 1.5; }
+.dm7-rj { fill: #0c0c0d; stroke: #4a4a4c; stroke-width: 1; }
+.dm7-rj-clip { fill: #3a3a3c; }
+.dm7-latch { fill: #8d8e91; }
+.dm7-usbc { fill: #0c0c0d; stroke: #8d8e91; stroke-width: 1; }
+.dm7-dsub { fill: #1c1c1d; stroke: #b4b5b8; stroke-width: 1.5; }
+.dm7-rear-led { fill: #2fd46a; }
+.dm7-pyslot { fill: #2e2e2e; stroke: #4a4a4c; stroke-width: 1; }
+.dm7-fan { fill: #1b1b1c; }
+.dm7-fan-ring { fill: none; stroke: #d8d8da; stroke-width: 2.6; }
+.dm7-fan-boss { fill: #d0d0d2; stroke: #8a8a8c; stroke-width: 1; }
+.dm7-inlet-plate { fill: #1d1d1e; stroke: #3a3a3c; stroke-width: 1; }
+.dm7-iec { fill: #0b0b0c; stroke: #4a4a4c; stroke-width: 1; }
+.dm7-switch { fill: #d6d6d8; stroke: #8a8a8c; stroke-width: 1; }
+.dm7-rocker { fill: #0e0e0f; stroke: #2e2e30; stroke-width: 1.5; }
+.dm7-ground { fill: #9c9da0; stroke: #2a2a2b; stroke-width: 2; }
 .dm7-jack { cursor: pointer; }
 .dm7-hit { fill: transparent; }
 .dm7-jack-ring { fill: none; stroke: var(--accent, #2fd4a6); stroke-width: 3; }
 .dm7-jack:hover .dm7-hit { fill: rgba(255, 255, 255, .08); }
-.dm7-key[role='button'] { cursor: pointer; }
-.dm7-hitbox { fill: transparent; }
-/* an ON key that is off: the lit photo key darkened to the unlit key's tone */
-.dm7-on-off { fill: rgba(20, 16, 15, .62); }
-.dm7-cap { pointer-events: none; }
-.dm7-fader, .dm7-knob-hit { cursor: ns-resize; touch-action: none; }
-.dm7-knob-hit { fill: transparent; }
-/* a cued CUE key glows orange like the console's */
-.dm7-cue-lit { fill: rgba(255, 150, 40, .7); mix-blend-mode: screen; }
+
 
 /* ---- screens ---- */
 .dm7-screen text { fill: #f0f0f0; font-family: 'Roboto Condensed', 'Arial Narrow', Arial, sans-serif; font-stretch: condensed; }
