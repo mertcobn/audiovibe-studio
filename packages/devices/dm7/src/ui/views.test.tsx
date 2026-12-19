@@ -114,3 +114,96 @@ describe('DM7 centre screen menus', () => {
     expect(container.querySelector('[data-screen-btn="inA-1"]')!.textContent).toBe('OMNI 5')
   })
 })
+
+describe('DM7 touch screens are live', () => {
+  const setup = () => {
+    const box: { s: Dm7State } = { s: createDm7State() }
+    const view = (): React.ReactElement => <Dm7Front label="DM7" state={box.s} onStateChange={(n) => { box.s = n; r.rerender(view()) }} />
+    const r = render(view())
+    const q = (id: string) => r.container.querySelector(`[data-touch="${id}"]`)!
+    return { box, c: r.container, q, tap: (id: string) => fireEvent.click(q(id)) }
+  }
+
+  it('OVERVIEW shows each channel name and gain from the state', () => {
+    const { box, q, tap } = setup()
+    expect(q('ov-name-3').textContent).toContain('ch 3')
+    tap('ov-gain-3')
+    expect(box.s.ui.selected).toBe(2)
+    expect(box.s.ui.tt).toBe('gain')
+    fireEvent.wheel(document.querySelector('[data-knob="tt-l"]')!, { deltaY: -100 })
+    expect(box.s.channels[2].gain).toBe(-5)
+    expect(q('ov-gain-3').textContent).toContain('-5')
+  })
+
+  it('OVERVIEW +48V and Φ switch, Pan takes TOUCH AND TURN, the layer tabs move the bay', () => {
+    const { box, tap } = setup()
+    tap('ov-48v-2')
+    expect(box.s.channels[1].phantom).toBe(true)
+    tap('ov-phase-2')
+    expect(box.s.channels[1].invert).toBe(true)
+    tap('ov-pan-5')
+    expect(box.s.ui).toMatchObject({ selected: 4, tt: 'pan' })
+    tap('ov-layer-3')
+    expect(box.s.ui.layerL).toBe(2)
+  })
+
+  it('OVERVIEW under FADER BANK OUT shows the mixes', () => {
+    const { q, tap } = setup()
+    fireEvent.click(document.querySelector('[data-key="bank-l-out"]')!)
+    expect(q('ov-name-1').textContent).toContain('MIX 1')
+    tap('ov-tile-1')
+  })
+
+  it('SELECTED CHANNEL VIEW follows the selected channel and edits it', () => {
+    const { box, q, tap } = setup()
+    fireEvent.click(document.querySelector('[data-key="sel-c-2"]')!)
+    expect(q('sc-name').textContent).toContain('ch14')
+    tap('sc-hpf')
+    expect(box.s.channels[13].hpf.on).toBe(true)
+    tap('sc-eq')
+    expect(box.s.channels[13].eq.on).toBe(false)
+    tap('sc-dyn1')
+    expect(box.s.channels[13].dyn1.on).toBe(true)
+    tap('sc-b2-g')
+    expect(box.s.ui.tt).toBe('eq1g')
+    tap('sc-send-2')
+    expect(box.s.ui.tt).toBe('send4')
+    tap('sc-tile-4')
+    expect(box.s.ui.selected).toBe(15)
+  })
+
+  it('the channel name opens the keyboard and renames the channel', () => {
+    const { box, tap } = setup()
+    tap('sc-name')
+    expect(box.s.ui.kbdOn).toBe(true)
+    for (let k = 0; k < 4; k++) tap('kbd-BS')
+    ;['K', 'I', 'C', 'K'].forEach((k) => tap(`kbd-${k}`))
+    tap('kbd-OK')
+    expect(box.s.channels[0].name).toBe('KICK')
+  })
+
+  it('utility screen: bank tabs and USER DEFINED KEYS work', () => {
+    const { box, q, tap } = setup()
+    expect(q('ut-key-1').textContent).toContain('MIX 1')
+    tap('ut-key-3')
+    expect(box.s.ui.sof).toBe(2)
+    tap('ut-bank-1')
+    expect(q('ut-key-1').textContent).toContain('MUTE')
+    tap('ut-key-1')
+    expect(box.s.muteGroups[0]).toBe(true)
+    tap('ut-sel-pan')
+    expect(box.s.ui.tt).toBe('pan')
+  })
+})
+
+describe('DM7 screen meters', () => {
+  it('a channel meter lights from the engine levels', async () => {
+    const { dm7Meters } = await import('../meters')
+    const { act } = await import('@testing-library/react')
+    const { container } = render(<Dm7Front label="DM7" state={createDm7State()} />)
+    const lit = () => container.querySelectorAll('[data-touch="ov-tile-1"] .dm7-s-meterlit').length
+    expect(lit()).toBe(0)
+    act(() => dm7Meters.setState({ ...dm7Meters.getState(), stripIn: [-10] }))
+    expect(lit()).toBe(1)
+  })
+})

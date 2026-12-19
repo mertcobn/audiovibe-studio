@@ -39,6 +39,8 @@ export interface Send {
 export interface Channel {
   name: string
   gain: number
+  /** D.Gain, digital gain after the head amp (RM SELECTED CHANNEL VIEW), dB. */
+  dgain: number
   phantom: boolean
   invert: boolean
   hpf: { on: boolean; freq: number }
@@ -94,24 +96,28 @@ export interface Dm7State {
    */
   ui: { selected: number; bank: number; screen: string; tab: number; menu: boolean; top: number; pick: number; pickCat: string; seq: number
     /** The physical panel (ui/Front.tsx): FADER BANK (`bank` 0 IN, 1 OUT, 2 DCA, 3 CUSTOM), the 12-channel layer of the left and centre bays, the cued channel (-1 none), SENDS ON FADER mix (-1 off), encoder function, talkback latch, scene number. */
-    layerL: number; layerC: number; cue: number; sof: number; encoder: string; talkback: boolean; scene: number }
+    layerL: number; layerC: number; cue: number; sof: number; encoder: string; talkback: boolean; scene: number
+    /** The touch screens (ui/screen/touch.ts): the field the TOUCH AND TURN knob turns, the utility screen's USER DEFINED KEYS bank, the name keyboard. */
+    tt: string; udkBank: number; kbd: string; kbdOn: boolean }
 }
 
 /** Factory output patch (TODO(verify) RM PATCH p.166): OMNI OUT 1-16 = MIX 1-16, AES/EBU OUT off. */
 export const FACTORY_OUTPUT_PATCH: readonly string[] = [...Array.from({ length: 16 }, (_, k) => `mix${k + 1}`), 'off', 'off']
 
 const times = <T>(n: number, f: (i: number) => T): T[] => Array.from({ length: n }, (_, i) => f(i))
-const EQ_FREQS = [125, 1000, 4000, 10000]
+/** Factory EQ as the photo's SELECTED CHANNEL VIEW shows it: [Q, Freq] of bands 1-4. */
+const EQ_FACTORY = [[4, 125], [1.4, 355], [1.4, 3550], [4, 6300]]
 const dyn = (): Dynamics => ({ on: false, threshold: -20, ratio: 4, attack: 30, release: 250 })
 
 function channel(i: number): Channel {
   return {
-    name: `ch ${i + 1}`,
+    name: i < 9 ? `ch ${i + 1}` : `ch${i + 1}`, // the console pads names to 4 characters
     gain: GAIN_MIN,
+    dgain: 0,
     phantom: false,
     invert: false,
     hpf: { on: false, freq: 80 },
-    eq: { on: true, bands: EQ_FREQS.map((freq) => ({ freq, gain: 0, q: 0.7 })) },
+    eq: { on: true, bands: EQ_FACTORY.map(([q, freq]) => ({ freq, gain: 0, q })) },
     dyn1: dyn(),
     dyn2: dyn(),
     fader: OFF_DB,
@@ -139,7 +145,7 @@ export function createDm7State(): Dm7State {
     muteGroups: times(MUTE_GROUPS, () => false),
     monitor: { phones: -20, level: -20 },
     patch: { inputs: times(CHANNELS, () => ''), outputs: [...FACTORY_OUTPUT_PATCH] },
-    ui: { selected: 0, bank: 0, screen: 'home', tab: 0, menu: false, top: 0, pick: -1, pickCat: 'OMNI', seq: 1, layerL: 0, layerC: 1, cue: -1, sof: -1, encoder: 'gain', talkback: false, scene: 0 },
+    ui: { selected: 0, bank: 0, screen: 'home', tab: 0, menu: false, top: 0, pick: -1, pickCat: 'OMNI', seq: 1, layerL: 0, layerC: 1, cue: -1, sof: -1, encoder: 'gain', talkback: false, scene: 0, tt: 'gain', udkBank: 1, kbd: '', kbdOn: false },
   }
 }
 
@@ -148,6 +154,8 @@ export function createDm7State(): Dm7State {
 type Range = [number, number]
 const RANGES: Record<string, Range> = {
   gain: [GAIN_MIN, GAIN_MAX],
+  dgain: [-96, 24],
+  udkBank: [0, 3],
   'bands.gain': [-18, 18],
   fader: [OFF_DB, FADER_MAX],
   level: [OFF_DB, FADER_MAX],

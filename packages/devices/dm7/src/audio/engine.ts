@@ -2,7 +2,6 @@
 // DM7's inputs (head amp per port, "dm7-1:IN5"), this mixer worklet mixes them (dm7Worklet.ts) and
 // plays the phones or the listened stage on the computer's speakers. A copy of the X32's (x32 engine.ts).
 
-import { createStore } from 'zustand/vanilla'
 import { engineGraph, feeds, listening, listenRows, MAX_FEEDS, MeterPoint, rioOutMeters, routing, SAMPLE_RATE, setPortGains, setSoundHold, startEngine } from '@audiovibe/engine'
 import workletUrl from './dm7Worklet.ts?worker&url'
 import { inputMap, listenJacks, portGains, stateGains, stripProcs } from './params'
@@ -10,18 +9,9 @@ import { rioOutJacks } from '../model/patch'
 import { N_JACKS, type Dm7Peaks, type StripProc, type ToDm7Worklet } from './protocol'
 import { OUTPUT_JACKS } from '../layout'
 import { dm7Live } from '../live'
+import { dm7Meters, type Dm7Meters } from '../meters'
 
-/** Meter levels, dBFS (ballistics of the engine's meters); gate/comp gain reduction in dB (≤ 0). */
-export interface Dm7Meters {
-  stripIn: number[]
-  nodes: number[]
-  gate: number[]
-  comp: number[]
-  jacks: number[]
-  stereo: [number, number]
-}
-
-export const dm7Meters = createStore<Dm7Meters>(() => ({ stripIn: [], nodes: [], gate: [], comp: [], jacks: [], stereo: [-Infinity, -Infinity] }))
+export { dm7Meters, type Dm7Meters } from '../meters'
 
 let node: AudioWorkletNode | null = null
 let ctx: AudioContext | null = null
