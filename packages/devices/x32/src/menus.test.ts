@@ -138,7 +138,7 @@ describe('UTILITY (UM 7.9)', () => {
 describe('SETUP', () => {
   it('global: system, sample rate, initialize (asks YES/NO), brightness', () => {
     const s = on(createX32State(), 'setup')
-    expect(labels(s)).toEqual(['System', 'Rate', '', 'Initialize', '', 'LCD'])
+    expect(labels(s)).toEqual(['System', 'Rate', '', 'Initialize', 'Time', 'LCD'])
     let x = edit(s, (d) => void (d.strips[0].fader = 0))
     x = push(x, 4)
     expect(x.ui.confirm).toBe('init:0')
@@ -201,5 +201,90 @@ describe('LIBRARY', () => {
     x = loadPreset(x, 0, 'ch1')
     expect(x.strips[0].gate.on).toBe(true)
     expect(x.strips[0].eq.on).toBe(true)
+  })
+})
+
+describe('second check against the manual (19 Dec 2026)', () => {
+  it('HOME config: the 3rd encoder highlights a source, its push connects it (UM 7.2.2)', () => {
+    const s = on(createX32State(), 'home', 1)
+    const x = turn(s, 3)
+    expect(x.strips[0].source).toBe(s.strips[0].source)
+    expect(enc(x, 3).text).toBe('Local 2')
+    expect(enc(x, 3).pushLabel).toBe('Connect')
+    expect(push(x, 3).strips[0].source).toBe('IN2')
+  })
+
+  it('gate and dyn layer 2: the key source is highlighted, then assigned with a push', () => {
+    for (const tab of [2, 3]) {
+      const s = edit(on(createX32State(), 'home', tab), (d) => rowStep(d, 1))
+      const x = turn(s, 6)
+      const key = (y: X32State) => (tab === 2 ? y.strips[0].gate.key.src : y.strips[0].dyn.key.src)
+      expect(key(x)).toBe('self')
+      expect(enc(x, 6).pushLabel).toBe('Assign')
+      expect(key(push(x, 6))).toBe('ch1')
+    }
+  })
+
+  it('EQ: the 2nd push switches the RTA bar/spectrograph, the 3rd RTA pre/post (UM 7.2.5)', () => {
+    const s = on(createX32State(), 'home', 4)
+    expect(encoders(s).map((e) => e.pushLabel)).toEqual(['Lo Cut', 'Spectro', 'RTA Post', 'Reset', 'Reset All', 'EQ'])
+    const x = push(push(s, 2), 3)
+    expect(x.rta.spectro).toBe(true)
+    expect(x.rta.post).toBe(false)
+  })
+
+  it('METERS has the RTA tab and its six encoders (UM 7.3)', () => {
+    expect(TABS.meters).toEqual(['channel', 'mix bus', 'aux/fx', 'in/out', 'rta'])
+    const s = on(createX32State(), 'meters', 4)
+    expect(labels(s)).toEqual(['Options', 'View', '', 'Gain', 'Overlay', 'Source'])
+    let x = push(s, 1)
+    expect(x.rta.options[0]).toBe(true)
+    x = push(x, 2)
+    expect(x.rta.spectro).toBe(true)
+    x = push(x, 4)
+    expect(x.rta.auto).toBe(false)
+    x = turn(x, 4, 2)
+    expect(x.rta.gain).toBe(2)
+    x = turn(x, 5, -2)
+    expect(x.rta.overlay).toBe(40)
+    x = push(turn(x, 6), 6)
+    expect(x.rta.source).not.toBe(s.rta.source)
+  })
+
+  it('SETUP global: the 5th encoder sets the time and date (UM 7.5.1)', () => {
+    const s = on(createX32State(), 'setup')
+    expect(labels(s)).toEqual(['System', 'Rate', '', 'Initialize', 'Time', 'LCD'])
+    expect(enc(s, 5).pushLabel).toBe('Hour')
+    const x = turn(s, 5, 2)
+    expect(x.setup.clockOffset).toBe(2 * 3600_000)
+    const y = turn(push(s, 5), 5, 1)
+    expect(enc(push(s, 5), 5).pushLabel).toBe('Minute')
+    expect(y.setup.clockOffset).toBe(60_000)
+  })
+
+  it('SETUP config: preferences, link and pan preferences, bus pre-configuration (UM 7.5.2)', () => {
+    const s = on(createX32State(), 'setup', 1)
+    expect(labels(s)).toEqual(['Preferences', '', '', 'Link', 'Bus Config', ''])
+    const x = push(s, 1)
+    expect(x.setup.prefs[0]).toBe(!s.setup.prefs[0])
+    const y = push(turn(s, 4), 4)
+    expect(y.setup.linkPrefs[1]).toBe(!s.setup.linkPrefs[1])
+  })
+
+  it('EFFECTS home: left and right input sources (UM 7.7.1)', () => {
+    const s = on(createX32State(), 'effects')
+    expect(labels(s)).toEqual(['Source L', 'Source R', '', '', 'Type', 'FX'])
+    const x = push(turn(s, 2), 2)
+    expect(x.fx[0].sourceR).toBe(s.fx[0].sourceR + 1)
+  })
+
+  it('MONITOR oscillator: on, freq 1, freq 2/alternate, type, destination/assign (UM 7.10.3)', () => {
+    const s = on(createX32State(), 'monitor', 3)
+    const e = encoders(s)
+    expect(e[1].on).toBeFalsy()
+    expect(e[5].pushLabel).toBe('Assign')
+    const x = push(turn(s, 6), 6)
+    expect(x.osc.dest).not.toBe(s.osc.dest)
+    expect(turn(s, 6).osc.dest).toBe(s.osc.dest)
   })
 })

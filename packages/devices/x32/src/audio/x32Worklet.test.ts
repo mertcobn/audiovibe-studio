@@ -125,7 +125,7 @@ describe('X32 mixer worklet', () => {
     s.strips[0].lr = false
     s.strips[0].sends[12].level = 0
     s.buses[12].fader = 0
-    s.fx[0] = { type: 'DLY', params: [5, 5, 0, 0, 10, 20000], source: 12 }
+    s.fx[0] = { type: 'DLY', params: [5, 5, 0, 0, 10, 20000], source: 12, sourceR: 12 }
     s.strips[40].fader = 0
     s.strips[41].fader = 0
     const { outs } = run(s, { blocks: 20 })
@@ -136,7 +136,7 @@ describe('X32 mixer worklet', () => {
 
   it('an insert (FX 5) changes the channel', () => {
     const s = open()
-    s.fx[4] = { type: 'PAN', params: [10, 100, 0, 0, 0, 0], source: 12 }
+    s.fx[4] = { type: 'PAN', params: [10, 100, 0, 0, 0, 0], source: 12, sourceR: 12 }
     s.strips[0].insert = 5
     const a = run(open(), { blocks: 40 }).outs[0][0]
     const b = run(s, { blocks: 40 }).outs[0][0]
