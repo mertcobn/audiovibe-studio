@@ -49,3 +49,22 @@ export function transformOf(v: View, s: number, box: { w: number; h: number }, w
   const k = s * v.z
   return `translate(${(box.w - w * k) / 2 + v.x}px, ${(box.h - h * k) / 2 + v.y}px) scale(${k})`
 }
+
+/** The part of the content on screen, as fractions of its width and height (0…1). */
+export function viewportOf(v: View, box: Size, fit: Size): { x: number; y: number; w: number; h: number } {
+  const cw = fit.w * v.z
+  const ch = fit.h * v.z
+  if (cw <= 0 || ch <= 0) return { x: 0, y: 0, w: 1, h: 1 }
+  const left = (box.w - cw) / 2 + v.x
+  const top = (box.h - ch) / 2 + v.y
+  const x0 = Math.max(0, -left / cw)
+  const y0 = Math.max(0, -top / ch)
+  const x1 = Math.min(1, (box.w - left) / cw)
+  const y1 = Math.min(1, (box.h - top) / ch)
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }
+}
+
+/** The view with the point (fx, fy) of the content (fractions) in the middle of the box, as far as it goes. */
+export function centreOn(v: View, fx: number, fy: number, box: Size, fit: Size): View {
+  return clampView({ z: v.z, x: fit.w * v.z * (0.5 - fx), y: fit.h * v.z * (0.5 - fy) }, box, fit)
+}

@@ -164,6 +164,9 @@
     "fullscreen": "Tam ekran",
     "exitFullscreen": "Tam ekrandan çık",
     "zoomFit": "Sığdır",
+    "zoomIn": "Yakınlaştır",
+    "zoomOut": "Uzaklaştır",
+    "navigator": "Görünen kısım: tıkla ya da sürükle (Shift + oklar, boşluk + sürükle)",
     "showRear": "Arka panel",
     "showFront": "Ön panel"
   },

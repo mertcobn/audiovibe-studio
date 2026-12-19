@@ -35,6 +35,9 @@
 }
 
 html, body, #root { height: 100%; }
+/* MacBook touchpad: two fingers sideways must not go back a page (Mert, 19 Dec 2026); Chrome and Firefox
+   honour this on the root, Safari gets preventDefault on sideways wheel over the devices (FitFrame). */
+html, body { overscroll-behavior-x: none; }
 /* iPhone Safari: görünen alan (adres/alt çubuk açıkken de). */
 #root { height: 100dvh; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }

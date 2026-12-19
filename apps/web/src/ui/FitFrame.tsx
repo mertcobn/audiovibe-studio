@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FullscreenButton, useFullscreen } from './fullscreen'
-import { approach, FIT, panBy, transformOf, zoomAt, type View } from './zoom'
+import { approach, centreOn, FIT, panBy, transformOf, viewportOf, zoomAt, type View } from './zoom'
 
 /** Ctrl + / Ctrl − step. */
 const ZOOM_STEP = 1.25
@@ -23,6 +23,10 @@ export function fitScale(cw: number, ch: number, w: number, h: number): number {
  * gezdirir (knob'lar sürükleyerek döner); sığdırılmışken tekerlek knob'lara kalır. Orta tuşla sürükleme
  * de gezdirir. Yakınken köşede yalnız yakınlık yazar; tıklayınca sığdırır. Görüntü React'e uğramadan,
  * kare kare taşınır (akıcı olsun diye).
+ * Mert, 19 Aralık 2026: yakınlaştırma tam ekran dışında da çalışır (sıkıştırma tarayıcının sayfa yakınlaşması
+ * olmasın, kenarda sayfa geri gitmesin); cihazın üstünde yana iki parmak hiç sayfayı geri götürmez. Fare ve
+ * klavye için köşede − / + ve yakınken küçük bir harita (tıkla ya da sürükle), Shift + oklar ve boşluk + sürükleme
+ * gezdirir.
  */
 export function FitFrame({ width, height, children, overlay, controls }: { width: number; height: number; children: ReactNode; overlay?: ReactNode; controls?: ReactNode }) {
   const { t } = useTranslation()
@@ -31,8 +35,9 @@ export function FitFrame({ width, height, children, overlay, controls }: { width
   const [box, setBox] = useState({ w: 0, h: 0 })
   // Tam ekran sekme alanının tamamına uygulanır (sekme değişince sürsün diye); alan yoksa kendi kutusu.
   const { full, toggle } = useFullscreen(ref)
-  /** Shown zoom, %; updated when the target changes (not every frame). */
-  const [zoom, setZoom] = useState(100)
+  /** The target view (zoom %, navigator); updated when the target changes, not every frame. */
+  const [view, setView] = useState<View>(FIT)
+  const zoom = Math.round(view.z * 100)
 
   useLayoutEffect(() => {
     const el = ref.current
@@ -67,7 +72,7 @@ export function FitFrame({ width, height, children, overlay, controls }: { width
   /** New target: `glide` animates there, otherwise it is there at once (pinch and two-finger scroll follow the fingers). */
   const go = (v: View, glide: boolean) => {
     target.current = v
-    setZoom(Math.round(v.z * 100))
+    setView(v)
     if (!glide) {
       cancelAnimationFrame(frame.current)
       frame.current = 0
@@ -107,10 +112,14 @@ export function FitFrame({ width, height, children, overlay, controls }: { width
         e.preventDefault()
         return
       }
-      const { box, fit, full } = geo.current
-      if (!full) return
+      const { box, fit } = geo.current
       const zoomed = target.current.z > 1
-      if (!(e.ctrlKey || e.metaKey) && !zoomed) return // sığdırılmışken tekerlek knob'ların
+      // yana iki parmak (MacBook): tarayıcının "geri" hareketi olmasın, sığdırılmışken de
+      const sideways = Math.abs(e.deltaX) > Math.abs(e.deltaY)
+      if (!(e.ctrlKey || e.metaKey) && !zoomed) {
+        if (sideways) e.preventDefault()
+        return // sığdırılmışken dikey tekerlek sayfayı kaydırır
+      }
       e.preventDefault()
       e.stopPropagation()
       const lines = e.deltaMode === 1 ? 16 : 1
@@ -124,8 +133,24 @@ export function FitFrame({ width, height, children, overlay, controls }: { width
         goRef.current(panBy(target.current, -dx * lines, -dy * lines, box, fit), false)
       }
     }
+    // Safari'nin sıkıştırması (gesture olayları): sayfa değil görüntü yakınlaşır
+    let last = 1
+    const onGesture = (e: Event) => {
+      e.preventDefault()
+      const g = e as Event & { scale?: number; clientX?: number; clientY?: number }
+      if (e.type === 'gesturestart') { last = 1; return }
+      if (e.type !== 'gesturechange' || !g.scale) return
+      const r = el.getBoundingClientRect()
+      const { box, fit } = geo.current
+      goRef.current(zoomAt(target.current, g.scale / last, (g.clientX ?? r.left + box.w / 2) - r.left, (g.clientY ?? r.top + box.h / 2) - r.top, box, fit), false)
+      last = g.scale
+    }
     el.addEventListener('wheel', onWheel, { passive: false, capture: true })
-    return () => el.removeEventListener('wheel', onWheel, { capture: true })
+    for (const t of ['gesturestart', 'gesturechange', 'gestureend']) el.addEventListener(t, onGesture, { passive: false })
+    return () => {
+      el.removeEventListener('wheel', onWheel, { capture: true })
+      for (const t of ['gesturestart', 'gesturechange', 'gestureend']) el.removeEventListener(t, onGesture)
+    }
   }, [])
 
   // Ctrl + / Ctrl − / Ctrl 0 tam ekranda tarayıcının değil, görüntünün yakınlığı.
@@ -143,14 +168,50 @@ export function FitFrame({ width, height, children, overlay, controls }: { width
     return () => window.removeEventListener('keydown', onKey)
   }, [full])
 
-  // Orta tuşla sürükleme gezdirir (cihazlar orta tuşu kullanmaz).
+  // Shift + oklar yakınken görüntüyü gezdirir (tam ekranda ya da imleç cihazın üstündeyken); boşluk basılıyken
+  // sol tuşla sürükleme de gezdirir (çizim programlarındaki gibi). Yazı alanlarında ikisi de çalışmaz.
+  const hover = useRef(false)
+  const space = useRef(false)
+  const [grab, setGrab] = useState(false)
+  useEffect(() => {
+    const typing = (e: KeyboardEvent) => e.target instanceof Element && !!e.target.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]')
+    const onKey = (e: KeyboardEvent) => {
+      if (typing(e) || !(geo.current.full || hover.current)) return
+      if (e.key === ' ' && target.current.z > 1) {
+        e.preventDefault()
+        if (!space.current) { space.current = true; setGrab(true) }
+        return
+      }
+      if (!e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || target.current.z <= 1) return
+      const step = 80
+      const d = { ArrowLeft: [step, 0], ArrowRight: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] }[e.key]
+      if (!d) return
+      e.preventDefault()
+      e.stopPropagation()
+      goRef.current(panBy(target.current, d[0], d[1], geo.current.box, geo.current.fit), true)
+    }
+    const onUpKey = (e: KeyboardEvent) => {
+      if (e.key !== ' ' || !space.current) return
+      space.current = false
+      setGrab(false)
+    }
+    window.addEventListener('keydown', onKey, true)
+    window.addEventListener('keyup', onUpKey)
+    return () => {
+      window.removeEventListener('keydown', onKey, true)
+      window.removeEventListener('keyup', onUpKey)
+    }
+  }, [])
+
+  // Orta tuşla (ya da boşluk basılıyken sol tuşla) sürükleme gezdirir (cihazlar orta tuşu kullanmaz).
   const drag = useRef<{ x: number; y: number } | null>(null)
   const onDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!full || e.button !== 1) return
+    const zoomed = target.current.z > 1
+    if (!(e.button === 1 && (full || zoomed)) && !(e.button === 0 && space.current && zoomed)) return
     e.preventDefault()
     e.stopPropagation()
     drag.current = { x: e.clientX, y: e.clientY }
-    e.currentTarget.setPointerCapture(e.pointerId)
+    e.currentTarget.setPointerCapture?.(e.pointerId)
   }
   const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const d = drag.current
@@ -162,21 +223,78 @@ export function FitFrame({ width, height, children, overlay, controls }: { width
 
   return (
     <div ref={ref} className="relative h-full w-full overflow-hidden rounded-lg bg-[#08090b]"
+      style={{ overscrollBehavior: 'contain', cursor: grab ? 'grab' : undefined }}
+      onPointerEnter={() => (hover.current = true)} onPointerLeave={() => (hover.current = false)}
       onPointerDownCapture={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
       <div ref={content} style={{ position: 'absolute', left: 0, top: 0, width, height, transformOrigin: '0 0', willChange: 'transform' }}>
         {children}
       </div>
       {overlay}
       <div className="absolute bottom-3 right-3 flex items-center gap-2">
-        {full && zoom > 100 && (
-          <button type="button" onClick={() => go(FIT, true)} aria-label={t('fit.zoomFit')} title={t('fit.zoomFit')}
-            className="h-9 rounded-md bg-[#16181b] px-2.5 text-sm tabular-nums text-white shadow-lg ring-1 ring-white/20 hover:bg-[#2a2d33]">
-            %{zoom}
-          </button>
+        {zoom > 100 && (
+          <Navigator view={view} box={box} fit={{ w: width * s, h: height * s }} ratio={width / height} label={t('fit.navigator')}
+            onGo={(v) => go(v, false)} />
         )}
+        <div className="flex h-9 items-center overflow-hidden rounded-md bg-[#16181b] text-sm text-white shadow-lg ring-1 ring-white/20">
+          {zoom > 100 && (
+            <>
+              <button type="button" onClick={() => go(zoomAt(target.current, 1 / ZOOM_STEP, box.w / 2, box.h / 2, box, geo.current.fit), true)}
+                aria-label={t('fit.zoomOut')} title={t('fit.zoomOut')} className="h-full px-2.5 hover:bg-[#2a2d33]">−</button>
+              <button type="button" onClick={() => go(FIT, true)} aria-label={t('fit.zoomFit')} title={t('fit.zoomFit')}
+                className="h-full px-1.5 tabular-nums hover:bg-[#2a2d33]">%{zoom}</button>
+            </>
+          )}
+          <button type="button" onClick={() => go(zoomAt(target.current, ZOOM_STEP, box.w / 2, box.h / 2, box, geo.current.fit), true)}
+            aria-label={t('fit.zoomIn')} title={t('fit.zoomIn')} className="h-full px-2.5 hover:bg-[#2a2d33]">+</button>
+        </div>
         {controls}
         <FullscreenButton full={full} onToggle={toggle} />
       </div>
+    </div>
+  )
+}
+
+/**
+ * Küçük harita (fare ve klavye için): cihazın tamamı ve ekranda görünen kısmı. Tıklamak ya da sürüklemek
+ * o kısmı oraya taşır; odaktayken oklar da gezdirir.
+ */
+function Navigator({ view, box, fit, ratio, label, onGo }: {
+  view: View; box: { w: number; h: number }; fit: { w: number; h: number }; ratio: number; label: string; onGo: (v: View) => void
+}) {
+  const W = 84
+  const H = Math.max(24, Math.min(56, Math.round(W / ratio)))
+  const r = viewportOf(view, box, fit)
+  const held = useRef(false)
+  const at = (e: React.PointerEvent<HTMLDivElement>) => {
+    const b = e.currentTarget.getBoundingClientRect()
+    const fx = b.width ? (e.clientX - b.left) / b.width : 0.5
+    const fy = b.height ? (e.clientY - b.top) / b.height : 0.5
+    onGo(centreOn(view, Math.min(1, Math.max(0, fx)), Math.min(1, Math.max(0, fy)), box, fit))
+  }
+  return (
+    <div role="slider" tabIndex={0} aria-label={label} title={label} data-navigator=""
+      aria-valuetext={`${Math.round((r.x + r.w / 2) * 100)}%, ${Math.round((r.y + r.h / 2) * 100)}%`}
+      className="relative cursor-pointer touch-none rounded-md bg-[#16181b] shadow-lg ring-1 ring-white/20"
+      style={{ width: W, height: H }}
+      onPointerDown={(e) => {
+        if (e.button !== 0) return
+        held.current = true
+        e.currentTarget.setPointerCapture?.(e.pointerId)
+        at(e)
+      }}
+      onPointerMove={(e) => held.current && at(e)}
+      onPointerUp={() => (held.current = false)}
+      onPointerCancel={() => (held.current = false)}
+      onKeyDown={(e) => {
+        const d = { ArrowLeft: [80, 0], ArrowRight: [-80, 0], ArrowUp: [0, 80], ArrowDown: [0, -80] }[e.key]
+        if (!d) return
+        e.preventDefault()
+        e.stopPropagation()
+        onGo(panBy(view, d[0], d[1], box, fit))
+      }}>
+      <div className="pointer-events-none absolute inset-1 rounded-sm ring-1 ring-white/25" />
+      <div className="pointer-events-none absolute rounded-sm bg-white/25 ring-1 ring-white/80"
+        style={{ left: 4 + r.x * (W - 8), top: 4 + r.y * (H - 8), width: Math.max(4, r.w * (W - 8)), height: Math.max(4, r.h * (H - 8)) }} />
     </div>
   )
 }

@@ -1,4 +1,4 @@
-import { clampView, FIT, panBy, zoomAt, ZOOM_MAX } from './zoom'
+import { centreOn, clampView, FIT, panBy, viewportOf, zoomAt, ZOOM_MAX } from './zoom'
 
 const box = { w: 1000, h: 500 }
 const fit = { w: 1000, h: 500 } // the content fills the box at zoom 1
@@ -39,4 +39,18 @@ it('the content transform: centred, then moved by the pan', async () => {
   const { transformOf } = await import('./zoom')
   // a 1000 × 500 content at fitted scale 0.5 in a 600 × 400 box, zoom 2, pan (10, 0)
   expect(transformOf({ z: 2, x: 10, y: 0 }, 0.5, { w: 600, h: 400 }, 1000, 500)).toBe('translate(-190px, -50px) scale(1)')
+})
+
+it('the navigator: the part on screen as fractions, and centring on a point of the content', () => {
+  expect(viewportOf(FIT, box, fit)).toEqual({ x: 0, y: 0, w: 1, h: 1 })
+  const v = { z: 2, x: 0, y: 0 }
+  const r = viewportOf(v, box, fit)
+  expect(r.w).toBeCloseTo(0.5)
+  expect(r.x).toBeCloseTo(0.25)
+  const left = centreOn(v, 0, 0, box, fit) // as far left and up as it goes
+  expect(left).toEqual({ z: 2, x: 500, y: 250 })
+  expect(viewportOf(left, box, fit).x).toBeCloseTo(0)
+  const c = centreOn(v, 0.7, 0.5, box, fit)
+  const rc = viewportOf(c, box, fit)
+  expect(rc.x + rc.w / 2).toBeCloseTo(0.7)
 })
