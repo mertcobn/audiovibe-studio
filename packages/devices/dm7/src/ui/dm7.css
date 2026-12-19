@@ -14,6 +14,10 @@
 /* an ON key that is off: the lit photo key darkened to the unlit key's tone */
 .dm7-on-off { fill: rgba(20, 16, 15, .62); }
 .dm7-cap { pointer-events: none; }
+.dm7-fader, .dm7-knob-hit { cursor: ns-resize; touch-action: none; }
+.dm7-knob-hit { fill: transparent; }
+/* a cued CUE key glows orange like the console's */
+.dm7-cue-lit { fill: rgba(255, 150, 40, .7); mix-blend-mode: screen; }
 
 /* ---- screens ---- */
 .dm7-screen text { fill: #f0f0f0; font-family: Arial, sans-serif; }

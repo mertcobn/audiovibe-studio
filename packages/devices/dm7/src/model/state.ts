@@ -92,7 +92,9 @@ export interface Dm7State {
    * The centre screen: `screen` from ui/screen/specs.ts ('home' = SELECTED CHANNEL VIEW), its `tab`, the
    * menu bar pulled down, the PATCH list's first row, the patch selection window (`pick` row, -1 shut).
    */
-  ui: { selected: number; bank: number; screen: string; tab: number; menu: boolean; top: number; pick: number; pickCat: string; seq: number }
+  ui: { selected: number; bank: number; screen: string; tab: number; menu: boolean; top: number; pick: number; pickCat: string; seq: number
+    /** The physical panel (ui/Front.tsx): FADER BANK (`bank` 0 IN, 1 OUT, 2 DCA, 3 CUSTOM), the 12-channel layer of the left and centre bays, the cued channel (-1 none), SENDS ON FADER mix (-1 off), encoder function, talkback latch, scene number. */
+    layerL: number; layerC: number; cue: number; sof: number; encoder: string; talkback: boolean; scene: number }
 }
 
 /** Factory output patch (TODO(verify) RM PATCH p.166): OMNI OUT 1-16 = MIX 1-16, AES/EBU OUT off. */
@@ -137,7 +139,7 @@ export function createDm7State(): Dm7State {
     muteGroups: times(MUTE_GROUPS, () => false),
     monitor: { phones: -20, level: -20 },
     patch: { inputs: times(CHANNELS, () => ''), outputs: [...FACTORY_OUTPUT_PATCH] },
-    ui: { selected: 0, bank: 0, screen: 'home', tab: 0, menu: false, top: 0, pick: -1, pickCat: 'OMNI', seq: 1 },
+    ui: { selected: 0, bank: 0, screen: 'home', tab: 0, menu: false, top: 0, pick: -1, pickCat: 'OMNI', seq: 1, layerL: 0, layerC: 1, cue: -1, sof: -1, encoder: 'gain', talkback: false, scene: 0 },
   }
 }
 
@@ -163,6 +165,11 @@ const RANGES: Record<string, Range> = {
   top: [0, CHANNELS - 1],
   pick: [-1, CHANNELS - 1],
   seq: [1, CHANNELS],
+  layerL: [0, 9],
+  layerC: [0, 9],
+  cue: [-1, CHANNELS - 1],
+  sof: [-1, 47],
+  scene: [0, 300],
 }
 
 function repair<T>(factory: T, raw: unknown, key = ''): T {

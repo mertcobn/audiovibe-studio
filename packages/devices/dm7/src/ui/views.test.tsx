@@ -41,6 +41,44 @@ describe('DM7 top', () => {
     expect(container.querySelector('[data-key="sel-l-1"]')!.getAttribute('class')).toContain('is-on')
     expect(container.querySelector('[data-key="sel-l-2"]')!.getAttribute('class')).not.toContain('is-on')
   })
+
+  const live = () => {
+    const box: { s: Dm7State } = { s: createDm7State() }
+    const view = (): React.ReactElement => <Dm7Front label="DM7" state={box.s} onStateChange={(n) => { box.s = n; r.rerender(view()) }} />
+    const r = render(view())
+    return { box, c: r.container, key: (id: string) => fireEvent.click(r.container.querySelector(`[data-key="${id}"]`)!) }
+  }
+
+  it('ON mutes and CUE cues a channel', () => {
+    const { box, key } = live()
+    key('on-l-3')
+    expect(box.s.channels[2].mute).toBe(true)
+    key('cue-l-3')
+    expect(box.s.ui.cue).toBe(2)
+    key('cue-l-3')
+    expect(box.s.ui.cue).toBe(-1)
+  })
+
+  it('a fader moves with the mouse and a knob turns the gain', () => {
+    const { box, c } = live()
+    const fader = c.querySelector('[data-fader="l-1"]')!
+    fireEvent.pointerDown(fader, { clientY: 733.5, pointerId: 1 }) // the 0 dB mark (jsdom: 1 px = 1 unit)
+    expect(box.s.channels[0].fader).toBeCloseTo(0, 0)
+    const knob = c.querySelector('[data-knob="l-1"]')!
+    const g = box.s.channels[0].gain
+    fireEvent.wheel(knob, { deltaY: -100 })
+    expect(box.s.channels[0].gain).toBe(g + 1)
+  })
+
+  it('USER DEFINED KEYS 3 brings CH 25-36 to the left bay; FADER BANK OUT shows the mixes', () => {
+    const { box, key } = live()
+    key('udk-l-3')
+    key('sel-l-1')
+    expect(box.s.ui.selected).toBe(24)
+    key('bank-l-out')
+    key('on-l-2')
+    expect(box.s.mixes[1].mute).toBe(true)
+  })
 })
 
 describe('DM7 centre screen menus', () => {
