@@ -64,6 +64,7 @@ function withSafes(now: X32State, next: X32State): X32State {
       out.strips = keep(now.strips, out.strips, ['solo'])
       out.buses = keep(now.buses, out.buses, ['solo'])
       out.matrices = keep(now.matrices, out.matrices, ['solo'])
+      out.dcas = keep(now.dcas, out.dcas, ['solo'])
       out = { ...out, main: { ...out.main, solo: now.main.solo }, mainC: { ...out.mainC, solo: now.mainC.solo } }
     } else if (what === 'Routing') out.strips = keep(now.strips, out.strips, ['source'])
     else if (what === 'Out Patch') out = { ...out, routing: now.routing }

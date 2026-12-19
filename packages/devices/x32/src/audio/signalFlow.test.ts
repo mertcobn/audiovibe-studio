@@ -120,6 +120,47 @@ describe('X32 signal flow (one running mixer)', () => {
     expect(m.run().l).toBeCloseTo(all, 4)
   })
 
+  it('bus and matrix SOLO are heard: after their fader with Bus AFL (factory), before it without', () => {
+    const m = mixer(produce(open(), (d) => {
+      d.strips[0].sends[0] = { ...d.strips[0].sends[0], on: true, level: 0 }
+      d.buses[0].fader = -6
+      d.buses[0].tap = 'pre'
+      d.buses[0].solo = true
+    }))
+    let o = m.run()
+    expect(o.l).toBeCloseTo(0.5 * 10 ** (-6 / 20), 4) // Bus AFL: after the bus fader
+    expect(o.r).toBeCloseTo(o.l, 6)
+    m.edit((d) => { d.setup.busAfl = false })
+    expect(m.run().l).toBeCloseTo(0.5, 4)
+    m.edit((d) => {
+      d.buses[0].solo = false
+      d.main.matrix[0] = { ...d.main.matrix[0], on: true, level: 0 }
+      d.matrices[0].fader = -6
+      d.matrices[0].solo = true
+    })
+    o = m.run()
+    expect(o.l).toBeCloseTo(0.5, 4) // MATRIX 1 = main L + R, before its fader
+    expect(o.r).toBeCloseTo(0.5, 4)
+    m.edit((d) => { d.setup.busAfl = true })
+    expect(m.run().l).toBeCloseTo(0.5 * 10 ** (-6 / 20), 4)
+  })
+
+  it('DCA SOLO solos its member channels: AFL with the DCA level (factory DCA AFL), PFL without', () => {
+    const m = mixer(produce(open(), (d) => {
+      d.strips[1].source = 'IN2'
+      d.strips[1].fader = 0
+      d.strips[1].dca[0] = true
+      d.dcas[0].fader = -6
+    }))
+    m.feed(1, 0.25)
+    m.edit((d) => { d.dcas[0].solo = true })
+    expect(m.run().l).toBeCloseTo(0.25 * 10 ** (-6 / 20) * Math.SQRT1_2, 4)
+    m.edit((d) => { d.setup.dcaAfl = false; d.strips[1].fader = OFF_DB })
+    expect(m.run().l).toBeCloseTo(0.25 * Math.SQRT1_2, 4)
+    m.edit((d) => { d.dcas[0].solo = false })
+    expect(m.run().l).toBeCloseTo(0.5 * Math.SQRT1_2, 4) // back to main LR (CH 1 only)
+  })
+
   it('pre-fader sends keep playing with the fader down, post-fader sends follow it (heard on OUT 1/2)', () => {
     const m = mixer(produce(open(), (d) => {
       d.buses[0].fader = 0

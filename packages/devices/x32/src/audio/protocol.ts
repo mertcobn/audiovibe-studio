@@ -54,6 +54,8 @@ export interface WorkletGains {
   mainC: number[]
   /** Matrix 1-6 out. */
   matrices: number[]
+  /** Matrix 1-6 into the solo bus (0 not soloed). */
+  matSolo: number[]
   /** Source node of each jack: a node index for a bus/main/matrix out, -1 monitor L, -2 monitor R, -3 off. */
   jacks: number[]
   /** Per FX 1-4: the bus (0-15) that feeds it and that bus's output gain into it. */

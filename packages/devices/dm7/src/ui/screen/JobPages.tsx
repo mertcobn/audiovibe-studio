@@ -132,7 +132,7 @@ export function MonitorPage({ s, edit }: { s: Dm7State; edit: Edit }) {
         <Check id="cue-post" x={124} y={68} w={50} h={13} text="AFL" on={m.cuePost} cls="t4" onClick={() => edit((d) => { d.monitor.cuePost = true })} />
         <Stepper id="cue-level" x={8} y={88} label="CUE LEVEL" value={db(m.cueLevel)} onStep={(n) => edit((d) => { d.monitor.cueLevel = clamp(d.monitor.cueLevel + n, -30, 10) })} />
         <text x={8} y={120} className="dm7-s-t5 is-left is-bold">{s.ui.cue >= 0 ? `CUE: CH${s.ui.cue + 1} ${s.channels[s.ui.cue].name}` : 'CUE: ----'}</text>
-        <Btn id="cue-clear" x={160} y={111} w={60} h={13} text="CLEAR CUE" cls="t4" onClick={() => edit((d) => { d.ui.cue = -1 })} />
+        <Btn id="cue-clear" x={160} y={111} w={60} h={13} text="CLEAR CUE" cls="t4" onClick={() => edit((d) => { d.ui.cue = -1; d.ui.cueOut = '' })} />
       </g>
     )
   }

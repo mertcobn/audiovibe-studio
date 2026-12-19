@@ -192,6 +192,8 @@ export interface Dca {
   color: ScribbleColor
   fader: number
   mute: boolean
+  /** SOLO on the DCA strip: its member channels go to the solo bus (PFL, or AFL with MONITOR › DCA AFL). */
+  solo: boolean
 }
 
 export type InputLayer = 0 | 1 | 2 | 3
@@ -522,7 +524,7 @@ export function createX32State(): X32State {
     main: createMaster(OFF_DB),
     mainC: createMaster(OFF_DB),
     matrices: Array.from({ length: MATRICES }, () => createMaster(OFF_DB)),
-    dcas: Array.from({ length: DCAS }, () => ({ name: '', color: 'WH' as ScribbleColor, fader: 0, mute: false })),
+    dcas: Array.from({ length: DCAS }, () => ({ name: '', color: 'WH' as ScribbleColor, fader: 0, mute: false, solo: false })),
     muteGroups: flags(MUTE_GROUPS),
     monitor: { phones: 0, level: -20, mono: false, dim: false, source: 'LR PFL', trim: 0, delay: { on: false, ms: 0.3 } },
     routing: {
@@ -793,7 +795,7 @@ export function parseX32State(raw: unknown): X32State {
     matrices: f.matrices.map((d, k) => parseMaster(arr(r.matrices)[k], d)),
     dcas: f.dcas.map((d, k) => {
       const x = obj(arr(r.dcas)[k])
-      return { name: str(x.name, d.name), color: color(x.color, d.color), fader: level(x.fader, d.fader), mute: bool(x.mute, d.mute) }
+      return { name: str(x.name, d.name), color: color(x.color, d.color), fader: level(x.fader, d.fader), mute: bool(x.mute, d.mute), solo: bool(x.solo, d.solo) }
     }),
     muteGroups: flagsOf(r.muteGroups, f.muteGroups),
     monitor: {

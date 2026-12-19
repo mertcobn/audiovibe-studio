@@ -46,7 +46,13 @@ export interface WorkletGains {
   jacks: number[]
   phones: number
   /** MONITOR (RM p.225): PHONES source (-1 STEREO, else a MIX node), cued channel (-1 none), CUE gain, AFL, mono, dimmer gain. */
-  mon: { src: number; cue: number; cueGain: number; cuePost: boolean; mono: boolean; dim: number }
+  mon: {
+    src: number; cue: number; cueGain: number; cuePost: boolean; mono: boolean; dim: number
+    /** A cued DCA: its member channels (PFL), else []. */
+    cueStrips: number[]
+    /** A cued output: a MIX node, ST_L (STEREO L/R), -2 MONO (STEREO summed), else -1. Pre fader (PFL). */
+    cueNode: number
+  }
   /** OSCILLATOR (RM p.235): 0 off, sine (type 0) or pink noise (1), into the MIX buses / STEREO it is assigned to. */
   osc: { gain: number; type: number; freq: number; mixes: number[]; st: number }
   /** TALKBACK (RM p.243): 0 while off; source 0 the TALKBACK jack (a test voice: no microphone here), n INPUT n (the `inputs` map's last row). */

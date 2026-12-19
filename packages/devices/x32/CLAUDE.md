@@ -10,5 +10,6 @@ Kaynak: Mert'in proje dosyalarındaki X32 kılavuzu ve fotoğraflar (proje dosya
 - Ekran menüleri kılavuz bölüm 7 ve FW 4.00 ile birebir (`ui/screen/specs.ts`, testler `src/menus.test.ts`); bir menüyü değiştirmeden önce kılavuzdaki enkoder sırasına bak.
 - ASSIGN: `model/assign.ts` + hedef listesi `model/targets.ts` (set A/B/C kullanıcı atar). Kanal adları `model/names.ts` (SETUP › scribble strip; klavyeden de yazılır). Osilatör `model/osc.ts` (worklet'te, bus'lardan önce düğümlere eklenir).
 - USB kaydedici: `audio/usb.ts` (dosyalar tarayıcının IndexedDB'sinde `audiovibe-x32-usb`, WAV `model/wav.ts`); çalar aux 7/8'e (kaynak USBL/USBR), kayıt post-fader (USB config'teki kaynaklar). TODO(verify) gerçek konsolun dokunma noktası seçimi yok.
+- SOLO (`model/gains.ts`, UM 7.10.1): kanal PFL/AFL (`setup.soloAfl`), bus ve matris AFL (`setup.busAfl`, fabrika açık), DCA solo üyelerini çalar (`dcas[i].solo`, `setup.dcaAfl`); matris solosu worklet'te `matSolo`. CLEAR SOLO ve exclusive solo DCA'ları da kapatır.
 - Demo: `pnpm dev` (`?side=rear`). Kontrol: `npx vitest run && npx tsc -b && npx oxlint src`.
 - Cihaz/jak adları İngilizce. Logolar (Behringer, X32, MIDAS) fotoğraftan çizildi (`ui/logos.ts`); Mert birebir görünüm istiyor.

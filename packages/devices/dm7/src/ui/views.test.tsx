@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DM7_JACKS } from '../layout'
 import { createDm7State, type Dm7State } from '../model/state'
-import { Dm7Front } from './Front'
+import { Dm7Front, faderY } from './Front'
 import { Dm7Rear } from './Rear'
 
 afterEach(cleanup)
@@ -59,10 +59,40 @@ describe('DM7 top', () => {
     expect(box.s.ui.cue).toBe(-1)
   })
 
+  it('CUE on the A, B, C, D strips lights its key and cues that output (LAST: one cue at a time)', () => {
+    const { box, c, key } = live()
+    const lit = (id: string) => c.querySelector(`[data-key="${id}"]`)!.getAttribute('class')!.includes('is-on')
+    const outs = ['mix 1', 'mon', 'st', 'mono']
+    for (let i = 0; i < 4; i++) {
+      key(`cue-r-${i + 1}`)
+      expect(box.s.ui.cueOut).toBe(outs[i])
+      expect(box.s.ui.cue).toBe(-1)
+      for (let j = 0; j < 4; j++) expect(lit(`cue-r-${j + 1}`)).toBe(i === j)
+    }
+    key('cue-l-3') // a channel cue takes over
+    expect(box.s.ui.cue).toBe(2)
+    expect(box.s.ui.cueOut).toBe('')
+    expect(lit('cue-r-4')).toBe(false)
+    key('cue-r-3')
+    expect(box.s.ui.cue).toBe(-1)
+    expect(lit('cue-l-3')).toBe(false)
+    key('cue-r-3') // and off again
+    expect(box.s.ui.cueOut).toBe('')
+    expect(lit('cue-r-3')).toBe(false)
+  })
+
+  it('CUE on an OUT or DCA bank strip cues that MIX or DCA', () => {
+    const { box, c, key } = live()
+    fireEvent.click(c.querySelector('[data-key="bank-l-out"]')!)
+    key('cue-l-2')
+    expect(box.s.ui.cueOut).toBe('mix 2')
+    expect(c.querySelector('[data-key="cue-l-2"]')!.getAttribute('class')).toContain('is-on')
+  })
+
   it('a fader moves with the mouse and a knob turns the gain', () => {
     const { box, c } = live()
     const fader = c.querySelector('[data-fader="l-1"]')!
-    fireEvent.pointerDown(fader, { clientY: 733.5, pointerId: 1 }) // the 0 dB mark (jsdom: 1 px = 1 unit)
+    fireEvent.pointerDown(fader, { clientY: faderY(0), pointerId: 1 }) // the 0 dB mark (jsdom: 1 px = 1 unit)
     expect(box.s.channels[0].fader).toBeCloseTo(0, 0)
     const knob = c.querySelector('[data-knob="l-1"]')!
     const g = box.s.channels[0].gain

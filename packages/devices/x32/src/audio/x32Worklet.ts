@@ -163,6 +163,7 @@ const EMPTY_GAINS = (): WorkletGains => ({
   main: Array<number>(9).fill(0),
   mainC: [0, 0],
   matrices: Array<number>(N_MATRICES).fill(0),
+  matSolo: Array<number>(N_MATRICES).fill(0),
   jacks: Array<number>(N_JACKS).fill(-3),
   fxSrc: [12, 13, 14, 15],
   fxIn: [0, 0, 0, 0],
@@ -376,6 +377,11 @@ class X32Processor extends AudioWorkletProcessor {
     for (let m = 0; m < N_MATRICES; m++) {
       nodes[MATRIX0 + m].run()
       this.meterNode(MATRIX0 + m)
+      // a soloed matrix (mono) on both sides of the solo bus
+      if (b.matSolo[m] || a.matSolo[m]) {
+        addTo(this.soloL, nodes[MATRIX0 + m].buf, a.matSolo[m], b.matSolo[m])
+        addTo(this.soloR, nodes[MATRIX0 + m].buf, a.matSolo[m], b.matSolo[m])
+      }
     }
     // ---- monitor: the solo bus while anything is soloed, else main LR ----
     const srcL = b.soloActive ? this.soloL : this.outL

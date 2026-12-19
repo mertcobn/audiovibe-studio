@@ -7,11 +7,12 @@ import { produce, type Draft } from 'immer'
 import { dm7Live } from '../live'
 import { syncLinks } from '../model/chjob'
 import { syncPairs } from '../model/pairs'
+import { cuedOut, toggleCueChannel, toggleCueOut } from '../model/cue'
 import { DM7_CANVAS as C } from '../layout'
 import { createDm7State, GAIN_MAX, GAIN_MIN, OFF_DB, type Dm7State } from '../model/state'
 import { OverviewScreen, SelectedScreen, UtilityScreen } from './Screens'
 import { turnTt } from './screen/touch'
-import { Body, CENTRE, LEFT, P, RIGHT, Y } from './Body'
+import { Body, CENTRE, dy, LEFT, P, RIGHT, UDK_KEY_DY, UDK_ROWS, Y } from './Body'
 
 export interface Dm7FrontProps {
   label: string
@@ -20,11 +21,11 @@ export interface Dm7FrontProps {
 }
 
 
-/** The fader scale printed beside every slot: dB → y of the mark (front photo). The cap's centre sits 4.5 above. */
-const SCALE: [number, number][] = [
+/** The fader scale printed beside every slot: dB → y of the mark (measured on the front photo, deck heights through `dy`). The cap's centre line sits on it. */
+const SCALE: [number, number][] = ([
   [10, 698.5], [5, 715.5], [0, 733.5], [-5, 751.5], [-10, 769], [-20, 785.5],
   [-30, 803], [-40, 820.5], [-50, 830], [-60, 838.5], [OFF_DB, 846.5],
-]
+] as [number, number][]).map(([db, y]) => [db, dy(y)])
 
 export function faderY(db: number): number {
   if (db >= 10) return SCALE[0][1]
@@ -101,10 +102,10 @@ function Knob({ id, x, y, r, onTurn }: { id: string; x: number; y: number; r: nu
 }
 
 /** A fader: the photo's cap on the slot, dragged along it (click on the slot jumps there). */
-function Fader({ id, xb, db, onChange }: { id: string; xb: number; db: number; onChange?: (db: number) => void }) {
+function Fader({ id, xb, db, onChange, red = false }: { id: string; xb: number; db: number; onChange?: (db: number) => void; red?: boolean }) {
   const active = useRef(false)
   const set = (e: RPointerEvent) => onChange?.(faderDb(svgY(e.target as Element, e.clientY)))
-  const y = faderY(db) - 4.5
+  const y = faderY(db)
   const x = P(xb, y)
   return (
     <g data-fader={id} className="dm7-fader"
@@ -112,12 +113,13 @@ function Fader({ id, xb, db, onChange }: { id: string; xb: number; db: number; o
       onPointerMove={(e) => active.current && set(e)}
       onPointerUp={() => (active.current = false)}>
       <path d={`M${P(xb, Y.top) - 13} ${Y.top} L${P(xb, Y.top) + 13} ${Y.top} L${P(xb, Y.bottom) + 13} ${Y.bottom} L${P(xb, Y.bottom) - 13} ${Y.bottom} Z`} className="dm7-hitbox" />
-      {/* the cap from above: its top face with the ridges and the white line across it */}
+      {/* the cap from above (top photo): silver, scooped at both ends, a line across its middle (red on A-D) */}
       <g className="dm7-cap" transform={`translate(${x} ${y})`}>
-        <rect x={-14} y={-13} width={28} height={30} rx={2} className="dm7-cap-shadow" />
-        <rect x={-12.5} y={-15} width={25} height={30} rx={2} className="dm7-cap-top" />
-        {[-10, -6, 6, 10].map((v) => <rect key={v} x={-11.5} y={v - 0.5} width={23} height={1} className="dm7-cap-line" />)}
-        <rect x={-12.5} y={-1} width={25} height={2.2} className="dm7-cap-hi" />
+        <path d="M-13.5 -20 Q0 -15 13.5 -20 V20 Q0 15 -13.5 20 Z" className="dm7-cap-shadow" transform="translate(1.5 2)" />
+        <path d="M-12.5 -21 Q0 -15.5 12.5 -21 V21 Q0 15.5 -12.5 21 Z" className="dm7-cap-top" />
+        <path d="M-12.5 -21 Q0 -15.5 12.5 -21 V-14 Q0 -9 -12.5 -14 Z" className="dm7-cap-end" />
+        <path d="M-12.5 21 Q0 15.5 12.5 21 V14 Q0 9 -12.5 14 Z" className="dm7-cap-end" />
+        <rect x={-12.5} y={-1.1} width={25} height={2.2} className={red ? 'dm7-cap-red' : 'dm7-cap-line'} />
       </g>
     </g>
   )
@@ -150,8 +152,10 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
       const n = bay * 12 + i
       const list = ui.bank === 1 ? 'mixes' : 'dcas'
       const b = state[list][n]
+      const cueId = `${ui.bank === 1 ? 'mix' : 'dca'} ${n + 1}`
       return {
-        selected: false, on: !b.mute, db: b.fader, cued: false,
+        selected: false, on: !b.mute, db: b.fader, cued: cuedOut(state, cueId),
+        cue: () => edit((d) => toggleCueOut(d, cueId)),
         toggleOn: () => edit((d) => { d[list][n].mute = !d[list][n].mute }),
         setDb: (db) => edit((d) => { d[list][n].fader = db }),
       }
@@ -163,7 +167,7 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
       selected: ui.selected === ch, cued: ui.cue === ch,
       on: sof ? sof.on : !c.mute, db: sof ? sof.level : c.fader,
       select: () => edit((d) => { d.ui.selected = ch }),
-      cue: () => edit((d) => { d.ui.cue = d.ui.cue === ch ? -1 : ch }),
+      cue: () => edit((d) => toggleCueChannel(d, ch)),
       toggleOn: () => edit((d) => { if (sof) d.channels[ch].sends[ui.sof].on = !sof.on; else d.channels[ch].mute = !c.mute }),
       setDb: (db) => edit((d) => { if (sof) d.channels[ch].sends[ui.sof].level = db; else d.channels[ch].fader = db }),
       turn: (n) => edit((d) => {
@@ -174,19 +178,19 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
     }
   }
   const right: StripModel[] = [
-    { selected: false, cued: false, on: !state.mixes[0].mute, db: state.mixes[0].fader, toggleOn: () => edit((d) => { d.mixes[0].mute = !d.mixes[0].mute }), setDb: (db) => edit((d) => { d.mixes[0].fader = db }) },
-    { selected: false, cued: false, on: true, db: state.monitor.level, toggleOn: () => {}, setDb: (db) => edit((d) => { d.monitor.level = Math.min(10, db) }) },
-    { selected: false, cued: false, on: !state.stereo.mute, db: state.stereo.fader, toggleOn: () => edit((d) => { d.stereo.mute = !d.stereo.mute }), setDb: (db) => edit((d) => { d.stereo.fader = db }) },
-    { selected: false, cued: false, on: !state.mono.mute, db: state.mono.fader, toggleOn: () => edit((d) => { d.mono.mute = !d.mono.mute }), setDb: (db) => edit((d) => { d.mono.fader = db }) },
+    { selected: false, cued: cuedOut(state, 'mix 1'), cue: () => edit((d) => toggleCueOut(d, 'mix 1')), on: !state.mixes[0].mute, db: state.mixes[0].fader, toggleOn: () => edit((d) => { d.mixes[0].mute = !d.mixes[0].mute }), setDb: (db) => edit((d) => { d.mixes[0].fader = db }) },
+    { selected: false, cued: cuedOut(state, 'mon'), cue: () => edit((d) => toggleCueOut(d, 'mon')), on: true, db: state.monitor.level, toggleOn: () => {}, setDb: (db) => edit((d) => { d.monitor.level = Math.min(10, db) }) },
+    { selected: false, cued: cuedOut(state, 'st'), cue: () => edit((d) => toggleCueOut(d, 'st')), on: !state.stereo.mute, db: state.stereo.fader, toggleOn: () => edit((d) => { d.stereo.mute = !d.stereo.mute }), setDb: (db) => edit((d) => { d.stereo.fader = db }) },
+    { selected: false, cued: cuedOut(state, 'mono'), cue: () => edit((d) => toggleCueOut(d, 'mono')), on: !state.mono.mute, db: state.mono.fader, toggleOn: () => edit((d) => { d.mono.mute = !d.mono.mute }), setDb: (db) => edit((d) => { d.mono.fader = db }) },
   ]
 
   const drawStrip = (id: string, xb: number, m: StripModel) => (
     <g key={id}>
       <Knob id={id} x={P(xb, Y.knob)} y={Y.knob} r={15} onTurn={(n) => m.turn?.(n)} />
-      <Key id={`sel-${id}`} x={P(xb, Y.sel)} y={Y.sel} w={32} h={17} kind="sel" on={m.selected} onClick={m.select} />
-      <Key id={`cue-${id}`} x={P(xb, Y.cue)} y={Y.cue} w={25} h={15} kind="cue" on={m.cued} onClick={m.cue} />
-      <Key id={`on-${id}`} x={P(xb, Y.on)} y={Y.on} w={33} h={18} kind="on" on={m.on} onClick={m.toggleOn} />
-      <Fader id={id} xb={xb} db={m.db} onChange={m.setDb} />
+      <Key id={`sel-${id}`} x={P(xb, Y.sel)} y={Y.sel} w={32} h={21} kind="sel" on={m.selected} onClick={m.select} />
+      <Key id={`cue-${id}`} x={P(xb, Y.cue)} y={Y.cue} w={25} h={17} kind="cue" on={m.cued} onClick={m.cue} />
+      <Key id={`on-${id}`} x={P(xb, Y.on)} y={Y.on} w={34} h={22} kind="on" on={m.on} onClick={m.toggleOn} />
+      <Fader id={id} xb={xb} db={m.db} onChange={m.setDb} red={id.startsWith('r-')} />
     </g>
   )
 
@@ -243,22 +247,20 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
       {bankKeys(692.5, 'l')}
       {bankKeys(1299, 'r')}
       {/* centre section: TOUCH AND TURN, SHIFT, USER DEFINED KEYS (layers 1-12 … 61-120) */}
-      <Knob id="tt-l" x={689} y={531} r={20} onTurn={ttTurn} />
-      {dk('shift-l', 690, 571, shift, undefined, () => setShift(true), () => setShift(false))}
-      {dk('udkbank-l', 687.5, 602.5, true)}
-      {[[666, 681.5], [705.5, 681.5], [666, 772.5], [705.5, 772.5], [666, 866], [705.5, 866]].map(([x, y], k) => {
-        return dk(`udk-l-${k + 1}`, x, y, layerOn(k), () => layerKey(k))
-      })}
+      <Knob id="tt-l" x={689} y={dy(531)} r={20} onTurn={ttTurn} />
+      {dk('shift-l', 689, dy(571), shift, undefined, () => setShift(true), () => setShift(false))}
+      {dk('udkbank-l', 691, dy(594) + 10, true)}
+      {[0, 1, 2, 3, 4, 5].map((k) => dk(`udk-l-${k + 1}`, k % 2 ? 705.5 : 666, UDK_ROWS[k >> 1] + UDK_KEY_DY, layerOn(k), () => layerKey(k)))}
       {/* right section: user keys as on the photo (SENDS ON FADER MIX 1/2, TALKBACK, MUTE 1, SCENE DEC/INC) */}
-      <Knob id="tt-r" x={1302} y={531} r={20} onTurn={ttTurn} />
-      {dk('shift-r', 1302, 571, shift, undefined, () => setShift(true), () => setShift(false))}
-      {dk('udkbank-r', 1305, 602.5, false)}
-      {dk('udk-r-1', 1291, 681.5, ui.sof === 0, () => edit((d) => { d.ui.sof = d.ui.sof === 0 ? -1 : 0 }))}
-      {dk('udk-r-2', 1332.5, 681.5, ui.sof === 1, () => edit((d) => { d.ui.sof = d.ui.sof === 1 ? -1 : 1 }))}
-      {dk('udk-r-3', 1291, 772.5, ui.talkback, () => edit((d) => { d.ui.talkback = !d.ui.talkback }))}
-      {dk('udk-r-4', 1332.5, 772.5, state.muteGroups[0], () => edit((d) => { d.muteGroups[0] = !d.muteGroups[0] }))}
-      {dk('udk-r-5', 1291, 866, false, () => edit((d) => { d.ui.scene = Math.max(0, d.ui.scene - 1) }))}
-      {dk('udk-r-6', 1332.5, 866, false, () => edit((d) => { d.ui.scene = Math.min(300, d.ui.scene + 1) }))}
+      <Knob id="tt-r" x={1302} y={dy(531)} r={20} onTurn={ttTurn} />
+      {dk('shift-r', 1302, dy(571), shift, undefined, () => setShift(true), () => setShift(false))}
+      {dk('udkbank-r', 1304, dy(594) + 10, false)}
+      {dk('udk-r-1', 1291, UDK_ROWS[0] + UDK_KEY_DY, ui.sof === 0, () => edit((d) => { d.ui.sof = d.ui.sof === 0 ? -1 : 0 }))}
+      {dk('udk-r-2', 1332.5, UDK_ROWS[0] + UDK_KEY_DY, ui.sof === 1, () => edit((d) => { d.ui.sof = d.ui.sof === 1 ? -1 : 1 }))}
+      {dk('udk-r-3', 1291, UDK_ROWS[1] + UDK_KEY_DY, ui.talkback, () => edit((d) => { d.ui.talkback = !d.ui.talkback }))}
+      {dk('udk-r-4', 1332.5, UDK_ROWS[1] + UDK_KEY_DY, state.muteGroups[0], () => edit((d) => { d.muteGroups[0] = !d.muteGroups[0] }))}
+      {dk('udk-r-5', 1291, UDK_ROWS[2] + UDK_KEY_DY, false, () => edit((d) => { d.ui.scene = Math.max(0, d.ui.scene - 1) }))}
+      {dk('udk-r-6', 1332.5, UDK_ROWS[2] + UDK_KEY_DY, false, () => edit((d) => { d.ui.scene = Math.min(300, d.ui.scene + 1) }))}
       <OverviewScreen x={140.5} y={132} state={state} edit={edit} />
       <g transform="translate(748.5 132) scale(0.9952 1)">
         <SelectedScreen x={0} y={0} state={state} units={units} edit={edit} />

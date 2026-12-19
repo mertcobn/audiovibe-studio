@@ -123,6 +123,38 @@ describe('DM7 signal flow (one running mixer)', () => {
     expect(m.run().l).toBeCloseTo(0.5 * Math.SQRT1_2, 4)
   })
 
+  it('CUE on an output (A to D strips, OUT and DCA banks) takes over the phones, before its fader', () => {
+    const m = mixer(produce(open(), (d) => {
+      d.patch.inputs[1] = 'OMNI 2'
+      d.channels[1].fader = -138
+      d.channels[0].sends[0] = { level: 0, on: true, pre: true }
+      d.mixes[0].fader = -138 // MIX 1 down: CUE is before the fader
+      d.channels[1].dca[0] = true
+    }))
+    m.feed(1, 0.25)
+    m.phones()
+    const base = 0.5 * Math.SQRT1_2
+    expect(m.run().l).toBeCloseTo(base, 4)
+    m.edit((d) => { d.ui.cueOut = 'mix 1' })
+    let o = m.run()
+    expect(o.l).toBeCloseTo(0.5, 4) // MIX 1 is mono: CH 1 at 0 dB, both sides
+    expect(o.r).toBeCloseTo(0.5, 4)
+    m.edit((d) => { d.ui.cueOut = 'st'; d.stereo.fader = -138 })
+    o = m.run()
+    expect(o.l).toBeCloseTo(base, 4) // STEREO L/R before its fader
+    expect(o.r).toBeCloseTo(base, 4)
+    m.edit((d) => { d.ui.cueOut = 'mono'; d.channels[0].pan = -63 })
+    o = m.run()
+    expect(o.l).toBeCloseTo(0.25, 4) // hard left summed: (L + R) / 2 on both sides
+    expect(o.r).toBeCloseTo(0.25, 4)
+    m.edit((d) => { d.ui.cueOut = 'dca 1'; d.stereo.fader = 0; d.channels[0].pan = 0 })
+    expect(m.run().l).toBeCloseTo(0.25, 4) // DCA 1 is CH 2 only, before its fader
+    m.edit((d) => { d.ui.cueOut = 'dca 1'; d.ui.cue = 0 })
+    expect(m.run().l).toBeCloseTo(0.5, 4) // a channel cue wins
+    m.edit((d) => { d.ui.cueOut = ''; d.ui.cue = -1 })
+    expect(m.run().l).toBeCloseTo(base, 4)
+  })
+
   it('pre-fader sends keep playing with the fader down, post-fader sends follow it (heard on OMNI OUT)', () => {
     const m = mixer(produce(open(), (d) => {
       d.mixes[0].fader = 0

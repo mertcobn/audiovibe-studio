@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createDm7State, type Dm7State } from '../../model/state'
-import { Dm7Front } from '../Front'
+import { Dm7Front, faderY } from '../Front'
 
 afterEach(cleanup)
 
@@ -28,7 +28,7 @@ describe('SCENE screen', () => {
     expect(box.s.ui.kbdOn).toBe(true)
     btn('kbd-OK')
     expect(box.s.scenes.map((x) => x.no)).toEqual([3])
-    fireEvent.pointerDown(document.querySelector('[data-fader="l-1"]')!, { clientY: 733.5, pointerId: 1 })
+    fireEvent.pointerDown(document.querySelector('[data-fader="l-1"]')!, { clientY: faderY(0), pointerId: 1 })
     expect(box.s.channels[0].fader).toBeCloseTo(0, 0)
     btn('scene-recall')
     expect(box.s.channels[0].fader).toBe(-138)

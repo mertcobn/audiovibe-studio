@@ -87,11 +87,14 @@ function memberOf(s: X32State, dca: boolean[]): { db: number; mute: boolean } {
 
 const grouped = (s: X32State, groups: boolean[]) => groups.some((on, i) => on && s.muteGroups[i])
 
-function master(m: Master, stereo: boolean): MasterGains {
+function master(m: Master, stereo: boolean, afl = false): MasterGains {
   const on = m.mute ? 0 : dbToGain(m.fader)
   const [bl, br] = stereo ? balanceGains(m.pan) : [1, 1]
-  return { l: on * bl, r: on * br, matrix: m.matrix.map((x) => (x.on ? on * dbToGain(x.level) : 0)), solo: m.solo ? 1 : 0 }
+  return { l: on * bl, r: on * br, matrix: m.matrix.map((x) => (x.on ? on * dbToGain(x.level) : 0)), solo: m.solo ? (afl ? on : 1) : 0 }
 }
+
+/** The DCAs a channel belongs to that are soloed. */
+const dcaSoloed = (s: X32State, groups: boolean[]) => groups.some((on, i) => on && i < DCAS && s.dcas[i].solo)
 
 export function mixGains(s: X32State): MixGains {
   const strips = s.strips.map((c): StripGains => {
@@ -105,8 +108,11 @@ export function mixGains(s: X32State): MixGains {
       r: c.lr ? on * f * pr : 0,
       mono: c.mono ? on * f * dbToGain(c.monoLevel) : 0,
       sends: c.sends.map((x, b) => (x.on && b < BUSES ? on * dbToGain(x.level) * (s.buses[b].tap === 'pre' ? 1 : f) : 0)),
-      // PFL (before the fader) or, with Channel Solo AFL, after the fader (UM 7.10.1)
-      solo: c.solo ? (s.setup.soloAfl ? on * f * Math.SQRT1_2 : Math.SQRT1_2) : 0,
+      // PFL (before the fader) or, with Channel Solo AFL, after the fader (UM 7.10.1); a soloed DCA solos
+      // its members, PFL or (DCA AFL) after their faders and the DCA level
+      solo: c.solo
+        ? (s.setup.soloAfl ? on * f * Math.SQRT1_2 : Math.SQRT1_2)
+        : dcaSoloed(s, c.dca) ? (s.setup.dcaAfl ? on * f * Math.SQRT1_2 : Math.SQRT1_2) : 0,
     }
   })
   const buses = s.buses.map((b): BusGains => {
@@ -120,10 +126,11 @@ export function mixGains(s: X32State): MixGains {
       mono: b.mono ? out * dbToGain(b.monoLevel) : 0,
       matrix: b.matrix.map((x) => (x.on ? out * dbToGain(x.level) : 0)),
       out,
-      solo: b.solo ? 1 : 0,
+      // Bus Solo AFL (MONITOR, UM 7.10.1): after the bus fader, else before it
+      solo: b.solo || dcaSoloed(s, b.dca) ? ((b.solo ? s.setup.busAfl : s.setup.dcaAfl) ? out : 1) : 0,
     }
   })
-  const soloActive = s.strips.some((c) => c.solo) || s.buses.some((b) => b.solo) || s.main.solo || s.mainC.solo || s.matrices.some((m) => m.solo)
+  const soloActive = s.strips.some((c) => c.solo) || s.buses.some((b) => b.solo) || s.main.solo || s.mainC.solo || s.matrices.some((m) => m.solo) || s.dcas.some((d) => d.solo)
   // ROUTING: OUT 1-16, AUX OUT 1-6; MONITOR L/R always play the monitor
   const outputs = [...s.routing.out, ...s.routing.aux, 'monL', 'monR'] as TapSource[]
   // talkback dims the monitor like DIM (TODO(verify) the X32's talkback dim)
@@ -133,7 +140,7 @@ export function mixGains(s: X32State): MixGains {
     buses,
     main: master(s.main, true),
     mainC: master(s.mainC, false),
-    matrices: s.matrices.map((m) => master(m, false)),
+    matrices: s.matrices.map((m) => master(m, false, s.setup.busAfl)),
     outputs,
     soloActive,
     monitor: dbToGain(s.monitor.level <= OFF_DB ? OFF_DB : s.monitor.level + dim),

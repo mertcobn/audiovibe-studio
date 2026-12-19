@@ -37,6 +37,20 @@ describe('X32 top panel', () => {
     expect(screen.getByRole('button', { name: 'SELECT 17' })).toBeTruthy()
   })
 
+  it('SOLO on DCA, bus and matrix strips lights and solos (CLEAR SOLO clears them all)', () => {
+    render(<X32View label="FOH" jacks={{}} />)
+    fireEvent.click(screen.getByRole('button', { name: 'SOLO 1' }))
+    expect(state().dcas[0].solo).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'BUS 1-8' }))
+    fireEvent.click(screen.getByRole('button', { name: 'SOLO B01' }))
+    expect(state().buses[0].solo).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: /^MATRIX 1-6/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'SOLO M1' }))
+    expect(state().matrices[0].solo).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'CLEAR SOLO' }))
+    expect([state().dcas[0].solo, state().buses[0].solo, state().matrices[0].solo]).toEqual([false, false, false])
+  })
+
   it('a fader moves with the keyboard (and only from its cap)', () => {
     render(<X32View label="FOH" jacks={{}} />)
     const cap = screen.getByRole('slider', { name: '01' })

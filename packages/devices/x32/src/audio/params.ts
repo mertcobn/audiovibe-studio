@@ -109,6 +109,7 @@ export function workletGains(g: MixGains): WorkletGains {
     main: [g.main.l, g.main.r, g.main.solo, ...g.main.matrix],
     mainC: [g.mainC.l, g.mainC.solo],
     matrices: g.matrices.map((m) => m.l),
+    matSolo: g.matrices.map((m) => m.solo),
     jacks: g.outputs.map(tapNode),
     fxSrc: [12, 13, 14, 15],
     fxIn: [0, 0, 0, 0],
