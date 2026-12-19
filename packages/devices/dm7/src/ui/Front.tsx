@@ -135,11 +135,15 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
   const [own, setOwn] = useState(createDm7State)
   const [shift, setShift] = useState(false)
   const state = given ?? own
+  // the latest state, also for edits that come later (scene fades) or twice before a render
+  const latest = useRef(state)
+  latest.current = state
   const set = (next: Dm7State) => {
+    latest.current = next
     if (!given) setOwn(next)
     onStateChange?.(next)
   }
-  const edit = (fn: (d: Draft<Dm7State>) => void) => set(produce(state, fn))
+  const edit = (fn: (d: Draft<Dm7State>) => void) => set(produce(latest.current, fn))
   // Rio UNIT IDs on the Dante network, for what the PATCH screen names (DANTE n or OMNI n)
   const units = useSyncExternalStore(dm7Live.subscribe, () => dm7Live.getState().units)
   const ui = state.ui

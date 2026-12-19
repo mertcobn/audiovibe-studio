@@ -4,6 +4,7 @@
 // USER DEFINED KEYS banks and the name keyboard.
 
 import type { Draft } from 'immer'
+import { storeScene } from '../../model/scenes'
 import { CHANNELS, GAIN_MAX, GAIN_MIN, MIXES, OFF_DB, type Channel, type Dm7State } from '../../model/state'
 
 export function fmtDb(db: number): string {
@@ -147,9 +148,10 @@ export function udkLit(s: Dm7State, bank: number, k: number): boolean {
   return k > 3 && s.ui.bank === 0 && s.ui.layerL === k - 4
 }
 
-/** The name keyboard over the centre screen: opens on the selected channel's name. */
-export function kbdOpen(d: Draft<Dm7State>): void {
-  d.ui.kbd = d.channels[d.ui.selected].name
+/** The name keyboard over the centre screen: the selected channel's name, or the title of the scene to store (SCENE Store). */
+export function kbdOpen(d: Draft<Dm7State>, target: 'ch' | 'scene' = 'ch'): void {
+  d.ui.kbdFor = target
+  d.ui.kbd = target === 'scene' ? (d.scenes.find((x) => x.no === d.ui.scene)?.title ?? 'No Title') : d.channels[d.ui.selected].name
   d.ui.kbdOn = true
 }
 
@@ -157,7 +159,8 @@ export const NAME_MAX = 16
 
 /** A key of the name keyboard: a character, 'SPACE', 'BS', 'OK' or 'CANCEL'. */
 export function kbdType(d: Draft<Dm7State>, key: string): void {
-  if (key === 'OK') d.channels[d.ui.selected].name = d.ui.kbd
+  if (key === 'OK' && d.ui.kbdFor === 'scene') storeScene(d, Math.max(1, d.ui.scene), d.ui.kbd)
+  else if (key === 'OK') d.channels[d.ui.selected].name = d.ui.kbd
   if (key === 'OK' || key === 'CANCEL') {
     d.ui.kbdOn = false
     return

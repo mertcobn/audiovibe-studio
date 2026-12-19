@@ -123,3 +123,13 @@ describe('name keyboard', () => {
     expect(s.ui.kbd).toBe('ch 1')
   })
 })
+
+describe('SCENE Store keyboard', () => {
+  it('names and stores the selected scene number', () => {
+    let s = edit(createDm7State(), (d) => { d.ui.scene = 3; kbdOpen(d, 'scene') })
+    expect(s.ui.kbd).toBe('No Title')
+    s = edit(s, (d) => { d.ui.kbd = 'Intro'; kbdType(d, 'OK') })
+    expect(s.scenes.map((x) => [x.no, x.title])).toEqual([[3, 'Intro']])
+    expect(s.channels[0].name).toBe('ch 1')
+  })
+})

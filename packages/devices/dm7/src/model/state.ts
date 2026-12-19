@@ -75,6 +75,31 @@ export interface MixBus extends Bus {
   matrix: MatrixSend[]
 }
 
+/** The parts of the console a scene stores (model/scenes.ts). */
+export interface SceneData {
+  channels: Channel[]
+  mixes: MixBus[]
+  matrices: Bus[]
+  stereo: Dm7State['stereo']
+  mono: Dm7State['mono']
+  dcas: Dm7State['dcas']
+  muteGroups: boolean[]
+}
+
+/** A stored scene (RM p.73): number 1-500, title, comment, FOCUS, FADE TIME, time stamp, its mix data. */
+export interface SceneEntry {
+  no: number
+  title: string
+  comment: string
+  focus: boolean
+  /** Per FOCUS category (scenes.ts FOCUS_CATS): recalled when FOCUS is on. */
+  focusCats: boolean[]
+  fade: number
+  fadeOn: boolean
+  stamp: string
+  data: SceneData
+}
+
 export interface Dm7State {
   version: number
   channels: Channel[]
@@ -90,6 +115,10 @@ export interface Dm7State {
    * 'OMNI n', 'DANTE n' or 'NONE'. `outputs`: what OMNI OUT 1-16 and AES/EBU OUT 1/2, 3/4 play.
    */
   patch: { inputs: string[]; outputs: string[] }
+  /** Stored scenes, sorted by number. */
+  scenes: SceneEntry[]
+  /** Recall Safe (RM p.86) per channel and per MIX. */
+  safe: { ch: boolean[]; mix: boolean[] }
   /**
    * The centre screen: `screen` from ui/screen/specs.ts ('home' = SELECTED CHANNEL VIEW), its `tab`, the
    * menu bar pulled down, the PATCH list's first row, the patch selection window (`pick` row, -1 shut).
@@ -98,7 +127,9 @@ export interface Dm7State {
     /** The physical panel (ui/Front.tsx): FADER BANK (`bank` 0 IN, 1 OUT, 2 DCA, 3 CUSTOM), the 12-channel layer of the left and centre bays, the cued channel (-1 none), SENDS ON FADER mix (-1 off), encoder function, talkback latch, scene number. */
     layerL: number; layerC: number; cue: number; sof: number; encoder: string; talkback: boolean; scene: number
     /** The touch screens (ui/screen/touch.ts): the field the TOUCH AND TURN knob turns, the utility screen's USER DEFINED KEYS bank, the name keyboard. */
-    tt: string; udkBank: number; kbd: string; kbdOn: boolean }
+    tt: string; udkBank: number; kbd: string; kbdOn: boolean
+    /** Scene last recalled or stored (0 none); the SCENE list's first row; what the keyboard names ('ch' or 'scene'). */
+    sceneCur: number; sceneTop: number; kbdFor: string }
 }
 
 /** Factory output patch (TODO(verify) RM PATCH p.166): OMNI OUT 1-16 = MIX 1-16, AES/EBU OUT off. */
@@ -145,7 +176,9 @@ export function createDm7State(): Dm7State {
     muteGroups: times(MUTE_GROUPS, () => false),
     monitor: { phones: -20, level: -20 },
     patch: { inputs: times(CHANNELS, () => ''), outputs: [...FACTORY_OUTPUT_PATCH] },
-    ui: { selected: 0, bank: 0, screen: 'home', tab: 0, menu: false, top: 0, pick: -1, pickCat: 'OMNI', seq: 1, layerL: 0, layerC: 1, cue: -1, sof: -1, encoder: 'gain', talkback: false, scene: 0, tt: 'gain', udkBank: 1, kbd: '', kbdOn: false },
+    scenes: [],
+    safe: { ch: times(CHANNELS, () => false), mix: times(MIXES, () => false) },
+    ui: { selected: 0, bank: 0, screen: 'home', tab: 0, menu: false, top: 0, pick: -1, pickCat: 'OMNI', seq: 1, layerL: 0, layerC: 1, cue: -1, sof: -1, encoder: 'gain', talkback: false, scene: 0, tt: 'gain', udkBank: 1, kbd: '', kbdOn: false, sceneCur: 0, sceneTop: 0, kbdFor: 'ch' },
   }
 }
 
@@ -177,7 +210,11 @@ const RANGES: Record<string, Range> = {
   layerC: [0, 9],
   cue: [-1, CHANNELS - 1],
   sof: [-1, 47],
-  scene: [0, 300],
+  scene: [0, 500],
+  sceneCur: [0, 500],
+  sceneTop: [0, 500],
+  no: [1, 500],
+  fade: [0, 60],
 }
 
 function repair<T>(factory: T, raw: unknown, key = ''): T {
@@ -202,5 +239,25 @@ function repair<T>(factory: T, raw: unknown, key = ''): T {
 export function parseDm7State(raw: unknown): Dm7State {
   const factory = createDm7State()
   if (raw === null || typeof raw !== 'object' || (raw as { version?: unknown }).version !== VERSION) return factory
-  return { ...repair(factory, raw), version: VERSION }
+  const out = { ...repair(factory, raw), version: VERSION }
+  out.scenes = repairScenes((raw as { scenes?: unknown }).scenes, factory)
+  return out
+}
+
+/** Scenes are a list of any length: each one repaired against the factory mix, broken ones dropped. */
+function repairScenes(raw: unknown, factory: Dm7State): SceneEntry[] {
+  if (!Array.isArray(raw)) return []
+  const blank: SceneEntry = { no: 1, title: '', comment: '', focus: false, focusCats: times(8, () => true), fade: 0, fadeOn: false, stamp: '', data: sceneData(factory) }
+  const seen = new Set<number>()
+  return raw
+    .filter((e): e is Record<string, unknown> => e !== null && typeof e === 'object' && typeof (e as { no?: unknown }).no === 'number')
+    .map((e) => repair(blank, e))
+    .filter((e) => !seen.has(e.no) && seen.add(e.no))
+    .sort((a, b) => a.no - b.no)
+}
+
+/** The mix data a scene stores (a deep copy). */
+export function sceneData(s: Dm7State): SceneData {
+  const { channels, mixes, matrices, stereo, mono, dcas, muteGroups } = s
+  return JSON.parse(JSON.stringify({ channels, mixes, matrices, stereo, mono, dcas, muteGroups })) as SceneData
 }

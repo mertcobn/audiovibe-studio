@@ -2,7 +2,6 @@
 // down from the menu button, a screen window with its title, × and tabs, the PATCH lists (Input Ch,
 // Output Port) and the patch selection window (RM p.159-168). Local coordinates of the 540×244 screen.
 
-import type { Draft } from 'immer'
 import type { Dm7State } from '../../model/state'
 import { INPUT_CATEGORIES, outputLabel } from '../../model/patch'
 import {
@@ -10,19 +9,10 @@ import {
   pickPort, PICK_PORTS, ROWS, SCREENS, screenOf, scrollPatch, setSeq, setTab, type ScreenId,
 } from './specs'
 
-export type Edit = (fn: (d: Draft<Dm7State>) => void) => void
+import { Btn, H, W, type Edit } from './parts'
+import { MeterPage, ScenePage } from './ScenePages'
 
-const W = 540
-const H = 244
-
-function Btn({ id, x, y, w, h, text, on, cls = 't4', onClick }: { id?: string; x: number; y: number; w: number; h: number; text: string; on?: boolean; cls?: string; onClick?: () => void }) {
-  return (
-    <g data-screen-btn={id} onClick={onClick} role={onClick ? 'button' : undefined} className="dm7-s-hit">
-      <rect x={x} y={y} width={w} height={h} rx={1} className={on ? 'dm7-s-btnon' : 'dm7-s-btn'} />
-      <text x={x + w / 2} y={y + h / 2 + 1.6} className={`dm7-s-${cls}${on ? ' is-dark' : ''}`}>{text}</text>
-    </g>
-  )
-}
+export type { Edit } from './parts'
 
 /** The menu bar under the menu button (p.52). */
 export function MenuBar({ edit }: { edit: Edit }) {
@@ -139,7 +129,9 @@ export function ScreenWindow({ s, units, edit }: { s: Dm7State; units: readonly 
           <Btn id="rows-down" x={W - 20} y={H - 26} w={14} h={20} text="▼" cls="t5" onClick={() => edit((d) => scrollPatch(d, ROWS))} />
         </g>
       )}
-      {!listed && <rect x={6} y={48} width={W - 12} height={H - 52} className="dm7-s-field" />}
+      {id === 'scene' && <ScenePage s={s} edit={edit} />}
+      {id === 'meter' && <MeterPage s={s} />}
+      {!listed && id !== 'scene' && id !== 'meter' && <rect x={6} y={48} width={W - 12} height={H - 52} className="dm7-s-field" />}
       {patch && s.ui.pick >= 0 && listed && <PickWindow s={s} edit={edit} />}
     </g>
   )
