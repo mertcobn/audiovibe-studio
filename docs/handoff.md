@@ -1,6 +1,7 @@
 # Devir notu
 
-## Şu an (11 Aralık 2026, yeni oturum buradan başlar)
+## Şu an (19 Aralık 2026 akşam, yeni oturum buradan başlar)
+- **19 Aralık akşam (Claude Duet'ten, dal `claude/dm7-tamamla`):** DM7 STEREO PAIR, EQ TYPE ve RTA bitti; DM7 görünümü üstten düz (perspektif yok); CL5, X32 ve DM7 için `signalFlow.test.ts`; CI'daki kararsız testler düzeldi; Rio3224-D (SIG −34, DIP 1 ve 5-6) ve D2 (HA READ ONLY) kılavuzla düzeltildi. Ayrıntı `docs/roadmap.md` E2, E4, G2.
 - **DM7 aşama 4, Rio ↔ Dante (19 Aralık 2026):** kaynak Rio'ya takılı, DM7'de duyulur; DM7 Rio head amp'larını yönetir, Rio OUT'ları DM7'den beslenir. Ayrıntı `docs/superpowers/plans/2026-12-19-dm7.md` aşama 4, `packages/devices/dm7/CLAUDE.md`. Sıradaki: aşama 5 (menüler).
 - **X32 menüleri ikinci kontrol (19 Aralık 2026):** kılavuz bölüm 7 ile ekran sayfa sayfa yeniden karşılaştırıldı; eklenenler ve kalanlar `docs/roadmap.md` E4'te. RTA `audio/engine.ts` `rtaBands()` (AnalyserNode, X32'nin çaldığı ses).
 - **Yeni ekipman süreci (19 Aralık 2026):** Mert "<model> ekle, yap" deyince `docs/yeni-ekipman.md` uygulanır. Veri proje dosyalarında `ekipman/<marka-model>/` (bilgi.md, kılavuz, fotoğraflar, örnek dosyalar), şablon `docs/ekipman-bilgi-sablonu.md`.
