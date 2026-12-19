@@ -4,21 +4,36 @@
 // lane runs straight down, knobs and fader caps are seen from above. Shell, top face with logos and USB
 // ports, screen bezels, key-column printing, the deck (strip lanes, knobs, fader slots and scales,
 // numbers), the centre sections' plates and USER DEFINED KEYS displays, the arm rest.
+// The deck is stretched to the top-view photo's proportions (DM7-top: the deck is 0.345 of the width
+// deep): dy() maps the front photo's y below the screens by DK. Knobs sit in their coloured light rings
+// (white on the left, red, yellow and green groups in the centre, A to D white, blue, green, red).
 // The moving parts (keys, caps) and the screens are drawn on top by Front.tsx.
 
 import { DM7_LOGO, YAMAHA } from './logos'
 
 /** x of a strip's centre line at height y on the deck: seen from above, the same at every height (xb). */
 export const P = (xb: number, _y: number) => xb
+/**
+ * The deck seen from straight above is taller than on the front photo (which looks at it at a slant):
+ * on the top photo (DM7-top-4000.jpg) the deck is 0.345 of the console's width, on the front photo 0.243.
+ * Every deck height measured on the front photo goes through `dy` (the deck starts at y 510).
+ */
+export const DECK_Y0 = 510
+export const DK = 1.43
+export const dy = (y: number) => DECK_Y0 + (y - DECK_Y0) * DK
+/** The deck's bottom edge and the arm rest under it (top photo: 75 / 1280 of the width). */
+export const DECK_END = dy(886)
+export const ARM_END = DECK_END + 92
 export const LEFT = [161.0, 202.5, 244.0, 286.0, 327.5, 369.0, 411.0, 452.5, 494.0, 536.0, 577.5, 619.0]
 export const CENTRE = [779.0, 821.0, 862.0, 904.0, 946.0, 987.0, 1029.0, 1070.5, 1112.0, 1154.0, 1195.5, 1237.0]
 export const RIGHT = [1395.0, 1436.0, 1478.0, 1520.0]
-export const Y = { lane: 512, knob: 532, ring: 556, sel: 581.5, cue: 606.5, on: 634, top: 689, bottom: 856, num: 877, edge: 886 }
+const FRONT_Y = { lane: 512, knob: 532, ring: 556, sel: 581.5, cue: 606.5, on: 634, top: 689, bottom: 856, num: 877, edge: 886 }
+export const Y = Object.fromEntries(Object.entries(FRONT_Y).map(([k, v]) => [k, dy(v)])) as typeof FRONT_Y
 /** dB marks beside each slot (photo) and their print. */
-export const MARKS: [number, string][] = [
+export const MARKS: [number, string][] = ([
   [698.5, '10'], [715.5, '5'], [733.5, '0'], [751.5, '5'], [769, '10'], [785.5, '20'], [803, '30'], [820.5, '40'], [830, '50'], [838.5, '60'], [846.5, '∞'],
-]
-const MINOR = [707, 724.5, 742.5, 760, 777.3, 794.3, 811.8]
+] as [number, string][]).map(([y, t]) => [dy(y), t])
+const MINOR = [707, 724.5, 742.5, 760, 777.3, 794.3, 811.8].map(dy)
 
 /** Knob ring colours of CH 13-24 and of A-D (as set on the photo's console). */
 const CENTRE_RING = ['#ff6d67', '#ff6c72', '#ff6c6f', '#ff9692', '#ff9793', '#fb9c87', '#fcf259', '#fcf160', '#fcf05e', '#00eeae', '#07eaaf', '#01efae']
@@ -36,12 +51,14 @@ function StripPrint({ xb, n, ring, dark }: { xb: number; n: string; ring: string
       <path d={lane(xb - half, xb + half, Y.lane, Y.edge)} className={dark ? 'dm7-lane is-dark' : 'dm7-lane'} />
       <path d={`M${P(xb + half, Y.lane)} ${Y.lane}L${P(xb + half, Y.edge)} ${Y.edge}`} className="dm7-lane-line" />
       <path d={`M${P(xb - half + 1, Y.lane)} ${Y.lane}L${P(xb - half + 1, Y.edge)} ${Y.edge}`} className="dm7-lane-hi" />
-      {/* knob from above: the channel-colour light under it, the ridged skirt, the cap and its line */}
-      <rect x={k - 11} y={Y.ring - 2} width={22} height={5} rx={2.5} fill={ring} className="dm7-ring" />
-      <circle cx={k} cy={Y.knob} r={15} className="dm7-knob-skirt" />
-      <circle cx={k} cy={Y.knob} r={13.2} className="dm7-knob-body" />
-      <circle cx={k} cy={Y.knob} r={10.5} className="dm7-knob-top" />
-      <rect x={k - 0.9} y={Y.knob - 13} width={1.8} height={6} className="dm7-knob-line" />
+      {/* knob from above (top photo): the channel-colour light as a crescent under it, the knurled skirt, the cap */}
+      <path d={`M${k - 11} ${Y.knob + 14} Q${k} ${Y.knob + 19} ${k + 11} ${Y.knob + 14} L${k + 10} ${Y.knob + 20} Q${k} ${Y.knob + 24.5} ${k - 10} ${Y.knob + 20} Z`} fill={ring} className="dm7-ring" />
+      <circle cx={k} cy={Y.knob} r={13} className="dm7-knob-skirt" />
+      <circle cx={k} cy={Y.knob} r={11.2} className="dm7-knob-body" />
+      <circle cx={k} cy={Y.knob} r={8.6} className="dm7-knob-top" />
+      <rect x={k - 0.8} y={Y.knob - 11} width={1.6} height={5} className="dm7-knob-line" />
+      {/* the ribbed band around SEL */}
+      {[-17, -15.5, -14, 14, 15.5, 17].map((o) => <line key={o} x1={xb - half + 2} x2={xb + half - 1} y1={Y.sel + o} y2={Y.sel + o} className="dm7-rib" />)}
       {/* slot, scale, number */}
       {MINOR.map((y) => <line key={y} x1={P(xb, y) - 12} x2={P(xb, y) + 8} y1={y} y2={y} className="dm7-tick-minor" />)}
       {MARKS.map(([y, t]) => (
@@ -79,48 +96,68 @@ function ColumnPrint({ x }: { x: number }) {
   )
 }
 
-/** One centre section: TOUCH AND TURN plate, SHIFT, USER DEFINED KEYS bank, three displays with key numbers. */
-function Section({ disp, plate, ring, labels }: {
-  disp: { x0: number; x1: number; split: number; y: number; bars: [string, string] }[]
-  plate: [number, number]; ring: string; labels: [string, string][]
+/** The USER DEFINED KEYS displays' rows (top of each display), and where their keys sit under them. */
+export const UDK_ROWS = [632, 720, 811].map(dy)
+export const UDK_KEY_DY = 49.5
+
+/**
+ * One centre section (top photo): TOUCH AND TURN on its light plate with the coloured light under the
+ * chrome knob, SHIFT, USER DEFINED KEYS with the BANK key, and three displays of two keys each.
+ * Left displays: a small top line and a big number; right ones (`small`): a dark header and three lines.
+ */
+function Section({ disp, plate, ring, labels, small }: {
+  disp: { x0: number; x1: number; split: number; bars: [string, string] }[]
+  plate: [number, number]; ring: string; labels: string[][][]; small: boolean
 }) {
   const [px0, px1] = plate
   const cx = (px0 + px1) / 2
+  const ky = dy(531)
   return (
     <g>
-      <rect x={px0} y={516} width={px1 - px0} height={30} rx={3} className="dm7-tt-plate" />
-      <circle cx={cx} cy={531} r={14} fill={ring} className="dm7-ring" />
-      <circle cx={cx} cy={531} r={12} className="dm7-chrome" />
-      <circle cx={cx} cy={531} r={8} className="dm7-chrome-top" />
-      <text x={cx} y={562} className="dm7-print">SHIFT</text>
-      <text x={cx} y={590} className="dm7-print">USER DEFINED KEYS</text>
-      <rect x={cx - 38} y={594} width={76} height={18} rx={2} className="dm7-bankbox" />
-      <text x={cx - 25} y={605} className="dm7-print">BANK</text>
-      {disp.map((d, i) => (
-        <g key={i}>
-          <rect x={d.x0 - 3} y={d.y - 3} width={d.x1 - d.x0 + 6} height={36} rx={2} className="dm7-udk-frame" />
-          <rect x={d.x0} y={d.y} width={d.split - d.x0 - 1} height={23} className="dm7-udk" />
-          <rect x={d.split + 1} y={d.y} width={d.x1 - d.split - 1} height={23} className={labels[i][1][0] === '→' ? 'dm7-udk is-alt' : 'dm7-udk'} />
-          <line x1={d.split} x2={d.split} y1={d.y} y2={d.y + 23} className="dm7-udk-split" />
-          {[0, 1].map((s) => {
-            const [a, b] = labels[i][s].split('\n')
-            const mx = s ? (d.split + d.x1) / 2 : (d.x0 + d.split) / 2
-            const alt = labels[i][s][0] === '→'
-            return (
-              <g key={s}>
-                <text x={mx} y={d.y + 8} className={alt ? 'dm7-udk-t is-alt' : 'dm7-udk-t'}>{a}</text>
-                <text x={mx} y={d.y + 19} className={alt ? 'dm7-udk-b is-alt' : 'dm7-udk-b'}>{b}</text>
-              </g>
-            )
-          })}
-          <rect x={d.x0} y={d.y + 27} width={d.split - d.x0 - 2} height={4} rx={1} fill={d.bars[0]} />
-          <rect x={d.split + 2} y={d.y + 27} width={d.x1 - d.split - 2} height={4} rx={1} fill={d.bars[1]} />
-          <text x={(d.x0 + d.split) / 2} y={d.y + 40} className="dm7-print">{i * 2 + 1}</text>
-          <text x={(d.split + d.x1) / 2 + 2} y={d.y + 40} className="dm7-print">{i * 2 + 2}</text>
-          <line x1={d.split + 1} x2={d.split + 2} y1={d.y + 37} y2={d.y + 62} className="dm7-sep" />
-          {i < 2 && <line x1={d.x0 - 2} x2={d.x1 + 4} y1={d.y + 73} y2={d.y + 73} className="dm7-sep" />}
-        </g>
-      ))}
+      <path d={`M${px0} ${ky - 22} H${px1} V${ky + 12} Q${cx} ${ky + 22} ${px0} ${ky + 12} Z`} className="dm7-tt-plate" />
+      <path d={`M${cx - 10} ${ky + 9} Q${cx} ${ky + 14} ${cx + 10} ${ky + 9} L${cx + 9} ${ky + 15} Q${cx} ${ky + 19} ${cx - 9} ${ky + 15} Z`} fill={ring} className="dm7-ring" />
+      <circle cx={cx} cy={ky} r={12} className="dm7-chrome" />
+      <circle cx={cx} cy={ky} r={7.5} className="dm7-chrome-top" />
+      <circle cx={cx} cy={ky} r={3.5} className="dm7-chrome" />
+      <text x={cx} y={dy(562)} className="dm7-print">SHIFT</text>
+      <text x={cx} y={dy(590)} className="dm7-print">USER DEFINED KEYS</text>
+      <rect x={cx - 38} y={dy(594)} width={76} height={20} rx={2} className="dm7-bankbox" />
+      <text x={cx - 25} y={dy(594) + 13} className="dm7-print">BANK</text>
+      {disp.map((d, i) => {
+        const y = UDK_ROWS[i]
+        return (
+          <g key={i}>
+            <rect x={d.x0 - 3} y={y - 3} width={d.x1 - d.x0 + 6} height={36} rx={2} className="dm7-udk-frame" />
+            {[0, 1].map((s) => {
+              const lines = labels[i][s]
+              const x0 = s ? d.split + 1 : d.x0
+              const w = s ? d.x1 - d.split - 1 : d.split - d.x0 - 1
+              const mx = x0 + w / 2
+              const alt = lines[0] === '→'
+              return (
+                <g key={s}>
+                  <rect x={x0} y={y} width={w} height={23} className={alt ? 'dm7-udk is-alt' : 'dm7-udk'} />
+                  {small ? (<>
+                    <rect x={x0} y={y} width={w} height={5.5} className="dm7-udk-head" />
+                    <text x={mx} y={y + 4.6} className="dm7-udk-h">{lines[0]}</text>
+                    {lines.slice(1).map((t, k) => <text key={k} x={mx} y={y + 10.3 + k * 5.4} className="dm7-udk-s">{t}</text>)}
+                  </>) : (<>
+                    <text x={mx} y={y + 7.5} className={alt ? 'dm7-udk-t is-alt' : 'dm7-udk-t'}>{lines[0]}</text>
+                    <text x={mx} y={y + 19} className={alt ? 'dm7-udk-b is-alt' : 'dm7-udk-b'}>{lines[1]}</text>
+                  </>)}
+                </g>
+              )
+            })}
+            <line x1={d.split} x2={d.split} y1={y} y2={y + 23} className="dm7-udk-split" />
+            <rect x={d.x0} y={y + 27} width={d.split - d.x0 - 2} height={4} rx={1} fill={d.bars[0]} />
+            <rect x={d.split + 2} y={y + 27} width={d.x1 - d.split - 2} height={4} rx={1} fill={d.bars[1]} />
+            <text x={(d.x0 + d.split) / 2} y={y + 40} className="dm7-print">{i * 2 + 1}</text>
+            <text x={(d.split + d.x1) / 2 + 2} y={y + 40} className="dm7-print">{i * 2 + 2}</text>
+            <line x1={d.split + 1} x2={d.split + 1} y1={y + 37} y2={y + 64} className="dm7-sep" />
+            {i < 2 && <line x1={d.x0 - 2} x2={d.x1 + 4} y1={(y + 64 + UDK_ROWS[i + 1]) / 2} y2={(y + 64 + UDK_ROWS[i + 1]) / 2} className="dm7-sep" />}
+          </g>
+        )
+      })}
     </g>
   )
 }
@@ -168,7 +205,8 @@ export function Body() {
         </linearGradient>
       </defs>
       {/* shell: upright top part, flaring sides along the deck, arm rest */}
-      <path d="M58 34 Q58 6 90 6 H1578 Q1610 6 1610 34 V1010 Q1610 1046 1574 1046 H94 Q58 1046 58 1010 Z" fill="url(#dm7-shell)" className="dm7-shell" />
+      {/* shell (top photo): the upper housing at full width, the deck's side walls a step in, the arm rest */}
+      <path d={`M58 34 Q58 6 90 6 H1578 Q1610 6 1610 34 V500 L1598 516 V${ARM_END - 26} Q1598 ${ARM_END} 1572 ${ARM_END} H96 Q70 ${ARM_END} 70 ${ARM_END - 26} V516 L58 500 Z`} fill="url(#dm7-shell)" className="dm7-shell" />
       <rect x={94} y={62} width={1480} height={442} fill="url(#dm7-face)" />
       <g transform="scale(0.5)">
         <path d={YAMAHA} className="dm7-logo" fillRule="evenodd" />
@@ -202,28 +240,28 @@ export function Body() {
       {/* deck: the rail, the deck plane between the flaring sides, strip lanes */}
       <rect x={58} y={498} width={1552} height={12} className="dm7-rail" />
       <line x1={58} x2={1610} y1={498.5} y2={498.5} className="dm7-rail-hi" />
-      <rect x={94} y={510} width={1480} height={376} className="dm7-deck" />
+      <rect x={94} y={510} width={1480} height={DECK_END - 510} className="dm7-deck" />
       {LEFT.map((xb, i) => <StripPrint key={`l${i}`} xb={xb} n={`${i + 1}`} ring="#fefefe" dark={i % 2 === 1} />)}
       {CENTRE.map((xb, i) => <StripPrint key={`c${i}`} xb={xb} n={`${i + 1}`} ring={CENTRE_RING[i]} dark={i % 2 === 1} />)}
       {RIGHT.map((xb, i) => <StripPrint key={`r${i}`} xb={xb} n={'ABCD'[i]} ring={RIGHT_RING[i]} dark={i % 2 === 1} />)}
-      <Section plate={[657, 721]} ring="#e8e8e8"
+      <Section plate={[660, 718]} ring="#f2f2f2" small={false}
         disp={[
-          { x0: 647.5, x1: 725, split: 685, y: 632, bars: ['#22e6b2', '#22e6b2'] },
-          { x0: 647.5, x1: 725, split: 685, y: 720, bars: ['#22e6b2', '#22e6b2'] },
-          { x0: 647.5, x1: 725, split: 685, y: 811, bars: ['#22e6b2', '#bdbdbd'] },
+          { x0: 647.5, x1: 725, split: 685, bars: ['#22e6b2', '#22e6b2'] },
+          { x0: 647.5, x1: 725, split: 685, bars: ['#22e6b2', '#22e6b2'] },
+          { x0: 647.5, x1: 725, split: 685, bars: ['#22e6b2', '#bdbdbd'] },
         ]}
-        labels={[['IN\n1  -12', 'IN\n13 -24'], ['IN\n25 -36', 'IN\n37 -48'], ['IN\n49 -60', '→\n61-120']]} />
-      <Section plate={[1276, 1328]} ring="#ff4a3f"
+        labels={[[['IN', '1 -12'], ['IN', '13 -24']], [['IN', '25 -36'], ['IN', '37 -48']], [['IN', '49 -60'], ['→', '61-120']]]} />
+      <Section plate={[1273, 1331]} ring="#ff4a3f" small
         disp={[
-          { x0: 1270, x1: 1349, split: 1310, y: 632, bars: ['#22e6b2', '#6aa4ff'] },
-          { x0: 1270, x1: 1349, split: 1310, y: 720, bars: ['#ff66d8', '#ff6a6a'] },
-          { x0: 1270, x1: 1349, split: 1310, y: 811, bars: ['#22e6b2', '#22e6b2'] },
+          { x0: 1270, x1: 1349, split: 1310, bars: ['#22e6b2', '#6aa4ff'] },
+          { x0: 1270, x1: 1349, split: 1310, bars: ['#ff66d8', '#ff6a6a'] },
+          { x0: 1270, x1: 1349, split: 1310, bars: ['#22e6b2', '#22e6b2'] },
         ]}
-        labels={[['SENDS ON FADER\nMIX 1', 'SENDS ON FADER\nMIX 2'], ['TALKBACK\nON LATCH', 'MUTE\n1 ON'], ['SCENE\nDEC RECALL', 'SCENE\nINC RECALL']]} />
+        labels={[[['SENDS ON', 'FADER', 'MIX 1', 'THIS BAY'], ['SENDS ON', 'FADER', 'MIX 2', 'THIS BAY']], [['TALKBACK', 'ON', 'LATCH', 'CURRENT'], ['MUTE', 'MUTE 1', 'ON']], [['SCENE', 'DEC RECALL'], ['SCENE', 'INC RECALL']]]} />
 
       {/* arm rest */}
-      <path d="M60 888 H1608 V1008 Q1608 1044 1572 1044 H96 Q60 1044 60 1008 Z" fill="url(#dm7-arm)" />
-      <line x1={62} x2={1606} y1={888.5} y2={888.5} className="dm7-arm-hi" />
+      <path d={`M82 ${DECK_END + 2} H1586 V${ARM_END - 24} Q1586 ${ARM_END - 4} 1566 ${ARM_END - 4} H102 Q82 ${ARM_END - 4} 82 ${ARM_END - 24} Z`} fill="url(#dm7-arm)" />
+      <line x1={84} x2={1584} y1={DECK_END + 2.5} y2={DECK_END + 2.5} className="dm7-arm-hi" />
     </g>
   )
 }

@@ -10,6 +10,7 @@ import { RTA_FREQS } from '../audio/rta'
 import { frac, Meter } from './screen/Meter'
 import { OFF_DB, type Channel, type Dm7State } from '../model/state'
 import { eqCurve, eqTypeOf, nextEqType } from '../model/eq'
+import { toggleCueChannel } from '../model/cue'
 import { MenuBar, ScreenWindow, type Edit } from './screen/Pages'
 import { openScreen, screenOf, toggleMenu, type ScreenId } from './screen/specs'
 import {
@@ -351,7 +352,7 @@ export function SelectedScreen({ x, y, state: s, units = [], edit }: { x: number
       <Btn id="sc-sta" x={434.6} y={31} w={15.4} h={8} text="ST A" tcls="dm7-s-t3 is-dark" cls={c.toStereo ? 'dm7-s-sta' : 'dm7-s-btn'} onTap={() => edit((d) => { d.channels[sel].toStereo = !c.toStereo })} />
       <Btn id="sc-stb" x={434.6} y={41} w={15.4} h={7.5} text="ST B" tcls="dm7-s-t3" />
       <Field id="sc-fader" x={457.6} y={31} w={30.4} h={17} title="Fader" value={fmtDb(c.fader)} tt={tt('fader')} onTap={take('fader')} />
-      <Btn id="sc-cue" x={492} y={31} w={18} h={6.5} text="CUE" tcls="dm7-s-t3" cls={s.ui.cue === sel ? 'dm7-s-orange' : 'dm7-s-btn'} onTap={() => edit((d) => { d.ui.cue = d.ui.cue === sel ? -1 : sel })} />
+      <Btn id="sc-cue" x={492} y={31} w={18} h={6.5} text="CUE" tcls="dm7-s-t3" cls={s.ui.cue === sel ? 'dm7-s-orange' : 'dm7-s-btn'} onTap={() => edit((d) => toggleCueChannel(d, sel))} />
       <Btn id="sc-on" x={492} y={39} w={18} h={9} text="ON" tcls="dm7-s-t4 is-bold" cls={c.mute ? 'dm7-s-btn' : 'dm7-s-onbtn'} onTap={() => edit((d) => { d.channels[sel].mute = !c.mute })} />
       {/* rack row */}
       <Btn id="sc-library" x={4} y={58} w={34} h={19} text="Library" tcls="dm7-s-t4" />

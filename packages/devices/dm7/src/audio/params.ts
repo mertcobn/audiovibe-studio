@@ -43,6 +43,19 @@ function tapNode(t: TapSource): number {
   return -1
 }
 
+/** The cued output or DCA strip (ui.cueOut) as the worklet takes it. */
+export function cueOutOf(s: Dm7State): { cueStrips: number[]; cueNode: number } {
+  const o = s.ui.cueOut
+  if (s.ui.cue >= 0 || !o) return { cueStrips: [], cueNode: -1 }
+  const mix = /^mix (\d+)$/.exec(o)
+  if (mix) return { cueStrips: [], cueNode: MIX0 + Number(mix[1]) - 1 }
+  const dca = /^dca (\d+)$/.exec(o)
+  if (dca) return { cueStrips: s.channels.flatMap((c, k) => (c.dca[Number(dca[1]) - 1] ? [k] : [])), cueNode: -1 }
+  if (o === 'st') return { cueStrips: [], cueNode: ST_L }
+  if (o === 'mono') return { cueStrips: [], cueNode: -2 }
+  return { cueStrips: [], cueNode: -1 }
+}
+
 export function stateGains(s: Dm7State): WorkletGains {
   const g = mixGains(s)
   return {
@@ -55,6 +68,7 @@ export function stateGains(s: Dm7State): WorkletGains {
     mon: {
       src: /^mix(\d+)$/.test(s.monitor.source) ? MIX0 + Number(s.monitor.source.slice(3)) - 1 : -1,
       cue: s.ui.cue,
+      ...cueOutOf(s),
       cueGain: dbToGain(s.monitor.cueLevel),
       cuePost: s.monitor.cuePost,
       mono: s.monitor.mono,

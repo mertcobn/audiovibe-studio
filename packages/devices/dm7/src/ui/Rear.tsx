@@ -120,12 +120,16 @@ export function Dm7Rear({ label, jacks = {}, selected = null, onJack }: Dm7RearP
 
         {/* AES/EBU, TC IN, WORD CLOCK, GPI */}
         <rect x={680} y={480} width={210} height={74} rx={3} className="dm7-frame" />
-        <text x={686} y={490} className="dm7-sec" textAnchor="start">AES/EBU</text>
-        {[[712, 'OUT', '3/4'], [762, 'IN', ''], [812, 'OUT', '1/2'], [861, 'IN', '']].map(([x, t, n]) => (
+        <text x={684} y={477} className="dm7-sec" textAnchor="start">AES/EBU</text>
+        {[[712, 'OUT', '3/4'], [762, 'IN', '3/4'], [812, 'OUT', '1/2'], [861, 'IN', '1/2']].map(([x, t, n]) => (
           <g key={x}>
-            <rect x={(x as number) - 16} y={540} width={32} height={10} className="dm7-tab" />
-            <text x={x as number} y={548} className="dm7-tab-num" textAnchor="middle">{t}</text>
-            {n && <text x={(x as number) + 25} y={500} className="dm7-sec">{n}</text>}
+            {/* the photo: an outlined OUT / IN under each jack, a white number bar over OUT, a bracket over IN */}
+            <rect x={(x as number) - 14} y={541} width={28} height={9} rx={1} className="dm7-tag-box" />
+            <text x={x as number} y={548} className="dm7-tag-text" textAnchor="middle">{t}</text>
+            {t === 'OUT'
+              ? <rect x={(x as number) - 20} y={484} width={42} height={7} className="dm7-tab" />
+              : <path d={`M${(x as number) - 20} 491 V484 H${(x as number) + 22}`} className="dm7-frame" />}
+            <text x={(x as number) + 17} y={490} className={t === 'OUT' ? 'dm7-tab-num' : 'dm7-sec'} textAnchor="end">{n}</text>
           </g>
         ))}
         <rect x={893} y={480} width={72} height={74} rx={3} className="dm7-frame" />
@@ -186,12 +190,13 @@ export function Dm7Rear({ label, jacks = {}, selected = null, onJack }: Dm7RearP
         ))}
         {[[250, 'B'], [480, 'A']].map(([x, t]) => (
           <g key={t as string}>
-            <rect x={x as number} y={495} width={92} height={58} rx={4} className="dm7-inlet-plate" />
+            <rect x={x as number} y={497} width={92} height={54} rx={22} className="dm7-inlet-plate" />
             <path d={`M${(x as number) + 26} ${508} H${(x as number) + 66} V${532} L${(x as number) + 58} ${542} H${(x as number) + 34} L${(x as number) + 26} ${532} Z`} className="dm7-iec" />
             {[34, 46, 58].map((d, i) => <rect key={d} x={(x as number) + d - 2} y={i === 1 ? 516 : 524} width={4} height={10} className="dm7-pin" />)}
             <text x={(x as number) + 46} y={490} className="dm7-sec">{t}</text>
-            <circle cx={(x as number) + 6} cy={524} r={3} className="dm7-flange-screw" />
-            <circle cx={(x as number) + 86} cy={524} r={3} className="dm7-flange-screw" />
+            {[[10, 524], [82, 524], [18, 503], [74, 503], [18, 545], [74, 545]].map(([dx, yy]) => (
+              <circle key={`${dx}${yy}`} cx={(x as number) + dx} cy={yy} r={dx === 10 || dx === 82 ? 3.2 : 2.6} className="dm7-flange-screw" />
+            ))}
           </g>
         ))}
         {[366, 428].map((x) => (
@@ -202,7 +207,8 @@ export function Dm7Rear({ label, jacks = {}, selected = null, onJack }: Dm7RearP
             <text x={x - 6} y={555} className="dm7-sec">⏻</text>
           </g>
         ))}
-        <circle cx={295} cy={570} r={8} className="dm7-ground" />
+        <circle cx={295} cy={570} r={9} className="dm7-ground" />
+        <path d="M290 570 H300 M295 565 V575" className="dm7-ground-cross" />
         <text x={285} y={645} className="dm7-xs">⚠ INPUT : 240W</text>
 
         {/* audio jacks */}

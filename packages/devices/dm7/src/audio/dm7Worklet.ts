@@ -99,7 +99,7 @@ const EMPTY_GAINS = (): WorkletGains => ({
   matrices: Array<number>(N_MATRICES).fill(0),
   jacks: Array<number>(N_JACKS).fill(-1),
   phones: 0,
-  mon: { src: -1, cue: -1, cueGain: 1, cuePost: false, mono: false, dim: 1 },
+  mon: { src: -1, cue: -1, cueGain: 1, cuePost: false, mono: false, dim: 1, cueStrips: [], cueNode: -1 },
   osc: { gain: 0, type: 0, freq: 1000, mixes: Array<number>(N_MIXES).fill(0), st: 0 },
   tb: { gain: 0, src: 0, mixes: Array<number>(N_MIXES).fill(0), st: 0 },
   rta: -1,
@@ -433,6 +433,27 @@ class Dm7Processor extends AudioWorkletProcessor {
         if (cue.live) {
           addTo(pl, cue.buf, gl * m.cueGain, gl * m.cueGain)
           addTo(pr, cue.buf, gr * m.cueGain, gr * m.cueGain)
+        }
+      } else if (m.cueStrips.length) {
+        // a cued DCA: its member channels, before their faders (PFL)
+        for (const k of m.cueStrips) {
+          const st = this.strips[k]
+          if (!st?.live) continue
+          addTo(pl, st.buf, m.cueGain, m.cueGain)
+          addTo(pr, st.buf, m.cueGain, m.cueGain)
+        }
+      } else if (m.cueNode >= MIX0 && m.cueNode < ST_L) {
+        // a cued MIX: the bus before its fader (PFL)
+        addTo(pl, this.node(m.cueNode), m.cueGain, m.cueGain)
+        addTo(pr, this.node(m.cueNode), m.cueGain, m.cueGain)
+      } else if (m.cueNode === ST_L || m.cueNode === -2) {
+        // cued STEREO (ST A) or MONO (ST B, the STEREO bus summed), before the master fader
+        const g = m.cueNode === -2 ? m.cueGain / 2 : m.cueGain
+        addTo(pl, L, g, g)
+        addTo(pr, R, g, g)
+        if (m.cueNode === -2) {
+          addTo(pl, R, g, g)
+          addTo(pr, L, g, g)
         }
       } else if (m.src >= MIX0 && m.src < ST_L) {
         const g = b.mixes[(m.src - MIX0) * MIX_STRIDE + 2]

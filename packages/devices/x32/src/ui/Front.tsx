@@ -67,7 +67,7 @@ function toggleSolo(id: string) {
     const c = draftChannel(d, id) as Draft<{ solo?: boolean }> | null
     if (!c || c.solo === undefined) return
     const on = !c.solo
-    if (on && d.setup.soloExclusive) for (const x of [...d.strips, ...d.buses, ...d.matrices, d.main, d.mainC]) x.solo = false
+    if (on && d.setup.soloExclusive) for (const x of [...d.strips, ...d.buses, ...d.matrices, d.main, d.mainC, ...d.dcas]) x.solo = false
     c.solo = on
     // MONITOR › Select Follows Solo (UM 7.10.1)
     if (on && d.setup.selFollowsSolo && isSelectable(id)) d.ui.selected = id
@@ -79,7 +79,7 @@ function soloFollow(d: Draft<X32State>, id: string) {
   if (!d.setup.soloFollowsSel) return
   const c = draftChannel(d, id) as Draft<{ solo?: boolean }> | null
   if (!c || c.solo === undefined) return
-  for (const x of [...d.strips, ...d.buses, ...d.matrices, d.main, d.mainC]) x.solo = false
+  for (const x of [...d.strips, ...d.buses, ...d.matrices, d.main, d.mainC, ...d.dcas]) x.solo = false
   c.solo = true
 }
 
@@ -147,7 +147,7 @@ function FaderStrip({ s, cx, id, held, onSelect }: { s: X32State; cx: number; id
       <Button {...btn(cx, ROW.select + 10)} color={dca ? 'white' : 'green'} lit={lit} aria={`SELECT ${stripNumber(id)}`} caption="SELECT" onClick={() => onSelect(id)} />
       <StripMeter cx={cx} id={id} />
       <Button {...btn(cx, ROW.solo + 10)} color="amber" lit={!!c.solo} aria={`SOLO ${stripNumber(id)}`} caption="SOLO"
-        onClick={() => !dca && toggleSolo(id)} />
+        onClick={() => toggleSolo(id)} />
       <Scribble x={cx - 24} y={ROW.lcd} w={48} number={stripNumber(id)} name={c.name || defaultName(id)} color={c.color} selected={s.ui.selected === id} />
       <Button {...btn(cx, ROW.mute + 10)} color="red" lit={c.mute} aria={`MUTE ${stripNumber(id)}`} caption="MUTE" onClick={() => editX32((d) => void (draftChannel(d, id)!.mute = !c.mute))} />
       <Fader x={cx} y={ROW.fader} h={FADER_H} db={db} aria={`${sends ? `SEND ${sof + 1} ` : ''}${stripNumber(id)}`}
@@ -434,7 +434,7 @@ export function Front({ label }: { label: string }) {
       <MainStripMeter cx={MAIN_CX} />
       <Button {...btn(MAIN_CX, 420)} color="amber" caption="CLEAR SOLO" lit={false}
         onClick={() => editX32((d) => {
-          for (const c of [...d.strips, ...d.buses, ...d.matrices, d.main, d.mainC]) c.solo = false
+          for (const c of [...d.strips, ...d.buses, ...d.matrices, d.main, d.mainC, ...d.dcas]) c.solo = false
         })} />
       <Button {...btn(MAIN_CX, ROW.solo + 10)} color="amber" lit={s.main.solo} aria="SOLO MAIN" caption="SOLO" onClick={() => editX32((d) => void (d.main.solo = !d.main.solo))} />
       <Scribble x={MAIN_CX - 24} y={ROW.lcd} w={48} number="ST" name={s.main.name || 'Main'} color={s.main.color} selected={ui.selected === 'main'} />

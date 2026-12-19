@@ -168,6 +168,8 @@ export interface Dm7State {
   /** `rta`: the RTA over the SELECTED CHANNEL VIEW's EQ graph is on. */
   ui: { selected: number; rta: boolean; bank: number; screen: string; tab: number; menu: boolean; top: number; pick: number; pickCat: string; seq: number
     /** The physical panel (ui/Front.tsx): FADER BANK (`bank` 0 IN, 1 OUT, 2 DCA, 3 CUSTOM), the 12-channel layer of the left and centre bays, the cued channel (-1 none), SENDS ON FADER mix (-1 off), encoder function, talkback latch, scene number. */
+    /** `cueOut`: a cued output or DCA strip ('mix n', 'st', 'mono', 'mon', 'dca n'; '' none); CUE is LAST, so it and `cue` exclude each other. */
+    cueOut: string
     layerL: number; layerC: number; cue: number; sof: number; encoder: string; talkback: boolean; scene: number
     /** The touch screens (ui/screen/touch.ts): the field the TOUCH AND TURN knob turns, the utility screen's USER DEFINED KEYS bank, the name keyboard. */
     tt: string; udkBank: number; kbd: string; kbdOn: boolean
@@ -236,7 +238,7 @@ export function createDm7State(): Dm7State {
     dante: { consoleId: 1, secondary: 'DAISY CHAIN', latency: 1, bits: 24 },
     scenes: [],
     safe: { ch: times(CHANNELS, () => false), mix: times(MIXES, () => false) },
-    ui: { selected: 0, rta: true, bank: 0, screen: 'home', tab: 0, menu: false, top: 0, pick: -1, pickCat: 'OMNI', seq: 1, layerL: 0, layerC: 1, cue: -1, sof: -1, encoder: 'gain', talkback: false, scene: 0, tt: 'gain', udkBank: 1, kbd: '', kbdOn: false, sceneCur: 0, sceneTop: 0, kbdFor: 'ch' },
+    ui: { selected: 0, rta: true, bank: 0, screen: 'home', tab: 0, menu: false, top: 0, pick: -1, pickCat: 'OMNI', seq: 1, layerL: 0, layerC: 1, cue: -1, cueOut: '', sof: -1, encoder: 'gain', talkback: false, scene: 0, tt: 'gain', udkBank: 1, kbd: '', kbdOn: false, sceneCur: 0, sceneTop: 0, kbdFor: 'ch' },
   }
 }
 

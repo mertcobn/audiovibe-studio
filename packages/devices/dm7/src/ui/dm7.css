@@ -39,7 +39,8 @@
 .dm7-tick-minor { stroke: #8d8d8d; stroke-width: .5; }
 .dm7-scale { fill: #dcdcdc; font-size: 5px; font-weight: 600; }
 .dm7-slot { fill: #080808; }
-.dm7-tt-plate { fill: #8f8f91; stroke: #b5b5b7; stroke-width: .8; }
+.dm7-tt-plate { fill: #b9b9bb; stroke: #d6d6d8; stroke-width: .8; }
+.dm7-rib { stroke: #2c2c2d; stroke-width: .5; opacity: .8; }
 .dm7-chrome, .dm7-chrome-base { fill: url(#dm7-chromeg); stroke: #555; stroke-width: .5; }
 .dm7-chrome-top { fill: #f6f6f8; stroke: #9a9a9c; stroke-width: .5; }
 .dm7-bankbox { fill: #575758; }
@@ -50,6 +51,9 @@
 .dm7-udk-t { fill: #6c76b9; font-size: 4.4px; font-weight: 600; }
 .dm7-udk-b { fill: #3b46b0; font-size: 6.8px; font-weight: 700; }
 .dm7-udk-t.is-alt, .dm7-udk-b.is-alt { fill: #fff; }
+.dm7-udk-head { fill: #3b46b0; }
+.dm7-udk-h { fill: #fff; font-size: 4.2px; font-weight: 700; font-family: 'Courier New', monospace; }
+.dm7-udk-s { fill: #3b46b0; font-size: 4.4px; font-weight: 600; font-family: 'Courier New', monospace; }
 .dm7-sep { stroke: #5c5c5d; stroke-width: .8; }
 .dm7-arm-hi { stroke: #4b4b4b; stroke-width: 1.2; }
 /* keys: well, cap, cap side, printing / LED window; lit colours as on the photo */
@@ -71,6 +75,8 @@
 .dm7-cap-top { fill: url(#dm7-capg); stroke: #8a8a8c; stroke-width: .5; }
 .dm7-cap-front { fill: url(#dm7-capf); stroke: #5a5a5c; stroke-width: .5; }
 .dm7-cap-line { fill: #2e2e30; }
+.dm7-cap-red { fill: #c8262b; }
+.dm7-cap-end { fill: #8c8c8f; opacity: .55; }
 .dm7-cap-hi { fill: #ffffff; opacity: .9; }
 .dm7-key[role='button'] { cursor: pointer; }
 .dm7-hitbox { fill: transparent; }
@@ -111,9 +117,12 @@
 .dm7-fan-boss { fill: #d0d0d2; stroke: #8a8a8c; stroke-width: 1; }
 .dm7-inlet-plate { fill: #1d1d1e; stroke: #3a3a3c; stroke-width: 1; }
 .dm7-iec { fill: #0b0b0c; stroke: #4a4a4c; stroke-width: 1; }
-.dm7-switch { fill: #d6d6d8; stroke: #8a8a8c; stroke-width: 1; }
-.dm7-rocker { fill: #0e0e0f; stroke: #2e2e30; stroke-width: 1.5; }
-.dm7-ground { fill: #9c9da0; stroke: #2a2a2b; stroke-width: 2; }
+.dm7-switch { fill: #141415; stroke: #4a4a4c; stroke-width: 1.2; }
+.dm7-rocker { fill: #0a0a0b; stroke: #3a3a3c; stroke-width: 1.5; }
+.dm7-ground { fill: #1a1a1b; stroke: #7a7a7d; stroke-width: 2; }
+.dm7-ground-cross { stroke: #7a7a7d; stroke-width: 1.6; }
+.dm7-tag-box { fill: none; stroke: #e8e8ea; stroke-width: 0.9; }
+.dm7-tag-text { fill: #e8e8ea; font-size: 7px; font-weight: 700; }
 .dm7-jack { cursor: pointer; }
 .dm7-hit { fill: transparent; }
 .dm7-jack-ring { fill: none; stroke: var(--accent, #2fd4a6); stroke-width: 3; }
