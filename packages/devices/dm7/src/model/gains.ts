@@ -82,7 +82,7 @@ export function mixGains(s: Dm7State): MixGains {
     return {
       l: c.toStereo ? on * f * pl : 0,
       r: c.toStereo ? on * f * pr : 0,
-      sends: c.sends.map((x, b) => (x.on && b < MIXES ? on * dbToGain(x.level) * (x.pre ? 1 : f) : 0)),
+      sends: c.sends.map((x, b) => (x.on && b < MIXES ? on * (s.setup.fixed[b] ? 1 : dbToGain(x.level)) * (x.pre ? 1 : f) : 0)),
     }
   })
   const mixes = s.mixes.map((b): BusGains => {

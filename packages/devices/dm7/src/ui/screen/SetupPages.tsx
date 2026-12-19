@@ -1,0 +1,245 @@
+// SETUP (RM p.93-158), I/O DEVICE (p.169-200), RECORDER (p.201) and LIVE REC (p.207) inside the centre
+// screen's window, and the PATCH Output Ch / Recording / Sub In tabs. 540 × 244 layout (parts.tsx).
+
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import { outputLabel, rioOutJacks } from '../../model/patch'
+import { MIXES, type Dm7State } from '../../model/state'
+import { dm7Recorder, recPlay, recRecord, recStop } from '../../recorder'
+import { Btn, Check, W, type Edit } from './parts'
+import { OUTPUT_PORTS } from './specs'
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
+
+function Step({ id, x, y, label, value, arrows = false, onStep }: { id: string; x: number; y: number; label: string; value: string; arrows?: boolean; onStep: (n: number) => void }) {
+  return (
+    <g>
+      <text x={x} y={y + 9} className="dm7-s-t5 is-left is-bold">{label}</text>
+      <Btn id={`${id}-${arrows ? 'prev' : 'down'}`} x={x + 90} y={y} w={15} h={13} text={arrows ? '◀' : '-'} cls="t5" onClick={() => onStep(-1)} />
+      <rect x={x + 107} y={y} width={70} height={13} className="dm7-s-field" />
+      <text x={x + 142} y={y + 9.5} className="dm7-s-t5 is-bold">{value}</text>
+      <Btn id={`${id}-${arrows ? 'next' : 'up'}`} x={x + 179} y={y} w={15} h={13} text={arrows ? '▶' : '+'} cls="t5" onClick={() => onStep(1)} />
+    </g>
+  )
+}
+
+function Switches({ prefix, labels, values, onTap, y = 70 }: { prefix: string; labels: string[]; values: boolean[]; onTap: (k: number) => void; y?: number }) {
+  return (
+    <g>
+      {labels.map((l, k) => (
+        <Check key={l} id={`${prefix}-${k + 1}`} x={8 + (k % 2) * 264} y={y + Math.floor(k / 2) * 18} w={258} h={15} text={l} on={values[k]} cls="t5" onClick={() => onTap(k)} />
+      ))}
+    </g>
+  )
+}
+
+const GENERAL = ['Popup Appears When Pressing Knobs', 'Auto Channel Select', 'Confirmation for Store', 'Confirmation for Recall', 'Mute Safe Indicator', 'Fader Touch Sense', 'Name Display Large', 'Mix On Fader Follow']
+const USER = ['Input Ch Operation', 'Output Ch Operation', 'Scene Store', 'Scene Recall', 'Patch Edit', 'Rack Edit', 'Setup Edit', 'Library Load']
+const CONTROL = ['Fader Bank Link', 'Sends On Fader Follow', 'Touch And Turn Follows SEL', 'Cue Clear On Bank Change', 'Meter Peak Hold', 'Screen Saver']
+const CLOCKS = ['INT 48k', 'INT 96k', 'DANTE']
+
+function Now({ fmt, h24 }: { fmt: string; h24: boolean }) {
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 1000)
+    return () => clearInterval(t)
+  }, [])
+  const p = (n: number) => String(n).padStart(2, '0')
+  const date = fmt === 'YYYY/MM/DD' ? `${now.getFullYear()}/${p(now.getMonth() + 1)}/${p(now.getDate())}` : `${p(now.getDate())}/${p(now.getMonth() + 1)}/${now.getFullYear()}`
+  const h = h24 ? now.getHours() : now.getHours() % 12 || 12
+  return <text data-clock-date x={W / 2} y={100} className="dm7-s-clock">{`${date}  ${p(h)}:${p(now.getMinutes())}:${p(now.getSeconds())}${h24 ? '' : now.getHours() < 12 ? ' AM' : ' PM'}`}</text>
+}
+
+export function SetupPage({ s, edit }: { s: Dm7State; edit: Edit }) {
+  const u = s.setup
+  switch (s.ui.tab) {
+    case 1:
+      return <Switches prefix="setup-user" labels={USER} values={u.user} onTap={(k) => edit((d) => { d.setup.user[k] = !u.user[k] })} y={52} />
+    case 2:
+      return (
+        <g>
+          <text x={8} y={56} className="dm7-s-t4 is-left is-bold">MIX  VARI / FIXED</text>
+          {u.fixed.map((f, k) => (
+            <Check key={k} id={`bus-fixed-${k + 1}`} x={8 + (k % 24) * 21.8} y={60 + Math.floor(k / 24) * 24} w={20.8} h={21} text={`${k + 1} ${f ? 'FIX' : 'VARI'}`} on={f} cls="t2"
+              onClick={() => edit((d) => { d.setup.fixed[k] = !f })} />
+          ))}
+          <text x={8} y={118} className="dm7-s-t4 is-left is-bold">STEREO PAIR</text>
+          {u.pair.map((p, k) => (
+            <Check key={k} id={`bus-pair-${k + 1}`} x={8 + k * 21.8} y={122} w={20.8} h={14} text={`${2 * k + 1}/${2 * k + 2}`} on={p} cls="t2"
+              onClick={() => edit((d) => { d.setup.pair[k] = !p })} />
+          ))}
+        </g>
+      )
+    case 3:
+      return (
+        <g>
+          <text x={8} y={58} className="dm7-s-t5 is-left is-bold">MASTER CLOCK SELECT</text>
+          {CLOCKS.map((c, k) => (
+            <Check key={c} id={`clock-${c}`} x={8 + k * 90} y={64} w={86} h={18} text={c} on={u.clock === c} cls="t5" onClick={() => edit((d) => { d.setup.clock = c })} />
+          ))}
+          <circle cx={14} cy={96} r={3.5} className="dm7-s-onbtn" />
+          <text x={22} y={98} className="dm7-s-t4 is-left">{`LOCK  ${u.clock === 'INT 96k' ? '96kHz' : '48kHz'}`}</text>
+        </g>
+      )
+    case 4:
+      return (
+        <g>
+          <Step id="midi-ch" x={8} y={54} label="MIDI Ch" value={`${u.midiCh}`} onStep={(n) => edit((d) => { d.setup.midiCh = clamp(u.midiCh + n, 1, 16) })} />
+          <Check id="midi-pc" x={8} y={74} w={120} h={14} text="Program Change" on={u.midiPc} cls="t5" onClick={() => edit((d) => { d.setup.midiPc = !u.midiPc })} />
+          <Check id="midi-cc" x={134} y={74} w={120} h={14} text="Control Change" on={u.midiCc} cls="t5" onClick={() => edit((d) => { d.setup.midiCc = !u.midiCc })} />
+        </g>
+      )
+    case 5:
+      return (
+        <g>
+          <Now fmt={u.dateFmt} h24={u.h24} />
+          {['YYYY/MM/DD', 'DD/MM/YYYY'].map((f, k) => (
+            <Check key={f} id={`date-${k + 1}`} x={8 + k * 90} y={120} w={86} h={15} text={f} on={u.dateFmt === f} cls="t5" onClick={() => edit((d) => { d.setup.dateFmt = f })} />
+          ))}
+          <Check id="date-24h" x={190} y={120} w={60} h={15} text="24 Hour" on={u.h24} cls="t5" onClick={() => edit((d) => { d.setup.h24 = !u.h24 })} />
+        </g>
+      )
+    case 6: {
+      const parts = u.ip.split('.').map(Number)
+      return (
+        <g>
+          <Check id="net-dhcp" x={8} y={52} w={60} h={14} text="DHCP" on={u.dhcp} cls="t5" onClick={() => edit((d) => { d.setup.dhcp = !u.dhcp })} />
+          <Step id="net-ip" x={8} y={74} label="IP ADDRESS" value={u.ip} onStep={(n) => edit((d) => { d.setup.ip = [...parts.slice(0, 3), clamp((parts[3] || 0) + n, 1, 254)].join('.') })} />
+          <text x={8} y={104} className="dm7-s-t5 is-left">SUBNET MASK  255.255.255.0</text>
+          <text x={8} y={116} className="dm7-s-t5 is-left">GATEWAY  {`${parts.slice(0, 3).join('.')}.1`}</text>
+        </g>
+      )
+    }
+    case 7:
+      return <text x={W / 2} y={110} className="dm7-s-t7">PY SLOT: Empty</text>
+    case 8:
+      return <Switches prefix="setup-ctl" labels={CONTROL} values={u.control} onTap={(k) => edit((d) => { d.setup.control[k] = !u.control[k] })} y={52} />
+    default:
+      return (
+        <g>
+          <Step id="setup-bright" x={8} y={50} label="BRIGHTNESS" value={`${u.brightness}`} onStep={(n) => edit((d) => { d.setup.brightness = clamp(u.brightness + n, 1, 4) })} />
+          <Switches prefix="setup-gen" labels={GENERAL} values={u.general} onTap={(k) => edit((d) => { d.setup.general[k] = !u.general[k] })} />
+        </g>
+      )
+  }
+}
+
+export function IoDevicePage({ s, units, edit }: { s: Dm7State; units: readonly number[]; edit: Edit }) {
+  const dn = s.dante
+  const ha = (prefix: string, chs: number[], y: number) => chs.map((ch, k) => {
+    const c = s.channels[ch]
+    return (
+      <g key={k} data-screen-btn={`${prefix}-${k + 1}`} role="button" className="dm7-s-hit" onClick={() => edit((d) => { d.ui.selected = ch; d.ui.tt = 'gain' })}>
+        <rect x={8 + (k % 16) * 32.5} y={y + Math.floor(k / 16) * 26} width={31} height={24} rx={1} className={s.ui.selected === ch && s.ui.tt === 'gain' ? 'dm7-s-field is-tt' : 'dm7-s-field'} />
+        <text x={23.5 + (k % 16) * 32.5} y={y + 7 + Math.floor(k / 16) * 26} className="dm7-s-t3">{`${k + 1}`}</text>
+        <text x={23.5 + (k % 16) * 32.5} y={y + 15 + Math.floor(k / 16) * 26} className="dm7-s-t5 is-bold">{c.gain}</text>
+        <rect x={10 + (k % 16) * 32.5} y={y + 18 + Math.floor(k / 16) * 26} width={27} height={4} className={c.phantom ? 'dm7-s-lit48' : 'dm7-s-empty'} />
+      </g>
+    )
+  })
+  switch (s.ui.tab) {
+    case 1:
+      return (
+        <g>
+          {units.length === 0 && <text x={W / 2} y={110} className="dm7-s-t6">No Device</text>}
+          {units.slice(0, 2).map((u, j) => (
+            <g key={u}>
+              <text x={8} y={56 + j * 90} className="dm7-s-t5 is-left is-bold">{`Rio3224-D2  UNIT ID ${u}`}</text>
+              {ha(`io-rio${u}`, Array.from({ length: 32 }, (_, k) => (u - 1) * 32 + k).filter((c) => c < 120), 60 + j * 90)}
+            </g>
+          ))}
+        </g>
+      )
+    case 2:
+      return (
+        <g>
+          <text x={8} y={56} className="dm7-s-t5 is-left is-bold">DM7  OMNI IN</text>
+          {ha('io-ha', Array.from({ length: 32 }, (_, k) => k), 60)}
+        </g>
+      )
+    case 3: {
+      const rows = units.slice(0, 4).flatMap((u) => Array.from({ length: 8 }, (_, k) => [`DANTE ${(u - 1) * 32 + k * 4 + 1}-${(u - 1) * 32 + k * 4 + 4}`, `Y${u}  IN ${k * 4 + 1}-${k * 4 + 4}`]))
+      const outs = rioOutJacks(units).slice(0, 8)
+      return (
+        <g>
+          <text x={8} y={56} className="dm7-s-t5 is-left is-bold">INPUT</text>
+          {rows.length === 0 && <text x={8} y={70} className="dm7-s-t5 is-left">----</text>}
+          {rows.slice(0, 16).map(([a, b], k) => (
+            <text key={a} x={8 + Math.floor(k / 8) * 130} y={68 + (k % 8) * 11} className="dm7-s-t4 is-left">{`${a}  ←  ${b}`}</text>
+          ))}
+          <text x={280} y={56} className="dm7-s-t5 is-left is-bold">OUTPUT</text>
+          {outs.map((o, k) => <text key={o.jack} x={280} y={68 + k * 11} className="dm7-s-t4 is-left">{`${o.jack}  ←  ${o.omni}`}</text>)}
+        </g>
+      )
+    }
+    default:
+      return (
+        <g>
+          <Step id="dante-id" arrows x={8} y={52} label="CONSOLE ID" value={`#${dn.consoleId}`} onStep={(n) => edit((d) => { d.dante.consoleId = clamp(dn.consoleId + n, 1, 8) })} />
+          {['DAISY CHAIN', 'REDUNDANT'].map((m, k) => (
+            <Check key={m} id={`dante-sec-${k + 1}`} x={8 + k * 90} y={74} w={86} h={15} text={m} on={dn.secondary === m} cls="t5" onClick={() => edit((d) => { d.dante.secondary = m })} />
+          ))}
+          <Step id="dante-lat" arrows x={8} y={96} label="LATENCY" value={`${dn.latency} ms`} onStep={(n) => edit((d) => {
+            const list = [0.25, 0.5, 1, 2, 5]
+            d.dante.latency = list[clamp(list.indexOf(dn.latency) + n, 0, list.length - 1)]
+          })} />
+          {[24, 32].map((b) => (
+            <Check key={b} id={`dante-bits-${b}`} x={8 + (b === 24 ? 0 : 90)} y={118} w={86} h={15} text={`${b} bit`} on={dn.bits === b} cls="t5" onClick={() => edit((d) => { d.dante.bits = b })} />
+          ))}
+          <text x={8} y={150} className="dm7-s-t5 is-left">{`DEVICES ON NETWORK: ${units.length}`}</text>
+        </g>
+      )
+  }
+}
+
+export function RecorderPage() {
+  const r = useSyncExternalStore(dm7Recorder.subscribe, dm7Recorder.getState)
+  const fmt = (t: number) => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(Math.floor(t % 60)).padStart(2, '0')}`
+  return (
+    <g>
+      <text x={8} y={58} className="dm7-s-t5 is-left is-bold">2TR  REC SOURCE: STEREO</text>
+      <Btn id="rec-stop" x={8} y={64} w={50} h={22} text="■" cls="t7" onClick={() => void recStop()} />
+      <Btn id="rec-play" x={62} y={64} w={50} h={22} text="▶" cls="t7" on={r.mode === 'play'} onClick={() => recPlay(r.takes.length - 1)} />
+      <Btn id="rec-rec" x={116} y={64} w={50} h={22} text="●" cls="t7" on={r.mode === 'rec'} onClick={recRecord} />
+      <text x={180} y={79} className="dm7-s-t6 is-left is-bold">{r.mode === 'rec' ? 'RECORDING' : r.mode === 'play' ? 'PLAYING' : 'STOP'}</text>
+      {r.takes.map((t, k) => (
+        <g key={t.url} data-screen-btn={`rec-take-${k + 1}`} role="button" className="dm7-s-hit" onClick={() => recPlay(k)}>
+          <rect x={8} y={94 + k * 13} width={300} height={12} className={r.playing === k ? 'dm7-s-btnon' : 'dm7-s-field'} />
+          <text x={12} y={102.5 + k * 13} className="dm7-s-t5 is-left">{`${t.name}.wav`}</text>
+          <text x={300} y={102.5 + k * 13} className="dm7-s-t5 is-end">{fmt(t.seconds)}</text>
+        </g>
+      )).slice(0, 10)}
+    </g>
+  )
+}
+
+export function LiveRecPage({ s }: { s: Dm7State }) {
+  const [arm, setArm] = useState<boolean[]>(() => Array.from({ length: 64 }, () => false))
+  return (
+    <g>
+      <text x={8} y={56} className="dm7-s-t5 is-left is-bold">{s.ui.tab === 1 ? 'DAW REMOTE: No DAW' : 'LIVE REC  (Dante Virtual Soundcard / DAW): Not Connected'}</text>
+      {arm.map((on, k) => (
+        <Check key={k} id={`lr-arm-${k + 1}`} x={8 + (k % 16) * 32.5} y={64 + Math.floor(k / 16) * 18} w={31} h={15} text={`${k + 1} ${s.channels[k].name}`} on={on} cls="t3"
+          onClick={() => setArm(arm.map((a, j) => (j === k ? !a : a)))} />
+      ))}
+    </g>
+  )
+}
+
+/** PATCH Output Ch: which ports each output channel plays on (from the Output Port patch). */
+export function OutputChList({ s }: { s: Dm7State }) {
+  const srcs = [...Array.from({ length: MIXES }, (_, k) => `mix${k + 1}`), 'stL', 'stR', ...Array.from({ length: 12 }, (_, k) => `mtx${k + 1}`)]
+  return (
+    <g>
+      {srcs.slice(0, 48).map((src, k) => {
+        const ports = s.patch.outputs.flatMap((o, j) => (o === src ? [OUTPUT_PORTS[j].replace('OMNI OUT ', 'OMNI ')] : []))
+        return (
+          <g key={src}>
+            <rect x={6 + Math.floor(k / 16) * 176} y={48 + (k % 16) * 11.8} width={172} height={10.8} className="dm7-s-field" />
+            <text x={9 + Math.floor(k / 16) * 176} y={56 + (k % 16) * 11.8} className="dm7-s-t4 is-left is-bold">{outputLabel(src)}</text>
+            <text x={60 + Math.floor(k / 16) * 176} y={56 + (k % 16) * 11.8} className="dm7-s-t4 is-left">{ports.join(', ') || '----'}</text>
+          </g>
+        )
+      })}
+    </g>
+  )
+}
