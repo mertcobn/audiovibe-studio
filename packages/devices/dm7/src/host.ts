@@ -1,7 +1,8 @@
 // What the panel needs to play the DM7 (AudioHost / Dm7Host): its live state and its mixer.
 // Kept apart from device.ts (the views) so the look and the sound can change separately.
 
-export { loadDm7, editDm7, replaceDm7, onDm7Edit, dm7Live } from './live'
+export { loadDm7, setDm7Network, editDm7, replaceDm7, onDm7Edit, dm7Live } from './live'
 export { startDm7Audio, stopDm7Audio, dm7Meters } from './audio/engine'
 export { createDm7State, parseDm7State, GAIN_MIN, GAIN_MAX, type Dm7State } from './model/state'
 export { startupState, type Dm7Startup } from './model/startup'
+export { channelPorts } from './model/patch'
