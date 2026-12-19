@@ -33,7 +33,7 @@ export function Display({ dev, ui, now, level }: Props) {
     <g className="d2-oled">
       {!full && <MenuIcon menu={ui.menu} />}
       {body}
-      {!full && <StatusBar dev={dev} />}
+      {!full && <StatusBar dev={dev} ui={ui} />}
       {ui.brightnessUntil > now && (
         // TODO(verify): how the unit shows BRIGHTNESS while it is adjusted with DEC+INC held.
         <g>
@@ -91,7 +91,7 @@ function InfoIcon({ x, y }: { x: number; y: number }) {
 
 // ---------- status bar (OM p.20) ----------
 
-function StatusBar({ dev }: { dev: Rio3224D2State }) {
+function StatusBar({ dev, ui }: { dev: Rio3224D2State; ui: PanelState }) {
   const x = STATUS_X + 6
   return (
     <g className="d2-status">
@@ -107,7 +107,12 @@ function StatusBar({ dev }: { dev: Rio3224D2State }) {
           <rect x={x} y={32} width={14} height={2} />
         </g>
       )}
-      {/* lower line: PANEL LOCK */}
+      {/* lower line: PANEL LOCK, else HA READ ONLY (PANEL LOCK wins when both are on, OM) */}
+      {!dev.panelLock && ui.haReadOnly && (
+        <g data-icon="ha-read-only" className="d2-fill-white">
+          <text x={x + 7} y={53} className="d2-icon-text">HA</text>
+        </g>
+      )}
       {dev.panelLock && (
         <g data-icon="panel-lock">
           <path d={`M${x + 3} 46 v-3 a4 4 0 0 1 8 0 v3`} className="d2-line d2-thick" />

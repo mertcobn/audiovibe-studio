@@ -3,7 +3,7 @@ import { rioMeters, rioOutMeters } from '@audiovibe/engine'
 import { useEffect, useMemo, useState } from 'react'
 import { deviceOn } from '../../domain/listen'
 import { networkRios } from '../../domain/units'
-import { deviceType } from '../../domain/catalog'
+import { DANTE_MIXERS, deviceType } from '../../domain/catalog'
 import { deviceModel } from '../../domain/deviceModels'
 import { setDeviceState, type Device, type Workspace } from '../../domain/workspace'
 import { usePanel } from '../../state/PanelProvider'
@@ -37,7 +37,8 @@ function useLevels(unit: number | undefined): Record<string, number> | undefined
  */
 export default function RioTab({ ws, device, selected, onJack, rear = false }: { ws: Workspace; device: Device; selected: string | null; onJack: (jackId: string) => void; rear?: boolean }) {
   const update = usePanel((s) => s.update)
-  const levels = useLevels(networkRios(ws, (id) => deviceOn(ws, id)).find((r) => r.device.id === device.id)?.unit)
+  const onNet = networkRios(ws, (id) => deviceOn(ws, id)).find((r) => r.device.id === device.id)
+  const levels = useLevels(onNet?.unit)
   const jacks: Record<string, JackState> = {}
   for (const j of deviceType(device.type).jacks) {
     const other = otherEnd(ws, device, j)
@@ -50,7 +51,9 @@ export default function RioTab({ ws, device, selected, onJack, rear = false }: {
   if (!views) return null
   const View = rear ? views.RearView : views.View
   if (!View) return null
-  const common = { label: device.label, jacks, selected, onJack, levels }
+  // on a Dante mixer's network the mixer sends its head amps: D2 HA READ ONLY, D3 leaves REFRESH's mute (their manuals)
+  const mixer = ws.devices.some((d) => DANTE_MIXERS.has(d.type) && deviceOn(ws, d.id))
+  const common = { label: device.label, jacks, selected, onJack, levels, synced: !!onNet && mixer }
   if (!settings) return <View {...common} />
   return <View {...common} state={state} onStateChange={(s: unknown) => update(ws.id, (w) => setDeviceState(w, device.id, s))} />
 }

@@ -50,12 +50,17 @@ export interface PanelState {
   /** When the unit was turned on, and the events since (INFORMATION → LOG, OM p.21). */
   bootAt: number
   log: { t: number; kind: 'EVT' | 'INF' | 'ERR'; text: string }[]
+  /**
+   * HA READ ONLY (OM, status bar): set when the unit synchronizes with a supported mixer (CL, QL, DM7…); its HA
+   * parameters can then be changed only from the mixer, SETUP stays editable. It stays on until the unit restarts.
+   */
+  haReadOnly: boolean
 }
 
 export const createPanelState = (now = 0): PanelState => ({
   menu: 'METER', port: 0, setupItem: 0, infoItem: 0, pending: null, detail: null, scroll: 0, confirm: null, initPick: 0,
   lastOp: now, flash: null, peaks: Array(METER_PORTS).fill(-Infinity), brightnessUntil: 0,
-  bootAt: now, log: [],
+  bootAt: now, log: [], haReadOnly: false,
 })
 
 export type Action =
@@ -63,6 +68,8 @@ export type Action =
   | { type: 'menuNext' } | { type: 'menuPrev' }
   | { type: 'push' } | { type: 'turn'; delta: number } | { type: 'brightness'; delta: number }
   | { type: 'lock' } | { type: 'power'; held?: { dec: boolean; inc: boolean } } | { type: 'master48v' }
+  /** A supported mixer synchronized with the unit (HA READ ONLY on until the next restart). */
+  | { type: 'synced' }
 
 export interface Both { dev: Rio3224D2State; ui: PanelState }
 
@@ -93,6 +100,7 @@ export function apply(s: Both, a: Action, now: number): Both {
   if (a.type === 'power') return power(s, a.held ?? { dec: false, inc: false }, now)
   if (a.type === 'master48v') return { dev: { ...dev, master48v: !dev.master48v }, ui }
   if (!dev.power) return s
+  if (a.type === 'synced') return ui.haReadOnly ? s : { dev, ui: logEvent({ ...ui, haReadOnly: true }, now, 'INF', 'HA READ ONLY') }
   if (a.type === 'lock') {
     const text = dev.panelLock ? 'FRONT PANEL UNLOCKED' : 'FRONT PANEL LOCKED' // OM p.21 shows "FRONT PANEL LOCKED"
     return { dev: { ...dev, panelLock: !dev.panelLock }, ui: logEvent({ ...ui, lastOp: now }, now, 'EVT', text) }
@@ -142,6 +150,7 @@ function meter(dev: Rio3224D2State, ui: PanelState, a: Action, now: number): Bot
     case 'incLong': return { dev, ui: flashPort({ ...ui, port: jump(ui.port, 1, last) }, now) }
     case 'turn':
       // OM p.14: the encoder sets the selected port's HA gain (inputs only).
+      if (ui.haReadOnly) return { dev, ui }
       return ui.port < INPUTS ? { dev: setHa(dev, ui.port, 'gain', clamp(dev.ha[ui.port].gain + a.delta, GAIN_MIN, GAIN_MAX)), ui } : { dev, ui }
     case 'push': {
       const peaks = ui.peaks.slice()
@@ -165,7 +174,7 @@ function haMenu(dev: Rio3224D2State, ui: PanelState, a: Action, now: number): Bo
     case 'decLong': return move(jump(ui.port, -1, STATUS))
     case 'incLong': return move(jump(ui.port, 1, STATUS))
     case 'turn': {
-      if (ui.port === STATUS) return { dev, ui }
+      if (ui.port === STATUS || ui.haReadOnly) return { dev, ui }
       const h = dev.ha[ui.port]
       if (p.key === 'gain') return { dev: setHa(dev, ui.port, 'gain', clamp(h.gain + a.delta, GAIN_MIN, GAIN_MAX)), ui }
       if (p.key === 'hpfFreq') return { dev: setHa(dev, ui.port, 'hpfFreq', clamp(h.hpfFreq + a.delta, 0, HPF_FREQS.length - 1)), ui }

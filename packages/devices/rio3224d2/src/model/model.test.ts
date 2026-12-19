@@ -241,3 +241,22 @@ describe('buttons → actions', () => {
     expect(b.release('enc', 100)).toEqual([{ type: 'push' }])
   })
 })
+
+describe('HA READ ONLY (OM status bar)', () => {
+  it('once a mixer syncs, the HA parameters stay as the mixer set them; SETUP still changes; a restart clears it', () => {
+    let s = run(start(), [{ type: 'synced' }])
+    expect(s.ui.haReadOnly).toBe(true)
+    const gain = s.dev.ha[0].gain
+    s = run(s, [{ type: 'turn', delta: 5 }]) // METER: the encoder would set HA gain
+    expect(s.dev.ha[0].gain).toBe(gain)
+    s = to(s, 'GAIN')
+    s = run(s, [{ type: 'dec' }, { type: 'turn', delta: 3 }])
+    expect(s.dev.ha.every((h) => h.gain === gain)).toBe(true)
+    s = to(s, 'SETUP')
+    const before = s.dev.setup
+    s = run(s, [{ type: 'push' }, { type: 'turn', delta: 1 }, { type: 'push' }])
+    expect(s.dev.setup).not.toEqual(before)
+    s = run(s, [{ type: 'power' }, { type: 'power' }])
+    expect(s.ui.haReadOnly).toBe(false)
+  })
+})
