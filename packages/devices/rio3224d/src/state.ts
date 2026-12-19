@@ -1,8 +1,13 @@
 // What the Rio3224-D (first generation) remembers, saved with the project. It has no display: the
 // console sets its head amps (gain, +48V, HPF on/off), the unit itself has only switches: POWER,
-// +48V MASTER, UNIT ID (rotary) and eight DIP switches, whose printed legends name SECONDARY PORT
-// (DAISY CHAIN / REDUNDANT), REMOTE (NATIVE / AD8HR) and START UP MODE (REFRESH / RESUME).
-// TODO(verify): which DIP switch sets what (Rio3224-D owner's manual); nothing here acts on them yet.
+// +48V MASTER, UNIT ID (rotary) and eight DIP switches (Rio3224-D owner's manual, front panel):
+//   1    UNIT ID range: the rotary switch covers 0-F, or 10-1F (here lever down = 10-1F)
+//   2-3  IP SELECT MODE (AUTO IP / DHCP / STATIC): no effect in the site (no IP network here)
+//   4    SECONDARY PORT: DAISY CHAIN (up) or REDUNDANT (down): no effect in the site
+//   5-6  REMOTE: NATIVE, AD8HR, or INITIALIZE (both down): settings are reset at the next power-on
+//   7-8  START UP MODE: REFRESH or RESUME; the console sends the head amps either way here
+// The manual says to change them with the power off; the site applies UNIT ID at once, INITIALIZE at power-on.
+// TODO(verify) the lever positions of 1 and of IP SELECT/START UP MODE (only their meaning is in the text).
 
 export const INPUTS = 32
 export const GAIN_MIN = -6
@@ -37,6 +42,23 @@ export function createRio3224DState(): Rio3224DState {
     dip: Array(8).fill(false),
     ha: Array.from({ length: INPUTS }, defaultHa),
   }
+}
+
+/** DIP 1 down: the rotary switch covers 10-1F. */
+export const highRange = (s: Pick<Rio3224DState, 'dip'>) => s.dip[0]
+/** DIP 5 and 6 both down: INITIALIZE (REMOTE). */
+export const initialize = (s: Pick<Rio3224DState, 'dip'>) => s.dip[4] && s.dip[5]
+
+/** The UNIT ID after DIP 1 moves: the rotary digit stays, the range follows the switch (0 in the low range is 1). */
+export function unitWithRange(unitId: number, high: boolean): number {
+  const digit = unitId % 16
+  return high ? 16 + digit : digit || 1
+}
+
+/** Turning the power switch: on with INITIALIZE set, the unit starts from the factory head amps. */
+export function switchPower(s: Rio3224DState): Rio3224DState {
+  if (s.power) return { ...s, power: false }
+  return initialize(s) ? { ...s, power: true, ha: Array.from({ length: INPUTS }, defaultHa) } : { ...s, power: true }
 }
 
 const int = (v: unknown, lo: number, hi: number, d: number) => (typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi ? v : d)

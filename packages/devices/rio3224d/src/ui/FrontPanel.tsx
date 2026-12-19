@@ -6,13 +6,14 @@ import { AES_CELLS, CANVAS, FRONT_JACKS, INPUT_CELLS, OUTPUT_CELLS, PEAK_DBFS, S
 import { Defs, Ids, useUrl, Led, Plug, Screw, XlrFemale, XlrMale } from './parts'
 import { Ear, Foot, rect, SwitchIcon } from './shared'
 import type { RioViewProps } from '../device'
-import { createRio3224DState, phantomOn, type Rio3224DState } from '../state'
+import { createRio3224DState, highRange, phantomOn, switchPower, unitWithRange, type Rio3224DState } from '../state'
 
 const sigOn = (db: number | undefined) => db !== undefined && db >= SIG_DBFS
 const peakOn = (db: number | undefined) => db !== undefined && db >= PEAK_DBFS
 
 /** UNIT ID switch: one click turns it one step, 1…F (0 is not a UNIT ID on the panel's network). */
-export const nextUnitId = (unit: number) => (unit % 16 >= 15 ? 1 : (unit % 16) + 1)
+/** One click of the UNIT ID rotary switch: 1…F in the low range, 10…1F (0 included) in the high one (DIP 1). */
+export const nextUnitId = (unit: number, high = false) => (high ? 16 + ((unit % 16) + 1) % 16 : unit % 16 >= 15 ? 1 : (unit % 16) + 1)
 
 export function FrontPanel({ label, jacks, selected = null, onJack, levels: rawLevels = {}, state, onStateChange }: RioViewProps) {
   const prefix = 'rio' + useId().replace(/[^a-zA-Z0-9]/g, '')
@@ -194,17 +195,20 @@ function TopRight({ dev, change }: { dev: Rio3224DState; change: (next: Rio3224D
         data-control="unitId"
         data-value={dev.unitId}
         transform={`rotate(${((dev.unitId % 16) / 16) * 360} ${fx(1121)} ${fy(238)})`}
-        onClick={() => change({ ...dev, unitId: nextUnitId(dev.unitId) })}
+        onClick={() => change({ ...dev, unitId: nextUnitId(dev.unitId, highRange(dev)) })}
       >
         <circle cx={fx(1121)} cy={fy(238)} r={fs(9)} className="rio-unitid-hit" />
         <circle cx={fx(1121)} cy={fy(238)} r={fs(6.5)} className="rio-unitid-knob" />
         <path d={`M${fx(1121)} ${fy(238) + fs(5)}V${fy(238) - fs(6)}`} className="rio-unitid-arrow" />
       </g>
 
-      {/* DIP switches 1-8: up at the factory, a click flips one (TODO(verify) what each sets) */}
+      {/* DIP switches 1-8 (state.ts): up at the factory, a click flips one */}
       <rect {...rect(1153, 221, 1232, 255)} rx={2} className="rio-dip-body" />
       {Array.from({ length: 8 }, (_, k) => (
-        <g key={k} className="rio-control" data-control={`dip${k + 1}`} data-on={dev.dip[k] ? 'true' : 'false'} onClick={() => change({ ...dev, dip: dev.dip.map((d, i) => (i === k ? !d : d)) })}>
+        <g key={k} className="rio-control" data-control={`dip${k + 1}`} data-on={dev.dip[k] ? 'true' : 'false'} onClick={() => {
+          const dip = dev.dip.map((d, i) => (i === k ? !d : d))
+          change({ ...dev, dip, unitId: k === 0 ? unitWithRange(dev.unitId, dip[0]) : dev.unitId })
+        }}>
           <rect {...rect(1166 + k * 8.4, 225, 1172 + k * 8.4, 240)} className="rio-dip-slot" />
           <rect {...(dev.dip[k] ? rect(1166 + k * 8.4, 234, 1172 + k * 8.4, 240) : rect(1166 + k * 8.4, 225, 1172 + k * 8.4, 231))} className="rio-dip-lever" />
           <text x={fx(1169 + k * 8.4)} y={fy(252)} className="rio-label rio-xs">{k + 1}</text>
@@ -258,7 +262,7 @@ function TopRight({ dev, change }: { dev: Rio3224DState; change: (next: Rio3224D
       <Led id="POWER" x={fx(1617)} y={fy(248)} color="green" on={dev.power} />
       <path d={`M${fx(1625)} ${fy(248)}H${fx(1637)}`} className="rio-line" />
       <PowerSymbol x={fx(1683)} y={fy(216)} r={fs(7)} />
-      <g className="rio-control" data-control="power" data-on={dev.power ? 'true' : 'false'} onClick={() => change({ ...dev, power: !dev.power })}>
+      <g className="rio-control" data-control="power" data-on={dev.power ? 'true' : 'false'} onClick={() => change(switchPower(dev))}>
         <rect {...rect(1648, 236, 1720, 320)} rx={5} className="rio-power-bezel" />
         <rect {...rect(1653, 242, 1715, 314)} rx={3} className="rio-power-well" />
         <rect {...(dev.power ? rect(1661, 262, 1708, 304) : rect(1661, 256, 1708, 298))} rx={3} className="rio-power-key" />
