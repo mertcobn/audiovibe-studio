@@ -312,5 +312,19 @@
     },
     "connect": "Connect",
     "openBridge": "Open bridge"
+  },
+  "dawGuide": {
+    "title": "DAW setup",
+    "setup": "Setup",
+    "install": "Download and install audiovibe Send, then restart your DAW",
+    "insert": "Add audiovibe Send as an insert on each track (Reaper: FX · Logic: Audio FX · Cubase: Inserts · Ableton: Audio Effects)",
+    "channel": "In the plugin, Channel = mixer input: 1, 2, 3…",
+    "chrome": "Chrome and Edge ask for local network access: Allow. If not asked, Connect in the player bar",
+    "safari": "Safari: Open bridge in the player bar; keep the small window open",
+    "firefox": "Firefox: no permission needed",
+    "play": "Play in the DAW; the player bar shows Connected · N channels",
+    "noteSame": "DAW and browser on the same computer",
+    "noteMono": "Each channel is mono; a stereo track sends its left side only",
+    "noteFader": "The DAW's fader and pan don't change what is sent"
   }
 }
