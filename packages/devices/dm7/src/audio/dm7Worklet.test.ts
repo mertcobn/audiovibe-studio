@@ -267,4 +267,20 @@ describe('DM7 RACK', () => {
     const s2 = produce(s, (d) => { setPremiumType(d, 0, 'U76'); d.rack.premium[0].ch = 0 })
     expect(await runRack(s2, 40, 0.9)).not.toBeCloseTo(plain, 3)
   })
+
+  it("RTA: the selected channel's spectrum comes with the meters; RTA off or another channel selected sends none of it", () => {
+    const s = open()
+    const { meters } = run(s, { blocks: 400 })
+    const last = meters[meters.length - 1]
+    // a DC input sits in no band: every band is far below the input, none above the floor by much
+    expect(last.rta.length).toBe(31)
+    expect(Math.max(...last.rta)).toBeLessThan(-30)
+    const off = open()
+    off.ui.rta = false
+    expect(run(off, { blocks: 400 }).meters.at(-1)!.rta).toEqual([])
+    const other = open()
+    other.ui.selected = 5
+    expect(Math.max(...run(other, { blocks: 400 }).meters.at(-1)!.rta)).toBe(-120)
+  })
+
 })

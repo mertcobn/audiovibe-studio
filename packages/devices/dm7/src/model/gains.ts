@@ -4,6 +4,11 @@
 // A channel's processed signal goes to STEREO (fader, pan) and every MIX (send level; pre-fader sends
 // before the fader). Mute, a muted DCA or an active mute group silences all of them
 // (TODO(verify) pre-fader sends when muted, RM). MIX and STEREO feed MATRIX 1-12 through their sends.
+//
+// STEREO PAIR (SETUP › BUS SETUP, RM p.257): MIX 2k-1/2k become one stereo MIX. The odd bus holds the
+// settings: a channel's send level, on and pre/post, and the bus's fader, mute, pan (balance) and matrix
+// sends; the send follows the channel's pan (equal power, centre −3 dB a side, as a CL's stereo MIX with
+// PAN LINK). The odd bus is the left side, the even one the right.
 
 import { DCAS, FACTORY_OUTPUT_PATCH, MIXES, OFF_DB, type Dm7State, type MatrixSend } from './state'
 import { OUTPUT_SOURCES } from './patch'
@@ -72,6 +77,18 @@ export const FACTORY_OUTPUTS = FACTORY_OUTPUT_PATCH as TapSource[]
 /** The saved output port patch, anything unknown silent. */
 const outputsOf = (s: Dm7State): TapSource[] => s.patch.outputs.map((o) => (OUTPUT_SOURCES.includes(o) ? (o as TapSource) : 'off'))
 
+/** Balance of a stereo MIX (its odd bus's pan): the far side fades, centre is unity on both. */
+export function balanceGains(pan: number): [number, number] {
+  const p = Math.max(-63, Math.min(63, pan))
+  return [p <= 0 ? 1 : Math.cos((p / 63) * (Math.PI / 2)), p >= 0 ? 1 : Math.cos((-p / 63) * (Math.PI / 2))]
+}
+
+/** Per MIX, whether it is the left (odd) or right (even) side of a STEREO PAIR. */
+export function pairSide(s: Dm7State, b: number): 'L' | 'R' | null {
+  if (!s.setup.pair[b >> 1]) return null
+  return b & 1 ? 'R' : 'L'
+}
+
 export function mixGains(s: Dm7State): MixGains {
   const strips = s.channels.map((c): StripGains => {
     const dca = dcaOf(s, c.dca)
@@ -79,14 +96,28 @@ export function mixGains(s: Dm7State): MixGains {
     const on = silent ? 0 : dbToGain(c.dgain)
     const f = c.fader <= OFF_DB ? 0 : dbToGain(c.fader + dca.db)
     const [pl, pr] = panGains(c.pan)
+    const send = (b: number) => {
+      const side = pairSide(s, b)
+      const x = c.sends[side === 'R' ? b - 1 : b]
+      if (!x?.on || b >= MIXES) return 0
+      const g = on * (s.setup.fixed[side === 'R' ? b - 1 : b] ? 1 : dbToGain(x.level)) * (x.pre ? 1 : f)
+      return side === null ? g : g * (side === 'L' ? pl : pr)
+    }
     return {
       l: c.toStereo ? on * f * pl : 0,
       r: c.toStereo ? on * f * pr : 0,
-      sends: c.sends.map((x, b) => (x.on && b < MIXES ? on * (s.setup.fixed[b] ? 1 : dbToGain(x.level)) * (x.pre ? 1 : f) : 0)),
+      sends: c.sends.map((_, b) => send(b)),
     }
   })
-  const mixes = s.mixes.map((b): BusGains => {
+  const mixes = s.mixes.map((own, k): BusGains => {
+    const side = pairSide(s, k)
+    const b = side === 'R' ? s.mixes[k - 1] : own
     const out = b.mute ? 0 : dbToGain(b.fader)
+    if (side) {
+      // one side of a stereo MIX: into its own side of STEREO, balanced by the odd bus's pan
+      const [bl, br] = balanceGains(b.pan)
+      return { l: b.toStereo && side === 'L' ? out * bl : 0, r: b.toStereo && side === 'R' ? out * br : 0, out: out * (side === 'L' ? bl : br), matrix: sendGains(b.matrix, out * Math.SQRT1_2) }
+    }
     const [pl, pr] = panGains(b.pan)
     return { l: b.toStereo ? out * pl : 0, r: b.toStereo ? out * pr : 0, out, matrix: sendGains(b.matrix, out) }
   })

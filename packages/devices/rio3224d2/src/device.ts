@@ -15,7 +15,10 @@ export const RIO3224D2_CANVAS: { width: number; height: number } = { width: CANV
 
 export type RioJack = JackState
 
-export type Rio3224D2ViewProps = DeviceViewProps<Rio3224D2State>
+export type Rio3224D2ViewProps = DeviceViewProps<Rio3224D2State> & {
+  /** A supported mixer (CL5, DM7) controls the unit over Dante: HA READ ONLY, head amps only from the mixer. */
+  synced?: boolean
+}
 
 export function Rio3224D2View(props: Rio3224D2ViewProps): JSX.Element {
   return createElement(FrontPanel, props)

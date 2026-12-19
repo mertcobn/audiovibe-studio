@@ -1,11 +1,11 @@
 // The DM7's settings in the worklet's terms (dm7Worklet.ts): channel processing (CL5 DSP), flat gains,
 // which feeds each channel sums and the head amp of each input port.
 
-import { designEq } from '@audiovibe/cl5/dsp/eqDsp'
 import type { DynSettings } from '@audiovibe/cl5/dsp/dynDsp'
 import { dbToGain, mixGains, type TapSource } from '../model/gains'
 import type { Dm7State, Dynamics } from '../model/state'
 import { channelPorts, rioOutJacks } from '../model/patch'
+import { designChannelEq } from '../model/eq'
 import { OUTPUT_JACKS } from '../layout'
 import { MATRIX0, MIX0, N_JACKS, ST_L, ST_R, type StripProc, type WorkletGains } from './protocol'
 
@@ -25,13 +25,10 @@ export function compSettings(d: Dynamics): DynSettings | null {
   return { type: 'COMPRESSOR', threshold: d.threshold, range: 0, ratio: d.ratio, knee: 2, width: 0, outGain: 0, attack: sec(d.attack), hold: 0, decay: sec(d.release), release: sec(d.release), filter: null }
 }
 
-/** Every channel's processing: invert → HPF → Dynamics 1 → 4-band PEQ → Dynamics 2. */
+/** Every channel's processing: invert → HPF → Dynamics 1 → 4-band PEQ (its TYPE, model/eq.ts) → Dynamics 2. */
 export function stripProcs(s: Dm7State, fs: number): StripProc[] {
   return s.channels.map((c) => {
-    const d = designEq(fs, {
-      hpf: { on: c.hpf.on, freq: c.hpf.freq, slope: -12 },
-      eq: { on: c.eq.on, type: 'I', att: 0, bands: c.eq.bands.map((b) => ({ type: 'peak', freq: b.freq, gain: b.gain, q: b.q })) },
-    })
+    const d = designChannelEq(fs, c)
     return { invert: c.invert, pre: d.hpf, gate: gateSettings(c.dyn1), eq: { gain: d.gain, bands: d.bands }, dyn: compSettings(c.dyn2) }
   })
 }
@@ -76,6 +73,7 @@ export function stateGains(s: Dm7State): WorkletGains {
       mixes: s.monitor.talkback.mixes.map((on) => (on ? 1 : 0)),
       st: s.monitor.talkback.st ? 1 : 0,
     },
+    rta: s.ui.rta ? s.ui.selected : -1,
   }
 }
 

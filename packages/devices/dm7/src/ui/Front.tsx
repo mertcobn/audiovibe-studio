@@ -1,14 +1,12 @@
-// DM7 seen from the operator's seat (OM p14, RM p34-36). Mert (19 Dec 2026): exactly like the photo and
-// fully working, so the panel is the front photo itself (foto-on.jpg 4000 px, product box x 333…3669,
-// y 951…3051 at 2× the 1668 × 1050 canvas, studio white made transparent, fader caps removed) and every
-// physical control is laid over it: keys as on/off sprites cut from the same photo, fader caps that drag,
-// knobs that turn (wheel or vertical drag). The deck is a plane seen in perspective: a strip's centre
-// line runs through the vanishing point (XV, YV) (measured: CUE row y 608 → cap row y 708).
+// The DM7's front (OM p14, RM p34-36), drawn and fully working: Body.tsx draws the console seen from straight
+// above like the CL5 and the X32 (Mert, 19 Dec 2026), here go the parts that move: keys (lit or not), fader
+// caps that drag, knobs that turn (wheel or vertical drag), and the three live touch screens (Screens.tsx).
 
 import { useRef, useState, useSyncExternalStore, type PointerEvent as RPointerEvent, type WheelEvent as RWheelEvent } from 'react'
 import { produce, type Draft } from 'immer'
 import { dm7Live } from '../live'
 import { syncLinks } from '../model/chjob'
+import { syncPairs } from '../model/pairs'
 import { DM7_CANVAS as C } from '../layout'
 import { createDm7State, GAIN_MAX, GAIN_MIN, OFF_DB, type Dm7State } from '../model/state'
 import { OverviewScreen, SelectedScreen, UtilityScreen } from './Screens'
@@ -114,12 +112,12 @@ function Fader({ id, xb, db, onChange }: { id: string; xb: number; db: number; o
       onPointerMove={(e) => active.current && set(e)}
       onPointerUp={() => (active.current = false)}>
       <path d={`M${P(xb, Y.top) - 13} ${Y.top} L${P(xb, Y.top) + 13} ${Y.top} L${P(xb, Y.bottom) + 13} ${Y.bottom} L${P(xb, Y.bottom) - 13} ${Y.bottom} Z`} className="dm7-hitbox" />
+      {/* the cap from above: its top face with the ridges and the white line across it */}
       <g className="dm7-cap" transform={`translate(${x} ${y})`}>
-        <ellipse cx={0} cy={21} rx={14} ry={3.5} className="dm7-cap-shadow" />
-        <path d="M-12.5 -9 H12.5 L12 19 Q0 21 -12 19 Z" className="dm7-cap-front" />
-        <path d="M-12 4 H12 V6 H-12 Z" className="dm7-cap-hi" />
-        <path d="M-12.5 -10.5 H12.5 V-8 H-12.5 Z" className="dm7-cap-line" />
-        <path d="M-11.5 -22 H11.5 L12.5 -10.5 H-12.5 Z" className="dm7-cap-top" />
+        <rect x={-14} y={-13} width={28} height={30} rx={2} className="dm7-cap-shadow" />
+        <rect x={-12.5} y={-15} width={25} height={30} rx={2} className="dm7-cap-top" />
+        {[-10, -6, 6, 10].map((v) => <rect key={v} x={-11.5} y={v - 0.5} width={23} height={1} className="dm7-cap-line" />)}
+        <rect x={-12.5} y={-1} width={25} height={2.2} className="dm7-cap-hi" />
       </g>
     </g>
   )
@@ -135,7 +133,7 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
   const latest = useRef(state)
   latest.current = state
   const set = (edited: Dm7State) => {
-    const next = syncLinks(latest.current, edited)
+    const next = syncPairs(latest.current, syncLinks(latest.current, edited))
     latest.current = next
     if (!given) setOwn(next)
     onStateChange?.(next)
@@ -245,22 +243,22 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
       {bankKeys(692.5, 'l')}
       {bankKeys(1299, 'r')}
       {/* centre section: TOUCH AND TURN, SHIFT, USER DEFINED KEYS (layers 1-12 … 61-120) */}
-      <Knob id="tt-l" x={690} y={532.5} r={20} onTurn={ttTurn} />
+      <Knob id="tt-l" x={689} y={531} r={20} onTurn={ttTurn} />
       {dk('shift-l', 690, 571, shift, undefined, () => setShift(true), () => setShift(false))}
       {dk('udkbank-l', 687.5, 602.5, true)}
-      {[[665, 681.5], [704, 681.5], [662.5, 772.5], [702.5, 772.5], [658.5, 866], [700, 866]].map(([x, y], k) => {
+      {[[666, 681.5], [705.5, 681.5], [666, 772.5], [705.5, 772.5], [666, 866], [705.5, 866]].map(([x, y], k) => {
         return dk(`udk-l-${k + 1}`, x, y, layerOn(k), () => layerKey(k))
       })}
       {/* right section: user keys as on the photo (SENDS ON FADER MIX 1/2, TALKBACK, MUTE 1, SCENE DEC/INC) */}
-      <Knob id="tt-r" x={1297.5} y={525} r={20} onTurn={ttTurn} />
-      {dk('shift-r', 1300, 571, shift, undefined, () => setShift(true), () => setShift(false))}
+      <Knob id="tt-r" x={1302} y={531} r={20} onTurn={ttTurn} />
+      {dk('shift-r', 1302, 571, shift, undefined, () => setShift(true), () => setShift(false))}
       {dk('udkbank-r', 1305, 602.5, false)}
       {dk('udk-r-1', 1291, 681.5, ui.sof === 0, () => edit((d) => { d.ui.sof = d.ui.sof === 0 ? -1 : 0 }))}
       {dk('udk-r-2', 1332.5, 681.5, ui.sof === 1, () => edit((d) => { d.ui.sof = d.ui.sof === 1 ? -1 : 1 }))}
-      {dk('udk-r-3', 1292.5, 772.5, ui.talkback, () => edit((d) => { d.ui.talkback = !d.ui.talkback }))}
-      {dk('udk-r-4', 1341, 772.5, state.muteGroups[0], () => edit((d) => { d.muteGroups[0] = !d.muteGroups[0] }))}
-      {dk('udk-r-5', 1296, 866, false, () => edit((d) => { d.ui.scene = Math.max(0, d.ui.scene - 1) }))}
-      {dk('udk-r-6', 1350, 866, false, () => edit((d) => { d.ui.scene = Math.min(300, d.ui.scene + 1) }))}
+      {dk('udk-r-3', 1291, 772.5, ui.talkback, () => edit((d) => { d.ui.talkback = !d.ui.talkback }))}
+      {dk('udk-r-4', 1332.5, 772.5, state.muteGroups[0], () => edit((d) => { d.muteGroups[0] = !d.muteGroups[0] }))}
+      {dk('udk-r-5', 1291, 866, false, () => edit((d) => { d.ui.scene = Math.max(0, d.ui.scene - 1) }))}
+      {dk('udk-r-6', 1332.5, 866, false, () => edit((d) => { d.ui.scene = Math.min(300, d.ui.scene + 1) }))}
       <OverviewScreen x={140.5} y={132} state={state} edit={edit} />
       <g transform="translate(748.5 132) scale(0.9952 1)">
         <SelectedScreen x={0} y={0} state={state} units={units} edit={edit} />

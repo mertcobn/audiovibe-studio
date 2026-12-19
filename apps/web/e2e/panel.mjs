@@ -149,16 +149,18 @@ await step('Rio3224-D2 tab: the Rio itself; its settings survive reload', async 
 })
 await step('Rio3224-D3 tab: the Rio itself; its power survives reload', async () => {
   await page.getByRole('tab', { name: 'Rio3224-D3 1', exact: true }).click()
-  const power = page.locator('[data-control="power"]')
+  // only the D3's own switch: while the tab changes, the previous Rio's switch (same data-control) can still be there
+  const power = page.locator('.riod3-root [data-control="power"]')
   await power.waitFor()
   await page.screenshot({ path: OUT + 'rio3224d3.png' })
   await power.click()
-  await page.waitForTimeout(2200) // otomatik kayıt (en geç 2 sn)
+  await page.locator('.riod3-root [data-control="power"][data-on="false"]').waitFor()
+  await page.waitForTimeout(4000) // otomatik kayıt en geç 2 sn; CI makinesi yükteyken pay bırak
   await page.reload()
   await page.getByRole('tab', { name: 'Rio3224-D3 1', exact: true }).click()
-  await page.locator('[data-control="power"][data-on="false"]').waitFor()
-  await page.locator('[data-control="power"]').click()
-  await page.locator('[data-control="power"][data-on="true"]').waitFor()
+  await page.locator('.riod3-root [data-control="power"][data-on="false"]').waitFor()
+  await page.locator('.riod3-root [data-control="power"]').click()
+  await page.locator('.riod3-root [data-control="power"][data-on="true"]').waitFor()
 })
 await step('CL5 tab: a console change survives reload', async () => {
   await page.getByRole('tab', { name: 'CL5 1', exact: true }).click()
@@ -167,7 +169,7 @@ await step('CL5 tab: a console change survives reload', async () => {
   expect((await on.getAttribute('class')).includes('lit'), 'CH1 ON lit at start')
   await on.click()
   expect(!(await on.getAttribute('class')).includes('lit'), 'CH1 ON off after click')
-  await page.waitForTimeout(2600) // CL5 kaydı (1500 ms) + otomatik kayıt (800 ms)
+  await page.waitForTimeout(4000) // CL5 kaydı (1500 ms) + otomatik kayıt (800 ms); CI yükü için pay
   await page.reload()
   await page.getByRole('tab', { name: 'CL5 1', exact: true }).click()
   await page.locator('.cl5-root .key-on').first().waitFor()
@@ -186,6 +188,8 @@ await step('flip: the CL5 rear has OMNI IN/OUT 1-8 with cable menus; the Rio3224
   await page.getByRole('button', { name: 'Ön panel' }).click()
   await page.locator('.cl5-root').waitFor()
   await page.getByRole('tab', { name: 'Rio3224-D2 1', exact: true }).click()
+  // sekme yüklenmeden basılırsa düğme hâlâ CL5'inkidir (CI'da bir kez böyle kırıldı)
+  await page.locator('[data-control="master48v"]').waitFor()
   await page.getByRole('button', { name: 'Arka panel' }).click()
   await page.getByRole('img', { name: /Rio3224-D2 rear/ }).waitFor()
   await page.screenshot({ path: OUT + 'rio3224d2-rear.png' })

@@ -1,15 +1,15 @@
-// The DM7's fixed parts, drawn (Mert, 19 Dec 2026: drawn like CL5 and X32, but exactly the photo) in the
-// operator's view of the front photo (foto-on.jpg at half scale, 1668 × 1050): shell, top face with logos
-// and USB ports, screen bezels, key-column printing, the deck in perspective (strip lanes, knobs, fader
-// slots and scales, numbers), the centre sections' plates and USER DEFINED KEYS displays, the arm rest.
+// The DM7's fixed parts, drawn from straight above like the CL5 and the X32 (Mert, 19 Dec 2026: the same
+// structure as those two, the DM7's own colours, layout, printing, faders and knobs). Positions come from
+// the front photo (foto-on.jpg at half scale, 1668 × 1050), with the perspective taken out: every strip
+// lane runs straight down, knobs and fader caps are seen from above. Shell, top face with logos and USB
+// ports, screen bezels, key-column printing, the deck (strip lanes, knobs, fader slots and scales,
+// numbers), the centre sections' plates and USER DEFINED KEYS displays, the arm rest.
 // The moving parts (keys, caps) and the screens are drawn on top by Front.tsx.
 
 import { DM7_LOGO, YAMAHA } from './logos'
 
-export const XV = 961.3
-export const YV = -3115
-/** x of a strip's centre line at height y on the deck; xb is its x on the CUE row (y 608). */
-export const P = (xb: number, y: number) => XV + ((xb - XV) * (y - YV)) / (608 - YV)
+/** x of a strip's centre line at height y on the deck: seen from above, the same at every height (xb). */
+export const P = (xb: number, _y: number) => xb
 export const LEFT = [161.0, 202.5, 244.0, 286.0, 327.5, 369.0, 411.0, 452.5, 494.0, 536.0, 577.5, 619.0]
 export const CENTRE = [779.0, 821.0, 862.0, 904.0, 946.0, 987.0, 1029.0, 1070.5, 1112.0, 1154.0, 1195.5, 1237.0]
 export const RIGHT = [1395.0, 1436.0, 1478.0, 1520.0]
@@ -36,14 +36,12 @@ function StripPrint({ xb, n, ring, dark }: { xb: number; n: string; ring: string
       <path d={lane(xb - half, xb + half, Y.lane, Y.edge)} className={dark ? 'dm7-lane is-dark' : 'dm7-lane'} />
       <path d={`M${P(xb + half, Y.lane)} ${Y.lane}L${P(xb + half, Y.edge)} ${Y.edge}`} className="dm7-lane-line" />
       <path d={`M${P(xb - half + 1, Y.lane)} ${Y.lane}L${P(xb - half + 1, Y.edge)} ${Y.edge}`} className="dm7-lane-hi" />
-      {/* knob: ring light, skirt, ridged body, cap with its line */}
-      <path d={`M${P(xb, Y.ring) - 11} ${Y.ring - 1} Q${P(xb, Y.ring)} ${Y.ring - 5} ${P(xb, Y.ring) + 11} ${Y.ring - 1} L${P(xb, Y.ring) + 10} ${Y.ring + 4} Q${P(xb, Y.ring)} ${Y.ring + 1} ${P(xb, Y.ring) - 10} ${Y.ring + 4} Z`} fill={ring} className="dm7-ring" />
-      <ellipse cx={k} cy={Y.knob + 17} rx={15} ry={5} className="dm7-knob-shadow" />
-      <ellipse cx={k} cy={Y.knob + 15} rx={13.5} ry={4} className="dm7-knob-base" />
-      <rect x={k - 13} y={Y.knob - 13} width={26} height={28} rx={3} className="dm7-knob-body" />
-      <rect x={k - 13} y={Y.knob - 13} width={26} height={28} rx={3} className="dm7-knob-sheen" />
-      <ellipse cx={k} cy={Y.knob - 13} rx={12} ry={4.5} className="dm7-knob-top" />
-      <rect x={k - 0.8} y={Y.knob - 17} width={1.6} height={4} className="dm7-knob-line" />
+      {/* knob from above: the channel-colour light under it, the ridged skirt, the cap and its line */}
+      <rect x={k - 11} y={Y.ring - 2} width={22} height={5} rx={2.5} fill={ring} className="dm7-ring" />
+      <circle cx={k} cy={Y.knob} r={15} className="dm7-knob-skirt" />
+      <circle cx={k} cy={Y.knob} r={13.2} className="dm7-knob-body" />
+      <circle cx={k} cy={Y.knob} r={10.5} className="dm7-knob-top" />
+      <rect x={k - 0.9} y={Y.knob - 13} width={1.8} height={6} className="dm7-knob-line" />
       {/* slot, scale, number */}
       {MINOR.map((y) => <line key={y} x1={P(xb, y) - 12} x2={P(xb, y) + 8} y1={y} y2={y} className="dm7-tick-minor" />)}
       {MARKS.map(([y, t]) => (
@@ -90,11 +88,10 @@ function Section({ disp, plate, ring, labels }: {
   const cx = (px0 + px1) / 2
   return (
     <g>
-      <path d={`M${px0 + 6} 519 H${px1 - 6} L${px1} 541 H${px0} Z`} className="dm7-tt-plate" />
-      <ellipse cx={cx} cy={545} rx={13} ry={4} fill={ring} className="dm7-ring" />
-      <ellipse cx={cx} cy={541} rx={11} ry={4} className="dm7-chrome-base" />
-      <rect x={cx - 8.5} y={518} width={17} height={23} rx={4} className="dm7-chrome" />
-      <ellipse cx={cx} cy={518} rx={8.5} ry={3.5} className="dm7-chrome-top" />
+      <rect x={px0} y={516} width={px1 - px0} height={30} rx={3} className="dm7-tt-plate" />
+      <circle cx={cx} cy={531} r={14} fill={ring} className="dm7-ring" />
+      <circle cx={cx} cy={531} r={12} className="dm7-chrome" />
+      <circle cx={cx} cy={531} r={8} className="dm7-chrome-top" />
       <text x={cx} y={562} className="dm7-print">SHIFT</text>
       <text x={cx} y={590} className="dm7-print">USER DEFINED KEYS</text>
       <rect x={cx - 38} y={594} width={76} height={18} rx={2} className="dm7-bankbox" />
@@ -171,7 +168,7 @@ export function Body() {
         </linearGradient>
       </defs>
       {/* shell: upright top part, flaring sides along the deck, arm rest */}
-      <path d="M58 34 Q58 6 90 6 H1578 Q1610 6 1610 34 V508 L1660 884 V1010 Q1660 1046 1624 1046 H44 Q8 1046 8 1010 V884 L58 508 Z" fill="url(#dm7-shell)" className="dm7-shell" />
+      <path d="M58 34 Q58 6 90 6 H1578 Q1610 6 1610 34 V1010 Q1610 1046 1574 1046 H94 Q58 1046 58 1010 Z" fill="url(#dm7-shell)" className="dm7-shell" />
       <rect x={94} y={62} width={1480} height={442} fill="url(#dm7-face)" />
       <g transform="scale(0.5)">
         <path d={YAMAHA} className="dm7-logo" fillRule="evenodd" />
@@ -205,30 +202,28 @@ export function Body() {
       {/* deck: the rail, the deck plane between the flaring sides, strip lanes */}
       <rect x={58} y={498} width={1552} height={12} className="dm7-rail" />
       <line x1={58} x2={1610} y1={498.5} y2={498.5} className="dm7-rail-hi" />
-      <path d={`M${P(120, 510)} 510 H${P(1562, 510)} L${P(1562, 886)} 886 H${P(120, 886)} Z`} className="dm7-deck" />
-      <path d="M58 510 L102 512 L44 886 L10 888 Z" className="dm7-side" />
-      <path d="M1610 510 L1566 512 L1624 886 L1658 888 Z" className="dm7-side" />
+      <rect x={94} y={510} width={1480} height={376} className="dm7-deck" />
       {LEFT.map((xb, i) => <StripPrint key={`l${i}`} xb={xb} n={`${i + 1}`} ring="#fefefe" dark={i % 2 === 1} />)}
       {CENTRE.map((xb, i) => <StripPrint key={`c${i}`} xb={xb} n={`${i + 1}`} ring={CENTRE_RING[i]} dark={i % 2 === 1} />)}
       {RIGHT.map((xb, i) => <StripPrint key={`r${i}`} xb={xb} n={'ABCD'[i]} ring={RIGHT_RING[i]} dark={i % 2 === 1} />)}
       <Section plate={[657, 721]} ring="#e8e8e8"
         disp={[
           { x0: 647.5, x1: 725, split: 685, y: 632, bars: ['#22e6b2', '#22e6b2'] },
-          { x0: 642.5, x1: 722.5, split: 682, y: 720, bars: ['#22e6b2', '#22e6b2'] },
-          { x0: 638.5, x1: 720, split: 679, y: 811, bars: ['#22e6b2', '#bdbdbd'] },
+          { x0: 647.5, x1: 725, split: 685, y: 720, bars: ['#22e6b2', '#22e6b2'] },
+          { x0: 647.5, x1: 725, split: 685, y: 811, bars: ['#22e6b2', '#bdbdbd'] },
         ]}
         labels={[['IN\n1  -12', 'IN\n13 -24'], ['IN\n25 -36', 'IN\n37 -48'], ['IN\n49 -60', '→\n61-120']]} />
       <Section plate={[1276, 1328]} ring="#ff4a3f"
         disp={[
           { x0: 1270, x1: 1349, split: 1310, y: 632, bars: ['#22e6b2', '#6aa4ff'] },
-          { x0: 1276, x1: 1356, split: 1316, y: 720, bars: ['#ff66d8', '#ff6a6a'] },
-          { x0: 1285, x1: 1367.5, split: 1326, y: 811, bars: ['#22e6b2', '#22e6b2'] },
+          { x0: 1270, x1: 1349, split: 1310, y: 720, bars: ['#ff66d8', '#ff6a6a'] },
+          { x0: 1270, x1: 1349, split: 1310, y: 811, bars: ['#22e6b2', '#22e6b2'] },
         ]}
         labels={[['SENDS ON FADER\nMIX 1', 'SENDS ON FADER\nMIX 2'], ['TALKBACK\nON LATCH', 'MUTE\n1 ON'], ['SCENE\nDEC RECALL', 'SCENE\nINC RECALL']]} />
 
       {/* arm rest */}
-      <path d="M10 888 H1658 V1008 Q1658 1044 1622 1044 H46 Q10 1044 10 1008 Z" fill="url(#dm7-arm)" />
-      <line x1={12} x2={1656} y1={888.5} y2={888.5} className="dm7-arm-hi" />
+      <path d="M60 888 H1608 V1008 Q1608 1044 1572 1044 H96 Q60 1044 60 1008 Z" fill="url(#dm7-arm)" />
+      <line x1={62} x2={1606} y1={888.5} y2={888.5} className="dm7-arm-hi" />
     </g>
   )
 }

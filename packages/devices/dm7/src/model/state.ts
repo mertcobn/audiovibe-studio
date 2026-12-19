@@ -46,7 +46,8 @@ export interface Channel {
   phantom: boolean
   invert: boolean
   hpf: { on: boolean; freq: number }
-  eq: { on: boolean; bands: EqBand[] }
+  /** `type`: PRECISE, AGGRESSIVE, SMOOTH or LEGACY (model/eq.ts). */
+  eq: { on: boolean; type: string; bands: EqBand[] }
   dyn1: Dynamics
   dyn2: Dynamics
   fader: number
@@ -164,7 +165,8 @@ export interface Dm7State {
    * The centre screen: `screen` from ui/screen/specs.ts ('home' = SELECTED CHANNEL VIEW), its `tab`, the
    * menu bar pulled down, the PATCH list's first row, the patch selection window (`pick` row, -1 shut).
    */
-  ui: { selected: number; bank: number; screen: string; tab: number; menu: boolean; top: number; pick: number; pickCat: string; seq: number
+  /** `rta`: the RTA over the SELECTED CHANNEL VIEW's EQ graph is on. */
+  ui: { selected: number; rta: boolean; bank: number; screen: string; tab: number; menu: boolean; top: number; pick: number; pickCat: string; seq: number
     /** The physical panel (ui/Front.tsx): FADER BANK (`bank` 0 IN, 1 OUT, 2 DCA, 3 CUSTOM), the 12-channel layer of the left and centre bays, the cued channel (-1 none), SENDS ON FADER mix (-1 off), encoder function, talkback latch, scene number. */
     layerL: number; layerC: number; cue: number; sof: number; encoder: string; talkback: boolean; scene: number
     /** The touch screens (ui/screen/touch.ts): the field the TOUCH AND TURN knob turns, the utility screen's USER DEFINED KEYS bank, the name keyboard. */
@@ -189,7 +191,7 @@ function channel(i: number): Channel {
     phantom: false,
     invert: false,
     hpf: { on: false, freq: 80 },
-    eq: { on: true, bands: EQ_FACTORY.map(([q, freq]) => ({ freq, gain: 0, q })) },
+    eq: { on: true, type: 'PRECISE', bands: EQ_FACTORY.map(([q, freq]) => ({ freq, gain: 0, q })) },
     dyn1: dyn(),
     dyn2: dyn(),
     fader: OFF_DB,
@@ -234,7 +236,7 @@ export function createDm7State(): Dm7State {
     dante: { consoleId: 1, secondary: 'DAISY CHAIN', latency: 1, bits: 24 },
     scenes: [],
     safe: { ch: times(CHANNELS, () => false), mix: times(MIXES, () => false) },
-    ui: { selected: 0, bank: 0, screen: 'home', tab: 0, menu: false, top: 0, pick: -1, pickCat: 'OMNI', seq: 1, layerL: 0, layerC: 1, cue: -1, sof: -1, encoder: 'gain', talkback: false, scene: 0, tt: 'gain', udkBank: 1, kbd: '', kbdOn: false, sceneCur: 0, sceneTop: 0, kbdFor: 'ch' },
+    ui: { selected: 0, rta: true, bank: 0, screen: 'home', tab: 0, menu: false, top: 0, pick: -1, pickCat: 'OMNI', seq: 1, layerL: 0, layerC: 1, cue: -1, sof: -1, encoder: 'gain', talkback: false, scene: 0, tt: 'gain', udkBank: 1, kbd: '', kbdOn: false, sceneCur: 0, sceneTop: 0, kbdFor: 'ch' },
   }
 }
 

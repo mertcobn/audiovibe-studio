@@ -73,4 +73,6 @@ export function jackName(id: string): string {
 }
 
 // LED thresholds: the same on every Rio (@audiovibe/device-kit).
-export { PEAK_DBFS, SIG_DBFS } from '@audiovibe/device-kit'
+export { PEAK_DBFS } from '@audiovibe/device-kit'
+/** [SIG] lights green at −34 dBFS on this model (Rio3224-D owner's manual, front panel [SIG]); D2/D3 use −40. */
+export const SIG_DBFS = -34

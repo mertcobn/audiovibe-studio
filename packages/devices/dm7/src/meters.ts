@@ -11,6 +11,8 @@ export interface Dm7Meters {
   comp: number[]
   jacks: number[]
   stereo: [number, number]
+  /** RTA bands, dB (audio/rta.ts RTA_FREQS): falls 1 dB per report. */
+  rta: number[]
 }
 
-export const dm7Meters = createStore<Dm7Meters>(() => ({ stripIn: [], nodes: [], gate: [], comp: [], jacks: [], stereo: [-Infinity, -Infinity] }))
+export const dm7Meters = createStore<Dm7Meters>(() => ({ stripIn: [], nodes: [], gate: [], comp: [], jacks: [], stereo: [-Infinity, -Infinity], rta: [] }))

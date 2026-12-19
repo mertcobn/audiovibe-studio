@@ -4,14 +4,16 @@
 // coordinates are canvas pixels from each screen's top-left corner (12.1": 516 × 324, 7": 178.5 × 299).
 // What a touch does lives in screen/touch.ts; the centre screen's menus in screen/Pages.tsx.
 
-import { useEffect, useState, type ReactNode } from 'react'
-import { type Dm7Meters } from '../meters'
-import { frac, Meter, useLevel } from './screen/Meter'
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { dm7Meters, type Dm7Meters } from '../meters'
+import { RTA_FREQS } from '../audio/rta'
+import { frac, Meter } from './screen/Meter'
 import { OFF_DB, type Channel, type Dm7State } from '../model/state'
+import { eqCurve, eqTypeOf, nextEqType } from '../model/eq'
 import { MenuBar, ScreenWindow, type Edit } from './screen/Pages'
 import { openScreen, screenOf, toggleMenu, type ScreenId } from './screen/specs'
 import {
-  bayStrips, channelColor, eqResponse, fmtDb, fmtFreq, fmtPan, kbdOpen, kbdType, MIX_COLOR, setTt, udkLit, udkPress, UDK_BANKS, type BayStrip,
+  bayStrips, channelColor, fmtDb, fmtFreq, fmtPan, kbdOpen, kbdType, MIX_COLOR, setTt, udkLit, udkPress, UDK_BANKS, type BayStrip,
 } from './screen/touch'
 
 export const SCREEN_W = 516
@@ -64,10 +66,15 @@ function Btn({ id, x, y, w, h, text, cls = 'dm7-s-btn', tcls = 'dm7-s-t4', onTap
 }
 
 /** The EQ + HPF curve of a channel as a path over [x0, x1] (20 Hz…20 kHz), 0 dB at y0, `px` per dB. */
+const eqFreqs = (n: number) => range(n + 1).map((k) => 20 * Math.pow(1000, k / n))
+const FREQS = new Map<number, number[]>()
+
+/** The EQ curve as an SVG path: one filter design for all its points (model/eq.ts). */
 function eqPath(c: Channel, x0: number, x1: number, y0: number, px: number, n = 60): string {
-  return range(n + 1).map((k) => {
-    const f = 20 * Math.pow(1000, k / n)
-    const db = Math.max(-24, Math.min(24, eqResponse(c, f)))
+  let freqs = FREQS.get(n)
+  if (!freqs) FREQS.set(n, (freqs = eqFreqs(n)))
+  return eqCurve(c, freqs).map((v, k) => {
+    const db = Math.max(-24, Math.min(24, v))
     return `${k ? 'L' : 'M'}${(x0 + ((x1 - x0) * k) / n).toFixed(1)} ${(y0 - db * px).toFixed(1)}`
   }).join(' ')
 }
@@ -163,7 +170,7 @@ function OverviewColumn({ s, t, i, edit }: { s: Dm7State; t: BayStrip; i: number
           <rect x={1} y={156.5} width={37} height={23.5} className="dm7-s-graph" />
           <text x={2} y={161} className="dm7-s-t3 is-left">EQ</text>
           <path d={eqPath(ch, 1, 38, 170, 0.45, 30)} className={ch.eq.on ? 'dm7-s-eq' : 'dm7-s-eq is-off'} />
-          <text x={37.5} y={178.5} className="dm7-s-t3 is-end">PRECISE</text>
+          <text x={37.5} y={178.5} className="dm7-s-t3 is-end">{eqTypeOf(ch)}</text>
         </Touch>
         <Touch id={`ov-dyn2-${k}`} onTap={() => edit((d) => setTt(d, t.n, 'dyn2'))}>
           <rect x={1} y={181} width={37} height={23} className="dm7-s-graph" />
@@ -221,16 +228,25 @@ export function OverviewScreen({ x, y, state: s, edit }: { x: number; y: number;
 const fx = (f: number) => 57.7 + (Math.log10(f / 20) / 3) * 276.9
 const gy = (db: number) => 155.3 - db * 2.37
 
-/** A gray "RTA" hill over the EQ graph, as high as the channel's input meter. */
-function Rta({ ch }: { ch: number }) {
-  const db = useLevel((m) => m.stripIn[ch])
-  const f = frac(db)
-  if (f <= 0) return null
+/** The RTA bands, quantized to 1.5 dB as one string so the bars redraw only when one visibly moves. */
+function useRta(): number[] {
+  const key = useSyncExternalStore(dm7Meters.subscribe, () => dm7Meters.getState().rta.map((v) => (v > -72 ? Math.round(v / 1.5) : -48)).join(','))
+  return key ? key.split(',').map((v) => Number(v) * 1.5) : []
+}
+
+/** RTA over the EQ graph (audio/rta.ts): 31 third-octave bars of what the selected channel plays, −72…0 dBFS. */
+function Rta() {
+  const bands = useRta()
+  if (!bands.length) return null
   return (
     <g pointerEvents="none">
-      {range(84).map((k) => {
-        const h = f * 80 * (0.2 + 0.8 * Math.exp(-(((k - 30) / 26) ** 2))) * (0.75 + 0.25 * Math.abs(Math.sin(k * 1.7)))
-        return <rect key={k} x={58 + k * 3.3} y={206 - h} width={2.6} height={h} className="dm7-s-rta" />
+      {bands.map((db, k) => {
+        const h = Math.max(0, Math.min(1, (db + 72) / 72)) * 100
+        if (h <= 0) return null
+        const f = RTA_FREQS[k]
+        const x0 = fx(Math.max(20, f / 1.12))
+        const x1 = fx(Math.min(20000, f * 1.12))
+        return <rect key={k} x={x0 + 0.3} y={206 - h} width={Math.max(0.8, x1 - x0 - 0.6)} height={h} className="dm7-s-rta" />
       })}
     </g>
   )
@@ -362,12 +378,16 @@ export function SelectedScreen({ x, y, state: s, units = [], edit }: { x: number
       <rect x={79} y={87} width={27} height={15} className="dm7-s-sta" />
       <text x={92.5} y={96.6} className="dm7-s-t4 is-dark is-bold">Bank A</text>
       <Btn id="sc-bankb" x={106.5} y={87} w={24.5} h={15} text="Bank B" />
-      <rect x={136.5} y={87} width={71} height={15} rx={1} className="dm7-s-btn" />
-      <text x={172} y={93} className="dm7-s-t3">Type</text>
-      <text x={172} y={100} className="dm7-s-t4 is-bold">PRECISE</text>
+      <Touch id="sc-eqtype" onTap={() => edit((d) => { d.channels[sel].eq.type = nextEqType(eqTypeOf(c)) })}>
+        <rect x={136.5} y={87} width={71} height={15} rx={1} className="dm7-s-btn" />
+        <text x={172} y={93} className="dm7-s-t3">Type</text>
+        <text x={172} y={100} className="dm7-s-t4 is-bold">{eqTypeOf(c)}</text>
+      </Touch>
       <Btn id="sc-flat" x={213.4} y={87} w={27} h={15} text="Flat" onTap={() => edit((d) => { d.channels[sel].eq.bands.forEach((b) => { b.gain = 0 }) })} />
-      <rect x={248} y={87} width={25} height={15} className="dm7-s-sta" />
-      <text x={260.5} y={96.6} className="dm7-s-t4 is-dark">RTA</text>
+      <Touch id="sc-rta" onTap={() => edit((d) => { d.ui.rta = !s.ui.rta })}>
+        <rect x={248} y={87} width={25} height={15} className={s.ui.rta ? 'dm7-s-sta' : 'dm7-s-btn'} />
+        <text x={260.5} y={96.6} className={s.ui.rta ? 'dm7-s-t4 is-dark' : 'dm7-s-t4'}>RTA</text>
+      </Touch>
       <Btn id="sc-eq" x={304} y={87} w={29} h={15} text="EQ" cls={c.eq.on ? 'dm7-s-onbtn' : 'dm7-s-btn'} tcls="dm7-s-t4 is-bold" onTap={() => edit((d) => { d.channels[sel].eq.on = !c.eq.on })} />
       <rect x={54} y={106} width={280.6} height={100} className="dm7-s-graph" />
       {[20, 10, 0, -10, -20].map((db) => (
@@ -382,7 +402,7 @@ export function SelectedScreen({ x, y, state: s, units = [], edit }: { x: number
           <text x={fx(f as number)} y={211} className="dm7-s-t3">{l}</text>
         </g>
       ))}
-      <Rta ch={sel} />
+      {s.ui.rta && <Rta />}
       <text x={194} y={124} className="dm7-s-wm">{c.name}</text>
       <path d={`${eqPath(c, fx(20), fx(20000), gy(0), 2.37, 120)} L${fx(20000)} ${gy(0)} L${fx(20)} ${gy(0)} Z`} className="dm7-s-eqfill" />
       <path d={eqPath(c, fx(20), fx(20000), gy(0), 2.37, 120)} className={c.eq.on ? 'dm7-s-eqcurve' : 'dm7-s-eqcurve is-off'} />

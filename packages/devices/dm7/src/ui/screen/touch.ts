@@ -4,6 +4,7 @@
 // USER DEFINED KEYS banks and the name keyboard.
 
 import type { Draft } from 'immer'
+import { eqCurve } from '../../model/eq'
 import { turnRack } from '../../model/rack'
 import { storeScene } from '../../model/scenes'
 import { CHANNELS, GAIN_MAX, GAIN_MIN, MIXES, OFF_DB, type Channel, type Dm7State } from '../../model/state'
@@ -104,18 +105,9 @@ export function turnTt(d: Draft<Dm7State>, n: number): void {
  * The channel's EQ + HPF response in dB at f (for the screens' curves): band 1 low shelf, band 4 high
  * shelf, bands 2-3 bells (width from Q, in octaves), HPF −12 dB/oct.
  */
+/** The EQ graph's response at f, dB: the same filters the sound uses (model/eq.ts, its TYPE included). */
 export function eqResponse(c: Channel, f: number): number {
-  let db = 0
-  if (c.eq.on) {
-    c.eq.bands.forEach((b, k) => {
-      const oct = Math.log2(f / b.freq)
-      if (k === 0) db += b.gain / (1 + Math.exp(oct * 4))
-      else if (k === c.eq.bands.length - 1) db += b.gain / (1 + Math.exp(-oct * 4))
-      else db += b.gain * Math.exp(-((oct * b.q * 1.2) ** 2))
-    })
-  }
-  if (c.hpf.on && f < c.hpf.freq) db += 12 * Math.log2(f / c.hpf.freq) * (1 - Math.exp(-Math.log2(c.hpf.freq / f) * 3))
-  return db
+  return eqCurve(c, [f])[0]
 }
 
 /** USER DEFINED KEYS banks 1-4 of the utility screen: four text lines per key. */

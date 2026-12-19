@@ -26,12 +26,14 @@
 .dm7-lane.is-dark { fill: #535354; }
 .dm7-lane-hi { stroke: #8c8c8d; stroke-width: .8; }
 .dm7-lane-line { stroke: #2d2d2e; stroke-width: 1; }
-.dm7-ring { filter: drop-shadow(0 0 1.5px rgba(255, 255, 255, .35)); }
+/* no CSS filters on the deck: 40 rings and every ON key would be repainted through a blur on each change */
+.dm7-ring { stroke: rgba(255, 255, 255, .35); stroke-width: .8; }
 .dm7-knob-shadow { fill: rgba(0, 0, 0, .45); }
-.dm7-knob-body { fill: #161617; stroke: #303033; stroke-width: 1; stroke-dasharray: 1.2 1.1; }
+.dm7-knob-skirt { fill: #0c0c0d; stroke: #3a3a3d; stroke-width: 1.2; stroke-dasharray: 1.2 1.1; }
+.dm7-knob-body { fill: #1a1a1b; stroke: #050505; stroke-width: .6; }
 .dm7-knob-sheen { fill: url(#dm7-knobg); }
 .dm7-knob-base { fill: #0c0c0d; }
-.dm7-knob-top { fill: #2a2a2c; stroke: #8a8a8d; stroke-width: .9; }
+.dm7-knob-top { fill: #2c2c2e; stroke: #6a6a6d; stroke-width: .8; }
 .dm7-knob-line { fill: #d9d9d9; }
 .dm7-tick { stroke: #c9c9c9; stroke-width: .7; }
 .dm7-tick-minor { stroke: #8d8d8d; stroke-width: .5; }
@@ -62,14 +64,14 @@
 .dm7-key-cue.is-on .dm7-key-cap { fill: #f2a63a; stroke: #ffd38b; }
 .dm7-key-on .dm7-key-cap { fill: #6e5d58; stroke: #9a817a; }
 .dm7-key-on .dm7-key-text { fill: #2a2220; }
-.dm7-key-on.is-on .dm7-key-cap { fill: #f4a888; stroke: #ffd9c8; filter: drop-shadow(0 0 2px rgba(255, 150, 110, .55)); }
+.dm7-key-on.is-on .dm7-key-cap { fill: #f4a888; stroke: #ffd9c8; stroke-width: 1.2; }
 .dm7-key-sq.is-on .dm7-key-cap, .dm7-key-dk.is-on .dm7-key-cap { fill: #1dc597; stroke: #84f6d6; }
 .dm7-key-sq.is-on .dm7-key-led, .dm7-key-dk.is-on .dm7-key-led { fill: #0b5442; stroke: #0b5442; }
-.dm7-cap-shadow { fill: rgba(0, 0, 0, .5); }
+.dm7-cap-shadow { fill: rgba(0, 0, 0, .45); }
 .dm7-cap-top { fill: url(#dm7-capg); stroke: #8a8a8c; stroke-width: .5; }
 .dm7-cap-front { fill: url(#dm7-capf); stroke: #5a5a5c; stroke-width: .5; }
 .dm7-cap-line { fill: #2e2e30; }
-.dm7-cap-hi { fill: #ffffff; opacity: .7; }
+.dm7-cap-hi { fill: #ffffff; opacity: .9; }
 .dm7-key[role='button'] { cursor: pointer; }
 .dm7-hitbox { fill: transparent; }
 .dm7-cap { pointer-events: none; }

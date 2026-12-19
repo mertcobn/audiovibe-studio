@@ -11,16 +11,19 @@ export interface BusGains {
   c: number
 }
 
+/** cos(π/2) is 6e-17, not 0: a hard pan must leave the far side silent (−∞), as on the console. */
+const exact = (g: number) => (Math.abs(g) < 1e-12 ? 0 : g)
+
 /** L/R pan, constant power (-3 dB at center). TODO(verify) the CL pan law. */
 function pan2(p: number): [number, number] {
   const a = ((p + 1) / 2) * (Math.PI / 2)
-  return [Math.cos(a), Math.sin(a)]
+  return [exact(Math.cos(a)), exact(Math.sin(a))]
 }
 
 /** L-C-R pan used at CSR 100 %: center feeds only C (RM p36 graphs). */
 function pan3(p: number): [number, number, number] {
   const a = Math.abs(p) * (Math.PI / 2)
-  return p < 0 ? [Math.sin(a), Math.cos(a), 0] : [0, Math.cos(a), Math.sin(a)]
+  return p < 0 ? [exact(Math.sin(a)), exact(Math.cos(a)), 0] : [0, exact(Math.cos(a)), exact(Math.sin(a))]
 }
 
 /**
