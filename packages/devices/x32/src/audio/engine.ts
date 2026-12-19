@@ -48,6 +48,8 @@ let node: AudioWorkletNode | null = null
 let ctx: AudioContext | null = null
 let outs: GainNode[] = []
 let started = false
+let analyser: AnalyserNode | null = null
+let fftBuf: Float32Array<ArrayBuffer> | null = null
 let active = false
 /** What the worklet already has, per node. */
 let sentProc: string[] = []
@@ -203,3 +205,26 @@ function updateMeters(m: X32Peaks) {
 }
 
 export { N_NODES }
+
+/** RTA bands (METERS › rta, UM 7.3): 31 third-octave levels in dB of what the console plays (the monitor).
+ * TODO: the RTA source encoder is stored only; the selected or a fixed channel is not analysed yet. */
+export const RTA_FREQS = Array.from({ length: 31 }, (_, i) => 20 * Math.pow(2, i / 3))
+export function rtaBands(): number[] | null {
+  if (!ctx || !node || !active) return null
+  if (!analyser) {
+    analyser = ctx.createAnalyser()
+    analyser.fftSize = 4096
+    analyser.smoothingTimeConstant = 0.7
+    node.connect(analyser, 0)
+    fftBuf = new Float32Array(analyser.frequencyBinCount)
+  }
+  analyser.getFloatFrequencyData(fftBuf!)
+  const binHz = ctx.sampleRate / analyser.fftSize
+  return RTA_FREQS.map((f) => {
+    const lo = Math.max(1, Math.floor((f / 1.122) / binHz))
+    const hi = Math.max(lo, Math.ceil((f * 1.122) / binHz))
+    let m = -Infinity
+    for (let b = lo; b <= hi && b < fftBuf!.length; b++) m = Math.max(m, fftBuf![b])
+    return m
+  })
+}

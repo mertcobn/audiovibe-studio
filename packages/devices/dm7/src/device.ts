@@ -1,20 +1,19 @@
-// The DM7 as a device of audiovibe studio (spec 2026-12-19-dm7-design.md). Stage 1: placeholder views
-// at the natural canvas size; stage 2 draws them 1:1 from the photos.
+// The DM7 as a device of audiovibe studio (spec 2026-12-19-dm7-design.md). Views drawn 1:1
+// from the photos (ui/Front.tsx, ui/Rear.tsx).
 
 import type { DeviceViewProps, DeviceViews } from '@audiovibe/device-kit'
 import { createElement, type JSX } from 'react'
-import { DM7_CANVAS, DM7_REAR_CANVAS } from './layout'
 import type { Dm7State } from './model/state'
-
-const box = (w: number, h: number, label: string) =>
-  createElement('div', { className: 'dm7-placeholder', style: { width: w, height: h } }, label)
+import { Dm7Front } from './ui/Front'
+import { Dm7Rear } from './ui/Rear'
+import './ui/dm7.css'
 
 export function Dm7View(props: DeviceViewProps<Dm7State>): JSX.Element {
-  return box(DM7_CANVAS.width, DM7_CANVAS.height, props.label)
+  return createElement(Dm7Front, { label: props.label, state: props.state, onStateChange: props.onStateChange })
 }
 
 export function Dm7RearView(props: DeviceViewProps<Dm7State>): JSX.Element {
-  return box(DM7_REAR_CANVAS.width, DM7_REAR_CANVAS.height, props.label)
+  return createElement(Dm7Rear, { label: props.label, jacks: props.jacks, selected: props.selected, onJack: props.onJack })
 }
 
 export const dm7Views: DeviceViews<Dm7State> = { View: Dm7View, RearView: Dm7RearView }

@@ -10,7 +10,7 @@ import { backspace, CHARSETS, insertChar, namedOf, PRESET_NAMES, scribbleTargets
 import { BUTTON_TARGETS, KNOB_TARGETS, assignKnobs, targetLabel } from '../../model/assign'
 import { oscDestName } from '../../model/osc'
 import { usbJump, usbPick, usbPlay, usbPlayPicked, usbRecord, usbStop, usbDownload, usbDelete, usbStore, clock } from '../../audio/usb'
-import { BUSES, CARD_CONFIGS, CHAN_SAFE_IDS, COLORS, createStrip, createX32State, defaultName, EQ_TYPES, GATE_MODES, ICONS, KEY_TYPES, LIB_CH_SCOPE, LIB_ROUTE_SCOPE, MIDI_OPTIONS, MON_SOURCES, OSC_DESTS, OSC_TYPES, OUT_BLOCKS, OUT_TAPS, PARAM_SAFE, REMOTE_PROTOCOLS, TALK_DESTS, GAIN_MAX, GAIN_MIN, IN_SOURCES, LIBRARY_SLOTS, OFF_DB, RATIOS, SCENE_SLOTS, stripId, stripIndex, xlrBlocks, type Bus, type Dyn, type Eq, type Key, type Master, type Page, type Strip, type X32State } from '../../model/state'
+import { CARD_CONFIGS, CONFIG_PREFS, LINK_PREFS, RTA_OPTIONS, RTA_SOURCES, CHAN_SAFE_IDS, COLORS, createStrip, createX32State, defaultName, EQ_TYPES, GATE_MODES, ICONS, KEY_TYPES, LIB_CH_SCOPE, LIB_ROUTE_SCOPE, MIDI_OPTIONS, MON_SOURCES, OSC_DESTS, OSC_TYPES, OUT_BLOCKS, OUT_TAPS, PARAM_SAFE, REMOTE_PROTOCOLS, TALK_DESTS, GAIN_MAX, GAIN_MIN, IN_SOURCES, LIBRARY_SLOTS, OFF_DB, RATIOS, SCENE_SLOTS, stripId, stripIndex, xlrBlocks, type Bus, type Dyn, type Eq, type Key, type Master, type Page, type Strip, type X32State } from '../../model/state'
 import { selection } from '../selection'
 
 export interface Enc {
@@ -36,7 +36,7 @@ export interface Enc {
 /** Each page's tabs as the X32 (firmware 4.x) labels them (UM 7.2-7.13; FW 4.00 notes). */
 export const TABS: Record<Page, string[]> = {
   home: ['home', 'config', 'gate', 'dyn', 'eq', 'sends', 'main'],
-  meters: ['channel', 'mix bus', 'aux/fx', 'in/out'],
+  meters: ['channel', 'mix bus', 'aux/fx', 'in/out', 'rta'],
   routing: ['home', 'out 1-16', 'aux out', 'p16 out', 'card out', 'aes50-a', 'aes50-b', 'xlr out'],
   setup: ['global', 'config', 'remote', 'network', 'scribble strip', 'preamps', 'card'],
   library: ['channel', 'effects', 'routing'],
@@ -64,7 +64,7 @@ export function layers(s: X32State): number {
 export function rows(s: X32State): number {
   const { page, tab } = s.ui
   if (page === 'routing') return [40, 16, 6, 16, 0, 0, 0, 0][tab] ?? 0
-  if (page === 'setup' && tab === SETUP_TAB.config) return BUSES
+  if (page === 'setup' && tab === SETUP_TAB.config) return CONFIG_PREFS.length
   if (page === 'setup' && tab === SETUP_TAB.scribble) return SCRIBBLE.length
   if (page === 'setup' && tab === SETUP_TAB.preamps) return PREAMP_BLOCKS
   if (page === 'library') return LIBRARY_SLOTS
@@ -192,19 +192,28 @@ function configTab(s: X32State): Enc[] {
   return [
     gain(k),
     { label: 'Lo Cut', text: `${hz(k.lowCut.freq)} Hz`, t: logT(k.lowCut.freq, 20, 400), on: k.lowCut.on, pushLabel: 'Lo Cut', turn: (d, n) => void (selStrip(d)!.lowCut.freq = Math.round(logStep(k.lowCut.freq, n, 20, 400))), push: (d) => void (selStrip(d)!.lowCut.on = !k.lowCut.on) },
-    fxRet ? { label: 'Source', text: `FX ${((sel.k - 40) >> 1) + 1}` } : { label: 'Source', text: sourceName(k.source), t: IN_SOURCES.indexOf(k.source) / (IN_SOURCES.length - 1), turn: (d, n) => void (selStrip(d)!.source = cycle(IN_SOURCES, k.source, n)) },
+    fxRet ? { label: 'Source', text: `FX ${((sel.k - 40) >> 1) + 1}` } : sourceEnc(s, k),
     { label: 'Delay', text: `${k.delay.ms.toFixed(1)} ms`, t: logT(k.delay.ms, 0.3, 500), on: k.delay.on, pushLabel: 'Delay', turn: (d, n) => void (selStrip(d)!.delay.ms = Math.round(logStep(k.delay.ms, n, 0.3, 500) * 10) / 10), push: (d) => void (selStrip(d)!.delay.on = !k.delay.on) },
     ...insert,
   ]
 }
 
+/** HOME › config 3rd encoder (UM 7.2.2): turning highlights a source, a push connects it. */
+function sourceEnc(s: X32State, k: Strip): Enc {
+  const i = clamp(pk(s, 2), 0, IN_SOURCES.length - 1)
+  const v = IN_SOURCES[i]
+  return { label: 'Source', text: sourceName(v), t: i / (IN_SOURCES.length - 1), on: k.source === v, pushLabel: 'Connect', turn: (d, n) => setPick(d, 2, clamp(i + n, 0, IN_SOURCES.length - 1)), push: (d) => void (selStrip(d)!.source = v) }
+}
+
 const KEY_SRCS = ['self', ...Array.from({ length: 48 }, (_, k) => stripId(k))]
 /** Layer 2 of gate and dyn: the side chain (key filter, key solo, key source). */
-function keyEncs(key: Key, draft: (d: Draft<X32State>) => Draft<Key>): Enc[] {
+function keyEncs(s: X32State, key: Key, draft: (d: Draft<X32State>) => Draft<Key>): Enc[] {
+  const ki = clamp(pk(s, 5), 0, KEY_SRCS.length - 1)
+  const src = KEY_SRCS[ki]
   return [
     { label: 'Filter', text: `${hz(key.freq)} Hz`, t: logT(key.freq, 20, 20000), on: key.on, pushLabel: 'Filter', turn: (d, n) => void (draft(d).freq = Math.round(logStep(key.freq, n * 0.5, 20, 20000))), push: (d) => void (draft(d).on = !key.on) },
     { label: 'Type', text: key.type, t: KEY_TYPES.indexOf(key.type) / (KEY_TYPES.length - 1), on: key.solo, pushLabel: 'Key Solo', turn: (d, n) => void (draft(d).type = cycle(KEY_TYPES, key.type, n)), push: (d) => void (draft(d).solo = !key.solo) },
-    { label: 'Key Src', text: key.src === 'self' ? 'Self' : key.src.toUpperCase(), turn: (d, n) => void (draft(d).src = cycle(KEY_SRCS, key.src, n)) },
+    { label: 'Key Src', text: src === 'self' ? 'Self' : src.toUpperCase(), t: ki / (KEY_SRCS.length - 1), on: key.src === src, pushLabel: 'Assign', turn: (d, n) => setPick(d, 5, clamp(ki + n, 0, KEY_SRCS.length - 1)), push: (d) => void (draft(d).src = src) },
   ]
 }
 
@@ -218,7 +227,7 @@ function gateTab(s: X32State): Enc[] {
   })
   const thresh: Enc = { label: 'Thresh', text: g.threshold.toFixed(1), t: (g.threshold + 80) / 80, on: g.on, pushLabel: 'Gate', turn: (d, n) => void (selStrip(d)!.gate.threshold = clamp(g.threshold + n * 0.5, -80, 0)), push: (d) => void (selStrip(d)!.gate.on = !g.on) }
   const mode: Enc = { label: 'Mode', text: g.mode, t: GATE_MODES.indexOf(g.mode) / (GATE_MODES.length - 1), turn: (d, n) => void (selStrip(d)!.gate.mode = cycle(GATE_MODES, g.mode, n)) }
-  if (s.ui.layer === 1) return [thresh, mode, blank, ...keyEncs(g.key, (d) => selStrip(d)!.gate.key)]
+  if (s.ui.layer === 1) return [thresh, mode, blank, ...keyEncs(s, g.key, (d) => selStrip(d)!.gate.key)]
   return [
     thresh,
     mode,
@@ -238,7 +247,7 @@ function dynTab(s: X32State): Enc[] {
       thresh,
       { label: 'Mix', text: `${Math.round(y.mix)} %`, t: y.mix / 100, turn: (d, n) => void (dynOf(d).mix = clamp(y.mix + n * 5, 0, 100)) },
       { label: 'Knee', text: y.knee.toFixed(0), t: y.knee / 5, on: y.pos === 'pre', pushLabel: y.pos === 'pre' ? 'Pre EQ' : 'Post EQ', turn: (d, n) => void (dynOf(d).knee = clamp(y.knee + n, 0, 5)), push: (d) => void (dynOf(d).pos = y.pos === 'pre' ? 'post' : 'pre') },
-      ...keyEncs(y.key, (d) => dynOf(d).key),
+      ...keyEncs(s, y.key, (d) => dynOf(d).key),
     ]
   }
   return [
@@ -264,8 +273,8 @@ function eqTab(s: X32State): Enc[] {
     strip
       ? { label: 'Lo Cut', text: `${hz(strip.lowCut.freq)} Hz`, t: logT(strip.lowCut.freq, 20, 400), on: strip.lowCut.on, pushLabel: 'Lo Cut', turn: (d, n) => void (selStrip(d)!.lowCut.freq = Math.round(logStep(strip.lowCut.freq, n, 20, 400))), push: (d) => void (selStrip(d)!.lowCut.on = !strip.lowCut.on) }
       : blank,
-    { label: 'Freq', text: hz(b.freq), t: logT(b.freq, 20, 20000), turn: (d, n) => void (band(d).freq = Math.round(logStep(b.freq, n * 0.5, 20, 20000))) },
-    { label: 'Gain', text: `${b.gain > 0 ? '+' : ''}${b.gain.toFixed(1)}`, t: (b.gain + 15) / 30, turn: (d, n) => void (band(d).gain = clamp(b.gain + n * 0.25, -15, 15)) },
+    { label: 'Freq', text: hz(b.freq), t: logT(b.freq, 20, 20000), on: s.rta.spectro, pushLabel: 'Spectro', turn: (d, n) => void (band(d).freq = Math.round(logStep(b.freq, n * 0.5, 20, 20000))), push: (d) => void (d.rta.spectro = !s.rta.spectro) },
+    { label: 'Gain', text: `${b.gain > 0 ? '+' : ''}${b.gain.toFixed(1)}`, t: (b.gain + 15) / 30, on: s.rta.post, pushLabel: s.rta.post ? 'RTA Post' : 'RTA Pre', turn: (d, n) => void (band(d).gain = clamp(b.gain + n * 0.25, -15, 15)), push: (d) => void (d.rta.post = !s.rta.post) },
     { label: 'Q', text: b.q.toFixed(1), t: logT(b.q, 0.3, 10), pushLabel: 'Reset', turn: (d, n) => void (band(d).q = logStep(b.q, n, 0.3, 10)), push: (d) => void (eq(d).bands[k] = { ...fresh[k] }) },
     { label: 'Type', text: b.type, t: EQ_TYPES.indexOf(b.type) / (EQ_TYPES.length - 1), pushLabel: 'Reset All', turn: (d, n) => void (band(d).type = cycle(EQ_TYPES, b.type, n)), push: (d) => void (eq(d).bands = fresh.map((x) => ({ ...x }))) },
     { label: 'Band', text: `${k + 1}`, t: k / (c.eq.bands.length - 1), on: c.eq.on, pushLabel: 'EQ', turn: (d, n) => void (d.ui.eqBand = clamp(k + n, 0, c.eq.bands.length - 1)), push: (d) => void (eq(d).on = !c.eq.on) },
@@ -423,13 +432,15 @@ function setup(s: X32State): Enc[] {
   if (tab === SETUP_TAB.scribble) return scribble(s)
   if (tab === SETUP_TAB.preamps) return preamps(s)
   if (tab === SETUP_TAB.config) {
-    const b = s.buses[s.ui.row]
+    // UM 7.5.2: preferences (1st), link and pan preferences (4th), bus pre-configuration (5th)
+    const r = clamp(s.ui.row, 0, CONFIG_PREFS.length - 1)
+    const lk = clamp(pk(s, 3), 0, LINK_PREFS.length - 1)
     const scheme = clamp(pk(s, 4), 0, 1)
     return [
-      rowEnc(s, 'Mix Bus', (k) => `MixBus ${String(k + 1).padStart(2, '0')}`),
-      { label: 'Tap', text: b.tap === 'pre' ? 'Pre Fader' : 'Post Fader', turn: (d) => void (d.buses[s.ui.row].tap = b.tap === 'pre' ? 'post' : 'pre') },
+      { label: 'Preferences', text: CONFIG_PREFS[r], t: r / (CONFIG_PREFS.length - 1), on: s.setup.prefs[r], pushLabel: onOff(s.setup.prefs[r]), turn: (d, n) => void (d.ui.row = clamp(r + n, 0, CONFIG_PREFS.length - 1)), push: (d) => void (d.setup.prefs[r] = !s.setup.prefs[r]) },
       blank,
       blank,
+      { label: 'Link', text: LINK_PREFS[lk], t: lk / (LINK_PREFS.length - 1), on: s.setup.linkPrefs[lk], pushLabel: onOff(s.setup.linkPrefs[lk]), turn: (d, n) => setPick(d, 3, clamp(lk + n, 0, LINK_PREFS.length - 1)), push: (d) => void (d.setup.linkPrefs[lk] = !s.setup.linkPrefs[lk]) },
       { label: 'Bus Config', text: ['All Post', 'All Pre'][scheme], t: scheme, pushLabel: 'Set', turn: (d, n) => setPick(d, 4, clamp(scheme + n, 0, 1)), push: (d) => d.buses.forEach((x) => void (x.tap = scheme ? 'pre' : 'post')) },
       blank,
     ]
@@ -477,9 +488,19 @@ function setup(s: X32State): Enc[] {
     { label: 'Rate', text: ['48K', '44.1K'][rate], t: rate, on: s.setup.rate === ['48K', '44.1K'][rate], pushLabel: 'Set', turn: (d, n) => setPick(d, 1, clamp(rate + n, 0, 1)), push: (d) => void (d.setup.rate = rate ? '44.1K' : '48K') },
     blank,
     { label: 'Initialize', text: INIT_ITEMS[init], t: init / (INIT_ITEMS.length - 1), pushLabel: 'Init', turn: (d, n) => setPick(d, 3, clamp(init + n, 0, INIT_ITEMS.length - 1)), push: (d) => void (d.ui.confirm = `init:${init}`) },
-    blank,
+    timeEnc(s),
     { label: led ? 'LED' : 'LCD', text: `${Math.round(bright)} %`, t: bright / 100, pushLabel: led ? 'LCD' : 'LED', turn: (d, n) => void (led ? (d.setup.led = clamp(bright + n * 5, 0, 100)) : (d.setup.lcd = clamp(bright + n * 5, 10, 100))), push: (d) => setPick(d, 5, led ? 0 : 1) },
   ]
+}
+
+/** SETUP › global 5th encoder (UM 7.5.1): a push picks the figure, a turn changes it (the clock runs off the computer's). */
+export const TIME_FIELDS = [['Hour', 3600_000], ['Minute', 60_000], ['Day', 86400_000], ['Month', 30 * 86400_000], ['Year', 365 * 86400_000]] as const
+function timeEnc(s: X32State): Enc {
+  const f = clamp(pk(s, 4), 0, TIME_FIELDS.length - 1)
+  const [name, ms] = TIME_FIELDS[f]
+  const now = new Date(Date.now() + s.setup.clockOffset)
+  const text = f < 2 ? `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}` : `${now.getDate()}.${now.getMonth() + 1}.${now.getFullYear()}`
+  return { label: 'Time', text, pushLabel: name, turn: (d, n) => void (d.setup.clockOffset = s.setup.clockOffset + n * ms), push: (d) => setPick(d, 4, (f + 1) % TIME_FIELDS.length) }
 }
 
 /** SETUP › scribble strip targets (UM 7.5.5). */
@@ -576,14 +597,18 @@ function monitor(s: X32State): Enc[] {
   }
   if (tab === 3) {
     const o = s.osc
-    const f = (k: 'f1' | 'f2'): Enc => ({ label: k === 'f1' ? 'Freq 1' : 'Freq 2', text: `${hz(o[k])} Hz`, t: logT(o[k], 20, 20000), on: k === 'f2' ? o.alt : !o.alt, pushLabel: k === 'f2' ? 'Select' : undefined, turn: (d, n) => void (d.osc[k] = Math.round(logStep(o[k], n * 0.5, 20, 20000))), push: k === 'f2' ? (d) => void (d.osc.alt = !o.alt) : undefined })
+    const tyK = clamp(pk(s, 3), 0, OSC_TYPES.length - 1)
+    const ty = OSC_TYPES[tyK]
+    const destK = clamp(pk(s, 5), 0, OSC_DESTS.length - 1)
+    const dest = OSC_DESTS[destK]
+    const f = (k: 'f1' | 'f2'): Enc => ({ label: k === 'f1' ? 'Freq 1' : 'Freq 2', text: `${hz(o[k])} Hz`, t: logT(o[k], 20, 20000), on: k === 'f2' ? o.alt : undefined, pushLabel: k === 'f2' ? 'Select' : undefined, turn: (d, n) => void (d.osc[k] = Math.round(logStep(o[k], n * 0.5, 20, 20000))), push: k === 'f2' ? (d) => void (d.osc.alt = !o.alt) : undefined })
     return [
       { label: 'Level', text: db(o.level), t: lvlT(o.level), on: o.on, pushLabel: 'On', turn: (d, n) => void (d.osc.level = Math.min(0, stepLevel(o.level, n))), push: (d) => void (d.osc.on = !o.on) },
       f('f1'),
       f('f2'),
-      { label: 'Type', text: o.type, turn: (d, n) => void (d.osc.type = cycle(OSC_TYPES, o.type, n)) },
+      { label: 'Type', text: ty, on: o.type === ty, pushLabel: 'Select', turn: (d, n) => setPick(d, 3, clamp(tyK + n, 0, OSC_TYPES.length - 1)), push: (d) => void (d.osc.type = ty) },
       blank,
-      { label: 'Destination', text: oscDestName(o.dest), t: OSC_DESTS.indexOf(o.dest) / (OSC_DESTS.length - 1), turn: (d, n) => void (d.osc.dest = cycle(OSC_DESTS, o.dest, n)) },
+      { label: 'Destination', text: oscDestName(dest), t: destK / (OSC_DESTS.length - 1), on: o.dest === dest, pushLabel: 'Assign', turn: (d, n) => setPick(d, 5, clamp(destK + n, 0, OSC_DESTS.length - 1)), push: (d) => void (d.osc.dest = dest) },
     ]
   }
   const so = clamp(pk(s, 1), 0, SOLO_OPTIONS.length - 1)
@@ -761,11 +786,14 @@ function effects(s: X32State): Enc[] {
   const f: FxSlot = s.fx[k]
   const ty = clamp(pk(s, 4), 0, FX_TYPES.length - 1)
   const src = clamp(pk(s, 0), 0, 15)
+  const srcR = clamp(pk(s, 1), 0, 15)
   return [
     k < FX_SEND_SLOTS
-      ? { label: 'Source', text: `MixBus ${String(src + 1).padStart(2, '0')}`, t: src / 15, on: src === f.source, pushLabel: 'Connect', turn: (d, n) => setPick(d, 0, clamp(src + n, 0, 15)), push: (d) => void (d.fx[k].source = src) }
-      : { label: 'Source', text: 'Insert' },
-    blank,
+      ? { label: 'Source L', text: `MixBus ${String(src + 1).padStart(2, '0')}`, t: src / 15, on: src === f.source, pushLabel: 'Connect', turn: (d, n) => setPick(d, 0, clamp(src + n, 0, 15)), push: (d) => void (d.fx[k].source = src) }
+      : { label: 'Source L', text: 'Insert' },
+    k < FX_SEND_SLOTS
+      ? { label: 'Source R', text: `MixBus ${String(srcR + 1).padStart(2, '0')}`, t: srcR / 15, on: srcR === f.sourceR, pushLabel: 'Connect', turn: (d, n) => setPick(d, 1, clamp(srcR + n, 0, 15)), push: (d) => void (d.fx[k].sourceR = srcR) }
+      : { label: 'Source R', text: 'Insert' },
     blank,
     blank,
     { label: 'Type', text: FX_DEFS[FX_TYPES[ty]].name, t: ty / (FX_TYPES.length - 1), on: FX_TYPES[ty] === f.type, pushLabel: 'Assign', turn: (d, n) => setPick(d, 4, clamp(ty + n, 0, FX_TYPES.length - 1)), push: (d) => {
@@ -781,6 +809,22 @@ function effects(s: X32State): Enc[] {
       d.ui.tab = k + 1
       initPicks(d)
     } },
+  ]
+}
+
+/** METERS › rta (UM 7.3): check boxes, bar/spectrograph, auto gain/gain, EQ overlay/pre-post, source. */
+function rta(s: X32State): Enc[] {
+  const r = s.rta
+  const o = clamp(pk(s, 0), 0, RTA_OPTIONS.length - 1)
+  const si = clamp(pk(s, 5), 0, RTA_SOURCES.length - 1)
+  const src = RTA_SOURCES[si]
+  return [
+    { label: 'Options', text: RTA_OPTIONS[o], t: o / (RTA_OPTIONS.length - 1), on: r.options[o], pushLabel: onOff(r.options[o]), turn: (d, n) => setPick(d, 0, clamp(o + n, 0, RTA_OPTIONS.length - 1)), push: (d) => void (d.rta.options[o] = !r.options[o]) },
+    { label: 'View', text: r.spectro ? 'Spectro' : 'Bar', on: r.spectro, pushLabel: 'Spectro', push: (d) => void (d.rta.spectro = !r.spectro) },
+    blank,
+    { label: 'Gain', text: r.auto ? 'Auto' : `${r.gain.toFixed(0)} dB`, t: r.gain / 30, on: r.auto, pushLabel: 'Auto', turn: (d, n) => void (d.rta.gain = clamp(r.gain + n, 0, 30)), push: (d) => void (d.rta.auto = !r.auto) },
+    { label: 'Overlay', text: `${r.overlay} %`, t: r.overlay / 100, on: r.post, pushLabel: r.post ? 'Post EQ' : 'Pre EQ', turn: (d, n) => void (d.rta.overlay = clamp(r.overlay + n * 5, 0, 100)), push: (d) => void (d.rta.post = !r.post) },
+    { label: 'Source', text: src === 'Sel' ? 'Selected' : src === 'Mon' ? 'Monitor' : src.toUpperCase(), t: si / (RTA_SOURCES.length - 1), on: r.source === src, pushLabel: 'Select', turn: (d, n) => setPick(d, 5, clamp(si + n, 0, RTA_SOURCES.length - 1)), push: (d) => void (d.rta.source = src) },
   ]
 }
 
@@ -889,6 +933,8 @@ export function encoders(s: X32State): Enc[] {
       return effects(s)
     case 'mutegrp':
       return mutegrp(s)
+    case 'meters':
+      return s.ui.tab === 4 ? rta(s) : [blank, blank, blank, blank, blank, blank]
     case 'utility':
       return utility(s)
     case 'scenes':
@@ -924,11 +970,23 @@ export function initPicks(d: Draft<X32State>): void {
     if (tab === SETUP_TAB.remote) p[1] = Math.max(0, REMOTE_PROTOCOLS.indexOf(s.setup.remote.protocol as (typeof REMOTE_PROTOCOLS)[number]))
     if (tab === SETUP_TAB.card) p[1] = Math.max(0, CARD_CONFIGS.indexOf(s.setup.card.config as (typeof CARD_CONFIGS)[number]))
   } else if (page === 'monitor' && tab === 0) p[5] = Math.max(0, MON_SOURCES.indexOf(s.monitor.source as (typeof MON_SOURCES)[number]))
+  else if (page === 'monitor' && tab === 3) {
+    p[3] = Math.max(0, OSC_TYPES.indexOf(s.osc.type))
+    p[5] = Math.max(0, OSC_DESTS.indexOf(s.osc.dest))
+  } else if (page === 'home' && tab === 1) {
+    const k = stripIndex(s.ui.selected)
+    if (k >= 0) p[2] = Math.max(0, IN_SOURCES.indexOf(s.strips[k].source as (typeof IN_SOURCES)[number]))
+  } else if (page === 'home' && (tab === 2 || tab === 3)) {
+    const k = stripIndex(s.ui.selected)
+    const c = k >= 0 ? s.strips[k] : null
+    if (c) p[5] = Math.max(0, KEY_SRCS.indexOf((tab === 2 ? c.gate : c.dyn).key.src))
+  } else if (page === 'meters' && tab === 4) p[5] = Math.max(0, RTA_SOURCES.indexOf(s.rta.source))
   else if (page === 'usb' && tab === 1) {
     p[2] = Math.max(0, catOf(s.usb.src[0]) - 1)
     p[3] = Math.max(0, OUT_CATS[catOf(s.usb.src[0])][1].indexOf(s.usb.src[0]))
   } else if (page === 'effects' && tab === 0) {
     p[0] = s.fx[s.ui.fxSlot].source
+    p[1] = s.fx[s.ui.fxSlot].sourceR
     p[4] = FX_TYPES.indexOf(s.fx[s.ui.fxSlot].type)
   } else if (page === 'assign' && tab > 0) {
     const isKnob = row < 4

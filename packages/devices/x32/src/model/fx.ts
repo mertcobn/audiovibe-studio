@@ -54,6 +54,8 @@ export interface FxSlot {
   params: number[]
   /** FX 1-4: the mix bus that feeds it, 0-15. */
   source: number
+  /** Right input (UM 7.7.1); TODO: the effects take the left source only, the right one is not heard yet. */
+  sourceR: number
 }
 
 export const defaultParams = (t: FxType): number[] => Array.from({ length: 6 }, (_, i) => FX_DEFS[t].params[i]?.def ?? 0)
@@ -61,7 +63,7 @@ export const defaultParams = (t: FxType): number[] => Array.from({ length: 6 }, 
 const FACTORY: FxType[] = ['HALL', 'PLAT', 'DLY', 'CRS', 'FLNG', 'PHAS', 'PIT', 'PAN']
 
 export function createFx(): FxSlot[] {
-  return FACTORY.map((type, i) => ({ type, params: defaultParams(type), source: 12 + (i % 4) }))
+  return FACTORY.map((type, i) => ({ type, params: defaultParams(type), source: 12 + (i % 4), sourceR: 12 + (i % 4) }))
 }
 
 /** A parameter's value shown on the display: "333 ms", "1.6 s", "5.0k"… */

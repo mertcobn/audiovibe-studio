@@ -2,10 +2,10 @@
 // lists with a cursor row (ROUTING, LIBRARY, SCENES, SETUP config), the effects rack, mute groups,
 // utility, meters, and HOME's detail tabs. What they show is the state; the encoders (specs.ts) edit it.
 
-import { useSyncExternalStore } from 'react'
-import { x32Meters } from '../../audio/engine'
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import { rtaBands, RTA_FREQS, x32Meters } from '../../audio/engine'
 import { FX_DEFS, FX_SEND_SLOTS, formatParam } from '../../model/fx'
-import { CHAN_SAFE_IDS, defaultName, GAIN_MAX, GAIN_MIN, LIB_CH_SCOPE, MIDI_OPTIONS, OFF_DB, PARAM_SAFE, RATIOS, stripId, type X32State } from '../../model/state'
+import { CHAN_SAFE_IDS, CONFIG_PREFS, defaultName, LINK_PREFS, GAIN_MAX, GAIN_MIN, LIB_CH_SCOPE, MIDI_OPTIONS, OFF_DB, PARAM_SAFE, RATIOS, stripId, type X32State } from '../../model/state'
 import { CHARSETS, namedOf, targetName } from '../../model/names'
 import { oscDestName } from '../../model/osc'
 import { targetLabel } from '../../model/assign'
@@ -67,21 +67,74 @@ function Bar({ x, y, h, w = 14, pick, label }: { x: number; y: number; h: number
   )
 }
 
-export function MetersPage({ tab }: { tab: number }) {
-  const nodes = (from: number, n: number, label: (k: number) => string, w = 18) =>
-    Array.from({ length: n }, (_, k) => <Bar key={k} x={20 + k * (760 / n)} y={130} h={210} w={Math.min(w, 760 / n - 4)} pick={(m) => m.nodes[from + k]} label={label(k)} />)
+/** A gain reduction bar (dB ≤ 0) hanging from the top, as the X32's gate and dynamics meters. */
+function GrBar({ x, y, h, w, pick }: { x: number; y: number; h: number; w: number; pick: (m: ReturnType<typeof x32Meters.getState>) => number | undefined }) {
+  const gr = useLevel(pick)
+  const t = !Number.isFinite(gr) ? 0 : Math.max(0, Math.min(1, -gr / 30))
+  return (
+    <g>
+      <rect x={x} y={y} width={w} height={h} className="x32d-graph" />
+      <rect x={x} y={y} width={w} height={h * t} className="x32d-meter-hot" />
+    </g>
+  )
+}
+
+/** METERS › rta (UM 7.3): 31 bands as bars or a 10 s spectrograph of what the console plays. */
+function RtaView({ s }: { s: X32State }) {
+  const [bands, setBands] = useState<number[]>([])
+  const [hist, setHist] = useState<number[][]>([])
+  useEffect(() => {
+    const id = setInterval(() => {
+      const b = rtaBands()
+      if (!b) return
+      setBands(b)
+      setHist((h) => [...h.slice(-49), b])
+    }, 200)
+    return () => clearInterval(id)
+  }, [])
+  const gain = s.rta.auto ? Math.max(0, -10 - Math.max(-100, ...bands.filter(Number.isFinite))) : s.rta.gain
+  const t = (v: number) => (Number.isFinite(v) ? Math.max(0, Math.min(1, (v + gain + 90) / 90)) : 0)
+  const X = 20, Y = 124, W = 760, H = 220, bw = W / RTA_FREQS.length
+  return (
+    <g>
+      <rect x={X} y={Y} width={W} height={H} className="x32d-graph" />
+      {s.rta.spectro
+        ? hist.map((row, j) => row.map((v, i) => <rect key={`${j}-${i}`} x={X + i * bw} y={Y + H - (hist.length - j) * (H / 50)} width={bw} height={H / 50} className="x32d-meter-hot" opacity={t(v)} />))
+        : RTA_FREQS.map((_, i) => <rect key={i} x={X + i * bw + 1} y={Y + H * (1 - t(bands[i]))} width={bw - 2} height={H * t(bands[i])} className="x32d-meter" />)}
+      {RTA_FREQS.map((f, i) => (i % 3 === 0 ? <text key={f} x={X + i * bw + bw / 2} y={Y + H + 14} className="x32d-tiny">{f >= 1000 ? `${Math.round(f / 100) / 10}k` : Math.round(f)}</text> : null))}
+    </g>
+  )
+}
+
+export function MetersPage({ s, tab }: { s: X32State; tab: number }) {
+  const nodes = (from: number, n: number, label: (k: number) => string, w = 18, span = 760) =>
+    Array.from({ length: n }, (_, k) => <Bar key={k} x={20 + k * (span / n)} y={130} h={210} w={Math.min(w, span / n - 4)} pick={(m) => m.nodes[from + k]} label={label(k)} />)
+  const titles = ['Channel 1-32 · Gate · Dynamics', 'Mix Bus 1-16 · Matrix 1-6 · Main', 'Aux In 1-8 · FX Return 1-8 · Aux Out 1-6', 'Inputs · Outputs', `RTA · ${s.rta.source === 'Sel' ? 'Selected' : s.rta.source === 'Mon' ? 'Monitor' : s.rta.source.toUpperCase()}`]
   return (
     <Panel>
-      <text x={20} y={114} className="x32d-boxtitle">{['Channel 1-32', 'Mix Bus 1-16 · Matrix 1-6 · Main', 'Aux In 1-8 · FX Return 1-8', 'Outputs'][tab]}</text>
-      {tab === 0 && nodes(0, 32, (k) => String(k + 1))}
+      <text x={20} y={114} className="x32d-boxtitle">{titles[tab]}</text>
+      {tab === 0 && Array.from({ length: 32 }, (_, k) => (
+        <g key={k}>
+          <Bar x={20 + k * 23.75} y={160} h={180} w={11} pick={(m) => m.nodes[k]} label={String(k + 1)} />
+          <GrBar x={32 + k * 23.75} y={124} h={30} w={4} pick={(m) => m.gate[k]} />
+          <GrBar x={37 + k * 23.75} y={124} h={30} w={4} pick={(m) => m.comp[k]} />
+        </g>
+      ))}
       {tab === 1 && [
         ...Array.from({ length: 16 }, (_, k) => <Bar key={`b${k}`} x={20 + k * 30} y={130} h={210} pick={(m) => m.nodes[48 + k]} label={String(k + 1)} />),
         ...Array.from({ length: 6 }, (_, k) => <Bar key={`m${k}`} x={520 + k * 30} y={130} h={210} pick={(m) => m.nodes[67 + k]} label={`M${k + 1}`} />),
         <Bar key="l" x={720} y={130} h={210} pick={(m) => m.main[0]} label="L" />,
         <Bar key="r" x={746} y={130} h={210} pick={(m) => m.main[1]} label="R" />,
       ]}
-      {tab === 2 && nodes(32, 16, (k) => (k < 8 ? `A${k + 1}` : `F${Math.ceil((k - 7) / 2)}${k % 2 ? 'R' : 'L'}`), 24)}
-      {tab === 3 && OUTPUT_JACKS.map((j, k) => <Bar key={j} x={20 + k * 31.5} y={130} h={210} pick={(m) => m.jacks[k]} label={jackName(j).replace('AUX OUT ', 'A').replace('OUT ', '').replace('MONITOR ', 'M')} />)}
+      {tab === 2 && [
+        ...nodes(32, 16, (k) => (k < 8 ? `A${k + 1}` : `F${Math.ceil((k - 7) / 2)}${k % 2 ? 'R' : 'L'}`), 20, 570),
+        ...OUTPUT_JACKS.map((j, k) => [j, k] as const).filter(([j]) => jackName(j).startsWith('AUX')).map(([j, k], i) => <Bar key={j} x={600 + i * 30} y={130} h={210} pick={(m) => m.jacks[k]} label={`AO${i + 1}`} />),
+      ]}
+      {tab === 3 && [
+        ...Array.from({ length: 40 }, (_, k) => <Bar key={`i${k}`} x={20 + k * 9.4} y={130} h={210} w={6} pick={(m) => m.stripIn[k]} label={k % 8 === 0 ? (k < 32 ? String(k + 1) : 'A') : ''} />),
+        ...OUTPUT_JACKS.map((j, k) => <Bar key={j} x={404 + k * 15.5} y={130} h={210} w={10} pick={(m) => m.jacks[k]} label={k % 4 === 0 ? jackName(j).replace('AUX OUT ', 'A').replace('OUT ', '').replace('MONITOR ', 'M') : ''} />),
+      ]}
+      {tab === 4 && <RtaView s={s} />}
     </Panel>
   )
 }
@@ -126,7 +179,16 @@ export function SetupPage({ s, clock }: { s: X32State; clock: string }) {
   if (tab === SETUP_TAB.global) {
     return <Panel><text x={20} y={114} className="x32d-boxtitle">Global</text><Fields items={[['Sample Rate', s.setup.rate], ['Clock', clock], ['LCD Brightness', `${Math.round(s.setup.lcd)} %`], ['LED Brightness', `${Math.round(s.setup.led)} %`]]} /></Panel>
   }
-  if (tab === SETUP_TAB.config) return <List title="Mix Bus taps" count={16} cursor={s.ui.row} cols={['Mix Bus', 'Name', 'Tap']} row={(k) => [`${k + 1}`, s.buses[k].name || defaultName(`bus${k + 1}`), s.buses[k].tap.toUpperCase()]} />
+  if (tab === SETUP_TAB.config) {
+    return (
+      <g>
+        <List title="Preferences" count={CONFIG_PREFS.length} cursor={s.ui.row} cols={['Preference', 'State']} row={(k) => [CONFIG_PREFS[k], on(s.setup.prefs[k])]} />
+        <text x={20} y={290} className="x32d-boxtitle">Link / Pan</text>
+        {LINK_PREFS.map((l, i) => <text key={l} x={24 + i * 128} y={312} className="x32d-rowtext">{`${l}: ${on(s.setup.linkPrefs[i])}`}</text>)}
+        <text x={20} y={346} className="x32d-boxtitle">{`Mix Bus: ${s.buses.every((b) => b.tap === 'pre') ? 'All Pre' : s.buses.every((b) => b.tap === 'post') ? 'All Post' : 'Mixed'}`}</text>
+      </g>
+    )
+  }
   return null
 }
 
@@ -199,7 +261,7 @@ export function EffectsPage({ s }: { s: X32State }) {
           <rect width={182} height={114} rx={6} className={i === k ? 'x32d-col is-on' : 'x32d-col'} />
           <text x={12} y={24} className="x32d-fxnum">{`FX ${i + 1}`}</text>
           <text x={91} y={56} className="x32d-coltitle">{FX_DEFS[x.type].name}</text>
-          <text x={91} y={84} className="x32d-small" textAnchor="middle">{i < FX_SEND_SLOTS ? `MixBus ${String(x.source + 1).padStart(2, '0')} → FX Rtn ${i + 1}` : insertedIn(s, i + 1)}</text>
+          <text x={91} y={84} className="x32d-small" textAnchor="middle">{i < FX_SEND_SLOTS ? `MixBus ${String(x.source + 1).padStart(2, '0')}/${String(x.sourceR + 1).padStart(2, '0')} → FX Rtn ${i + 1}` : insertedIn(s, i + 1)}</text>
         </g>
       ))}
     </Panel>
