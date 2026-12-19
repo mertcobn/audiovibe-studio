@@ -157,6 +157,7 @@ export function MonitorPage({ s, edit }: { s: Dm7State; edit: Edit }) {
       <g>
         <Check id="tb-on" x={8} y={50} w={60} h={16} text="TALKBACK" on={s.ui.talkback} cls="t5" onClick={() => edit((d) => { d.ui.talkback = !d.ui.talkback })} />
         <Stepper id="tb-level" x={8} y={76} label="LEVEL" value={db(t.level)} onStep={(n) => edit((d) => { d.monitor.talkback.level = clamp(d.monitor.talkback.level + n, -60, 10) })} />
+        <Stepper id="tb-src" x={8} y={100} label="INPUT" value={t.src ? `INPUT ${t.src}` : 'TALKBACK'} onStep={(n) => edit((d) => { d.monitor.talkback.src = clamp(d.monitor.talkback.src + n, 0, 32) })} />
         <text x={8} y={134} className="dm7-s-t4 is-left is-bold">ASSIGN</text>
         <AssignGrid prefix="tb" mixes={t.mixes} st={t.st} onSt={() => edit((d) => { d.monitor.talkback.st = !t.st })} onMix={(k) => edit((d) => { d.monitor.talkback.mixes[k] = !t.mixes[k] })} />
       </g>

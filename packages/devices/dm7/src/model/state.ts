@@ -2,7 +2,7 @@
 // deviceState. Sizes from the data sheet p2. `parseDm7State` repairs broken or partial saves and
 // clamps numbers into range, so an old or damaged project always opens.
 
-import { FACTORY_FX, fxDefaults } from './rack'
+import { FACTORY_FX, fxDefaults, PEQ_FACTORY } from './rack'
 
 export const VERSION = 1
 export const CHANNELS = 120
@@ -74,7 +74,8 @@ export interface Monitor {
   cueLevel: number
   cuePost: boolean
   osc: { on: boolean; type: string; freq: number; level: number; mixes: boolean[]; st: boolean }
-  talkback: { level: number; mixes: boolean[]; st: boolean }
+  /** `src`: 0 the TALKBACK jack, n INPUT n (RM p.243). */
+  talkback: { level: number; mixes: boolean[]; st: boolean; src: number }
 }
 
 export interface Bus {
@@ -101,7 +102,8 @@ export interface FxRack { type: string; on: boolean; src: number; ret: number; p
 /** A Premium rack inserted on channel `ch` (-1 none); `params` = JSON of the CL5 processor's parameters. */
 export interface PremiumRack { type: string; on: boolean; ch: number; params: string }
 /** A 31-band GEQ on `node` (rack.ts GEQ_TARGETS, -1 none). */
-export interface GeqRack { node: number; on: boolean; bands: number[] }
+/** EQ Rack: `kind` GEQ (31 `bands`) or PEQ (8 `peq` bands, `att` dB) (RM p.247). */
+export interface GeqRack { node: number; on: boolean; bands: number[]; kind: string; peq: { freq: number; gain: number; q: number }[]; att: number }
 
 /** The parts of the console a scene stores (model/scenes.ts). */
 export interface SceneData {
@@ -217,13 +219,13 @@ export function createDm7State(): Dm7State {
     monitor: {
       phones: -20, level: -20, source: 'st', dim: false, dimLevel: -20, mono: false, cueMode: 'last', cueLevel: 0, cuePost: false,
       osc: { on: false, type: 'sine', freq: 1000, level: -20, mixes: times(MIXES, () => false), st: false },
-      talkback: { level: -10, mixes: times(MIXES, () => false), st: false },
+      talkback: { level: -10, mixes: times(MIXES, () => false), st: false, src: 0 },
     },
-    patch: { inputs: times(CHANNELS, () => ''), outputs: [...FACTORY_OUTPUT_PATCH] },
+    patch: { inputs: times(CHANNELS, (k) => (k >= 112 && k < 120 ? `FX ${k - 111}` : '')), outputs: [...FACTORY_OUTPUT_PATCH] },
     rack: {
       fx: times(16, (i) => ({ type: FACTORY_FX[i] ?? '', on: true, src: -1, ret: 0, params: FACTORY_FX[i] ? fxDefaults(FACTORY_FX[i]) : [0, 0, 0, 0, 0, 0] })),
       premium: times(8, () => ({ type: '', on: true, ch: -1, params: '{}' })),
-      geq: times(16, () => ({ node: -1, on: true, bands: times(31, () => 0) })),
+      geq: times(16, () => ({ node: -1, on: true, bands: times(31, () => 0), kind: 'GEQ', peq: PEQ_FACTORY.map((b) => ({ ...b })), att: 0 })),
     },
     setup: {
       brightness: 4, general: times(8, (i) => i < 4), user: times(8, () => true), control: times(6, () => false), fixed: times(MIXES, () => false),
@@ -244,6 +246,10 @@ const RANGES: Record<string, Range> = {
   dgain: [-96, 24],
   udkBank: [0, 3],
   'bands.gain': [-18, 18],
+  'peq.gain': [-18, 18],
+  'peq.freq': [20, 20000],
+  'peq.q': [0.1, 16],
+  att: [-96, 0],
   fader: [OFF_DB, FADER_MAX],
   level: [OFF_DB, FADER_MAX],
   pan: [-63, 63],
@@ -291,7 +297,7 @@ function repair<T>(factory: T, raw: unknown, key = ''): T {
   if (factory !== null && typeof factory === 'object') {
     const obj = raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {}
     const out: Record<string, unknown> = {}
-    for (const [k, f] of Object.entries(factory)) out[k] = repair(f, obj[k], key === 'bands' ? `bands.${k}` : k)
+    for (const [k, f] of Object.entries(factory)) out[k] = repair(f, obj[k], key === 'bands' || key === 'peq' ? `${key}.${k}` : k)
     return out as T
   }
   if (typeof factory === 'number') {

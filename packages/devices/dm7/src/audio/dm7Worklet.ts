@@ -13,7 +13,8 @@ import { FilterStage } from '@audiovibe/cl5/dsp/eqDsp'
 import { Dynamics } from '@audiovibe/cl5/dsp/dynDsp'
 import { Reverb } from '@audiovibe/cl5/dsp/reverbDsp'
 import { makeFx, type FxBase } from '@audiovibe/cl5/dsp/fxTypes'
-import { makePremium, type PremiumProc } from '@audiovibe/cl5/dsp/premiumDsp'
+import { makePremium, type PremiumSettingsParams } from '@audiovibe/cl5/dsp/premiumDsp'
+import { Danse } from './danse'
 import { MATRIX0, MIX0, MIX_STRIDE, N_JACKS, N_MATRICES, N_MIXES, N_NODES, N_STRIPS, ST_L, ST_R, STRIP_STRIDE, type Dm7Peaks, type FxRun, type StripProc, type ToDm7Worklet, type WorkletGains } from './protocol'
 
 declare class AudioWorkletProcessor {
@@ -23,6 +24,11 @@ declare function registerProcessor(name: string, ctor: new (options: { processor
 declare const sampleRate: number
 
 const Q = 128
+
+interface Insert {
+  configure(p: PremiumSettingsParams): void
+  process(x: Float32Array, out: Float32Array, frames: number): void
+}
 const METER_RATE = 30
 
 class Strip {
@@ -33,8 +39,8 @@ class Strip {
   dyn: Dynamics
   invert = false
   live = false
-  /** A Premium rack inserted after the dynamics. */
-  prem: PremiumProc | null = null
+  /** A Premium rack (or DaNSe) inserted after the dynamics. */
+  prem: Insert | null = null
   premType = ''
   private tmp = new Float32Array(Q)
   constructor(fs: number) {
@@ -94,7 +100,28 @@ const EMPTY_GAINS = (): WorkletGains => ({
   phones: 0,
   mon: { src: -1, cue: -1, cueGain: 1, cuePost: false, mono: false, dim: 1 },
   osc: { gain: 0, type: 0, freq: 1000, mixes: Array<number>(N_MIXES).fill(0), st: 0 },
+  tb: { gain: 0, src: 0, mixes: Array<number>(N_MIXES).fill(0), st: 0 },
 })
+
+/** The TALKBACK jack with no microphone: a test voice, pink-ish noise in syllables (about 4 a second). */
+class TbVoice {
+  buf = new Float32Array(Q)
+  private lp = 0
+  private bp = 0
+  private t = 0
+  run() {
+    const o = this.buf
+    for (let i = 0; i < Q; i++) {
+      const w = Math.random() * 2 - 1
+      this.lp += 0.25 * (w - this.lp)
+      this.bp += 0.02 * (this.lp - this.bp)
+      const env = Math.pow(Math.max(0, Math.sin((2 * Math.PI * 4 * this.t) / sampleRate)), 2)
+      o[i] = (this.lp - this.bp) * env * 1.6
+      this.t++
+    }
+    if (this.t > sampleRate * 100) this.t = 0
+  }
+}
 
 /** An FX rack: a reverb (reverbDsp) or another type (fxTypes), mono in, stereo out. */
 class Fx {
@@ -173,6 +200,10 @@ class Dm7Processor extends AudioWorkletProcessor {
   private osc = new Osc()
   private fx: (Fx | null)[] = []
   private fxIn = new Float32Array(Q)
+  /** Per channel, the FX output it takes (L = 2r), -1 none. */
+  private returns: number[] = []
+  private tbVoice = new TbVoice()
+  private tbBuf = new Float32Array(Q)
   /** GEQ per node (STEREO: ST_L, run on both sides). */
   private geq = new Map<number, FilterStage[]>()
   private phL = new Float32Array(Q)
@@ -213,6 +244,7 @@ class Dm7Processor extends AudioWorkletProcessor {
           x.ret = f.ret
           return x
         })
+        this.returns = m.returns.slice()
         this.strips.forEach((st, k) => {
           const p = m.premium.find((x) => x && x.ch === k)
           if (!p) {
@@ -220,7 +252,7 @@ class Dm7Processor extends AudioWorkletProcessor {
             st.premType = ''
             return
           }
-          if (!st.prem || st.premType !== p.type) st.prem = makePremium(p.type, sampleRate)
+          if (!st.prem || st.premType !== p.type) st.prem = p.type === 'DaNSe' ? (new Danse(sampleRate) as unknown as Insert) : makePremium(p.type, sampleRate)
           st.premType = p.type
           st.prem?.configure(p.params)
         })
@@ -229,7 +261,7 @@ class Dm7Processor extends AudioWorkletProcessor {
           for (const g of m.geq) {
             const old = this.geq.get(g.node)
             const stages = old ?? [new FilterStage(31), new FilterStage(31)]
-            for (const f of stages) f.set(g.biquads, 1)
+            for (const f of stages) f.set(g.biquads, g.gain)
             next.set(g.node, stages)
           }
           this.geq = next
@@ -271,6 +303,14 @@ class Dm7Processor extends AudioWorkletProcessor {
         has = true
         for (let j = 0; j < Q; j++) n.buf[j] += x[j]
       }
+      // an FX return: the rack's output of the last quantum
+      const r = this.returns[s] ?? -1
+      const fx = r >= 0 ? this.fx[r >> 1] : null
+      if (fx) {
+        has = true
+        const o = r & 1 ? fx.outR : fx.outL
+        for (let j = 0; j < Q; j++) n.buf[j] += o[j] * fx.ret
+      }
       if (!has && !n.live) continue
       const pin = peak(n.buf)
       if (pin > this.pIn[s]) this.pIn[s] = pin
@@ -292,6 +332,24 @@ class Dm7Processor extends AudioWorkletProcessor {
         addTo(R, this.osc.buf, a.osc.gain, b.osc.gain)
       }
     }
+    if (b.tb.gain > 0 || a.tb.gain > 0) {
+      const t = this.tbBuf
+      if (b.tb.src > 0) {
+        t.fill(0)
+        for (const i of this.map[N_STRIPS] ?? []) {
+          const x = inputs[i]?.[0]
+          if (x) for (let j = 0; j < Q; j++) t[j] += x[j]
+        }
+      } else {
+        this.tbVoice.run()
+        t.set(this.tbVoice.buf)
+      }
+      for (let k = 0; k < N_MIXES; k++) if (b.tb.mixes[k]) addTo(this.node(MIX0 + k), t, a.tb.gain, b.tb.gain)
+      if (b.tb.st) {
+        addTo(L, t, a.tb.gain, b.tb.gain)
+        addTo(R, t, a.tb.gain, b.tb.gain)
+      }
+    }
     for (let k = 0; k < N_MIXES; k++) {
       const m = this.node(MIX0 + k)
       const eq = this.geq.get(MIX0 + k)
@@ -302,15 +360,14 @@ class Dm7Processor extends AudioWorkletProcessor {
       addTo(R, m, a.mixes[o + 1], b.mixes[o + 1])
       for (let x = 0; x < N_MATRICES; x++) addTo(this.node(MATRIX0 + x), m, a.mixes[o + 3 + x], b.mixes[o + 3 + x])
     }
-    // FX racks: fed from their MIX (after its fader), returned into STEREO
+    // FX racks: fed from their MIX (after its fader); their outputs come back next quantum through the
+    // input channels patched to them (RM p.349 FOR SEND RETURN)
     for (const f of this.fx) {
       if (!f) continue
       this.fxIn.fill(0)
       const o = f.src * MIX_STRIDE
       addTo(this.fxIn, this.node(MIX0 + f.src), a.mixes[o + 2], b.mixes[o + 2])
       f.run(this.fxIn, peak(this.fxIn) < 1e-7)
-      addTo(L, f.outL, f.ret, f.ret)
-      addTo(R, f.outR, f.ret, f.ret)
     }
     const stEq = this.geq.get(ST_L)
     if (stEq) {

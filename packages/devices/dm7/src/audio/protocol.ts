@@ -49,18 +49,23 @@ export interface WorkletGains {
   mon: { src: number; cue: number; cueGain: number; cuePost: boolean; mono: boolean; dim: number }
   /** OSCILLATOR (RM p.235): 0 off, sine (type 0) or pink noise (1), into the MIX buses / STEREO it is assigned to. */
   osc: { gain: number; type: number; freq: number; mixes: number[]; st: number }
+  /** TALKBACK (RM p.243): 0 while off; source 0 the TALKBACK jack (a test voice: no microphone here), n INPUT n (the `inputs` map's last row). */
+  tb: { gain: number; src: number; mixes: number[]; st: number }
 }
 
 export const STRIP_STRIDE = 2 + N_MIXES
 export const MIX_STRIDE = 3 + N_MATRICES
 
 export type ToDm7Worklet =
-  /** Per channel: the worklet inputs (feeds) it sums. */
+  /** Per channel: the worklet inputs (feeds) it sums; one more row: the talkback INPUT's feeds. */
   | { t: 'inputs'; map: number[][] }
   | { t: 'proc'; strips: (StripProc | null)[] }
   | { t: 'gains'; gains: WorkletGains }
-  /** RACK: FX 1-16 (fed from MIX `src`, into STEREO × ret), Premium inserts on channels, GEQs on nodes. */
-  | { t: 'rack'; fx: ({ run: FxRun; src: number; ret: number } | null)[]; premium: ({ type: string; params: PremiumSettingsParams; ch: number } | null)[]; geq: { node: number; biquads: Biquad[] }[] }
+  /**
+   * RACK: FX 1-16 (fed from MIX `src`, out × ret), `returns` per channel the FX output (L = 2r, R = 2r+1)
+   * it takes or -1, Premium inserts on channels, GEQ/PEQ on nodes (`gain`: PEQ ATT).
+   */
+  | { t: 'rack'; fx: ({ run: FxRun; src: number; ret: number } | null)[]; returns: number[]; premium: ({ type: string; params: PremiumSettingsParams; ch: number } | null)[]; geq: { node: number; biquads: Biquad[]; gain: number }[] }
   /** What the computer plays: 'phones' the DM7's phones; 'stage' rows over the jacks (main L, main R, sub L, sub R). */
   | { t: 'listen'; hear: 'phones' | 'stage'; rows: [number[], number[], number[], number[]] }
 

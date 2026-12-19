@@ -39,3 +39,29 @@ describe('RACK (RM p.245-250, plug-ins p.350)', () => {
     expect(back.rack.premium[0]).toMatchObject({ type: 'EQ-1A', ch: 4 })
   })
 })
+
+describe('EQ Rack PEQ (RM p.247) and Premium DaNSe (RM p.456)', () => {
+  it('an EQ rack switches to an 8-band PEQ; bands turn gain ±0.5 dB, freq and Q', async () => {
+    const { setEqKind, PEQ_BANDS } = await import('./rack')
+    let s = ed(createDm7State(), (d) => setEqKind(d, 2, 'PEQ'))
+    expect(s.rack.geq[2].kind).toBe('PEQ')
+    expect(s.rack.geq[2].peq).toHaveLength(PEQ_BANDS)
+    const f0 = s.rack.geq[2].peq[3].freq
+    s = ed(s, (d) => { turnRack(d, 'peq2b3g', 3); turnRack(d, 'peq2b3f', 24); turnRack(d, 'peq2b3q', -100); turnRack(d, 'peq2att', -4) })
+    expect(s.rack.geq[2].peq[3].gain).toBe(1.5)
+    expect(s.rack.geq[2].peq[3].freq).toBeCloseTo(f0 * 2, 0)
+    expect(s.rack.geq[2].peq[3].q).toBe(0.1)
+    expect(s.rack.geq[2].att).toBe(-2)
+  })
+  it('DaNSe is a Premium rack type with TIGHTNESS, band edges, THRESHOLD, GAIN 1-6, LINK, LEARN', async () => {
+    const { premiumKnobs, premiumText, PREMIUM_NAMES } = await import('./rack')
+    expect(PREMIUM_NAMES).toContain('DaNSe')
+    let s = ed(createDm7State(), (d) => setPremiumType(d, 1, 'DaNSe'))
+    expect(premiumKnobs('DaNSe')).toEqual(['TIGHTNESS', 'LOW FREQ', 'HIGH FREQ', 'THRESHOLD', 'GAIN1', 'GAIN2', 'GAIN3', 'GAIN4', 'GAIN5', 'GAIN6', 'LINK', 'LEARN'])
+    const th = premiumParams(s.rack.premium[1]).THRESHOLD as number
+    s = ed(s, (d) => { turnRack(d, 'pr1:THRESHOLD', 5); turnRack(d, 'pr1:LINK', 1) })
+    expect(premiumParams(s.rack.premium[1]).THRESHOLD).toBe(th + 5)
+    expect(premiumText(s.rack.premium[1], 'LINK')).toBe('ON')
+    expect(premiumText(s.rack.premium[1], 'TIGHTNESS')).toMatch(/ms$/)
+  })
+})

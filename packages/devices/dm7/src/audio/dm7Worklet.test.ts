@@ -30,7 +30,7 @@ function run(s: Dm7State, opts: { port?: string; hear?: 'phones' | 'stage'; rows
   const meters: Dm7Peaks[] = []
   p.port.postMessage = (m) => meters.push(m)
   const send = (m: ToDm7Worklet) => p.port.onmessage!({ data: m })
-  send({ t: 'inputs', map: inputMap('dm7-1', [opts.port ?? 'dm7-1:IN1']) })
+  send({ t: 'inputs', map: inputMap('dm7-1', [opts.port ?? 'dm7-1:IN1'], [], s.patch.inputs, s.monitor.talkback.src) })
   send({ t: 'proc', strips: stripProcs(s, FS) })
   send({ t: 'gains', gains: stateGains(s) })
   if (opts.hear) send({ t: 'listen', hear: opts.hear, rows: (opts.rows ?? [[], [], [], []]) as [number[], number[], number[], number[]] })
@@ -170,12 +170,36 @@ describe('DM7 MONITOR: CUE, source, oscillator', () => {
   })
 })
 
+describe('DM7 TALKBACK (RM p.243)', () => {
+  it('talkback on plays the TALKBACK jack test voice into STEREO at its level; off is silent', () => {
+    const s = open()
+    s.channels[0].mute = true
+    s.monitor.talkback = { ...s.monitor.talkback, st: true, level: 0 }
+    expect(Math.max(...run(s, { blocks: 40 }).outs[0][0].map(Math.abs))).toBe(0)
+    s.ui.talkback = true
+    let pk = 0
+    const p = run(s, { blocks: 40 })
+    pk = Math.max(...p.outs[0][0].map(Math.abs))
+    expect(pk).toBeGreaterThan(0.01)
+  })
+  it('talkback from INPUT 1 sends that jack to the assigned MIX', () => {
+    const s = open()
+    s.channels[0].mute = true
+    s.ui.talkback = true
+    s.monitor.talkback = { ...s.monitor.talkback, src: 1, level: 0, st: false, mixes: s.monitor.talkback.mixes.map((_, k) => k === 0) }
+    s.mixes[0].fader = 0
+    s.mixes[0].toStereo = true
+    const { outs } = run(s)
+    expect(Math.abs(outs[0][0][Q - 1])).toBeGreaterThan(0.1)
+  })
+})
+
 describe('DM7 RACK', () => {
   const runRack = async (s: Dm7State, blocks: number, input = 0.5) => {
     const { rackMessage } = await import('./rackParams')
     const p = new Ctor({ processorOptions: { inputs: 2 } })
     const send = (m: ToDm7Worklet) => p.port.onmessage!({ data: m })
-    send({ t: 'inputs', map: inputMap('dm7-1', ['dm7-1:IN1']) })
+    send({ t: 'inputs', map: inputMap('dm7-1', ['dm7-1:IN1'], [], s.patch.inputs) })
     send({ t: 'proc', strips: stripProcs(s, FS) })
     send({ t: 'gains', gains: stateGains(s) })
     send(rackMessage(s, FS))
@@ -187,15 +211,42 @@ describe('DM7 RACK', () => {
     }
     return peakL
   }
-  it('an FX rack fed from MIX 1 returns into STEREO', async () => {
+  it('an FX rack fed from MIX 1 returns through the input channel patched to it (factory CH 113/114)', async () => {
     const s = open()
     s.channels[0].toStereo = false
     s.channels[0].sends[0] = { level: 0, on: true, pre: false }
     s.mixes[0].fader = 0
+    s.channels[112].fader = 0
+    s.channels[113].fader = 0
     s.rack.fx[0] = { type: 'Stereo Delay', on: true, src: -1, ret: 0, params: [1, 1, 0, 1, 20, 20000] }
     expect(await runRack(s, 8)).toBe(0)
     s.rack.fx[0].src = 0
     expect(await runRack(s, 8)).toBeGreaterThan(0.1)
+    s.channels[112].mute = true
+    s.channels[113].mute = true
+    expect(await runRack(s, 8)).toBe(0)
+    s.channels[112].mute = false
+    s.patch.inputs[112] = 'NONE'
+    s.patch.inputs[113] = 'NONE'
+    expect(await runRack(s, 8)).toBe(0)
+  })
+  it('an EQ rack set to PEQ on STEREO cuts its band', async () => {
+    const s = open()
+    s.channels[0].mute = true
+    s.monitor.osc = { ...s.monitor.osc, on: true, level: 0, st: true, freq: 1000 }
+    const flat = await runRack(s, 60)
+    s.rack.geq[0].node = 48
+    s.rack.geq[0].kind = 'PEQ'
+    s.rack.geq[0].peq[4] = { freq: 1000, gain: -18, q: 2 }
+    expect(await runRack(s, 60)).toBeLessThan(flat * 0.3)
+  })
+  it('a DaNSe rack inserted on CH 1 pulls a quiet input down', async () => {
+    const { setPremiumType } = await import('../model/rack')
+    const { produce } = await import('immer')
+    const s = open()
+    const plain = await runRack(s, 200, 0.001)
+    const s2 = produce(s, (d) => { setPremiumType(d, 0, 'DaNSe'); d.rack.premium[0].ch = 0; d.rack.premium[0].params = JSON.stringify({ ...JSON.parse(d.rack.premium[0].params), THRESHOLD: -20, LINK: 1, GAIN1: -24, TIGHTNESS: 50 }) })
+    expect(await runRack(s2, 200, 0.001)).toBeLessThan(plain * 0.3)
   })
   it('a GEQ on STEREO cuts its band', async () => {
     const s = open()
