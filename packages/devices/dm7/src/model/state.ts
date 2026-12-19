@@ -2,6 +2,8 @@
 // deviceState. Sizes from the data sheet p2. `parseDm7State` repairs broken or partial saves and
 // clamps numbers into range, so an old or damaged project always opens.
 
+import { FACTORY_FX, fxDefaults } from './rack'
+
 export const VERSION = 1
 export const CHANNELS = 120
 export const MIXES = 48
@@ -94,6 +96,13 @@ export interface MixBus extends Bus {
   matrix: MatrixSend[]
 }
 
+/** RACK (model/rack.ts): an FX rack fed from MIX `src` (-1 none), returned into STEREO at `ret` dB. */
+export interface FxRack { type: string; on: boolean; src: number; ret: number; params: number[] }
+/** A Premium rack inserted on channel `ch` (-1 none); `params` = JSON of the CL5 processor's parameters. */
+export interface PremiumRack { type: string; on: boolean; ch: number; params: string }
+/** A 31-band GEQ on `node` (rack.ts GEQ_TARGETS, -1 none). */
+export interface GeqRack { node: number; on: boolean; bands: number[] }
+
 /** The parts of the console a scene stores (model/scenes.ts). */
 export interface SceneData {
   channels: Channel[]
@@ -134,6 +143,7 @@ export interface Dm7State {
    * 'OMNI n', 'DANTE n' or 'NONE'. `outputs`: what OMNI OUT 1-16 and AES/EBU OUT 1/2, 3/4 play.
    */
   patch: { inputs: string[]; outputs: string[] }
+  rack: { fx: FxRack[]; premium: PremiumRack[]; geq: GeqRack[] }
   /** Stored scenes, sorted by number. */
   scenes: SceneEntry[]
   /** Recall Safe (RM p.86) per channel and per MIX. */
@@ -200,6 +210,11 @@ export function createDm7State(): Dm7State {
       talkback: { level: -10, mixes: times(MIXES, () => false), st: false },
     },
     patch: { inputs: times(CHANNELS, () => ''), outputs: [...FACTORY_OUTPUT_PATCH] },
+    rack: {
+      fx: times(16, (i) => ({ type: FACTORY_FX[i] ?? '', on: true, src: -1, ret: 0, params: FACTORY_FX[i] ? fxDefaults(FACTORY_FX[i]) : [0, 0, 0, 0, 0, 0] })),
+      premium: times(8, () => ({ type: '', on: true, ch: -1, params: '{}' })),
+      geq: times(16, () => ({ node: -1, on: true, bands: times(31, () => 0) })),
+    },
     scenes: [],
     safe: { ch: times(CHANNELS, () => false), mix: times(MIXES, () => false) },
     ui: { selected: 0, bank: 0, screen: 'home', tab: 0, menu: false, top: 0, pick: -1, pickCat: 'OMNI', seq: 1, layerL: 0, layerC: 1, cue: -1, sof: -1, encoder: 'gain', talkback: false, scene: 0, tt: 'gain', udkBank: 1, kbd: '', kbdOn: false, sceneCur: 0, sceneTop: 0, kbdFor: 'ch' },
@@ -225,6 +240,10 @@ const RANGES: Record<string, Range> = {
   release: [5, 4000],
   phones: [OFF_DB, 10],
   link: [0, 8],
+  src: [-1, 47],
+  ret: [OFF_DB, 10],
+  ch: [-1, CHANNELS - 1],
+  node: [-1, 60],
   dimLevel: [-40, 0],
   cueLevel: [-30, 10],
   selected: [0, CHANNELS - 1],

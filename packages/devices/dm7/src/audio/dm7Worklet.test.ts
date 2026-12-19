@@ -169,3 +169,51 @@ describe('DM7 MONITOR: CUE, source, oscillator', () => {
     expect(Math.max(...outs[0][0].map(Math.abs))).toBeGreaterThan(0.5)
   })
 })
+
+describe('DM7 RACK', () => {
+  const runRack = async (s: Dm7State, blocks: number, input = 0.5) => {
+    const { rackMessage } = await import('./rackParams')
+    const p = new Ctor({ processorOptions: { inputs: 2 } })
+    const send = (m: ToDm7Worklet) => p.port.onmessage!({ data: m })
+    send({ t: 'inputs', map: inputMap('dm7-1', ['dm7-1:IN1']) })
+    send({ t: 'proc', strips: stripProcs(s, FS) })
+    send({ t: 'gains', gains: stateGains(s) })
+    send(rackMessage(s, FS))
+    let peakL = 0
+    for (let b = 0; b < blocks; b++) {
+      const outs = [[new Float32Array(Q), new Float32Array(Q)], [new Float32Array(Q), new Float32Array(Q)]]
+      p.process([[dc(input)], []], outs)
+      if (b >= blocks / 2) peakL = Math.max(peakL, ...outs[0][0].map(Math.abs))
+    }
+    return peakL
+  }
+  it('an FX rack fed from MIX 1 returns into STEREO', async () => {
+    const s = open()
+    s.channels[0].toStereo = false
+    s.channels[0].sends[0] = { level: 0, on: true, pre: false }
+    s.mixes[0].fader = 0
+    s.rack.fx[0] = { type: 'Stereo Delay', on: true, src: -1, ret: 0, params: [1, 1, 0, 1, 20, 20000] }
+    expect(await runRack(s, 8)).toBe(0)
+    s.rack.fx[0].src = 0
+    expect(await runRack(s, 8)).toBeGreaterThan(0.1)
+  })
+  it('a GEQ on STEREO cuts its band', async () => {
+    const s = open()
+    s.channels[0].mute = true
+    s.monitor.osc = { ...s.monitor.osc, on: true, level: 0, st: true, freq: 1000 }
+    const flat = await runRack(s, 60)
+    s.rack.geq[0].node = 48
+    s.rack.geq[0].bands[17] = -15
+    const cut = await runRack(s, 60)
+    expect(cut).toBeLessThan(flat * 0.5)
+  })
+  it('a Premium rack inserted on CH 1 changes its sound', async () => {
+    const { setPremiumType } = await import('../model/rack')
+    const { produce } = await import('immer')
+    const s = open()
+    s.channels[0].fader = 0
+    const plain = await runRack(s, 40, 0.9)
+    const s2 = produce(s, (d) => { setPremiumType(d, 0, 'U76'); d.rack.premium[0].ch = 0 })
+    expect(await runRack(s2, 40, 0.9)).not.toBeCloseTo(plain, 3)
+  })
+})

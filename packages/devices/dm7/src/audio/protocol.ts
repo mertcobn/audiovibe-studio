@@ -2,6 +2,12 @@
 // No side effects: the worklet imports it.
 
 import type { Biquad } from '@audiovibe/cl5/dsp/eqDsp'
+import type { ReverbSettings } from '@audiovibe/cl5/dsp/reverbDsp'
+import type { FxSettings } from '@audiovibe/cl5/dsp/fxTypes'
+import type { PremiumSettingsParams } from '@audiovibe/cl5/dsp/premiumDsp'
+
+/** An FX rack as the CL5's sound code runs it (audio/rackParams.ts). */
+export type FxRun = { kind: 'rev'; settings: ReverbSettings } | { kind: 'fx'; settings: FxSettings }
 import type { DynSettings } from '@audiovibe/cl5/dsp/dynDsp'
 
 export const N_STRIPS = 120
@@ -53,6 +59,8 @@ export type ToDm7Worklet =
   | { t: 'inputs'; map: number[][] }
   | { t: 'proc'; strips: (StripProc | null)[] }
   | { t: 'gains'; gains: WorkletGains }
+  /** RACK: FX 1-16 (fed from MIX `src`, into STEREO × ret), Premium inserts on channels, GEQs on nodes. */
+  | { t: 'rack'; fx: ({ run: FxRun; src: number; ret: number } | null)[]; premium: ({ type: string; params: PremiumSettingsParams; ch: number } | null)[]; geq: { node: number; biquads: Biquad[] }[] }
   /** What the computer plays: 'phones' the DM7's phones; 'stage' rows over the jacks (main L, main R, sub L, sub R). */
   | { t: 'listen'; hear: 'phones' | 'stage'; rows: [number[], number[], number[], number[]] }
 

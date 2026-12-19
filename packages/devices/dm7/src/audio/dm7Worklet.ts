@@ -11,7 +11,10 @@
 
 import { FilterStage } from '@audiovibe/cl5/dsp/eqDsp'
 import { Dynamics } from '@audiovibe/cl5/dsp/dynDsp'
-import { MATRIX0, MIX0, MIX_STRIDE, N_JACKS, N_MATRICES, N_MIXES, N_NODES, N_STRIPS, ST_L, ST_R, STRIP_STRIDE, type Dm7Peaks, type StripProc, type ToDm7Worklet, type WorkletGains } from './protocol'
+import { Reverb } from '@audiovibe/cl5/dsp/reverbDsp'
+import { makeFx, type FxBase } from '@audiovibe/cl5/dsp/fxTypes'
+import { makePremium, type PremiumProc } from '@audiovibe/cl5/dsp/premiumDsp'
+import { MATRIX0, MIX0, MIX_STRIDE, N_JACKS, N_MATRICES, N_MIXES, N_NODES, N_STRIPS, ST_L, ST_R, STRIP_STRIDE, type Dm7Peaks, type FxRun, type StripProc, type ToDm7Worklet, type WorkletGains } from './protocol'
 
 declare class AudioWorkletProcessor {
   readonly port: MessagePort
@@ -30,6 +33,10 @@ class Strip {
   dyn: Dynamics
   invert = false
   live = false
+  /** A Premium rack inserted after the dynamics. */
+  prem: PremiumProc | null = null
+  premType = ''
+  private tmp = new Float32Array(Q)
   constructor(fs: number) {
     this.gate = new Dynamics(fs)
     this.dyn = new Dynamics(fs)
@@ -48,6 +55,10 @@ class Strip {
     if (this.gate.active) this.gate.process(b, b, b, Q)
     if (!this.eq.passThrough) this.eq.process(b, b, Q)
     if (this.dyn.active) this.dyn.process(b, b, b, Q)
+    if (this.prem) {
+      this.prem.process(b, this.tmp, Q)
+      b.set(this.tmp)
+    }
   }
   ringing(): boolean {
     return this.hpf.ringing || this.eq.ringing
@@ -84,6 +95,38 @@ const EMPTY_GAINS = (): WorkletGains => ({
   mon: { src: -1, cue: -1, cueGain: 1, cuePost: false, mono: false, dim: 1 },
   osc: { gain: 0, type: 0, freq: 1000, mixes: Array<number>(N_MIXES).fill(0), st: 0 },
 })
+
+/** An FX rack: a reverb (reverbDsp) or another type (fxTypes), mono in, stereo out. */
+class Fx {
+  rev: Reverb | null = null
+  fx: FxBase | null = null
+  type = ''
+  src = -1
+  ret = 0
+  outL = new Float32Array(Q)
+  outR = new Float32Array(Q)
+  set(r: FxRun) {
+    if (r.kind === 'rev') {
+      this.fx = null
+      if (!this.rev) this.rev = new Reverb(sampleRate)
+      this.rev.configure(r.settings)
+      this.type = 'rev'
+    } else {
+      this.rev = null
+      if (!this.fx || this.type !== r.settings.type) this.fx = makeFx(r.settings.type, sampleRate)
+      this.fx?.configure(r.settings)
+      this.type = r.settings.type
+    }
+  }
+  run(input: Float32Array, silent: boolean) {
+    if (this.rev) this.rev.process(input, this.outL, this.outR, silent)
+    else if (this.fx) this.fx.process(input, input, this.outL, this.outR, Q, silent)
+    else {
+      this.outL.fill(0)
+      this.outR.fill(0)
+    }
+  }
+}
 
 /** OSCILLATOR: a sine or pink noise (Paul Kellet's filter) into one quantum. */
 class Osc {
@@ -128,6 +171,10 @@ class Dm7Processor extends AudioWorkletProcessor {
   private outL = new Float32Array(Q)
   private outR = new Float32Array(Q)
   private osc = new Osc()
+  private fx: (Fx | null)[] = []
+  private fxIn = new Float32Array(Q)
+  /** GEQ per node (STEREO: ST_L, run on both sides). */
+  private geq = new Map<number, FilterStage[]>()
   private phL = new Float32Array(Q)
   private phR = new Float32Array(Q)
   private jackBufs = Array.from({ length: N_JACKS }, () => new Float32Array(Q))
@@ -156,6 +203,37 @@ class Dm7Processor extends AudioWorkletProcessor {
         break
       case 'gains':
         this.next = m.gains
+        break
+      case 'rack':
+        this.fx = m.fx.map((f, k) => {
+          if (!f) return null
+          const x = this.fx[k] ?? new Fx()
+          x.set(f.run)
+          x.src = f.src
+          x.ret = f.ret
+          return x
+        })
+        this.strips.forEach((st, k) => {
+          const p = m.premium.find((x) => x && x.ch === k)
+          if (!p) {
+            st.prem = null
+            st.premType = ''
+            return
+          }
+          if (!st.prem || st.premType !== p.type) st.prem = makePremium(p.type, sampleRate)
+          st.premType = p.type
+          st.prem?.configure(p.params)
+        })
+        {
+          const next = new Map<number, FilterStage[]>()
+          for (const g of m.geq) {
+            const old = this.geq.get(g.node)
+            const stages = old ?? [new FilterStage(31), new FilterStage(31)]
+            for (const f of stages) f.set(g.biquads, 1)
+            next.set(g.node, stages)
+          }
+          this.geq = next
+        }
         break
       case 'listen':
         this.hear = m.hear
@@ -216,11 +294,28 @@ class Dm7Processor extends AudioWorkletProcessor {
     }
     for (let k = 0; k < N_MIXES; k++) {
       const m = this.node(MIX0 + k)
+      const eq = this.geq.get(MIX0 + k)
+      if (eq) eq[0].process(m, m, Q)
       this.meter(MIX0 + k, m)
       const o = k * MIX_STRIDE
       addTo(L, m, a.mixes[o], b.mixes[o])
       addTo(R, m, a.mixes[o + 1], b.mixes[o + 1])
       for (let x = 0; x < N_MATRICES; x++) addTo(this.node(MATRIX0 + x), m, a.mixes[o + 3 + x], b.mixes[o + 3 + x])
+    }
+    // FX racks: fed from their MIX (after its fader), returned into STEREO
+    for (const f of this.fx) {
+      if (!f) continue
+      this.fxIn.fill(0)
+      const o = f.src * MIX_STRIDE
+      addTo(this.fxIn, this.node(MIX0 + f.src), a.mixes[o + 2], b.mixes[o + 2])
+      f.run(this.fxIn, peak(this.fxIn) < 1e-7)
+      addTo(L, f.outL, f.ret, f.ret)
+      addTo(R, f.outR, f.ret, f.ret)
+    }
+    const stEq = this.geq.get(ST_L)
+    if (stEq) {
+      stEq[0].process(L, L, Q)
+      stEq[1].process(R, R, Q)
     }
     this.meter(ST_L, L)
     this.meter(ST_R, R)
@@ -233,6 +328,8 @@ class Dm7Processor extends AudioWorkletProcessor {
       const g1 = b.stereo[2 + x] * Math.SQRT1_2
       addTo(this.node(MATRIX0 + x), L, g0, g1)
       addTo(this.node(MATRIX0 + x), R, g0, g1)
+      const eq = this.geq.get(MATRIX0 + x)
+      if (eq) eq[0].process(this.node(MATRIX0 + x), this.node(MATRIX0 + x), Q)
       this.meter(MATRIX0 + x, this.node(MATRIX0 + x))
     }
     for (let j = 0; j < N_JACKS; j++) {

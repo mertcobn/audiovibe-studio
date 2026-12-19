@@ -4,6 +4,7 @@
 
 import { engineGraph, feeds, listening, listenRows, MAX_FEEDS, MeterPoint, rioOutMeters, routing, SAMPLE_RATE, setPortGains, setSoundHold, startEngine } from '@audiovibe/engine'
 import workletUrl from './dm7Worklet.ts?worker&url'
+import { rackMessage } from './rackParams'
 import { inputMap, listenJacks, portGains, stateGains, stripProcs } from './params'
 import { rioOutJacks } from '../model/patch'
 import { N_JACKS, type Dm7Peaks, type StripProc, type ToDm7Worklet } from './protocol'
@@ -20,6 +21,8 @@ let started = false
 let active = false
 /** What the worklet already has, per channel. */
 let sentProc: string[] = []
+/** The rack the worklet has (JSON). */
+let sentRack = ''
 let lastId: string | null = null
 
 function post(m: ToDm7Worklet) {
@@ -60,6 +63,7 @@ export async function startDm7Audio(): Promise<void> {
       gain.connect(k === 0 ? g.main : g.sub)
     })
     sentProc = []
+    sentRack = ''
     pushAll()
     routing.subscribe(pushInputs)
     listening.subscribe(pushListen)
@@ -119,6 +123,11 @@ function pushState() {
   })
   if (changed.some((p) => p)) post({ t: 'proc', strips: changed })
   post({ t: 'gains', gains: stateGains(state) })
+  const rack = JSON.stringify(state.rack)
+  if (rack !== sentRack) {
+    sentRack = rack
+    post(rackMessage(state, SAMPLE_RATE))
+  }
 }
 
 /** The listened stage: each listener hears the DM7 jack its cable is plugged into (OMNI OUT 3…, a Rio's OUTPUT 3 over Dante). */

@@ -1,0 +1,70 @@
+// The racks (model/rack.ts) as the worklet runs them: FX racks as the CL5's reverb / effect settings,
+// Premium racks as CL5 processors on a channel, GEQs as biquads on a MIX, STEREO or MATRIX node.
+
+import type { ReverbSettings } from '@audiovibe/cl5/dsp/reverbDsp'
+import { geqDesign } from '@audiovibe/cl5/dsp/rackDsp'
+import { dbToGain } from '../model/gains'
+import { FX_TYPES, premiumParams } from '../model/rack'
+import type { Dm7State, FxRack } from '../model/state'
+import { MATRIX0, MIX0, ST_L, type FxRun, type ToDm7Worklet } from './protocol'
+
+const hiRatio = (v: number) => Math.min(1, Math.max(0.1, v))
+
+export function fxRun(f: FxRack): FxRun | null {
+  const t = FX_TYPES[f.type]
+  if (!t) return null
+  const p = f.params
+  const lpf = (v: number) => (v >= 19999 ? 0 : v)
+  switch (t.family) {
+    case 'rev': {
+      const tone: ReverbSettings['tone'] = /Plate/.test(f.type) ? 'plate' : /Room/.test(f.type) ? 'room' : 'hall'
+      return { kind: 'rev', settings: { tone, time: p[0], preDelay: p[1] / 1000, hiRatio: hiRatio(p[2]), size: 0.3 + p[3] / 100, hpf: p[4], lpf: lpf(p[5]) } }
+    }
+    case 'er':
+      return { kind: 'rev', settings: { tone: 'room', time: 0.4, preDelay: p[1] / 1000, hiRatio: hiRatio(p[2]), size: 0.3 + p[0] / 100, diffusion: p[3], erBal: 1, hpf: p[4], lpf: lpf(p[5]) } }
+    case 'mdly':
+    case 'pong':
+    case 'dly': {
+      const [l, r] = t.family === 'dly' ? [p[0], p[1]] : t.family === 'pong' ? [p[0], p[0] * 2] : [p[0], p[0]]
+      const fb = t.family === 'dly' ? p[2] : p[1]
+      return { kind: 'fx', settings: { kind: 'fx', type: 'STEREO DELAY', params: { 'DELAY L': l, 'DELAY R': r, 'FB. G L': fb, 'FB. G R': fb, HPF: p[4], LPF: p[5] } } }
+    }
+    case 'lcr':
+      return { kind: 'fx', settings: { kind: 'fx', type: 'DELAY LCR', params: { 'DELAY L': p[0], 'DELAY C': p[1], 'DELAY R': p[2], 'FB. DLY': p[1], 'FB. GAIN': p[3], 'LEVEL L': 100, 'LEVEL C': 100, 'LEVEL R': 100, HPF: p[4], LPF: p[5] } } }
+    case 'crs':
+      return { kind: 'fx', settings: { kind: 'fx', type: 'CHORUS', params: { 'FREQ.': p[0], 'PM DEPTH': p[1], 'MOD. DLY': p[2], 'AM DEPTH': p[3], HPF: p[4], LPF: p[5] } } }
+    case 'flng':
+      return { kind: 'fx', settings: { kind: 'fx', type: 'FLANGE', params: { 'FREQ.': p[0], DEPTH: p[1], 'MOD. DLY': p[2], 'FB. GAIN': p[3], HPF: p[4], LPF: p[5] } } }
+    case 'phas':
+      return { kind: 'fx', settings: { kind: 'fx', type: 'PHASER', params: { 'FREQ.': p[0], DEPTH: p[1], STAGE: String(Math.round(p[2])), 'FB. GAIN': p[3], OFFSET: p[4], PHASE: p[5] } } }
+    case 'pit':
+      return { kind: 'fx', settings: { kind: 'fx', type: 'HQ.PITCH', params: { PITCH: p[0], FINE: p[1], DELAY: p[2], 'FB. GAIN': p[3], HPF: p[4], LPF: p[5] } } }
+    case 'pan':
+    case 'trem':
+      return { kind: 'fx', settings: { kind: 'fx', type: t.family === 'pan' ? 'AUTO PAN' : 'TREMOLO', params: { 'FREQ.': p[0], DEPTH: p[1] } } }
+  }
+}
+
+/** GEQ target (rack.ts) → worklet node; STEREO = ST_L (both sides). */
+function geqNode(t: number): number {
+  if (t < 0) return -1
+  if (t < 48) return MIX0 + t
+  if (t === 48) return ST_L
+  return MATRIX0 + t - 49
+}
+
+export function rackMessage(s: Dm7State, fs: number): Extract<ToDm7Worklet, { t: 'rack' }> {
+  return {
+    t: 'rack',
+    fx: s.rack.fx.map((f) => {
+      const run = f.on && f.src >= 0 ? fxRun(f) : null
+      return run ? { run, src: f.src, ret: dbToGain(f.ret) } : null
+    }),
+    premium: s.rack.premium.map((p) => (p.on && p.type && p.ch >= 0 ? { type: p.type, params: premiumParams(p), ch: p.ch } : null)),
+    geq: s.rack.geq.flatMap((g) => {
+      const node = geqNode(g.node)
+      const biquads = g.on && node >= 0 ? geqDesign(fs, g.bands) : null
+      return biquads ? [{ node, biquads }] : []
+    }),
+  }
+}

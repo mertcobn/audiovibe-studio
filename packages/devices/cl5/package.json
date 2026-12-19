@@ -29,6 +29,7 @@
   },
   "exports": {
     ".": "./src/device.ts",
-    "./dsp/*": "./src/audio/*.ts"
+    "./dsp/*": "./src/audio/*.ts",
+    "./model/*": "./src/model/*.ts"
   }
 }
