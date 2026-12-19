@@ -13,16 +13,7 @@ import { DM7_CANVAS as C } from '../layout'
 import { createDm7State, GAIN_MAX, GAIN_MIN, OFF_DB, type Dm7State } from '../model/state'
 import { OverviewScreen, SelectedScreen, UtilityScreen } from './Screens'
 import { turnTt } from './screen/touch'
-import capUrl from './img/cap.webp'
-import cueOffUrl from './img/cue-off.webp'
-import dkeyOffUrl from './img/dkey-off.webp'
-import dkeyOnUrl from './img/dkey-on.webp'
-import keyOffUrl from './img/key-off.webp'
-import keyOnUrl from './img/key-on.webp'
-import onOnUrl from './img/on-on.webp'
-import selOffUrl from './img/sel-off.webp'
-import selOnUrl from './img/sel-on.webp'
-import topUrl from './img/top.webp'
+import { Body, CENTRE, LEFT, P, RIGHT, Y } from './Body'
 
 export interface Dm7FrontProps {
   label: string
@@ -30,14 +21,6 @@ export interface Dm7FrontProps {
   onStateChange?: (state: Dm7State) => void
 }
 
-const XV = 961.3
-const YV = -3115
-/** x of a strip's centre line at height y; xb is its x on the CUE row (y 608). */
-const P = (xb: number, y: number) => XV + ((xb - XV) * (y - YV)) / (608 - YV)
-const LEFT = [161.0, 202.5, 244.0, 286.0, 327.5, 369.0, 411.0, 452.5, 494.0, 536.0, 577.5, 619.0]
-const CENTRE = [779.0, 821.0, 862.0, 904.0, 946.0, 987.0, 1029.0, 1070.5, 1112.0, 1154.0, 1195.5, 1237.0]
-const RIGHT = [1395.0, 1436.0, 1478.0, 1520.0]
-const Y = { knob: 532, sel: 581.5, cue: 606.5, on: 634, top: 689, bottom: 856 }
 
 /** The fader scale printed beside every slot: dB → y of the mark (front photo). The cap's centre sits 4.5 above. */
 const SCALE: [number, number][] = [
@@ -77,16 +60,22 @@ function svgY(el: Element, clientY: number): number {
   return (clientY - top) * unit(el)
 }
 
-/** A key: the photo's lit or unlit key, and a click area. */
-function Key({ id, x, y, w, h, on, onUrl, offUrl, onClick, onDown, onUp }: {
-  id: string; x: number; y: number; w: number; h: number; on: boolean; onUrl: string; offUrl?: string
+type KeyKind = 'sel' | 'cue' | 'on' | 'sq' | 'dk'
+const KEY_TEXT: Record<KeyKind, string> = { sel: 'SEL', cue: 'CUE', on: 'ON', sq: '', dk: '' }
+
+/** A key as drawn on the panel: black well, keycap (lit or not), printing or the small LED window. */
+function Key({ id, kind, x, y, w, h, on, onClick, onDown, onUp }: {
+  id: string; kind: KeyKind; x: number; y: number; w: number; h: number; on: boolean
   onClick?: () => void; onDown?: () => void; onUp?: () => void
 }) {
-  const href = on ? onUrl : offUrl
+  const t = KEY_TEXT[kind]
   return (
-    <g data-key={id} className={`dm7-key${on ? ' is-on' : ''}`} role="button" onClick={onClick} onPointerDown={onDown} onPointerUp={onUp} onPointerLeave={onUp}>
-      {href ? <image href={href} x={x - w / 2} y={y - h / 2} width={w} height={h} /> : !on && <rect x={x - w / 2 + 1} y={y - h / 2 + 1} width={w - 2} height={h - 2} rx={1.5} className="dm7-on-off" />}
-      <rect x={x - w / 2} y={y - h / 2} width={w} height={h} className="dm7-hitbox" />
+    <g data-key={id} className={`dm7-key dm7-key-${kind}${on ? ' is-on' : ''}`} role="button" onClick={onClick} onPointerDown={onDown} onPointerUp={onUp} onPointerLeave={onUp}>
+      <rect x={x - w / 2} y={y - h / 2} width={w} height={h} rx={2} className="dm7-key-well" />
+      <rect x={x - w / 2 + 2.5} y={y - h / 2 + 2} width={w - 5} height={h - 4.5} rx={1.2} className="dm7-key-cap" />
+      <rect x={x - w / 2 + 2.5} y={y + h / 2 - 4.5} width={w - 5} height={2} className="dm7-key-side" />
+      {t ? <text x={x} y={y + (kind === 'cue' ? 1.6 : 2.4)} className="dm7-key-text">{t}</text>
+        : <rect x={x - 3} y={y - 3.5} width={6} height={5} rx={0.6} className="dm7-key-led" />}
     </g>
   )
 }
@@ -125,7 +114,13 @@ function Fader({ id, xb, db, onChange }: { id: string; xb: number; db: number; o
       onPointerMove={(e) => active.current && set(e)}
       onPointerUp={() => (active.current = false)}>
       <path d={`M${P(xb, Y.top) - 13} ${Y.top} L${P(xb, Y.top) + 13} ${Y.top} L${P(xb, Y.bottom) + 13} ${Y.bottom} L${P(xb, Y.bottom) - 13} ${Y.bottom} Z`} className="dm7-hitbox" />
-      <image href={capUrl} x={x - 13.5} y={y - 23} width={27} height={46} className="dm7-cap" />
+      <g className="dm7-cap" transform={`translate(${x} ${y})`}>
+        <ellipse cx={0} cy={21} rx={14} ry={3.5} className="dm7-cap-shadow" />
+        <path d="M-12.5 -9 H12.5 L12 19 Q0 21 -12 19 Z" className="dm7-cap-front" />
+        <path d="M-12 4 H12 V6 H-12 Z" className="dm7-cap-hi" />
+        <path d="M-12.5 -10.5 H12.5 V-8 H-12.5 Z" className="dm7-cap-line" />
+        <path d="M-11.5 -22 H11.5 L12.5 -10.5 H-12.5 Z" className="dm7-cap-top" />
+      </g>
     </g>
   )
 }
@@ -190,17 +185,16 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
   const drawStrip = (id: string, xb: number, m: StripModel) => (
     <g key={id}>
       <Knob id={id} x={P(xb, Y.knob)} y={Y.knob} r={15} onTurn={(n) => m.turn?.(n)} />
-      <Key id={`sel-${id}`} x={P(xb, Y.sel)} y={Y.sel} w={32} h={17} on={m.selected} onUrl={selOnUrl} offUrl={selOffUrl} onClick={m.select} />
-      <Key id={`cue-${id}`} x={P(xb, Y.cue)} y={Y.cue} w={25} h={15} on={m.cued} onUrl={cueOffUrl} offUrl={cueOffUrl} onClick={m.cue} />
-      {m.cued && <rect x={P(xb, Y.cue) - 9.5} y={Y.cue - 5.5} width={19} height={11} rx={1} className="dm7-cue-lit" pointerEvents="none" />}
-      <Key id={`on-${id}`} x={P(xb, Y.on)} y={Y.on} w={33} h={18} on={m.on} onUrl={onOnUrl} onClick={m.toggleOn} />
+      <Key id={`sel-${id}`} x={P(xb, Y.sel)} y={Y.sel} w={32} h={17} kind="sel" on={m.selected} onClick={m.select} />
+      <Key id={`cue-${id}`} x={P(xb, Y.cue)} y={Y.cue} w={25} h={15} kind="cue" on={m.cued} onClick={m.cue} />
+      <Key id={`on-${id}`} x={P(xb, Y.on)} y={Y.on} w={33} h={18} kind="on" on={m.on} onClick={m.toggleOn} />
       <Fader id={id} xb={xb} db={m.db} onChange={m.setDb} />
     </g>
   )
 
   const bankKeys = (x: number, side: 'l' | 'r') => {
     const sq = (name: string, y: number, on: boolean, onClick: () => void) => (
-      <Key key={name} id={name.startsWith('bank') ? name : `${name}-${side}`} x={x} y={y} w={27} h={19} on={on} onUrl={keyOnUrl} offUrl={keyOffUrl} onClick={onClick} />
+      <Key key={name} id={name.startsWith('bank') ? name : `${name}-${side}`} x={x} y={y} w={27} h={19} kind="sq" on={on} onClick={onClick} />
     )
     return (
       <g>
@@ -215,7 +209,7 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
   }
 
   const dk = (id: string, x: number, y: number, on: boolean, onClick?: () => void, onDown?: () => void, onUp?: () => void) => (
-    <Key key={id} id={id} x={x} y={y} w={28} h={17} on={on} onUrl={dkeyOnUrl} offUrl={dkeyOffUrl} onClick={onClick} onDown={onDown} onUp={onUp} />
+    <Key key={id} id={id} x={x} y={y} w={28} h={17} kind="dk" on={on} onClick={onClick} onDown={onDown} onUp={onUp} />
   )
   /** USER DEFINED KEYS 1-6 of the centre section: IN 1-12, 13-24, 25-36, 37-48, 49-60 and 61-120 (pages 12 on per press). */
   const layerKey = (k: number) => edit((d) => {
@@ -230,7 +224,21 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
 
   return (
     <svg className="dm7-root" width={C.width} height={C.height} viewBox={`0 0 ${C.width} ${C.height}`} role="img" aria-label={`${label} · DM7`}>
-      <image href={topUrl} x={0} y={0} width={C.width} height={C.height} preserveAspectRatio="none" />
+      <defs>
+        <linearGradient id="dm7-capg" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#9a9a9c" />
+          <stop offset="0.25" stopColor="#ffffff" />
+          <stop offset="0.75" stopColor="#ececed" />
+          <stop offset="1" stopColor="#8e8e90" />
+        </linearGradient>
+        <linearGradient id="dm7-capf" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#7c7c7e" />
+          <stop offset="0.45" stopColor="#c9c9cb" />
+          <stop offset="0.55" stopColor="#e9e9ea" />
+          <stop offset="1" stopColor="#6d6d6f" />
+        </linearGradient>
+      </defs>
+      <Body />
       {LEFT.map((xb, i) => drawStrip(`l-${i + 1}`, xb, strip(0, i)))}
       {CENTRE.map((xb, i) => drawStrip(`c-${i + 1}`, xb, strip(1, i)))}
       {RIGHT.map((xb, i) => drawStrip(`r-${i + 1}`, xb, right[i]))}
