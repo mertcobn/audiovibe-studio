@@ -172,6 +172,7 @@ describe('X32 pages added from the manual (UM 7.5.5, 7.10, 7.11, 7.12)', () => {
     fireEvent.keyDown(enc(1), { key: 'Enter' })
     expect(state().osc.on).toBe(true)
     fireEvent.keyDown(enc(6), { key: 'ArrowUp' })
+    fireEvent.keyDown(enc(6), { key: 'Enter' })
     expect(state().osc.dest).toBe('mainC')
   })
 

@@ -240,6 +240,12 @@ export const xlrBlocks = (b: number): string[] => ['Local', 'AES50-A', 'AES50-B'
 /** SETUP › remote (UM 7.5.3). */
 export const REMOTE_PROTOCOLS = ['Mackie', 'HUI', 'Generic CC'] as const
 export const MIDI_OPTIONS = ['MIDI In/Out', 'Card MIDI', 'USB In/Out', 'RTP', 'Scene Recall'] as const
+/** SETUP › config, 1st encoder (UM 7.5.2 gives no list; names from the X32's preferences, TODO(verify) on a console). */
+export const CONFIG_PREFS = ['Confirm Pop-ups', 'Confirm Overwrite', 'Confirm Scene Load', 'Select Follows Bank', 'Scene Advance', 'Safe Main Levels', 'Auto Select'] as const
+/** SETUP › config, 4th encoder: link and pan preferences (X32 /config/linkcfg and /config/mono). */
+export const LINK_PREFS = ['Delay + HA', 'EQ', 'Dynamics', 'Mute/Fader', 'Mono: LCR', 'Mono Link'] as const
+/** METERS › rta, 1st encoder: the six check boxes (UM 7.3). */
+export const RTA_OPTIONS = ['GEQ: RTA Source', 'GEQ: Post GEQ', 'GEQ: Spectrograph', 'EQ: Pre EQ', 'EQ: Spectrograph', 'Solo Priority'] as const
 /** SETUP › card (UM 7.5.7). */
 export const CARD_CONFIGS = ['32/32', '16/16', '32/8', '8/32', '8/8', '2/2'] as const
 /** LIBRARY: what a channel preset and a routing preset recall (UM 7.6.1, 7.6.3). */
@@ -340,11 +346,17 @@ export interface X32State {
     preamp: { lock: boolean; split: boolean; remote: boolean }
     /** SETUP › scribble strip icons (1-74) by id. */
     icons: Record<string, number>
+    /** SETUP › config preferences (CONFIG_PREFS, LINK_PREFS); SETUP › global clock, ms off the computer's. */
+    prefs: boolean[]
+    linkPrefs: boolean[]
+    clockOffset: number
   }
   /** Talkback A/B: on, destinations (TALK_DESTS each), buttons latch. */
   talk: { a: boolean; b: boolean; level: number; destA: boolean[]; destB: boolean[]; latch: boolean; extA: boolean; extB: boolean; autoDim: boolean }
   /** MONITOR oscillator (UM 7.10.3): level dB, two frequencies, which one plays, type, destination. */
   osc: { on: boolean; level: number; f1: number; f2: number; alt: boolean; type: OscType; dest: string }
+  /** METERS › rta (UM 7.3): check boxes (RTA_OPTIONS), spectrograph view, auto gain, gain dB, EQ overlay %, post EQ, source. */
+  rta: { options: boolean[]; spectro: boolean; auto: boolean; gain: number; overlay: number; post: boolean; source: string }
   /** USB recorder (UM 7.11): record source L/R, input trim dB, play the whole folder. */
   usb: { src: [string, string]; trim: number; folder: boolean; tap: string[] }
   /** ASSIGN (UM 7.12): per set A/B/C, 4 knob and 8 button targets (targets.ts). */
@@ -416,6 +428,9 @@ export function stripId(k: number): string {
   if (k < CHANNELS + AUXES) return `aux${k - CHANNELS + 1}`
   return `fx${k - CHANNELS - AUXES + 1}`
 }
+
+/** METERS › rta sources: the selected channel, the monitor, or a fixed input channel. */
+export const RTA_SOURCES = ['Sel', 'Mon', ...Array.from({ length: 48 }, (_, k) => stripId(k))]
 
 /** Index of a strip id, or -1. */
 export function stripIndex(id: string): number {
@@ -532,9 +547,13 @@ export function createX32State(): X32State {
       card: { port: 'USB', config: '32/32' },
       preamp: { lock: false, split: false, remote: false },
       icons: {},
+      prefs: [true, true, true, false, false, false, false],
+      linkPrefs: [false, true, true, true, false, false],
+      clockOffset: 0,
     },
     talk: { a: false, b: false, level: 0, destA: flags(TALK_DESTS), destB: flags(TALK_DESTS), latch: true, extA: false, extB: false, autoDim: false },
     osc: { on: false, level: -20, f1: 1000, f2: 100, alt: false, type: 'SINE', dest: 'mainLR' },
+    rta: { options: [false, false, false, false, false, false], spectro: false, auto: true, gain: 0, overlay: 50, post: true, source: 'Mon' },
     usb: { src: ['mainL', 'mainR'], trim: 0, folder: false, tap: ['Post Fader', 'Post Fader'] },
     assign: { ...factoryAssign(), color: ['YE', 'YE', 'YE'], invert: [false, false, false] },
     libFx: Array<FxPreset | null>(LIBRARY_SLOTS).fill(null),
@@ -654,6 +673,7 @@ function parseFx(x: unknown, d: FxSlot[]): FxSlot[] {
         return p ? num(arr(r.params)[k], v, p.min, p.max) : 0
       }),
       source: int(r.source, f.source, 0, BUSES - 1),
+      sourceR: int(r.sourceR, f.sourceR, 0, BUSES - 1),
     }
   })
 }
@@ -812,6 +832,7 @@ export function parseX32State(raw: unknown): X32State {
       destA: flagsOf(tk.destA, f.talk.destA), destB: flagsOf(tk.destB, f.talk.destB), latch: bool(tk.latch, true),
       extA: bool(tk.extA, false), extB: bool(tk.extB, false), autoDim: bool(tk.autoDim, false),
     },
+    rta: { ...fill(f.rta, r.rta), gain: num(obj(r.rta).gain, 0, 0, 30), overlay: num(obj(r.rta).overlay, 50, 0, 100), source: pick(obj(r.rta).source, RTA_SOURCES, 'Mon') },
     osc: {
       on: bool(os.on, false), level: num(os.level, f.osc.level, OFF_DB, 0), f1: num(os.f1, f.osc.f1, 20, 20000), f2: num(os.f2, f.osc.f2, 20, 20000),
       alt: bool(os.alt, false), type: pick(os.type, OSC_TYPES, f.osc.type), dest: pick(os.dest, OSC_DESTS, f.osc.dest),

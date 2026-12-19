@@ -18,13 +18,14 @@ const W = 800
 const H = 480
 const FREQS = Array.from({ length: 96 }, (_, i) => 20 * Math.pow(1000, i / 95))
 
-function useClock(): string {
-  const [now, setNow] = useState(() => new Date())
+/** The console's clock: the computer's, moved by SETUP › global's time (setup.clockOffset). */
+function useClock(offset: number): string {
+  const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 1000)
+    const id = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(id)
   }, [])
-  return now.toTimeString().slice(0, 8)
+  return new Date(now + offset).toTimeString().slice(0, 8)
 }
 
 /** A column of the HOME page: title on top, the rest below (light blue panel, X32 screen). */
@@ -199,7 +200,7 @@ function Home({ s }: { s: X32State }) {
 }
 
 export function Display({ s, x, y, w, h }: { s: X32State; x: number; y: number; w: number; h: number }) {
-  const clock = useClock()
+  const clock = useClock(s.setup.clockOffset)
   const sel = selection(s)
   const id = s.ui.selected
   const { page, tab } = s.ui
@@ -288,7 +289,7 @@ function Body({ s, clock }: { s: X32State; clock: string }) {
   const sel = selection(s)
   switch (page) {
     case 'meters':
-      return <MetersPage tab={tab} />
+      return <MetersPage s={s} tab={tab} />
     case 'routing':
       return <RoutingPage s={s} />
     case 'setup':
