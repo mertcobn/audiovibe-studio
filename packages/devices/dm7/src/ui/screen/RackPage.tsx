@@ -1,10 +1,12 @@
-// The RACK screen (RM p.245-250) inside the centre screen's window: Premium, FX and EQ (GEQ) racks.
+// The RACK screen (RM p.245-250) inside the centre screen's window: Premium, FX and EQ (GEQ) racks (31BandGEQ or 8BandPEQ).
 // A touched parameter takes TOUCH AND TURN (`ui.tt`, model/rack.ts turnRack). 540 × 244 layout.
 
 import { useState } from 'react'
 import {
-  FX_TYPE_NAMES, FX_TYPES, GEQ_HZ, GEQ_TARGETS, geqTargetName, PREMIUM_NAMES, premiumKnobs, premiumText, setFxType, setPremiumType,
+  FX_TYPE_NAMES, FX_TYPES, GEQ_HZ, GEQ_TARGETS, geqTargetName, PREMIUM_NAMES, premiumKnobs, premiumText, setEqKind, setFxType, setPremiumType,
 } from '../../model/rack'
+import { cascadeDb, peqDesign } from '@audiovibe/cl5/dsp/rackDsp'
+import { fxReturns } from '../../model/patch'
 import { CHANNELS, type Dm7State } from '../../model/state'
 import { Btn, Check, W, type Edit } from './parts'
 
@@ -45,6 +47,12 @@ function RackList({ prefix, n, sel, label, onSel }: { prefix: string; n: number;
   )
 }
 
+/** Input channels patched to FX rack r's outputs (RM p.349 FOR SEND RETURN). */
+function fxReturnChannels(s: Dm7State, r: number): string {
+  const chs = fxReturns(s.patch.inputs).flatMap((o, ch) => (o >> 1 === r && o >= 0 ? [`CH${ch + 1}`] : []))
+  return chs.join(', ') || '----'
+}
+
 function FxTab({ s, edit }: { s: Dm7State; edit: Edit }) {
   const [r, setR] = useState(0)
   const f = s.rack.fx[r]
@@ -58,7 +66,7 @@ function FxTab({ s, edit }: { s: Dm7State; edit: Edit }) {
       <Pick id="fx-in" arrows x={110} y={104} label="Input" value={f.src < 0 ? '----' : `MIX ${f.src + 1}`} onStep={(n) => edit((d) => { d.rack.fx[r].src = cycle(f.src, n, -1, 47) })} />
       <Pick id="fx-ret" x={230} y={104} label="Return" value={`${f.ret.toFixed(0)} dB`} onStep={(n) => edit((d) => { d.rack.fx[r].ret = Math.min(10, Math.max(-60, f.ret + n)) })} />
       <Check id="fx-on" x={350} y={104} w={40} h={12} text="ON" on={f.on} cls="t5" onClick={() => edit((d) => { d.rack.fx[r].on = !f.on })} />
-      <text x={400} y={113} className="dm7-s-t4 is-left">→ STEREO</text>
+      <text x={400} y={113} className="dm7-s-t4 is-left" data-fx-return>{fxReturnChannels(s, r)}</text>
       {spec?.params.map((p, k) => (
         <Param key={p.name} id={`fx-p-${k + 1}`} x={110 + k * 70} y={124} w={66} name={p.name} value={fmt(f.params[k], p.unit)} tt={s.ui.tt === `fx${r}p${k}`}
           onTap={() => edit((d) => { d.ui.tt = `fx${r}p${k}` })} />
@@ -74,7 +82,7 @@ function PremiumTab({ s, edit }: { s: Dm7State; edit: Edit }) {
     <g>
       <RackList prefix="pr" n={8} sel={r} label={(k) => `${k + 1} ${s.rack.premium[k].type || '----'}`} onSel={setR} />
       {['', ...PREMIUM_NAMES].map((t, k) => (
-        <Check key={t || 'blank'} id={`pr-type-${t || 'BLANK'}`} x={110 + (k % 4) * 105} y={48 + Math.floor(k / 4) * 14} w={102} h={12} text={t || 'BLANK'} on={p.type === t} cls="t4" onClick={() => edit((d) => setPremiumType(d, r, t))} />
+        <Check key={t || 'blank'} id={`pr-type-${t || 'BLANK'}`} x={110 + (k % 5) * 84} y={48 + Math.floor(k / 5) * 14} w={82} h={12} text={t || 'BLANK'} on={p.type === t} cls="t4" onClick={() => edit((d) => setPremiumType(d, r, t))} />
       ))}
       <Pick id="pr-ch" arrows x={110} y={80} label="Insert" value={p.ch < 0 ? '----' : `CH ${p.ch + 1}`} onStep={(n) => edit((d) => { d.rack.premium[r].ch = cycle(p.ch, n, -1, CHANNELS - 1) })} />
       <Check id="pr-on" x={230} y={80} w={40} h={12} text="ON" on={p.on} cls="t5" onClick={() => edit((d) => { d.rack.premium[r].on = !p.on })} />
@@ -86,18 +94,58 @@ function PremiumTab({ s, edit }: { s: Dm7State; edit: Edit }) {
   )
 }
 
+const fmtHz = (f: number) => (f >= 1000 ? `${(f / 1000).toFixed(f >= 10000 ? 1 : 2)}k` : `${Math.round(f)}`)
+
+function PeqView({ s, r, edit }: { s: Dm7State; r: number; edit: Edit }) {
+  const g = s.rack.geq[r]
+  const qs = peqDesign(48000, { bands: g.peq.map((b) => ({ ...b, bypass: false })), hpf: { on: false, freq: 20, slope: -12 }, lpf: { on: false, freq: 20000, slope: -12 }, notch: [] }) ?? []
+  const gx = (f: number) => 112 + (Math.log10(f / 20) / 3) * 420
+  const gy = (v: number) => 100 - v * 2
+  const d = Array.from({ length: 120 }, (_, k) => {
+    const f = 20 * Math.pow(1000, k / 119)
+    return `${k ? 'L' : 'M'}${gx(f).toFixed(1)},${gy(cascadeDb(qs, f, 48000) + g.att).toFixed(1)}`
+  }).join('')
+  const field = (id: string, tt: string, x: number, y: number, text: string) => (
+    <g data-screen-btn={id} role="button" className="dm7-s-hit" onClick={() => edit((dr) => { dr.ui.tt = tt })}>
+      <rect x={x} y={y} width={50} height={12} className={s.ui.tt === tt ? 'dm7-s-field is-tt' : 'dm7-s-field'} />
+      <text x={x + 25} y={y + 9} className="dm7-s-t4">{text}</text>
+    </g>
+  )
+  return (
+    <g>
+      <rect x={110} y={64} width={424} height={72} className="dm7-s-field" />
+      <line x1={110} x2={534} y1={gy(0)} y2={gy(0)} className="dm7-s-grid0" />
+      <path d={d} className="dm7-s-line" fill="none" />
+      {g.peq.map((b, k) => (
+        <g key={k}>
+          <text x={137 + k * 52} y={148} className="dm7-s-t4 is-bold">{`BAND${k + 1}`}</text>
+          {field(`peq-b${k + 1}-f`, `peq${r}b${k}f`, 112 + k * 52, 152, `${fmtHz(b.freq)}Hz`)}
+          {field(`peq-b${k + 1}-g`, `peq${r}b${k}g`, 112 + k * 52, 166, `${b.gain.toFixed(1)}dB`)}
+          {field(`peq-b${k + 1}-q`, `peq${r}b${k}q`, 112 + k * 52, 180, `Q ${b.q.toFixed(2)}`)}
+        </g>
+      ))}
+      {field('peq-att', `peq${r}att`, 112, 200, `ATT ${g.att.toFixed(1)}dB`)}
+    </g>
+  )
+}
+
 function EqTab({ s, edit }: { s: Dm7State; edit: Edit }) {
   const [r, setR] = useState(0)
   const g = s.rack.geq[r]
+  const peq = g.kind === 'PEQ'
   const y0 = 140
   return (
     <g>
-      <RackList prefix="geq" n={16} sel={r} label={(k) => `GEQ${k + 1} ${geqTargetName(s.rack.geq[k].node)}`} onSel={setR} />
+      <RackList prefix="geq" n={16} sel={r} label={(k) => `${s.rack.geq[k].kind}${k + 1} ${geqTargetName(s.rack.geq[k].node)}`} onSel={setR} />
       <Pick id="geq-t" arrows x={110} y={48} label="Insert" value={geqTargetName(g.node)} onStep={(n) => edit((d) => { d.rack.geq[r].node = cycle(g.node, n, -1, GEQ_TARGETS - 1) })} />
       <Check id="geq-on" x={230} y={48} w={40} h={12} text="EQ ON" on={g.on} cls="t5" onClick={() => edit((d) => { d.rack.geq[r].on = !g.on })} />
-      <Btn id="geq-flat" x={W - 60} y={48} w={50} h={12} text="FLAT" cls="t5" onClick={() => edit((d) => { d.rack.geq[r].bands = d.rack.geq[r].bands.map(() => 0) })} />
-      <line x1={110} x2={W - 8} y1={y0} y2={y0} className="dm7-s-grid0" />
-      {g.bands.map((v, k) => {
+      {(['GEQ', 'PEQ'] as const).map((k, i) => (
+        <Check key={k} id={`eq-kind-${k}`} x={280 + i * 44} y={48} w={42} h={12} text={k === 'GEQ' ? '31BandGEQ' : '8BandPEQ'} on={g.kind === k} cls="t4" onClick={() => edit((d) => setEqKind(d, r, k))} />
+      ))}
+      {peq && <PeqView s={s} r={r} edit={edit} />}
+      {!peq && <Btn id="geq-flat" x={W - 60} y={48} w={50} h={12} text="FLAT" cls="t5" onClick={() => edit((d) => { d.rack.geq[r].bands = d.rack.geq[r].bands.map(() => 0) })} />}
+      {!peq && <line x1={110} x2={W - 8} y1={y0} y2={y0} className="dm7-s-grid0" />}
+      {!peq && g.bands.map((v, k) => {
         const x = 112 + k * 13.6
         const tt = s.ui.tt === `geq${r}b${k}`
         return (

@@ -79,3 +79,18 @@ describe('DM7 input patch edited on the PATCH screen (RM p.161-162)', () => {
     expect(outputLabel('junk')).toBe('----')
   })
 })
+
+describe('FX rack returns patch to input channels (RM p.349 FOR SEND RETURN)', () => {
+  it("'FX 3' = FX2 L: label, no external port, fxReturns names the rack output", async () => {
+    const { fxReturns } = await import('./patch')
+    expect(patchLabel(112, [], 'FX 3')).toBe('FX2 L')
+    expect(patchLabel(112, [], 'FX 4')).toBe('FX2 R')
+    expect(channelPort('dm7-1', 112, [], 'FX 3')).toBeNull()
+    const r = fxReturns(['FX 1', '', 'FX 32'])
+    expect(r.slice(0, 4)).toEqual([0, -1, 31, -1])
+  })
+  it('the factory patch returns FX 1-4 on CH 113-120', async () => {
+    const { createDm7State } = await import('./state')
+    expect(createDm7State().patch.inputs.slice(112, 120)).toEqual(['FX 1', 'FX 2', 'FX 3', 'FX 4', 'FX 5', 'FX 6', 'FX 7', 'FX 8'])
+  })
+})

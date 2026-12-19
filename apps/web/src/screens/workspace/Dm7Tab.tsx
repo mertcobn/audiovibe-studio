@@ -1,6 +1,7 @@
-import { useSyncExternalStore } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 import { dm7Views } from '@audiovibe/dm7'
-import { dm7Live, replaceDm7 } from '@audiovibe/dm7/host'
+import { dm7Live, replaceDm7, setDm7Daw } from '@audiovibe/dm7/host'
+import { dawStore } from '../../daw/useDaw'
 import { deviceType } from '../../domain/catalog'
 import type { Device, Workspace } from '../../domain/workspace'
 import { endLabel, otherEnd } from './JackBoard'
@@ -11,6 +12,12 @@ import { endLabel, otherEnd } from './JackBoard'
  */
 export default function Dm7Tab({ ws, device, rear, selected, onJack }: { ws: Workspace; device: Device; rear: boolean; selected: string | null; onJack: (jackId: string) => void }) {
   const live = useSyncExternalStore(dm7Live.subscribe, () => dm7Live.getState())
+  const daw = useSyncExternalStore(dawStore.subscribe, dawStore.get)
+  // LIVE REC / DAW REMOTE ekranları sitenin DAW kaynağını gösterir
+  useEffect(() => {
+    const n = daw.status === 'connected' ? Math.max(0, ...daw.channels.map((c) => c + 1), ...Object.keys(daw.names).map((c) => Number(c) + 1)) : 0
+    setDm7Daw({ status: daw.status, tracks: Array.from({ length: n }, (_, k) => daw.names[k] ?? `Track ${k + 1}`) })
+  }, [daw])
   const { View, RearView } = dm7Views
   if (rear) {
     const jacks: Record<string, { plugged: boolean; to?: string }> = {}

@@ -22,15 +22,19 @@ export const RIO_OUTS = 16
 export const DANTE_INPUTS = 144
 
 /** Input port categories the patch selection window offers, with their port count (RM p.162). */
-export const INPUT_CATEGORIES: readonly { name: 'OMNI' | 'DANTE'; count: number }[] = [
+/** FX rack outputs a channel can take (RACK p.349 FOR SEND RETURN): FX n L = 'FX 2n-1', R = 'FX 2n'. */
+export const FX_OUTS = 32
+
+export const INPUT_CATEGORIES: readonly { name: 'OMNI' | 'DANTE' | 'FX'; count: number }[] = [
   { name: 'OMNI', count: LOCAL_INPUTS },
   { name: 'DANTE', count: DANTE_INPUTS },
+  { name: 'FX', count: FX_OUTS },
 ]
 
 /** A hand-set Input A as [category, port number], null for '' or a broken entry, 'NONE' for none. */
-function parseSource(src: string): ['OMNI' | 'DANTE', number] | 'NONE' | null {
+function parseSource(src: string): ['OMNI' | 'DANTE' | 'FX', number] | 'NONE' | null {
   if (src === 'NONE') return 'NONE'
-  const m = /^(OMNI|DANTE) (\d+)$/.exec(src)
+  const m = /^(OMNI|DANTE|FX) (\d+)$/.exec(src)
   if (!m) return null
   const cat = INPUT_CATEGORIES.find((c) => c.name === m[1])!
   const n = Number(m[2])
@@ -46,7 +50,7 @@ function dantePort(n: number, units: readonly number[]): string | null {
 /** The engine's port of CH `ch` (0-based): 'Y<unit>.<n>' for a Rio input, '<device>:IN<n>' for the rear, null for none. */
 export function channelPort(deviceId: string, ch: number, units: readonly number[], src = ''): string | null {
   const set = parseSource(src)
-  if (set === 'NONE') return null
+  if (set === 'NONE' || set?.[0] === 'FX') return null
   if (set) return set[0] === 'OMNI' ? `${deviceId}:IN${set[1]}` : dantePort(set[1], units)
   const unit = Math.floor(ch / DANTE_PER_UNIT) + 1
   if (units.includes(unit)) return `Y${unit}.${(ch % DANTE_PER_UNIT) + 1}`
@@ -62,10 +66,22 @@ export function channelPorts(deviceId: string, units: readonly number[], inputs:
 export function patchLabel(ch: number, units: readonly number[], src: string): string {
   const set = parseSource(src)
   if (set === 'NONE') return '----'
+  if (set?.[0] === 'FX') return fxOutLabel(set[1])
   if (set) return `${set[0]} ${set[1]}`
   const unit = Math.floor(ch / DANTE_PER_UNIT) + 1
   if (units.includes(unit)) return `DANTE ${ch + 1}`
   return ch < LOCAL_INPUTS ? `OMNI ${ch + 1}` : '----'
+}
+
+/** 'FX2 L' for FX output 3 (1-based). */
+export const fxOutLabel = (n: number): string => `FX${Math.ceil(n / 2)} ${n % 2 ? 'L' : 'R'}`
+
+/** Per channel, the FX rack output (0-based, L = even) it takes, -1 for none (the worklet's `rack.returns`). */
+export function fxReturns(inputs: readonly string[]): number[] {
+  return Array.from({ length: N_STRIPS }, (_, ch) => {
+    const set = parseSource(inputs[ch] ?? '')
+    return set !== 'NONE' && set?.[0] === 'FX' ? set[1] - 1 : -1
+  })
 }
 
 /**

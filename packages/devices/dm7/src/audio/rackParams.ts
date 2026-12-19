@@ -2,7 +2,8 @@
 // Premium racks as CL5 processors on a channel, GEQs as biquads on a MIX, STEREO or MATRIX node.
 
 import type { ReverbSettings } from '@audiovibe/cl5/dsp/reverbDsp'
-import { geqDesign } from '@audiovibe/cl5/dsp/rackDsp'
+import { geqDesign, peqDesign } from '@audiovibe/cl5/dsp/rackDsp'
+import { fxReturns } from '../model/patch'
 import { dbToGain } from '../model/gains'
 import { FX_TYPES, premiumParams } from '../model/rack'
 import type { Dm7State, FxRack } from '../model/state'
@@ -60,11 +61,17 @@ export function rackMessage(s: Dm7State, fs: number): Extract<ToDm7Worklet, { t:
       const run = f.on && f.src >= 0 ? fxRun(f) : null
       return run ? { run, src: f.src, ret: dbToGain(f.ret) } : null
     }),
+    returns: fxReturns(s.patch.inputs),
     premium: s.rack.premium.map((p) => (p.on && p.type && p.ch >= 0 ? { type: p.type, params: premiumParams(p), ch: p.ch } : null)),
     geq: s.rack.geq.flatMap((g) => {
       const node = geqNode(g.node)
-      const biquads = g.on && node >= 0 ? geqDesign(fs, g.bands) : null
-      return biquads ? [{ node, biquads }] : []
+      if (!g.on || node < 0) return []
+      if (g.kind === 'PEQ') {
+        const biquads = peqDesign(fs, { bands: g.peq.map((b) => ({ ...b, bypass: false })), hpf: { on: false, freq: 20, slope: -12 }, lpf: { on: false, freq: 20000, slope: -12 }, notch: [] })
+        return biquads || g.att ? [{ node, biquads: biquads ?? [], gain: dbToGain(g.att) }] : []
+      }
+      const biquads = geqDesign(fs, g.bands)
+      return biquads ? [{ node, biquads, gain: 1 }] : []
     }),
   }
 }

@@ -2,6 +2,7 @@
 // screen's window, and the PATCH Output Ch / Recording / Sub In tabs. 540 × 244 layout (parts.tsx).
 
 import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useDm7Daw } from '../../daw'
 import { outputLabel, rioOutJacks } from '../../model/patch'
 import { MIXES, type Dm7State } from '../../model/state'
 import { dm7Recorder, recPlay, recRecord, recStop } from '../../recorder'
@@ -214,12 +215,22 @@ export function RecorderPage() {
 
 export function LiveRecPage({ s }: { s: Dm7State }) {
   const [arm, setArm] = useState<boolean[]>(() => Array.from({ length: 64 }, () => false))
+  const daw = useDm7Daw()
+  const on = daw.status === 'connected'
+  const head = `${s.ui.tab === 1 ? 'DAW REMOTE' : 'LIVE REC'}  audiovibe Send: ${on ? `Connected  ${daw.tracks.length} tr` : 'Not Connected'}`
   return (
     <g>
-      <text x={8} y={56} className="dm7-s-t5 is-left is-bold">{s.ui.tab === 1 ? 'DAW REMOTE: No DAW' : 'LIVE REC  (Dante Virtual Soundcard / DAW): Not Connected'}</text>
-      {arm.map((on, k) => (
-        <Check key={k} id={`lr-arm-${k + 1}`} x={8 + (k % 16) * 32.5} y={64 + Math.floor(k / 16) * 18} w={31} h={15} text={`${k + 1} ${s.channels[k].name}`} on={on} cls="t3"
-          onClick={() => setArm(arm.map((a, j) => (j === k ? !a : a)))} />
+      <text x={8} y={56} className="dm7-s-t5 is-left is-bold" data-daw>{head}</text>
+      {s.ui.tab === 0 && arm.map((a, k) => (
+        <Check key={k} id={`lr-arm-${k + 1}`} x={8 + (k % 16) * 32.5} y={64 + Math.floor(k / 16) * 18} w={31} h={15} text={`${k + 1} ${s.channels[k].name}`} on={a} cls="t3"
+          onClick={() => setArm(arm.map((x, j) => (j === k ? !x : x)))} />
+      ))}
+      <text x={8} y={s.ui.tab === 0 ? 146 : 72} className="dm7-s-t4 is-left is-bold">PLAYBACK</text>
+      {daw.tracks.slice(0, s.ui.tab === 0 ? 40 : 64).map((t, k) => (
+        <g key={k} data-daw-track={k + 1}>
+          <rect x={8 + (k % 8) * 65} y={(s.ui.tab === 0 ? 150 : 76) + Math.floor(k / 8) * 17} width={63} height={15} className="dm7-s-field" />
+          <text x={11 + (k % 8) * 65} y={(s.ui.tab === 0 ? 160 : 86) + Math.floor(k / 8) * 17} className="dm7-s-t3 is-left">{`${k + 1} ${t}`}</text>
+        </g>
       ))}
     </g>
   )

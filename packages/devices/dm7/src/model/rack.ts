@@ -6,6 +6,7 @@ import type { Draft } from 'immer'
 import { createPremiumUnit, PREMIUM_PARAMS, turnPremium, formatPremium, PREMIUM_KNOBS, type PremiumParams } from '@audiovibe/cl5/model/premium'
 import type { PremiumType } from '@audiovibe/cl5/model/rack'
 import type { Dm7State, PremiumRack } from './state'
+import { DANSE_PARAMS, danseDefaults, formatDanse, turnDanse } from './danse'
 
 export interface FxParam { name: string; unit: string; min: number; max: number; def: number; log?: boolean; step?: number }
 export type FxFamily = 'rev' | 'er' | 'mdly' | 'dly' | 'pong' | 'lcr' | 'crs' | 'flng' | 'phas' | 'pit' | 'pan' | 'trem'
@@ -37,7 +38,11 @@ export const GEQ_RACKS = 16
 export const GEQ_BANDS = 31
 export const GEQ_HZ = [20, 25, 31.5, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000, 20000]
 export const PREMIUM_SLOTS = 8
-export const PREMIUM_NAMES = Object.keys(PREMIUM_PARAMS) as PremiumType[]
+/** CL5's Premium processors, then the DM7's own DaNSe (RM p.456). */
+export const PREMIUM_NAMES: string[] = [...(Object.keys(PREMIUM_PARAMS) as PremiumType[]), 'DaNSe']
+export const PEQ_BANDS = 8
+/** An 8-band PEQ's factory bands (TODO(verify) the DM7's PEQ defaults). */
+export const PEQ_FACTORY = [63, 125, 250, 500, 1000, 2000, 4000, 8000].map((freq) => ({ freq, gain: 0, q: 1 }))
 /** FX racks 1-4 in a new console (TODO(verify) the DM7's factory rack). */
 export const FACTORY_FX = ['HD Hall', 'HD Plate', 'Stereo Delay', 'Chorus']
 
@@ -62,15 +67,16 @@ export function premiumParams(p: PremiumRack): PremiumParams {
 export function setPremiumType(d: Draft<Dm7State>, r: number, type: string): void {
   const p = d.rack.premium[r]
   if (!p) return
-  const known = (PREMIUM_NAMES as string[]).includes(type)
+  const known = PREMIUM_NAMES.includes(type)
   p.type = known ? type : ''
-  p.params = known ? JSON.stringify(createPremiumUnit(type as PremiumType)) : '{}'
+  p.params = !known ? '{}' : type === 'DaNSe' ? JSON.stringify(danseDefaults()) : JSON.stringify(createPremiumUnit(type as PremiumType))
 }
 
 /** The knobs a Premium processor shows (its first knob group, as on the CL5). */
-export const premiumKnobs = (type: string): string[] => ((PREMIUM_KNOBS as Record<string, (string | null)[][]>)[type]?.flat().filter((k): k is string => !!k) ?? []).slice(0, 8)
+export const premiumKnobs = (type: string): string[] => type === 'DaNSe' ? DANSE_PARAMS.map((p) => p.name) : ((PREMIUM_KNOBS as Record<string, (string | null)[][]>)[type]?.flat().filter((k): k is string => !!k) ?? []).slice(0, 8)
 
 export function premiumText(p: PremiumRack, name: string): string {
+  if (p.type === 'DaNSe') return formatDanse(premiumParams(p) as Record<string, number>, name)
   return p.type ? formatPremium(p.type as PremiumType, premiumParams(p), name) : ''
 }
 
@@ -97,12 +103,28 @@ export function turnRack(d: Draft<Dm7State>, id: string, n: number): boolean {
     if (g && k < GEQ_BANDS) g.bands[k] = Math.min(15, Math.max(-15, Math.round((g.bands[k] + n * 0.5) * 2) / 2))
     return true
   }
+  const peq = /^peq(\d+)(?:b(\d)([fgq])|att)$/.exec(id)
+  if (peq) {
+    const g = d.rack.geq[+peq[1]]
+    if (!g) return true
+    if (!peq[2]) {
+      g.att = Math.min(0, Math.max(-96, g.att + n * 0.5))
+      return true
+    }
+    const b = g.peq[+peq[2]]
+    if (!b) return true
+    if (peq[3] === 'g') b.gain = Math.min(18, Math.max(-18, Math.round((b.gain + n * 0.5) * 2) / 2))
+    else if (peq[3] === 'f') b.freq = Math.round(Math.min(20000, Math.max(20, b.freq * Math.pow(2, n / 24))) * 10) / 10
+    else b.q = Math.round(Math.min(16, Math.max(0.1, b.q * Math.pow(2, n / 12))) * 100) / 100
+    return true
+  }
   const pr = /^pr(\d+):(.+)$/.exec(id)
   if (pr) {
     const p = d.rack.premium[+pr[1]]
     if (p?.type) {
       const u = premiumParams(p)
-      turnPremium(p.type as PremiumType, u, pr[2], n, false)
+      if (p.type === 'DaNSe') turnDanse(u as Record<string, number>, pr[2], n)
+      else turnPremium(p.type as PremiumType, u, pr[2], n, false)
       p.params = JSON.stringify(u)
     }
     return true
@@ -117,4 +139,10 @@ export function geqTargetName(t: number): string {
   if (t < 48) return `MIX ${t + 1}`
   if (t === 48) return 'STEREO'
   return `MATRIX ${t - 48}`
+}
+
+/** Switches EQ rack `r` between the 31-band GEQ and the 8-band PEQ (RM p.247 EQ selection buttons). */
+export function setEqKind(d: Draft<Dm7State>, r: number, kind: 'GEQ' | 'PEQ'): void {
+  const g = d.rack.geq[r]
+  if (g) g.kind = kind
 }

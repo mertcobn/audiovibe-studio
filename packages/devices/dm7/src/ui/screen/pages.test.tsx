@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render } from '@testing-library/react'
+import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createDm7State, type Dm7State } from '../../model/state'
 import { Dm7Front } from '../Front'
@@ -129,6 +129,8 @@ describe('MONITOR screen', () => {
     expect(box.s.ui.talkback).toBe(true)
     btn('tb-mix-1')
     expect(box.s.monitor.talkback.mixes[0]).toBe(true)
+    btn('tb-src-up')
+    expect(box.s.monitor.talkback.src).toBe(1)
   })
 })
 
@@ -172,6 +174,28 @@ describe('RACK screen', () => {
     btn('geq-flat')
     expect(box.s.rack.geq[0].bands[17]).toBe(0)
   })
+  it('EQ: PEQ selection, a band gain by TOUCH AND TURN and ATT', () => {
+    const { box, btn } = mount()
+    btn('sc-tool-rack')
+    btn('tab-2')
+    btn('eq-kind-PEQ')
+    expect(box.s.rack.geq[0].kind).toBe('PEQ')
+    btn('peq-b3-g')
+    wheelTT(4)
+    expect(box.s.rack.geq[0].peq[2].gain).toBe(2)
+    btn('peq-att')
+    expect(box.s.ui.tt).toBe('peq0att')
+  })
+  it('Premium: DaNSe with its knobs; FX shows the channels its outputs return on', () => {
+    const { c, box, btn } = mount()
+    btn('sc-tool-rack')
+    btn('pr-type-DaNSe')
+    expect(box.s.rack.premium[0].type).toBe('DaNSe')
+    btn('pr-p-4')
+    expect(box.s.ui.tt).toBe('pr0:THRESHOLD')
+    btn('tab-1')
+    expect(c.querySelector('[data-fx-return]')?.textContent).toBe('CH113, CH114')
+  })
 })
 
 describe('SETUP, I/O DEVICE, RECORDER, LIVE REC', () => {
@@ -213,5 +237,16 @@ describe('SETUP, I/O DEVICE, RECORDER, LIVE REC', () => {
     btn('tool-menu')
     btn('menu-liverec')
     expect(c.querySelector('[data-screen-btn="lr-arm-1"]')).not.toBeNull()
+  })
+  it('LIVE REC shows the site DAW source: connected tracks', async () => {
+    const { setDm7Daw } = await import('../../daw')
+    const { c, btn } = mount()
+    btn('tool-menu')
+    btn('menu-liverec')
+    expect(c.querySelector('[data-daw]')?.textContent).toMatch(/Not Connected/)
+    act(() => setDm7Daw({ status: 'connected', tracks: ['Kick', 'Snare'] }))
+    expect(c.querySelector('[data-daw]')?.textContent).toMatch(/Connected/)
+    expect(c.querySelector('[data-daw-track="2"]')?.textContent).toMatch(/Snare/)
+    act(() => setDm7Daw({ status: 'off', tracks: [] }))
   })
 })

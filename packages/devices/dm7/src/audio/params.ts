@@ -70,6 +70,12 @@ export function stateGains(s: Dm7State): WorkletGains {
       mixes: s.monitor.osc.mixes.map((on) => (on ? 1 : 0)),
       st: s.monitor.osc.st ? 1 : 0,
     },
+    tb: {
+      gain: s.ui.talkback ? dbToGain(s.monitor.talkback.level) : 0,
+      src: s.monitor.talkback.src,
+      mixes: s.monitor.talkback.mixes.map((on) => (on ? 1 : 0)),
+      st: s.monitor.talkback.st ? 1 : 0,
+    },
   }
 }
 
@@ -77,12 +83,13 @@ export function stateGains(s: Dm7State): WorkletGains {
  * Which feeds each channel sums: the feeds playing into its port (model/patch.ts), a Rio input over Dante
  * ('Y1.5', `units`: the Rios on the network) or the rear INPUT ('dm7-1:IN5', the cable end).
  */
-export function inputMap(deviceId: string, ports: (string | undefined)[], units: readonly number[] = [], patch: readonly string[] = []): number[][] {
+export function inputMap(deviceId: string, ports: (string | undefined)[], units: readonly number[] = [], patch: readonly string[] = [], talkback = 0): number[][] {
   const byPort = new Map<string, number[]>()
   ports.forEach((p, k) => {
     if (p) byPort.set(p, [...(byPort.get(p) ?? []), k])
   })
-  return channelPorts(deviceId, units, patch).map((p) => (p ? (byPort.get(p) ?? []).slice() : []))
+  const tb = talkback > 0 ? (byPort.get(`${deviceId}:IN${talkback}`) ?? []).slice() : []
+  return [...channelPorts(deviceId, units, patch).map((p) => (p ? (byPort.get(p) ?? []).slice() : [])), tb]
 }
 
 /**

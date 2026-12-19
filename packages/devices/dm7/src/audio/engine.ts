@@ -70,7 +70,7 @@ export async function startDm7Audio(): Promise<void> {
     routing.subscribe(pushInputs)
     listening.subscribe(pushListen)
     dm7Live.subscribe((s, old) => {
-      if (s.state?.patch.inputs !== old.state?.patch.inputs && s.deviceId === old.deviceId) pushInputs()
+      if ((s.state?.patch.inputs !== old.state?.patch.inputs || s.state?.monitor.talkback.src !== old.state?.monitor.talkback.src) && s.deviceId === old.deviceId) pushInputs()
       if (s.state !== old.state || s.deviceId !== old.deviceId) pushState()
       if (s.units !== old.units) {
         pushInputs()
@@ -105,7 +105,7 @@ function pushAll() {
 function pushInputs() {
   const { deviceId: id, units, state } = dm7Live.getState()
   if (!node || !id) return
-  post({ t: 'inputs', map: inputMap(id, feeds().map((f) => f.port), units, state?.patch.inputs) })
+  post({ t: 'inputs', map: inputMap(id, feeds().map((f) => f.port), units, state?.patch.inputs, state?.monitor.talkback.src) })
 }
 
 function pushState() {
@@ -125,7 +125,7 @@ function pushState() {
   })
   if (changed.some((p) => p)) post({ t: 'proc', strips: changed })
   post({ t: 'gains', gains: stateGains(state) })
-  const rack = JSON.stringify(state.rack)
+  const rack = JSON.stringify(state.rack) + state.patch.inputs.join()
   if (rack !== sentRack) {
     sentRack = rack
     post(rackMessage(state, SAMPLE_RATE))

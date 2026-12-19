@@ -3,7 +3,7 @@
 // Output Port) and the patch selection window (RM p.159-168). Local coordinates of the 540×244 screen.
 
 import type { Dm7State } from '../../model/state'
-import { INPUT_CATEGORIES, outputLabel } from '../../model/patch'
+import { fxOutLabel, INPUT_CATEGORIES, outputLabel } from '../../model/patch'
 import {
   clearPatch, closeScreen, MENU_BAR, OUTPUT_PORTS, openPick, openScreen, outputRows, PATCH_TAB, patchRows, pickCategory,
   pickPort, PICK_PORTS, ROWS, SCREENS, screenOf, scrollPatch, setSeq, setTab, type ScreenId,
@@ -89,7 +89,7 @@ function PickWindow({ s, edit }: { s: Dm7State; edit: Edit }) {
         <Btn key={c.name} id={`cat-${c.name}`} x={16} y={54 + k * 16} w={60} h={14} text={c.name} cls="t5" on={s.ui.pickCat === c.name} onClick={() => edit((d) => pickCategory(d, c.name))} />
       ))}
       {ports.map((p, k) => {
-        const label = output ? outputLabel(p) : p
+        const label = output ? outputLabel(p) : p.startsWith('FX ') ? fxOutLabel(+p.slice(3)) : p
         return (
           <Btn key={p} id={`port-${p}`} x={x0 + (k % per) * bw} y={54 + Math.floor(k / per) * (bh + 1)} w={bw - 1} h={bh} text={label === '----' ? 'OFF' : label} cls="t3" onClick={() => edit((d) => pickPort(d, p))} />
         )
