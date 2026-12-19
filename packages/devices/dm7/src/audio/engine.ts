@@ -74,6 +74,7 @@ export async function startDm7Audio(): Promise<void> {
     routing.subscribe(pushInputs)
     listening.subscribe(pushListen)
     dm7Live.subscribe((s, old) => {
+      if (s.state?.patch.inputs !== old.state?.patch.inputs && s.deviceId === old.deviceId) pushInputs()
       if (s.state !== old.state || s.deviceId !== old.deviceId) pushState()
       if (s.units !== old.units) {
         pushInputs()
@@ -106,9 +107,9 @@ function pushAll() {
 }
 
 function pushInputs() {
-  const { deviceId: id, units } = dm7Live.getState()
+  const { deviceId: id, units, state } = dm7Live.getState()
   if (!node || !id) return
-  post({ t: 'inputs', map: inputMap(id, feeds().map((f) => f.port), units) })
+  post({ t: 'inputs', map: inputMap(id, feeds().map((f) => f.port), units, state?.patch.inputs) })
 }
 
 function pushState() {

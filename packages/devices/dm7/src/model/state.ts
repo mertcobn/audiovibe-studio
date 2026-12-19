@@ -83,8 +83,20 @@ export interface Dm7State {
   dcas: { name: string; fader: number; mute: boolean }[]
   muteGroups: boolean[]
   monitor: { phones: number; level: number }
-  ui: { selected: number; bank: number }
+  /**
+   * PATCH screen (RM p.159-168). `inputs`: each channel's Input A, '' = factory (model/patch.ts),
+   * 'OMNI n', 'DANTE n' or 'NONE'. `outputs`: what OMNI OUT 1-16 and AES/EBU OUT 1/2, 3/4 play.
+   */
+  patch: { inputs: string[]; outputs: string[] }
+  /**
+   * The centre screen: `screen` from ui/screen/specs.ts ('home' = SELECTED CHANNEL VIEW), its `tab`, the
+   * menu bar pulled down, the PATCH list's first row, the patch selection window (`pick` row, -1 shut).
+   */
+  ui: { selected: number; bank: number; screen: string; tab: number; menu: boolean; top: number; pick: number; pickCat: string; seq: number }
 }
+
+/** Factory output patch (TODO(verify) RM PATCH p.166): OMNI OUT 1-16 = MIX 1-16, AES/EBU OUT off. */
+export const FACTORY_OUTPUT_PATCH: readonly string[] = [...Array.from({ length: 16 }, (_, k) => `mix${k + 1}`), 'off', 'off']
 
 const times = <T>(n: number, f: (i: number) => T): T[] => Array.from({ length: n }, (_, i) => f(i))
 const EQ_FREQS = [125, 1000, 4000, 10000]
@@ -124,7 +136,8 @@ export function createDm7State(): Dm7State {
     dcas: times(DCAS, (i) => ({ name: `DCA ${i + 1}`, fader: 0, mute: false })),
     muteGroups: times(MUTE_GROUPS, () => false),
     monitor: { phones: -20, level: -20 },
-    ui: { selected: 0, bank: 0 },
+    patch: { inputs: times(CHANNELS, () => ''), outputs: [...FACTORY_OUTPUT_PATCH] },
+    ui: { selected: 0, bank: 0, screen: 'home', tab: 0, menu: false, top: 0, pick: -1, pickCat: 'OMNI', seq: 1 },
   }
 }
 
@@ -146,6 +159,10 @@ const RANGES: Record<string, Range> = {
   phones: [OFF_DB, 10],
   selected: [0, CHANNELS - 1],
   bank: [0, 99],
+  tab: [0, 15],
+  top: [0, CHANNELS - 1],
+  pick: [-1, CHANNELS - 1],
+  seq: [1, CHANNELS],
 }
 
 function repair<T>(factory: T, raw: unknown, key = ''): T {

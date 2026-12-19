@@ -88,4 +88,13 @@ describe('DM7 gains', () => {
     expect(g.outputs.slice(16)).toEqual(['off', 'off'])
     expect(g.phones).toBeCloseTo(dbToGain(-20), 6)
   })
+
+  it('the output port patch decides what each OMNI OUT plays; a broken entry is silent', () => {
+    const s = createDm7State()
+    s.patch.outputs[0] = 'stL'
+    s.patch.outputs[1] = 'mtx2'
+    s.patch.outputs[2] = 'mix99'
+    s.patch.outputs[3] = 'rubbish'
+    expect(mixGains(s).outputs.slice(0, 5)).toEqual(['stL', 'mtx2', 'off', 'off', 'mix5'])
+  })
 })

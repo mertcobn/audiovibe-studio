@@ -5,7 +5,8 @@
 // before the fader). Mute, a muted DCA or an active mute group silences all of them
 // (TODO(verify) pre-fader sends when muted, RM). MIX and STEREO feed MATRIX 1-12 through their sends.
 
-import { DCAS, MIXES, OFF_DB, type Dm7State, type MatrixSend } from './state'
+import { DCAS, FACTORY_OUTPUT_PATCH, MIXES, OFF_DB, type Dm7State, type MatrixSend } from './state'
+import { OUTPUT_SOURCES } from './patch'
 
 export function dbToGain(db: number): number {
   return db <= OFF_DB ? 0 : Math.pow(10, db / 20)
@@ -66,7 +67,10 @@ function dcaOf(s: Dm7State, member: boolean[]): { db: number; mute: boolean } {
 const sendGains = (list: MatrixSend[], out: number) => list.map((x) => (x.on ? out * dbToGain(x.level) : 0))
 
 /** Factory output patch (TODO(verify) RM PATCH): OMNI OUT 1-16 = MIX 1-16, AES/EBU OUT off. */
-export const FACTORY_OUTPUTS: TapSource[] = [...Array.from({ length: 16 }, (_, k) => `mix${k + 1}` as TapSource), 'off', 'off']
+export const FACTORY_OUTPUTS = FACTORY_OUTPUT_PATCH as TapSource[]
+
+/** The saved output port patch, anything unknown silent. */
+const outputsOf = (s: Dm7State): TapSource[] => s.patch.outputs.map((o) => (OUTPUT_SOURCES.includes(o) ? (o as TapSource) : 'off'))
 
 export function mixGains(s: Dm7State): MixGains {
   const strips = s.channels.map((c): StripGains => {
@@ -92,7 +96,7 @@ export function mixGains(s: Dm7State): MixGains {
     mixes,
     stereo: { l: st, r: st, matrix: sendGains(s.stereo.matrix, st) },
     matrices: s.matrices.map((m) => (m.mute ? 0 : dbToGain(m.fader))),
-    outputs: FACTORY_OUTPUTS,
+    outputs: outputsOf(s),
     phones: dbToGain(s.monitor.phones),
   }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { channelPort, channelPorts, rioOutJacks } from './patch'
+import { channelPort, channelPorts, OUTPUT_SOURCES, outputLabel, patchInputs, patchLabel, rioOutJacks } from './patch'
 
 describe('DM7 input patch: Rio over Dante first, else INPUT n', () => {
   it('no Rio on the network: CH 1-32 = INPUT 1-32, the rest unpatched', () => {
@@ -30,5 +30,52 @@ describe('DM7 input patch: Rio over Dante first, else INPUT n', () => {
 
   it('Rio OUTPUT 1-16 of each unit play like OMNI OUT 1-16', () => {
     expect(rioOutJacks([2])).toEqual(Array.from({ length: 16 }, (_, k) => ({ jack: `Y2.OUT${k + 1}`, omni: `OUT${k + 1}` })))
+  })
+})
+
+describe('DM7 input patch edited on the PATCH screen (RM p.161-162)', () => {
+  it("'' keeps the factory rule; OMNI n, DANTE n and NONE are taken as set", () => {
+    expect(channelPort('dm7-1', 0, [1], '')).toBe('Y1.1')
+    expect(channelPort('dm7-1', 0, [1], 'OMNI 5')).toBe('dm7-1:IN5')
+    expect(channelPort('dm7-1', 40, [], 'OMNI 32')).toBe('dm7-1:IN32')
+    expect(channelPort('dm7-1', 0, [1, 2], 'DANTE 40')).toBe('Y2.8')
+    expect(channelPort('dm7-1', 0, [1], 'DANTE 40')).toBeNull()
+    expect(channelPort('dm7-1', 0, [1], 'NONE')).toBeNull()
+    expect(channelPort('dm7-1', 0, [], 'OMNI 99')).toBe('dm7-1:IN1')
+  })
+
+  it('channelPorts follows the saved patch', () => {
+    const inputs = Array.from({ length: 120 }, () => '')
+    inputs[2] = 'OMNI 1'
+    const p = channelPorts('dm7-1', [1], inputs)
+    expect(p[0]).toBe('Y1.1')
+    expect(p[2]).toBe('dm7-1:IN1')
+  })
+
+  it('the patch button names what the channel takes', () => {
+    expect(patchLabel(0, [1], '')).toBe('DANTE 1')
+    expect(patchLabel(0, [], '')).toBe('OMNI 1')
+    expect(patchLabel(40, [], '')).toBe('----')
+    expect(patchLabel(3, [], 'NONE')).toBe('----')
+    expect(patchLabel(3, [], 'OMNI 7')).toBe('OMNI 7')
+  })
+
+  it('sequential patch fills the next channels with the next ports of the category', () => {
+    const inputs = Array.from({ length: 120 }, () => '')
+    patchInputs(inputs, 4, 'OMNI 31', 4)
+    expect(inputs.slice(4, 8)).toEqual(['OMNI 31', 'OMNI 32', '', ''])
+    patchInputs(inputs, 118, 'DANTE 1', 5)
+    expect(inputs.slice(118)).toEqual(['DANTE 1', 'DANTE 2'])
+    patchInputs(inputs, 4, 'NONE', 2)
+    expect(inputs.slice(4, 6)).toEqual(['NONE', 'NONE'])
+  })
+
+  it('output port sources: MIX 1-48, MATRIX 1-12, ST L/R, none', () => {
+    expect(OUTPUT_SOURCES).toHaveLength(48 + 12 + 2 + 1)
+    expect(outputLabel('mix3')).toBe('MIX 3')
+    expect(outputLabel('mtx12')).toBe('MATRIX 12')
+    expect(outputLabel('stL')).toBe('ST L')
+    expect(outputLabel('off')).toBe('----')
+    expect(outputLabel('junk')).toBe('----')
   })
 })

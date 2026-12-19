@@ -30,7 +30,7 @@ export function Dm7Host({ ws, deviceId }: { ws: Workspace; deviceId: string }) {
 
   const unitsOf = (w: Workspace) => networkRios(w, (id) => deviceOn(w, id)).map((r) => r.unit)
   /** Each DM7 channel's port on this project's network. */
-  const portsOf = (w: Workspace) => mod.current?.channelPorts(deviceId, unitsOf(w)) ?? []
+  const portsOf = (w: Workspace) => mod.current?.channelPorts(deviceId, unitsOf(w), mod.current.dm7Live.getState().state?.patch.inputs) ?? []
 
   /** The DM7 sets the head amps of its Rios (D2 / D3 keep their own copy, shown on their panel). */
   const pushToRio = (only?: string) => {
