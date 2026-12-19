@@ -1,9 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { PublicFrame } from './PublicFrame'
 import { useTitle } from '../../ui/useTitle'
-
-/** audiovibe Send (DAW eklentisi): GitHub'daki son sürümün kurulum dosyaları (packages/daw-plugin, imzasız). */
-const SEND_DOWNLOAD = 'https://github.com/mertcobn/audiovibe-studio/releases/latest/download/'
+import { SEND_FILES } from '../../daw/download'
 
 /** Pluginler: henüz indirilemez, hepsi "yakında". Adlar İngilizce. */
 const PLUGINS = [
@@ -25,9 +23,9 @@ export function Plugins() {
             <h2 className="font-semibold">audiovibe Send</h2>
             <p className="mt-1 text-sm text-ink-soft">{t('plugins.send')}</p>
             <div className="mt-4 flex flex-wrap gap-x-8 gap-y-4">
-              {([['mac', 'downloadMac', 'unsignedMac', 'AU · VST3 · macOS'], ['win', 'downloadWin', 'unsignedWin', 'VST3 · Windows']] as const).map(([os, label, note, formats]) => (
+              {SEND_FILES.map(({ os, href, label, note, formats }) => (
                 <div key={os} className="flex flex-col gap-1.5">
-                  <a href={`${SEND_DOWNLOAD}audiovibe-Send-${os}.${os === 'mac' ? 'pkg' : 'exe'}`}
+                  <a href={href}
                     className="inline-flex min-h-10 items-center self-start rounded-md bg-accent px-4 text-sm font-semibold text-accent-ink hover:opacity-90">{t(`plugins.${label}`)}</a>
                   <span className="font-mono text-xs text-muted">{formats}</span>
                   <span className="text-xs text-muted">{t(`plugins.${note}`)}</span>

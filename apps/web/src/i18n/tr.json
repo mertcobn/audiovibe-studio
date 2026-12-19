@@ -312,5 +312,19 @@
     },
     "connect": "Bağlan",
     "openBridge": "Köprüyü aç"
+  },
+  "dawGuide": {
+    "title": "DAW kurulumu",
+    "setup": "Kurulum",
+    "install": "audiovibe Send'i indir ve kur, sonra DAW'ı yeniden başlat",
+    "insert": "Her kanala insert olarak audiovibe Send ekle (Reaper: FX · Logic: Audio FX · Cubase: Inserts · Ableton: Audio Effects)",
+    "channel": "Eklentide Channel = mikser girişi: 1, 2, 3…",
+    "chrome": "Chrome ve Edge yerel ağ izni sorar: İzin ver. Sorulmazsa çalar çubuğunda Bağlan",
+    "safari": "Safari: çalar çubuğunda Köprüyü aç; küçük pencere açık kalsın",
+    "firefox": "Firefox: izin gerekmez",
+    "play": "DAW'da çal; çalar çubuğunda Bağlı · N kanal görünür",
+    "noteSame": "DAW ve tarayıcı aynı bilgisayarda",
+    "noteMono": "Her kanal mono; stereo kanalın yalnız solu gider",
+    "noteFader": "DAW'daki fader ve pan gönderilen sesi değiştirmez"
   }
 }
