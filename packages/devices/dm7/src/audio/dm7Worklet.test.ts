@@ -1,0 +1,100 @@
+// The DM7 mixer worklet run in Node: AudioWorkletProcessor, registerProcessor and sampleRate stubbed.
+import { beforeAll, describe, expect, it } from 'vitest'
+import type { Dm7Peaks, ToDm7Worklet } from './protocol'
+import { inputMap, portGains, stateGains, stripProcs } from './params'
+import { createDm7State, type Dm7State } from '../model/state'
+
+const FS = 44100
+const Q = 128
+interface Proc {
+  port: { onmessage: ((e: { data: ToDm7Worklet }) => void) | null; postMessage: (m: Dm7Peaks) => void }
+  process(inputs: Float32Array[][], outputs: Float32Array[][]): boolean
+}
+let Ctor: new (o: { processorOptions: { inputs: number } }) => Proc
+
+beforeAll(async () => {
+  const g = globalThis as Record<string, unknown>
+  g.sampleRate = FS
+  g.AudioWorkletProcessor = class {
+    port = { onmessage: null, postMessage: () => {} }
+  }
+  g.registerProcessor = (_: string, c: typeof Ctor) => (Ctor = c)
+  await import('./dm7Worklet')
+})
+
+const dc = (v: number) => new Float32Array(Q).fill(v)
+
+/** A mixer with input 0 = `port`, set to `s`; runs a few quanta of a constant input. */
+function run(s: Dm7State, opts: { port?: string; hear?: 'phones' | 'stage'; rows?: number[][]; blocks?: number } = {}) {
+  const p = new Ctor({ processorOptions: { inputs: 2 } })
+  const meters: Dm7Peaks[] = []
+  p.port.postMessage = (m) => meters.push(m)
+  const send = (m: ToDm7Worklet) => p.port.onmessage!({ data: m })
+  send({ t: 'inputs', map: inputMap('dm7-1', [opts.port ?? 'dm7-1:IN1']) })
+  send({ t: 'proc', strips: stripProcs(s, FS) })
+  send({ t: 'gains', gains: stateGains(s) })
+  if (opts.hear) send({ t: 'listen', hear: opts.hear, rows: (opts.rows ?? [[], [], [], []]) as [number[], number[], number[], number[]] })
+  let outs: Float32Array[][] = []
+  for (let b = 0; b < (opts.blocks ?? 4); b++) {
+    outs = [[new Float32Array(Q), new Float32Array(Q)], [new Float32Array(Q), new Float32Array(Q)]]
+    p.process([[dc(0.5)], []], outs)
+  }
+  return { outs, meters }
+}
+
+function open(): Dm7State {
+  const s = createDm7State()
+  s.channels[0].fader = 0
+  s.monitor.phones = 0
+  return s
+}
+
+describe('DM7 mixer worklet', () => {
+  it('INPUT 1 → CH 1 at 0 dB, centre, reaches the phones through STEREO at −3 dB', () => {
+    const { outs } = run(open())
+    expect(outs[0][0][Q - 1]).toBeCloseTo(0.5 * Math.SQRT1_2, 4)
+    expect(outs[0][1][Q - 1]).toBeCloseTo(0.5 * Math.SQRT1_2, 4)
+  })
+
+  it('a muted channel is silent; INPUT 2 does not reach CH 1', () => {
+    const s = open()
+    s.channels[0].mute = true
+    expect(run(s).outs[0][0][Q - 1]).toBe(0)
+    expect(run(open(), { port: 'dm7-1:IN2' }).outs[0][0][Q - 1]).toBe(0)
+  })
+
+  it('a post-fader MIX 3 send plays on OMNI OUT 3 when a speaker there is listened', () => {
+    const s = open()
+    s.channels[0].sends[2] = { level: 0, on: true, pre: false }
+    const row = Array<number>(18).fill(0)
+    row[2] = 1
+    const { outs } = run(s, { hear: 'stage', rows: [row, [], [], []] })
+    expect(outs[0][0][Q - 1]).toBeCloseTo(0.5, 4)
+    expect(outs[0][1][Q - 1]).toBe(0)
+  })
+
+  it('MIX 1 → MATRIX 1 is metered on the matrix node', () => {
+    const s = open()
+    s.channels[0].sends[0] = { level: 0, on: true, pre: true }
+    s.mixes[0].matrix[0] = { level: 0, on: true }
+    const { meters } = run(s, { blocks: 400 })
+    const m = meters[meters.length - 1]
+    expect(m.nodes[120 + 48 + 2]).toBeCloseTo(0.5, 3)
+    expect(m.stripIn[0]).toBeCloseTo(0.5, 3)
+  })
+
+  it('the HPF removes DC', () => {
+    const s = open()
+    s.channels[0].hpf = { on: true, freq: 100 }
+    const { outs } = run(s, { blocks: 2000 })
+    expect(Math.abs(outs[0][0][Q - 1])).toBeLessThan(0.01)
+  })
+
+  it('port gains: engine head amp = DM7 gain for INPUT 1-32', () => {
+    const s = createDm7State()
+    s.channels[4].gain = 30
+    const g = portGains('dm7-1', s)
+    expect(g['dm7-1:IN5']).toBe(30)
+    expect(Object.keys(g)).toHaveLength(32)
+  })
+})

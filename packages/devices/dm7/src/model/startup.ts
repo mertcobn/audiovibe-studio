@@ -1,0 +1,30 @@
+// The DM7 with no saved state (Mert, 10 Dec 2026, like the X32's model/startup.ts): with the site's
+// sounds a line check (CH 1-26 named after the tracks, the CL5's head amps: the DM7 has the same scale),
+// otherwise the factory console; faders at 0 dB either way.
+
+import { createDm7State, type Dm7State } from './state'
+
+export type Dm7Startup = 'lineCheck' | 'plain'
+
+/** The CL5 line check (packages/devices/cl5/src/model/lineCheck.ts): name and head amp, dB. */
+const LINE_CHECK: [string, number][] = [
+  ['Kick In', 20], ['Kick Out', 25], ['SnareUp1', 25], ['SnareUp2', 25], ['SnareDn', 25], ['Hi-Hat', 30], ['Ride', 30],
+  ['OH L', 25], ['OH R', 25], ['Crash 1', 30], ['Crash 2', 30], ['Tom 1', 25], ['Tom 2', 25], ['Tom 3', 25],
+  ['Bass DI', 10], ['BassCab', 25], ['AcGtr DI', 10], ['AcGtr Hi', 35], ['AcGtr Lo', 35],
+  ['EGtr 1', 30], ['EGtr 2', 30], ['EGtr 3', 30], ['EGtr 4', 30], ['EGtr 5', 30], ['Lead Vox', 35], ['Vox Harm', 35],
+]
+
+export function startupState(mode: Dm7Startup): Dm7State {
+  const s = createDm7State()
+  for (const c of s.channels) c.fader = 0
+  if (mode === 'lineCheck') {
+    LINE_CHECK.forEach(([name, gain], k) => {
+      const c = s.channels[k]
+      c.name = name
+      c.gain = gain
+      if (name.endsWith(' L')) c.pan = -63
+      if (name.endsWith(' R')) c.pan = 63
+    })
+  }
+  return s
+}

@@ -235,7 +235,9 @@
     "connected": "{{name}} bağlı",
     "noCable": "{{name}}: kablo yok",
     "missing": "{{name}}: {{jacks}} kablo yok",
-    "noListener": "Dinleme cihazı yok"
+    "noListener": "Dinleme cihazı yok",
+    "noRio": "{{name}}: Rio yok",
+    "rioShort": "{{name}}: {{n}} kanal için Rio girişi yok"
   },
   "importError": {
     "unreadable": "Dosya okunamadı.",

@@ -1,0 +1,68 @@
+// The messages and node layout of the DM7 mixer worklet (dm7Worklet.ts), shared with the main thread.
+// No side effects: the worklet imports it.
+
+import type { Biquad } from '@audiovibe/cl5/dsp/eqDsp'
+import type { DynSettings } from '@audiovibe/cl5/dsp/dynDsp'
+
+export const N_STRIPS = 120
+export const N_MIXES = 48
+export const N_MATRICES = 12
+export const MIX0 = N_STRIPS
+export const ST_L = MIX0 + N_MIXES
+export const ST_R = ST_L + 1
+export const MATRIX0 = ST_R + 1
+export const N_NODES = MATRIX0 + N_MATRICES
+/** OMNI OUT 1-16, AES/EBU OUT 1/2, 3/4. */
+export const N_JACKS = 18
+
+/** Processing of one channel (params.ts): null keeps a channel's. */
+export interface StripProc {
+  invert: boolean
+  /** HPF. */
+  pre: Biquad[]
+  /** Dynamics 1 (gate) and 2 (compressor). */
+  gate: DynSettings | null
+  eq: { gain: number; bands: Biquad[] }
+  dyn: DynSettings | null
+}
+
+/** The levels (model/gains.ts) as flat arrays. */
+export interface WorkletGains {
+  /** Per channel: L, R, then 48 MIX sends. */
+  strips: number[]
+  /** Per MIX: L, R, out, then 12 matrix sends. */
+  mixes: number[]
+  /** STEREO L out, R out, then 12 matrix sends. */
+  stereo: number[]
+  /** MATRIX 1-12 out. */
+  matrices: number[]
+  /** Source node of each jack (a MIX, STEREO L/R or MATRIX node), or -1 off. */
+  jacks: number[]
+  phones: number
+}
+
+export const STRIP_STRIDE = 2 + N_MIXES
+export const MIX_STRIDE = 3 + N_MATRICES
+
+export type ToDm7Worklet =
+  /** Per channel: the worklet inputs (feeds) it sums. */
+  | { t: 'inputs'; map: number[][] }
+  | { t: 'proc'; strips: (StripProc | null)[] }
+  | { t: 'gains'; gains: WorkletGains }
+  /** What the computer plays: 'phones' the DM7's phones; 'stage' rows over the jacks (main L, main R, sub L, sub R). */
+  | { t: 'listen'; hear: 'phones' | 'stage'; rows: [number[], number[], number[], number[]] }
+
+/** Peaks (linear) since the last report. */
+export interface Dm7Peaks {
+  t: 'meters'
+  /** Per channel: in, before its processing. */
+  stripIn: number[]
+  /** Per node: level after its processing (before the fader). */
+  nodes: number[]
+  /** Per channel: lowest gate and compressor gain (linear, 1 = none). */
+  gate: number[]
+  comp: number[]
+  jacks: number[]
+  /** STEREO L/R after the fader. */
+  stereo: [number, number]
+}

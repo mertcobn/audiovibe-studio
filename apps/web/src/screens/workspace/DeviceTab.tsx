@@ -57,6 +57,7 @@ const RioTab = lazy(() => import('./RioTab'))
 const RearTab = lazy(() => import('./RearTab'))
 const Cl5RearTab = lazy(() => import('./Cl5RearTab'))
 const X32Tab = lazy(() => import('./X32Tab'))
+const Dm7Tab = lazy(() => import('./Dm7Tab'))
 
 /** Sekmelerin ön/arka seçimi, oturum boyunca proje ve cihaz başına (cihaz kimlikleri projeler arasında tekrar eder). */
 const sides = new Map<string, 'front' | 'rear'>()
@@ -121,7 +122,11 @@ function DeviceViewTab({ ws, device, view }: { ws: Workspace; device: Device; vi
         <FitFrame width={size.width} height={size.height}
           overlay={jack && <JackMenu ws={ws} device={device} jackId={jack} onClose={close} />}
           controls={rearView && <FlipButton rear={rear} onFlip={flip} />}>
-          {device.type === 'x32' ? (
+          {device.type === 'dm7' ? (
+            <Suspense fallback={null}>
+              <Dm7Tab ws={ws} device={device} rear={rear} selected={jack} onJack={pick} />
+            </Suspense>
+          ) : device.type === 'x32' ? (
             <Suspense fallback={null}>
               <X32Tab ws={ws} device={device} rear={rear} selected={jack} onJack={pick} />
             </Suspense>

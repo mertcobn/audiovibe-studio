@@ -1,6 +1,6 @@
 import { findDeviceType } from './catalog'
 import type { Msg } from './message'
-import { cableInto, type Workspace } from './workspace'
+import { cableInto, cablesFrom, sourceOutputs, type Workspace } from './workspace'
 
 export type LedState = 'ok' | 'warn' | 'error' | 'off'
 export interface StatusLine { led: LedState; msg: Msg; deviceId?: string }
@@ -28,8 +28,27 @@ export function setupStatus(ws: Workspace): { overall: LedState; lines: StatusLi
       else lines.push({ led: 'warn', msg: { key: 'status.missing', params: { name: d.label, jacks: missing.map((j) => j.label).join(', ') } }, deviceId: d.id })
     }
   }
+  lines.push(...rioLines(ws))
   if (listeners === 0) lines.push({ led: 'off', msg: { key: 'status.noListener' } })
 
   const overall = lines.reduce<LedState>((worst, l) => (rank[l.led] > rank[worst] ? l.led : worst), 'off')
   return { overall, lines }
+}
+
+/** Kaynağı varsayılan olarak Rio'dan gelen mikserler (Mert, 19 Aralık 2026; CL5'in satırları değişmedi). */
+const RIO_FED = new Set(['dm7'])
+
+/**
+ * Rio'dan beslenen mikser (DM7): kaynak var ama Rio yok ve kaynak arkaya da elle takılmamışsa "Rio yok";
+ * Rio'ların girişi kaynağa yetmiyorsa açıkta kalan kanal sayısı.
+ */
+export function rioLines(ws: Workspace): StatusLine[] {
+  const mixer = ws.devices.find((d) => RIO_FED.has(d.type))
+  const outs = sourceOutputs(ws)
+  if (!mixer || !outs.length) return []
+  const open = outs.filter((o) => cablesFrom(ws, o).length === 0).length
+  if (!open) return []
+  const rios = ws.devices.some((d) => findDeviceType(d.type)?.category === 'stagebox')
+  if (!rios) return open === outs.length ? [{ led: 'warn', msg: { key: 'status.noRio', params: { name: mixer.label } }, deviceId: mixer.id }] : []
+  return [{ led: 'warn', msg: { key: 'status.rioShort', params: { name: mixer.label, n: open } }, deviceId: mixer.id }]
 }
