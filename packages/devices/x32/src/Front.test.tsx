@@ -58,6 +58,20 @@ describe('X32 top panel', () => {
     expect(state().strips[0].fader).toBeLessThan(0)
   })
 
+  it('a fader is held only by its cap (as the CL5): the slot takes nothing, the wheel works over the cap', () => {
+    const { container } = render(<X32View label="FOH" jacks={{}} />)
+    const f = state().strips[0].fader
+    const slot = container.querySelector('.x32-fader-slot')!
+    fireEvent.pointerDown(slot, { clientY: 10, pointerId: 1, button: 0 })
+    fireEvent.pointerMove(slot, { clientY: 0, pointerId: 1 })
+    fireEvent.wheel(slot, { deltaY: -100 })
+    expect(state().strips[0].fader).toBe(f)
+    const cap = screen.getByRole('slider', { name: '01' })
+    expect(cap.hasAttribute('data-wheel')).toBe(true)
+    fireEvent.wheel(cap, { deltaY: -100 })
+    expect(state().strips[0].fader).toBeGreaterThan(f)
+  })
+
   it('a mute group mutes its members', () => {
     render(<X32View label="FOH" jacks={{}} />)
     fireEvent.click(screen.getByRole('button', { name: 'MUTE GRP' }))

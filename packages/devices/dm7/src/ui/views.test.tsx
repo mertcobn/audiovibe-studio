@@ -89,10 +89,36 @@ describe('DM7 top', () => {
     expect(c.querySelector('[data-key="cue-l-2"]')!.getAttribute('class')).toContain('is-on')
   })
 
+  it('a fader is held only by its cap: the slot takes no press, the cap follows from where it was taken', () => {
+    const { box, c } = live()
+    for (const id of ['l-1', 'c-1', 'r-1', 'r-4']) {
+      const rail = c.querySelector(`[data-fader="${id}"] .dm7-hitbox`)!
+      fireEvent.pointerDown(rail, { clientY: faderY(0), pointerId: 1, button: 0 })
+      fireEvent.pointerMove(rail, { clientY: faderY(5), pointerId: 1 })
+      fireEvent.pointerUp(rail, { pointerId: 1 })
+    }
+    expect(box.s.channels[0].fader).toBe(createDm7State().channels[0].fader)
+    expect(box.s.mixes[0].fader).toBe(createDm7State().mixes[0].fader)
+    // taken anywhere on the cap, it does not jump: a press and no move changes nothing
+    const cap = c.querySelector('[data-fader-cap="r-3"]')!
+    const st = box.s.stereo.fader
+    fireEvent.pointerDown(cap, { clientY: faderY(st) + 15, pointerId: 2, button: 0 })
+    fireEvent.pointerUp(cap, { pointerId: 2 })
+    expect(box.s.stereo.fader).toBe(st)
+    // the wheel moves it only over the cap
+    fireEvent.wheel(c.querySelector('[data-fader="r-3"] .dm7-hitbox')!, { deltaY: -100 })
+    expect(box.s.stereo.fader).toBe(st)
+    fireEvent.wheel(c.querySelector('[data-fader-cap="r-3"]')!, { deltaY: -100 })
+    expect(box.s.stereo.fader).toBeGreaterThan(st)
+  })
+
   it('a fader moves with the mouse and a knob turns the gain', () => {
     const { box, c } = live()
-    const fader = c.querySelector('[data-fader="l-1"]')!
-    fireEvent.pointerDown(fader, { clientY: faderY(0), pointerId: 1 }) // the 0 dB mark (jsdom: 1 px = 1 unit)
+    // the cap is at −∞; dragged from there to the 0 dB mark (jsdom: 1 px = 1 unit)
+    const cap = () => c.querySelector('[data-fader-cap="l-1"]')!
+    fireEvent.pointerDown(cap(), { clientY: faderY(-138), pointerId: 1, button: 0 })
+    fireEvent.pointerMove(cap(), { clientY: faderY(0), pointerId: 1 })
+    fireEvent.pointerUp(cap(), { pointerId: 1 })
     expect(box.s.channels[0].fader).toBeCloseTo(0, 0)
     const knob = c.querySelector('[data-knob="l-1"]')!
     const g = box.s.channels[0].gain

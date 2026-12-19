@@ -51,6 +51,8 @@ function useHold<T>() {
 
 /** A wheel event's delta in pixels (deltaMode 1 = lines, 2 = pages), up = positive. */
 const wheelUp = (e: ReactWheelEvent) => -(e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 800 : e.deltaY)
+/** Fader wheel (over the cap only): a mouse notch (100 px) moves it 15 % of its travel, as the CL5. */
+const FADER_WHEEL = 0.0015
 /** Knob wheel: a mouse notch (100 px) turns 4 % of the range; touchpad deltas add up. */
 const KNOB_WHEEL_PX = 2500
 /** Encoder wheel: a detent every 50 px, so a notch is two (as the CL5's encoders). */
@@ -231,7 +233,13 @@ export function Fader({ x, y, h, db, onChange, aria }: { x: number; y: number; h
         onPointerMove={(e) => {
           const d = drag.held(e)
           if (!d || !onChange) return
-          onChange(faderDb(d.pos - (e.clientY - d.y) / d.scale / travel))
+          onChange(faderDb(d.pos - ((e.clientY - d.y) / d.scale / travel) * (e.shiftKey ? 0.2 : 1)))
+        }}
+        data-wheel=""
+        onWheel={(e) => {
+          // the wheel moves it only over the cap, as on the CL5: a 100 px notch is 15 % of the travel (SHIFT: fine)
+          if (!onChange) return
+          onChange(faderDb(pos + wheelUp(e) * FADER_WHEEL * (e.shiftKey ? 0.2 : 1)))
         }}
         onPointerUp={drag.end}
         onPointerCancel={drag.end}

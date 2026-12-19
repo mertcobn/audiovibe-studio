@@ -28,7 +28,9 @@ describe('SCENE screen', () => {
     expect(box.s.ui.kbdOn).toBe(true)
     btn('kbd-OK')
     expect(box.s.scenes.map((x) => x.no)).toEqual([3])
-    fireEvent.pointerDown(document.querySelector('[data-fader="l-1"]')!, { clientY: faderY(0), pointerId: 1 })
+    const cap = document.querySelector('[data-fader-cap="l-1"]')!
+    fireEvent.pointerDown(cap, { clientY: faderY(-138), pointerId: 1, button: 0 })
+    fireEvent.pointerMove(document.querySelector('[data-fader-cap="l-1"]')!, { clientY: faderY(0), pointerId: 1 })
     expect(box.s.channels[0].fader).toBeCloseTo(0, 0)
     btn('scene-recall')
     expect(box.s.channels[0].fader).toBe(-138)
