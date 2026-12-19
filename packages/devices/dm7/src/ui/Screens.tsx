@@ -4,8 +4,9 @@
 // coordinates are canvas pixels from each screen's top-left corner (12.1": 516 × 324, 7": 178.5 × 299).
 // What a touch does lives in screen/touch.ts; the centre screen's menus in screen/Pages.tsx.
 
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { dm7Meters, type Dm7Meters } from '../meters'
+import { useEffect, useState, type ReactNode } from 'react'
+import { type Dm7Meters } from '../meters'
+import { frac, Meter, useLevel } from './screen/Meter'
 import { OFF_DB, type Channel, type Dm7State } from '../model/state'
 import { MenuBar, ScreenWindow, type Edit } from './screen/Pages'
 import { openScreen, screenOf, toggleMenu, type ScreenId } from './screen/specs'
@@ -19,30 +20,6 @@ const range = (n: number) => Array.from({ length: n }, (_, i) => i)
 const BAND_COLORS = ['#e8613a', '#f2a21d', '#e8e22a', '#38c64a']
 
 // ---- live parts ----
-
-/** A meter value from the engine, quantized to 1.5 dB so a meter redraws only when it visibly moves. */
-function useLevel(pick: (m: Dm7Meters) => number | undefined): number {
-  const q = useSyncExternalStore(dm7Meters.subscribe, () => {
-    const v = pick(dm7Meters.getState()) ?? -Infinity
-    return v > -Infinity ? Math.round(v / 1.5) * 1.5 : -100
-  })
-  return q
-}
-const frac = (db: number) => Math.max(0, Math.min(1, (db + 60) / 60))
-
-/** A vertical meter: green, yellow above −18 dB, red over 0 dB. */
-function Meter({ x, y, w, h, pick }: { x: number; y: number; w: number; h: number; pick: (m: Dm7Meters) => number | undefined }) {
-  const db = useLevel(pick)
-  const f = frac(db)
-  const g = Math.min(f, 0.7)
-  return (
-    <g pointerEvents="none">
-      <rect x={x} y={y} width={w} height={h} className="dm7-s-meter" />
-      {f > 0 && <rect x={x} y={y + h * (1 - g)} width={w} height={h * g} className="dm7-s-meterlit" />}
-      {f > 0.7 && <rect x={x} y={y + h * (1 - f)} width={w} height={h * (f - 0.7)} className={db >= 0 ? 'dm7-s-mred' : 'dm7-s-myel'} />}
-    </g>
-  )
-}
 
 /** The screens' clock (hh:mm:ss). */
 function Clock({ x, y, className }: { x: number; y: number; className: string }) {
@@ -494,7 +471,6 @@ export function SelectedScreen({ x, y, state: s, units = [], edit }: { x: number
           </Touch>
         )
       })}
-      {s.ui.kbdOn && <Keyboard s={s} edit={edit} />}
       {/* the menus (screen/Pages.tsx) were laid out on a 540 × 244 screen */}
       <g transform={`scale(${SCREEN_W / 540} ${SCREEN_H / 244})`}>
         {screenOf(s) && <ScreenWindow s={s} units={units} edit={edit} />}
@@ -502,6 +478,7 @@ export function SelectedScreen({ x, y, state: s, units = [], edit }: { x: number
         <rect data-screen-btn="tool-menu" x={517} y={0} width={20} height={19} className="dm7-s-hitbox" onClick={toolEdit(edit).bind(null, 'menu')} />
         <rect data-screen-btn="tool-patch" x={462} y={0} width={22} height={19} className="dm7-s-hitbox" onClick={toolEdit(edit).bind(null, 'patch')} />
       </g>
+      {s.ui.kbdOn && <Keyboard s={s} edit={edit} />}
     </g>
   )
 }
