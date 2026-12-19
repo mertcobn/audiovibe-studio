@@ -79,9 +79,10 @@
 .dm7-cap-end { fill: #8c8c8f; opacity: .55; }
 .dm7-cap-hi { fill: #ffffff; opacity: .9; }
 .dm7-key[role='button'] { cursor: pointer; }
-.dm7-hitbox { fill: transparent; }
+.dm7-hitbox { fill: transparent; pointer-events: none; }
 .dm7-cap { pointer-events: none; }
-.dm7-fader, .dm7-knob-hit { cursor: ns-resize; touch-action: none; }
+.dm7-cap-hit { fill: transparent; cursor: ns-resize; touch-action: none; }
+.dm7-knob-hit { cursor: ns-resize; touch-action: none; }
 .dm7-knob-hit { fill: transparent; }
 
 /* ---- rear ---- */

@@ -53,11 +53,6 @@ function unit(el: Element): number {
   const h = svg?.getBoundingClientRect().height ?? 0
   return h > 0 ? C.height / h : 1
 }
-function svgY(el: Element, clientY: number): number {
-  const svg = el.closest('svg')
-  const top = svg?.getBoundingClientRect().top ?? 0
-  return (clientY - top) * unit(el)
-}
 
 type KeyKind = 'sel' | 'cue' | 'on' | 'sq' | 'dk'
 const KEY_TEXT: Record<KeyKind, string> = { sel: 'SEL', cue: 'CUE', on: 'ON', sq: '', dk: '' }
@@ -101,18 +96,41 @@ function Knob({ id, x, y, r, onTurn }: { id: string; x: number; y: number; r: nu
   )
 }
 
-/** A fader: the photo's cap on the slot, dragged along it (click on the slot jumps there). */
+/** Mouse wheel / touchpad: a 100 px notch moves the cap 15 % of its travel (as the CL5's 1.5 steps a px). */
+const FADER_WHEEL = 0.0015
+/**
+ * A fader, held only by its cap as on the CL5 (Mert, 10 Dec 2026): a press on the slot does nothing (no
+ * jump), the cap follows the pointer from where it was taken (SHIFT: fine, 1/5), the wheel moves it only
+ * over the cap, and the slot lets touch gestures through so a zoomed view pans over it.
+ */
 function Fader({ id, xb, db, onChange, red = false }: { id: string; xb: number; db: number; onChange?: (db: number) => void; red?: boolean }) {
-  const active = useRef(false)
-  const set = (e: RPointerEvent) => onChange?.(faderDb(svgY(e.target as Element, e.clientY)))
+  const drag = useRef<{ y: number; from: number } | null>(null)
   const y = faderY(db)
   const x = P(xb, y)
+  const travel = Y.bottom - Y.top
+  const moveTo = (to: number) => onChange?.(faderDb(Math.min(Y.bottom, Math.max(Y.top, to))))
   return (
-    <g data-fader={id} className="dm7-fader"
-      onPointerDown={(e) => { active.current = true; (e.target as Element).setPointerCapture?.(e.pointerId); set(e) }}
-      onPointerMove={(e) => active.current && set(e)}
-      onPointerUp={() => (active.current = false)}>
+    <g data-fader={id} className="dm7-fader">
       <path d={`M${P(xb, Y.top) - 13} ${Y.top} L${P(xb, Y.top) + 13} ${Y.top} L${P(xb, Y.bottom) + 13} ${Y.bottom} L${P(xb, Y.bottom) - 13} ${Y.bottom} Z`} className="dm7-hitbox" />
+      <path data-fader-cap={id} d={`M${x - 14} ${y - 22} H${x + 14} V${y + 22} H${x - 14} Z`} className="dm7-cap-hit" data-wheel=""
+        onPointerDown={(e) => {
+          if (e.button !== 0) return
+          e.stopPropagation()
+          ;(e.target as Element).setPointerCapture?.(e.pointerId)
+          drag.current = { y: e.clientY, from: y }
+        }}
+        onPointerMove={(e) => {
+          const d = drag.current
+          if (!d) return
+          moveTo(d.from + (e.clientY - d.y) * unit(e.target as Element) * (e.shiftKey ? 0.2 : 1))
+        }}
+        onPointerUp={() => (drag.current = null)}
+        onPointerCancel={() => (drag.current = null)}
+        onLostPointerCapture={() => (drag.current = null)}
+        onWheel={(e) => {
+          const px = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 800 : e.deltaY
+          moveTo(y + px * FADER_WHEEL * travel * (e.shiftKey ? 0.2 : 1))
+        }} />
       {/* the cap from above (top photo): silver, scooped at both ends, a line across its middle (red on A-D) */}
       <g className="dm7-cap" transform={`translate(${x} ${y})`}>
         <path d="M-13.5 -20 Q0 -15 13.5 -20 V20 Q0 15 -13.5 20 Z" className="dm7-cap-shadow" transform="translate(1.5 2)" />
