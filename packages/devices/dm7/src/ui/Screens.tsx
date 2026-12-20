@@ -146,7 +146,7 @@ function OverviewColumn({ s, t, i, edit }: { s: Dm7State; t: BayStrip; i: number
   const k = i + 1
   const ch = t.kind === 'ch' ? s.channels[t.n] : null
   const tt = (id: string) => t.selected && s.ui.tt === id
-  const select = () => edit((d) => { if (t.kind === 'ch') { d.ui.selected = t.n; d.ui.selOut = '' } else d.ui.selOut = `${t.kind} ${t.n + 1}` })
+  const select = () => edit((d) => { if (t.kind === 'daw') return; if (t.kind === 'ch') { d.ui.selected = t.n; d.ui.selOut = '' } else d.ui.selOut = `${t.kind} ${t.n + 1}` })
   const node = t.kind === 'mix' ? 120 + t.n : -1
   return (
     <g transform={`translate(${x} 0)`}>
@@ -194,7 +194,7 @@ function OverviewColumn({ s, t, i, edit }: { s: Dm7State; t: BayStrip; i: number
         <rect x={1} y={208} width={37} height={8.5} className="dm7-s-empty" />
         <rect x={1} y={217.5} width={37} height={8.5} className="dm7-s-empty" />
       </>) : <rect x={1} y={41} width={37} height={185} className="dm7-s-empty" />}
-      {t.kind !== 'dca' && (
+      {(t.kind === 'ch' || t.kind === 'mix') && (
         <Field id={`ov-pan-${k}`} x={5} y={232} w={29} h={15} title="Pan" value={fmtPan(t.kind === 'ch' ? ch!.pan : s.mixes[t.n].pan)} tt={tt('pan')} cls="dm7-s-pan"
           onTap={() => edit((d) => { if (t.kind === 'ch') setTt(d, t.n, 'pan') })} />
       )}
@@ -214,7 +214,7 @@ function OverviewColumn({ s, t, i, edit }: { s: Dm7State; t: BayStrip; i: number
         <text x={18} y={313} className="dm7-s-t7 is-bold">{t.name}</text>
         <rect y={318} width={39} height={5} fill={t.color} />
         <text x={37.5} y={322.3} className="dm7-s-t3 is-end is-bold">{fmtDb(t.fader)}</text>
-        {t.kind !== 'dca' && <Meter x={36} y={287} w={2.5} h={30} pick={(m) => (node >= 0 ? m.nodes[node] : m.stripIn[t.n])} />}
+        {(t.kind === 'ch' || t.kind === 'mix') && <Meter x={36} y={287} w={2.5} h={30} pick={(m) => (node >= 0 ? m.nodes[node] : m.stripIn[t.n])} />}
         {!t.on && <rect y={284} width={39} height={34} className="dm7-s-muted" />}
       </Touch>
     </g>
@@ -501,7 +501,7 @@ export function SelectedScreen({ x, y, bay = 1, menus = false, state: s, units =
       {tiles.map((t, i) => {
         const tx = 11.5 + i * 40.7
         return (
-          <Touch key={i} id={`sc-tile-${i + 1}`} onTap={() => edit((d) => { if (t.kind === 'ch') { d.ui.selected = t.n; d.ui.selOut = '' } else d.ui.selOut = `${t.kind} ${t.n + 1}` })}>
+          <Touch key={i} id={`sc-tile-${i + 1}`} onTap={() => edit((d) => { if (t.kind === 'daw') return; if (t.kind === 'ch') { d.ui.selected = t.n; d.ui.selOut = '' } else d.ui.selOut = `${t.kind} ${t.n + 1}` })}>
             <rect x={tx} y={283} width={38.5} height={40} className="dm7-s-tile" style={t.selected ? { fill: t.color } : undefined} />
             <text x={tx + 2} y={289} className="dm7-s-t3 is-left is-bold">{t.id.replace('CH ', 'CH')}</text>
             <text x={tx + 18} y={312} className="dm7-s-t7 is-bold">{t.name}</text>

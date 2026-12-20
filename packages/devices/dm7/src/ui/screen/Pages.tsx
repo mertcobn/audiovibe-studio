@@ -230,7 +230,7 @@ export function ScreenWindow({ s, units, edit }: { s: Dm7State; units: readonly 
           {id === 'liverec' && spec.tabs.map((t, k) => (
             <Btn key={t} id={`tab-${k}`} x={6 + k * 60} y={33} w={58} h={11} text={t} cls="t4" on={s.ui.tab === k} onClick={() => edit((d) => setTab(d, k))} />
           ))}
-          {id === 'recorder' ? <RecorderPage /> : <LiveRecPage s={s} />}
+          {id === 'recorder' ? <RecorderPage /> : <LiveRecPage s={s} edit={edit} />}
         </g>
       )}
       {patch && s.ui.tab === PATCH_TAB.outputCh && <OutputChList s={s} />}
