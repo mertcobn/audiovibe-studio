@@ -46,6 +46,34 @@
   flex-shrink: 0;
 }
 
+/* ---------- body: the operator's view from in front (like the DM7) ---------- */
+
+/*
+ * Seen from the operator's seat the CL5 is a body, not a flat plate: the black end cheeks run along
+ * both sides (lit on their front edge, dark at the outside), the rear top edge shows over the raised
+ * panel, the cheeks step in where the raised panel meets the fader section, and the arm rest and the
+ * front face close it at the bottom. The padding is SHELL_SIDE (Console.tsx): the panel inside keeps
+ * its size, so every control stays where it was.
+ */
+.console {
+  padding: 0 80px;
+  isolation: isolate;
+}
+/* ConsoleBody (Console.tsx): drawn under the panel, never takes a click */
+.cl5-body {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.cl5b-edge { stroke: #8d8f93; stroke-width: 2.5; }
+
+/* Room for the housing's top edge over the raised panel */
+.rear-top {
+  flex-shrink: 0;
+  height: 46px;
+}
+
 .section {
   border: 3px solid var(--section-line);
   border-radius: 10px;
@@ -79,7 +107,9 @@
   right: 0;
   bottom: -6px;
   height: 6px;
-  background: linear-gradient(#1c1e21, #2a2c30);
+  background: linear-gradient(#5a5c60, #2a2c30 40%, #111214);
+  box-shadow: 0 2px 0 #050506, 0 6px 10px rgba(0, 0, 0, 0.6);
+  z-index: 1;
   pointer-events: none;
 }
 
@@ -97,7 +127,8 @@
   background: var(--panel);
   /* Shadow of the raised upper panel falling on the flat fader section */
   border-top: 1px solid #44484e;
-  box-shadow: inset 0 14px 16px -8px rgba(0, 0, 0, 0.7);
+  box-shadow: inset 0 18px 18px -8px rgba(0, 0, 0, 0.8), inset 10px 0 12px -8px rgba(0, 0, 0, 0.8),
+    inset -10px 0 12px -8px rgba(0, 0, 0, 0.8);
 }
 
 .grille {
@@ -887,8 +918,6 @@
 }
 .mb-led.mb-red {
   background: #ff3b30;
-  border-color: #ff7a72;
-  box-shadow: 0 0 4px #ff3b30;
 }
 
 /* ---------- armrest and front edge ---------- */
@@ -896,19 +925,13 @@
 /* The padded armrest along the front of the fader section */
 .armrest {
   flex-shrink: 0;
-  height: 44px;
-  margin: 0 4px;
-  border-radius: 6px 6px 16px 16px;
-  background: linear-gradient(#3a3b3e, #1b1c1e 30%, #121314 70%, #0a0a0b);
-  box-shadow: 0 -2px 0 #0b0b0c, inset 0 2px 1px rgba(255, 255, 255, 0.12);
+  height: 110px;
 }
 /* The console's front face under the armrest; the front panel plate on its left (OM p16) */
 .front-edge {
   flex-shrink: 0;
   height: 70px;
-  margin: 0 14px;
-  border-radius: 0 0 10px 10px;
-  background: linear-gradient(#0d0e0f, #202124 30%, #18191b);
+  margin: 0 40px;
   display: flex;
   align-items: center;
   padding-left: 70px;
