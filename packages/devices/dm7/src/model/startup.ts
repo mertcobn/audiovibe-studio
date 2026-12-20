@@ -1,10 +1,15 @@
 // The DM7 with no saved state (Mert, 10 Dec 2026, like the X32's model/startup.ts): with the site's
-// sounds a line check (CH 1-26 named after the tracks, the CL5's head amps: the DM7 has the same scale),
-// otherwise the factory console; faders at 0 dB either way.
+// sounds a line check, otherwise the factory console; faders at 0 dB either way. The site's sounds reach the DM7
+// from a Rio over Dante, which the factory patch puts on CH 33 on (model/patch.ts), so the line check names
+// CH 33-58 after the tracks (the CL5's head amps: the DM7 has the same scale) and the left and centre bays
+// show CH 25-48.
 
 import { createDm7State, type Dm7State } from './state'
 
 export type Dm7Startup = 'lineCheck' | 'plain'
+
+/** The first line-check channel (0-based): CH 33, where DANTE 1 plays. */
+export const LINE_CHECK_FIRST = 32
 
 /** The CL5 line check (packages/devices/cl5/src/model/lineCheck.ts): name and head amp, dB. */
 const LINE_CHECK: [string, number][] = [
@@ -18,8 +23,10 @@ export function startupState(mode: Dm7Startup): Dm7State {
   const s = createDm7State()
   for (const c of s.channels) c.fader = 0
   if (mode === 'lineCheck') {
+    s.ui.layerL = 2
+    s.ui.layerC = 3
     LINE_CHECK.forEach(([name, gain], k) => {
-      const c = s.channels[k]
+      const c = s.channels[LINE_CHECK_FIRST + k]
       c.name = name
       c.gain = gain
       if (name.endsWith(' L')) c.pan = -63

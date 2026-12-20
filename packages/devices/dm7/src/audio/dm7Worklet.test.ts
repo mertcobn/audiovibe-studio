@@ -3,7 +3,7 @@ import { activeInputs } from '../model/patch'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { Dm7Peaks, ToDm7Worklet } from './protocol'
 import { inputMap, portGains, stateGains, stripProcs } from './params'
-import { createDm7State, MONITOR_SOURCE_IDS, type Dm7State } from '../model/state'
+import { createDm7State, MONITOR_SOURCE_IDS, OFF_DB, type Dm7State } from '../model/state'
 
 const FS = 44100
 const Q = 128
@@ -101,10 +101,12 @@ describe('DM7 mixer worklet', () => {
 })
 
 describe('DM7 over Dante (Rio)', () => {
-  it('a source in Rio Y1 input 1 reaches CH 1', () => {
+  it('a source in Rio Y1 input 1 reaches CH 33 (DANTE 1, training video #5)', () => {
     const p = new Ctor({ processorOptions: { inputs: 2 } })
     const send = (m: ToDm7Worklet) => p.port.onmessage!({ data: m })
     const s = open()
+    s.channels[0].fader = OFF_DB
+    s.channels[32].fader = 0
     send({ t: 'inputs', map: inputMap('dm7-1', ['Y1.1'], [1]) })
     send({ t: 'proc', strips: stripProcs(s, FS) })
     send({ t: 'gains', gains: stateGains(s) })
@@ -116,19 +118,21 @@ describe('DM7 over Dante (Rio)', () => {
     expect(outs[0][0][Q - 1]).toBeCloseTo(0.5 * Math.SQRT1_2, 4)
   })
 
-  it('the DM7 sets the Rio head amps: CH 5 gain → Y1.5, not INPUT 5', () => {
+  it('the DM7 sets the Rio head amps: CH 37 gain → Y1.5, CH 5 gain → INPUT 5', () => {
     const s = createDm7State()
-    s.channels[4].gain = 30
+    s.channels[36].gain = 30
+    s.channels[4].gain = 12
     const g = portGains('dm7-1', s, [1])
     expect(g['Y1.5']).toBe(30)
-    expect(g['dm7-1:IN5']).toBeUndefined()
+    expect(g['dm7-1:IN5']).toBe(12)
   })
 
-  it('a hand patch moves the channel: CH 1 = OMNI 3 takes INPUT 3 and sets its head amp', () => {
+  it('a hand patch moves the channel: CH 33 = OMNI 3 takes INPUT 3 and sets its head amp', () => {
     const s = createDm7State()
-    s.patch.inputs[0] = 'OMNI 3'
-    s.channels[0].gain = 20
-    expect(inputMap('dm7-1', ['Y1.1', 'dm7-1:IN3'], [1], s.patch.inputs)[0]).toEqual([1])
+    s.patch.inputs[32] = 'OMNI 3'
+    s.patch.inputs[2] = 'NONE'
+    s.channels[32].gain = 20
+    expect(inputMap('dm7-1', ['Y1.1', 'dm7-1:IN3'], [1], s.patch.inputs)[32]).toEqual([1])
     const g = portGains('dm7-1', s, [1])
     expect(g['dm7-1:IN3']).toBe(20)
     expect(g['Y1.1']).toBeUndefined()
