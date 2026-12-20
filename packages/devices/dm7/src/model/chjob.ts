@@ -54,6 +54,35 @@ export function syncLinks(prev: Dm7State, next: Dm7State): Dm7State {
   })
 }
 
+/** Temporary link (RM p.342): a temporarily linked channel's fader move goes to the others by the same dB (relative),
+ * its [ON] to the others as it is. */
+export function syncTempLink(prev: Dm7State, next: Dm7State): Dm7State {
+  const on = next.ui.tempLink
+  if (prev.channels === next.channels || !on.some(Boolean)) return next
+  const i = next.channels.findIndex((c, k) => on[k] && (c.fader !== prev.channels[k].fader || c.mute !== prev.channels[k].mute))
+  if (i < 0) return next
+  const delta = next.channels[i].fader - prev.channels[i].fader
+  const mute = next.channels[i].mute !== prev.channels[i].mute ? next.channels[i].mute : null
+  return produce(next, (d) => {
+    d.channels.forEach((c, k) => {
+      if (k === i || !on[k]) return
+      if (delta) c.fader = c.fader <= -138 && delta < 0 ? c.fader : Math.max(-138, Math.min(10, c.fader + delta))
+      if (mute !== null) c.mute = mute
+    })
+  })
+}
+
+/** [SEL] pressed: with [SHIFT] held the channel (and the selected one) join the temporary link; without, the link ends. */
+export function selTempLink(d: Draft<Dm7State>, ch: number, shift: boolean): boolean {
+  if (!shift) {
+    d.ui.tempLink.fill(false)
+    return false
+  }
+  d.ui.tempLink[d.ui.selected] = true
+  d.ui.tempLink[ch] = true
+  return true
+}
+
 /** What a channel stereo pair shares: the CH LINK parameters and the STEREO A / B assignments (pan stays each side's own). */
 const PAIRED: (keyof Channel)[] = [...LINKED, 'toStereo', 'toStereoB', 'dca', 'muteGroups']
 
