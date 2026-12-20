@@ -9,6 +9,7 @@ import type { Draft } from 'immer'
 import type { Dm7State } from './state'
 import { GAIN_MAX, GAIN_MIN } from './state'
 import { toggleCueOut } from './cue'
+import { SCENE_MAX } from './scenes'
 
 export type Bay = 0 | 1
 
@@ -65,4 +66,15 @@ export function turnBayEncoder(d: Draft<Dm7State>, ch: number, n: number, screen
   else if (fn === 'pan') t.pan = Math.max(-63, Math.min(63, t.pan + n))
   else if (fn === 'dgain') t.dgain = Math.max(-96, Math.min(24, Math.round((t.dgain + n * 0.5) * 2) / 2))
   else t.gain = Math.min(GAIN_MAX, Math.max(GAIN_MIN, t.gain + n))
+}
+
+/** UTILITY screen pages (RM UTILITY Screen): Home shows the status display and the menu buttons. */
+export const UTIL_PAGES = ['home', 'udk', 'monitor', 'scenes'] as const
+export function openUtil(d: Draft<Dm7State>, page: (typeof UTIL_PAGES)[number]): void {
+  d.ui.util = page
+}
+
+/** SCENE LIST (UTILITY) Dec / Inc: moves the selection one scene number (1…500). */
+export function stepScene(d: Draft<Dm7State>, n: number): void {
+  d.ui.scene = Math.max(1, Math.min(SCENE_MAX, d.ui.scene + n))
 }
