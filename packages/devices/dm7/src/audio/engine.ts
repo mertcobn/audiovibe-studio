@@ -140,7 +140,7 @@ function pushListen() {
   post({ t: 'listen', hear, rows: [rows.main[0], rows.main[1], rows.sub[0], rows.sub[1]] })
 }
 
-const points = { in: new MeterPoint(), nodes: new MeterPoint(), jacks: new MeterPoint(), st: new MeterPoint(), gate: new MeterPoint(), comp: new MeterPoint() }
+const points = { in: new MeterPoint(), nodes: new MeterPoint(), jacks: new MeterPoint(), st: new MeterPoint(), cue: new MeterPoint(), mon: new MeterPoint(), gate: new MeterPoint(), comp: new MeterPoint() }
 
 function updateMeters(m: Dm7Peaks) {
   if (!active) return
@@ -161,6 +161,10 @@ function updateMeters(m: Dm7Peaks) {
     comp: gr(points.comp, m.comp, prev.comp),
     jacks: level(points.jacks, m.jacks, prev.jacks),
     stereo: level(points.st, m.stereo, prev.stereo) as [number, number],
+    cue: level(points.cue, m.cue, prev.cue) as [number, number],
+    mon: level(points.mon, m.mon, prev.mon) as [number, number],
+    loud: m.loud,
+    loudMax: [Math.max(prev.loudMax[0], m.loud[0]), Math.max(prev.loudMax[1], m.loud[1])],
     rta: m.rta.map((v, k) => Math.max(v, (prev.rta[k] ?? -Infinity) - 1)),
   }
   dm7Meters.setState(next)

@@ -5,15 +5,17 @@
 // What a touch does lives in screen/touch.ts; the centre screen's menus in screen/Pages.tsx.
 
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { dm7Meters, type Dm7Meters } from '../meters'
+import { dm7Meters, resetLoudness, type Dm7Meters } from '../meters'
 import { RTA_FREQS } from '../audio/rta'
 import { frac, Meter } from './screen/Meter'
-import { OFF_DB, type Channel, type Dm7State } from '../model/state'
+import { GAIN_MAX, GAIN_MIN, OFF_DB, parseDm7State, type Channel, type Dm7State } from '../model/state'
 import { eqCurve, eqTypeOf, nextEqType } from '../model/eq'
 import { toggleCueChannel } from '../model/cue'
 import { BusView } from './screen/PanelPages'
-import { openUtil, stepScene } from '../model/panel'
-import { recallScene, SCENE_MAX, sceneAt, updateScene } from '../model/scenes'
+import { openUtil, stepScene, UTIL_PAGES } from '../model/panel'
+import { applyHa, haProposal, toggleHaChannel } from '../model/assist'
+import { monitorLevel, monitorOut, monitorSel, monitorSource, selectDefine, selectMonitor, stepMonitorLevel, toggleMonitorOut } from '../model/monitor'
+import { deleteScene, recallScene, SCENE_MAX, sceneAt, undoDelete, undoRecall, undoUpdate, updateScene } from '../model/scenes'
 import { MenuBar, ScreenWindow, type Edit } from './screen/Pages'
 import { openScreen, screenOf, toggleMenu, type ScreenId } from './screen/specs'
 import {
@@ -92,14 +94,17 @@ function dynArea(kind: 'gate' | 'comp', thr: number, ratio: number, x: number, y
 }
 
 /** Toolbar (RM p.52): version, clock, the 10 meter tabs, Patch, Rack and the menu button. */
-function TopBar({ tab, tabId, onTab, onTool }: { tab: number; tabId: (k: number) => string; onTab: (k: number) => void; onTool: (id: ScreenId | 'menu') => void }) {
+/** The toolbar (RM Toolbar): the scene box (current scene number, title and the clock) opens the SCENE screen; the
+ * arrow on the right of the meter bridge opens the METER screen (training video #4 at 12:13). */
+function TopBar({ s, tab, tabId, onTab, onTool }: { s: Dm7State; tab: number; tabId: (k: number) => string; onTab: (k: number) => void; onTool: (id: ScreenId | 'menu') => void }) {
+  const cur = sceneAt(s, s.ui.sceneCur)
   const tabs = ['CH 1-12', 'CH13-24', 'CH25-36', 'CH37-48', 'CH49-60', 'CH61-72', 'CH73-84', 'CH85-96', 'CH97-108', 'CH109-120']
   return (
     <g>
       <rect width={SCREEN_W} height={26} className="dm7-s-black" />
       <Touch id={tabId(-1)} onTap={() => onTool('scene')}>
         <rect x={3} y={2} width={109} height={22} rx={1} className="dm7-s-scene" />
-        <text x={8} y={10} className="dm7-s-t6 is-left is-bold">7.00  DM7</text>
+        <text x={8} y={10} className="dm7-s-t6 is-left is-bold" data-scene-box>{cur ? `${cur.no}.00  ${cur.title}` : ''}</text>
         <Clock x={110} y={21.5} className="dm7-s-t6 is-bold is-end" />
       </Touch>
       {tabs.map((t, k) => (
@@ -111,7 +116,10 @@ function TopBar({ tab, tabId, onTab, onTool }: { tab: number; tabId: (k: number)
           <text x={129.5 + k * 29.8} y={22.5} className="dm7-s-t3 is-bold">{t}</text>
         </Touch>
       ))}
-      <path d="M420 11 L424 15 L428 11" className="dm7-s-line" />
+      <Touch id={`${tabId(-2)}-meter`} onTap={() => onTool('meter')}>
+        <rect x={415} y={1.5} width={18} height={23} className="dm7-s-hitbox" />
+        <path d="M420 11 L424 15 L428 11" className="dm7-s-line" />
+      </Touch>
       {[['patch', 'Patch', 439.5], ['rack', 'Rack', 465.5]].map(([id, t, x]) => (
         <Touch key={id} id={`${tabId(-2)}-${id}`} onTap={() => onTool(id as ScreenId)}>
           <rect x={x as number} y={1.5} width={22} height={23} rx={1} className="dm7-s-tool" />
@@ -220,7 +228,7 @@ export function OverviewScreen({ x, y, bay = 0, state: s, edit }: { x: number; y
   return (
     <g transform={`translate(${x} ${y})`} className="dm7-screen" data-screen-id="overview">
       <rect width={SCREEN_W} height={SCREEN_H} className="dm7-s-bg" />
-      <TopBar tab={bank === 0 ? layer : -1} tabId={(k) => (k === -1 ? 'ov-scene' : k === -2 ? 'ov-tool' : `ov-layer-${k + 1}`)}
+      <TopBar s={s} tab={bank === 0 ? layer : -1} tabId={(k) => (k === -1 ? 'ov-scene' : k === -2 ? 'ov-tool' : `ov-layer-${k + 1}`)}
         onTab={(k) => edit((d) => { if (bay) { d.ui.bankC = 0; d.ui.layerC = k } else { d.ui.bank = 0; d.ui.layerL = k } })} onTool={toolEdit(edit)} />
       <rect y={26} width={13} height={SCREEN_H - 26} className="dm7-s-black" />
       {strips.map((t, i) => <OverviewColumn key={i} s={s} t={t} i={i} edit={edit} />)}
@@ -319,7 +327,7 @@ export function SelectedScreen({ x, y, bay = 1, menus = false, state: s, units =
   return (
     <g transform={`translate(${x} ${y})`} className="dm7-screen" data-screen-id="selected">
       <rect width={SCREEN_W} height={SCREEN_H} className="dm7-s-bg" />
-      <TopBar tab={bank === 0 ? layer : -1} tabId={(k) => (k === -1 ? 'sc-scene' : k === -2 ? 'sc-tool' : `sc-meter-${k + 1}`)}
+      <TopBar s={s} tab={bank === 0 ? layer : -1} tabId={(k) => (k === -1 ? 'sc-scene' : k === -2 ? 'sc-tool' : `sc-meter-${k + 1}`)}
         onTab={() => edit((d) => openScreen(d, 'meter'))} onTool={toolEdit(edit)} />
       {/* channel row */}
       <rect x={4} y={29} width={38} height={10} className="dm7-s-black" />
@@ -518,12 +526,13 @@ export function SelectedScreen({ x, y, bay = 1, menus = false, state: s, units =
 // ---- right: 7" utility screen ----
 
 /** UTILITY Home (RM UTILITY Screen, Yamaha DM7 training video #2 at 10:19): status display (indicators,
- * clock, ADMIN), the menu buttons and the main output meter. Buttons without a page here stay dark. */
-const UTIL_MENU: [string, string, string | null][] = [
-  ['udk', 'User Defined|Keys', 'udk'], ['monitor', 'Monitor', 'monitor'], ['scenes', 'Scene List', 'scenes'], ['assist', 'Assist|(Beta)', null],
-  ['saveload', 'Save/Load', null], ['loudness', 'Loudness|Meter', null], ['', '', null], ['system', 'System', null],
-  ['', '', null], ['', '', null], ['', '', null], ['manual', 'Manual', null],
+ * clock, ADMIN), the menu buttons and the CUE A and STEREO A meters. */
+const UTIL_MENU: [string, string, UtilPage | null][] = [
+  ['udk', 'User Defined|Keys', 'udk'], ['monitor', 'Monitor', 'monitor'], ['scenes', 'Scene List', 'scenes'], ['assist', 'Assist|(Beta)', 'assist'],
+  ['saveload', 'Save/Load', 'saveload'], ['loudness', 'Loudness|Meter', 'loudness'], ['', '', null], ['system', 'System', 'system'],
+  ['', '', null], ['', '', null], ['', '', null], ['manual', 'Manual', 'manual'],
 ]
+type UtilPage = (typeof UTIL_PAGES)[number]
 
 function UtilStatus({ s }: { s: Dm7State }) {
   const flags: [string, boolean, string][] = [
@@ -545,16 +554,25 @@ function UtilStatus({ s }: { s: Dm7State }) {
   )
 }
 
+/** The meter column on the right of the UTILITY screen: CUE A over STEREO A (RM UTILITY Screen). */
 function UtilMeter() {
   return (
     <g>
-      <rect x={148.75} y={51} width={26.25} height={170} className="dm7-s-black" />
-      <text x={162} y={58} className="dm7-s-t3 is-bold">ST A</text>
-      <Meter x={152.5} y={70} w={3.75} h={146} pick={(m) => m.stereo[0]} />
-      <Meter x={166.75} y={70} w={3.75} h={146} pick={(m) => m.stereo[1]} />
-      {['OVR', '0', '6', '12', '18', '30', '60'].map((t, k) => <text key={t} x={161.5} y={67 + k * 24} className="dm7-s-t2">{t}</text>)}
+      <rect x={148.75} y={51} width={26.25} height={58} className="dm7-s-black" />
+      <text x={162} y={58} className="dm7-s-t3 is-bold">CUE A</text>
+      <Meter x={152.5} y={62} w={3.75} h={43} pick={(m) => m.cue[0]} />
+      <Meter x={166.75} y={62} w={3.75} h={43} pick={(m) => m.cue[1]} />
+      <rect x={148.75} y={111} width={26.25} height={95} className="dm7-s-black" />
+      <text x={162} y={118} className="dm7-s-t3 is-bold">ST A</text>
+      <Meter x={152.5} y={130} w={3.75} h={67.5} pick={(m) => m.stereo[0]} />
+      <Meter x={166.75} y={130} w={3.75} h={67.5} pick={(m) => m.stereo[1]} />
+      {['OVR', '0', '6', '12', '18', '30', '60'].map((t, k) => <text key={t} x={161.5} y={127 + k * 11.5} className="dm7-s-t2">{t}</text>)}
     </g>
   )
+}
+
+function UtilTitle({ text }: { text: string }) {
+  return <text x={74} y={38} className="dm7-s-t6 is-bold">{text}</text>
 }
 
 function UtilHome({ s, edit }: { s: Dm7State; edit: Edit }) {
@@ -566,9 +584,9 @@ function UtilHome({ s, edit }: { s: Dm7State; edit: Edit }) {
         const by = 107 + Math.floor(k / 4) * 39
         const lines = label.split('|')
         return (
-          <Touch key={k} id={id ? `ut-menu-${id}` : `ut-menu-empty-${k}`} onTap={page ? () => edit((d) => openUtil(d, page as 'udk')) : undefined}>
+          <Touch key={k} id={id ? `ut-menu-${id}` : `ut-menu-empty-${k}`} onTap={page ? () => edit((d) => openUtil(d, page)) : undefined}>
             <rect x={bx} y={by} width={34} height={36} rx={2} className={id ? 'dm7-s-udk' : 'dm7-s-tile'} />
-            {lines.map((l, j) => <text key={j} x={bx + 17} y={by + 30 - (lines.length - 1 - j) * 6} className={page ? 'dm7-s-t3 is-bold' : 'dm7-s-t3 is-bold is-gray'}>{l}</text>)}
+            {lines.map((l, j) => <text key={j} x={bx + 17} y={by + 30 - (lines.length - 1 - j) * 6} className="dm7-s-t3 is-bold">{l}</text>)}
           </Touch>
         )
       })}
@@ -577,32 +595,50 @@ function UtilHome({ s, edit }: { s: Dm7State; edit: Edit }) {
   )
 }
 
-/** UTILITY › MONITOR (RM MONITOR screen): MONITOR A/B, Output on/off, MONITOR fader level. This console has one
- * monitor (A); B and the DEFINE 1-8 Source Select are not simulated. */
+/** UTILITY › MONITOR (RM MONITOR screen): MONITOR A / B, Source Select (DEFINE 1-8), Output on/off and the
+ * MONITOR fader level of the selected monitor. */
 function UtilMonitor({ s, edit }: { s: Dm7State; edit: Edit }) {
-  const m = s.monitor
+  const sel = monitorSel(s)
+  const src = monitorSource(s)
   return (
     <g data-util-page="monitor">
-      <text x={74} y={40} className="dm7-s-t7 is-bold">MONITOR</text>
-      <Btn id="ut-mon-a" x={40} y={50} w={34} h={18} text="A" cls="dm7-s-udkbank" tcls="dm7-s-t5 is-bold" />
-      <Btn id="ut-mon-b" x={75} y={50} w={34} h={18} text="B" cls="dm7-s-tile" tcls="dm7-s-t5 is-bold is-gray" />
-      <Btn id="ut-mon-out" x={20} y={84} w={50} h={20} text="Output" cls={m.out ? 'dm7-s-udkbank' : 'dm7-s-udk'} tcls="dm7-s-t5 is-bold"
-        onTap={() => edit((d) => { d.monitor.out = !d.monitor.out })} />
-      <Btn id="ut-mon-down" x={20} y={116} w={22} h={18} text="−" tcls="dm7-s-t6 is-bold" onTap={() => edit((d) => { d.monitor.level = Math.max(-96, d.monitor.level - 1) })} />
-      <rect x={44} y={116} width={40} height={18} className="dm7-s-field" />
-      <text x={64} y={128} className="dm7-s-t5 is-bold" data-util-mon-level>{fmtDb(m.level)}</text>
-      <Btn id="ut-mon-up" x={86} y={116} w={22} h={18} text="+" tcls="dm7-s-t6 is-bold" onTap={() => edit((d) => { d.monitor.level = Math.min(10, d.monitor.level + 1) })} />
-      <text x={64} y={146} className="dm7-s-t3 is-gray">MONITOR Fader</text>
+      <UtilTitle text="MONITOR" />
+      {(['A', 'B'] as const).map((m, k) => (
+        <Btn key={m} id={`ut-mon-${m.toLowerCase()}`} x={38 + k * 36} y={44} w={34} h={16} text={m} cls={sel === m ? 'dm7-s-udkbank' : 'dm7-s-udk'} tcls="dm7-s-t5 is-bold"
+          onTap={() => edit((d) => selectMonitor(d, m))} />
+      ))}
+      <text x={74} y={70} className="dm7-s-t3 is-gray">Source Select</text>
+      {range(8).map((n) => (
+        <Btn key={n} id={`ut-mon-src-${n + 1}`} x={4 + (n % 4) * 36} y={73 + Math.floor(n / 4) * 19} w={34} h={17} text={`DEFINE ${n + 1}`}
+          cls={src === n ? 'dm7-s-udkbank' : 'dm7-s-udk'} tcls="dm7-s-t3 is-bold" onTap={() => edit((d) => selectDefine(d, n))} />
+      ))}
+      <Btn id="ut-mon-out" x={4} y={124} w={40} h={18} text="Output" cls={monitorOut(s) ? 'dm7-s-udkbank' : 'dm7-s-udk'} tcls="dm7-s-t5 is-bold"
+        onTap={() => edit((d) => toggleMonitorOut(d))} />
+      <Btn id="ut-mon-down" x={52} y={124} w={20} h={18} text="−" tcls="dm7-s-t6 is-bold" onTap={() => edit((d) => stepMonitorLevel(d, -1))} />
+      <rect x={74} y={124} width={44} height={18} className="dm7-s-field" />
+      <text x={96} y={136} className="dm7-s-t5 is-bold" data-util-mon-level>{fmtDb(monitorLevel(s))}</text>
+      <Btn id="ut-mon-up" x={120} y={124} w={20} h={18} text="+" tcls="dm7-s-t6 is-bold" onTap={() => edit((d) => stepMonitorLevel(d, 1))} />
+      <text x={96} y={152} className="dm7-s-t3 is-gray">{`MONITOR ${sel} Fader`}</text>
+      <text x={4} y={168} className="dm7-s-t3 is-left is-gray">MONITOR</text>
+      <Meter x={4} y={172} w={66} h={4} pick={(m) => m.mon[0]} />
+      <Meter x={4} y={179} w={66} h={4} pick={(m) => m.mon[1]} />
       <UtilMeter />
     </g>
   )
 }
 
 /** UTILITY › SCENE LIST (RM SCENE LIST Screen): the list (current scene green with ›, selected blue), Update, Store,
- * Dec, Inc and Recall. Store opens the name keyboard (SCENE Store). */
-function UtilScenes({ s, edit }: { s: Dm7State; edit: Edit }) {
+ * Dec, Inc and Recall; with [SHIFT] held they read Undo Update, Undo Delete, Delete and Undo Recall. */
+function UtilScenes({ s, edit, shift }: { s: Dm7State; edit: Edit; shift: boolean }) {
   const sel = s.ui.scene
   const first = Math.max(1, Math.min(SCENE_MAX - 5, sel - 2))
+  const keys: [string, string, () => void][] = shift
+    ? [['undo-update', 'Undo|Update', () => edit((d) => undoUpdate(d))], ['store', 'Store', () => edit((d) => kbdOpen(d, 'scene'))],
+      ['undo-delete', 'Undo|Delete', () => edit((d) => undoDelete(d))], ['delete', 'Delete', () => edit((d) => deleteScene(d, d.ui.scene))],
+      ['undo-recall', 'Undo|Recall', () => edit((d) => undoRecall(d))]]
+    : [['update', 'Update', () => edit((d) => updateScene(d))], ['store', 'Store', () => edit((d) => kbdOpen(d, 'scene'))],
+      ['dec', 'Dec', () => edit((d) => stepScene(d, -1))], ['inc', 'Inc', () => edit((d) => stepScene(d, 1))],
+      ['recall', 'Recall', () => edit((d) => { if (sceneAt(d as Dm7State, d.ui.scene)) recallScene(d, d.ui.scene) })]]
   return (
     <g data-util-page="scenes">
       <rect x={3} y={27} width={172} height={10} className="dm7-s-black" />
@@ -620,11 +656,208 @@ function UtilScenes({ s, edit }: { s: Dm7State; edit: Edit }) {
           </Touch>
         )
       })}
-      {([['update', 'Update', () => edit((d) => updateScene(d))], ['store', 'Store', () => edit((d) => kbdOpen(d, 'scene'))],
-        ['dec', 'Dec', () => edit((d) => stepScene(d, -1))], ['inc', 'Inc', () => edit((d) => stepScene(d, 1))],
-        ['recall', 'Recall', () => edit((d) => { if (sceneAt(d as Dm7State, d.ui.scene)) recallScene(d, d.ui.scene) })]] as [string, string, () => void][]).map(([id, t, fn], k) => (
-        <Btn key={id} id={`ut-scene-${id}`} x={3 + k * 34.6} y={168} w={33} h={26} text={t} cls={id === 'recall' ? 'dm7-s-udkbank' : 'dm7-s-udk'} tcls="dm7-s-t4 is-bold" onTap={fn} />
+      {keys.map(([id, t, fn], k) => {
+        const lines = t.split('|')
+        const bx = 3 + k * 34.6
+        return (
+          <Touch key={id} id={`ut-scene-${id}`} onTap={fn}>
+            <rect x={bx} y={168} width={33} height={26} rx={1} className={id === 'recall' ? 'dm7-s-udkbank' : 'dm7-s-udk'} />
+            {lines.map((l, j) => <text key={j} x={bx + 16.5} y={184 + (j - (lines.length - 1) / 2) * 7} className="dm7-s-t4 is-bold">{l}</text>)}
+          </Touch>
+        )
+      })}
+    </g>
+  )
+}
+
+/** The input meters, quantized so the ASSIST page redraws only when a proposal can change. */
+function useInputLevels(): number[] {
+  const key = useSyncExternalStore(dm7Meters.subscribe, () => dm7Meters.getState().stripIn.map((v) => (Number.isFinite(v) ? Math.round(v) : -999)).join(','))
+  return key ? key.split(',').map((v) => (v === '-999' ? -Infinity : Number(v))) : []
+}
+
+/** UTILITY › ASSIST (RM ASSIST screen, training video #8): the HA tab. Channels are assigned with the channel
+ * buttons or, with Set by SEL on, their [SEL] keys; User Setup sets the Target Level and the Max Gain; with HA Assist
+ * enabled each assigned channel shows its proposed analog gain, and Apply All sets it. Fader Assist and the About
+ * tab are not simulated. */
+function UtilAssist({ s, edit }: { s: Dm7State; edit: Edit }) {
+  const [block, setBlock] = useState(0)
+  const a = s.assist
+  const levels = useInputLevels()
+  return (
+    <g data-util-page="assist">
+      {(['HA', 'Fader', 'About'] as const).map((t, k) => (
+        <Btn key={t} id={`ut-assist-tab-${t.toLowerCase()}`} x={4 + k * 48} y={27} w={46} h={14} text={t} cls={k === 0 ? 'dm7-s-udkbank' : 'dm7-s-tile'} tcls={k === 0 ? 'dm7-s-t4 is-bold' : 'dm7-s-t4 is-bold is-gray'} />
       ))}
+      <Btn id="ut-assist-enable" x={4} y={44} w={70} h={16} text="Enable HA Assist" cls={a.on ? 'dm7-s-udkbank' : 'dm7-s-udk'} tcls="dm7-s-t3 is-bold"
+        onTap={() => edit((d) => { d.assist.on = !d.assist.on })} />
+      <Btn id="ut-assist-bysel" x={76} y={44} w={68} h={16} text="Set by SEL" cls={a.bySel ? 'dm7-s-udkbank' : 'dm7-s-udk'} tcls="dm7-s-t3 is-bold"
+        onTap={() => edit((d) => { d.assist.bySel = !d.assist.bySel })} />
+      <Btn id="ut-assist-prev" x={4} y={64} w={16} h={14} text="‹" tcls="dm7-s-t6 is-bold" onTap={() => setBlock(Math.max(0, block - 1))} />
+      <text x={74} y={74} className="dm7-s-t4 is-bold" data-assist-block>{`CH${block * 12 + 1}-${block * 12 + 12}`}</text>
+      <Btn id="ut-assist-next" x={128} y={64} w={16} h={14} text="›" tcls="dm7-s-t6 is-bold" onTap={() => setBlock(Math.min(9, block + 1))} />
+      {range(12).map((k) => {
+        const ch = block * 12 + k
+        const on = a.ha[ch]
+        const p = on && a.on ? haProposal(s.channels[ch].gain, levels[ch] ?? -Infinity, a.target, a.maxGain) : null
+        const bx = 4 + (k % 4) * 35.5
+        const by = 81 + Math.floor(k / 4) * 24
+        return (
+          <Touch key={k} id={`ut-assist-ch-${ch + 1}`} onTap={() => edit((d) => toggleHaChannel(d, ch))}>
+            <rect x={bx} y={by} width={34} height={22} rx={1} className={on ? 'dm7-s-udkbank' : 'dm7-s-udk'} />
+            <text x={bx + 17} y={by + 9} className="dm7-s-t4 is-bold">{`CH${ch + 1}`}</text>
+            <text x={bx + 17} y={by + 18} className="dm7-s-t3 is-bold" data-assist-gain={ch + 1}>{p === null ? `${s.channels[ch].gain}` : `${s.channels[ch].gain} › ${p}`}</text>
+          </Touch>
+        )
+      })}
+      <text x={4} y={161} className="dm7-s-t3 is-left is-gray">User Setup</text>
+      {([['target', 'Target Level', a.target, -1, 1], ['maxgain', 'Max Gain', a.maxGain, -1, 1]] as const).map(([id, t, v], k) => (
+        <g key={id}>
+          <text x={4} y={174 + k * 17} className="dm7-s-t3 is-left is-bold">{t}</text>
+          <Btn id={`ut-assist-${id}-down`} x={56} y={165 + k * 17} w={16} h={14} text="−" tcls="dm7-s-t5 is-bold"
+            onTap={() => edit((d) => { if (id === 'target') d.assist.target = Math.max(-40, d.assist.target - 1); else d.assist.maxGain = Math.max(GAIN_MIN, d.assist.maxGain - 1) })} />
+          <rect x={74} y={165 + k * 17} width={34} height={14} className="dm7-s-field" />
+          <text x={91} y={175 + k * 17} className="dm7-s-t4 is-bold" data-assist-value={id}>{v.toFixed(2)}</text>
+          <Btn id={`ut-assist-${id}-up`} x={110} y={165 + k * 17} w={16} h={14} text="+" tcls="dm7-s-t5 is-bold"
+            onTap={() => edit((d) => { if (id === 'target') d.assist.target = Math.min(0, d.assist.target + 1); else d.assist.maxGain = Math.min(GAIN_MAX, d.assist.maxGain + 1) })} />
+        </g>
+      ))}
+      <Btn id="ut-assist-apply" x={128} y={165} w={18} h={31} text="Apply" tcls="dm7-s-t3 is-bold" cls={a.on ? 'dm7-s-udkbank' : 'dm7-s-tile'}
+        onTap={() => edit((d) => { if (d.assist.on) applyHa(d, dm7Meters.getState().stripIn) })} />
+      <UtilMeterSlim />
+    </g>
+  )
+}
+
+/** The meter column without its labels, for pages that need the width. */
+function UtilMeterSlim() {
+  return (
+    <g>
+      <rect x={148.75} y={27} width={26.25} height={194} className="dm7-s-black" />
+      <text x={162} y={34} className="dm7-s-t2 is-bold">CUE A</text>
+      <Meter x={152.5} y={37} w={3.75} h={60} pick={(m) => m.cue[0]} />
+      <Meter x={166.75} y={37} w={3.75} h={60} pick={(m) => m.cue[1]} />
+      <text x={162} y={108} className="dm7-s-t2 is-bold">ST A</text>
+      <Meter x={152.5} y={112} w={3.75} h={104} pick={(m) => m.stereo[0]} />
+      <Meter x={166.75} y={112} w={3.75} h={104} pick={(m) => m.stereo[1]} />
+    </g>
+  )
+}
+
+/** A console file: everything but the stored files themselves (and the screens' state). */
+export function fileData(s: Dm7State): string {
+  const { files: _files, ui: _ui, ...rest } = s
+  return JSON.stringify(rest)
+}
+
+/** UTILITY › SAVE/LOAD (RM SAVE/LOAD screen): INTERNAL / USB1 / USB2, the file list (name, date, comment), Save and
+ * Load, and Delete for the checked file. A file holds the console's settings in this simulator's own format, not
+ * the DM7's; no USB storage is connected. */
+function UtilSaveLoad({ s, edit }: { s: Dm7State; edit: Edit }) {
+  const [vol, setVol] = useState(0)
+  const [pick, setPick] = useState(-1)
+  const files = vol === 0 ? s.files : []
+  const save = () => edit((d) => {
+    let n = d.files.length + 1
+    while (d.files.some((f) => f.name === `DM7_${String(n).padStart(3, '0')}`)) n++
+    d.files.push({ name: `DM7_${String(n).padStart(3, '0')}`, comment: '', stamp: new Date().toISOString().slice(0, 16).replace('T', ' '), data: fileData(d as Dm7State) })
+  })
+  const load = () => {
+    const f = s.files[pick]
+    if (!f) return
+    const st = parseDm7State({ ...JSON.parse(f.data), files: [] })
+    edit((d) => {
+      for (const k of Object.keys(st) as (keyof Dm7State)[]) if (k !== 'files' && k !== 'ui') (d as Record<string, unknown>)[k] = st[k]
+    })
+  }
+  return (
+    <g data-util-page="saveload">
+      {['INTERNAL', 'USB1', 'USB2'].map((t, k) => (
+        <Btn key={t} id={`ut-file-vol-${t.toLowerCase()}`} x={4 + k * 48} y={27} w={46} h={14} text={t} cls={vol === k ? 'dm7-s-udkbank' : 'dm7-s-udk'} tcls="dm7-s-t3 is-bold"
+          onTap={() => { setVol(k); setPick(-1) }} />
+      ))}
+      <rect x={4} y={44} width={142} height={10} className="dm7-s-black" />
+      <text x={6} y={51} className="dm7-s-t3 is-left is-bold">Name</text>
+      <text x={74} y={51} className="dm7-s-t3 is-left is-bold">Date</text>
+      {vol !== 0 && <text x={75} y={90} className="dm7-s-t4 is-bold is-gray" data-file-nodrive>No USB storage device</text>}
+      {files.slice(0, 7).map((f, k) => (
+        <Touch key={f.name} id={`ut-file-${k + 1}`} onTap={() => setPick(pick === k ? -1 : k)}>
+          <rect x={4} y={56 + k * 16} width={142} height={15} className={pick === k ? 'dm7-s-tilesel' : 'dm7-s-tile'} />
+          <text x={6} y={66 + k * 16} className="dm7-s-t4 is-left is-bold">{f.name}</text>
+          <text x={74} y={66 + k * 16} className="dm7-s-t3 is-left">{f.stamp}</text>
+        </Touch>
+      ))}
+      <Btn id="ut-file-delete" x={4} y={172} w={40} h={22} text="Delete" cls={pick >= 0 ? 'dm7-s-udk' : 'dm7-s-tile'} tcls="dm7-s-t4 is-bold"
+        onTap={() => { if (pick >= 0) { edit((d) => { d.files.splice(pick, 1) }); setPick(-1) } }} />
+      <Btn id="ut-file-save" x={60} y={172} w={40} h={22} text="Save" cls={vol === 0 ? 'dm7-s-udk' : 'dm7-s-tile'} tcls="dm7-s-t5 is-bold" onTap={vol === 0 ? save : undefined} />
+      <Btn id="ut-file-load" x={104} y={172} w={42} h={22} text="Load" cls={pick >= 0 ? 'dm7-s-udkbank' : 'dm7-s-tile'} tcls="dm7-s-t5 is-bold" onTap={load} />
+      <UtilMeterSlim />
+    </g>
+  )
+}
+
+/** LU readings are relative to the EBU R128 target. */
+const LU_REF = -23
+const fmtLoud = (v: number, lu: boolean) => (Number.isFinite(v) && v > -70 ? (lu ? v - LU_REF : v).toFixed(1) : '−∞')
+
+/** UTILITY › LOUDNESS METER (RM LOUDNESS METER screen): STEREO A's Momentary meter with the Short-Term triangle, the
+ * Short-Term, Short-Term Max and Momentary Max readings in LUFS or LU, and Reset (BS.1770 measurement, audio/loudness.ts). */
+function UtilLoudness() {
+  const [lu, setLu] = useState(false)
+  const q = useSyncExternalStore(dm7Meters.subscribe, () => {
+    const { loud, loudMax } = dm7Meters.getState()
+    return [...loud, ...loudMax].map((v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : -99)).join(',')
+  })
+  const [mom, st, momMax, stMax] = q.split(',').map(Number)
+  const y = (v: number) => 44 + 150 * (1 - Math.max(0, Math.min(1, (v + 60) / 60)))
+  return (
+    <g data-util-page="loudness">
+      <UtilTitle text="LOUDNESS METER" />
+      <rect x={14} y={44} width={14} height={150} className="dm7-s-meter" />
+      {mom > -60 && <rect x={14} y={y(mom)} width={14} height={194 - y(mom)} className="dm7-s-meterlit" data-loud-momentary />}
+      {st > -60 && <path d={`M30 ${y(st)} l6 -3.5 v7 Z`} className="dm7-s-white" data-loud-shortterm />}
+      {[0, -10, -20, -30, -40, -50, -60].map((v) => <text key={v} x={8} y={y(v) + 2} className="dm7-s-t2 is-end">{lu ? v - LU_REF : v}</text>)}
+      {([['Short-Term', st], ['Short-Term Max', stMax], ['Momentary Max', momMax]] as const).map(([t, v], k) => (
+        <g key={t}>
+          <text x={46} y={56 + k * 34} className="dm7-s-t3 is-left is-gray">{t}</text>
+          <text x={140} y={74 + k * 34} className="dm7-s-t7 is-end is-bold" data-loud-value={t}>{fmtLoud(v, lu)}</text>
+          <text x={142} y={74 + k * 34} className="dm7-s-t3 is-left">{lu ? 'LU' : 'LUFS'}</text>
+        </g>
+      ))}
+      <Btn id="ut-loud-unit" x={46} y={170} w={40} h={20} text={lu ? 'LU' : 'LUFS'} cls="dm7-s-udk" tcls="dm7-s-t5 is-bold" onTap={() => setLu(!lu)} />
+      <Btn id="ut-loud-reset" x={92} y={170} w={44} h={20} text="Reset" cls="dm7-s-udk" tcls="dm7-s-t5 is-bold" onTap={resetLoudness} />
+    </g>
+  )
+}
+
+/** UTILITY › SYSTEM (RM SYSTEM screen): License Activation, Unit Mode and Log. Their screens act on the console's
+ * hardware and licences, so this simulator shows the buttons only. */
+function UtilSystem() {
+  return (
+    <g data-util-page="system">
+      <UtilTitle text="SYSTEM" />
+      {['License|Activation', 'Unit Mode', 'Log'].map((t, k) => {
+        const lines = t.split('|')
+        return (
+          <g key={t} data-touch={`ut-system-${k + 1}`}>
+            <rect x={4 + k * 48} y={48} width={46} height={36} rx={2} className="dm7-s-tile" />
+            {lines.map((l, j) => <text key={j} x={27 + k * 48} y={70 + (j - (lines.length - 1) / 2) * 7} className="dm7-s-t3 is-bold is-gray">{l}</text>)}
+          </g>
+        )
+      })}
+      <text x={74} y={104} className="dm7-s-t3 is-gray">Not available in this simulator</text>
+      <UtilMeterSlim />
+    </g>
+  )
+}
+
+/** UTILITY › Manual: where the console's manuals are. */
+function UtilManual() {
+  return (
+    <g data-util-page="manual">
+      <UtilTitle text="MANUAL" />
+      <text x={74} y={70} className="dm7-s-t4 is-bold">DM7 Series Reference Manual</text>
+      <text x={74} y={84} className="dm7-s-t3 is-gray">manual.yamaha.com/pa/mixers/dm7</text>
     </g>
   )
 }
@@ -632,7 +865,7 @@ function UtilScenes({ s, edit }: { s: Dm7State; edit: Edit }) {
 export const UTIL_W = 178.5
 export const UTIL_H = 299
 
-export function UtilityScreen({ x, y, state: s, edit }: { x: number; y: number; state: Dm7State; edit: Edit }) {
+export function UtilityScreen({ x, y, state: s, edit, shift = false }: { x: number; y: number; state: Dm7State; edit: Edit; shift?: boolean }) {
   const bank = s.ui.udkBank
   const page = s.ui.util
   const c = s.channels[s.ui.selected]
@@ -645,7 +878,7 @@ export function UtilityScreen({ x, y, state: s, edit }: { x: number; y: number; 
   ]
   const tiles: [string, string, string, number, (m: Dm7Meters) => number | undefined][] = [
     ['MX 1', 'MX 1', MIX_COLOR, s.mixes[0].fader, (m) => m.nodes[120]],
-    ['MONI A', 'MON A', '#d8d8d8', s.monitor.level, (m) => Math.max(m.stereo[0], m.stereo[1])],
+    ['MONI A', 'MON A', '#d8d8d8', s.monitor.level, (m) => Math.max(m.mon[0], m.mon[1])],
     ['STAL', 'ST A', MIX_COLOR, s.stereo.fader, (m) => m.stereo[0]],
     ['STBL', 'ST B', MIX_COLOR, s.mono.fader, (m) => m.stereo[1]],
   ]
@@ -687,16 +920,18 @@ export function UtilityScreen({ x, y, state: s, edit }: { x: number; y: number; 
           </Touch>
         )
       })}
-      <rect x={148.75} y={51} width={27.5} height={59} className="dm7-s-black" />
-      <rect x={148.75} y={111} width={26.25} height={95} className="dm7-s-black" />
-      <text x={162} y={118} className="dm7-s-t3 is-bold">ST A</text>
-      <Meter x={152.5} y={130} w={3.75} h={67.5} pick={(m) => m.stereo[0]} />
-      <Meter x={166.75} y={130} w={3.75} h={67.5} pick={(m) => m.stereo[1]} />
-      {['OVR', '0', '6', '12', '18', '30', '60'].map((t, k) => <text key={t} x={161.5} y={127 + k * 11.5} className="dm7-s-t2">{t}</text>)}
+      <UtilMeter />
       <rect x={148.75} y={209} width={23.75} height={13} rx={1} className="dm7-s-udk" />
       <text x={160.6} y={214} className="dm7-s-t3 is-gray">Knob</text>
       <text x={160.6} y={220} className="dm7-s-t4 is-gray">Bank 2</text>
-      </> : page === 'home' ? <UtilHome s={s} edit={edit} /> : page === 'monitor' ? <UtilMonitor s={s} edit={edit} /> : <UtilScenes s={s} edit={edit} />}
+      </> : page === 'home' ? <UtilHome s={s} edit={edit} />
+        : page === 'monitor' ? <UtilMonitor s={s} edit={edit} />
+        : page === 'assist' ? <UtilAssist s={s} edit={edit} />
+        : page === 'saveload' ? <UtilSaveLoad s={s} edit={edit} />
+        : page === 'loudness' ? <UtilLoudness />
+        : page === 'system' ? <UtilSystem />
+        : page === 'manual' ? <UtilManual />
+        : <UtilScenes s={s} edit={edit} shift={shift} />}
       <rect x={1} y={223.75} width={176} height={23.75} className="dm7-s-knobs" />
       {knobs.map(([id, t, v, f], k) => {
         const kx = [6.25, 48, 89.5, 131][k]

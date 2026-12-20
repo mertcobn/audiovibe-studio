@@ -18,6 +18,14 @@ export const FADER_MAX = 10
 export const GAIN_MIN = -6
 export const GAIN_MAX = 66
 
+/** What a MONITOR SOURCE DEFINE can sum (RM MONITOR SOURCE DEFINE screen, Output tab): MIX 1-48, MATRIX 1-12,
+ * STEREO A L/R, STEREO B L/R; ids as in the output patch (model/patch.ts OUTPUT_SOURCES). */
+export const MONITOR_SOURCE_IDS: readonly string[] = [
+  ...Array.from({ length: 48 }, (_, k) => `mix${k + 1}`),
+  ...Array.from({ length: 12 }, (_, k) => `mtx${k + 1}`),
+  'stL', 'stR', 'stbL', 'stbR',
+]
+
 export interface EqBand {
   freq: number
   gain: number
@@ -64,11 +72,27 @@ export interface Channel {
 }
 
 /** MONITOR screen (RM p.225-244): what PHONES plays, CUE, OSCILLATOR, TALKBACK. */
+/** A settings file in INTERNAL storage: the console's settings as JSON (without the files themselves). */
+export interface Dm7File {
+  name: string
+  comment: string
+  stamp: string
+  data: string
+}
+
 export interface Monitor {
   phones: number
   level: number
-  /** 'st' STEREO or 'mix n'. */
-  source: string
+  /** MONITOR A / B (RM MONITOR screen): the one the screens edit and the phones hear ('A' | 'B'); each plays one
+   * of the 8 DEFINE sources (`srcA`, `srcB`: 0…7). */
+  sel: string
+  srcA: number
+  srcB: number
+  /** MONITOR SOURCE DEFINE: per DEFINE 1-8, which of MONITOR_SOURCES (model/monitor.ts) it sums. */
+  defines: boolean[][]
+  /** MONITOR B's Output on/off and fader (A's are `out` and `level`). */
+  outB: boolean
+  levelB: number
   dim: boolean
   dimLevel: number
   mono: boolean
@@ -165,6 +189,10 @@ export interface Dm7State {
   dante: { consoleId: number; secondary: string; latency: number; bits: number }
   /** Stored scenes, sorted by number. */
   scenes: SceneEntry[]
+  /** SAVE/LOAD › INTERNAL storage: settings files saved on the console (USB1/USB2 have no drive here). */
+  files: Dm7File[]
+  /** ASSIST (RM ASSIST screen; DM7 training video #8): HA Assist's assigned channels, Target Level, Max Gain, Enable. */
+  assist: { tab: string; ha: boolean[]; target: number; maxGain: number; on: boolean; bySel: boolean }
   /** Recall Safe (RM p.86) per channel and per MIX. */
   safe: { ch: boolean[]; mix: boolean[] }
   /** Input channel stereo pairs (CH 2k+1 / 2k+2), made and undone by holding one [SEL] and pressing the neighbour's (the console's Shortcuts: CHANNEL PAIR). */
@@ -239,7 +267,7 @@ export function createDm7State(): Dm7State {
     dcas: times(DCAS, (i) => ({ name: `DCA ${i + 1}`, fader: 0, mute: false })),
     muteGroups: times(MUTE_GROUPS, () => false),
     monitor: {
-      phones: -20, level: -20, source: 'st', dim: false, dimLevel: -20, mono: false, cueMode: 'last', cueLevel: 0, cuePost: false,
+      phones: -20, level: -20, sel: 'A', srcA: 0, srcB: 0, defines: times(8, (n) => MONITOR_SOURCE_IDS.map((id) => n === 0 && (id === 'stL' || id === 'stR'))), outB: true, levelB: -20, dim: false, dimLevel: -20, mono: false, cueMode: 'last', cueLevel: 0, cuePost: false,
       osc: { on: false, type: 'sine', freq: 1000, level: -20, mixes: times(MIXES, () => false), st: false },
       talkback: { level: -10, mixes: times(MIXES, () => false), st: false, src: 0 },
       out: true,
@@ -256,6 +284,8 @@ export function createDm7State(): Dm7State {
     },
     dante: { consoleId: 1, secondary: 'DAISY CHAIN', latency: 1, bits: 24 },
     scenes: [],
+    files: [],
+    assist: { tab: 'HA', ha: times(CHANNELS, () => false), target: -18, maxGain: 40, on: false, bySel: false },
     safe: { ch: times(CHANNELS, () => false), mix: times(MIXES, () => false) },
     chPair: times(CHANNELS / 2, () => false),
     ui: { selected: 0, rta: true, bank: 0, screen: 'home', tab: 0, menu: false, top: 0, pick: -1, pickCat: 'OMNI', seq: 1, layerL: 0, layerC: 1, cue: -1, cueOut: '', selOut: '', bankC: 0, viewL: 'overview', viewC: 'selected', sofScreen: -1, encScreen: -1, sofLast: 0, sof: -1, encoder: 'gain', talkback: false, scene: 0, tt: 'gain', udkBank: 1, kbd: '', kbdOn: false, sceneCur: 0, sceneTop: 0, kbdFor: 'ch', util: 'udk' },
@@ -315,6 +345,11 @@ const RANGES: Record<string, Range> = {
   sceneTop: [0, 500],
   no: [1, 500],
   fade: [0, 60],
+  srcA: [0, 7],
+  srcB: [0, 7],
+  levelB: [OFF_DB, 10],
+  target: [-40, 0],
+  maxGain: [GAIN_MIN, GAIN_MAX],
 }
 
 function repair<T>(factory: T, raw: unknown, key = ''): T {
@@ -341,7 +376,16 @@ export function parseDm7State(raw: unknown): Dm7State {
   if (raw === null || typeof raw !== 'object' || (raw as { version?: unknown }).version !== VERSION) return factory
   const out = { ...repair(factory, raw), version: VERSION }
   out.scenes = repairScenes((raw as { scenes?: unknown }).scenes, factory)
+  out.files = repairFiles((raw as { files?: unknown }).files)
   return out
+}
+
+/** INTERNAL files are a list of any length: name, comment, stamp and data must be strings. */
+function repairFiles(raw: unknown): Dm7File[] {
+  if (!Array.isArray(raw)) return []
+  return raw
+    .filter((f): f is Dm7File => f !== null && typeof f === 'object' && ['name', 'comment', 'stamp', 'data'].every((k) => typeof (f as Record<string, unknown>)[k] === 'string'))
+    .map((f) => ({ name: f.name, comment: f.comment, stamp: f.stamp, data: f.data }))
 }
 
 /** Scenes are a list of any length: each one repaired against the factory mix, broken ones dropped. */

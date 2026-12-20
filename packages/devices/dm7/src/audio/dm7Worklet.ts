@@ -16,6 +16,7 @@ import { makeFx, type FxBase } from '@audiovibe/cl5/dsp/fxTypes'
 import { makePremium, type PremiumSettingsParams } from '@audiovibe/cl5/dsp/premiumDsp'
 import { Danse } from './danse'
 import { RtaBank } from './rta'
+import { Loudness } from './loudness'
 import { MATRIX0, MIX0, MIX_STRIDE, N_JACKS, N_MATRICES, N_MIXES, N_NODES, N_STRIPS, ST_L, ST_R, STB_L, STB_R, STRIP_STRIDE, type Dm7Peaks, type FxRun, type StripProc, type ToDm7Worklet, type WorkletGains } from './protocol'
 
 declare class AudioWorkletProcessor {
@@ -100,7 +101,7 @@ const EMPTY_GAINS = (): WorkletGains => ({
   matrices: Array<number>(N_MATRICES).fill(0),
   jacks: Array<number>(N_JACKS).fill(-1),
   phones: 0,
-  mon: { src: -1, cue: -1, cueGain: 1, cuePost: false, mono: false, dim: 1, cueStrips: [], cueNode: -1 },
+  mon: { srcs: [ST_L, ST_R], cue: -1, cueGain: 1, cuePost: false, mono: false, dim: 1, cueStrips: [], cueNode: -1 },
   osc: { gain: 0, type: 0, freq: 1000, mixes: Array<number>(N_MIXES).fill(0), st: 0 },
   tb: { gain: 0, src: 0, mixes: Array<number>(N_MIXES).fill(0), st: 0 },
   rta: -1,
@@ -214,6 +215,11 @@ class Dm7Processor extends AudioWorkletProcessor {
   private geq = new Map<number, FilterStage[]>()
   private phL = new Float32Array(Q)
   private phR = new Float32Array(Q)
+  private monL = new Float32Array(Q)
+  private monR = new Float32Array(Q)
+  private pCue = [0, 0]
+  private pMon = [0, 0]
+  private loud = new Loudness(sampleRate)
   private jackBufs = Array.from({ length: N_JACKS }, () => new Float32Array(Q))
   private pIn = new Float32Array(N_STRIPS)
   private pNode = new Float32Array(N_NODES)
@@ -440,13 +446,26 @@ class Dm7Processor extends AudioWorkletProcessor {
     if (pr > this.pSt[1]) this.pSt[1] = pr
     const o0 = outputs[0]
     const o1 = outputs[1]
-    if (this.hear === 'phones') {
-      // PHONES: the cued channel (CUE takes over), else the MONITOR source (STEREO or a MIX)
+    this.loud.process(this.outL, this.outR)
+    {
+      // CUE A (the cued channel, DCA or output) and the selected MONITOR (its DEFINE's sources, post fader);
+      // the PHONES hear the cue while something is cued, else the monitor
       const m = b.mon
       const pl = this.phL
       const pr = this.phR
       pl.fill(0)
       pr.fill(0)
+      const ml = this.monL
+      const mr = this.monR
+      ml.fill(0)
+      mr.fill(0)
+      for (const k of m.srcs) {
+        const [g, src] = this.tapOf(b, k)
+        if (!src) continue
+        if (k !== ST_R && k !== STB_R) addTo(ml, src, g, g)
+        if (k !== ST_L && k !== STB_L) addTo(mr, src, g, g)
+      }
+      let cued = true
       const cue = m.cue >= 0 ? this.strips[m.cue] : null
       if (cue) {
         const o = m.cue * STRIP_STRIDE
@@ -473,17 +492,26 @@ class Dm7Processor extends AudioWorkletProcessor {
         const g = m.cueGain
         addTo(pl, m.cueNode === ST_L ? L : this.node(STB_L), g, g)
         addTo(pr, m.cueNode === ST_L ? R : this.node(STB_R), g, g)
-      } else if (m.src >= MIX0 && m.src < ST_L) {
-        const g = b.mixes[(m.src - MIX0) * MIX_STRIDE + 2]
-        addTo(pl, this.node(m.src), g, g)
-        addTo(pr, this.node(m.src), g, g)
+      } else cued = false
+      if (cued) {
+        const cl = peak(pl)
+        const cr = peak(pr)
+        if (cl > this.pCue[0]) this.pCue[0] = cl
+        if (cr > this.pCue[1]) this.pCue[1] = cr
       } else {
-        pl.set(this.outL)
-        pr.set(this.outR)
+        pl.set(ml)
+        pr.set(mr)
       }
+      const nl = peak(ml)
+      const nr = peak(mr)
+      if (nl > this.pMon[0]) this.pMon[0] = nl
+      if (nr > this.pMon[1]) this.pMon[1] = nr
       if (m.mono) for (let i = 0; i < Q; i++) pl[i] = pr[i] = (pl[i] + pr[i]) / 2
-      if (o0[0]) addTo(o0[0], pl, a.phones * a.mon.dim, b.phones * m.dim)
-      if (o0[1]) addTo(o0[1], pr, a.phones * a.mon.dim, b.phones * m.dim)
+    }
+    if (this.hear === 'phones') {
+      const m = b.mon
+      if (o0[0]) addTo(o0[0], this.phL, a.phones * a.mon.dim, b.phones * m.dim)
+      if (o0[1]) addTo(o0[1], this.phR, a.phones * a.mon.dim, b.phones * m.dim)
     } else {
       const targets = [o0[0], o0[1], o1?.[0], o1?.[1]]
       targets.forEach((t, r) => {
@@ -518,6 +546,9 @@ class Dm7Processor extends AudioWorkletProcessor {
       comp: Array.from(this.pComp),
       jacks: Array.from(this.pJack),
       stereo: [this.pSt[0], this.pSt[1]],
+      cue: [this.pCue[0], this.pCue[1]],
+      mon: [this.pMon[0], this.pMon[1]],
+      loud: [this.loud.momentary(), this.loud.shortTerm()],
       rta: this.rtaCh >= 0 ? this.rta.read(this.rtaOut) : [],
     } satisfies Dm7Peaks)
     this.pIn.fill(0)
@@ -526,6 +557,8 @@ class Dm7Processor extends AudioWorkletProcessor {
     this.pComp.fill(1)
     this.pJack.fill(0)
     this.pSt = [0, 0]
+    this.pCue = [0, 0]
+    this.pMon = [0, 0]
     this.since = 0
   }
 }

@@ -69,7 +69,7 @@ export function turnBayEncoder(d: Draft<Dm7State>, ch: number, n: number, screen
 }
 
 /** UTILITY screen pages (RM UTILITY Screen): Home shows the status display and the menu buttons. */
-export const UTIL_PAGES = ['home', 'udk', 'monitor', 'scenes'] as const
+export const UTIL_PAGES = ['home', 'udk', 'monitor', 'scenes', 'assist', 'saveload', 'loudness', 'system', 'manual'] as const
 export function openUtil(d: Draft<Dm7State>, page: (typeof UTIL_PAGES)[number]): void {
   d.ui.util = page
 }

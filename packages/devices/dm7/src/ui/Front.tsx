@@ -13,6 +13,7 @@ import { EncoderModeScreen, SendsOnFaderScreen } from './screen/PanelPages'
 import { DM7_CANVAS as C } from '../layout'
 import { createDm7State, OFF_DB, type Dm7State } from '../model/state'
 import { OverviewScreen, SelectedScreen, UtilityScreen } from './Screens'
+import { toggleHaChannel } from '../model/assist'
 import { turnTt } from './screen/touch'
 import { Body, CENTRE, dy, LEFT, P, RIGHT, UDK_KEY_DY, UDK_ROWS, Y } from './Body'
 
@@ -194,7 +195,12 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
         // [SEL] held on a channel, [SEL] of its neighbour pressed: CHANNEL PAIR (made or undone)
         const h = selHeld.current
         if (h !== null && h !== ch) return edit((d) => { if (!togglePair(d, h, ch)) { d.ui.selected = ch; d.ui.selOut = '' } })
-        edit((d) => { d.ui.selected = ch; d.ui.selOut = '' })
+        edit((d) => {
+          d.ui.selected = ch
+          d.ui.selOut = ''
+          // ASSIST › HA with Set by SEL on: [SEL] assigns or releases the channel (RM ASSIST screen)
+          if (d.assist.bySel && d.ui.util === 'assist') toggleHaChannel(d, ch)
+        })
       },
       cue: () => edit((d) => toggleCueChannel(d, ch)),
       toggleOn: () => edit((d) => { if (sof) d.channels[ch].sends[ui.sof].on = !sof.on; else d.channels[ch].mute = !c.mute }),
@@ -306,7 +312,7 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
         if (ui.encScreen === bay) return <g key={bay} transform={at}><EncoderModeScreen s={state} edit={edit} onClose={() => edit((d) => { d.ui.encScreen = -1 })} /></g>
         return null
       })}
-      <UtilityScreen x={1357.5} y={158.5} state={state} edit={edit} />
+      <UtilityScreen x={1357.5} y={158.5} state={state} edit={edit} shift={shift} />
     </svg>
   )
 }
