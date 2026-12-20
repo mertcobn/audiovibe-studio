@@ -300,7 +300,7 @@ function Keyboard({ s, edit }: { s: Dm7State; edit: Edit }) {
   return (
     <g>
       <rect x={40} y={60} width={436} height={210} rx={2} className="dm7-s-win" />
-      <text x={50} y={74} className="dm7-s-t6 is-left is-bold">{`CH ${s.ui.selected + 1} Name`}</text>
+      <text x={50} y={74} className="dm7-s-t6 is-left is-bold">{s.ui.kbdFor === 'scene' ? `SCENE Store  ${Math.max(1, s.ui.scene)}.00` : `CH ${s.ui.selected + 1} Name`}</text>
       <rect x={50} y={80} width={416} height={20} className="dm7-s-field" />
       <text x={56} y={94} className="dm7-s-t7 is-left is-bold">{`${s.ui.kbd}_`}</text>
       {rows.map((r, j) => [...r].map((ch, i) => (

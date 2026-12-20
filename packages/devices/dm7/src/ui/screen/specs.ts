@@ -16,17 +16,24 @@ export interface ScreenSpec {
   tabs: string[]
   /** RM page. */
   page: number
+  /** Where each tab sits ([x, width]) when the real screen groups them (SCENE p.73); else evenly from the left. */
+  tabAt?: [number, number][]
 }
 
 export const SCREENS: Record<ScreenId, ScreenSpec> = {
-  scene: { title: 'SCENE', tabs: ['Scene List', 'FOCUS', 'FADE TIME', 'PLAYBACK LINK', 'Recall Safe', 'Global Paste'], page: 73 },
+  // SCENE p.73: Scene List / Recall Safe / Global Paste on the left, the list views Comment … MIDI on the right
+  scene: {
+    title: 'SCENE', tabs: ['Scene List', 'Focus', 'Fade Time', 'Playback Link', 'Recall Safe', 'Global Paste', 'Comment', 'GPI', 'MIDI'], page: 73,
+    tabAt: [[6, 50], [275, 42], [318, 42], [404, 42], [58, 50], [110, 50], [231, 42], [361, 42], [447, 42]],
+  },
   meter: { title: 'METER', tabs: ['Input', 'Output', 'DCA'], page: 382 },
   patch: { title: 'PATCH', tabs: ['Input Ch', 'Output Ch', 'Output Port', 'Recording', 'Sub In'], page: 159 },
   rack: { title: 'RACK', tabs: ['Premium', 'FX', 'EQ'], page: 245 },
   setup: { title: 'SETUP', tabs: ['GENERAL', 'USER SETUP', 'BUS SETUP', 'WORD CLOCK', 'MIDI/GPI', 'DATE/TIME', 'NETWORK', 'PY Slot', 'DM7 CONTROL SETUP'], page: 93 },
   iodevice: { title: 'I/O DEVICE', tabs: ['DANTE SETUP', 'DANTE I/O DEVICE', 'CONSOLE I/O', 'DANTE PATCH'], page: 169 },
-  recorder: { title: 'RECORDER', tabs: ['RECORDER'], page: 201 },
-  liverec: { title: 'LIVE REC', tabs: ['LIVE REC', 'DAW REMOTE'], page: 207 },
+  // RECORDER and LIVE REC share one window, REC&PLAY, with side tabs (RM p.201, p.207)
+  recorder: { title: 'REC&PLAY', tabs: ['RECORDER'], page: 201 },
+  liverec: { title: 'REC&PLAY', tabs: ['LIVE REC', 'DAW REMOTE'], page: 207 },
   monitor: { title: 'MONITOR', tabs: ['MONITOR', 'CUE', 'OSCILLATOR', 'TALKBACK'], page: 225 },
   chjob: { title: 'CH JOB', tabs: ['DCA GROUP ASSIGN', 'MUTE GROUP ASSIGN', 'CH LINK', 'CH COPY', 'CH DEFAULT', 'CH MOVE'], page: 214 },
 }

@@ -6,6 +6,9 @@ import { createElement, type JSX } from 'react'
 import type { Dm7State } from './model/state'
 import { Dm7Front } from './ui/Front'
 import { Dm7Rear } from './ui/Rear'
+// the touch screens' face: DM7 firmware uses a humanist sans like Source Sans (RM screenshots), bundled, no CDN
+import '@fontsource/source-sans-3/latin-500.css'
+import '@fontsource/source-sans-3/latin-700.css'
 import './ui/dm7.css'
 
 export function Dm7View(props: DeviceViewProps<Dm7State>): JSX.Element {
