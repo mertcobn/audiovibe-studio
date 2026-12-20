@@ -54,7 +54,14 @@ export function SetupPage({ s, edit }: { s: Dm7State; edit: Edit }) {
   const u = s.setup
   switch (s.ui.tab) {
     case 1:
-      return <Switches prefix="setup-user" labels={USER} values={u.user} onTap={(k) => edit((d) => { d.setup.user[k] = !u.user[k] })} y={52} />
+      // USER SETUP: user level, then Preferences (the switches the GENERAL screen does not have, RM p.93)
+      return (
+        <g>
+          <Switches prefix="setup-user" labels={USER} values={u.user} onTap={(k) => edit((d) => { d.setup.user[k] = !u.user[k] })} y={52} />
+          <text x={8} y={134} className="dm7-s-t5 is-left is-bold">Preferences</text>
+          <Switches prefix="setup-gen" labels={GENERAL} values={u.general} onTap={(k) => edit((d) => { d.setup.general[k] = !u.general[k] })} y={138} />
+        </g>
+      )
     case 2:
       return (
         <g>
@@ -118,13 +125,56 @@ export function SetupPage({ s, edit }: { s: Dm7State; edit: Edit }) {
       return <text x={W / 2} y={110} className="dm7-s-t7">PY SLOT: Empty</text>
     case 8:
       return <Switches prefix="setup-ctl" labels={CONTROL} values={u.control} onTap={(k) => edit((d) => { d.setup.control[k] = !u.control[k] })} y={52} />
-    default:
-      return (
-        <g>
-          <Step id="setup-bright" x={8} y={50} label="BRIGHTNESS" value={`${u.brightness}`} onStep={(n) => edit((d) => { d.setup.brightness = clamp(u.brightness + n, 1, 4) })} />
-          <Switches prefix="setup-gen" labels={GENERAL} values={u.general} onTap={(k) => edit((d) => { d.setup.general[k] = !u.general[k] })} />
+    default: {
+      // GENERAL (RM p.93): versions and License, Delay Compensation, +48V Active, Name Language, Console Lock, Fan,
+      // Contrast / Brightness / Color. Screen brightness here is the one the site models (1-4).
+      const box = (x: number, y: number, w: number, h: number) => <rect x={x} y={y} width={w} height={h} rx={1.5} className="dm7-s-group" />
+      const val = (x: number, t: string, v: string, id?: string) => (
+        <g key={t}>
+          <rect x={x} y={211} width={30} height={17} rx={0.8} className="dm7-s-black" />
+          <text x={x + 15} y={216.5} className="dm7-s-t4 is-bold">{t}</text>
+          <text x={x + 15} y={224} className="dm7-s-t6 is-bold">{v}</text>
+          <rect x={x + 2} y={226} width={26 * (id ? u.brightness / 4 : 1)} height={1} className="dm7-s-white" />
         </g>
       )
+      return (
+        <g>
+          {box(41, 47, 50, 42)}
+          <Btn id="setup-actor" x={44} y={50} w={44} h={36} text="Actor" cls="t5" />
+          <rect x={150} y={51} width={178} height={32} rx={1} className="dm7-s-black" />
+          {['Main:', 'Dante:', 'PY:'].map((t, k) => <text key={t} x={198} y={60 + k * 9} className="dm7-s-t5 is-bold is-end">{t}</text>)}
+          <Btn id="setup-license" x={418} y={54} w={36} h={14} text="License" cls="t4" />
+          {box(41, 92, 50, 42)}
+          <Btn id="setup-delaycomp" x={44} y={95} w={44} h={36} text="Delay Compensation" cls="t3" />
+          {box(150, 92, 178, 34)}
+          <text x={239} y={101} className="dm7-s-t5 is-bold">+48V Active</text>
+          <Btn id="setup-48-off" x={162} y={106} w={60} h={15} text="OFF" cls="t5" />
+          <Check id="setup-48-on" x={224} y={106} w={60} h={15} text="ON" cls="t5" on onClick={() => {}} />
+          {box(413, 92, 50, 40)}
+          <text x={438} y={101} className="dm7-s-t5 is-bold">Name</text>
+          <text x={438} y={107} className="dm7-s-t5 is-bold">Language</text>
+          <Btn id="setup-lang" x={418} y={112} w={40} h={14} text="English" cls="t4" />
+          {box(41, 137, 50, 42)}
+          <Btn id="setup-lock" x={44} y={140} w={44} h={36} text="Console Lock" cls="t4" />
+          {box(413, 137, 50, 34)}
+          <text x={438} y={146} className="dm7-s-t5 is-bold">Fan</text>
+          <Btn id="setup-fan" x={418} y={151} w={40} h={14} text="LOW" cls="t4" />
+          {box(41, 186, 452, 46)}
+          <text x={66} y={195} className="dm7-s-t5 is-bold">Contrast</text>
+          <text x={258} y={195} className="dm7-s-t5 is-bold">Brightness</text>
+          <text x={443} y={195} className="dm7-s-t5 is-bold">Color</text>
+          {val(51, 'Mini LCD', '10')}
+          {[['Mini LCD', '15'], ['Color Bar', '15'], ['Panel', '15']].map(([t, v], k) => val(103 + k * 40, t, v))}
+          {val(223, 'Screen', `${u.brightness}`, 'screen')}
+          {val(263, 'Light', '15')}
+          {val(331, 'Light', '10')}
+          <Btn id="setup-bright-down" x={223} y={199} w={14} h={10} text="-" cls="t5" onClick={() => edit((d) => { d.setup.brightness = clamp(u.brightness - 1, 1, 4) })} />
+          <Btn id="setup-bright-up" x={239} y={199} w={14} h={10} text="+" cls="t5" onClick={() => edit((d) => { d.setup.brightness = clamp(u.brightness + 1, 1, 4) })} />
+          <Check id="setup-bank-a" x={423} y={200} w={30} h={13} text="Bank A" cls="t4" on onClick={() => {}} />
+          <Btn id="setup-bank-b" x={423} y={215} w={30} h={13} text="Bank B" cls="t4" />
+        </g>
+      )
+    }
   }
 }
 

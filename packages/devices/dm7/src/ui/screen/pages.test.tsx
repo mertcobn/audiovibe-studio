@@ -220,6 +220,7 @@ describe('SETUP, I/O DEVICE, RECORDER, LIVE REC', () => {
     open(btn, 'setup')
     btn('setup-bright-down')
     expect(box.s.setup.brightness).toBe(3)
+    btn('tab-1')
     btn('setup-gen-1')
     expect(box.s.setup.general[0]).toBe(false)
     btn('tab-2')
