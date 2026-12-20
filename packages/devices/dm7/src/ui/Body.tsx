@@ -52,6 +52,7 @@ function StripPrint({ xb, n, ring, dark }: { xb: number; n: string; ring: string
       <path d={`M${P(xb + half, Y.lane)} ${Y.lane}L${P(xb + half, Y.edge)} ${Y.edge}`} className="dm7-lane-line" />
       <path d={`M${P(xb - half + 1, Y.lane)} ${Y.lane}L${P(xb - half + 1, Y.edge)} ${Y.edge}`} className="dm7-lane-hi" />
       {/* knob from above (top photo): the channel-colour light as a crescent under it, the knurled skirt, the cap */}
+      <ellipse cx={k} cy={Y.knob + 19} rx={17} ry={8} fill={ring} className="dm7-ring-glow" />
       <path d={`M${k - 11} ${Y.knob + 14} Q${k} ${Y.knob + 19} ${k + 11} ${Y.knob + 14} L${k + 10} ${Y.knob + 20} Q${k} ${Y.knob + 24.5} ${k - 10} ${Y.knob + 20} Z`} fill={ring} className="dm7-ring" />
       <circle cx={k} cy={Y.knob} r={13} className="dm7-knob-skirt" />
       <circle cx={k} cy={Y.knob} r={11.2} className="dm7-knob-body" />
@@ -154,7 +155,6 @@ function Section({ disp, plate, ring, labels, small }: {
             <text x={(d.x0 + d.split) / 2} y={y + 40} className="dm7-print">{i * 2 + 1}</text>
             <text x={(d.split + d.x1) / 2 + 2} y={y + 40} className="dm7-print">{i * 2 + 2}</text>
             <line x1={d.split + 1} x2={d.split + 1} y1={y + 37} y2={y + 64} className="dm7-sep" />
-            {i < 2 && <line x1={d.x0 - 2} x2={d.x1 + 4} y1={(y + 64 + UDK_ROWS[i + 1]) / 2} y2={(y + 64 + UDK_ROWS[i + 1]) / 2} className="dm7-sep" />}
           </g>
         )
       })}
@@ -179,11 +179,17 @@ export function Body() {
           <stop offset="1" stopColor="#3a3a3b" />
         </linearGradient>
         <linearGradient id="dm7-arm" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#3a3a3a" />
-          <stop offset="0.08" stopColor="#262626" />
-          <stop offset="0.85" stopColor="#1c1c1c" />
-          <stop offset="1" stopColor="#0e0e0e" />
+          <stop offset="0" stopColor="#5a5a5b" />
+          <stop offset="0.05" stopColor="#3b3b3c" />
+          <stop offset="0.3" stopColor="#2e2e2f" />
+          <stop offset="0.8" stopColor="#202021" />
+          <stop offset="0.93" stopColor="#141414" />
+          <stop offset="1" stopColor="#050505" />
         </linearGradient>
+        <radialGradient id="dm7-onglow">
+          <stop offset="0" stopColor="#ff6a3a" stopOpacity="0.6" />
+          <stop offset="1" stopColor="#ff6a3a" stopOpacity="0" />
+        </radialGradient>
         <linearGradient id="dm7-shell" x1="0" y1="0" x2="1" y2="0">
           <stop offset="0" stopColor="#050505" />
           <stop offset="0.025" stopColor="#1e1e1f" />
@@ -206,7 +212,7 @@ export function Body() {
       </defs>
       {/* shell: upright top part, flaring sides along the deck, arm rest */}
       {/* shell (top photo): the upper housing at full width, the deck's side walls a step in, the arm rest */}
-      <path d={`M58 34 Q58 6 90 6 H1578 Q1610 6 1610 34 V500 L1598 516 V${ARM_END - 26} Q1598 ${ARM_END} 1572 ${ARM_END} H96 Q70 ${ARM_END} 70 ${ARM_END - 26} V516 L58 500 Z`} fill="url(#dm7-shell)" className="dm7-shell" />
+      <path d={`M58 34 Q58 6 90 6 H1578 Q1610 6 1610 34 V500 L1636 ${DECK_END} H32 L58 500 Z`} fill="url(#dm7-shell)" className="dm7-shell" />
       <rect x={94} y={62} width={1480} height={442} fill="url(#dm7-face)" />
       <g transform="scale(0.5)">
         <path d={YAMAHA} className="dm7-logo" fillRule="evenodd" />
@@ -241,6 +247,13 @@ export function Body() {
       <rect x={58} y={498} width={1552} height={12} className="dm7-rail" />
       <line x1={58} x2={1610} y1={498.5} y2={498.5} className="dm7-rail-hi" />
       <rect x={94} y={510} width={1480} height={DECK_END - 510} className="dm7-deck" />
+      {/* the black side cheeks beside the outer lanes, with a lit inner edge (front photo) */}
+      {[[94, LEFT[0] - 21.5], [RIGHT[3] + 21.5, 1574]].map(([a, b]) => (
+        <g key={a}>
+          <rect x={a} y={510} width={b - a} height={DECK_END - 510} className="dm7-cheek" />
+          <line x1={a === 94 ? b - 0.5 : a + 0.5} x2={a === 94 ? b - 0.5 : a + 0.5} y1={510} y2={DECK_END} className="dm7-cheek-hi" />
+        </g>
+      ))}
       {LEFT.map((xb, i) => <StripPrint key={`l${i}`} xb={xb} n={`${i + 1}`} ring="#fefefe" dark={i % 2 === 1} />)}
       {CENTRE.map((xb, i) => <StripPrint key={`c${i}`} xb={xb} n={`${i + 1}`} ring={CENTRE_RING[i]} dark={i % 2 === 1} />)}
       {RIGHT.map((xb, i) => <StripPrint key={`r${i}`} xb={xb} n={'ABCD'[i]} ring={RIGHT_RING[i]} dark={i % 2 === 1} />)}
@@ -259,9 +272,11 @@ export function Body() {
         ]}
         labels={[[['SENDS ON', 'FADER', 'MIX 1', 'THIS BAY'], ['SENDS ON', 'FADER', 'MIX 2', 'THIS BAY']], [['TALKBACK', 'ON', 'LATCH', 'CURRENT'], ['MUTE', 'MUTE 1', 'ON']], [['SCENE', 'DEC RECALL'], ['SCENE', 'INC RECALL']]]} />
 
-      {/* arm rest */}
-      <path d={`M82 ${DECK_END + 2} H1586 V${ARM_END - 24} Q1586 ${ARM_END - 4} 1566 ${ARM_END - 4} H102 Q82 ${ARM_END - 4} 82 ${ARM_END - 24} Z`} fill="url(#dm7-arm)" />
-      <line x1={84} x2={1584} y1={DECK_END + 2.5} y2={DECK_END + 2.5} className="dm7-arm-hi" />
+      {/* arm rest: the padded black bar wider than the deck, its ends rounded down (front photo) */}
+      <rect x={94} y={DECK_END - 6} width={1480} height={8} className="dm7-deck-edge" />
+      <path d={`M14 ${DECK_END + 14} Q14 ${DECK_END} 32 ${DECK_END} H1636 Q1654 ${DECK_END} 1654 ${DECK_END + 14} V${ARM_END - 34} Q1654 ${ARM_END - 2} 1620 ${ARM_END - 2} H48 Q14 ${ARM_END - 2} 14 ${ARM_END - 34} Z`} fill="url(#dm7-arm)" className="dm7-arm" />
+      <path d={`M24 ${DECK_END + 3} H1644`} className="dm7-arm-hi" />
+      <path d={`M40 ${ARM_END - 10} H1628`} className="dm7-arm-lo" />
     </g>
   )
 }

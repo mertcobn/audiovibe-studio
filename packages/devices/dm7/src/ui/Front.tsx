@@ -69,6 +69,7 @@ function Key({ id, kind, x, y, w, h, on, onClick, onDown, onUp }: {
   const t = KEY_TEXT[kind]
   return (
     <g data-key={id} className={`dm7-key dm7-key-${kind}${on ? ' is-on' : ''}`} role="button" onClick={onClick} onPointerDown={onDown} onPointerUp={onUp} onPointerLeave={onUp}>
+      {kind === 'on' && <ellipse cx={x} cy={y + h / 2 + 3} rx={w * 0.62} ry={8} className="dm7-key-glow" />}
       <rect x={x - w / 2} y={y - h / 2} width={w} height={h} rx={2} className="dm7-key-well" />
       <rect x={x - w / 2 + 2.5} y={y - h / 2 + 2} width={w - 5} height={h - 4.5} rx={1.2} className="dm7-key-cap" />
       <rect x={x - w / 2 + 2.5} y={y + h / 2 - 4.5} width={w - 5} height={2} className="dm7-key-side" />
