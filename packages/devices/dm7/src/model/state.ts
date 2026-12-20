@@ -239,7 +239,9 @@ export interface Dm7State {
     /** Grid Continuous Patch (RM p.159): on, the touched square (`ch`, `port`) it starts from, channels patched (`n`), the patch before it (`back`, for NG). */
     cont: { on: boolean; ch: number; port: string; n: number; back: string[] }
     /** [DCA/DAW] bank on DAW: the first DAW track bay L / C shows (-1: the bank shows DCAs). */
-    dawL: number; dawC: number }
+    dawL: number; dawC: number
+    /** Temporary link (RM p.342: [SHIFT] + [SEL]); a plain [SEL] ends it. Not saved across power-off: `repair` keeps it, a load clears it. */
+    tempLink: boolean[] }
 }
 
 /** Factory output patch (Yamaha DM7 training video #4, 2:18 and 11:53: "Mix 1 to 14 and Stereo A left and right are patched to the
@@ -321,7 +323,7 @@ export function createDm7State(): Dm7State {
     daw: createDaw(),
     safe: { ch: times(CHANNELS, () => false), mix: times(MIXES, () => false) },
     chPair: times(CHANNELS / 2, () => false),
-    ui: { selected: 0, rta: true, bank: 0, screen: 'home', tab: 0, menu: false, top: 0, pick: -1, pickCat: 'OMNI', seq: 1, layerL: 0, layerC: 1, cue: -1, cueOut: '', selOut: '', bankC: 0, viewL: 'overview', viewC: 'selected', sofScreen: -1, encScreen: -1, sofLast: 0, sof: -1, encoder: 'gain', talkback: false, scene: 0, tt: 'gain', udkBank: 1, kbd: '', kbdOn: false, sceneCur: 0, sceneTop: 0, kbdFor: 'ch', util: 'udk', pickB: false, grid: false, gridCol: 0, gridB: false, steal: '', cont: { on: false, ch: 0, port: 'OMNI 1', n: 1, back: [] }, dawL: -1, dawC: -1 },
+    ui: { selected: 0, rta: true, bank: 0, screen: 'home', tab: 0, menu: false, top: 0, pick: -1, pickCat: 'OMNI', seq: 1, layerL: 0, layerC: 1, cue: -1, cueOut: '', selOut: '', bankC: 0, viewL: 'overview', viewC: 'selected', sofScreen: -1, encScreen: -1, sofLast: 0, sof: -1, encoder: 'gain', talkback: false, scene: 0, tt: 'gain', udkBank: 1, kbd: '', kbdOn: false, sceneCur: 0, sceneTop: 0, kbdFor: 'ch', util: 'udk', pickB: false, grid: false, gridCol: 0, gridB: false, steal: '', cont: { on: false, ch: 0, port: 'OMNI 1', n: 1, back: [] }, dawL: -1, dawC: -1, tempLink: times(CHANNELS, () => false) },
   }
 }
 

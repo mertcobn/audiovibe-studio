@@ -41,3 +41,17 @@ describe('CH JOB (RM p.214-224)', () => {
     expect(back.monitor.osc.on).toBe(true)
   })
 })
+
+describe('DM7 temporary link (RM p.342: [SHIFT] + [SEL])', () => {
+  it('SHIFT+SEL links the selected channel and the pressed one; a fader move goes over by the same dB; plain SEL ends it', async () => {
+    const { produce } = await import('immer')
+    const { selTempLink, syncTempLink } = await import('./chjob')
+    let s = produce(createDm7State(), (d) => { d.ui.selected = 0; d.channels[0].fader = 0; d.channels[1].fader = -10; selTempLink(d, 1, true) })
+    expect(s.ui.tempLink.slice(0, 3)).toEqual([true, true, false])
+    const moved = produce(s, (d) => { d.channels[0].fader = -5 })
+    s = syncTempLink(s, moved)
+    expect([s.channels[0].fader, s.channels[1].fader, s.channels[2].fader]).toEqual([-5, -15, createDm7State().channels[2].fader])
+    s = produce(s, (d) => { selTempLink(d, 2, false) })
+    expect(s.ui.tempLink.some(Boolean)).toBe(false)
+  })
+})

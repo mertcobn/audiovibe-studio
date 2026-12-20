@@ -5,7 +5,7 @@
 import { useRef, useState, useSyncExternalStore, type PointerEvent as RPointerEvent, type WheelEvent as RWheelEvent } from 'react'
 import { produce, type Draft } from 'immer'
 import { dm7Live } from '../live'
-import { syncChPairs, syncLinks, togglePair } from '../model/chjob'
+import { syncChPairs, selTempLink, syncLinks, syncTempLink, togglePair } from '../model/chjob'
 import { syncPairs } from '../model/pairs'
 import { cuedOut, toggleCueChannel, toggleCueOut } from '../model/cue'
 import { dawOf, pressDcaDaw } from '../model/dawRemote'
@@ -159,7 +159,7 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
   const latest = useRef(state)
   latest.current = state
   const set = (edited: Dm7State) => {
-    const next = syncPairs(latest.current, syncChPairs(latest.current, syncLinks(latest.current, edited)))
+    const next = syncPairs(latest.current, syncChPairs(latest.current, syncTempLink(latest.current, syncLinks(latest.current, edited))))
     latest.current = next
     if (!given) setOwn(next)
     onStateChange?.(next)
@@ -209,6 +209,8 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
         const h = selHeld.current
         if (h !== null && h !== ch) return edit((d) => { if (!togglePair(d, h, ch)) { d.ui.selected = ch; d.ui.selOut = '' } })
         edit((d) => {
+          // [SHIFT] + [SEL]: temporary link (RM p.342); a plain [SEL] ends it
+          selTempLink(d, ch, shift)
           d.ui.selected = ch
           d.ui.selOut = ''
           // ASSIST › HA with Set by SEL on: [SEL] assigns or releases the channel (RM ASSIST screen)
@@ -221,6 +223,8 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
       turn: (n) => edit((d) => turnBayEncoder(d, ch, n, turnTt)),
     }
   }
+  // Main section A-D. RM Part Names (Main Section): "By default, STEREO A and STEREO B are assigned to channel C and D";
+  // Yamaha does not publish A and B's factory assignment (RM, OM, Special Key Commands List V1.6), so A = MIX 1, B = MONITOR stay.
   const right: StripModel[] = [
     { selected: ui.selOut === 'mix 1', select: () => edit((d) => { d.ui.selOut = 'mix 1' }), cued: cuedOut(state, 'mix 1'), cue: () => edit((d) => toggleCueOut(d, 'mix 1')), on: !state.mixes[0].mute, db: state.mixes[0].fader, toggleOn: () => edit((d) => { d.mixes[0].mute = !d.mixes[0].mute }), setDb: (db) => edit((d) => { d.mixes[0].fader = db }) },
     { selected: false, cued: cuedOut(state, 'mon'), cue: () => edit((d) => toggleCueOut(d, 'mon')), on: state.monitor.out, db: state.monitor.level, toggleOn: () => edit((d) => { d.monitor.out = !d.monitor.out }), setDb: (db) => edit((d) => { d.monitor.level = Math.min(10, db) }) },
