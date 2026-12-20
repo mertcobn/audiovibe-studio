@@ -1,6 +1,6 @@
 ---
 name: ekipman-ekle
-description: audiovibe studio'ya yeni mikser, stage box, splitter ya da cihaz eklerken veya var olanı (CL5, X32, DM7) birebir yaparken kullan. Mert "<model> ekle, yap" dediğinde ya da görünüm, tuş, menü, ses, Rio/Dante işi istediğinde.
+description: audiovibe studio'ya yeni mikser, stage box, splitter ya da cihaz eklerken veya CL5, X32, DM7'yi birebir yaparken kullan; Mert "MODEL ekle, yap" dediğinde ya da görünüm, tuş, menü, ses, Rio/Dante işi istediğinde.
 ---
 
 # Ekipman ekle (audiovibe studio)
