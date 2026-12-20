@@ -14,7 +14,7 @@ const CH_KEYS: Record<Exclude<Cat, 'Output'>, (keyof Channel)[]> = {
   HA: ['gain', 'dgain', 'phantom', 'invert'],
   EQ: ['hpf', 'eq'],
   Dynamics: ['dyn1', 'dyn2'],
-  'Fader/ON': ['fader', 'mute', 'pan', 'toStereo'],
+  'Fader/ON': ['fader', 'mute', 'pan', 'toStereo', 'toStereoB'],
   Send: ['sends'],
   Name: ['name'],
   'DCA/Mute': ['dca', 'muteGroups'],

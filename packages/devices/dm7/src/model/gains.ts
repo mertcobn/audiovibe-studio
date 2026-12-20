@@ -30,12 +30,18 @@ export interface StripGains {
   r: number
   /** Per MIX 1-48. */
   sends: number[]
+  /** Into STEREO B L/R (same fader and TO ST PAN as STEREO A, its own on/off). */
+  bl: number
+  br: number
 }
 
 export interface BusGains {
   /** Into STEREO L/R. */
   l: number
   r: number
+  /** Into STEREO B L/R. */
+  bl: number
+  br: number
   /** Its output (the OUT jacks it is patched to). */
   out: number
   /** Per MATRIX 1-12. */
@@ -43,13 +49,15 @@ export interface BusGains {
 }
 
 /** What an output jack plays: a MIX, STEREO L/R, a MATRIX or nothing. */
-export type TapSource = `mix${number}` | 'stL' | 'stR' | `mtx${number}` | 'off'
+export type TapSource = `mix${number}` | 'stL' | 'stR' | 'stbL' | 'stbR' | `mtx${number}` | 'off'
 
 export interface MixGains {
   strips: StripGains[]
   mixes: BusGains[]
   /** STEREO out L/R and its matrix sends. */
   stereo: { l: number; r: number; matrix: number[] }
+  /** STEREO B out L/R, and MONO (both sides L + R). */
+  stereoB: { l: number; r: number; mono: boolean }
   /** MATRIX 1-12 out. */
   matrices: number[]
   /** Source of each output jack, in OUTPUT_JACKS order (OMNI OUT 1-16, AES/EBU OUT 1/2, 3/4). */
@@ -107,6 +115,8 @@ export function mixGains(s: Dm7State): MixGains {
       l: c.toStereo ? on * f * pl : 0,
       r: c.toStereo ? on * f * pr : 0,
       sends: c.sends.map((_, b) => send(b)),
+      bl: c.toStereoB ? on * f * pl : 0,
+      br: c.toStereoB ? on * f * pr : 0,
     }
   })
   const mixes = s.mixes.map((own, k): BusGains => {
@@ -116,16 +126,20 @@ export function mixGains(s: Dm7State): MixGains {
     if (side) {
       // one side of a stereo MIX: into its own side of STEREO, balanced by the odd bus's pan
       const [bl, br] = balanceGains(b.pan)
-      return { l: b.toStereo && side === 'L' ? out * bl : 0, r: b.toStereo && side === 'R' ? out * br : 0, out: out * (side === 'L' ? bl : br), matrix: sendGains(b.matrix, out * Math.SQRT1_2) }
+      const l = side === 'L' ? out * bl : 0
+      const r = side === 'R' ? out * br : 0
+      return { l: b.toStereo ? l : 0, r: b.toStereo ? r : 0, bl: b.toStereoB ? l : 0, br: b.toStereoB ? r : 0, out: out * (side === 'L' ? bl : br), matrix: sendGains(b.matrix, out * Math.SQRT1_2) }
     }
     const [pl, pr] = panGains(b.pan)
-    return { l: b.toStereo ? out * pl : 0, r: b.toStereo ? out * pr : 0, out, matrix: sendGains(b.matrix, out) }
+    return { l: b.toStereo ? out * pl : 0, r: b.toStereo ? out * pr : 0, bl: b.toStereoB ? out * pl : 0, br: b.toStereoB ? out * pr : 0, out, matrix: sendGains(b.matrix, out) }
   })
   const st = s.stereo.mute ? 0 : dbToGain(s.stereo.fader)
+  const stb = s.mono.mute || s.mono.fader <= OFF_DB ? 0 : dbToGain(s.mono.fader)
   return {
     strips,
     mixes,
     stereo: { l: st, r: st, matrix: sendGains(s.stereo.matrix, st) },
+    stereoB: { l: stb, r: stb, mono: s.mono.monoSum },
     matrices: s.matrices.map((m) => (m.mute ? 0 : dbToGain(m.fader))),
     outputs: outputsOf(s),
     phones: dbToGain(s.monitor.phones),

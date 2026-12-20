@@ -54,6 +54,8 @@ export interface Channel {
   mute: boolean
   pan: number
   toStereo: boolean
+  /** ST mode (Reference Manual, ST Mode and LCR Mode): STEREO A and STEREO B are switched on/off on their own, one TO ST PAN for both. */
+  toStereoB: boolean
   sends: Send[]
   dca: boolean[]
   muteGroups: boolean[]
@@ -85,6 +87,7 @@ export interface Bus {
   mute: boolean
   pan: number
   toStereo: boolean
+  toStereoB: boolean
 }
 
 /** A send into MATRIX 1-12 (from a MIX or STEREO). */
@@ -137,7 +140,8 @@ export interface Dm7State {
   mixes: MixBus[]
   matrices: Bus[]
   stereo: { fader: number; mute: boolean; matrix: MatrixSend[] }
-  mono: { fader: number; mute: boolean }
+  /** STEREO B (kept under its old key `mono`): fader, ON, and its L/R PATH set to MONO (both sides carry L + R). */
+  mono: { fader: number; mute: boolean; monoSum: boolean }
   dcas: { name: string; fader: number; mute: boolean }[]
   muteGroups: boolean[]
   monitor: Monitor
@@ -205,6 +209,7 @@ function channel(i: number): Channel {
     mute: false,
     pan: 0,
     toStereo: true,
+    toStereoB: false,
     sends: times(MIXES, () => ({ level: OFF_DB, on: true, pre: false })),
     dca: times(DCAS, () => false),
     muteGroups: times(MUTE_GROUPS, () => false),
@@ -213,7 +218,7 @@ function channel(i: number): Channel {
 }
 
 const matrixSends = (): MatrixSend[] => times(MATRICES, () => ({ level: OFF_DB, on: true }))
-const bus = (name: string): Bus => ({ name, fader: 0, mute: false, pan: 0, toStereo: false })
+const bus = (name: string): Bus => ({ name, fader: 0, mute: false, pan: 0, toStereo: false, toStereoB: false })
 
 export function createDm7State(): Dm7State {
   return {
@@ -222,7 +227,7 @@ export function createDm7State(): Dm7State {
     mixes: times(MIXES, (i) => ({ ...bus(`MIX ${i + 1}`), matrix: matrixSends() })),
     matrices: times(MATRICES, (i) => bus(`MTRX ${i + 1}`)),
     stereo: { fader: 0, mute: false, matrix: matrixSends() },
-    mono: { fader: 0, mute: false },
+    mono: { fader: 0, mute: false, monoSum: false },
     dcas: times(DCAS, (i) => ({ name: `DCA ${i + 1}`, fader: 0, mute: false })),
     muteGroups: times(MUTE_GROUPS, () => false),
     monitor: {

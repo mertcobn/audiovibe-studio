@@ -107,6 +107,8 @@ export const OUTPUT_SOURCES: readonly string[] = [
   ...Array.from({ length: 12 }, (_, k) => `mtx${k + 1}`),
   'stL',
   'stR',
+  'stbL',
+  'stbR',
   'off',
 ]
 
@@ -115,6 +117,8 @@ export function outputLabel(src: string): string {
   if (!OUTPUT_SOURCES.includes(src) || src === 'off') return '----'
   if (src === 'stL') return 'ST L'
   if (src === 'stR') return 'ST R'
+  if (src === 'stbL') return 'ST B L'
+  if (src === 'stbR') return 'ST B R'
   const m = /^(mix|mtx)(\d+)$/.exec(src)!
   return `${m[1] === 'mix' ? 'MIX' : 'MATRIX'} ${m[2]}`
 }

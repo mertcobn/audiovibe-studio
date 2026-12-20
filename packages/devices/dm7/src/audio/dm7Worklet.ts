@@ -16,7 +16,7 @@ import { makeFx, type FxBase } from '@audiovibe/cl5/dsp/fxTypes'
 import { makePremium, type PremiumSettingsParams } from '@audiovibe/cl5/dsp/premiumDsp'
 import { Danse } from './danse'
 import { RtaBank } from './rta'
-import { MATRIX0, MIX0, MIX_STRIDE, N_JACKS, N_MATRICES, N_MIXES, N_NODES, N_STRIPS, ST_L, ST_R, STRIP_STRIDE, type Dm7Peaks, type FxRun, type StripProc, type ToDm7Worklet, type WorkletGains } from './protocol'
+import { MATRIX0, MIX0, MIX_STRIDE, N_JACKS, N_MATRICES, N_MIXES, N_NODES, N_STRIPS, ST_L, ST_R, STB_L, STB_R, STRIP_STRIDE, type Dm7Peaks, type FxRun, type StripProc, type ToDm7Worklet, type WorkletGains } from './protocol'
 
 declare class AudioWorkletProcessor {
   readonly port: MessagePort
@@ -96,6 +96,7 @@ const EMPTY_GAINS = (): WorkletGains => ({
   strips: Array<number>(N_STRIPS * STRIP_STRIDE).fill(0),
   mixes: Array<number>(N_MIXES * MIX_STRIDE).fill(0),
   stereo: Array<number>(2 + N_MATRICES).fill(0),
+  stereoB: [0, 0, 0],
   matrices: Array<number>(N_MATRICES).fill(0),
   jacks: Array<number>(N_JACKS).fill(-1),
   phones: 0,
@@ -199,6 +200,9 @@ class Dm7Processor extends AudioWorkletProcessor {
   private rows = [new Float32Array(N_JACKS), new Float32Array(N_JACKS), new Float32Array(N_JACKS), new Float32Array(N_JACKS)]
   private outL = new Float32Array(Q)
   private outR = new Float32Array(Q)
+  /** STEREO B after its fader. */
+  private outBL = new Float32Array(Q)
+  private outBR = new Float32Array(Q)
   private osc = new Osc()
   private fx: (Fx | null)[] = []
   private fxIn = new Float32Array(Q)
@@ -298,6 +302,8 @@ class Dm7Processor extends AudioWorkletProcessor {
     for (const x of this.bufs) x.fill(0)
     const L = this.node(ST_L)
     const R = this.node(ST_R)
+    const BL = this.node(STB_L)
+    const BR = this.node(STB_R)
     if (b.rta !== this.rtaCh) {
       this.rtaCh = b.rta
       this.rta.reset()
@@ -334,6 +340,10 @@ class Dm7Processor extends AudioWorkletProcessor {
       addTo(L, n.buf, a.strips[o], b.strips[o])
       addTo(R, n.buf, a.strips[o + 1], b.strips[o + 1])
       for (let k = 0; k < N_MIXES; k++) addTo(this.node(MIX0 + k), n.buf, a.strips[o + 2 + k], b.strips[o + 2 + k])
+      if (a.strips[o + 2 + N_MIXES] || b.strips[o + 2 + N_MIXES] || a.strips[o + 3 + N_MIXES] || b.strips[o + 3 + N_MIXES]) {
+        addTo(BL, n.buf, a.strips[o + 2 + N_MIXES], b.strips[o + 2 + N_MIXES])
+        addTo(BR, n.buf, a.strips[o + 3 + N_MIXES], b.strips[o + 3 + N_MIXES])
+      }
     }
     if (b.osc.gain > 0 || a.osc.gain > 0) {
       this.osc.run(b.osc.type, b.osc.freq)
@@ -370,6 +380,8 @@ class Dm7Processor extends AudioWorkletProcessor {
       addTo(L, m, a.mixes[o], b.mixes[o])
       addTo(R, m, a.mixes[o + 1], b.mixes[o + 1])
       for (let x = 0; x < N_MATRICES; x++) addTo(this.node(MATRIX0 + x), m, a.mixes[o + 3 + x], b.mixes[o + 3 + x])
+      addTo(BL, m, a.mixes[o + 3 + N_MATRICES], b.mixes[o + 3 + N_MATRICES])
+      addTo(BR, m, a.mixes[o + 4 + N_MATRICES], b.mixes[o + 4 + N_MATRICES])
     }
     // FX racks: fed from their MIX (after its fader); their outputs come back next quantum through the
     // input channels patched to them (RM p.349 FOR SEND RETURN)
@@ -391,6 +403,16 @@ class Dm7Processor extends AudioWorkletProcessor {
     this.outR.fill(0)
     addTo(this.outL, L, a.stereo[0], b.stereo[0])
     addTo(this.outR, R, a.stereo[1], b.stereo[1])
+    // STEREO B: set to MONO, both sides carry (L + R) / 2
+    if (b.stereoB[2]) {
+      for (let i = 0; i < Q; i++) BL[i] = BR[i] = (BL[i] + BR[i]) / 2
+    }
+    this.meter(STB_L, BL)
+    this.meter(STB_R, BR)
+    this.outBL.fill(0)
+    this.outBR.fill(0)
+    addTo(this.outBL, BL, a.stereoB[0], b.stereoB[0])
+    addTo(this.outBR, BR, a.stereoB[1], b.stereoB[1])
     for (let x = 0; x < N_MATRICES; x++) {
       const g0 = a.stereo[2 + x] * Math.SQRT1_2
       const g1 = b.stereo[2 + x] * Math.SQRT1_2
@@ -446,15 +468,11 @@ class Dm7Processor extends AudioWorkletProcessor {
         // a cued MIX: the bus before its fader (PFL)
         addTo(pl, this.node(m.cueNode), m.cueGain, m.cueGain)
         addTo(pr, this.node(m.cueNode), m.cueGain, m.cueGain)
-      } else if (m.cueNode === ST_L || m.cueNode === -2) {
-        // cued STEREO (ST A) or MONO (ST B, the STEREO bus summed), before the master fader
-        const g = m.cueNode === -2 ? m.cueGain / 2 : m.cueGain
-        addTo(pl, L, g, g)
-        addTo(pr, R, g, g)
-        if (m.cueNode === -2) {
-          addTo(pl, R, g, g)
-          addTo(pr, L, g, g)
-        }
+      } else if (m.cueNode === ST_L || m.cueNode === STB_L) {
+        // cued STEREO A or STEREO B, before its master fader (STEREO B set to MONO is already summed)
+        const g = m.cueGain
+        addTo(pl, m.cueNode === ST_L ? L : this.node(STB_L), g, g)
+        addTo(pr, m.cueNode === ST_L ? R : this.node(STB_R), g, g)
       } else if (m.src >= MIX0 && m.src < ST_L) {
         const g = b.mixes[(m.src - MIX0) * MIX_STRIDE + 2]
         addTo(pl, this.node(m.src), g, g)
@@ -485,7 +503,9 @@ class Dm7Processor extends AudioWorkletProcessor {
     if (k >= MIX0 && k < ST_L) return [g.mixes[(k - MIX0) * MIX_STRIDE + 2], this.node(k)]
     if (k === ST_L) return [1, this.outL]
     if (k === ST_R) return [1, this.outR]
-    if (k >= MATRIX0 && k < N_NODES) return [g.matrices[k - MATRIX0], this.node(k)]
+    if (k === STB_L) return [1, this.outBL]
+    if (k === STB_R) return [1, this.outBR]
+    if (k >= MATRIX0 && k < MATRIX0 + N_MATRICES) return [g.matrices[k - MATRIX0], this.node(k)]
     return [0, null]
   }
 

@@ -70,8 +70,9 @@ describe('DM7 input patch edited on the PATCH screen (RM p.161-162)', () => {
     expect(inputs.slice(4, 6)).toEqual(['NONE', 'NONE'])
   })
 
-  it('output port sources: MIX 1-48, MATRIX 1-12, ST L/R, none', () => {
-    expect(OUTPUT_SOURCES).toHaveLength(48 + 12 + 2 + 1)
+  it('output port sources: MIX 1-48, MATRIX 1-12, ST L/R, ST B L/R, none', () => {
+    expect(OUTPUT_SOURCES).toHaveLength(48 + 12 + 2 + 2 + 1)
+    expect(outputLabel('stbR')).toBe('ST B R')
     expect(outputLabel('mix3')).toBe('MIX 3')
     expect(outputLabel('mtx12')).toBe('MATRIX 12')
     expect(outputLabel('stL')).toBe('ST L')

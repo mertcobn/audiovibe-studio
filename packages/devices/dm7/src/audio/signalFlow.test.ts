@@ -143,9 +143,13 @@ describe('DM7 signal flow (one running mixer)', () => {
     o = m.run()
     expect(o.l).toBeCloseTo(base, 4) // STEREO L/R before its fader
     expect(o.r).toBeCloseTo(base, 4)
-    m.edit((d) => { d.ui.cueOut = 'mono'; d.channels[0].pan = -63 })
+    m.edit((d) => { d.ui.cueOut = 'mono'; d.channels[0].pan = -63; d.channels[0].toStereoB = true; d.mono.fader = -138 })
     o = m.run()
-    expect(o.l).toBeCloseTo(0.25, 4) // hard left summed: (L + R) / 2 on both sides
+    expect(o.l).toBeCloseTo(0.5, 4) // STEREO B before its fader, hard left
+    expect(o.r).toBeCloseTo(0, 4)
+    m.edit((d) => { d.mono.monoSum = true })
+    o = m.run()
+    expect(o.l).toBeCloseTo(0.25, 4) // set to MONO: (L + R) / 2 on both sides
     expect(o.r).toBeCloseTo(0.25, 4)
     m.edit((d) => { d.ui.cueOut = 'dca 1'; d.stereo.fader = 0; d.channels[0].pan = 0 })
     expect(m.run().l).toBeCloseTo(0.25, 4) // DCA 1 is CH 2 only, before its fader
@@ -153,6 +157,41 @@ describe('DM7 signal flow (one running mixer)', () => {
     expect(m.run().l).toBeCloseTo(0.5, 4) // a channel cue wins
     m.edit((d) => { d.ui.cueOut = ''; d.ui.cue = -1 })
     expect(m.run().l).toBeCloseTo(base, 4)
+  })
+
+  it('STEREO B (ST mode): its own on/off per channel and MIX, the same pan; fader and ON; MONO; patched to OMNI OUT', () => {
+    const m = mixer(produce(open(), (d) => {
+      d.patch.outputs[0] = 'stbL'
+      d.patch.outputs[1] = 'stbR'
+      d.channels[0].pan = -63
+    }))
+    m.listen([jackRow(0), jackRow(1), [], []])
+    let o = m.run()
+    expect([o.l, o.r]).toEqual([0, 0]) // CH 1 is not on STEREO B (factory)
+    m.edit((d) => { d.channels[0].toStereoB = true })
+    o = m.run()
+    expect(o.l).toBeCloseTo(0.5, 4)
+    expect(o.r).toBeCloseTo(0, 4)
+    m.edit((d) => { d.mono.fader = -6 })
+    expect(m.run().l).toBeCloseTo(0.5 * 10 ** (-6 / 20), 4)
+    m.edit((d) => { d.mono.fader = 0; d.mono.monoSum = true })
+    o = m.run()
+    expect(o.l).toBeCloseTo(0.25, 4)
+    expect(o.r).toBeCloseTo(0.25, 4)
+    m.edit((d) => { d.mono.mute = true })
+    expect(m.run().l).toBe(0)
+    // a MIX on STEREO B
+    m.edit((d) => {
+      d.mono.mute = false
+      d.mono.monoSum = false
+      d.channels[0].toStereoB = false
+      d.channels[0].sends[0] = { level: 0, on: true, pre: true }
+      d.mixes[0].fader = 0
+      d.mixes[0].toStereoB = true
+    })
+    o = m.run()
+    expect(o.l).toBeCloseTo(0.5 * Math.SQRT1_2, 4) // MIX 1 centre on STEREO B
+    expect(o.r).toBeCloseTo(0.5 * Math.SQRT1_2, 4)
   })
 
   it('pre-fader sends keep playing with the fader down, post-fader sends follow it (heard on OMNI OUT)', () => {

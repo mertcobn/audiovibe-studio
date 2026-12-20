@@ -190,8 +190,8 @@ function OverviewColumn({ s, t, i, edit }: { s: Dm7State; t: BayStrip; i: number
       {ch && (<>
         <Btn id={`ov-sta-${k}`} x={3} y={252} w={17} h={8} text="ST A" tcls="dm7-s-t3 is-dark" cls={ch.toStereo ? 'dm7-s-sta' : 'dm7-s-btn'}
           onTap={() => edit((d) => { d.channels[t.n].toStereo = !ch.toStereo })} />
-        <rect x={22} y={252} width={15} height={8} className="dm7-s-btn" />
-        <text x={29.5} y={257.6} className="dm7-s-t3">ST B</text>
+        <Btn id={`ov-stb-${k}`} x={22} y={252} w={15} h={8} text="ST B" tcls="dm7-s-t3 is-dark" cls={ch.toStereoB ? 'dm7-s-sta' : 'dm7-s-btn'}
+          onTap={() => edit((d) => { d.channels[t.n].toStereoB = !ch.toStereoB })} />
         {range(2).map((r) => range(8).map((j) => {
           const on = r === 0 ? ch.dca[j] : ch.muteGroups[j]
           return <rect key={`${r}${j}`} x={2 + j * 4.5} y={265 + r * 7.5} width={3.8} height={6} className={on ? (r ? 'dm7-s-orange' : 'dm7-s-sta') : 'dm7-s-cell'} />
@@ -354,7 +354,7 @@ export function SelectedScreen({ x, y, bay = 1, menus = false, state: s, units =
       <Field id="sc-delay" x={365} y={31} w={29} h={17} title="Delay" value="0.0" />
       <Field id="sc-pan" x={400} y={31} w={29} h={17} title="Pan" value={fmtPan(c.pan)} tt={tt('pan')} cls="dm7-s-pan" onTap={take('pan')} />
       <Btn id="sc-sta" x={434.6} y={31} w={15.4} h={8} text="ST A" tcls="dm7-s-t3 is-dark" cls={c.toStereo ? 'dm7-s-sta' : 'dm7-s-btn'} onTap={() => edit((d) => { d.channels[sel].toStereo = !c.toStereo })} />
-      <Btn id="sc-stb" x={434.6} y={41} w={15.4} h={7.5} text="ST B" tcls="dm7-s-t3" />
+      <Btn id="sc-stb" x={434.6} y={41} w={15.4} h={7.5} text="ST B" tcls="dm7-s-t3 is-dark" cls={c.toStereoB ? 'dm7-s-sta' : 'dm7-s-btn'} onTap={() => edit((d) => { d.channels[sel].toStereoB = !c.toStereoB })} />
       <Field id="sc-fader" x={457.6} y={31} w={30.4} h={17} title="Fader" value={fmtDb(c.fader)} tt={tt('fader')} onTap={take('fader')} />
       <Btn id="sc-cue" x={492} y={31} w={18} h={6.5} text="CUE" tcls="dm7-s-t3" cls={s.ui.cue === sel ? 'dm7-s-orange' : 'dm7-s-btn'} onTap={() => edit((d) => toggleCueChannel(d, sel))} />
       <Btn id="sc-on" x={492} y={39} w={18} h={9} text="ON" tcls="dm7-s-t4 is-bold" cls={c.mute ? 'dm7-s-btn' : 'dm7-s-onbtn'} onTap={() => edit((d) => { d.channels[sel].mute = !c.mute })} />
