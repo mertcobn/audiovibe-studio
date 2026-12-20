@@ -331,7 +331,7 @@ const RANGES: Record<string, Range> = {
   link: [0, 8],
   brightness: [1, 4],
   midiCh: [1, 16],
-  consoleId: [1, 8],
+  consoleId: [0, 4],
   latency: [0.25, 5],
   bits: [16, 32],
   src: [-1, 47],

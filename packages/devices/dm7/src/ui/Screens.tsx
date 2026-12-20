@@ -348,16 +348,19 @@ export function SelectedScreen({ x, y, bay = 1, menus = false, state: s, units =
         <rect x={202.6} y={28.4} width={30} height={21.6} className="dm7-s-graph" />
         <text x={204} y={33} className="dm7-s-t3 is-left">DYN1</text>
         <path d={dynArea('gate', c.dyn1.threshold, c.dyn1.ratio, 214, 30, 17, 18)} className={c.dyn1.on ? 'dm7-s-gate' : 'dm7-s-gate is-off'} />
+        <text x={231.5} y={48.5} className="dm7-s-t2 is-end">Gate</text>
       </Touch>
       <Touch id="sc-eq-thumb" onTap={take('eq0g')}>
         <rect x={240} y={28.4} width={37} height={21.6} className="dm7-s-graph" />
         <text x={241.5} y={33} className="dm7-s-t3 is-left">EQ</text>
         <path d={eqPath(c, 240, 277, 41, 0.45, 30)} className={c.eq.on ? 'dm7-s-eq' : 'dm7-s-eq is-off'} />
+        <text x={276} y={48.5} className="dm7-s-t2 is-end">{eqTypeOf(c)}</text>
       </Touch>
       <Touch id="sc-dyn2-thumb" onTap={take('dyn2')}>
         <rect x={279} y={28.4} width={36} height={21.6} className="dm7-s-graph" />
         <text x={280.5} y={33} className="dm7-s-t3 is-left">DYN2</text>
         <path d={dynArea('comp', c.dyn2.threshold, c.dyn2.ratio, 281, 33, 30, 16)} className={c.dyn2.on ? 'dm7-s-comp' : 'dm7-s-comp is-off'} />
+        <text x={314} y={48.5} className="dm7-s-t2 is-end">Legacy Comp</text>
       </Touch>
       {['DaNSe Dual', 'DynamicEQ Dual', 'EQ-1A Dual', 'Portico 5043 Dual'].map((t, k) => (
         <text key={t} x={323} y={33 + k * 5.6} className="dm7-s-t3 is-left is-bold">{t}</text>

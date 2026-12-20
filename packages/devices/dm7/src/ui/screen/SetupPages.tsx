@@ -228,23 +228,94 @@ export function IoDevicePage({ s, units, edit }: { s: Dm7State; units: readonly 
         </g>
       )
     }
-    default:
-      return (
-        <g>
-          <Step id="dante-id" arrows x={8} y={52} label="CONSOLE ID" value={`#${dn.consoleId}`} onStep={(n) => edit((d) => { d.dante.consoleId = clamp(dn.consoleId + n, 1, 8) })} />
-          {['DAISY CHAIN', 'REDUNDANT'].map((m, k) => (
-            <Check key={m} id={`dante-sec-${k + 1}`} x={8 + k * 90} y={74} w={86} h={15} text={m} on={dn.secondary === m} cls="t5" onClick={() => edit((d) => { d.dante.secondary = m })} />
-          ))}
-          <Step id="dante-lat" arrows x={8} y={96} label="LATENCY" value={`${dn.latency} ms`} onStep={(n) => edit((d) => {
-            const list = [0.25, 0.5, 1, 2, 5]
-            d.dante.latency = list[clamp(list.indexOf(dn.latency) + n, 0, list.length - 1)]
-          })} />
-          {[24, 32].map((b) => (
-            <Check key={b} id={`dante-bits-${b}`} x={8 + (b === 24 ? 0 : 90)} y={118} w={86} h={15} text={`${b} bit`} on={dn.bits === b} cls="t5" onClick={() => edit((d) => { d.dante.bits = b })} />
-          ))}
-          <text x={8} y={150} className="dm7-s-t5 is-left">{`DEVICES ON NETWORK: ${units.length}`}</text>
+    default: {
+      // DANTE SETUP › Setup (RM p.169)
+      const grp = (x: number, y: number, w: number, h: number) => <rect x={x} y={y} width={w} height={h} rx={1.5} className="dm7-s-group" />
+      const blk = (x: number, y: number, w: number, t: string) => (
+        <g key={t + x}>
+          <rect x={x} y={y} width={w} height={8} className="dm7-s-black" />
+          <text x={x + w / 2} y={y + 6} className="dm7-s-t3 is-bold">{t}</text>
         </g>
       )
+      const led = (x: number, y: number, t: string) => (
+        <g key={t}>
+          <rect x={x} y={y - 3.4} width={6} height={3.4} className="dm7-s-empty" />
+          <text x={x + 9} y={y} className="dm7-s-t4 is-bold is-left">{t}</text>
+        </g>
+      )
+      const lat = [0.25, 0.5, 1, 2, 5]
+      const table = [['0.25', 'one', 'Three devices'], ['0.5', 'three', 'Five devices'], ['1.0', 'eight', 'Ten devices'], ['2.0', 'eighteen', 'Twenty devices'], ['5.0', '', 'Safe value']]
+      return (
+        <g>
+          {grp(146, 47, 222, 26)}
+          <text x={257} y={53} className="dm7-s-t4 is-bold">DANTE Domain Manager</text>
+          {[['State', 'Disconnected'], ['Local', 'Read Write'], ['Remote', 'Operator'], ['User', 'User Name']].map(([h, v], k) => (
+            <g key={h}>
+              <text x={175 + k * 55} y={59} className="dm7-s-t3 is-bold">{h}</text>
+              {blk(151 + k * 55, 61, 49, v)}
+            </g>
+          ))}
+          {grp(374, 54, 88, 18)}
+          {led(378, 61, 'DANTE Device Locked')}
+          {led(378, 68.5, 'AES67 Mode')}
+          {grp(466, 54, 59, 18)}
+          {['SYSTEM', 'SYNC'].map((t, k) => (
+            <g key={t}>
+              <text x={480 + k * 26} y={59.5} className="dm7-s-t3 is-bold">{t}</text>
+              {[0, 1].map((j) => <circle key={j} cx={476 + k * 26 + j * 8} cy={66} r={1.8} className="dm7-s-empty" />)}
+            </g>
+          ))}
+          {grp(80, 76, 381, 78)}
+          {grp(90, 79, 228, 32)}
+          <text x={204} y={87} className="dm7-s-t5 is-bold">DANTE Control ID</text>
+          {['OFF', '#1', '#2', '#3', '#4'].map((t, k) => (
+            <Check key={t} id={`dante-id-${k}`} x={93 + k * 44.5} y={91} w={43} h={16} text={t} cls="t5" on={dn.consoleId === k} onClick={() => edit((d) => { d.dante.consoleId = k })} />
+          ))}
+          {grp(322, 79, 128, 32)}
+          <text x={386} y={87} className="dm7-s-t5 is-bold">Secondary Port</text>
+          {['DAISY CHAIN', 'REDUNDANT'].map((m, k) => (
+            <Check key={m} id={`dante-sec-${k + 1}`} x={325 + k * 61} y={91} w={60} h={16} text={k ? 'Redundant' : 'Daisy Chain'} on={dn.secondary === m} cls="t5" onClick={() => edit((d) => { d.dante.secondary = m })} />
+          ))}
+          <Btn x={210} y={130} w={44} h={15} text="Cancel" cls="t5" />
+          <Btn x={270} y={130} w={44} h={15} text="Apply" cls="t5" />
+          {grp(80, 157, 381, 84)}
+          {grp(90, 160, 128, 34)}
+          <text x={154} y={168} className="dm7-s-t5 is-bold">DANTE Patch By</text>
+          <Check id="dante-by-console" x={93} y={172} w={61} h={18} text="This Console" cls="t4" on onClick={() => {}} />
+          <Btn x={155} y={172} w={61} h={18} text="DANTE Controller" cls="t3" />
+          {grp(222, 160, 70, 34)}
+          <text x={257} y={168} className="dm7-s-t5 is-bold">Bit</text>
+          {[24, 32].map((b, k) => (
+            <Check key={b} id={`dante-bits-${b}`} x={226 + k * 32} y={172} w={30} h={18} text={`${b}`} on={dn.bits === b} cls="t5" onClick={() => edit((d) => { d.dante.bits = b })} />
+          ))}
+          {grp(296, 160, 154, 34)}
+          <text x={350} y={168} className="dm7-s-t5 is-bold">Latency (ms)</text>
+          <rect x={390} y={163} width={40} height={7} rx={1} className="dm7-s-black" />
+          <text x={410} y={168.5} className="dm7-s-t4 is-bold">{`${dn.latency.toFixed(2)} ms`}</text>
+          {lat.map((v, k) => (
+            <Check key={v} id={`dante-lat-${k + 1}`} x={299 + k * 30} y={172} w={29} h={18} text={v === 1 || v === 2 || v === 5 ? v.toFixed(1) : `${v}`} on={dn.latency === v} cls="t5"
+              onClick={() => edit((d) => { d.dante.latency = v })} />
+          ))}
+          {grp(90, 197, 102, 20)}
+          <text x={94} y={205} className="dm7-s-t4 is-bold is-left">Preferred</text>
+          <text x={94} y={211} className="dm7-s-t4 is-bold is-left">Leader</text>
+          <Check id="dante-leader" x={150} y={199} w={38} h={16} text="ON" cls="t5" on onClick={() => {}} />
+          {grp(90, 219, 102, 20)}
+          <text x={94} y={227} className="dm7-s-t4 is-bold is-left">Sync to</text>
+          <text x={94} y={233} className="dm7-s-t4 is-bold is-left">External</text>
+          <Btn x={150} y={221} w={38} h={16} text="ON" cls="t5" />
+          {[['Latency', 199, 32], ['Maximum Network Size', 232, 120], ['Daisy Chain w/o Switches', 353, 75]].map(([t, x, w]) => blk(x as number, 198, w as number, t as string))}
+          {table.map(([l, n, dc], k) => (
+            <g key={l}>
+              <rect x={199} y={207 + k * 6.6} width={229} height={6} className="dm7-s-head" />
+              <text x={202} y={211.6 + k * 6.6} className="dm7-s-t3 is-bold is-left">{`${l} ms`}</text>
+              <text x={234} y={211.6 + k * 6.6} className="dm7-s-t3 is-bold is-left">{n ? `Gigabit network with ${n} switches` : 'Safe value'}</text>
+              <text x={355} y={211.6 + k * 6.6} className="dm7-s-t3 is-bold is-left">{dc}</text>
+            </g>
+          ))}
+        </g>
+      )
+    }
   }
 }
 
