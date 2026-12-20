@@ -53,3 +53,32 @@ export function syncLinks(prev: Dm7State, next: Dm7State): Dm7State {
     }
   })
 }
+
+/** What a channel stereo pair shares: the CH LINK parameters and the STEREO A / B assignments (pan stays each side's own). */
+const PAIRED: (keyof Channel)[] = [...LINKED, 'toStereo', 'toStereoB', 'dca', 'muteGroups']
+
+/** SEL held on one channel, SEL pressed on its neighbour: the pair is made or undone (2k+1 / 2k+2 only). */
+export function togglePair(d: Draft<Dm7State>, a: number, b: number): boolean {
+  const lo = Math.min(a, b)
+  if (Math.abs(a - b) !== 1 || lo % 2 || !d.chPair) return false
+  const k = lo / 2
+  d.chPair[k] = !d.chPair[k]
+  // a new pair takes the held channel's settings on both sides
+  if (d.chPair[k]) for (const key of PAIRED) (d.channels[b] as unknown as Record<string, unknown>)[key] = copy(d.channels[a][key])
+  return true
+}
+
+/** After an edit (prev → next): a paired channel's changed parameters copied to its other side. */
+export function syncChPairs(prev: Dm7State, next: Dm7State): Dm7State {
+  if (prev.channels === next.channels || !next.chPair?.some(Boolean)) return next
+  const changes: [number, keyof Channel][] = []
+  next.channels.forEach((c, i) => {
+    const o = prev.channels[i]
+    if (c === o || !next.chPair[i >> 1]) return
+    for (const k of PAIRED) if (c[k] !== o[k] && JSON.stringify(c[k]) !== JSON.stringify(o[k])) changes.push([i, k])
+  })
+  if (!changes.length) return next
+  return produce(next, (d) => {
+    for (const [i, k] of changes) (d.channels[i ^ 1] as unknown as Record<string, unknown>)[k] = copy(next.channels[i][k])
+  })
+}

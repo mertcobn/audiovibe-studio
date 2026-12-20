@@ -68,6 +68,10 @@ export function SetupPage({ s, edit }: { s: Dm7State; edit: Edit }) {
             <Check key={k} id={`bus-pair-${k + 1}`} x={8 + k * 21.8} y={122} w={20.8} h={14} text={`${2 * k + 1}/${2 * k + 2}`} on={p} cls="t2"
               onClick={() => edit((d) => { d.setup.pair[k] = !p })} />
           ))}
+          {/* STEREO B L/R PATH (Reference Manual, ST Mode and LCR Mode: STEREO B can be set to MONO) */}
+          <text x={8} y={150} className="dm7-s-t4 is-left is-bold">STEREO B L/R PATH</text>
+          <Check id="bus-stb-st" x={8} y={154} w={40} h={14} text="ST" on={!s.mono.monoSum} cls="t4" onClick={() => edit((d) => { d.mono.monoSum = false })} />
+          <Check id="bus-stb-mono" x={52} y={154} w={40} h={14} text="MONO" on={s.mono.monoSum} cls="t4" onClick={() => edit((d) => { d.mono.monoSum = true })} />
         </g>
       )
     case 3:
@@ -129,7 +133,7 @@ export function IoDevicePage({ s, units, edit }: { s: Dm7State; units: readonly 
   const ha = (prefix: string, chs: number[], y: number) => chs.map((ch, k) => {
     const c = s.channels[ch]
     return (
-      <g key={k} data-screen-btn={`${prefix}-${k + 1}`} role="button" className="dm7-s-hit" onClick={() => edit((d) => { d.ui.selected = ch; d.ui.tt = 'gain' })}>
+      <g key={k} data-screen-btn={`${prefix}-${k + 1}`} role="button" className="dm7-s-hit" onClick={() => edit((d) => { d.ui.selected = ch; d.ui.selOut = ''; d.ui.tt = 'gain' })}>
         <rect x={8 + (k % 16) * 32.5} y={y + Math.floor(k / 16) * 26} width={31} height={24} rx={1} className={s.ui.selected === ch && s.ui.tt === 'gain' ? 'dm7-s-field is-tt' : 'dm7-s-field'} />
         <text x={23.5 + (k % 16) * 32.5} y={y + 7 + Math.floor(k / 16) * 26} className="dm7-s-t3">{`${k + 1}`}</text>
         <text x={23.5 + (k % 16) * 32.5} y={y + 15 + Math.floor(k / 16) * 26} className="dm7-s-t5 is-bold">{c.gain}</text>
@@ -238,7 +242,7 @@ export function LiveRecPage({ s }: { s: Dm7State }) {
 
 /** PATCH Output Ch: which ports each output channel plays on (from the Output Port patch). */
 export function OutputChList({ s }: { s: Dm7State }) {
-  const srcs = [...Array.from({ length: MIXES }, (_, k) => `mix${k + 1}`), 'stL', 'stR', ...Array.from({ length: 12 }, (_, k) => `mtx${k + 1}`)]
+  const srcs = [...Array.from({ length: MIXES }, (_, k) => `mix${k + 1}`), 'stL', 'stR', 'stbL', 'stbR', ...Array.from({ length: 12 }, (_, k) => `mtx${k + 1}`)]
   return (
     <g>
       {srcs.slice(0, 48).map((src, k) => {

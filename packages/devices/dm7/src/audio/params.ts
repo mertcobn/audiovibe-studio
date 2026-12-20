@@ -7,7 +7,7 @@ import type { Dm7State, Dynamics } from '../model/state'
 import { channelPorts, rioOutJacks } from '../model/patch'
 import { designChannelEq } from '../model/eq'
 import { OUTPUT_JACKS } from '../layout'
-import { MATRIX0, MIX0, N_JACKS, ST_L, ST_R, type StripProc, type WorkletGains } from './protocol'
+import { MATRIX0, MIX0, N_JACKS, ST_L, ST_R, STB_L, STB_R, type StripProc, type WorkletGains } from './protocol'
 
 export { LOCAL_INPUTS } from '../model/patch'
 
@@ -36,6 +36,8 @@ export function stripProcs(s: Dm7State, fs: number): StripProc[] {
 function tapNode(t: TapSource): number {
   if (t === 'stL') return ST_L
   if (t === 'stR') return ST_R
+  if (t === 'stbL') return STB_L
+  if (t === 'stbR') return STB_R
   const mix = /^mix(\d+)$/.exec(t)
   if (mix) return MIX0 + Number(mix[1]) - 1
   const mtx = /^mtx(\d+)$/.exec(t)
@@ -52,16 +54,17 @@ export function cueOutOf(s: Dm7State): { cueStrips: number[]; cueNode: number } 
   const dca = /^dca (\d+)$/.exec(o)
   if (dca) return { cueStrips: s.channels.flatMap((c, k) => (c.dca[Number(dca[1]) - 1] ? [k] : [])), cueNode: -1 }
   if (o === 'st') return { cueStrips: [], cueNode: ST_L }
-  if (o === 'mono') return { cueStrips: [], cueNode: -2 }
+  if (o === 'mono') return { cueStrips: [], cueNode: STB_L }
   return { cueStrips: [], cueNode: -1 }
 }
 
 export function stateGains(s: Dm7State): WorkletGains {
   const g = mixGains(s)
   return {
-    strips: g.strips.flatMap((c) => [c.l, c.r, ...c.sends]),
-    mixes: g.mixes.flatMap((b) => [b.l, b.r, b.out, ...b.matrix]),
+    strips: g.strips.flatMap((c) => [c.l, c.r, ...c.sends, c.bl, c.br]),
+    mixes: g.mixes.flatMap((b) => [b.l, b.r, b.out, ...b.matrix, b.bl, b.br]),
     stereo: [g.stereo.l, g.stereo.r, ...g.stereo.matrix],
+    stereoB: [g.stereoB.l, g.stereoB.r, g.stereoB.mono ? 1 : 0],
     matrices: g.matrices,
     jacks: g.outputs.map(tapNode),
     phones: g.phones,

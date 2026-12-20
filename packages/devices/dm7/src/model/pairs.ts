@@ -6,7 +6,7 @@
 import { produce } from 'immer'
 import type { Dm7State, MixBus, Send } from './state'
 
-const BUS_KEYS = ['fader', 'mute', 'toStereo', 'matrix'] as const
+const BUS_KEYS = ['fader', 'mute', 'toStereo', 'toStereoB', 'matrix'] as const
 const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b)
 const busChanged = (a: MixBus, b: MixBus) => BUS_KEYS.some((k) => !same(a[k], b[k]))
 const sendChanged = (a: Send | undefined, b: Send | undefined) => !same(a, b)

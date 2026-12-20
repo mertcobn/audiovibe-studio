@@ -144,6 +144,52 @@ describe('DM7 top panel checklist (Reference Manual, Top Panel)', () => {
     expect(box.s.stereo.fader).toBeCloseTo(-5, 0)
   })
 
+  it('[SEL] on OUT, DCA and main strips selects that output: lit, and the SELECTED CHANNEL VIEW shows it', () => {
+    const { box, c, key, lit, btn } = live()
+    key('sel-r-3')
+    expect(box.s.ui.selOut).toBe('st')
+    expect(lit('sel-r-3')).toBe(true)
+    expect(lit('sel-l-1')).toBe(false)
+    expect(c.querySelector('[data-bus-view="st"]')).not.toBeNull()
+    btn('bus-on')
+    expect(box.s.stereo.mute).toBe(true)
+    key('sel-r-4')
+    btn('bus-path-mono')
+    expect(box.s.mono.monoSum).toBe(true)
+    key('bank-l-out')
+    key('sel-l-5')
+    expect(box.s.ui.selOut).toBe('mix 5')
+    btn('bus-stb')
+    expect(box.s.mixes[4].toStereoB).toBe(true)
+    key('bank-r-dca')
+    key('sel-c-2')
+    expect(box.s.ui.selOut).toBe('dca 14')
+    key('bank-l-in')
+    key('sel-l-1') // a channel's SEL goes back to the channel
+    expect(box.s.ui.selOut).toBe('')
+    expect(c.querySelector('[data-bus-view]')).toBeNull()
+  })
+
+  it('CHANNEL PAIR (Shortcuts): hold [SEL] of a channel, press its neighbour\'s [SEL]; the pair moves together', () => {
+    const { box, q, key } = live()
+    fireEvent.pointerDown(q('[data-key="sel-l-1"]')!)
+    key('sel-l-2')
+    fireEvent.pointerUp(q('[data-key="sel-l-1"]')!)
+    expect(box.s.chPair[0]).toBe(true)
+    key('on-l-1')
+    expect(box.s.channels[1].mute).toBe(true)
+    key('sel-l-3') // a plain press still selects
+    expect(box.s.ui.selected).toBe(2)
+    fireEvent.pointerDown(q('[data-key="sel-l-2"]')!)
+    key('sel-l-3') // CH 2 / CH 3 are not a pair position: no pair, CH 3 selected
+    fireEvent.pointerUp(q('[data-key="sel-l-2"]')!)
+    expect(box.s.chPair[1]).toBe(false)
+    fireEvent.pointerDown(q('[data-key="sel-l-2"]')!)
+    key('sel-l-1') // undone
+    fireEvent.pointerUp(q('[data-key="sel-l-2"]')!)
+    expect(box.s.chPair[0]).toBe(false)
+  })
+
   it('g [TOUCH AND TURN]: "controls the parameter of the knob selected via the touch screens"', () => {
     const { box, c } = live()
     const g = box.s.channels[0].gain

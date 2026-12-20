@@ -11,6 +11,7 @@ import { frac, Meter } from './screen/Meter'
 import { OFF_DB, type Channel, type Dm7State } from '../model/state'
 import { eqCurve, eqTypeOf, nextEqType } from '../model/eq'
 import { toggleCueChannel } from '../model/cue'
+import { BusView } from './screen/PanelPages'
 import { MenuBar, ScreenWindow, type Edit } from './screen/Pages'
 import { openScreen, screenOf, toggleMenu, type ScreenId } from './screen/specs'
 import {
@@ -135,7 +136,7 @@ function OverviewColumn({ s, t, i, edit }: { s: Dm7State; t: BayStrip; i: number
   const k = i + 1
   const ch = t.kind === 'ch' ? s.channels[t.n] : null
   const tt = (id: string) => t.selected && s.ui.tt === id
-  const select = () => edit((d) => { if (t.kind === 'ch') d.ui.selected = t.n })
+  const select = () => edit((d) => { if (t.kind === 'ch') { d.ui.selected = t.n; d.ui.selOut = '' } else d.ui.selOut = `${t.kind} ${t.n + 1}` })
   const node = t.kind === 'mix' ? 120 + t.n : -1
   return (
     <g transform={`translate(${x} 0)`}>
@@ -190,8 +191,8 @@ function OverviewColumn({ s, t, i, edit }: { s: Dm7State; t: BayStrip; i: number
       {ch && (<>
         <Btn id={`ov-sta-${k}`} x={3} y={252} w={17} h={8} text="ST A" tcls="dm7-s-t3 is-dark" cls={ch.toStereo ? 'dm7-s-sta' : 'dm7-s-btn'}
           onTap={() => edit((d) => { d.channels[t.n].toStereo = !ch.toStereo })} />
-        <rect x={22} y={252} width={15} height={8} className="dm7-s-btn" />
-        <text x={29.5} y={257.6} className="dm7-s-t3">ST B</text>
+        <Btn id={`ov-stb-${k}`} x={22} y={252} w={15} h={8} text="ST B" tcls="dm7-s-t3 is-dark" cls={ch.toStereoB ? 'dm7-s-sta' : 'dm7-s-btn'}
+          onTap={() => edit((d) => { d.channels[t.n].toStereoB = !ch.toStereoB })} />
         {range(2).map((r) => range(8).map((j) => {
           const on = r === 0 ? ch.dca[j] : ch.muteGroups[j]
           return <rect key={`${r}${j}`} x={2 + j * 4.5} y={265 + r * 7.5} width={3.8} height={6} className={on ? (r ? 'dm7-s-orange' : 'dm7-s-sta') : 'dm7-s-cell'} />
@@ -320,9 +321,9 @@ export function SelectedScreen({ x, y, bay = 1, menus = false, state: s, units =
         onTab={() => edit((d) => openScreen(d, 'meter'))} onTool={toolEdit(edit)} />
       {/* channel row */}
       <rect x={4} y={29} width={38} height={10} className="dm7-s-black" />
-      <Touch id="sc-prev" onTap={() => edit((d) => { d.ui.selected = Math.max(0, sel - 1) })}><path d="M7 31 L5 34 L7 37" className="dm7-s-line" /><rect x={4} y={29} width={8} height={10} className="dm7-s-hitbox" /></Touch>
+      <Touch id="sc-prev" onTap={() => edit((d) => { d.ui.selected = Math.max(0, sel - 1); d.ui.selOut = '' })}><path d="M7 31 L5 34 L7 37" className="dm7-s-line" /><rect x={4} y={29} width={8} height={10} className="dm7-s-hitbox" /></Touch>
       <text x={23} y={36.6} className="dm7-s-t5 is-bold">{`CH${sel + 1}`}</text>
-      <Touch id="sc-next" onTap={() => edit((d) => { d.ui.selected = Math.min(119, sel + 1) })}><path d="M39 31 L41 34 L39 37" className="dm7-s-line" /><rect x={34} y={29} width={8} height={10} className="dm7-s-hitbox" /></Touch>
+      <Touch id="sc-next" onTap={() => edit((d) => { d.ui.selected = Math.min(119, sel + 1); d.ui.selOut = '' })}><path d="M39 31 L41 34 L39 37" className="dm7-s-line" /><rect x={34} y={29} width={8} height={10} className="dm7-s-hitbox" /></Touch>
       <Touch id="sc-name" onTap={() => edit(kbdOpen)}>
         <rect x={4} y={40} width={38} height={11.5} style={{ fill: color }} />
         <text x={23} y={49} className="dm7-s-t6 is-bold">{c.name}</text>
@@ -354,7 +355,7 @@ export function SelectedScreen({ x, y, bay = 1, menus = false, state: s, units =
       <Field id="sc-delay" x={365} y={31} w={29} h={17} title="Delay" value="0.0" />
       <Field id="sc-pan" x={400} y={31} w={29} h={17} title="Pan" value={fmtPan(c.pan)} tt={tt('pan')} cls="dm7-s-pan" onTap={take('pan')} />
       <Btn id="sc-sta" x={434.6} y={31} w={15.4} h={8} text="ST A" tcls="dm7-s-t3 is-dark" cls={c.toStereo ? 'dm7-s-sta' : 'dm7-s-btn'} onTap={() => edit((d) => { d.channels[sel].toStereo = !c.toStereo })} />
-      <Btn id="sc-stb" x={434.6} y={41} w={15.4} h={7.5} text="ST B" tcls="dm7-s-t3" />
+      <Btn id="sc-stb" x={434.6} y={41} w={15.4} h={7.5} text="ST B" tcls="dm7-s-t3 is-dark" cls={c.toStereoB ? 'dm7-s-sta' : 'dm7-s-btn'} onTap={() => edit((d) => { d.channels[sel].toStereoB = !c.toStereoB })} />
       <Field id="sc-fader" x={457.6} y={31} w={30.4} h={17} title="Fader" value={fmtDb(c.fader)} tt={tt('fader')} onTap={take('fader')} />
       <Btn id="sc-cue" x={492} y={31} w={18} h={6.5} text="CUE" tcls="dm7-s-t3" cls={s.ui.cue === sel ? 'dm7-s-orange' : 'dm7-s-btn'} onTap={() => edit((d) => toggleCueChannel(d, sel))} />
       <Btn id="sc-on" x={492} y={39} w={18} h={9} text="ON" tcls="dm7-s-t4 is-bold" cls={c.mute ? 'dm7-s-btn' : 'dm7-s-onbtn'} onTap={() => edit((d) => { d.channels[sel].mute = !c.mute })} />
@@ -487,7 +488,7 @@ export function SelectedScreen({ x, y, bay = 1, menus = false, state: s, units =
       {tiles.map((t, i) => {
         const tx = 11.5 + i * 40.7
         return (
-          <Touch key={i} id={`sc-tile-${i + 1}`} onTap={() => edit((d) => { if (t.kind === 'ch') d.ui.selected = t.n })}>
+          <Touch key={i} id={`sc-tile-${i + 1}`} onTap={() => edit((d) => { if (t.kind === 'ch') { d.ui.selected = t.n; d.ui.selOut = '' } else d.ui.selOut = `${t.kind} ${t.n + 1}` })}>
             <rect x={tx} y={283} width={38.5} height={40} className="dm7-s-tile" style={t.selected ? { fill: t.color } : undefined} />
             <text x={tx + 2} y={289} className="dm7-s-t3 is-left is-bold">{t.id.replace('CH ', 'CH')}</text>
             <text x={tx + 18} y={312} className="dm7-s-t7 is-bold">{t.name}</text>
@@ -498,6 +499,7 @@ export function SelectedScreen({ x, y, bay = 1, menus = false, state: s, units =
           </Touch>
         )
       })}
+      {s.ui.selOut && <BusView s={s} edit={edit} />}
       {/* the menus (screen/Pages.tsx) were laid out on a 540 × 244 screen */}
       <g transform={`scale(${SCREEN_W / 540} ${SCREEN_H / 244})`}>
         {menus && screenOf(s) && <ScreenWindow s={s} units={units} edit={edit} />}

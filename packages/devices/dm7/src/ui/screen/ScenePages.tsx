@@ -3,7 +3,7 @@
 // Recall Safe and Global Paste; METER Input / Output / DCA. 540 × 244 layout (parts.tsx).
 
 import { useState } from 'react'
-import { MATRIX0, MIX0, ST_L, ST_R } from '../../audio/protocol'
+import { MATRIX0, MIX0, ST_L, ST_R, STB_L, STB_R } from '../../audio/protocol'
 import type { Dm7Meters } from '../../meters'
 import {
   clearMix, deleteScene, duplicateScene, fadeFaders, FOCUS_CATS, globalPaste, recallScene, SCENE_MAX, sceneAt, setFocusCat, undoRecall, updateScene,
@@ -201,6 +201,7 @@ export function MeterPage({ s }: { s: Dm7State }) {
     const rest: [string, string, Pick][] = [
       ...Array.from({ length: 12 }, (_, k): [string, string, Pick] => [`mtx${k + 1}`, `MT${k + 1}`, (m) => m.nodes[MATRIX0 + k]]),
       ['stl', 'ST L', (m) => m.nodes[ST_L]], ['str', 'ST R', (m) => m.nodes[ST_R]],
+      ['stbl', 'STB L', (m) => m.nodes[STB_L]], ['stbr', 'STB R', (m) => m.nodes[STB_R]],
     ]
     return (
       <g>

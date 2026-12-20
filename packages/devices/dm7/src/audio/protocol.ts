@@ -17,7 +17,10 @@ export const MIX0 = N_STRIPS
 export const ST_L = MIX0 + N_MIXES
 export const ST_R = ST_L + 1
 export const MATRIX0 = ST_R + 1
-export const N_NODES = MATRIX0 + N_MATRICES
+/** STEREO B L/R (Reference Manual, ST Mode and LCR Mode): a second stereo bus, after the matrices. */
+export const STB_L = MATRIX0 + N_MATRICES
+export const STB_R = STB_L + 1
+export const N_NODES = STB_R + 1
 /** OMNI OUT 1-16, AES/EBU OUT 1/2, 3/4. */
 export const N_JACKS = 18
 
@@ -42,6 +45,8 @@ export interface WorkletGains {
   stereo: number[]
   /** MATRIX 1-12 out. */
   matrices: number[]
+  /** STEREO B L out, R out, and 1 when it is set to MONO (both sides carry L + R). */
+  stereoB: number[]
   /** Source node of each jack (a MIX, STEREO L/R or MATRIX node), or -1 off. */
   jacks: number[]
   phones: number
@@ -50,7 +55,7 @@ export interface WorkletGains {
     src: number; cue: number; cueGain: number; cuePost: boolean; mono: boolean; dim: number
     /** A cued DCA: its member channels (PFL), else []. */
     cueStrips: number[]
-    /** A cued output: a MIX node, ST_L (STEREO L/R), -2 MONO (STEREO summed), else -1. Pre fader (PFL). */
+    /** A cued output: a MIX node, ST_L (STEREO A L/R), STB_L (STEREO B L/R), else -1. Pre fader (PFL). */
     cueNode: number
   }
   /** OSCILLATOR (RM p.235): 0 off, sine (type 0) or pink noise (1), into the MIX buses / STEREO it is assigned to. */
@@ -61,8 +66,10 @@ export interface WorkletGains {
   rta: number
 }
 
-export const STRIP_STRIDE = 2 + N_MIXES
-export const MIX_STRIDE = 3 + N_MATRICES
+/** Per channel: L, R, 48 MIX sends, STEREO B L, R. */
+export const STRIP_STRIDE = 4 + N_MIXES
+/** Per MIX: L, R, out, 12 matrix sends, STEREO B L, R. */
+export const MIX_STRIDE = 5 + N_MATRICES
 
 export type ToDm7Worklet =
   /** Per channel: the worklet inputs (feeds) it sums; one more row: the talkback INPUT's feeds. */
