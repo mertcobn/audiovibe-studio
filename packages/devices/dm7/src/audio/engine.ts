@@ -10,7 +10,6 @@ import { recEnded, setRecorderBackend, type RecorderBackend } from '../recorder'
 import { inputMap, listenJacks, portGains, stateGains, stripProcs } from './params'
 import { rioOutJacks } from '../model/patch'
 import { N_JACKS, type Dm7Peaks, type StripProc, type ToDm7Worklet } from './protocol'
-import { OUTPUT_JACKS } from '../layout'
 import { dm7Live } from '../live'
 import { dm7Meters, type Dm7Meters } from '../meters'
 
@@ -171,7 +170,7 @@ function updateMeters(m: Dm7Peaks) {
   dm7Meters.setState(next)
   // the Rio OUTPUT LEDs (rioLevels) read the jacks the DM7 drives over Dante
   const rio: Record<string, number> = {}
-  for (const r of rioOutJacks(dm7Live.getState().units)) rio[r.jack] = next.jacks[OUTPUT_JACKS.indexOf(r.omni)] ?? -Infinity
+  for (const r of rioOutJacks(dm7Live.getState().units)) rio[r.jack] = next.jacks[r.port] ?? -Infinity
   if (Object.keys(rio).length || Object.keys(rioOutMeters.getState().jacks).length) rioOutMeters.setState({ jacks: rio })
   const lit = (v: number) => v > -Infinity
   setSoundHold('dm7-meters', next.nodes.some(lit) || next.jacks.some(lit))

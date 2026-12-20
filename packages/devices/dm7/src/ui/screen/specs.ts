@@ -5,7 +5,7 @@
 
 import type { Draft } from 'immer'
 import { CHANNELS, type Dm7State } from '../../model/state'
-import { INPUT_CATEGORIES, OUTPUT_SOURCES, outputLabel, patchInputs, patchLabel, patchLabelB } from '../../model/patch'
+import { DANTE_OUTS, INPUT_CATEGORIES, OUTPUT_SOURCES, outputLabel, patchInputs, patchLabel, patchLabelB } from '../../model/patch'
 
 export type ScreenId = 'scene' | 'meter' | 'patch' | 'rack' | 'setup' | 'iodevice' | 'recorder' | 'liverec' | 'monitor' | 'chjob'
 
@@ -68,7 +68,12 @@ export const PATCH_TAB = { inputCh: 0, outputCh: 1, outputPort: 2, recording: 3,
 export const ROWS = 12
 
 /** Output ports in Dm7State.patch.outputs order. */
-export const OUTPUT_PORTS: readonly string[] = [...Array.from({ length: 16 }, (_, k) => `OMNI OUT ${k + 1}`), 'AES/EBU OUT 1/2', 'AES/EBU OUT 3/4']
+export const OUTPUT_PORTS: readonly string[] = [
+  ...Array.from({ length: 16 }, (_, k) => `OMNI OUT ${k + 1}`),
+  'AES/EBU OUT 1/2',
+  'AES/EBU OUT 3/4',
+  ...Array.from({ length: DANTE_OUTS }, (_, k) => `DANTE OUT ${k + 1}`),
+]
 
 export function screenOf(s: Dm7State): ScreenId | null {
   return s.ui.screen in SCREENS ? (s.ui.screen as ScreenId) : null

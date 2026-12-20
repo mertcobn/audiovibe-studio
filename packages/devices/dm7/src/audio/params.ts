@@ -129,6 +129,6 @@ export function portGains(deviceId: string, s: Dm7State, units: readonly number[
 /** Each jack a listener can hear, as a row over the mixer's jacks: OMNI OUT / AES OUT, then the Rio OUTPUTs (model/patch.ts). */
 export function listenJacks(units: readonly number[]): Record<string, number[]> {
   const jacks: Record<string, number[]> = Object.fromEntries(OUTPUT_JACKS.map((j, k) => [j, Array.from({ length: N_JACKS }, (_, i) => (i === k ? 1 : 0))]))
-  for (const r of rioOutJacks(units)) if (jacks[r.omni]) jacks[r.jack] = jacks[r.omni]
+  for (const r of rioOutJacks(units)) jacks[r.jack] = Array.from({ length: N_JACKS }, (_, i) => (i === r.port ? 1 : 0))
   return jacks
 }

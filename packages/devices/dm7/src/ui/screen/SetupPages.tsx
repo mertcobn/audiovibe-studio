@@ -224,7 +224,7 @@ export function IoDevicePage({ s, units, edit }: { s: Dm7State; units: readonly 
             <text key={a} x={8 + Math.floor(k / 8) * 130} y={68 + (k % 8) * 11} className="dm7-s-t4 is-left">{`${a}  ←  ${b}`}</text>
           ))}
           <text x={280} y={56} className="dm7-s-t5 is-left is-bold">OUTPUT</text>
-          {outs.map((o, k) => <text key={o.jack} x={280} y={68 + k * 11} className="dm7-s-t4 is-left">{`${o.jack}  ←  ${o.omni}`}</text>)}
+          {outs.map((o, k) => <text key={o.jack} x={280} y={68 + k * 11} className="dm7-s-t4 is-left">{`${o.jack}  ←  ${outputLabel(s.patch.outputs[o.port])}`}</text>)}
         </g>
       )
     }

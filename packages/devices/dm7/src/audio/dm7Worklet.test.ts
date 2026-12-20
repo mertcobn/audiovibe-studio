@@ -181,10 +181,10 @@ describe('DM7 Input A / B and the MONITOR and CUE outputs (training video #12)',
 })
 
 describe('DM7 jacks the stage hears', () => {
-  it('Rio Y1 OUTPUT 3 is the same jack column as OMNI OUT 3', async () => {
+  it('Rio Y1 OUTPUT 3 is the DANTE OUT 3 jack column, not OMNI OUT 3', async () => {
     const { listenJacks } = await import('./params')
     const j = listenJacks([1])
-    expect(j['Y1.OUT3']).toEqual(j.OUT3)
+    expect(j['Y1.OUT3'].indexOf(1)).toBe(18 + 2)
     expect(j.OUT3.indexOf(1)).toBe(2)
     expect(j['Y2.OUT3']).toBeUndefined()
   })

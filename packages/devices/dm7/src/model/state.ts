@@ -2,6 +2,7 @@
 // deviceState. Sizes from the data sheet p2. `parseDm7State` repairs broken or partial saves and
 // clamps numbers into range, so an old or damaged project always opens.
 
+import { DANTE_OUTS, RIO_OUTS } from './patch'
 import { FACTORY_FX, fxDefaults, PEQ_FACTORY } from './rack'
 
 export const VERSION = 1
@@ -228,8 +229,11 @@ export interface Dm7State {
 }
 
 /** Factory output patch (Yamaha DM7 training video #4, 2:18 and 11:53: "Mix 1 to 14 and Stereo A left and right are patched to the
- * Omni outputs", Stereo A at OMNI OUT 15 and 16), AES/EBU OUT off. */
-export const FACTORY_OUTPUT_PATCH: readonly string[] = [...Array.from({ length: 14 }, (_, k) => `mix${k + 1}`), 'stL', 'stR', 'off', 'off']
+ * Omni outputs", Stereo A at OMNI OUT 15 and 16), AES/EBU OUT off. DANTE OUT n (model/patch.ts) plays what OMNI OUT
+ * ((n-1) mod 16)+1 plays, so a Rio's OUTPUT k sounds like OMNI OUT k until the Output Port patch changes it
+ * (TODO(verify) the DM7's factory Dante output patch is not in the manuals). */
+const OMNI_FACTORY = [...Array.from({ length: 14 }, (_, k) => `mix${k + 1}`), 'stL', 'stR']
+export const FACTORY_OUTPUT_PATCH: readonly string[] = [...OMNI_FACTORY, 'off', 'off', ...Array.from({ length: DANTE_OUTS }, (_, k) => OMNI_FACTORY[k % RIO_OUTS])]
 /** Factory FX returns (training video #4, 9:13: FX units fed from "the final 12 Mix buses" and returned on "the final 24 Input
  * channels", FX 1 = MIX 37 into CH 97/98 on the DM7): FX n (1-12) takes MIX 36+n and returns L/R on CH 95+2n / 96+2n. */
 export const FACTORY_FX_UNITS = 12

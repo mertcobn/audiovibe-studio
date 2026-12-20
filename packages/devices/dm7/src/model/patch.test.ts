@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { channelPort, channelPorts, OUTPUT_SOURCES, outputLabel, patchInputs, patchLabel, rioOutJacks } from './patch'
+import { channelPort, channelPorts, OUTPUT_SOURCES, outputLabel, patchInputs, patchLabel, rioOutJacks, DANTE_OUTS } from './patch'
+import { createDm7State } from './state'
 
 describe('DM7 factory input patch (training video #5: Dante 1-64 on CH 33-96)', () => {
   it('CH 1-32 = rear INPUT 1-32, with or without a Rio', () => {
@@ -30,8 +31,16 @@ describe('DM7 factory input patch (training video #5: Dante 1-64 on CH 33-96)', 
     expect(channelPort('dm7-1', 96, [3], 'DANTE 65')).toBe('Y3.1')
   })
 
-  it('Rio OUTPUT k plays what OMNI OUT k plays', () => {
-    expect(rioOutJacks([2])).toEqual(Array.from({ length: 16 }, (_, k) => ({ jack: `Y2.OUT${k + 1}`, omni: `OUT${k + 1}` })))
+  it('Rio Y(u) OUTPUT k plays the DM7 output port DANTE OUT (u-1)*16+k (after OMNI OUT 1-16 and AES/EBU 1/2, 3/4)', () => {
+    expect(rioOutJacks([2])).toEqual(Array.from({ length: 16 }, (_, k) => ({ jack: `Y2.OUT${k + 1}`, port: 18 + 16 + k })))
+    expect(rioOutJacks([5])).toEqual([])
+  })
+
+  it('the factory Dante output patch plays what the same-numbered OMNI OUT plays', () => {
+    const f = createDm7State().patch.outputs
+    expect(f.length).toBe(18 + DANTE_OUTS)
+    expect(f[18]).toBe('mix1')
+    expect(f[18 + 16 + 14]).toBe('stL')
   })
 })
 

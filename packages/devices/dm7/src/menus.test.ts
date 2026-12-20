@@ -104,12 +104,13 @@ describe('PATCH Output Port (RM p.166)', () => {
     setTab(d, PATCH_TAB.outputPort)
   })
 
-  it('OMNI OUT 1-16 and AES/EBU OUT with their sources (factory MIX 1-16)', () => {
-    expect(OUTPUT_PORTS).toHaveLength(18)
+  it('OMNI OUT 1-16, AES/EBU OUT and DANTE OUT 1-64 with their sources (factory MIX 1-16)', () => {
+    expect(OUTPUT_PORTS).toHaveLength(82)
     const rows = outputRows(s0)
     expect(rows[0]).toEqual({ port: 0, id: 'OMNI OUT 1', source: 'MIX 1' })
+    expect(OUTPUT_PORTS[17]).toBe('AES/EBU OUT 3/4')
     const end = outputRows(edit(s0, (d) => scrollPatch(d, 99)))
-    expect(end[11]).toEqual({ port: 17, id: 'AES/EBU OUT 3/4', source: '----' })
+    expect(end[end.length - 1]).toEqual({ port: 81, id: 'DANTE OUT 64', source: 'ST R' })
   })
 
   it('a source patches the output port; Clear Patch turns it off', () => {
