@@ -31,7 +31,7 @@ export const MIX_COLOR = '#ef8a2c'
 export const DCA_COLOR = '#d8d8d8'
 
 export interface BayStrip {
-  kind: 'ch' | 'mix' | 'dca'
+  kind: 'ch' | 'mix' | 'dca' | 'daw'
   /** Index into channels / mixes / dcas. */
   n: number
   id: string
@@ -46,7 +46,12 @@ export interface BayStrip {
 export function bayStrips(s: Dm7State, bay: 0 | 1): BayStrip[] {
   const ui = s.ui
   const bank = bay ? ui.bankC : ui.bank
+  const daw = bank === 2 ? (bay ? ui.dawC : ui.dawL) : -1
   return Array.from({ length: 12 }, (_, i): BayStrip => {
+    if (daw >= 0) {
+      const t = s.daw.tracks[daw + i]
+      return { kind: 'daw', n: daw + i, id: `DAW ${daw + i + 1}`, name: `TR ${daw + i + 1}`, color: DCA_COLOR, selected: false, fader: t.fader, on: !t.mute }
+    }
     if (bank === 1 || bank === 2) {
       const n = bay * 12 + i
       const mix = bank === 1

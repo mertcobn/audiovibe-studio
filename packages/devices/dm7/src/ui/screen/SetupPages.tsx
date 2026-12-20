@@ -4,6 +4,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useDm7Daw } from '../../daw'
 import { outputLabel, rioOutJacks } from '../../model/patch'
+import { DAW_AUTO_MODES, dawAll, dawKey, dawTime, shiftDaw, type DawAll, type DawKey } from '../../model/dawRemote'
 import { MIXES, type Dm7State } from '../../model/state'
 import { dm7Recorder, recPlay, recRecord, recStop } from '../../recorder'
 import { Btn, Check, W, type Edit } from './parts'
@@ -400,7 +401,7 @@ export function RecorderPage() {
   )
 }
 
-export function LiveRecPage({ s }: { s: Dm7State }) {
+export function LiveRecPage({ s, edit }: { s: Dm7State; edit: Edit }) {
   const [arm, setArm] = useState<boolean[]>(() => Array.from({ length: 64 }, () => false))
   const daw = useDm7Daw()
   const on = daw.status === 'connected'
@@ -412,13 +413,56 @@ export function LiveRecPage({ s }: { s: Dm7State }) {
         <Check key={k} id={`lr-arm-${k + 1}`} x={8 + (k % 16) * 32.5} y={64 + Math.floor(k / 16) * 18} w={31} h={15} text={`${k + 1} ${s.channels[k].name}`} on={a} cls="t3"
           onClick={() => setArm(arm.map((x, j) => (j === k ? !x : x)))} />
       ))}
-      <text x={8} y={s.ui.tab === 0 ? 146 : 72} className="dm7-s-t4 is-left is-bold">PLAYBACK</text>
-      {daw.tracks.slice(0, s.ui.tab === 0 ? 40 : 64).map((t, k) => (
+      {s.ui.tab === 1 && <DawRemote s={s} edit={edit} names={daw.tracks} />}
+      {s.ui.tab === 0 && <text x={8} y={146} className="dm7-s-t4 is-left is-bold">PLAYBACK</text>}
+      {s.ui.tab === 0 && daw.tracks.slice(0, 40).map((t, k) => (
         <g key={k} data-daw-track={k + 1}>
           <rect x={8 + (k % 8) * 65} y={(s.ui.tab === 0 ? 150 : 76) + Math.floor(k / 8) * 17} width={63} height={15} className="dm7-s-field" />
           <text x={11 + (k % 8) * 65} y={(s.ui.tab === 0 ? 160 : 86) + Math.floor(k / 8) * 17} className="dm7-s-t3 is-left">{`${k + 1} ${t}`}</text>
         </g>
       ))}
+    </g>
+  )
+}
+
+/** REC&PLAY › DAW REMOTE (RM p.209-211): All buttons, automation mode, Trim, transport, position, bank/channel shift, 12 tracks. */
+function DawRemote({ s, edit, names }: { s: Dm7State; edit: Edit; names: string[] }) {
+  const r = s.daw
+  const first = Math.max(0, s.ui.dawL)
+  const all: [DawAll, string, boolean][] = [
+    ['unmute', 'Unmute All', r.tracks.some((t) => t.mute)], ['unsolo', 'Deactivate All Solo', r.tracks.some((t) => t.solo)],
+    ['rec', 'Rec Arm All', false], ['read', 'Auto Read All', r.tracks.some((t) => t.read)], ['write', 'Auto Write All', r.tracks.some((t) => t.write)],
+  ]
+  const keys: [DawKey, string, boolean][] = [
+    ['start', '|◀◀', false], ['prev', '◀|', false], ['next', '|▶', false], ['end', '▶▶|', false], ['rew', '◀◀', false], ['ff', '▶▶', false],
+    ['cycle', '⟲', r.cycle], ['stop', '■', false], ['play', '▶', r.play], ['rec', '●', r.rec],
+  ]
+  return (
+    <g>
+      {all.map(([k, t, lit], j) => <Btn key={k} id={`daw-all-${k}`} x={8 + j * 72} y={64} w={70} h={13} text={t} cls="t3" on={lit} onClick={() => edit((d) => dawAll(d, k))} />)}
+      {DAW_AUTO_MODES.map((m, j) => <Check key={m} id={`daw-mode-${j}`} x={8 + j * 52} y={82} w={50} h={13} text={m} cls="t3" on={r.mode === m} onClick={() => edit((d) => { d.daw.mode = m })} />)}
+      <Check id="daw-trim" x={166} y={82} w={34} h={13} text="Trim" cls="t3" on={r.trim} onClick={() => edit((d) => { d.daw.trim = !r.trim })} />
+      <Check id="daw-scrub" x={204} y={82} w={40} h={13} text="Scrub" cls="t3" on={r.scrub} onClick={() => edit((d) => { d.daw.scrub = !r.scrub })} />
+      <rect x={250} y={82} width={70} height={13} className="dm7-s-field" />
+      <text x={285} y={92} className="dm7-s-t5 is-bold" data-daw-pos>{dawTime(r.pos)}</text>
+      {keys.map(([k, t, lit], j) => <Btn key={k} id={`daw-key-${k}`} x={8 + j * 30} y={100} w={28} h={14} text={t} cls="t5" on={lit} onClick={() => edit((d) => dawKey(d, k))} />)}
+      {([[-12, '◀◀'], [-1, '◀'], [1, '▶'], [12, '▶▶']] as const).map(([n, t], j) => (
+        <Btn key={n} id={`daw-shift-${n}`} x={320 + j * 26} y={100} w={24} h={14} text={t} cls="t5" onClick={() => edit((d) => { if (d.ui.dawL < 0) d.ui.dawL = 0; shiftDaw(d, n) })} />
+      ))}
+      {r.tracks.slice(first, first + 12).map((t, k) => {
+        const n = first + k
+        const x = 8 + k * 43
+        return (
+          <g key={n} data-daw-track={n + 1}>
+            <rect x={x} y={120} width={41} height={12} className="dm7-s-field" />
+            <text x={x + 2} y={129} className="dm7-s-t3 is-left">{`${n + 1} ${names[n] ?? ''}`.slice(0, 9)}</text>
+            <Check id={`daw-read-${n + 1}`} x={x} y={134} w={20} h={11} text="R" cls="t3" on={t.read} onClick={() => edit((d) => { d.daw.tracks[n].read = !t.read })} />
+            <Check id={`daw-write-${n + 1}`} x={x + 21} y={134} w={20} h={11} text="W" cls="t3" on={t.write} onClick={() => edit((d) => { d.daw.tracks[n].write = !t.write })} />
+            <Check id={`daw-rec-${n + 1}`} x={x} y={147} w={41} h={11} text="REC" cls="t3" on={t.rec} onClick={() => edit((d) => { d.daw.tracks[n].rec = !t.rec })} />
+            <text x={x + 20} y={170} className="dm7-s-t4">{t.fader <= -138 ? '-∞' : t.fader.toFixed(1)}</text>
+          </g>
+        )
+      })}
     </g>
   )
 }

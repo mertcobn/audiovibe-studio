@@ -8,6 +8,7 @@ import { dm7Live } from '../live'
 import { syncChPairs, syncLinks, togglePair } from '../model/chjob'
 import { syncPairs } from '../model/pairs'
 import { cuedOut, toggleCueChannel, toggleCueOut } from '../model/cue'
+import { dawOf, pressDcaDaw } from '../model/dawRemote'
 import { bankOf, pressBank, pressEncoderMode, pressHome, pressSendsOnFader, stepScene, turnBayEncoder, viewOf, type Bay } from '../model/panel'
 import { EncoderModeScreen, SendsOnFaderScreen } from './screen/PanelPages'
 import { DM7_CANVAS as C } from '../layout'
@@ -171,6 +172,18 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
   /** What a strip of the left (0) or centre (1) bay controls under the current FADER BANK. */
   const strip = (bay: Bay, i: number): StripModel => {
     const bank = bankOf(state, bay)
+    const daw = bank === 2 ? dawOf(state, bay) : -1
+    if (daw >= 0) {
+      // DAW REMOTE: the strip is a DAW track (fader, mute on [ON], solo on [CUE])
+      const n = daw + i
+      const t = state.daw.tracks[n]
+      return {
+        selected: false, select: () => {}, on: !t.mute, db: t.fader, cued: t.solo,
+        cue: () => edit((d) => { d.daw.tracks[n].solo = !t.solo }),
+        toggleOn: () => edit((d) => { d.daw.tracks[n].mute = !t.mute }),
+        setDb: (db) => edit((d) => { d.daw.tracks[n].fader = Math.min(6, db) }),
+      }
+    }
     if (bank === 1 || bank === 2) {
       const n = bay * 12 + i
       const list = bank === 1 ? 'mixes' : 'dcas'
@@ -237,7 +250,7 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
       <g>
         {sq('home', 150, false, () => edit((d) => pressHome(d, bay)))}
         {(['in', 'out', 'dca', 'custom'] as const).map((b, k) =>
-          sq(`bank-${side}-${b}`, [207.5, 242.5, 276, 310][k], bankOf(state, bay) === k, () => edit((d) => pressBank(d, bay, k))),
+          sq(`bank-${side}-${b}`, [207.5, 242.5, 276, 310][k], bankOf(state, bay) === k, () => edit((d) => (k === 2 ? pressDcaDaw(d, bay) : pressBank(d, bay, k)))),
         )}
         {sq('sof', 360, ui.sof >= 0, () => edit((d) => pressSendsOnFader(d, bay)))}
         {sq('encoder', 411.5, ui.encScreen === bay, () => edit((d) => pressEncoderMode(d, bay)))}
