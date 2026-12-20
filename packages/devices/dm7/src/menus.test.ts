@@ -4,10 +4,11 @@
 import { describe, expect, it } from 'vitest'
 import { produce, type Draft } from 'immer'
 import { createDm7State, type Dm7State } from './model/state'
+import { channelPort, INPUT_CATEGORIES } from './model/patch'
 import {
   clearPatch, closeScreen, MENU_BAR, openPick, openScreen, OUTPUT_PORTS, PATCH_TAB, patchRows, pickCategory, pickPort,
   PICK_PORTS, SCREENS, scrollPatch, setSeq, setTab, toggleMenu, TOOLBAR, UTILITY_HOME, outputRows,
-  answerSteal, gridPortOf, gridTouch, openGrid, toggleInputB,
+  answerSteal, gridPortOf, gridTouch, openGrid, toggleInputB, startCont, turnCont, endCont,
 } from './ui/screen/specs'
 
 const edit = (s: Dm7State, f: (d: Draft<Dm7State>) => void) => produce(s, f)
@@ -164,5 +165,29 @@ describe('PATCH Input A / B and the Grid screen', () => {
     s = edit(s, (d) => gridTouch(d, 0, 'FX 2', []))
     expect(s.patch.inputsB[0]).toBe('FX 2')
     expect(gridPortOf(s, 0, true, [])).toBe('FX 2')
+  })
+})
+
+describe('PATCH Grid Continuous Patch (RM p.159) and AES/EBU IN (RM p.187)', () => {
+  const s0 = createDm7State()
+  it('Continuous Patch: the knob patches the next channels one-to-one from the touched square; NG puts the old patch back', () => {
+    let s = edit(s0, (d) => openGrid(d, true))
+    s = edit(s, (d) => gridTouch(d, 4, 'OMNI 5', []))
+    s = edit(s, (d) => startCont(d))
+    s = edit(s, (d) => turnCont(d, 2))
+    expect(s.patch.inputs.slice(4, 8)).toEqual(['OMNI 5', 'OMNI 6', 'OMNI 7', ''])
+    s = edit(s, (d) => endCont(d, false))
+    expect(s.patch.inputs.slice(5, 7)).toEqual(['', ''])
+    s = edit(s, (d) => startCont(d))
+    s = edit(s, (d) => turnCont(d, 1))
+    s = edit(s, (d) => endCont(d, true))
+    expect(s.patch.inputs[5]).toBe('OMNI 6')
+    expect(s.ui.cont.on).toBe(false)
+  })
+
+  it('AES/EBU IN 1-4 are input ports; AES 1/2 come in the 1/2 XLR', () => {
+    expect(INPUT_CATEGORIES.find((c) => c.name === 'AES')?.count).toBe(4)
+    expect(channelPort('dm7-1', 0, [], 'AES 2')).toBe('dm7-1:AESIN12')
+    expect(channelPort('dm7-1', 0, [], 'AES 3')).toBe('dm7-1:AESIN34')
   })
 })

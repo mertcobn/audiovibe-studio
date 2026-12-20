@@ -176,6 +176,7 @@ export function scrollGrid(d: Draft<Dm7State>, n: number): void {
  */
 export function gridTouch(d: Draft<Dm7State>, ch: number, port: string, units: readonly number[]): void {
   const b = d.ui.gridB
+  if (!d.ui.cont.on) Object.assign(d.ui.cont, { ch, port })
   const cur = gridPortOf(d as Dm7State, ch, b, units)
   if (cur === port) return patchTo(d, b, ch, 'NONE', 1)
   if (cur) {
@@ -183,6 +184,32 @@ export function gridTouch(d: Draft<Dm7State>, ch: number, port: string, units: r
     return
   }
   patchTo(d, b, ch, port, 1)
+}
+
+const contList = (d: Draft<Dm7State>) => (d.ui.gridB ? d.patch.inputsB : d.patch.inputs)
+
+/** Continuous Patch pressed (OK and NG appear): the patch now is kept for NG. */
+export function startCont(d: Draft<Dm7State>): void {
+  Object.assign(d.ui.cont, { on: true, n: 1, back: [...contList(d)] })
+  d.ui.tt = 'cont'
+}
+
+/** The knob turned while Continuous Patch is on: CH ch… take port, port+1… one-to-one for n channels. */
+export function turnCont(d: Draft<Dm7State>, step: number): void {
+  const c = d.ui.cont
+  if (!c.on) return
+  c.n = Math.max(1, Math.min(CHANNELS - c.ch, c.n + step))
+  const list = contList(d)
+  c.back.forEach((v, k) => { list[k] = v })
+  patchTo(d, d.ui.gridB, c.ch, c.port, c.n)
+}
+
+/** OK keeps the continuous patches, NG puts the patch back. */
+export function endCont(d: Draft<Dm7State>, ok: boolean): void {
+  const c = d.ui.cont
+  if (!c.on) return
+  if (!ok) c.back.forEach((v, k) => { contList(d)[k] = v })
+  Object.assign(c, { on: false, n: 1, back: [] })
 }
 
 /** The answer to "Steal this patch?": OK patches the port in place of the old one, Cancel keeps the old one. */

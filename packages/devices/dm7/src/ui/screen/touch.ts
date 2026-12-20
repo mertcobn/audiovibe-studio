@@ -7,6 +7,7 @@ import { stepScene } from '../../model/panel'
 import type { Draft } from 'immer'
 import { eqCurve } from '../../model/eq'
 import { turnRack } from '../../model/rack'
+import { turnCont } from './specs'
 import { storeScene } from '../../model/scenes'
 import { CHANNELS, GAIN_MAX, GAIN_MIN, MIXES, OFF_DB, type Channel, type Dm7State } from '../../model/state'
 
@@ -83,6 +84,7 @@ export function setTt(d: Draft<Dm7State>, ch: number, id: string): void {
  */
 export function turnTt(d: Draft<Dm7State>, n: number): void {
   const id = d.ui.tt
+  if (id === 'cont') return turnCont(d, n)
   if (turnRack(d, id, n)) return
   const c = d.channels[d.ui.selected]
   if (!c) return
