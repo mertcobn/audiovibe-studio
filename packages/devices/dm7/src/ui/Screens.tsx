@@ -13,7 +13,7 @@ import { eqCurve, eqTypeOf, nextEqType } from '../model/eq'
 import { toggleCueChannel } from '../model/cue'
 import { BusView } from './screen/PanelPages'
 import { openUtil, stepScene, UTIL_PAGES } from '../model/panel'
-import { applyHa, haProposal, toggleHaChannel } from '../model/assist'
+import { applyComp, applyFader, applyHa, assignAssist, compProposal, faderProposals, haProposal } from '../model/assist'
 import { monitorLevel, monitorOut, monitorSel, monitorSource, selectDefine, selectMonitor, stepMonitorLevel, toggleMonitorOut } from '../model/monitor'
 import { deleteScene, recallScene, SCENE_MAX, sceneAt, undoDelete, undoRecall, undoUpdate, updateScene } from '../model/scenes'
 import { MenuBar, ScreenWindow, type Edit } from './screen/Pages'
@@ -687,13 +687,36 @@ function UtilAssist({ s, edit }: { s: Dm7State; edit: Edit }) {
   const [block, setBlock] = useState(0)
   const a = s.assist
   const levels = useInputLevels()
+  const type = a.tab === 'Comp' || a.tab === 'Fader' ? a.tab : 'HA'
+  const enabled = type === 'HA' ? a.on : type === 'Comp' ? a.compOn : a.fOn
+  const fader = type === 'Fader' && a.fOn ? faderProposals(s, levels) : []
+  // Fader Assist in Auto mode applies its proposal as the levels move
+  useEffect(() => {
+    if (type === 'Fader' && a.fOn && a.fAuto && fader.some((p, ch) => p !== null && Math.abs(s.channels[ch].fader - p) >= 1)) edit((d) => { applyFader(d, levels) })
+  })
+  const shown = (ch: number): string => {
+    const c = s.channels[ch]
+    if (type === 'Comp') {
+      const p = a.comp[ch] && a.compOn ? compProposal(levels[ch] ?? -Infinity) : null
+      return p ? `TH ${p.threshold}` : c.dyn2.on ? `TH ${c.dyn2.threshold}` : '----'
+    }
+    if (type === 'Fader') {
+      const p = fader[ch]
+      const g = a.fader[ch] ? `G${a.fader[ch]} ` : ''
+      return p === null || p === undefined ? `${g}${fmtDb(c.fader)}` : `${g}${Math.round(c.fader)} › ${p}`
+    }
+    const p = a.ha[ch] && a.on ? haProposal(c.gain, levels[ch] ?? -Infinity, a.target, a.maxGain) : null
+    return p === null ? `${c.gain}` : `${c.gain} › ${p}`
+  }
+  const assigned = (ch: number) => (type === 'Comp' ? a.comp[ch] : type === 'Fader' ? a.fader[ch] > 0 : a.ha[ch])
   return (
     <g data-util-page="assist">
-      {(['HA', 'Fader', 'About'] as const).map((t, k) => (
-        <Btn key={t} id={`ut-assist-tab-${t.toLowerCase()}`} x={4 + k * 48} y={27} w={46} h={14} text={t} cls={k === 0 ? 'dm7-s-udkbank' : 'dm7-s-tile'} tcls={k === 0 ? 'dm7-s-t4 is-bold' : 'dm7-s-t4 is-bold is-gray'} />
+      {(['HA', 'Comp', 'Fader'] as const).map((t, k) => (
+        <Btn key={t} id={`ut-assist-tab-${t.toLowerCase()}`} x={4 + k * 48} y={27} w={46} h={14} text={t} cls={t === type ? 'dm7-s-udkbank' : 'dm7-s-tile'} tcls="dm7-s-t4 is-bold"
+          onTap={() => edit((d) => { d.assist.tab = t })} />
       ))}
-      <Btn id="ut-assist-enable" x={4} y={44} w={70} h={16} text="Enable HA Assist" cls={a.on ? 'dm7-s-udkbank' : 'dm7-s-udk'} tcls="dm7-s-t3 is-bold"
-        onTap={() => edit((d) => { d.assist.on = !d.assist.on })} />
+      <Btn id="ut-assist-enable" x={4} y={44} w={70} h={16} text={type === 'Fader' ? 'Enable Fader Assist' : type === 'Comp' ? 'Enable Comp Assist' : 'Enable HA Assist'} cls={enabled ? 'dm7-s-udkbank' : 'dm7-s-udk'} tcls="dm7-s-t3 is-bold"
+        onTap={() => edit((d) => { if (type === 'Comp') d.assist.compOn = !d.assist.compOn; else if (type === 'Fader') d.assist.fOn = !d.assist.fOn; else d.assist.on = !d.assist.on })} />
       <Btn id="ut-assist-bysel" x={76} y={44} w={68} h={16} text="Set by SEL" cls={a.bySel ? 'dm7-s-udkbank' : 'dm7-s-udk'} tcls="dm7-s-t3 is-bold"
         onTap={() => edit((d) => { d.assist.bySel = !d.assist.bySel })} />
       <Btn id="ut-assist-prev" x={4} y={64} w={16} h={14} text="‹" tcls="dm7-s-t6 is-bold" onTap={() => setBlock(Math.max(0, block - 1))} />
@@ -701,20 +724,18 @@ function UtilAssist({ s, edit }: { s: Dm7State; edit: Edit }) {
       <Btn id="ut-assist-next" x={128} y={64} w={16} h={14} text="›" tcls="dm7-s-t6 is-bold" onTap={() => setBlock(Math.min(9, block + 1))} />
       {range(12).map((k) => {
         const ch = block * 12 + k
-        const on = a.ha[ch]
-        const p = on && a.on ? haProposal(s.channels[ch].gain, levels[ch] ?? -Infinity, a.target, a.maxGain) : null
         const bx = 4 + (k % 4) * 35.5
         const by = 81 + Math.floor(k / 4) * 24
         return (
-          <Touch key={k} id={`ut-assist-ch-${ch + 1}`} onTap={() => edit((d) => toggleHaChannel(d, ch))}>
-            <rect x={bx} y={by} width={34} height={22} rx={1} className={on ? 'dm7-s-udkbank' : 'dm7-s-udk'} />
+          <Touch key={k} id={`ut-assist-ch-${ch + 1}`} onTap={() => edit((d) => assignAssist(d, ch))}>
+            <rect x={bx} y={by} width={34} height={22} rx={1} className={assigned(ch) ? 'dm7-s-udkbank' : 'dm7-s-udk'} />
             <text x={bx + 17} y={by + 9} className="dm7-s-t4 is-bold">{`CH${ch + 1}`}</text>
-            <text x={bx + 17} y={by + 18} className="dm7-s-t3 is-bold" data-assist-gain={ch + 1}>{p === null ? `${s.channels[ch].gain}` : `${s.channels[ch].gain} › ${p}`}</text>
+            <text x={bx + 17} y={by + 18} className="dm7-s-t3 is-bold" data-assist-gain={ch + 1}>{shown(ch)}</text>
           </Touch>
         )
       })}
-      <text x={4} y={161} className="dm7-s-t3 is-left is-gray">User Setup</text>
-      {([['target', 'Target Level', a.target, -1, 1], ['maxgain', 'Max Gain', a.maxGain, -1, 1]] as const).map(([id, t, v], k) => (
+      {type === 'HA' && <text x={4} y={161} className="dm7-s-t3 is-left is-gray">User Setup</text>}
+      {type === 'HA' && ([['target', 'Target Level', a.target, -1, 1], ['maxgain', 'Max Gain', a.maxGain, -1, 1]] as const).map(([id, t, v], k) => (
         <g key={id}>
           <text x={4} y={174 + k * 17} className="dm7-s-t3 is-left is-bold">{t}</text>
           <Btn id={`ut-assist-${id}-down`} x={56} y={165 + k * 17} w={16} h={14} text="−" tcls="dm7-s-t5 is-bold"
@@ -725,8 +746,17 @@ function UtilAssist({ s, edit }: { s: Dm7State; edit: Edit }) {
             onTap={() => edit((d) => { if (id === 'target') d.assist.target = Math.min(0, d.assist.target + 1); else d.assist.maxGain = Math.min(GAIN_MAX, d.assist.maxGain + 1) })} />
         </g>
       ))}
-      <Btn id="ut-assist-apply" x={128} y={165} w={18} h={31} text="Apply" tcls="dm7-s-t3 is-bold" cls={a.on ? 'dm7-s-udkbank' : 'dm7-s-tile'}
-        onTap={() => edit((d) => { if (d.assist.on) applyHa(d, dm7Meters.getState().stripIn) })} />
+      {type === 'Fader' && ([[false, 'Manual'], [true, 'Auto']] as const).map(([auto, t], k) => (
+        <Btn key={t} id={auto ? 'ut-assist-auto' : 'ut-assist-manual'} x={4 + k * 50} y={165} w={48} h={14} text={t} cls={a.fAuto === auto ? 'dm7-s-udkbank' : 'dm7-s-udk'} tcls="dm7-s-t3 is-bold"
+          onTap={() => edit((d) => { d.assist.fAuto = auto })} />
+      ))}
+      <Btn id="ut-assist-apply" x={128} y={165} w={18} h={31} text="Apply" tcls="dm7-s-t3 is-bold" cls={enabled ? 'dm7-s-udkbank' : 'dm7-s-tile'}
+        onTap={() => edit((d) => {
+          const lv = dm7Meters.getState().stripIn
+          if (type === 'HA' && d.assist.on) applyHa(d, lv)
+          else if (type === 'Comp' && d.assist.compOn) applyComp(d, lv)
+          else if (type === 'Fader' && d.assist.fOn) applyFader(d, lv)
+        })} />
       <UtilMeterSlim />
     </g>
   )
@@ -833,22 +863,71 @@ function UtilLoudness() {
   )
 }
 
-/** UTILITY › SYSTEM (RM SYSTEM screen): License Activation, Unit Mode and Log. Their screens act on the console's
- * hardware and licences, so this simulator shows the buttons only. */
-function UtilSystem() {
+/** UTILITY › SYSTEM (RM p.300-302): License Activation (licence list, QR Code), Unit Mode (Default/Split, MIX bus split,
+ * Revert/Apply; Split is kept as a setting, the console still mixes as one) and Log (this session's events). */
+function UtilSystem({ s, edit }: { s: Dm7State; edit: Edit }) {
+  const [sub, setSub] = useState('')
+  const [qr, setQr] = useState(false)
+  const [mode, setMode] = useState({ unitMode: s.setup.unitMode, splitA: s.setup.splitA })
+  const back = <Btn id="ut-system-back" x={4} y={27} w={24} h={14} text="‹" tcls="dm7-s-t6 is-bold" onTap={() => setSub('')} />
+  if (sub === 'license') {
+    return (
+      <g data-util-page="system-license">
+        <UtilTitle text="LICENSE ACTIVATION" />
+        {back}
+        <rect x={4} y={46} width={142} height={60} className="dm7-s-field" />
+        {['Name', 'Status'].map((h, k) => <text key={h} x={8 + k * 70} y={55} className="dm7-s-t3 is-left is-bold">{h}</text>)}
+        <text x={8} y={67} className="dm7-s-t3 is-left">DEK-DM7</text>
+        <text x={78} y={67} className="dm7-s-t3 is-left">Not Activated</text>
+        <Btn id="ut-system-qr" x={4} y={112} w={50} h={16} text="QR Code" cls={qr ? 'dm7-s-udkbank' : 'dm7-s-udk'} tcls="dm7-s-t3 is-bold" onTap={() => setQr(!qr)} />
+        {qr && <rect x={60} y={112} width={60} height={60} className="dm7-s-black" data-qr />}
+        <UtilMeterSlim />
+      </g>
+    )
+  }
+  if (sub === 'unit') {
+    return (
+      <g data-util-page="system-unit">
+        <UtilTitle text="UNIT MODE" />
+        {back}
+        {(['Default', 'Split'] as const).map((m, k) => (
+          <Btn key={m} id={`ut-unit-${m.toLowerCase()}`} x={4 + k * 50} y={48} w={48} h={16} text={m} cls={mode.unitMode === m ? 'dm7-s-udkbank' : 'dm7-s-udk'} tcls="dm7-s-t4 is-bold"
+            onTap={() => setMode({ ...mode, unitMode: m })} />
+        ))}
+        {[12, 24, 36].map((a, k) => (
+          <Btn key={a} id={`ut-unit-split-${a}`} x={4 + k * 48} y={72} w={46} h={16} text={`A:${a} / B:${48 - a}`} cls={mode.splitA === a ? 'dm7-s-udkbank' : 'dm7-s-udk'} tcls={mode.unitMode === 'Split' ? 'dm7-s-t3 is-bold' : 'dm7-s-t3 is-bold is-gray'}
+            onTap={() => { if (mode.unitMode === 'Split') setMode({ ...mode, splitA: a }) }} />
+        ))}
+        <Btn id="ut-unit-revert" x={4} y={100} w={48} h={16} text="Revert" cls="dm7-s-udk" tcls="dm7-s-t4 is-bold" onTap={() => setMode({ unitMode: s.setup.unitMode, splitA: s.setup.splitA })} />
+        <Btn id="ut-unit-apply" x={54} y={100} w={48} h={16} text="Apply" cls="dm7-s-udk" tcls="dm7-s-t4 is-bold" onTap={() => edit((d) => { Object.assign(d.setup, mode) })} />
+        <UtilMeterSlim />
+      </g>
+    )
+  }
+  if (sub === 'log') {
+    const log = [`${s.setup.unitMode === 'Split' ? 'Unit Mode Split' : 'Unit Mode Default'}`, ...(s.ui.sceneCur ? [`Scene #${s.ui.sceneCur}`] : []), 'Power On']
+    return (
+      <g data-util-page="system-log">
+        <UtilTitle text="LOG" />
+        {back}
+        <rect x={4} y={46} width={142} height={170} className="dm7-s-field" />
+        {log.map((l, k) => <text key={k} x={8} y={56 + k * 10} className="dm7-s-t3 is-left" data-log>{l}</text>)}
+        <UtilMeterSlim />
+      </g>
+    )
+  }
   return (
     <g data-util-page="system">
       <UtilTitle text="SYSTEM" />
-      {['License|Activation', 'Unit Mode', 'Log'].map((t, k) => {
+      {([['license', 'License|Activation'], ['unit', 'Unit Mode'], ['log', 'Log']] as const).map(([id, t], k) => {
         const lines = t.split('|')
         return (
-          <g key={t} data-touch={`ut-system-${k + 1}`}>
+          <Touch key={t} id={`ut-system-${k + 1}`} onTap={() => { setSub(id); setMode({ unitMode: s.setup.unitMode, splitA: s.setup.splitA }) }}>
             <rect x={4 + k * 48} y={48} width={46} height={36} rx={2} className="dm7-s-tile" />
-            {lines.map((l, j) => <text key={j} x={27 + k * 48} y={70 + (j - (lines.length - 1) / 2) * 7} className="dm7-s-t3 is-bold is-gray">{l}</text>)}
-          </g>
+            {lines.map((l, j) => <text key={j} x={27 + k * 48} y={70 + (j - (lines.length - 1) / 2) * 7} className="dm7-s-t3 is-bold">{l}</text>)}
+          </Touch>
         )
       })}
-      <text x={74} y={104} className="dm7-s-t3 is-gray">Not available in this simulator</text>
       <UtilMeterSlim />
     </g>
   )
@@ -932,7 +1011,7 @@ export function UtilityScreen({ x, y, state: s, edit, shift = false }: { x: numb
         : page === 'assist' ? <UtilAssist s={s} edit={edit} />
         : page === 'saveload' ? <UtilSaveLoad s={s} edit={edit} />
         : page === 'loudness' ? <UtilLoudness />
-        : page === 'system' ? <UtilSystem />
+        : page === 'system' ? <UtilSystem s={s} edit={edit} />
         : page === 'manual' ? <UtilManual />
         : <UtilScenes s={s} edit={edit} shift={shift} />}
       <rect x={1} y={223.75} width={176} height={23.75} className="dm7-s-knobs" />

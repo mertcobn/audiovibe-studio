@@ -14,7 +14,7 @@ import { EncoderModeScreen, SendsOnFaderScreen } from './screen/PanelPages'
 import { DM7_CANVAS as C } from '../layout'
 import { createDm7State, OFF_DB, type Dm7State } from '../model/state'
 import { OverviewScreen, SelectedScreen, UtilityScreen } from './Screens'
-import { toggleHaChannel } from '../model/assist'
+import { assignAssist } from '../model/assist'
 import { turnTt } from './screen/touch'
 import { Body, CENTRE, dy, LEFT, P, RIGHT, UDK_KEY_DY, UDK_ROWS, Y } from './Body'
 
@@ -212,7 +212,7 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
           d.ui.selected = ch
           d.ui.selOut = ''
           // ASSIST › HA with Set by SEL on: [SEL] assigns or releases the channel (RM ASSIST screen)
-          if (d.assist.bySel && d.ui.util === 'assist') toggleHaChannel(d, ch)
+          if (d.assist.bySel && d.ui.util === 'assist') assignAssist(d, ch)
         })
       },
       cue: () => edit((d) => toggleCueChannel(d, ch)),

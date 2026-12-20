@@ -252,6 +252,10 @@ describe('SETUP, I/O DEVICE, RECORDER, LIVE REC', () => {
     const { box, btn } = mount()
     open(btn, 'iodevice')
     btn('dante-id-2')
+    expect(box.s.dante.consoleId).toBe(1) // factory #1: waits for Apply
+    btn('dante-cancel')
+    btn('dante-id-2')
+    btn('dante-apply')
     expect(box.s.dante.consoleId).toBe(2)
     btn('tab-2')
     btn('io-ha-3')
