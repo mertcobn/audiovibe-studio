@@ -286,3 +286,20 @@ describe('SETUP, I/O DEVICE, RECORDER, LIVE REC', () => {
     act(() => setDm7Daw({ status: 'off', tracks: [] }))
   })
 })
+
+describe('PATCH Output Ch row text', () => {
+  it('lists two ports and counts the rest so the row does not run into the next column', async () => {
+    const { portList } = await import('./SetupPages')
+    expect(portList([])).toBe('----')
+    expect(portList(['OMNI 1'])).toBe('OMNI 1')
+    expect(portList(['OMNI 1', 'DANTE OUT 1', 'DANTE OUT 17'])).toBe('OMNI 1, DANTE OUT 1 +1')
+  })
+})
+
+describe('tab labels', () => {
+  it('a long label gets the smaller size so it stays inside its tab', async () => {
+    const { tabFont } = await import('./parts')
+    expect(tabFont('DM7 CONTROL SETUP', 56.6)).toBe('dm7-s-t3')
+    expect(tabFont('GENERAL', 56.6)).toBe('dm7-s-t4')
+  })
+})

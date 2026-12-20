@@ -51,14 +51,14 @@ function Touch({ id, onTap, children }: { id: string; onTap?: () => void; childr
 }
 
 /** A value field: title over value; pink frame when it has TOUCH AND TURN. */
-function Field({ id, x, y, w, h, title, value, tt, onTap, cls = 'dm7-s-field' }: {
-  id: string; x: number; y: number; w: number; h: number; title: string; value: string; tt?: boolean; onTap?: () => void; cls?: string
+function Field({ id, x, y, w, h, title, value, tt, onTap, cls = 'dm7-s-field', vcls = 'dm7-s-t6' }: {
+  id: string; x: number; y: number; w: number; h: number; title: string; value: string; tt?: boolean; onTap?: () => void; cls?: string; vcls?: string
 }) {
   return (
     <Touch id={id} onTap={onTap}>
       <rect x={x} y={y} width={w} height={h} rx={1.2} className={tt ? `${cls} is-tt` : cls} />
       <text x={x + w / 2} y={y + h * 0.4} className="dm7-s-t4 is-bold">{title}</text>
-      <text x={x + w / 2} y={y + h * 0.88} className="dm7-s-t6 is-bold">{value}</text>
+      <text x={x + w / 2} y={y + h * 0.88} className={`${vcls} is-bold`}>{value}</text>
     </Touch>
   )
 }
@@ -67,7 +67,7 @@ function Btn({ id, x, y, w, h, text, cls = 'dm7-s-btn', tcls = 'dm7-s-t4', onTap
   return (
     <Touch id={id} onTap={onTap}>
       <rect x={x} y={y} width={w} height={h} rx={1} className={cls} />
-      <text x={x + w / 2} y={y + h / 2 + 1.6} className={tcls}>{text}</text>
+      <text x={x + w / 2} y={y + h / 2} dominantBaseline="central" className={tcls}>{text}</text>
     </Touch>
   )
 }
@@ -212,7 +212,7 @@ function OverviewColumn({ s, t, i, edit }: { s: Dm7State; t: BayStrip; i: number
       <Touch id={`ov-tile-${k}`} onTap={select}>
         <rect y={284} width={39} height={39} className="dm7-s-tile" style={t.selected ? { fill: t.color } : undefined} />
         <text x={2} y={290} className="dm7-s-t3 is-left is-bold">{t.id.replace('CH ', 'CH')}</text>
-        <text x={18} y={313} className="dm7-s-t7 is-bold">{t.name}</text>
+        <text x={18} y={315} className="dm7-s-t7 is-bold">{t.name}</text>
         <rect y={318} width={39} height={5} fill={t.color} />
         <text x={37.5} y={322.3} className="dm7-s-t3 is-end is-bold">{fmtDb(t.fader)}</text>
         {(t.kind === 'ch' || t.kind === 'mix') && <Meter x={36} y={287} w={2.5} h={30} pick={(m) => (node >= 0 ? m.nodes[node] : m.stripIn[t.n])} />}
@@ -388,8 +388,10 @@ export function SelectedScreen({ x, y, bay = 1, menus = false, state: s, units =
       {/* input meter */}
       <rect x={4} y={85} width={38} height={125} className="dm7-s-col" />
       <Meter x={18} y={90} w={6} h={108} pick={(m) => m.stripIn[sel]} />
-      {['OVR', '0', '6', '12', '18', '30', '40', '60'].map((t, k) => <text key={t} x={32} y={91 + k * 15} className="dm7-s-t3">{t}</text>)}
-      <text x={23} y={207} className="dm7-s-t3">Pre HPF</text>
+      {/* the photo's scale: OVR, then 0 … 60 dB in 13 even steps, left-aligned beside the bar */}
+      <text x={27.5} y={92.4} className="dm7-s-t3 is-left">OVR</text>
+      {['0', '3', '6', '9', '12', '15', '18', '24', '30', '40', '50', '60'].map((t, k) => <text key={t} x={27.5} y={96.6 + k * 9.3} className="dm7-s-t3 is-left">{t}</text>)}
+      <text x={23} y={205} className="dm7-s-t3">Pre HPF</text>
       <rect x={4} y={214} width={38} height={19} className="dm7-s-col" />
       <text x={6} y={226} className="dm7-s-t4 is-left is-bold">{`CH${sel + 1}`}</text>
       <rect x={6} y={229} width={34} height={2} style={{ fill: color }} />
@@ -443,11 +445,11 @@ export function SelectedScreen({ x, y, bay = 1, menus = false, state: s, units =
         <rect x={fx(c.hpf.freq) - 6} y={193} width={12} height={8} className="dm7-s-hpfbox" />
         <text x={fx(c.hpf.freq)} y={198.8} className="dm7-s-t3 is-dark">HPF</text>
       </g>
-      <Field id="sc-slope" x={59.6} y={214} w={34.4} h={17} title="Slope" value="-12 dB/oct" cls="dm7-s-btn" />
+      <Field id="sc-slope" x={59.6} y={214} w={34.4} h={17} title="Slope" value="-12 dB/oct" cls="dm7-s-btn" vcls="dm7-s-t5" />
       <Field id="sc-hpff" x={102} y={214} w={31} h={17} title="Freq" value={fmtFreq(c.hpf.freq)} tt={tt('hpf')} onTap={take('hpf')} />
       <Btn id="sc-hpf" x={142} y={214} w={25} h={17} text="HPF" cls={c.hpf.on ? 'dm7-s-sta' : 'dm7-s-btn'} tcls={c.hpf.on ? 'dm7-s-t4 is-dark' : 'dm7-s-t4'}
         onTap={() => edit((d) => { d.channels[sel].hpf.on = !c.hpf.on })} />
-      <Field id="sc-slope2" x={183} y={214} w={34} h={17} title="Slope" value="-12 dB/oct" cls="dm7-s-btn" />
+      <Field id="sc-slope2" x={183} y={214} w={34} h={17} title="Slope" value="-12 dB/oct" cls="dm7-s-btn" vcls="dm7-s-t5" />
       <Field id="sc-lpff" x={225} y={214} w={31} h={17} title="Freq" value="16.0k" />
       <Btn id="sc-lpf" x={265} y={214} w={25} h={17} text="LPF" />
       <Field id="sc-att" x={300} y={214} w={33} h={17} title="EQ ATT" value="0.0" />
@@ -488,7 +490,7 @@ export function SelectedScreen({ x, y, bay = 1, menus = false, state: s, units =
               <rect x={x0 + 5.6} y={240.7} width={27} height={15.3} rx={1} className="dm7-s-sta" />
               <path d={b === 0 ? `M${x0 + 11} ${246} H${x0 + 17} L${x0 + 21} ${251} H${x0 + 27}` : `M${x0 + 11} ${251} H${x0 + 17} L${x0 + 21} ${246} H${x0 + 27}`} className="dm7-s-darkline" />
             </>)}
-            <text x={x0 + 59.6} y={252} className="dm7-s-t7 is-bold" style={{ fill: BAND_COLORS[b] }}>{b + 1}</text>
+            <text x={x0 + 59.6} y={249.5} className="dm7-s-t8 is-bold" style={{ fill: BAND_COLORS[b] }}>{b + 1}</text>
             <rect x={x0 + 52} y={254} width={15} height={1.2} fill={BAND_COLORS[b]} />
             <Btn id={`sc-b${b + 1}-bypass`} x={x0 + 88.6} y={240.7} w={27} h={15.3} text="Bypass" tcls="dm7-s-t3" />
             {[['q', 'Q', band.q.toFixed(1)], ['f', 'Freq', fmtFreq(band.freq)], ['g', 'Gain', band.gain.toFixed(1)]].map(([p, t, v], j) => (
@@ -514,8 +516,9 @@ export function SelectedScreen({ x, y, bay = 1, menus = false, state: s, units =
         )
       })}
       {s.ui.selOut && <BusView s={s} edit={edit} />}
-      {/* the menus (screen/Pages.tsx) were laid out on a 540 × 244 screen */}
-      <g transform={`scale(${SCREEN_W / 540} ${SCREEN_H / 244})`}>
+      {/* the menus (screen/Pages.tsx) were laid out on a 540 × 244 screen; that stretches them 1.39× taller than wide, so
+          dm7.css squeezes each text back (.dm7-s-menuwin text) and the letters keep their real shape */}
+      <g transform={`scale(${SCREEN_W / 540} ${SCREEN_H / 244})`} className="dm7-s-menuwin">
         {menus && screenOf(s) && <ScreenWindow s={s} units={units} edit={edit} />}
         {menus && s.ui.menu && <MenuBar edit={edit} />}
         <rect data-screen-btn="tool-menu" x={517} y={0} width={20} height={19} className="dm7-s-hitbox" onClick={toolEdit(edit).bind(null, 'menu')} />
@@ -1043,8 +1046,8 @@ export function UtilityScreen({ x, y, state: s, edit, shift = false }: { x: numb
           <Touch key={k} id={`ut-key-${k + 1}`} onTap={() => edit((d) => udkPress(d, bank, k))}>
             <rect x={kx} y={ky} width={33.5} height={39} rx={1} className={lit ? 'dm7-s-udk is-lit' : 'dm7-s-udk'} />
             <rect x={kx + 2} y={ky + 2} width={29.5} height={6.75} className="dm7-s-black" />
-            <text x={kx + 16.75} y={ky + 7.4} className="dm7-s-t4 is-bold">{lines[0]}</text>
-            {lines.slice(1).map((l, j) => <text key={j} x={kx + 16.75} y={ky + 13.5 + j * 7} className={lit ? 'dm7-s-t4 is-bold' : 'dm7-s-t4 is-bold is-gray'}>{l}</text>)}
+            <text x={kx + 16.75} y={ky + 7.4} className="dm7-s-t45 is-bold">{lines[0]}</text>
+            {lines.slice(1).map((l, j) => <text key={j} x={kx + 16.75} y={ky + 13.5 + j * 7} className={lit ? 'dm7-s-t45 is-bold' : 'dm7-s-t45 is-bold is-gray'}>{l}</text>)}
             <rect x={kx + 2} y={ky + 30.75} width={29.5} height={1.4} className={lit ? 'dm7-s-yellow' : 'dm7-s-orange'} />
             <text x={kx + 16.75} y={ky + 37.5} className="dm7-s-t4 is-bold is-gray">{k + 1}</text>
           </Touch>
@@ -1082,7 +1085,7 @@ export function UtilityScreen({ x, y, state: s, edit, shift = false }: { x: numb
           <g key={id}>
             <rect x={tx} y={251} width={39} height={45.25} className="dm7-s-tile" />
             <text x={tx + 2} y={265} className="dm7-s-t3 is-left is-bold">{id}</text>
-            <text x={tx + 17} y={286} className="dm7-s-t7 is-bold">{name}</text>
+            <text x={tx + 17} y={288.8} className="dm7-s-t7 is-bold">{name}</text>
             <rect x={tx} y={290} width={39} height={6} fill={color} />
             <text x={tx + 37.5} y={295} className="dm7-s-t3 is-end is-bold">{fmtDb(db)}</text>
             <Meter x={tx + 34.5} y={262} w={3} h={26} pick={pick} />
