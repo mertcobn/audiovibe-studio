@@ -13,6 +13,7 @@ import { eqCurve, eqTypeOf, nextEqType } from '../model/eq'
 import { toggleCueChannel } from '../model/cue'
 import { BusView } from './screen/PanelPages'
 import { openUtil, stepScene, UTIL_PAGES } from '../model/panel'
+import { decodeDm7f, dm7fName, encodeDm7f } from '../model/dm7f'
 import { applyComp, applyFader, applyHa, assignAssist, compProposal, faderProposals, haProposal } from '../model/assist'
 import { monitorLevel, monitorOut, monitorSel, monitorSource, selectDefine, selectMonitor, stepMonitorLevel, toggleMonitorOut } from '../model/monitor'
 import { deleteScene, recallScene, SCENE_MAX, sceneAt, undoDelete, undoRecall, undoUpdate, updateScene } from '../model/scenes'
@@ -784,8 +785,8 @@ export function fileData(s: Dm7State): string {
 }
 
 /** UTILITY › SAVE/LOAD (RM SAVE/LOAD screen): INTERNAL / USB1 / USB2, the file list (name, date, comment), Save and
- * Load, and Delete for the checked file. A file holds the console's settings in this simulator's own format, not
- * the DM7's; no USB storage is connected. */
+ * Load, and Delete for the checked file. USB1 is the computer: Save downloads a .dm7f, Load opens one (model/dm7f.ts: this site's
+ * own layout, the real one is not published). USB2 has no drive. */
 function UtilSaveLoad({ s, edit }: { s: Dm7State; edit: Edit }) {
   const [vol, setVol] = useState(0)
   const [pick, setPick] = useState(-1)
@@ -795,7 +796,36 @@ function UtilSaveLoad({ s, edit }: { s: Dm7State; edit: Edit }) {
     while (d.files.some((f) => f.name === `DM7_${String(n).padStart(3, '0')}`)) n++
     d.files.push({ name: `DM7_${String(n).padStart(3, '0')}`, comment: '', stamp: new Date().toISOString().slice(0, 16).replace('T', ' '), data: fileData(d as Dm7State) })
   })
+  const [err, setErr] = useState(false)
+  const loadState = (st: Dm7State) => edit((d) => {
+    for (const k of Object.keys(st) as (keyof Dm7State)[]) if (k !== 'files' && k !== 'ui') (d as Record<string, unknown>)[k] = st[k]
+    d.ui.tempLink.fill(false)
+  })
+  // USB1 is the computer's drive: Save downloads a .dm7f, Load opens one (model/dm7f.ts)
+  const saveUsb = () => {
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(new Blob([encodeDm7f(s)], { type: 'application/octet-stream' }))
+    a.download = dm7fName(`DM7_${new Date().toISOString().slice(0, 10)}`)
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+  }
+  const loadUsb = () => {
+    const inp = document.createElement('input')
+    inp.type = 'file'
+    inp.accept = '.dm7f'
+    inp.onchange = () => {
+      const file = inp.files?.[0]
+      if (!file) return
+      void file.text().then((text) => {
+        const st = decodeDm7f(text)
+        setErr(!st)
+        if (st) loadState(st)
+      })
+    }
+    inp.click()
+  }
   const load = () => {
+    if (vol === 1) return loadUsb()
     const f = s.files[pick]
     if (!f) return
     const st = parseDm7State({ ...JSON.parse(f.data), files: [] })
@@ -812,7 +842,8 @@ function UtilSaveLoad({ s, edit }: { s: Dm7State; edit: Edit }) {
       <rect x={4} y={44} width={142} height={10} className="dm7-s-black" />
       <text x={6} y={51} className="dm7-s-t3 is-left is-bold">Name</text>
       <text x={74} y={51} className="dm7-s-t3 is-left is-bold">Date</text>
-      {vol !== 0 && <text x={75} y={90} className="dm7-s-t4 is-bold is-gray" data-file-nodrive>No USB storage device</text>}
+      {vol === 2 && <text x={75} y={90} className="dm7-s-t4 is-bold is-gray" data-file-nodrive>No USB storage device</text>}
+      {vol === 1 && err && <text x={75} y={90} className="dm7-s-t4 is-bold" data-file-error>Unsupported File</text>}
       {files.slice(0, 7).map((f, k) => (
         <Touch key={f.name} id={`ut-file-${k + 1}`} onTap={() => setPick(pick === k ? -1 : k)}>
           <rect x={4} y={56 + k * 16} width={142} height={15} className={pick === k ? 'dm7-s-tilesel' : 'dm7-s-tile'} />
@@ -822,8 +853,8 @@ function UtilSaveLoad({ s, edit }: { s: Dm7State; edit: Edit }) {
       ))}
       <Btn id="ut-file-delete" x={4} y={172} w={40} h={22} text="Delete" cls={pick >= 0 ? 'dm7-s-udk' : 'dm7-s-tile'} tcls="dm7-s-t4 is-bold"
         onTap={() => { if (pick >= 0) { edit((d) => { d.files.splice(pick, 1) }); setPick(-1) } }} />
-      <Btn id="ut-file-save" x={60} y={172} w={40} h={22} text="Save" cls={vol === 0 ? 'dm7-s-udk' : 'dm7-s-tile'} tcls="dm7-s-t5 is-bold" onTap={vol === 0 ? save : undefined} />
-      <Btn id="ut-file-load" x={104} y={172} w={42} h={22} text="Load" cls={pick >= 0 ? 'dm7-s-udkbank' : 'dm7-s-tile'} tcls="dm7-s-t5 is-bold" onTap={load} />
+      <Btn id="ut-file-save" x={60} y={172} w={40} h={22} text="Save" cls={vol < 2 ? 'dm7-s-udk' : 'dm7-s-tile'} tcls="dm7-s-t5 is-bold" onTap={vol === 0 ? save : vol === 1 ? saveUsb : undefined} />
+      <Btn id="ut-file-load" x={104} y={172} w={42} h={22} text="Load" cls={pick >= 0 || vol === 1 ? 'dm7-s-udkbank' : 'dm7-s-tile'} tcls="dm7-s-t5 is-bold" onTap={load} />
       <UtilMeterSlim />
     </g>
   )
