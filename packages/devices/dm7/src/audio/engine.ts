@@ -2,6 +2,7 @@
 // DM7's inputs (head amp per port, "dm7-1:IN5"), this mixer worklet mixes them (dm7Worklet.ts) and
 // plays the phones or the listened stage on the computer's speakers. A copy of the X32's (x32 engine.ts).
 
+import { activeInputs } from '../model/patch'
 import { engineGraph, feeds, listening, listenRows, MAX_FEEDS, MeterPoint, rioOutMeters, routing, SAMPLE_RATE, setPortGains, setSoundHold, startEngine } from '@audiovibe/engine'
 import workletUrl from './dm7Worklet.ts?worker&url'
 import { rackMessage } from './rackParams'
@@ -105,7 +106,7 @@ function pushAll() {
 function pushInputs() {
   const { deviceId: id, units, state } = dm7Live.getState()
   if (!node || !id) return
-  post({ t: 'inputs', map: inputMap(id, feeds().map((f) => f.port), units, state?.patch.inputs, state?.monitor.talkback.src) })
+  post({ t: 'inputs', map: inputMap(id, feeds().map((f) => f.port), units, state ? activeInputs(state.patch) : [], state?.monitor.talkback.src) })
 }
 
 function pushState() {

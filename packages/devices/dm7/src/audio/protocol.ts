@@ -21,6 +21,13 @@ export const MATRIX0 = ST_R + 1
 export const STB_L = MATRIX0 + N_MATRICES
 export const STB_R = STB_L + 1
 export const N_NODES = STB_R + 1
+/** Output sources that are not mix nodes (a jack's source, model/patch.ts OUTPUT_SOURCES): MONITOR A/B L/R, CUE A L/R. */
+export const MONA_L = N_NODES
+export const MONA_R = N_NODES + 1
+export const MONB_L = N_NODES + 2
+export const MONB_R = N_NODES + 3
+export const CUE_L = N_NODES + 4
+export const CUE_R = N_NODES + 5
 /** OMNI OUT 1-16, AES/EBU OUT 1/2, 3/4. */
 export const N_JACKS = 18
 
@@ -52,8 +59,9 @@ export interface WorkletGains {
   phones: number
   /** MONITOR (RM p.225): PHONES source (-1 STEREO, else a MIX node), cued channel (-1 none), CUE gain, AFL, mono, dimmer gain. */
   mon: {
-    /** The selected MONITOR's DEFINE: output nodes (MIX, MATRIX, ST_L/ST_R, STB_L/STB_R), post fader; L nodes left, R right, others both. */
-    srcs: number[]; cue: number; cueGain: number; cuePost: boolean; mono: boolean; dim: number
+    /** MONITOR A's and B's DEFINE: output nodes (MIX, MATRIX, ST_L/ST_R, STB_L/STB_R), post fader; L nodes left, R right, others both.
+     * `sel`: the monitor the PHONES hear (0 A, 1 B); `outA`/`outB`: each MONITOR OUT's level (0 with Output off). */
+    srcsA: number[]; srcsB: number[]; sel: number; outA: number; outB: number; cue: number; cueGain: number; cuePost: boolean; mono: boolean; dim: number
     /** A cued DCA: its member channels (PFL), else []. */
     cueStrips: number[]
     /** A cued output: a MIX node, ST_L (STEREO A L/R), STB_L (STEREO B L/R), else -1. Pre fader (PFL). */

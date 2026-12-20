@@ -5,7 +5,7 @@
 
 import type { Draft } from 'immer'
 import { CHANNELS, type Dm7State } from '../../model/state'
-import { INPUT_CATEGORIES, OUTPUT_SOURCES, outputLabel, patchInputs, patchLabel } from '../../model/patch'
+import { INPUT_CATEGORIES, OUTPUT_SOURCES, outputLabel, patchInputs, patchLabel, patchLabelB } from '../../model/patch'
 
 export type ScreenId = 'scene' | 'meter' | 'patch' | 'rack' | 'setup' | 'iodevice' | 'recorder' | 'liverec' | 'monitor' | 'chjob'
 
@@ -97,6 +97,8 @@ export interface PatchRow {
   ch: number
   id: string
   name: string
+  inputB: string
+  useB: boolean
   inputA: string
 }
 
@@ -104,7 +106,7 @@ export interface PatchRow {
 export function patchRows(s: Dm7State, units: readonly number[]): PatchRow[] {
   return Array.from({ length: Math.min(ROWS, CHANNELS - s.ui.top) }, (_, k) => {
     const ch = s.ui.top + k
-    return { ch, id: `CH ${ch + 1}`, name: s.channels[ch].name, inputA: patchLabel(ch, units, s.patch.inputs[ch]) }
+    return { ch, id: `CH ${ch + 1}`, name: s.channels[ch].name, inputA: patchLabel(ch, units, s.patch.inputs[ch]), inputB: patchLabelB(s.patch.inputsB[ch]), useB: s.patch.useB[ch] }
   })
 }
 
@@ -114,8 +116,68 @@ export function outputRows(s: Dm7State): { port: number; id: string; source: str
 }
 
 /** Opens the patch selection window for a row (a channel, or an output port on Output Port). */
-export function openPick(d: Draft<Dm7State>, row: number): void {
+export function openPick(d: Draft<Dm7State>, row: number, b = false): void {
   d.ui.pick = row
+  d.ui.pickB = b
+}
+
+/** Input Select (RM SELECTED CHANNEL VIEW: "switch between Input A/B"): the channel plays Input B, or A again. */
+export function toggleInputB(d: Draft<Dm7State>, ch: number): void {
+  if (ch >= 0 && ch < d.patch.useB.length) d.patch.useB[ch] = !d.patch.useB[ch]
+}
+
+/** Patches `src` to Input A or B of CH `ch` (Sequential Patch `seq`); on B, 'NONE' leaves it blank. */
+function patchTo(d: Draft<Dm7State>, b: boolean, ch: number, src: string, seq: number): void {
+  if (!b) return patchInputs(d.patch.inputs, ch, src, seq)
+  patchInputs(d.patch.inputsB, ch, src, seq)
+  for (let k = 0; k < seq && ch + k < d.patch.inputsB.length; k++) if (d.patch.inputsB[ch + k] === 'NONE') d.patch.inputsB[ch + k] = ''
+}
+
+/** Input ports of the Grid screen, in category order (OMNI, DANTE, FX). */
+export const GRID_PORTS: readonly string[] = INPUT_CATEGORIES.flatMap((c) => Array.from({ length: c.count }, (_, k) => `${c.name} ${k + 1}`))
+/** Port columns the Grid screen shows at once. */
+export const GRID_COLS = 16
+
+/** The port that CH `ch` takes on Input A or B (A's factory patch included), '' none. */
+export function gridPortOf(s: Dm7State, ch: number, b: boolean, units: readonly number[]): string {
+  const label = b ? patchLabelB(s.patch.inputsB[ch]) : patchLabel(ch, units, s.patch.inputs[ch])
+  if (label === '----') return ''
+  const fx = /^FX(\d+) ([LR])$/.exec(label)
+  return fx ? `FX ${(Number(fx[1]) - 1) * 2 + (fx[2] === 'L' ? 1 : 2)}` : label
+}
+
+export function openGrid(d: Draft<Dm7State>, on: boolean): void {
+  d.ui.grid = on
+  d.ui.steal = ''
+  d.ui.pick = -1
+}
+
+export function scrollGrid(d: Draft<Dm7State>, n: number): void {
+  d.ui.gridCol = Math.max(0, Math.min(GRID_PORTS.length - GRID_COLS, d.ui.gridCol + n))
+}
+
+/**
+ * A square of the Grid screen touched (training video #12, 4:55 and 6:13: "Touch a square to make the patch, either for
+ * the A inputs or the B inputs"; "only one port can be patched to each channel at a time. If you try to make a second
+ * patch, you get this 'Steal this patch' warning"): the patched square breaks the patch, a free channel takes the port,
+ * a channel that already takes another port asks first.
+ */
+export function gridTouch(d: Draft<Dm7State>, ch: number, port: string, units: readonly number[]): void {
+  const b = d.ui.gridB
+  const cur = gridPortOf(d as Dm7State, ch, b, units)
+  if (cur === port) return patchTo(d, b, ch, 'NONE', 1)
+  if (cur) {
+    d.ui.steal = `${ch}|${port}`
+    return
+  }
+  patchTo(d, b, ch, port, 1)
+}
+
+/** The answer to "Steal this patch?": OK patches the port in place of the old one, Cancel keeps the old one. */
+export function answerSteal(d: Draft<Dm7State>, ok: boolean): void {
+  const [ch, port] = d.ui.steal.split('|')
+  d.ui.steal = ''
+  if (ok && port) patchTo(d, d.ui.gridB, Number(ch), port, 1)
 }
 
 export function pickCategory(d: Draft<Dm7State>, cat: string): void {
@@ -142,7 +204,7 @@ export function pickPort(d: Draft<Dm7State>, src: string): void {
   if (outputTab(d as Dm7State)) {
     if (row < d.patch.outputs.length && OUTPUT_SOURCES.includes(src)) d.patch.outputs[row] = src
   } else {
-    patchInputs(d.patch.inputs, row, src, d.ui.seq)
+    patchTo(d, d.ui.pickB, row, src, d.ui.seq)
   }
   d.ui.pick = -1
 }

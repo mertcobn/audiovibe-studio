@@ -1,14 +1,14 @@
 // The DM7's settings in the worklet's terms (dm7Worklet.ts): channel processing (CL5 DSP), flat gains,
 // which feeds each channel sums and the head amp of each input port.
 
-import { monitorSources } from '../model/monitor'
+import { monitorLevel, monitorOut, monitorSel, monitorSources } from '../model/monitor'
 import type { DynSettings } from '@audiovibe/cl5/dsp/dynDsp'
 import { dbToGain, mixGains, type TapSource } from '../model/gains'
 import type { Dm7State, Dynamics } from '../model/state'
-import { channelPorts, rioOutJacks } from '../model/patch'
+import { activeInputs, channelPorts, rioOutJacks } from '../model/patch'
 import { designChannelEq } from '../model/eq'
 import { OUTPUT_JACKS } from '../layout'
-import { MATRIX0, MIX0, N_JACKS, ST_L, ST_R, STB_L, STB_R, type StripProc, type WorkletGains } from './protocol'
+import { CUE_L, CUE_R, MATRIX0, MIX0, MONA_L, MONA_R, MONB_L, MONB_R, N_JACKS, ST_L, ST_R, STB_L, STB_R, type StripProc, type WorkletGains } from './protocol'
 
 export { LOCAL_INPUTS } from '../model/patch'
 
@@ -39,6 +39,8 @@ function tapNode(t: TapSource): number {
   if (t === 'stR') return ST_R
   if (t === 'stbL') return STB_L
   if (t === 'stbR') return STB_R
+  const virt: Record<string, number> = { monAL: MONA_L, monAR: MONA_R, monBL: MONB_L, monBR: MONB_R, cueL: CUE_L, cueR: CUE_R }
+  if (t in virt) return virt[t]
   const mix = /^mix(\d+)$/.exec(t)
   if (mix) return MIX0 + Number(mix[1]) - 1
   const mtx = /^mtx(\d+)$/.exec(t)
@@ -70,7 +72,11 @@ export function stateGains(s: Dm7State): WorkletGains {
     jacks: g.outputs.map(tapNode),
     phones: g.phones,
     mon: {
-      srcs: monitorSources(s).map((id) => tapNode(id as TapSource)).filter((n) => n >= 0),
+      srcsA: monitorSources(s, 'A').map((id) => tapNode(id as TapSource)).filter((n) => n >= 0),
+      srcsB: monitorSources(s, 'B').map((id) => tapNode(id as TapSource)).filter((n) => n >= 0),
+      sel: monitorSel(s) === 'B' ? 1 : 0,
+      outA: monitorOut(s, 'A') ? dbToGain(monitorLevel(s, 'A')) : 0,
+      outB: monitorOut(s, 'B') ? dbToGain(monitorLevel(s, 'B')) : 0,
       cue: s.ui.cue,
       ...cueOutOf(s),
       cueGain: dbToGain(s.monitor.cueLevel),
@@ -114,7 +120,7 @@ export function inputMap(deviceId: string, ports: (string | undefined)[], units:
  */
 export function portGains(deviceId: string, s: Dm7State, units: readonly number[] = []): Record<string, number> {
   const out: Record<string, number> = {}
-  channelPorts(deviceId, units, s.patch.inputs).forEach((p, k) => {
+  channelPorts(deviceId, units, activeInputs(s.patch)).forEach((p, k) => {
     if (p) out[p] = s.channels[k].gain
   })
   return out

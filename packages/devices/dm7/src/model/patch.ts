@@ -57,7 +57,22 @@ export function channelPort(deviceId: string, ch: number, units: readonly number
   return ch < LOCAL_INPUTS ? `${deviceId}:IN${ch + 1}` : null
 }
 
-/** Every channel's port (N_STRIPS); `inputs`: the saved Input A patch (Dm7State.patch.inputs). */
+/**
+ * The patch each channel plays: its Input A, or its Input B when Input Select is on B (a blank Input B plays
+ * nothing). Pass this, not `patch.inputs`, wherever the signal is taken.
+ */
+export function activeInputs(patch: { inputs: readonly string[]; inputsB?: readonly string[]; useB?: readonly boolean[] }): string[] {
+  return patch.inputs.map((a, ch) => (patch.useB?.[ch] ? patch.inputsB?.[ch] || 'NONE' : a))
+}
+
+/** What Input B of a channel shows: its port, or '----' when blank. */
+export function patchLabelB(src: string): string {
+  const set = parseSource(src)
+  if (!set || set === 'NONE') return '----'
+  return set[0] === 'FX' ? fxOutLabel(set[1]) : `${set[0]} ${set[1]}`
+}
+
+/** Every channel's port (N_STRIPS); `inputs`: what each channel plays (activeInputs). */
 export function channelPorts(deviceId: string, units: readonly number[], inputs: readonly string[] = []): (string | null)[] {
   return Array.from({ length: N_STRIPS }, (_, ch) => channelPort(deviceId, ch, units, inputs[ch] ?? ''))
 }
@@ -101,7 +116,11 @@ export function patchInputs(inputs: string[], ch: number, src: string, seq = 1):
   }
 }
 
-/** What an output port can play (RM p.166): MIX 1-48, MATRIX 1-12, STEREO L/R, or nothing. */
+/**
+ * What an output port can play (RM p.166; training video #12, 7:02: after the Matrix channels "the Main Stereo outputs,
+ * Monitor A and B, Cue A and B"): MIX 1-48, MATRIX 1-12, STEREO A/B L/R, MONITOR A/B L/R, CUE A L/R, or nothing. This
+ * console has one cue bus (CUE A); CUE B and the talkback and MON METER outputs are not here.
+ */
 export const OUTPUT_SOURCES: readonly string[] = [
   ...Array.from({ length: 48 }, (_, k) => `mix${k + 1}`),
   ...Array.from({ length: 12 }, (_, k) => `mtx${k + 1}`),
@@ -109,16 +128,23 @@ export const OUTPUT_SOURCES: readonly string[] = [
   'stR',
   'stbL',
   'stbR',
+  'monAL',
+  'monAR',
+  'monBL',
+  'monBR',
+  'cueL',
+  'cueR',
   'off',
 ]
+
+const OUT_NAMES: Record<string, string> = {
+  stL: 'ST L', stR: 'ST R', stbL: 'ST B L', stbR: 'ST B R', monAL: 'MON A L', monAR: 'MON A R', monBL: 'MON B L', monBR: 'MON B R', cueL: 'CUE A L', cueR: 'CUE A R',
+}
 
 /** An output port's source as the console names it. */
 export function outputLabel(src: string): string {
   if (!OUTPUT_SOURCES.includes(src) || src === 'off') return '----'
-  if (src === 'stL') return 'ST L'
-  if (src === 'stR') return 'ST R'
-  if (src === 'stbL') return 'ST B L'
-  if (src === 'stbR') return 'ST B R'
+  if (OUT_NAMES[src]) return OUT_NAMES[src]
   const m = /^(mix|mtx)(\d+)$/.exec(src)!
   return `${m[1] === 'mix' ? 'MIX' : 'MATRIX'} ${m[2]}`
 }

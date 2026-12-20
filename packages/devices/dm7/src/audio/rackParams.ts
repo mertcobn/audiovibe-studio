@@ -3,7 +3,7 @@
 
 import type { ReverbSettings } from '@audiovibe/cl5/dsp/reverbDsp'
 import { geqDesign, peqDesign } from '@audiovibe/cl5/dsp/rackDsp'
-import { fxReturns } from '../model/patch'
+import { activeInputs, fxReturns } from '../model/patch'
 import { dbToGain } from '../model/gains'
 import { FX_TYPES, premiumParams } from '../model/rack'
 import type { Dm7State, FxRack } from '../model/state'
@@ -61,7 +61,7 @@ export function rackMessage(s: Dm7State, fs: number): Extract<ToDm7Worklet, { t:
       const run = f.on && f.src >= 0 ? fxRun(f) : null
       return run ? { run, src: f.src, ret: dbToGain(f.ret) } : null
     }),
-    returns: fxReturns(s.patch.inputs),
+    returns: fxReturns(activeInputs(s.patch)),
     premium: s.rack.premium.map((p) => (p.on && p.type && p.ch >= 0 ? { type: p.type, params: premiumParams(p), ch: p.ch } : null)),
     geq: s.rack.geq.flatMap((g) => {
       const node = geqNode(g.node)

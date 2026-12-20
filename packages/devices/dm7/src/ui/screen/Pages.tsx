@@ -5,8 +5,9 @@
 import type { Dm7State } from '../../model/state'
 import { fxOutLabel, INPUT_CATEGORIES, outputLabel } from '../../model/patch'
 import {
-  clearPatch, closeScreen, MENU_BAR, OUTPUT_PORTS, openPick, openScreen, outputRows, PATCH_TAB, patchRows, pickCategory,
-  pickPort, PICK_PORTS, ROWS, SCREENS, screenOf, scrollPatch, setSeq, setTab, type ScreenId,
+  answerSteal, clearPatch, closeScreen, GRID_COLS, GRID_PORTS, gridPortOf, gridTouch, MENU_BAR, OUTPUT_PORTS, openGrid, openPick, openScreen,
+  outputRows, PATCH_TAB, patchRows, pickCategory, pickPort, PICK_PORTS, ROWS, SCREENS, screenOf, scrollGrid, scrollPatch, setSeq, setTab,
+  toggleInputB, type ScreenId,
 } from './specs'
 
 import { Btn, H, W, type Edit } from './parts'
@@ -29,24 +30,77 @@ export function MenuBar({ edit }: { edit: Edit }) {
   )
 }
 
+/**
+ * PATCH › Input Ch list (RM Input patch screen): Input A and Input B buttons open the patch selection window. The
+ * channel's Input Select (A or B, RM SELECTED CHANNEL VIEW) is the In Sel button here; the playing input reads as a
+ * dash under its name. List/Grid switches to the Grid screen.
+ */
 function InputList({ s, units, edit }: { s: Dm7State; units: readonly number[]; edit: Edit }) {
-  const head = ['Input Ch', 'Input A', 'Input B', 'Direct Out', 'Insert']
-  const cols = [6, 66, 126, 186, 246]
+  const head = ['Input Ch', 'Input A', 'Input B', 'Direct Out', 'Insert', 'In Sel']
+  const cols = [6, 66, 126, 186, 246, 306]
   return (
     <g>
       {head.map((t, k) => <text key={t} x={cols[k] + 2} y={53} className="dm7-s-t4 is-left is-bold">{t}</text>)}
+      <Btn id="patch-grid" x={W - 70} y={46} w={44} h={9} text="Grid View" cls="t3" onClick={() => edit((d) => openGrid(d, true))} />
       {patchRows(s, units).map((r, k) => {
         const y = 56 + k * 15
+        const pick = s.ui.pick === r.ch
         return (
           <g key={r.ch}>
             <rect x={4} y={y} width={58} height={13} className="dm7-s-field" />
             <text x={7} y={y + 5} className="dm7-s-t3 is-left">{r.id}</text>
             <text x={59} y={y + 11} className="dm7-s-t5" style={{ textAnchor: 'end' }}>{r.name}</text>
-            <Btn id={`inA-${r.ch + 1}`} x={66} y={y} w={56} h={13} text={r.inputA} cls="t5" on={s.ui.pick === r.ch} onClick={() => edit((d) => openPick(d, r.ch))} />
-            {[126, 186, 246].map((x) => <Btn key={x} x={x} y={y} w={56} h={13} text="----" cls="t5" />)}
+            <Btn id={`inA-${r.ch + 1}`} x={66} y={y} w={56} h={13} text={r.inputA} cls="t5" on={pick && !s.ui.pickB} onClick={() => edit((d) => openPick(d, r.ch))} />
+            <Btn id={`inB-${r.ch + 1}`} x={126} y={y} w={56} h={13} text={r.inputB} cls="t5" on={pick && s.ui.pickB} onClick={() => edit((d) => openPick(d, r.ch, true))} />
+            <rect x={r.useB ? 128 : 68} y={y + 11.4} width={52} height={1} className="dm7-s-on" />
+            {[186, 246].map((x) => <Btn key={x} x={x} y={y} w={56} h={13} text="----" cls="t5" />)}
+            <Btn id={`insel-${r.ch + 1}`} x={306} y={y} w={30} h={13} text={r.useB ? 'B' : 'A'} cls="t5" on={r.useB} onClick={() => edit((d) => toggleInputB(d, r.ch))} />
           </g>
         )
       })}
+    </g>
+  )
+}
+
+/**
+ * PATCH › Input Ch › Grid screen (RM Grid screen; training video #12, 4:43): channels down, ports across, Input A or B.
+ * A square patches; a channel that takes another port asks "Steal this patch?" first.
+ */
+function InputGrid({ s, units, edit }: { s: Dm7State; units: readonly number[]; edit: Edit }) {
+  const ports = GRID_PORTS.slice(s.ui.gridCol, s.ui.gridCol + GRID_COLS)
+  const cw = 26
+  const x0 = 66
+  return (
+    <g data-patch-grid>
+      <Btn id="patch-list" x={W - 70} y={46} w={44} h={9} text="List View" cls="t3" onClick={() => edit((d) => openGrid(d, false))} />
+      <Btn id="grid-a" x={6} y={46} w={24} h={9} text="A" cls="t4" on={!s.ui.gridB} onClick={() => edit((d) => { d.ui.gridB = false })} />
+      <Btn id="grid-b" x={32} y={46} w={24} h={9} text="B" cls="t4" on={s.ui.gridB} onClick={() => edit((d) => { d.ui.gridB = true })} />
+      <Btn id="grid-left" x={x0 - 12} y={56} w={10} h={12} text="◀" cls="t3" onClick={() => edit((d) => scrollGrid(d, -GRID_COLS))} />
+      <Btn id="grid-right" x={x0 + GRID_COLS * cw + 2} y={56} w={10} h={12} text="▶" cls="t3" onClick={() => edit((d) => scrollGrid(d, GRID_COLS))} />
+      {ports.map((p, k) => <text key={p} x={x0 + k * cw + cw / 2} y={64} className="dm7-s-t2 is-bold">{p.startsWith('FX ') ? fxOutLabel(+p.slice(3)) : p.replace('DANTE', 'DAN')}</text>)}
+      {patchRows(s, units).map((r, k) => {
+        const y = 70 + k * 14
+        const cur = gridPortOf(s, r.ch, s.ui.gridB, units)
+        return (
+          <g key={r.ch}>
+            <rect x={4} y={y} width={58} height={12} className="dm7-s-field" />
+            <text x={7} y={y + 9} className="dm7-s-t4 is-left">{`${r.id} ${r.name}`}</text>
+            {ports.map((p, j) => (
+              <rect key={p} data-grid-cell={`${r.ch + 1}|${p}`} x={x0 + j * cw} y={y} width={cw - 1} height={12}
+                className={cur === p ? 'dm7-s-btnon' : 'dm7-s-btn'} onClick={() => edit((d) => gridTouch(d, r.ch, p, units))} />
+            ))}
+          </g>
+        )
+      })}
+      {s.ui.steal && (
+        <g data-steal>
+          <rect x={W / 2 - 90} y={100} width={180} height={60} className="dm7-s-win" />
+          <text x={W / 2} y={118} className="dm7-s-t6 is-bold">Steal this patch?</text>
+          <text x={W / 2} y={131} className="dm7-s-t4">{`CH ${Number(s.ui.steal.split('|')[0]) + 1}: ${s.ui.steal.split('|')[1]}`}</text>
+          <Btn id="steal-ok" x={W / 2 - 70} y={138} w={60} h={16} text="OK" cls="t6" onClick={() => edit((d) => answerSteal(d, true))} />
+          <Btn id="steal-cancel" x={W / 2 + 10} y={138} w={60} h={16} text="Cancel" cls="t6" onClick={() => edit((d) => answerSteal(d, false))} />
+        </g>
+      )}
     </g>
   )
 }
@@ -74,7 +128,7 @@ function OutputList({ s, edit }: { s: Dm7State; edit: Edit }) {
 function PickWindow({ s, edit }: { s: Dm7State; edit: Edit }) {
   const output = s.ui.tab === PATCH_TAB.outputPort
   const row = s.ui.pick
-  const title = output ? `Patch to ${OUTPUT_PORTS[row]}` : `Patch to CH ${row + 1}: ${s.channels[row].name} (Input A)`
+  const title = output ? `Patch to ${OUTPUT_PORTS[row]}` : `Patch to CH ${row + 1}: ${s.channels[row].name} (Input ${s.ui.pickB ? 'B' : 'A'})`
   const ports = PICK_PORTS(s)
   const per = 12
   const x0 = output ? 24 : 82
@@ -126,7 +180,7 @@ export function ScreenWindow({ s, units, edit }: { s: Dm7State; units: readonly 
       {spec.tabs.map((t, k) => (
         <Btn key={t} id={`tab-${k}`} x={6 + k * tw} y={33} w={tw - 2} h={11} text={t} cls="t3" on={s.ui.tab === k} onClick={() => edit((d) => setTab(d, k))} />
       ))}
-      {patch && s.ui.tab === PATCH_TAB.inputCh && <InputList s={s} units={units} edit={edit} />}
+      {patch && s.ui.tab === PATCH_TAB.inputCh && (s.ui.grid ? <InputGrid s={s} units={units} edit={edit} /> : <InputList s={s} units={units} edit={edit} />)}
       {patch && s.ui.tab === PATCH_TAB.outputPort && <OutputList s={s} edit={edit} />}
       {listed && (
         <g>

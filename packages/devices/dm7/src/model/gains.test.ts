@@ -82,9 +82,9 @@ describe('DM7 gains', () => {
     expect(mixGains(s).stereo.l).toBe(0)
   })
 
-  it('factory output patch: OMNI OUT 1-16 = MIX 1-16, AES off; phones level', () => {
+  it('factory output patch (training video #4): OMNI OUT 1-14 = MIX 1-14, 15/16 = STEREO A L/R, AES off; phones level', () => {
     const g = mixGains(createDm7State())
-    expect(g.outputs.slice(0, 16)).toEqual(Array.from({ length: 16 }, (_, k) => `mix${k + 1}`))
+    expect(g.outputs.slice(0, 16)).toEqual([...Array.from({ length: 14 }, (_, k) => `mix${k + 1}`), 'stL', 'stR'])
     expect(g.outputs.slice(16)).toEqual(['off', 'off'])
     expect(g.phones).toBeCloseTo(dbToGain(-20), 6)
   })

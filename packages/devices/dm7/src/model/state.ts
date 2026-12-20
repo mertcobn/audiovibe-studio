@@ -173,9 +173,11 @@ export interface Dm7State {
   monitor: Monitor
   /**
    * PATCH screen (RM p.159-168). `inputs`: each channel's Input A, '' = factory (model/patch.ts),
-   * 'OMNI n', 'DANTE n' or 'NONE'. `outputs`: what OMNI OUT 1-16 and AES/EBU OUT 1/2, 3/4 play.
+   * 'OMNI n', 'DANTE n', 'FX n' or 'NONE'. `inputsB`: Input B, blank ('') by default (training video #12: "Input A
+   * is set by default, with input B blank"). `useB`: the channel plays Input B (RM SELECTED CHANNEL VIEW: Input
+   * Select, "switch between Input A/B"). `outputs`: what OMNI OUT 1-16 and AES/EBU OUT 1/2, 3/4 play.
    */
-  patch: { inputs: string[]; outputs: string[] }
+  patch: { inputs: string[]; inputsB: string[]; useB: boolean[]; outputs: string[] }
   rack: { fx: FxRack[]; premium: PremiumRack[]; geq: GeqRack[] }
   /**
    * SETUP (RM p.93-158): screen brightness 1-4, GENERAL / USER SETUP / DM7 CONTROL switches, BUS SETUP
@@ -219,11 +221,18 @@ export interface Dm7State {
     /** Scene last recalled or stored (0 none); the SCENE list's first row; what the keyboard names ('ch' or 'scene'). */
     sceneCur: number; sceneTop: number; kbdFor: string
     /** The 7" UTILITY screen's page (RM UTILITY Screen): 'home' (status, menu), 'udk', 'monitor', 'scenes' (SCENE LIST). */
-    util: string }
+    util: string
+    /** PATCH: the selection window patches Input B (`pickB`); the Input Ch Grid screen (`grid`, its first port `gridCol`, A or B
+     * `gridB`); a "Steal this patch?" question waiting for OK or Cancel (`steal`: 'ch|src', '' none). */
+    pickB: boolean; grid: boolean; gridCol: number; gridB: boolean; steal: string }
 }
 
-/** Factory output patch (TODO(verify) RM PATCH p.166): OMNI OUT 1-16 = MIX 1-16, AES/EBU OUT off. */
-export const FACTORY_OUTPUT_PATCH: readonly string[] = [...Array.from({ length: 16 }, (_, k) => `mix${k + 1}`), 'off', 'off']
+/** Factory output patch (Yamaha DM7 training video #4, 2:18 and 11:53: "Mix 1 to 14 and Stereo A left and right are patched to the
+ * Omni outputs", Stereo A at OMNI OUT 15 and 16), AES/EBU OUT off. */
+export const FACTORY_OUTPUT_PATCH: readonly string[] = [...Array.from({ length: 14 }, (_, k) => `mix${k + 1}`), 'stL', 'stR', 'off', 'off']
+/** Factory FX returns (training video #4, 9:13: FX units fed from "the final 12 Mix buses" and returned on "the final 24 Input
+ * channels", FX 1 = MIX 37 into CH 97/98 on the DM7): FX n (1-12) takes MIX 36+n and returns L/R on CH 95+2n / 96+2n. */
+export const FACTORY_FX_UNITS = 12
 
 const times = <T>(n: number, f: (i: number) => T): T[] => Array.from({ length: n }, (_, i) => f(i))
 /** Factory EQ as the photo's SELECTED CHANNEL VIEW shows it: [Q, Freq] of bands 1-4. */
@@ -272,9 +281,14 @@ export function createDm7State(): Dm7State {
       talkback: { level: -10, mixes: times(MIXES, () => false), st: false, src: 0 },
       out: true,
     },
-    patch: { inputs: times(CHANNELS, (k) => (k >= 112 && k < 120 ? `FX ${k - 111}` : '')), outputs: [...FACTORY_OUTPUT_PATCH] },
+    patch: {
+      inputs: times(CHANNELS, (k) => (k >= 96 && k < 96 + 2 * FACTORY_FX_UNITS ? `FX ${k - 95}` : '')),
+      inputsB: times(CHANNELS, () => ''),
+      useB: times(CHANNELS, () => false),
+      outputs: [...FACTORY_OUTPUT_PATCH],
+    },
     rack: {
-      fx: times(16, (i) => ({ type: FACTORY_FX[i] ?? '', on: true, src: -1, ret: 0, params: FACTORY_FX[i] ? fxDefaults(FACTORY_FX[i]) : [0, 0, 0, 0, 0, 0] })),
+      fx: times(16, (i) => ({ type: FACTORY_FX[i] ?? '', on: true, src: i < FACTORY_FX_UNITS ? 36 + i : -1, ret: 0, params: FACTORY_FX[i] ? fxDefaults(FACTORY_FX[i]) : [0, 0, 0, 0, 0, 0] })),
       premium: times(8, () => ({ type: '', on: true, ch: -1, params: '{}' })),
       geq: times(16, () => ({ node: -1, on: true, bands: times(31, () => 0), kind: 'GEQ', peq: PEQ_FACTORY.map((b) => ({ ...b })), att: 0 })),
     },
@@ -288,7 +302,7 @@ export function createDm7State(): Dm7State {
     assist: { tab: 'HA', ha: times(CHANNELS, () => false), target: -18, maxGain: 40, on: false, bySel: false },
     safe: { ch: times(CHANNELS, () => false), mix: times(MIXES, () => false) },
     chPair: times(CHANNELS / 2, () => false),
-    ui: { selected: 0, rta: true, bank: 0, screen: 'home', tab: 0, menu: false, top: 0, pick: -1, pickCat: 'OMNI', seq: 1, layerL: 0, layerC: 1, cue: -1, cueOut: '', selOut: '', bankC: 0, viewL: 'overview', viewC: 'selected', sofScreen: -1, encScreen: -1, sofLast: 0, sof: -1, encoder: 'gain', talkback: false, scene: 0, tt: 'gain', udkBank: 1, kbd: '', kbdOn: false, sceneCur: 0, sceneTop: 0, kbdFor: 'ch', util: 'udk' },
+    ui: { selected: 0, rta: true, bank: 0, screen: 'home', tab: 0, menu: false, top: 0, pick: -1, pickCat: 'OMNI', seq: 1, layerL: 0, layerC: 1, cue: -1, cueOut: '', selOut: '', bankC: 0, viewL: 'overview', viewC: 'selected', sofScreen: -1, encScreen: -1, sofLast: 0, sof: -1, encoder: 'gain', talkback: false, scene: 0, tt: 'gain', udkBank: 1, kbd: '', kbdOn: false, sceneCur: 0, sceneTop: 0, kbdFor: 'ch', util: 'udk', pickB: false, grid: false, gridCol: 0, gridB: false, steal: '' },
   }
 }
 
@@ -350,6 +364,7 @@ const RANGES: Record<string, Range> = {
   levelB: [OFF_DB, 10],
   target: [-40, 0],
   maxGain: [GAIN_MIN, GAIN_MAX],
+  gridCol: [0, 207],
 }
 
 function repair<T>(factory: T, raw: unknown, key = ''): T {

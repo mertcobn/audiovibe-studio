@@ -5,5 +5,5 @@ export { loadDm7, setDm7Network, editDm7, replaceDm7, onDm7Edit, dm7Live } from 
 export { startDm7Audio, stopDm7Audio, dm7Meters } from './audio/engine'
 export { createDm7State, parseDm7State, GAIN_MIN, GAIN_MAX, type Dm7State } from './model/state'
 export { startupState, type Dm7Startup } from './model/startup'
-export { channelPorts } from './model/patch'
+export { activeInputs, channelPorts } from './model/patch'
 export { setDm7Daw, type Dm7Daw } from './daw'
