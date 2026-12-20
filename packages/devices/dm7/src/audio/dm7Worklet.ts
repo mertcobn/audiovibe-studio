@@ -17,7 +17,7 @@ import { makePremium, type PremiumSettingsParams } from '@audiovibe/cl5/dsp/prem
 import { Danse } from './danse'
 import { RtaBank } from './rta'
 import { Loudness } from './loudness'
-import { CUE_BL, CUE_BR, CUE_L, CUE_R, MATRIX0, MIX0, MIX_STRIDE, MONA_L, MONA_R, MONB_L, MONB_R, N_JACKS, N_MATRICES, N_MIXES, N_NODES, N_STRIPS, ST_L, ST_R, STB_L, STB_R, STRIP_STRIDE, type Dm7Peaks, type FxRun, type StripProc, type ToDm7Worklet, type WorkletGains } from './protocol'
+import { MONA_ML, MONA_MR, MONB_ML, MONB_MR, CUE_BL, CUE_BR, CUE_L, CUE_R, MATRIX0, MIX0, MIX_STRIDE, MONA_L, MONA_R, MONB_L, MONB_R, N_JACKS, N_MATRICES, N_MIXES, N_NODES, N_STRIPS, ST_L, ST_R, STB_L, STB_R, STRIP_STRIDE, type Dm7Peaks, type FxRun, type StripProc, type ToDm7Worklet, type WorkletGains } from './protocol'
 
 declare class AudioWorkletProcessor {
   readonly port: MessagePort
@@ -553,6 +553,10 @@ class Dm7Processor extends AudioWorkletProcessor {
     if (k === MONB_R) return [g.mon.outB, this.monBR]
     if (k === CUE_L) return [g.mon.cueA, this.cueL]
     if (k === CUE_R) return [g.mon.cueA, this.cueR]
+    if (k === MONA_ML) return [1, this.monL]
+    if (k === MONA_MR) return [1, this.monR]
+    if (k === MONB_ML) return [1, this.monBL]
+    if (k === MONB_MR) return [1, this.monBR]
     if (k === CUE_BL) return [g.mon.cueB, this.cueL]
     if (k === CUE_BR) return [g.mon.cueB, this.cueR]
     return [0, null]

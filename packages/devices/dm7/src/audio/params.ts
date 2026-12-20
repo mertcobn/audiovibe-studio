@@ -8,7 +8,7 @@ import type { Dm7State, Dynamics } from '../model/state'
 import { activeInputs, channelPorts, rioOutJacks } from '../model/patch'
 import { designChannelEq } from '../model/eq'
 import { OUTPUT_JACKS } from '../layout'
-import { CUE_BL, CUE_BR, CUE_L, CUE_R, MATRIX0, MIX0, MONA_L, MONA_R, MONB_L, MONB_R, N_JACKS, ST_L, ST_R, STB_L, STB_R, type StripProc, type WorkletGains } from './protocol'
+import { MONA_ML, MONA_MR, MONB_ML, MONB_MR, CUE_BL, CUE_BR, CUE_L, CUE_R, MATRIX0, MIX0, MONA_L, MONA_R, MONB_L, MONB_R, N_JACKS, ST_L, ST_R, STB_L, STB_R, type StripProc, type WorkletGains } from './protocol'
 
 export { LOCAL_INPUTS } from '../model/patch'
 
@@ -39,7 +39,7 @@ function tapNode(t: TapSource): number {
   if (t === 'stR') return ST_R
   if (t === 'stbL') return STB_L
   if (t === 'stbR') return STB_R
-  const virt: Record<string, number> = { monAL: MONA_L, monAR: MONA_R, monBL: MONB_L, monBR: MONB_R, cueL: CUE_L, cueR: CUE_R, cueBL: CUE_BL, cueBR: CUE_BR }
+  const virt: Record<string, number> = { monAL: MONA_L, monAR: MONA_R, monBL: MONB_L, monBR: MONB_R, cueL: CUE_L, cueR: CUE_R, cueBL: CUE_BL, cueBR: CUE_BR, monAML: MONA_ML, monAMR: MONA_MR, monBML: MONB_ML, monBMR: MONB_MR }
   if (t in virt) return virt[t]
   const mix = /^mix(\d+)$/.exec(t)
   if (mix) return MIX0 + Number(mix[1]) - 1

@@ -31,6 +31,11 @@ export const CUE_R = N_NODES + 5
 /** CUE B L/R: the cued signal on the CUE B bus (channels set to CUE B or A+B). */
 export const CUE_BL = N_NODES + 6
 export const CUE_BR = N_NODES + 7
+/** MONITOR A/B METER OUT L/R (block diagram): the monitor signal before MONITOR LEVEL. */
+export const MONA_ML = N_NODES + 8
+export const MONA_MR = N_NODES + 9
+export const MONB_ML = N_NODES + 10
+export const MONB_MR = N_NODES + 11
 /** OMNI OUT 1-16, AES/EBU OUT 1/2, 3/4, then DANTE OUT 1-64 (model/patch.ts DANTE_OUTS, the Rio OUTPUTs). */
 export const N_JACKS = 18 + 64
 

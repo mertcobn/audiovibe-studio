@@ -712,9 +712,9 @@ function UtilAssist({ s, edit }: { s: Dm7State; edit: Edit }) {
   const assigned = (ch: number) => (type === 'Comp' ? a.comp[ch] : type === 'Fader' ? a.fader[ch] > 0 : a.ha[ch])
   return (
     <g data-util-page="assist">
-      {(['HA', 'Comp', 'Fader'] as const).map((t, k) => (
-        <Btn key={t} id={`ut-assist-tab-${t.toLowerCase()}`} x={4 + k * 48} y={27} w={46} h={14} text={t} cls={t === type ? 'dm7-s-udkbank' : 'dm7-s-tile'} tcls="dm7-s-t4 is-bold"
-          onTap={() => edit((d) => { d.assist.tab = t })} />
+      {(['HA', 'Comp', 'Fader', 'About'] as const).map((t, k) => (
+        <Btn key={t} id={`ut-assist-tab-${t.toLowerCase()}`} x={4 + k * 36} y={27} w={34} h={14} text={t} cls={t === type ? 'dm7-s-udkbank' : 'dm7-s-tile'} tcls={t === 'About' ? 'dm7-s-t4 is-bold is-gray' : 'dm7-s-t4 is-bold'}
+          onTap={t === 'About' ? undefined : () => edit((d) => { d.assist.tab = t })} />
       ))}
       <Btn id="ut-assist-enable" x={4} y={44} w={70} h={16} text={type === 'Fader' ? 'Enable Fader Assist' : type === 'Comp' ? 'Enable Comp Assist' : 'Enable HA Assist'} cls={enabled ? 'dm7-s-udkbank' : 'dm7-s-udk'} tcls="dm7-s-t3 is-bold"
         onTap={() => edit((d) => { if (type === 'Comp') d.assist.compOn = !d.assist.compOn; else if (type === 'Fader') d.assist.fOn = !d.assist.fOn; else d.assist.on = !d.assist.on })} />
@@ -894,6 +894,12 @@ function UtilLoudness() {
   )
 }
 
+/** UNIT MODE's Split table (RM p.302). */
+const UNIT_ROWS: [string, string][] = [
+  ['Input Ch', 'A: 36 / B: 36'], ['Mix', ''], ['DCA', 'A: 12 / B: 12'], ['Mute', 'A: 6 / B: 6'], ['Auto Mixer', 'A: 32 / B: 32'],
+  ['Premium Rack', 'A: 2 / B: 2'], ['Fx', 'A: 8 / B: 8'], ['EQ', 'A: 16 / B: 16'], ['Custom Fader Bank', 'A: 2 / B: 2'],
+]
+
 /** UTILITY › SYSTEM (RM p.300-302): License Activation (licence list, QR Code), Unit Mode (Default/Split, MIX bus split,
  * Revert/Apply; Split is kept as a setting, the console still mixes as one) and Log (this session's events). */
 function UtilSystem({ s, edit }: { s: Dm7State; edit: Edit }) {
@@ -906,12 +912,13 @@ function UtilSystem({ s, edit }: { s: Dm7State; edit: Edit }) {
       <g data-util-page="system-license">
         <UtilTitle text="LICENSE ACTIVATION" />
         {back}
-        <rect x={4} y={46} width={142} height={60} className="dm7-s-field" />
-        {['Name', 'Status'].map((h, k) => <text key={h} x={8 + k * 70} y={55} className="dm7-s-t3 is-left is-bold">{h}</text>)}
-        <text x={8} y={67} className="dm7-s-t3 is-left">DEK-DM7</text>
-        <text x={78} y={67} className="dm7-s-t3 is-left">Not Activated</text>
-        <Btn id="ut-system-qr" x={4} y={112} w={50} h={16} text="QR Code" cls={qr ? 'dm7-s-udkbank' : 'dm7-s-udk'} tcls="dm7-s-t3 is-bold" onTap={() => setQr(!qr)} />
-        {qr && <rect x={60} y={112} width={60} height={60} className="dm7-s-black" data-qr />}
+        {/* RM p.301: License Name / Status list (no DEK licence on a new console), QR Code button under it */}
+        <rect x={4} y={46} width={142} height={150} className="dm7-s-black" />
+        <rect x={5} y={47} width={140} height={11} className="dm7-s-field" />
+        <text x={8} y={55} className="dm7-s-t3 is-left is-bold">License Name</text>
+        <text x={104} y={55} className="dm7-s-t3 is-left is-bold">Status</text>
+        {qr && <rect x={45} y={80} width={60} height={60} className="dm7-s-white" data-qr />}
+        <Btn id="ut-system-qr" x={50} y={200} w={50} h={16} text="QR Code" cls={qr ? 'dm7-s-udkbank' : 'dm7-s-udk'} tcls="dm7-s-t3 is-bold" onTap={() => setQr(!qr)} />
         <UtilMeterSlim />
       </g>
     )
@@ -925,12 +932,22 @@ function UtilSystem({ s, edit }: { s: Dm7State; edit: Edit }) {
           <Btn key={m} id={`ut-unit-${m.toLowerCase()}`} x={4 + k * 50} y={48} w={48} h={16} text={m} cls={mode.unitMode === m ? 'dm7-s-udkbank' : 'dm7-s-udk'} tcls="dm7-s-t4 is-bold"
             onTap={() => setMode({ ...mode, unitMode: m })} />
         ))}
-        {[12, 24, 36].map((a, k) => (
-          <Btn key={a} id={`ut-unit-split-${a}`} x={4 + k * 48} y={72} w={46} h={16} text={`A:${a} / B:${48 - a}`} cls={mode.splitA === a ? 'dm7-s-udkbank' : 'dm7-s-udk'} tcls={mode.unitMode === 'Split' ? 'dm7-s-t3 is-bold' : 'dm7-s-t3 is-bold is-gray'}
-            onTap={() => { if (mode.unitMode === 'Split') setMode({ ...mode, splitA: a }) }} />
-        ))}
-        <Btn id="ut-unit-revert" x={4} y={100} w={48} h={16} text="Revert" cls="dm7-s-udk" tcls="dm7-s-t4 is-bold" onTap={() => setMode({ unitMode: s.setup.unitMode, splitA: s.setup.splitA })} />
-        <Btn id="ut-unit-apply" x={54} y={100} w={48} h={16} text="Apply" cls="dm7-s-udk" tcls="dm7-s-t4 is-bold" onTap={() => edit((d) => { Object.assign(d.setup, mode) })} />
+        {/* RM p.302: what each side gets in Split; only Mix is chosen (A:12/B:36, A:24/B:24, A:36/B:12) */}
+        {UNIT_ROWS.map(([t, v], k) => {
+          const y = 76 + k * 13
+          const split = mode.unitMode === 'Split'
+          return (
+            <g key={t}>
+              <text x={70} y={y} className={split ? 'dm7-s-t3 is-end is-bold' : 'dm7-s-t3 is-end is-bold is-gray'}>{`${t} :`}</text>
+              {t === 'Mix'
+                ? <Btn id="ut-unit-mix" x={74} y={y - 8} w={46} h={11} text={`A: ${mode.splitA} / B: ${48 - mode.splitA}`} cls={split ? 'dm7-s-udkbank' : 'dm7-s-tile'} tcls="dm7-s-t3 is-bold"
+                  onTap={() => { if (split) setMode({ ...mode, splitA: mode.splitA === 36 ? 12 : mode.splitA + 12 }) }} />
+                : <text x={76} y={y} className={split ? 'dm7-s-t3 is-left is-bold' : 'dm7-s-t3 is-left is-bold is-gray'}>{v}</text>}
+            </g>
+          )
+        })}
+        <Btn id="ut-unit-revert" x={26} y={200} w={48} h={16} text="Revert" cls="dm7-s-udk" tcls="dm7-s-t4 is-bold" onTap={() => setMode({ unitMode: s.setup.unitMode, splitA: s.setup.splitA })} />
+        <Btn id="ut-unit-apply" x={76} y={200} w={48} h={16} text="Apply" cls="dm7-s-udk" tcls="dm7-s-t4 is-bold" onTap={() => edit((d) => { Object.assign(d.setup, mode) })} />
         <UtilMeterSlim />
       </g>
     )
