@@ -240,7 +240,7 @@ describe('SETUP, I/O DEVICE, RECORDER, LIVE REC', () => {
   it('I/O DEVICE: DANTE SETUP and the console inputs\' head amps', () => {
     const { box, btn } = mount()
     open(btn, 'iodevice')
-    btn('dante-id-next')
+    btn('dante-id-2')
     expect(box.s.dante.consoleId).toBe(2)
     btn('tab-2')
     btn('io-ha-3')
