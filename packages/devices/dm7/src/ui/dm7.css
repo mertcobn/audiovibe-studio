@@ -20,7 +20,10 @@
 .dm7-sof-line { fill: none; stroke: #bdbdbd; stroke-width: .7; }
 .dm7-rail { fill: #2b2b2b; }
 .dm7-rail-hi { stroke: #7a7a7a; stroke-width: 1; }
-.dm7-deck { fill: #3a3a3b; }
+.dm7-deck { fill: #444445; }
+.dm7-cheek { fill: #18181a; }
+.dm7-cheek-hi { stroke: #8a8a8c; stroke-width: 1; }
+.dm7-deck-edge { fill: #1e1e1f; }
 .dm7-side { fill: #262626; }
 .dm7-lane { fill: #656566; }
 .dm7-lane.is-dark { fill: #535354; }
@@ -55,7 +58,12 @@
 .dm7-udk-h { fill: #fff; font-size: 4.2px; font-weight: 700; font-family: 'Courier New', monospace; }
 .dm7-udk-s { fill: #3b46b0; font-size: 4.4px; font-weight: 600; font-family: 'Courier New', monospace; }
 .dm7-sep { stroke: #5c5c5d; stroke-width: .8; }
-.dm7-arm-hi { stroke: #4b4b4b; stroke-width: 1.2; }
+.dm7-arm { stroke: #000; stroke-width: 1; }
+.dm7-arm-hi { stroke: #77777a; stroke-width: 1.4; stroke-linecap: round; }
+.dm7-arm-lo { stroke: #000; stroke-opacity: .6; stroke-width: 3; stroke-linecap: round; }
+.dm7-ring-glow { opacity: .28; filter: blur(3px); pointer-events: none; }
+.dm7-key-glow { fill: url(#dm7-onglow); opacity: 0; pointer-events: none; }
+.dm7-key-on.is-on .dm7-key-glow { opacity: 1; }
 /* keys: well, cap, cap side, printing / LED window; lit colours as on the photo */
 .dm7-key-well { fill: #0e0e0f; }
 .dm7-key-cap { fill: #a3a3a4; stroke: #d2d2d3; stroke-width: .7; }
