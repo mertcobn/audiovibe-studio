@@ -51,7 +51,11 @@ function tapNode(t: TapSource): number {
 /** CUE A / CUE B (RM CUE Settings): a cued channel feeds the bus(es) its cue destination names; outputs and DCAs feed CUE A. */
 export function cueDestGains(s: Dm7State): { cueA: number; cueB: number } {
   const d = s.ui.cue >= 0 ? s.monitor.cueDest[s.ui.cue] ?? 'A' : 'A'
-  return { cueA: d.includes('A') ? 1 : 0, cueB: d.includes('B') ? 1 : 0 }
+  const c = s.monitor.cues
+  const a = c?.[0]?.out === false ? 0 : 1
+  // CUE B rides on CUE A's signal (already at CUE A's level): its own Level is applied on top
+  const b = c?.[1]?.out === false ? 0 : dbToGain((c?.[1]?.level ?? 0) - s.monitor.cueLevel)
+  return { cueA: d.includes('A') ? a : 0, cueB: d.includes('B') ? b : 0 }
 }
 
 /** The cued output or DCA strip (ui.cueOut) as the worklet takes it. */

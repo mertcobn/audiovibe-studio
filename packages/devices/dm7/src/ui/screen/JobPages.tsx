@@ -7,7 +7,7 @@ import { copyChannel, defaultChannels, moveChannel } from '../../model/chjob'
 import { MONITOR_SOURCE_IDS, type Dm7State } from '../../model/state'
 import { Btn, Check, H, Tabs, W, type Edit } from './parts'
 import { Meter } from './Meter'
-import { SCREENS, setTab } from './specs'
+import { OUTPUT_PORTS, SCREENS, setTab } from './specs'
 
 const GRID_Y = 64
 
@@ -249,6 +249,129 @@ function MonitorDetail({ s, edit }: { s: Dm7State; edit: Edit }) {
   )
 }
 
+/** MONITOR › CUE (RM p.232-233): Fader CUE Release, Backstop PFL, SOLO on the left; a CUE A and a CUE B row, each with
+ * Active CUE, Clear CUE, the Input / DCA / Output cue points with their trims, Mix/Last CUE, meter, Insert, Out Mode,
+ * Output, Level and Output Patch. CUE Settings opens each channel's destination (CUE A, CUE B, A+B). */
+function CueScreen({ s, edit }: { s: Dm7State; edit: Edit }) {
+  const m = s.monitor
+  const [settings, setSettings] = useState(false)
+  const cycle = <T,>(list: readonly T[], v: T) => list[(list.indexOf(v) + 1) % list.length]
+  const setCue = (k: number, f: (c: Dm7State['monitor']['cues'][number]) => void) => edit((d) => {
+    f(d.monitor.cues[k])
+    // CUE A drives the cue signal's point, mode and level
+    const a = d.monitor.cues[0]
+    d.monitor.cuePost = a.inPt !== 'PFL'
+    d.monitor.cueMode = a.mode
+    d.monitor.cueLevel = a.level
+  })
+  const active = s.ui.cue >= 0 ? 'Input' : s.ui.cueOut.startsWith('dca') ? 'DCA' : s.ui.cueOut ? 'Output' : ''
+  const row = (k: number, y: number) => {
+    const c = m.cues[k]
+    const id = k ? 'B' : 'A'
+    const lit = active && (k === 0 || (s.ui.cue >= 0 && (m.cueDest[s.ui.cue] ?? 'A').includes('B')))
+    const pt = (x: number, title: string, v: string, list: readonly string[], key: 'inPt' | 'dcaPt' | 'outPt', trim: string, extra: string) => (
+      <g>
+        <rect x={x} y={y} width={50} height={64} rx={1} className="dm7-s-group" />
+        <text x={x + 25} y={y + 7} className="dm7-s-t4 is-bold">{title}</text>
+        <Btn id={`cue-${id.toLowerCase()}-${key}`} x={x + 3} y={y + 9} w={44} h={14} text={v === 'PFL' && key === 'inPt' ? 'PFL Pre Fader' : ({ 'PRE PAN': 'Pre Pan', 'POST PAN': 'Post Pan' } as Record<string, string>)[v] ?? v} cls="t3" onClick={() => setCue(k, (q) => { q[key] = cycle(list, v) })} />
+        <text x={x + 25} y={y + 30} className="dm7-s-t3 is-bold">{trim}</text>
+        <rect x={x + 6} y={y + 32} width={38} height={10} rx={0.8} className="dm7-s-black" />
+        <text x={x + 25} y={y + 40} className="dm7-s-t5 is-bold">0.00</text>
+        {extra && <Btn x={x + 3} y={y + 47} w={44} h={14} text={extra} cls="t4" />}
+      </g>
+    )
+    return (
+      <g key={id} data-cue-row={id}>
+        <rect x={78} y={y - 4} width={458} height={95} rx={1.5} className="dm7-s-group" />
+        <text x={100} y={y + 8} className="dm7-s-t5 is-bold">CUE</text>
+        <text x={100} y={y + 20} className="dm7-s-t7 is-bold">{id}</text>
+        <rect x={82} y={y + 38} width={38} height={22} rx={1} className="dm7-s-black" />
+        <text x={101} y={y + 36} className="dm7-s-t3 is-bold">Active CUE</text>
+        {['Input', 'DCA', 'Output'].map((t, j) => <text key={t} x={92} y={y + 45 + j * 6} className={lit && active === t ? 'dm7-s-t3 is-left is-bold' : 'dm7-s-t3 is-left is-dim'}>{`▪ ${t}`}</text>)}
+        <Btn id={`cue-${id.toLowerCase()}-clear`} x={82} y={y + 66} w={38} h={18} text="Clear CUE" cls="t4" onClick={() => edit((d) => { d.ui.cue = -1; d.ui.cueOut = '' })} />
+        {pt(124, 'Input', c.inPt, ['PFL', 'AFL', 'POST PAN'], 'inPt', 'PFL Trim', 'Follow Pan')}
+        {pt(176, 'DCA', c.dcaPt, ['PRE PAN', 'POST PAN'], 'dcaPt', 'DCA Trim', 'Unity')}
+        {pt(228, 'Output', c.outPt, ['PFL', 'AFL'], 'outPt', 'PFL Trim', '')}
+        <rect x={124} y={y + 68} width={154} height={18} rx={1} className="dm7-s-group" />
+        <text x={146} y={y + 80} className="dm7-s-t4 is-bold">Mode</text>
+        <Check id={`cue-${id.toLowerCase()}-mix`} x={176} y={y + 70} w={50} h={14} text="Mix CUE" cls="t4" on={c.mode === 'mix'} onClick={() => setCue(k, (q) => { q.mode = 'mix' })} />
+        <Check id={`cue-${id.toLowerCase()}-last`} x={228} y={y + 70} w={48} h={14} text="Last CUE" cls="t4" on={c.mode === 'last'} onClick={() => setCue(k, (q) => { q.mode = 'last' })} />
+        <rect x={284} y={y} width={30} height={86} rx={1} className="dm7-s-black" />
+        <Meter x={291} y={y + 6} w={5} h={74} pick={(mm) => (lit ? mm.cue[0] : undefined)} />
+        <Meter x={302} y={y + 6} w={5} h={74} pick={(mm) => (lit ? mm.cue[1] : undefined)} />
+        <rect x={320} y={y} width={50} height={86} rx={1} className="dm7-s-group" />
+        <text x={345} y={y + 7} className="dm7-s-t4 is-bold">Insert</text>
+        {['L', 'R'].map((lr, j) => (
+          <g key={lr}>
+            <text x={324} y={y + 19 + j * 16} className="dm7-s-t3 is-bold is-left">{lr}</text>
+            <Btn x={330} y={y + 10 + j * 16} w={36} h={14} text="Blank" cls="t4" />
+          </g>
+        ))}
+        <Btn x={333} y={y + 46} w={30} h={13} text="ON" cls="t4" />
+        <text x={345} y={y + 68} className="dm7-s-t3 is-bold">Out Mode</text>
+        <Btn x={325} y={y + 70} w={40} h={14} text="STEREO" cls="t4" />
+        <Check id={`cue-${id.toLowerCase()}-out`} x={378} y={y} w={50} h={16} text="Output" cls="t5" on={c.out} onClick={() => setCue(k, (q) => { q.out = !q.out })} />
+        <Btn id={`cue-${id.toLowerCase()}-down`} x={376} y={y + 22} w={10} h={14} text="-" cls="t5" onClick={() => setCue(k, (q) => { q.level = clamp(q.level - 1, -30, 10) })} />
+        <Val x={388} y={y + 20} w={28} title="Level" value={f2(c.level)} bar={lvl(c.level)} />
+        <Btn id={`cue-${id.toLowerCase()}-up`} x={418} y={y + 22} w={10} h={14} text="+" cls="t5" onClick={() => setCue(k, (q) => { q.level = clamp(q.level + 1, -30, 10) })} />
+        <rect x={376} y={y + 44} width={54} height={42} rx={1} className="dm7-s-group" />
+        <text x={403} y={y + 51} className="dm7-s-t3 is-bold">Output Patch</text>
+        {['L', 'R'].map((lr, j) => {
+          const ports = s.patch.outputs.flatMap((o, p) => (o === `cue${k ? 'B' : ''}${lr}` ? [OUTPUT_PORTS[p]] : []))
+          return (
+            <g key={lr}>
+              <text x={380} y={y + 62 + j * 13} className="dm7-s-t3 is-bold is-left">{lr}</text>
+              <Btn x={386} y={y + 54 + j * 13} w={42} h={11} text={ports[0] ?? '---'} cls="t2" />
+            </g>
+          )
+        })}
+      </g>
+    )
+  }
+  return (
+    <g>
+      <Btn id="cue-settings" x={4} y={50} w={68} h={18} text="CUE Settings" cls="t5" on={settings} onClick={() => setSettings(!settings)} />
+      <rect x={4} y={72} width={68} height={58} rx={1.5} className="dm7-s-group" />
+      <text x={38} y={81} className="dm7-s-t5 is-bold">Fader</text>
+      <text x={38} y={89} className="dm7-s-t5 is-bold">CUE Release</text>
+      <Check id="cue-release" x={14} y={93} w={48} h={14} text="ON" cls="t4" on={m.cueRelease} onClick={() => edit((d) => { d.monitor.cueRelease = !m.cueRelease })} />
+      <Val x={14} y={110} w={48} title="Threshold" value={f2(m.cueThreshold)} bar={lvl(m.cueThreshold)} />
+      <rect x={4} y={134} width={68} height={36} rx={1.5} className="dm7-s-group" />
+      <text x={38} y={144} className="dm7-s-t5 is-bold">Backstop PFL</text>
+      <Check id="cue-backstop" x={14} y={150} w={48} h={15} text="ON" cls="t4" on={m.backstop} onClick={() => edit((d) => { d.monitor.backstop = !m.backstop })} />
+      <rect x={4} y={174} width={68} height={62} rx={1.5} className="dm7-s-group" />
+      <text x={38} y={184} className="dm7-s-t5 is-bold">SOLO</text>
+      <Check id="cue-solo" x={14} y={188} w={48} h={14} text="ON" cls="t4" on={m.solo} onClick={() => edit((d) => { d.monitor.solo = !m.solo })} />
+      <Btn x={14} y={206} w={48} h={14} text="SOLO Safe" cls="t4" />
+      {row(0, 52)}
+      {row(1, 150)}
+      {settings && (
+        <g data-cue-settings>
+          <rect x={90} y={60} width={360} height={130} rx={2} className="dm7-s-win" />
+          <text x={270} y={72} className="dm7-s-t6 is-bold">CUE Settings</text>
+          <Btn id="cue-settings-close" x={436} y={62} w={12} h={10} text="×" cls="t6" onClick={() => setSettings(false)} />
+          {range(12).map((j) => {
+            const ch = Math.floor(s.ui.selected / 12) * 12 + j
+            return (
+              <g key={ch}>
+                <text x={96 + (j % 2) * 176} y={88 + Math.floor(j / 2) * 15} className="dm7-s-t4 is-left is-bold">{`CH${ch + 1}`}</text>
+                {CUE_DESTS.map(([v, t], q) => (
+                  <Check key={v} id={ch === s.ui.selected ? `cue-dest-${v.toLowerCase()}` : `cue-dest-${ch + 1}-${v.toLowerCase()}`} x={124 + (j % 2) * 176 + q * 44} y={80 + Math.floor(j / 2) * 15} w={42} h={12} text={t} cls="t3"
+                    on={m.cueDest[ch] === v} onClick={() => edit((d) => { d.monitor.cueDest[ch] = v })} />
+                ))}
+              </g>
+            )
+          })}
+          <text x={96} y={182} className="dm7-s-t4 is-left is-bold">All</text>
+          {CUE_DESTS.map(([v, t], q) => (
+            <Btn key={v} id={`cue-all-${v.toLowerCase()}`} x={124 + q * 44} y={174} w={42} h={12} text={t} cls="t3" onClick={() => edit((d) => { d.monitor.cueDest.fill(v) })} />
+          ))}
+        </g>
+      )}
+    </g>
+  )
+}
+
 /** CUE Settings destinations (RM MONITOR › CUE). */
 const CUE_DESTS: [string, string][] = [['A', 'CUE A'], ['B', 'CUE B'], ['AB', 'A+B']]
 /** Talkback Output jacks: OMNI OUT 1-16, AES/EBU OUT 1/2, 3/4. */
@@ -257,28 +380,7 @@ const TB_OUTS = [...Array.from({ length: 16 }, (_, k) => `${k + 1}`), 'AES1', 'A
 function MonitorTab({ s, edit }: { s: Dm7State; edit: Edit }) {
   const m = s.monitor
   const tab = s.ui.tab
-  if (tab === 1) {
-    return (
-      <g>
-        <text x={8} y={58} className="dm7-s-t5 is-left is-bold">CUE MODE</text>
-        <Check id="cue-mix" x={70} y={50} w={50} h={13} text="MIX CUE" on={m.cueMode === 'mix'} cls="t4" onClick={() => edit((d) => { d.monitor.cueMode = 'mix' })} />
-        <Check id="cue-last" x={124} y={50} w={50} h={13} text="LAST CUE" on={m.cueMode === 'last'} cls="t4" onClick={() => edit((d) => { d.monitor.cueMode = 'last' })} />
-        <Check id="cue-pfl" x={70} y={68} w={50} h={13} text="PFL" on={!m.cuePost} cls="t4" onClick={() => edit((d) => { d.monitor.cuePost = false })} />
-        <Check id="cue-post" x={124} y={68} w={50} h={13} text="AFL" on={m.cuePost} cls="t4" onClick={() => edit((d) => { d.monitor.cuePost = true })} />
-        <Stepper id="cue-level" x={8} y={88} label="CUE LEVEL" value={db(m.cueLevel)} onStep={(n) => edit((d) => { d.monitor.cueLevel = clamp(d.monitor.cueLevel + n, -30, 10) })} />
-        <text x={8} y={120} className="dm7-s-t5 is-left is-bold">{s.ui.cue >= 0 ? `CUE: CH${s.ui.cue + 1} ${s.channels[s.ui.cue].name}` : 'CUE: ----'}</text>
-        <Btn id="cue-clear" x={160} y={111} w={60} h={13} text="CLEAR CUE" cls="t4" onClick={() => edit((d) => { d.ui.cue = -1; d.ui.cueOut = '' })} />
-        <text x={8} y={148} className="dm7-s-t5 is-left is-bold">{`CUE SETTINGS  CH${s.ui.selected + 1}`}</text>
-        {CUE_DESTS.map(([v, t], k) => (
-          <Check key={v} id={`cue-dest-${v.toLowerCase()}`} x={100 + k * 44} y={140} w={42} h={13} text={t} cls="t4" on={m.cueDest[s.ui.selected] === v} onClick={() => edit((d) => { d.monitor.cueDest[d.ui.selected] = v })} />
-        ))}
-        <text x={8} y={170} className="dm7-s-t5 is-left is-bold">All</text>
-        {CUE_DESTS.map(([v, t], k) => (
-          <Btn key={v} id={`cue-all-${v.toLowerCase()}`} x={100 + k * 44} y={162} w={42} h={13} text={t} cls="t4" onClick={() => edit((d) => { d.monitor.cueDest.fill(v) })} />
-        ))}
-      </g>
-    )
-  }
+  if (tab === 1) return <CueScreen s={s} edit={edit} />
   if (tab === 2) {
     const o = m.osc
     return (
