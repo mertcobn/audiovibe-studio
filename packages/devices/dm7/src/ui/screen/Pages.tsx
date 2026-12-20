@@ -162,6 +162,27 @@ function PickWindow({ s, edit }: { s: Dm7State; edit: Edit }) {
   )
 }
 
+/** REC&PLAY side tabs (RM p.201): RECORDER, LIVE REC, BLUETOOTH AUDIO written upwards on the left edge. */
+function RecSide({ id, edit }: { id: ScreenId; edit: Edit }) {
+  const tabs: [string, ScreenId | null][] = [['RECORDER', 'recorder'], ['LIVE REC', 'liverec'], ['BLUETOOTH AUDIO', null]]
+  return (
+    <g>
+      <rect x={0} y={31} width={15} height={H - 31} className="dm7-s-black" />
+      {tabs.map(([t, to], k) => {
+        const y = 33 + k * 70
+        const on = to === id
+        return (
+          <g key={t} data-screen-btn={`rec-side-${k + 1}`} role={to ? 'button' : undefined} className="dm7-s-hit" onClick={to ? () => edit((d) => openScreen(d, to)) : undefined}>
+            <rect x={1} y={y} width={13} height={68} rx={0.8} className={on ? 'dm7-s-tabon' : 'dm7-s-taboff'} />
+            {on && <rect x={1} y={y + 1} width={1.2} height={66} className="dm7-s-tabline" />}
+            <text transform={`translate(${9.6} ${y + 34}) rotate(-90)`} className={`dm7-s-t4 is-bold${on ? '' : ' is-dim'}`}>{t}</text>
+          </g>
+        )
+      })}
+    </g>
+  )
+}
+
 const DRAWN: ScreenId[] = ['scene', 'meter', 'chjob', 'monitor', 'rack', 'setup', 'iodevice', 'recorder', 'liverec', 'patch']
 
 /** A screen window opened from the toolbar or the menu bar. */
@@ -170,16 +191,27 @@ export function ScreenWindow({ s, units, edit }: { s: Dm7State; units: readonly 
   const spec = SCREENS[id]
   const tw = Math.min(70, (W - 12) / spec.tabs.length)
   const patch = id === 'patch'
+  const rec = id === 'recorder' || id === 'liverec'
   const listed = patch && (s.ui.tab === PATCH_TAB.inputCh || s.ui.tab === PATCH_TAB.outputPort)
   return (
     <g data-screen={id}>
       <rect y={19} width={W} height={H - 19} className="dm7-s-bg" />
       <rect y={19} width={W} height={12} className="dm7-s-bar" />
-      <text x={W / 2} y={28} className="dm7-s-t6 is-bold">{spec.title}</text>
+      {/* a CH JOB window is titled by its job (RM p.214: DCA GROUP ASSIGN …) */}
+      <text x={W / 2} y={28} className="dm7-s-t6 is-bold">{id === 'chjob' ? spec.tabs[s.ui.tab] ?? spec.title : spec.title}</text>
       <Btn id="screen-close" x={W - 16} y={20} w={14} h={10} text="×" cls="t6" onClick={() => edit(closeScreen)} />
-      {spec.tabs.map((t, k) => (
-        <Btn key={t} id={`tab-${k}`} x={6 + k * tw} y={33} w={tw - 2} h={11} text={t} cls="t3" on={s.ui.tab === k} onClick={() => edit((d) => setTab(d, k))} />
-      ))}
+      {!rec && spec.tabs.map((t, k) => {
+        const [x, w] = spec.tabAt?.[k] ?? [6 + k * tw, tw - 2]
+        const on = s.ui.tab === k
+        // a tab as on the real screens: dark key, the open one lighter with a cyan line under it (RM p.73, p.159)
+        return (
+          <g key={t} data-screen-btn={`tab-${k}`} role="button" className="dm7-s-hit" onClick={() => edit((d) => setTab(d, k))}>
+            <rect x={x} y={33} width={w} height={12} rx={0.8} className={on ? 'dm7-s-tabon' : 'dm7-s-taboff'} />
+            {on && <rect x={x + 1} y={43.6} width={w - 2} height={1.2} className="dm7-s-tabline" />}
+            <text x={x + w / 2} y={40.8} className={`dm7-s-t4 is-bold${on ? '' : ' is-dim'}`}>{t}</text>
+          </g>
+        )
+      })}
       {patch && s.ui.tab === PATCH_TAB.inputCh && (s.ui.grid ? <InputGrid s={s} units={units} edit={edit} /> : <InputList s={s} units={units} edit={edit} />)}
       {patch && s.ui.tab === PATCH_TAB.outputPort && <OutputList s={s} edit={edit} />}
       {listed && (
@@ -195,8 +227,15 @@ export function ScreenWindow({ s, units, edit }: { s: Dm7State; units: readonly 
       {id === 'rack' && <RackPage s={s} edit={edit} />}
       {id === 'setup' && <SetupPage s={s} edit={edit} />}
       {id === 'iodevice' && <IoDevicePage s={s} units={units} edit={edit} />}
-      {id === 'recorder' && <RecorderPage />}
-      {id === 'liverec' && <LiveRecPage s={s} />}
+      {rec && <RecSide id={id} edit={edit} />}
+      {rec && (
+        <g transform="translate(16 0) scale(0.97 1)">
+          {id === 'liverec' && spec.tabs.map((t, k) => (
+            <Btn key={t} id={`tab-${k}`} x={6 + k * 60} y={33} w={58} h={11} text={t} cls="t4" on={s.ui.tab === k} onClick={() => edit((d) => setTab(d, k))} />
+          ))}
+          {id === 'recorder' ? <RecorderPage /> : <LiveRecPage s={s} />}
+        </g>
+      )}
       {patch && s.ui.tab === PATCH_TAB.outputCh && <OutputChList s={s} />}
       {patch && (s.ui.tab === PATCH_TAB.recording || s.ui.tab === PATCH_TAB.subIn) && <text x={W / 2} y={120} className="dm7-s-t7">----</text>}
       {!listed && !DRAWN.includes(id) && <rect x={6} y={48} width={W - 12} height={H - 52} className="dm7-s-field" />}

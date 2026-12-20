@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { MATRIX0, MIX0, ST_L, ST_R, STB_L, STB_R } from '../../audio/protocol'
 import type { Dm7Meters } from '../../meters'
 import {
-  clearMix, deleteScene, duplicateScene, fadeFaders, FOCUS_CATS, globalPaste, recallScene, SCENE_MAX, sceneAt, setFocusCat, undoRecall, updateScene,
+  clearMix, deleteScene, duplicateScene, undoDelete, undoUpdate, fadeFaders, FOCUS_CATS, globalPaste, recallScene, SCENE_MAX, sceneAt, setFocusCat, undoRecall, updateScene,
 } from '../../model/scenes'
 import type { Dm7State } from '../../model/state'
 import { Meter } from './Meter'
@@ -34,45 +34,74 @@ function SceneList({ s, edit }: { s: Dm7State; edit: Edit }) {
       if (f >= 1) clearInterval(t)
     }, 50)
   }
-  const head: [string, number][] = [['No.', 8], ['Title', 34], ['Comment', 160], ['Status', 248], ['Time Stamp', 306]]
+  // RM p.73: columns ⧗ / No. / Title / lock / Comment / Status / Time Stamp; empty rows stay blank
+  const cols: [string, number, number][] = [['⧗', 15, 20], ['No.', 36, 31], ['Title', 68, 113], ['', 183, 17], ['Comment', 202, 147], ['Status', 350, 50], ['Time Stamp', 402, 51]]
+  const rowH = 13.4
+  const cur = s.ui.sceneCur
   return (
     <g>
-      {head.map(([t, x]) => <text key={t} x={x} y={53} className="dm7-s-t4 is-left is-bold">{t}</text>)}
+      {cols.map(([t, x, w], k) => (
+        <g key={k}>
+          <rect x={x} y={50} width={w} height={11} className="dm7-s-head" />
+          {k === 3
+            ? <g><path d={`M${x + 6.6} ${55} v-1.4 a1.9 1.9 0 0 1 3.8 0 v1.4`} className="dm7-s-lock" /><rect x={x + 5.6} y={55} width={5.8} height={4.2} rx={0.5} className="dm7-s-white" /></g>
+            : <text x={x + w / 2} y={57.2} className="dm7-s-t4 is-bold">{t}</text>}
+        </g>
+      ))}
       {Array.from({ length: ROWS }, (_, k) => {
         const no = top + k + 1
         if (no > SCENE_MAX) return null
         const e = sceneAt(s, no)
-        const y = 56 + k * 12.5
+        const y = 62.5 + k * rowH
+        const isSel = sel === no
+        const txt = (green: boolean) => `dm7-s-t5 is-bold${green ? ' is-green' : ''}`
+        const g = cur === no
         return (
           <g key={no} data-screen-btn={`scene-row-${no}`} role="button" className="dm7-s-hit" onClick={() => edit((d) => { d.ui.scene = no })}>
-            <rect x={6} y={y} width={390} height={11.5} className={sel === no ? 'dm7-s-btnon' : 'dm7-s-field'} />
-            <text x={8} y={y + 8.3} className={`dm7-s-t5 is-left${sel === no ? ' is-dark' : ''}`}>{`${s.ui.sceneCur === no ? '▶' : ''}${String(no).padStart(3, '0')}`}</text>
-            <text x={34} y={y + 8.3} className={`dm7-s-t5 is-left${sel === no ? ' is-dark' : ''}`}>{e ? e.title : '- No Data -'}</text>
-            <text x={160} y={y + 8.3} className={`dm7-s-t4 is-left${sel === no ? ' is-dark' : ''}`}>{e?.comment ?? ''}</text>
-            {e?.focus && <rect x={248} y={y + 2} width={16} height={7.5} className="dm7-s-sta" />}
-            {e?.focus && <text x={256} y={y + 7.8} className="dm7-s-t3 is-dark">Focus</text>}
-            {e?.fadeOn && <rect x={266} y={y + 2} width={16} height={7.5} className="dm7-s-orange" />}
-            {e?.fadeOn && <text x={274} y={y + 7.8} className="dm7-s-t3 is-dark">Fade</text>}
-            <text x={306} y={y + 8.3} className={`dm7-s-t4 is-left${sel === no ? ' is-dark' : ''}`}>{e?.stamp ?? ''}</text>
+            {cols.map(([, x, w], c) => <rect key={c} x={x} y={y} width={w} height={rowH} className={isSel ? 'dm7-s-rowsel' : 'dm7-s-lcell'} />)}
+            {g && <text x={25} y={y + 9} className="dm7-s-t6 is-bold is-green">{'>'}</text>}
+            {e && <text x={51.5} y={y + 8.6} className={txt(g)}>{`${no}.00`}</text>}
+            {e && <text x={71} y={y + 8.6} className={`${txt(g)} is-left`}>{e.title}</text>}
+            {e && e.comment && <text x={205} y={y + 8.6} className={`${txt(g)} is-left`}>{e.comment}</text>}
+            {e?.focus && <rect x={356} y={y + 1.6} width={18} height={4.6} rx={0.6} className="dm7-s-sta" />}
+            {e?.focus && <text x={365} y={y + 5.2} className="dm7-s-t3 is-dark is-bold">Focus</text>}
+            {e?.fadeOn && <rect x={356} y={y + 7} width={18} height={4.6} rx={0.6} className="dm7-s-yellow" />}
+            {e?.fadeOn && <text x={365} y={y + 10.6} className="dm7-s-t3 is-dark is-bold">Fade</text>}
+            {e && <text x={405} y={y + 5.8} className={`dm7-s-t4 is-bold is-left${g ? ' is-green' : ''}`}>{e.stamp.split(' ')[0]}</text>}
+            {e && <text x={405} y={y + 11.4} className={`dm7-s-t4 is-bold is-left${g ? ' is-green' : ''}`}>{e.stamp.split(' ')[1] ?? ''}</text>}
           </g>
         )
       })}
-      <Btn id="scene-up" x={400} y={56} w={22} h={70} text="▲" cls="t6" onClick={() => edit((d) => { d.ui.sceneTop = Math.max(0, top - ROWS) })} />
-      <Btn id="scene-down" x={400} y={130} w={22} h={70} text="▼" cls="t6" onClick={() => edit((d) => { d.ui.sceneTop = Math.min(SCENE_MAX - ROWS, top + ROWS) })} />
-      {([
-        ['scene-store', 'Store', () => edit((d) => { if (d.ui.scene < 1) d.ui.scene = 1; kbdOpen(d, 'scene') })],
-        ['scene-update', 'Update', () => edit(updateScene)],
-        ['scene-recall', 'Recall', recall],
-        ['scene-undo', 'Recall Undo', () => edit(undoRecall)],
-        ['scene-dup', 'Duplicate', () => edit((d) => duplicateScene(d, sel))],
-        ['scene-del', 'Delete', () => edit((d) => deleteScene(d, sel))],
-        ['scene-clear', 'Clear Mix Data', () => edit(clearMix)],
-      ] as [string, string, () => void][]).map(([id, t, f], k) => (
-        <Btn key={id} id={id} x={428} y={52 + k * 24} w={104} h={21} text={t} cls={id === 'scene-recall' || id === 'scene-store' ? 't6' : 't5'} on={id === 'scene-recall'} onClick={f} />
-      ))}
-      <text x={8} y={214} className="dm7-s-t4 is-left">{`Total Scene Usage ${s.scenes.length} / ${SCENE_MAX}`}</text>
-      <rect x={8} y={218} width={200} height={4} className="dm7-s-empty" />
-      <rect x={8} y={218} width={(200 * s.scenes.length) / SCENE_MAX} height={4} className="dm7-s-sta" />
+      {/* the purple scroll bar right of the list: its top half scrolls up, its bottom half down */}
+      <rect x={456} y={62.5} width={3} height={ROWS * rowH} rx={1} className="dm7-s-scroll" />
+      <g data-screen-btn="scene-up" role="button" className="dm7-s-hit" onClick={() => edit((d) => { d.ui.sceneTop = Math.max(0, top - ROWS) })}>
+        <rect x={454} y={62.5} width={7} height={(ROWS * rowH) / 2} className="dm7-s-hitbox" />
+      </g>
+      <g data-screen-btn="scene-down" role="button" className="dm7-s-hit" onClick={() => edit((d) => { d.ui.sceneTop = Math.min(SCENE_MAX - ROWS, top + ROWS) })}>
+        <rect x={454} y={62.5 + (ROWS * rowH) / 2} width={7} height={(ROWS * rowH) / 2} className="dm7-s-hitbox" />
+      </g>
+      {/* right column, top to bottom as on RM p.73 */}
+      <g data-screen-btn="scene-clear" role="button" className="dm7-s-hit" onClick={() => edit(clearMix)}>
+        <rect x={499} y={79} width={33} height={14} rx={1} className="dm7-s-btn" />
+        <text x={515.5} y={85} className="dm7-s-t4 is-bold">Clear</text>
+        <text x={515.5} y={90.5} className="dm7-s-t4 is-bold">Mix Data</text>
+      </g>
+      <rect x={465} y={121} width={70} height={36} rx={1.5} className="dm7-s-group" />
+      <Btn id="scene-del-undo" x={470} y={133} w={23} h={12} text="Undo" cls="t4" onClick={() => edit(undoDelete)} />
+      <text x={497} y={140.5} className="dm7-s-t4 is-gray">-</text>
+      <Btn id="scene-del" x={502} y={124} w={28} h={14} text="Delete" cls="t4" onClick={() => edit((d) => deleteScene(d, sel))} />
+      <Btn id="scene-dup" x={502} y={140.5} w={28} h={14} text="Duplicate" cls="t4" onClick={() => edit((d) => duplicateScene(d, sel))} />
+      <rect x={465} y={160} width={70} height={57} rx={1.5} className="dm7-s-group" />
+      <Btn id="scene-store" x={497} y={163} w={35} h={14} text="Store" cls="t5" onClick={() => edit((d) => { if (d.ui.scene < 1) d.ui.scene = 1; kbdOpen(d, 'scene') })} />
+      <Btn id="scene-update-undo" x={469} y={182} w={23} h={13} text="Undo" cls="t4" onClick={() => edit(undoUpdate)} />
+      <text x={494.5} y={190} className="dm7-s-t4 is-gray">-</text>
+      <Btn id="scene-update" x={497} y={182} w={35} h={14} text="Update" cls="t5" onClick={() => edit(updateScene)} />
+      <Btn id="scene-undo" x={469} y={201} w={23} h={13} text="Undo" cls="t4" onClick={() => edit(undoRecall)} />
+      <text x={494.5} y={209} className="dm7-s-t4 is-gray">-</text>
+      <Btn id="scene-recall" x={497} y={201} w={35} h={14} text="Recall" cls="t5" onClick={recall} />
+      <rect x={465} y={220} width={70} height={18} rx={1.5} className="dm7-s-group" />
+      <text x={468} y={227} className="dm7-s-t4 is-bold is-left">Total Scene Usage</text>
+      <text x={532} y={235} className="dm7-s-t4 is-bold is-end"><tspan className="dm7-s-t6">{s.scenes.length}</tspan>{` / ${SCENE_MAX} Used`}</text>
     </g>
   )
 }
@@ -204,20 +233,10 @@ function Blocks({ n, x0, y, pitch, h, id, onTap }: { n: number; x0: number; y: n
   )
 }
 
-function OnRow({ s, from, x0, y, pitch, w, edit }: { s: Dm7State; from: number; x0: number; y: number; pitch: number; w: number; edit: Edit }) {
-  return (
-    <g>
-      {Array.from({ length: 60 }, (_, k) => {
-        const c = s.channels[from + k]
-        return <rect key={k} data-meter-on={`ch${from + k + 1}`} x={x0 + k * pitch} y={y} width={w} height={4} className={c.mute ? 'dm7-s-meter' : 'dm7-s-on'}
-          onClick={() => edit((d) => { d.channels[from + k].mute = !d.channels[from + k].mute })} />
-      })}
-    </g>
-  )
-}
 
 export function MeterPage({ s, edit }: { s: Dm7State; edit: Edit }) {
   const [post, setPost] = useState(false)
+  const [point, setPoint] = useState(3)
   const tab = s.ui.tab
   const ch = (i: number): Pick => (post ? (m) => m.nodes[i] : (m) => m.stripIn[i])
   if (tab === 1) {
@@ -249,20 +268,41 @@ export function MeterPage({ s, edit }: { s: Dm7State; edit: Edit }) {
       </g>
     )
   }
-  const row = (from: number): [string, string, Pick][] =>
-    Array.from({ length: 60 }, (_, k) => [`ch${from + k + 1}`, (from + k) % 12 === 0 ? `${from + k + 1}` : '', ch(from + k)])
+  // Input METER (RM p.382): five blocks of 12 meters per row, channel numbers on top, the ON keys under them;
+  // the metering point keys sit on the tab row. Pre GC … Pre Fader read the channel before its fader here.
+  const gx = (k: number) => 12 + Math.floor(k / 12) * 104.5 + (k % 12) * 8
+  const points = ['Pre GC', 'Pre D.Gain', 'Pre HPF', 'Pre Fader', 'Post On']
+  const block = (from: number, y: number) => (
+    <g>
+      {Array.from({ length: 60 }, (_, k) => (
+        <g key={k} data-meter={`ch${from + k + 1}`}>
+          <text x={gx(k) + 2.75} y={y - 1.5} className="dm7-s-t2 is-bold">{from + k + 1}</text>
+          <Meter x={gx(k)} y={y} w={5.5} h={70} pick={ch(from + k)} />
+        </g>
+      ))}
+      <Blocks n={5} x0={12} y={y - 4} pitch={104.5} h={74} id={(k) => `ch${from + k * 12 + 1}`}
+        onTap={(k) => edit((d) => { d.ui.bank = 0; d.ui.layerL = from / 12 + k })} />
+      {Array.from({ length: 60 }, (_, k) => {
+        const c = s.channels[from + k]
+        return (
+          <g key={k} data-meter-on={`ch${from + k + 1}`} className="dm7-s-hit" onClick={() => edit((d) => { d.channels[from + k].mute = !d.channels[from + k].mute })}>
+            <rect x={gx(k) - 0.4} y={y + 73} width={6.3} height={4.2} rx={1.2} className={c.mute ? 'dm7-s-btn' : 'dm7-s-sta'} />
+            <text x={gx(k) + 2.75} y={y + 76.1} className={`dm7-s-t2 is-bold${c.mute ? ' is-dim' : ' is-dark'}`}>ON</text>
+          </g>
+        )
+      })}
+    </g>
+  )
   return (
     <g>
-      <Check id="meter-prefader" x={W - 140} y={36} w={60} h={9} text="Pre Fader" on={!post} onClick={() => setPost(false)} />
-      <Check id="meter-poston" x={W - 76} y={36} w={60} h={9} text="Post On" on={post} onClick={() => setPost(true)} />
-      <Bars list={row(0)} x0={10} y={52} w={5.5} pitch={8.7} h={74} />
-      <Bars list={row(60)} x0={10} y={146} w={5.5} pitch={8.7} h={74} />
-      {[0, 60].map((from, r) => (
-        <Blocks key={from} n={5} x0={10} y={50 + r * 94} pitch={8.7 * 12} h={78} id={(k) => `ch${from + k * 12 + 1}`}
-          onTap={(k) => edit((d) => { d.ui.bank = 0; d.ui.layerL = from / 12 + k })} />
+      <text x={300} y={38} className="dm7-s-t3 is-bold">Metering</text>
+      <text x={300} y={42.5} className="dm7-s-t3 is-bold">Point</text>
+      {points.map((t, k) => (
+        <Check key={t} id={k === 3 ? 'meter-prefader' : k === 4 ? 'meter-poston' : `meter-point-${k + 1}`} x={312 + k * 37} y={33} w={35} h={12} text={t} cls="t4"
+          on={point === k} onClick={() => { setPoint(k); setPost(k === 4) }} />
       ))}
-      <OnRow s={s} from={0} x0={10} y={134} pitch={8.7} w={5.5} edit={edit} />
-      <OnRow s={s} from={60} x0={10} y={228} pitch={8.7} w={5.5} edit={edit} />
+      {block(0, 57)}
+      {block(60, 150)}
     </g>
   )
 }

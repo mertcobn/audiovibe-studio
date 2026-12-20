@@ -131,7 +131,7 @@
 
 
 /* ---- screens ---- */
-.dm7-screen text { fill: #f0f0f0; font-family: 'Roboto Condensed', 'Arial Narrow', Arial, sans-serif; font-stretch: condensed; }
+.dm7-screen text { fill: #f0f0f0; font-family: 'Source Sans 3', 'Source Sans Pro', Arial, sans-serif; font-weight: 500; }
 .dm7-s-bg { fill: #2a2f33; }
 .dm7-s-bar, .dm7-s-black { fill: #0b0b0c; }
 .dm7-s-col { fill: #1f2326; stroke: #3a4045; stroke-width: .6; }
@@ -149,6 +149,22 @@
 .dm7-s-mt.is-y { fill: #e8e24a; }
 .dm7-s-tab { fill: #3b4146; }
 .dm7-s-tabsel { fill: #2a7fc0; }
+/* menu screen tabs (RM p.73): open tab lighter with a cyan line under it */
+.dm7-s-taboff { fill: #3a4045; }
+.dm7-s-tabon { fill: #4a5156; }
+.dm7-s-tabline { fill: #3cb6e3; }
+.dm7-screen .is-dim { fill: #c4c8cb; }
+/* SCENE list (RM p.73) */
+.dm7-s-lcell { fill: #121518; stroke: #2c3236; stroke-width: .5; }
+.dm7-s-lock { fill: none; stroke: #f0f0f0; stroke-width: .9; }
+.dm7-s-head { fill: #2f3539; stroke: #2c3236; stroke-width: .5; }
+.dm7-s-rowsel { fill: #126a80; }
+.dm7-s-group { fill: #23282c; }
+.dm7-s-scroll { fill: #a2338f; }
+.dm7-s-purple { fill: #b43fd0; }
+.dm7-s-yellow { fill: #e8e13a; }
+.dm7-s-green { fill: #2fd05a; }
+.dm7-screen .is-gray { fill: #7d8488; }
 .dm7-s-graph { fill: #262b2f; stroke: #4a5056; stroke-width: .5; }
 .dm7-s-gate { fill: #d07a2a; opacity: .85; }
 .dm7-s-comp { fill: #2c6fd0; opacity: .85; }

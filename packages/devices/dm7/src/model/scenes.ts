@@ -29,7 +29,8 @@ export function sceneAt(s: Dm7State, no: number): SceneEntry | undefined {
 function stamp(): string {
   const d = new Date()
   const p = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}/${p(d.getMonth() + 1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
+  // as on RM p.73: 08/10/2023 21:10:51
+  return `${p(d.getMonth() + 1)}/${p(d.getDate())}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`
 }
 
 function put(d: Draft<Dm7State>, e: SceneEntry): void {
