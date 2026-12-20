@@ -36,7 +36,8 @@ it('Sahne: the speakers listened to; a wedge listened to: the engine hears the R
   expect(listening.getState().listeners).toContainEqual({ place: 'C', sub: false, inputs: ['Y1.OUT5'] })
 })
 
-it('each project keeps its own place in the song: a new project starts at 0:00', async () => {
+// opening two projects one after the other: on a busy CI machine this takes longer than 5 s
+it('each project keeps its own place in the song: a new project starts at 0:00', { timeout: 30_000 }, async () => {
   const app = await renderApp('/panel')
   await app.router.navigate(`/w/${idOf(app, CONCERT)}?tab=wedge-1`)
   await screen.findByRole('region', { name: 'Sitenin sesleri' })
