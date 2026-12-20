@@ -3,7 +3,7 @@ import type { Msg } from './message'
 import { findDeviceType } from './catalog'
 import { MAX_LABEL_LENGTH, NOTES_MAX } from './limits'
 import { parseUploads } from './uploads'
-import { connect, limitFor, normalizeWorkspace, SOURCE_KINDS, wireSource, withoutSoonSources, type SourceKind, type Workspace } from './workspace'
+import { connect, dropOverLimit, limitFor, normalizeWorkspace, SOURCE_KINDS, wireSource, withoutSoonSources, type SourceKind, type Workspace } from './workspace'
 
 /** Paylaşım dosyası (spec §8). İçe aktarma her zaman yeni bir kopya oluşturur. */
 export const FORMAT = { app: 'audiovibe-workspace', version: 1 } as const
@@ -55,6 +55,8 @@ export function importWorkspace(
   }
   if (!data.devices.every(isObj) || !data.cables.every(isObj)) return { ok: false, error: IMPORT_ERRORS.broken }
 
+  const raw = { devices: data.devices, cables: [], sources: [] } as unknown as Workspace
+  if (data.devices.every((d) => isStr(d.type) && isStr(d.id)) && dropOverLimit(raw) !== raw) return { ok: false, error: IMPORT_ERRORS.tooMany }
   // Eski dosyalar: band cihazı → sitenin sesleri kaynağı.
   const legacy = normalizeWorkspace({ devices: data.devices, cables: data.cables, sources: [] } as unknown as Workspace)
   const devices: unknown[] = legacy.devices
