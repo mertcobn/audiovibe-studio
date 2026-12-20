@@ -110,8 +110,15 @@ describe('MONITOR screen', () => {
     const { box, btn } = mount()
     btn('tool-menu')
     btn('menu-monitor')
-    btn('mon-src-2')
+    // RM p.225: the window opens on the four-row page; MONITOR A key 2 picks source 2
+    btn('mon-ov-a-src-2')
     expect(box.s.monitor.srcA).toBe(1)
+    btn('mon-ov-osc-out')
+    expect(box.s.monitor.osc.on).toBe(true)
+    btn('mon-ov-osc-out')
+    // the side tab MONITOR opens the MONITOR screen with its define grid
+    btn('mon-side-1')
+    btn('mon-src-2')
     btn('mon-def-mix1')
     expect(box.s.monitor.defines[1][0]).toBe(true)
     btn('mon-b')

@@ -5,7 +5,9 @@ import { clearDefine, monitorLevel, monitorOut, monitorSel, monitorSource, selec
 import { useState } from 'react'
 import { copyChannel, defaultChannels, moveChannel } from '../../model/chjob'
 import { MONITOR_SOURCE_IDS, type Dm7State } from '../../model/state'
-import { Btn, Check, W, type Edit } from './parts'
+import { Btn, Check, H, Tabs, W, type Edit } from './parts'
+import { Meter } from './Meter'
+import { SCREENS, setTab } from './specs'
 
 const GRID_Y = 64
 
@@ -121,7 +123,133 @@ function AssignGrid({ prefix, mixes, st, onMix, onSt }: { prefix: string; mixes:
   )
 }
 
+const f2 = (v: number) => (v <= -138 ? '-∞' : v.toFixed(2))
+
+/** A black value box: title over value, a level line under it (RM p.225 Fader / Level / Dimmer). */
+function Val({ x, y, w, title, value, bar }: { x: number; y: number; w: number; title: string; value: string; bar?: number }) {
+  return (
+    <g>
+      <rect x={x} y={y} width={w} height={17} rx={0.8} className="dm7-s-black" />
+      <text x={x + w / 2} y={y + 5.5} className="dm7-s-t4 is-bold">{title}</text>
+      <text x={x + w / 2} y={y + 12.6} className="dm7-s-t7 is-bold">{value}</text>
+      {bar !== undefined && <rect x={x + 2} y={y + 14.5} width={(w - 4) * bar} height={1.2} className="dm7-s-purple" />}
+    </g>
+  )
+}
+
+const lvl = (v: number) => Math.max(0, Math.min(1, (v + 96) / 106))
+
+/** MONITOR screen as opened (RM p.225): MONITOR / CUE / OSCILLATOR / TALKBACK rows on one page; the side tab of a
+ * row opens that row's own screen. */
+function MonitorOverview({ s, edit, open }: { s: Dm7State; edit: Edit; open: (k: number) => void }) {
+  const m = s.monitor
+  const rows: [string, number, number][] = [['MONITOR', 34, 58], ['CUE', 94, 58], ['OSCILLATOR', 154, 41], ['TALKBACK', 197, H - 199]]
+  const monBox = (id: 'A' | 'B', x0: number) => {
+    const src = id === 'A' ? m.srcA : m.srcB
+    return (
+      <g key={id}>
+        <rect x={x0} y={37} width={226} height={52} rx={1.5} className="dm7-s-group" />
+        <text x={x0 + 70} y={45} className="dm7-s-t5 is-bold is-end">MONITOR</text>
+        <text x={x0 + 72} y={46} className="dm7-s-t7 is-bold is-left">{id}</text>
+        {range(8).map((k) => (
+          <Check key={k} id={`mon-ov-${id.toLowerCase()}-src-${k + 1}`} x={x0 + 5 + (k % 4) * 32.6} y={50 + Math.floor(k / 4) * 20} w={31.6} h={19} text={`${k + 1}`} cls="t5"
+            on={src === k} onClick={() => edit((d) => { selectMonitor(d, id); selectDefine(d, k) })} />
+        ))}
+        <rect x={x0 + 140} y={38} width={44} height={50} rx={1} className="dm7-s-black" />
+        <Meter x={x0 + 150} y={43} w={5} h={40} pick={(mm) => mm.mon[0]} />
+        <Meter x={x0 + 168} y={43} w={5} h={40} pick={(mm) => mm.mon[1]} />
+        <Check id={`mon-ov-${id.toLowerCase()}-out`} x={x0 + 187} y={40} w={35} h={20} text="Output" cls="t5" on={monitorOut(s, id)} onClick={() => edit((d) => toggleMonitorOut(d, id))} />
+        <Val x={x0 + 189} y={66} w={33} title="Fader" value={f2(monitorLevel(s, id))} bar={lvl(monitorLevel(s, id))} />
+      </g>
+    )
+  }
+  const cueBox = (id: 'A' | 'B', x0: number) => {
+    const live = id === 'A'
+    return (
+      <g key={id}>
+        <rect x={x0} y={97} width={226} height={52} rx={1.5} className="dm7-s-group" />
+        <text x={x0 + 20} y={104} className="dm7-s-t5 is-bold">CUE</text>
+        <text x={x0 + 20} y={115} className="dm7-s-t10 is-bold">{id}</text>
+        {(['Input|Pre Fader', 'DCA|Pre Pan', 'Output|AFL'] as const).map((t, k) => (
+          <g key={t}>
+            <rect x={x0 + 48 + k * 31.5} y={99} width={30.5} height={27} rx={0.8} className="dm7-s-black" />
+            <text x={x0 + 63.2 + k * 31.5} y={105} className="dm7-s-t4 is-bold">{t.split('|')[0]}</text>
+            <text x={x0 + 63.2 + k * 31.5} y={111} className="dm7-s-t4 is-bold">{t.split('|')[1]}</text>
+            <text x={x0 + 63.2 + k * 31.5} y={117.5} className="dm7-s-t4 is-bold">{live ? f2(m.cueLevel) : '0.00'}</text>
+          </g>
+        ))}
+        <rect x={x0 + 145} y={99} width={33} height={48} rx={1} className="dm7-s-black" />
+        <Meter x={x0 + 153} y={103} w={5} h={40} pick={(mm) => (live ? mm.cue[0] : undefined)} />
+        <Meter x={x0 + 164} y={103} w={5} h={40} pick={(mm) => (live ? mm.cue[1] : undefined)} />
+        <Btn id={`cue-ov-${id.toLowerCase()}-clear`} x={x0 + 5} y={130} w={26} h={15} text="Clear CUE" cls="t4" onClick={live ? () => edit((d) => { d.ui.cue = -1; d.ui.cueOut = '' }) : undefined} />
+        <Check id={`cue-ov-${id.toLowerCase()}-mix`} x={x0 + 48} y={130} w={46} h={15} text="Mix CUE" cls="t5" on={live && m.cueMode === 'mix'} onClick={() => { if (live) edit((d) => { d.monitor.cueMode = 'mix' }) }} />
+        <Check id={`cue-ov-${id.toLowerCase()}-last`} x={x0 + 96} y={130} w={46} h={15} text="Last CUE" cls="t5" on={live && m.cueMode === 'last'} onClick={() => { if (live) edit((d) => { d.monitor.cueMode = 'last' }) }} />
+        <Check id={`cue-ov-${id.toLowerCase()}-out`} x={x0 + 187} y={100} w={35} h={20} text="Output" cls="t5" on={live} onClick={() => {}} />
+        <Val x={x0 + 189} y={127} w={33} title="Level" value={live ? f2(m.cueLevel) : '0.00'} bar={live ? lvl(m.cueLevel) : lvl(0)} />
+      </g>
+    )
+  }
+  return (
+    <g>
+      {rows.map(([t, y, h], k) => (
+        <g key={t} data-screen-btn={`mon-side-${k + 1}`} role="button" className="dm7-s-hit" onClick={() => open(k)}>
+          <rect x={2} y={y} width={12} height={h} rx={0.8} className="dm7-s-taboff" />
+          <text transform={`translate(10.2 ${y + h / 2}) rotate(-90)`} className="dm7-s-t4 is-bold is-dim">{t}</text>
+        </g>
+      ))}
+      {monBox('A', 30)}
+      {monBox('B', 258)}
+      <rect x={487} y={37} width={49} height={52} rx={1.5} className="dm7-s-group" />
+      <text x={511.5} y={45} className="dm7-s-t5 is-bold">Dimmer</text>
+      <Check id="mon-ov-dim-a" x={490} y={50} w={21} h={13} text="DIM A" cls="t4" on={m.dim} onClick={() => edit((d) => { d.monitor.dim = !m.dim })} />
+      <Check id="mon-ov-dim-b" x={512} y={50} w={21} h={13} text="DIM B" cls="t4" on={m.dim} onClick={() => edit((d) => { d.monitor.dim = !m.dim })} />
+      <Val x={492} y={67} w={40} title="Dimmer" value={f2(m.dimLevel)} bar={lvl(m.dimLevel)} />
+      {cueBox('A', 30)}
+      {cueBox('B', 258)}
+      <rect x={487} y={97} width={49} height={52} rx={1.5} className="dm7-s-group" />
+      <Btn id="mon-ov-phones" x={491} y={100} w={41} h={15} text="PHONES" cls="t5" />
+      <text x={511.5} y={124} className="dm7-s-t4 is-bold">Select</text>
+      <Btn id="mon-ov-phsel" x={491} y={128} w={41} h={15} text={`MONITOR ${monitorSel(s)}`} cls="t4" onClick={() => edit((d) => selectMonitor(d, monitorSel(d as Dm7State) === 'A' ? 'B' : 'A'))} />
+      <rect x={30} y={157} width={506} height={37} rx={1.5} className="dm7-s-group" />
+      <text x={36} y={178} className="dm7-s-t5 is-bold is-left">OSCILLATOR</text>
+      <text x={110} y={164} className="dm7-s-t4 is-bold">Mode</text>
+      <Btn id="mon-ov-osc-mode" x={84} y={167} w={53} h={16} text={m.osc.type === 'sine' ? 'Sine Wave' : 'Pink Noise'} cls="t5"
+        onClick={() => edit((d) => { d.monitor.osc.type = d.monitor.osc.type === 'sine' ? 'pink' : 'sine' })} />
+      <Val x={147} y={171} w={33} title="Level" value={f2(m.osc.level)} bar={lvl(m.osc.level)} />
+      <rect x={191} y={160} width={20} height={32} rx={1} className="dm7-s-black" />
+      <Meter x={198} y={163} w={5} h={26} pick={(mm) => (m.osc.on ? mm.mon[0] : undefined)} />
+      <Check id="mon-ov-osc-out" x={494} y={166} w={36} h={20} text="Output" cls="t5" on={m.osc.on} onClick={() => edit((d) => { d.monitor.osc.on = !m.osc.on })} />
+      <rect x={30} y={200} width={106} height={40} rx={1.5} className="dm7-s-group" />
+      <Btn id="mon-ov-tb-in" x={38} y={204} w={40} h={16} text={m.talkback.src ? `INPUT ${m.talkback.src}` : '---'} cls="t5"
+        onClick={() => edit((d) => { d.monitor.talkback.src = (d.monitor.talkback.src + 1) % 33 })} />
+      <text x={38} y={232} className="dm7-s-t4 is-bold is-left">Input to TB</text>
+      <rect x={142} y={200} width={106} height={40} rx={1.5} className="dm7-s-group" />
+      <Btn id="mon-ov-tb-comm" x={150} y={204} w={40} h={16} text="---" cls="t5" />
+      <text x={150} y={232} className="dm7-s-t4 is-bold is-left">COMM Input</text>
+      <rect x={254} y={200} width={282} height={40} rx={1.5} className="dm7-s-group" />
+      <text x={378} y={208} className="dm7-s-t5 is-bold">Talk Groups</text>
+      {range(8).map((k) => <Check key={k} id={`mon-ov-tg-${k + 1}`} x={264 + k * 28} y={212} w={26.5} h={18} text={`${k + 1}`} cls="t5" on={k === 0} onClick={() => {}} />)}
+      <Check id="mon-ov-talk" x={494} y={212} w={36} h={18} text="Talk" cls="t5" on={s.ui.talkback} onClick={() => edit((d) => { d.ui.talkback = !d.ui.talkback })} />
+    </g>
+  )
+}
+
 export function MonitorPage({ s, edit }: { s: Dm7State; edit: Edit }) {
+  const [detail, setDetail] = useState(false)
+  if (!detail) return <MonitorOverview s={s} edit={edit} open={(k) => { setDetail(true); edit((d) => setTab(d, k)) }} />
+  return <MonitorDetail s={s} edit={edit} />
+}
+
+function MonitorDetail({ s, edit }: { s: Dm7State; edit: Edit }) {
+  return (
+    <g>
+      <Tabs tabs={SCREENS.monitor.tabs} tab={s.ui.tab} onTab={(k) => edit((d) => setTab(d, k))} />
+      <MonitorTab s={s} edit={edit} />
+    </g>
+  )
+}
+
+function MonitorTab({ s, edit }: { s: Dm7State; edit: Edit }) {
   const m = s.monitor
   const tab = s.ui.tab
   if (tab === 1) {
