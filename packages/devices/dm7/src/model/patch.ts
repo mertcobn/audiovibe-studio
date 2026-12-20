@@ -2,9 +2,10 @@
 // I/O DEVICE p.169-200). Mert, 19 Aralık 2026: on a console that works with a Rio the sources come
 // from the Rio over Dante by default, like a real show; the rear INPUT jacks are plugged by hand.
 //
-// TODO(verify) the DM7's factory input patch. Here, like a CL's DANTE INPUT PATCH by UNIT ID: the Rio
-// with UNIT ID u fills DANTE (u-1)*32+1 … u*32 and DANTE n plays on CH n. A channel with no Rio input on
-// the network plays INPUT n of the rear (CH 1-32), else nothing.
+// The factory input patch, like the real DM7 (training video #5, 10:47: "For the larger DM7, Dante inputs 1
+// to 64 will appear on input channels 33 to 96"; Mert, 20 Dec 2026: "CH 33, gerçeği gibi"): CH 1-32 play the
+// rear INPUT 1-32, CH 33-96 play DANTE 1-64, CH 97-120 the FX returns (state.ts). The Rio with UNIT ID u fills
+// DANTE (u-1)*32+1 … u*32 (the Dante patch's Auto Setup, video #5 9:31), so Y1 is on CH 33-64, Y2 on CH 65-96.
 //
 // The PATCH screen (ui/screen) sets a channel's Input A by hand: 'OMNI n' (rear INPUT n), 'DANTE n' (the
 // Rio input behind DANTE n), 'NONE'; '' keeps the factory rule above.
@@ -17,6 +18,9 @@ export const LOCAL_INPUTS = 32
 export const DANTE_PER_UNIT = 32
 /** Analog OUTPUT jacks of a Rio3224. */
 export const RIO_OUTS = 16
+
+/** Dante inputs the factory patch puts on CH 33-96 (training video #5). */
+export const FACTORY_DANTE_CHANNELS = 64
 
 /** Dante inputs of the DM7 (data sheet: 144 in). */
 export const DANTE_INPUTS = 144
@@ -52,9 +56,9 @@ export function channelPort(deviceId: string, ch: number, units: readonly number
   const set = parseSource(src)
   if (set === 'NONE' || set?.[0] === 'FX') return null
   if (set) return set[0] === 'OMNI' ? `${deviceId}:IN${set[1]}` : dantePort(set[1], units)
-  const unit = Math.floor(ch / DANTE_PER_UNIT) + 1
-  if (units.includes(unit)) return `Y${unit}.${(ch % DANTE_PER_UNIT) + 1}`
-  return ch < LOCAL_INPUTS ? `${deviceId}:IN${ch + 1}` : null
+  if (ch < LOCAL_INPUTS) return `${deviceId}:IN${ch + 1}`
+  const dante = ch - LOCAL_INPUTS + 1
+  return dante <= FACTORY_DANTE_CHANNELS ? dantePort(dante, units) : null
 }
 
 /**
@@ -78,14 +82,14 @@ export function channelPorts(deviceId: string, units: readonly number[], inputs:
 }
 
 /** What the Input A button of CH `ch` shows: 'OMNI 5', 'DANTE 33' or '----'. */
-export function patchLabel(ch: number, units: readonly number[], src: string): string {
+export function patchLabel(ch: number, _units: readonly number[], src: string): string {
   const set = parseSource(src)
   if (set === 'NONE') return '----'
   if (set?.[0] === 'FX') return fxOutLabel(set[1])
   if (set) return `${set[0]} ${set[1]}`
-  const unit = Math.floor(ch / DANTE_PER_UNIT) + 1
-  if (units.includes(unit)) return `DANTE ${ch + 1}`
-  return ch < LOCAL_INPUTS ? `OMNI ${ch + 1}` : '----'
+  if (ch < LOCAL_INPUTS) return `OMNI ${ch + 1}`
+  // the factory patch is a patch: DANTE n shows whether or not a Rio is on the network
+  return ch - LOCAL_INPUTS < FACTORY_DANTE_CHANNELS ? `DANTE ${ch - LOCAL_INPUTS + 1}` : '----'
 }
 
 /** 'FX2 L' for FX output 3 (1-based). */

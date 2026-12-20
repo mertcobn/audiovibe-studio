@@ -64,8 +64,8 @@ describe('PATCH Input Ch (RM p.161-162)', () => {
   it('12 rows from the first shown channel, each with its Input A', () => {
     const rows = patchRows(s0, [1])
     expect(rows).toHaveLength(12)
-    expect(rows[0]).toEqual({ ch: 0, id: 'CH 1', name: 'ch 1', inputA: 'DANTE 1', inputB: '----', useB: false })
-    expect(patchRows(s0, [])[0].inputA).toBe('OMNI 1')
+    expect(rows[0]).toEqual({ ch: 0, id: 'CH 1', name: 'ch 1', inputA: 'OMNI 1', inputB: '----', useB: false })
+    expect(patchRows(edit(s0, (d) => scrollPatch(d, 32)), [])[0].inputA).toBe('DANTE 1')
     const s = edit(s0, (d) => scrollPatch(d, 12))
     expect(patchRows(s, [])[0].id).toBe('CH 13')
     expect(edit(s, (d) => scrollPatch(d, 999)).ui.top).toBe(108)

@@ -1,41 +1,43 @@
 import { describe, expect, it } from 'vitest'
 import { channelPort, channelPorts, OUTPUT_SOURCES, outputLabel, patchInputs, patchLabel, rioOutJacks } from './patch'
 
-describe('DM7 input patch: Rio over Dante first, else INPUT n', () => {
-  it('no Rio on the network: CH 1-32 = INPUT 1-32, the rest unpatched', () => {
+describe('DM7 factory input patch (training video #5: Dante 1-64 on CH 33-96)', () => {
+  it('CH 1-32 = rear INPUT 1-32, with or without a Rio', () => {
     expect(channelPort('dm7-1', 0, [])).toBe('dm7-1:IN1')
     expect(channelPort('dm7-1', 31, [])).toBe('dm7-1:IN32')
+    expect(channelPort('dm7-1', 0, [1])).toBe('dm7-1:IN1')
     expect(channelPort('dm7-1', 32, [])).toBeNull()
   })
 
-  it('Rio UNIT ID 1 feeds DANTE 1-32 = CH 1-32 (Y1.n)', () => {
-    expect(channelPort('dm7-1', 0, [1])).toBe('Y1.1')
-    expect(channelPort('dm7-1', 31, [1])).toBe('Y1.32')
-    expect(channelPort('dm7-1', 32, [1])).toBeNull()
+  it('Rio UNIT ID 1 fills DANTE 1-32 = CH 33-64 (Y1.n)', () => {
+    expect(channelPort('dm7-1', 32, [1])).toBe('Y1.1')
+    expect(channelPort('dm7-1', 63, [1])).toBe('Y1.32')
+    expect(channelPort('dm7-1', 64, [1])).toBeNull()
   })
 
-  it('UNIT ID 2 is CH 33-64; CH 1-32 stay on INPUT when Y1 is missing', () => {
+  it('UNIT ID 2 is CH 65-96; CH 33-64 play nothing when Y1 is missing', () => {
     const p = channelPorts('dm7-1', [2])
     expect(p[0]).toBe('dm7-1:IN1')
-    expect(p[32]).toBe('Y2.1')
-    expect(p[63]).toBe('Y2.32')
+    expect(p[32]).toBeNull()
+    expect(p[64]).toBe('Y2.1')
+    expect(p[95]).toBe('Y2.32')
     expect(p).toHaveLength(120)
   })
 
-  it('UNIT ID 4 stops at CH 120 (24 of its inputs)', () => {
-    const p = channelPorts('dm7-1', [1, 2, 3, 4])
-    expect(p[96]).toBe('Y4.1')
-    expect(p[119]).toBe('Y4.24')
+  it('CH 97-120 take no Rio (FX returns), a third Rio is reached by hand-set DANTE 65 on', () => {
+    const p = channelPorts('dm7-1', [1, 2, 3])
+    expect(p[96]).toBeNull()
+    expect(channelPort('dm7-1', 96, [3], 'DANTE 65')).toBe('Y3.1')
   })
 
-  it('Rio OUTPUT 1-16 of each unit play like OMNI OUT 1-16', () => {
+  it('Rio OUTPUT k plays what OMNI OUT k plays', () => {
     expect(rioOutJacks([2])).toEqual(Array.from({ length: 16 }, (_, k) => ({ jack: `Y2.OUT${k + 1}`, omni: `OUT${k + 1}` })))
   })
 })
 
 describe('DM7 input patch edited on the PATCH screen (RM p.161-162)', () => {
   it("'' keeps the factory rule; OMNI n, DANTE n and NONE are taken as set", () => {
-    expect(channelPort('dm7-1', 0, [1], '')).toBe('Y1.1')
+    expect(channelPort('dm7-1', 32, [1], '')).toBe('Y1.1')
     expect(channelPort('dm7-1', 0, [1], 'OMNI 5')).toBe('dm7-1:IN5')
     expect(channelPort('dm7-1', 40, [], 'OMNI 32')).toBe('dm7-1:IN32')
     expect(channelPort('dm7-1', 0, [1, 2], 'DANTE 40')).toBe('Y2.8')
@@ -48,14 +50,16 @@ describe('DM7 input patch edited on the PATCH screen (RM p.161-162)', () => {
     const inputs = Array.from({ length: 120 }, () => '')
     inputs[2] = 'OMNI 1'
     const p = channelPorts('dm7-1', [1], inputs)
-    expect(p[0]).toBe('Y1.1')
+    expect(p[32]).toBe('Y1.1')
     expect(p[2]).toBe('dm7-1:IN1')
   })
 
   it('the patch button names what the channel takes', () => {
-    expect(patchLabel(0, [1], '')).toBe('DANTE 1')
-    expect(patchLabel(0, [], '')).toBe('OMNI 1')
-    expect(patchLabel(40, [], '')).toBe('----')
+    expect(patchLabel(32, [1], '')).toBe('DANTE 1')
+    expect(patchLabel(32, [], '')).toBe('DANTE 1')
+    expect(patchLabel(0, [1], '')).toBe('OMNI 1')
+    expect(patchLabel(95, [], '')).toBe('DANTE 64')
+    expect(patchLabel(96, [], '')).toBe('----')
     expect(patchLabel(3, [], 'NONE')).toBe('----')
     expect(patchLabel(3, [], 'OMNI 7')).toBe('OMNI 7')
   })
