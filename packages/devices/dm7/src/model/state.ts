@@ -170,6 +170,11 @@ export interface Dm7State {
     /** The physical panel (ui/Front.tsx): FADER BANK (`bank` 0 IN, 1 OUT, 2 DCA, 3 CUSTOM), the 12-channel layer of the left and centre bays, the cued channel (-1 none), SENDS ON FADER mix (-1 off), encoder function, talkback latch, scene number. */
     /** `cueOut`: a cued output or DCA strip ('mix n', 'st', 'mono', 'mon', 'dca n'; '' none); CUE is LAST, so it and `cue` exclude each other. */
     cueOut: string
+    /** Owner's/Reference Manual top panel: each bay has its own [FADER BANK] (`bank` bay L, `bankC` bay C) and [HOME], which
+     * toggles that bay's screen between OVERVIEW and SELECTED CHANNEL VIEW (`viewL`, `viewC`: 'overview' | 'selected').
+     * `sofScreen` / `encScreen`: the SENDS ON FADER and ENCODER MODE screen shown on bay L (0) or C (1), -1 none.
+     * `encoder`: the bay encoders' function: 'screen' (Screen Encoder) or a Channel Encoder parameter ('gain', 'dgain', 'pan'). */
+    bankC: number; viewL: string; viewC: string; sofScreen: number; encScreen: number; sofLast: number
     layerL: number; layerC: number; cue: number; sof: number; encoder: string; talkback: boolean; scene: number
     /** The touch screens (ui/screen/touch.ts): the field the TOUCH AND TURN knob turns, the utility screen's USER DEFINED KEYS bank, the name keyboard. */
     tt: string; udkBank: number; kbd: string; kbdOn: boolean
@@ -238,7 +243,7 @@ export function createDm7State(): Dm7State {
     dante: { consoleId: 1, secondary: 'DAISY CHAIN', latency: 1, bits: 24 },
     scenes: [],
     safe: { ch: times(CHANNELS, () => false), mix: times(MIXES, () => false) },
-    ui: { selected: 0, rta: true, bank: 0, screen: 'home', tab: 0, menu: false, top: 0, pick: -1, pickCat: 'OMNI', seq: 1, layerL: 0, layerC: 1, cue: -1, cueOut: '', sof: -1, encoder: 'gain', talkback: false, scene: 0, tt: 'gain', udkBank: 1, kbd: '', kbdOn: false, sceneCur: 0, sceneTop: 0, kbdFor: 'ch' },
+    ui: { selected: 0, rta: true, bank: 0, screen: 'home', tab: 0, menu: false, top: 0, pick: -1, pickCat: 'OMNI', seq: 1, layerL: 0, layerC: 1, cue: -1, cueOut: '', bankC: 0, viewL: 'overview', viewC: 'selected', sofScreen: -1, encScreen: -1, sofLast: 0, sof: -1, encoder: 'gain', talkback: false, scene: 0, tt: 'gain', udkBank: 1, kbd: '', kbdOn: false, sceneCur: 0, sceneTop: 0, kbdFor: 'ch' },
   }
 }
 
@@ -278,6 +283,10 @@ const RANGES: Record<string, Range> = {
   cueLevel: [-30, 10],
   selected: [0, CHANNELS - 1],
   bank: [0, 99],
+  bankC: [0, 3],
+  sofScreen: [-1, 1],
+  sofLast: [0, 47],
+  encScreen: [-1, 1],
   tab: [0, 15],
   top: [0, CHANNELS - 1],
   pick: [-1, CHANNELS - 1],
