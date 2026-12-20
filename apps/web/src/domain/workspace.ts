@@ -307,10 +307,24 @@ function dropRetired(ws: Workspace): Workspace {
   }
 }
 
+/** Elle bozulmuş kayıt: sınırı aşan cihazlar (ve kabloları) düşer; ilk eklenenler kalır. */
+export function dropOverLimit(ws: Workspace): Workspace {
+  let kept: Workspace = { ...ws, devices: [] }
+  const gone: string[] = []
+  for (const d of ws.devices) {
+    if (findDeviceType(d.type) && limitFor(kept, d.type)) gone.push(d.id)
+    else kept = { ...kept, devices: [...kept.devices, d] }
+  }
+  if (!gone.length) return ws
+  const of = (end: string) => gone.includes(end.slice(0, end.indexOf(':')))
+  const deviceState = ws.deviceState && Object.fromEntries(Object.entries(ws.deviceState).filter(([id]) => !gone.includes(id)))
+  return { ...kept, cables: ws.cables.filter((c) => !of(c.from) && !of(c.to)), ...(deviceState ? { deviceState } : {}) }
+}
+
 /** Eski kayıtları bugünkü biçime getirir: kaynak listesi yoksa ekler, eski band cihazını "sitenin sesleri" kaynağına çevirir. */
 export function normalizeWorkspace(ws: Workspace): Workspace {
   const bands = ws.devices.filter((d) => d.type === LEGACY_BAND).map((d) => `${d.id}:`)
-  let out = dropRetired(ws)
+  let out = dropOverLimit(dropRetired(ws))
   if (!Array.isArray(ws.sources) || bands.length > 0) {
     const sources = Array.isArray(ws.sources) ? ws.sources.filter((k) => SOURCE_KINDS.includes(k)) : []
     out = {

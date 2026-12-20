@@ -8,8 +8,8 @@ import { ThemeToggle } from '../ui/ThemeToggle'
 import { useTitle } from '../ui/useTitle'
 
 /** Yalnızca kendi sitemizin içindeki bir adrese dönülür. */
-function safeNext(v: string | null): string {
-  return v && v.startsWith('/') && !v.startsWith('//') ? v : '/panel'
+export function safeNext(v: string | null): string {
+  return v && /^\/(?![/\\])[^\\\s]*$/.test(v) ? v : '/panel'
 }
 
 /** Giriş sayfası. Panel yalnızca girişten sonra açılır. */

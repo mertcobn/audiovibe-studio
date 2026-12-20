@@ -1,4 +1,4 @@
-import { packJson, unpackJson, isPacked } from './pack'
+import { packJson, unpackJson, isPacked, MAX_UNPACKED } from './pack'
 
 it('packs JSON into a short gzip text and reads it back the same', async () => {
   // A console-like state: much repetition, like a CL5 save (~800 KB raw).
@@ -20,4 +20,10 @@ it('unreadable packed text gives undefined, not an error', async () => {
   expect(await unpackJson('gz1:aGVsbG8=')).toBeUndefined()
   expect(isPacked({})).toBe(false)
   expect(isPacked('hello')).toBe(false)
+})
+
+test('sıkıştırma bombası: sınırı aşan kayıt açılmaz', async () => {
+  const big = await packJson('a'.repeat(MAX_UNPACKED + 10))
+  expect(await unpackJson(big)).toBeUndefined()
+  expect(await unpackJson(await packJson({ x: 'a'.repeat(1000) }))).toEqual({ x: 'a'.repeat(1000) })
 })

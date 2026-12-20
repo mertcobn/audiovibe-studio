@@ -314,3 +314,13 @@ it('a workspace opens only with a mixer and a chosen source (Sessiz counts)', ()
   expect(isReady(ws)).toBe(true)
   expect(isReady(toggleSource(ws, 'silent'))).toBe(false)
 })
+
+describe('normalizeWorkspace: sınırı aşan cihazlar (elle bozulmuş kayıt)', () => {
+  it('sınırın üstündeki cihazları ve kablolarını düşürür', () => {
+    const devices = Array.from({ length: 500 }, (_, i) => ({ id: `cl5-${i}`, type: 'cl5', label: 'CL5' }))
+    const ws = normalizeWorkspace({ ...base(), devices })
+    const max = ws.devices.length
+    expect(max).toBeLessThan(500)
+    expect(limitFor({ ...ws, devices: ws.devices.slice(0, max - 1) }, 'cl5')).toBeNull()
+  })
+})
