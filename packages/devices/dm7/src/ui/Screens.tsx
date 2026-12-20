@@ -11,6 +11,7 @@ import { frac, Meter } from './screen/Meter'
 import { OFF_DB, type Channel, type Dm7State } from '../model/state'
 import { eqCurve, eqTypeOf, nextEqType } from '../model/eq'
 import { toggleCueChannel } from '../model/cue'
+import { BusView } from './screen/PanelPages'
 import { MenuBar, ScreenWindow, type Edit } from './screen/Pages'
 import { openScreen, screenOf, toggleMenu, type ScreenId } from './screen/specs'
 import {
@@ -135,7 +136,7 @@ function OverviewColumn({ s, t, i, edit }: { s: Dm7State; t: BayStrip; i: number
   const k = i + 1
   const ch = t.kind === 'ch' ? s.channels[t.n] : null
   const tt = (id: string) => t.selected && s.ui.tt === id
-  const select = () => edit((d) => { if (t.kind === 'ch') d.ui.selected = t.n })
+  const select = () => edit((d) => { if (t.kind === 'ch') { d.ui.selected = t.n; d.ui.selOut = '' } else d.ui.selOut = `${t.kind} ${t.n + 1}` })
   const node = t.kind === 'mix' ? 120 + t.n : -1
   return (
     <g transform={`translate(${x} 0)`}>
@@ -320,9 +321,9 @@ export function SelectedScreen({ x, y, bay = 1, menus = false, state: s, units =
         onTab={() => edit((d) => openScreen(d, 'meter'))} onTool={toolEdit(edit)} />
       {/* channel row */}
       <rect x={4} y={29} width={38} height={10} className="dm7-s-black" />
-      <Touch id="sc-prev" onTap={() => edit((d) => { d.ui.selected = Math.max(0, sel - 1) })}><path d="M7 31 L5 34 L7 37" className="dm7-s-line" /><rect x={4} y={29} width={8} height={10} className="dm7-s-hitbox" /></Touch>
+      <Touch id="sc-prev" onTap={() => edit((d) => { d.ui.selected = Math.max(0, sel - 1); d.ui.selOut = '' })}><path d="M7 31 L5 34 L7 37" className="dm7-s-line" /><rect x={4} y={29} width={8} height={10} className="dm7-s-hitbox" /></Touch>
       <text x={23} y={36.6} className="dm7-s-t5 is-bold">{`CH${sel + 1}`}</text>
-      <Touch id="sc-next" onTap={() => edit((d) => { d.ui.selected = Math.min(119, sel + 1) })}><path d="M39 31 L41 34 L39 37" className="dm7-s-line" /><rect x={34} y={29} width={8} height={10} className="dm7-s-hitbox" /></Touch>
+      <Touch id="sc-next" onTap={() => edit((d) => { d.ui.selected = Math.min(119, sel + 1); d.ui.selOut = '' })}><path d="M39 31 L41 34 L39 37" className="dm7-s-line" /><rect x={34} y={29} width={8} height={10} className="dm7-s-hitbox" /></Touch>
       <Touch id="sc-name" onTap={() => edit(kbdOpen)}>
         <rect x={4} y={40} width={38} height={11.5} style={{ fill: color }} />
         <text x={23} y={49} className="dm7-s-t6 is-bold">{c.name}</text>
@@ -487,7 +488,7 @@ export function SelectedScreen({ x, y, bay = 1, menus = false, state: s, units =
       {tiles.map((t, i) => {
         const tx = 11.5 + i * 40.7
         return (
-          <Touch key={i} id={`sc-tile-${i + 1}`} onTap={() => edit((d) => { if (t.kind === 'ch') d.ui.selected = t.n })}>
+          <Touch key={i} id={`sc-tile-${i + 1}`} onTap={() => edit((d) => { if (t.kind === 'ch') { d.ui.selected = t.n; d.ui.selOut = '' } else d.ui.selOut = `${t.kind} ${t.n + 1}` })}>
             <rect x={tx} y={283} width={38.5} height={40} className="dm7-s-tile" style={t.selected ? { fill: t.color } : undefined} />
             <text x={tx + 2} y={289} className="dm7-s-t3 is-left is-bold">{t.id.replace('CH ', 'CH')}</text>
             <text x={tx + 18} y={312} className="dm7-s-t7 is-bold">{t.name}</text>
@@ -498,6 +499,7 @@ export function SelectedScreen({ x, y, bay = 1, menus = false, state: s, units =
           </Touch>
         )
       })}
+      {s.ui.selOut && <BusView s={s} edit={edit} />}
       {/* the menus (screen/Pages.tsx) were laid out on a 540 × 244 screen */}
       <g transform={`scale(${SCREEN_W / 540} ${SCREEN_H / 244})`}>
         {menus && screenOf(s) && <ScreenWindow s={s} units={units} edit={edit} />}

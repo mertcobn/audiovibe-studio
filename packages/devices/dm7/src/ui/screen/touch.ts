@@ -72,6 +72,7 @@ const stepFreq = (f: number, n: number) => clamp(Math.round(f * Math.pow(2, n / 
 /** Points a channel's field at the TOUCH AND TURN knob (and selects that channel). */
 export function setTt(d: Draft<Dm7State>, ch: number, id: string): void {
   d.ui.selected = ch
+  d.ui.selOut = ''
   d.ui.tt = id
 }
 

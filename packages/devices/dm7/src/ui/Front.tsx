@@ -5,7 +5,7 @@
 import { useRef, useState, useSyncExternalStore, type PointerEvent as RPointerEvent, type WheelEvent as RWheelEvent } from 'react'
 import { produce, type Draft } from 'immer'
 import { dm7Live } from '../live'
-import { syncLinks } from '../model/chjob'
+import { syncChPairs, syncLinks, togglePair } from '../model/chjob'
 import { syncPairs } from '../model/pairs'
 import { cuedOut, toggleCueChannel, toggleCueOut } from '../model/cue'
 import { bankOf, pressBank, pressEncoderMode, pressHome, pressSendsOnFader, turnBayEncoder, viewOf, type Bay } from '../model/panel'
@@ -145,17 +145,19 @@ function Fader({ id, xb, db, onChange, red = false }: { id: string; xb: number; 
   )
 }
 
-interface StripModel { selected: boolean; on: boolean; db: number; cued: boolean; select?: () => void; toggleOn: () => void; cue?: () => void; setDb: (db: number) => void; turn?: (n: number) => void }
+interface StripModel { selected: boolean; on: boolean; db: number; cued: boolean; select?: () => void; ch?: number; toggleOn: () => void; cue?: () => void; setDb: (db: number) => void; turn?: (n: number) => void }
 
 export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) {
   const [own, setOwn] = useState(createDm7State)
   const [shift, setShift] = useState(false)
+  /** The channel whose [SEL] is held down (CHANNEL PAIR shortcut). */
+  const selHeld = useRef<number | null>(null)
   const state = given ?? own
   // the latest state, also for edits that come later (scene fades) or twice before a render
   const latest = useRef(state)
   latest.current = state
   const set = (edited: Dm7State) => {
-    const next = syncPairs(latest.current, syncLinks(latest.current, edited))
+    const next = syncPairs(latest.current, syncChPairs(latest.current, syncLinks(latest.current, edited)))
     latest.current = next
     if (!given) setOwn(next)
     onStateChange?.(next)
@@ -174,7 +176,8 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
       const b = state[list][n]
       const cueId = `${bank === 1 ? 'mix' : 'dca'} ${n + 1}`
       return {
-        selected: false, on: !b.mute, db: b.fader, cued: cuedOut(state, cueId),
+        selected: ui.selOut === cueId, select: () => edit((d) => { d.ui.selOut = cueId }),
+        on: !b.mute, db: b.fader, cued: cuedOut(state, cueId),
         cue: () => edit((d) => toggleCueOut(d, cueId)),
         toggleOn: () => edit((d) => { d[list][n].mute = !d[list][n].mute }),
         setDb: (db) => edit((d) => { d[list][n].fader = db }),
@@ -184,9 +187,15 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
     const c = state.channels[ch]
     const sof = ui.sof >= 0 ? c.sends[ui.sof] : null
     return {
-      selected: ui.selected === ch, cued: ui.cue === ch,
+      selected: !ui.selOut && ui.selected === ch, cued: ui.cue === ch,
       on: sof ? sof.on : !c.mute, db: sof ? sof.level : c.fader,
-      select: () => edit((d) => { d.ui.selected = ch }),
+      ch,
+      select: () => {
+        // [SEL] held on a channel, [SEL] of its neighbour pressed: CHANNEL PAIR (made or undone)
+        const h = selHeld.current
+        if (h !== null && h !== ch) return edit((d) => { if (!togglePair(d, h, ch)) { d.ui.selected = ch; d.ui.selOut = '' } })
+        edit((d) => { d.ui.selected = ch; d.ui.selOut = '' })
+      },
       cue: () => edit((d) => toggleCueChannel(d, ch)),
       toggleOn: () => edit((d) => { if (sof) d.channels[ch].sends[ui.sof].on = !sof.on; else d.channels[ch].mute = !c.mute }),
       setDb: (db) => edit((d) => { if (sof) d.channels[ch].sends[ui.sof].level = db; else d.channels[ch].fader = db }),
@@ -194,16 +203,18 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
     }
   }
   const right: StripModel[] = [
-    { selected: false, cued: cuedOut(state, 'mix 1'), cue: () => edit((d) => toggleCueOut(d, 'mix 1')), on: !state.mixes[0].mute, db: state.mixes[0].fader, toggleOn: () => edit((d) => { d.mixes[0].mute = !d.mixes[0].mute }), setDb: (db) => edit((d) => { d.mixes[0].fader = db }) },
+    { selected: ui.selOut === 'mix 1', select: () => edit((d) => { d.ui.selOut = 'mix 1' }), cued: cuedOut(state, 'mix 1'), cue: () => edit((d) => toggleCueOut(d, 'mix 1')), on: !state.mixes[0].mute, db: state.mixes[0].fader, toggleOn: () => edit((d) => { d.mixes[0].mute = !d.mixes[0].mute }), setDb: (db) => edit((d) => { d.mixes[0].fader = db }) },
     { selected: false, cued: cuedOut(state, 'mon'), cue: () => edit((d) => toggleCueOut(d, 'mon')), on: true, db: state.monitor.level, toggleOn: () => {}, setDb: (db) => edit((d) => { d.monitor.level = Math.min(10, db) }) },
-    { selected: false, cued: cuedOut(state, 'st'), cue: () => edit((d) => toggleCueOut(d, 'st')), on: !state.stereo.mute, db: state.stereo.fader, toggleOn: () => edit((d) => { d.stereo.mute = !d.stereo.mute }), setDb: (db) => edit((d) => { d.stereo.fader = db }) },
-    { selected: false, cued: cuedOut(state, 'mono'), cue: () => edit((d) => toggleCueOut(d, 'mono')), on: !state.mono.mute, db: state.mono.fader, toggleOn: () => edit((d) => { d.mono.mute = !d.mono.mute }), setDb: (db) => edit((d) => { d.mono.fader = db }) },
+    { selected: ui.selOut === 'st', select: () => edit((d) => { d.ui.selOut = 'st' }), cued: cuedOut(state, 'st'), cue: () => edit((d) => toggleCueOut(d, 'st')), on: !state.stereo.mute, db: state.stereo.fader, toggleOn: () => edit((d) => { d.stereo.mute = !d.stereo.mute }), setDb: (db) => edit((d) => { d.stereo.fader = db }) },
+    { selected: ui.selOut === 'mono', select: () => edit((d) => { d.ui.selOut = 'mono' }), cued: cuedOut(state, 'mono'), cue: () => edit((d) => toggleCueOut(d, 'mono')), on: !state.mono.mute, db: state.mono.fader, toggleOn: () => edit((d) => { d.mono.mute = !d.mono.mute }), setDb: (db) => edit((d) => { d.mono.fader = db }) },
   ]
 
   const drawStrip = (id: string, xb: number, m: StripModel) => (
     <g key={id}>
       <Knob id={id} x={P(xb, Y.knob)} y={Y.knob} r={15} onTurn={(n) => m.turn?.(n)} />
-      <Key id={`sel-${id}`} x={P(xb, Y.sel)} y={Y.sel} w={32} h={21} kind="sel" on={m.selected} onClick={m.select} />
+      <Key id={`sel-${id}`} x={P(xb, Y.sel)} y={Y.sel} w={32} h={21} kind="sel" on={m.selected} onClick={m.select}
+        onDown={m.ch === undefined ? undefined : () => { if (selHeld.current === null) selHeld.current = m.ch! }}
+        onUp={m.ch === undefined ? undefined : () => { if (selHeld.current === m.ch) selHeld.current = null }} />
       <Key id={`cue-${id}`} x={P(xb, Y.cue)} y={Y.cue} w={25} h={17} kind="cue" on={m.cued} onClick={m.cue} />
       <Key id={`on-${id}`} x={P(xb, Y.on)} y={Y.on} w={34} h={22} kind="on" on={m.on} onClick={m.toggleOn} />
       <Fader id={id} xb={xb} db={m.db} onChange={m.setDb} red={id.startsWith('r-')} />

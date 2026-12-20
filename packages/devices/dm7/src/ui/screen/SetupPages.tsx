@@ -133,7 +133,7 @@ export function IoDevicePage({ s, units, edit }: { s: Dm7State; units: readonly 
   const ha = (prefix: string, chs: number[], y: number) => chs.map((ch, k) => {
     const c = s.channels[ch]
     return (
-      <g key={k} data-screen-btn={`${prefix}-${k + 1}`} role="button" className="dm7-s-hit" onClick={() => edit((d) => { d.ui.selected = ch; d.ui.tt = 'gain' })}>
+      <g key={k} data-screen-btn={`${prefix}-${k + 1}`} role="button" className="dm7-s-hit" onClick={() => edit((d) => { d.ui.selected = ch; d.ui.selOut = ''; d.ui.tt = 'gain' })}>
         <rect x={8 + (k % 16) * 32.5} y={y + Math.floor(k / 16) * 26} width={31} height={24} rx={1} className={s.ui.selected === ch && s.ui.tt === 'gain' ? 'dm7-s-field is-tt' : 'dm7-s-field'} />
         <text x={23.5 + (k % 16) * 32.5} y={y + 7 + Math.floor(k / 16) * 26} className="dm7-s-t3">{`${k + 1}`}</text>
         <text x={23.5 + (k % 16) * 32.5} y={y + 15 + Math.floor(k / 16) * 26} className="dm7-s-t5 is-bold">{c.gain}</text>

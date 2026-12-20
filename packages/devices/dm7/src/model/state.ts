@@ -165,6 +165,8 @@ export interface Dm7State {
   scenes: SceneEntry[]
   /** Recall Safe (RM p.86) per channel and per MIX. */
   safe: { ch: boolean[]; mix: boolean[] }
+  /** Input channel stereo pairs (CH 2k+1 / 2k+2), made and undone by holding one [SEL] and pressing the neighbour's (the console's Shortcuts: CHANNEL PAIR). */
+  chPair: boolean[]
   /**
    * The centre screen: `screen` from ui/screen/specs.ts ('home' = SELECTED CHANNEL VIEW), its `tab`, the
    * menu bar pulled down, the PATCH list's first row, the patch selection window (`pick` row, -1 shut).
@@ -178,6 +180,8 @@ export interface Dm7State {
      * toggles that bay's screen between OVERVIEW and SELECTED CHANNEL VIEW (`viewL`, `viewC`: 'overview' | 'selected').
      * `sofScreen` / `encScreen`: the SENDS ON FADER and ENCODER MODE screen shown on bay L (0) or C (1), -1 none.
      * `encoder`: the bay encoders' function: 'screen' (Screen Encoder) or a Channel Encoder parameter ('gain', 'dgain', 'pan'). */
+    /** `selOut`: an output or DCA strip selected with its [SEL] ('mix n', 'dca n', 'st', 'mono'; '' a channel is selected). */
+    selOut: string
     bankC: number; viewL: string; viewC: string; sofScreen: number; encScreen: number; sofLast: number
     layerL: number; layerC: number; cue: number; sof: number; encoder: string; talkback: boolean; scene: number
     /** The touch screens (ui/screen/touch.ts): the field the TOUCH AND TURN knob turns, the utility screen's USER DEFINED KEYS bank, the name keyboard. */
@@ -248,7 +252,8 @@ export function createDm7State(): Dm7State {
     dante: { consoleId: 1, secondary: 'DAISY CHAIN', latency: 1, bits: 24 },
     scenes: [],
     safe: { ch: times(CHANNELS, () => false), mix: times(MIXES, () => false) },
-    ui: { selected: 0, rta: true, bank: 0, screen: 'home', tab: 0, menu: false, top: 0, pick: -1, pickCat: 'OMNI', seq: 1, layerL: 0, layerC: 1, cue: -1, cueOut: '', bankC: 0, viewL: 'overview', viewC: 'selected', sofScreen: -1, encScreen: -1, sofLast: 0, sof: -1, encoder: 'gain', talkback: false, scene: 0, tt: 'gain', udkBank: 1, kbd: '', kbdOn: false, sceneCur: 0, sceneTop: 0, kbdFor: 'ch' },
+    chPair: times(CHANNELS / 2, () => false),
+    ui: { selected: 0, rta: true, bank: 0, screen: 'home', tab: 0, menu: false, top: 0, pick: -1, pickCat: 'OMNI', seq: 1, layerL: 0, layerC: 1, cue: -1, cueOut: '', selOut: '', bankC: 0, viewL: 'overview', viewC: 'selected', sofScreen: -1, encScreen: -1, sofLast: 0, sof: -1, encoder: 'gain', talkback: false, scene: 0, tt: 'gain', udkBank: 1, kbd: '', kbdOn: false, sceneCur: 0, sceneTop: 0, kbdFor: 'ch' },
   }
 }
 
