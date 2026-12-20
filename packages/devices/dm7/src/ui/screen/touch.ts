@@ -43,10 +43,11 @@ export interface BayStrip {
 /** The 12 strips the left (0) or centre (1) bay shows under the FADER BANK (OUT: MIX, DCA: DCA, else the bay's layer). */
 export function bayStrips(s: Dm7State, bay: 0 | 1): BayStrip[] {
   const ui = s.ui
+  const bank = bay ? ui.bankC : ui.bank
   return Array.from({ length: 12 }, (_, i): BayStrip => {
-    if (ui.bank === 1 || ui.bank === 2) {
+    if (bank === 1 || bank === 2) {
       const n = bay * 12 + i
-      const mix = ui.bank === 1
+      const mix = bank === 1
       const b = mix ? s.mixes[n] : s.dcas[n]
       return { kind: mix ? 'mix' : 'dca', n, id: `${mix ? 'MIX' : 'DCA'} ${n + 1}`, name: b.name, color: mix ? MIX_COLOR : DCA_COLOR, selected: false, fader: b.fader, on: !b.mute }
     }

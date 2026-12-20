@@ -210,13 +210,15 @@ function OverviewColumn({ s, t, i, edit }: { s: Dm7State; t: BayStrip; i: number
   )
 }
 
-export function OverviewScreen({ x, y, state: s, edit }: { x: number; y: number; state: Dm7State; edit: Edit }) {
-  const strips = bayStrips(s, 0)
+export function OverviewScreen({ x, y, bay = 0, state: s, edit }: { x: number; y: number; bay?: 0 | 1; state: Dm7State; edit: Edit }) {
+  const strips = bayStrips(s, bay)
+  const layer = bay ? s.ui.layerC : s.ui.layerL
+  const bank = bay ? s.ui.bankC : s.ui.bank
   return (
     <g transform={`translate(${x} ${y})`} className="dm7-screen" data-screen-id="overview">
       <rect width={SCREEN_W} height={SCREEN_H} className="dm7-s-bg" />
-      <TopBar tab={s.ui.bank === 0 ? s.ui.layerL : -1} tabId={(k) => (k === -1 ? 'ov-scene' : k === -2 ? 'ov-tool' : `ov-layer-${k + 1}`)}
-        onTab={(k) => edit((d) => { d.ui.bank = 0; d.ui.layerL = k })} onTool={toolEdit(edit)} />
+      <TopBar tab={bank === 0 ? layer : -1} tabId={(k) => (k === -1 ? 'ov-scene' : k === -2 ? 'ov-tool' : `ov-layer-${k + 1}`)}
+        onTab={(k) => edit((d) => { if (bay) { d.ui.bankC = 0; d.ui.layerC = k } else { d.ui.bank = 0; d.ui.layerL = k } })} onTool={toolEdit(edit)} />
       <rect y={26} width={13} height={SCREEN_H - 26} className="dm7-s-black" />
       {strips.map((t, i) => <OverviewColumn key={i} s={s} t={t} i={i} edit={edit} />)}
       <rect width={SCREEN_W} height={SCREEN_H} className="dm7-s-dimmer" style={{ opacity: (4 - s.setup.brightness) * 0.17 }} pointerEvents="none" />
@@ -301,18 +303,20 @@ function Keyboard({ s, edit }: { s: Dm7State; edit: Edit }) {
   )
 }
 
-export function SelectedScreen({ x, y, state: s, units = [], edit }: { x: number; y: number; state: Dm7State; units?: readonly number[]; edit: Edit }) {
+export function SelectedScreen({ x, y, bay = 1, menus = false, state: s, units = [], edit }: { x: number; y: number; bay?: 0 | 1; menus?: boolean; state: Dm7State; units?: readonly number[]; edit: Edit }) {
   const sel = s.ui.selected
   const c = s.channels[sel]
   const tt = (id: string) => s.ui.tt === id
   const take = (id: string) => () => edit((d) => setTt(d, sel, id))
   const color = channelColor(sel)
   const sends = ['MX1', 'MX5', 'MX9', 'MX13', 'MX17', 'MX21', 'MX25', 'MX29', 'MX33', 'MX37', 'MX41', 'MX45', 'MT1', 'MT5', 'MT9']
-  const tiles = bayStrips(s, 1)
+  const tiles = bayStrips(s, bay)
+  const layer = bay ? s.ui.layerC : s.ui.layerL
+  const bank = bay ? s.ui.bankC : s.ui.bank
   return (
     <g transform={`translate(${x} ${y})`} className="dm7-screen" data-screen-id="selected">
       <rect width={SCREEN_W} height={SCREEN_H} className="dm7-s-bg" />
-      <TopBar tab={s.ui.bank === 0 ? s.ui.layerC : -1} tabId={(k) => (k === -1 ? 'sc-scene' : k === -2 ? 'sc-tool' : `sc-meter-${k + 1}`)}
+      <TopBar tab={bank === 0 ? layer : -1} tabId={(k) => (k === -1 ? 'sc-scene' : k === -2 ? 'sc-tool' : `sc-meter-${k + 1}`)}
         onTab={() => edit((d) => openScreen(d, 'meter'))} onTool={toolEdit(edit)} />
       {/* channel row */}
       <rect x={4} y={29} width={38} height={10} className="dm7-s-black" />
@@ -496,12 +500,12 @@ export function SelectedScreen({ x, y, state: s, units = [], edit }: { x: number
       })}
       {/* the menus (screen/Pages.tsx) were laid out on a 540 × 244 screen */}
       <g transform={`scale(${SCREEN_W / 540} ${SCREEN_H / 244})`}>
-        {screenOf(s) && <ScreenWindow s={s} units={units} edit={edit} />}
-        {s.ui.menu && <MenuBar edit={edit} />}
+        {menus && screenOf(s) && <ScreenWindow s={s} units={units} edit={edit} />}
+        {menus && s.ui.menu && <MenuBar edit={edit} />}
         <rect data-screen-btn="tool-menu" x={517} y={0} width={20} height={19} className="dm7-s-hitbox" onClick={toolEdit(edit).bind(null, 'menu')} />
         <rect data-screen-btn="tool-patch" x={462} y={0} width={22} height={19} className="dm7-s-hitbox" onClick={toolEdit(edit).bind(null, 'patch')} />
       </g>
-      {s.ui.kbdOn && <Keyboard s={s} edit={edit} />}
+      {menus && s.ui.kbdOn && <Keyboard s={s} edit={edit} />}
       <rect width={SCREEN_W} height={SCREEN_H} className="dm7-s-dimmer" style={{ opacity: (4 - s.setup.brightness) * 0.17 }} pointerEvents="none" />
     </g>
   )

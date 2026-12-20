@@ -177,12 +177,15 @@
 .dm7-s-t5 { font-size: 5.6px; }
 .dm7-s-t6 { font-size: 6.4px; }
 .dm7-s-t7 { font-size: 8px; }
+.dm7-s-t10 { font-size: 10px; }
+.dm7-s-t14 { font-size: 14px; }
 .dm7-screen .is-bold { font-weight: 700; }
 .dm7-screen .is-left { text-anchor: start; }
 .dm7-screen .is-dark { fill: #0b0b0c; }
 /* centre screen menus (screen/Pages.tsx) */
 .dm7-s-hitbox { fill: transparent; cursor: pointer; }
 .dm7-s-hit[role='button'] { cursor: pointer; }
+.dm7-s-cue { fill: #f2b01d; }
 .dm7-s-btnon { fill: #55b9e8; stroke: #8fd3f2; stroke-width: .5; }
 .dm7-s-win { fill: #1b1f22; stroke: #6c7277; stroke-width: .8; }
 

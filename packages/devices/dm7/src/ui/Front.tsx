@@ -8,8 +8,10 @@ import { dm7Live } from '../live'
 import { syncLinks } from '../model/chjob'
 import { syncPairs } from '../model/pairs'
 import { cuedOut, toggleCueChannel, toggleCueOut } from '../model/cue'
+import { bankOf, pressBank, pressEncoderMode, pressHome, pressSendsOnFader, turnBayEncoder, viewOf, type Bay } from '../model/panel'
+import { EncoderModeScreen, SendsOnFaderScreen } from './screen/PanelPages'
 import { DM7_CANVAS as C } from '../layout'
-import { createDm7State, GAIN_MAX, GAIN_MIN, OFF_DB, type Dm7State } from '../model/state'
+import { createDm7State, OFF_DB, type Dm7State } from '../model/state'
 import { OverviewScreen, SelectedScreen, UtilityScreen } from './Screens'
 import { turnTt } from './screen/touch'
 import { Body, CENTRE, dy, LEFT, P, RIGHT, UDK_KEY_DY, UDK_ROWS, Y } from './Body'
@@ -162,15 +164,15 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
   // Rio UNIT IDs on the Dante network, for what the PATCH screen names (DANTE n or OMNI n)
   const units = useSyncExternalStore(dm7Live.subscribe, () => dm7Live.getState().units)
   const ui = state.ui
-  const clampGain = (g: number) => Math.min(GAIN_MAX, Math.max(GAIN_MIN, g))
 
   /** What a strip of the left (0) or centre (1) bay controls under the current FADER BANK. */
-  const strip = (bay: 0 | 1, i: number): StripModel => {
-    if (ui.bank === 1 || ui.bank === 2) {
+  const strip = (bay: Bay, i: number): StripModel => {
+    const bank = bankOf(state, bay)
+    if (bank === 1 || bank === 2) {
       const n = bay * 12 + i
-      const list = ui.bank === 1 ? 'mixes' : 'dcas'
+      const list = bank === 1 ? 'mixes' : 'dcas'
       const b = state[list][n]
-      const cueId = `${ui.bank === 1 ? 'mix' : 'dca'} ${n + 1}`
+      const cueId = `${bank === 1 ? 'mix' : 'dca'} ${n + 1}`
       return {
         selected: false, on: !b.mute, db: b.fader, cued: cuedOut(state, cueId),
         cue: () => edit((d) => toggleCueOut(d, cueId)),
@@ -188,11 +190,7 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
       cue: () => edit((d) => toggleCueChannel(d, ch)),
       toggleOn: () => edit((d) => { if (sof) d.channels[ch].sends[ui.sof].on = !sof.on; else d.channels[ch].mute = !c.mute }),
       setDb: (db) => edit((d) => { if (sof) d.channels[ch].sends[ui.sof].level = db; else d.channels[ch].fader = db }),
-      turn: (n) => edit((d) => {
-        const t = d.channels[ch]
-        if (ui.encoder === 'pan') t.pan = Math.max(-63, Math.min(63, t.pan + n))
-        else t.gain = clampGain(t.gain + n)
-      }),
+      turn: (n) => edit((d) => turnBayEncoder(d, ch, n, turnTt)),
     }
   }
   const right: StripModel[] = [
@@ -212,18 +210,20 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
     </g>
   )
 
+  /** The keys beside a bay's screen (Reference Manual, top panel b-e); side 'l' is bay L, 'r' bay C. */
   const bankKeys = (x: number, side: 'l' | 'r') => {
+    const bay: Bay = side === 'l' ? 0 : 1
     const sq = (name: string, y: number, on: boolean, onClick: () => void) => (
       <Key key={name} id={name.startsWith('bank') ? name : `${name}-${side}`} x={x} y={y} w={27} h={19} kind="sq" on={on} onClick={onClick} />
     )
     return (
       <g>
-        {sq('home', 150, false, () => edit((d) => { d.ui.screen = 'home'; d.ui.menu = false }))}
+        {sq('home', 150, false, () => edit((d) => pressHome(d, bay)))}
         {(['in', 'out', 'dca', 'custom'] as const).map((b, k) =>
-          sq(`bank-${side}-${b}`, [207.5, 242.5, 276, 310][k], ui.bank === k, () => edit((d) => { d.ui.bank = k })),
+          sq(`bank-${side}-${b}`, [207.5, 242.5, 276, 310][k], bankOf(state, bay) === k, () => edit((d) => pressBank(d, bay, k))),
         )}
-        {sq('sof', 360, ui.sof >= 0, () => edit((d) => { d.ui.sof = d.ui.sof >= 0 ? -1 : 0 }))}
-        {sq('encoder', 411.5, ui.encoder === 'pan', () => edit((d) => { d.ui.encoder = d.ui.encoder === 'pan' ? 'gain' : 'pan' }))}
+        {sq('sof', 360, ui.sof >= 0, () => edit((d) => pressSendsOnFader(d, bay)))}
+        {sq('encoder', 411.5, ui.encScreen === bay, () => edit((d) => pressEncoderMode(d, bay)))}
       </g>
     )
   }
@@ -233,12 +233,13 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
   )
   /** USER DEFINED KEYS 1-6 of the centre section: IN 1-12, 13-24, 25-36, 37-48, 49-60 and 61-120 (pages 12 on per press). */
   const layerKey = (k: number) => edit((d) => {
-    d.ui.bank = 0
+    if (k % 2 || k === 5) d.ui.bankC = 0
+    else d.ui.bank = 0
     if (k === 5) d.ui.layerC = ui.layerC >= 5 && ui.layerC < 9 ? ui.layerC + 1 : 5
     else if (k % 2) d.ui.layerC = k
     else d.ui.layerL = k
   })
-  const layerOn = (k: number) => ui.bank !== 1 && ui.bank !== 2 && (k === 5 ? ui.layerC >= 5 : (k % 2 ? ui.layerC : ui.layerL) === k)
+  const layerOn = (k: number) => bankOf(state, k % 2 || k === 5 ? 1 : 0) === 0 && (k === 5 ? ui.layerC >= 5 : (k % 2 ? ui.layerC : ui.layerL) === k)
   /** TOUCH AND TURN turns the screen field touched last (ui.tt; gain by default). */
   const ttTurn = (n: number) => edit((d) => turnTt(d, n))
 
@@ -279,10 +280,21 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
       {dk('udk-r-4', 1332.5, UDK_ROWS[1] + UDK_KEY_DY, state.muteGroups[0], () => edit((d) => { d.muteGroups[0] = !d.muteGroups[0] }))}
       {dk('udk-r-5', 1291, UDK_ROWS[2] + UDK_KEY_DY, false, () => edit((d) => { d.ui.scene = Math.max(0, d.ui.scene - 1) }))}
       {dk('udk-r-6', 1332.5, UDK_ROWS[2] + UDK_KEY_DY, false, () => edit((d) => { d.ui.scene = Math.min(300, d.ui.scene + 1) }))}
-      <OverviewScreen x={140.5} y={132} state={state} edit={edit} />
+      {/* [HOME] toggles each bay's screen between OVERVIEW and SELECTED CHANNEL VIEW (the menus stay on bay C) */}
+      {viewOf(state, 0) === 'selected'
+        ? <SelectedScreen x={140.5} y={132} bay={0} state={state} units={units} edit={edit} />
+        : <OverviewScreen x={140.5} y={132} bay={0} state={state} edit={edit} />}
       <g transform="translate(748.5 132) scale(0.9952 1)">
-        <SelectedScreen x={0} y={0} state={state} units={units} edit={edit} />
+        {viewOf(state, 1) === 'overview'
+          ? <OverviewScreen x={0} y={0} bay={1} state={state} edit={edit} />
+          : <SelectedScreen x={0} y={0} bay={1} menus state={state} units={units} edit={edit} />}
       </g>
+      {[0, 1].map((bay) => {
+        const at = bay ? 'translate(748.5 132) scale(0.9952 1)' : 'translate(140.5 132)'
+        if (ui.sofScreen === bay) return <g key={bay} transform={at}><SendsOnFaderScreen s={state} bay={bay as Bay} edit={edit} /></g>
+        if (ui.encScreen === bay) return <g key={bay} transform={at}><EncoderModeScreen s={state} edit={edit} onClose={() => edit((d) => { d.ui.encScreen = -1 })} /></g>
+        return null
+      })}
       <UtilityScreen x={1357.5} y={158.5} state={state} edit={edit} />
     </svg>
   )

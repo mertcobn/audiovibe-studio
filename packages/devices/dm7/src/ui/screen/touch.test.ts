@@ -28,8 +28,9 @@ describe('bay strips follow FADER BANK and the layer', () => {
     let s = createDm7State()
     expect(bayStrips(s, 0).map((t) => t.id).slice(0, 2)).toEqual(['CH 1', 'CH 2'])
     expect(bayStrips(s, 1)[0]).toMatchObject({ kind: 'ch', n: 12, id: 'CH 13', name: 'ch13' })
-    s = edit(s, (d) => { d.ui.bank = 1 })
+    s = edit(s, (d) => { d.ui.bankC = 1 }) // each bay has its own FADER BANK
     expect(bayStrips(s, 1)[0]).toMatchObject({ kind: 'mix', n: 12, id: 'MIX 13' })
+    expect(bayStrips(s, 0)[0]).toMatchObject({ kind: 'ch', n: 0 })
     s = edit(s, (d) => { d.ui.bank = 2 })
     expect(bayStrips(s, 0)[3]).toMatchObject({ kind: 'dca', n: 3, id: 'DCA 4' })
   })

@@ -1,0 +1,182 @@
+// @vitest-environment jsdom
+// Every control on the DM7's top panel pressed once, against what the Yamaha DM7 Reference Manual says it does
+// (Part Names & Functions › Top Panel; Basic Operations on the Top Panel; Using the Faders to Adjust the Sends;
+// ST Mode and LCR Mode). One `it` per control group; the manual's wording is quoted in each title.
+import { cleanup, fireEvent, render } from '@testing-library/react'
+import { afterEach, describe, expect, it } from 'vitest'
+import { createDm7State, type Dm7State } from '../model/state'
+import { Dm7Front, faderY } from './Front'
+
+afterEach(cleanup)
+
+function live() {
+  const box: { s: Dm7State } = { s: createDm7State() }
+  const view = (): React.ReactElement => <Dm7Front label="DM7" state={box.s} onStateChange={(n) => { box.s = n; r.rerender(view()) }} />
+  const r = render(view())
+  const c = r.container
+  const q = (sel: string) => c.querySelector(sel)
+  const key = (id: string) => fireEvent.click(q(`[data-key="${id}"]`)!)
+  const lit = (id: string) => q(`[data-key="${id}"]`)!.getAttribute('class')!.includes('is-on')
+  const btn = (id: string) => fireEvent.click(q(`[data-screen-btn="${id}"]`)!)
+  /** what each bay's screen shows: the screen ids in drawing order (bay L first) */
+  const screens = () => [...c.querySelectorAll('[data-screen-id]')].map((e) => e.getAttribute('data-screen-id'))
+  return { box, c, q, key, lit, btn, screens }
+}
+
+describe('DM7 top panel checklist (Reference Manual, Top Panel)', () => {
+  it('b [HOME]: "recall and toggle between the OVERVIEW screen and SELECTED CHANNEL VIEW screen", per bay', () => {
+    const { box, key, screens } = live()
+    expect(screens()).toEqual(['overview', 'selected', 'utility'])
+    key('home-l')
+    expect(screens()).toEqual(['selected', 'selected', 'utility'])
+    key('home-l')
+    key('home-r')
+    expect(screens()).toEqual(['overview', 'overview', 'utility'])
+    key('home-r')
+    expect(screens()).toEqual(['overview', 'selected', 'utility'])
+    // a menu window open on bay C closes
+    box.s = { ...box.s }
+    const t = live()
+    fireEvent.click(t.q('[data-screen-btn="tool-menu"]')!)
+    expect(t.box.s.ui.menu).toBe(true)
+    t.key('home-r')
+    expect(t.box.s.ui.menu).toBe(false)
+  })
+
+  it('c [FADER BANK]: "switches fader assignments on the panel"; each bay has its own IN / OUT / DCA / CUSTOM', () => {
+    const { box, key, lit } = live()
+    key('bank-l-out')
+    expect([lit('bank-l-out'), lit('bank-r-in')]).toEqual([true, true])
+    key('on-l-1')
+    expect(box.s.mixes[0].mute).toBe(true) // bay L: MIX 1-12
+    key('on-c-1')
+    expect(box.s.channels[12].mute).toBe(true) // bay C still IN: CH 13
+    key('bank-r-dca')
+    key('on-c-2')
+    expect(box.s.dcas[13].mute).toBe(true) // bay C: DCA 13-24
+    key('bank-l-in')
+    expect(lit('bank-l-in')).toBe(true)
+  })
+
+  it('d [SENDS ON FADER]: the mode and its screen; the bus select buttons pick the bus, the selected one again cues it; × leaves', () => {
+    const { box, c, q, key, lit, btn } = live()
+    key('sof-l')
+    expect(box.s.ui.sof).toBe(0)
+    expect(lit('sof-l')).toBe(true)
+    expect(q('[data-panel-screen="sof"]')).not.toBeNull()
+    btn('sof-mix-3')
+    expect(box.s.ui.sof).toBe(2)
+    // faders and [ON] keys now show the sends to MIX 3
+    key('on-l-1')
+    expect(box.s.channels[0].sends[2].on).toBe(!createDm7State().channels[0].sends[2].on)
+    const cap = () => c.querySelector('[data-fader-cap="l-2"]')!
+    fireEvent.pointerDown(cap(), { clientY: faderY(box.s.channels[1].sends[2].level), pointerId: 1, button: 0 })
+    fireEvent.pointerMove(cap(), { clientY: faderY(0), pointerId: 1 })
+    fireEvent.pointerUp(cap(), { pointerId: 1 })
+    expect(box.s.channels[1].sends[2].level).toBeCloseTo(0, 0)
+    expect(box.s.channels[1].fader).toBe(createDm7State().channels[1].fader)
+    btn('sof-mix-3')
+    expect(box.s.ui.cueOut).toBe('mix 3') // NOTE in the manual: cue monitor on the selected bus
+    btn('sof-close')
+    expect(box.s.ui.sof).toBe(-1)
+    expect(q('[data-panel-screen="sof"]')).toBeNull()
+    key('sof-r') // it comes back on the bus used last
+    expect(box.s.ui.sof).toBe(2)
+    key('sof-r')
+    expect(box.s.ui.sof).toBe(-1)
+  })
+
+  it('e [ENCODER MODE]: "displays the screen for switching the functions of the encoders": Screen or Channel Encoder', () => {
+    const { box, c, q, key, btn } = live()
+    key('encoder-l')
+    expect(q('[data-panel-screen="enc"]')).not.toBeNull()
+    btn('enc-pan')
+    fireEvent.wheel(c.querySelector('[data-knob="l-1"]')!, { deltaY: -100 })
+    expect(box.s.channels[0].pan).toBe(1)
+    btn('enc-dgain')
+    fireEvent.wheel(c.querySelector('[data-knob="l-1"]')!, { deltaY: -100 })
+    expect(box.s.channels[0].dgain).toBe(0.5)
+    btn('enc-screen') // the encoders turn the touched parameter (here A.Gain, the default)
+    const g = box.s.channels[box.s.ui.selected].gain
+    fireEvent.wheel(c.querySelector('[data-knob="l-5"]')!, { deltaY: -100 })
+    expect(box.s.channels[box.s.ui.selected].gain).toBe(g + 1)
+    btn('enc-gain')
+    btn('enc-close')
+    expect(q('[data-panel-screen="enc"]')).toBeNull()
+    fireEvent.wheel(c.querySelector('[data-knob="l-2"]')!, { deltaY: -100 })
+    expect(box.s.channels[1].gain).toBe(createDm7State().channels[1].gain + 1)
+  })
+
+  it('f channel strips: SEL selects, CUE cues, ON switches, the fader moves from its cap, the encoder turns', () => {
+    const { box, c, key, lit } = live()
+    for (const [id, ch] of [['l-1', 0], ['l-12', 11], ['c-1', 12], ['c-12', 23]] as const) {
+      key(`sel-${id}`)
+      expect(box.s.ui.selected).toBe(ch)
+      expect(lit(`sel-${id}`)).toBe(true)
+      key(`cue-${id}`)
+      expect(box.s.ui.cue).toBe(ch)
+      key(`cue-${id}`)
+      key(`on-${id}`)
+      expect(box.s.channels[ch].mute).toBe(true)
+      const cap = () => c.querySelector(`[data-fader-cap="${id}"]`)!
+      fireEvent.pointerDown(cap(), { clientY: faderY(box.s.channels[ch].fader), pointerId: 1, button: 0 })
+      fireEvent.pointerMove(cap(), { clientY: faderY(-10), pointerId: 1 })
+      fireEvent.pointerUp(cap(), { pointerId: 1 })
+      expect(box.s.channels[ch].fader).toBeCloseTo(-10, 0)
+    }
+  })
+
+  it('j Main section A-D: "STEREO A and STEREO B are assigned to channel C and D"; CUE, ON and fader work on all four', () => {
+    const { box, c, key, lit } = live()
+    key('on-r-3')
+    expect(box.s.stereo.mute).toBe(true)
+    key('on-r-4')
+    expect(box.s.mono.mute).toBe(true)
+    key('on-r-1')
+    expect(box.s.mixes[0].mute).toBe(true)
+    for (let i = 1; i <= 4; i++) {
+      key(`cue-r-${i}`)
+      expect(lit(`cue-r-${i}`)).toBe(true)
+    }
+    const cap = () => c.querySelector('[data-fader-cap="r-3"]')!
+    fireEvent.pointerDown(cap(), { clientY: faderY(box.s.stereo.fader), pointerId: 1, button: 0 })
+    fireEvent.pointerMove(cap(), { clientY: faderY(-5), pointerId: 1 })
+    expect(box.s.stereo.fader).toBeCloseTo(-5, 0)
+  })
+
+  it('g [TOUCH AND TURN]: "controls the parameter of the knob selected via the touch screens"', () => {
+    const { box, c } = live()
+    const g = box.s.channels[0].gain
+    fireEvent.wheel(c.querySelector('[data-knob="tt-l"]')!, { deltaY: -100 })
+    fireEvent.wheel(c.querySelector('[data-knob="tt-r"]')!, { deltaY: -100 })
+    expect(box.s.channels[0].gain).toBe(g + 2)
+  })
+
+  it('h [SHIFT] lights while held', () => {
+    const { q, lit } = live()
+    fireEvent.pointerDown(q('[data-key="shift-l"]')!)
+    expect(lit('shift-l')).toBe(true)
+    fireEvent.pointerUp(q('[data-key="shift-l"]')!)
+    expect(lit('shift-l')).toBe(false)
+  })
+
+  it('i [USER DEFINED KEYS]: the factory assignments do what their displays say', () => {
+    const { box, key } = live()
+    key('udk-l-3') // IN 25-36 to bay L
+    expect(box.s.ui.layerL).toBe(2)
+    key('udk-l-4') // IN 37-48 to bay C
+    expect(box.s.ui.layerC).toBe(3)
+    key('udk-r-1') // SENDS ON FADER MIX 1
+    expect(box.s.ui.sof).toBe(0)
+    key('udk-r-2') // SENDS ON FADER MIX 2
+    expect(box.s.ui.sof).toBe(1)
+    key('udk-r-3') // TALKBACK
+    expect(box.s.ui.talkback).toBe(true)
+    key('udk-r-4') // MUTE 1
+    expect(box.s.muteGroups[0]).toBe(true)
+    key('udk-r-6') // SCENE INC
+    key('udk-r-6')
+    key('udk-r-5') // SCENE DEC
+    expect(box.s.ui.scene).toBe(1)
+  })
+})
