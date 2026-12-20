@@ -8,6 +8,8 @@ const photo = createDm7State()
 for (const f of [...photo.channels, ...photo.mixes, photo.stereo, photo.mono]) f.fader = 0
 function Top() {
   const [state, setState] = useState(photo)
+  // test page only: the screen audit (e2e) sets ui fields directly
+  if (import.meta.env.DEV) Object.assign(window, { __dm7: { setUi: (ui: Partial<typeof photo.ui>) => setState((s) => ({ ...s, ui: { ...s.ui, ...ui } })) } })
   return <Dm7View label="DM7" jacks={{}} state={state} onStateChange={setState} />
 }
 const rear = new URLSearchParams(location.search).get('side') === 'rear'

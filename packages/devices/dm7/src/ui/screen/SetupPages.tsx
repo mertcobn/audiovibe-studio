@@ -469,6 +469,9 @@ function DawRemote({ s, edit, names }: { s: Dm7State; edit: Edit; names: string[
   )
 }
 
+/** The ports an output channel plays on, as many as fit in its row (2), then how many more. */
+export const portList = (ports: string[]): string => (ports.length ? ports.slice(0, 2).join(', ') + (ports.length > 2 ? ` +${ports.length - 2}` : '') : '----')
+
 /** PATCH Output Ch: which ports each output channel plays on (from the Output Port patch). */
 export function OutputChList({ s }: { s: Dm7State }) {
   const srcs = [...Array.from({ length: MIXES }, (_, k) => `mix${k + 1}`), 'stL', 'stR', 'stbL', 'stbR', ...Array.from({ length: 12 }, (_, k) => `mtx${k + 1}`)]
@@ -480,7 +483,7 @@ export function OutputChList({ s }: { s: Dm7State }) {
           <g key={src}>
             <rect x={6 + Math.floor(k / 16) * 176} y={48 + (k % 16) * 11.8} width={172} height={10.8} className="dm7-s-field" />
             <text x={9 + Math.floor(k / 16) * 176} y={56 + (k % 16) * 11.8} className="dm7-s-t4 is-left is-bold">{outputLabel(src)}</text>
-            <text x={60 + Math.floor(k / 16) * 176} y={56 + (k % 16) * 11.8} className="dm7-s-t4 is-left">{ports.join(', ') || '----'}</text>
+            <text x={60 + Math.floor(k / 16) * 176} y={56 + (k % 16) * 11.8} className="dm7-s-t4 is-left">{portList(ports)}</text>
           </g>
         )
       })}
