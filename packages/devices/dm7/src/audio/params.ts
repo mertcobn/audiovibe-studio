@@ -1,6 +1,7 @@
 // The DM7's settings in the worklet's terms (dm7Worklet.ts): channel processing (CL5 DSP), flat gains,
 // which feeds each channel sums and the head amp of each input port.
 
+import { monitorSources } from '../model/monitor'
 import type { DynSettings } from '@audiovibe/cl5/dsp/dynDsp'
 import { dbToGain, mixGains, type TapSource } from '../model/gains'
 import type { Dm7State, Dynamics } from '../model/state'
@@ -69,7 +70,7 @@ export function stateGains(s: Dm7State): WorkletGains {
     jacks: g.outputs.map(tapNode),
     phones: g.phones,
     mon: {
-      src: /^mix(\d+)$/.test(s.monitor.source) ? MIX0 + Number(s.monitor.source.slice(3)) - 1 : -1,
+      srcs: monitorSources(s).map((id) => tapNode(id as TapSource)).filter((n) => n >= 0),
       cue: s.ui.cue,
       ...cueOutOf(s),
       cueGain: dbToGain(s.monitor.cueLevel),

@@ -52,7 +52,8 @@ export interface WorkletGains {
   phones: number
   /** MONITOR (RM p.225): PHONES source (-1 STEREO, else a MIX node), cued channel (-1 none), CUE gain, AFL, mono, dimmer gain. */
   mon: {
-    src: number; cue: number; cueGain: number; cuePost: boolean; mono: boolean; dim: number
+    /** The selected MONITOR's DEFINE: output nodes (MIX, MATRIX, ST_L/ST_R, STB_L/STB_R), post fader; L nodes left, R right, others both. */
+    srcs: number[]; cue: number; cueGain: number; cuePost: boolean; mono: boolean; dim: number
     /** A cued DCA: its member channels (PFL), else []. */
     cueStrips: number[]
     /** A cued output: a MIX node, ST_L (STEREO A L/R), STB_L (STEREO B L/R), else -1. Pre fader (PFL). */
@@ -97,6 +98,11 @@ export interface Dm7Peaks {
   jacks: number[]
   /** STEREO L/R after the fader. */
   stereo: [number, number]
+  /** CUE A L/R (the cue bus, 0 while nothing is cued) and the selected MONITOR L/R. */
+  cue: [number, number]
+  mon: [number, number]
+  /** LOUDNESS METER of STEREO A: Momentary and Short-Term, LUFS. */
+  loud: [number, number]
   /** RTA bands, dBFS (audio/rta.ts RTA_FREQS); empty while off. */
   rta: number[]
 }

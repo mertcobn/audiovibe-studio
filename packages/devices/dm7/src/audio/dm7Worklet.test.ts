@@ -2,7 +2,7 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { Dm7Peaks, ToDm7Worklet } from './protocol'
 import { inputMap, portGains, stateGains, stripProcs } from './params'
-import { createDm7State, type Dm7State } from '../model/state'
+import { createDm7State, MONITOR_SOURCE_IDS, type Dm7State } from '../model/state'
 
 const FS = 44100
 const Q = 128
@@ -156,10 +156,32 @@ describe('DM7 MONITOR: CUE, source, oscillator', () => {
     const s = open()
     s.channels[0].toStereo = false
     s.channels[0].sends[1] = { level: 0, on: true, pre: false }
-    s.monitor.source = 'mix2'
+    // DEFINE 2 = MIX 2, played by MONITOR A; DEFINE 1 (factory: STEREO A L/R) has nothing from MIX 2
+    s.monitor.defines[1][MONITOR_SOURCE_IDS.indexOf('mix2')] = true
+    s.monitor.srcA = 1
     expect(run(s).outs[0][0][Q - 1]).toBeCloseTo(0.5, 3)
-    s.monitor.source = 'st'
+    s.monitor.srcA = 0
     expect(run(s).outs[0][0][Q - 1]).toBe(0)
+  })
+  it('the phones hear the selected MONITOR (A or B), each with its own DEFINE', () => {
+    const s = open()
+    s.channels[0].toStereo = false
+    s.channels[0].sends[1] = { level: 0, on: true, pre: false }
+    s.monitor.defines[1][MONITOR_SOURCE_IDS.indexOf('mix2')] = true
+    s.monitor.srcB = 1
+    expect(run(s).outs[0][0][Q - 1]).toBe(0)
+    s.monitor.sel = 'B'
+    expect(run(s).outs[0][0][Q - 1]).toBeCloseTo(0.5, 3)
+  })
+  it('the CUE A and MONITOR meters and the STEREO A loudness are reported', () => {
+    const s = open()
+    s.ui.cue = 0
+    const last = run(s, { blocks: 400 }).meters.at(-1)!
+    expect(last.cue[0]).toBeGreaterThan(0)
+    expect(last.mon[0]).toBeGreaterThan(0)
+    expect(last.loud).toHaveLength(2)
+    s.ui.cue = -1
+    expect(run(s, { blocks: 400 }).meters.at(-1)!.cue[0]).toBe(0)
   })
   it('the oscillator plays into STEREO with no input', () => {
     const s = open()

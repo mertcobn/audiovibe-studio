@@ -1,9 +1,10 @@
 // The CH JOB (RM p.214-224) and MONITOR (p.225-244) screens inside the centre screen's window.
 // 540 × 244 layout (parts.tsx).
 
+import { clearDefine, monitorLevel, monitorOut, monitorSel, monitorSource, selectDefine, selectMonitor, stepMonitorLevel, toggleDefineSource, toggleMonitorOut } from '../../model/monitor'
 import { useState } from 'react'
 import { copyChannel, defaultChannels, moveChannel } from '../../model/chjob'
-import { MIXES, type Dm7State } from '../../model/state'
+import { MONITOR_SOURCE_IDS, type Dm7State } from '../../model/state'
 import { Btn, Check, W, type Edit } from './parts'
 
 const GRID_Y = 64
@@ -103,10 +104,11 @@ function Stepper({ id, x, y, label, value, onStep }: { id: string; x: number; y:
   )
 }
 
+const range = (n: number) => Array.from({ length: n }, (_, i) => i)
 const db = (v: number) => (v <= -138 ? '-∞' : `${v.toFixed(0)} dB`)
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
-const SOURCES = ['st', ...Array.from({ length: MIXES }, (_, k) => `mix${k + 1}`)]
-const srcName = (v: string) => (v === 'st' ? 'STEREO' : `MIX ${v.slice(3)}`)
+/** A MONITOR SOURCE DEFINE button's label (RM MONITOR SOURCE DEFINE screen: MX 1…, MT 1…, ST A, ST B). */
+const defineLabel = (id: string) => (id === 'stL' || id === 'stR' ? `ST A ${id.slice(-1)}` : id === 'stbL' || id === 'stbR' ? `ST B ${id.slice(-1)}` : id.startsWith('mix') ? `MX${id.slice(3)}` : `MT${id.slice(3)}`)
 
 function AssignGrid({ prefix, mixes, st, onMix, onSt }: { prefix: string; mixes: boolean[]; st: boolean; onMix: (k: number) => void; onSt: () => void }) {
   return (
@@ -163,19 +165,30 @@ export function MonitorPage({ s, edit }: { s: Dm7State; edit: Edit }) {
       </g>
     )
   }
-  const i = SOURCES.indexOf(m.source)
+  const sel = monitorSel(s)
+  const src = monitorSource(s)
+  const def = m.defines[src] ?? []
   return (
     <g>
-      <text x={8} y={58} className="dm7-s-t5 is-left is-bold">MONITOR SOURCE</text>
-      <Btn id="mon-src-prev" x={100} y={49} w={16} h={13} text="◀" cls="t5" onClick={() => edit((d) => { d.monitor.source = SOURCES[(i + SOURCES.length - 1) % SOURCES.length] })} />
-      <rect x={118} y={49} width={60} height={13} className="dm7-s-field" />
-      <text x={148} y={58.5} className="dm7-s-t5 is-bold">{srcName(m.source)}</text>
-      <Btn id="mon-src-next" x={180} y={49} w={16} h={13} text="▶" cls="t5" onClick={() => edit((d) => { d.monitor.source = SOURCES[(i + 1) % SOURCES.length] })} />
-      <Stepper id="mon-phones" x={8} y={70} label="PHONES" value={db(m.phones)} onStep={(n) => edit((d) => { d.monitor.phones = clamp(d.monitor.phones + n, -96, 10) })} />
-      <Stepper id="mon-level" x={8} y={88} label="MONITOR" value={db(m.level)} onStep={(n) => edit((d) => { d.monitor.level = clamp(d.monitor.level + n, -96, 10) })} />
-      <Check id="mon-dim" x={8} y={110} w={50} h={14} text="DIMMER" on={m.dim} cls="t5" onClick={() => edit((d) => { d.monitor.dim = !m.dim })} />
-      <Stepper id="mon-dimlevel" x={70} y={110} label="" value={db(m.dimLevel)} onStep={(n) => edit((d) => { d.monitor.dimLevel = clamp(d.monitor.dimLevel + n, -40, 0) })} />
-      <Check id="mon-mono" x={8} y={130} w={50} h={14} text="MONO" on={m.mono} cls="t5" onClick={() => edit((d) => { d.monitor.mono = !m.mono })} />
+      <Check id="mon-a" x={8} y={48} w={30} h={12} text="A" on={sel === 'A'} cls="t5" onClick={() => edit((d) => selectMonitor(d, 'A'))} />
+      <Check id="mon-b" x={40} y={48} w={30} h={12} text="B" on={sel === 'B'} cls="t5" onClick={() => edit((d) => selectMonitor(d, 'B'))} />
+      <Check id="mon-out" x={76} y={48} w={44} h={12} text="Output" on={monitorOut(s)} cls="t4" onClick={() => edit((d) => toggleMonitorOut(d))} />
+      <text x={130} y={57} className="dm7-s-t4 is-left is-bold">Source Select</text>
+      {range(8).map((k) => (
+        <Check key={k} id={`mon-src-${k + 1}`} x={186 + k * 18} y={48} w={17} h={12} text={`${k + 1}`} on={src === k} cls="t4" onClick={() => edit((d) => selectDefine(d, k))} />
+      ))}
+      <Btn id="mon-def-clear" x={W - 52} y={48} w={44} h={12} text="Clear All" cls="t3" onClick={() => edit((d) => clearDefine(d, monitorSource(d as Dm7State)))} />
+      <text x={W - 150} y={57} className="dm7-s-t3 is-left is-gray">{`DEFINE ${src + 1}`}</text>
+      {MONITOR_SOURCE_IDS.map((id, k) => {
+        const row = k < 48 ? Math.floor(k / 24) : k < 60 ? 2 : 3
+        const col = k < 48 ? k % 24 : k < 60 ? k - 48 : k - 60
+        return <Check key={id} id={`mon-def-${id}`} x={8 + col * 21.6} y={64 + row * 13} w={20.6} h={12} text={defineLabel(id)} on={!!def[k]} cls="t2" onClick={() => edit((d) => toggleDefineSource(d, monitorSource(d as Dm7State), id))} />
+      })}
+      <Stepper id="mon-phones" x={8} y={124} label="PHONES" value={db(m.phones)} onStep={(n) => edit((d) => { d.monitor.phones = clamp(d.monitor.phones + n, -96, 10) })} />
+      <Stepper id="mon-level" x={8} y={142} label={`MONITOR ${sel}`} value={db(monitorLevel(s))} onStep={(n) => edit((d) => stepMonitorLevel(d, n))} />
+      <Check id="mon-dim" x={170} y={124} w={50} h={14} text="DIMMER" on={m.dim} cls="t5" onClick={() => edit((d) => { d.monitor.dim = !m.dim })} />
+      <Stepper id="mon-dimlevel" x={226} y={124} label="" value={db(m.dimLevel)} onStep={(n) => edit((d) => { d.monitor.dimLevel = clamp(d.monitor.dimLevel + n, -40, 0) })} />
+      <Check id="mon-mono" x={170} y={142} w={50} h={14} text="MONO" on={m.mono} cls="t5" onClick={() => edit((d) => { d.monitor.mono = !m.mono })} />
     </g>
   )
 }

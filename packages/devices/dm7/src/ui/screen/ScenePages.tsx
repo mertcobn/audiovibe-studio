@@ -192,7 +192,31 @@ function Bars({ list, x0, y, w, pitch, h }: { list: [string, string, Pick][]; x0
   )
 }
 
-export function MeterPage({ s }: { s: Dm7State }) {
+/** METER screen (RM METER screen): pressing a block of meters puts those channels on the left bay's faders
+ * (training video #4 at 12:13); an ON indicator turns its channel on or off. */
+function Blocks({ n, x0, y, pitch, h, id, onTap }: { n: number; x0: number; y: number; pitch: number; h: number; id: (k: number) => string; onTap: (k: number) => void }) {
+  return (
+    <g>
+      {Array.from({ length: n }, (_, k) => (
+        <rect key={k} data-meter-block={id(k)} x={x0 + k * pitch - 1.5} y={y} width={pitch - 1} height={h} className="dm7-s-hitbox" onClick={() => onTap(k)} />
+      ))}
+    </g>
+  )
+}
+
+function OnRow({ s, from, x0, y, pitch, w, edit }: { s: Dm7State; from: number; x0: number; y: number; pitch: number; w: number; edit: Edit }) {
+  return (
+    <g>
+      {Array.from({ length: 60 }, (_, k) => {
+        const c = s.channels[from + k]
+        return <rect key={k} data-meter-on={`ch${from + k + 1}`} x={x0 + k * pitch} y={y} width={w} height={4} className={c.mute ? 'dm7-s-meter' : 'dm7-s-on'}
+          onClick={() => edit((d) => { d.channels[from + k].mute = !d.channels[from + k].mute })} />
+      })}
+    </g>
+  )
+}
+
+export function MeterPage({ s, edit }: { s: Dm7State; edit: Edit }) {
   const [post, setPost] = useState(false)
   const tab = s.ui.tab
   const ch = (i: number): Pick => (post ? (m) => m.nodes[i] : (m) => m.stripIn[i])
@@ -202,11 +226,14 @@ export function MeterPage({ s }: { s: Dm7State }) {
       ...Array.from({ length: 12 }, (_, k): [string, string, Pick] => [`mtx${k + 1}`, `MT${k + 1}`, (m) => m.nodes[MATRIX0 + k]]),
       ['stl', 'ST L', (m) => m.nodes[ST_L]], ['str', 'ST R', (m) => m.nodes[ST_R]],
       ['stbl', 'STB L', (m) => m.nodes[STB_L]], ['stbr', 'STB R', (m) => m.nodes[STB_R]],
+      ['cuel', 'CUE L', (m) => m.cue[0]], ['cuer', 'CUE R', (m) => m.cue[1]],
+      ['monl', 'MON L', (m) => m.mon[0]], ['monr', 'MON R', (m) => m.mon[1]],
     ]
     return (
       <g>
         <Bars list={mixes} x0={10} y={52} w={6} pitch={10.9} h={80} />
-        <Bars list={rest} x0={10} y={150} w={10} pitch={20} h={78} />
+        <Blocks n={2} x0={10} y={50} pitch={10.9 * 12} h={92} id={(k) => `mix${k * 12 + 1}`} onTap={(k) => edit((d) => { if (k === 0) d.ui.bank = 1; else d.ui.bankC = 1 })} />
+        <Bars list={rest} x0={10} y={150} w={10} pitch={20.5} h={78} />
       </g>
     )
   }
@@ -215,7 +242,12 @@ export function MeterPage({ s }: { s: Dm7State }) {
       const members = s.channels.flatMap((c, i) => (c.dca[k] ? [i] : []))
       return [`dca${k + 1}`, `DCA${k + 1}`, (m) => Math.max(-Infinity, ...members.map((i) => m.nodes[i] ?? -Infinity))]
     })
-    return <Bars list={dcas} x0={12} y={56} w={12} pitch={21.5} h={160} />
+    return (
+      <g>
+        <Bars list={dcas} x0={12} y={56} w={12} pitch={21.5} h={160} />
+        <Blocks n={2} x0={12} y={54} pitch={21.5 * 12} h={172} id={(k) => `dca${k * 12 + 1}`} onTap={(k) => edit((d) => { if (k === 0) d.ui.bank = 2; else d.ui.bankC = 2 })} />
+      </g>
+    )
   }
   const row = (from: number): [string, string, Pick][] =>
     Array.from({ length: 60 }, (_, k) => [`ch${from + k + 1}`, (from + k) % 12 === 0 ? `${from + k + 1}` : '', ch(from + k)])
@@ -223,8 +255,14 @@ export function MeterPage({ s }: { s: Dm7State }) {
     <g>
       <Check id="meter-prefader" x={W - 140} y={36} w={60} h={9} text="Pre Fader" on={!post} onClick={() => setPost(false)} />
       <Check id="meter-poston" x={W - 76} y={36} w={60} h={9} text="Post On" on={post} onClick={() => setPost(true)} />
-      <Bars list={row(0)} x0={10} y={52} w={5.5} pitch={8.7} h={80} />
-      <Bars list={row(60)} x0={10} y={146} w={5.5} pitch={8.7} h={80} />
+      <Bars list={row(0)} x0={10} y={52} w={5.5} pitch={8.7} h={74} />
+      <Bars list={row(60)} x0={10} y={146} w={5.5} pitch={8.7} h={74} />
+      {[0, 60].map((from, r) => (
+        <Blocks key={from} n={5} x0={10} y={50 + r * 94} pitch={8.7 * 12} h={78} id={(k) => `ch${from + k * 12 + 1}`}
+          onTap={(k) => edit((d) => { d.ui.bank = 0; d.ui.layerL = from / 12 + k })} />
+      ))}
+      <OnRow s={s} from={0} x0={10} y={134} pitch={8.7} w={5.5} edit={edit} />
+      <OnRow s={s} from={60} x0={10} y={228} pitch={8.7} w={5.5} edit={edit} />
     </g>
   )
 }

@@ -53,10 +53,16 @@ export function storeScene(d: Draft<Dm7State>, no: number, title: string): void 
   d.ui.scene = no
 }
 
+/** What the last Update overwrote and the last Delete removed (Undo Update / Undo Delete, RM SCENE LIST screen;
+ * this session only, not saved). */
+let undoUpd: { no: number; data: SceneData; stamp: string } | null = null
+let undoDel: SceneEntry | null = null
+
 /** Update: overwrites the scene recalled or stored last with the current mix. */
 export function updateScene(d: Draft<Dm7State>): void {
   const e = d.scenes.find((x) => x.no === d.ui.sceneCur)
   if (!e) return
+  undoUpd = { no: e.no, data: copy(e.data) as SceneData, stamp: e.stamp }
   e.data = sceneData(d as Dm7State)
   e.stamp = stamp()
 }
@@ -103,7 +109,25 @@ export function undoRecall(d: Draft<Dm7State>): void {
 }
 
 export function deleteScene(d: Draft<Dm7State>, no: number): void {
+  const e = d.scenes.find((x) => x.no === no)
+  if (e) undoDel = copy(e as SceneEntry)
   d.scenes = d.scenes.filter((x) => x.no !== no)
+}
+
+/** Undo Update: the updated scene gets back what it held before. */
+export function undoUpdate(d: Draft<Dm7State>): void {
+  const e = undoUpd && d.scenes.find((x) => x.no === undoUpd!.no)
+  if (!e || !undoUpd) return
+  e.data = undoUpd.data
+  e.stamp = undoUpd.stamp
+  undoUpd = null
+}
+
+/** Undo Delete: the deleted scene comes back (unless its number was stored again since). */
+export function undoDelete(d: Draft<Dm7State>): void {
+  if (!undoDel || d.scenes.some((x) => x.no === undoDel!.no)) return
+  put(d, undoDel)
+  undoDel = null
 }
 
 /** Duplicate: a copy into the first free number after it. */

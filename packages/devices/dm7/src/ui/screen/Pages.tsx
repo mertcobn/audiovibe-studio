@@ -135,7 +135,7 @@ export function ScreenWindow({ s, units, edit }: { s: Dm7State; units: readonly 
         </g>
       )}
       {id === 'scene' && <ScenePage s={s} edit={edit} />}
-      {id === 'meter' && <MeterPage s={s} />}
+      {id === 'meter' && <MeterPage s={s} edit={edit} />}
       {id === 'chjob' && <ChJobPage s={s} edit={edit} />}
       {id === 'monitor' && <MonitorPage s={s} edit={edit} />}
       {id === 'rack' && <RackPage s={s} edit={edit} />}

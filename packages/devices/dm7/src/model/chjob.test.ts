@@ -33,10 +33,11 @@ describe('CH JOB (RM p.214-224)', () => {
     expect(syncLinks(b, b)).toBe(b)
   })
   it('links and monitor settings survive save and load', () => {
-    const s = ed(createDm7State(), (d) => { d.channels[3].link = 2; d.monitor.source = 'mix3'; d.monitor.osc.on = true })
+    const s = ed(createDm7State(), (d) => { d.channels[3].link = 2; d.monitor.srcA = 3; d.monitor.defines[3][5] = true; d.monitor.osc.on = true })
     const back = parseDm7State(JSON.parse(JSON.stringify(s)))
     expect(back.channels[3].link).toBe(2)
-    expect(back.monitor.source).toBe('mix3')
+    expect(back.monitor.srcA).toBe(3)
+    expect(back.monitor.defines[3][5]).toBe(true)
     expect(back.monitor.osc.on).toBe(true)
   })
 })
