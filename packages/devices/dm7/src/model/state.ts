@@ -227,7 +227,9 @@ export interface Dm7State {
     util: string
     /** PATCH: the selection window patches Input B (`pickB`); the Input Ch Grid screen (`grid`, its first port `gridCol`, A or B
      * `gridB`); a "Steal this patch?" question waiting for OK or Cancel (`steal`: 'ch|src', '' none). */
-    pickB: boolean; grid: boolean; gridCol: number; gridB: boolean; steal: string }
+    pickB: boolean; grid: boolean; gridCol: number; gridB: boolean; steal: string
+    /** Grid Continuous Patch (RM p.159): on, the touched square (`ch`, `port`) it starts from, channels patched (`n`), the patch before it (`back`, for NG). */
+    cont: { on: boolean; ch: number; port: string; n: number; back: string[] } }
 }
 
 /** Factory output patch (Yamaha DM7 training video #4, 2:18 and 11:53: "Mix 1 to 14 and Stereo A left and right are patched to the
@@ -308,7 +310,7 @@ export function createDm7State(): Dm7State {
     assist: { tab: 'HA', ha: times(CHANNELS, () => false), target: -18, maxGain: 40, on: false, bySel: false },
     safe: { ch: times(CHANNELS, () => false), mix: times(MIXES, () => false) },
     chPair: times(CHANNELS / 2, () => false),
-    ui: { selected: 0, rta: true, bank: 0, screen: 'home', tab: 0, menu: false, top: 0, pick: -1, pickCat: 'OMNI', seq: 1, layerL: 0, layerC: 1, cue: -1, cueOut: '', selOut: '', bankC: 0, viewL: 'overview', viewC: 'selected', sofScreen: -1, encScreen: -1, sofLast: 0, sof: -1, encoder: 'gain', talkback: false, scene: 0, tt: 'gain', udkBank: 1, kbd: '', kbdOn: false, sceneCur: 0, sceneTop: 0, kbdFor: 'ch', util: 'udk', pickB: false, grid: false, gridCol: 0, gridB: false, steal: '' },
+    ui: { selected: 0, rta: true, bank: 0, screen: 'home', tab: 0, menu: false, top: 0, pick: -1, pickCat: 'OMNI', seq: 1, layerL: 0, layerC: 1, cue: -1, cueOut: '', selOut: '', bankC: 0, viewL: 'overview', viewC: 'selected', sofScreen: -1, encScreen: -1, sofLast: 0, sof: -1, encoder: 'gain', talkback: false, scene: 0, tt: 'gain', udkBank: 1, kbd: '', kbdOn: false, sceneCur: 0, sceneTop: 0, kbdFor: 'ch', util: 'udk', pickB: false, grid: false, gridCol: 0, gridB: false, steal: '', cont: { on: false, ch: 0, port: 'OMNI 1', n: 1, back: [] } },
   }
 }
 

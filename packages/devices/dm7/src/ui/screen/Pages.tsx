@@ -5,7 +5,7 @@
 import type { Dm7State } from '../../model/state'
 import { fxOutLabel, INPUT_CATEGORIES, outputLabel } from '../../model/patch'
 import {
-  answerSteal, clearPatch, closeScreen, GRID_COLS, GRID_PORTS, gridPortOf, gridTouch, MENU_BAR, OUTPUT_PORTS, openGrid, openPick, openScreen,
+  answerSteal, clearPatch, endCont, startCont, turnCont, closeScreen, GRID_COLS, GRID_PORTS, gridPortOf, gridTouch, MENU_BAR, OUTPUT_PORTS, openGrid, openPick, openScreen,
   outputRows, PATCH_TAB, patchRows, pickCategory, pickPort, PICK_PORTS, ROWS, SCREENS, screenOf, scrollGrid, scrollPatch, setSeq, setTab,
   toggleInputB, type ScreenId,
 } from './specs'
@@ -74,6 +74,15 @@ function InputGrid({ s, units, edit }: { s: Dm7State; units: readonly number[]; 
     <g data-patch-grid>
       <Btn id="patch-list" x={W - 70} y={46} w={44} h={9} text="List View" cls="t3" onClick={() => edit((d) => openGrid(d, false))} />
       <Btn id="grid-a" x={6} y={46} w={24} h={9} text="A" cls="t4" on={!s.ui.gridB} onClick={() => edit((d) => { d.ui.gridB = false })} />
+      <Btn id="grid-cont" x={W - 160} y={46} w={56} h={9} text="Continuous Patch" cls="t2" on={s.ui.cont.on} onClick={() => edit((d) => (d.ui.cont.on ? endCont(d, true) : startCont(d)))} />
+      {s.ui.cont.on && (
+        <g>
+          <Btn id="cont-down" x={W - 100} y={46} w={9} h={9} text="-" cls="t3" onClick={() => edit((d) => turnCont(d, -1))} />
+          <Btn id="cont-up" x={W - 90} y={46} w={9} h={9} text="+" cls="t3" onClick={() => edit((d) => turnCont(d, 1))} />
+          <Btn id="cont-ok" x={W - 196} y={46} w={16} h={9} text="OK" cls="t3" onClick={() => edit((d) => endCont(d, true))} />
+          <Btn id="cont-ng" x={W - 178} y={46} w={16} h={9} text="NG" cls="t3" onClick={() => edit((d) => endCont(d, false))} />
+        </g>
+      )}
       <Btn id="grid-b" x={32} y={46} w={24} h={9} text="B" cls="t4" on={s.ui.gridB} onClick={() => edit((d) => { d.ui.gridB = true })} />
       <Btn id="grid-left" x={x0 - 12} y={56} w={10} h={12} text="◀" cls="t3" onClick={() => edit((d) => scrollGrid(d, -GRID_COLS))} />
       <Btn id="grid-right" x={x0 + GRID_COLS * cw + 2} y={56} w={10} h={12} text="▶" cls="t3" onClick={() => edit((d) => scrollGrid(d, GRID_COLS))} />

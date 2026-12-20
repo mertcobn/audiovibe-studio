@@ -35,20 +35,26 @@ export const FACTORY_DANTE_CHANNELS = 64
 /** Dante inputs of the DM7 (data sheet: 144 in). */
 export const DANTE_INPUTS = 144
 
+/** AES/EBU IN 1-4 (DM7 only, RM p.187): two XLR on the rear, 1/2 and 3/4, two channels each. A cable here carries one
+ * signal, so AES 1 and 2 both play the 1/2 jack's. */
+export const AES_INPUTS = 4
+
 /** Input port categories the patch selection window offers, with their port count (RM p.162). */
 /** FX rack outputs a channel can take (RACK p.349 FOR SEND RETURN): FX n L = 'FX 2n-1', R = 'FX 2n'. */
 export const FX_OUTS = 32
 
-export const INPUT_CATEGORIES: readonly { name: 'OMNI' | 'DANTE' | 'FX'; count: number }[] = [
+export const INPUT_CATEGORIES: readonly { name: Cat; count: number }[] = [
   { name: 'OMNI', count: LOCAL_INPUTS },
   { name: 'DANTE', count: DANTE_INPUTS },
+  { name: 'AES', count: AES_INPUTS },
   { name: 'FX', count: FX_OUTS },
 ]
+type Cat = 'OMNI' | 'DANTE' | 'AES' | 'FX'
 
 /** A hand-set Input A as [category, port number], null for '' or a broken entry, 'NONE' for none. */
-function parseSource(src: string): ['OMNI' | 'DANTE' | 'FX', number] | 'NONE' | null {
+function parseSource(src: string): [Cat, number] | 'NONE' | null {
   if (src === 'NONE') return 'NONE'
-  const m = /^(OMNI|DANTE|FX) (\d+)$/.exec(src)
+  const m = /^(OMNI|DANTE|AES|FX) (\d+)$/.exec(src)
   if (!m) return null
   const cat = INPUT_CATEGORIES.find((c) => c.name === m[1])!
   const n = Number(m[2])
@@ -65,6 +71,7 @@ function dantePort(n: number, units: readonly number[]): string | null {
 export function channelPort(deviceId: string, ch: number, units: readonly number[], src = ''): string | null {
   const set = parseSource(src)
   if (set === 'NONE' || set?.[0] === 'FX') return null
+  if (set?.[0] === 'AES') return `${deviceId}:${set[1] <= 2 ? 'AESIN12' : 'AESIN34'}`
   if (set) return set[0] === 'OMNI' ? `${deviceId}:IN${set[1]}` : dantePort(set[1], units)
   if (ch < LOCAL_INPUTS) return `${deviceId}:IN${ch + 1}`
   const dante = ch - LOCAL_INPUTS + 1
