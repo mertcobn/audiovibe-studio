@@ -352,3 +352,20 @@ describe('DM7 RACK', () => {
   })
 
 })
+
+describe('DM7 CUE B and talkback outputs (RM CUE Settings, TALKBACK Talkback Output)', () => {
+  it('the cued channel feeds CUE A, CUE B or both; talkback reaches the jacks picked in Talkback Output', async () => {
+    const { stateGains } = await import('./params')
+    const { createDm7State } = await import('../model/state')
+    const s = createDm7State()
+    s.ui.cue = 4
+    s.monitor.cueDest[4] = 'B'
+    s.monitor.talkback.outs[2] = true
+    const g = stateGains(s)
+    expect([g.mon.cueA, g.mon.cueB]).toEqual([0, 1])
+    expect(g.tb.jacks[2]).toBe(1)
+    expect(g.tb.jacks[3]).toBe(0)
+    s.monitor.cueDest[4] = 'AB'
+    expect([stateGains(s).mon.cueA, stateGains(s).mon.cueB]).toEqual([1, 1])
+  })
+})

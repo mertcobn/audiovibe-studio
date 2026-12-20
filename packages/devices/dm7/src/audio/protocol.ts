@@ -28,6 +28,9 @@ export const MONB_L = N_NODES + 2
 export const MONB_R = N_NODES + 3
 export const CUE_L = N_NODES + 4
 export const CUE_R = N_NODES + 5
+/** CUE B L/R: the cued signal on the CUE B bus (channels set to CUE B or A+B). */
+export const CUE_BL = N_NODES + 6
+export const CUE_BR = N_NODES + 7
 /** OMNI OUT 1-16, AES/EBU OUT 1/2, 3/4, then DANTE OUT 1-64 (model/patch.ts DANTE_OUTS, the Rio OUTPUTs). */
 export const N_JACKS = 18 + 64
 
@@ -61,7 +64,7 @@ export interface WorkletGains {
   mon: {
     /** MONITOR A's and B's DEFINE: output nodes (MIX, MATRIX, ST_L/ST_R, STB_L/STB_R), post fader; L nodes left, R right, others both.
      * `sel`: the monitor the PHONES hear (0 A, 1 B); `outA`/`outB`: each MONITOR OUT's level (0 with Output off). */
-    srcsA: number[]; srcsB: number[]; sel: number; outA: number; outB: number; cue: number; cueGain: number; cuePost: boolean; mono: boolean; dim: number
+    srcsA: number[]; srcsB: number[]; sel: number; outA: number; outB: number; cue: number; cueGain: number; cuePost: boolean; cueA: number; cueB: number; mono: boolean; dim: number
     /** A cued DCA: its member channels (PFL), else []. */
     cueStrips: number[]
     /** A cued output: a MIX node, ST_L (STEREO A L/R), STB_L (STEREO B L/R), else -1. Pre fader (PFL). */
@@ -70,7 +73,8 @@ export interface WorkletGains {
   /** OSCILLATOR (RM p.235): 0 off, sine (type 0) or pink noise (1), into the MIX buses / STEREO it is assigned to. */
   osc: { gain: number; type: number; freq: number; mixes: number[]; st: number }
   /** TALKBACK (RM p.243): 0 while off; source 0 the TALKBACK jack (a test voice: no microphone here), n INPUT n (the `inputs` map's last row). */
-  tb: { gain: number; src: number; mixes: number[]; st: number }
+  /** TALKBACK: `jacks` 1 where the Talkback Output field sends it (OMNI OUT 1-16, AES/EBU OUT, in N_JACKS order). */
+  tb: { gain: number; src: number; mixes: number[]; st: number; jacks: number[] }
   /** RTA (audio/rta.ts): the channel it analyses, -1 off. */
   rta: number
 }

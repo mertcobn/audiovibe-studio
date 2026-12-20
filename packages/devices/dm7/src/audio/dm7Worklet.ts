@@ -17,7 +17,7 @@ import { makePremium, type PremiumSettingsParams } from '@audiovibe/cl5/dsp/prem
 import { Danse } from './danse'
 import { RtaBank } from './rta'
 import { Loudness } from './loudness'
-import { CUE_L, CUE_R, MATRIX0, MIX0, MIX_STRIDE, MONA_L, MONA_R, MONB_L, MONB_R, N_JACKS, N_MATRICES, N_MIXES, N_NODES, N_STRIPS, ST_L, ST_R, STB_L, STB_R, STRIP_STRIDE, type Dm7Peaks, type FxRun, type StripProc, type ToDm7Worklet, type WorkletGains } from './protocol'
+import { CUE_BL, CUE_BR, CUE_L, CUE_R, MATRIX0, MIX0, MIX_STRIDE, MONA_L, MONA_R, MONB_L, MONB_R, N_JACKS, N_MATRICES, N_MIXES, N_NODES, N_STRIPS, ST_L, ST_R, STB_L, STB_R, STRIP_STRIDE, type Dm7Peaks, type FxRun, type StripProc, type ToDm7Worklet, type WorkletGains } from './protocol'
 
 declare class AudioWorkletProcessor {
   readonly port: MessagePort
@@ -101,9 +101,9 @@ const EMPTY_GAINS = (): WorkletGains => ({
   matrices: Array<number>(N_MATRICES).fill(0),
   jacks: Array<number>(N_JACKS).fill(-1),
   phones: 0,
-  mon: { srcsA: [ST_L, ST_R], srcsB: [], sel: 0, outA: 1, outB: 1, cue: -1, cueGain: 1, cuePost: false, mono: false, dim: 1, cueStrips: [], cueNode: -1 },
+  mon: { srcsA: [ST_L, ST_R], srcsB: [], sel: 0, outA: 1, outB: 1, cue: -1, cueGain: 1, cuePost: false, cueA: 1, cueB: 0, mono: false, dim: 1, cueStrips: [], cueNode: -1 },
   osc: { gain: 0, type: 0, freq: 1000, mixes: Array<number>(N_MIXES).fill(0), st: 0 },
-  tb: { gain: 0, src: 0, mixes: Array<number>(N_MIXES).fill(0), st: 0 },
+  tb: { gain: 0, src: 0, mixes: Array<number>(N_MIXES).fill(0), st: 0, jacks: Array<number>(N_JACKS).fill(0) },
   rta: -1,
 })
 
@@ -505,6 +505,7 @@ class Dm7Processor extends AudioWorkletProcessor {
         const g0 = a.jacks[j] === s1 ? this.tapOf(a, s1)[0] : g1
         if (src) addTo(buf, src, g0, g1)
       }
+      if (b.tb.jacks[j] && (b.tb.gain > 0 || a.tb.gain > 0)) addTo(buf, this.tbBuf, a.tb.gain, b.tb.gain)
       const p = peak(buf)
       if (p > this.pJack[j]) this.pJack[j] = p
     }
@@ -550,8 +551,10 @@ class Dm7Processor extends AudioWorkletProcessor {
     if (k === MONA_R) return [g.mon.outA, this.monR]
     if (k === MONB_L) return [g.mon.outB, this.monBL]
     if (k === MONB_R) return [g.mon.outB, this.monBR]
-    if (k === CUE_L) return [1, this.cueL]
-    if (k === CUE_R) return [1, this.cueR]
+    if (k === CUE_L) return [g.mon.cueA, this.cueL]
+    if (k === CUE_R) return [g.mon.cueA, this.cueR]
+    if (k === CUE_BL) return [g.mon.cueB, this.cueL]
+    if (k === CUE_BR) return [g.mon.cueB, this.cueR]
     return [0, null]
   }
 
