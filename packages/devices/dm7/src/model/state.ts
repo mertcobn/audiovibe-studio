@@ -104,6 +104,11 @@ export interface Monitor {
   cuePost: boolean
   /** CUE Settings (RM MONITOR › CUE): each channel's cue destination, 'A', 'B' or 'AB' (CUE A, CUE B, A+B). */
   cueDest: string[]
+  /** CUE screen (RM p.232-233), per CUE A (0) and B (1): Input point 'PFL' | 'AFL' | 'POST PAN' (A's AFL/POST PAN = cuePost),
+   * DCA point 'PRE PAN' | 'POST PAN', Output point 'PFL' | 'AFL', Mode 'mix' | 'last' (A's = cueMode), Level (A's = cueLevel), Output on. */
+  cues: { inPt: string; dcaPt: string; outPt: string; mode: string; level: number; out: boolean }[]
+  /** Fader CUE Release (on, threshold dB), Backstop PFL, SOLO ON. */
+  cueRelease: boolean; cueThreshold: number; backstop: boolean; solo: boolean
   osc: { on: boolean; type: string; freq: number; level: number; mixes: boolean[]; st: boolean }
   /** `src`: 0 the TALKBACK jack, n INPUT n (RM p.243). `outs`: the Talkback Output field's jacks (OMNI OUT 1-16, AES/EBU OUT 1/2, 3/4). */
   talkback: { level: number; mixes: boolean[]; st: boolean; src: number; outs: boolean[] }
@@ -296,7 +301,7 @@ export function createDm7State(): Dm7State {
     dcas: times(DCAS, (i) => ({ name: `DCA ${i + 1}`, fader: 0, mute: false })),
     muteGroups: times(MUTE_GROUPS, () => false),
     monitor: {
-      phones: -20, level: -20, sel: 'A', srcA: 0, srcB: 0, defines: times(8, (n) => MONITOR_SOURCE_IDS.map((id) => n === 0 && (id === 'stL' || id === 'stR'))), outB: true, levelB: -20, dim: false, dimLevel: -20, mono: false, cueMode: 'last', cueLevel: 0, cuePost: false, cueDest: times(CHANNELS, () => 'A'),
+      phones: -20, level: -20, sel: 'A', srcA: 0, srcB: 0, defines: times(8, (n) => MONITOR_SOURCE_IDS.map((id) => n === 0 && (id === 'stL' || id === 'stR'))), outB: true, levelB: -20, dim: false, dimLevel: -20, mono: false, cueMode: 'last', cueLevel: 0, cuePost: false, cueDest: times(CHANNELS, () => 'A'), cues: times(2, () => ({ inPt: 'PFL', dcaPt: 'PRE PAN', outPt: 'AFL', mode: 'mix', level: 0, out: true })), cueRelease: false, cueThreshold: -60, backstop: true, solo: false,
       osc: { on: false, type: 'sine', freq: 1000, level: -20, mixes: times(MIXES, () => false), st: false },
       talkback: { level: -10, mixes: times(MIXES, () => false), st: false, src: 0, outs: times(18, () => false) },
       out: true,
