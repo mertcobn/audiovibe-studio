@@ -101,9 +101,11 @@ export interface Monitor {
   cueMode: string
   cueLevel: number
   cuePost: boolean
+  /** CUE Settings (RM MONITOR › CUE): each channel's cue destination, 'A', 'B' or 'AB' (CUE A, CUE B, A+B). */
+  cueDest: string[]
   osc: { on: boolean; type: string; freq: number; level: number; mixes: boolean[]; st: boolean }
-  /** `src`: 0 the TALKBACK jack, n INPUT n (RM p.243). */
-  talkback: { level: number; mixes: boolean[]; st: boolean; src: number }
+  /** `src`: 0 the TALKBACK jack, n INPUT n (RM p.243). `outs`: the Talkback Output field's jacks (OMNI OUT 1-16, AES/EBU OUT 1/2, 3/4). */
+  talkback: { level: number; mixes: boolean[]; st: boolean; src: number; outs: boolean[] }
   /** MONITOR Output on/off (UTILITY › MONITOR, main strip B's [ON]). */
   out: boolean
 }
@@ -280,9 +282,9 @@ export function createDm7State(): Dm7State {
     dcas: times(DCAS, (i) => ({ name: `DCA ${i + 1}`, fader: 0, mute: false })),
     muteGroups: times(MUTE_GROUPS, () => false),
     monitor: {
-      phones: -20, level: -20, sel: 'A', srcA: 0, srcB: 0, defines: times(8, (n) => MONITOR_SOURCE_IDS.map((id) => n === 0 && (id === 'stL' || id === 'stR'))), outB: true, levelB: -20, dim: false, dimLevel: -20, mono: false, cueMode: 'last', cueLevel: 0, cuePost: false,
+      phones: -20, level: -20, sel: 'A', srcA: 0, srcB: 0, defines: times(8, (n) => MONITOR_SOURCE_IDS.map((id) => n === 0 && (id === 'stL' || id === 'stR'))), outB: true, levelB: -20, dim: false, dimLevel: -20, mono: false, cueMode: 'last', cueLevel: 0, cuePost: false, cueDest: times(CHANNELS, () => 'A'),
       osc: { on: false, type: 'sine', freq: 1000, level: -20, mixes: times(MIXES, () => false), st: false },
-      talkback: { level: -10, mixes: times(MIXES, () => false), st: false, src: 0 },
+      talkback: { level: -10, mixes: times(MIXES, () => false), st: false, src: 0, outs: times(18, () => false) },
       out: true,
     },
     patch: {

@@ -249,6 +249,11 @@ function MonitorDetail({ s, edit }: { s: Dm7State; edit: Edit }) {
   )
 }
 
+/** CUE Settings destinations (RM MONITOR › CUE). */
+const CUE_DESTS: [string, string][] = [['A', 'CUE A'], ['B', 'CUE B'], ['AB', 'A+B']]
+/** Talkback Output jacks: OMNI OUT 1-16, AES/EBU OUT 1/2, 3/4. */
+const TB_OUTS = [...Array.from({ length: 16 }, (_, k) => `${k + 1}`), 'AES1', 'AES2']
+
 function MonitorTab({ s, edit }: { s: Dm7State; edit: Edit }) {
   const m = s.monitor
   const tab = s.ui.tab
@@ -263,6 +268,14 @@ function MonitorTab({ s, edit }: { s: Dm7State; edit: Edit }) {
         <Stepper id="cue-level" x={8} y={88} label="CUE LEVEL" value={db(m.cueLevel)} onStep={(n) => edit((d) => { d.monitor.cueLevel = clamp(d.monitor.cueLevel + n, -30, 10) })} />
         <text x={8} y={120} className="dm7-s-t5 is-left is-bold">{s.ui.cue >= 0 ? `CUE: CH${s.ui.cue + 1} ${s.channels[s.ui.cue].name}` : 'CUE: ----'}</text>
         <Btn id="cue-clear" x={160} y={111} w={60} h={13} text="CLEAR CUE" cls="t4" onClick={() => edit((d) => { d.ui.cue = -1; d.ui.cueOut = '' })} />
+        <text x={8} y={148} className="dm7-s-t5 is-left is-bold">{`CUE SETTINGS  CH${s.ui.selected + 1}`}</text>
+        {CUE_DESTS.map(([v, t], k) => (
+          <Check key={v} id={`cue-dest-${v.toLowerCase()}`} x={100 + k * 44} y={140} w={42} h={13} text={t} cls="t4" on={m.cueDest[s.ui.selected] === v} onClick={() => edit((d) => { d.monitor.cueDest[d.ui.selected] = v })} />
+        ))}
+        <text x={8} y={170} className="dm7-s-t5 is-left is-bold">All</text>
+        {CUE_DESTS.map(([v, t], k) => (
+          <Btn key={v} id={`cue-all-${v.toLowerCase()}`} x={100 + k * 44} y={162} w={42} h={13} text={t} cls="t4" onClick={() => edit((d) => { d.monitor.cueDest.fill(v) })} />
+        ))}
       </g>
     )
   }
@@ -289,6 +302,10 @@ function MonitorTab({ s, edit }: { s: Dm7State; edit: Edit }) {
         <Stepper id="tb-level" x={8} y={76} label="LEVEL" value={db(t.level)} onStep={(n) => edit((d) => { d.monitor.talkback.level = clamp(d.monitor.talkback.level + n, -60, 10) })} />
         <Stepper id="tb-src" x={8} y={100} label="INPUT" value={t.src ? `INPUT ${t.src}` : 'TALKBACK'} onStep={(n) => edit((d) => { d.monitor.talkback.src = clamp(d.monitor.talkback.src + n, 0, 32) })} />
         <text x={8} y={134} className="dm7-s-t4 is-left is-bold">ASSIGN</text>
+        <text x={8} y={196} className="dm7-s-t4 is-left is-bold">OUTPUT</text>
+        {TB_OUTS.map((name, k) => (
+          <Check key={name} id={`tb-out-${k + 1}`} x={52 + k * 26} y={188} w={25} h={12} text={name} cls="t3" on={!!t.outs[k]} onClick={() => edit((d) => { d.monitor.talkback.outs[k] = !t.outs[k] })} />
+        ))}
         <AssignGrid prefix="tb" mixes={t.mixes} st={t.st} onSt={() => edit((d) => { d.monitor.talkback.st = !t.st })} onMix={(k) => edit((d) => { d.monitor.talkback.mixes[k] = !t.mixes[k] })} />
       </g>
     )
