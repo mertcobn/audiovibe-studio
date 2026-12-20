@@ -57,6 +57,10 @@ it('the position bar works from the keyboard: arrows 10 s, Home and End', async 
   transport.setState({ status: 'ready', duration: 300, position: 90 })
   const slider = await within(bar).findByRole('slider', { name: /Konum|konum/ })
   await waitFor(() => expect(slider).toHaveAttribute('tabindex', '0'))
+  // opening the project puts the song back at 0:00 (previous test); on a slow machine that can land after
+  // the line above, so the position is set again once the bar is ready
+  transport.setState({ status: 'ready', duration: 300, position: 90 })
+  await waitFor(() => expect(transport.getState().position).toBe(90))
   slider.focus()
   await app.user.keyboard('{ArrowRight}')
   expect(transport.getState().position).toBe(100)
