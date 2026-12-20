@@ -182,7 +182,9 @@ export function SetupPage({ s, edit }: { s: Dm7State; edit: Edit }) {
 }
 
 export function IoDevicePage({ s, units, edit }: { s: Dm7State; units: readonly number[]; edit: Edit }) {
-  const dn = s.dante
+  // DANTE SETUP: Control ID and Secondary Port wait for Apply; Cancel puts back what the console has
+  const [pend, setPend] = useState<{ consoleId: number; secondary: string } | null>(null)
+  const dn = { ...s.dante, ...pend }
   const ha = (prefix: string, chs: number[], y: number) => chs.map((ch, k) => {
     const c = s.channels[ch]
     return (
@@ -270,15 +272,15 @@ export function IoDevicePage({ s, units, edit }: { s: Dm7State; units: readonly 
           {grp(90, 79, 228, 32)}
           <text x={204} y={87} className="dm7-s-t5 is-bold">DANTE Control ID</text>
           {['OFF', '#1', '#2', '#3', '#4'].map((t, k) => (
-            <Check key={t} id={`dante-id-${k}`} x={93 + k * 44.5} y={91} w={43} h={16} text={t} cls="t5" on={dn.consoleId === k} onClick={() => edit((d) => { d.dante.consoleId = k })} />
+            <Check key={t} id={`dante-id-${k}`} x={93 + k * 44.5} y={91} w={43} h={16} text={t} cls="t5" on={dn.consoleId === k} onClick={() => setPend({ consoleId: k, secondary: dn.secondary })} />
           ))}
           {grp(322, 79, 128, 32)}
           <text x={386} y={87} className="dm7-s-t5 is-bold">Secondary Port</text>
           {['DAISY CHAIN', 'REDUNDANT'].map((m, k) => (
-            <Check key={m} id={`dante-sec-${k + 1}`} x={325 + k * 61} y={91} w={60} h={16} text={k ? 'Redundant' : 'Daisy Chain'} on={dn.secondary === m} cls="t5" onClick={() => edit((d) => { d.dante.secondary = m })} />
+            <Check key={m} id={`dante-sec-${k + 1}`} x={325 + k * 61} y={91} w={60} h={16} text={k ? 'Redundant' : 'Daisy Chain'} on={dn.secondary === m} cls="t5" onClick={() => setPend({ consoleId: dn.consoleId, secondary: m })} />
           ))}
-          <Btn x={210} y={130} w={44} h={15} text="Cancel" cls="t5" />
-          <Btn x={270} y={130} w={44} h={15} text="Apply" cls="t5" />
+          <Btn id="dante-cancel" x={210} y={130} w={44} h={15} text="Cancel" cls="t5" on={!!pend} onClick={() => setPend(null)} />
+          <Btn id="dante-apply" x={270} y={130} w={44} h={15} text="Apply" cls="t5" on={!!pend} onClick={() => { if (pend) edit((d) => { Object.assign(d.dante, pend) }); setPend(null) }} />
           {grp(80, 157, 381, 84)}
           {grp(90, 160, 128, 34)}
           <text x={154} y={168} className="dm7-s-t5 is-bold">DANTE Patch By</text>

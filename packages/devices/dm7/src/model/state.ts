@@ -190,6 +190,8 @@ export interface Dm7State {
   setup: {
     brightness: number; general: boolean[]; user: boolean[]; control: boolean[]; fixed: boolean[]; pair: boolean[]
     clock: string; midiCh: number; midiPc: boolean; midiCc: boolean; dateFmt: string; h24: boolean; dhcp: boolean; ip: string
+    /** UTILITY › SYSTEM › UNIT MODE (RM p.302): 'Default' or 'Split', and Split's MIX buses for side A (12, 24, 36; B has the rest). */
+    unitMode: string; splitA: number
   }
   /** I/O DEVICE > DANTE SETUP (RM p.169-174). */
   dante: { consoleId: number; secondary: string; latency: number; bits: number }
@@ -198,7 +200,10 @@ export interface Dm7State {
   /** SAVE/LOAD › INTERNAL storage: settings files saved on the console (USB1/USB2 have no drive here). */
   files: Dm7File[]
   /** ASSIST (RM ASSIST screen; DM7 training video #8): HA Assist's assigned channels, Target Level, Max Gain, Enable. */
-  assist: { tab: string; ha: boolean[]; target: number; maxGain: number; on: boolean; bySel: boolean }
+  /** `tab` (Assist Type) 'HA', 'Comp', 'Fader'. Comp Assist: `comp` channels, `compOn`. Fader Assist: each channel's group
+   * (`fader`, 0 none, 1-4), Enable `fOn`, Auto mode `fAuto` (RM p.405-408). */
+  assist: { tab: string; ha: boolean[]; target: number; maxGain: number; on: boolean; bySel: boolean
+    comp: boolean[]; compOn: boolean; fader: number[]; fOn: boolean; fAuto: boolean }
   /** DAW REMOTE (model/dawRemote.ts). */
   daw: DawRemote
   /** Recall Safe (RM p.86) per channel and per MIX. */
@@ -307,12 +312,12 @@ export function createDm7State(): Dm7State {
     },
     setup: {
       brightness: 4, general: times(8, (i) => i < 4), user: times(8, () => true), control: times(6, () => false), fixed: times(MIXES, () => false),
-      pair: times(MIXES / 2, () => false), clock: 'INT 48k', midiCh: 1, midiPc: true, midiCc: false, dateFmt: 'YYYY/MM/DD', h24: true, dhcp: false, ip: '192.168.0.128',
+      pair: times(MIXES / 2, () => false), clock: 'INT 48k', midiCh: 1, midiPc: true, midiCc: false, dateFmt: 'YYYY/MM/DD', h24: true, dhcp: false, ip: '192.168.0.128', unitMode: 'Default', splitA: 24,
     },
     dante: { consoleId: 1, secondary: 'DAISY CHAIN', latency: 1, bits: 24 },
     scenes: [],
     files: [],
-    assist: { tab: 'HA', ha: times(CHANNELS, () => false), target: -18, maxGain: 40, on: false, bySel: false },
+    assist: { tab: 'HA', ha: times(CHANNELS, () => false), target: -18, maxGain: 40, on: false, bySel: false, comp: times(CHANNELS, () => false), compOn: false, fader: times(CHANNELS, () => 0), fOn: false, fAuto: false },
     daw: createDaw(),
     safe: { ch: times(CHANNELS, () => false), mix: times(MIXES, () => false) },
     chPair: times(CHANNELS / 2, () => false),
