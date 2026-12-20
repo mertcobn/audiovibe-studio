@@ -410,7 +410,7 @@ describe('DM7 UTILITY screen (Reference Manual, UTILITY Screen)', () => {
     expect(box.s.files).toHaveLength(1)
     touch(c, 'ut-file-delete') // the file still checked
     expect(box.s.files).toEqual([])
-    touch(c, 'ut-file-vol-usb1')
+    touch(c, 'ut-file-vol-usb2')
     expect(c.querySelector('[data-file-nodrive]')).not.toBeNull()
   })
 
