@@ -22,3 +22,23 @@ export function Btn({ id, x, y, w, h, text, on, cls = 't4', onClick }: { id?: st
 export function Check({ id, x, y, w, h, text, on, onClick, cls = 't3' }: { id: string; x: number; y: number; w: number; h: number; text: string; on: boolean; onClick: () => void; cls?: string }) {
   return <Btn id={id} x={x} y={y} w={w} h={h} text={text} on={on} cls={cls} onClick={onClick} />
 }
+
+/** A screen's tab row as on the real screens: dark keys, the open one lighter with a cyan line under it (RM p.73). */
+export function Tabs({ tabs, at, tab, onTab }: { tabs: string[]; at?: [number, number][]; tab: number; onTab: (k: number) => void }) {
+  const tw = Math.min(70, (W - 12) / tabs.length)
+  return (
+    <g>
+      {tabs.map((t, k) => {
+        const [x, w] = at?.[k] ?? [6 + k * tw, tw - 2]
+        const on = tab === k
+        return (
+          <g key={t} data-screen-btn={`tab-${k}`} role="button" className="dm7-s-hit" onClick={() => onTab(k)}>
+            <rect x={x} y={33} width={w} height={12} rx={0.8} className={on ? 'dm7-s-tabon' : 'dm7-s-taboff'} />
+            {on && <rect x={x + 1} y={43.6} width={w - 2} height={1.2} className="dm7-s-tabline" />}
+            <text x={x + w / 2} y={40.8} className={`dm7-s-t4 is-bold${on ? '' : ' is-dim'}`}>{t}</text>
+          </g>
+        )
+      })}
+    </g>
+  )
+}

@@ -10,7 +10,7 @@ import {
   toggleInputB, type ScreenId,
 } from './specs'
 
-import { Btn, H, W, type Edit } from './parts'
+import { Tabs, Btn, H, W, type Edit } from './parts'
 import { MeterPage, ScenePage } from './ScenePages'
 import { ChJobPage, MonitorPage } from './JobPages'
 import { RackPage } from './RackPage'
@@ -189,7 +189,6 @@ const DRAWN: ScreenId[] = ['scene', 'meter', 'chjob', 'monitor', 'rack', 'setup'
 export function ScreenWindow({ s, units, edit }: { s: Dm7State; units: readonly number[]; edit: Edit }) {
   const id = screenOf(s) as ScreenId
   const spec = SCREENS[id]
-  const tw = Math.min(70, (W - 12) / spec.tabs.length)
   const patch = id === 'patch'
   const rec = id === 'recorder' || id === 'liverec'
   const listed = patch && (s.ui.tab === PATCH_TAB.inputCh || s.ui.tab === PATCH_TAB.outputPort)
@@ -200,18 +199,7 @@ export function ScreenWindow({ s, units, edit }: { s: Dm7State; units: readonly 
       {/* a CH JOB window is titled by its job (RM p.214: DCA GROUP ASSIGN …) */}
       <text x={W / 2} y={28} className="dm7-s-t6 is-bold">{id === 'chjob' ? spec.tabs[s.ui.tab] ?? spec.title : spec.title}</text>
       <Btn id="screen-close" x={W - 16} y={20} w={14} h={10} text="×" cls="t6" onClick={() => edit(closeScreen)} />
-      {!rec && spec.tabs.map((t, k) => {
-        const [x, w] = spec.tabAt?.[k] ?? [6 + k * tw, tw - 2]
-        const on = s.ui.tab === k
-        // a tab as on the real screens: dark key, the open one lighter with a cyan line under it (RM p.73, p.159)
-        return (
-          <g key={t} data-screen-btn={`tab-${k}`} role="button" className="dm7-s-hit" onClick={() => edit((d) => setTab(d, k))}>
-            <rect x={x} y={33} width={w} height={12} rx={0.8} className={on ? 'dm7-s-tabon' : 'dm7-s-taboff'} />
-            {on && <rect x={x + 1} y={43.6} width={w - 2} height={1.2} className="dm7-s-tabline" />}
-            <text x={x + w / 2} y={40.8} className={`dm7-s-t4 is-bold${on ? '' : ' is-dim'}`}>{t}</text>
-          </g>
-        )
-      })}
+      {!rec && id !== 'monitor' && <Tabs tabs={spec.tabs} at={spec.tabAt} tab={s.ui.tab} onTab={(k) => edit((d) => setTab(d, k))} />}
       {patch && s.ui.tab === PATCH_TAB.inputCh && (s.ui.grid ? <InputGrid s={s} units={units} edit={edit} /> : <InputList s={s} units={units} edit={edit} />)}
       {patch && s.ui.tab === PATCH_TAB.outputPort && <OutputList s={s} edit={edit} />}
       {listed && (
