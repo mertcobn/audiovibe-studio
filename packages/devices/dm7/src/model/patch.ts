@@ -18,6 +18,16 @@ export const LOCAL_INPUTS = 32
 export const DANTE_PER_UNIT = 32
 /** Analog OUTPUT jacks of a Rio3224. */
 export const RIO_OUTS = 16
+/** Rio units the Dante output patch reaches (UNIT ID 1-4), each with RIO_OUTS outputs. */
+export const DANTE_OUT_UNITS = 4
+/**
+ * DANTE OUT ports on the Output Port patch (RM p.166 lists the Dante outputs with the OMNI and AES/EBU ports). The
+ * DM7 has 144 Dante outputs (data sheet); here the ones the Rio OUTPUTs can play: DANTE OUT (u-1)*16+k goes to
+ * Y(u) OUTPUT k (Dante Controller routes them like that in the training videos' Rio setups).
+ */
+export const DANTE_OUTS = DANTE_OUT_UNITS * RIO_OUTS
+/** Physical output ports before the Dante ones: OMNI OUT 1-16, AES/EBU OUT 1/2, 3/4. */
+export const LOCAL_OUT_PORTS = 18
 
 /** Dante inputs the factory patch puts on CH 33-96 (training video #5). */
 export const FACTORY_DANTE_CHANNELS = 64
@@ -154,9 +164,11 @@ export function outputLabel(src: string): string {
 }
 
 /**
- * The Rio outputs the DM7 drives over Dante, each with the OMNI OUT it plays like: OUTPUT k of every Rio
- * plays what OMNI OUT k plays (factory MIX k). TODO(verify) the DM7's factory Dante output patch.
+ * The Rio outputs the DM7 drives over Dante, each with its output port (index in patch.outputs): Y(u) OUTPUT k
+ * plays DANTE OUT (u-1)*16+k, whatever the Output Port patch puts there.
  */
-export function rioOutJacks(units: readonly number[]): { jack: string; omni: string }[] {
-  return units.flatMap((u) => Array.from({ length: RIO_OUTS }, (_, k) => ({ jack: `Y${u}.OUT${k + 1}`, omni: `OUT${k + 1}` })))
+export function rioOutJacks(units: readonly number[]): { jack: string; port: number }[] {
+  return units
+    .filter((u) => u >= 1 && u <= DANTE_OUT_UNITS)
+    .flatMap((u) => Array.from({ length: RIO_OUTS }, (_, k) => ({ jack: `Y${u}.OUT${k + 1}`, port: LOCAL_OUT_PORTS + (u - 1) * RIO_OUTS + k })))
 }

@@ -28,8 +28,8 @@ export const MONB_L = N_NODES + 2
 export const MONB_R = N_NODES + 3
 export const CUE_L = N_NODES + 4
 export const CUE_R = N_NODES + 5
-/** OMNI OUT 1-16, AES/EBU OUT 1/2, 3/4. */
-export const N_JACKS = 18
+/** OMNI OUT 1-16, AES/EBU OUT 1/2, 3/4, then DANTE OUT 1-64 (model/patch.ts DANTE_OUTS, the Rio OUTPUTs). */
+export const N_JACKS = 18 + 64
 
 /** Processing of one channel (params.ts): null keeps a channel's. */
 export interface StripProc {
