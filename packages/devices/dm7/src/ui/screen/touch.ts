@@ -3,6 +3,7 @@
 // BANK, TOUCH AND TURN (a touched field takes the knob: `ui.tt`), the EQ curve, the utility screen's
 // USER DEFINED KEYS banks and the name keyboard.
 
+import { stepScene } from '../../model/panel'
 import type { Draft } from 'immer'
 import { eqCurve } from '../../model/eq'
 import { turnRack } from '../../model/rack'
@@ -127,8 +128,8 @@ export function udkPress(d: Draft<Dm7State>, bank: number, k: number): void {
     const mix = (bank - 1) * 12 + k
     d.ui.sof = d.ui.sof === mix ? -1 : mix
   } else if (k === 0) d.ui.talkback = !d.ui.talkback
-  else if (k === 1) d.ui.scene = Math.max(0, d.ui.scene - 1)
-  else if (k === 2) d.ui.scene = Math.min(300, d.ui.scene + 1)
+  else if (k === 1) stepScene(d, -1)
+  else if (k === 2) stepScene(d, 1)
   else if (k === 3) d.ui.encoder = d.ui.encoder === 'pan' ? 'gain' : 'pan'
   else {
     d.ui.bank = 0

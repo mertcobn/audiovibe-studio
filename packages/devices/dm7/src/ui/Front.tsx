@@ -8,7 +8,7 @@ import { dm7Live } from '../live'
 import { syncChPairs, syncLinks, togglePair } from '../model/chjob'
 import { syncPairs } from '../model/pairs'
 import { cuedOut, toggleCueChannel, toggleCueOut } from '../model/cue'
-import { bankOf, pressBank, pressEncoderMode, pressHome, pressSendsOnFader, turnBayEncoder, viewOf, type Bay } from '../model/panel'
+import { bankOf, pressBank, pressEncoderMode, pressHome, pressSendsOnFader, stepScene, turnBayEncoder, viewOf, type Bay } from '../model/panel'
 import { EncoderModeScreen, SendsOnFaderScreen } from './screen/PanelPages'
 import { DM7_CANVAS as C } from '../layout'
 import { createDm7State, OFF_DB, type Dm7State } from '../model/state'
@@ -204,7 +204,7 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
   }
   const right: StripModel[] = [
     { selected: ui.selOut === 'mix 1', select: () => edit((d) => { d.ui.selOut = 'mix 1' }), cued: cuedOut(state, 'mix 1'), cue: () => edit((d) => toggleCueOut(d, 'mix 1')), on: !state.mixes[0].mute, db: state.mixes[0].fader, toggleOn: () => edit((d) => { d.mixes[0].mute = !d.mixes[0].mute }), setDb: (db) => edit((d) => { d.mixes[0].fader = db }) },
-    { selected: false, cued: cuedOut(state, 'mon'), cue: () => edit((d) => toggleCueOut(d, 'mon')), on: true, db: state.monitor.level, toggleOn: () => {}, setDb: (db) => edit((d) => { d.monitor.level = Math.min(10, db) }) },
+    { selected: false, cued: cuedOut(state, 'mon'), cue: () => edit((d) => toggleCueOut(d, 'mon')), on: state.monitor.out, db: state.monitor.level, toggleOn: () => edit((d) => { d.monitor.out = !d.monitor.out }), setDb: (db) => edit((d) => { d.monitor.level = Math.min(10, db) }) },
     { selected: ui.selOut === 'st', select: () => edit((d) => { d.ui.selOut = 'st' }), cued: cuedOut(state, 'st'), cue: () => edit((d) => toggleCueOut(d, 'st')), on: !state.stereo.mute, db: state.stereo.fader, toggleOn: () => edit((d) => { d.stereo.mute = !d.stereo.mute }), setDb: (db) => edit((d) => { d.stereo.fader = db }) },
     { selected: ui.selOut === 'mono', select: () => edit((d) => { d.ui.selOut = 'mono' }), cued: cuedOut(state, 'mono'), cue: () => edit((d) => toggleCueOut(d, 'mono')), on: !state.mono.mute, db: state.mono.fader, toggleOn: () => edit((d) => { d.mono.mute = !d.mono.mute }), setDb: (db) => edit((d) => { d.mono.fader = db }) },
   ]
@@ -289,8 +289,8 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
       {dk('udk-r-2', 1332.5, UDK_ROWS[0] + UDK_KEY_DY, ui.sof === 1, () => edit((d) => { d.ui.sof = d.ui.sof === 1 ? -1 : 1 }))}
       {dk('udk-r-3', 1291, UDK_ROWS[1] + UDK_KEY_DY, ui.talkback, () => edit((d) => { d.ui.talkback = !d.ui.talkback }))}
       {dk('udk-r-4', 1332.5, UDK_ROWS[1] + UDK_KEY_DY, state.muteGroups[0], () => edit((d) => { d.muteGroups[0] = !d.muteGroups[0] }))}
-      {dk('udk-r-5', 1291, UDK_ROWS[2] + UDK_KEY_DY, false, () => edit((d) => { d.ui.scene = Math.max(0, d.ui.scene - 1) }))}
-      {dk('udk-r-6', 1332.5, UDK_ROWS[2] + UDK_KEY_DY, false, () => edit((d) => { d.ui.scene = Math.min(300, d.ui.scene + 1) }))}
+      {dk('udk-r-5', 1291, UDK_ROWS[2] + UDK_KEY_DY, false, () => edit((d) => stepScene(d, -1)))}
+      {dk('udk-r-6', 1332.5, UDK_ROWS[2] + UDK_KEY_DY, false, () => edit((d) => stepScene(d, 1)))}
       {/* [HOME] toggles each bay's screen between OVERVIEW and SELECTED CHANNEL VIEW (the menus stay on bay C) */}
       {viewOf(state, 0) === 'selected'
         ? <SelectedScreen x={140.5} y={132} bay={0} state={state} units={units} edit={edit} />

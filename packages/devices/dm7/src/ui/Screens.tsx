@@ -12,6 +12,8 @@ import { OFF_DB, type Channel, type Dm7State } from '../model/state'
 import { eqCurve, eqTypeOf, nextEqType } from '../model/eq'
 import { toggleCueChannel } from '../model/cue'
 import { BusView } from './screen/PanelPages'
+import { openUtil, stepScene } from '../model/panel'
+import { recallScene, SCENE_MAX, sceneAt, updateScene } from '../model/scenes'
 import { MenuBar, ScreenWindow, type Edit } from './screen/Pages'
 import { openScreen, screenOf, toggleMenu, type ScreenId } from './screen/specs'
 import {
@@ -515,11 +517,124 @@ export function SelectedScreen({ x, y, bay = 1, menus = false, state: s, units =
 
 // ---- right: 7" utility screen ----
 
+/** UTILITY Home (RM UTILITY Screen, Yamaha DM7 training video #2 at 10:19): status display (indicators,
+ * clock, ADMIN), the menu buttons and the main output meter. Buttons without a page here stay dark. */
+const UTIL_MENU: [string, string, string | null][] = [
+  ['udk', 'User Defined|Keys', 'udk'], ['monitor', 'Monitor', 'monitor'], ['scenes', 'Scene List', 'scenes'], ['assist', 'Assist|(Beta)', null],
+  ['saveload', 'Save/Load', null], ['loudness', 'Loudness|Meter', null], ['', '', null], ['system', 'System', null],
+  ['', '', null], ['', '', null], ['', '', null], ['manual', 'Manual', null],
+]
+
+function UtilStatus({ s }: { s: Dm7State }) {
+  const flags: [string, boolean, string][] = [
+    ['OSC', s.monitor.osc.on, 'dm7-s-yellow'], ['TB', s.ui.talkback, 'dm7-s-yellow'],
+  ]
+  return (
+    <g>
+      <rect x={1} y={25.75} width={175} height={23} className="dm7-s-black" />
+      {flags.map(([t, on, cls], k) => on && (
+        <g key={t} data-util-flag={t}>
+          <rect x={4 + k * 13} y={29} width={12} height={6} className={cls} />
+          <text x={10 + k * 13} y={33.6} className="dm7-s-t2 is-dark">{t}</text>
+        </g>
+      ))}
+      <Clock x={88.75} y={43.5} className="dm7-s-clock" />
+      <rect x={152.5} y={43} width={22.5} height={4} className="dm7-s-empty" />
+      <text x={163.7} y={46.2} className="dm7-s-t2">ADMIN</text>
+    </g>
+  )
+}
+
+function UtilMeter() {
+  return (
+    <g>
+      <rect x={148.75} y={51} width={26.25} height={170} className="dm7-s-black" />
+      <text x={162} y={58} className="dm7-s-t3 is-bold">ST A</text>
+      <Meter x={152.5} y={70} w={3.75} h={146} pick={(m) => m.stereo[0]} />
+      <Meter x={166.75} y={70} w={3.75} h={146} pick={(m) => m.stereo[1]} />
+      {['OVR', '0', '6', '12', '18', '30', '60'].map((t, k) => <text key={t} x={161.5} y={67 + k * 24} className="dm7-s-t2">{t}</text>)}
+    </g>
+  )
+}
+
+function UtilHome({ s, edit }: { s: Dm7State; edit: Edit }) {
+  return (
+    <g data-util-page="home">
+      <UtilStatus s={s} />
+      {UTIL_MENU.map(([id, label, page], k) => {
+        const bx = 4 + (k % 4) * 36
+        const by = 107 + Math.floor(k / 4) * 39
+        const lines = label.split('|')
+        return (
+          <Touch key={k} id={id ? `ut-menu-${id}` : `ut-menu-empty-${k}`} onTap={page ? () => edit((d) => openUtil(d, page as 'udk')) : undefined}>
+            <rect x={bx} y={by} width={34} height={36} rx={2} className={id ? 'dm7-s-udk' : 'dm7-s-tile'} />
+            {lines.map((l, j) => <text key={j} x={bx + 17} y={by + 30 - (lines.length - 1 - j) * 6} className={page ? 'dm7-s-t3 is-bold' : 'dm7-s-t3 is-bold is-gray'}>{l}</text>)}
+          </Touch>
+        )
+      })}
+      <UtilMeter />
+    </g>
+  )
+}
+
+/** UTILITY › MONITOR (RM MONITOR screen): MONITOR A/B, Output on/off, MONITOR fader level. This console has one
+ * monitor (A); B and the DEFINE 1-8 Source Select are not simulated. */
+function UtilMonitor({ s, edit }: { s: Dm7State; edit: Edit }) {
+  const m = s.monitor
+  return (
+    <g data-util-page="monitor">
+      <text x={74} y={40} className="dm7-s-t7 is-bold">MONITOR</text>
+      <Btn id="ut-mon-a" x={40} y={50} w={34} h={18} text="A" cls="dm7-s-udkbank" tcls="dm7-s-t5 is-bold" />
+      <Btn id="ut-mon-b" x={75} y={50} w={34} h={18} text="B" cls="dm7-s-tile" tcls="dm7-s-t5 is-bold is-gray" />
+      <Btn id="ut-mon-out" x={20} y={84} w={50} h={20} text="Output" cls={m.out ? 'dm7-s-udkbank' : 'dm7-s-udk'} tcls="dm7-s-t5 is-bold"
+        onTap={() => edit((d) => { d.monitor.out = !d.monitor.out })} />
+      <Btn id="ut-mon-down" x={20} y={116} w={22} h={18} text="−" tcls="dm7-s-t6 is-bold" onTap={() => edit((d) => { d.monitor.level = Math.max(-96, d.monitor.level - 1) })} />
+      <rect x={44} y={116} width={40} height={18} className="dm7-s-field" />
+      <text x={64} y={128} className="dm7-s-t5 is-bold" data-util-mon-level>{fmtDb(m.level)}</text>
+      <Btn id="ut-mon-up" x={86} y={116} w={22} h={18} text="+" tcls="dm7-s-t6 is-bold" onTap={() => edit((d) => { d.monitor.level = Math.min(10, d.monitor.level + 1) })} />
+      <text x={64} y={146} className="dm7-s-t3 is-gray">MONITOR Fader</text>
+      <UtilMeter />
+    </g>
+  )
+}
+
+/** UTILITY › SCENE LIST (RM SCENE LIST Screen): the list (current scene green with ›, selected blue), Update, Store,
+ * Dec, Inc and Recall. Store opens the name keyboard (SCENE Store). */
+function UtilScenes({ s, edit }: { s: Dm7State; edit: Edit }) {
+  const sel = s.ui.scene
+  const first = Math.max(1, Math.min(SCENE_MAX - 5, sel - 2))
+  return (
+    <g data-util-page="scenes">
+      <rect x={3} y={27} width={172} height={10} className="dm7-s-black" />
+      <text x={18} y={34} className="dm7-s-t3 is-bold">No.</text>
+      <text x={80} y={34} className="dm7-s-t3 is-bold">Title</text>
+      {range(6).map((k) => {
+        const no = first + k
+        const e = sceneAt(s, no)
+        const cur = no === s.ui.sceneCur && !!e
+        return (
+          <Touch key={no} id={`ut-scene-${no}`} onTap={() => edit((d) => { d.ui.scene = no })}>
+            <rect x={3} y={38 + k * 21} width={172} height={20} className={no === sel ? 'dm7-s-tilesel' : 'dm7-s-tile'} />
+            <text x={18} y={51 + k * 21} className={cur ? 'dm7-s-t4 is-bold is-green' : 'dm7-s-t4 is-bold'}>{`${cur ? '› ' : ''}${no}.00`}</text>
+            <text x={36} y={51 + k * 21} className={cur ? 'dm7-s-t4 is-left is-bold is-green' : 'dm7-s-t4 is-left is-bold'}>{e?.title ?? ''}</text>
+          </Touch>
+        )
+      })}
+      {([['update', 'Update', () => edit((d) => updateScene(d))], ['store', 'Store', () => edit((d) => kbdOpen(d, 'scene'))],
+        ['dec', 'Dec', () => edit((d) => stepScene(d, -1))], ['inc', 'Inc', () => edit((d) => stepScene(d, 1))],
+        ['recall', 'Recall', () => edit((d) => { if (sceneAt(d as Dm7State, d.ui.scene)) recallScene(d, d.ui.scene) })]] as [string, string, () => void][]).map(([id, t, fn], k) => (
+        <Btn key={id} id={`ut-scene-${id}`} x={3 + k * 34.6} y={168} w={33} h={26} text={t} cls={id === 'recall' ? 'dm7-s-udkbank' : 'dm7-s-udk'} tcls="dm7-s-t4 is-bold" onTap={fn} />
+      ))}
+    </g>
+  )
+}
+
 export const UTIL_W = 178.5
 export const UTIL_H = 299
 
 export function UtilityScreen({ x, y, state: s, edit }: { x: number; y: number; state: Dm7State; edit: Edit }) {
   const bank = s.ui.udkBank
+  const page = s.ui.util
   const c = s.channels[s.ui.selected]
   const take = (id: string) => () => edit((d) => setTt(d, d.ui.selected, id))
   const knobs: [string, string, string, number][] = [
@@ -541,8 +656,12 @@ export function UtilityScreen({ x, y, state: s, edit }: { x: number; y: number; 
       <circle cx={13} cy={6} r={2} className="dm7-s-white" />
       <rect x={10} y={9} width={6} height={6} rx={1.5} className="dm7-s-white" />
       <text x={13.5} y={20.5} className="dm7-s-t4 is-bold">Assist</text>
-      <path d="M157 12 L162 7 L167 12 V17 H157 Z" className="dm7-s-white" />
-      <text x={162} y={20.5} className="dm7-s-t4 is-bold">Home</text>
+      <Touch id="ut-home" onTap={() => edit((d) => openUtil(d, 'home'))}>
+        <rect x={146} y={1} width={32} height={22} className="dm7-s-black" />
+        <path d="M157 12 L162 7 L167 12 V17 H157 Z" className="dm7-s-white" />
+        <text x={162} y={20.5} className="dm7-s-t4 is-bold">Home</text>
+      </Touch>
+      {page === 'udk' ? <>
       <rect x={1} y={25.75} width={175} height={23} className="dm7-s-black" />
       <Clock x={88.75} y={43.5} className="dm7-s-clock" />
       <rect x={152.5} y={43} width={22.5} height={4} className="dm7-s-empty" />
@@ -577,6 +696,7 @@ export function UtilityScreen({ x, y, state: s, edit }: { x: number; y: number; 
       <rect x={148.75} y={209} width={23.75} height={13} rx={1} className="dm7-s-udk" />
       <text x={160.6} y={214} className="dm7-s-t3 is-gray">Knob</text>
       <text x={160.6} y={220} className="dm7-s-t4 is-gray">Bank 2</text>
+      </> : page === 'home' ? <UtilHome s={s} edit={edit} /> : page === 'monitor' ? <UtilMonitor s={s} edit={edit} /> : <UtilScenes s={s} edit={edit} />}
       <rect x={1} y={223.75} width={176} height={23.75} className="dm7-s-knobs" />
       {knobs.map(([id, t, v, f], k) => {
         const kx = [6.25, 48, 89.5, 131][k]

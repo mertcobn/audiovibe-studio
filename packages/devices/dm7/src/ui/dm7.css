@@ -182,6 +182,7 @@
 .dm7-screen .is-bold { font-weight: 700; }
 .dm7-screen .is-left { text-anchor: start; }
 .dm7-screen .is-dark { fill: #0b0b0c; }
+.dm7-screen .is-green { fill: #2fd05a; }
 /* centre screen menus (screen/Pages.tsx) */
 .dm7-s-hitbox { fill: transparent; cursor: pointer; }
 .dm7-s-hit[role='button'] { cursor: pointer; }

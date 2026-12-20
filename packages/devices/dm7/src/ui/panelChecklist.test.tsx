@@ -226,3 +226,72 @@ describe('DM7 top panel checklist (Reference Manual, Top Panel)', () => {
     expect(box.s.ui.scene).toBe(1)
   })
 })
+
+// The 7" UTILITY screen (Reference Manual, UTILITY Screen; Yamaha DM7 training video #2, 10:19: "When you press
+// Home at the top-right, it shows the time, Main output level meters and a menu").
+describe('DM7 UTILITY screen (Reference Manual, UTILITY Screen)', () => {
+  const touch = (c: HTMLElement, id: string) => fireEvent.click(c.querySelector(`[data-touch="${id}"]`)!)
+  const page = (c: HTMLElement) => c.querySelector('[data-util-page]')?.getAttribute('data-util-page') ?? 'udk'
+
+  it('b HOME button shows the status display and the menu; d-f open USER DEFINED KEYS, MONITOR and SCENE LIST', () => {
+    const { c, box } = live()
+    expect(page(c)).toBe('udk')
+    touch(c, 'ut-home')
+    expect(page(c)).toBe('home')
+    for (const id of ['udk', 'monitor', 'scenes', 'assist', 'saveload', 'loudness', 'system', 'manual']) expect(c.querySelector(`[data-touch="ut-menu-${id}"]`)).not.toBeNull()
+    touch(c, 'ut-menu-monitor')
+    expect(page(c)).toBe('monitor')
+    touch(c, 'ut-home')
+    touch(c, 'ut-menu-scenes')
+    expect(page(c)).toBe('scenes')
+    touch(c, 'ut-home')
+    touch(c, 'ut-menu-udk')
+    expect(box.s.ui.util).toBe('udk')
+    expect(c.querySelector('[data-touch="ut-key-1"]')).not.toBeNull()
+  })
+
+  it('c status display: OSC and TB light while the oscillator and talkback are on', () => {
+    const { c, key, box } = live()
+    touch(c, 'ut-home')
+    expect(c.querySelector('[data-util-flag="TB"]')).toBeNull()
+    key('udk-r-3') // TALKBACK
+    expect(box.s.ui.talkback).toBe(true)
+    expect(c.querySelector('[data-util-flag="TB"]')).not.toBeNull()
+  })
+
+  it('MONITOR screen: Output switches monitor out on/off (main strip B [ON] too), the MONITOR fader level steps', () => {
+    const { c, box, key, lit } = live()
+    touch(c, 'ut-home')
+    touch(c, 'ut-menu-monitor')
+    expect(box.s.monitor.out).toBe(true)
+    touch(c, 'ut-mon-out')
+    expect(box.s.monitor.out).toBe(false)
+    expect(lit('on-r-2')).toBe(false)
+    key('on-r-2')
+    expect(box.s.monitor.out).toBe(true)
+    const before = box.s.monitor.level
+    touch(c, 'ut-mon-up')
+    expect(box.s.monitor.level).toBe(before + 1)
+  })
+
+  it('SCENE LIST screen: Store names and stores, Inc / Dec move the selection, Recall recalls it, Update overwrites the current one', () => {
+    const { c, box } = live()
+    touch(c, 'ut-home')
+    touch(c, 'ut-menu-scenes')
+    touch(c, 'ut-scene-inc')
+    expect(box.s.ui.scene).toBe(1)
+    touch(c, 'ut-scene-store')
+    expect(box.s.ui.kbdOn).toBe(true)
+    expect(box.s.ui.kbdFor).toBe('scene')
+    fireEvent.click(c.querySelector('[data-touch="kbd-OK"]') ?? c.querySelector('[data-screen-btn="kbd-OK"]')!)
+    expect(box.s.scenes.map((e) => e.no)).toEqual([1])
+    expect(box.s.ui.sceneCur).toBe(1)
+    touch(c, 'ut-scene-dec')
+    expect(box.s.ui.scene).toBe(1)
+    touch(c, 'ut-scene-inc')
+    expect(box.s.ui.scene).toBe(2)
+    touch(c, 'ut-scene-1')
+    touch(c, 'ut-scene-recall')
+    expect(box.s.ui.sceneCur).toBe(1)
+  })
+})

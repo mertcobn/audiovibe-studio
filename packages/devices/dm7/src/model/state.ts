@@ -79,6 +79,8 @@ export interface Monitor {
   osc: { on: boolean; type: string; freq: number; level: number; mixes: boolean[]; st: boolean }
   /** `src`: 0 the TALKBACK jack, n INPUT n (RM p.243). */
   talkback: { level: number; mixes: boolean[]; st: boolean; src: number }
+  /** MONITOR Output on/off (UTILITY › MONITOR, main strip B's [ON]). */
+  out: boolean
 }
 
 export interface Bus {
@@ -187,7 +189,9 @@ export interface Dm7State {
     /** The touch screens (ui/screen/touch.ts): the field the TOUCH AND TURN knob turns, the utility screen's USER DEFINED KEYS bank, the name keyboard. */
     tt: string; udkBank: number; kbd: string; kbdOn: boolean
     /** Scene last recalled or stored (0 none); the SCENE list's first row; what the keyboard names ('ch' or 'scene'). */
-    sceneCur: number; sceneTop: number; kbdFor: string }
+    sceneCur: number; sceneTop: number; kbdFor: string
+    /** The 7" UTILITY screen's page (RM UTILITY Screen): 'home' (status, menu), 'udk', 'monitor', 'scenes' (SCENE LIST). */
+    util: string }
 }
 
 /** Factory output patch (TODO(verify) RM PATCH p.166): OMNI OUT 1-16 = MIX 1-16, AES/EBU OUT off. */
@@ -238,6 +242,7 @@ export function createDm7State(): Dm7State {
       phones: -20, level: -20, source: 'st', dim: false, dimLevel: -20, mono: false, cueMode: 'last', cueLevel: 0, cuePost: false,
       osc: { on: false, type: 'sine', freq: 1000, level: -20, mixes: times(MIXES, () => false), st: false },
       talkback: { level: -10, mixes: times(MIXES, () => false), st: false, src: 0 },
+      out: true,
     },
     patch: { inputs: times(CHANNELS, (k) => (k >= 112 && k < 120 ? `FX ${k - 111}` : '')), outputs: [...FACTORY_OUTPUT_PATCH] },
     rack: {
@@ -253,7 +258,7 @@ export function createDm7State(): Dm7State {
     scenes: [],
     safe: { ch: times(CHANNELS, () => false), mix: times(MIXES, () => false) },
     chPair: times(CHANNELS / 2, () => false),
-    ui: { selected: 0, rta: true, bank: 0, screen: 'home', tab: 0, menu: false, top: 0, pick: -1, pickCat: 'OMNI', seq: 1, layerL: 0, layerC: 1, cue: -1, cueOut: '', selOut: '', bankC: 0, viewL: 'overview', viewC: 'selected', sofScreen: -1, encScreen: -1, sofLast: 0, sof: -1, encoder: 'gain', talkback: false, scene: 0, tt: 'gain', udkBank: 1, kbd: '', kbdOn: false, sceneCur: 0, sceneTop: 0, kbdFor: 'ch' },
+    ui: { selected: 0, rta: true, bank: 0, screen: 'home', tab: 0, menu: false, top: 0, pick: -1, pickCat: 'OMNI', seq: 1, layerL: 0, layerC: 1, cue: -1, cueOut: '', selOut: '', bankC: 0, viewL: 'overview', viewC: 'selected', sofScreen: -1, encScreen: -1, sofLast: 0, sof: -1, encoder: 'gain', talkback: false, scene: 0, tt: 'gain', udkBank: 1, kbd: '', kbdOn: false, sceneCur: 0, sceneTop: 0, kbdFor: 'ch', util: 'udk' },
   }
 }
 
