@@ -36,10 +36,10 @@ describe('DM7 factory input patch (training video #5: Dante 1-64 on CH 33-96)', 
     expect(rioOutJacks([5])).toEqual([])
   })
 
-  it('CUE B L/R are output sources; there is no MON METER output on the DM7', () => {
+  it('CUE B L/R and MONITOR A/B METER OUT L/R are output sources (block diagram)', () => {
     expect(OUTPUT_SOURCES).toContain('cueBL')
     expect(outputLabel('cueBR')).toBe('CUE B R')
-    expect(OUTPUT_SOURCES.some((s) => /meter/i.test(s))).toBe(false)
+    expect(outputLabel('monBML')).toBe('MON B METER L')
   })
 
   it('the factory Dante output patch plays what the same-numbered OMNI OUT plays', () => {
@@ -90,7 +90,7 @@ describe('DM7 input patch edited on the PATCH screen (RM p.161-162)', () => {
   })
 
   it('output port sources: MIX 1-48, MATRIX 1-12, ST L/R, ST B L/R, MONITOR A/B L/R, CUE A/B L/R, none', () => {
-    expect(OUTPUT_SOURCES).toHaveLength(48 + 12 + 2 + 2 + 4 + 4 + 1)
+    expect(OUTPUT_SOURCES).toHaveLength(48 + 12 + 2 + 2 + 4 + 4 + 4 + 1)
     expect(outputLabel('monBL')).toBe('MON B L')
     expect(outputLabel('cueR')).toBe('CUE A R')
     expect(outputLabel('stbR')).toBe('ST B R')

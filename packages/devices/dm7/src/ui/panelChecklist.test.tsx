@@ -381,7 +381,7 @@ describe('DM7 UTILITY screen (Reference Manual, UTILITY Screen)', () => {
     touch(c, 'ut-menu-system')
     touch(c, 'ut-system-2')
     touch(c, 'ut-unit-split')
-    touch(c, 'ut-unit-split-36')
+    touch(c, 'ut-unit-mix')
     expect(box.s.setup.unitMode).toBe('Default')
     touch(c, 'ut-unit-apply')
     expect(box.s.setup).toMatchObject({ unitMode: 'Split', splitA: 36 })
