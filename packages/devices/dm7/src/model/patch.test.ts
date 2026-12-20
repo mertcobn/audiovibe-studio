@@ -70,8 +70,10 @@ describe('DM7 input patch edited on the PATCH screen (RM p.161-162)', () => {
     expect(inputs.slice(4, 6)).toEqual(['NONE', 'NONE'])
   })
 
-  it('output port sources: MIX 1-48, MATRIX 1-12, ST L/R, ST B L/R, none', () => {
-    expect(OUTPUT_SOURCES).toHaveLength(48 + 12 + 2 + 2 + 1)
+  it('output port sources: MIX 1-48, MATRIX 1-12, ST L/R, ST B L/R, MONITOR A/B L/R, CUE A L/R, none', () => {
+    expect(OUTPUT_SOURCES).toHaveLength(48 + 12 + 2 + 2 + 4 + 2 + 1)
+    expect(outputLabel('monBL')).toBe('MON B L')
+    expect(outputLabel('cueR')).toBe('CUE A R')
     expect(outputLabel('stbR')).toBe('ST B R')
     expect(outputLabel('mix3')).toBe('MIX 3')
     expect(outputLabel('mtx12')).toBe('MATRIX 12')
@@ -90,8 +92,13 @@ describe('FX rack returns patch to input channels (RM p.349 FOR SEND RETURN)', (
     const r = fxReturns(['FX 1', '', 'FX 32'])
     expect(r.slice(0, 4)).toEqual([0, -1, 31, -1])
   })
-  it('the factory patch returns FX 1-4 on CH 113-120', async () => {
+  it('the factory patch (training video #4, 9:13): FX 1-12 fed from MIX 37-48, returned on CH 97-120 (FX 1 on CH 97/98)', async () => {
     const { createDm7State } = await import('./state')
-    expect(createDm7State().patch.inputs.slice(112, 120)).toEqual(['FX 1', 'FX 2', 'FX 3', 'FX 4', 'FX 5', 'FX 6', 'FX 7', 'FX 8'])
+    const s = createDm7State()
+    expect(s.patch.inputs.slice(96, 120)).toEqual(Array.from({ length: 24 }, (_, k) => `FX ${k + 1}`))
+    expect(s.patch.inputs.slice(0, 96).every((x) => x === '')).toBe(true)
+    expect(s.rack.fx.map((f) => f.src)).toEqual([...Array.from({ length: 12 }, (_, k) => 36 + k), -1, -1, -1, -1])
+    expect(patchLabel(96, [], s.patch.inputs[96])).toBe('FX1 L')
+    expect(patchLabel(97, [], s.patch.inputs[97])).toBe('FX1 R')
   })
 })

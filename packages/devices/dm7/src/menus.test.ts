@@ -7,6 +7,7 @@ import { createDm7State, type Dm7State } from './model/state'
 import {
   clearPatch, closeScreen, MENU_BAR, openPick, openScreen, OUTPUT_PORTS, PATCH_TAB, patchRows, pickCategory, pickPort,
   PICK_PORTS, SCREENS, scrollPatch, setSeq, setTab, toggleMenu, TOOLBAR, UTILITY_HOME, outputRows,
+  answerSteal, gridPortOf, gridTouch, openGrid, toggleInputB,
 } from './ui/screen/specs'
 
 const edit = (s: Dm7State, f: (d: Draft<Dm7State>) => void) => produce(s, f)
@@ -63,7 +64,7 @@ describe('PATCH Input Ch (RM p.161-162)', () => {
   it('12 rows from the first shown channel, each with its Input A', () => {
     const rows = patchRows(s0, [1])
     expect(rows).toHaveLength(12)
-    expect(rows[0]).toEqual({ ch: 0, id: 'CH 1', name: 'ch 1', inputA: 'DANTE 1' })
+    expect(rows[0]).toEqual({ ch: 0, id: 'CH 1', name: 'ch 1', inputA: 'DANTE 1', inputB: '----', useB: false })
     expect(patchRows(s0, [])[0].inputA).toBe('OMNI 1')
     const s = edit(s0, (d) => scrollPatch(d, 12))
     expect(patchRows(s, [])[0].id).toBe('CH 13')
@@ -118,5 +119,49 @@ describe('PATCH Output Port (RM p.166)', () => {
     expect(s.patch.outputs[1]).toBe('stL')
     s = edit(edit(s, (d) => openPick(d, 1)), clearPatch)
     expect(s.patch.outputs[1]).toBe('off')
+  })
+})
+
+// Input A / B and the Grid screen (RM Input patch screen, Grid screen; Yamaha DM7 training video #12, 1:43-6:28).
+describe('PATCH Input A / B and the Grid screen', () => {
+  const s0 = edit(createDm7State(), (d) => openScreen(d, 'patch'))
+
+  it('Input B starts blank, patches from its own window (Clear Patch leaves it blank), Input Select picks it', () => {
+    expect(patchRows(s0, [])[0].inputB).toBe('----')
+    let s = edit(s0, (d) => openPick(d, 0, true))
+    s = edit(s, (d) => pickPort(d, 'OMNI 9'))
+    expect(s.patch.inputsB[0]).toBe('OMNI 9')
+    expect(s.patch.inputs[0]).toBe('')
+    expect(patchRows(s, [])[0].inputB).toBe('OMNI 9')
+    s = edit(s, (d) => openPick(d, 0, true))
+    s = edit(s, clearPatch)
+    expect(s.patch.inputsB[0]).toBe('')
+    s = edit(s, (d) => toggleInputB(d, 0))
+    expect(s.patch.useB[0]).toBe(true)
+    expect(patchRows(s, [])[0].useB).toBe(true)
+  })
+
+  it('a free square patches; the patched square breaks it; another port on a patched channel asks "Steal this patch?"', () => {
+    let s = edit(s0, (d) => openGrid(d, true))
+    expect(gridPortOf(s, 0, false, [])).toBe('OMNI 1')
+    s = edit(s, (d) => gridTouch(d, 0, 'OMNI 5', []))
+    expect(s.ui.steal).toBe('0|OMNI 5')
+    expect(s.patch.inputs[0]).toBe('')
+    s = edit(s, (d) => answerSteal(d, false))
+    expect(s.ui.steal).toBe('')
+    expect(gridPortOf(s, 0, false, [])).toBe('OMNI 1')
+    s = edit(s, (d) => gridTouch(d, 0, 'OMNI 5', []))
+    s = edit(s, (d) => answerSteal(d, true))
+    expect(s.patch.inputs[0]).toBe('OMNI 5')
+    s = edit(s, (d) => gridTouch(d, 0, 'OMNI 5', []))
+    expect(s.patch.inputs[0]).toBe('NONE')
+    s = edit(s, (d) => gridTouch(d, 0, 'DANTE 3', []))
+    expect(s.ui.steal).toBe('')
+    expect(s.patch.inputs[0]).toBe('DANTE 3')
+    // the B side of the grid: a blank Input B takes the port at once
+    s = edit(s, (d) => { d.ui.gridB = true })
+    s = edit(s, (d) => gridTouch(d, 0, 'FX 2', []))
+    expect(s.patch.inputsB[0]).toBe('FX 2')
+    expect(gridPortOf(s, 0, true, [])).toBe('FX 2')
   })
 })

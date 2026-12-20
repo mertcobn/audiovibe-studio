@@ -6,7 +6,7 @@ import {
   FX_TYPE_NAMES, FX_TYPES, GEQ_HZ, GEQ_TARGETS, geqTargetName, PREMIUM_NAMES, premiumKnobs, premiumText, setEqKind, setFxType, setPremiumType,
 } from '../../model/rack'
 import { cascadeDb, peqDesign } from '@audiovibe/cl5/dsp/rackDsp'
-import { fxReturns } from '../../model/patch'
+import { activeInputs, fxReturns } from '../../model/patch'
 import { CHANNELS, type Dm7State } from '../../model/state'
 import { Btn, Check, W, type Edit } from './parts'
 
@@ -49,7 +49,7 @@ function RackList({ prefix, n, sel, label, onSel }: { prefix: string; n: number;
 
 /** Input channels patched to FX rack r's outputs (RM p.349 FOR SEND RETURN). */
 function fxReturnChannels(s: Dm7State, r: number): string {
-  const chs = fxReturns(s.patch.inputs).flatMap((o, ch) => (o >> 1 === r && o >= 0 ? [`CH${ch + 1}`] : []))
+  const chs = fxReturns(activeInputs(s.patch)).flatMap((o, ch) => (o >> 1 === r && o >= 0 ? [`CH${ch + 1}`] : []))
   return chs.join(', ') || '----'
 }
 

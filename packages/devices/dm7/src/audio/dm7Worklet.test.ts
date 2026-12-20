@@ -1,4 +1,5 @@
 // The DM7 mixer worklet run in Node: AudioWorkletProcessor, registerProcessor and sampleRate stubbed.
+import { activeInputs } from '../model/patch'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { Dm7Peaks, ToDm7Worklet } from './protocol'
 import { inputMap, portGains, stateGains, stripProcs } from './params'
@@ -30,7 +31,7 @@ function run(s: Dm7State, opts: { port?: string; hear?: 'phones' | 'stage'; rows
   const meters: Dm7Peaks[] = []
   p.port.postMessage = (m) => meters.push(m)
   const send = (m: ToDm7Worklet) => p.port.onmessage!({ data: m })
-  send({ t: 'inputs', map: inputMap('dm7-1', [opts.port ?? 'dm7-1:IN1'], [], s.patch.inputs, s.monitor.talkback.src) })
+  send({ t: 'inputs', map: inputMap('dm7-1', [opts.port ?? 'dm7-1:IN1'], [], activeInputs(s.patch), s.monitor.talkback.src) })
   send({ t: 'proc', strips: stripProcs(s, FS) })
   send({ t: 'gains', gains: stateGains(s) })
   if (opts.hear) send({ t: 'listen', hear: opts.hear, rows: (opts.rows ?? [[], [], [], []]) as [number[], number[], number[], number[]] })
@@ -134,6 +135,47 @@ describe('DM7 over Dante (Rio)', () => {
   })
 })
 
+describe('DM7 Input A / B and the MONITOR and CUE outputs (training video #12)', () => {
+  const stageJack0 = (s: Dm7State) => {
+    const rows = [[1, ...Array(17).fill(0)], [], [], []]
+    return run(s, { hear: 'stage', rows, blocks: 6 }).outs[0][0][Q - 1]
+  }
+  it('Input Select B plays Input B: a blank B is silent, B = OMNI 1 plays INPUT 1', () => {
+    const s = open()
+    s.patch.useB[0] = true
+    expect(run(s).outs[0][0][Q - 1]).toBe(0)
+    s.patch.inputsB[0] = 'OMNI 1'
+    expect(run(s).outs[0][0][Q - 1]).toBeCloseTo(0.5 * Math.SQRT1_2, 3) // through STEREO, centre −3 dB
+    s.patch.useB[0] = false
+    s.patch.inputs[0] = 'OMNI 2'
+    expect(run(s).outs[0][0][Q - 1]).toBe(0)
+  })
+  it('an OMNI OUT patched to MONITOR A L plays MONITOR A at its level, nothing with Output off', () => {
+    const s = open()
+    s.monitor.level = 0
+    s.patch.outputs[0] = 'monAL'
+    expect(stageJack0(s)).toBeCloseTo(0.5 * Math.SQRT1_2, 3) // STEREO A L at 0 dB monitor level
+    s.monitor.out = false
+    expect(stageJack0(s)).toBe(0)
+  })
+  it('an OMNI OUT patched to MONITOR B L plays MONITOR B (its own DEFINE)', () => {
+    const s = open()
+    s.monitor.levelB = 0
+    s.patch.outputs[0] = 'monBL'
+    expect(stageJack0(s)).toBeCloseTo(0.5 * Math.SQRT1_2, 3) // DEFINE 1: STEREO A
+    s.monitor.srcB = 2 // DEFINE 3: empty
+    expect(stageJack0(s)).toBe(0)
+  })
+  it('an OMNI OUT patched to CUE A L plays the cued channel, nothing when nothing is cued', () => {
+    const s = open()
+    s.channels[0].fader = -138
+    s.patch.outputs[0] = 'cueL'
+    expect(stageJack0(s)).toBe(0)
+    s.ui.cue = 0
+    expect(stageJack0(s)).toBeCloseTo(0.5, 3)
+  })
+})
+
 describe('DM7 jacks the stage hears', () => {
   it('Rio Y1 OUTPUT 3 is the same jack column as OMNI OUT 3', async () => {
     const { listenJacks } = await import('./params')
@@ -221,7 +263,7 @@ describe('DM7 RACK', () => {
     const { rackMessage } = await import('./rackParams')
     const p = new Ctor({ processorOptions: { inputs: 2 } })
     const send = (m: ToDm7Worklet) => p.port.onmessage!({ data: m })
-    send({ t: 'inputs', map: inputMap('dm7-1', ['dm7-1:IN1'], [], s.patch.inputs) })
+    send({ t: 'inputs', map: inputMap('dm7-1', ['dm7-1:IN1'], [], activeInputs(s.patch)) })
     send({ t: 'proc', strips: stripProcs(s, FS) })
     send({ t: 'gains', gains: stateGains(s) })
     send(rackMessage(s, FS))
@@ -233,23 +275,23 @@ describe('DM7 RACK', () => {
     }
     return peakL
   }
-  it('an FX rack fed from MIX 1 returns through the input channel patched to it (factory CH 113/114)', async () => {
+  it('an FX rack fed from MIX 1 returns through the input channel patched to it (factory CH 97/98)', async () => {
     const s = open()
     s.channels[0].toStereo = false
     s.channels[0].sends[0] = { level: 0, on: true, pre: false }
     s.mixes[0].fader = 0
-    s.channels[112].fader = 0
-    s.channels[113].fader = 0
+    s.channels[96].fader = 0
+    s.channels[97].fader = 0
     s.rack.fx[0] = { type: 'Stereo Delay', on: true, src: -1, ret: 0, params: [1, 1, 0, 1, 20, 20000] }
     expect(await runRack(s, 8)).toBe(0)
     s.rack.fx[0].src = 0
     expect(await runRack(s, 8)).toBeGreaterThan(0.1)
-    s.channels[112].mute = true
-    s.channels[113].mute = true
+    s.channels[96].mute = true
+    s.channels[97].mute = true
     expect(await runRack(s, 8)).toBe(0)
-    s.channels[112].mute = false
-    s.patch.inputs[112] = 'NONE'
-    s.patch.inputs[113] = 'NONE'
+    s.channels[96].mute = false
+    s.patch.inputs[96] = 'NONE'
+    s.patch.inputs[97] = 'NONE'
     expect(await runRack(s, 8)).toBe(0)
   })
   it('an EQ rack set to PEQ on STEREO cuts its band', async () => {

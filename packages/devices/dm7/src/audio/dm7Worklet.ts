@@ -17,7 +17,7 @@ import { makePremium, type PremiumSettingsParams } from '@audiovibe/cl5/dsp/prem
 import { Danse } from './danse'
 import { RtaBank } from './rta'
 import { Loudness } from './loudness'
-import { MATRIX0, MIX0, MIX_STRIDE, N_JACKS, N_MATRICES, N_MIXES, N_NODES, N_STRIPS, ST_L, ST_R, STB_L, STB_R, STRIP_STRIDE, type Dm7Peaks, type FxRun, type StripProc, type ToDm7Worklet, type WorkletGains } from './protocol'
+import { CUE_L, CUE_R, MATRIX0, MIX0, MIX_STRIDE, MONA_L, MONA_R, MONB_L, MONB_R, N_JACKS, N_MATRICES, N_MIXES, N_NODES, N_STRIPS, ST_L, ST_R, STB_L, STB_R, STRIP_STRIDE, type Dm7Peaks, type FxRun, type StripProc, type ToDm7Worklet, type WorkletGains } from './protocol'
 
 declare class AudioWorkletProcessor {
   readonly port: MessagePort
@@ -101,7 +101,7 @@ const EMPTY_GAINS = (): WorkletGains => ({
   matrices: Array<number>(N_MATRICES).fill(0),
   jacks: Array<number>(N_JACKS).fill(-1),
   phones: 0,
-  mon: { srcs: [ST_L, ST_R], cue: -1, cueGain: 1, cuePost: false, mono: false, dim: 1, cueStrips: [], cueNode: -1 },
+  mon: { srcsA: [ST_L, ST_R], srcsB: [], sel: 0, outA: 1, outB: 1, cue: -1, cueGain: 1, cuePost: false, mono: false, dim: 1, cueStrips: [], cueNode: -1 },
   osc: { gain: 0, type: 0, freq: 1000, mixes: Array<number>(N_MIXES).fill(0), st: 0 },
   tb: { gain: 0, src: 0, mixes: Array<number>(N_MIXES).fill(0), st: 0 },
   rta: -1,
@@ -217,6 +217,10 @@ class Dm7Processor extends AudioWorkletProcessor {
   private phR = new Float32Array(Q)
   private monL = new Float32Array(Q)
   private monR = new Float32Array(Q)
+  private monBL = new Float32Array(Q)
+  private monBR = new Float32Array(Q)
+  private cueL = new Float32Array(Q)
+  private cueR = new Float32Array(Q)
   private pCue = [0, 0]
   private pMon = [0, 0]
   private loud = new Loudness(sampleRate)
@@ -428,18 +432,6 @@ class Dm7Processor extends AudioWorkletProcessor {
       if (eq) eq[0].process(this.node(MATRIX0 + x), this.node(MATRIX0 + x), Q)
       this.meter(MATRIX0 + x, this.node(MATRIX0 + x))
     }
-    for (let j = 0; j < N_JACKS; j++) {
-      const buf = this.jackBufs[j]
-      buf.fill(0)
-      const s1 = b.jacks[j]
-      if (s1 >= 0) {
-        const [g1, src] = this.tapOf(b, s1)
-        const g0 = a.jacks[j] === s1 ? this.tapOf(a, s1)[0] : g1
-        if (src) addTo(buf, src, g0, g1)
-      }
-      const p = peak(buf)
-      if (p > this.pJack[j]) this.pJack[j] = p
-    }
     const pl = peak(this.outL)
     const pr = peak(this.outR)
     if (pl > this.pSt[0]) this.pSt[0] = pl
@@ -451,20 +443,15 @@ class Dm7Processor extends AudioWorkletProcessor {
       // CUE A (the cued channel, DCA or output) and the selected MONITOR (its DEFINE's sources, post fader);
       // the PHONES hear the cue while something is cued, else the monitor
       const m = b.mon
-      const pl = this.phL
-      const pr = this.phR
+      const pl = this.cueL
+      const pr = this.cueR
       pl.fill(0)
       pr.fill(0)
-      const ml = this.monL
-      const mr = this.monR
-      ml.fill(0)
-      mr.fill(0)
-      for (const k of m.srcs) {
-        const [g, src] = this.tapOf(b, k)
-        if (!src) continue
-        if (k !== ST_R && k !== STB_R) addTo(ml, src, g, g)
-        if (k !== ST_L && k !== STB_L) addTo(mr, src, g, g)
-      }
+      // MONITOR A and B, each from its DEFINE; the PHONES hear the selected one
+      this.sumMonitor(b, m.srcsA, this.monL, this.monR)
+      this.sumMonitor(b, m.srcsB, this.monBL, this.monBR)
+      const ml = m.sel ? this.monBL : this.monL
+      const mr = m.sel ? this.monBR : this.monR
       let cued = true
       const cue = m.cue >= 0 ? this.strips[m.cue] : null
       if (cue) {
@@ -498,15 +485,28 @@ class Dm7Processor extends AudioWorkletProcessor {
         const cr = peak(pr)
         if (cl > this.pCue[0]) this.pCue[0] = cl
         if (cr > this.pCue[1]) this.pCue[1] = cr
-      } else {
-        pl.set(ml)
-        pr.set(mr)
       }
+      this.phL.set(cued ? pl : ml)
+      this.phR.set(cued ? pr : mr)
       const nl = peak(ml)
       const nr = peak(mr)
       if (nl > this.pMon[0]) this.pMon[0] = nl
       if (nr > this.pMon[1]) this.pMon[1] = nr
-      if (m.mono) for (let i = 0; i < Q; i++) pl[i] = pr[i] = (pl[i] + pr[i]) / 2
+      const hl = this.phL
+      const hr = this.phR
+      if (m.mono) for (let i = 0; i < Q; i++) hl[i] = hr[i] = (hl[i] + hr[i]) / 2
+    }
+    for (let j = 0; j < N_JACKS; j++) {
+      const buf = this.jackBufs[j]
+      buf.fill(0)
+      const s1 = b.jacks[j]
+      if (s1 >= 0) {
+        const [g1, src] = this.tapOf(b, s1)
+        const g0 = a.jacks[j] === s1 ? this.tapOf(a, s1)[0] : g1
+        if (src) addTo(buf, src, g0, g1)
+      }
+      const p = peak(buf)
+      if (p > this.pJack[j]) this.pJack[j] = p
     }
     if (this.hear === 'phones') {
       const m = b.mon
@@ -526,7 +526,19 @@ class Dm7Processor extends AudioWorkletProcessor {
     return true
   }
 
-  /** The gain and signal of a MIX, STEREO or MATRIX output (a jack's source). */
+  /** A MONITOR bus: its DEFINE's outputs, post fader; L nodes left, R nodes right, the others both. */
+  private sumMonitor(b: WorkletGains, srcs: number[], ml: Float32Array, mr: Float32Array): void {
+    ml.fill(0)
+    mr.fill(0)
+    for (const k of srcs) {
+      const [g, src] = this.tapOf(b, k)
+      if (!src) continue
+      if (k !== ST_R && k !== STB_R) addTo(ml, src, g, g)
+      if (k !== ST_L && k !== STB_L) addTo(mr, src, g, g)
+    }
+  }
+
+  /** The gain and signal of a jack's source: a MIX, STEREO or MATRIX output, MONITOR A/B or CUE A. */
   private tapOf(g: WorkletGains, k: number): [number, Float32Array | null] {
     if (k >= MIX0 && k < ST_L) return [g.mixes[(k - MIX0) * MIX_STRIDE + 2], this.node(k)]
     if (k === ST_L) return [1, this.outL]
@@ -534,6 +546,12 @@ class Dm7Processor extends AudioWorkletProcessor {
     if (k === STB_L) return [1, this.outBL]
     if (k === STB_R) return [1, this.outBR]
     if (k >= MATRIX0 && k < MATRIX0 + N_MATRICES) return [g.matrices[k - MATRIX0], this.node(k)]
+    if (k === MONA_L) return [g.mon.outA, this.monL]
+    if (k === MONA_R) return [g.mon.outA, this.monR]
+    if (k === MONB_L) return [g.mon.outB, this.monBL]
+    if (k === MONB_R) return [g.mon.outB, this.monBR]
+    if (k === CUE_L) return [1, this.cueL]
+    if (k === CUE_R) return [1, this.cueR]
     return [0, null]
   }
 

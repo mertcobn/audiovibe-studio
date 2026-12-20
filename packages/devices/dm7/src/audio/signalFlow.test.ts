@@ -260,12 +260,12 @@ describe('DM7 signal flow (one running mixer)', () => {
     expect(m.run().l).toBe(0)
   })
 
-  it('a feedback loop (FX 1 returned on CH 113 and sent back into its own MIX at +10 dB) stays finite and stops when broken', () => {
+  it('a feedback loop (FX 1 returned on CH 97 and sent back into its own MIX at +10 dB) stays finite and stops when broken', () => {
     const m = mixer(produce(open(), (d) => {
       d.rack.fx[0] = { ...d.rack.fx[0], type: 'Mono Delay', on: true, src: 0, ret: 0, params: [1, 0, 100, 1, 20, 20000] }
       d.channels[0].sends[0] = { level: 0, on: true, pre: false }
-      d.channels[112].fader = 10
-      d.channels[112].sends[0] = { level: 10, on: true, pre: false }
+      d.channels[96].fader = 10
+      d.channels[96].sends[0] = { level: 10, on: true, pre: false }
       d.mixes[0].fader = 10
     }))
     for (let k = 0; k < 20; k++) {
@@ -273,12 +273,12 @@ describe('DM7 signal flow (one running mixer)', () => {
       for (const ch of [...o.outs[0], ...o.outs[1]]) expect(ch.every(Number.isFinite)).toBe(true)
       // the loop really runs (the return grows past full scale) and stays bounded
       if (k === 19) {
-        expect(o.meters.stripIn[112]).toBeGreaterThan(1)
+        expect(o.meters.stripIn[96]).toBeGreaterThan(1)
         expect(o.meters.nodes[120]).toBeLessThan(1000)
       }
     }
     m.feed(0, 0)
-    m.edit((d) => { d.channels[112].sends[0].on = false })
+    m.edit((d) => { d.channels[96].sends[0].on = false })
     const o = m.run(48000 / 128 * 3)
     expect(Math.abs(o.l)).toBeLessThan(1e-3)
   })
