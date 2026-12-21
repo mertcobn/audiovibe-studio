@@ -2,6 +2,8 @@
 
 Siteye yeni bir mikser, stage box, splitter ya da başka bir cihaz eklemenin kalıcı yolu. X32 (11 Aralık 2026) ve Analog splitter 32 böyle eklendi; bu rehber o işlerin gerçek adımlarından çıkarıldı.
 
+Bu rehberle birlikte `.claude/skills/ekipman-ekle/SKILL.md` okunur: "bitti" ölçütleri, Mert'in değişmez kuralları (birebir çizim, fotoğraf yok, karşıdan bakış, her kontrol çalışır, Rio/Dante kuralı, tahmin yerine kaynak) ve yaşanmış hatalar orada. Çelişirse skill kazanır.
+
 ## Tetik
 
 Mert "**<model> ekle, yap**" (ya da "<model> için veriler hazır, yap") dediğinde bu rehber baştan sona uygulanır. "Yap" onaydır: tasarım ve plan için ayrıca onay beklenmez. Yalnız Mert'in hedefini değiştiren bir seçim çıkarsa (ör. "ilk sürümde ses de olsun mu") tek bir karar kartıyla sorulur ve önerilen seçenekle çalışmaya devam edilir.
