@@ -31,12 +31,12 @@
 .pm7-slot { fill: none; stroke: #030406; stroke-width: 6.6; stroke-linecap: round; }
 
 /* printing */
-.pm7-print { fill: #e4e8f0; font-weight: 400; stroke: #e4e8f0; stroke-width: .28px; letter-spacing: .1px; word-spacing: 1.6px; }
+.pm7-print { fill: #e4e8f0; font-weight: 400; stroke: #e4e8f0; stroke-width: .34px; letter-spacing: .1px; word-spacing: 1.6px; }
 .pm7-print.is-small { stroke-width: .22px; letter-spacing: 0; }
 .pm7-print.is-scale { font-weight: 700; stroke-width: 0; }
 .pm7-print.is-wide { letter-spacing: .22px; word-spacing: 3px; }
-.pm7-headtext { fill: #20252e; stroke: #20252e; stroke-width: .2px; word-spacing: 1.8px; }
-.pm7-headtext.is-light { stroke-width: 0; font-size: 8.4px; letter-spacing: .3px; }
+.pm7-headtext { fill: #20252e; stroke: #20252e; stroke-width: .3px; word-spacing: 1.8px; }
+.pm7-headtext.is-light { stroke-width: 0; letter-spacing: .1px; word-spacing: 1px; }
 .pm7-line { fill: none; stroke: #dfe4ec; stroke-width: 1.8; stroke-linejoin: round; }
 .pm7-line.is-thin { stroke: #cfd5df; stroke-width: 1.3; }
 .pm7-line.is-mid { stroke: #eef1f6; stroke-width: 2.6; }
@@ -63,7 +63,7 @@
 .pm7-udk-well { fill: #596274; stroke: #2f3643; stroke-width: 1.4; }
 
 /* TOUCH AND TURN */
-.pm7-tt-plate { fill: #e2e6ed; }
+.pm7-tt-plate { fill: #dfe3ea; }
 .pm7-tt-ink { fill: #4c5566; }
 .pm7-tt-led { fill: #8b93a2; stroke: #5b6373; stroke-width: 1; }
 .pm7-tt-line { stroke: #6b7384; stroke-width: 1.2; }
@@ -76,6 +76,7 @@
 .pm7-key-face { fill: #767e8e; }
 .pm7-key-led { fill: #7d8595; }
 .pm7-key-label { fill: #6d7586; font-weight: 700; letter-spacing: .2px; }
+.pm7-key.is-on .pm7-key-label { stroke: var(--lit); stroke-width: .35px; }
 .pm7-green { --lit: #05f5ae; --lit-hi: #3dffc4; }
 .pm7-red { --lit: #fb7a5e; --lit-hi: #ff9b85; }
 .pm7-amber { --lit: #ff9f16; --lit-hi: #ffb648; }
@@ -115,7 +116,7 @@
 .pm7-led-r { fill: #ff7a86; }
 .pm7-led-y { fill: #ffd91c; }
 .pm7-led-g { fill: #3ff020; }
-.pm7-led-off { fill: #2b323e; }
+.pm7-led-off { fill: #3d4552; }
 .pm7-dot-g { fill: #2bd07a; stroke: #12613a; stroke-width: .8; }
 .pm7-dot-r { fill: #f43a47; stroke: #7d1a22; stroke-width: .8; }
 .pm7-dot-off { fill: #20252e; stroke: #151920; stroke-width: .8; }
@@ -130,9 +131,11 @@
 .pm7-lcd.is-up { fill: #cfe2f9; }
 .pm7-lcd-text { fill: #4a5fc4; font-family: 'Source Sans 3', Arial, sans-serif; font-weight: 500; letter-spacing: .3px; white-space: pre; }
 .pm7-lcd-text.is-small { fill: #6d80c4; letter-spacing: .5px; }
+.pm7-lcd-text.is-name { letter-spacing: .9px; word-spacing: 2.4px; }
 .pm7-lcd-text.is-bank { letter-spacing: .75px; }
 .pm7-lcd-text.is-inv { fill: #dbe7fa; }
 .pm7-lcd-line { fill: none; stroke: #6a7dc8; stroke-width: .8; }
+.pm7-lcd-line.is-dashed { stroke-dasharray: 2 .8; stroke-width: 1; }
 .pm7-lcd-line.is-thick { stroke: #4f63c2; stroke-width: 1.2; }
 .pm7-lcd-box { fill: none; stroke: #5b6ec6; stroke-width: 1; }
 .pm7-lcd-ring { fill: none; stroke: #6a7dc8; stroke-width: .7; }
@@ -142,7 +145,7 @@
 /* utility column */
 .pm7-usbmark { fill: #dfe4ec; }
 .pm7-usbmark .is-line { fill: none; stroke: #dfe4ec; stroke-width: 1.2; }
-.pm7-usb { fill: #14181f; stroke: #f1f3f7; stroke-width: 2.2; }
+.pm7-usb { fill: #14181f; stroke: #f1f3f7; stroke-width: 1.8; }
 .pm7-usb-tongue { fill: #f4f6f9; }
 .pm7-xlr-screw { fill: #1b2029; stroke: #0b0d12; stroke-width: 1; }
 .pm7-xlr-ring { fill: #10131a; stroke: #e6e1d6; stroke-width: 2.6; }
@@ -151,3 +154,41 @@
 .pm7-hole { fill: #050608; }
 .pm7-xlr-latch { fill: #d8d6d2; stroke: #8f8d88; stroke-width: .8; }
 .pm7-xlr-push { fill: #75706a; font-weight: 700; }
+
+/* touch screens */
+.pm7-s { font-family: Arial, 'Helvetica Neue', Helvetica, sans-serif; font-weight: 700; fill: #eef1f6; }
+.pm7-s.is-grey { fill: #8d95a4; }
+.pm7-s.is-dim { fill: #525b6a; }
+.pm7-s.is-dark { fill: #1b202a; }
+.pm7-s.is-plain { font-weight: 400; stroke: currentColor; }
+.pm7-s-bg { fill: #1a1f29; }
+.pm7-s-bg2 { fill: #2a303c; }
+.pm7-s-black { fill: #040507; }
+.pm7-s-line { fill: none; stroke: #98a1b2; stroke-width: 1.2; }
+.pm7-s-line.is-strip { stroke: #a9b1c1; stroke-width: 1.7; }
+.pm7-s-line.is-soft { stroke: #525b6b; stroke-width: .8; }
+.pm7-s-head { fill: #98a2b5; }
+.pm7-s-sel { fill: #0d22d6; }
+.pm7-s-frame { fill: none; stroke: #fff; stroke-width: 2; }
+.pm7-s-btn { stroke: #07090d; stroke-width: .9; }
+.pm7-s-m-r { fill: #d8280f; }
+.pm7-s-m-y { fill: #e9a634; }
+.pm7-s-m-g { fill: #22b877; }
+.pm7-s-m-off { fill: #20262f; }
+.pm7-s-crowd { fill: #a9bdf5; }
+.pm7-s-crowd .is-arm { fill: none; stroke: #a9bdf5; stroke-width: 1.1; stroke-linecap: round; }
+.pm7-s-crowd.is-off { fill: #4c5464; }
+.pm7-s-crowd.is-off .is-arm { stroke: #4c5464; }
+.pm7-s-curve { fill: none; stroke: #2bb594; stroke-width: 1; }
+.pm7-s-curve.is-white { stroke: #cfe0e2; stroke-width: 1; }
+.pm7-s-area { fill: #0b6a5a; }
+.pm7-s-grid { fill: none; stroke: #2b323d; stroke-width: .7; }
+.pm7-s-icon { fill: none; stroke: #6d7585; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.pm7-s-iconf { fill: #6d7585; }
+.pm7-s.is-btn { font-weight: 400; stroke-width: .35px; stroke: currentColor; color: #eef1f6; }
+.pm7-s.is-btn.is-dark { color: #1b202a; }
+.pm7-s.is-btn.is-grey { fill: #c2c8d3; color: #c2c8d3; }
+.pm7-s.is-plain.is-dark { color: #1b202a; stroke-width: .25px; }
+.pm7-s.is-plain.is-grey { color: #8d95a4; stroke-width: .25px; }
+.pm7-s.is-blue { fill: #2f5a9c; color: #2f5a9c; }
+.pm7-s.is-menu { fill: #7f8898; }

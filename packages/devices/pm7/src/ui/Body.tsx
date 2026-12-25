@@ -97,7 +97,7 @@ function Scales({ us }: { us: readonly number[] }) {
   const tick = (ys: number[], x0: number, x1: number) => us.flatMap((u) => ys.map((y) => line(X(u, y) + x0, y, X(u, y) + x1))).join('')
   return (
     <g>
-      <path d={tick(MARKS.map(([, y]) => y), -25.5, 5.5)} className="pm7-scale-major" />
+      <path d={tick(MARKS.map(([, y]) => y), -25.5, 9)} className="pm7-scale-major" />
       <path d={tick(MINOR, -25.5, 14.5)} className="pm7-scale-minor" />
       <path d={tick(FINE, -23, 13)} className="pm7-scale-minor" />
       {us.map((u) => <path key={u} d={`M${run(u - 4.6, 1234.5, 1455)}`} className="pm7-slot" />)}
@@ -159,8 +159,8 @@ function KeyColumn({ du, encoder }: { du: number; encoder: boolean }) {
           <path d={`${outline([[x(1042, 821), 821], [x(1042, 789), 789], [x(913, 789), 789], [x(913, 821), 821], [x(978, 821), 821]], 4, false)}Q${x(986, 821)} 821 ${x(990, 826)} 826Q${x(1008, 836)} 836 ${x(1026, 826)} 826Q${x(1030, 821)} 821 ${x(1038, 821)} 821Q${x(1042, 821)} 821 ${x(1042, 817)} 817Z`} className="pm7-tt-plate" />
           <path d={`M${x(915, 791)} 791H${x(928, 791)}L${x(915, 801)} 801Z`} className="pm7-tt-ink" />
           {/* push pin */}
-          <g transform={`${at(x(930, 805), 805)} rotate(38)`} className="pm7-tt-ink"><path d="M-4.4 -8H4.4L3 -6V-1.5L6 1.5H-6L-3 -1.5V-6ZM-0.8 1.5H0.8L0 9Z" /></g>
-          <rect x={x(940.5, 805)} y={801.5} width={16} height={7.4} className="pm7-tt-led" />
+          <g transform={`${at(x(930, 805), 805)} rotate(32) scale(0.82)`} className="pm7-tt-ink"><path d="M-4.4 -8H4.4L3 -6V-1.5L6 1.5H-6L-3 -1.5V-6ZM-0.8 1.5H0.8L0 9Z" /></g>
+          <rect x={x(942, 805)} y={801.5} width={16} height={7.4} className="pm7-tt-led" />
           <path d={line(x(963, 805), 805, x(982, 805))} className="pm7-tt-line" />
         </g>
       )}
@@ -215,7 +215,7 @@ function Head({ x0, x1, y, end, text }: { x0: number; x1: number; y: number; end
 export const EQ_ROWS = [0, 108, 215.4, 321.6]
 export const SEND_Y = [0, 82, 163.3, 244.5, 325, 404.5]
 /** u of the sends' two halves (knob, keys) and the displays. */
-export const SEND_U = { knob: [2955.9, 3227.6], pre: [3013, 3170], on: [3012.6, 3169.6], lcd: 3091.6 }
+export const SEND_U = { knob: [2957.8, 3230], pre: [3013, 3170], on: [3012.6, 3169.6], lcd: 3091.6 }
 
 function SelectedChannel() {
   const t = (x: number, y: number, text: string, s = 8.6, a?: 'start' | 'end') => <T key={`${text}${x}${y}`} x={x} y={y} s={s} a={a}>{text}</T>
@@ -224,7 +224,7 @@ function SelectedChannel() {
   return (
     <g>
       <path d={`M${run(2093.5, 100, 684)}Q${X(2093.5, 703)} 703 ${X(2093.5, 703) + 20} 703H${X(3361, 703) - 20}Q${X(3361, 703)} 703 ${run(3361, 684, 100)}Z`} fill="url(#pm7-black)" />
-      <g transform={`translate(${2123.7 - 231.2 * 0.2768} ${161 - 104.2 * 0.2768}) scale(0.2768)`}><path d={YAMAHA} className="pm7-logo" /></g>
+      <g transform={`translate(${2125 - 231.2 * 0.2725} ${163 - 104.2 * 0.2725}) scale(0.2725)`}><path d={YAMAHA} className="pm7-logo" /></g>
       <g transform={`matrix(0.3885 0 ${0.013} 0.3885 ${3153 - 1610.8 * 0.3885 - 1.8} ${163.8 - 133.3 * 0.3885})`}><path d={RIVAGE} className="pm7-logo" /></g>
       <T x={3086.5} y={167.5} s={9} c="pm7-print is-wide">DIGITAL MIXING SYSTEM</T>
 
@@ -283,7 +283,7 @@ function SelectedChannel() {
       <path d={outline([[2244.5, 355.5], [2355, 355.5], [2353.8, 452], [2243.2, 452]], 0)} className="pm7-silk-line" />
       <T x={2273} y={373} s={8.8} c="pm7-headtext">TEXTURE</T>
       <T x={2330} y={396} s={8.2} c="pm7-headtext">BLUE/RED</T>
-      <T x={2293} y={443.5} s={8} c="pm7-headtext is-light">approved by</T>
+      <T x={2296} y={443.5} s={7.8} c="pm7-headtext is-light">approved by</T>
       <path d={SIGNATURE} className="pm7-signature" />
       {t(2308, 487.5, 'GC', 8.2)}
       <g transform={at(2328, 507.5)}><circle r={2.9} className="pm7-line is-thin" /><path d="M-3.4 4.2L3.4 -4.2" className="pm7-line is-thin" /></g>
@@ -427,7 +427,7 @@ function Utility() {
         <g key={y} transform={at(3421.8 - i * 3, y)}>
           <rect x={-18.5} y={-8} width={37} height={16} rx={3} className="pm7-well" />
           <path d="M-14 -5.6H14L16.4 -3V4.4L13.5 6.6H-13.5L-16.4 4.4V-3Z" className="pm7-usb" />
-          <rect x={-12} y={-4.6} width={24} height={5.4} className="pm7-usb-tongue" />
+          <rect x={-12.4} y={-4} width={24.8} height={4.6} className="pm7-usb-tongue" />
         </g>
       ))}
       {t(3417.5, 341.5, 'SYSTEM')}

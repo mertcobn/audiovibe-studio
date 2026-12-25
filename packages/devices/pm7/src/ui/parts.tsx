@@ -4,9 +4,13 @@
 import { memo, type ReactNode } from 'react'
 import { at, CX } from './geo'
 
+/** The panel is printed in an extended Helvetica: Arial set lower and stretched has its proportions. */
+export const WIDE = 1.12
+const LOW = 0.88
+const wide = (s: number) => ({ y: s * LOW * 0.36, fontSize: Math.round(s * LOW * 100) / 100 })
 /** Panel printing: x is the centre (or the start / end by `a`), y the middle of the capitals. */
 export function T({ x, y, s = 9, a, c = 'pm7-print', children }: { x: number; y: number; s?: number; a?: 'start' | 'end'; c?: string; children: ReactNode }) {
-  return <text transform={at(x, y)} y={s * 0.36} fontSize={s} textAnchor={a} className={c}>{children}</text>
+  return <text transform={`${at(x, y)} scale(${WIDE} 1)`} {...wide(s)} textAnchor={a} className={c}>{children}</text>
 }
 
 export type Led = 'green' | 'red' | 'amber' | 'blue'
@@ -29,7 +33,7 @@ export const Key = memo(function Key({ id, x, y, w = 32, h = 20, face = 4.5, led
       <rect x={-fw / 2 + 2} y={top + 2} width={fw - 4} height={bottom - face - top - 2} className="pm7-key-cap" />
       <rect x={-fw / 2 + 0.4} y={bottom - face} width={fw - 0.8} height={face} className="pm7-key-face" />
       {label
-        ? <text y={mid + size * 0.36} fontSize={size} className="pm7-key-label">{label}</text>
+        ? <text transform={`translate(0 ${mid}) scale(${WIDE} 1)`} {...wide(size)} className="pm7-key-label">{label}</text>
         : <rect x={-3} y={mid - 2.7} width={6} height={5.4} rx={0.8} className="pm7-key-led" />}
     </g>
   )
@@ -41,7 +45,7 @@ export const GreyKey = memo(function GreyKey({ id, x, y, w = 43, h = 35 }: { id:
     <g data-key={id} className="pm7-key" transform={at(x, y)} role="button">
       <rect x={-w / 2 - 1} y={-h / 2 + 2} width={w + 4} height={h} rx={3} className="pm7-soft-shadow" />
       <path d={`M${-w / 2 + 1} ${-h / 2}H${w / 2 - 1}Q${w / 2} ${-h / 2} ${w / 2} ${-h / 2 + 1.5}V${h / 2 - 2}Q${w / 2} ${h / 2} ${w / 2 - 2} ${h / 2}H${-w / 2 + 2}Q${-w / 2} ${h / 2} ${-w / 2} ${h / 2 - 2}V${-h / 2 + 1.5}Q${-w / 2} ${-h / 2} ${-w / 2 + 1} ${-h / 2}Z`} className="pm7-grey" />
-      <path d={`M${-w / 2 + 5} ${h / 2 - 9.5}H${w / 2 - 5}L${w / 2 - 2} ${h / 2 - 0.8}H${-w / 2 + 2}Z`} className="pm7-grey-face" />
+      <path d={`M${-w / 2 + 3.6} ${h / 2 - 9.5}H${w / 2 - 3.6}L${w / 2 - 2.6} ${h / 2 - 0.8}H${-w / 2 + 2.6}Z`} className="pm7-grey-face" />
       <path d={`M${-w / 2 + 1} ${-h / 2 + 0.6}H${w / 2 - 1}`} className="pm7-grey-hi" />
     </g>
   )
@@ -68,6 +72,8 @@ const HORSESHOE = 'M-21.5 46.5L-24.8 26C-26.6 9 -16 -4.4 0 -4.4C16 -4.4 26.6 9 2
 /** What a ring lights: `from`…`to` bars (0 = lower left, 10 = top, 20 = lower right), none when to < from. */
 export interface Lit { from: number; to: number }
 export const upTo = (pos: number): Lit => ({ from: 0, to: Math.round(Math.min(1, Math.max(0, pos)) * RING_BARS + 0.4) - 1 })
+/** A ring that opens from the top to both sides (Q). */
+export const spread = (pos: number): Lit => { const k = Math.round(1 + Math.min(1, Math.max(0, pos)) * 7); return { from: 10 - k, to: 10 + k } }
 /** One bar, for pan and gain that rest in the middle. */
 export const centred = (pos: number): Lit => { const k = Math.round(Math.min(1, Math.max(0, pos)) * (RING_BARS - 1)); return { from: k, to: k } }
 export const DARK: Lit = { from: 0, to: -1 }
@@ -85,7 +91,7 @@ export const Ring = memo(function Ring({ x, y, from, to, rim }: { x: number; y: 
 })
 
 /** Tall controls lean away from the middle of the photo. */
-const lean = (x: number) => (x - CX) * 0.0014
+const lean = (x: number) => (x - CX) * 0.0008
 
 export type Cap = 'green' | 'pink' | 'white' | 'dark' | 'silver'
 /** A clear knob on the deck: (x, y) is its foot, the top stands 19 px above. `glow`: ring light inside it. */
@@ -117,8 +123,8 @@ export const Pointer = memo(function Pointer({ id, x, y, turn }: { id: string; x
   const dots = Array.from({ length: 21 }, (_, i) => ((-150 + i * 15) * Math.PI) / 180)
   return (
     <g data-knob={id} className="pm7-knob" transform={at(x, y)}>
-      <path d={dots.map((t, i) => (i % 2 ? '' : `M${(Math.sin(t) * 17.5).toFixed(1)} ${(-Math.cos(t) * 17.5 - 18).toFixed(1)}L${(Math.sin(t) * 20.5).toFixed(1)} ${(-Math.cos(t) * 20.5 - 18).toFixed(1)}`)).join('')} className="pm7-tick" />
-      {dots.map((t, i) => (i % 2 ? <circle key={i} cx={Math.sin(t) * 19} cy={-Math.cos(t) * 19 - 18} r={0.9} className="pm7-dot" /> : null))}
+      <path d={dots.map((t, i) => (i % 2 ? '' : `M${(Math.sin(t) * 19).toFixed(1)} ${(-Math.cos(t) * 19 - 18).toFixed(1)}L${(Math.sin(t) * 22).toFixed(1)} ${(-Math.cos(t) * 22 - 18).toFixed(1)}`)).join('')} className="pm7-tick" />
+      {dots.map((t, i) => (i % 2 ? <circle key={i} cx={Math.sin(t) * 20.6} cy={-Math.cos(t) * 20.6 - 18} r={0.9} className="pm7-dot" /> : null))}
       <use href="#pm7-pointer" />
       <rect x={-1.7} y={-11.5} width={3.4} height={13} rx={0.8} transform={`rotate(${-150 + turn * 300})`} className="pm7-pointer-line" />
     </g>
@@ -135,9 +141,11 @@ export function Lcd({ x, y, w, h, b = 5, up, children }: { x: number; y: number;
     </g>
   )
 }
+/** The displays write wide and open, like their dot matrix. */
+const LCD_WIDE = 1.14
 /** LCD lettering inside an `Lcd` (origin: middle of the glass). */
 export function L({ x, y, s, a, c = 'pm7-lcd-text', children }: { x: number; y: number; s: number; a?: 'start' | 'end'; c?: string; children: ReactNode }) {
-  return <text x={x} y={y + s * 0.34} fontSize={s} textAnchor={a} className={c}>{children}</text>
+  return <text transform={`translate(${x} ${y}) scale(${LCD_WIDE} 1)`} y={s * 0.3} fontSize={s * 0.92} textAnchor={a} className={c}>{children}</text>
 }
 
 export const METER_CLASS = ['r', 'r', 'y', 'y', 'y', 'y', 'y', 'g', 'g', 'g', 'g', 'g']
@@ -203,11 +211,12 @@ export const Defs = memo(function Defs() {
       {v('pm7-cheek-v', 98, 1825, [[98, '#5a6373', ], [125, '#474f60'], [150, '#2c3340'], [640, '#2a303d'], [735, '#3b4351'], [800, '#2c323f'], [1500, '#262c38'], [1700, '#2e3543'], [1790, '#394152'], [1825, '#2a303d']])}
       {h('pm7-cheek-l', [[0, '#4a5364'], [0.35, '#394150', 0.8], [0.62, '#1d232d', 0.9], [1, '#161b24', 0.95]])}
       {h('pm7-cheek-r', [[0, '#161b24', 0.95], [0.38, '#1d232d', 0.9], [0.65, '#394150', 0.8], [1, '#4a5364']])}
-      {h('pm7-knob-g', [[0, '#e4e9f1', 0.8], [0.12, '#79839a', 0.45], [0.3, '#cfd6e2', 0.55], [0.4, '#4b5466', 0.45], [0.52, '#e3e8f0', 0.62], [0.64, '#444d5e', 0.5], [0.8, '#aab3c3', 0.5], [1, '#f1f4f9', 0.85]])}
+      {h('pm7-knob-g', [[0, '#dfe5ee', 0.75], [0.1, '#6f7a8d', 0.35], [0.26, '#3d4656', 0.5], [0.36, '#aeb7c6', 0.4], [0.5, '#e3e8f0', 0.5], [0.6, '#3d4656', 0.5], [0.78, '#8a94a5', 0.4], [0.9, '#59637a', 0.4], [1, '#e6ebf2', 0.8]])}
       {h('pm7-body-g', [[0, '#8b93a3'], [0.1, '#2c3340'], [0.25, '#58616f'], [0.33, '#12161d'], [0.48, '#3b4452'], [0.6, '#0e1218'], [0.75, '#555e6d'], [0.9, '#1c212b'], [1, '#8b93a3']])}
       <linearGradient id="pm7-well-g" x1="0.2" y1="0" x2="0.7" y2="1">
         <stop offset="0" stopColor="#39404e" /><stop offset="0.55" stopColor="#6d7687" /><stop offset="1" stopColor="#a4acba" />
       </linearGradient>
+      <radialGradient id="pm7-ball-g" cx="0.5" cy="0.35"><stop offset="0" stopColor="#56606f" /><stop offset="0.55" stopColor="#262d38" /><stop offset="0.85" stopColor="#4c5564" /><stop offset="1" stopColor="#8a93a3" /></radialGradient>
       <radialGradient id="pm7-foot-shadow"><stop offset="0.45" stopColor="#0b0e14" stopOpacity="0.6" /><stop offset="1" stopColor="#0b0e14" stopOpacity="0" /></radialGradient>
       <radialGradient id="pm7-hot" cx="0.5" cy="0.45"><stop offset="0" stopColor="#ff5a33" stopOpacity="0.95" /><stop offset="0.6" stopColor="#d1361c" stopOpacity="0.75" /><stop offset="1" stopColor="#7e1f12" stopOpacity="0" /></radialGradient>
       <linearGradient id="pm7-silk-g" x1="0" y1="0" x2="1" y2="1">
@@ -235,51 +244,68 @@ export const Defs = memo(function Defs() {
       </symbol>
 
       <symbol id="pm7-deck-foot" overflow="visible">
-        <ellipse cx={3} cy={3} rx={24} ry={17} fill="url(#pm7-foot-shadow)" />
-        <path d={scallop(15.6, 1.7, 10)} fill="#8d97a8" fillOpacity={0.3} stroke="#c3cad6" strokeOpacity={0.75} strokeWidth={0.7} />
-        <path d="M-13.6 3.5Q0 19 13.6 3.5" fill="none" stroke="#eef1f6" strokeOpacity={0.8} strokeWidth={1.5} />
-        <path d="M-11 7.5Q0 17.6 11 7.5" fill="none" stroke="#39414f" strokeOpacity={0.55} strokeWidth={1.4} />
+        <ellipse cx={15} cy={1} rx={30} ry={15} fill="url(#pm7-foot-shadow)" />
+        <path d={scallop(15.2, 1.6, 10)} fill="#7e8899" fillOpacity={0.28} stroke="#aab3c2" strokeOpacity={0.6} strokeWidth={0.6} />
+        <path d="M-13.4 3Q-10 13.4 0 13.6Q10 13.4 13.4 3" fill="none" stroke="#dfe4ec" strokeOpacity={0.6} strokeWidth={1.1} />
+        <path d="M-10.5 6Q0 14.5 10.5 6" fill="none" stroke="#39414f" strokeOpacity={0.6} strokeWidth={1.6} />
       </symbol>
       <symbol id="pm7-deck-glow" overflow="visible">
-        <path d="M-15 -7L-11 -3L-13 2L-8 7M11.5 -15L14.5 -9L15.6 -3L11 3L6 8" fill="none" stroke="#e2492c" strokeOpacity={0.8} strokeWidth={1.8} />
+        <path d="M-13.6 -9L-11 -3L-13 3L-8 7M10.5 -14L12.6 -9L14.6 -3L11 3L6 8" fill="none" stroke="#e2492c" strokeOpacity={0.85} strokeWidth={1.9} />
+        <path d="M-9 -6L-6 4M9 -8L7 2" stroke="#b8341c" strokeOpacity={0.7} strokeWidth={1.6} />
       </symbol>
       <symbol id="pm7-deck-top" overflow="visible">
-        <path d="M-9.6 -17L-13.8 3Q0 15 13.8 3L9.6 -17Z" fill="url(#pm7-knob-g)" />
-        <path d="M-5 -9L-6.5 8M0 -8V10M5 -9L6.5 8" stroke="#f4f6fa" strokeOpacity={0.4} strokeWidth={0.8} />
-        <path d="M-13.8 3L-7 6.5L-4.5 9.6L0 8L4.5 9.6L7 6.5L13.8 3" fill="none" stroke="#f5f7fb" strokeOpacity={0.75} strokeWidth={1} />
-        {[[-11, 8.4], [-6, 12], [0, 13.4], [6, 12], [11, 8.4]].map(([x, y]) => <circle key={x} cx={x} cy={y} r={1.2} fill="#fff" fillOpacity={0.95} />)}
-        <path d={scallop(11.2, 1.1, 11)} transform="translate(0 -16.6)" fill="#6a7384" stroke="#e9edf3" strokeWidth={0.9} />
-        <circle cy={-18.6} r={9.6} fill="#c9cfd9" stroke="#f7f9fc" strokeWidth={1.3} />
-        <circle cy={-18.9} r={7.4} fill="url(#pm7-well-g)" stroke="#59616f" strokeWidth={0.7} />
+        <path d="M-8 -15L-11.4 4Q0 12 11.4 4L8 -15Z" fill="url(#pm7-knob-g)" />
+        <path d="M-11.4 4L-6.4 6.6L-4 9.4L0 8L4 9.4L6.4 6.6L11.4 4" fill="none" stroke="#e4e8ef" strokeOpacity={0.5} strokeWidth={0.8} />
+        <path d="M-2.4 -6L-3 5M3 -6L3.6 4" stroke="#f7f9fc" strokeOpacity={0.55} strokeWidth={1.1} />
+        {[[-10.4, 8.4], [-5.6, 11.6], [0, 12.8], [5.6, 11.6], [10.4, 8.4], [-14.4, -1], [14.4, -1]].map(([x, y]) => <circle key={x} cx={x} cy={y} r={1} fill="#fff" fillOpacity={0.9} />)}
+        <path d={scallop(9.9, 1, 11)} transform="translate(0 -15.4)" fill="#667080" stroke="#c6cdd8" strokeWidth={0.7} />
+        <circle cy={-17.6} r={8.6} fill="#9099a8" stroke="#dde2ea" strokeWidth={1.1} />
+        <circle cy={-18} r={6.7} fill="url(#pm7-well-g)" stroke="#59616f" strokeWidth={0.6} />
+      </symbol>
+      {/* TOUCH AND TURN: a clear dome on a wide foot, over the plate's light */}
+      <symbol id="pm7-touch" overflow="visible">
+        <ellipse cx={4} cy={2} rx={27} ry={20} fill="url(#pm7-foot-shadow)" fillOpacity={0.6} />
+        <circle r={20} fill="#c4cad4" stroke="#8b93a2" strokeWidth={1} />
+        <path d="M-19 5Q-14 17 0 18.5Q14 17 19 5" fill="none" stroke="#fff" strokeWidth={2.4} strokeOpacity={0.9} />
+        <path d="M-16 -4Q-15 9 0 12.6Q15 9 16 -4" fill="none" stroke="#6b7484" strokeWidth={2} />
+        <path d="M-12.5 20Q0 25 12.5 20L11.5 25.5Q0 29.5 -11.5 25.5Z" fill="#8f97a6" stroke="#f3f5f8" strokeWidth={0.9} />
+        <path d="M-10.5 -16L-13 4Q0 13 13 4L10.5 -16Z" fill="url(#pm7-knob-g)" stroke="#5f6878" strokeWidth={0.7} />
+        <path d="M-6 -12L-7.4 6M-1.4 -11V8M4 -12L5 7M8 -13L10 4" stroke="#39414f" strokeOpacity={0.55} strokeWidth={1.5} />
+        <path d="M-10.6 -14Q0 -7.6 10.6 -14" fill="none" stroke="#fff" strokeWidth={1.3} />
+        <circle cy={-20} r={9.8} fill="#9aa2b0" stroke="#f2f4f8" strokeWidth={1.4} />
+        <ellipse cy={-21.4} rx={6.6} ry={5.4} fill="#c9cfd9" />
       </symbol>
 
       <symbol id="pm7-panel-body" overflow="visible">
-        <ellipse cy={-12} rx={27} ry={20} fill="url(#pm7-foot-shadow)" />
-        <circle cy={-18} r={15.6} fill="#0c0f15" />
-        <path d={scallop(14.8, 1.5, 11)} transform="translate(0 -17.4)" fill="url(#pm7-body-g)" stroke="#5d6677" strokeWidth={0.6} />
-        <path d="M-14 -17L-9 1H9L14 -17Q0 -27 -14 -17Z" fill="url(#pm7-body-g)" fillOpacity={0.85} />
-        <path d="M-11.6 -24.5Q0 -34 11.6 -24.5" fill="none" stroke="#9aa3b3" strokeOpacity={0.8} strokeWidth={1.2} />
-        {[[-9.5, -29.6], [0, -32], [9.5, -29.6]].map(([x, y]) => <circle key={x} cx={x} cy={y} r={1.2} fill="#d9dee6" />)}
+        <ellipse cx={-6} cy={-6} rx={30} ry={24} fill="url(#pm7-foot-shadow)" />
+        <circle cy={-18.4} r={15.4} fill="#11151c" stroke="#3b4350" strokeWidth={0.8} />
+        <path d={scallop(14.4, 1.3, 11)} transform="translate(0 -18)" fill="url(#pm7-ball-g)" stroke="#6b7484" strokeWidth={0.7} />
+        <path d="M-13.4 -15L-9 0H9L13.4 -15Q8 -9 0 -9Q-8 -9 -13.4 -15Z" fill="url(#pm7-body-g)" />
+        <path d="M-9.6 -26V-13M-5 -28.4V-10.6M5 -28.4V-10.6M9.6 -26V-13" stroke="#aeb7c6" strokeOpacity={0.35} strokeWidth={1.1} />
+        <path d="M-11.4 -25.6Q0 -35 11.4 -25.6" fill="none" stroke="#c1c9d6" strokeOpacity={0.75} strokeWidth={1.3} />
+        <path d="M-7 -23.4Q0 -27.6 7 -23.4" fill="none" stroke="#8ea0bb" strokeOpacity={0.5} strokeWidth={1.6} />
+        {[[-9.5, -29], [0, -32.4], [9.5, -29], [-14.4, -20], [14.4, -20]].map(([x, y]) => <circle key={x} cx={x} cy={y} r={1.1} fill="#e8ecf2" />)}
       </symbol>
       <symbol id="pm7-panel-glow" overflow="visible">
-        <ellipse cy={-15} rx={12.5} ry={11} fill="url(#pm7-hot)" />
-        <path d="M-7 -22L-4 -7M0 -23V-7M7 -22L4 -7" stroke="#320a05" strokeOpacity={0.6} strokeWidth={1.3} />
+        <ellipse cy={-16.4} rx={11} ry={9} fill="url(#pm7-hot)" />
+        <path d="M-7.4 -21L-5 -8M-2.6 -22L-2 -8M2.6 -22L2 -8M7.4 -21L5 -8" stroke="#2c0a06" strokeOpacity={0.65} strokeWidth={1.4} />
       </symbol>
       <symbol id="pm7-panel-rim" overflow="visible">
-        <path d={scallop(11.4, 1.2, 11)} fill="#aeb6c3" stroke="#3a414e" strokeWidth={0.7} />
-        <circle r={9.4} fill="#e9ecf1" stroke="#8a92a1" strokeWidth={0.8} />
+        <circle r={11} fill="#565f70" />
+        <circle r={10} fill="none" stroke="#eceff4" strokeWidth={2.4} strokeDasharray="4.4 1.3" />
+        <circle r={9} fill="#d9dde5" stroke="#4d5566" strokeWidth={0.6} />
       </symbol>
 
       <symbol id="pm7-pointer" overflow="visible">
         <ellipse cy={-6} rx={30} ry={22} fill="url(#pm7-foot-shadow)" />
-        <path d="M-15 -25A15 14.5 0 0 1 15 -25L13.6 0H-13.6Z" fill="#14171d" />
-        <path d="M-11 -34V-6M-7 -37V-9M-2.5 -38V-10M2.5 -38V-10M7 -37V-9M11 -34V-6" stroke="#3b4250" strokeWidth={1.2} />
-        <circle r={14} fill="#3c4453" stroke="#191d25" strokeWidth={1} strokeDasharray="3 1.4" />
+        <path d="M-13.4 -20A13.4 12.6 0 0 1 13.4 -20L13.4 0H-13.4Z" fill="#14171d" />
+        <path d="M-10 -28V-6M-6 -30V-9M-2 -31.5V-10M2 -31.5V-10M6 -30V-9M10 -28V-6" stroke="#2b313c" strokeWidth={1.3} />
+        <circle r={13.6} fill="#3c4453" stroke="#191d25" strokeWidth={1} strokeDasharray="3 1.4" />
         <circle r={11.6} fill="#424b5b" />
       </symbol>
 
       <symbol id="pm7-fader-cap" overflow="visible">
-        <path d="M-12 -26L20 -22L26 30L-6 30Z" fill="#0a0d13" fillOpacity={0.32} />
+        <ellipse cx={17} cy={-1} rx={21} ry={34} fill="url(#pm7-foot-shadow)" />
         <path d="M-14.8 -31Q0 -28.6 14.8 -31L15.2 -7.5H-15.2Z" fill="url(#pm7-fader-a)" />
         <path d="M-14.8 -31Q0 -28.6 14.8 -31L15.2 -7.5H-15.2Z" fill="url(#pm7-fader-shine)" />
         <path d="M-15.2 -7.5H15.2L15 7Q0 9.6 -15 7Z" fill="url(#pm7-fader-b)" />

@@ -12,10 +12,10 @@ export function photoState(): Pm7State {
     c.fader = 0
     c.recallSafe = c.muteSafe = c.isolate = true
     c.phantom = true
-    c.sends.level.fill(0)
+    c.sends.level.fill(0, 0, 60)
     c.dyn[0].threshold = -26
     c.dyn[1].threshold = 0
-    s.patch.inputs[i] = i < 8 ? `OMNI ${i + 1}` : ''
+    if (i < 8) s.patch.inputs[i] = `OMNI ${i + 1}`
   })
   const c = s.channels[0]
   Object.assign(c, { invert: false, dca: c.dca.map(() => true), muteGroups: c.muteGroups.map(() => true), insert: [true, true], toStereo: [true, true] })

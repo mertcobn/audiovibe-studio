@@ -8,9 +8,9 @@ import { createPm7State, OFF_DB, type Channel, type Pm7State, type Strip } from 
 import { Body, COLUMN_DU, EQ_ROWS, RANGE_Y, SEND_U, SEND_Y, UDK } from './Body'
 import { colorOf } from './colors'
 import { at, BAYS, faderY, levelPos, MASTERS, U, X } from './geo'
-import { centred, DARK, DeckKnob, Defs, GreyKey, Key, L, Lcd, Leds, METER_CLASS, PanelKnob, Pointer, Ring, upTo, type Cap, type Lit } from './parts'
+import { centred, DARK, DeckKnob, Defs, GreyKey, Key, L, Lcd, Leds, METER_CLASS, PanelKnob, Pointer, Ring, spread, upTo, type Cap, type Lit } from './parts'
 import { OverviewScreen, SelectedScreen } from './Screens'
-import { fmtDb, fmtFreq, fmtMs } from './format'
+import { fmtDb, fmtMs, lcdFreq } from './format'
 
 export interface Pm7FrontProps {
   label: string
@@ -36,7 +36,7 @@ const Fader = memo(function Fader({ id, u, db, red }: { id: string; u: number; d
   )
 })
 
-/** One lane's lights, knobs, name display and fader. `line2`: 'IN  1' under the name (none on A and B). */
+/** One lane's lights, knobs, name display and fader. `line2`: the input number under the name (none on A and B). */
 const LaneParts = memo(function LaneParts({ id, u, strip, line2, selected, ring, screenKnob, level, dyn1, dyn2 }: {
   id: string; u: number; strip: Strip; line2: string; selected: boolean; ring: Lit; screenKnob: boolean; level: number; dyn1: number; dyn2: number
 }) {
@@ -54,9 +54,10 @@ const LaneParts = memo(function LaneParts({ id, u, strip, line2, selected, ring,
       <Leds x={x(14.6, 1032)} y={1032.4} colors={DYN_CLASS} lit={dyn2} />
       <Key id={`on-${id}`} x={x(0, 1068)} y={1068} w={40} h={24} face={6} on={strip.on} label="ON" size={10.4} />
       <Lcd x={x(2.6, 1128)} y={1128} w={49} h={31} b={0} up>
-        <L x={0} y={line2 ? -1.4 : 0} s={13.6}>{strip.name}</L>
-        {line2 && <L x={-22.5} y={9.6} s={5.4} a="start" c="pm7-lcd-text is-small">{line2}</L>}
-        {line2 && <L x={16.5} y={9.6} s={5.4} a="end" c="pm7-lcd-text is-small">{fmtDb(strip.fader)}</L>}
+        <L x={0} y={line2 ? -0.6 : 0} s={12.6} c="pm7-lcd-text is-name">{strip.name}</L>
+        {line2 && <L x={-22.4} y={9.8} s={6} a="start" c="pm7-lcd-text is-small">IN</L>}
+        {line2 && <L x={-4.6} y={9.8} s={6} a="end" c="pm7-lcd-text is-small">{line2}</L>}
+        {line2 && <L x={16} y={9.8} s={6} a="end" c="pm7-lcd-text is-small">{fmtDb(strip.fader)}</L>}
       </Lcd>
       <rect transform={at(x(2.8, 1153), 1153.2)} x={-19.2} y={-3} width={38.4} height={6} rx={0.8} fill={colorOf(strip.color).led} />
       <Fader id={id} u={u} db={strip.fader} red={id.startsWith('st')} />
@@ -84,13 +85,13 @@ const ColumnParts = memo(function ColumnParts({ bay }: { bay: 0 | 1 | 2 }) {
         <g>
           <Key id={`view-${tag}`} x={x(996.5, 246)} y={246} w={42} h={24} face={3.6} led="green" />
           <RangeKeys u={997.8 + du} tag={tag} />
-          <DeckKnob id={`touch-${tag}`} x={x(1008, 807)} y={807} />
+          <g data-knob={`touch-${tag}`} className="pm7-knob"><use href="#pm7-touch" x={x(1008, 806)} y={806} /></g>
         </g>
       )}
       <Lcd x={x(945.5, 875)} y={875} w={45} h={29.5} b={5} up>
-        <rect x={-17.5} y={-10} width={35} height={20.5} className="pm7-lcd-box" />
-        <path d="M11.5 -10V10.5M13.5 -4H20M13.5 1H20M13.5 6H20M11.5 -7H22.5V-10" className="pm7-lcd-line" />
-        <L x={-16} y={1} s={6.4} a="start" c="pm7-lcd-text is-small">MIX1 SE</L>
+        <path d="M-17.5 -10.5H17V-7.4H8V11H-17.5Z" className="pm7-lcd-box" />
+        <path d="M10 -3H18M10 1.4H18M10 5.8H18M10 10.2H18" className="pm7-lcd-line is-dashed" />
+        <L x={-16} y={1} s={6} a="start" c="pm7-lcd-text is-small">MIX1 SE</L>
       </Lcd>
       {key('enc-up', 1007.5, 857, 31, 20, 5)}
       {key('enc-down', 1006.8, 892.5, 31, 20, 5)}
@@ -134,7 +135,7 @@ function RangeKeys({ u, tag }: { u: number; tag: string }) {
 function RingKnob({ id, x, y, cap, lit, rim }: { id: string; x: number; y: number; cap: Cap; lit: Lit; rim?: boolean }) {
   return (
     <>
-      <Ring x={x - (x - 1812.5) * 0.0014} y={y - 48} from={lit.from} to={lit.to} rim={rim} />
+      <Ring x={x - (x - 1812.5) * 0.0008} y={y - 48} from={lit.from} to={lit.to} rim={rim} />
       <PanelKnob id={id} x={x} y={y} cap={cap} glow={lit.to > lit.from} />
     </>
   )
@@ -157,7 +158,7 @@ const SelectedParts = memo(function SelectedParts({ strip, id, level, gr1, gr2, 
     const x = (px: number, y: number) => X(U(px, 300), y + dy)
     return (
       <g key={i}>
-        <RingKnob id={`eq-q-${4 - i}`} x={x(2400.6, 359.5)} y={359.5 + dy} cap="green" lit={upTo(1 - logPos(b.q, 0.1, 16) + 0.03)} />
+        <RingKnob id={`eq-q-${4 - i}`} x={x(2400.6, 359.5)} y={359.5 + dy} cap="green" lit={spread(1 - logPos(b.q, 0.1, 16))} />
         <RingKnob id={`eq-g-${4 - i}`} x={x(2533, 359.5)} y={359.5 + dy} cap="green" lit={centred((b.gain + 18) / 36)} rim />
         <PanelKnob id={`eq-f-${4 - i}`} x={x(2467, 373)} y={373 + dy} cap="green" />
         <Lcd x={x(2466.5, 300.5)} y={300.5 + dy} w={49} h={31} b={4}>
@@ -165,7 +166,7 @@ const SelectedParts = memo(function SelectedParts({ strip, id, level, gr1, gr2, 
           <L x={-18.5} y={-9.4} s={5.4} c="pm7-lcd-text is-small">{4 - i}</L>
           <L x={2} y={-9.4} s={6.4}>{`Q=${b.q.toFixed(1)}`}</L>
           <rect x={-22} y={-4.6} width={44} height={9} className="pm7-lcd-sel" />
-          <L x={20.5} y={0} s={8.4} a="end" c="pm7-lcd-text is-inv">{fmtFreq(b.freq)}</L>
+          <L x={20.5} y={0} s={8.4} a="end" c="pm7-lcd-text is-inv">{lcdFreq(b.freq)}</L>
           <L x={20.5} y={9.8} s={7} a="end">{`${b.gain.toFixed(1)} db`}</L>
         </Lcd>
       </g>
@@ -257,7 +258,7 @@ const SelectedParts = memo(function SelectedParts({ strip, id, level, gr1, gr2, 
       <g transform={at(2168.7, 625.5)}><rect x={-47.5} y={-25} width={95} height={51} rx={2.5} className="pm7-lcd-bezel" /></g>
       <Lcd x={2168.7} y={620} w={85} h={31} b={0}>
         <path d="M-39 -9.6H39" className="pm7-lcd-line" />
-        <L x={1.5} y={-2.4} s={12.4}>{strip.name}</L>
+        <L x={1.5} y={-2} s={12} c="pm7-lcd-text is-name">{strip.name}</L>
         <L x={-28} y={7.6} s={6} a="start" c="pm7-lcd-text is-small">{lcdId(id)}</L>
         <L x={29} y={7.6} s={6} a="end" c="pm7-lcd-text is-small">{fmtDb(strip.fader)}</L>
       </Lcd>
@@ -301,7 +302,7 @@ const SelectedParts = memo(function SelectedParts({ strip, id, level, gr1, gr2, 
         <path d="M-23 0H23" className="pm7-lcd-line" />
         {([[strip.lpf, -8], [strip.hpf, 8]] as const).map(([f, y]) => (
           <g key={y}>
-            <L x={6} y={y} s={7.8} a="end">{fmtFreq(f.freq)}</L>
+            <L x={6} y={y} s={7.8} a="end">{lcdFreq(f.freq)}</L>
             <rect x={8.6} y={y - 4.6} width={13} height={9.2} className="pm7-lcd-sel" />
             <L x={15} y={y} s={6.4} c="pm7-lcd-text is-inv">{`-${f.slope}`}</L>
           </g>
@@ -409,7 +410,7 @@ export function Front({ label, state = EMPTY }: Pm7FrontProps) {
       <SelectedScreen state={state} first={12} meters={meters} />
       {BAYS.map((us, b) => us.map((u, i) => {
         const n = b * 12 + i
-        return lane(`ch ${n + 1}`, u, state.channels[n], `IN ${String(n + 1).padStart(3)}`, b < 2)
+        return lane(`ch ${n + 1}`, u, state.channels[n], String(n + 1), b < 2)
       }))}
       {MASTERS.map((u, i) => lane(i ? 'st b' : 'st a', u, state.stereos[i], '', false))}
       <ColumnParts bay={0} />
