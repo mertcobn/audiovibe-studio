@@ -9,7 +9,7 @@
 
 import type { ConsoleState } from './console'
 import { coveredBy, parseRackPort, rackModule, type RackKind, type RackSide } from './rack'
-import { insertOutSource, insertPasses, portOfSource } from './insert'
+import { insertOutSource, insertPasses, insertWorks, portOfSource } from './insert'
 import { omniColumnOf, type Source } from './sourceBasis'
 import { rackOutBase } from './consoleSources'
 import type { RackSideProc } from '../audio/rackDsp'
@@ -91,6 +91,7 @@ export function channelInserts(c: ConsoleState, id: string, device: Source = 1):
   if (!ch.insertOn || !insertPasses(c, id)) return []
   const out: ChannelInsert[] = []
   for (const k of [1, 2] as const) {
+    if (!insertWorks(c, id, k)) continue
     const omni = /^OMNI(\d+)$/.exec(ch.insertIn[k - 1] ?? '')
     if (omni) {
       out.push({ slot: -1, side: 0, pre: ch.insertPoint === 'PRE EQ', col: omniColumnOf(device, Number(omni[1])) })

@@ -3,7 +3,7 @@
 // (build step 5); here are the settings and the [CUE] key logic.
 
 import type { ConsoleState } from './console'
-import { clamp, type FaderStep, UNITY_STEP } from './fader'
+import { clamp, type FaderStep, stepToDb, UNITY_STEP } from './fader'
 import { isDca } from './banks'
 import { isInput, MATRIX_IDS, MIX_IDS } from './ids'
 
@@ -170,6 +170,18 @@ export function toggleDefine(m: MonitorState, src: string): void {
 
 export function toggleIn(list: string[], id: string): string[] {
   return list.includes(id) ? list.filter((x) => x !== id) : [...list, id]
+}
+
+/**
+ * FADER CUE RELEASE (RM p113): moving the fader of a cued channel or DCA group above THRESHOLD
+ * releases its cue. `keys`: the strip's channels, or its DCA.
+ */
+export function releaseCueByFader(c: ConsoleState, keys: string[], step: number): void {
+  const r = c.monitor.cue.faderRelease
+  if (!r.on || stepToDb(step) <= r.threshold) return
+  const d = /^DCA(\d+)$/.exec(keys[0] ?? '')
+  const on = d ? c.dcas[Number(d[1]) - 1].cue : keys.some((k) => c.channels[k]?.cue)
+  if (on) pressCue(c, keys)
 }
 
 // Knob ranges. TODO(verify): dimmer, trim step, oscillator frequency and burst ranges.

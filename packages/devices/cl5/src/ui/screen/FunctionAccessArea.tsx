@@ -1,5 +1,6 @@
 // Function access area on the right of the touch screen (OM p20).
 
+import { statusText } from '../../model/status'
 import { ChannelIcon } from './ChannelIcon'
 import { clearCue, cueMeterLabel } from '../../model/monitor'
 import { useEffect, useState } from 'react'
@@ -94,8 +95,7 @@ export function FunctionAccessArea() {
   const selected = useStore((s) => s.surface.selected)
   const ch = useStore((s) => s.console.channels[selected])
   const scene = useStore((s) => s.surface.scene)
-  const alt = useStore((s) => s.surface.userKeys.alt)
-  const user = useStore((s) => s.console.users.current)
+  const status = useStore((s) => statusText(s.console, s.surface.userKeys.alt))
   const mem = useStore((s) => s.console.scenes)
   const shown = mem.scenes[scene.selectNumber]
   const screen = useStore((s) => s.surface.screen)
@@ -129,8 +129,8 @@ export function FunctionAccessArea() {
           <div>
             <Clock />
           </div>
-          {/* user name; "ALT" in Alternate mode (RM p197 NOTE) */}
-          <div className="fa-status">{alt ? 'ALT' : user === 'guest' ? 'GUEST' : user === 'user' ? 'USER' : 'ADMIN'}</div>
+          {/* OSC, TALKBACK, CUE, ALT or the user name (OM p20) */}
+          <div className="fa-status">{status}</div>
         </div>
         <FaButton screen="HELP" className="fa-help" popup>
           <span className="fa-q">?</span>

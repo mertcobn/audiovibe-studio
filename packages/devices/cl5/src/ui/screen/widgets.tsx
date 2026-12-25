@@ -4,7 +4,7 @@ import { RTA_BANDS } from '../../model/meter'
 import type { CSSProperties, MouseEvent, ReactNode } from 'react'
 import type { HpfSlope } from '../../model/eq'
 import { designEq, eqResponseDb, type EqParams } from '../../audio/eqDsp'
-import { keyHold } from '../panel/holdState'
+import { anyKeyHeld } from '../panel/holdState'
 
 export type KnobColor = 'pink' | 'blue' | 'cyan' | 'purple' | 'white' | 'red' | 'green' | 'gray'
 
@@ -27,7 +27,7 @@ export function ScreenKnob(props: {
   const size = props.size ?? 26
   return (
     // released here while a held key waits for a knob: a touch (holdState.ts)
-    <div className="sk-wrap" onClick={props.onPress} onPointerUp={() => keyHold.active && props.onPress?.()}>
+    <div className="sk-wrap" onClick={props.onPress} onPointerUp={() => anyKeyHeld() && props.onPress?.()}>
       <div
         className={`sk sk-${props.dim ? 'gray' : props.color} ${props.selected ? 'sk-selected' : props.assigned ? 'sk-assigned' : ''} ${props.darkScale ? 'sk-post' : ''}`}
         style={{ width: size, height: size }}

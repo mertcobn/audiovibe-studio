@@ -9,6 +9,7 @@ import { touchAndTurn } from './screen/multifunction'
 import { turnWeight } from '../model/automix'
 import { turnDelay } from '../model/delay'
 import { clamp, FADER_TOP_STEP } from '../model/fader'
+import { TRIM_MAX, TRIM_MIN } from '../model/monitor'
 import { effectParams, turnEffectParam } from '../model/effect'
 import { PREMIUM_PARAMS, turnPremium } from '../model/premium'
 import { HA_GAIN_MAX, HA_GAIN_MIN } from '../model/headamp'
@@ -68,7 +69,7 @@ export function turnAssigned(a: Assignment, d: number, fine: boolean): void {
       return
     }
     case 'CUE': {
-      const step = (v: number) => Math.round(clamp(v + d * (fine ? 0.1 : 1), -30, 10) * 10) / 10 // TODO(verify) trim range/step
+      const step = (v: number) => Math.round(clamp(v + d * (fine ? 0.1 : 1), TRIM_MIN, TRIM_MAX) * 10) / 10 // TODO(verify) trim step
       return st.editMonitor((c) => {
         const q = c.monitor.cue
         if (a.p1 === 'INPUT PFL TRIM') q.inputTrim = step(q.inputTrim)

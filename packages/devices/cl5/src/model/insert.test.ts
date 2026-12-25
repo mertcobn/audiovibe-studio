@@ -11,6 +11,7 @@ import {
   insertOutSource,
   insertPasses,
   insertUse,
+  insertWorks,
   portOfSource,
   pressInsertIn,
   pressSourcePort,
@@ -161,5 +162,27 @@ describe('APPLY TO ALL (RM p21, p24)', () => {
     expect(outs.channels.CH1.insertPoint).toBe('PRE EQ')
     const d = edit((x) => setDirectOutPoint(x, 'CH1', 'POST ON', true))
     expect(d.channels.CH40.directOutPoint).toBe('POST ON')
+  })
+})
+
+describe('INSERT over the limit does not work (RM p20)', () => {
+  // INSERT 1 of CH1-16 is 16; INSERT 2 of CH1 is the 17th: sent, never returned, it would cut the channel
+  const full = (extra: boolean) =>
+    edit((x) => {
+      for (let i = 1; i <= 16; i++) {
+        x.channels[`CH${i}`].insertIn[0] = `OMNI${((i - 1) % 8) + 1}`
+        x.channels[`CH${i}`].insertOn = true
+      }
+      if (extra) x.channels.CH2.insertIn[1] = 'DANTE60'
+    })
+  it('the 17th insert is left out, INSERT 1 and the lower channel first', () => {
+    const x = full(true)
+    expect(insertWorks(x, 'CH16', 1)).toBe(true)
+    expect(insertWorks(x, 'CH2', 2)).toBe(false)
+    expect(insertPasses(x, 'CH2')).toBe(true)
+  })
+  it('within the limit every insert works', () => {
+    const x = edit((y) => void (y.channels.CH2.insertIn[1] = 'DANTE60'))
+    expect(insertWorks(x, 'CH2', 2)).toBe(true)
   })
 })

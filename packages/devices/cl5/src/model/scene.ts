@@ -473,10 +473,11 @@ const lastStored = (m: SceneMemory) => Math.max(0, ...Object.keys(m.scenes).map(
 
 /**
  * INSERT: the buffer at n, `count` times; the following scenes move up (RM p92). Not available
- * when scenes would pass 300. TODO(verify): read-only/protected scenes at or after n move too.
+ * when scenes would pass 300, nor in front of an R scene (its group starts at 001, RM p88).
+ * TODO(verify): protected scenes at or after n move too.
  */
 export function canInsert(m: SceneMemory, n: number, count = 1): boolean {
-  return !!m.buffer && n > 0 && lastStored(m) + count <= SCENE_MAX && n + count - 1 <= SCENE_MAX
+  return !!m.buffer && n > 0 && !m.scenes[n]?.readOnly && lastStored(m) + count <= SCENE_MAX && n + count - 1 <= SCENE_MAX
 }
 
 export function insertScenes(m: SceneMemory, n: number, count = 1): boolean {
@@ -498,10 +499,27 @@ export function listUndo(m: SceneMemory): void {
   m.listUndo = null
 }
 
-/** Protect symbol (RM p88 5): toggles on scenes 001-300; 000 stays R. */
+/**
+ * Protect symbol of the selected scene (RM p88 5): each press goes on: none, Protect, R, none.
+ * R only on consecutive scenes from 001, so R is skipped while the scene before is not R, and an
+ * R scene followed by an R scene keeps it (the group has no gap). 000 stays R.
+ * TODO(verify): the order of the presses.
+ */
 export function toggleProtect(m: SceneMemory, n: number): void {
   const s = m.scenes[n]
-  if (s && !s.readOnly) s.protect = !s.protect
+  if (!s || n === 0) return
+  if (s.readOnly) {
+    if (!m.scenes[n + 1]?.readOnly) s.readOnly = false
+    return
+  }
+  s.readOnly = s.protect && !!m.scenes[n - 1]?.readOnly
+  s.protect = !s.protect
+}
+
+/** LOAD: the console's R scenes are not overwritten by the file's (RM p88). */
+export function keepReadOnly(mine: SceneMemory, loaded: SceneMemory): SceneMemory {
+  const own = Object.entries(mine.scenes).filter(([n, s]) => Number(n) > 0 && s.readOnly)
+  return own.length ? { ...loaded, scenes: { ...loaded.scenes, ...Object.fromEntries(own) } } : loaded
 }
 
 export type SceneSort = { key: 'NO' | 'TITLE' | 'COMMENT' | 'TIME'; desc: boolean }

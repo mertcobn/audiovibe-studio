@@ -3,6 +3,7 @@
 // carries the insert 1 send of CH3, one fed by "DO:CH3" its direct out. Insert ins are
 // input ports stored on the channel.
 
+import { isDraft } from 'immer'
 import type { ConsoleState, ChannelState } from './console'
 import { channelKind, isInput, MATRIX_IDS, MIX_IDS, MONO_INPUT_IDS } from './ids'
 import {
@@ -134,6 +135,34 @@ export function insertUse(c: ConsoleState, g: InsertGroup): { out: number; in: n
   return { out, in: inn }
 }
 
+/** Inserts over the limit, "CH2:2"; one set per console state (the signal path asks for every channel). */
+const overLimit = new WeakMap<ConsoleState, Set<string>>()
+
+function findOverLimit(c: ConsoleState): Set<string> {
+  const over = new Set<string>()
+  for (const g of INSERT_GROUPS) {
+    let out = 0
+    let inn = 0
+    // INSERT 1 before INSERT 2, the lower channel first
+    for (const n of [1, 2] as const) {
+      for (const id of g.ids) {
+        const o = !!portOfSource(c.patch, insertOutSource(id, n))
+        const i = !!c.channels[id].insertIn[n - 1]
+        if ((o && ++out > g.limit) || (i && ++inn > g.limit)) over.add(`${id}:${n}`)
+      }
+    }
+  }
+  return over
+}
+
+/** An insert past its group's limit (RM p20-21) does nothing: the channel's signal goes on without it. */
+export function insertWorks(c: ConsoleState, id: string, n: 1 | 2): boolean {
+  if (isDraft(c)) return !findOverLimit(c).has(`${id}:${n}`)
+  let over = overLimit.get(c)
+  if (!over) overLimit.set(c, (over = findOverLimit(c)))
+  return !over.has(`${id}:${n}`)
+}
+
 // ---------------------------------------------------------------------------
 // Signal through the insert loop
 // ---------------------------------------------------------------------------
@@ -158,6 +187,10 @@ export function insertPasses(c: ConsoleState, id: string): boolean {
   if (!ch.insertOn) return true
   let used = false
   for (const n of [1, 2] as const) {
+    if (!insertWorks(c, id, n)) {
+      used = true
+      continue
+    }
     const out = portOfSource(c.patch, insertOutSource(id, n))
     const ret = ch.insertIn[n - 1]
     if (!out && !ret) continue

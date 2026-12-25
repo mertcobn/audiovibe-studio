@@ -18,6 +18,7 @@ import {
   copyScene,
   cutScene,
   insertScenes,
+  keepReadOnly,
   listStep,
   listUndo,
   nearestScene,
@@ -428,5 +429,44 @@ describe('focus, fade, GPI OUT, playback link (RM p94-100)', () => {
     expect(turnOffset(0, 3)).toBe(1.5)
     expect(nextGpi('----')).toBe('TRIGGER')
     expect(nextGpi('TALLY')).toBe('----')
+  })
+})
+
+describe('R (READ ONLY) scenes (RM p88)', () => {
+  const stored = (...n: number[]) =>
+    produce(createInitialConsole(), (c) => {
+      for (const k of n) storeScenes(c, c.scenes, [k], `S${k}`, '', new Date(0))
+    }).scenes
+  const press = (m: typeof base.scenes, n: number, times = 1) => produce(m, (d) => { for (let i = 0; i < times; i++) toggleProtect(d, n) })
+
+  it('001: pressing the symbol goes lock, R, none', () => {
+    const m = stored(1)
+    expect(press(m, 1).scenes[1]).toMatchObject({ protect: true, readOnly: false })
+    expect(press(m, 1, 2).scenes[1]).toMatchObject({ protect: false, readOnly: true })
+    expect(press(m, 1, 3).scenes[1]).toMatchObject({ protect: false, readOnly: false })
+  })
+  it('R only follows R: 003 skips it until 001 and 002 are R', () => {
+    let m = stored(1, 2, 3)
+    expect(press(m, 3, 2).scenes[3]).toMatchObject({ protect: false, readOnly: false })
+    m = press(press(m, 1, 2), 2, 2)
+    expect(press(m, 3, 2).scenes[3].readOnly).toBe(true)
+  })
+  it('an R scene with R after it stays R, so the group has no gap; 000 stays R', () => {
+    const m = press(press(stored(1, 2), 1, 2), 2, 2)
+    expect(press(m, 1).scenes[1].readOnly).toBe(true)
+    expect(press(m, 0).scenes[0].readOnly).toBe(true)
+  })
+  it('nothing is inserted in front of an R scene', () => {
+    const m = produce(press(press(stored(1, 2), 1, 2), 2, 2), (d) => void copyScene(d, 1))
+    expect(canInsert(m, 1)).toBe(false)
+    expect(canInsert(m, 3)).toBe(true)
+  })
+  it('a loaded file does not overwrite R scenes', () => {
+    const mine = press(stored(1, 2), 1, 2)
+    const file = produce(stored(1, 2, 3), (d) => void ((d.scenes[1].title = 'FILE1'), (d.scenes[2].title = 'FILE2')))
+    const m = keepReadOnly(mine, file)
+    expect(m.scenes[1].title).toBe('S1')
+    expect(m.scenes[2].title).toBe('FILE2')
+    expect(m.scenes[3].title).toBe('S3')
   })
 })

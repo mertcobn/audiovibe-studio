@@ -7,7 +7,7 @@
 // HPF: 80 Hz, -12 dB/oct. TODO(verify) the HPF frequency of the Rio3224-D head amp.
 
 import type { ConsoleState } from './console'
-import { headAmpOf } from './headamp'
+import { DIGITAL_GAIN_MAX, DIGITAL_GAIN_MIN, headAmpOf } from './headamp'
 import { INPUT_IDS } from './ids'
 import { omniInKey, portKey } from './sourceBasis'
 
@@ -28,6 +28,22 @@ export function setGc(c: ConsoleState, id: string, on: boolean): void {
   const ch = c.channels[id]
   ch.gc = on
   ch.gcGain = on ? headAmpOf(c, id)?.gain : undefined
+}
+
+/**
+ * AG-DG LINK (RM p30): with GC on, the channel's digital gain follows its analog gain, dB for dB.
+ * After an edit (`prev` → `out`, a draft); a new patch or GC switched in the same edit moves nothing.
+ */
+export function syncAgDg(prev: ConsoleState, out: ConsoleState): void {
+  for (const id of INPUT_IDS) {
+    const was = prev.channels[id]
+    if (!was.agDgLink || !was.gc || !out.channels[id].gc || !out.channels[id].agDgLink) continue
+    if (channelPort(prev, id) !== channelPort(out, id)) continue
+    const d = (headAmpOf(out, id)?.gain ?? 0) - (headAmpOf(prev, id)?.gain ?? 0)
+    if (!d) continue
+    const g = Math.min(DIGITAL_GAIN_MAX, Math.max(DIGITAL_GAIN_MIN, was.digitalGain + d))
+    out.channels[id].digitalGain = g
+  }
 }
 
 /** The head amp gains with GC applied: a port under a channel with GC on keeps its GC gain. */

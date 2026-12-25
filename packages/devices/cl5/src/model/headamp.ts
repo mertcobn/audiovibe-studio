@@ -7,6 +7,8 @@ import type { DanteSource } from './dante'
 export const HA_GAIN_MIN = -6 // OM p11
 export const HA_GAIN_MAX = 66 // OM p11
 export const HA_DEFAULT_GAIN = -6 // RM p31
+export const DIGITAL_GAIN_MIN = -96
+export const DIGITAL_GAIN_MAX = 24
 
 export interface HeadAmp {
   gain: number

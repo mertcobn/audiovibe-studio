@@ -1,5 +1,6 @@
 // Multifunction knobs 1-8 under the touch screen (OM p13, p18; RM p12).
 
+import { syncAgDg } from '../../model/gainComp'
 import { eightChannels, newEightMemory } from './eightGroup'
 import { stripChannels } from '../../model/banks'
 import { INPUT_IDS, isInput } from '../../model/ids'
@@ -145,6 +146,7 @@ export function turnMultifunction(i: number, detents: number, fine: boolean): vo
       console: produce(st.console, (c) => {
         const ha = c.dante.ha[dev]?.[idx]
         if (ha) ha.gain = clamp(ha.gain + detents, HA_GAIN_MIN, HA_GAIN_MAX)
+        syncAgDg(st.console, c)
       }),
     }))
     return

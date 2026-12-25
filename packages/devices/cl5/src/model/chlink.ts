@@ -142,14 +142,15 @@ function followFader(beforeStep: number, srcStep: number, dstStep: number): numb
 /**
  * After an edit (`prev` → `next`, plain states), make the other members of each link group
  * follow the member that changed, writing into `out` (a draft of `next`). Any member can lead.
- * Fader and head amp gain keep their relative differences; the rest is copied.
+ * Fader and head amp gain keep their relative differences; the rest is copied. `alone`: the channels
+ * whose [SEL] is held; their fader and head amp gain are not linked meanwhile (RM p78 NOTE).
  */
-export function syncLinks(prev: ConsoleState, next: ConsoleState, out: ConsoleState): void {
+export function syncLinks(prev: ConsoleState, next: ConsoleState, out: ConsoleState, alone: readonly string[] = []): void {
   for (const k of ['input', 'output'] as const) {
     for (const g of next.links[k]) {
       // Compare the plain states: a draft's objects never equal the previous ones
       const src = g.members.find((id) => prev.channels[id] && prev.channels[id] !== next.channels[id])
-      const haSrc = g.params.HA ? g.members.find((id) => headAmpOf(prev, id)?.gain !== headAmpOf(next, id)?.gain) : undefined
+      const haSrc = g.params.HA ? g.members.find((id) => !alone.includes(id) && headAmpOf(prev, id)?.gain !== headAmpOf(next, id)?.gain) : undefined
       if (!src && !haSrc) continue
       const srcUnit = new Set(unit(src ?? haSrc!))
       for (const id of g.members) {
@@ -159,13 +160,13 @@ export function syncLinks(prev: ConsoleState, next: ConsoleState, out: ConsoleSt
           const now = next.channels[src]
           const dst = out.channels[id]
           copyParams(g, before, now, dst, k === 'input')
-          if (g.params.FADER && before.fader !== now.fader) dst.fader = followFader(before.fader, now.fader, dst.fader)
+          if (g.params.FADER && !alone.includes(src) && !alone.includes(id) && before.fader !== now.fader) dst.fader = followFader(before.fader, now.fader, dst.fader)
         }
         if (haSrc) {
           const d = (headAmpOf(next, haSrc)?.gain ?? 0) - (headAmpOf(prev, haSrc)?.gain ?? 0)
           const ha = headAmpOf(out, id)
           // Each member's head amp moves by the same number of dB (RM p78 NOTE); shared ports move once
-          if (ha && headAmpOf(next, id) !== headAmpOf(next, haSrc)) ha.gain = Math.max(HA_GAIN_MIN, Math.min(HA_GAIN_MAX, ha.gain + d))
+          if (ha && !alone.includes(id) && headAmpOf(next, id) !== headAmpOf(next, haSrc)) ha.gain = Math.max(HA_GAIN_MIN, Math.min(HA_GAIN_MAX, ha.gain + d))
         }
       }
     }
