@@ -5,6 +5,7 @@
 import { memo, type ReactNode } from 'react'
 import type { Pm7Meters } from '../meters'
 import { sceneNo, sceneTitle } from '../model/scenes'
+import { eqCurve } from '../model/eq'
 import { createPm7State, MIXES, OFF_DB, type Channel, type Pm7State, type Strip } from '../model/state'
 import { hasSends, isChannel, kindOf, numOf, stripOf } from '../model/strips'
 import { colorOf } from './colors'
@@ -224,17 +225,10 @@ const Names = memo(function Names({ state, bay, lanes, mark }: { state: Pm7State
   )
 })
 
-const EqLine = ({ ch, x0, x1, y, h }: { ch: Channel; x0: number; x1: number; y: number; h: number }) => {
-  const pts = Array.from({ length: 41 }, (_, i) => {
-    const f = 20 * 1000 ** (i / 40)
-    let db = 0
-    if (ch.eq.on) for (const b of ch.eq.bands) if (!b.bypass) db += b.gain * Math.exp(-((Math.log2(f / b.freq) * Math.max(0.4, b.q)) ** 2))
-    if (ch.hpf.on) db -= (10 * Math.log10(1 + (ch.hpf.freq / f) ** (ch.hpf.slope / 3)))
-    if (ch.lpf.on) db -= (10 * Math.log10(1 + (f / ch.lpf.freq) ** (ch.lpf.slope / 3)))
-    return [x0 + ((x1 - x0) * i) / 40, y - Math.max(-20, Math.min(20, db)) * (h / 20)] as [number, number]
-  })
-  return pts
-}
+const EQ_FREQS = Array.from({ length: 41 }, (_, i) => 20 * 1000 ** (i / 40))
+/** The curve as it is heard (model/eq.ts). */
+const eqLine = ({ ch, x0, x1, y, h }: { ch: Strip; x0: number; x1: number; y: number; h: number }) =>
+  eqCurve(ch, EQ_FREQS).map((db, i) => [x0 + ((x1 - x0) * i) / 40, y - Math.max(-20, Math.min(20, db)) * (h / 20)] as [number, number])
 
 /** One channel of the OVERVIEW: fields top to bottom as on the photo. */
 const OverviewStrip = memo(function OverviewStrip({ strip, id: strId, u, selected, meterDb, mixNames, first, arc }: { strip: Strip; id: string; u: number; selected: boolean; meterDb: number | undefined; mixNames: string; first: number; arc: boolean }) {
@@ -245,7 +239,7 @@ const OverviewStrip = memo(function OverviewStrip({ strip, id: strId, u, selecte
   const t = (d: number, y: number, s: number, text: string, c = '', a?: 'start' | 'end') => <S key={`${text}${d}${y}`} x={x(d, y)} y={y} s={s} c={c} a={a}>{text}</S>
   const q = (d0: number, d1: number, y0: number, y1: number, r = 0) => quad(id, x(d0, y0), x(d1, y0), y0, y1, r)
   const names = mixNames.split('\n')
-  const eq = EqLine({ ch, x0: x(5, 437.4), x1: x(57, 437.4), y: 437.4, h: 9 })
+  const eq = eqLine({ ch, x0: x(5, 437.4), x1: x(57, 437.4), y: 437.4, h: 9 })
   const level = meterDb === undefined ? 0 : Math.min(1, Math.max(0, (meterDb + 60) / 60))
   const dyn = (d: number, k: 0 | 1, badge: string) => (
     <g key={k}>
@@ -381,7 +375,7 @@ export function SelectedScreen({ state, bay, lanes, meters }: ScreenProps) {
       </g>
     )
   }
-  const eq = EqLine({ ch, x0: 1392, x1: 1539.6, y: 381.6, h: 23.2 })
+  const eq = eqLine({ ch, x0: 1392, x1: 1539.6, y: 381.6, h: 23.2 })
   const curve = eq.map(([a, b]) => `${a.toFixed(1)} ${b.toFixed(1)}`).join('L')
   const eqRow = (i: number) => {
     const b = ch.eq.bands[eqFirst + 3 - i]

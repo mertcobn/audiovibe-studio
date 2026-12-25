@@ -68,7 +68,7 @@ export const scBus = (s: S, k: number) => `${s.ui.sendKind} ${s.ui.sendBank * 12
 export const scSend = (s: S, k: number) => sendIndex(s, s.selected, scBus(s, k))
 
 /** Parameters [COPY] leaves out (OM p.241 NOTE: analog HA, patch, name, phantom), and the safes. */
-const NOT_COPIED = ['name', 'gain', 'phantom', 'silk', 'gc', 'recallSafe', 'muteSafe', 'isolate']
+const NOT_COPIED = ['name', 'gain', 'phantom', 'silk', 'gc', 'gcGain', 'recallSafe', 'muteSafe', 'isolate']
 
 export interface PressContext {
   shift?: boolean

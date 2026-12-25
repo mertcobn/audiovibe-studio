@@ -1,7 +1,7 @@
 // SCENE MEMORY (OM p.312-317, PREVIEW p.338). A scene keeps the mix as its differences from the factory mix, so a
 // thousand of them fit in a project. Numbers are hundredths: 110 is scene 1.10, a sub scene of 1.00.
 
-import { current, isDraft, type Draft } from 'immer'
+import { current, isDraft, produce, type Draft } from 'immer'
 import { applyOffsets } from './overlay'
 import { createPm7State, repairPart, SCENES_MAX, type Pm7State, type Scene } from './state'
 
@@ -139,4 +139,15 @@ export function togglePreview(d: Draft<Pm7State>): void {
     loadMix(d, d.scene.live, false)
     d.scene.live = ''
   } else d.scene.live = packMix(d)
+}
+
+let heard: { data: string; overlay: Pm7State['overlay']; mix: Partial<Pm7State> } | undefined
+/** The console as it sounds: in PREVIEW the mix kept in `live` (with the OVERLAY), else the panel's. */
+export function sounding(s: Pm7State): Pm7State {
+  if (!s.scene.live) return s
+  if (heard?.data !== s.scene.live || heard.overlay !== s.overlay) {
+    const mix = produce({ ...s, ...unpackMix(s.scene.live) }, (d) => { if (d.overlay.on) applyOffsets(d, 1) })
+    heard = { data: s.scene.live, overlay: s.overlay, mix: { ...Object.fromEntries(MIX.map((k) => [k, mix[k]])), override: {} } }
+  }
+  return { ...s, ...heard.mix }
 }

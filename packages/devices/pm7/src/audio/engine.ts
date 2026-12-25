@@ -1,0 +1,138 @@
+// The PM7's mixer in the shared audio engine (@audiovibe/engine): the engine plays the source into the PM7's inputs
+// (head amp per port, "pm7-1:IN5", "Y1.5"), the mixer worklet mixes them (pm7Worklet.ts) and plays the phones or the
+// listened stage on the computer's speakers. Built like the DM7's (dm7 audio/engine.ts).
+
+import { engineGraph, feeds, listening, listenRows, MAX_FEEDS, MeterPoint, rioOutMeters, routing, SAMPLE_RATE, setPortGains, setSoundHold, startEngine } from '@audiovibe/engine'
+import workletUrl from './pm7Worklet.ts?worker&url'
+import { pm7Live } from '../live'
+import { pm7Meters } from '../meters'
+import { rioOutJacks } from '../model/patch'
+import { sounding } from '../model/scenes'
+import { SELECTABLE } from '../model/strips'
+import { inputMap, listenJacks, portGains, procs, stateGains } from './params'
+import { JACKS, STA_L, type Pm7Peaks, type ToPm7Worklet } from './protocol'
+
+let node: AudioWorkletNode | null = null
+let ctx: AudioContext | null = null
+let outs: GainNode[] = []
+let started = false
+let active = false
+/** The processing the worklet already has, per node. */
+const sent = new Map<number, string>()
+let sentMap = ''
+
+function post(m: ToPm7Worklet) {
+  node?.port.postMessage(m)
+}
+
+/** Start the shared engine and build the PM7's mixer in its context. Safe to call more than once. */
+export async function startPm7Audio(): Promise<void> {
+  active = true
+  if (started) {
+    setOutputs()
+    push()
+    pushListen()
+    return
+  }
+  started = true
+  await startEngine()
+  const g = engineGraph()
+  if (!g) return
+  try {
+    ctx = g.ctx
+    await ctx.audioWorklet.addModule(workletUrl)
+    node = new AudioWorkletNode(ctx, 'pm7-mix', { numberOfInputs: MAX_FEEDS, numberOfOutputs: 2, outputChannelCount: [2, 2], channelCount: 1, channelCountMode: 'explicit' })
+    node.port.onmessage = (e: MessageEvent<Pm7Peaks>) => updateMeters(e.data)
+    for (let i = 0; i < MAX_FEEDS; i++) g.tracks.connect(node, i, i)
+    outs = [g.main, g.sub].map((to, k) => {
+      const gain = g.ctx.createGain()
+      gain.gain.value = active ? 1 : 0
+      node!.connect(gain, k)
+      gain.connect(to)
+      return gain
+    })
+    push()
+    pushListen()
+    routing.subscribe(push)
+    listening.subscribe(pushListen)
+    pm7Live.subscribe((s, old) => {
+      push()
+      if (s.units !== old.units) pushListen()
+    })
+  } catch (err) {
+    console.error('PM7 mixer failed to start', err)
+  }
+}
+
+/** Silences the PM7 (another mixer plays, or the workspace closed); its ports lose their gains. */
+export function stopPm7Audio(): void {
+  active = false
+  setOutputs()
+  setPortGains('pm7', {})
+  setSoundHold('pm7-meters', false)
+  pm7Meters.setState(pm7Meters.getInitialState())
+  if (pm7Live.getState().units.length) rioOutMeters.setState({ jacks: {} })
+}
+
+function setOutputs() {
+  if (ctx) for (const g of outs) g.gain.setTargetAtTime(active ? 1 : 0, ctx.currentTime, 0.01)
+}
+
+/** The console on screen, as far as the worklet does not have it yet. */
+function push() {
+  const { deviceId, state, units } = pm7Live.getState()
+  if (!state || !deviceId) return
+  const s = sounding(state)
+  if (active) setPortGains('pm7', portGains(deviceId, s, units))
+  if (!node) return
+  const map = inputMap(deviceId, feeds().map((f) => f.port), units, s)
+  const key = JSON.stringify(map)
+  if (key !== sentMap) {
+    sentMap = key
+    post({ t: 'inputs', map })
+  }
+  const list = procs(s, SAMPLE_RATE, sent)
+  if (list.length) post({ t: 'proc', list })
+  post({ t: 'gains', gains: stateGains(s) })
+}
+
+/** The listened stage: each listener hears the jack its cable is plugged into (OMNI OUT 3…, a Rio's OUTPUT 3). */
+function pushListen() {
+  const { hear, listeners } = listening.getState()
+  const rows = listenRows(listeners, listenJacks(pm7Live.getState().units), JACKS)
+  post({ t: 'listen', hear, rows: [rows.main[0], rows.main[1], rows.sub[0], rows.sub[1]] })
+}
+
+const points = { nodes: new MeterPoint(), dyn1: new MeterPoint(), dyn2: new MeterPoint(), jacks: new MeterPoint(), cue: new MeterPoint() }
+const last = { nodes: [] as number[], dyn1: [] as number[], dyn2: [] as number[], jacks: [] as number[] }
+
+function updateMeters(m: Pm7Peaks) {
+  if (!active) return
+  const now = performance.now()
+  const level = (p: MeterPoint, peaks: ArrayLike<number>, old: number[]) => {
+    const fall = p.fall(now)
+    return Array.from(peaks, (v, k) => p.level(k, v, old[k] ?? -Infinity, now, fall))
+  }
+  const gr = (p: MeterPoint, gains: ArrayLike<number>, old: number[]) => {
+    const fall = p.fall(now)
+    return Array.from(gains, (g, k) => Math.min(0, -p.level(k, g > 0 ? 1 / g : 1e9, -(old[k] ?? 0), now, fall, false)))
+  }
+  last.nodes = level(points.nodes, m.nodes, last.nodes)
+  last.dyn1 = gr(points.dyn1, m.dyn1, last.dyn1)
+  last.dyn2 = gr(points.dyn2, m.dyn2, last.dyn2)
+  last.jacks = level(points.jacks, m.jacks, last.jacks)
+  // nodes and SELECTABLE run alike up to STEREO, whose two sides show as one: the louder, the more reduced
+  const byStrip = (v: number[], pick: (...x: number[]) => number) =>
+    Object.fromEntries(SELECTABLE.map((id, i) => [id, i < STA_L ? v[i] : pick(v[STA_L + 2 * (i - STA_L)], v[STA_L + 2 * (i - STA_L) + 1])]))
+  pm7Meters.setState((s) => ({
+    strips: byStrip(last.nodes, Math.max),
+    dyn1: byStrip(last.dyn1, Math.min),
+    dyn2: byStrip(last.dyn2, Math.min),
+    cue: level(points.cue, m.cue, s.cue) as [number, number],
+  }))
+  // the Rio OUTPUT LEDs read the jacks the PM7 drives over Dante
+  const rio = Object.fromEntries(rioOutJacks(pm7Live.getState().units).map((r) => [r.jack, last.jacks[r.port]]))
+  if (Object.keys(rio).length || Object.keys(rioOutMeters.getState().jacks).length) rioOutMeters.setState({ jacks: rio })
+  const lit = (v: number) => v > -Infinity
+  setSoundHold('pm7-meters', last.nodes.some(lit) || last.jacks.some(lit))
+}
