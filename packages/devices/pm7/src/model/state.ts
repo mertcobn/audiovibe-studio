@@ -39,6 +39,14 @@ export const DIRECT_POINTS = ['PRE FILTER', 'PRE EQ', 'PRE DYN1', 'PRE DYN2', 'P
 export const DELAY_POINTS = ['PRE HPF', 'PRE EQ', 'PRE DYN1', 'PRE DYN2', 'PRE FADER', 'POST FADER'] as const
 /** TO STEREO send point of a MIX (OM p.228). */
 export const ST_POINTS = ['PRE FILTER', 'PRE EQ', 'PRE DYNA', 'PRE DELAY', 'PRE FADER', 'POST FADER'] as const
+/** MONITOR and CUE (OM p.164, p.172-173, p.177, p.186). */
+export const MONITOR_MODES = ['LR+C DOWNMIX', 'MONO', 'LCR'] as const
+export const IN_CUE_POINTS = ['PFL PRE FILTER', 'PFL PRE FADER', 'AFL', 'POST PAN'] as const
+export const DCA_CUE_POINTS = ['PRE PAN', 'POST PAN'] as const
+export const OUT_CUE_POINTS = ['PFL', 'AFL'] as const
+export const CUE_MODES = ['STEREO', 'MONO'] as const
+export const PHONES_POINTS = ['PRE DELAY', 'POST DELAY'] as const
+export const OSC_MODES = ['SINE WAVE', 'SINE WAVE 2CH', 'PINK NOISE', 'BURST NOISE'] as const
 /** Bits of a FOLLOW setting: FAD, ON, DCA. */
 export const FOLLOW = { fad: 1, on: 2, dca: 4 } as const
 
@@ -314,15 +322,33 @@ export interface Pm7State {
    * CUE keys (model/cue.ts), in the order ch, mix, mtx, st, dca. `dest`: 1 CUE A, 2 CUE B, 3 both.
    * `mix`: MIX CUE instead of LAST CUE.
    */
-  cue: { on: boolean[]; dest: number[]; mix: boolean; level: number[]; out: boolean[]
+  cue: { on: boolean[]; dest: number[]; mix: boolean[]; level: number[]; out: boolean[]
     /** KEY IN CUE: 'ch 3|0' hears the key-in signal of its DYNAMICS 1 on CUE A ('' off). */
-    key: string }
+    key: string
+    /** Of CUE A and B (OM p.172-173): cue points and trims, FOLLOW PAN, UNITY, CUE OUT MODE, the EQ of the output. */
+    inPoint: string[]; followPan: boolean[]; inTrim: number[]; dcaPoint: string[]; dcaTrim: number[]; unity: boolean[]; outPoint: string[]; outTrim: number[]
+    outMode: string[]; eq: Eq[]; insert: boolean[]
+    /** SOLO mode (OM p.175). */
+    solo: boolean }
   /** MONITOR A, B: fader and output (strips of the MATRIX bank), and the UTILITY knobs, 0…1 of their travel. */
   monitor: { fader: number[]; on: boolean[]; knob: number[]; talkback: boolean; talkbackLevel: number; talkback48: boolean; dimmer: boolean
-    /** DEFINE 1-8 of MONITOR SOURCE SELECT, up to eight strips each, and the one MONITOR A and B play (OM p.163-166). */
+    /** DIMMER LEVEL, DIMMER ON CUE, DIMMER ON TALKBACK (OM p.164), dB. */
+    dimLevel: number; dimCue: number; dimTalk: number
+    delay: { on: boolean; ms: number }[]; interrupt: boolean[]; outMode: string[]; center: boolean[]; eq: Eq[]; insert: boolean[]; link: boolean[]
+    /** DEFINE 1-8 of MONITOR SOURCE SELECT, up to eight sources each ('ch n', 'mix n', 'mtx n', 'st a l', 'tb', 'din n'), and the one MONITOR A and B play (OM p.163-166). */
     defines: string[][]; source: number[]
-    /** Buses TALKBACK goes to: MIX 1-60, MATRIX 1-24, STEREO A, B (OM p.182, TALK GROUPS). */
-    talkTo: boolean[] }
+    /** DIRECT IN 1-16 (OM p.166): input port and the side it is heard on. */
+    directIn: { port: string; side: string }[] }
+  /** PHONES A, B (OM p.186): where they take the monitor and the cue, and CENTER CH. */
+  phones: { mon: string; cue: string; center: boolean; insert: boolean }[]
+  /** OSCILLATOR (OM p.177-180): level, frequency and filters; `to`: strips and monitor sides it plays into. `level`, `freq`: odd and even channels. */
+  osc: { on: boolean; mode: string; level: number[]; freq: number[]; hpf: { on: boolean; freq: number }; lpf: { on: boolean; freq: number }; width: number; interval: number; to: Record<string, boolean> }
+  /** TALKBACK (OM p.181-184): the jack's Ø, gain and HPF, a second input from any port, the talk groups, DIM LEVEL FOR BUSES, TALKBACK OUT. */
+  talk: { invert: boolean; gain: number; hpf: { on: boolean; freq: number }
+    input: { port: string; on: boolean; phantom: boolean; invert: boolean; gain: number; gc: boolean; silk: { on: boolean; color: string; texture: number }; hpf: { on: boolean; freq: number } }
+    group: number; groups: Record<string, boolean>[]; dimBus: number; out: boolean }
+  /** RTA window (OM p.187): signals A and B, which of them it shows, CUE OVERRIDE. */
+  rta: { src: string[]; show: string; cue: string }
   /** CUSTOM banks: per bay two banks of six layers of twelve strip names ('' none), and the two master faders. */
   custom: string[][][]
   masters: string[]
@@ -356,6 +382,7 @@ const band = (freq: number): EqBand => ({ freq, gain: 0, q: 1.4, bypass: false }
 const INPUT_EQ = [125, 355, 3550, 10000]
 const OUTPUT_EQ = [63, 125, 250, 500, 1000, 2000, 4000, 8000]
 
+const flatEq = (): Eq => ({ on: true, type: 'PRECISE', bands: OUTPUT_EQ.map(band), lowShelf: false, highShelf: false })
 const sends = (n: number): Sends => ({ level: times(n, () => OFF_DB), on: times(n, () => true), pre: times(n, () => false), pan: times(n / 2, () => 0),
   // both SENDS pictures of a console with factory names have FOLLOW [ON] lit (OM p.219-220)
   follow: times(n, () => FOLLOW.on) })
@@ -447,10 +474,23 @@ export function createPm7State(): Pm7State {
       kbd: { caret: 0, shift: false, clip: '' }, hideIcons: false, over: '', edit: '', lib: 1, templates: {},
     },
     override: {},
-    cue: { on: times(CUES, () => false), dest: times(CUES, () => 1), mix: false, level: [0, 0], out: [true, true], key: '' },
+    // factory cue points (OM p.171-172, the pictures): input PFL (PRE FADER), DCA PRE PAN, output AFL
+    cue: { on: times(CUES, () => false), dest: times(CUES, () => 1), mix: [false, false], level: [0, 0], out: [true, true], key: '',
+      inPoint: ['PFL PRE FADER', 'PFL PRE FADER'], followPan: [false, false], inTrim: [0, 0], dcaPoint: ['PRE PAN', 'PRE PAN'], dcaTrim: [0, 0], unity: [false, false], outPoint: ['AFL', 'AFL'], outTrim: [0, 0],
+      outMode: ['STEREO', 'STEREO'], eq: times(2, flatEq), insert: [false, false], solo: false },
+    // the pictures of p.162-164 stand at these levels. TODO(verify) MONITOR OUT MODE from the factory
     monitor: { fader: [0, 0], on: [true, true], knob: [0.7, 0.7], talkback: false, talkbackLevel: 0, talkback48: false, dimmer: false,
+      dimLevel: -20, dimCue: -20, dimTalk: -20, delay: times(2, () => ({ on: false, ms: 0 })), interrupt: [true, true], outMode: ['LCR', 'LCR'], center: [true, true],
+      eq: times(2, flatEq), insert: [false, false], link: [true, true],
       // TODO(verify) the factory DEFINEs: the OM prints none; as on the DM7, DEFINE 1 = STEREO A
-      defines: times(8, (i) => times(8, (k) => (i + k ? '' : 'st a'))), source: [0, 0], talkTo: times(MIXES + MATRICES + 2, () => false) },
+      defines: times(8, (i) => (i ? [] : ['st a l', 'st a r'])).map((l) => times(8, (k) => l[k] ?? '')), source: [0, 0], directIn: times(16, () => ({ port: '', side: 'L' })) },
+    phones: times(2, () => ({ mon: 'PRE DELAY', cue: 'PRE DELAY', center: true, insert: false })),
+    // 1 kHz and 400 Hz: OM p.178. TODO(verify) level and burst from the factory; the picture shows -14.00
+    osc: { on: false, mode: 'SINE WAVE', level: [-14, -14], freq: [1000, 400], hpf: { on: false, freq: 20 }, lpf: { on: false, freq: 20000 }, width: 0.5, interval: 1, to: {} },
+    talk: { invert: false, gain: 0, hpf: { on: false, freq: 80 },
+      input: { port: '', on: false, phantom: false, invert: false, gain: GAIN_MIN, gc: false, silk: { on: false, color: 'BLUE', texture: 0 }, hpf: { on: false, freq: 80 } },
+      group: 0, groups: times(8, () => ({})), dimBus: -20, out: true },
+    rta: { src: ['st a l', 'st a r'], show: 'A+B MIX', cue: 'OFF' },
     custom: times(3, () => times(2, () => times(72, () => ''))),
     masters: ['st a', 'st b'],
     scenes: [],
@@ -499,6 +539,9 @@ const RANGES: Record<string, [number, number]> = {
   picks: [0, 90], winPicks: [0, 90], mute: [0, MUTE_GROUPS], ch: [0, CHANNELS - 1], bus: [0, MIXES + MATRICES - 1],
   'delay.ms': [0, 1000],
   'sends.level': [OFF_DB, FADER_MAX],
+  dimLevel: [OFF_DB, 0], dimCue: [OFF_DB, 0], dimTalk: [OFF_DB, 0], dimBus: [OFF_DB, 0],
+  inTrim: [-20, 20], dcaTrim: [-20, 20], outTrim: [-20, 20], width: [0.1, 10], interval: [1, 30], group: [0, 7], ms: [0, 1000],
+  'osc.level': [-96, 0], 'osc.freq': [20, 20000],
   fader: [OFF_DB, FADER_MAX],
   pan: [-63, 63],
   'sends.pan': [-63, 63],
@@ -510,10 +553,11 @@ const RANGES: Record<string, [number, number]> = {
   name: [0, 1], screen: [0, 1], panel: [0, 1], lamp: [0, 1],
 }
 /** Objects whose number fields have a range of their own ('hpf.freq', not 'freq'). */
-const SCOPES = new Set(['silk', 'hpf', 'lpf', 'bands', 'dyn', 'delay', 'sends', 'direct'])
+const SCOPES = new Set(['silk', 'hpf', 'lpf', 'bands', 'dyn', 'delay', 'sends', 'direct', 'osc'])
 /** Text fields with a fixed list; anything else falls back to the factory value. */
-const LISTS: Record<string, readonly string[]> = { color: COLOR_NAMES, show: ['A', 'B', 'A+B'], mode: ['HY1', 'HY2', 'HY3', 'LOCAL', 'SLOT BRIDGE'], 'eq.type': EQ_TYPES, 'dyn.type': DYN_TYPES, 'silk.color': ['BLUE', 'RED'], bank: BANKS, view: ['overview', 'selected'], sendKind: ['mix', 'mtx'],
+const LISTS: Record<string, readonly string[]> = { color: COLOR_NAMES, show: ['A', 'B', 'A+B', 'A+B MIX'], mode: ['HY1', 'HY2', 'HY3', 'LOCAL', 'SLOT BRIDGE'], 'eq.type': EQ_TYPES, 'dyn.type': DYN_TYPES, 'silk.color': ['BLUE', 'RED'], bank: BANKS, view: ['overview', 'selected'], sendKind: ['mix', 'mtx'],
   insertPoint: [...INSERT_POINTS, ...OUT_INSERT_POINTS], 'delay.point': DELAY_POINTS, 'direct.point': DIRECT_POINTS, stPoint: ST_POINTS, 'dyn.keyFilter': ['', 'HPF', 'BPF', 'LPF'],
+  outMode: [...MONITOR_MODES, ...CUE_MODES], inPoint: IN_CUE_POINTS, dcaPoint: DCA_CUE_POINTS, outPoint: OUT_CUE_POINTS, mon: PHONES_POINTS, cue: ['OFF', 'CUE A', 'CUE B', ...PHONES_POINTS], side: ['L', 'R', 'C'], 'osc.mode': OSC_MODES,
   meters: ['INPUT', 'OUTPUT', 'IN/OUT'], meterIn: METER_IN, meterOut: METER_OUT, delayScale: DELAY_SCALES, frameRate: FRAME_RATES }
 const SLOPES: Record<string, readonly number[]> = { 'hpf.slope': HPF_SLOPES, 'lpf.slope': LPF_SLOPES }
 
@@ -548,6 +592,8 @@ export function parsePm7State(raw: unknown): Pm7State {
   const scenes = (Array.isArray(r.scenes) ? r.scenes : []).filter((x) => x && typeof x === 'object' && typeof x.data === 'string' && x.num > 0)
     .map((x) => repair({ num: 0, title: '', comment: '', protect: false, data: '' }, x))
   const s = repair(factory, raw)
+  s.talk.groups = s.talk.groups.map((_, i) => record(r.talk?.groups?.[i], (v) => v === true))
+  s.osc.to = record(r.osc?.to, (v) => v === true)
   return {
     ...s,
     version: VERSION,

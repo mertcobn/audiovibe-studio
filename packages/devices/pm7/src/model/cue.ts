@@ -64,3 +64,17 @@ export function cued(s: S, bus: 1 | 2): number[] {
   const [a, b] = GROUPS[g]
   return Array.from({ length: b - a }, (_, k) => a + k).filter((i) => s.cue.on[i] && s.cue.dest[i] & bus)
 }
+
+let solos: { cue: unknown; cued: Set<number>; group: number } | undefined
+/** SOLO (OM p.175-176): what is neither cued nor on SOLO SAFE is muted: other inputs under an INPUT or DCA cue, other buses under an OUTPUT cue. */
+export function soloMuted(s: S, id: string): boolean {
+  if (!s.cue.solo) return false
+  if (solos?.cue !== s.cue) solos = { cue: s.cue, cued: new Set([...cued(s, 1), ...cued(s, 2)]), group: active(s) }
+  const { cued: on, group } = solos
+  const i = cueIndex(id)
+  const x = stripOf(s, id)
+  if (!on.size || !x || x.soloSafe || on.has(i)) return false
+  if (group === 2) return kindOf(id) !== 'ch'
+  if (group === 1 && x.dca.some((v, n) => v && on.has(DCA0 + n))) return false
+  return kindOf(id) === 'ch'
+}

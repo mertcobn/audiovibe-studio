@@ -11,7 +11,7 @@ import type { Pm7State } from '../model/state'
 import { rioOutJacks } from '../model/patch'
 import { sounding } from '../model/scenes'
 import { SELECTABLE, stripOf } from '../model/strips'
-import { inputMap, keyMap, listenJacks, portGains, procs, stateGains } from './params'
+import { auxFeeds, inputMap, jackFeeds, keyMap, listenJacks, portGains, procs, stateGains } from './params'
 import { rtaLevels } from './rta'
 import { JACKS, POINTS, STA_L, type Pm7Peaks, type ToPm7Worklet } from './protocol'
 
@@ -91,10 +91,12 @@ function push() {
   const ports = feeds().map((f) => f.port)
   const map = inputMap(deviceId, ports, units, s)
   const keys = keyMap(deviceId, ports, units, s)
-  const key = JSON.stringify([map, keys])
+  const jacks = jackFeeds(deviceId, ports, units, s)
+  const aux = auxFeeds(deviceId, ports, units, s)
+  const key = JSON.stringify([map, keys, jacks, aux])
   if (key !== sentMap) {
     sentMap = key
-    post({ t: 'inputs', map, keys })
+    post({ t: 'inputs', map, keys, jacks, aux })
   }
   const list = procs(s, SAMPLE_RATE, sent)
   if (list.length) post({ t: 'proc', list })
@@ -149,13 +151,14 @@ function updateMeters(m: Pm7Peaks) {
   const held = state.ui.peakHold ? Object.fromEntries(SELECTABLE.map((id) => [id, Math.max(strips[id], old.held?.[id] ?? -Infinity)])) : undefined
   const t = last.taps
   const hears = (k: number) => toDb(state.monitor.on[k] ? 1 : 0) + state.monitor.fader[k]
+  const cueDb = (k: number) => state.cue.level[k]
   pm7Meters.setState({
     strips, held, points: pts,
     dyn1: byStrip(last.dyn1, Math.min),
     dyn2: byStrip(last.dyn2, Math.min),
     mon: [t[0] + hears(0), t[1] + hears(0), t[2] + hears(1), t[3] + hears(1)],
-    cue: [t[4], t[5]], cueB: [t[6], t[7]],
-    ...rta(m.wave, state.ui.graph, old),
+    cue: [t[4] + cueDb(0), t[5] + cueDb(0)], cueB: [t[6] + cueDb(1), t[7] + cueDb(1)], monC: [t[8] + hears(0), t[9] + hears(1)], extra: Array.from(m.extra, toDb),
+    ...rta(m.waves, state.ui.graph, old),
   })
   // the Rio OUTPUT LEDs read the jacks the PM7 drives over Dante
   const rio = Object.fromEntries(rioOutJacks(pm7Live.getState().units).map((r) => [r.jack, last.jacks[r.port]]))
@@ -166,11 +169,12 @@ function updateMeters(m: Pm7Peaks) {
 
 /** BALLISTICS: how far a bar may fall with each report, dB. TODO(verify) Yamaha prints no rates for FAST and SLOW. */
 const FALL = { off: Infinity, fast: 1.5, slow: 0.4 }
-function rta(wave: Float32Array | null, g: Pm7State['ui']['graph'], old: Pm7Meters): Pick<Pm7Meters, 'rta' | 'rtaHeld'> {
-  if (!wave) return { rta: undefined, rtaHeld: undefined }
+function rta(waves: Float32Array[], g: Pm7State['ui']['graph'], old: Pm7Meters): Pick<Pm7Meters, 'rta' | 'rtaHeld'> {
+  if (!waves.length) return { rta: undefined, rtaHeld: undefined }
   // HOLD: the graph stays as it is
   if (g.hold && old.rta) return {}
   const fall = !g.ballistics ? FALL.off : g.slow ? FALL.slow : FALL.fast
-  const bars = rtaLevels(wave, SAMPLE_RATE).map((v, k) => Math.max(v, (old.rta?.[k] ?? -Infinity) - fall))
+  const each = waves.map((w) => rtaLevels(w, SAMPLE_RATE))
+  const bars = each[0].map((v, k) => Math.max(v, each[1]?.[k] ?? -Infinity)).map((v, k) => Math.max(v, (old.rta?.[k] ?? -Infinity) - fall))
   return { rta: bars, rtaHeld: g.peak ? bars.map((v, k) => Math.max(v, old.rtaHeld?.[k] ?? -Infinity)) : undefined }
 }
