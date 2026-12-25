@@ -1,16 +1,25 @@
 // The PM7's front (OM p.63-72): the fixed drawing (Body.tsx) with everything that lights, turns, slides or
 // shows a value on top, read from the state. Two touch screens: Screens.tsx.
 
-import { memo, useSyncExternalStore } from 'react'
+import { memo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { PM7_CANVAS as C } from '../layout'
 import { ledsLit, pm7Meters, type Pm7Meters } from '../meters'
-import { createPm7State, OFF_DB, type Channel, type Pm7State, type Strip } from '../model/state'
+import { cueLamp } from '../model/cue'
+import { editable, faderKey, offsetOf, sendKey } from '../model/overlay'
+import { dynPages, DYN_PARAMS, encoderParam, param, sendParam } from '../model/params'
+import { BAY_TAGS, knobTarget, laneEncoder, laneSend, laneStrip, scBus, scSend, shownFader } from '../model/panel'
+import { sceneNo, sceneTitle } from '../model/scenes'
+import { createPm7State, type Bank, type Pm7State, type Strip } from '../model/state'
+import { hasSends, isChannel, isMuted, kindOf, laneIds, layerName, levelOf, numOf, stripOf } from '../model/strips'
+import { udkLit } from '../model/udk'
 import { Body, COLUMN_DU, EQ_ROWS, RANGE_Y, SEND_U, SEND_Y, UDK } from './Body'
 import { colorOf } from './colors'
-import { at, BAYS, faderY, levelPos, MASTERS, U, X } from './geo'
-import { centred, DARK, DeckKnob, Defs, GreyKey, Key, L, Lcd, Leds, METER_CLASS, PanelKnob, Pointer, Ring, spread, upTo, type Cap, type Lit } from './parts'
-import { OverviewScreen, SelectedScreen } from './Screens'
+import { at, BAYS, faderY, MASTERS, U, X } from './geo'
+import { DARK, DeckKnob, Defs, GreyKey, Key, L, Lcd, Leds, litOf, METER_CLASS, PanelKnob, Pointer, Ring, type Cap, type Lit } from './parts'
+import { Popup } from './Popups'
+import { OverviewScreen, ScreenDefs, SelectedScreen } from './Screens'
 import { fmtDb, fmtMs, lcdFreq } from './format'
+import { usePanel } from './usePanel'
 
 export interface Pm7FrontProps {
   label: string
@@ -18,63 +27,64 @@ export interface Pm7FrontProps {
   onStateChange?: (state: Pm7State) => void
 }
 
-/** The strip a name ('ch 1', 'mix 3', 'mtx 2', 'st a') stands for. */
-export function stripOf(s: Pm7State, id: string): Strip {
-  const [kind, n] = id.split(' ')
-  if (kind === 'st') return s.stereos[n === 'b' ? 1 : 0]
-  return (kind === 'mix' ? s.mixes : kind === 'mtx' ? s.matrices : s.channels)[Number(n) - 1]
-}
-const isChannel = (s: Strip): s is Channel => 'phantom' in s
-
 const Fader = memo(function Fader({ id, u, db, red }: { id: string; u: number; db: number; red: boolean }) {
   const y = faderY(db)
   return (
-    <g data-fader={id} className="pm7-fader" transform={at(X(u - 4.6, y), y)}>
+    <g data-fader={id} data-wheel="" className="pm7-fader" transform={at(X(u - 4.6, y), y)}>
       <use href="#pm7-fader-cap" />
       <path d="M-15.2 -7.5Q0 -6.4 15.2 -7.5" className={red ? 'pm7-fader-mark is-red' : 'pm7-fader-mark'} />
     </g>
   )
 })
 
-/** One lane's lights, knobs, name display and fader. `line2`: the input number under the name (none on A and B). */
-const LaneParts = memo(function LaneParts({ id, u, strip, line2, selected, ring, screenKnob, level, dyn1, dyn2 }: {
-  id: string; u: number; strip: Strip; line2: string; selected: boolean; ring: Lit; screenKnob: boolean; level: number; dyn1: number; dyn2: number
-}) {
+/** One lane's lights, knobs, name display and fader. `tag`, `num`: 'IN' and the number under the name (none on A and B). */
+const LaneParts = memo(function LaneParts({ id, u, strip, name, color, tag, num, db, on, selected, cue, safeR, safeM, iso, from, to, screenKnob, level, dyn1, dyn2 }: {
+  id: string; u: number; strip: string; name: string; color: string; tag: string; num: string; db: number; on: Lamp; selected: boolean; cue: Lamp
+  safeR: boolean; safeM: boolean; iso: boolean; screenKnob: boolean; level: number; dyn1: number; dyn2: number
+} & Lit) {
   const x = (d: number, y: number) => X(u, y) + d
   const dot = (d: number, y: number, on: boolean, c: 'g' | 'r') => <circle cx={x(d, y)} cy={y} r={3.1} className={on ? `pm7-dot-${c}` : 'pm7-dot-off'} />
   return (
-    <g data-strip={id}>
+    <g data-strip={strip}>
       {screenKnob && <DeckKnob id={`screen-${id}`} x={x(-1, 803)} y={803} />}
-      <Ring x={x(1, 846)} y={846.5} from={ring.from} to={ring.to} />
-      <DeckKnob id={`encoder-${id}`} x={x(0, 872)} y={872} glow={ring.to >= ring.from} />
+      <Ring x={x(1, 846)} y={846.5} from={from} to={to} />
+      <DeckKnob id={`encoder-${id}`} x={x(0, 872)} y={872} glow={to >= from} />
       <Key id={`fn-${id}`} x={x(0, 917)} y={917} w={31} h={20} face={6} />
       <Key id={`sel-${id}`} x={x(0, 956)} y={956} w={40} h={24} face={6.6} led="green" on={selected} label="SEL" size={10.4} />
       <Leds x={x(-14.6, 980)} y={980} colors={METER_CLASS} lit={level} />
       <Leds x={x(14.4, 998)} y={997.8} colors={DYN_CLASS} lit={dyn1} />
       <Leds x={x(14.6, 1032)} y={1032.4} colors={DYN_CLASS} lit={dyn2} />
-      <Key id={`on-${id}`} x={x(0, 1068)} y={1068} w={40} h={24} face={6} on={strip.on} label="ON" size={10.4} />
+      <Key id={`on-${id}`} x={x(0, 1068)} y={1068} w={40} h={24} face={6} on={on !== ''} flash={on === 'flash'} label="ON" size={10.4} />
       <Lcd x={x(2.6, 1128)} y={1128} w={49} h={31} b={0} up>
-        <L x={0} y={line2 ? -0.6 : 0} s={12.6} c="pm7-lcd-text is-name">{strip.name}</L>
-        {line2 && <L x={-22.4} y={9.8} s={6} a="start" c="pm7-lcd-text is-small">IN</L>}
-        {line2 && <L x={-4.6} y={9.8} s={6} a="end" c="pm7-lcd-text is-small">{line2}</L>}
-        {line2 && <L x={16} y={9.8} s={6} a="end" c="pm7-lcd-text is-small">{fmtDb(strip.fader)}</L>}
+        {strip && <L x={0} y={num ? -0.6 : 0} s={12.6} c="pm7-lcd-text is-name">{name}</L>}
+        {num && <L x={-22.4} y={9.8} s={6} a="start" c="pm7-lcd-text is-small">{tag}</L>}
+        {num && <L x={-4.6} y={9.8} s={6} a="end" c="pm7-lcd-text is-small">{num}</L>}
+        {num && <L x={16} y={9.8} s={6} a="end" c="pm7-lcd-text is-small">{fmtDb(db)}</L>}
       </Lcd>
-      <rect transform={at(x(2.8, 1153), 1153.2)} x={-19.2} y={-3} width={38.4} height={6} rx={0.8} fill={colorOf(strip.color).led} />
-      <Fader id={id} u={u} db={strip.fader} red={id.startsWith('st')} />
-      {dot(-22, 1521.5, strip.recallSafe, 'g')}
-      {dot(-22, 1539.5, strip.muteSafe, 'r')}
-      {dot(-22, 1557, strip.isolate, 'r')}
-      <Key id={`cue-${id}`} x={x(8, 1531)} y={1531} w={32} h={21} face={4.6} led="amber" label="CUE" size={8.4} />
+      <rect transform={at(x(2.8, 1153), 1153.2)} x={-19.2} y={-3} width={38.4} height={6} rx={0.8} fill={colorOf(color).led} />
+      <Fader id={id} u={u} db={db} red={id[0] === 'm'} />
+      {dot(-22, 1521.5, safeR, 'g')}
+      {dot(-22, 1539.5, safeM, 'r')}
+      {dot(-22, 1557, iso, 'r')}
+      <Key id={`cue-${id}`} x={x(8, 1531)} y={1531} w={32} h={21} face={4.6} led="amber" on={cue !== ''} flash={cue === 'flash'} label="CUE" size={8.4} />
     </g>
   )
 })
+type Lamp = '' | 'on' | 'flash'
 const DYN_CLASS = ['r', 'y', 'g']
 /** Dynamics LEDs of a strip: red over yellow over green, as gain reduction deepens (0 … 3 lit). */
 const dynLit = (gr: number | undefined) => (gr === undefined ? 0 : gr <= -10 ? 3 : gr <= -3 ? 2 : 1)
 
-const BANK_LCD = [['IN  1- 12', 'IN 13- 24'], ['IN 25- 36', 'IN 37- 48'], ['IN 49- 60', 'IN 61- 72']]
-/** Keys and small displays right of a bay. */
-const ColumnParts = memo(function ColumnParts({ bay }: { bay: 0 | 1 | 2 }) {
+const BANK_KEYS: [string, Bank, number, number][] = [
+  ['bank-in1', 'in1', 940, 1068], ['bank-in2', 'in2', 997, 1068], ['bank-mix', 'mix', 938.5, 1120], ['bank-mtx', 'mtx', 996, 1120],
+  ['bank-dca', 'dca', 965.5, 1168], ['bank-c1', 'c1', 935, 1220.5], ['bank-c2', 'c2', 993, 1220.5],
+]
+/** Lines of the strip encoder's display: the function in use opens to the left box. */
+const ENC_ROWS = [-7.4, -3, 1.4, 5.8, 10.2]
+/** Keys and small displays right of a bay. `rolled`: a DCA is rolled out here, so no layer is lit. */
+const ColumnParts = memo(function ColumnParts({ bay, bank, layer, view, sendKind, sendBank, enc, encText, sof, rolled }: {
+  bay: 0 | 1 | 2; bank: Bank; layer: number; view: string; sendKind: string; sendBank: number; enc: number; encText: string; sof: boolean; rolled: boolean
+}) {
   const du = COLUMN_DU[bay]
   const tag = 'lcr'[bay]
   const x = (px: number, y: number) => X(U(px, y) + du, y)
@@ -83,29 +93,24 @@ const ColumnParts = memo(function ColumnParts({ bay }: { bay: 0 | 1 | 2 }) {
     <g>
       {bay < 2 && (
         <g>
-          <Key id={`view-${tag}`} x={x(996.5, 246)} y={246} w={42} h={24} face={3.6} led="green" />
-          <RangeKeys u={997.8 + du} tag={tag} />
-          <g data-knob={`touch-${tag}`} className="pm7-knob"><use href="#pm7-touch" x={x(1008, 806)} y={806} /></g>
+          <Key id={`view-${tag}`} x={x(996.5, 246)} y={246} w={42} h={24} face={3.6} led="green" on={view === 'selected'} />
+          <RangeKeys u={997.8 + du} tag={tag} kind={sendKind} bank={sendBank} />
+          <g data-knob={`touch-${tag}`} data-wheel="" className="pm7-knob"><use href="#pm7-touch" x={x(1008, 806)} y={806} /></g>
         </g>
       )}
       <Lcd x={x(945.5, 875)} y={875} w={45} h={29.5} b={5} up>
-        <path d="M-17.5 -10.5H17V-7.4H8V11H-17.5Z" className="pm7-lcd-box" />
-        <path d="M10 -3H18M10 1.4H18M10 5.8H18M10 10.2H18" className="pm7-lcd-line is-dashed" />
-        <L x={-16} y={1} s={6} a="start" c="pm7-lcd-text is-small">MIX1 SE</L>
+        <path d={`M-17.5 -10.5H8${ENC_ROWS.map((y, i) => (i === enc ? `V${y - 3.1}H17V${y}H8` : '')).join('')}V11H-17.5Z`} className="pm7-lcd-box" />
+        <path d={ENC_ROWS.map((y, i) => (i === enc ? '' : `M10 ${y}H18`)).join('')} className="pm7-lcd-line is-dashed" />
+        <L x={-16} y={1} s={6} a="start" c="pm7-lcd-text is-small">{encText}</L>
       </Lcd>
       {key('enc-up', 1007.5, 857, 31, 20, 5)}
       {key('enc-down', 1006.8, 892.5, 31, 20, 5)}
       <GreyKey id={`shift-${tag}`} x={x(943.5, 954)} y={954} w={43} h={35} />
-      {key('sof', 941, 1010, 40, 24, 6)}
-      {key('bank-in1', 940, 1068, 41, 24, 6.6, true)}
-      {key('bank-in2', 997, 1068, 41, 24, 6.6)}
-      {key('bank-mix', 938.5, 1120, 41, 24, 6.6)}
-      {key('bank-mtx', 996, 1120, 41, 24, 6.6)}
-      {key('bank-dca', 965.5, 1168, 41, 24, 6.6)}
-      {key('bank-c1', 935, 1220.5, 41, 24, 6.6)}
-      {key('bank-c2', 993, 1220.5, 41, 24, 6.6)}
-      {['a', 'b', 'c', 'd', 'e', 'f'].map((k, i) => key(`layer-${k}`, [996, 995, 993.7, 992.5, 991.5, 990.5][i], [1261, 1300, 1338, 1377, 1416, 1455][i], 32, 21, 5.4, i === 0))}
-      {BANK_LCD.map(([a, b], i) => {
+      {key('sof', 941, 1010, 40, 24, 6, sof)}
+      {BANK_KEYS.map(([id, b, px, y]) => key(id, px, y, 41, 24, 6.6, b === bank))}
+      {['a', 'b', 'c', 'd', 'e', 'f'].map((k, i) => key(`layer-${k}`, [996, 995, 993.7, 992.5, 991.5, 990.5][i], [1261, 1300, 1338, 1377, 1416, 1455][i], 32, 21, 5.4, i === layer && !rolled))}
+      {[0, 1, 2].map((i) => {
+        const [a, b] = [layerName(bank, i * 2), layerName(bank, i * 2 + 1)]
         const y = [1281, 1358.5, 1436][i]
         return (
           <Lcd key={y} x={x([933.5, 931.3, 929][i], y)} y={y} w={49} h={32} b={4.6} up>
@@ -120,13 +125,13 @@ const ColumnParts = memo(function ColumnParts({ bay }: { bay: 0 | 1 | 2 }) {
   )
 })
 
-function RangeKeys({ u, tag }: { u: number; tag: string }) {
+function RangeKeys({ u, tag, kind, bank }: { u: number; tag: string; kind: string; bank: number }) {
   const k = (id: string, d: number, y: number, on: boolean) => <Key key={id} id={`${id}-${tag}`} x={X(u + d, y)} y={y} w={33} h={20} face={3.4} led="green" on={on} />
   return (
     <g>
-      {k('range-mix', -23.8, 316.5, true)}
-      {k('range-mtx', 22.8, 316.5, false)}
-      {RANGE_Y.map((y, i) => k(`range-${i + 1}`, 0.6, y, i === 0))}
+      {k('range-mix', -23.8, 316.5, kind === 'mix')}
+      {k('range-mtx', 22.8, 316.5, kind === 'mtx')}
+      {RANGE_Y.map((y, i) => k(`range-${i + 1}`, 0.6, y, i === bank))}
     </g>
   )
 }
@@ -141,53 +146,58 @@ function RingKnob({ id, x, y, cap, lit, rim }: { id: string; x: number; y: numbe
   )
 }
 
-const logPos = (v: number, lo: number, hi: number) => Math.log(v / lo) / Math.log(hi / lo)
-
 const SelectedParts = memo(function SelectedParts({ strip, id, level, gr1, gr2, state }: { strip: Strip; id: string; level: number; gr1: number; gr2: number; state: Pm7State }) {
   const ch = isChannel(strip) ? strip : undefined
+  const lit = (knob: string) => litOf(param(state, ...knobTarget(state, knob)))
+  const edit = state.overlay.edit
+  const fader = edit ? offsetOf(state, faderKey(id)) : strip.fader
+  const cue = cueLamp(state, id)
+  const muted = !edit && strip.on && isMuted(state, id)
+  const first = state.ui.eqHigh && !ch ? 4 : 0
   const key = (name: string, x: number, y: number, on: boolean, led: 'green' | 'red' | 'amber' | 'blue' = 'red', label?: string) => (
     <Key key={name} id={`sc-${name}`} x={x} y={y} w={33} h={20} face={3.6} led={led} on={on} label={label} size={9.4} />
   )
-  const toSt = 'toStereo' in strip ? (strip as Channel).toStereo : [false, false]
-  const sends = 'sends' in strip ? (strip as Channel).sends : undefined
-  const [d1, d2] = [strip.dyn[0], strip.dyn[1] ?? strip.dyn[0]]
+  const toSt = 'toStereo' in strip ? (strip as Pm7State['channels'][number]).toStereo : [false, false]
+  const sends = hasSends(strip) ? strip.sends : undefined
+  const [d1, d2] = [strip.dyn[0], strip.dyn[1]]
   // rows top to bottom: bands 4, 3, 2, 1
   const eqRow = (i: number) => {
-    const b = strip.eq.bands[3 - i]
+    const b = strip.eq.bands[first + 3 - i]
     const dy = EQ_ROWS[i]
     const x = (px: number, y: number) => X(U(px, 300), y + dy)
     return (
       <g key={i}>
-        <RingKnob id={`eq-q-${4 - i}`} x={x(2400.6, 359.5)} y={359.5 + dy} cap="green" lit={spread(1 - logPos(b.q, 0.1, 16))} />
-        <RingKnob id={`eq-g-${4 - i}`} x={x(2533, 359.5)} y={359.5 + dy} cap="green" lit={centred((b.gain + 18) / 36)} rim />
+        <RingKnob id={`eq-q-${4 - i}`} x={x(2400.6, 359.5)} y={359.5 + dy} cap="green" lit={lit(`eq-q-${4 - i}`)} />
+        <RingKnob id={`eq-g-${4 - i}`} x={x(2533, 359.5)} y={359.5 + dy} cap="green" lit={lit(`eq-g-${4 - i}`)} rim />
         <PanelKnob id={`eq-f-${4 - i}`} x={x(2467, 373)} y={373 + dy} cap="green" />
         <Lcd x={x(2466.5, 300.5)} y={300.5 + dy} w={49} h={31} b={4}>
           <circle cx={-18.5} cy={-9.4} r={3.4} className="pm7-lcd-ring" />
-          <L x={-18.5} y={-9.4} s={5.4} c="pm7-lcd-text is-small">{4 - i}</L>
+          <L x={-18.5} y={-9.4} s={5.4} c="pm7-lcd-text is-small">{first + 4 - i}</L>
           <L x={2} y={-9.4} s={6.4}>{`Q=${b.q.toFixed(1)}`}</L>
           <rect x={-22} y={-4.6} width={44} height={9} className="pm7-lcd-sel" />
           <L x={20.5} y={0} s={8.4} a="end" c="pm7-lcd-text is-inv">{lcdFreq(b.freq)}</L>
-          <L x={20.5} y={9.8} s={7} a="end">{`${b.gain.toFixed(1)} db`}</L>
+          <L x={20.5} y={9.8} s={7} a="end">{b.bypass ? 'BYPASS' : `${b.gain.toFixed(1)} db`}</L>
         </Lcd>
       </g>
     )
   }
-  const dynBlock = (dy: number, n: 1 | 2, d: typeof d1, gr: number) => {
+  const dynBlock = (dy: number, n: 1 | 2, d: typeof d1 | undefined, gr: number) => {
     const x = (px: number, y: number) => X(U(px, y), y + dy)
-    const cells: [string, string][] = d.type === 'GATE'
-      ? [['THR', d.threshold.toFixed(1)], ['ATK', String(d.attack)], ['RANGE', d.range.toFixed(1)]]
-      : [['THR', d.threshold.toFixed(1)], ['ATK', fmtMs(d.attack)], ['REL', fmtMs(d.release).replace('m', '')]]
+    // three parameters to a page; [<] [>] turn it (OM p.66)
+    const page = d ? Math.min(dynPages(d.type) - 1, state.ui.dynPage[n - 1]) : 0
+    const cells = d ? DYN_PARAMS[d.type].slice(page * 3, page * 3 + 3).map(([k, text]): [string, string] => [text, dynText(k, d)]) : []
+    const more = d ? (page < dynPages(d.type) - 1 ? '››' : page ? '‹‹' : '') : ''
     return (
       <g key={n}>
-        <Leds x={x(2596, 465)} y={465 + dy} colors={METER_CLASS} lit={level} pitch={5.83} />
+        <Leds x={x(2596, 465)} y={465 + dy} colors={METER_CLASS} lit={d ? level : 0} pitch={5.83} />
         <Leds x={x(2625.3, 465)} y={465 + dy} colors={GR_CLASS} lit={gr} pitch={5.83} />
-        <Key id={`dyn${n}-on`} x={x(2854.7, 448)} y={448 + dy} w={33} h={20} face={3.6} on={d.on} label="ON" size={9.4} />
+        <Key id={`dyn${n}-on`} x={x(2854.7, 448)} y={448 + dy} w={33} h={20} face={3.6} on={!!d?.on} label="ON" size={9.4} />
         <Key id={`dyn${n}-prev`} x={x(2672.5, 486.4)} y={486.4 + dy} w={33} h={20} face={3.6} />
         <Key id={`dyn${n}-next`} x={x(2853.6, 486.4)} y={486.4 + dy} w={33} h={20} face={3.6} />
         <Lcd x={x(2763.3, 477.5)} y={477.5 + dy} w={87} h={31} b={3.6}>
           <rect x={-31} y={-13.4} width={61} height={9.4} className="pm7-lcd-sel" />
-          <L x={0} y={-8.6} s={8.6} c="pm7-lcd-text is-inv">{d.type === 'COMP260' ? 'Comp 260' : d.type}</L>
-          <L x={36} y={-8.8} s={9}>{'››'}</L>
+          <L x={0} y={-8.6} s={8.6} c="pm7-lcd-text is-inv">{d ? (d.type === 'COMP260' ? 'Comp 260' : d.type) : ''}</L>
+          <L x={36} y={-8.8} s={9}>{more}</L>
           <path d="M-14.6 -3V14M14.2 -3V14M-42 -3H42" className="pm7-lcd-line" />
           {cells.map(([k, v], i) => (
             <g key={k}><L x={-28.6 + i * 28.8} y={1.2} s={5.8} c="pm7-lcd-text is-small">{k}</L><L x={-29.4 + i * 29} y={8.8} s={6.8} c="pm7-lcd-text is-small">{v}</L></g>
@@ -198,43 +208,52 @@ const SelectedParts = memo(function SelectedParts({ strip, id, level, gr1, gr2, 
     )
   }
   const send = (row: number, side: 0 | 1) => {
-    const i = row * 2 + side
-    const dy = SEND_Y[row]
-    const level = sends?.level[i] ?? OFF_DB
-    const lit = level <= OFF_DB ? DARK : upTo(levelPos(level))
+    const k = row * 2 + side
+    const i = scSend(state, k)
+    const on = i >= 0 && !!sends && (edit ? offsetOf(state, sendKey(id, i)) !== 0 : sends.on[i])
     return (
-      <g key={i}>
-        <RingKnob id={`send-${i + 1}`} x={X(SEND_U.knob[side], 281 + dy)} y={281 + dy} cap="silver" lit={lit} />
-        <Key id={`send-pre-${i + 1}`} x={X(SEND_U.pre[side], 235 + dy)} y={235 + dy} w={33} h={20} face={3.4} led="green" on={!!sends?.pre[i]} label="PRE" size={8.8} />
-        <Key id={`send-on-${i + 1}`} x={X(SEND_U.on[side], 272 + dy)} y={272 + dy} w={33} h={20} face={3.4} on={!!sends?.on[i]} label="ON" size={9.4} />
+      <g key={k}>
+        <RingKnob id={`send-${k + 1}`} x={X(SEND_U.knob[side], 281 + dy(row))} y={281 + dy(row)} cap="silver" lit={lit(`send-${k + 1}`)} />
+        <Key id={`send-pre-${k + 1}`} x={X(SEND_U.pre[side], 235 + dy(row))} y={235 + dy(row)} w={33} h={20} face={3.4} led="green" on={i >= 0 && !!sends?.pre[i]} label="PRE" size={8.8} />
+        <Key id={`send-on-${k + 1}`} x={X(SEND_U.on[side], 272 + dy(row))} y={272 + dy(row)} w={33} h={20} face={3.4} on={on} label="ON" size={9.4} />
       </g>
     )
   }
   const sendLcd = (row: number) => {
-    const y = 254 + SEND_Y[row]
+    const y = 254 + dy(row)
     const x = X(SEND_U.lcd, y)
+    const buses = [0, 1].map((side) => {
+      const k = row * 2 + side
+      const i = scSend(state, k)
+      const bus = scBus(state, k)
+      const b = stripOf(state, bus)
+      const p = i >= 0 ? sendParam(state, id, i) : undefined
+      const v = edit && i >= 0 ? fmtDb(offsetOf(state, sendKey(id, i))) : !p ? 'FIXED' : p.ring === 'bar' ? panText(p.value) : fmtDb(p.value)
+      return i >= 0 && b ? { bus, name: b.name, color: b.color, v } : undefined
+    })
     return (
       <g key={row}>
         <g transform={at(x, y)}><rect x={-46.5} y={-19} width={93} height={49.5} rx={2} className="pm7-lcd-bezel" /></g>
         <Lcd x={x} y={y} w={87} h={31} b={0}>
           <rect x={-42.5} y={3.3} width={85} height={4.8} className="pm7-lcd-sel" />
           <path d="M-42 -7H42M0 -14.6V14.6" className="pm7-lcd-line" />
-          {[0, 1].map((s) => {
-            const i = row * 2 + s
+          {buses.map((b, s) => {
+            if (!b) return null
             const cx = s ? 21 : -22
-            const v = fmtDb(sends?.level[i] ?? OFF_DB)
+            const [kind, n] = b.bus.split(' ')
+            const [short, tag] = kind === 'mix' ? ['MX', 'mx'] : ['MT', 'mt']
             return (
               <g key={s}>
-                <L x={cx} y={-10.6} s={6} c="pm7-lcd-text is-small">{`MX ${i + 1}`}</L>
-                <L x={cx} y={-2.4} s={6.4} c="pm7-lcd-text is-small">{state.mixes[i].name === `MX${i + 1}` ? `mx ${i + 1}` : state.mixes[i].name}</L>
-                <L x={cx} y={5.7} s={6} c="pm7-lcd-text is-small is-inv">{v}</L>
-                <L x={cx} y={11.3} s={6} c="pm7-lcd-text is-small">{v}</L>
+                <L x={cx} y={-10.6} s={6} c="pm7-lcd-text is-small">{`${short} ${n}`}</L>
+                <L x={cx} y={-2.4} s={6.4} c="pm7-lcd-text is-small">{b.name === `${short}${n}` ? `${tag} ${n}` : b.name}</L>
+                <L x={cx} y={5.7} s={6} c="pm7-lcd-text is-small is-inv">{b.v}</L>
+                <L x={cx} y={11.3} s={6} c="pm7-lcd-text is-small">{b.v}</L>
               </g>
             )
           })}
         </Lcd>
         {[-24, 24].map((d, s) => {
-          const c = state.mixes[row * 2 + s].color
+          const c = buses[s]?.color ?? 'OFF'
           return <rect key={d} transform={at(X(SEND_U.lcd, y + 24) + d * 1.01, y + 24)} x={-18.2} y={-2.9} width={36.4} height={5.8} fill={c === 'OFF' ? '#3d4557' : colorOf(c).led} />
         })}
       </g>
@@ -247,12 +266,12 @@ const SelectedParts = memo(function SelectedParts({ strip, id, level, gr1, gr2, 
       {key('mutesafe', 2202.8, 283.2, strip.muteSafe, 'amber')}
       {key('sta', 2137.4, 340.4, toSt[0])}
       {key('stb', 2137, 379.4, toSt[1])}
-      <RingKnob id="sc-pan" x={2202.5} y={379.5} cap="pink" lit={centred((strip.pan + 63) / 126)} />
+      <RingKnob id="sc-pan" x={2202.5} y={379.5} cap="pink" lit={lit('sc-pan')} />
       <Key id="sc-fn" x={2201.3} y={407.5} w={33} h={20} face={3.6} />
-      <Key id="sc-on" x={2200.8} y={450} w={39} h={23} face={4} on={strip.on} label="ON" size={11} />
-      <RingKnob id="sc-fader" x={2200.5} y={536} cap="dark" lit={strip.fader <= OFF_DB ? DARK : upTo(levelPos(strip.fader))} />
+      <Key id="sc-on" x={2200.8} y={450} w={39} h={23} face={4} on={edit ? offsetOf(state, faderKey(id)) !== 0 : strip.on} flash={muted} label="ON" size={11} />
+      <RingKnob id="sc-fader" x={2200.5} y={536} cap="dark" lit={lit('sc-fader')} />
       {[2121.7, 2151].map((x) => <Leds key={x} x={x} y={414} colors={METER_CLASS} lit={level} pitch={5.82} />)}
-      <Key id="sc-cue" x={2135.8} y={517} w={33} h={20} face={3.6} led="amber" label="CUE" size={8.4} />
+      <Key id="sc-cue" x={2135.8} y={517} w={33} h={20} face={3.6} led="amber" on={cue !== ''} flash={cue === 'flash'} label="CUE" size={8.4} />
       <Key id="sc-copy" x={2142.6} y={565.5} w={33} h={20} face={3.6} />
       <Key id="sc-paste" x={2195.4} y={565.5} w={33} h={20} face={3.6} />
       <g transform={at(2168.7, 625.5)}><rect x={-47.5} y={-25} width={95} height={51} rx={2.5} className="pm7-lcd-bezel" /></g>
@@ -260,21 +279,21 @@ const SelectedParts = memo(function SelectedParts({ strip, id, level, gr1, gr2, 
         <path d="M-39 -9.6H39" className="pm7-lcd-line" />
         <L x={1.5} y={-2} s={12} c="pm7-lcd-text is-name">{strip.name}</L>
         <L x={-28} y={7.6} s={6} a="start" c="pm7-lcd-text is-small">{lcdId(id)}</L>
-        <L x={29} y={7.6} s={6} a="end" c="pm7-lcd-text is-small">{fmtDb(strip.fader)}</L>
+        <L x={29} y={7.6} s={6} a="end" c="pm7-lcd-text is-small">{fmtDb(fader)}</L>
       </Lcd>
       <rect x={2126} y={642.4} width={36} height={5.6} fill={colorOf(strip.color).led} />
       <rect x={2174} y={642.4} width={36} height={5.6} fill="#6f7889" />
       <Key id="sc-dec" x={2141.4} y={675.6} w={33} h={20} face={3.6} />
       <Key id="sc-inc" x={2193.8} y={675.6} w={33} h={20} face={3.6} />
 
-      <Key id="sc-input-a" x={2275} y={244} w={33} h={20} face={3.6} led="green" on={!!ch && !useB(state, id) && hasInput(state, id)} />
+      <Key id="sc-input-a" x={2275} y={244} w={33} h={20} face={3.6} led="green" on={!!ch && !useB(state, id)} />
       <Key id="sc-input-b" x={2333} y={244} w={33} h={20} face={3.6} led="green" on={!!ch && useB(state, id)} />
-      <RingKnob id="sc-gain" x={2274.8} y={334} cap="white" lit={ch ? upTo(Math.max(1 / 21, (ch.gain + 6) / 72)) : DARK} rim />
+      <RingKnob id="sc-gain" x={2274.8} y={334} cap="white" lit={lit('sc-gain')} rim />
       {key('phantom', 2331.4, 324, !!ch?.phantom)}
       {key('silk-on', 2330.4, 373, !!ch?.silk.on, 'red', 'ON')}
       {key('silk-color', 2329.8, 411.8, !!ch?.silk.on, ch?.silk.color === 'RED' ? 'red' : 'blue')}
-      <RingKnob id="sc-texture" x={2273} y={431} cap="dark" lit={ch?.silk.on ? upTo(ch.silk.texture / 10) : DARK} rim />
-      <RingKnob id="sc-dgain" x={2271} y={535.6} cap="white" lit={ch ? centred(ch.dgain <= 0 ? 0.8 + ch.dgain / 120 : 0.8 + ch.dgain / 120) : DARK} />
+      <RingKnob id="sc-texture" x={2273} y={431} cap="dark" lit={ch?.silk.on ? lit('sc-texture') : DARK} rim />
+      <RingKnob id="sc-dgain" x={2271} y={535.6} cap="white" lit={lit('sc-dgain')} />
       <g transform={at(2328.4, 487)}><rect x={-11} y={-6} width={22} height={12} className="pm7-ledwin" /><rect x={-8.4} y={-3.6} width={16.8} height={7.2} className={ch?.gc ? 'pm7-ledwin-on' : 'pm7-ledwin-off'} /></g>
       {key('phase', 2328, 525, !!ch?.invert)}
       {key('delay-on', 2327.4, 567, strip.delay.on, 'red', 'ON')}
@@ -285,8 +304,8 @@ const SelectedParts = memo(function SelectedParts({ strip, id, level, gr1, gr2, 
       </Lcd>
       <PanelKnob id="sc-delay" x={2297.6} y={693} cap="dark" />
 
-      {key('eq-1-4', 2441, 244, true, 'green')}
-      {key('eq-5-8', 2494.6, 244, false, 'green')}
+      {key('eq-1-4', 2441, 244, !first, 'green')}
+      {key('eq-5-8', 2494.6, 244, !!first, 'green')}
       {key('eq-on', 2542, 229.5, strip.eq.on, 'red', 'ON')}
       {key('eq-hshelf', 2400.6, 281, strip.eq.highShelf)}
       {key('eq-lshelf', 2394.4, 603.2, strip.eq.lowShelf)}
@@ -322,14 +341,28 @@ const SelectedParts = memo(function SelectedParts({ strip, id, level, gr1, gr2, 
       {dynBlock(143.1, 2, d2, gr2)}
       {SEND_Y.map((_, r) => sendLcd(r))}
       {SEND_Y.flatMap((_, r) => [send(r, 0), send(r, 1)])}
-      <RangeKeys u={3306} tag="sc" />
+      <RangeKeys u={3306} tag="sc" kind={state.ui.sendKind} bank={state.ui.sendBank} />
     </g>
   )
 })
+const dy = (row: number) => SEND_Y[row]
+const panText = (v: number) => (v ? `${v < 0 ? 'L' : 'R'}${Math.abs(v)}` : 'C')
+/** A dynamics value as the small display writes it (three figures to a cell). */
+function dynText(key: string, d: Strip['dyn'][number]): string {
+  switch (key) {
+    case 'ratio': return d.ratio >= 1000 ? '∞:1' : `${d.ratio}:1`
+    case 'knee': return d.knee ? `SOFT${d.knee}` : 'HARD'
+    case 'freq': return lcdFreq(d.freq)
+    case 'q': return d.q.toFixed(1)
+    case 'attack': return d.type === 'COMP260' ? fmtMs(d.attack) : String(d.attack)
+    case 'release': return fmtMs(d.release).replace('m', '')
+    case 'hold': return fmtMs(d.hold)
+    case 'range': return d.range < -72 ? '-∞' : d.range.toFixed(1)
+  }
+  return (d as unknown as Record<string, number>)[key].toFixed(1)
+}
 const GR_CLASS = Array.from({ length: 12 }, () => 'r')
-const num = (id: string) => Number(id.split(' ')[1]) - 1
-const useB = (s: Pm7State, id: string) => s.patch.useB[num(id)]
-const hasInput = (s: Pm7State, id: string) => s.patch.inputs[num(id)] !== ''
+const useB = (s: Pm7State, id: string) => s.patch.useB[numOf(id)]
 /** 'ch 1' → 'IN   1', 'mix 3' → 'MX   3'. */
 const lcdId = (id: string) => {
   const [k, n] = id.split(' ')
@@ -337,32 +370,45 @@ const lcdId = (id: string) => {
 }
 
 /** SCENE MEMORY, USER DEFINED KEYS/KNOBS, OVERLAY, UNDO. */
-const CentreParts = memo(function CentreParts() {
-  const big = (id: string, x: number, y: number) => <Key key={id} id={id} x={x} y={y} w={41} h={24} face={6.4} />
+const CentreParts = memo(function CentreParts({ state }: { state: Pm7State }) {
+  const big = (id: string, x: number, y: number, on = false, flash = false) => <Key key={id} id={id} x={x} y={y} w={41} h={24} face={6.4} on={on} flash={flash} />
+  const { scene, overlay } = state
+  const keys = state.udk.keys[state.ui.udkBank]
+  const cells = [...state.udk.knobs[state.ui.udkBank], ...keys]
+  const lit = keys.map((k) => udkLit(state, k))
   return (
     <g>
-      {big('overlay', 2139.5, 819)}
-      {big('undo', 2310, 819)}
+      {big('overlay', 2139.5, 819, overlay.on, overlay.edit)}
+      {big('undo', 2310, 819, scene.undo.kind !== '')}
       <Key id="scene-update" x={2140} y={881.6} w={32} h={20} face={5} />
-      <Key id="scene-preview" x={2311} y={881.6} w={32} h={20} face={5} />
-      <Lcd x={2225.7} y={889} w={87} h={30.5} b={4.4} up />
+      <Key id="scene-preview" x={2311} y={881.6} w={32} h={20} face={5} on={scene.live !== ''} />
+      <Lcd x={2225.7} y={889} w={87} h={30.5} b={4.4} up>
+        <g className={scene.sel === scene.cur ? undefined : 'pm7-blink'}><L x={-38} y={-6.4} s={12} a="start" c="pm7-lcd-text is-name">{sceneNo(scene.sel)}</L></g>
+        {scene.live && <L x={39} y={-8} s={6} a="end" c="pm7-lcd-text is-small">[PREVIEW]</L>}
+        <L x={-38} y={8} s={9} a="start">{scene.sel === scene.cur ? scene.title : sceneTitle(state, scene.sel)}</L>
+      </Lcd>
       {['store', 'dec', 'inc', 'recall'].map((k, i) => <GreyKey key={k} id={`scene-${k}`} x={2140.7 + i * 57} y={953.5} w={41} h={34.5} />)}
-      {['a', 'b', 'c', 'd'].map((k, i) => <Key key={k} id={`udk-bank-${k}`} x={2142 + i * 57.4} y={1036.6} w={41} h={24} face={6.6} led="green" on={i === 0} />)}
+      {['a', 'b', 'c', 'd'].map((k, i) => <Key key={k} id={`udk-bank-${k}`} x={2142 + i * 57.4} y={1036.6} w={41} h={24} face={6.6} led="green" on={i === state.ui.udkBank} />)}
       {UDK.map((r, row) => [2171.5, 2286.5].map((px, i) => {
         const x = X(U(px, 1096), r.y)
         return (
           <g key={`${row}${i}`}>
             <g transform={at(x, r.y)}><rect x={-47.5} y={-18.8} width={95} height={49.5} rx={2.5} className="pm7-lcd-bezel" /></g>
-            <Lcd x={x} y={r.y} w={86.5} h={31} b={0} up />
+            <Lcd x={x} y={r.y} w={86.5} h={31} b={0} up>
+              {[0, 1].map((k) => {
+                const [a, b] = udkText(cells[row * 4 + i * 2 + k])
+                return a && <g key={k}><L x={k ? 21.6 : -21.6} y={-5} s={6.4} c="pm7-lcd-text is-small">{a}</L><L x={k ? 21.6 : -21.6} y={5} s={6.4} c="pm7-lcd-text is-small">{b}</L></g>
+              })}
+            </Lcd>
             <g transform={at(x, r.y + 24.8)}><rect x={-42.4} y={-2.8} width={38} height={5.6} className="pm7-colorbar" /><rect x={5.6} y={-2.8} width={38} height={5.6} className="pm7-colorbar" /></g>
           </g>
         )
       }))}
       {[0, 1, 2, 3].map((i) => <DeckKnob key={i} id={`udk-knob-${i + 1}`} x={2143.6 + i * 57.5} y={1155} />)}
-      {[0, 1, 2, 3].map((i) => big(`udk-${i + 1}`, 2145 + i * 57.8, 1270.5))}
-      {[0, 1, 2, 3].map((i) => big(`udk-${i + 5}`, 2146 + i * 58.1, 1389))}
+      {[0, 1, 2, 3].map((i) => big(`udk-${i + 1}`, 2145 + i * 57.8, 1270.5, lit[i]))}
+      {[0, 1, 2, 3].map((i) => big(`udk-${i + 5}`, 2146 + i * 58.1, 1389, lit[i + 4]))}
       {[0, 1, 2, 3].map((i) => (
-        <g key={i} data-key={`udk-${i + 9}`} className="pm7-key is-on" transform={at(2148 + i * 58.4, 1528)}>
+        <g key={i} data-key={`udk-${i + 9}`} role="button" className={lit[i + 8] ? 'pm7-key is-on' : 'pm7-key is-dim'} transform={at(2148 + i * 58.4, 1528)}>
           <rect x={-25.5} y={-28} width={51} height={57} rx={1} className="pm7-big-well" />
           <path d="M-24 -27.6H24V-23H-24ZM-24 24H24V28H-24Z" className="pm7-big-glow" />
           <rect x={-20.5} y={-23} width={42} height={43} rx={1.5} fill="url(#pm7-orange)" />
@@ -374,51 +420,96 @@ const CentreParts = memo(function CentreParts() {
   )
 })
 
-const UtilityParts = memo(function UtilityParts() {
+/** Function and parameter of a USER DEFINED key or knob, each as much as half a display holds. */
+const udkText = (assign: string) => (assign === 'LAMP' ? ['', ''] : [assign.split('|')[0].slice(0, 9), assign.split('|').slice(1).join(' ').toUpperCase().slice(0, 9)])
+
+const UtilityParts = memo(function UtilityParts({ monitor, off }: { monitor: Pm7State['monitor']; off: boolean }) {
   return (
     <g>
-      <g transform={at(3409, 209)}><rect x={-11.6} y={-6.8} width={23.2} height={13.6} className="pm7-ledwin" /><rect x={-8.2} y={-4.2} width={16.4} height={8.4} className="pm7-power" /></g>
+      <g transform={at(3409, 209)}><rect x={-11.6} y={-6.8} width={23.2} height={13.6} className="pm7-ledwin" /><rect x={-8.2} y={-4.2} width={16.4} height={8.4} className={off ? 'pm7-power is-standby' : 'pm7-power'} /></g>
       <Key id="system" x={3417.6} y={357.3} w={33} h={20} face={3.6} />
-      <g transform={at(3394.6, 472.5)}><rect x={-11.4} y={-6.6} width={22.8} height={13.2} className="pm7-ledwin" /><rect x={-8.2} y={-4} width={16.4} height={8} className="pm7-ledwin-off" /></g>
-      <Pointer id="talkback-level" x={3412.4} y={528} turn={0} />
-      <Key id="talkback-on" x={3406.6} y={560} w={33} h={20} face={3.6} label="ON" size={9.4} />
-      <Pointer id="monitor-a" x={3377} y={658} turn={0} />
-      <Pointer id="monitor-b" x={3432.6} y={658} turn={0.05} />
+      <g transform={at(3394.6, 472.5)}><rect x={-11.4} y={-6.6} width={22.8} height={13.2} className="pm7-ledwin" /><rect x={-8.2} y={-4} width={16.4} height={8} className={monitor.talkback48 ? 'pm7-ledwin-on' : 'pm7-ledwin-off'} /></g>
+      <Pointer id="talkback-level" x={3412.4} y={528} turn={monitor.talkbackLevel} />
+      <Key id="talkback-on" x={3406.6} y={560} w={33} h={20} face={3.6} on={monitor.talkback} label="ON" size={9.4} />
+      <Pointer id="monitor-a" x={3377} y={658} turn={monitor.knob[0]} />
+      <Pointer id="monitor-b" x={3432.6} y={658} turn={monitor.knob[1]} />
     </g>
   )
 })
 
-const EMPTY = createPm7State()
-const levelOf = (m: Pm7Meters, id: string) => (m.strips[id] === undefined ? 0 : ledsLit(m.strips[id]))
-
-export function Front({ label, state = EMPTY }: Pm7FrontProps) {
-  const meters = useSyncExternalStore(pm7Meters.subscribe, pm7Meters.getState, pm7Meters.getInitialState)
-  const lane = (id: string, u: number, strip: Strip, line2: string, screenKnob: boolean) => {
-    const send = isChannel(strip) ? strip.sends.level[0] : OFF_DB
-    return (
-      <LaneParts key={id} id={id} u={u} strip={strip} line2={line2} screenKnob={screenKnob} selected={state.selected === id}
-        ring={send <= OFF_DB ? DARK : upTo(levelPos(send))} level={levelOf(meters, id)} dyn1={dynLit(meters.dyn1[id])} dyn2={dynLit(meters.dyn2[id])} />
-    )
+const levelLeds = (m: Pm7Meters, id: string) => (m.strips[id] === undefined ? 0 : ledsLit(m.strips[id]))
+const TAG: Record<string, string> = { ch: 'IN', mix: 'MX', mtx: 'MT', dca: 'DC' }
+/** Everything a lane shows, from the state. */
+function lane(s: Pm7State, key: string, m: Pm7Meters) {
+  const id = laneStrip(s, key)
+  const kind = kindOf(id)
+  const x = stripOf(s, id)
+  const dca = kind === 'dca' ? s.dcas[numOf(id)] : undefined
+  const edit = s.overlay.edit
+  const send = laneSend(s, key)
+  const on = !id ? false : edit ? offsetOf(s, faderKey(id)) !== 0 : send >= 0 && hasSends(x) ? x.sends.on[send] : levelOf(s, id).on
+  const flash = edit ? editable(s, faderKey(id)) && !!id : on && send < 0 && isMuted(s, id)
+  const fn = encoderParam(s, id, laneEncoder(s, key))
+  const ring = id && !(fn === 'texture' && isChannel(x) && !x.silk.on) ? litOf(param(s, id, fn)) : DARK
+  return {
+    strip: id,
+    name: x?.name ?? dca?.name ?? ({ cue: 'CUE ', mon: 'MON ' }[kind] ?? '') + id.slice(-1).toUpperCase(),
+    color: x?.color ?? dca?.color ?? 'OFF',
+    tag: TAG[kind] ?? '', num: TAG[kind] ? id.split(' ')[1] : '',
+    db: shownFader(s, key),
+    on: (flash ? 'flash' : on ? 'on' : '') as Lamp,
+    selected: dca ? s.ui.rollout.dca === numOf(id) : id !== '' && s.selected === id,
+    cue: cueLamp(s, id) as Lamp,
+    safeR: !!(x ?? dca)?.recallSafe, safeM: !!x?.muteSafe, iso: !!(x ?? dca)?.isolate,
+    from: ring.from, to: ring.to,
+    level: levelLeds(m, id), dyn1: dynLit(m.dyn1[id]), dyn2: dynLit(m.dyn2[id]),
   }
+}
+/** The strip encoder display has room for seven letters (front photo: 'MIX1 SE'). TODO(verify) the other short names. */
+const encText = (fn: string) => (({ 'ANALOG GAIN': 'A.GAIN', 'DIGITAL GAIN': 'D.GAIN', 'DYNAMICS1 THRESHOLD': 'DYN1 TH', 'DYNAMICS2 THRESHOLD': 'DYN2 TH' }) as Record<string, string>)[fn] ?? fn.slice(0, 7)
+
+export function Front({ label, state: given, onStateChange }: Pm7FrontProps) {
+  const [own, setOwn] = useState(createPm7State)
+  const state = given ?? own
+  const svg = useRef<SVGSVGElement>(null)
+  const { onPointerDown, shift } = usePanel(svg, state, (s) => { if (!given) setOwn(s); onStateChange?.(s) })
+  const meters = useSyncExternalStore(pm7Meters.subscribe, pm7Meters.getState, pm7Meters.getInitialState)
+  const { ui, bright } = state
+  const off = ui.popup === 'off'
   const sel = state.selected
   const gr = (v: number | undefined) => (v === undefined ? 0 : Math.min(12, Math.round((-v / 30) * 12)))
   return (
-    <svg className="pm7-root" width={C.width} height={C.height} viewBox={`0 0 ${C.width} ${C.height}`} role="img" aria-label={`${label} · RIVAGE PM7`}>
+    <svg ref={svg} className={`pm7-root${off ? ' is-off' : ''}${shift ? ' is-shift' : ''}`} width={C.width} height={C.height} viewBox={`0 0 ${C.width} ${C.height}`} role="img" aria-label={`${label} · RIVAGE PM7`}
+      onPointerDown={onPointerDown} style={brightness(bright)}>
       <Defs />
+      <ScreenDefs />
       <Body />
-      <OverviewScreen state={state} first={0} meters={meters} />
-      <SelectedScreen state={state} first={12} meters={meters} />
+      {([0, 1] as const).map((b) => {
+        const lanes = laneIds(state, b)
+        return (
+          <g key={b} data-bay-screen={BAY_TAGS[b]}>
+            {ui.bays[b].view === 'selected' ? <SelectedScreen state={state} bay={b} lanes={lanes} meters={meters} /> : <OverviewScreen state={state} bay={b} lanes={lanes} meters={meters} />}
+            {ui.popup && !off && ui.popupBay === b && <Popup state={state} bay={b} lanes={lanes} />}
+          </g>
+        )
+      })}
       {BAYS.map((us, b) => us.map((u, i) => {
-        const n = b * 12 + i
-        return lane(`ch ${n + 1}`, u, state.channels[n], String(n + 1), b < 2)
+        const key = `${BAY_TAGS[b]}-${i + 1}`
+        return <LaneParts key={key} id={key} u={u} screenKnob={b < 2} {...lane(state, key, meters)} />
       }))}
-      {MASTERS.map((u, i) => lane(i ? 'st b' : 'st a', u, state.stereos[i], '', false))}
-      <ColumnParts bay={0} />
-      <ColumnParts bay={1} />
-      <ColumnParts bay={2} />
-      <SelectedParts strip={stripOf(state, sel)} id={sel} level={levelOf(meters, sel)} gr1={gr(meters.dyn1[sel])} gr2={gr(meters.dyn2[sel])} state={state} />
-      <CentreParts />
-      <UtilityParts />
+      {MASTERS.map((u, i) => <LaneParts key={u} id={`m-${i + 1}`} u={u} screenKnob={false} {...lane(state, `m-${i + 1}`, meters)} />)}
+      {([0, 1, 2] as const).map((b) => {
+        const v = ui.bays[b]
+        return <ColumnParts key={b} bay={b} bank={v.bank as Bank} layer={v.layer} view={v.view} sendKind={v.sendKind} sendBank={v.sendBank} enc={v.enc} encText={encText(ui.encoders[v.enc])} sof={v.sof} rolled={ui.rollout.dca >= 0 && ui.rollout.bay !== b} />
+      })}
+      <SelectedParts strip={stripOf(state, sel) ?? state.channels[0]} id={sel} level={levelLeds(meters, sel)} gr1={gr(meters.dyn1[sel])} gr2={gr(meters.dyn2[sel])} state={state} />
+      <CentreParts state={state} />
+      <UtilityParts monitor={state.monitor} off={off} />
     </svg>
   )
+}
+/** BRIGHTNESS of the displays, screens and lamps; nothing to set at 100 %. */
+function brightness(b: Pm7State['bright']) {
+  const dim = (v: number) => (v < 1 ? 0.25 + v * 0.75 : undefined)
+  return { '--pm7-name': dim(b.name), '--pm7-screen': dim(b.screen), '--pm7-panel': dim(b.panel) } as CSSProperties
 }

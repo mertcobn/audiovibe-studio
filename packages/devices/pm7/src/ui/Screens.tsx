@@ -4,35 +4,56 @@
 
 import { memo, type ReactNode } from 'react'
 import type { Pm7Meters } from '../meters'
-import { OFF_DB, type Channel, type Pm7State } from '../model/state'
+import { sceneNo, sceneTitle } from '../model/scenes'
+import { createPm7State, MIXES, OFF_DB, type Channel, type Pm7State, type Strip } from '../model/state'
+import { hasSends, isChannel, kindOf, numOf, stripOf } from '../model/strips'
 import { colorOf } from './colors'
 import { fmtDb, fmtFreq, fmtMs } from './format'
-import { at, BAYS, HALF, levelPos, outline, U, X } from './geo'
+import { at, BAYS, CX, HALF, levelPos, outline, U, X } from './geo'
 import { SIGNATURE } from './logos'
 
-export interface ScreenProps { state: Pm7State; first: number; meters: Pm7Meters }
+/** `lanes`: the strips on the bay's faders ('' none). */
+export interface ScreenProps { state: Pm7State; bay: 0 | 1; lanes: string[]; meters: Pm7Meters }
 
 /** x of a photo point, moved by `du` to the other bay. */
-type Px = (x: number, y: number) => number
+export type Px = (x: number, y: number) => number
 const shift = (du: number): Px => (x, y) => (du ? X(U(x, y) + du, y) : x)
 const BAY_C = BAYS[1][0] - BAYS[0][0]
+/** The same move for a whole drawing: over the screens the scale of x is a straight line of y. */
+export const moved = (du: number) => {
+  const slope = (X(CX + 1, 700) - X(CX + 1, 300)) / 400
+  return `matrix(1 0 ${du * slope} 1 ${du * (X(CX + 1, 300) - CX - 300 * slope)} 0)`
+}
 
-function S({ x, y, s = 7, a, c = '', p, rot, children }: { x: number; y: number; s?: number; a?: 'start' | 'end'; c?: string; p?: Px; rot?: number; children: ReactNode }) {
+const TAGS: Record<string, string> = { ch: 'CH', mix: 'MX', mtx: 'MT', st: 'ST', dca: 'DCA', cue: 'CUE', mon: 'MON' }
+/** 'CH 1', 'MX 12', 'ST A'. */
+export const longName = (id: string) => (id ? `${TAGS[kindOf(id)]} ${id.split(' ')[1].toUpperCase()}` : '')
+const nameOf = (s: Pm7State, id: string) => (kindOf(id) === 'dca' ? s.dcas[numOf(id)] : stripOf(s, id))
+let blank: Channel | undefined
+/** Any strip with a channel's fields, for the views drawn for inputs; what an output lacks is hidden there. */
+function asChannel(x: Strip): Channel {
+  if (isChannel(x)) return x
+  blank ??= createPm7State().channels[0]
+  const col = <T,>(k: 'level' | 'on' | 'pre', none: T) => [...Array<T>(MIXES).fill(none), ...((hasSends(x) ? x.sends[k] : Array(24).fill(none)) as T[])]
+  return { ...blank, ...x, dyn: [x.dyn[0], x.dyn[0]], toStereo: 'toStereo' in x ? (x.toStereo as boolean[]) : [false, false], sends: { level: col('level', OFF_DB), on: col('on', false), pre: col('pre', false), pan: [] } }
+}
+
+export function S({ x, y, s = 7, a, c = '', p, rot, children }: { x: number; y: number; s?: number; a?: 'start' | 'end'; c?: string; p?: Px; rot?: number; children: ReactNode }) {
   return <text transform={at(p ? p(x, y) : x, y) + (rot ? ` rotate(${rot})` : '')} y={s * 0.36} fontSize={s} textAnchor={a} className={`pm7-s ${c}`}>{children}</text>
 }
 /** A box between two x at its top edge; its sides lean with the panel. */
-const quad = (p: Px, x0: number, x1: number, y0: number, y1: number, r = 0) => {
+export const quad = (p: Px, x0: number, x1: number, y0: number, y1: number, r = 0) => {
   const [a, b] = [U(p(x0, y0), y0), U(p(x1, y0), y0)]
   return outline([[X(a, y0), y0], [X(b, y0), y0], [X(b, y1), y1], [X(a, y1), y1]], r)
 }
-const BTN = { dark: 'url(#pm7-s-dark)', light: 'url(#pm7-s-light)', red: 'url(#pm7-s-red)', green: 'url(#pm7-s-green)', blue: 'url(#pm7-s-blue)', yellow: 'url(#pm7-s-yellow)', black: '#040507' }
+export const BTN = { dark: 'url(#pm7-s-dark)', light: 'url(#pm7-s-light)', red: 'url(#pm7-s-red)', green: 'url(#pm7-s-green)', blue: 'url(#pm7-s-blue)', yellow: 'url(#pm7-s-yellow)', black: '#040507' }
 /** A touch button; its lettering in one or two lines. */
-function B({ p, x0, x1, y0, y1, kind, s = 8.6, children }: { p: Px; x0: number; x1: number; y0: number; y1: number; kind: keyof typeof BTN; s?: number; children?: string | [string, string] }) {
+export function B({ p, x0, x1, y0, y1, kind, s = 8.6, btn, children }: { p: Px; x0: number; x1: number; y0: number; y1: number; kind: keyof typeof BTN; s?: number; btn?: string; children?: string | [string, string] }) {
   const lines = typeof children === 'string' ? [children] : children ?? []
   const ym = (y0 + y1) / 2
   const ink = kind === 'light' || kind === 'yellow' ? 'is-dark is-btn' : kind === 'dark' ? 'is-grey is-btn' : 'is-btn'
   return (
-    <g>
+    <g data-btn={btn} role={btn && 'button'} className={btn && 'pm7-btn'}>
       <path d={quad(p, x0, x1, y0, y1, 1.6)} fill={BTN[kind]} className="pm7-s-btn" />
       {lines.map((t, i) => <S key={i} p={p} x={(x0 + x1) / 2 - (ym - y0) * 0.02} y={ym + (lines.length === 2 ? (i ? s * 0.6 : -s * 0.55) : 0)} s={s} c={ink}>{t}</S>)}
     </g>
@@ -51,7 +72,7 @@ function Head({ p, x0, x1, y, end, text }: { p: Px; x0: number; x1: number; y: n
   )
 }
 /** A knob on the screen: notched grey rim, coloured middle, white pointer. `pos` 0…1. */
-function K({ p, x, y, r, mid, flat, pos, arc }: { p: Px; x: number; y: number; r: number; mid?: string; flat?: string; pos: number; arc?: string }) {
+export function K({ p, x, y, r, mid, flat, pos, arc }: { p: Px; x: number; y: number; r: number; mid?: string; flat?: string; pos: number; arc?: string }) {
   const t = ((-140 + Math.min(1, Math.max(0, pos)) * 280) * Math.PI) / 180
   const d = (k: number) => `${(Math.sin(t) * k).toFixed(2)} ${(-Math.cos(t) * k).toFixed(2)}`
   return (
@@ -83,7 +104,7 @@ const BRIDGE = [0, -3, -6, -9, -12, -15, -18, -21, -24, -30, -40, -50, -60]
 const ROW_COLOR = (r: number) => (r < 2 ? 'r' : r < 8 ? 'y' : 'g')
 
 /** Meter bridge along the top edge: a block of 12 per fader layer, STEREO, CUE. */
-const Bridge = memo(function Bridge({ du, first, meters }: { du: number; first: number; meters: Pm7Meters }) {
+const Bridge = memo(function Bridge({ du, block, meters }: { du: number; block: number; meters: Pm7Meters }) {
   const p = shift(du)
   const cells: Record<string, [number, number][]> = { r: [], y: [], g: [], off: [] }
   const add = (x: number, r: number, db: number | undefined) => {
@@ -95,7 +116,6 @@ const Bridge = memo(function Bridge({ du, first, meters }: { du: number; first: 
   }
   for (const [x, id] of [[807.5, 'st a'], [812.3, 'st a'], [822.5, 'st b'], [827.3, 'st b']] as [number, string][]) for (let r = 0; r < 13; r++) add(x, r, meters.strips[id])
   const cue = [847.5, 853.7].map((x, i) => ({ x, n: Math.round(20 * Math.min(1, Math.max(0, (meters.cue[i] + 60) / 60))) }))
-  const block = Math.floor(first / 12)
   return (
     <g>
       <path d={quad(p, 170, 868, 209, 279)} className="pm7-s-bg2" />
@@ -116,7 +136,7 @@ const Bridge = memo(function Bridge({ du, first, meters }: { du: number; first: 
           <rect x={-1.1} y={11.5 - n * 1.1} width={2.2} height={n * 1.1} fill="url(#pm7-s-cue)" />
         </g>
       ))}
-      <path d={quad(p, 171.4 + block * 52.25, 221.4 + block * 52.25, 210, 276)} className="pm7-s-frame" />
+      {block >= 0 && <path d={quad(p, 171.4 + block * 52.25, 221.4 + block * 52.25, 210, 276)} className="pm7-s-frame" />}
     </g>
   )
 })
@@ -134,21 +154,24 @@ const MENU: [string, string[]][] = [
 function Toolbar({ du, state, busy }: { du: number; state: Pm7State; busy: boolean }) {
   const lamp = (on: string) => (busy ? on : '#4b5464')
   const p = shift(du)
-  const [, n] = state.selected.split(' ')
-  const ch = state.channels[Number(n) - 1] ?? state.channels[0]
+  const { scene } = state
+  const more = scene.sel === scene.cur ? state.scenes.filter((x) => x.num > scene.cur).slice(0, 2) : []
   const pill = (x0: number, x1: number, y0: number, y1: number, fill: string) => <path d={quad(p, x0, x1, y0, y1, 2)} fill={fill} />
   return (
     <g>
       <path d={quad(p, 1144, 1789, 280.6, 312.4)} fill="url(#pm7-s-bar)" />
       <path d={quad(p, 1154.8, 1232.5, 283.3, 305.8)} className="pm7-s-sel" />
-      <S p={p} x={1157.5} y={288.4} s={7} a="start">{`CH ${n}`}</S>
-      <S p={p} x={1157.5} y={300.4} s={9} a="start">{ch.name}</S>
+      <S p={p} x={1157.5} y={288.4} s={7} a="start">{longName(state.selected)}</S>
+      <S p={p} x={1157.5} y={300.4} s={9} a="start">{stripOf(state, state.selected)?.name ?? ''}</S>
       <Crowd x={p(1203, 303.6)} y={303.6} k={1.28} />
       <S p={p} x={1149.5} y={295} s={9} c="is-grey">−</S><S p={p} x={1237.6} y={294.6} s={9} c="is-grey">+</S>
       <path d={`M${p(1242.6, 281)} 281V312M${p(1276.6, 281)} 281V312`} className="pm7-s-line is-soft" />
       {pill(1246.8, 1273.4, 285.4, 291.4, '#1f63e0')}<S p={p} x={1260} y={288.6} s={6}>CS 1</S>
       {pill(1247, 1273.6, 297.4, 303.6, '#0d9a5a')}<S p={p} x={1260.3} y={300.6} s={6}>2</S>
-      <S p={p} x={1293.4} y={287.8} s={10.6} a="start">1.00 RIVAGE PM7</S>
+      <g className={scene.live ? 'pm7-s-preview' : undefined}>
+        <g className={scene.sel === scene.cur ? undefined : 'pm7-blink'}><S p={p} x={1293.4} y={287.8} s={10.6} a="start">{`${sceneNo(scene.sel)} ${scene.sel === scene.cur ? scene.title : sceneTitle(state, scene.sel)}`}</S></g>
+        {more.map((x, i) => <S key={x.num} p={p} x={1293.4} y={296.8 + i * 7} s={6.8} a="start" c="is-grey">{`${sceneNo(x.num)} ${x.title}`}</S>)}
+      </g>
       <S p={p} x={1455.5} y={302} s={8.4}>11:11:11</S>
       <path d={`M${p(1278, 308)} 308H${p(1483, 308)}`} className="pm7-s-line is-soft" />
       <path d={quad(p, 1484, 1526, 280.6, 312.4)} className="pm7-s-black" />
@@ -178,21 +201,21 @@ function Toolbar({ du, state, busy }: { du: number; state: Pm7State; busy: boole
 }
 
 /** The names along the bottom edge, each over its fader. */
-const Names = memo(function Names({ state, bay, first }: { state: Pm7State; bay: number; first: number }) {
+const Names = memo(function Names({ state, bay, lanes, mark }: { state: Pm7State; bay: number; lanes: string[]; mark: boolean }) {
   return (
     <g>
       {BAYS[bay].map((u, i) => {
-        const c = state.channels[first + i]
-        const id = `ch ${first + i + 1}`
-        const sel = state.selected === id && bay === 0
+        const id = lanes[i]
+        const c = nameOf(state, id)
+        const sel = mark && id !== '' && state.selected === id
         const x = (d: number, y: number) => X(u - HALF, y) + d
         return (
-          <g key={id}>
+          <g key={i}>
             <path d={quad((v) => v, x(1.6, 654.6), x(57.2, 654.6), 654.6, 672)} className={sel ? 'pm7-s-sel' : 'pm7-s-black'} />
-            <path d={`M${x(1.6, 671)} 671H${x(57, 671)}`} stroke={colorOf(c.color).screen} strokeWidth={2} />
-            <S x={x(4, 658.6)} y={658.6} s={7.2} a="start">{`CH ${first + i + 1}A`}</S>
-            <S x={x(4, 666)} y={666.4} s={9.4} a="start">{c.name}</S>
-            <Crowd x={x(37, 669.6)} y={669.6} k={0.96} off={!sel} />
+            <path d={`M${x(1.6, 671)} 671H${x(57, 671)}`} stroke={colorOf(c?.color ?? 'OFF').screen} strokeWidth={2} />
+            <S x={x(4, 658.6)} y={658.6} s={7.2} a="start">{id && longName(id) + (id.startsWith('ch') ? (state.patch.useB[numOf(id)] ? 'B' : 'A') : '')}</S>
+            <S x={x(4, 666)} y={666.4} s={9.4} a="start">{c?.name ?? ''}</S>
+            {id && <Crowd x={x(37, 669.6)} y={669.6} k={0.96} off={!sel} />}
             <path d={`M${x(0, 654)} 654L${x(0, 672)} 672`} className="pm7-s-line is-strip" />
           </g>
         )
@@ -214,7 +237,9 @@ const EqLine = ({ ch, x0, x1, y, h }: { ch: Channel; x0: number; x1: number; y: 
 }
 
 /** One channel of the OVERVIEW: fields top to bottom as on the photo. */
-const OverviewStrip = memo(function OverviewStrip({ ch, n, u, selected, meterDb, mixNames }: { ch: Channel; n: number; u: number; selected: boolean; meterDb: number | undefined; mixNames: string }) {
+const OverviewStrip = memo(function OverviewStrip({ strip, id: strId, u, selected, meterDb, mixNames, first, arc }: { strip: Strip; id: string; u: number; selected: boolean; meterDb: number | undefined; mixNames: string; first: number; arc: boolean }) {
+  const ch = asChannel(strip)
+  const input = isChannel(strip)
   const x = (d: number, y: number) => X(u - HALF, y) + d
   const id: Px = (v) => v
   const t = (d: number, y: number, s: number, text: string, c = '', a?: 'start' | 'end') => <S key={`${text}${d}${y}`} x={x(d, y)} y={y} s={s} c={c} a={a}>{text}</S>
@@ -232,22 +257,26 @@ const OverviewStrip = memo(function OverviewStrip({ ch, n, u, selected, meterDb,
     </g>
   )
   return (
-    <g data-overview={n}>
+    <g data-overview={strId}>
       <path d={q(1.6, 57.2, 311, 329.6)} className={selected ? 'pm7-s-sel' : 'pm7-s-head'} />
       <path d={`M${x(1.6, 328.8)} 328.8H${x(57, 328.8)}`} stroke={colorOf(ch.color).screen} strokeWidth={2} />
       {t(4, 316.2, 9.4, ch.name, '', 'start')}
       {t(4, 324.2, 9, 'CUE A', '', 'start')}
       <Crowd x={x(36.6, 327.6)} y={327.6} k={0.96} off={!selected} />
       <path d={q(1.6, 57.2, 330, 378)} className="pm7-s-bg2" />
-      <K p={id} x={x(13, 348)} y={348} r={7.4} pos={(ch.gain + 6) / 72} arc={selected ? '#c31fd0' : '#f0f2f6'} />
+      {input && <>
+      <K p={id} x={x(13, 348)} y={348} r={7.4} pos={(ch.gain + 6) / 72} arc={arc ? '#c31fd0' : '#f0f2f6'} />
       {t(13, 357.4, 6.2, String(Math.round(ch.gain)))}
       <path d={q(4.6, 23, 360.4, 367.4, 1)} fill={ch.phantom ? '#d8231c' : '#1c222c'} />
       {t(13.8, 364, 6.6, '+48V', ch.phantom ? '' : 'is-dim')}
       {t(14, 371.4, 6, 'Ø', ch.invert ? '' : 'is-dim')}
+      </>}
       <path d={q(1.6, 57.2, 378, 471)} className="pm7-s-black" />
+      {input && <>
       <path d={q(4, 29.4, 378.6, 398.6, 1.5)} fill="#a9bfe4" />
       <path d={`M${x(9, 384)} 382.6L${x(11, 394)} 395.4M${x(8.4, 384)} 382.4Q${x(18, 384)} 381 ${x(15.4, 384)} 386Q${x(14, 384)} 388.8 ${x(11, 384)} 390.4L${x(17, 394)} 395`} fill="none" stroke="#3a62b4" strokeWidth={0.9} />
       <path d={q(22.6, 27.4, 380.8, 396.4)} fill="#0a1020" /><path d={q(22.6, 27.4, 396.4 - 15.6 * (ch.silk.on ? Math.max(0.1, ch.silk.texture / 10) : 0.72), 396.4)} fill={ch.silk.color === 'RED' ? '#c33' : '#1d55d8'} />
+      </>}
       {t(42.6, 385, 7, 'DELAY', ch.delay.on ? '' : 'is-dim')}
       {t(54, 393.4, 7.4, ch.delay.ms.toFixed(2), '', 'end')}
       {t(17.6, 404.2, 7, 'D.OUT', 'is-dim')}
@@ -263,15 +292,17 @@ const OverviewStrip = memo(function OverviewStrip({ ch, n, u, selected, meterDb,
       <path d={[5, 17.8, 34, 48, 57].map((d) => `M${x(d, 428.6)} 428.6V447`).join('') + [428.6, 447].map((y) => `M${x(5, y)} ${y}H${x(57, y)}`).join('')} className="pm7-s-grid" />
       <polyline points={eq.map(([a, b]) => `${a.toFixed(1)},${b.toFixed(1)}`).join(' ')} className="pm7-s-curve" />
       {dyn(10.6, 0, { GATE: 'GT', DUCKING: 'DK', EXPANDER: 'EX', 'DE-ESSER': 'DE' }[ch.dyn[0].type] ?? 'C1')}
-      {dyn(36, 1, ch.dyn[1].type === 'COMP260' ? 'C2' : 'C1')}
+      {input && dyn(36, 1, ch.dyn[1].type === 'COMP260' ? 'C2' : 'C1')}
       <path d={q(1.6, 57.2, 471, 604.6)} className="pm7-s-bg2" />
       {Array.from({ length: 12 }, (_, i) => {
         const [cx, y] = [i % 2 ? 27.6 : 0, 471.4 + Math.floor(i / 2) * 22.25]
-        const on = ch.sends.on[i] && ch.sends.level[i] > OFF_DB
+        const bus = first + i
+        const on = ch.sends.on[bus] && ch.sends.level[bus] > OFF_DB
+        if (!hasSends(strip) || (!input && bus < MIXES)) return null
         return (
           <g key={i}>
-            {t(cx + 4.4, y + 3.4, 5.4, String(i + 1), 'is-grey')}
-            <K p={id} x={x(cx + 16.8, y + 8.2)} y={y + 8.2} r={7} pos={ch.sends.level[i] <= OFF_DB ? 0 : levelPos(ch.sends.level[i]) * 1.1} />
+            {t(cx + 4.4, y + 3.4, 5.4, String((bus < MIXES ? bus : bus - MIXES) + 1), 'is-grey')}
+            <K p={id} x={x(cx + 16.8, y + 8.2)} y={y + 8.2} r={7} pos={ch.sends.level[bus] <= OFF_DB ? 0 : levelPos(ch.sends.level[bus]) * 1.1} />
             <rect x={x(cx + 3, y + 18)} y={y + 15.6} width={3} height={4.6} fill={on ? '#e8891e' : '#343c49'} />
             {t(cx + 17.4, y + 18.2, 6.8, names[i])}
           </g>
@@ -296,18 +327,28 @@ const OverviewStrip = memo(function OverviewStrip({ ch, n, u, selected, meterDb,
   )
 })
 
-const mixNames = (s: Pm7State) => s.mixes.slice(0, 12).map((m, i) => (m.name === `MX${i + 1}` ? `MX${String(i + 1).padStart(2)}` : m.name)).join('\n')
+const busNames = (s: Pm7State, kind: string, bank: number) => (kind === 'mtx' ? s.matrices : s.mixes).slice(bank * 12, bank * 12 + 12).map((m, i) => {
+  const n = bank * 12 + i + 1
+  const tag = kind === 'mtx' ? 'MT' : 'MX'
+  return m.name === `${tag}${n}` ? `${tag}${String(n).padStart(2)}` : m.name
+}).join('\n')
+/** Which block of the bridge a bay's faders are; -1 for the layers it does not show. */
+const blockOf = (lanes: string[]) => (kindOf(lanes[0]) === 'ch' && numOf(lanes[0]) % 12 === 0 && lanes[11] === `ch ${numOf(lanes[0]) + 12}` ? numOf(lanes[0]) / 12 : -1)
 
-export function OverviewScreen({ state, first, meters }: ScreenProps) {
-  const names = mixNames(state)
+export function OverviewScreen({ state, bay, lanes, meters }: ScreenProps) {
+  const { sendKind, sendBank } = state.ui.bays[bay]
+  const names = busNames(state, sendKind, sendBank)
   return (
-    <g className="pm7-screen">
-      <ScreenDefs />
+    <g className="pm7-screen" transform={bay ? moved(BAY_C) : undefined}>
       <path d={quad(shift(0), 170, 868, 209.5, 673)} className="pm7-s-bg" />
-      <Bridge du={0} first={first} meters={meters} />
+      <Bridge du={0} block={blockOf(lanes)} meters={meters} />
       <Toolbar du={-BAY_C} state={state} busy={Number.isFinite(meters.cue[0])} />
-      {BAYS[0].map((u, i) => <OverviewStrip key={i} u={u} n={first + i + 1} ch={state.channels[first + i]} selected={state.selected === `ch ${first + i + 1}`} meterDb={meters.strips[`ch ${first + i + 1}`]} mixNames={names} />)}
-      <Names state={state} bay={0} first={first} />
+      {BAYS[0].map((u, i) => {
+        const id = lanes[i]
+        const strip = stripOf(state, id)
+        return strip && <OverviewStrip key={i} u={u} id={id} strip={strip} selected={state.selected === id} meterDb={meters.strips[id]} mixNames={names} first={(sendKind === 'mtx' ? MIXES : 0) + sendBank * 12} arc={state.ui.touch === 'gain'} />
+      })}
+      <Names state={state} bay={0} lanes={lanes} mark />
       <path d={`M${X(BAYS[0][11] + HALF, 311)} 311L${X(BAYS[0][11] + HALF, 672)} 672`} className="pm7-s-line is-strip" />
     </g>
   )
@@ -315,10 +356,13 @@ export function OverviewScreen({ state, first, meters }: ScreenProps) {
 
 const TEAL = '#129484'
 /** SELECTED CHANNEL VIEW, input channel. */
-export function SelectedScreen({ state, first, meters }: ScreenProps) {
+export function SelectedScreen({ state, bay, lanes, meters }: ScreenProps) {
   const p = shift(0)
-  const n = state.selected.startsWith('ch') ? Number(state.selected.slice(3)) : 1
-  const ch = state.channels[n - 1]
+  const strip = stripOf(state, state.selected) ?? state.channels[0]
+  const inputs = isChannel(strip)
+  const ch = asChannel(strip)
+  const n = inputs ? numOf(state.selected) + 1 : 1
+  const eqFirst = !inputs && state.ui.eqHigh ? 4 : 0
   const t = (x: number, y: number, s: number, text: string, c = '', a?: 'start' | 'end') => <S key={`${text}${x}${y}`} p={p} x={x} y={y} s={s} c={c} a={a}>{text}</S>
   const k = (x: number, y: number, r: number, mid: string, pos: number, arc?: string) => <K key={`${x}${y}`} p={p} x={x} y={y} r={r} mid={mid} pos={pos} arc={arc} />
   const black = (x0: number, x1: number, y0: number, y1: number) => <path d={quad(p, x0, x1, y0, y1)} className="pm7-s-black" />
@@ -340,7 +384,7 @@ export function SelectedScreen({ state, first, meters }: ScreenProps) {
   const eq = EqLine({ ch, x0: 1392, x1: 1539.6, y: 381.6, h: 23.2 })
   const curve = eq.map(([a, b]) => `${a.toFixed(1)} ${b.toFixed(1)}`).join('L')
   const eqRow = (i: number) => {
-    const b = ch.eq.bands[3 - i]
+    const b = ch.eq.bands[eqFirst + 3 - i]
     const y = 437.3 + i * 53.2
     const x = (v: number) => X(U(v, 440), y + 20)
     const shelf = i === 0 ? ch.eq.highShelf : ch.eq.lowShelf
@@ -348,7 +392,7 @@ export function SelectedScreen({ state, first, meters }: ScreenProps) {
       <g key={i}>
         <path d={quad(p, x(1380.8), x(1545), y, y + 10)} className="pm7-s-bg2" fillOpacity={0.6} />
         <path d={`M${x(1380.6)} ${y}H${x(1545)}`} className="pm7-s-line" />
-        {t(x(1386.6), y + 6.6, 7.6, String(4 - i), 'is-grey is-plain')}
+        {t(x(1386.6), y + 6.6, 7.6, String(eqFirst + 4 - i), 'is-grey is-plain')}
         {t(x(1407), y + 11.8, 6.2, 'Q', 'is-grey')}
         {k(x(1407.6), y + 30.2, 12, TEAL, 1 - logPos(b.q, 0.1, 16))}
         {t(x(1406.6), y + 45.2, 6.8, b.q.toFixed(1))}
@@ -405,7 +449,7 @@ export function SelectedScreen({ state, first, meters }: ScreenProps) {
       : [[1631.8, 0, 'RATIO', d.ratio >= 1000 ? '∞:1' : `${d.ratio.toFixed(1)}:1`, logPos(d.ratio, 1, 20)], [1673.5, 0, 'ATTACK', fmtMs(d.attack), d.attack / 120], [1631.8, 1, 'RELEASE', fmtMs(d.release), logPos(d.release, 5, 42300)], [1673.5, 1, 'OUTGAIN', d.gain.toFixed(1), (d.gain + 18) / 42], [1715.8, 1, 'KNEE', d.knee ? `Soft-${d.knee}` : 'Hard', d.knee / 5]]
     return (
       <g key={`d${i}`}>
-        <Head p={p} x0={1553.5} x1={1734.5} y={y} end={y + 77} text={`DYNAMICS${i + 1}`} />
+        <Head p={p} x0={1553.5} x1={1734.5} y={y} end={y + 77} text={inputs ? `DYNAMICS${i + 1}` : 'DYNAMICS'} />
         {black(1555.3, 1606.5, y + 12, y + 36)}
         <path d={`M${1562.6} ${y + 14}V${y + 34}`} stroke="#2f3744" strokeWidth={1.4} />
         <path d={`M${1559} ${y + 14.6 - d.threshold * 0.24}h7`} stroke="#eef1f6" strokeWidth={1.3} />
@@ -448,9 +492,9 @@ export function SelectedScreen({ state, first, meters }: ScreenProps) {
     )
   }
   return (
-    <g className="pm7-screen">
+    <g className="pm7-screen" transform={bay ? undefined : moved(-BAY_C)}>
       <path d={quad(p, 1141, 1839, 209.5, 673)} className="pm7-s-bg" />
-      <Bridge du={BAY_C} first={first} meters={meters} />
+      <Bridge du={BAY_C} block={blockOf(lanes)} meters={meters} />
       <Toolbar du={0} state={state} busy={cued} />
       <path d={quad(p, 1144.5, 1838, 313, 654)} className="pm7-s-bg" />
 
@@ -464,7 +508,7 @@ export function SelectedScreen({ state, first, meters }: ScreenProps) {
       <B p={p} x0={1154.6} x1={1181.8} y0={403} y1={435.2} kind={onOff(ch.toStereo[0])}>{['TO', 'ST A']}</B>
       <B p={p} x0={1156} x1={1183.2} y0={445.4} y1={478} kind={onOff(ch.toStereo[1])}>{['TO', 'ST B']}</B>
       {t(1221.2, 401.6, 6.6, 'PAN', 'is-grey')}
-      {k(1221.4, 419, 11.4, '#7a2436', (ch.pan + 63) / 126, '#b414c0')}
+      {k(1221.4, 419, 11.4, '#7a2436', (ch.pan + 63) / 126, state.ui.touch === 'pan' ? '#b414c0' : undefined)}
       {t(1221.6, 435, 6.6, ch.pan === 0 ? 'C' : `${ch.pan < 0 ? 'L' : 'R'}${Math.abs(ch.pan)}`)}
       {vMeter(1162.4, 495.5, 541.4)}
       {([['Σ', 496], ['OVER', 500.4], ['-6', 508.2], ['-12', 515.6], ['-18', 522.8], ['-30', 530], ['-60', 541]] as [string, number][]).map(([m, y]) => t(1177.6, y, 6.4, m, 'is-grey'))}
@@ -478,7 +522,7 @@ export function SelectedScreen({ state, first, meters }: ScreenProps) {
       <B p={p} x0={1157.2} x1={1204.4} y0={585} y1={607} kind="dark" />
       <path d="M1175.6 589.6h3.6l1 1.2h6v1.4h-10ZM1174.6 593h12l-1.4 4.4h-10Z" fill="#dde2ea" />{t(1181, 601.4, 7.6, 'LIBRARY')}{popup(1197.6, 588.4)}
       {black(1158.2, 1256, 611, 633.4)}{t(1160.4, 622.8, 8.8, ch.name, '', 'start')}{popup(1249, 614.4)}
-      {black(1158.6, 1193.4, 635.2, 647.6)}{t(1175.6, 640.6, 8.8, `CH ${n}`)}
+      {black(1158.6, 1193.4, 635.2, 647.6)}{t(1175.6, 640.6, 8.8, longName(state.selected))}
       <path d={quad(p, 1158.8, 1193.6, 648.2, 652)} fill={colorOf(ch.color).screen} />
       {black(1222.4, 1257.2, 635.2, 647.6)}{t(1239.4, 640.6, 7, '---')}
       <path d={quad(p, 1222.6, 1257.4, 648.2, 652)} fill="#2a303c" />
@@ -486,6 +530,7 @@ export function SelectedScreen({ state, first, meters }: ScreenProps) {
       <path d="M1208.4 648.6l-5 -4.8a2.8 2.8 0 0 1 5 -3a2.8 2.8 0 0 1 5 3Z" fill="#5a6374" />
       <path d={`M${1257.8} 315L${1264.2} 650M1431.6 316L1432 340M1546.8 316L1547.2 338`} className="pm7-s-line is-strip" />
 
+      {inputs && <>
       {black(1263, 1342, 316.4, 338.6)}{t(1300, 322.4, 8.6, port(input))}{popup(1334.6, 318.8)}
       {black(1348.6, 1427.4, 316.4, 338.6)}{t(1367.6, 323, 7.6, port(state.patch.inputsB[n - 1]))}{popup(1420, 318.8)}
       <path d="M1311 338.6V343M1356.4 338.6V343" className="pm7-s-line" />
@@ -520,6 +565,7 @@ export function SelectedScreen({ state, first, meters }: ScreenProps) {
       {k(1294.6, 558.8, 12, '#8b94a5', 0.5 + ch.dgain / 60)}
       {t(1294.2, 574.2, 6.8, ch.dgain.toFixed(1))}
       {vMeter(1313.8, 549.6, 570)}
+      </>}
       <Head p={p} x0={1268} x1={1378} y={581} end={650} text="DELAY" />
       <B p={p} x0={1337.4} x1={1376.6} y0={582.8} y1={602} kind={onOff(ch.delay.on)}>ON</B>
       {k(1291, 624.8, 12, '#1478c8', ch.delay.ms / 1000)}
@@ -561,17 +607,17 @@ export function SelectedScreen({ state, first, meters }: ScreenProps) {
       {insert(0)}
       {insert(1)}
       {dyn(0)}
-      {dyn(1)}
+      {inputs && dyn(1)}
       <Head p={p} x0={1739} x1={1834.6} y={493} end={650} text="MIX" />
       {[[1740, 505, 0], [1740, 556, 12], [1740, 606.4, 24]].map(([x, y, f]) => sendBars(x, y, f, 12, f + 1, '#1fb58f', 1749.4, 24))}
       {[[1786.6, 505, 36], [1786.6, 556, 48]].map(([x, y, f]) => sendBars(x, y, f, 12, f + 1, '#e0761a', 1796.4, 24))}
-      <Names state={state} bay={1} first={first} />
+      <Names state={state} bay={1} lanes={lanes} mark={bay === 0} />
       <path d={`M${X(BAYS[1][11] + HALF, 654)} 654L${X(BAYS[1][11] + HALF, 672)} 672`} className="pm7-s-line is-strip" />
     </g>
   )
 }
 
-const ScreenDefs = memo(function ScreenDefs() {
+export const ScreenDefs = memo(function ScreenDefs() {
   const g = (id: string, a: string, b: string, c: string, d: string) => (
     <linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={a} /><stop offset="0.5" stopColor={b} /><stop offset="0.5" stopColor={c} /><stop offset="1" stopColor={d} /></linearGradient>
   )

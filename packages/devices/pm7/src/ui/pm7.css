@@ -219,3 +219,35 @@
 .pm7r-jack { cursor: pointer; }
 .pm7r-hit { fill: transparent; }
 .pm7r-jack-ring { fill: none; stroke: #f5a524; stroke-width: 3; }
+
+/* working the panel */
+.pm7-root { user-select: none; -webkit-user-select: none; }
+.pm7-root [fill="url(#pm7-foot-shadow)"] { pointer-events: none; }
+.pm7-knob, .pm7-fader { touch-action: none; }
+.pm7-fader { cursor: ns-resize; }
+.pm7-key, .pm7-btn { touch-action: manipulation; }
+.pm7-btn { cursor: pointer; }
+.pm7-key:active > :not(.pm7-well, .pm7-big-well) { translate: 0 .8px; }
+.pm7-root.is-shift [data-key^="shift-"] .pm7-grey { fill: #c9d6ee; }
+.pm7-root.is-shift [data-key^="shift-"] .pm7-grey-face { fill: #8fa3cc; }
+@keyframes pm7-flash { 50% { opacity: .28; } }
+.pm7-key.is-flash .pm7-key-label, .pm7-key.is-flash .pm7-key-led, .pm7-key.is-flash .pm7-key-face, .pm7-blink { animation: pm7-flash 1s steps(1) infinite; }
+/* USER DEFINED KEYS 9-12 unlit */
+.pm7-key.is-dim .pm7-big-glow { fill-opacity: 0; }
+.pm7-key.is-dim .pm7-big-well { fill: #2b1512; }
+.pm7-key.is-dim > rect:nth-of-type(n + 2) { filter: brightness(.34) saturate(.7); }
+.pm7-key.is-dim .pm7-big-line { stroke: #3c140b; }
+.pm7-lcd { opacity: var(--pm7-name, 1); }
+.pm7-screen { opacity: var(--pm7-screen, 1); }
+.pm7-key.is-on > *, .pm7-bar.is-on, .pm7-led-r, .pm7-led-y, .pm7-led-g, .pm7-dot-g, .pm7-dot-r { opacity: var(--pm7-panel, 1); }
+.pm7-key.is-on > .pm7-well { opacity: 1; }
+/* shut down: every light and display out, POWER orange (OM p.84) */
+.pm7-root.is-off .pm7-screen, .pm7-root.is-off .pm7-lcd-text, .pm7-root.is-off .pm7-lcd-line, .pm7-root.is-off .pm7-lcd-sel, .pm7-root.is-off .pm7-lcd-box, .pm7-root.is-off .pm7-lcd-ring { visibility: hidden; }
+.pm7-root.is-off .pm7-lcd { fill: #161b23; }
+.pm7-root.is-off .pm7-key { --lit: #7d8595; --lit-hi: #767e8e; }
+.pm7-root.is-off .pm7-bar.is-on, .pm7-root.is-off .pm7-assign { fill: #39424e; }
+.pm7-root.is-off :is(.pm7-dot-g, .pm7-dot-r) { fill: #20252e; }
+.pm7-power.is-standby { fill: #ff9a2a; }
+.pm7-s.is-less { fill: #7cc8f0; }
+.pm7-s.is-more { fill: #f29ac0; }
+.pm7-s-preview .pm7-s { fill: #ff4a3a; }

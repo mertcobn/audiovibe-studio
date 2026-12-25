@@ -93,3 +93,13 @@ export function faderY(db: number): number {
 
 /** 0…1 along the fader's travel, also what the LED rings show for a level. */
 export const levelPos = (db: number) => (FADER_BOTTOM - faderY(db)) / (FADER_BOTTOM - FADER_TOP)
+
+/** Fader value at height y, in the 0.05 dB steps the displays write. */
+export function faderDb(y: number): number {
+  if (y <= FADER_TOP) return MARKS[0][0]
+  if (y >= FADER_BOTTOM - 0.5) return MARKS[MARKS.length - 1][0]
+  const i = MARKS.findIndex(([, m]) => y <= m)
+  const [d1, y1] = MARKS[i]
+  const [d0, y0] = MARKS[i - 1]
+  return Math.round((d1 + ((y1 - y) / (y1 - y0)) * (d0 - d1)) * 20) / 20
+}

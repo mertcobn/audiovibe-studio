@@ -31,6 +31,11 @@ export function photoState(): Pm7State {
   Object.assign(c.dyn[1], { on: true, type: 'COMP260', threshold: -6, attack: 3.148, release: 290.6 })
   s.mixes.forEach((m) => { m.color = 'YELLOW' })
   for (const st of s.stereos) Object.assign(st, { color: 'PINK', recallSafe: true, muteSafe: true, isolate: true, fader: 0 })
+  s.ui.encoders[0] = 'MIX1 SEND'
+  s.ui.touch = 'pan'
+  s.monitor.knob = [0, 0.05]
+  s.scene = { ...s.scene, cur: 100, sel: 100, title: 'RIVAGE PM7' }
+  s.udk.keys[0].fill('LAMP', 8)
   return s
 }
 

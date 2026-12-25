@@ -2,6 +2,8 @@
 // Every piece is drawn flat around its own origin and set on the panel with `at` (geo.ts).
 
 import { memo, type ReactNode } from 'react'
+import type { Param } from '../model/params'
+import { OFF_DB } from '../model/state'
 import { at, CX } from './geo'
 
 /** The panel is printed in an extended Helvetica: Arial set lower and stretched has its proportions. */
@@ -19,15 +21,15 @@ export type Led = 'green' | 'red' | 'amber' | 'blue'
  * A key: black well, framed cap with its LED window (or lit lettering), and the front edge that catches the
  * light. `face` is the height of that edge: deeper on the deck, which the operator sees more from the front.
  */
-export const Key = memo(function Key({ id, x, y, w = 32, h = 20, face = 4.5, led = 'red', on = false, label, size = 9.5 }: {
-  id: string; x: number; y: number; w?: number; h?: number; face?: number; led?: Led; on?: boolean; label?: string; size?: number
+export const Key = memo(function Key({ id, x, y, w = 32, h = 20, face = 4.5, led = 'red', on = false, flash = false, label, size = 9.5 }: {
+  id: string; x: number; y: number; w?: number; h?: number; face?: number; led?: Led; on?: boolean; flash?: boolean; label?: string; size?: number
 }) {
   const fw = w - 6
   const top = -h / 2 + 1.7
   const bottom = h / 2 - 1.2
   const mid = (top + bottom - face) / 2 + 0.6
   return (
-    <g data-key={id} className={`pm7-key${on ? ` is-on pm7-${led}` : ''}`} transform={at(x, y)} role="button" aria-pressed={on}>
+    <g data-key={id} className={`pm7-key${on ? ` is-on pm7-${led}` : ''}${flash ? ' is-flash' : ''}`} transform={at(x, y)} role="button" aria-pressed={on}>
       <rect x={-w / 2} y={-h / 2} width={w} height={h} rx={2.6} className="pm7-well" />
       <path d={`M${-fw / 2} ${top}H${fw / 2}V${bottom}H${-fw / 2}Z`} className="pm7-key-frame" />
       <rect x={-fw / 2 + 2} y={top + 2} width={fw - 4} height={bottom - face - top - 2} className="pm7-key-cap" />
@@ -77,6 +79,9 @@ export const spread = (pos: number): Lit => { const k = Math.round(1 + Math.min(
 /** One bar, for pan and gain that rest in the middle. */
 export const centred = (pos: number): Lit => { const k = Math.round(Math.min(1, Math.max(0, pos)) * (RING_BARS - 1)); return { from: k, to: k } }
 export const DARK: Lit = { from: 0, to: -1 }
+/** What a parameter's ring shows; dark for a strip that has none. */
+export const litOf = (p: Param | undefined): Lit =>
+  !p ? DARK : p.ring === 'spread' ? spread(p.pos) : p.ring === 'bar' ? centred(p.pos) : p.value <= OFF_DB ? DARK : upTo(Math.max(1 / RING_BARS, p.pos))
 
 export const Ring = memo(function Ring({ x, y, from, to, rim }: { x: number; y: number; rim?: boolean } & Lit) {
   const lit = (i: number) => i >= from && i <= to
@@ -97,7 +102,7 @@ export type Cap = 'green' | 'pink' | 'white' | 'dark' | 'silver'
 /** A clear knob on the deck: (x, y) is its foot, the top stands 19 px above. `glow`: ring light inside it. */
 export const DeckKnob = memo(function DeckKnob({ id, x, y, glow }: { id: string; x: number; y: number; glow?: boolean }) {
   return (
-    <g data-knob={id} className="pm7-knob" transform={`matrix(1 0 ${(-lean(x) / 19).toFixed(3)} 1 ${x} ${y})`}>
+    <g data-knob={id} data-wheel="" className="pm7-knob" transform={`matrix(1 0 ${(-lean(x) / 19).toFixed(3)} 1 ${x} ${y})`}>
       <use href="#pm7-deck-foot" />
       {glow && <use href="#pm7-deck-glow" />}
       <use href="#pm7-deck-top" />
@@ -108,7 +113,7 @@ export const DeckKnob = memo(function DeckKnob({ id, x, y, glow }: { id: string;
 /** The same knob on the upright panel, seen from the front: (x, y) is its coloured cap. */
 export const PanelKnob = memo(function PanelKnob({ id, x, y, cap, glow }: { id: string; x: number; y: number; cap: Cap; glow?: boolean }) {
   return (
-    <g data-knob={id} className="pm7-knob" transform={`matrix(1 0 ${(lean(x) / 19).toFixed(3)} 1 ${x} ${y})`}>
+    <g data-knob={id} data-wheel="" className="pm7-knob" transform={`matrix(1 0 ${(lean(x) / 19).toFixed(3)} 1 ${x} ${y})`}>
       <use href="#pm7-panel-body" />
       {glow && <use href="#pm7-panel-glow" />}
       <use href="#pm7-panel-rim" />
@@ -122,7 +127,7 @@ export const PanelKnob = memo(function PanelKnob({ id, x, y, cap, glow }: { id: 
 export const Pointer = memo(function Pointer({ id, x, y, turn }: { id: string; x: number; y: number; turn: number }) {
   const dots = Array.from({ length: 21 }, (_, i) => ((-150 + i * 15) * Math.PI) / 180)
   return (
-    <g data-knob={id} className="pm7-knob" transform={at(x, y)}>
+    <g data-knob={id} data-wheel="" className="pm7-knob" transform={at(x, y)}>
       <path d={dots.map((t, i) => (i % 2 ? '' : `M${(Math.sin(t) * 19).toFixed(1)} ${(-Math.cos(t) * 19 - 18).toFixed(1)}L${(Math.sin(t) * 22).toFixed(1)} ${(-Math.cos(t) * 22 - 18).toFixed(1)}`)).join('')} className="pm7-tick" />
       {dots.map((t, i) => (i % 2 ? <circle key={i} cx={Math.sin(t) * 20.6} cy={-Math.cos(t) * 20.6 - 18} r={0.9} className="pm7-dot" /> : null))}
       <use href="#pm7-pointer" />
