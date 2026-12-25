@@ -8,10 +8,11 @@ import { faderDb, faderY } from './geo'
 
 afterEach(() => { cleanup(); vi.useRealTimers() })
 
-function live(setup?: (s: Pm7State) => void) {
+/** `frozen`: what a control does lands in box.s, but the panel stays drawn as set up (fast, for going over all of them). */
+function live(setup?: (s: Pm7State) => void, frozen = false) {
   const box = { s: createPm7State() }
   setup?.(box.s)
-  const view = () => <Front label="PM7" state={box.s} onStateChange={(n) => { box.s = n; r.rerender(view()) }} />
+  const view = () => <Front label="PM7" state={box.s} onStateChange={(n) => { box.s = n; if (!frozen) r.rerender(view()) }} />
   const r = render(view())
   const q = (sel: string) => { const e = r.container.querySelector(sel); if (!e) throw new Error(sel); return e }
   let pointer = 1
@@ -63,42 +64,46 @@ describe('nothing on the panel is dead', () => {
     s.monitor.talkbackLevel = 0.5
   }
   /** Keys that already are what they choose in `busy`, or need another key or a bus the strip does not feed. */
-  const setting = new Set(['bank-mix-l', 'bank-mix-c', 'bank-mix-r', 'layer-b-l', 'layer-b-c', 'layer-b-r', 'layer-f-l', 'layer-f-c', 'layer-f-r',
+  const setting = new Set(['layer-f-l', 'layer-f-c', 'layer-f-r',
     'range-mix-l', 'range-mix-c', 'range-mix-sc', 'range-2-l', 'range-2-c', 'range-2-sc', 'sc-input-b', 'udk-bank-b', 'dyn1-next', 'dyn2-prev',
-    'sc-eq-1-4', 'sc-eq-5-8', 'shift-l', 'shift-c', 'shift-r', 'scene-dec'])
+    'sc-eq-1-4', 'sc-eq-5-8', 'shift-l', 'shift-c', 'shift-r'])
 
   it('every key changes something', () => {
-    const { c } = live(busy)
-    const keys = ids(c, 'data-key')
-    cleanup()
+    const all = live(busy, true)
+    const keys = ids(all.c, 'data-key')
     expect(keys.length).toBeGreaterThan(250)
-    const t = live(busy)
-    const from = t.box.s
-    const dead = keys.filter((id) => {
-      act(() => { t.box.s = from })
-      t.key('shift-l'); t.key('shift-l') // draws `from` again
+    let now = 1e6
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now)
+    const quiet = keys.filter((id) => {
+      const from = all.box.s
+      now += 1000 // not pressed together with the key before
+      all.key(id)
+      return all.box.s === from
+    })
+    clock.mockRestore()
+    cleanup()
+    // one key may have undone what the next one needs: these again, each on a fresh panel
+    const dead = [...new Set([...quiet, ...setting])].filter((id) => {
+      const t = live(busy, true)
+      const from = t.box.s
       t.key(id)
+      cleanup()
       return t.box.s === from
     })
-    expect(dead.filter((id) => !setting.has(id))).toEqual([])
-    expect([...setting].filter((id) => !dead.includes(id) && !keys.includes(id))).toEqual([])
-  }, 60_000)
+    expect(dead.sort()).toEqual([...setting].sort())
+  }, 30_000)
 
   it('every knob turns something', () => {
-    const { c } = live(busy)
-    const knobs = ids(c, 'data-knob')
-    cleanup()
-    const dead = knobs.filter((id) => {
-      const t = live((s) => { busy(s); s.ui.touch = 'fader' })
-      const from = t.box.s
+    const t = live((s) => { busy(s); s.ui.touch = 'fader' }, true)
+    const from = t.box.s
+    const dead = ids(t.c, 'data-knob').filter((id) => {
+      t.box.s = from
       t.wheel(id)
-      const same = t.box.s === from
-      cleanup()
-      return same
+      return t.box.s === from
     })
     // GATE's second page has two parameters; SELECTED CHANNEL VIEW has no knob over the encoders 1 and 11
     expect(dead).toEqual(['screen-c-1', 'screen-c-11', 'dyn1-3'])
-  }, 60_000)
+  }, 30_000)
 
   it('every fader moves by its cap only', () => {
     const t = live()
@@ -249,6 +254,7 @@ describe('channel strips (OM p.70)', () => {
   it('DCA: off makes the members flash, [SEL] rolls them out to the other bays and back (p.233-234)', () => {
     const t = live((s) => { for (const i of [2, 40, 99]) s.channels[i].dca[0] = true })
     t.key('bank-dca-c')
+    t.key('layer-a-c')
     t.key('sel-c-1')
     expect(t.strips('l').slice(0, 4)).toEqual(['ch 3', 'ch 41', 'ch 100', ''])
     expect(t.lit('sel-c-1')).toBe(true)
