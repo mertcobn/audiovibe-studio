@@ -249,6 +249,7 @@ const nameBox = (t: Tools, id: string, x: number, y: number, on: boolean, press:
 export function StripGrid({ t, page, has, press, sides, talkback, y = 0 }: { t: Tools; page: string; has: (id: string) => boolean; press: (id: string) => string; sides?: boolean; talkback?: boolean; y?: number }) {
   const box = (id: string, i: number, y0: number, pitch: number) => nameBox(t, id, 6 + (i % 12) * 84, y0 + Math.floor(i / 12) * pitch, has(id), press(id))
   if (page === 'in') return <g>{ruled(t, 100 + y, `CH 1-${CHANNELS}`)}{range(CHANNELS).map((i) => box(`ch ${i + 1}`, i, 110 + y, 41))}</g>
+  if (page === 'dca') return <g>{ruled(t, 100 + y, 'DCA')}{range(DCAS).map((i) => box(`dca ${i + 1}`, i, 110 + y, 41))}{ruled(t, 223 + y, 'MONITOR', 6, 168)}{['mon a', 'mon b'].map((id, i) => box(id, i, 234 + y, 41))}{ruled(t, 223 + y, 'CUE', 258, 420)}{['cue a', 'cue b'].map((id, i) => box(id, i + 3, 234 + y, 41))}</g>
   return (
     <g>
       {ruled(t, 100 + y, 'MIX')}{busIds('mix').map((id, i) => box(id, i, 110 + y, 41))}

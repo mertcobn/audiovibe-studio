@@ -10,6 +10,7 @@ import { editText, openKeyboard, pressName, typeKey } from './names'
 import { clearPatch, continuous, jumpGrid, pressCell, type PatchTab } from './patchGrid'
 import { openPort, pressPort } from './ports'
 import { pressSetup } from './setup'
+import { pressSystem } from './system'
 import { CHANNELS, CUES, OSC_MODES, type Pm7State } from './state'
 
 type S = Pm7State | Draft<Pm7State>
@@ -22,6 +23,7 @@ export const isMenu = (popup: string) => popup.split('/')[0] in MENUS
 
 function show(d: D, bay: number, page: string): void {
   d.ui.popup = page
+  if (page === 'setup/date') d.ui.setup.date = { ...d.setup.date }
   d.ui.popupBay = bay
   d.ui.sub = d.ui.entry = d.ui.over = d.ui.edit = d.cue.key = d.ui.patch.cont = ''
 }
@@ -90,7 +92,7 @@ export function pressMenu(d: D, btn: string, _shift = false): boolean {
     case 'lib-pick': case 'lib-store': case 'lib-update': case 'lib-recall': case 'lib-delete': pressLibrary(d, verb, a, a === 'sure'); return true
     case 'hide-icons': d.ui.hideIcons = !d.ui.hideIcons; return true
   }
-  return pressSetup(d, verb, a, b, c)
+  return pressSystem(d, verb, a) || pressSetup(d, verb, a, b, c)
 }
 
 /** The knobs of a menu over each of the twelve screen encoders, by parameter name (model/menuParams.ts). */
@@ -99,7 +101,7 @@ export function menuKnobs(s: S): string[][] {
   const at = (o: Record<number, string[]>) => Array.from({ length: 12 }, (_, i) => o[i] ?? [])
   if (s.ui.sub) return at(s.ui.sub.startsWith('lib|') ? { 3: ['lib-no'] } : s.ui.sub.startsWith('port|') ? { 1: ['port-group'] } : s.ui.sub.startsWith('udk|') ? { 1: ['udkcol-0'], 4: ['udkcol-1'], 7: ['udkcol-2'], 10: ['udkcol-3'] } : {})
   if (menu === 'patch') return page === 'name' ? at({ 1: ['top-0'], 4: ['top-1'], 6: ['top-2'], 9: ['top-3'] }) : at({ 0: ['grid-row'], 10: ['grid-col'] })
-  if (menu === 'setup') return at(page === 'main' ? { 4: ['bright-contrast'], 5: ['bright-name'], 6: ['bright-color'], 7: ['bright-panel'], 8: ['bright-screen'], 9: ['bright-lamp'] } : page === 'spin' ? { 0: ['sptop-0'] } : page === 'spout' ? { 0: ['sptop-1'] } : {})
+  if (menu === 'setup') return at(page === 'main' ? { 4: ['bright-contrast'], 5: ['bright-name'], 6: ['bright-color'], 7: ['bright-panel'], 8: ['bright-screen'], 9: ['bright-lamp'] } : page === 'spin' ? { 0: ['sptop-0'] } : page === 'spout' ? { 0: ['sptop-1'] } : page === 'date' ? Object.fromEntries([1, 2, 3, 4, 5, 6].map((e, i) => [e, [`date-${i}`]])) : page === 'net' || page === 'hynet' ? Object.fromEntries(['ip', 'mask', 'gw'].flatMap((k, i) => [0, 1, 2, 3].map((j) => [i * 4 + j, [`@setup.${page === 'net' ? 'net' : 'dnet'}.${k}.${j}`]]))) : {})
   if (menu === 'monitor') return at(monitorKnobs(s, page))
   return at({})
 }

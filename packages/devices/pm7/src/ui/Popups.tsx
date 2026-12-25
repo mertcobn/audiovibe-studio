@@ -1,10 +1,10 @@
 // The windows the panel's keys open on a touch screen: SENDS ON FADER (OM p.222-223), SCENE STORE and the
-// confirmations (OM p.313-315), OVERLAY SETTING (OM p.342), the INSERT screen of [PLUG-INS] (OM p.206), SYSTEM CONFIG
-// (OM p.111), CUSTOM FADER BANK (OM p.358). Drawn in the place of bay C, moved for bay L. Their buttons: `data-btn`.
+// confirmations (OM p.313-315), OVERLAY SETTING (OM p.342), the INSERT screen of [PLUG-INS] (OM p.206).
+// Drawn in the place of bay C, moved for bay L. Their buttons: `data-btn`.
 // The menus' stage fills in what only a touch can reach (name keyboard, assignments).
 
 import type { ReactNode } from 'react'
-import { laneSend, BAY_TAGS } from '../model/panel'
+import { BAY_TAGS, laneSend } from '../model/panel'
 import { sceneNo, sceneTitle } from '../model/scenes'
 import { MATRICES, MIXES, type Pm7State } from '../model/state'
 import { hasSends, stripOf } from '../model/strips'
@@ -15,6 +15,7 @@ import { MeterScreen } from './MeterScreen'
 import { MonitorScreen } from './Monitor'
 import { PatchScreen } from './Patch'
 import { B, K, longName, moved, quad, S, Toolbar, type Px } from './Screens'
+import { SetupScreen } from './Setup'
 import { ChannelWindow } from './Windows'
 
 const p: Px = (x) => x
@@ -56,7 +57,7 @@ export function Popup({ state, bay, lanes }: { state: Pm7State; bay: 0 | 1; lane
   const [kind] = state.ui.popup.split('/')
   return (
     <g className="pm7-screen" data-popup={state.ui.popup} transform={bay ? undefined : moved(-BAY_C)}>
-      {kind === 'patch' ? <PatchScreen s={state} bay={bay} /> : kind === 'monitor' ? <MonitorScreen s={state} bay={bay} /> : kind === 'ch' ? <ChannelWindow s={state} bay={bay} lanes={lanes} /> : kind === 'meter' ? <><MeterScreen s={state} bay={bay} /><g transform="translate(0 -70.6)"><Toolbar du={0} state={state} bay={bay} /></g></> : content(state, bay, lanes)}
+      {kind === 'patch' ? <PatchScreen s={state} bay={bay} /> : kind === 'monitor' ? <MonitorScreen s={state} bay={bay} /> : kind === 'setup' ? <SetupScreen s={state} bay={bay} /> : kind === 'ch' ? <ChannelWindow s={state} bay={bay} lanes={lanes} /> : kind === 'meter' ? <><MeterScreen s={state} bay={bay} /><g transform="translate(0 -70.6)"><Toolbar du={0} state={state} bay={bay} /></g></> : content(state, bay, lanes)}
       <OnTop s={state} bay={bay} />
     </g>
   )
@@ -85,17 +86,6 @@ function content(s: Pm7State, bay: 0 | 1, lanes: string[]): ReactNode {
     case 'update?': return <Confirm title="SCENE UPDATE CONFIRMATION" lines={[`Update Scene #${sceneNo(s.scene.cur)}?`, `(Title: ${s.scene.title})`]} />
     case 'recall?': return <Confirm title="SCENE RECALL CONFIRMATION" lines={[`Recall Scene #${sceneNo(s.scene.sel)}?`, `(Title: ${sceneTitle(s, s.scene.sel)})`]} />
     case 'shutdown?': return <Confirm title="SHUTDOWN CONFIRMATION" lines={['Shut down the console?']} />
-    case 'system':
-      return (
-        <Window title="SYSTEM CONFIG">
-          {[['CONTROL SURFACE', 'CSD-R7', 'ID : 1'], ['TWINLANe', 'HY SLOT 1', 'HY256-TL'], ['DANTE', 'HY SLOT 2', 'HY144-D'], ['DANTE', 'HY SLOT 3', 'HY144-D']].map(([a, b, c], i) => (
-            <g key={i}>
-              {box(1160 + i * 168, 1316 + i * 168, 350, 420, '#1d232d')}
-              {t(1238 + i * 168, 362, 8, a, 'is-grey')}{t(1238 + i * 168, 384, 12, b, 'is-btn')}{t(1238 + i * 168, 404, 9, c)}
-            </g>
-          ))}
-        </Window>
-      )
     case 'overlay': {
       const all = Object.entries(s.overlay.offsets)
       return (
@@ -127,20 +117,6 @@ function content(s: Pm7State, bay: 0 | 1, lanes: string[]): ReactNode {
         </Window>
       )
     }
-    case 'custom':
-      return (
-        <Window title={`CUSTOM FADER BANK  ${BAY_TAGS[bay].toUpperCase()}`}>
-          {s.custom[bay].map((bank, b) => Array.from({ length: 6 }, (_, layer) => (
-            <g key={`${b}${layer}`}>
-              {t(1166, 354 + (b * 6 + layer) * 24.6, 8.4, `${b + 1}${'ABCDEF'[layer]}`, 'is-btn')}
-              {bank.slice(layer * 12, layer * 12 + 12).map((id, i) => {
-                const y = 344 + (b * 6 + layer) * 24.6
-                return <g key={i}>{box(1184 + i * 54, 1234 + i * 54, y, y + 20, '#05070a')}{t(1209 + i * 54, y + 10.4, 8, id ? longName(id) : '---', id ? '' : 'is-grey')}</g>
-              })}
-            </g>
-          )))}
-        </Window>
-      )
   }
   return null
 }

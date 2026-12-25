@@ -66,6 +66,10 @@ describe('nothing on the screens is dead', () => {
       .map((p): [string, (s: Pm7State) => void] => [p, (s) => { s.ui.popup = p; s.ui.popupBay = 1; s.ui.patch.cont = '{"selected":"ch 9"}' }]),
     ...['main', 'settings', 'source', 'cue', 'cueset', 'osc', 'talk', 'groups', 'phones', 'rta', 'eq/monitor.eq.0', 'eq/cue.eq.1']
       .map((p): [string, (s: Pm7State) => void] => [`monitor/${p}`, (s) => { s.ui.popup = `monitor/${p}`; s.ui.popupBay = 1; s.monitor.eq[0].bands[0].gain = s.cue.eq[1].bands[0].gain = 3; s.osc.to['ch 1'] = true; s.osc.mode = 'SINE WAVE 2CH'; s.talk.input.port = 'OMNI 1' }]),
+    ...['main', 'config', 'hy', 'hynet', 'net', 'sync', 'clock', 'comp', 'gpi', 'gpi2', 'date', 'maint', 'fcal', 'tcal', 'init', 'pref1', 'pref2', 'pref3', 'pref4', 'bus', 'spin', 'spout', 'keys', 'knobs', 'custom']
+      .map((p): [string, (s: Pm7State) => void] => [`setup/${p}`, (s) => { s.ui.popup = `setup/${p}`; s.ui.popupBay = 1; s.buses.minus[1] = true; s.custom[0][0][0] = 'ch 1'; s.ui.setup.fclip = 'ch 2|ch 3'; s.ui.setup.spTo = ['mix 5', 'mtx 5']; s.ui.setup.date.offset = Date.UTC(2020, 5, 15, 12, 30, 30) - Date.now(); for (const k of ['contrast', 'name', 'color', 'panel', 'screen', 'lamp'] as const) s.bright[k] = 0.5; for (const n of [s.setup.net, s.setup.dnet]) n.mask.fill(9) }]),
+    ...[['setup/keys', 'udk|key|0|0'], ['setup/knobs', 'udk|knob|0|0'], ['setup/knobs', 'udk|enc|0|1'], ['setup/gpi2', 'udk|gpo|0|0'], ['setup/main', 'pass|set'], ['setup/custom', 'grid|custom|0|in'], ['setup/custom', 'grid|custom|0|dca'], ['setup/bus', 'grid|owner|2|in'], ['setup/main', 'lib|setup']]
+      .map(([popup, sub]): [string, (s: Pm7State) => void] => [sub, (s) => { Object.assign(s.ui, { popup, sub, popupBay: 1 }); s.ui.setup.pick = 'MUTE MASTER|MASTER 1|ON'; s.ui.setup.pass = ['1', '1']; s.custom[0][0][0] = 'ch 1'; s.ui.setup.fclip = 'ch 2|ch 3'; Object.assign(s.bright, { contrast: 0.5, name: 0.5, color: 0.5, panel: 0.5, screen: 0.5, lamp: 0.5 }) }]),
     ['noise', (s) => { s.ui.popup = 'monitor/osc'; s.osc.mode = 'BURST NOISE'; s.osc.lpf.freq = 5000 }],
     ...[['monitor/source', 'grid|define|0|in'], ['monitor/source', 'grid|define|0|out'], ['monitor/source', 'grid|define|0|direct'], ['monitor/cue', 'grid|safe|0|in'], ['monitor/cue', 'grid|safe|0|out'], ['monitor/groups', 'grid|talk|0|out'], ['monitor/talk', 'port|in|tb'], ['monitor/source', 'port|in|din 3'], ['monitor/cue', 'port|out|cue a r'], ['monitor/settings', 'port|out|mon b c'], ['monitor/rta', 'port|in|rta 1']]
       .map(([popup, sub]): [string, (s: Pm7State) => void] => [sub, (s) => { Object.assign(s.ui, { popup, sub, popupBay: 1, port: 1 }); s.monitor.defines[0] = ['ch 1', 'ch 2', '', '', '', '', '', '']; s.talk.groups[0] = { 'mix 1': true } }]),
@@ -84,9 +88,9 @@ describe('nothing on the screens is dead', () => {
     // what already is what it chooses: the open page, the chosen point or type, the selected strip, the layer on the bay
     // empty templates and an empty clipboard give nothing; the cursor is at the left end
     // a strip's only cue bus stays on
-    const now = /^(put|osc-tab|cue-page|cue-dest|cue-all|choose-in|port-group|port-pick|port-none|lib|template|color|icon|page|show|port-mode|grid|tab|sel|group|bank|point|pick|eq-tab|choose|bridge)\||^flip\|.*\|(a|b)$|^time\||^type\|(PASTE|BS|LEFT)$/
+    const now = /^(put|sp|sp-all|fb-clear|fb-open|maint|udk-tab|fb-bay|fb-layer|fb-fader|bus-tab|bus-signal|bus-type|sp-page|dev|pass-field|panel-bank|osc-tab|cue-page|cue-dest|cue-all|choose-in|port-group|port-pick|port-none|lib|template|color|icon|page|show|port-mode|grid|tab|sel|group|bank|point|pick|eq-tab|choose|bridge)\||^flip\|.*\|(a|b)$|^time\||^type\|(PASTE|BS|LEFT)$/
     expect(dead.filter((id) => !now.test(id))).toEqual([])
-    expect(dead.filter((id) => !id.startsWith('cue-')).length).toBeLessThan(22)
+    expect(dead.filter((id) => !/^(cue-|sp|bus-|fb-)/.test(id)).length).toBeLessThan(22)
   }, 60_000)
 })
 

@@ -86,7 +86,7 @@ export function Ask({ t, title, lines, ok }: { t: Tools; title: string; lines: s
 /** A switch of a setting by its path (model/menuPath.ts). */
 export const tog = (t: Tools, x0: number, y0: number, x1: number, y1: number, label: string | string[], path: string, size = 14) => t.btn(x0, y0, x1, y1, label, onOff(getPath(t.s, path) === true), `tog|${path}`, size)
 /** One of several values of a setting. */
-export const put = (t: Tools, x0: number, y0: number, x1: number, y1: number, label: string | string[], path: string, value: string | number, size = 14) => t.btn(x0, y0, x1, y1, label, onOff(getPath(t.s, path) === value), `put|${path}|${value}`, size)
+export const put = (t: Tools, x0: number, y0: number, x1: number, y1: number, label: string | string[], path: string, value: string | number | boolean, size = 14) => t.btn(x0, y0, x1, y1, label, onOff(getPath(t.s, path) === value), `put|${path}|${value}`, size)
 /** A list of a setting's values. */
 export const opt = (t: Tools, x0: number, y0: number, x1: number, y1: number, path: string, label: string | string[] = String(getPath(t.s, path)), size = 13) => t.field(x0, y0, x1, y1, label, { list: `opt|${path}`, size })
 /** Names in the middle of a thin line. */

@@ -4,7 +4,7 @@
 import type { Draft } from 'immer'
 import { level, lin, log, type Param } from './params'
 import {
-  CUE_MODES, DCA_CUE_POINTS, GAIN_MAX, GAIN_MIN, IN_CUE_POINTS, MONITOR_MODES, OUT_CUE_POINTS, PHONES_POINTS, PREF_LISTS, type Pm7State,
+  CUE_MODES, DCA_CUE_POINTS, GAIN_MAX, GAIN_MIN, IN_CUE_POINTS, MIDI_CH, MONITOR_MODES, OUT_CUE_POINTS, PHONES_POINTS, PREF_LISTS, type Pm7State,
 } from './state'
 
 type S = Pm7State | Draft<Pm7State>
@@ -41,7 +41,7 @@ export const togglePath = (d: Draft<Pm7State>, path: string) => { const v = getP
 /** The name of the setting: the last word of the path that is no number. */
 const nameOf = (path: string) => path.split('.').filter((k) => Number.isNaN(Number(k))).at(-1) ?? ''
 const OPTIONS: Record<string, readonly string[]> = {
-  'cue.outMode': CUE_MODES, 'monitor.outMode': MONITOR_MODES, inPoint: IN_CUE_POINTS, dcaPoint: DCA_CUE_POINTS, outPoint: OUT_CUE_POINTS, mon: PHONES_POINTS, cue: PHONES_POINTS,
+  txCh: MIDI_CH, rxCh: MIDI_CH, 'cue.outMode': CUE_MODES, 'monitor.outMode': MONITOR_MODES, inPoint: IN_CUE_POINTS, dcaPoint: DCA_CUE_POINTS, outPoint: OUT_CUE_POINTS, mon: PHONES_POINTS, cue: PHONES_POINTS,
 }
 export const optionsOf = (path: string): readonly string[] => (path.startsWith('prefs.') ? PREF_LISTS[path.slice(6) as 'fn'] : undefined) ?? OPTIONS[nameOf(path)] ?? OPTIONS[`${path.split('.')[0]}.${nameOf(path)}`] ?? []
 
@@ -61,6 +61,7 @@ export function pathParam(s: S, path: string): Param | undefined {
   if (path.startsWith('osc.freq')) return log(get, set, 20, 20000, 24, 1000)
   if (path.startsWith('osc.level')) return lin(get, set, -96, 0, 0.5, -14, 'fill', 0.1)
   switch (name) {
+    case 'ip': case 'mask': case 'gw': return lin(get, set, 0, 255, 1, 0, 'fill', 1)
     case 'fader': case 'level': return level(get, set, 0)
     case 'dimLevel': case 'dimCue': case 'dimTalk': case 'dimBus': return lin(get, set, -96, 0, 0.5, -20, 'fill', 0.1)
     // TODO(verify) the range: read from where the picture's knobs stand at 0.00 (OM p.172)
@@ -79,6 +80,7 @@ export function pathText(s: S, path: string): string {
   if (typeof v !== 'number') return ''
   const name = nameOf(path)
   if (name === 'gain' && path.includes('.bands.')) return (v > 0 ? '+' : '') + v.toFixed(1)
+  if (/^(ip|mask|gw)$/.test(name)) return String(v)
   if (name === 'gain') return v > 0 ? `+${Math.round(v)}` : String(Math.round(v))
   if (name === 'freq') return v >= 10000 ? `${(v / 1000).toFixed(1)}k` : v >= 1000 ? `${(v / 1000).toFixed(2)}k` : v < 100 ? v.toFixed(1) : String(Math.round(v))
   if (name === 'texture') return v.toFixed(1)

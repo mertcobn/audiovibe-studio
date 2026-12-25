@@ -258,5 +258,8 @@
 .pm7-s-preview .pm7-s { fill: #ff4a3a; }
 .pm7-s.is-off { fill: #8a8e96; }
 .pm7-s.is-btn.is-off { color: #8a8e96; }
+.pm7-s.is-green { fill: #33905a; }
+.pm7-s.is-dim.is-btn, .pm7-s.is-dim.is-plain { fill: #5d6067; color: #5d6067; }
+.pm7-s.is-lime { fill: #cfe234; }
 .pm7-s.is-warn { fill: #f0731f; }
 .pm7-s.is-cyan { fill: #6fd6d3; }

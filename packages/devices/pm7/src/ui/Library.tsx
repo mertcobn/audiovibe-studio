@@ -3,12 +3,14 @@
 
 import { libUsage, openLibrary } from '../model/library'
 import { textOf } from '../model/names'
+import { UdkWindow } from './Setup'
+import { PasswordWindow } from './System'
 import type { Pm7State } from '../model/state'
 import { ChooserWindow, PortsWindow } from './Choosers'
 import { Ask, Keyboard, range, textBox, trash } from './menuParts'
 import { Frame, kit, type Tools } from './windowParts'
 
-const EDIT_TITLES: Record<string, string> = { lib: 'TITLE EDIT' }
+const EDIT_TITLES: Record<string, string> = { lib: 'TITLE EDIT', bank: 'BANK NAME EDIT' }
 const [X, Y] = [70, 78]
 
 function LibraryWindow({ t }: { t: Tools }) {
@@ -60,6 +62,8 @@ export function OnTop({ s, bay }: { s: Pm7State; bay: 0 | 1 }) {
       <ChooserWindow t={t} />
       <PortsWindow t={t} />
       <LibraryWindow t={t} />
+      <UdkWindow t={t} />
+      <PasswordWindow t={t} />
       {edit && <Frame t={t} title={EDIT_TITLES[s.ui.edit.split('|')[0]] ?? 'TITLE EDIT'} y1={602}>
         {t.rect(3, 45, 1024, 117, '#1f2022')}{textBox(t, 171, 62, 782, 98, edit.get(), { live: true })}
         <Keyboard t={t} />

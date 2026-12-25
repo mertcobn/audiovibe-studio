@@ -22,6 +22,7 @@ const NAME_MAX = 8
 /** The texts the keyboard window edits on its own (`ui.edit`: 'verb|…'). */
 const EDITS: Record<string, (s: S, ...a: string[]) => Text | null> = {
   lib: (s, no) => { const x = libTitle(s, no); return x ? { get: () => x.title, set: (v) => { x.title = v }, max: 16 } : null },
+  bank: (s, n) => ({ get: () => s.customNames[Number(n)] ?? '', set: (v) => { if (Number(n) in s.customNames) s.customNames[Number(n)] = v }, max: 8 }),
 }
 
 /** What the open keyboard writes into. */

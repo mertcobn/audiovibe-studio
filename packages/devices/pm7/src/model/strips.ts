@@ -43,8 +43,8 @@ export function layerIds(s: S, bay: number, bank: Bank, layer: number): string[]
   }
 }
 /** The layer's name on the display beside [A]-[F]. */
-export function layerName(bank: Bank, layer: number): string {
-  if (bank === 'c1' || bank === 'c2') return `CUST ${bank[1]}${'ABCDEF'[layer]}`
+export function layerName(bank: Bank, layer: number, custom?: string[]): string {
+  if (bank === 'c1' || bank === 'c2') return custom?.[(Number(bank[1]) - 1) * 6 + layer] ?? ''
   if (bank === 'mtx' && layer === 3) return 'ST A/B'
   if (bank === 'mtx' && layer === 4) return 'CUE/MON'
   const [tag, from, count] = { in1: ['IN ', 0, 72], in2: ['IN', 72, CHANNELS], mix: ['MX', 0, MIXES], mtx: ['MT', 0, MATRICES], dca: ['DCA', 0, DCAS] }[bank] as [string, number, number]

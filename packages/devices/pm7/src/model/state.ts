@@ -16,7 +16,7 @@ export const DANTE_OUTS = 144
 /** Channel colours (OM p.159), in the order of the NAME window. */
 export const COLOR_NAMES = ['BLUE', 'ORANGE', 'YELLOW', 'PURPLE', 'CYAN', 'MAGENTA', 'RED', 'GREEN', 'LTGREEN', 'WHITE', 'OFF'] as const
 /** The kinds of library (OM p.93). */
-export const LIBRARY_KINDS = ['eq', 'dyn', 'name-ch', 'name-mix', 'name-mtx', 'dca', 'mute'] as const
+export const LIBRARY_KINDS = ['eq', 'dyn', 'name-ch', 'name-mix', 'name-mtx', 'dca', 'mute', 'setup'] as const
 /** Tabs of the PATCH screen with a grid. */
 export const PATCH_TABS = ['in', 'out', 'direct', 'port', 'rec'] as const
 
@@ -322,7 +322,7 @@ export interface Pm7Ui {
    * SETUP windows: bank shown of USER DEFINED, the words chosen in its window; bay and layer (0-5 L1, L2, C1 …, 6 MASTER), fader and
    * clipboard of CUSTOM FADER BANK; block of twelve and bus of SEND POINT (INPUT, OUTPUT); buses shown by BUS SETUP.
    */
-  setup: { udkTab: number; pick: string; fbay: number; flayer: number; ffader: number; fclip: string; spTop: number[]; spTo: string[]; busTab: number }
+  setup: { udkTab: number; pick: string; fbay: number; flayer: number; ffader: number; fclip: string; spTop: number[]; spTo: string[]; busTab: number; date: Clock; dev: string; init: boolean[]; calib: boolean[]; test: boolean[]; pass: string[]; passAt: number }
 }
 
 export interface Pm7State {
@@ -402,7 +402,11 @@ export interface Pm7State {
   bright: { contrast: number; name: number; color: number; panel: number; screen: number; lamp: number }
   prefs: Prefs
   /** SETUP screen: +48V MASTER, WORD CLOCK, DELAY COMPENSATION, banks A-D of PANEL SETTINGS (`banks`: what each holds). */
-  setup: { phantom: boolean; clock: string; compIn: boolean; compBus: boolean; compOut: boolean; bank: number; banks: Pm7State['bright'][] }
+  setup: { phantom: boolean; clock: string; compIn: boolean; compBus: boolean; compOut: boolean; bank: number; banks: Pm7State['bright'][]
+    sync: boolean[]; date: Clock; net: Net; dnet: Net; pass: string; remember: boolean
+    midi: { txCh: string; rxCh: string; pcTx: boolean; pcRx: boolean; pcEcho: boolean; ccTx: boolean; ccRx: boolean; ccEcho: boolean; echo: boolean; pcMode: string; omni: boolean; bankSel: boolean }
+    /** GPI (OM p.381-384): what the ports do; `high`: POLARITY MODE. */
+    gpi: { latch: boolean[]; inHigh: boolean[]; outHigh: boolean[]; in: string[]; out: string[] } }
   /** Names of the custom fader banks: per bay CUSTOM 1 A-F, then CUSTOM 2. */
   customNames: string[]
   /** The libraries, by kind (LIBRARY_KINDS), each in the order of its numbers. */
@@ -410,6 +414,14 @@ export interface Pm7State {
   /** [COPY] buffer: the kind of strip and its parameters ('' empty). */
   clip: string
 }
+
+/** The internal clock: format (0 M/D/Y, 1 D/M/Y, 2 Y/M/D), and how far it is set from the computer's own, ms. */
+export interface Clock { order: number; h12: boolean; offset: number }
+const clock = (): Clock => ({ order: 2, h12: true, offset: 0 })
+export interface Net { dhcp: boolean; ip: number[]; mask: number[]; gw: number[] }
+// TODO(verify) the factory addresses: the numbers of the picture (OM p.131)
+const net = (...ip: number[]): Net => ({ dhcp: false, ip, mask: [255, 255, 0, 0], gw: [0, 0, 0, 0] })
+export const MIDI_CH = Array.from({ length: 16 }, (_, i) => `CH${i + 1}`)
 
 const times = <T>(n: number, f: (i: number) => T): T[] => Array.from({ length: n }, (_, i) => f(i))
 
@@ -514,7 +526,7 @@ export function createPm7State(): Pm7State {
       assign: { dca: 0, mute: 0, bySel: false }, buffers: { eq: '', dyn: '', delay: '' }, copy: { ch: [0, 0], bus: [0, 0] },
       patch: { row: [0, 0, 0, 0, 0], col: [0, 0, 0, 0, 0], top: [0, 0, 0, 0, 0], left: [0, 0, 0, 0, 0], show: 'A', cont: '', mode: 'HY1', nameTop: [0, 0, 0, 0, 0] },
       kbd: { caret: 0, shift: false, clip: '' }, hideIcons: false, over: '', edit: '', lib: 1, port: 0, oscTab: 0, cueTop: [0, 0], templates: {}, alt: false, marks: times(48, () => ''), locked: false,
-      setup: { udkTab: 0, pick: '', fbay: 0, flayer: 0, ffader: 0, fclip: '', spTop: [0, 0], spTo: ['mix 1', 'mtx 1'], busTab: 0 },
+      setup: { udkTab: 0, pick: '', fbay: 0, flayer: 0, ffader: 0, fclip: '', spTop: [0, 0], spTo: ['mix 1', 'mtx 1'], busTab: 0, date: clock(), dev: 'CS1', init: times(4, () => true), calib: [true, true], test: times(8, () => false), pass: ['', ''], passAt: 0 },
     },
     override: {},
     // factory cue points (OM p.171-172, the pictures): input PFL (PRE FADER), DCA PRE PAN, output AFL
@@ -546,7 +558,10 @@ export function createPm7State(): Pm7State {
     },
     bright: bright(),
     prefs: { ...PREFS },
-    setup: { phantom: true, clock: '96 kHz', compIn: true, compBus: true, compOut: true, bank: 0, banks: times(4, bright) },
+    setup: { phantom: true, clock: '96 kHz', compIn: true, compBus: true, compOut: true, bank: 0, banks: times(4, bright),
+      sync: times(9, () => true), date: clock(), net: net(192, 168, 0, 128), dnet: net(169, 254, 58, 234), pass: '', remember: false,
+      midi: { txCh: 'CH1', rxCh: 'CH1', pcTx: false, pcRx: false, pcEcho: false, ccTx: false, ccRx: false, ccEcho: false, echo: false, pcMode: 'SINGLE', omni: false, bankSel: true },
+      gpi: { latch: times(8, () => true), inHigh: times(8, () => true), outHigh: times(8, () => false), in: times(8, () => ''), out: ['CUE ON', 'DCA ONLY', 'INPUT ONLY', 'OUTPUT ONLY'].flatMap((w) => [`CUE ACTIVE|${w}|A`, `CUE ACTIVE|${w}|B`]) } },
     customNames: times(36, (i) => `Custom${Math.floor(i / 6) % 2 + 1}${'ABCDEF'[i % 6]}`),
     clip: '',
   }
@@ -597,12 +612,13 @@ const RANGES: Record<string, [number, number]> = {
   cur: [0, 99999], sel: [0, 99999], num: [0, 99999],
   row: [0, 400], col: [0, 400], top: [0, 400], left: [0, 400], nameTop: [0, 120], lib: [1, 200], port: [0, 10], oscTab: [0, 4], cueTop: [0, 9], caret: [0, 64],
   contrast: [0, 1], color: [0, 1], bank: [0, 3], udkTab: [0, 3], fbay: [0, 6], flayer: [0, 5], ffader: [0, 11], spTop: [0, 9], busTab: [0, 3], 'sends.prePoint': [0, 4], 'sends.postPoint': [0, 1],
+  order: [0, 2], ip: [0, 255], mask: [0, 255], gw: [0, 255], passAt: [0, 1],
   name: [0, 1], screen: [0, 1], panel: [0, 1], lamp: [0, 1],
 }
 /** Objects whose number fields have a range of their own ('hpf.freq', not 'freq'). */
 const SCOPES = new Set(['silk', 'hpf', 'lpf', 'bands', 'dyn', 'delay', 'sends', 'direct', 'osc'])
 /** Text fields with a fixed list; anything else falls back to the factory value. */
-const LISTS: Record<string, readonly string[]> = { ...PREF_LISTS, clock: ['96 kHz', '88.2 kHz', '48 kHz', '44.1 kHz'], color: COLOR_NAMES, show: ['A', 'B', 'A+B', 'A+B MIX'], mode: ['HY1', 'HY2', 'HY3', 'LOCAL', 'SLOT BRIDGE'], 'eq.type': EQ_TYPES, 'dyn.type': DYN_TYPES, 'silk.color': ['BLUE', 'RED'], bank: BANKS, view: ['overview', 'selected'], sendKind: ['mix', 'mtx'],
+const LISTS: Record<string, readonly string[]> = { ...PREF_LISTS, clock: ['96 kHz', '88.2 kHz', '48 kHz', '44.1 kHz', 'WORD CLOCK IN', 'HY SLOT 2', 'SLAVE'], txCh: MIDI_CH, rxCh: MIDI_CH, pcMode: ['SINGLE', 'MULTI'], color: COLOR_NAMES, show: ['A', 'B', 'A+B', 'A+B MIX'], mode: ['HY1', 'HY2', 'HY3', 'LOCAL', 'SLOT BRIDGE'], 'eq.type': EQ_TYPES, 'dyn.type': DYN_TYPES, 'silk.color': ['BLUE', 'RED'], bank: BANKS, view: ['overview', 'selected'], sendKind: ['mix', 'mtx'],
   insertPoint: [...INSERT_POINTS, ...OUT_INSERT_POINTS], 'delay.point': DELAY_POINTS, 'direct.point': DIRECT_POINTS, stPoint: ST_POINTS, 'dyn.keyFilter': ['', 'HPF', 'BPF', 'LPF'],
   outMode: [...MONITOR_MODES, ...CUE_MODES], inPoint: IN_CUE_POINTS, dcaPoint: DCA_CUE_POINTS, outPoint: OUT_CUE_POINTS, mon: PHONES_POINTS, cue: ['OFF', 'CUE A', 'CUE B', ...PHONES_POINTS], side: ['L', 'R', 'C'], 'osc.mode': OSC_MODES,
   meters: ['INPUT', 'OUTPUT', 'IN/OUT'], meterIn: METER_IN, meterOut: METER_OUT, delayScale: DELAY_SCALES, frameRate: FRAME_RATES }

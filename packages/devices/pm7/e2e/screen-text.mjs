@@ -27,6 +27,8 @@ for (const x of ['main', 'settings', 'source', 'cue', 'cueset', 'osc', 'talk', '
 states.push(['mon-osc2', { osc: 'SINE WAVE 2CH', ui: { popup: 'monitor/osc' } }], ['mon-burst', { osc: 'BURST NOISE', ui: { popup: 'monitor/osc', oscTab: 3 } }])
 over('define-in', 'monitor/source', 'grid|define|0|in'); over('define-out', 'monitor/source', 'grid|define|0|out'); over('define-direct', 'monitor/source', 'grid|define|0|direct'); over('safe', 'monitor/cue', 'grid|safe|0|in'); over('talk', 'monitor/groups', 'grid|talk|0|out')
 over('port-in', 'monitor/source', 'port|in|din 1'); over('port-out', 'monitor/cue', 'port|out|cue a l'); over('port-mon', 'monitor/settings', 'port|out|mon a l')
+for (const x of ['main', 'config', 'hy', 'hynet', 'net', 'sync', 'clock', 'comp', 'gpi', 'gpi2', 'date', 'maint', 'fcal', 'tcal', 'init', 'pref1', 'pref2', 'pref3', 'pref4', 'bus', 'spin', 'spout', 'keys', 'knobs', 'custom']) states.push([`setup-${x}`, { ui: { popup: `setup/${x}` } }])
+over('udk-key', 'setup/keys', 'udk|key|0|0'); over('udk-enc', 'setup/knobs', 'udk|enc|0|1'); over('pass', 'setup/main', 'pass|set'); over('fader-in', 'setup/custom', 'grid|custom|0|in'); over('fader-dca', 'setup/custom', 'grid|custom|0|dca'); over('owner', 'setup/bus', 'grid|owner|2|in')
 const report = []
 for (const [name, set] of states.filter(([n]) => new RegExp(ONLY).test(n))) {
   await p.evaluate((set) => window.__pm7((s) => {
@@ -41,7 +43,7 @@ for (const [name, set] of states.filter(([n]) => new RegExp(ONLY).test(n))) {
     c.dyn[0].type = dyn ?? 'GATE'; c.dyn[1].type = 'COMP260'; c.dyn[0].on = true
     c.dca[0] = c.muteGroups[0] = true; s.muteGroups[1] = true
     s.osc.mode = osc ?? 'SINE WAVE'; s.talk.input.port = 'OMNI 1'; s.talk.groups[0] = { 'mix 1': true, 'mtx 3': true }; s.monitor.defines[0] = ['ch 1', 'ch 2', 'mix 3', 'st a l', 'st a r', '', '', '']
-    s.scene.title = 'Scene'
+    s.scene.title = 'Scene'; s.ui.setup.pick = 'MUTE MASTER|MASTER 1|ON'; s.ui.setup.pass = ['1234', '1234']; s.udk.keys[0][0] = 'MUTE MASTER|MASTER 1|ON'; s.buses.minus[2] = true; s.buses.stereo[1] = true; for (let i = 0; i < 24; i++) s.custom[0][0][i] = i < 20 ? `ch ${i + 1}` : ['dca 1', 'mon a', 'cue b', 'st a'][i - 20]
   }), set)
   await p.waitForTimeout(60)
   const issues = await p.evaluate((n) => {

@@ -161,7 +161,7 @@ describe('PREFERENCES and PANEL SETTINGS', () => {
     expect(key(s, 'on-l-1').channels[0].on).toBe(false)
   })
   it('CONSOLE LOCK: nothing works until a screen is touched', () => {
-    let s = run(createPm7State(), 'lock|')
+    let s = run(createPm7State(), 'lock|', 'pass-ok|')
     expect(key(s, 'on-l-1')).toBe(s)
     s = run(s, 'unlock|')
     expect(key(s, 'on-l-1').channels[0].on).toBe(false)

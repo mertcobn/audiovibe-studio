@@ -5,7 +5,7 @@ import type { Draft } from 'immer'
 import { lin, type Param } from './params'
 import { CHANNELS, MATRICES, MIXES, OFF_DB, type Pm7State, type Sends } from './state'
 import { hasSends, isChannel, kindOf, numOf, stripOf } from './strips'
-import { ENCODERS, KEY_TREE, KNOB_TREE, udkColumn, udkWords } from './udkMenu'
+import { ENCODERS, GPO_TREE, KEY_TREE, KNOB_TREE, udkColumn, udkWords } from './udkMenu'
 
 type S = Pm7State | Draft<Pm7State>
 type D = Draft<Pm7State>
@@ -21,11 +21,15 @@ export function setBank(d: D, n: number): void {
 
 // ---- the window that gives a USER DEFINED key or knob its function: `ui.sub` 'udk|key|<bank>|<n>', 'udk|knob|…', 'udk|enc|0|<n>'
 
+/** What each kind of assignment chooses from, and where it is kept. */
+const TREES: Record<string, typeof KEY_TREE> = { key: KEY_TREE, gpi: KEY_TREE, knob: KNOB_TREE, gpo: GPO_TREE }
+const listOf = (d: S, kind: string, bank: number) => (kind === 'enc' ? d.ui.encoders : kind === 'gpi' ? d.setup.gpi.in : kind === 'gpo' ? d.setup.gpi.out : (kind === 'key' ? d.udk.keys : d.udk.knobs)[bank])
+
 export function openUdk(s: S) {
   const [verb, kind, bank = '0', n = '0'] = s.ui.sub.split('|')
   if (verb !== 'udk') return null
   const words = s.ui.setup.pick.split('|')
-  const tree = kind === 'key' ? KEY_TREE : KNOB_TREE
+  const tree = TREES[kind] ?? KEY_TREE
   const columns = kind === 'enc' ? [ENCODERS] : [0, 1, 2, 3].map((i) => udkColumn(tree, words.slice(0, i)))
   return { kind, tree, bank: Number(bank), n: Number(n), words, columns }
 }
@@ -117,12 +121,11 @@ export function pressSetup(d: D, verb: string, a: string, b: string, c: string):
   const u = d.ui.setup
   switch (verb) {
     case 'panel-bank': setBank(d, Number(a)); return true
-    case 'lock': d.ui.locked = true; return true
     case 'udk-tab': u.udkTab = Number(a); return true
     case 'udk': {
       d.ui.sub = `udk|${a}|${b}|${c}`
-      const now = a === 'enc' ? d.ui.encoders[Number(c)] : (a === 'key' ? d.udk.keys : d.udk.knobs)[Number(b)][Number(c)]
-      u.pick = a === 'enc' ? now : udkWords(a === 'key' ? KEY_TREE : KNOB_TREE, now).join('|')
+      const now = listOf(d, a, Number(b))[Number(c)]
+      u.pick = a === 'enc' ? now : udkWords(TREES[a], now).join('|')
       return true
     }
     case 'udk-pick': pickUdk(d, Number(a), Number(b)); return true
@@ -130,17 +133,15 @@ export function pressSetup(d: D, verb: string, a: string, b: string, c: string):
       const o = openUdk(d)
       if (!o) return true
       const value = u.pick === 'NO ASSIGN' ? '' : u.pick
-      if (o.kind === 'enc') d.ui.encoders[o.n] = value
-      else {
-        (o.kind === 'key' ? d.udk.keys : d.udk.knobs)[o.bank][o.n] = value
-        if (o.kind === 'key') d.ui.marks[o.bank * 12 + o.n] = ''
-      }
+      listOf(d, o.kind, o.bank)[o.n] = value
+      if (o.kind === 'key') d.ui.marks[o.bank * 12 + o.n] = ''
       d.ui.sub = ''
       return true
     }
     case 'fb-bay': u.fbay = Number(a); u.ffader = 0; if (u.fbay === 6) u.flayer = 0; return true
     case 'fb-layer': u.flayer = Number(a); return true
     case 'fb-fader': u.ffader = Number(a); return true
+    case 'fb-open': u.ffader = Number(a); d.ui.sub = 'grid|custom|0|in'; return true
     case 'fb-clear': put(d, ''); return true
     case 'fb-clear-bank': {
       if (!a) { d.ui.over = 'CONFIRMATION|Clear the bank?|fb-clear-bank~ok'; return true }

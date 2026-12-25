@@ -55,6 +55,13 @@ const LIBRARIES: Record<string, Library> = {
     set: (d, raw) => { d.muteNames = repairPart(factory().muteNames, field(raw, 'names')); setGroups(d, 'muteGroups', field(raw, 'to')) },
   },
 }
+LIBRARIES.setup = {
+  title: 'USER SETUP LIBRARY',
+  get: (s) => userSetup(s),
+  set: (d, raw) => { const { encoders, ...rest } = repairPart(userSetup(factory()), raw); Object.assign(d, rest); d.ui.encoders = encoders },
+}
+/** Everything under USER SETUP: preferences, custom fader banks, USER DEFINED keys and knobs. */
+const userSetup = (s: S) => ({ prefs: s.prefs, custom: s.custom, customNames: s.customNames, masters: s.masters, udk: s.udk, encoders: s.ui.encoders })
 export const LIB_KINDS = Object.keys(LIBRARIES)
 
 /** The open library: its presets, what is chosen and what a new one would be. */

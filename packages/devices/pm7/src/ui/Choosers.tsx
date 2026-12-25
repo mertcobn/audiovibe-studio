@@ -10,7 +10,7 @@ import { DirectIn, StripGrid } from './Monitor'
 import { longName } from './Screens'
 import { Frame, onOff, type Tools } from './windowParts'
 
-const PAGE_TABS: Record<string, string | string[]> = { in: 'INPUT', out: 'OUTPUT', direct: ['DIRECT', 'INPUT'] }
+const PAGE_TABS: Record<string, string | string[]> = { in: 'INPUT', out: 'OUTPUT', direct: ['DIRECT', 'INPUT'], dca: ['DCA/', 'MON/CUE'] }
 
 export function ChooserWindow({ t }: { t: Tools }) {
   const { s } = t

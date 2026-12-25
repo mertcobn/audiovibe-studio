@@ -14,6 +14,7 @@ import { HPF_SLOPES, LPF_SLOPES, MATRICES, MIXES, OFF_DB, repairPart, createPm7S
 import { dcaMembers, hasSends, isChannel, kindOf, laneIds, lastIndex, levelOf, numOf, sendIndex, setLevel, stripOf, toggleOn } from './strips'
 import { bayCue, linkedBays } from './prefs'
 import { assignFader } from './setup'
+import { pressLocked } from './system'
 import { holdUdk, pressUdk, selWithUdk, stepSelected, turnUdk, udkBySel, udkHolds, udkMomentary } from './udk'
 import { isUdk, KEY_TREE } from './udkMenu'
 
@@ -394,7 +395,7 @@ export function pressButton(d: D, button: string, shift = false): void {
   // CANCEL of a question, beside the × that does the same
   const id = button === 'close|' ? 'close' : button
   // a touch on a screen opens the lock of a console without password (OM p.399)
-  if (id === 'unlock|') d.ui.locked = false
+  if (d.ui.locked) return pressLocked(d, id)
   if (dead(d)) return
   if (id.startsWith('key|')) return pressKey(d, id.slice(4), { shift })
   if (id.includes('|')) return pressScreen(d, id, shift)

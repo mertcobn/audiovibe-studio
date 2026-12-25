@@ -30,6 +30,12 @@ export const KNOB_TREE: Tree = {
   MONITOR: { COMMON: ['DIMMER LEVEL', 'TALKBACK DIMMER LEVEL'], 'MONITOR A': ['DELAY', 'FADER'], 'MONITOR B': ['DELAY', 'FADER'] },
   OSCILLATOR: each(['LEVEL', 'SINE2 LEVEL', 'SINE1 FREQUENCY', 'SINE2 FREQUENCY']),
 }
+/** GPI OUT (OM p.384); DSP MIRRORING is not for the CSD-R7. */
+export const GPO_TREE: Tree = {
+  'NO ASSIGN': null,
+  'CUE ACTIVE': each(['CUE ON', 'DCA ONLY', 'INPUT ONLY', 'OUTPUT ONLY'], ['A', 'B']),
+  'USER DEF. KEY ACTIVE IND.': { 'SPECIFIC NUMBER': run('USER DEFINED KEY', 12) },
+}
 const STRIPS = [...CH, ...MIX, ...MTX, ...ST]
 const DEFINES = run('DEFINE', 8)
 const GROUPS = ['CURRENT GROUP', ...run('GROUP', 8)]
