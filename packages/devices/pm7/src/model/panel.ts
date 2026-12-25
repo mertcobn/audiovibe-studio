@@ -1,0 +1,402 @@
+// What every key, knob and fader of the PM7's top panel does (OM p.63-71 and the pages each part names). The panel
+// (ui/Front.tsx) only passes on the name of what was touched, as drawn in `data-key`, `data-knob`, `data-fader`.
+// Bays are l, c, r, the two master faders m; a fader is '<bay>-<1…12>'.
+
+import type { Draft } from 'immer'
+import { pressCue } from './cue'
+import { clearOffsets, faderKey, offsetOf, sendKey, setOffset, toggleOverlay } from './overlay'
+import { dynPages, DYN_PARAMS, encoderParam, pairOf, param, toggleParam, toggleSend, turnParam } from './params'
+import { recallScene, sceneTitle, selectScene, storeScene, suggestNumber, togglePreview, undoScene, updateScene } from './scenes'
+import { HPF_SLOPES, LPF_SLOPES, MATRICES, MIXES, OFF_DB, repairPart, createPm7State, type Bank, type BayView, type Pm7State, type Strip } from './state'
+import { dcaMembers, hasSends, isChannel, kindOf, laneIds, lastIndex, layerIds, levelOf, numOf, SELECTABLE, sendIndex, setLevel, stripOf, toggleOn } from './strips'
+import { pressUdk, stepSelected, turnUdk } from './udk'
+
+type S = Pm7State | Draft<Pm7State>
+type D = Draft<Pm7State>
+export const BAY_TAGS = ['l', 'c', 'r'] as const
+const bayOf = (tag: string) => (BAY_TAGS as readonly string[]).indexOf(tag)
+
+/** The strip on a fader ('' none): 'c-3' → 'ch 15'. */
+export function laneStrip(s: S, lane: string): string {
+  const [tag, n] = lane.split('-')
+  const bay = bayOf(tag)
+  return bay < 0 ? s.masters[Number(n) - 1] : laneIds(s, bay)[Number(n) - 1]
+}
+/** Encoder function of a fader's strip encoder; the masters follow bay R beside them. */
+export function laneEncoder(s: S, lane: string): string {
+  const b = bayOf(lane.split('-')[0])
+  return s.ui.encoders[s.ui.bays[b < 0 ? 2 : b].enc]
+}
+const laneSof = (s: S, lane: string) => { const b = bayOf(lane.split('-')[0]); return b >= 0 && s.ui.bays[b].sof }
+/** The send a fader sets in SENDS ON FADER mode, -1 when it stays a fader. */
+export const laneSend = (s: S, lane: string) => (laneSof(s, lane) ? sendIndex(s, laneStrip(s, lane), s.ui.sendTo) : -1)
+
+/** The parameter above each screen encoder of SELECTED CHANNEL VIEW (the knob right over it; the next stage's touches change it). */
+export const SELECTED_KNOBS = ['', 'pan', 'gain', 'dgain', 'eq-q-4', 'eq-f-4', 'eq-g-4', 'lpf', 'dyn1-range', 'dyn1-attack', '', 'fader']
+
+function select(d: D, id: string): void {
+  if (SELECTABLE.includes(id)) d.selected = id
+}
+function setLayer(d: D, bay: number, bank: string, layer: number): void {
+  const b = d.ui.bays[bay]
+  b.bank = bank
+  b.layer = layer
+  if (d.ui.rollout.dca >= 0) d.ui.rollout.dca = -1
+  // [FADER BANK] > [SEL] LINK, on for input and output from the factory (OM p.355)
+  if (bank !== 'c1' && bank !== 'c2') {
+    const ids = layerIds(d, bay, bank as Bank, layer)
+    select(d, ids[b.last[lastIndex(bank, layer)]] ?? ids[0])
+  }
+}
+const exists = (d: D, bay: number, bank: string, layer: number) => bank === 'c1' || bank === 'c2' || layerIds(d, bay, bank as Bank, layer).length > 0
+
+const pick = <T>(list: readonly T[], now: T) => list[(list.indexOf(now) + 1) % list.length]
+export const popup = (d: D, name: string, bay = 1) => { d.ui.popup = name; d.ui.popupBay = Math.min(1, bay) }
+
+/** Send bus bank keys: [MIX], [MATRIX], [1-12] … [49-60]. */
+function pressRange(o: { sendKind: string; sendBank: number }, what: string): void {
+  if (what === 'mix' || what === 'mtx') {
+    o.sendKind = what
+    if (what === 'mtx' && o.sendBank >= MATRICES / 12) o.sendBank = 0
+  } else {
+    const i = Number(what) - 1
+    if (i * 12 < (o.sendKind === 'mix' ? MIXES : MATRICES)) o.sendBank = i
+  }
+}
+/** The bus behind SENDS knob k (0…11) of the Selected Channel section, and its place in the strip's sends. */
+export const scBus = (s: S, k: number) => `${s.ui.sendKind} ${s.ui.sendBank * 12 + k + 1}`
+export const scSend = (s: S, k: number) => sendIndex(s, s.selected, scBus(s, k))
+
+/** Parameters [COPY] leaves out (OM p.241 NOTE: analog HA, patch, name, phantom), and the safes. */
+const NOT_COPIED = ['name', 'gain', 'phantom', 'silk', 'gc', 'recallSafe', 'muteSafe', 'isolate']
+
+export interface PressContext {
+  shift?: boolean
+  /** Another key held down, or let go a moment ago: two keys pressed together. */
+  with?: (key: string) => boolean
+}
+
+export function pressKey(d: D, key: string, { shift = false, with: held = () => false }: PressContext = {}): void {
+  if (d.ui.popup === 'off') {
+    if (key === 'system') d.ui.popup = ''
+    return
+  }
+  const strip = stripOf(d, d.selected)
+  const ch = isChannel(strip) ? strip : undefined
+
+  // faders' keys
+  let m = /^(fn|sel|on|cue)-([lcrm]-\d+)$/.exec(key)
+  if (m) return pressLane(d, m[1], m[2], shift)
+
+  m = /^udk-bank-([abcd])$/.exec(key)
+  if (m) { d.ui.udkBank = 'abcd'.indexOf(m[1]); return }
+
+  // columns beside the bays, and the SENDS bank keys
+  m = /^(.+)-(l|c|r|sc)$/.exec(key)
+  if (m) {
+    const [, what, tag] = m
+    if (what.startsWith('range-')) return pressRange(tag === 'sc' ? d.ui : d.ui.bays[bayOf(tag)], what.slice(6))
+    return pressColumn(d, what, bayOf(tag), shift)
+  }
+
+  m = /^send-(pre|on)-(\d+)$/.exec(key)
+  if (m) {
+    const i = scSend(d, Number(m[2]) - 1)
+    if (i < 0) return
+    if (d.overlay.edit && m[1] === 'on') return setOffset(d, sendKey(d.selected, i), 0)
+    return toggleSend(d, d.selected, i, m[1] as 'on' | 'pre')
+  }
+  m = /^dyn([12])-(on|prev|next)$/.exec(key)
+  if (m) {
+    const n = Number(m[1]) - 1
+    const dyn = strip?.dyn[n]
+    if (!dyn) return
+    if (m[2] === 'on') dyn.on = !dyn.on
+    else {
+      const last = dynPages(dyn.type) - 1
+      d.ui.dynPage[n] = Math.min(last, Math.max(0, Math.min(last, d.ui.dynPage[n]) + (m[2] === 'next' ? 1 : -1)))
+    }
+    return
+  }
+  m = /^udk-(\d+)$/.exec(key)
+  if (m) return pressUdk(d, d.udk.keys[d.ui.udkBank][Number(m[1]) - 1])
+
+  switch (key) {
+    // SCENE MEMORY (OM p.68)
+    case 'overlay': return shift ? toggleOverlay(d) : popup(d, d.ui.popup === 'overlay' ? '' : 'overlay')
+    case 'undo': return undoScene(d)
+    case 'scene-update': if (d.scene.cur) popup(d, 'update?'); return
+    case 'scene-preview': return togglePreview(d)
+    case 'scene-store':
+      if (d.ui.popup === 'store') d.ui.popup = 'store?'
+      else {
+        popup(d, 'store')
+        d.ui.popupNum = suggestNumber(d, shift)
+      }
+      return
+    case 'scene-dec': case 'scene-inc':
+      if (held(key === 'scene-dec' ? 'scene-inc' : 'scene-dec')) d.scene.sel = d.scene.cur
+      else if (d.ui.popup === 'store') turnNumber(d, key === 'scene-inc' ? 1 : -1, shift)
+      else selectScene(d, key === 'scene-inc' ? 1 : -1)
+      return
+    case 'scene-recall': popup(d, 'recall?'); return
+    // UTILITY (OM p.67)
+    case 'system': return popup(d, d.ui.popup === 'system' ? '' : 'system')
+    case 'talkback-on': d.monitor.talkback = !d.monitor.talkback; return
+    // Selected Channel (OM p.64-66)
+    case 'sc-dec': return stepSelected(d, -1)
+    case 'sc-inc': return stepSelected(d, 1)
+  }
+  if (!strip) return
+  switch (key) {
+    case 'sc-isolate': strip.isolate = !strip.isolate; return
+    case 'sc-rclsafe': strip.recallSafe = !strip.recallSafe; return
+    case 'sc-mutesafe': strip.muteSafe = !strip.muteSafe; return
+    case 'sc-sta': case 'sc-stb': {
+      const to = (strip as Partial<Pm7State['mixes'][number]>).toStereo
+      if (to) to[key === 'sc-sta' ? 0 : 1] = !to[key === 'sc-sta' ? 0 : 1]
+      return
+    }
+    case 'sc-fn': return pressFn(d, d.selected, laneEncoder(d, 'c-1'), shift)
+    case 'sc-on':
+      if (d.overlay.edit) return setOffset(d, faderKey(d.selected), 0)
+      return toggleOn(d, d.selected)
+    case 'sc-cue': return pressCue(d, d.selected, shift)
+    case 'sc-copy': d.clip = JSON.stringify({ kind: kindOf(d.selected), strip: Object.fromEntries(Object.entries(strip).filter(([k]) => !NOT_COPIED.includes(k))) }); return
+    case 'sc-paste': return paste(d, strip)
+    case 'sc-eq-on': strip.eq.on = !strip.eq.on; return
+    case 'sc-eq-hshelf': strip.eq.highShelf = !strip.eq.highShelf; return
+    case 'sc-eq-lshelf': strip.eq.lowShelf = !strip.eq.lowShelf; return
+    case 'sc-eq-1-4': case 'sc-eq-5-8':
+      if (held(key === 'sc-eq-1-4' ? 'sc-eq-5-8' : 'sc-eq-1-4')) strip.eq.bands.forEach((b) => { b.gain = 0 })
+      else if (!ch) d.ui.eqHigh = key === 'sc-eq-5-8'
+      return
+    case 'sc-lpf-on': strip.lpf.on = !strip.lpf.on; return
+    case 'sc-hpf-on': strip.hpf.on = !strip.hpf.on; return
+    case 'sc-lpf-slope': strip.lpf.slope = pick<number>(LPF_SLOPES, strip.lpf.slope); return
+    case 'sc-hpf-slope': strip.hpf.slope = pick<number>(HPF_SLOPES, strip.hpf.slope); return
+    case 'sc-delay-on': strip.delay.on = !strip.delay.on; return
+    case 'sc-ins1': strip.insert[0] = !strip.insert[0]; return
+    case 'sc-ins2': strip.insert[1] = !strip.insert[1]; return
+    case 'sc-plugins': return popup(d, d.ui.popup === 'plugins' ? '' : 'plugins')
+  }
+  if (!ch) return
+  switch (key) {
+    case 'sc-input-a': d.patch.useB[numOf(d.selected)] = false; return
+    case 'sc-input-b': d.patch.useB[numOf(d.selected)] = true; return
+    case 'sc-phantom': ch.phantom = !ch.phantom; return
+    case 'sc-silk-on': ch.silk.on = !ch.silk.on; return
+    case 'sc-silk-color': ch.silk.color = ch.silk.color === 'BLUE' ? 'RED' : 'BLUE'; return
+    case 'sc-phase': ch.invert = !ch.invert; return
+  }
+}
+
+function paste(d: D, strip: Strip): void {
+  let raw: { kind?: string; strip?: Record<string, unknown> }
+  try { raw = JSON.parse(d.clip) } catch { return }
+  const f = createPm7State()
+  const kind = kindOf(d.selected)
+  if (raw.kind !== kind || !raw.strip) return
+  Object.assign(strip, repairPart(stripOf(f, d.selected)!, { ...JSON.parse(JSON.stringify(strip)), ...raw.strip }))
+}
+
+function pressLane(d: D, what: string, lane: string, shift: boolean): void {
+  const id = laneStrip(d, lane)
+  if (!id) return
+  switch (what) {
+    case 'sel': {
+      const b = bayOf(lane.split('-')[0])
+      if (kindOf(id) === 'dca') {
+        const r = d.ui.rollout
+        const n = numOf(id)
+        Object.assign(r, r.dca === n ? { dca: -1 } : { dca: b >= 0 ? n : -1, bay: Math.max(0, b), first: 0 })
+        return
+      }
+      select(d, id)
+      if (b >= 0 && d.ui.rollout.dca < 0) d.ui.bays[b].last[lastIndex(d.ui.bays[b].bank, d.ui.bays[b].layer)] = Number(lane.split('-')[1]) - 1
+      return
+    }
+    case 'on': {
+      if (d.overlay.edit) return setOffset(d, faderKey(id), 0)
+      const i = laneSend(d, lane)
+      return i >= 0 ? toggleSend(d, id, i, 'on') : toggleOn(d, id)
+    }
+    case 'cue': return pressCue(d, id, shift)
+    case 'fn': return pressFn(d, id, laneEncoder(d, lane), shift)
+  }
+}
+
+/** [Fn] keys: one of the functions of PREFERENCES (OM p.355). */
+function pressFn(d: D, id: string, encoder: string, shift: boolean): void {
+  const x = stripOf(d, id)
+  switch (d.ui.fn) {
+    case 'INPUT A/B': if (isChannel(x)) d.patch.useB[numOf(id)] = !d.patch.useB[numOf(id)]; return
+    case 'ISOLATE': if (x) x.isolate = !x.isolate; return
+    case 'ALTERNATE CUE': return pressCue(d, id, shift, true)
+    case 'ENCODER PARAM': return toggleParam(d, id, encoderParam(d, id, encoder))
+  }
+}
+
+function pressColumn(d: D, what: string, bay: number, shift: boolean): void {
+  const b = d.ui.bays[bay]
+  if (what.startsWith('bank-')) {
+    const bank = what.slice(5)
+    if (shift && bank[0] === 'c') return popup(d, 'custom', bay)
+    return setLayer(d, bay, bank, exists(d, bay, bank, b.layer) ? b.layer : 0)
+  }
+  if (what.startsWith('layer-')) {
+    const layer = 'abcdef'.indexOf(what.slice(6))
+    if (exists(d, bay, b.bank, layer)) setLayer(d, bay, b.bank, layer)
+    return
+  }
+  switch (what) {
+    case 'view':
+      if (d.ui.popup && d.ui.popupBay === bay) d.ui.popup = ''
+      b.view = b.view === 'overview' ? 'selected' : 'overview'
+      return
+    case 'enc-up': b.enc = (b.enc + d.ui.encoders.length - 1) % d.ui.encoders.length; return
+    case 'enc-down': b.enc = (b.enc + 1) % d.ui.encoders.length; return
+    case 'sof':
+      b.sof = !b.sof
+      if (b.sof) {
+        popup(d, 'sof', bay)
+        d.ui.popupNum = kindOf(d.ui.sendTo) === 'mtx' ? 1 : 0
+      } else if (d.ui.popup === 'sof') d.ui.popup = ''
+      return
+    case 'home':
+      if (d.ui.popup && d.ui.popupBay === bay) d.ui.popup = ''
+      setLayer(d, bay, b.home.bank, b.home.layer)
+      Object.assign(b, b.home)
+      select(d, b.home.selected)
+  }
+}
+
+/** Keys with a second function when held for two seconds; false for the others. */
+export const canHold = (key: string) => /^(home-[lcr]|system|overlay)$/.test(key)
+export function holdKey(d: D, key: string): void {
+  if (d.ui.popup === 'off') return
+  if (key === 'system') return popup(d, 'shutdown?')
+  if (key === 'overlay') { if (d.overlay.on) d.overlay.edit = !d.overlay.edit; return }
+  const b = d.ui.bays[bayOf(key.slice(5))]
+  const { bank, layer, view, sendKind, sendBank } = b
+  b.home = { bank, layer, view, sendKind, sendBank, selected: d.selected } satisfies BayView
+}
+
+/** The scene number of the SCENE STORE window: whole numbers, or with `sub` its decimals. */
+function turnNumber(d: D, n: number, sub: boolean): void {
+  const now = d.ui.popupNum
+  const next = sub ? now - (now % 100) + Math.min(99, Math.max(0, (now % 100) + n)) : now + n * 100
+  d.ui.popupNum = Math.min(99999, Math.max(1, next))
+}
+
+/** What a knob turns: the strip and the parameter's name; '' for the ones with a rule of their own. */
+export function knobTarget(s: S, knob: string): [string, string] {
+  let m = /^(screen|encoder|touch)-([lcrm])(?:-(\d+))?$/.exec(knob)
+  if (m) {
+    const lane = `${m[2]}-${m[3]}`
+    if (m[1] === 'touch') return [s.selected, s.ui.touch]
+    if (m[1] === 'encoder') { const id = laneStrip(s, lane); return [id, encoderParam(s, id, laneEncoder(s, lane))] }
+    return s.ui.bays[bayOf(m[2])].view === 'selected' ? [s.selected, SELECTED_KNOBS[Number(m[3]) - 1]] : [laneStrip(s, lane), s.ui.touch]
+  }
+  const id = s.selected
+  m = /^eq-([qfg])-(\d)$/.exec(knob)
+  if (m) return [id, `eq-${m[1]}-${Number(m[2]) + (s.ui.eqHigh && !id.startsWith('ch') ? 4 : 0)}`]
+  m = /^dyn([12])-(\d)$/.exec(knob)
+  if (m) {
+    const n = Number(m[1]) - 1
+    const dyn = stripOf(s, id)?.dyn[n]
+    const key = dyn && DYN_PARAMS[dyn.type][Math.min(dynPages(dyn.type) - 1, s.ui.dynPage[n]) * 3 + Number(m[2]) - 1]
+    return [id, key ? `dyn${m[1]}-${key[0]}` : '']
+  }
+  m = /^send-(\d+)$/.exec(knob)
+  if (m) return [id, `send-${scSend(s, Number(m[1]) - 1)}`]
+  return [id, knob.startsWith('sc-') ? knob.slice(3) : '']
+}
+
+export function turnKnob(d: D, knob: string, n: number, fine = false): void {
+  if (d.ui.popup === 'off') return
+  const clamp = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 1000) / 1000
+  if (knob === 'talkback-level') { d.monitor.talkbackLevel = clamp(d.monitor.talkbackLevel + n * 0.02); return }
+  if (knob === 'monitor-a' || knob === 'monitor-b') { const i = knob === 'monitor-a' ? 0 : 1; d.monitor.knob[i] = clamp(d.monitor.knob[i] + n * (fine ? 0.005 : 0.02)); return }
+  if (knob.startsWith('udk-knob-')) return turnUdk(d, d.udk.knobs[d.ui.udkBank][Number(knob.slice(9)) - 1], n, fine)
+  const [part, tag, at] = knob.split('-')
+  if (part === 'screen' && d.ui.popupBay === bayOf(tag) && d.ui.popup) {
+    if (d.ui.popup === 'store' && (at === '1' || at === '2')) turnNumber(d, n, at === '2')
+    return
+  }
+  const r = d.ui.rollout
+  if (part === 'encoder' && r.dca >= 0 && bayOf(tag) >= 0 && bayOf(tag) !== r.bay) {
+    // more members than faders: the encoders scroll them (OM p.234)
+    const extra = dcaMembers(d, r.dca).length - 24
+    if (extra > 0) { r.first = Math.min(extra, Math.max(0, r.first + n)); return }
+  }
+  const [id, name] = knobTarget(d, knob)
+  const offset = d.overlay.edit && (knob === 'sc-fader' ? faderKey(id) : /^send-\d+$/.test(name) && part === 'send' ? sendKey(id, Number(name.slice(5))) : '')
+  if (offset) return setOffset(d, offset, offsetOf(d, offset) + n * (fine ? 0.1 : 0.5))
+  turnParam(d, id, name, n, fine)
+}
+
+/** Knobs of an EQ band pressed together: [Q] + [FREQUENCY] bypass it (OM p.197), [Q] + [GAIN] set it to 0 dB (key command list V4). */
+export function pushKnob(d: D, knob: string, held: (knob: string) => boolean): void {
+  const m = /^eq-([qfg])-(\d)$/.exec(knob)
+  if (!m) return
+  const pair = (a: string, b: string) => (m[1] === a && held(`eq-${b}-${m[2]}`)) || (m[1] === b && held(`eq-${a}-${m[2]}`))
+  const band = stripOf(d, d.selected)?.eq.bands[Number(knobTarget(d, knob)[1].slice(5)) - 1]
+  if (!band) return
+  if (pair('q', 'f')) band.bypass = !band.bypass
+  else if (pair('q', 'g')) band.gain = 0
+}
+
+/** The send column whose level a fader sets for send `i`: a stereo bus has it on the right knob of the pair. */
+const levelColumn = (s: S, id: string, i: number) => (s.buses.stereo[pairOf(s, id, i)] ? i | 1 : i)
+/** Where a fader stands: its level, its send in SENDS ON FADER mode, its offset while OVERLAY is edited. */
+export function shownFader(s: S, lane: string): number {
+  const id = laneStrip(s, lane)
+  if (!id) return OFF_DB
+  if (s.overlay.edit) return offsetOf(s, faderKey(id))
+  const i = laneSend(s, lane)
+  const x = stripOf(s, id)
+  return i >= 0 && hasSends(x) ? x.sends.level[levelColumn(s, id, i)] : levelOf(s, id).fader
+}
+
+/** A fader moved to `db`. */
+export function moveFader(d: D, lane: string, db: number): void {
+  const id = laneStrip(d, lane)
+  if (!id || d.ui.popup === 'off') return
+  if (d.overlay.edit) return setOffset(d, faderKey(id), db)
+  const i = laneSend(d, lane)
+  if (i < 0) return setLevel(d, id, db)
+  param(d, id, `send-${levelColumn(d, id, i)}`)?.set(db)
+}
+/** USE FADER TOUCH, on from the factory (OM p.355): taking hold of a fader selects its channel. */
+export function touchFader(d: D, lane: string): void {
+  if (d.ui.popup !== 'off') select(d, laneStrip(d, lane))
+}
+
+/** A button of a popup window (ui/Popups.tsx). */
+export function pressButton(d: D, id: string): void {
+  const m = /^sof-(mix|mtx)-(\d+)$/.exec(id)
+  if (m) {
+    const bus = `${m[1]} ${m[2]}`
+    // the bus chosen already: its cue (OM p.223)
+    if (d.ui.sendTo === bus) pressCue(d, bus)
+    d.ui.sendTo = bus
+    return
+  }
+  const p = d.ui.popup
+  switch (id) {
+    case 'sof-tab-mix': d.ui.popupNum = 0; return
+    case 'sof-tab-mtx': d.ui.popupNum = 1; return
+    case 'overlay-on': return toggleOverlay(d)
+    case 'overlay-clear': return clearOffsets(d)
+    case 'ok':
+      if (p === 'store') { d.ui.popup = 'store?'; return }
+      d.ui.popup = ''
+      if (p === 'store?') storeScene(d, d.ui.popupNum, sceneTitle(d, d.ui.popupNum) || d.scene.title)
+      else if (p === 'update?') updateScene(d)
+      else if (p === 'recall?') recallScene(d, d.scene.sel)
+      else if (p === 'shutdown?') d.ui.popup = 'off'
+      return
+    case 'cancel': case 'close': d.ui.popup = ''
+  }
+}

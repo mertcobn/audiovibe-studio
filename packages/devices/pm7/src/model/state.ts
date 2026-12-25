@@ -4,6 +4,8 @@
 // Later stages add their own parts (scenes, plug-ins, monitor, screens); a new field needs no new version.
 
 export const VERSION = 1
+/** OM p.312. */
+export const SCENES_MAX = 1000
 export const CHANNELS = 120
 export const MIXES = 60
 export const MATRICES = 24
@@ -70,6 +72,8 @@ export interface Sends {
   level: number[]
   on: boolean[]
   pre: boolean[]
+  /** Per bus pair: pan / balance into a stereo bus (its left knob, OM p.222), −63…+63. */
+  pan: number[]
 }
 
 export interface Delay {
@@ -127,13 +131,69 @@ export interface StereoBus extends Strip {
   sends: Sends
 }
 
+export type SendKind = 'mix' | 'mtx'
+export const BANKS = ['in1', 'in2', 'mix', 'mtx', 'dca', 'c1', 'c2'] as const
+export type Bank = (typeof BANKS)[number]
+/** What a bay is set to; all of it is what [HOME] keeps (OM p.71). */
+export interface BayView {
+  bank: string
+  /** Layer Select [A]-[F]: 0…5. */
+  layer: number
+  view: string
+  /** The bank of 12 send buses the OVERVIEW shows ([MIX]/[MATRIX], [1-12]…). */
+  sendKind: string
+  sendBank: number
+  selected: string
+}
+export interface Bay extends BayView {
+  /** Channel strip encoder function shown now: an index of `ui.encoders`. */
+  enc: number
+  sof: boolean
+  /** The channel selected last on each layer (seven banks × six layers), 0…11. */
+  last: number[]
+  home: BayView
+}
+
+/** A stored scene: the mix as its differences from the factory mix (model/scenes.ts). `num`: 100 = scene 1.00. */
+export interface Scene {
+  num: number
+  title: string
+  comment: string
+  protect: boolean
+  data: string
+}
+
+export interface Pm7Ui {
+  /** Bays L, C, R. */
+  bays: Bay[]
+  /** Selected Channel section: SENDS bus bank, EQ [5-8], page of each dynamics display. */
+  sendKind: string
+  sendBank: number
+  eqHigh: boolean
+  dynPage: number[]
+  /** SENDS ON FADER destination and SELECTED SEND: 'mix n' or 'mtx n'. */
+  sendTo: string
+  /** The five functions of the channel strip encoders (factory: OM p.364) and what every [Fn] key does (OM p.355). */
+  encoders: string[]
+  fn: string
+  /** The parameter the screen encoders of the OVERVIEW and the TOUCH AND TURN knob turn. */
+  touch: string
+  /** DCA ROLL-OUT (OM p.234): the DCA (-1 none), the bay of its fader, first member shown. */
+  rollout: { dca: number; bay: number; first: number }
+  /** An open popup window ('' none; ui/Popups.tsx), the bay it is on, and the scene number it is about. */
+  popup: string
+  popupBay: number
+  popupNum: number
+  udkBank: number
+}
+
 export interface Pm7State {
   version: number
   channels: Channel[]
   mixes: MixBus[]
   matrices: Strip[]
   stereos: StereoBus[]
-  dcas: { name: string; color: string; fader: number; on: boolean }[]
+  dcas: { name: string; color: string; fader: number; on: boolean; recallSafe: boolean; isolate: boolean }[]
   /** Mute groups that are muting now. */
   muteGroups: boolean[]
   /** BUS SETUP per pair, MIX 1-60 then MATRIX 1-24 (OM p.141). FIXED: MIX pairs only. */
@@ -146,6 +206,33 @@ export interface Pm7State {
   patch: { inputs: string[]; inputsB: string[]; useB: boolean[]; outputs: string[] }
   /** The selected strip: 'ch n', 'mix n', 'mtx n', 'st a', 'st b' (1-based). */
   selected: string
+  ui: Pm7Ui
+  /** Channels whose mute group is defeated with their [ON] key (OM p.237), by strip name. */
+  override: Record<string, boolean>
+  /**
+   * CUE keys (model/cue.ts), in the order ch, mix, mtx, st, dca. `dest`: 1 CUE A, 2 CUE B, 3 both.
+   * `mix`: MIX CUE instead of LAST CUE.
+   */
+  cue: { on: boolean[]; dest: number[]; mix: boolean; level: number[]; out: boolean[] }
+  /** MONITOR A, B: fader and output (strips of the MATRIX bank), and the UTILITY knobs, 0…1 of their travel. */
+  monitor: { fader: number[]; on: boolean[]; knob: number[]; talkback: boolean; talkbackLevel: number; talkback48: boolean; dimmer: boolean }
+  /** CUSTOM banks: per bay two banks of six layers of twelve strip names ('' none), and the two master faders. */
+  custom: string[][][]
+  masters: string[]
+  scenes: Scene[]
+  /**
+   * SCENE MEMORY: `cur` recalled or stored last (0 = 0.00, the factory mix), `sel` the number shown. `live`: in PREVIEW
+   * the mix that keeps sounding ('' = not in PREVIEW). `undo`: what [UNDO] puts back.
+   */
+  scene: { cur: number; sel: number; title: string; live: string; undo: { kind: string; num: number; cur: number; title: string; data: string } }
+  /** OVERLAY: offsets by 'fader|<strip>' or 'send|<strip>|<bus index>', −20…+10 dB (OM p.341). */
+  overlay: { on: boolean; edit: boolean; offsets: Record<string, number> }
+  /** USER DEFINED keys and knobs by bank A-D: 'FUNCTION|PARAMETER' ('' NO ASSIGN; factory pages: OM p.364, p.366). */
+  udk: { keys: string[][]; knobs: string[][] }
+  /** BRIGHTNESS, 0…1. */
+  bright: { name: number; screen: number; panel: number; lamp: number }
+  /** [COPY] buffer: the kind of strip and its parameters ('' empty). */
+  clip: string
 }
 
 const times = <T>(n: number, f: (i: number) => T): T[] => Array.from({ length: n }, (_, i) => f(i))
@@ -159,7 +246,7 @@ const band = (freq: number): EqBand => ({ freq, gain: 0, q: 1.4, bypass: false }
 const INPUT_EQ = [125, 355, 3550, 10000]
 const OUTPUT_EQ = [63, 125, 250, 500, 1000, 2000, 4000, 8000]
 
-const sends = (n: number): Sends => ({ level: times(n, () => OFF_DB), on: times(n, () => true), pre: times(n, () => false) })
+const sends = (n: number): Sends => ({ level: times(n, () => OFF_DB), on: times(n, () => true), pre: times(n, () => false), pan: times(n / 2, () => 0) })
 
 function strip(name: string, input: boolean): Strip {
   return {
@@ -195,6 +282,9 @@ const channel = (i: number): Channel => ({
   sends: sends(MIXES + MATRICES),
 })
 
+const view = (bay: number): BayView => ({ bank: 'in1', layer: bay, view: bay === 1 ? 'selected' : 'overview', sendKind: 'mix', sendBank: 0, selected: 'ch 1' })
+export const CUES = CHANNELS + MIXES + MATRICES + 2 + DCAS
+
 export function createPm7State(): Pm7State {
   const pairs = (MIXES + MATRICES) / 2
   return {
@@ -203,7 +293,7 @@ export function createPm7State(): Pm7State {
     mixes: times(MIXES, (i) => ({ ...strip(`MX${i + 1}`, false), toStereo: [false, false], sends: sends(MATRICES) })),
     matrices: times(MATRICES, (i) => strip(`MT${i + 1}`, false)),
     stereos: ['ST A', 'ST B'].map((n) => ({ ...strip(n, false), mono: false, sends: sends(MATRICES) })),
-    dcas: times(DCAS, (i) => ({ name: `DCA${i + 1}`, color: 'OFF', fader: 0, on: true })),
+    dcas: times(DCAS, (i) => ({ name: `DCA${i + 1}`, color: 'OFF', fader: 0, on: true, recallSafe: false, isolate: false })),
     muteGroups: times(MUTE_GROUPS, () => false),
     buses: { stereo: times(pairs, () => false), fixed: times(pairs, () => false), panLink: times(pairs, () => false) },
     patch: {
@@ -214,6 +304,29 @@ export function createPm7State(): Pm7State {
       outputs: times(12, () => ''),
     },
     selected: 'ch 1',
+    ui: {
+      bays: times(3, (b) => ({ ...view(b), enc: 0, sof: false, last: times(BANKS.length * 6, () => 0), home: view(b) })),
+      sendKind: 'mix', sendBank: 0, eqHigh: false, dynPage: [0, 0], sendTo: 'mix 1',
+      encoders: ['ANALOG GAIN', 'HPF FREQUENCY', 'DYNAMICS1 THRESHOLD', 'DYNAMICS2 THRESHOLD', 'PAN/BALANCE'],
+      fn: 'ENCODER PARAM', touch: 'gain',
+      rollout: { dca: -1, bay: 0, first: 0 },
+      popup: '', popupBay: 1, popupNum: 0, udkBank: 0,
+    },
+    override: {},
+    cue: { on: times(CUES, () => false), dest: times(CUES, () => 1), mix: false, level: [0, 0], out: [true, true] },
+    monitor: { fader: [0, 0], on: [true, true], knob: [0.7, 0.7], talkback: false, talkbackLevel: 0, talkback48: false, dimmer: false },
+    custom: times(3, () => times(2, () => times(72, () => ''))),
+    masters: ['st a', 'st b'],
+    scenes: [],
+    // TODO(verify) what a factory-fresh console calls its scene
+    scene: { cur: 0, sel: 0, title: 'Initial Data', live: '', undo: { kind: '', num: 0, cur: 0, title: '', data: '' } },
+    overlay: { on: false, edit: false, offsets: {} },
+    udk: {
+      keys: times(4, () => times(12, () => '')),
+      knobs: times(4, (b) => times(4, (i) => (b ? '' : ['BRIGHTNESS|NAME', 'BRIGHTNESS|SCREEN', 'BRIGHTNESS|PANEL', 'BRIGHTNESS|LAMP'][i]))),
+    },
+    bright: { name: 1, screen: 1, panel: 1, lamp: 1 },
+    clip: '',
   }
 }
 
@@ -231,10 +344,11 @@ const RANGES: Record<string, [number, number]> = {
   'dyn.threshold': [-72, 0],
   'dyn.ratio': [1, 1000],
   'dyn.attack': [0, 120],
-  'dyn.release': [5, 42300],
-  'dyn.hold': [0.01, 2130],
+  // data list, DYNAMICS: the widest of the six types; model/params.ts has each type's own
+  'dyn.release': [3.34, 999000],
+  'dyn.hold': [0.02, 1960],
   'dyn.range': [-138, 0],
-  'dyn.gain': [-18, 24],
+  'dyn.gain': [-20, 40],
   'dyn.knee': [0, 5],
   'dyn.freq': [20, 20000],
   'dyn.q': [0.1, 16],
@@ -242,11 +356,17 @@ const RANGES: Record<string, [number, number]> = {
   'sends.level': [OFF_DB, FADER_MAX],
   fader: [OFF_DB, FADER_MAX],
   pan: [-63, 63],
+  'sends.pan': [-63, 63],
+  layer: [0, 5], sendBank: [0, 4], enc: [0, 4], last: [0, 11], udkBank: [0, 3], dynPage: [0, 1],
+  dca: [-1, DCAS - 1], bay: [0, 2], popupBay: [0, 1], first: [0, 200], popupNum: [0, 99999],
+  dest: [1, 3], level: [OFF_DB, FADER_MAX], knob: [0, 1], talkbackLevel: [0, 1],
+  cur: [0, 99999], sel: [0, 99999], num: [0, 99999],
+  name: [0, 1], screen: [0, 1], panel: [0, 1], lamp: [0, 1],
 }
 /** Objects whose number fields have a range of their own ('hpf.freq', not 'freq'). */
 const SCOPES = new Set(['silk', 'hpf', 'lpf', 'bands', 'dyn', 'delay', 'sends'])
 /** Text fields with a fixed list; anything else falls back to the factory value. */
-const LISTS: Record<string, readonly string[]> = { 'eq.type': EQ_TYPES, 'dyn.type': DYN_TYPES, 'silk.color': ['BLUE', 'RED'] }
+const LISTS: Record<string, readonly string[]> = { 'eq.type': EQ_TYPES, 'dyn.type': DYN_TYPES, 'silk.color': ['BLUE', 'RED'], bank: BANKS, view: ['overview', 'selected'], sendKind: ['mix', 'mtx'] }
 const SLOPES: Record<string, readonly number[]> = { 'hpf.slope': HPF_SLOPES, 'lpf.slope': LPF_SLOPES }
 
 function repair<T>(factory: T, raw: unknown, key = ''): T {
@@ -276,5 +396,21 @@ function repair<T>(factory: T, raw: unknown, key = ''): T {
 export function parsePm7State(raw: unknown): Pm7State {
   const factory = createPm7State()
   if (raw === null || typeof raw !== 'object' || (raw as { version?: unknown }).version !== VERSION) return factory
-  return { ...repair(factory, raw), version: VERSION }
+  const r = raw as Partial<Pm7State>
+  const scenes = (Array.isArray(r.scenes) ? r.scenes : []).filter((x) => x && typeof x === 'object' && typeof x.data === 'string' && x.num > 0)
+    .map((x) => repair({ num: 0, title: '', comment: '', protect: false, data: '' }, x))
+  const s = repair(factory, raw)
+  return {
+    ...s,
+    version: VERSION,
+    scenes: scenes.slice(0, SCENES_MAX),
+    override: record(r.override, (v) => v === true),
+    overlay: { ...s.overlay, offsets: record(r.overlay?.offsets, (v) => typeof v === 'number' && v >= -20 && v <= 10) },
+  }
 }
+
+function record<T>(raw: unknown, keep: (v: unknown) => boolean): Record<string, T> {
+  return raw !== null && typeof raw === 'object' ? (Object.fromEntries(Object.entries(raw).filter(([, v]) => keep(v))) as Record<string, T>) : {}
+}
+/** A repaired copy of a part of the state (scenes, [PASTE]). */
+export const repairPart = <T>(factory: T, raw: unknown): T => repair(factory, raw)

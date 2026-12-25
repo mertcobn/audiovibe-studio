@@ -5,6 +5,11 @@ Tasarım `docs/superpowers/specs/2026-12-25-pm7-rpio622-design.md`, plan ve duru
 - `src/layout.ts`: tuvaller fotoğraf pikselinde (köken `PM7_ORIGIN`, `PM7_REAR_ORIGIN`), 24 kablolu jak ve arkadaki yerleri.
 - `src/model/state.ts`: saf, sürüm 1; `parsePm7State` bozuk kaydı onarır, aralıkları kırpar. Send'ler sütun dizileri: MIX 1-60, sonra MATRIX 1-24.
 - Ön görünüm (`ui/Front.tsx`): `ui/geo.ts` fotoğrafın perspektifi (`X(u, y)`: şeridin yeri yüksekliğe göre), `ui/Body.tsx` değişmeyen çizim, `ui/parts.tsx` tuş, knob, LCD, ışık halkası, `ui/Screens.tsx` iki dokunmatik ekran. Hepsi durumdan (`state`) ve sayaçlardan (`meters.ts`) çizilir.
+- Kontroller: çizimde `data-key`, `data-knob`, `data-fader`, pencerelerde `data-btn` adı; `ui/usePanel.ts` tek dinleyici (basılı tutma 2 sn, birlikte basılan iki tuş 400 ms içinde de sayılır, SHIFT tuşu ya da klavye), ne yapacağı `model/panel.ts` (arayüzsüz, saf). Şerit adları `model/strips.ts` (`ch 1`, `mix 3`, `st a`, `mon b`), parametreler `model/params.ts`, cue `model/cue.ts`, sahne `model/scenes.ts` (fabrika ayarından farkı saklar), overlay `model/overlay.ts`, USER DEFINED `model/udk.ts`. Pencereler `ui/Popups.tsx`.
+- Ses aşaması (4) için: PREVIEW açıkken çalması gereken miks `scene.live`; susma kararı `isMuted`, dinlenen kanallar `cue.ts` `cued()`; MONITOR A/B knob'u `monitor.knob`; sönük masa `ui.popup === 'off'`.
+- USER DEFINED tuşları fabrikada boş (NO ASSIGN, OM s. 366): 1-12 atanana kadar bir şey yapmaz; atama penceresi aşama 6. Knob'lar fabrikada BRIGHTNESS.
+- Katman tablosu OM s. 78: açılışta bay'ler A, B, C katmanında (kanal 1-36). Yamaha'nın fotoğrafında üç bay'de de [A] yanık, o görsel montaj.
+- TODO(verify), kılavuzda ve RIVAGE Data List'te aranıp bulunamadı: fabrika sahne adı, fabrika çıkış patch'i, encoder ve katman LCD'lerinin kısaltmaları, LPF/dynamics/çıkış EQ fabrika değerleri.
 - Arka (`ui/Rear.tsx`, `ui/rearParts.tsx`, kartlar `ui/RearCards.tsx`): jaklar tıklanır, fiş çizilir.
 - Fotoğraf yok; logolar ve SILK imzası `ui/logos.ts` (potrace).
 - Karşılaştırma: `pnpm dev` + `?photo` (her ışık fotoğraftaki gibi, `photo.ts`) ya da `?side=rear`; ekran görüntüsü 1:1 fotoğraf kırpıntısıyla aynı tuvaldedir. Görseller `ekipman/yamaha-pm7/karsilastirma-*.png`.
