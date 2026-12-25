@@ -1,6 +1,6 @@
 // What USER DEFINED keys and knobs can be given (OM p.361-363, p.367-371), as the four columns of their windows: FUNCTION and
 // PARAMETER1-3. An assignment is those words with | between. Left out are the functions of parts this console does not have here:
-// AUTOMIXER, GEQ, RECORDER and TAP TEMPO (they come with the plug-ins), MIDI, GPI OUT, EVENT LIST, surround and DSP MIRRORING.
+// AUTOMIXER, GEQ, RECORDER and TAP TEMPO (they come with the plug-ins), MIDI, GPI OUT, surround and DSP MIRRORING.
 
 import { CHANNELS, DCAS, MATRICES, MIXES, MUTE_GROUPS } from './state'
 
@@ -59,7 +59,8 @@ export const KEY_TREE: Tree = {
   'MUTE MASTER': [...run('MASTER', MUTE_GROUPS), 'ALL MUTE'],
   OSCILLATOR: { ON: null, 'SEL CH ASSIGN': null, 'SPECIFIC CH': [...STRIPS, 'MONITOR AL', 'MONITOR AR', 'MONITOR AC', 'MONITOR BL', 'MONITOR BR', 'MONITOR BC'] },
   'PAGE CHANGE': { BOOKMARK: ['BAY L', 'BAY C'], 'BOOKMARK with "SEL"': ['BAY L', 'BAY C'] },
-  SCENE: ['INC RECALL', 'DEC RECALL'],
+  // TODO(verify) whether sub scenes stand in this list too
+  SCENE: { 'INC RECALL': null, 'DEC RECALL': null, 'DIRECT RECALL': Array.from({ length: 999 }, (_, i) => `SCENE #${i + 1}.00`) },
   'SENDS ON FADER': { 'MIX ON FADER': each(MIX, ['NORMAL', 'WITH CUE']), 'MATRIX ON FADER': each(MTX, ['NORMAL', 'WITH CUE']), 'SENDS ON FADER': ['NORMAL', 'WITH CUE'] },
   'SET BY SEL': ['SET [+48V]', 'SET [PHASE]', 'SET [INSERT1 ON]', 'SET [INSERT2 ON]', 'SET [DIRECT OUT ON]', 'SET [PRE SEND]', 'SET [TO LCR]', 'SET [GAIN COMPENSATION ON]'],
   'SET DEFAULT VALUE': null, 'SET NOMINAL VALUE': null,

@@ -2,6 +2,7 @@
 // holds is JSON of the parts it sets, repaired when it is recalled.
 
 import type { Draft } from 'immer'
+import { clearOffsets, setOffset } from './overlay'
 import { createPm7State, repairPart, type LibItem, type Pm7State, type Strip } from './state'
 import { isChannel, SELECTABLE, stripOf } from './strips'
 
@@ -59,6 +60,25 @@ LIBRARIES.setup = {
   title: 'USER SETUP LIBRARY',
   get: (s) => userSetup(s),
   set: (d, raw) => { const { encoders, ...rest } = repairPart(userSetup(factory()), raw); Object.assign(d, rest); d.ui.encoders = encoders },
+}
+LIBRARIES.overlay = {
+  title: 'OVERLAY LIBRARY',
+  get: (s) => ({ offsets: s.overlay.offsets, exclude: s.overlay.exclude }),
+  set: (d, raw) => {
+    clearOffsets(d)
+    d.overlay.exclude = Object.fromEntries(Object.entries((field(raw, 'exclude') ?? {}) as Record<string, unknown>).filter(([, v]) => v === true)) as Record<string, boolean>
+    for (const [key, v] of Object.entries((field(raw, 'offsets') ?? {}) as Record<string, unknown>)) if (typeof v === 'number') setOffset(d, key, v)
+  },
+}
+/** Recalls a preset without its window: `kind` 'eq', 'dyn|0'… on a strip ('' the selected one). */
+export function recallPreset(d: D, kind: string, no: number, id: string): void {
+  const [name, which = ''] = kind.split('|')
+  const x = d.libs[name]?.find((p) => p.no === no)
+  if (!x) return
+  const was = d.selected
+  if (id && stripOf(d, id)) d.selected = id
+  try { LIBRARIES[name].set(d, JSON.parse(x.data), which) } catch { /* a damaged preset sets nothing */ }
+  d.selected = was
 }
 /** Everything under USER SETUP: preferences, custom fader banks, USER DEFINED keys and knobs. */
 const userSetup = (s: S) => ({ prefs: s.prefs, custom: s.custom, customNames: s.customNames, masters: s.masters, udk: s.udk, encoders: s.ui.encoders })

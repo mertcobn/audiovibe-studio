@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { stateGains } from './gains'
 import { holdKey, moveFader, pressButton, pressKey } from './panel'
 import { param } from './params'
-import { createPm7State, parsePm7State, MIXES, type Pm7State } from './state'
+import { createPm7State, newScene, parsePm7State, MIXES, type Pm7State } from './state'
 import { KEY_TREE, KNOB_TREE, isUdk, udkColumn } from './udkMenu'
 import { udkLit, udkParam } from './udk'
 import { laneIds } from './strips'
@@ -36,7 +36,7 @@ describe('USER DEFINED', () => {
     walk([])
     const held = /^(SET BY SEL|SET DEFAULT|SET NOMINAL|OSCILLATOR\|SEL)/
     const two = /^(FADER BANK|PAGE CHANGE|CONSOLE)/
-    const from = start((s) => { s.cue.on[0] = true; s.ui.bays[0].view = 'selected'; s.ui.bays[1].view = 'overview'; s.selected = 'ch 9'; s.scenes = [{ num: 100, title: 'a', comment: '', protect: false, data: '' }]; s.scene.sel = s.scene.cur = 200; s.scenes.push({ num: 200, title: 'b', comment: '', protect: false, data: '' }, { num: 300, title: 'c', comment: '', protect: false, data: '' }); s.monitor.source = [7, 7]; s.talk.group = 7; s.cue.outPoint[0] = 'AFL' })
+    const from = start((s) => { s.cue.on[0] = true; s.ui.bays[0].view = 'selected'; s.ui.bays[1].view = 'overview'; s.selected = 'ch 9'; s.scenes = [newScene(100, 'a', '')]; s.scene.sel = s.scene.cur = 200; s.scenes.push(newScene(200, 'b', ''), newScene(300, 'c', '')); s.monitor.source = [7, 7]; s.talk.group = 7; s.cue.outPoint[0] = 'AFL' })
     const dead = all.filter((a) => a !== 'NO ASSIGN' && !held.test(a)).filter((a) => {
       const s = produce(from, (d) => { d.udk.keys[0][0] = a })
       if (two.test(a)) return produce(s, (d) => holdKey(d, 'udk-1')) === s
@@ -153,7 +153,7 @@ describe('PREFERENCES and PANEL SETTINGS', () => {
     expect([t.cue.dest[1], t.cue.on[1], t.selected]).toEqual([2, true, 'ch 2'])
   })
   it('confirmations can be off, NO. OF BAYS TO USE is one, CHANNEL OFF while muted', () => {
-    let s = start((d) => { d.scenes = [{ num: 100, title: 'a', comment: '', protect: false, data: '' }]; d.scene.sel = 100; d.channels.forEach((c) => { c.dca[0] = c.muteGroups[0] = true }); d.muteGroups[0] = true })
+    let s = start((d) => { d.scenes = [newScene(100, 'a', '')]; d.scene.sel = 100; d.channels.forEach((c) => { c.dca[0] = c.muteGroups[0] = true }); d.muteGroups[0] = true })
     s = run(s, 'tog|prefs.recall', 'pick|opt|prefs.rollBays|1', 'pick|opt|prefs.onMute|CHANNEL OFF')
     expect(key(s, 'scene-recall').scene.cur).toBe(100)
     const r = produce(s, (d) => { d.ui.rollout = { dca: 0, bay: 0, first: 0 } })

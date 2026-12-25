@@ -6,7 +6,7 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { pm7Meters } from '../meters'
 import { pressButton, turnTouch } from '../model/panel'
-import { createPm7State, parsePm7State, type Pm7State } from '../model/state'
+import { createPm7State, newScene, parsePm7State, type Pm7State } from '../model/state'
 import { Front } from './Front'
 
 afterEach(cleanup)
@@ -71,6 +71,10 @@ describe('nothing on the screens is dead', () => {
     ...[['setup/keys', 'udk|key|0|0'], ['setup/knobs', 'udk|knob|0|0'], ['setup/knobs', 'udk|enc|0|1'], ['setup/gpi2', 'udk|gpo|0|0'], ['setup/main', 'pass|set'], ['setup/custom', 'grid|custom|0|in'], ['setup/custom', 'grid|custom|0|dca'], ['setup/bus', 'grid|owner|2|in'], ['setup/main', 'lib|setup']]
       .map(([popup, sub]): [string, (s: Pm7State) => void] => [sub, (s) => { Object.assign(s.ui, { popup, sub, popupBay: 1 }); s.ui.setup.pick = 'MUTE MASTER|MASTER 1|ON'; s.ui.setup.pass = ['1', '1']; s.custom[0][0][0] = 'ch 1'; s.ui.setup.fclip = 'ch 2|ch 3'; Object.assign(s.bright, { contrast: 0.5, name: 0.5, color: 0.5, panel: 0.5, screen: 0.5, lamp: 0.5 }) }]),
     ...['menu', 'link', 'linkch', 'copy', 'move', 'default'].map((p): [string, (s: Pm7State) => void] => [`job/${p}`, (s) => { s.ui.popup = `job/${p}`; s.ui.popupBay = 1; s.links.of[4] = s.links.of[5] = 0; Object.assign(s.ui.job, { picks: 'ch 9|ch 10', from: 'ch 1', step: 'to' }) }]),
+    ...['list', 'safe', 'overlay', 'events', 'focus', 'fade', 'gpi', 'paste', 'focus/bus', 'focus/rack', 'safe/bus', 'store'].map((p): [string, (s: Pm7State) => void] => [`scene ${p}`, (s) => {
+      Object.assign(s.ui, { popup: p === 'store' ? p : `scene/${p}`, popupBay: 1, popupNum: 300 }); s.scenes = [newScene(100, 'a'), newScene(200, 'b'), newScene(300, 'c')]; Object.assign(s.scene, { sel: 200, cur: 100, back: '100|' })
+      s.channels.forEach((c) => { c.fader = -10; c.sends.level.fill(-10) }); s.events.list = ['M', 'I600', 'T5'].map((trig) => ({ trig, what: '' })); Object.assign(s.ui.ev, { at: 1, last: 1, undo: '[]' }); s.events.mode = 'MANUAL'; Object.assign(s.ui.sc, { draft: p === 'gpi' ? '-'.repeat(16) : p === 'fade' ? '{"fade":1,"to":"1"}' : '', to: '200', open: 'mtx|dg', title: 'ab', comment: 'c', at: 100 }); s.ui.kbd.clip = 'x' }]),
+    ...[['scene/paste', 'scenes'], ['scene/events', 'event'], ['scene/events', 'trig|event']].map(([popup, sub]): [string, (s: Pm7State) => void] => [sub, (s) => { Object.assign(s.ui, { popup, sub, popupBay: 1 }); s.scenes = [newScene(100, 'a'), newScene(200, 'b')]; s.events.list = [{ trig: 'T5', what: '' }, { trig: 'M', what: '' }]; s.ui.ev.draft = sub === 'event' ? 'SCENE' : 'T,1,1,1,1' }]),
     ['noise', (s) => { s.ui.popup = 'monitor/osc'; s.osc.mode = 'BURST NOISE'; s.osc.lpf.freq = 5000 }],
     ...[['monitor/source', 'grid|define|0|in'], ['monitor/source', 'grid|define|0|out'], ['monitor/source', 'grid|define|0|direct'], ['monitor/cue', 'grid|safe|0|in'], ['monitor/cue', 'grid|safe|0|out'], ['monitor/groups', 'grid|talk|0|out'], ['monitor/talk', 'port|in|tb'], ['monitor/source', 'port|in|din 3'], ['monitor/cue', 'port|out|cue a r'], ['monitor/settings', 'port|out|mon b c'], ['monitor/rta', 'port|in|rta 1']]
       .map(([popup, sub]): [string, (s: Pm7State) => void] => [sub, (s) => { Object.assign(s.ui, { popup, sub, popupBay: 1, port: 1 }); s.monitor.defines[0] = ['ch 1', 'ch 2', '', '', '', '', '', '']; s.talk.groups[0] = { 'mix 1': true } }]),
@@ -89,7 +93,7 @@ describe('nothing on the screens is dead', () => {
     // what already is what it chooses: the open page, the chosen point or type, the selected strip, the layer on the bay
     // empty templates and an empty clipboard give nothing; the cursor is at the left end
     // a strip's only cue bus stays on
-    const now = /^(put|job-pick|job-out|job-page|job-step|job-unlink|sp|sp-all|fb-clear|fb-open|maint|udk-tab|fb-bay|fb-layer|fb-fader|bus-tab|bus-signal|bus-type|sp-page|dev|pass-field|panel-bank|osc-tab|cue-page|cue-dest|cue-all|choose-in|port-group|port-pick|port-none|lib|template|color|icon|page|show|port-mode|grid|tab|sel|group|bank|point|pick|eq-tab|choose|bridge)\||^flip\|.*\|(a|b)$|^time\||^type\|(PASTE|BS|LEFT)$/
+    const now = /^(put|scn-sel|scn-scenes|f-row|ov-zero|ov-cell|ev-recall|ev-move|ev-undo|scn-tab|scn-cur|scn-many|scn-to|ev-mode|ev-kind|ev-field|ev-follow|f-tab|fade-page|scn-do|scn-paste-go|job-pick|job-out|job-page|job-step|job-unlink|sp|sp-all|fb-clear|fb-open|maint|udk-tab|fb-bay|fb-layer|fb-fader|bus-tab|bus-signal|bus-type|sp-page|dev|pass-field|panel-bank|osc-tab|cue-page|cue-dest|cue-all|choose-in|port-group|port-pick|port-none|lib|template|color|icon|page|show|port-mode|grid|tab|sel|group|bank|point|pick|eq-tab|choose|bridge)\||^flip\|.*\|(a|b)$|^time\||^type\|(PASTE|BS|LEFT)$/
     expect(dead.filter((id) => !now.test(id))).toEqual([])
     expect(dead.filter((id) => !/^(cue-|sp|bus-|fb-)/.test(id)).length).toBeLessThan(22)
   }, 60_000)

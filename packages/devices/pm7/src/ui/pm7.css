@@ -261,5 +261,9 @@
 .pm7-s.is-green { fill: #33905a; }
 .pm7-s.is-dim.is-btn, .pm7-s.is-dim.is-plain { fill: #5d6067; color: #5d6067; }
 .pm7-s.is-lime { fill: #cfe234; }
-.pm7-s.is-warn { fill: #f0731f; }
+.pm7-s.is-warn, .pm7-w-warn .pm7-s { fill: #f0731f; }
+.pm7-s.is-yellow { fill: #e6de3a; color: #e6de3a; }
+.pm7-s.is-red { fill: #ff4a3a; color: #ff4a3a; }
+.pm7-s.is-cyan { fill: #4fc3f0; color: #4fc3f0; }
+.pm7-s.is-pink { fill: #f06cb4; color: #f06cb4; }
 .pm7-s.is-cyan { fill: #6fd6d3; }

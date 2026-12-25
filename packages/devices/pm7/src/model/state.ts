@@ -16,7 +16,7 @@ export const DANTE_OUTS = 144
 /** Channel colours (OM p.159), in the order of the NAME window. */
 export const COLOR_NAMES = ['BLUE', 'ORANGE', 'YELLOW', 'PURPLE', 'CYAN', 'MAGENTA', 'RED', 'GREEN', 'LTGREEN', 'WHITE', 'OFF'] as const
 /** The kinds of library (OM p.93). */
-export const LIBRARY_KINDS = ['eq', 'dyn', 'name-ch', 'name-mix', 'name-mtx', 'dca', 'mute', 'setup'] as const
+export const LIBRARY_KINDS = ['eq', 'dyn', 'name-ch', 'name-mix', 'name-mtx', 'dca', 'mute', 'setup', 'overlay'] as const
 /** Tabs of the PATCH screen with a grid. */
 export const PATCH_TABS = ['in', 'out', 'direct', 'port', 'rec'] as const
 
@@ -240,13 +240,26 @@ export type Prefs = typeof PREFS
 const bright = (): Pm7State['bright'] => ({ contrast: 0.5, name: 1, color: 1, panel: 1, screen: 1, lamp: 1 })
 
 /** A stored scene: the mix as its differences from the factory mix (model/scenes.ts). `num`: 100 = scene 1.00. */
-export interface Scene {
+export interface Scene extends SceneSet {
   num: number
   title: string
-  comment: string
   protect: boolean
   data: string
+  /** When it was stored, ms. */
+  time: number
 }
+/** A scene with nothing set. */
+export const newScene = (num: number, title: string, data = '{}'): Scene => ({ num, title, protect: false, data, time: 0, ...sceneSet() })
+
+/** An event of the EVENT LIST (model/events.ts): what sets it off and what it does. */
+export interface ShowEvent { trig: string; what: string }
+
+/** Switches of FOCUS, RECALL SAFE or GLOBAL PASTE as text (model/filters.ts): strips, their parameters, BUS / OTHERS, PLUG-IN / GEQ; '' as they start. */
+export interface Filters { on: string; rows: string; bus: string; racks: string }
+/** What a scene carries beside the mix (CURRENT SETTING, OM p.321-328): comment, Focus, Fade with its strips (0 and 1, '' none), GPI OUT of CS 1-8 and DSP 1-8 ('-', 'T' trigger, 'Y' tally). */
+export interface SceneSet { comment: string; focusOn: boolean; focus: Filters; fadeOn: boolean; fade: number; fadeTo: string; gpiOn: boolean; gpi: string }
+const filters = (): Filters => ({ on: '', rows: '', bus: '', racks: '' })
+export const sceneSet = (): SceneSet => ({ comment: '', focusOn: false, focus: filters(), fadeOn: false, fade: 0, fadeTo: '', gpiOn: false, gpi: '----------------' })
 
 /** A preset of a library (model/library.ts). */
 export interface LibItem { no: number; title: string; type: string; data: string }
@@ -326,6 +339,21 @@ export interface Pm7Ui {
    * clipboard of CUSTOM FADER BANK; block of twelve and bus of SEND POINT (INPUT, OUTPUT); buses shown by BUS SETUP.
    */
   setup: { udkTab: number; pick: string; fbay: number; flayer: number; ffader: number; fclip: string; spTop: number[]; spTo: string[]; busTab: number; date: Clock; dev: string; init: boolean[]; calib: boolean[]; test: boolean[]; pass: string[]; passAt: number }
+  /**
+   * SCENE LIST and its windows: view, sort column and direction; MULTI SELECT with its first scene; scene the window is about (-1 CURRENT SETTING);
+   * opened categories of the grids, first row and column shown; the chosen cell of OVERLAY.
+   */
+  sc: { tab: string; sort: string; down: boolean; multi: boolean; from: number; at: number; open: string; row: number; col: number; rackTab: number; cell: string
+    /** SCENE STORE window: what it does, the two texts, the one the keyboard writes into, WITH OVERLAY APPLIED, what it closes back to. */
+    does: string; title: string; comment: string; field: string; overlay: boolean; back: string
+    /** Windows with CANCEL: what they started from. FADE: page of strips, SET BY SEL. */
+    draft: string; fadePage: number; bySel: boolean
+    /** GLOBAL PASTE: its switches, the scenes ('100|200'), SELECT MODE, the scene on the knob. */
+    paste: Filters; to: string; many: string; pick: number }
+  /** EVENT LIST: the chosen event, the one recalled last and when, UNDO; the time code where it was started (`since`, ms), the last frame looked at; what its windows hold. */
+  ev: { at: number; last: number; lastAt: number; follow: boolean; capture: boolean; undo: string; play: boolean; tc: number; since: number; seen: number; draft: string; field: number }
+  /** Faders under way to a recalled scene (OM p.326): strip, from, to; when it began and how long it takes, ms. */
+  fading: { list: [string, number, number][]; at: number; ms: number }
 }
 
 export interface Pm7State {
@@ -396,9 +424,13 @@ export interface Pm7State {
    * SCENE MEMORY: `cur` recalled or stored last (0 = 0.00, the factory mix), `sel` the number shown. `live`: in PREVIEW
    * the mix that keeps sounding ('' = not in PREVIEW). `undo`: what [UNDO] puts back.
    */
-  scene: { cur: number; sel: number; title: string; live: string; undo: { kind: string; num: number; cur: number; title: string; data: string } }
-  /** OVERLAY: offsets by 'fader|<strip>' or 'send|<strip>|<bus index>', −20…+10 dB (OM p.341). */
-  overlay: { on: boolean; edit: boolean; offsets: Record<string, number> }
+  scene: { cur: number; sel: number; title: string; live: string; set: SceneSet; /** What the UNDO of DELETE and DUPLICATE puts back: 'number|scene' as it was. */ back: string; undo: { kind: string; num: number; cur: number; title: string; data: string } }
+  /** EVENT LIST: DISABLE, MANUAL or ENABLE, the time code's source, rate and start or offset in frames. */
+  events: { mode: string; source: string; rate: string; offset: number; comments: boolean; list: ShowEvent[] }
+  /** RECALL SAFE: parameters and others; the strips' own switch is their `recallSafe`. */
+  safe: Filters
+  /** OVERLAY: `exclude`: strips left out; offsets by 'fader|<strip>' or 'send|<strip>|<bus index>', −20…+10 dB (OM p.341). */
+  overlay: { on: boolean; edit: boolean; offsets: Record<string, number>; exclude: Record<string, boolean> }
   /** USER DEFINED keys and knobs by bank A-D: 'FUNCTION|PARAMETER' ('' NO ASSIGN; factory pages: OM p.364, p.366). */
   udk: { keys: string[][]; knobs: string[][] }
   /** BRIGHTNESS and the CONTRAST of the name displays, 0…1 (OM p.109). */
@@ -533,6 +565,9 @@ export function createPm7State(): Pm7State {
       patch: { row: [0, 0, 0, 0, 0], col: [0, 0, 0, 0, 0], top: [0, 0, 0, 0, 0], left: [0, 0, 0, 0, 0], show: 'A', cont: '', mode: 'HY1', nameTop: [0, 0, 0, 0, 0] },
       kbd: { caret: 0, shift: false, clip: '' }, hideIcons: false, temp: '', job: { picks: '', from: '', step: 'from', page: 0, out: false, bySel: true, mtx: false }, over: '', edit: '', lib: 1, port: 0, oscTab: 0, cueTop: [0, 0], templates: {}, alt: false, marks: times(48, () => ''), locked: false,
       setup: { udkTab: 0, pick: '', fbay: 0, flayer: 0, ffader: 0, fclip: '', spTop: [0, 0], spTo: ['mix 1', 'mtx 1'], busTab: 0, date: clock(), dev: 'CS1', init: times(4, () => true), calib: [true, true], test: times(8, () => false), pass: ['', ''], passAt: 0 },
+      sc: { tab: 'comment', sort: 'no', down: false, multi: false, from: 0, at: -1, open: '', row: 0, col: 0, rackTab: 0, cell: 'fader|ch 1', does: 'store', title: '', comment: '', field: 'title', overlay: false, back: '', draft: '', fadePage: 0, bySel: true, paste: filters(), to: '', many: 'SINGLE', pick: 0 },
+      ev: { at: 0, last: -1, lastAt: 0, follow: false, capture: false, undo: '', play: false, tc: 0, since: 0, seen: -1, draft: '', field: 0 },
+      fading: { list: [], at: 0, ms: 0 },
     },
     override: {},
     // factory cue points (OM p.171-172, the pictures): input PFL (PRE FADER), DCA PRE PAN, output AFL
@@ -556,8 +591,10 @@ export function createPm7State(): Pm7State {
     masters: ['st a', 'st b'],
     scenes: [],
     // TODO(verify) what a factory-fresh console calls its scene
-    scene: { cur: 0, sel: 0, title: 'Initial Data', live: '', undo: { kind: '', num: 0, cur: 0, title: '', data: '' } },
-    overlay: { on: false, edit: false, offsets: {} },
+    scene: { cur: 0, sel: 0, title: 'Initial Data', live: '', set: sceneSet(), back: '', undo: { kind: '', num: 0, cur: 0, title: '', data: '' } },
+    events: { mode: 'DISABLE', source: 'INTERNAL', rate: '30', offset: 0, comments: false, list: [] },
+    safe: filters(),
+    overlay: { on: false, edit: false, offsets: {}, exclude: {} },
     udk: {
       keys: times(4, () => times(12, () => '')),
       knobs: times(4, (b) => times(4, (i) => (b ? '' : ['BRIGHTNESS|NAME', 'BRIGHTNESS|SCREEN', 'BRIGHTNESS|PANEL', 'BRIGHTNESS|LAMP'][i]))),
@@ -618,14 +655,14 @@ const RANGES: Record<string, [number, number]> = {
   cur: [0, 99999], sel: [0, 99999], num: [0, 99999],
   row: [0, 400], col: [0, 400], top: [0, 400], left: [0, 400], nameTop: [0, 120], lib: [1, 200], port: [0, 10], oscTab: [0, 4], cueTop: [0, 9], caret: [0, 64],
   contrast: [0, 1], color: [0, 1], bank: [0, 3], udkTab: [0, 3], fbay: [0, 6], flayer: [0, 5], ffader: [0, 11], spTop: [0, 9], busTab: [0, 3], 'sends.prePoint': [0, 4], 'sends.postPoint': [0, 1],
-  of: [-1, 103], page: [0, 4],
+  of: [-1, 103], page: [0, 4], fade: [0, 60], at: [-1, 99999], from: [0, 99999], fadePage: [0, 4], rackTab: [0, 4], pick: [0, 1000],
   order: [0, 2], ip: [0, 255], mask: [0, 255], gw: [0, 255], passAt: [0, 1],
   name: [0, 1], screen: [0, 1], panel: [0, 1], lamp: [0, 1],
 }
 /** Objects whose number fields have a range of their own ('hpf.freq', not 'freq'). */
-const SCOPES = new Set(['silk', 'hpf', 'lpf', 'bands', 'dyn', 'delay', 'sends', 'direct', 'osc'])
+const SCOPES = new Set(['silk', 'hpf', 'lpf', 'bands', 'dyn', 'delay', 'sends', 'direct', 'osc', 'events'])
 /** Text fields with a fixed list; anything else falls back to the factory value. */
-const LISTS: Record<string, readonly string[]> = { ...PREF_LISTS, clock: ['96 kHz', '88.2 kHz', '48 kHz', '44.1 kHz', 'WORD CLOCK IN', 'HY SLOT 2', 'SLAVE'], step: ['from', 'to'], txCh: MIDI_CH, rxCh: MIDI_CH, pcMode: ['SINGLE', 'MULTI'], color: COLOR_NAMES, show: ['A', 'B', 'A+B', 'A+B MIX'], mode: ['HY1', 'HY2', 'HY3', 'LOCAL', 'SLOT BRIDGE'], 'eq.type': EQ_TYPES, 'dyn.type': DYN_TYPES, 'silk.color': ['BLUE', 'RED'], bank: BANKS, view: ['overview', 'selected'], sendKind: ['mix', 'mtx'],
+const LISTS: Record<string, readonly string[]> = { ...PREF_LISTS, 'events.mode': ['DISABLE', 'MANUAL', 'ENABLE'], 'events.rate': FRAME_RATES, clock: ['96 kHz', '88.2 kHz', '48 kHz', '44.1 kHz', 'WORD CLOCK IN', 'HY SLOT 2', 'SLAVE'], step: ['from', 'to'], txCh: MIDI_CH, rxCh: MIDI_CH, pcMode: ['SINGLE', 'MULTI'], color: COLOR_NAMES, show: ['A', 'B', 'A+B', 'A+B MIX'], mode: ['HY1', 'HY2', 'HY3', 'LOCAL', 'SLOT BRIDGE'], 'eq.type': EQ_TYPES, 'dyn.type': DYN_TYPES, 'silk.color': ['BLUE', 'RED'], bank: BANKS, view: ['overview', 'selected'], sendKind: ['mix', 'mtx'],
   insertPoint: [...INSERT_POINTS, ...OUT_INSERT_POINTS], 'delay.point': DELAY_POINTS, 'direct.point': DIRECT_POINTS, stPoint: ST_POINTS, 'dyn.keyFilter': ['', 'HPF', 'BPF', 'LPF'],
   outMode: [...MONITOR_MODES, ...CUE_MODES], inPoint: IN_CUE_POINTS, dcaPoint: DCA_CUE_POINTS, outPoint: OUT_CUE_POINTS, mon: PHONES_POINTS, cue: ['OFF', 'CUE A', 'CUE B', ...PHONES_POINTS], side: ['L', 'R', 'C'], 'osc.mode': OSC_MODES,
   meters: ['INPUT', 'OUTPUT', 'IN/OUT'], meterIn: METER_IN, meterOut: METER_OUT, delayScale: DELAY_SCALES, frameRate: FRAME_RATES }
@@ -660,7 +697,7 @@ export function parsePm7State(raw: unknown): Pm7State {
   if (raw === null || typeof raw !== 'object' || (raw as { version?: unknown }).version !== VERSION) return factory
   const r = raw as Partial<Pm7State>
   const scenes = (Array.isArray(r.scenes) ? r.scenes : []).filter((x) => x && typeof x === 'object' && typeof x.data === 'string' && x.num > 0)
-    .map((x) => repair({ num: 0, title: '', comment: '', protect: false, data: '' }, x))
+    .map((x) => repair(newScene(0, '', ''), x))
   const s = repair(factory, raw)
   s.talk.groups = s.talk.groups.map((_, i) => record(r.talk?.groups?.[i], (v) => v === true))
   s.osc.to = record(r.osc?.to, (v) => v === true)
@@ -668,12 +705,13 @@ export function parsePm7State(raw: unknown): Pm7State {
     ...s,
     version: VERSION,
     // a question or list left open is not asked again
-    ui: { ...s.ui, sub: '', entry: '', over: '', edit: '', popup: /^(ch|meter)/.test(s.ui.popup) ? '' : s.ui.popup, patch: { ...s.ui.patch, cont: '' }, templates: record(r.ui?.templates, (v) => typeof v === 'string'), assign: { ...s.ui.assign, dca: Math.max(0, s.ui.assign.dca) } },
+    ui: { ...s.ui, ev: { ...s.ui.ev, at: 0, last: -1, play: false }, sub: '', entry: '', over: '', edit: '', popup: /^(ch|meter)/.test(s.ui.popup) ? '' : s.ui.popup, patch: { ...s.ui.patch, cont: '' }, templates: record(r.ui?.templates, (v) => typeof v === 'string'), assign: { ...s.ui.assign, dca: Math.max(0, s.ui.assign.dca) } },
     scenes: scenes.slice(0, SCENES_MAX),
     libs: Object.fromEntries(LIBRARY_KINDS.map((k) => [k, libItems(r.libs?.[k])])),
+    events: { ...s.events, list: (Array.isArray(r.events?.list) ? r.events.list : []).filter((x) => x && /^(M|[IT][\d.]+)$/.test(x.trig) && typeof x.what === 'string').map((x) => ({ trig: x.trig, what: x.what })) },
     portToPort: record(r.portToPort, (v) => typeof v === 'string'),
     override: record(r.override, (v) => v === true),
-    overlay: { ...s.overlay, offsets: record(r.overlay?.offsets, (v) => typeof v === 'number' && v >= -20 && v <= 10) },
+    overlay: { ...s.overlay, offsets: record(r.overlay?.offsets, (v) => typeof v === 'number' && v >= -20 && v <= 10), exclude: record(r.overlay?.exclude, (v) => v === true) },
   }
 }
 

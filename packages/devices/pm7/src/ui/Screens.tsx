@@ -2,7 +2,10 @@
 // SELECTED CHANNEL VIEW (OM p.99) on bay C. Positions are photo pixels; `du` moves a view to the other bay.
 // What a touch does: model/screen.ts; what opens over them: Popups.tsx, Windows.tsx, MeterScreen.tsx.
 
-import { memo, type ReactNode } from 'react'
+import { memo, useEffect, useState, type ReactNode } from 'react'
+import { eventText } from '../model/events'
+import { useTimeCode } from './timeCode'
+import { clockText, wallNow } from '../model/system'
 import { sceneNo, sceneTitle } from '../model/scenes'
 import { eqCurve } from '../model/eq'
 import { cueLamp } from '../model/cue'
@@ -204,6 +207,19 @@ const MENU: [string, string[]][] = [
   ['M12 -5H30V3H12ZM17 -5V-8H25V-5M12 -1H30', ['CH JOB']],
 ]
 const OPENS = ['', 'monitor', 'rack', 'setup', 'patch', 'job']
+/** The time of the internal clock (OM p.88). */
+function Clock({ p, state }: { p: Px; state: Pm7State }) {
+  const [, tick] = useState(0)
+  useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(t) }, [])
+  return <S p={p} x={1455.5} y={302} s={8.4}>{clockText({ ...state.setup.date, h12: false }, wallNow())[1].replaceAll(' ', '')}</S>
+}
+/** The SCENE field while an event list is on: the next event and the time code (OM p.335). */
+function EventField({ p, state }: { p: Px; state: Pm7State }) {
+  const time = useTimeCode(state)
+  const at = state.ui.ev.last + 1
+  const next = state.events.list[at]
+  return <><S p={p} x={1293.4} y={287.8} s={9.4} a="start">{next ? `${String(at).padStart(4, '0')} ${eventText(state, next)}`.slice(0, 32) : '----'}</S>{state.events.source !== 'OFF' && <S p={p} x={1293.4} y={300} s={8.4} a="start" c="is-grey">{time}</S>}</>
+}
 /** Selected channel, scene, status and the menu buttons (positions of bay C). */
 /** The lamps read the CUE meters; the others follow with their functions. */
 export function Toolbar({ du, state, bay }: { du: number; state: Pm7State; bay: 0 | 1 }) {
@@ -225,11 +241,12 @@ export function Toolbar({ du, state, bay }: { du: number; state: Pm7State; bay: 
       <path d={`M${p(1242.6, 281)} 281V312M${p(1276.6, 281)} 281V312`} className="pm7-s-line is-soft" />
       {pill(1246.8, 1273.4, 285.4, 291.4, '#1f63e0')}<S p={p} x={1260} y={288.6} s={6}>CS 1</S>
       {pill(1247, 1273.6, 297.4, 303.6, '#0d9a5a')}<S p={p} x={1260.3} y={300.6} s={6}>2</S>
-      <g className={scene.live ? 'pm7-s-preview' : undefined}>
+      {state.events.mode !== 'DISABLE' ? <EventField p={p} state={state} /> : <g className={scene.live ? 'pm7-s-preview' : undefined}>
         <g className={scene.sel === scene.cur ? undefined : 'pm7-blink'}><S p={p} x={1293.4} y={287.8} s={10.6} a="start">{`${sceneNo(scene.sel)} ${scene.sel === scene.cur ? scene.title : sceneTitle(state, scene.sel)}`}</S></g>
         {more.map((x, i) => <S key={x.num} p={p} x={1293.4} y={296.8 + i * 7} s={6.8} a="start" c="is-grey">{`${sceneNo(x.num)} ${x.title}`}</S>)}
-      </g>
-      <S p={p} x={1455.5} y={302} s={8.4}>11:11:11</S>
+      </g>}
+      <Clock p={p} state={state} />
+      <Hit p={p} x0={1277.4} x1={1483} y0={281} y1={312} btn={`open|${'lc'[bay]}|scene/list`} />
       <path d={`M${p(1278, 308)} 308H${p(1483, 308)}`} className="pm7-s-line is-soft" />
       <path d={quad(p, 1484, 1526, 280.6, 312.4)} className="pm7-s-black" />
       {pill(1485.6, 1493, 282.4, 288, lamp('#dbe04c'))}<S p={p} x={1489.2} y={285.4} s={5.6} c="is-dark">M</S>

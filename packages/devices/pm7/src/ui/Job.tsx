@@ -16,7 +16,7 @@ const GROUP_COLORS = [LINKED, '#4fb3e8', '#58c257', '#e86a9a', '#c8d33a', '#a77b
 const groupColor = (g: number) => GROUP_COLORS[g % GROUP_COLORS.length]
 
 /** Small faders in a row, some lit; `lit` gives the colour of one. */
-function Faders({ t, ids, x, y, h, step, lit }: { t: Tools; ids: string[]; x: number; y: number; h: number; step: number; lit: (id: string) => string }) {
+export function Faders({ t, ids, x, y, h, step, lit }: { t: Tools; ids: string[]; x: number; y: number; h: number; step: number; lit: (id: string) => string }) {
   const paths = new Map<string, string>()
   ids.forEach((id, i) => {
     const a = x + i * step

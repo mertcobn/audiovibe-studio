@@ -2,6 +2,7 @@
 
 import type { Draft } from 'immer'
 import { COLOR_NAMES, DCAS, MATRICES, MIXES, MUTE_GROUPS, CHANNELS, type Pm7State } from './state'
+import { storeText } from './sceneMenu'
 import { libTitle } from './library'
 import { kindOf, numOf, stripOf } from './strips'
 
@@ -22,17 +23,20 @@ const NAME_MAX = 8
 /** The texts the keyboard window edits on its own (`ui.edit`: 'verb|…'). */
 const EDITS: Record<string, (s: S, ...a: string[]) => Text | null> = {
   lib: (s, no) => { const x = libTitle(s, no); return x ? { get: () => x.title, set: (v) => { x.title = v }, max: 16 } : null },
+  scset: (s) => ({ get: () => s.scene.set.comment, set: (v) => { s.scene.set.comment = v }, max: 128 }),
   bank: (s, n) => ({ get: () => s.customNames[Number(n)] ?? '', set: (v) => { if (Number(n) in s.customNames) s.customNames[Number(n)] = v }, max: 8 }),
 }
 
 /** What the open keyboard writes into. */
 export function textOf(s: S): Text | null {
   if (s.ui.edit) return EDITS[s.ui.edit.split('|')[0]]?.(s, ...s.ui.edit.split('|').slice(1)) ?? null
+  if (s.ui.popup === 'store') return storeText(s)
   const [verb, a, b] = s.ui.sub.split('|')
   if (verb === 'name' && b === 'kbd') return { get: () => nameText(s, a), max: NAME_MAX, set: (v) => { if (kindOf(a) === 'mute') s.muteNames[numOf(a)] = v; else { const x = named(s, a); if (x) x.name = v } } }
   return null
 }
 const nextText = (d: D): void => {
+  if (d.ui.popup === 'store') { d.ui.sc.field = d.ui.sc.field === 'title' ? 'comment' : 'title'; d.ui.kbd.caret = storeText(d).get().length; return }
   const [verb, id] = d.ui.sub.split('|')
   if (verb !== 'name') return
   const column = NAME_COLUMNS.find(([, ids]) => ids.includes(id))?.[1] ?? []

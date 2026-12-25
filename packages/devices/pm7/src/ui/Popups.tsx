@@ -16,6 +16,7 @@ import { MeterScreen } from './MeterScreen'
 import { MonitorScreen } from './Monitor'
 import { PatchScreen } from './Patch'
 import { B, K, longName, moved, quad, S, Toolbar, type Px } from './Screens'
+import { SceneScreen, StoreWindow } from './Scene'
 import { SetupScreen } from './Setup'
 import { ChannelWindow } from './Windows'
 
@@ -58,7 +59,7 @@ export function Popup({ state, bay, lanes }: { state: Pm7State; bay: 0 | 1; lane
   const [kind] = state.ui.popup.split('/')
   return (
     <g className="pm7-screen" data-popup={state.ui.popup} transform={bay ? undefined : moved(-BAY_C)}>
-      {kind === 'patch' ? <PatchScreen s={state} bay={bay} /> : kind === 'monitor' ? <MonitorScreen s={state} bay={bay} /> : kind === 'job' ? <JobScreen s={state} bay={bay} /> : kind === 'setup' ? <SetupScreen s={state} bay={bay} /> : kind === 'ch' ? <ChannelWindow s={state} bay={bay} lanes={lanes} /> : kind === 'meter' ? <><MeterScreen s={state} bay={bay} /><g transform="translate(0 -70.6)"><Toolbar du={0} state={state} bay={bay} /></g></> : content(state, bay, lanes)}
+      {kind === 'patch' ? <PatchScreen s={state} bay={bay} /> : kind === 'monitor' ? <MonitorScreen s={state} bay={bay} /> : kind === 'job' ? <JobScreen s={state} bay={bay} /> : kind === 'scene' ? <SceneScreen s={state} bay={bay} /> : kind === 'setup' ? <SetupScreen s={state} bay={bay} /> : kind === 'ch' ? <ChannelWindow s={state} bay={bay} lanes={lanes} /> : kind === 'meter' ? <><MeterScreen s={state} bay={bay} /><g transform="translate(0 -70.6)"><Toolbar du={0} state={state} bay={bay} /></g></> : content(state, bay, lanes)}
       <OnTop s={state} bay={bay} />
     </g>
   )
@@ -68,56 +69,11 @@ function content(s: Pm7State, bay: 0 | 1, lanes: string[]): ReactNode {
   const num = s.ui.popupNum
   switch (s.ui.popup) {
     case 'sof': return <SendsOnFader s={s} bay={bay} lanes={lanes} />
-    case 'store':
-      return (
-        <Window title="SCENE STORE">
-          {box(1152, 1250, 342, 398, '#1d232d')}
-          {t(1176, 352, 10, String(Math.floor(num / 100)))}{t(1200, 352, 10, '.')}{t(1224, 352, 10, String(num % 100).padStart(2, '0'))}
-          <K p={p} x={1176} y={378} r={12} mid="#8b94a5" pos={Math.min(1, num / 99999)} arc="#c31fd0" />
-          <K p={p} x={1224} y={378} r={12} mid="#8b94a5" pos={(num % 100) / 99} arc="#f0f2f6" />
-          {t(1262, 347, 6.4, 'TITLE', 'is-grey', 'start')}{box(1260, 1470, 352, 370, '#05070a')}
-          {t(1266, 361.4, 9.4, sceneTitle(s, num) || s.scene.title, '', 'start')}
-          {t(1482, 347, 6.4, 'COMMENT', 'is-grey', 'start')}{box(1480, 1826, 352, 370, '#05070a')}
-          {t(1486, 361.4, 9.4, s.scenes.find((x) => x.num === num)?.comment ?? '', '', 'start')}
-          <B p={p} x0={1420} x1={1486} y0={626} y1={646} kind="dark" btn="cancel">CANCEL</B>
-          <B p={p} x0={1500} x1={1566} y0={626} y1={646} kind="dark" btn="ok">OK</B>
-        </Window>
-      )
-    case 'store?': return <Confirm title="SCENE STORE CONFIRMATION" lines={[`Store Scene #${sceneNo(num)}?`, `(Title: ${sceneTitle(s, num) || s.scene.title})`]} />
+    case 'store': return <StoreWindow s={s} bay={bay} />
+    case 'store?': return <Confirm title="SCENE STORE CONFIRMATION" lines={[`Store Scene #${sceneNo(num)}?`, `(Title: ${s.ui.sc.title})`]} />
     case 'update?': return <Confirm title="SCENE UPDATE CONFIRMATION" lines={[`Update Scene #${sceneNo(s.scene.cur)}?`, `(Title: ${s.scene.title})`]} />
     case 'recall?': return <Confirm title="SCENE RECALL CONFIRMATION" lines={[`Recall Scene #${sceneNo(s.scene.sel)}?`, `(Title: ${sceneTitle(s, s.scene.sel)})`]} />
     case 'shutdown?': return <Confirm title="SHUTDOWN CONFIRMATION" lines={['Shut down the console?']} />
-    case 'overlay': {
-      const all = Object.entries(s.overlay.offsets)
-      return (
-        <Window title="OVERLAY SETTING">
-          <B p={p} x0={1156} x1={1236} y0={340} y1={360} kind={s.overlay.on ? 'light' : 'dark'} btn="overlay-on">OVERLAY ON</B>
-          <B p={p} x0={1746} x1={1826} y0={340} y1={360} kind="dark" btn="overlay-clear">CLEAR ALL</B>
-          {all.slice(0, 80).map(([key, v], i) => {
-            const [what, id, bus] = key.split('|')
-            const x = 1156 + (i % 5) * 135
-            const y = 368 + Math.floor(i / 5) * 17
-            const to = bus === undefined ? 0 : Number(bus) + (id.startsWith('ch') ? 0 : MIXES)
-            const label = what === 'fader' ? 'Fader' : to < MIXES ? `MX ${to + 1}` : `MT ${to - MIXES + 1}`
-            return <g key={key}>{box(x, x + 130, y, y + 15, '#1d232d')}{t(x + 5, y + 7.6, 8, `${longName(id)}  ${label}`, '', 'start')}<S x={x + 125} y={y + 7.6} s={8.4} a="end" c={v < 0 ? 'is-less' : 'is-more'}>{fmtDb(v)}</S></g>
-          })}
-        </Window>
-      )
-    }
-    case 'plugins': {
-      const x = stripOf(s, s.selected)
-      return (
-        <Window title={`INSERT  ${longName(s.selected)}  ${x?.name ?? ''}`}>
-          {[0, 1].map((i) => (
-            <g key={i}>
-              {t(1160, 362 + i * 80, 10, `INSERT ${i + 1}`, 'is-btn', 'start')}
-              {'ABCD'.split('').map((k, j) => <g key={k}>{box(1240 + j * 124, 1356 + j * 124, 346 + i * 80, 404 + i * 80, '#05070a')}{t(1248 + j * 124, 354 + i * 80, 8, k, 'is-grey')}{t(1298 + j * 124, 378 + i * 80, 10, 'BLANK')}</g>)}
-              <B p={p} x0={1748} x1={1800} y0={362 + i * 80} y1={386 + i * 80} kind={x?.insert[i] ? 'light' : 'dark'}>ON</B>
-            </g>
-          ))}
-        </Window>
-      )
-    }
   }
   return null
 }

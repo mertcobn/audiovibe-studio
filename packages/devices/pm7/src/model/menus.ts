@@ -2,6 +2,7 @@
 // '<menu>/<page>'; on top of it `ui.sub`. Called by model/screen.ts for the verbs it does not know.
 
 import type { Draft } from 'immer'
+import { pressEvent } from './events'
 import { CHOOSERS, openChooser } from './chooser'
 import { clearCue } from './cue'
 import { pressLibrary } from './library'
@@ -11,21 +12,23 @@ import { clearPatch, continuous, jumpGrid, pressCell, type PatchTab } from './pa
 import { openPort, pressPort } from './ports'
 import { pressSetup } from './setup'
 import { pressJob } from './links'
+import { pressScene, sceneKnobs, sceneParent } from './sceneMenu'
 import { pressSystem } from './system'
 import { CHANNELS, CUES, OSC_MODES, type Pm7State } from './state'
 
 type S = Pm7State | Draft<Pm7State>
 type D = Draft<Pm7State>
 /** First page of each menu. */
-export const MENUS: Record<string, string> = { monitor: 'monitor/main', patch: 'patch/in', setup: 'setup/main', job: 'job/menu' }
+export const MENUS: Record<string, string> = { monitor: 'monitor/main', patch: 'patch/in', setup: 'setup/main', job: 'job/menu', scene: 'scene/list' }
 /** The page a window of a menu closes back to. */
-export const parentOf = (popup: string) => (/^(monitor|setup)\/(?!main$)/.test(popup) ? `${popup.split('/')[0]}/main` : popup === 'job/linkch' ? 'job/link' : '')
+export const parentOf = (popup: string) => (/^(monitor|setup)\/(?!main$)/.test(popup) ? `${popup.split('/')[0]}/main` : popup === 'job/linkch' ? 'job/link' : sceneParent(popup))
 export const isMenu = (popup: string) => popup.split('/')[0] in MENUS
 
 function show(d: D, bay: number, page: string): void {
   d.ui.popup = page
   if (page === 'setup/date') d.ui.setup.date = { ...d.setup.date }
   d.ui.popupBay = bay
+  if (page.startsWith('scene/')) Object.assign(d.ui.sc, { row: 0, col: 0 })
   d.ui.sub = d.ui.entry = d.ui.over = d.ui.edit = d.cue.key = d.ui.patch.cont = ''
 }
 const tabOf = (s: S) => s.ui.popup.split('/')[1] as PatchTab
@@ -93,13 +96,14 @@ export function pressMenu(d: D, btn: string, _shift = false): boolean {
     case 'lib-pick': case 'lib-store': case 'lib-update': case 'lib-recall': case 'lib-delete': pressLibrary(d, verb, a, a === 'sure'); return true
     case 'hide-icons': d.ui.hideIcons = !d.ui.hideIcons; return true
   }
-  return pressJob(d, verb, a) || pressSystem(d, verb, a) || pressSetup(d, verb, a, b, c)
+  return pressEvent(d, verb, a, b) || pressScene(d, verb, a, b) || pressJob(d, verb, a) || pressSystem(d, verb, a) || pressSetup(d, verb, a, b, c)
 }
 
 /** The knobs of a menu over each of the twelve screen encoders, by parameter name (model/menuParams.ts). */
 export function menuKnobs(s: S): string[][] {
   const [menu, page] = s.ui.popup.split('/')
   const at = (o: Record<number, string[]>) => Array.from({ length: 12 }, (_, i) => o[i] ?? [])
+  if (menu === 'scene') return at(sceneKnobs(s, page))
   if (s.ui.sub) return at(s.ui.sub.startsWith('lib|') ? { 3: ['lib-no'] } : s.ui.sub.startsWith('port|') ? { 1: ['port-group'] } : s.ui.sub.startsWith('udk|') ? { 1: ['udkcol-0'], 4: ['udkcol-1'], 7: ['udkcol-2'], 10: ['udkcol-3'] } : {})
   if (menu === 'patch') return page === 'name' ? at({ 1: ['top-0'], 4: ['top-1'], 6: ['top-2'], 9: ['top-3'] }) : at({ 0: ['grid-row'], 10: ['grid-col'] })
   if (menu === 'setup') return at(page === 'main' ? { 4: ['bright-contrast'], 5: ['bright-name'], 6: ['bright-color'], 7: ['bright-panel'], 8: ['bright-screen'], 9: ['bright-lamp'] } : page === 'spin' ? { 0: ['sptop-0'] } : page === 'spout' ? { 0: ['sptop-1'] } : page === 'date' ? Object.fromEntries([1, 2, 3, 4, 5, 6].map((e, i) => [e, [`date-${i}`]])) : page === 'net' || page === 'hynet' ? Object.fromEntries(['ip', 'mask', 'gw'].flatMap((k, i) => [0, 1, 2, 3].map((j) => [i * 4 + j, [`@setup.${page === 'net' ? 'net' : 'dnet'}.${k}.${j}`]]))) : {})

@@ -2,7 +2,7 @@
 // (OM p.63-71 and the pages named in each title).
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createPm7State, OFF_DB, parsePm7State, type Pm7State } from '../model/state'
+import { createPm7State, newScene, OFF_DB, parsePm7State, type Pm7State } from '../model/state'
 import { Front } from './Front'
 import { faderDb, faderY } from './geo'
 
@@ -49,7 +49,7 @@ describe('nothing on the panel is dead', () => {
   /** A state in which no key is at its end or without something to act on. */
   const busy = (s: Pm7State) => {
     s.selected = 'ch 5'
-    s.scenes = [{ num: 100, title: 'A', comment: '', protect: false, data: '{}' }, { num: 300, title: 'B', comment: '', protect: false, data: '{}' }]
+    s.scenes = [newScene(100, 'A'), newScene(300, 'B')]
     Object.assign(s.scene, { cur: 100, sel: 100, title: 'A', undo: { kind: 'recall', num: 100, cur: 300, title: 'B', data: '{"dcas":{"0":{"on":false}}}' } })
     s.clip = JSON.stringify({ kind: 'ch', strip: { fader: -3 } })
     s.udk.keys.forEach((b) => b.fill('MUTE MASTER|MASTER 1'))
@@ -444,7 +444,7 @@ describe('SCENE MEMORY and OVERLAY (OM p.68, p.312-315, p.338-341)', () => {
   it('[SHIFT] + [OVERLAY] switches it, held it is edited with the faders', () => {
     const t = live((s) => { s.channels[0].fader = -20 })
     t.key('overlay')
-    expect(t.popup()).toBe('overlay')
+    expect(t.popup()).toBe('scene/overlay')
     t.key('overlay')
     t.key('overlay', { shiftKey: true })
     t.hold('overlay')

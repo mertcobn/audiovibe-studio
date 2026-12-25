@@ -106,6 +106,8 @@ export function pressUdk(d: D, assign: string, key = 0): void {
       return
     }
     case 'SCENE':
+      if (a === 'DIRECT RECALL') { recallScene(d, Math.round(parseFloat(b.slice(7)) * 100)); return }
+      d.scene.sel = d.scene.cur
       selectScene(d, a === 'INC RECALL' ? 1 : -1)
       recallScene(d, d.scene.sel)
       return

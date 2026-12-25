@@ -6,10 +6,12 @@ import type { Draft } from 'immer'
 import { pressCue } from './cue'
 import { exists, select, setLayer } from './layers'
 import { isMenu, parentOf } from './menus'
-import { clearOffsets, faderKey, offsetOf, sendKey, setOffset, toggleOverlay } from './overlay'
+import { faderKey, offsetOf, sendKey, setOffset, toggleOverlay } from './overlay'
 import { dynPages, DYN_PARAMS, encoderParam, pairOf, param, toggleParam, toggleSend, turnParam } from './params'
 import { activeKnob, onSelKey, pressScreen, touchKnob } from './screen'
-import { recallScene, sceneTitle, selectScene, storeScene, suggestNumber, togglePreview, undoScene, updateScene } from './scenes'
+import { captureScene } from './events'
+import { closeStore, leaveStore, openStore, sceneSel } from './sceneMenu'
+import { canStore, recallScene, selectScene, stopFade, togglePreview, undoScene, updateScene } from './scenes'
 import { HPF_SLOPES, LPF_SLOPES, MATRICES, MIXES, OFF_DB, repairPart, createPm7State, type BayView, type Pm7State, type Strip } from './state'
 import { dcaMembers, hasSends, isChannel, kindOf, laneIds, lastIndex, levelOf, numOf, sendIndex, setLevel, stripOf, toggleOn } from './strips'
 import { bayCue, linkedBays } from './prefs'
@@ -122,15 +124,16 @@ export function pressKey(d: D, key: string, { shift = false, with: held = () => 
 
   switch (key) {
     // SCENE MEMORY (OM p.68)
-    case 'overlay': return shift ? toggleOverlay(d) : popup(d, d.ui.popup === 'overlay' ? '' : 'overlay')
+    case 'overlay': return shift ? toggleOverlay(d) : popup(d, d.ui.popup === 'scene/overlay' ? '' : 'scene/overlay')
     case 'undo': return undoScene(d)
     case 'scene-update': if (d.scene.cur) { if (d.prefs.update) popup(d, 'update?'); else updateScene(d) } return
     case 'scene-preview': return togglePreview(d)
     case 'scene-store':
       if (d.ui.popup === 'store') askStore(d)
       else {
-        popup(d, 'store')
-        d.ui.popupNum = suggestNumber(d, shift)
+        const from = d.ui.popup
+        popup(d, from.startsWith('scene/') ? from : '', from ? d.ui.popupBay : 1)
+        openStore(d, 'store', 0, shift)
       }
       return
     case 'scene-dec': case 'scene-inc':
@@ -138,7 +141,7 @@ export function pressKey(d: D, key: string, { shift = false, with: held = () => 
       else if (d.ui.popup === 'store') turnNumber(d, key === 'scene-inc' ? 1 : -1, shift)
       else selectScene(d, key === 'scene-inc' ? 1 : -1)
       return
-    case 'scene-recall': if (d.prefs.recall) popup(d, 'recall?'); else recallScene(d, d.scene.sel); return
+    case 'scene-recall': if (d.prefs.recall) popup(d, 'recall?'); else { recallScene(d, d.scene.sel); captureScene(d) } return
     // UTILITY (OM p.67)
     case 'system': return popup(d, d.ui.popup === 'setup/config' ? '' : 'setup/config')
     case 'talkback-on': d.monitor.talkback = !d.monitor.talkback; return
@@ -211,6 +214,7 @@ function pressLane(d: D, what: string, lane: string, shift: boolean, heldStrip =
   switch (what) {
     case 'sel': {
       const b = bayOf(lane.split('-')[0])
+      if (sceneSel(d, id)) return
       if (kindOf(id) === 'dca') {
         const r = d.ui.rollout
         const n = numOf(id)
@@ -295,8 +299,8 @@ export function holdKey(d: D, key: string): void {
   b.home = { bank, layer, view, sendKind, sendBank, selected: d.selected } satisfies BayView
 }
 
-const store = (d: D) => { d.ui.popup = ''; storeScene(d, d.ui.popupNum, sceneTitle(d, d.ui.popupNum) || d.scene.title) }
-const askStore = (d: D) => { if (d.prefs.store) d.ui.popup = 'store?'; else store(d) }
+/** OK or [STORE] in the SCENE STORE window: a store is asked about first. */
+const askStore = (d: D) => { if (d.ui.sc.does === 'store' && d.prefs.store) { if (canStore(d, d.ui.popupNum)) d.ui.popup = 'store?' } else closeStore(d) }
 
 /** The scene number of the SCENE STORE window: whole numbers, or with `sub` its decimals. */
 function turnNumber(d: D, n: number, sub: boolean): void {
@@ -380,6 +384,7 @@ export function moveFader(d: D, lane: string, db: number): void {
   const id = laneStrip(d, lane)
   if (!id || dead(d)) return
   if (d.overlay.edit) return setOffset(d, faderKey(id), db)
+  stopFade(d, id)
   if (id.startsWith('ch') ? d.prefs.autoIn : d.prefs.autoOut) select(d, id)
   const i = laneSend(d, lane)
   if (i < 0) return setLevel(d, id, db)
@@ -393,7 +398,9 @@ export function turnTouch(d: D, id: string, n: number, fine = false): void {
 }
 /** USE FADER TOUCH, on from the factory (OM p.355): taking hold of a fader selects its channel. */
 export function touchFader(d: D, lane: string): void {
-  if (!dead(d) && d.prefs.useTouch) select(d, laneStrip(d, lane))
+  if (dead(d)) return
+  stopFade(d, laneStrip(d, lane))
+  if (d.prefs.useTouch) select(d, laneStrip(d, lane))
 }
 
 /** A touch on a screen: a button (`data-btn`), or a knob (`data-turn`: bay, strip, parameter, encoder over it). */
@@ -418,19 +425,19 @@ export function pressButton(d: D, button: string, shift = false): void {
     case 'sof-tab-mix': d.ui.popupNum = 0; return
     case 'sof-tab-mtx': d.ui.popupNum = 1; return
     case 'overlay-on': return toggleOverlay(d)
-    case 'overlay-clear': return clearOffsets(d)
     case 'ok':
       if (p === 'store') return askStore(d)
       d.ui.popup = ''
-      if (p === 'store?') store(d)
+      if (p === 'store?') { if (!closeStore(d)) leaveStore(d) }
       else if (p === 'update?') updateScene(d)
-      else if (p === 'recall?') recallScene(d, d.scene.sel)
+      else if (p === 'recall?') { recallScene(d, d.scene.sel); captureScene(d) }
       else if (p === 'shutdown?') d.ui.popup = 'off'
       return
     case 'cancel': case 'close':
       if (d.ui.over) d.ui.over = ''
       else if (d.ui.edit) d.ui.edit = ''
       else if (d.ui.sub) d.ui.sub = d.ui.entry = ''
+      else if (p === 'store' || p === 'store?') leaveStore(d)
       else if (parentOf(d.ui.popup)) popup(d, parentOf(d.ui.popup), d.ui.popupBay)
       else d.ui.popup = d.cue.key = ''
   }

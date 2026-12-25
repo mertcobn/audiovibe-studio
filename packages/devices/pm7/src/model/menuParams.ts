@@ -1,6 +1,7 @@
 // The knobs of the menu screens, by name: `param(s, '', name)` finds them here.
 
 import type { Draft } from 'immer'
+import { eventParam } from './events'
 import { LIB_NUMBERS } from './library'
 import { pathParam } from './menuPath'
 import { NAME_COLUMNS } from './names'
@@ -8,6 +9,7 @@ import { lin, type Param } from './params'
 import { gridCols, gridRows, turnGrid, type PatchTab } from './patchGrid'
 import { openPorts } from './ports'
 import { udkColParam } from './setup'
+import { sceneParam } from './sceneMenu'
 import { dateParam } from './system'
 import { CHANNELS, MIXES, PATCH_TABS, type Pm7State } from './state'
 
@@ -26,6 +28,8 @@ export function menuParam(s: S, name: string): Param | undefined {
       const now = s.ui.patch[a as 'row' | 'col'][t]
       return count(() => now, (v) => turnGrid(d, tab, a as 'row' | 'col', v - now), (a === 'row' ? gridRows(s, tab) : gridCols(s, tab)).length - 1)
     }
+    case 'ev': return eventParam(s, a)
+    case 'scn': return sceneParam(s, a)
     case 'lib': return lin(() => s.ui.lib, (v) => { d.ui.lib = Math.round(v) }, 1, LIB_NUMBERS, 1, 0, 'fill', 1)
     case 'port': return count(() => s.ui.port, (v) => { d.ui.port = Math.round(v) }, (openPorts(s)?.groups.length ?? 1) - 1)
     case 'bright': return lin(() => s.bright[a as 'name'], (v) => { d.bright[a as 'name'] = v }, 0, 1, 0.02, 1, 'fill', 0.01)

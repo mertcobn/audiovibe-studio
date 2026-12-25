@@ -1,7 +1,7 @@
 import { produce } from 'immer'
 import { describe, expect, it } from 'vitest'
 import { pressButton, pressKey } from './panel'
-import { createPm7State, parsePm7State, type Pm7State } from './state'
+import { createPm7State, newScene, parsePm7State, type Pm7State } from './state'
 import { clockText, gpoActive } from './system'
 import { param } from './params'
 
@@ -27,7 +27,7 @@ describe('system windows', () => {
     expect([s.ui.locked, s.ui.sub, s.ui.popup]).toEqual([false, '', 'setup/main'])
   })
   it('initializes what is chosen', () => {
-    let s = produce(setup('init'), (d) => { d.channels[0].fader = 0; d.scenes.push({ num: 100, title: 'A', comment: '', protect: false, data: '{}' }) })
+    let s = produce(setup('init'), (d) => { d.channels[0].fader = 0; d.scenes.push(newScene(100, 'A')) })
     s = run(s, 'put|ui', 'init|3', 'init-go|')
     expect(s.ui.over).toMatch(/^INITIALIZE/)
     s = run(s, 'over-ok|')
