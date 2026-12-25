@@ -1,0 +1,153 @@
+/* Yamaha RIVAGE PM7. Everything lives under .pm7-root / .pm7-rear: no :root / html / body rules. The console
+   keeps its own colours in both panel themes (spec §14); values sampled from the photos. No CSS filters:
+   the drawing has thousands of parts and a blur would repaint with every meter step. */
+
+.pm7-root, .pm7-rear { font-family: Arial, 'Helvetica Neue', Helvetica, sans-serif; user-select: none; display: block; }
+.pm7-root text, .pm7-rear text { text-anchor: middle; }
+.pm7-root text[text-anchor='start'], .pm7-rear text[text-anchor='start'] { text-anchor: start; }
+.pm7-root text[text-anchor='end'], .pm7-rear text[text-anchor='end'] { text-anchor: end; }
+
+/* shell */
+.pm7-back-end { fill: #161b24; }
+.pm7-top-edge { stroke: #242a35; stroke-width: 1.4; }
+.pm7-arm-seam { stroke: #3a4252; stroke-width: 1.2; fill: none; }
+.pm7-rail-mirror { fill: none; stroke: #5e6675; stroke-width: 1; }
+.pm7-trim-shade { fill: #1b212b; fill-opacity: .75; }
+.pm7-bezel { fill: #272d38; }
+.pm7-bezel-lip { stroke: #0e1218; stroke-width: 1.6; }
+.pm7-glass-edge { fill: #12161f; }
+.pm7-glass { fill: #05070a; }
+
+/* lanes */
+.pm7-selband { fill: #858d9c; }
+.pm7-rib { stroke: #5c6474; stroke-width: 1.1; }
+.pm7-rib.is-dark { stroke: #6f7786; stroke-width: 1.2; }
+.pm7-lane-line { fill: none; stroke: #e6eaf1; stroke-width: 2.7; }
+.pm7-lane-edge { fill: none; stroke: #eef1f6; stroke-width: 4.6; stroke-linejoin: round; }
+.pm7-plate { fill: #20252f; }
+.pm7-plate-hi { fill: #0c0f15; }
+.pm7-scale-major { stroke: #e9edf4; stroke-width: 1.9; }
+.pm7-scale-minor { stroke: #c9cfdb; stroke-width: 1.2; }
+.pm7-slot { fill: none; stroke: #030406; stroke-width: 6.6; stroke-linecap: round; }
+
+/* printing */
+.pm7-print { fill: #e4e8f0; font-weight: 400; stroke: #e4e8f0; stroke-width: .28px; letter-spacing: .1px; word-spacing: 1.6px; }
+.pm7-print.is-small { stroke-width: .22px; letter-spacing: 0; }
+.pm7-print.is-scale { font-weight: 700; stroke-width: 0; }
+.pm7-print.is-wide { letter-spacing: .22px; word-spacing: 3px; }
+.pm7-headtext { fill: #20252e; stroke: #20252e; stroke-width: .2px; word-spacing: 1.8px; }
+.pm7-headtext.is-light { stroke-width: 0; font-size: 8.4px; letter-spacing: .3px; }
+.pm7-line { fill: none; stroke: #dfe4ec; stroke-width: 1.8; stroke-linejoin: round; }
+.pm7-line.is-thin { stroke: #cfd5df; stroke-width: 1.3; }
+.pm7-line.is-mid { stroke: #eef1f6; stroke-width: 2.6; }
+.pm7-line.is-thick { stroke: #eef1f6; stroke-width: 4; }
+.pm7-line.is-faint { stroke: #59616f; stroke-width: 1; }
+.pm7-hair { fill: none; stroke: #d5dae4; stroke-width: .9; }
+.pm7-fill { fill: #e9ecf2; }
+.pm7-ink { fill: #1a1f28; }
+.pm7-logo { fill: #ccd2dd; }
+.pm7-signature { fill: #20252e; }
+
+/* Selected Channel panel */
+.pm7-head { fill: #cfd5df; }
+.pm7-head-line { fill: none; stroke: #cfd5df; stroke-width: 2.4; }
+.pm7-subhead { fill: #424b5c; }
+.pm7-cut { stroke: #171c25; stroke-width: 1.8; }
+.pm7-silk { stroke: #e7eaf0; stroke-width: 1; }
+.pm7-silk-line { fill: none; stroke: #2a303c; stroke-width: 1.4; }
+.pm7-insert-in { fill: none; stroke: #262c38; stroke-width: 1.2; }
+.pm7-assign { fill: #3a4252; }
+.pm7-assign.is-dca { fill: #ffa50d; }
+.pm7-assign.is-mute { fill: #ff7e8d; }
+.pm7-udk-shade { fill: #4d5667; fill-opacity: .55; }
+.pm7-udk-well { fill: #596274; stroke: #2f3643; stroke-width: 1.4; }
+
+/* TOUCH AND TURN */
+.pm7-tt-plate { fill: #e2e6ed; }
+.pm7-tt-ink { fill: #4c5566; }
+.pm7-tt-led { fill: #8b93a2; stroke: #5b6373; stroke-width: 1; }
+.pm7-tt-line { stroke: #6b7384; stroke-width: 1.2; }
+
+/* keys */
+.pm7-key { cursor: pointer; }
+.pm7-well { fill: #07090d; }
+.pm7-key-frame { fill: #596070; }
+.pm7-key-cap { fill: #1c212b; }
+.pm7-key-face { fill: #767e8e; }
+.pm7-key-led { fill: #7d8595; }
+.pm7-key-label { fill: #6d7586; font-weight: 700; letter-spacing: .2px; }
+.pm7-green { --lit: #05f5ae; --lit-hi: #3dffc4; }
+.pm7-red { --lit: #fb7a5e; --lit-hi: #ff9b85; }
+.pm7-amber { --lit: #ff9f16; --lit-hi: #ffb648; }
+.pm7-blue { --lit: #3f86ff; --lit-hi: #6aa4ff; }
+.pm7-key.is-on .pm7-key-frame, .pm7-key.is-on .pm7-key-label, .pm7-key.is-on .pm7-key-led { fill: var(--lit); }
+.pm7-key.is-on .pm7-key-face { fill: var(--lit-hi); }
+.pm7-key.is-on .pm7-key-cap { fill: #171a22; }
+.pm7-grey { fill: #9ea5b5; }
+.pm7-grey-face { fill: #727c8e; }
+.pm7-grey-hi { stroke: #c3c9d5; stroke-width: 1; }
+.pm7-soft-shadow { fill: #1c222d; fill-opacity: .4; }
+.pm7-big-well { fill: #7d2a1c; }
+.pm7-big-glow { fill: #d8432c; fill-opacity: .7; }
+.pm7-big-line { fill: none; stroke: #c92c08; stroke-width: 1.6; }
+
+/* knobs, rings */
+.pm7-knob { cursor: ns-resize; }
+.pm7-ring-bg { fill: #0a0c11; }
+.pm7-ring-rim { fill: none; stroke: #7f8898; stroke-width: 1.2; }
+.pm7-bar { fill: #39424e; }
+.pm7-bar.is-on { fill: #ff8263; }
+.pm7-cap-green { fill: #04c2ae; stroke: #0a5e58; stroke-width: .8; }
+.pm7-cap-pink { fill: #d47690; stroke: #7c3f50; stroke-width: .8; }
+.pm7-cap-white { fill: #dfe1e8; stroke: #9aa1af; stroke-width: .8; }
+.pm7-cap-dark { fill: #4d5566; stroke: #232934; stroke-width: .8; }
+.pm7-cap-silver { fill: #747d8e; stroke: #3b4250; stroke-width: .8; }
+.pm7-cap-shine { fill: none; stroke: #fff; stroke-opacity: .28; stroke-width: 1.2; }
+.pm7-tick { stroke: #cfd5df; stroke-width: 1.1; }
+.pm7-dot { fill: #cfd5df; }
+.pm7-pointer-line { fill: #eef1f6; }
+
+/* faders */
+.pm7-fader-mark { fill: none; stroke: #23282f; stroke-width: 1.7; }
+.pm7-fader-mark.is-red { stroke: #f0356a; stroke-width: 2.4; }
+
+/* LEDs */
+.pm7-led-r { fill: #ff7a86; }
+.pm7-led-y { fill: #ffd91c; }
+.pm7-led-g { fill: #3ff020; }
+.pm7-led-off { fill: #2b323e; }
+.pm7-dot-g { fill: #2bd07a; stroke: #12613a; stroke-width: .8; }
+.pm7-dot-r { fill: #f43a47; stroke: #7d1a22; stroke-width: .8; }
+.pm7-dot-off { fill: #20252e; stroke: #151920; stroke-width: .8; }
+.pm7-ledwin { fill: #2b313d; stroke: #cfd5df; stroke-width: 1.8; }
+.pm7-ledwin-off { fill: #7a8291; }
+.pm7-ledwin-on { fill: #d9dde4; }
+.pm7-power { fill: #00f2ab; }
+
+/* LCDs */
+.pm7-lcd-bezel { fill: #171b23; stroke: #2b323f; stroke-width: 1; }
+.pm7-lcd { fill: #b4c9e8; }
+.pm7-lcd.is-up { fill: #cfe2f9; }
+.pm7-lcd-text { fill: #4a5fc4; font-family: 'Source Sans 3', Arial, sans-serif; font-weight: 500; letter-spacing: .3px; white-space: pre; }
+.pm7-lcd-text.is-small { fill: #6d80c4; letter-spacing: .5px; }
+.pm7-lcd-text.is-bank { letter-spacing: .75px; }
+.pm7-lcd-text.is-inv { fill: #dbe7fa; }
+.pm7-lcd-line { fill: none; stroke: #6a7dc8; stroke-width: .8; }
+.pm7-lcd-line.is-thick { stroke: #4f63c2; stroke-width: 1.2; }
+.pm7-lcd-box { fill: none; stroke: #5b6ec6; stroke-width: 1; }
+.pm7-lcd-ring { fill: none; stroke: #6a7dc8; stroke-width: .7; }
+.pm7-lcd-sel { fill: #4a62c8; }
+.pm7-colorbar { fill: #6f7889; }
+
+/* utility column */
+.pm7-usbmark { fill: #dfe4ec; }
+.pm7-usbmark .is-line { fill: none; stroke: #dfe4ec; stroke-width: 1.2; }
+.pm7-usb { fill: #14181f; stroke: #f1f3f7; stroke-width: 2.2; }
+.pm7-usb-tongue { fill: #f4f6f9; }
+.pm7-xlr-screw { fill: #1b2029; stroke: #0b0d12; stroke-width: 1; }
+.pm7-xlr-ring { fill: #10131a; stroke: #e6e1d6; stroke-width: 2.6; }
+.pm7-xlr-gap { fill: #090b0f; }
+.pm7-xlr-core { fill: #20262f; }
+.pm7-hole { fill: #050608; }
+.pm7-xlr-latch { fill: #d8d6d2; stroke: #8f8d88; stroke-width: .8; }
+.pm7-xlr-push { fill: #75706a; font-weight: 700; }
