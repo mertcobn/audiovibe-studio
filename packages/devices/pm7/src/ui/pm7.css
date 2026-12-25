@@ -192,3 +192,28 @@
 .pm7-s.is-plain.is-grey { color: #8d95a4; stroke-width: .25px; }
 .pm7-s.is-blue { fill: #2f5a9c; color: #2f5a9c; }
 .pm7-s.is-menu { fill: #7f8898; }
+
+/* rear */
+.pm7r-print { fill: #e3e7ee; font-weight: 500; stroke: #e3e7ee; stroke-width: .25; }
+.pm7r-print.is-bold, .pm7r-neg.is-dark { font-weight: 700; stroke: none; }
+.pm7r-print.is-wide { fill: #ccd3e0; word-spacing: 4px; }
+.pm7r-neg { fill: #697282; }
+.pm7r-neg.is-dark { fill: #2b323f; font-weight: 400; }
+.pm7r-line { fill: none; stroke: #dfe4ec; stroke-width: 1.7; }
+.pm7r-hair { fill: none; stroke: #dfe4ec; stroke-width: 1.1; }
+.pm7r-white { fill: #dfe4ec; }
+.pm7r-logo { fill: #c9d0de; }
+.pm7r-flat { fill: #4a5364; fill-opacity: .5; stroke: #1f2632; stroke-width: 1.7; }
+.pm7r-base { fill: #181f2e; }
+.pm7r-cover { fill: none; stroke: #2a303c; stroke-width: 1.3; }
+.pm7r-cover-lo { fill: none; stroke: #59637580; stroke-width: 1; }
+.pm7r-led.is-red { fill: #f0454c; }
+.pm7r-led.is-green { fill: #34d06c; }
+.pm7r-led.is-yellow { fill: #b8a043; }
+.pm7r-led.is-off { fill: #10141b; }
+.pm7r-card-print { fill: #59616f; }
+.pm7r-card-print.is-bright { fill: #7c8697; }
+.pm7r-card-print.is-bold { font-weight: 700; }
+.pm7r-jack { cursor: pointer; }
+.pm7r-hit { fill: transparent; }
+.pm7r-jack-ring { fill: none; stroke: #f5a524; stroke-width: 3; }

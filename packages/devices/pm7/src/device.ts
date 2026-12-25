@@ -14,7 +14,7 @@ export function Pm7View(props: DeviceViewProps<Pm7State>): JSX.Element {
 }
 
 export function Pm7RearView(props: DeviceViewProps<Pm7State>): JSX.Element {
-  return createElement(Rear, { label: props.label })
+  return createElement(Rear, { label: props.label, jacks: props.jacks, selected: props.selected, onJack: props.onJack })
 }
 
 export const pm7Views: DeviceViews<Pm7State> = { View: Pm7View, RearView: Pm7RearView }
