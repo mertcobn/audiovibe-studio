@@ -17,7 +17,8 @@ import { colorOf } from './colors'
 import { at, BAYS, faderY, MASTERS, U, X } from './geo'
 import { DARK, DeckKnob, Defs, GreyKey, Key, L, Lcd, litOf, MeterLeds, METER_CLASS, PanelKnob, Pointer, Ring, type Cap, type Lit } from './parts'
 import { Popup } from './Popups'
-import { OverviewScreen, ScreenDefs, SelectedScreen } from './Screens'
+import { DropList } from './windowParts'
+import { moved, OverviewScreen, ScreenDefs, SelectedScreen } from './Screens'
 import { fmtDb, fmtMs, lcdFreq } from './format'
 import { usePanel } from './usePanel'
 
@@ -489,6 +490,7 @@ export function Front({ label, state: given, onStateChange }: Pm7FrontProps) {
           <g key={b} data-bay-screen={BAY_TAGS[b]}>
             {ui.bays[b].view === 'selected' ? <SelectedScreen state={state} bay={b} lanes={lanes} /> : <OverviewScreen state={state} bay={b} lanes={lanes} />}
             {ui.popup && !off && ui.popupBay === b && <Popup state={state} bay={b} lanes={lanes} />}
+            {!off && ui.sub.startsWith('list|') && <g className="pm7-screen" transform={b ? undefined : moved(BAYS[0][0] - BAYS[1][0])}><DropList s={state} bay={b} /></g>}
           </g>
         )
       })}

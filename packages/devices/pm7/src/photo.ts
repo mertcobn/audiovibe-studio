@@ -8,6 +8,7 @@ export function photoState(): Pm7State {
   const s = createPm7State()
   const colors = ['BLUE', 'YELLOW', 'SKYBLUE', 'RED', 'PURPLE', 'GREEN']
   s.channels.forEach((c, i) => {
+    c.sends.pre.fill(true)
     c.color = colors[Math.floor(i / 6)] ?? 'OFF'
     c.fader = 0
     c.recallSafe = c.muteSafe = c.isolate = true
@@ -21,7 +22,6 @@ export function photoState(): Pm7State {
   Object.assign(c, { invert: false, dca: c.dca.map(() => true), muteGroups: c.muteGroups.map(() => true), insert: [true, true], toStereo: [true, true] })
   c.silk = { on: true, color: 'BLUE', texture: 5 }
   c.gc = true
-  c.sends.pre.fill(true)
   c.hpf = { on: true, freq: 80, slope: 12 }
   c.lpf = { on: true, freq: 10000, slope: 12 }
   c.eq.highShelf = true

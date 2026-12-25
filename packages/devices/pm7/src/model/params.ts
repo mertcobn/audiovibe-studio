@@ -3,7 +3,7 @@
 
 import type { Draft } from 'immer'
 import { faderDb, faderY, levelPos, FADER_BOTTOM, FADER_TOP } from '../ui/geo'
-import { GAIN_MAX, GAIN_MIN, MIXES, OFF_DB, type Pm7State } from './state'
+import { CHANNELS, GAIN_MAX, GAIN_MIN, MATRICES, MIXES, OFF_DB, type Channel, type Pm7State } from './state'
 import { hasSends, isChannel, levelOf, sendIndex, setLevel, stripOf } from './strips'
 
 type S = Pm7State | Draft<Pm7State>
@@ -56,13 +56,20 @@ const level = (get: Get, set: Set, home: number): Param => {
 }
 
 export const RATIOS = [1, 1.1, 1.3, 1.5, 1.7, 2, 2.5, 3, 3.5, 4, 5, 6, 8, 10, 20, 1000]
-export type DynKey = 'threshold' | 'attack' | 'release' | 'ratio' | 'gain' | 'knee' | 'range' | 'hold' | 'freq' | 'q'
+export type DynKey = 'threshold' | 'attack' | 'release' | 'ratio' | 'gain' | 'knee' | 'range' | 'hold' | 'freq' | 'q' | 'keyQ' | 'keyFreq'
 /** Parameters of each dynamics type in the order its display pages show them, three to a page; label on the display. */
 const COMP: [DynKey, string][] = [['threshold', 'THR'], ['attack', 'ATK'], ['release', 'REL'], ['ratio', 'RATIO'], ['gain', 'GAIN'], ['knee', 'KNEE']]
 const GATE: [DynKey, string][] = [['threshold', 'THR'], ['attack', 'ATK'], ['range', 'RANGE'], ['hold', 'HOLD'], ['release', 'DECAY']]
 export const DYN_PARAMS: Record<string, [DynKey, string][]> = {
   GATE, DUCKING: GATE, 'LEGACY COMP': COMP, COMP260: COMP, EXPANDER: COMP, 'DE-ESSER': [['threshold', 'THR'], ['freq', 'FREQ'], ['q', 'Q']],
 }
+/** The knobs of a dynamics type on the screens, left to right, with their names there (OM p.204). */
+const COMP_KNOBS: [DynKey, string][] = [['threshold', 'THRESHOLD'], ['ratio', 'RATIO'], ['attack', 'ATTACK'], ['release', 'RELEASE'], ['gain', 'OUTGAIN'], ['knee', 'KNEE']]
+const GATE_KNOBS: [DynKey, string][] = [['threshold', 'THRESHOLD'], ['range', 'RANGE'], ['attack', 'ATTACK'], ['hold', 'HOLD'], ['release', 'DECAY']]
+export const dynKnobs = (type: string): [DynKey, string][] =>
+  type === 'GATE' || type === 'DUCKING' ? GATE_KNOBS : type === 'DE-ESSER' ? [['threshold', 'THRESHOLD'], ['freq', 'FREQUENCY'], ['q', 'Q']] : COMP_KNOBS
+/** Abbreviations of the types (OM p.204). */
+export const DYN_SHORT: Record<string, string> = { 'LEGACY COMP': 'LC', COMP260: 'C2', GATE: 'GT', 'DE-ESSER': 'DS', EXPANDER: 'EX', DUCKING: 'DK' }
 export const dynPages = (type: string) => Math.ceil(DYN_PARAMS[type].length / 3)
 
 function dynParam(d: Pm7State['channels'][number]['dyn'][number], key: DynKey): Param {
@@ -82,6 +89,8 @@ function dynParam(d: Pm7State['channels'][number]['dyn'][number], key: DynKey): 
     }
     case 'gain': return lin(get, set, -20, 40, 0.5, 0, 'bar', 0.1)
     case 'knee': return lin(get, set, 0, 5, 1, 2, 'fill', 1)
+    case 'keyQ': return log(get, set, 0.1, 16, 8, 0.7)
+    case 'keyFreq': return log(get, set, 20, 20000, 24, 12500)
     case 'freq': return log(get, set, 800, 16000, 12, 2000)
     case 'q': return log(get, set, 0.5, 25, 6, 1)
     case 'ratio': {
@@ -97,6 +106,15 @@ function dynParam(d: Pm7State['channels'][number]['dyn'][number], key: DynKey): 
  */
 export function param(s: S, id: string, name: string): Param | undefined {
   if (name === 'fader') return id ? level(() => levelOf(s, id).fader, (v) => setLevel(s as Draft<Pm7State>, id, v), 0) : undefined
+  const [group, at] = name.split('-')
+  if (group === 'dimmer') return level(() => s.muteDimmer[Number(at)], (v) => { s.muteDimmer[Number(at)] = Math.min(0, v) }, OFF_DB)
+  // the FROM and TO knobs of PARAMETER COPY
+  if (group === 'from' || group === 'to') {
+    const range = s.ui.copy[at as 'ch' | 'bus']
+    const k = group === 'to' ? 1 : 0
+    const most = at === 'ch' ? CHANNELS - 1 : MIXES + MATRICES - 1
+    return lin(() => range[k], (v) => { range[k] = Math.round(v); range[1 - k] = k ? Math.min(range[0], range[1]) : Math.max(range[0], range[1]) }, 0, most, 1, 0, 'fill', 1)
+  }
   const x = stripOf(s, id)
   if (!x) return undefined
   const ch = isChannel(x) ? x : undefined
@@ -114,6 +132,8 @@ export function param(s: S, id: string, name: string): Param | undefined {
       const by = ms < 10 ? 0.1 : ms < 100 ? 1 : 10
       return lin(() => ms, (v) => { x.delay.ms = v }, 0, 1000, by, 0, 'fill', 0.02)
     }
+    case 'csr': return 'lcr' in x ? lin(() => (x as Channel).lcr.csr, (v) => { (x as Channel).lcr.csr = v }, 0, 100, 1, 50, 'fill', 1) : undefined
+    case 'dout': return ch && level(() => ch.direct.level, (v) => { ch.direct.level = v }, 0)
     case 'hpf': return log(() => x.hpf.freq, (v) => { x.hpf.freq = v }, 20, 2000, 24, 80)
     case 'lpf': return log(() => x.lpf.freq, (v) => { x.lpf.freq = v }, 1000, 20000, 24, 16000)
   }
@@ -129,7 +149,7 @@ export function param(s: S, id: string, name: string): Param | undefined {
   }
   if (kind === 'dyn1' || kind === 'dyn2') {
     const d = x.dyn[kind === 'dyn1' ? 0 : 1]
-    return d && DYN_PARAMS[d.type].some(([k]) => k === a) ? dynParam(d, a as DynKey) : undefined
+    return d && DYN_PARAMS[d.type].some(([k]) => k === a) || (d && a.startsWith('key') && d.type !== 'DE-ESSER') ? dynParam(d, a as DynKey) : undefined
   }
   if (kind === 'send') return sendParam(s, id, Number(a))
 }

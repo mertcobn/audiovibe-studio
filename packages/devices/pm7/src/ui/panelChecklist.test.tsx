@@ -101,8 +101,8 @@ describe('nothing on the panel is dead', () => {
       t.wheel(id)
       return t.box.s === from
     })
-    // GATE's second page has two parameters; SELECTED CHANNEL VIEW has no knob over the encoders 1 and 11
-    expect(dead).toEqual(['screen-c-1', 'screen-c-11', 'dyn1-3'])
+    // GATE's second page has two parameters; SELECTED CHANNEL VIEW has no knob over the first encoder
+    expect(dead).toEqual(['screen-c-1', 'dyn1-3'])
   }, 30_000)
 
   it('every fader moves by its cap only', () => {

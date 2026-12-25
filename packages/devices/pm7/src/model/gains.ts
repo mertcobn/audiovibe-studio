@@ -2,16 +2,17 @@
 // sends, CUE and MONITOR are worked out here, on the main thread; the mixer worklet only multiplies.
 //
 // PAN and BAL are nominal at the centre and +3 dB at either end (OM p.28).
-// Send points: PRE = PRE FADER, which a muted channel still feeds; the OM's BUS SETUP picture shows FOLLOW ON off.
+// Send points: PRE = PRE FADER; FOLLOW (OM p.219) lets such a send follow the fader, [ON] or the DCAs all the same.
 // POST = POST ON. TODO(verify) the factory points: that picture (p.143) has POST FADER selected, but it is a named
 // show, not a factory console. They become settings with BUS SETUP (stage 6).
 
 import { faderDb, FADER_BOTTOM, FADER_TOP } from '../ui/geo'
+import { keyFilterBiquad } from '@audiovibe/cl5/dsp/dynDsp'
 import { cued } from './cue'
 import { outputSources } from './patch'
-import { CHANNELS, MATRICES, MIXES, OFF_DB, type Pm7State, type Sends, type Strip } from './state'
-import { isMuted, kindOf, numOf, SELECTABLE, stripOf } from './strips'
-import { BUSES, JACKS, MATRIX0, MIX0, MIX_STRIDE, N_NODES, N_STRIPS, STA_L, ST_STRIDE, STRIP_STRIDE, TAPS, VIRTUAL, type WorkletGains } from '../audio/protocol'
+import { CHANNELS, FOLLOW, MATRICES, MIXES, OFF_DB, type Lcr, type Pm7State, type Sends, type Strip } from './state'
+import { groupMuted, isMuted, kindOf, numOf, SELECTABLE, stripOf } from './strips'
+import { BUSES, DIRECT0, JACKS, MATRIX0, MIX0, MIX_STRIDE, N_NODES, N_STRIPS, STA_L, ST_STRIDE, STRIP_STRIDE, TAPS, VIRTUAL, type WorkletGains } from '../audio/protocol'
 
 export const dbToGain = (db: number): number => (db <= OFF_DB ? 0 : 10 ** (db / 20))
 
@@ -27,14 +28,29 @@ export const knobGain = (pos: number) => dbToGain(faderDb(FADER_BOTTOM - pos * (
 const DIMMER_DB = -20
 
 /** Fader with DCAs, and [ON] with everything that mutes. */
-function stripLevel(s: Pm7State, id: string, x: Strip): { fader: number; on: number } {
-  let db = x.fader
+export function stripLevel(s: Pm7State, id: string, x: Strip): { own: number; dca: number; fader: number; on: number } {
+  let db = 0
   if (!x.isolate) x.dca.forEach((v, i) => { if (v) db = db <= OFF_DB || s.dcas[i].fader <= OFF_DB ? OFF_DB : db + s.dcas[i].fader })
-  return { fader: dbToGain(db), on: x.on && !isMuted(s, id) ? 1 : 0 }
+  const own = dbToGain(x.fader)
+  const dca = dbToGain(db)
+  // a mute group lets through what its DIMMER LEVEL says
+  const on = !x.on ? 0 : isMuted(s, id) ? (x.dca.some((v, i) => v && !s.dcas[i].on) ? 0 : dimmed(s, x)) : 1
+  return { own, dca, fader: own * dca, on }
 }
+const dimmed = (s: Pm7State, x: Strip) => (groupMuted(s, x) ? Math.min(...x.muteGroups.flatMap((v, i) => (v && s.muteGroups[i] ? [dbToGain(s.muteDimmer[i])] : []))) : 1)
+type Level = ReturnType<typeof stripLevel>
+/** What FOLLOW leaves of a signal taken before the fader. */
+const following = (bits: number, l: Level) => (bits & FOLLOW.fad ? l.own : 1) * (bits & FOLLOW.on ? l.on : 1) * (bits & FOLLOW.dca ? l.dca : 1)
 type Side = 'L' | 'R' | null
 /** Side a node is of a stereo pair or bus. */
 const sideOf = (s: Pm7State, pair: number, i: number): Side => (s.buses.stereo[pair] ? (i % 2 ? 'R' : 'L') : null)
+
+/** L, C, R of LCR mode at CSR 100 %, on the scale of panGains (as on the CL5, cl5 model/stereo.ts). */
+function lcrGains(pan: number): [number, number, number] {
+  const a = (Math.min(63, Math.abs(pan)) / 63) * (Math.PI / 2)
+  const far = Math.SQRT2 * Math.sin(a)
+  return [pan < 0 ? far : 0, Math.abs(pan) >= 63 ? 0 : Math.cos(a), pan > 0 ? far : 0]
+}
 
 /** Into one bus: a stereo bus takes the send's pan (a stereo source its own side, balanced), a mono one the level. */
 function sendGain(x: Sends, i: number, from: Side, to: Side, pan: number, pre: number, post: number): number {
@@ -56,6 +72,7 @@ export const nodeOf = (id: string): number => {
 }
 /** A jack's source as the worklet takes it: a node, a virtual output after the nodes, −1 none. */
 function jackNode(src: string): number {
+  if (src.startsWith('dout ')) return DIRECT0 + numOf(src)
   const v = VIRTUAL.indexOf(src)
   if (v >= 0) return N_NODES + v
   const n = nodeOf(src)
@@ -67,9 +84,21 @@ export function stateGains(s: Pm7State): WorkletGains {
   const mixes = new Float32Array(MIXES * MIX_STRIDE)
   const stereo = new Float32Array(4 * ST_STRIDE)
   const out = new Float32Array(N_NODES)
+  const direct = new Float32Array(N_STRIPS)
+  const before = new Uint8Array(N_STRIPS * BUSES)
   const pairs = s.buses.stereo
-  const into = (gains: Float32Array, at: number, pan: number, g: number, side: Side, to: boolean[]) => {
+  const into = (gains: Float32Array, at: number, pan: number, g: number, side: Side, to: boolean[], lcr: Lcr) => {
     const [l, r] = panGains(pan)
+    if (lcr.on) {
+      // STEREO A carries left and right, STEREO B the centre (OM p.226)
+      if (!lcr.send) return
+      const k = lcr.csr / 100
+      const [l3, c, r3] = lcrGains(pan)
+      gains[at] = side === 'R' ? 0 : g * ((1 - k) * l + k * l3)
+      gains[at + 1] = side === 'L' ? 0 : g * ((1 - k) * r + k * r3)
+      gains[at + 2] = gains[at + 3] = g * k * c
+      return
+    }
     for (const b of [0, 1]) {
       if (!to[b]) continue
       gains[at + 2 * b] = side === 'R' ? 0 : g * l
@@ -78,16 +107,20 @@ export function stateGains(s: Pm7State): WorkletGains {
   }
 
   s.channels.forEach((c, k) => {
-    const { fader, on } = stripLevel(s, `ch ${k + 1}`, c)
+    const lv = stripLevel(s, `ch ${k + 1}`, c)
+    const { fader, on } = lv
+    const d = c.direct
+    if (d.on) direct[k] = dbToGain(d.level) * (d.point === 'POST ON' ? fader * on : d.point === 'POST FADER' ? fader * following(d.follow & FOLLOW.on, lv) : following(d.follow, lv))
     const o = k * STRIP_STRIDE
     out[k] = fader * on
-    into(strips, o, c.pan, fader * on, null, c.toStereo)
+    into(strips, o, c.pan, fader * on, null, c.toStereo, c.lcr)
     for (let b = 0; b < BUSES; b++) {
       const to = sideOf(s, b >> 1, b)
       const pan = s.buses.panLink[b >> 1] ? c.pan : c.sends.pan[b >> 1]
       strips[o + 4 + b] = s.buses.fixed[b >> 1]
         ? (c.sends.on[b] ? fader * on * (to ? panGains(c.pan)[to === 'L' ? 0 : 1] : 1) : 0)
-        : sendGain(c.sends, b, null, to, pan, 1, fader * on)
+        : sendGain(c.sends, b, null, to, pan, following(c.sends.follow[b], lv), fader * on)
+      before[k * BUSES + b] = c.sends.pre[b] && !s.buses.fixed[b >> 1] ? 1 : 0
     }
   })
   s.mixes.forEach((x, k) => {
@@ -96,7 +129,7 @@ export function stateGains(s: Pm7State): WorkletGains {
     const o = k * MIX_STRIDE
     out[MIX0 + k] = fader * on
     // a stereo MIX is balanced by its left side's knob
-    into(mixes, o, side === 'R' ? s.mixes[k - 1].pan : x.pan, fader * on, side, x.toStereo)
+    into(mixes, o, side === 'R' ? s.mixes[k - 1].pan : x.pan, x.stPoint === 'POST FADER' ? fader * on : on, side, x.toStereo, x.lcr)
     for (let b = 0; b < MATRICES; b++) mixes[o + 4 + b] = sendGain(x.sends, b, side, sideOf(s, (MIXES + b) >> 1, b), x.sends.pan[b >> 1], on, fader * on)
   })
   s.stereos.forEach((x, k) => {
@@ -133,7 +166,7 @@ export function stateGains(s: Pm7State): WorkletGains {
   for (const b of [0, 1] as const) {
     const g = dbToGain(s.cue.level[b])
     const list = cued(s, (b + 1) as 1 | 2)
-    active[b] = list.length > 0
+    active[b] = list.length > 0 || (b === 0 && !!s.cue.key)
     // factory cue points (OM p.172-173): input PFL (PRE FADER), DCA after its faders (PRE PAN), output AFL
     const done = new Set<string>()
     const add = (id: string, post: boolean) => {
@@ -162,8 +195,13 @@ export function stateGains(s: Pm7State): WorkletGains {
     virtual[4 + 2 * b] = virtual[5 + 2 * b] = s.cue.out[b] ? 1 : 0
   }
   const sources = outputSources(s)
+  const [keyStrip, keyDyn] = s.cue.key.split('|')
+  const kd = stripOf(s, keyStrip)?.dyn[Number(keyDyn)]
+  const kf = kd && keyFilterBiquad(48000, (kd.keyFilter || null) as 'HPF' | null, kd.keyFreq, kd.keyQ)
   return {
-    power, strips, mixes, stereo, out, taps, virtual,
+    power, direct, before, rta: s.ui.graph.rta && s.ui.popup === 'ch/eq/1ch' ? nodeOf(s.selected) : -1,
+    keyCue: kd ? { node: nodeOf(keyStrip), dyn: Number(keyDyn), gain: dbToGain(s.cue.level[0]), filter: kf ? [kf] : [] } : null,
+    strips, mixes, stereo, out, taps, virtual,
     mono: s.stereos[1].mono,
     links: pairs.slice(),
     jacks: Array.from({ length: JACKS }, (_, j) => (power ? jackNode(sources[j]) : -1)),

@@ -103,3 +103,12 @@ export function faderDb(y: number): number {
   const [d0, y0] = MARKS[i - 1]
   return Math.round((d1 + ((y1 - y) / (y1 - y0)) * (d0 - d1)) * 20) / 20
 }
+
+/** The console's 1027 × 768 screen on bay C: canvas place of its pixels, and the size letters and knobs take there. */
+const [LEFT, RIGHT, TOP, BOTTOM] = [U(1141, 209.5), U(1839, 209.5), 209.5, 673]
+const sy = (y: number) => TOP + (y * (BOTTOM - TOP)) / 768
+export const SCREEN = {
+  sy, sx: (x: number, y: number) => X(LEFT + (x * (RIGHT - LEFT)) / 1027, sy(y)), k: 0.63,
+  /** The pixel at a place of the canvas. */
+  back: (x: number, y: number) => [Math.round(((U(x, y) - LEFT) * 1027) / (RIGHT - LEFT)), Math.round(((y - TOP) * 768) / (BOTTOM - TOP))],
+}

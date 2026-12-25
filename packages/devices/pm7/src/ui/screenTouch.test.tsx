@@ -1,0 +1,257 @@
+// @vitest-environment jsdom
+// What a touch on the PM7's two screens does (OM p.99-107, p.190-237): every button and knob of every window does something,
+// and the ones the manual describes do what it says.
+import { produce, type Draft } from 'immer'
+import { act, cleanup, fireEvent, render } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { pm7Meters } from '../meters'
+import { pressButton, turnTouch } from '../model/panel'
+import { createPm7State, parsePm7State, type Pm7State } from '../model/state'
+import { Front } from './Front'
+
+afterEach(cleanup)
+beforeEach(() => pm7Meters.setState(pm7Meters.getInitialState(), true))
+
+function live(setup?: (s: Pm7State) => void) {
+  const box = { s: createPm7State() }
+  setup?.(box.s)
+  const view = () => <Front label="PM7" state={box.s} onStateChange={(n) => { box.s = n; r.rerender(view()) }} />
+  const r = render(view())
+  const q = (sel: string) => { const e = r.container.querySelector(sel); if (!e) throw new Error(sel); return e }
+  let pointerId = 1
+  const tap = (sel: string, shift = false) => { pointerId++; fireEvent.pointerDown(q(sel), { button: 0, buttons: 1, pointerId }); fireEvent.pointerUp(window, { pointerId, shiftKey: shift }) }
+  return {
+    box, c: r.container, q,
+    btn: (id: string, shift = false) => tap(`[data-btn="${id}"]`, shift),
+    turn: (id: string, shift = false) => tap(`[data-turn="${id}"]`, shift),
+    wheel: (id: string, n = 1) => { for (let i = 0; i < Math.abs(n); i++) fireEvent.wheel(q(id), { deltaY: n > 0 ? -100 : 100 }) },
+    key: (id: string) => tap(`[data-key="${id}"]`),
+    has: (id: string) => r.container.querySelector(`[data-btn="${id}"]`) !== null,
+  }
+}
+const ids = (c: Element, attr: string) => [...new Set([...c.querySelectorAll(`[data-bay-screen] [${attr}]`)].map((e) => e.getAttribute(attr)!))]
+
+describe('nothing on the screens is dead', () => {
+  const busy = (s: Pm7State) => {
+    s.selected = 'ch 5'
+    s.channels.forEach((c) => { c.fader = -20; c.gain = 20; c.sends.level.fill(-20); c.dgain = -5; c.muteGroups[0] = c.dca[0] = true })
+    s.ui.buffers = { eq: JSON.stringify({ ...s.channels[0].eq, on: false }), dyn: JSON.stringify({ ...s.channels[0].dyn[0], ratio: 5 }), delay: JSON.stringify({ on: true, ms: 5, point: 'PRE EQ' }) }
+    const c = s.channels[4]
+    c.eq.on = false
+    c.sends.pre.fill(true, 10)
+    c.eq.bands[0].gain = 3
+    c.hpf.on = true
+    c.banks.b = [true, false, true]
+    c.dyn.forEach((d) => { d.threshold = -30 })
+    c.delay.ms = 20
+    s.cue.on[4] = true
+    s.cue.dest[4] = 3
+    s.ui.sendTo = 'mix 14'
+    s.ui.copy = { ch: [4, 30], bus: [2, 9] }
+    s.ui.entry = '12'
+    s.ui.assign = { dca: 0, mute: 0, bySel: false }
+    s.ui.touch = 'fader'
+  }
+  const cases: [string, (s: Pm7State) => void][] = [
+    ['the two views', () => {}],
+    ['the views of a MIX', (s) => { s.selected = 'mix 3'; s.mixes.forEach((m) => { m.sends.level.fill(-20) }); s.ui.bays[0].bank = 'mix'; s.ui.bays[0].sendKind = 'mtx' }],
+    ['meters IN/OUT', (s) => { s.ui.meters = 'IN/OUT' }],
+    ...['ch/gain', 'ch/eq/1ch', 'ch/eq/in1', 'ch/eq/mtx', 'ch/dyn/1ch', 'ch/dyn/in2', 'ch/ins/1ch', 'ch/ins/i1', 'ch/ins/do', 'ch/delay/12ch', 'ch/delay/mix', 'ch/delay/point', 'ch/to', 'ch/from', 'ch/st', 'ch/dca/1ch', 'ch/dca/dca', 'ch/dca/mute', 'ch/flow', 'meter/in', 'meter/out', 'meter/dca']
+      .map((p): [string, (s: Pm7State) => void] => [p, (s) => { s.ui.popup = p; s.ui.popupBay = 1 }]),
+    ['an LCR channel', (s) => { s.ui.popup = 'ch/st'; s.channels.forEach((c) => { c.lcr.on = true }) }],
+    ...[['ch/delay/12ch', 'scale'], ['ch/delay/12ch', 'time|ch 5'], ['ch/to', 'copy|level|ch 5|3'], ['ch/eq/1ch', 'set|eq|ch 5'], ['ch/dca/dca', 'choose|dca||0|in'], ['ch/dca/mute', 'choose|mute||0|out'], ['ch/dyn/1ch', 'choose|key|ch 5|0|in'], ['ch/dyn/1ch', 'choose|port|ch 5|0'], ['ch/ins/1ch', 'choose|dout|ch 5|0'], ['ch/dyn/1ch', 'list|dyn1-type|ch 5|24|300|113|c']]
+      .map(([popup, sub]): [string, (s: Pm7State) => void] => [sub, (s) => { Object.assign(s.ui, { popup, sub, popupBay: 1 }) }]),
+  ]
+  it.each(cases)('%s', (_, set) => {
+    const errors = vi.spyOn(console, 'error')
+    const t = live((s) => { busy(s); s.ui.bays[1].layer = 0; set(s) })
+    // a key used twice, NaN in a path…
+    expect(errors).not.toHaveBeenCalled()
+    errors.mockRestore()
+    const from = t.box.s
+    const same = (change: (d: Draft<Pm7State>) => void) => produce(from, change) === from
+    const dead = [...ids(t.c, 'data-btn').filter((id) => same((d) => pressButton(d, id))), ...ids(t.c, 'data-turn').filter((id) => same((d) => turnTouch(d, id, 1)))]
+    // what already is what it chooses: the open page, the chosen point or type, the selected strip, the layer on the bay
+    const now = /^(tab|sel|group|bank|point|pick|eq-tab|choose|bridge)\||^flip\|.*\|(a|b)$|^time\|/
+    expect(dead.filter((id) => !now.test(id))).toEqual([])
+    expect(dead.length).toBeLessThan(12)
+  }, 60_000)
+})
+
+describe('OVERVIEW and SELECTED CHANNEL VIEW', () => {
+  it('a knob goes to the encoder under it and to [TOUCH AND TURN]; touched again it opens its window', () => {
+    const t = live()
+    t.turn('l|ch 3|pan')
+    expect(t.box.s).toMatchObject({ selected: 'ch 3', ui: { touch: 'pan', popup: '' } })
+    t.wheel('[data-knob="screen-l-7"]', 3)
+    expect(t.box.s.channels[6].pan).toBe(3)
+    t.turn('l|ch 3|pan')
+    expect(t.box.s.ui).toMatchObject({ popup: 'ch/st', popupBay: 0 })
+    t.btn('close')
+    expect(t.box.s.ui.popup).toBe('')
+  })
+  it('a send opens SENDS TO with its bus', () => {
+    const t = live()
+    t.turn('l|ch 1|send-4')
+    t.turn('l|ch 1|send-4')
+    expect(t.box.s.ui).toMatchObject({ popup: 'ch/to', sendTo: 'mix 5' })
+  })
+  it('each of the twelve encoders keeps the knob touched last over it', () => {
+    const t = live()
+    t.turn('c|ch 1|hpf')
+    t.wheel('[data-knob="screen-c-8"]')
+    expect(t.box.s.channels[0].hpf.freq).toBeGreaterThan(80)
+    t.turn('c|ch 1|dyn2-threshold')
+    t.wheel('[data-knob="screen-c-8"]')
+    expect(t.box.s.channels[0].dyn[1].threshold).toBeGreaterThan(-20)
+  })
+  it('fields open their windows on the same screen', () => {
+    const t = live()
+    for (const [btn, page] of [['win|l|ch/eq|ch 2', 'ch/eq/1ch'], ['win|l|ch/dyn|ch 2', 'ch/dyn/1ch'], ['win|l|ch/ins|ch 2', 'ch/ins/1ch'], ['win|l|ch/delay|ch 2', 'ch/delay/12ch'], ['win|l|ch/dca|ch 2', 'ch/dca/1ch']]) {
+      t.btn(btn)
+      expect(t.box.s.ui).toMatchObject({ popup: page, popupBay: 0 })
+      expect(t.box.s.selected).toBe('ch 2')
+      t.btn('close')
+    }
+  })
+  it('the meter area recalls layers, shows outputs and clears the cue', () => {
+    const t = live()
+    t.btn('bridge|l|ch|7')
+    expect(t.box.s.ui.bays[0]).toMatchObject({ bank: 'in2', layer: 1 })
+    t.q('[data-strip="ch 85"]')
+    t.key('cue-l-1')
+    t.btn('bridge|c|cue|0')
+    expect(t.box.s.cue.on.some(Boolean)).toBe(false)
+    t.btn([...ids(t.c, 'data-btn')].find((b) => b.startsWith('list|meters|c'))!)
+    t.btn('pick|meters|c|OUTPUT')
+    expect(t.has('bridge|c|dca|1')).toBe(true)
+    t.btn([...ids(t.c, 'data-btn')].find((b) => b.startsWith('list|meters|c'))!)
+    t.btn('pick|meters|c|FULL SCREEN')
+    expect(t.box.s.ui.popup).toBe('meter/in')
+  })
+})
+
+describe('CH PARAMETER', () => {
+  const at = (popup: string, more?: (s: Pm7State) => void) => live((s) => { s.ui.popup = popup; s.ui.popupBay = 1; s.ui.bays[1].layer = 0; more?.(s) })
+  it('EQ: the encoders turn band 1 Q, FREQUENCY, GAIN and on; A/B, COPY, COMPARE, FLAT and DEFAULT', () => {
+    const t = at('ch/eq/1ch')
+    t.wheel('[data-knob="screen-c-3"]', 6)
+    expect(t.box.s.channels[0].eq.bands[0].gain).toBe(3)
+    t.btn('bank|ch 1|0|b')
+    expect(t.box.s.channels[0].eq.bands[0].gain).toBe(0)
+    t.btn('bank|ch 1|0|a')
+    expect(t.box.s.channels[0].eq.bands[0].gain).toBe(3)
+    t.btn('edit|copy|ch 1|0')
+    t.btn('edit|flat|ch 1|0')
+    expect(t.box.s.channels[0].eq.bands[0].gain).toBe(0)
+    t.btn('edit|compare|ch 1|0')
+    expect(t.box.s.channels[0].eq.bands[0].gain).toBe(3)
+    t.btn('edit|compare|ch 1|0')
+    expect(t.box.s.channels[0].eq.bands[0].gain).toBe(0)
+    t.btn('edit|paste|ch 1|0')
+    t.btn('edit|default|ch 1|0')
+    expect(t.box.s.channels[0].eq).toEqual(createPm7State().channels[0].eq)
+  })
+  it('DYNAMICS: another type brings its own knobs, and a channel can key it', () => {
+    const t = at('ch/dyn/1ch')
+    expect(t.c.querySelector('[data-turn="c|ch 1|dyn1-ratio"]')).toBeNull()
+    t.btn([...ids(t.c, 'data-btn')].find((b) => b.startsWith('list|dyn1-type'))!)
+    t.btn('pick|dyn1-type|ch 1|EXPANDER')
+    t.q('[data-turn="c|ch 1|dyn1-ratio"]')
+    t.btn([...ids(t.c, 'data-btn')].find((b) => b.startsWith('list|dyn1-src'))!)
+    t.btn('pick|dyn1-src|ch 1|OTHER PRE EQ')
+    t.btn('member|ch 9')
+    expect(t.box.s.channels[0].dyn[0].keySrc).toBe('ch 9')
+    t.btn('flip|ch 1|keycue-1')
+    expect(t.box.s.cue.key).toBe('ch 1|0')
+    t.btn('close')
+    expect(t.box.s.cue.key).toBe('')
+  })
+  it('DELAY: a time typed in the chosen unit; ENTER & NEXT goes to the next channel', () => {
+    const t = at('ch/delay/12ch')
+    t.btn('ask|scale')
+    t.btn('pick|scale||meter')
+    t.btn('close')
+    t.btn('ask|time|ch 1')
+    for (const k of ['3', '4', '.', '3', '5', '9']) t.btn(`digit|${k}`)
+    t.btn('time|next')
+    expect(t.box.s.channels[0].delay.ms).toBeCloseTo(100, 3)
+    expect(t.box.s.ui.sub).toBe('time|ch 2')
+    t.btn('close')
+    expect(t.box.s.ui).toMatchObject({ sub: '', popup: 'ch/delay/12ch' })
+  })
+  it('SENDS TO: [SHIFT] and ON opens PARAMETER COPY, EXECUTE copies it to the ranges', () => {
+    const t = at('ch/to')
+    t.btn('flip|ch 1|send-on-0')
+    t.btn('flip|ch 1|send-on-0', true)
+    expect(t.box.s.ui.sub).toBe('copy|on|ch 1|0')
+    t.wheel('[data-turn="c||to-ch"]', 3)
+    t.wheel('[data-knob="screen-c-4"]', 1)
+    t.btn('execute|')
+    const on = t.box.s.channels.map((c) => c.sends.on)
+    expect([on[3][0], on[3][1], on[4][0], on[3][2]]).toEqual([false, false, true, true])
+    t.btn('all-pre|')
+    expect(t.box.s.channels.every((c) => c.sends.pre[0])).toBe(true)
+  })
+  it('a stereo pair has PAN and LEVEL in SENDS TO and one column in SENDS FROM', () => {
+    const t = at('ch/to', (s) => { s.buses.stereo[0] = true })
+    t.q('[data-turn="c|ch 1|send-0"]')
+    t.wheel('[data-turn="c|ch 1|send-1"]', 5)
+    expect(t.box.s.channels[0].sends.level[0]).toBe(t.box.s.channels[0].sends.level[1])
+    t.btn('tab|ch/from')
+    expect(t.has('flip|ch 1|send-on-0')).toBe(true)
+    expect(t.has('flip|ch 1|send-on-1')).toBe(false)
+  })
+  it('DCA / MUTE ASSIGN: SET BY SEL, the chooser, MUTE SAFE, MASTER and CLEAR ALL', () => {
+    const t = at('ch/dca/dca')
+    t.btn('group|dca|2')
+    t.btn('by-sel|')
+    t.key('sel-l-4')
+    expect(t.box.s.channels[3].dca[2]).toBe(true)
+    t.btn('choose|dca||0|out')
+    t.btn('member|mix 2')
+    expect(t.box.s.mixes[1].dca[2]).toBe(true)
+    t.btn('close')
+    t.btn('clear-group|dca')
+    expect([t.box.s.channels[3].dca[2], t.box.s.mixes[1].dca[2]]).toEqual([false, false])
+    t.btn('tab|ch/dca/mute')
+    t.btn('group|mute|12')
+    t.key('sel-l-5')
+    expect(t.box.s.channels[4].muteSafe).toBe(true)
+    t.btn('master|1')
+    expect(t.box.s.muteGroups[1]).toBe(true)
+  })
+  it('INSERT / D.OUT and SIGNAL FLOW: ports and points', () => {
+    const t = at('ch/ins/1ch')
+    t.btn('choose|dout|ch 1|0')
+    t.btn('port|2')
+    expect(t.box.s.patch.outputs[2]).toBe('dout 1')
+    t.btn('close')
+    t.btn('tab|ch/flow')
+    t.btn('point|ch 1|dout|POST ON')
+    t.btn('point|ch 1|ins2|PRE DYN2')
+    t.btn('point|ch 1|delay|PRE EQ')
+    expect(t.box.s.channels[0]).toMatchObject({ direct: { point: 'POST ON' }, insertPoint: ['PRE EQ', 'PRE DYN2'], delay: { point: 'PRE EQ' } })
+  })
+})
+
+it('a project saved with a window open opens without it, and with a broken one too', () => {
+  const s = createPm7State()
+  Object.assign(s.ui, { popup: 'ch/zz/9', sub: 'copy|x|mix 3|' })
+  s.ui.assign.dca = -1
+  const back = parsePm7State(JSON.parse(JSON.stringify(s)))
+  expect(back.ui).toMatchObject({ popup: '', sub: '', assign: { dca: 0 } })
+})
+
+it('the meters move in the windows and in METER', () => {
+  const t = live((s) => { s.ui.popup = 'ch/flow' })
+  const html = () => t.q('[data-popup]').innerHTML
+  const quiet = html()
+  const send = (db: number) => act(() => pm7Meters.setState({ strips: { 'ch 1': db }, points: { 'ch 1': Array<number>(9).fill(db) }, dyn1: { 'ch 1': -12 }, dyn2: {}, cue: [db, db] }))
+  send(-10)
+  expect(html()).not.toBe(quiet)
+  t.btn('tab|ch/dyn')
+  const loud = html()
+  send(-50)
+  expect(html()).not.toBe(loud)
+})

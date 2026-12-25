@@ -10,7 +10,9 @@ import { MATRICES, MIXES, type Pm7State } from '../model/state'
 import { hasSends, stripOf } from '../model/strips'
 import { fmtDb } from './format'
 import { BAYS, levelPos } from './geo'
-import { B, K, longName, moved, quad, S, type Px } from './Screens'
+import { MeterScreen } from './MeterScreen'
+import { B, K, longName, moved, quad, S, Toolbar, type Px } from './Screens'
+import { ChannelWindow } from './Windows'
 
 const p: Px = (x) => x
 const BAY_C = BAYS[1][0] - BAYS[0][0]
@@ -48,7 +50,12 @@ function Confirm({ title, lines }: { title: string; lines: string[] }) {
 }
 
 export function Popup({ state, bay, lanes }: { state: Pm7State; bay: 0 | 1; lanes: string[] }) {
-  return <g className="pm7-screen" data-popup={state.ui.popup} transform={bay ? undefined : moved(-BAY_C)}>{content(state, bay, lanes)}</g>
+  const [kind] = state.ui.popup.split('/')
+  return (
+    <g className="pm7-screen" data-popup={state.ui.popup} transform={bay ? undefined : moved(-BAY_C)}>
+      {kind === 'ch' ? <ChannelWindow s={state} bay={bay} lanes={lanes} /> : kind === 'meter' ? <><MeterScreen s={state} bay={bay} /><g transform="translate(0 -70.6)"><Toolbar du={0} state={state} bay={bay} /></g></> : content(state, bay, lanes)}
+    </g>
+  )
 }
 
 function content(s: Pm7State, bay: 0 | 1, lanes: string[]): ReactNode {

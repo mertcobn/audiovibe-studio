@@ -107,7 +107,7 @@ export function toggleOn(d: Draft<Pm7State>, id: string): void {
   }
 }
 
-const groupMuted = (s: S, x: Strip) => !x.muteSafe && !x.isolate && Array.from({ length: MUTE_GROUPS }, (_, i) => s.muteGroups[i] && x.muteGroups[i]).some(Boolean)
+export const groupMuted = (s: S, x: Strip) => !x.muteSafe && !x.isolate && Array.from({ length: MUTE_GROUPS }, (_, i) => s.muteGroups[i] && x.muteGroups[i]).some(Boolean)
 /** Muted by a mute group or by a DCA that is off: its [ON] key flashes (OM p.233, p.235). */
 export function isMuted(s: S, id: string): boolean {
   const x = stripOf(s, id)

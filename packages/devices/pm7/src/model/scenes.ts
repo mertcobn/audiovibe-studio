@@ -5,7 +5,7 @@ import { current, isDraft, produce, type Draft } from 'immer'
 import { applyOffsets } from './overlay'
 import { createPm7State, repairPart, SCENES_MAX, type Pm7State, type Scene } from './state'
 
-const MIX = ['channels', 'mixes', 'matrices', 'stereos', 'dcas', 'muteGroups', 'buses', 'patch'] as const
+const MIX = ['channels', 'mixes', 'matrices', 'stereos', 'dcas', 'muteGroups', 'muteDimmer', 'buses', 'patch'] as const
 type Mix = Pick<Pm7State, (typeof MIX)[number]>
 const STRIPS = ['channels', 'mixes', 'matrices', 'stereos', 'dcas'] as const
 

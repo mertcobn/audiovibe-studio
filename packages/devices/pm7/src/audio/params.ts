@@ -1,31 +1,31 @@
 // The PM7's settings in the worklet's terms (pm7Worklet.ts): processing of every node (CL5 DSP), which feeds each
 // channel sums and the head amp of each input port.
 
-import { DYN_RATIOS, dynSettings, type DynKind } from '@audiovibe/cl5/dsp/dynDsp'
+import { keyFilterBiquad } from '@audiovibe/cl5/dsp/dynDsp'
+import { dynSettingsOf } from '../model/dyn'
 import { eqFilters, passFilter } from '../model/eq'
-import { dbToGain } from '../model/gains'
+import { dbToGain, nodeOf } from '../model/gains'
 import { activeInputs, channelPorts, rioOutJacks, usesSilk } from '../model/patch'
-import type { Channel, Dynamics, Pm7State, Strip } from '../model/state'
-import { isChannel } from '../model/strips'
+import { DELAY_POINTS, DIRECT_POINTS, GAIN_MIN, type Channel, type Dynamics, type Pm7State, type Strip } from '../model/state'
+import { isChannel, SELECTABLE, stripOf } from '../model/strips'
 import { OUTPUT_JACKS } from '../layout'
-import { JACKS, MATRIX0, MIX0, STA_L, type NodeProc } from './protocol'
+import { JACKS, KEY_PORT, KEY_POST, KEY_PRE, MATRIX0, MIX0, STA_L, type NodeProc } from './protocol'
 
 export { stateGains } from '../model/gains'
 
-const KIND: Record<string, DynKind> = { 'LEGACY COMP': 'COMPRESSOR', COMP260: 'COMPRESSOR', GATE: 'GATE', DUCKING: 'DUCKING', EXPANDER: 'EXPANDER', 'DE-ESSER': 'DE-ESSER' }
+const KEY_PORTS = /^(OMNI|AES|DANTE) /
+/** The node or signal that keys a processor. */
+const keyNode = (src: string) => (src === 'SELF PRE EQ' ? KEY_PRE : KEY_PORTS.test(src) ? KEY_PORT : nodeOf(src) >= 0 ? nodeOf(src) : KEY_POST)
 
 function dynProc(d: Dynamics, fs: number): NodeProc['dyn'][number] {
-  const ratio = DYN_RATIOS.reduce((a, r, i) => (Math.abs(Math.min(r, 1000) - d.ratio) < Math.abs(Math.min(DYN_RATIOS[a], 1000) - d.ratio) ? i : a), 0)
-  const set = dynSettings({
-    on: d.on, type: KIND[d.type] ?? 'COMPRESSOR', threshold: d.threshold, range: d.range < -72 ? -Infinity : d.range,
-    attack: d.attack, hold: d.hold, decay: d.release, release: d.release, ratio, outGain: d.gain, knee: d.knee, width: 0,
-    freq: d.freq, deType: 'BPF', q: d.q, keyFilter: { type: null, q: 1, freq: 1000 },
-  }, fs)
+  const set = dynSettingsOf(d, fs)
+  // every type but the DE-ESSER has the KEY IN FILTER (OM p.203); the CL5's only its gates
+  if (set && d.type !== 'DE-ESSER') set.filter = keyFilterBiquad(fs, (d.keyFilter || null) as 'HPF' | null, d.keyFreq, d.keyQ)
   return set && { set, rms: d.type === 'COMP260' }
 }
 
 /** INPUT → digital gain, Ø → HPF, LPF → EQ → DYNAMICS 1 → DYNAMICS 2 → DELAY → fader (OM p.26, block diagram p.6). */
-function nodeProc(x: Strip, silk: boolean, fs: number): NodeProc {
+function nodeProc(x: Strip, silk: boolean, keep: boolean, fs: number): NodeProc {
   const ch: Channel | undefined = isChannel(x) ? x : undefined
   return {
     gain: ch ? (ch.invert ? -1 : 1) * dbToGain(ch.dgain) : 1,
@@ -33,21 +33,31 @@ function nodeProc(x: Strip, silk: boolean, fs: number): NodeProc {
     filter: [...passFilter(fs, x.hpf, true), ...passFilter(fs, x.lpf, false)],
     eq: eqFilters(fs, x.eq),
     dyn: x.dyn.map((d) => dynProc(d, fs)),
+    keys: x.dyn.map((d) => keyNode(d.keySrc)),
+    keep,
     delay: x.delay.on ? Math.round((x.delay.ms * fs) / 1000) : 0,
+    delayAt: ch ? (DELAY_POINTS as readonly string[]).indexOf(ch.delay.point) : 4,
+    direct: ch?.direct.on ? Math.min(4, (DIRECT_POINTS as readonly string[]).indexOf(ch.direct.point)) : -1,
   }
 }
 
 /** Strips are never changed in place (immer), so one that was worked out stays right. */
-const known = new WeakMap<Strip, { fs: number; silk: boolean; proc: NodeProc; key: string }>()
+const known = new WeakMap<Strip, { fs: number; silk: boolean; keep: boolean; proc: NodeProc; key: string }>()
 
 /** The nodes whose processing differs from what `sent` says the worklet has; `sent` is brought up to date. */
 export function procs(s: Pm7State, fs: number, sent: Map<number, string>): [number, NodeProc][] {
   const list: [number, NodeProc][] = []
+  // strips that key another one (KEY IN SOURCE)
+  const keyed = new Set<number>()
+  for (const id of SELECTABLE) for (const d of stripOf(s, id)!.dyn) if (d.on || s.cue.key) keyed.add(nodeOf(d.keySrc))
+  if (s.cue.key) keyed.add(nodeOf(s.cue.key.split('|')[0]))
+  if (s.ui.graph.rta) keyed.add(nodeOf(s.selected))
   const add = (node: number, x: Strip, silk = false) => {
+    const keep = keyed.has(node)
     let k = known.get(x)
-    if (k?.fs !== fs || k.silk !== silk) {
-      const proc = nodeProc(x, silk, fs)
-      known.set(x, (k = { fs, silk, proc, key: JSON.stringify(proc) }))
+    if (k?.fs !== fs || k.silk !== silk || k.keep !== keep) {
+      const proc = nodeProc(x, silk, keep, fs)
+      known.set(x, (k = { fs, silk, keep, proc, key: JSON.stringify(proc) }))
     }
     if (sent.get(node) === k.key) return
     sent.set(node, k.key)
@@ -66,6 +76,15 @@ export function inputMap(deviceId: string, ports: (string | undefined)[], units:
   return channelPorts(deviceId, units, activeInputs(s.patch)).map((p) => (p ? ports.flatMap((q, k) => (q === p ? [k] : [])) : []))
 }
 
+/** Processors keyed by an input port (KEY IN SOURCE, DIRECT INPUT): node, processor, port name. */
+const portKeys = (s: Pm7State) => SELECTABLE.flatMap((id) => stripOf(s, id)!.dyn.flatMap((d, i): [number, number, string][] => (KEY_PORTS.test(d.keySrc) ? [[nodeOf(id), i, d.keySrc]] : [])))
+export function keyMap(deviceId: string, ports: (string | undefined)[], units: readonly number[], s: Pm7State): [number, number, number[]][] {
+  return portKeys(s).map(([node, dyn, src]) => {
+    const p = channelPorts(deviceId, units, [src])[0]
+    return [node, dyn, p ? ports.flatMap((q, k) => (q === p ? [k] : [])) : []]
+  })
+}
+
 /**
  * Head amp of each port a channel takes (the Rio's scale). With GC on the network keeps the level it had when GC was
  * turned on (OM p.25). TODO(verify) a Rio's own GC: CL and QL have it, the OM shows it for the RPio622.
@@ -76,6 +95,8 @@ export function portGains(deviceId: string, s: Pm7State, units: readonly number[
     const c = s.channels[k]
     if (p) out[p] = c.gc ? c.gcGain : c.gain
   })
+  // a port that only keys a processor: its head amp as from the factory
+  for (const [, , src] of portKeys(s)) { const p = channelPorts(deviceId, units, [src])[0]; if (p) out[p] ??= GAIN_MIN }
   return out
 }
 

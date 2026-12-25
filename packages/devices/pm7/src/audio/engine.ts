@@ -5,12 +5,15 @@
 import { engineGraph, feeds, listening, listenRows, MAX_FEEDS, MeterPoint, rioOutMeters, routing, SAMPLE_RATE, setPortGains, setSoundHold, startEngine } from '@audiovibe/engine'
 import workletUrl from './pm7Worklet.ts?worker&url'
 import { pm7Live } from '../live'
-import { pm7Meters } from '../meters'
+import { pm7Meters, type Pm7Meters } from '../meters'
+import { stripLevel } from '../model/gains'
+import type { Pm7State } from '../model/state'
 import { rioOutJacks } from '../model/patch'
 import { sounding } from '../model/scenes'
-import { SELECTABLE } from '../model/strips'
-import { inputMap, listenJacks, portGains, procs, stateGains } from './params'
-import { JACKS, STA_L, type Pm7Peaks, type ToPm7Worklet } from './protocol'
+import { SELECTABLE, stripOf } from '../model/strips'
+import { inputMap, keyMap, listenJacks, portGains, procs, stateGains } from './params'
+import { rtaLevels } from './rta'
+import { JACKS, POINTS, STA_L, type Pm7Peaks, type ToPm7Worklet } from './protocol'
 
 let node: AudioWorkletNode | null = null
 let ctx: AudioContext | null = null
@@ -70,7 +73,7 @@ export function stopPm7Audio(): void {
   setOutputs()
   setPortGains('pm7', {})
   setSoundHold('pm7-meters', false)
-  pm7Meters.setState(pm7Meters.getInitialState())
+  pm7Meters.setState(pm7Meters.getInitialState(), true)
   if (pm7Live.getState().units.length) rioOutMeters.setState({ jacks: {} })
 }
 
@@ -85,11 +88,13 @@ function push() {
   const s = sounding(state)
   if (active) setPortGains('pm7', portGains(deviceId, s, units))
   if (!node) return
-  const map = inputMap(deviceId, feeds().map((f) => f.port), units, s)
-  const key = JSON.stringify(map)
+  const ports = feeds().map((f) => f.port)
+  const map = inputMap(deviceId, ports, units, s)
+  const keys = keyMap(deviceId, ports, units, s)
+  const key = JSON.stringify([map, keys])
   if (key !== sentMap) {
     sentMap = key
-    post({ t: 'inputs', map })
+    post({ t: 'inputs', map, keys })
   }
   const list = procs(s, SAMPLE_RATE, sent)
   if (list.length) post({ t: 'proc', list })
@@ -103,11 +108,15 @@ function pushListen() {
   post({ t: 'listen', hear, rows: [rows.main[0], rows.main[1], rows.sub[0], rows.sub[1]] })
 }
 
-const points = { nodes: new MeterPoint(), dyn1: new MeterPoint(), dyn2: new MeterPoint(), jacks: new MeterPoint(), cue: new MeterPoint() }
-const last = { nodes: [] as number[], dyn1: [] as number[], dyn2: [] as number[], jacks: [] as number[] }
+const points = { nodes: new MeterPoint(), dyn1: new MeterPoint(), dyn2: new MeterPoint(), jacks: new MeterPoint(), taps: new MeterPoint() }
+const last = { nodes: [] as number[], dyn1: [] as number[], dyn2: [] as number[], jacks: [] as number[], taps: [] as number[] }
+/** Place in METER_POINTS of the METERING POINT names (OM p.192). */
+const POINT_OF: Record<string, number> = { 'PRE HPF': 1, 'PRE EQ': 2, 'PRE FADER': 6, 'POST ON': 8 }
+const toDb = (g: number) => (g > 0 ? 20 * Math.log10(g) : -Infinity)
 
 function updateMeters(m: Pm7Peaks) {
-  if (!active) return
+  const { state } = pm7Live.getState()
+  if (!active || !state) return
   const now = performance.now()
   const level = (p: MeterPoint, peaks: ArrayLike<number>, old: number[]) => {
     const fall = p.fall(now)
@@ -121,18 +130,47 @@ function updateMeters(m: Pm7Peaks) {
   last.dyn1 = gr(points.dyn1, m.dyn1, last.dyn1)
   last.dyn2 = gr(points.dyn2, m.dyn2, last.dyn2)
   last.jacks = level(points.jacks, m.jacks, last.jacks)
+  last.taps = level(points.taps, m.taps, last.taps)
   // nodes and SELECTABLE run alike up to STEREO, whose two sides show as one: the louder, the more reduced
   const byStrip = (v: number[], pick: (...x: number[]) => number) =>
     Object.fromEntries(SELECTABLE.map((id, i) => [id, i < STA_L ? v[i] : pick(v[STA_L + 2 * (i - STA_L)], v[STA_L + 2 * (i - STA_L) + 1])]))
-  pm7Meters.setState((s) => ({
-    strips: byStrip(last.nodes, Math.max),
+  const s = sounding(state)
+  const strips: Record<string, number> = {}
+  const pts: Record<string, number[]> = {}
+  SELECTABLE.forEach((id, i) => {
+    const at = (n: number) => last.nodes.slice(n * POINTS, (n + 1) * POINTS)
+    const p = i < STA_L ? at(i) : at(STA_L + 2 * (i - STA_L)).map((v, k) => Math.max(v, at(STA_L + 2 * (i - STA_L) + 1)[k]))
+    const { fader, on } = stripLevel(s, id, stripOf(s, id)!)
+    p.push(p[6] + toDb(fader), p[6] + toDb(fader * on))
+    pts[id] = p
+    strips[id] = p[POINT_OF[id.startsWith('ch') ? state.ui.meterIn : state.ui.meterOut]]
+  })
+  const old = pm7Meters.getState()
+  const held = state.ui.peakHold ? Object.fromEntries(SELECTABLE.map((id) => [id, Math.max(strips[id], old.held?.[id] ?? -Infinity)])) : undefined
+  const t = last.taps
+  const hears = (k: number) => toDb(state.monitor.on[k] ? 1 : 0) + state.monitor.fader[k]
+  pm7Meters.setState({
+    strips, held, points: pts,
     dyn1: byStrip(last.dyn1, Math.min),
     dyn2: byStrip(last.dyn2, Math.min),
-    cue: level(points.cue, m.cue, s.cue) as [number, number],
-  }))
+    mon: [t[0] + hears(0), t[1] + hears(0), t[2] + hears(1), t[3] + hears(1)],
+    cue: [t[4], t[5]], cueB: [t[6], t[7]],
+    ...rta(m.wave, state.ui.graph, old),
+  })
   // the Rio OUTPUT LEDs read the jacks the PM7 drives over Dante
   const rio = Object.fromEntries(rioOutJacks(pm7Live.getState().units).map((r) => [r.jack, last.jacks[r.port]]))
   if (Object.keys(rio).length || Object.keys(rioOutMeters.getState().jacks).length) rioOutMeters.setState({ jacks: rio })
   const lit = (v: number) => v > -Infinity
   setSoundHold('pm7-meters', last.nodes.some(lit) || last.jacks.some(lit))
+}
+
+/** BALLISTICS: how far a bar may fall with each report, dB. TODO(verify) Yamaha prints no rates for FAST and SLOW. */
+const FALL = { off: Infinity, fast: 1.5, slow: 0.4 }
+function rta(wave: Float32Array | null, g: Pm7State['ui']['graph'], old: Pm7Meters): Pick<Pm7Meters, 'rta' | 'rtaHeld'> {
+  if (!wave) return { rta: undefined, rtaHeld: undefined }
+  // HOLD: the graph stays as it is
+  if (g.hold && old.rta) return {}
+  const fall = !g.ballistics ? FALL.off : g.slow ? FALL.slow : FALL.fast
+  const bars = rtaLevels(wave, SAMPLE_RATE).map((v, k) => Math.max(v, (old.rta?.[k] ?? -Infinity) - fall))
+  return { rta: bars, rtaHeld: g.peak ? bars.map((v, k) => Math.max(v, old.rtaHeld?.[k] ?? -Infinity)) : undefined }
 }
