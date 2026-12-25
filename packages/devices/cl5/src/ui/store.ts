@@ -33,6 +33,7 @@ import { syncAgDg } from '../model/gainComp'
 import { pressSortSel, unitOf } from '../model/chsort'
 import { isInput } from '../model/ids'
 import { pressRollOut } from '../model/rollOut'
+import { safeUnitOf } from '../model/recallSafe'
 import { cancelOtherCue, pressCue, releaseCueByFader } from '../model/monitor'
 import { activeUser, currentLevel, levelEditable, settingsOf, type UserLevel, type Users } from '../model/userSetup'
 import { editAllowed, NOT_ALLOWED } from '../model/userLevel'
@@ -62,6 +63,8 @@ interface Store {
   sofSelect: (dest: number) => void
   centralogicBank: (key: number, long: boolean) => void
   functionButton: (screen: MainScreen) => void
+  /** The CH JOB button: opens the menu, pressed again closes it (OM p20). */
+  toggleChJob: () => void
   showMix: (screen: 'SELECTED_CHANNEL_VIEW' | 'OVERVIEW') => void
   stepSelected: (delta: 1 | -1) => void
   setKnobFunction: (block: 'A' | 'C', fn: KnobFunction) => void
@@ -145,6 +148,17 @@ function linkByHeldSel(target: StripTarget): boolean {
   st.editConsole((c) => (member ? unlinkChannels(c, ids) : linkChannels(c, [...from, ...ids])))
   st.editSurface((s) => void (s.selected = from[0]))
   if (st.surface.popup?.kind !== 'CH_LINK') st.openPopup({ kind: 'CH_LINK', output: !isInput(ids[0]), set: false, picked: [] })
+  return true
+}
+
+/**
+ * A MIX/MATRIX knob of SELECTED CHANNEL pressed while an input's [SEL] is held: MIX MINUS opens with that
+ * channel and bus (RM p84). False: no input held, the knob does its usual work.
+ */
+export function mixMinusByHeldSel(dest: number): boolean {
+  const ids = heldChannels()
+  if (!heldSel || !ids.length || !isInput(ids[0])) return false
+  useStore.getState().openPopup({ kind: 'MIX_MINUS', removed: [safeUnitOf(ids[0])], dest })
   return true
 }
 
@@ -450,6 +464,7 @@ export const useStore = create<Store>((set, get) => ({
     cancelScreenCue(set)
     get().editSurface((s) => pressFunctionButton(s, screen))
   },
+  toggleChJob: () => (get().surface.popup?.kind === 'CH_JOB' ? get().closePopup() : get().openPopup({ kind: 'CH_JOB' })),
   showMix: (screen) => get().editSurface((s) => showMixScreen(s, screen)),
   stepSelected: (delta) => get().editSurface((s) => stepSelected(s, delta)),
   setKnobFunction: (block, fn) => get().editSurface((s) => void (s.knobFunction[block] = fn)),

@@ -6,7 +6,9 @@
 
 import { createHeadAmps } from './headamp'
 import { isFactoryHa, LINE_CHECK_DEVICE, lineCheckHa, startupMode } from './lineCheck'
-import type { DanteState, IoDevice } from './dante'
+import { consoleDeviceId, unitLabel, type DanteState, type IoDevice } from './dante'
+
+export { consoleDeviceId, deviceNumber, unitLabel } from './dante'
 
 export type ConsoleId = 'OFF' | 1 | 2 | 3 | 4
 export const LATENCIES = [0.25, 0.5, 1.0, 2.0, 5.0] // RM p227 7
@@ -61,11 +63,11 @@ export function dantePatchChanged(a: DanteState, b: DanteState): boolean {
 /** I/O device types of the SUPPORTED DEVICE list (RM p232 screenshot). TODO(verify) the full list and the CL/QL counts */
 export type DeviceKind = 'console' | 'rio' | 'amp' | 'wireless' | 'other'
 export const SUPPORTED_DEVICES: { model: string; inputs: number; outputs: number; ha: boolean; kind?: DeviceKind }[] = [
-  { model: 'CL1', inputs: 64, outputs: 64, ha: false },
-  { model: 'CL3', inputs: 64, outputs: 64, ha: false },
-  { model: 'CL5', inputs: 64, outputs: 64, ha: false },
-  { model: 'QL1', inputs: 64, outputs: 64, ha: false },
-  { model: 'QL5', inputs: 64, outputs: 64, ha: false },
+  { model: 'CL1', inputs: 64, outputs: 64, ha: false, kind: 'console' },
+  { model: 'CL3', inputs: 64, outputs: 64, ha: false, kind: 'console' },
+  { model: 'CL5', inputs: 64, outputs: 64, ha: false, kind: 'console' },
+  { model: 'QL1', inputs: 64, outputs: 64, ha: false, kind: 'console' },
+  { model: 'QL5', inputs: 64, outputs: 64, ha: false, kind: 'console' },
   { model: 'Ri8-D', inputs: 8, outputs: 0, ha: true },
   { model: 'Rio1608-D', inputs: 16, outputs: 8, ha: true },
   { model: 'Rio3224-D', inputs: 32, outputs: 24, ha: true }, // [32IN/24OUT] on the RM p232 screenshot
@@ -114,14 +116,47 @@ export function onlineDevice(id: number, model: string): OnlineDevice {
 
 let online: OnlineDevice[] = [onlineDevice(1, 'Rio3224-D')]
 
-/** Devices on the Dante network now (DEVICE LIST, RM p232), by UNIT ID. */
+/** The project's other CL5 on the network (audiovibe studio), or null. */
+let peer: OnlineDevice | null = null
+
+export type Clash = 'CONFLICT' | 'DUPLICATE'
+/** UNIT IDs more than one device on the network has. */
+let clashes = new Map<number, Clash>()
+
+/** Devices on the Dante network now (DEVICE LIST, RM p232), by UNIT ID; another CL console last. */
 export function onlineDevices(): OnlineDevice[] {
+  return peer ? [...online, peer] : online
+}
+
+/** The I/O devices among them (the project's Rios). */
+export function onlineIo(): OnlineDevice[] {
   return online
 }
 
-/** The network changed (audiovibe studio: the project's switched-on Rios). Mount them with mountOnline. */
+/** The other CL5 joined with this CONSOLE ID, or left (null). It is not mounted by itself: the user does it in DEVICE MOUNT. */
+export function setPeerConsole(consoleId: number | null): void {
+  peer = consoleId === null ? null : onlineDevice(consoleDeviceId(consoleId), 'CL5')
+}
+
+/** Devices sharing one UNIT ID (RM p154): different models CONFLICT, the same model DUPLICATE. */
+export function clashOf(id: number): Clash | null {
+  return clashes.get(id) ?? null
+}
+
+/**
+ * The network changed (audiovibe studio: the project's switched-on Rios). Mount them with mountOnline.
+ * Of several devices with one UNIT ID only the first works; the ID is marked (clashOf).
+ */
 export function setOnlineDevices(list: { id: number; model: string }[]): void {
-  online = [...list].sort((a, b) => a.id - b.id).map((d) => onlineDevice(d.id, d.model))
+  clashes = new Map()
+  const first = new Map<number, string>()
+  for (const d of list) {
+    const model = first.get(d.id)
+    if (model === undefined) first.set(d.id, d.model)
+    else if (model !== d.model) clashes.set(d.id, 'CONFLICT')
+    else if (!clashes.has(d.id)) clashes.set(d.id, 'DUPLICATE')
+  }
+  online = [...first].sort(([a], [b]) => a - b).map(([id, model]) => onlineDevice(id, model))
 }
 
 /**
@@ -178,12 +213,7 @@ export function deviceAt(d: DanteState, slot: number): IoDevice | undefined {
 /** VIRTUAL: not found on the network, or CONSOLE ID OFF (RM p228 NOTE, p154). */
 export function isVirtual(s: DanteSetupState, dev: IoDevice): boolean {
   if (s.consoleId === 'OFF') return true
-  return !online.some((o) => o.id === dev.id && o.model === dev.model)
-}
-
-/** Device label "Y001" style: UNIT ID in hexadecimal (RM p233 NOTE). */
-export function unitLabel(id: number): string {
-  return `Y${id.toString(16).toUpperCase().padStart(3, '0')}`
+  return !onlineDevices().some((o) => o.id === dev.id && o.model === dev.model)
 }
 
 /** First UNIT ID not used by a mounted device. */

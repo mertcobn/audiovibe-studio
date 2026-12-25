@@ -1,7 +1,7 @@
 // DANTE INPUT PATCH, I/O device OUTPUT PATCH and PORT SELECT windows (RM p155-156).
 
 import { produce } from 'immer'
-import { danteSourceLabel, pressDanteInput, setDeviceOutput, autoSetup } from '../../../model/dante'
+import { danteSourceLabel, deviceNumber, pressDanteInput, setDeviceOutput, autoSetup } from '../../../model/dante'
 import { DANTE_CHANNELS } from '../../../model/patch'
 import type { Popup } from '../../../model/surface'
 import { useStore } from '../../store'
@@ -154,7 +154,7 @@ function PortSelectWindow() {
         currentOn={!!cur}
         name={`DANTE ${ch}`}
         onStep={step}
-        categories={[...devices.map((d) => `#${d.id} ${danteSourceLabel({ device: d.id, ch: 1 }).slice(0, 4)}\n${d.model}`), `#${devices.length + 1} ----`]}
+        categories={[...devices.map((d) => `#${deviceNumber(d.id)} ${danteSourceLabel({ device: d.id, ch: 1 }).slice(0, 4)}\n${d.model}`), `#${devices.length + 1} ----`]}
         category={catIdx}
         onCategory={(i) => editSurface((s) => void (s.portSelect = { ...s.portSelect!, category: i }))}
         onClose={close}

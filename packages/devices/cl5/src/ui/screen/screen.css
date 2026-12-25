@@ -1511,6 +1511,23 @@
   width: 100%;
   height: 100%;
 }
+.dev-clash {
+  position: absolute;
+  bottom: -9px;
+  padding: 0 2px;
+  border-radius: 2px;
+  font: bold 7px/9px monospace;
+}
+.dev-clash.conflict {
+  left: 0;
+  background: #d42a20;
+  color: #fff;
+}
+.dev-clash.duplicate {
+  right: 0;
+  background: #e8e020;
+  color: #000;
+}
 .dev-virtual {
   position: absolute;
   left: 0;

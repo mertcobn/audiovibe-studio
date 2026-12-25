@@ -178,6 +178,8 @@ Bugün "dışa aktar" bizim kendi dosyamızı indiriyor ve gerçek konsol bunu a
 - Bir Rio çıkışına ya da OMNI OUT'a takılır, o mix'i WAV olarak indirir.
 
 **E8. CL5 ses işleme araçlarını çalıştır** · ✅ (10 Aralık 2026) · Ö2
+
+- 25 Aralık 2026: görev kitabının bulduğu CL5 eksikleri düzeltildi (liste `docs/handoff.md` "Şu an"). Doğrulanacak: rack insert gecikmesi (0,5 ms), PAD tıkı ve word clock çıtlamasının düzeyi.
 - Hepsi sesi işliyor: dinamikler (GR ve canlı göstergelerle), gecikmeler (INPUT, OUTPUT PORT, MONITOR), GEQ/PEQ, head amp HPF, GC, BAL, reverb'lerin bütün düğmeleri, diğer 46 efekt tipi, Premium Rack'in 7 işlemcisi ve Automixer. Güncel liste ve kalan küçük eksikler: `docs/cl5-ses-isleme-durumu.md`; ölçümler `docs/perf/2026-12-10-islemciler.txt`.
 - Kalan küçükler ✅ (11 Aralık 2026): REV-X DECAY zarfı, Premium STEREO LINK, Dynamic EQ SIDECHAIN CUE ve canlı grafik, M.BAND/COMP efekt penceresindeki GR çubukları, KEY IN CUE artık KEY IN FILTER'dan geçer. Surround ve recorder kapsam dışı.
 

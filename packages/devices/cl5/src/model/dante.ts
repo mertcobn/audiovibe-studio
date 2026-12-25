@@ -50,13 +50,25 @@ export function createFactoryDante(): DanteState {
   }
 }
 
+/** A CL console on the network has its CONSOLE ID, not a UNIT ID: device ids above every UNIT ID (0-FFF) and DVS slot. */
+const CONSOLE_DEVICE = 0x2000
+export const consoleDeviceId = (consoleId: number): number => CONSOLE_DEVICE + consoleId
+
+/** The number of a device as the screens show it: its UNIT ID, or a console's CONSOLE ID. */
+export const deviceNumber = (id: number): number => (id > CONSOLE_DEVICE ? id - CONSOLE_DEVICE : id)
+
+/** Device label: "Y001", the UNIT ID in hexadecimal (RM p233 NOTE); a CL console is "CL#X" (RM p155 NOTE). */
+export function unitLabel(id: number): string {
+  return id > CONSOLE_DEVICE ? `CL#${deviceNumber(id)}` : `Y${id.toString(16).toUpperCase().padStart(3, '0')}`
+}
+
 /**
  * Upper row of a Dante port button: device ID (hexadecimal) and channel number (decimal) (RM p155),
  * e.g. "Y001-001". TODO(verify): the "Y" prefix and zero padding are copied from the RM p28 screenshot.
  */
 export function danteSourceLabel(src: DanteSource | null): string {
   if (!src) return '----'
-  return `Y${src.device.toString(16).toUpperCase().padStart(3, '0')}-${String(src.ch).padStart(3, '0')}`
+  return `${unitLabel(src.device)}-${String(src.ch).padStart(3, '0')}`
 }
 
 /** DANTE INPUT PATCH port select: pressing the patched source again clears it. */

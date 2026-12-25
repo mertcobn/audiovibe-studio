@@ -8,7 +8,7 @@ import { sendKnobIndices } from '../../model/surface'
 import { stereoPartner } from '../../model/ids'
 import { panTargets } from '../../model/stereo'
 import { knobWithHeldKey } from '../userKeys'
-import { useStore } from '../store'
+import { mixMinusByHeldSel, useStore } from '../store'
 import { barLed, useOutputDb } from '../meters'
 import { BAR_METER_POINTS } from '../../model/meter'
 import { turnChannels, type ParamKey } from '../params'
@@ -85,6 +85,7 @@ function SelKnob(props: { param: ParamKey; label?: string; size?: number; cap?: 
       size={props.size ?? 34}
       cap={props.cap}
       label={props.label}
+      takesSel={props.dest !== undefined}
       onTurn={(d, fine) => {
         const st = useStore.getState()
         const ids = selectedIds(selected)
@@ -98,6 +99,7 @@ function SelKnob(props: { param: ParamKey; label?: string; size?: number; cap?: 
         turnChannels(ids, props.param === 'gain' ? gainParam() : props.param, d, fine)
       }}
       onPress={() => {
+        if (props.dest !== undefined && mixMinusByHeldSel(props.dest)) return
         const st = useStore.getState()
         if (st.surface.userKeys.alt) return altPress(selectedIds(selected), props.param)
         // SET DEFAULT VALUE / SET NOMINAL VALUE held (RM p202)

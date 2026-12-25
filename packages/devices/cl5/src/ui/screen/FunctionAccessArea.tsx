@@ -161,7 +161,7 @@ export function FunctionAccessArea() {
             DEVICE
           </span>
         </FaButton>
-        <button type="button" className={`fa-btn ${popupKind === 'CH_JOB' ? 'fa-lit' : ''}`} onClick={() => useStore.getState().openPopup({ kind: 'CH_JOB' })}>
+        <button type="button" className={`fa-btn ${popupKind === 'CH_JOB' ? 'fa-lit' : ''}`} onClick={() => useStore.getState().toggleChJob()}>
           CH JOB
           <span className="fa-drop">▼</span>
         </button>

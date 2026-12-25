@@ -46,6 +46,46 @@ export function syncAgDg(prev: ConsoleState, out: ConsoleState): void {
   }
 }
 
+/** A Rio input's head amp settings and GC belong to the Rio: what a console sets, every console on the network sees. */
+function deviceGc(c: ConsoleState): Map<string, { gc: boolean; gcGain?: number }> {
+  const out = new Map<string, { gc: boolean; gcGain?: number }>()
+  for (const id of INPUT_IDS) {
+    const port = channelPort(c, id)
+    if (!port?.startsWith('Y') || out.get(port)?.gc) continue
+    out.set(port, { gc: c.channels[id].gc, gcGain: c.channels[id].gcGain })
+  }
+  return out
+}
+
+/**
+ * Copies the Rios' head amps (gain, +48V, HPF) and their GC from one console to another on the same
+ * network (`to`: a draft); true when anything changed. The digital gains stay each console's own:
+ * with AG-DG LINK only the console whose gain is turned moves its digital gain. TODO(verify)
+ */
+export function copyHeadAmps(from: ConsoleState, to: ConsoleState): boolean {
+  let changed = false
+  for (const [id, ha] of Object.entries(to.dante.ha)) {
+    const src = from.dante.ha[Number(id)]
+    if (!src || src.length !== ha.length) continue
+    src.forEach(({ gain, phantom, hpf }, i) => {
+      const h = ha[i]
+      if (h.gain === gain && h.phantom === phantom && h.hpf === hpf) return
+      Object.assign(h, { gain, phantom, hpf })
+      changed = true
+    })
+  }
+  const gcs = deviceGc(from)
+  for (const id of INPUT_IDS) {
+    const g = gcs.get(channelPort(to, id) ?? '')
+    const ch = to.channels[id]
+    if (!g || (ch.gc === g.gc && (!g.gc || ch.gcGain === g.gcGain))) continue
+    ch.gc = g.gc
+    ch.gcGain = g.gcGain
+    changed = true
+  }
+  return changed
+}
+
 /** The head amp gains with GC applied: a port under a channel with GC on keeps its GC gain. */
 export function compensatedGains(c: ConsoleState, gains: Record<string, number>): Record<string, number> {
   const out = { ...gains }

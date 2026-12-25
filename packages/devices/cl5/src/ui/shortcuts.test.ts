@@ -5,7 +5,7 @@ import { headAmpOf } from '../model/headamp'
 import { setGc } from '../model/gainComp'
 import { linkChannels, groupOf } from '../model/chlink'
 import { dbToStep, stepToDb } from '../model/fader'
-import { holdSel, releaseSel, touchStripFader, useStore } from './store'
+import { holdSel, mixMinusByHeldSel, releaseSel, touchStripFader, useStore } from './store'
 
 const s = () => useStore.getState()
 const ch = (id: string) => s().console.channels[id]
@@ -133,4 +133,25 @@ describe('[SEL] held stops a fade (RM p96)', () => {
     expect(ch('CH1').fader).toBe(at)
     expect(ch('CH2').fader).toBe(0)
   })
+})
+
+describe('[SEL] held and a MIX/MATRIX knob: MIX MINUS (RM p84)', () => {
+  it('opens for the held input channel, with that bus as the destination', () => {
+    holdSel('CH26')
+    expect(mixMinusByHeldSel(15)).toBe(true)
+    expect(s().surface.popup).toEqual({ kind: 'MIX_MINUS', removed: ['CH26'], dest: 15 })
+  })
+  it('without a held input channel the knob works as usual', () => {
+    expect(mixMinusByHeldSel(15)).toBe(false)
+    holdSel('MIX1')
+    expect(mixMinusByHeldSel(15)).toBe(false)
+    expect(s().surface.popup).toBeNull()
+  })
+})
+
+it('CH JOB in the Function Access Area: a second press closes the menu (OM p20)', () => {
+  s().toggleChJob()
+  expect(s().surface.popup?.kind).toBe('CH_JOB')
+  s().toggleChJob()
+  expect(s().surface.popup).toBeNull()
 })

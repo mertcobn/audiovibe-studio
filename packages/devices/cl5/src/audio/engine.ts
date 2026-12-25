@@ -67,6 +67,9 @@ export const omniOutMeters = createStore<{ levels: number[] }>(() => ({ levels: 
 /** CUE L/R and MONITOR L/R/C levels, dBFS (monitorPath.ts), for the CUE and MONITOR meters. */
 export const monitorMeters = createStore<{ cue: number[]; monitor: number[] }>(() => ({ cue: [], monitor: [] }))
 
+/** Mixer inputs for the lines from the project's other CL5 (audioBridge.ts MAX_LINKS). */
+const LINK_INPUTS = 32
+
 let ctx: AudioContext | null = null
 let mix: AudioWorkletNode | null = null
 let osc: AudioWorkletNode | null = null
@@ -134,15 +137,15 @@ export async function initAudio(): Promise<void> {
 }
 
 /**
- * A console mixer. Inputs: the source tracks, then the console sources (OSC L, OSC R, TB IN); the
+ * A console mixer. Inputs: the source tracks, the lines from the other console, then the console sources (OSC L, OSC R, TB IN); the
  * reverbs of the 8 EFFECT racks are made inside the mixer (mixWorklet.ts).
  */
 function mixNode(c: AudioContext): AudioWorkletNode {
-  const inputs = MAX_FEEDS + CONSOLE_SOURCES.length
+  const inputs = MAX_FEEDS + LINK_INPUTS + CONSOLE_SOURCES.length
   return new AudioWorkletNode(c, 'console-mix', {
     numberOfInputs: inputs,
-    numberOfOutputs: 2,
-    outputChannelCount: [2, 2],
+    numberOfOutputs: 3,
+    outputChannelCount: [2, 2, LINK_INPUTS],
     channelCount: 1,
     channelCountMode: 'explicit',
     processorOptions: { inputs, reverbs: FX_WET_SOURCES.length / 2, racks: RACK_OUT_SOURCES.length / 2, nodes: NODE_IDS.length, buses: BUS_IDS.length } satisfies MixOptions,
@@ -192,8 +195,9 @@ export interface SentState {
   inserts: string
   delays: string
   cueFilter: string
+  clock: string
 }
-export const newSent = (): SentState => ({ eq: [], dyn: [], racks: [], inserts: '', delays: '', cueFilter: '' })
+export const newSent = (): SentState => ({ eq: [], dyn: [], racks: [], inserts: '', delays: '', cueFilter: '', clock: '' })
 let sentEq = newSent()
 
 /**
@@ -253,6 +257,9 @@ export interface MixTaps {
   /** Rack inputs and outputs (model/rackPath.ts RACK_METER_PORTS) and the oscillator outputs (OSC_PORTS), measured only. */
   rackPorts: string[]
   rack: number[][]
+  /** The Dante outputs the project's other CL5 hears, and their OUTPUT PORT DELAY (ms). */
+  links?: number[][]
+  linkDelays?: number[]
   /** KEY IN CUE: the KEY IN FILTER on CUE L/R (and on the speakers while they play the PHONES), RM p62. */
   cueFilter?: { type: 'HPF' | 'BPF' | 'LPF'; freq: number; q: number } | null
   cueFilterSpeakers?: boolean
@@ -262,6 +269,7 @@ let mixTaps: MixTaps = { rioJacks: [], rioOut: [], omniOut: [], rioDelays: [], o
 export type MixReverbs = ({ settings: RackEffectSettings; row: number[]; rowR?: number[] } | null)[]
 let mixReverbs: MixReverbs = []
 let mixRackRows: MixArgs['rackRows'] = []
+let mixClock: MixArgs['clock']
 
 /** The inputs the model's first columns stand for, in order ("Y1.1" … , "OMNI1" …: model/sourceBasis.ts). */
 let mixBasis: string[] = []
@@ -271,24 +279,28 @@ let mixBasis: string[] = []
  * the inputs of `basis`, then the console's own sources and nodes; the nodes, the output stage of
  * each bus, the taps and the reverbs.
  */
-export function setMix(basis: string[], graph: MixGraph, stages: StageGains[], taps: MixTaps, reverbs: MixReverbs = [], rackRows: MixArgs['rackRows'] = []): void {
+export function setMix(basis: string[], graph: MixGraph, stages: StageGains[], taps: MixTaps, reverbs: MixReverbs = [], rackRows: MixArgs['rackRows'] = [], clock?: MixArgs['clock']): void {
   mixBasis = basis
   mixGraph = graph
   mixStages = stages
   mixTaps = taps
   mixReverbs = reverbs
   mixRackRows = rackRows
+  mixClock = clock
   pushMix()
 }
 
 function pushMix() {
   if (!mix) return
-  postMix(mix, { basis: mixBasis, graph: mixGraph, stages: mixStages, taps: mixTaps, reverbs: mixReverbs, rackRows: mixRackRows }, sentEq)
+  postMix(mix, { basis: mixBasis, graph: mixGraph, stages: mixStages, taps: mixTaps, reverbs: mixReverbs, rackRows: mixRackRows, clock: mixClock }, sentEq)
+  wireLinks()
   pushRta()
 }
 
 /** Everything a mixer worklet runs (setMix's arguments). */
 export interface MixArgs {
+  /** The master word clock: its source, and whether it is locked (RM p219); not: the outputs crackle. */
+  clock?: { source: string; ok: boolean }
   basis: string[]
   graph: MixGraph
   stages: StageGains[]
@@ -311,7 +323,9 @@ function postMix(node: AudioWorkletNode, m: MixArgs, sent: SentState) {
     const c = col.get(f.port)
     if (c !== undefined) tracksOf[c].push(k)
   })
-  const shift = MAX_FEEDS - n
+  // the other console's Dante outputs, in basis order (audioBridge.ts linkChannels)
+  m.basis.filter((p) => p.startsWith('CL')).forEach((p, k) => tracksOf[col.get(p)!].push(MAX_FEEDS + k))
+  const shift = MAX_FEEDS + LINK_INPUTS - n
   const byRow = (row: number[] | null): SparseRow => {
     const out: SparseRow = []
     if (!row) return out
@@ -334,12 +348,27 @@ function postMix(node: AudioWorkletNode, m: MixArgs, sent: SentState) {
   const play = [k - 4, k - 3, k - 2, k - 1]
   // Rack taps last: the played taps keep their place
   rows.push(...rack)
+  // then the lines to the other console, on output 2
+  const links = m.taps.links ?? []
+  links.forEach((_, i) => play.push(rows.length + i))
+  const linkAt = rows.length
+  rows.push(...links)
   node.port.postMessage({ t: 'taps', taps: byTrack(rows), play } satisfies ToMixWorklet)
-  const delays: ToMixWorklet = { t: 'delays', nodes: m.graph.delays ?? [], taps: [...(m.taps.rioDelays ?? []), ...(m.taps.omniDelays ?? [])] }
+  const tapDelays = [...(m.taps.rioDelays ?? []), ...(m.taps.omniDelays ?? [])]
+  if (m.taps.linkDelays?.some((d) => d > 0)) {
+    while (tapDelays.length < linkAt) tapDelays.push(0)
+    tapDelays.push(...m.taps.linkDelays)
+  }
+  const delays: ToMixWorklet = { t: 'delays', nodes: m.graph.delays ?? [], taps: tapDelays }
   const dk = JSON.stringify(delays)
   if (sent.delays !== dk) {
     sent.delays = dk
     node.port.postMessage(delays)
+  }
+  if (m.clock && sent.clock !== m.clock.source) {
+    // a console that starts locked is told nothing: no noise of a change
+    if (sent.clock || !m.clock.ok) node.port.postMessage({ t: 'clock', ok: m.clock.ok } satisfies ToMixWorklet)
+    sent.clock = m.clock.source
   }
   const cf = m.taps.cueFilter ?? null
   const cueAt = rioOut.length + omniOut.length
@@ -351,6 +380,13 @@ function postMix(node: AudioWorkletNode, m: MixArgs, sent: SentState) {
   }
   node.port.postMessage({ t: 'reverbs', reverbs: m.reverbs.map((r) => (r ? { settings: r.settings, row: byRow(r.row), ...(r.rowR ? { rowR: byRow(r.rowR) } : {}) } : null)) } satisfies ToMixWorklet)
   node.port.postMessage({ t: 'racks', settings: [], rows: m.rackRows.map(([l, r]) => [byRow(l), byRow(r)]) } satisfies ToMixWorklet)
+}
+
+/** The head amp PAD of these inputs ("Y1.25", "OMNI3") switched: a click on what plays into them, on both consoles. */
+export function padClick(ports: string[]): void {
+  const inputs = feeds().flatMap((f, k) => (ports.includes(f.port) ? [k] : []))
+  if (!inputs.length) return
+  for (const node of [mix, other]) node?.port.postMessage({ t: 'click', inputs } satisfies ToMixWorklet)
 }
 
 // ---- the other console ----
@@ -370,13 +406,49 @@ export function setOtherMix(m: MixArgs | null): void {
     dropOther()
     return
   }
-  if (other) postMix(other, m, otherSent)
-  else buildOther()
+  if (other) {
+    postMix(other, m, otherSent)
+    wireLinks()
+  } else buildOther()
+}
+
+/**
+ * The Dante lines between the two consoles: output 2 of one mixer into the link inputs of the other,
+ * 3 ms later (two mixers may feed each other; the browser needs a delay in such a loop). Each way is
+ * connected the first time a line is used and stays until the other console leaves.
+ */
+let linkNodes: { toOther: DelayNode | null; toMine: DelayNode | null } = { toOther: null, toMine: null }
+function wireLinks() {
+  if (!mix || !other) return
+  if (!linkNodes.toOther && mixTaps.links?.length) linkNodes.toOther = linkLine(mix, other)
+  if (!linkNodes.toMine && otherMix?.taps.links?.length) linkNodes.toMine = linkLine(other, mix)
+}
+
+function linkLine(from: AudioWorkletNode, to: AudioWorkletNode): DelayNode {
+  const delay = ctx!.createDelay(0.1)
+  delay.delayTime.value = 0.003
+  const split = ctx!.createChannelSplitter(LINK_INPUTS)
+  from.connect(delay, 2)
+  delay.connect(split)
+  for (let k = 0; k < LINK_INPUTS; k++) split.connect(to, k, MAX_FEEDS + k)
+  linkNodesSplit.set(delay, split)
+  return delay
+}
+const linkNodesSplit = new Map<DelayNode, ChannelSplitterNode>()
+
+function unwireLinks() {
+  if (linkNodes.toOther && mix) mix.disconnect(linkNodes.toOther)
+  for (const [delay, split] of linkNodesSplit) {
+    delay.disconnect()
+    split.disconnect()
+  }
+  linkNodesSplit.clear()
+  linkNodes = { toOther: null, toMine: null }
 }
 
 function buildOther() {
   const g = engineGraph()
-  if (!ctx || !g || !mix || other) return
+  if (!ctx || !g || !mix || other || !otherMix) return
   other = mixNode(ctx)
   other.port.onmessage = null
   for (let i = 0; i < MAX_FEEDS; i++) g.tracks.connect(other, i, i)
@@ -388,10 +460,12 @@ function buildOther() {
   })
   otherSent = newSent()
   if (otherMix) postMix(other, otherMix, otherSent)
+  wireLinks()
 }
 
 function dropOther() {
   if (!other) return
+  unwireLinks()
   other.disconnect()
   otherGains.forEach((gain) => gain.disconnect())
   try {
@@ -459,7 +533,7 @@ function pushOsc() {
 
 /** Mixer input of a console source: after the feeds. */
 function mixInput(src: (typeof CONSOLE_SOURCES)[number]): number {
-  return MAX_FEEDS + CONSOLE_SOURCES.indexOf(src)
+  return MAX_FEEDS + LINK_INPUTS + CONSOLE_SOURCES.indexOf(src)
 }
 
 // ---- talkback ----

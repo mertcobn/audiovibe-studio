@@ -142,6 +142,8 @@ export function Encoder(props: {
   className?: string
   cap?: KnobCap
   pot?: number
+  /** A held [SEL] key released over it presses it (MIX MINUS, RM p84). */
+  takesSel?: boolean
 }) {
   const size = props.size ?? 30
   const drag = useRef<{ y: number; acc: number; moved: boolean } | null>(null)
@@ -178,7 +180,7 @@ export function Encoder(props: {
         }}
         onPointerUp={() => {
           // pressed here, or released here while a held key waits for a knob (holdState.ts)
-          if (drag.current ? !drag.current.moved : anyKeyHeld()) props.onPress?.()
+          if (drag.current ? !drag.current.moved : anyKeyHeld() || (props.takesSel && selKeyHeld())) props.onPress?.()
           drag.current = null
         }}
         onWheel={(e) => {

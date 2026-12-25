@@ -2,7 +2,7 @@
 // [SEL] held with one mouse button: slide to another [SEL] or to a fader cap (RM p78-80, p96).
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render } from '@testing-library/react'
-import { Fader, Key } from './controls'
+import { Encoder, Fader, Key } from './controls'
 
 beforeAll(() => {
   Element.prototype.setPointerCapture = () => {}
@@ -79,4 +79,26 @@ describe('[SEL] held', () => {
     fireEvent.pointerMove(cap, { clientY: 100, buttons: 1 })
     expect(log).toEqual([])
   })
+})
+
+it('held for a while, then released over a send knob: that knob is pressed; another knob is not', () => {
+  const log: string[] = []
+  const { container } = render(
+    <>
+      <Key label="A" led="sel" className="a" onPress={() => log.push('A')} onDown={() => {}} onUp={() => {}} />
+      <Encoder className="send" onPress={() => log.push('send')} takesSel />
+      <Encoder className="gain" onPress={() => log.push('gain')} />
+    </>,
+  )
+  const key = container.querySelector('.a') as HTMLElement
+  const slide = (to: string) => {
+    fireEvent.pointerDown(key, { pointerId: 1 })
+    vi.advanceTimersByTime(400)
+    fireEvent.pointerUp(container.querySelector(`.${to} .encoder`)!, { pointerId: 1 })
+    fireEvent.pointerUp(window, { pointerId: 1 })
+  }
+  slide('gain')
+  expect(log).not.toContain('gain')
+  slide('send')
+  expect(log).toContain('send')
 })

@@ -97,8 +97,12 @@ export function Screw({ x, y, r }: { x: number; y: number; r: number }) {
   )
 }
 
+/** Identify: every LED inside is on (true) or off (false), whatever it shows; null: as usual. */
+export const LedForce = createContext<boolean | null>(null)
+
 /** LED lens. Off: dark tinted lens. On: glowing. */
-export function Led({ id, x, y, color, on, r }: { id: string; x: number; y: number; color: 'green' | 'red' | 'orange'; on: boolean; r: number }) {
+export function Led({ id, x, y, color, on: lit, r }: { id: string; x: number; y: number; color: 'green' | 'red' | 'orange'; on: boolean; r: number }) {
+  const on = useContext(LedForce) ?? lit
   return (
     <g className={`rio-led rio-led-${color}${on ? ' is-on' : ''}`} data-led={id} data-on={on ? 'true' : 'false'}>
       <circle cx={x} cy={y} r={r * 1.45} className="rio-led-bezel" />

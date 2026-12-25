@@ -27,6 +27,7 @@ import { FilterStage, type Biquad, type EqDesign } from './eqDsp'
 import { Dynamics, KEY_SELF_EQ, KEY_SELF_PRE, type DynSettings } from './dynDsp'
 import { AutomixBus, RackSide, type RackSideSettings } from './rackDsp'
 import { DelayLine, MAX_TAP_COLS } from './delayDsp'
+import { Click, ClockFault, RACK_INSERT_MS } from './glitchDsp'
 
 declare class AudioWorkletProcessor {
   readonly port: MessagePort
@@ -73,7 +74,7 @@ export type ToMixWorklet =
    */
   | { t: 'dyn'; nodes: ({ dyn: (DynSettings | null)[]; keys: number[] } | null)[] }
   | { t: 'stages'; stages: StageGains[] }
-  /** taps[tap]: each tap's row; their count may change. play: the taps on output 0 L/R, then output 1 L/R. */
+  /** taps[tap]: each tap's row; their count may change. play: the taps on output 0 L/R, output 1 L/R, then the channels of output 2 (the lines to the other console). */
   | { t: 'taps'; taps: SparseRow[]; play: number[] }
   /** Per rack: its reverb settings and input row, or null for none. */
   /** The effect of each EFFECT rack (rackEffect.ts): settings, input row (L, or the mono input) and R row of a stereo-in effect. */
@@ -95,6 +96,10 @@ export type ToMixWorklet =
   | { t: 'delays'; nodes: number[]; taps: number[] }
   /** A filter on some taps (KEY IN CUE with its KEY IN FILTER, RM p62): null takes it off. */
   | { t: 'tapFilter'; taps: number[]; biquad: Biquad | null }
+  /** The head amp PAD of these inputs switched: a short click on each (RM p29 NOTE). */
+  | { t: 'click'; inputs: number[] }
+  /** The master word clock changed; not ok: no valid clock (RM p219). */
+  | { t: 'clock'; ok: boolean }
 
 /**
  * What the RTA reads: the average of some nodes, each after its EQ (post) or after its HPF, times bus
@@ -221,6 +226,8 @@ class Node {
   eqOut = new Float32Array(128)
   /** Inserts through rack units (InsertRef); eqIn: the signal into the EQ when one is PRE EQ. */
   inserts: InsertRef[] = []
+  /** The delay of each insert through a rack (RACK_INSERT_MS), made when first used. */
+  insDelay: DelayLine[] = []
   eqIn = new Float32Array(128)
   /** INPUT DELAY, made when first set. */
   delay: DelayLine | null = null
@@ -305,6 +312,10 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
   private nodePeak: Float32Array
   private eqPeak: Float32Array
   private sincePeak = 0
+  /** Per input: its head amp PAD click, made when first heard. */
+  private clicks: ({ click: Click; out: Float32Array } | undefined)[] = []
+  /** Made at the first change of the word clock. */
+  private clock: ClockFault | null = null
   private rta: RtaTap | null = null
   private rtaBuf = new Float32Array(RTA_N)
   private rtaPos = 0
@@ -345,8 +356,18 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
       else if (m.t === 'racks') this.setRacks(m.settings, m.rows)
       else if (m.t === 'inserts')
         m.nodes.forEach((list, k) => {
-          if (this.nodes[k]) this.nodes[k].inserts = (list ?? []).filter((x) => (typeof x.col === 'number' && Number.isInteger(x.col) && x.col < this.cols) || (this.racks[x.slot] && (x.side === 0 || x.side === 1)))
+          if (!this.nodes[k]) return
+          this.nodes[k].inserts = (list ?? []).filter((x) => (typeof x.col === 'number' && Number.isInteger(x.col) && x.col < this.cols) || (this.racks[x.slot] && (x.side === 0 || x.side === 1)))
+          this.nodes[k].inserts.forEach((x, i) => {
+            if (x.col !== undefined) return
+            const d = (this.nodes[k].insDelay[i] ??= new DelayLine(Math.ceil(sampleRate / 100)))
+            d.set((RACK_INSERT_MS / 1000) * sampleRate)
+          })
         })
+      else if (m.t === 'click') m.inputs.forEach((i) => {
+        if (i >= 0 && i < this.inputs) (this.clicks[i] ??= { click: new Click(sampleRate), out: new Float32Array(128) }).click.trigger()
+      })
+      else if (m.t === 'clock') (this.clock ??= new ClockFault(sampleRate)).set(m.ok)
       else if (m.t === 'stages') m.stages.forEach((s, b) => b < this.buses && s.forEach((g, p) => (this.stageTarget[b * 3 + p] = safe(g))))
       else if (m.t === 'reverbs') this.setReverbs(m.reverbs)
       else if (m.t === 'delays') this.setDelays(m.nodes, m.taps)
@@ -424,9 +445,11 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
 
   /** The node's inserts at one point (PRE EQ or after the dynamics), in place. */
   private runInserts(n: Node, pre: boolean, x: Float32Array, frames: number) {
-    for (const ins of n.inserts) {
+    for (let k = 0; k < n.inserts.length; k++) {
+      const ins = n.inserts[k]
       if (ins.pre !== pre) continue
       if (ins.col === undefined) {
+        n.insDelay[k]?.process(x, frames)
         this.racks[ins.slot].sides[ins.side].process(x, x, frames)
         continue
       }
@@ -637,6 +660,7 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
   private measureTaps(frames: number, outputs: Float32Array[][]) {
     if (this.tapSum.length !== frames) this.tapSum = new Float32Array(frames)
     const sum = this.tapSum
+    const noise = this.clock?.tick(frames) ?? null
     for (let t = 0; t < this.taps.length; t++) {
       const row = this.taps[t]
       const dl = this.tapDelay[t]
@@ -658,7 +682,8 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
         }
       }
       const k = this.play.indexOf(t)
-      if (k >= 0) outputs[k >> 1]?.[k & 1]?.set(sum)
+      if (k >= 0 && noise) for (let i = 0; i < frames; i++) sum[i] += noise[i]
+      if (k >= 0) (k < 4 ? outputs[k >> 1]?.[k & 1] : outputs[2]?.[k - 4])?.set(sum)
       const r = this.rta
       if (r && 'taps' in r && r.taps.includes(t)) this.rtaAdd(sum, frames, 1 / r.taps.length)
       this.tapPeak[t] = peakOf(sum, frames, this.tapPeak[t])
@@ -733,6 +758,15 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
     // Sources: the node inputs, then the reverb sound of the last quantum; node columns keep their
     // last quantum until their node runs
     for (let i = 0; i < this.inputs; i++) this.src[i] = inputs[i]?.[0] ?? null
+    this.clicks.forEach((c, i) => {
+      if (!c?.click.running) return
+      if (c.out.length !== frames) c.out = new Float32Array(frames)
+      const x = this.src[i]
+      if (x) c.out.set(x)
+      else c.out.fill(0)
+      c.click.add(c.out, frames)
+      this.src[i] = c.out
+    })
     this.reverbs.forEach((r, k) => {
       this.src[this.inputs + 2 * k] = r.live ? r.outL : null
       this.src[this.inputs + 2 * k + 1] = r.live ? r.outR : null

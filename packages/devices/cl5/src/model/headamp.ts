@@ -10,6 +10,10 @@ export const HA_DEFAULT_GAIN = -6 // RM p31
 export const DIGITAL_GAIN_MIN = -96
 export const DIGITAL_GAIN_MAX = 24
 
+/** The head amp's PAD goes in or out as the gain passes between +17 and +18 dB, with a little noise (RM p29 NOTE). */
+export const PAD_MAX = 17
+export const padSwitches = (from: number, to: number): boolean => from <= PAD_MAX !== to <= PAD_MAX
+
 export interface HeadAmp {
   gain: number
   phantom: boolean

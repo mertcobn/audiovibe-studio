@@ -62,7 +62,7 @@ describe('rack units that process (rackProc.ts)', () => {
     expect(out.filter((v) => v !== 0)).toHaveLength(1)
   })
 
-  it('an insert through a processing GEQ: the channel lists it with its point; a flat one is not listed', () => {
+  it('an insert through a processing GEQ: the channel lists it with its point; a flat one too (it still delays, OM p54), BLANK not', () => {
     const c = produce(start, (x) => {
       x.channels.MIX3.insertOn = true
       x.channels.MIX3.insertPoint = 'PRE EQ'
@@ -70,7 +70,8 @@ describe('rack units that process (rackProc.ts)', () => {
       x.channels.MIX3.insertIn[0] = 'GEQ2L'
       x.channels.MIX3.fader = UNITY_STEP
     })
-    expect(channelInserts(c, 'MIX3')).toEqual([])
+    expect(channelInserts(c, 'MIX3')).toEqual([{ slot: rackSlotIndex('geq', 2), side: 0, pre: true }])
+    expect(channelInserts(produce(c, (x) => void (x.racks.geq[1].module = 'BLANK')), 'MIX3')).toEqual([])
     const p = produce(c, (x) => void (x.racks.geq[1].bands[0][10] = 5))
     expect(channelInserts(p, 'MIX3')).toEqual([{ slot: rackSlotIndex('geq', 2), side: 0, pre: true }])
     expect(consoleGraph(p, 1, N).inserts[nodeIndex('MIX3')]).toEqual([{ slot: rackSlotIndex('geq', 2), side: 0, pre: true }])

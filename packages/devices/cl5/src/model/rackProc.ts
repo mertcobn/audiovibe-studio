@@ -68,6 +68,12 @@ function premiumProc(c: ConsoleState, n: number, side: RackSide): RackSideProc |
   return { kind: 'premium', type: r.module, params: { ...r.units[u] }, ...(r.mount === 'STEREO' ? { stereo: true } : {}) }
 }
 
+/** A unit whose insert the mixer runs, doing something or not: also a flat GEQ delays the sound (OM p54). */
+function rackUnitThere(c: ConsoleState, kind: RackKind, n: number): boolean {
+  const m = rackModule(c, kind, n)
+  return kind === 'premium' ? m !== 'BLANK' : m === '31BandGEQ' || m === 'Flex15GEQ' || m === '8BandPEQ'
+}
+
 /** Every slot's units, L and R. */
 export function rackProcs(c: ConsoleState): [RackSideProc | null, RackSideProc | null][] {
   return RACK_SLOTS.map(({ kind, n }) => [rackSideProc(c, kind, n, 'L'), rackSideProc(c, kind, n, 'R')])
@@ -100,7 +106,7 @@ export function channelInserts(c: ConsoleState, id: string, device: Source = 1):
     const port = portOfSource(c.patch, insertOutSource(id, k))
     const r = port ? parseRackPort(port) : null
     if (!r || !r.input) continue
-    if (!rackSideProc(c, r.kind, r.n, r.side)) continue
+    if (!rackUnitThere(c, r.kind, r.n) && !rackSideProc(c, r.kind, r.n, r.side)) continue
     out.push({ slot: rackSlotIndex(r.kind, r.n), side: r.side === 'L' ? 0 : 1, pre: ch.insertPoint === 'PRE EQ' })
   }
   return out
