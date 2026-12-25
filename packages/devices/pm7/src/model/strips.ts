@@ -59,7 +59,7 @@ export const dcaMembers = (s: S, dca: number) => SELECTABLE.filter((id) => strip
 /** The strip names on a bay's twelve faders ('' for an empty one). */
 export function laneIds(s: S, bay: number): string[] {
   const { dca, bay: from, first } = s.ui.rollout
-  const at = dca < 0 ? -1 : rolloutBays(from).indexOf(bay)
+  const at = dca < 0 ? -1 : rolloutBays(from).slice(0, Number(s.prefs.rollBays)).indexOf(bay)
   const b = s.ui.bays[bay]
   const ids = at >= 0 ? dcaMembers(s, dca).slice(first + at * 12, first + at * 12 + 12) : layerIds(s, bay, b.bank as Bank, b.layer)
   return Array.from({ length: 12 }, (_, i) => ids[i] ?? '')
@@ -100,7 +100,7 @@ export function toggleOn(d: Draft<Pm7State>, id: string): void {
     const x = stripOf(d, id)
     if (!x) return
     // muted by a group: [ON] defeats the mute for this channel (OM p.237) and brings it back
-    if (x.on && groupMuted(d, x)) {
+    if (x.on && d.prefs.onMute === 'OVERRIDE' && groupMuted(d, x)) {
       if (d.override[id]) delete d.override[id]
       else d.override[id] = true
     } else x.on = !x.on

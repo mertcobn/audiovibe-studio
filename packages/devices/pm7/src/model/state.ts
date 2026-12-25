@@ -108,6 +108,9 @@ export interface Sends {
   pan: number[]
   /** FOLLOW of a channel's send, whatever its send point (OM p.219): bits of FOLLOW. */
   follow: number[]
+  /** Send point while PRE is on: 0 PRE FILTER … 4 PRE FADER, and while it is off: 0 POST FADER, 1 POST ON (OM p.142-144). */
+  prePoint: number[]
+  postPoint: number[]
 }
 
 export interface Delay {
@@ -217,6 +220,25 @@ export interface Bay extends BayView {
   home: BayView
 }
 
+/** PREFERENCES (OM p.354-357), by the words of their lists. */
+export const PREF_LISTS = {
+  cueSelTo: ['INPUT', 'OUTPUT', 'INPUT / OUTPUT'], bayLink: ['NONE', 'L+R', 'L+C', 'C+R', 'L+C+R'], cueL: ['A', 'B', 'A+B'], cueC: ['A', 'B', 'A+B'], cueR: ['A', 'B', 'A+B'], cueMode: ['BAY', 'CH'],
+  touchSense: ['1', '2', '3', '4', '5'], rollBays: ['1', '2'], fn: ['NONE', 'INPUT A/B', 'ISOLATE', 'ALTERNATE CUE', 'ENCODER PARAM'], onMute: ['OVERRIDE', 'CHANNEL OFF'],
+  gainL: ['ANALOG GAIN', 'DIGITAL GAIN'], gainC: ['ANALOG GAIN', 'DIGITAL GAIN'], gainR: ['ANALOG GAIN', 'DIGITAL GAIN'], sofShows: ['FADER LEVEL', 'SEND PAN', 'SEND LEVEL'],
+  mouse: ['1', '2', '3', '4', '5'], keyboard: ['ENGLISH', 'JAPANESE', 'GERMAN', 'FRENCH', 'ITALIAN', 'SPANISH'],
+} as const
+// TODO(verify) factory settings: those of the manual's pictures; [CUE]-[SEL] LINK off, as nothing says a cue selects
+const PREFS = {
+  cueSelTo: 'INPUT / OUTPUT', bayLink: 'NONE', cueL: 'A', cueC: 'A', cueR: 'A+B', cueMode: 'CH',
+  /** [SEL] of a bay and of the Selected Channel section go together. */
+  cueSelL: false, cueSelC: false, cueSelR: false,
+  autoIn: false, autoOut: false, useTouch: true, touchSense: '2', bankSelIn: true, bankSelOut: true, bankSelCustom: false, rollBays: '2', fn: 'ENCODER PARAM', panelAssist: true, nominal: true, onMute: 'OVERRIDE',
+  gainL: 'ANALOG GAIN', gainC: 'ANALOG GAIN', gainR: 'ANALOG GAIN', sofShows: 'FADER LEVEL', store: true, update: true, recall: true, patchChange: false, patchSteal: false, errDigital: true, errMidi: true, errDante: true,
+  mouse: '3', keyboard: 'ENGLISH',
+}
+export type Prefs = typeof PREFS
+const bright = (): Pm7State['bright'] => ({ contrast: 0.5, name: 1, color: 1, panel: 1, screen: 1, lamp: 1 })
+
 /** A stored scene: the mix as its differences from the factory mix (model/scenes.ts). `num`: 100 = scene 1.00. */
 export interface Scene {
   num: number
@@ -239,9 +261,8 @@ export interface Pm7Ui {
   dynPage: number[]
   /** SENDS ON FADER destination and SELECTED SEND: 'mix n' or 'mtx n'. */
   sendTo: string
-  /** The five functions of the channel strip encoders (factory: OM p.364) and what every [Fn] key does (OM p.355). */
+  /** The five functions of the channel strip encoders (factory: OM p.364). */
   encoders: string[]
-  fn: string
   /** The parameter the screen encoders of the OVERVIEW and the TOUCH AND TURN knob turn. */
   touch: string
   /** DCA ROLL-OUT (OM p.234): the DCA (-1 none), the bay of its fader, first member shown. */
@@ -292,6 +313,16 @@ export interface Pm7Ui {
   cueTop: number[]
   /** Templates of the NAME window that were saved over the factory ones: 'icon|n' → name. */
   templates: Record<string, string>
+  /** ALTERNATE FUNCTION is on; what USER DEFINED keys remember (udk.ts), by bank and key. */
+  alt: boolean
+  marks: string[]
+  /** The console is locked (OM p.399). */
+  locked: boolean
+  /**
+   * SETUP windows: bank shown of USER DEFINED, the words chosen in its window; bay and layer (0-5 L1, L2, C1 …, 6 MASTER), fader and
+   * clipboard of CUSTOM FADER BANK; block of twelve and bus of SEND POINT (INPUT, OUTPUT); buses shown by BUS SETUP.
+   */
+  setup: { udkTab: number; pick: string; fbay: number; flayer: number; ffader: number; fclip: string; spTop: number[]; spTo: string[]; busTab: number }
 }
 
 export interface Pm7State {
@@ -307,7 +338,9 @@ export interface Pm7State {
   /** MUTE GROUP DIMMER LEVEL (OM p.236): what a muted group still lets through, dB. */
   muteDimmer: number[]
   /** BUS SETUP per pair, MIX 1-60 then MATRIX 1-24 (OM p.141). FIXED: MIX pairs only. */
-  buses: { stereo: boolean[]; fixed: boolean[]; panLink: boolean[] }
+  buses: { stereo: boolean[]; fixed: boolean[]; panLink: boolean[]
+    /** MIX MINUS of a pair, and the OWNER channel of every bus, whose own voice it leaves out ('' none). */
+    minus: boolean[]; owner: string[] }
   /**
    * PATCH. `inputs` and `inputsB`: port of each channel's INPUT A and B ('' = none, as from the factory:
    * System Setup Guide p.37). `useB`: the channel plays INPUT B. `outputs`: what OUTPUT_JACKS play ('' = nothing).
@@ -365,8 +398,13 @@ export interface Pm7State {
   overlay: { on: boolean; edit: boolean; offsets: Record<string, number> }
   /** USER DEFINED keys and knobs by bank A-D: 'FUNCTION|PARAMETER' ('' NO ASSIGN; factory pages: OM p.364, p.366). */
   udk: { keys: string[][]; knobs: string[][] }
-  /** BRIGHTNESS, 0…1. */
-  bright: { name: number; screen: number; panel: number; lamp: number }
+  /** BRIGHTNESS and the CONTRAST of the name displays, 0…1 (OM p.109). */
+  bright: { contrast: number; name: number; color: number; panel: number; screen: number; lamp: number }
+  prefs: Prefs
+  /** SETUP screen: +48V MASTER, WORD CLOCK, DELAY COMPENSATION, banks A-D of PANEL SETTINGS (`banks`: what each holds). */
+  setup: { phantom: boolean; clock: string; compIn: boolean; compBus: boolean; compOut: boolean; bank: number; banks: Pm7State['bright'][] }
+  /** Names of the custom fader banks: per bay CUSTOM 1 A-F, then CUSTOM 2. */
+  customNames: string[]
   /** The libraries, by kind (LIBRARY_KINDS), each in the order of its numbers. */
   libs: Record<string, LibItem[]>
   /** [COPY] buffer: the kind of strip and its parameters ('' empty). */
@@ -386,9 +424,10 @@ const INPUT_EQ = [125, 355, 3550, 10000]
 const OUTPUT_EQ = [63, 125, 250, 500, 1000, 2000, 4000, 8000]
 
 const flatEq = (): Eq => ({ on: true, type: 'PRECISE', bands: OUTPUT_EQ.map(band), lowShelf: false, highShelf: false })
-const sends = (n: number): Sends => ({ level: times(n, () => OFF_DB), on: times(n, () => true), pre: times(n, () => false), pan: times(n / 2, () => 0),
+// TODO(verify) the factory POST point of the buses, which have no FOLLOW: with POST FADER their [ON] would not mute the send
+const sends = (n: number, post = 0): Sends => ({ level: times(n, () => OFF_DB), on: times(n, () => true), pre: times(n, () => false), pan: times(n / 2, () => 0),
   // both SENDS pictures of a console with factory names have FOLLOW [ON] lit (OM p.219-220)
-  follow: times(n, () => FOLLOW.on) })
+  follow: times(n, () => FOLLOW.on), prePoint: times(n, () => 4), postPoint: times(n, () => post) })
 const lcr = (): Lcr => ({ on: false, send: true, csr: 50 })
 
 function strip(name: string, input: boolean): Strip {
@@ -441,14 +480,14 @@ export function createPm7State(): Pm7State {
   return {
     version: VERSION,
     channels: times(CHANNELS, channel),
-    mixes: times(MIXES, (i) => ({ ...strip(`MX${String(i + 1).padStart(2)}`, false), toStereo: [false, false], stPoint: 'POST FADER', lcr: lcr(), sends: sends(MATRICES) })),
+    mixes: times(MIXES, (i) => ({ ...strip(`MX${String(i + 1).padStart(2)}`, false), toStereo: [false, false], stPoint: 'POST FADER', lcr: lcr(), sends: sends(MATRICES, 1) })),
     matrices: times(MATRICES, (i) => strip(`MT${String(i + 1).padStart(2)}`, false)),
-    stereos: ['ST A', 'ST B'].map((n) => ({ ...strip(n, false), mono: false, sends: sends(MATRICES) })),
+    stereos: ['ST A', 'ST B'].map((n) => ({ ...strip(n, false), mono: false, sends: sends(MATRICES, 1) })),
     dcas: times(DCAS, (i) => ({ name: `DCA${String(i + 1).padStart(2)}`, color: 'YELLOW', icon: 'Blank', fader: 0, on: true, recallSafe: false, isolate: false })),
     muteGroups: times(MUTE_GROUPS, () => false),
     muteNames: times(MUTE_GROUPS, (i) => `Mute${String(i + 1).padStart(2)}`),
     muteDimmer: times(MUTE_GROUPS, () => OFF_DB),
-    buses: { stereo: times(pairs, () => false), fixed: times(pairs, () => false), panLink: times(pairs, () => false) },
+    buses: { stereo: times(pairs, () => false), fixed: times(pairs, () => false), panLink: times(pairs, () => false), minus: times(pairs, () => false), owner: times(pairs * 2, () => '') },
     patch: {
       inputs: times(CHANNELS, () => ''),
       inputsB: times(CHANNELS, () => ''),
@@ -465,7 +504,7 @@ export function createPm7State(): Pm7State {
       bays: times(3, (b) => ({ ...view(b), enc: 0, sof: false, last: times(BANKS.length * 6, () => 0), home: view(b) })),
       sendKind: 'mix', sendBank: 0, eqHigh: false, dynPage: [0, 0], sendTo: 'mix 1',
       encoders: ['ANALOG GAIN', 'HPF FREQUENCY', 'DYNAMICS1 THRESHOLD', 'DYNAMICS2 THRESHOLD', 'PAN/BALANCE'],
-      fn: 'ENCODER PARAM', touch: 'gain',
+      touch: 'gain',
       rollout: { dca: -1, bay: 0, first: 0 },
       popup: '', popupBay: 1, popupNum: 0, udkBank: 0,
       sub: '', entry: '', picks: times(12, () => 0), winPicks: times(12, () => 0),
@@ -474,7 +513,8 @@ export function createPm7State(): Pm7State {
       graph: { eq: true, rta: false, peak: false, hold: false, ballistics: false, slow: false },
       assign: { dca: 0, mute: 0, bySel: false }, buffers: { eq: '', dyn: '', delay: '' }, copy: { ch: [0, 0], bus: [0, 0] },
       patch: { row: [0, 0, 0, 0, 0], col: [0, 0, 0, 0, 0], top: [0, 0, 0, 0, 0], left: [0, 0, 0, 0, 0], show: 'A', cont: '', mode: 'HY1', nameTop: [0, 0, 0, 0, 0] },
-      kbd: { caret: 0, shift: false, clip: '' }, hideIcons: false, over: '', edit: '', lib: 1, port: 0, oscTab: 0, cueTop: [0, 0], templates: {},
+      kbd: { caret: 0, shift: false, clip: '' }, hideIcons: false, over: '', edit: '', lib: 1, port: 0, oscTab: 0, cueTop: [0, 0], templates: {}, alt: false, marks: times(48, () => ''), locked: false,
+      setup: { udkTab: 0, pick: '', fbay: 0, flayer: 0, ffader: 0, fclip: '', spTop: [0, 0], spTo: ['mix 1', 'mtx 1'], busTab: 0 },
     },
     override: {},
     // factory cue points (OM p.171-172, the pictures): input PFL (PRE FADER), DCA PRE PAN, output AFL
@@ -504,7 +544,10 @@ export function createPm7State(): Pm7State {
       keys: times(4, () => times(12, () => '')),
       knobs: times(4, (b) => times(4, (i) => (b ? '' : ['BRIGHTNESS|NAME', 'BRIGHTNESS|SCREEN', 'BRIGHTNESS|PANEL', 'BRIGHTNESS|LAMP'][i]))),
     },
-    bright: { name: 1, screen: 1, panel: 1, lamp: 1 },
+    bright: bright(),
+    prefs: { ...PREFS },
+    setup: { phantom: true, clock: '96 kHz', compIn: true, compBus: true, compOut: true, bank: 0, banks: times(4, bright) },
+    customNames: times(36, (i) => `Custom${Math.floor(i / 6) % 2 + 1}${'ABCDEF'[i % 6]}`),
     clip: '',
   }
 }
@@ -553,12 +596,13 @@ const RANGES: Record<string, [number, number]> = {
   dest: [1, 3], level: [OFF_DB, FADER_MAX], knob: [0, 1], talkbackLevel: [0, 1], source: [0, 7],
   cur: [0, 99999], sel: [0, 99999], num: [0, 99999],
   row: [0, 400], col: [0, 400], top: [0, 400], left: [0, 400], nameTop: [0, 120], lib: [1, 200], port: [0, 10], oscTab: [0, 4], cueTop: [0, 9], caret: [0, 64],
+  contrast: [0, 1], color: [0, 1], bank: [0, 3], udkTab: [0, 3], fbay: [0, 6], flayer: [0, 5], ffader: [0, 11], spTop: [0, 9], busTab: [0, 3], 'sends.prePoint': [0, 4], 'sends.postPoint': [0, 1],
   name: [0, 1], screen: [0, 1], panel: [0, 1], lamp: [0, 1],
 }
 /** Objects whose number fields have a range of their own ('hpf.freq', not 'freq'). */
 const SCOPES = new Set(['silk', 'hpf', 'lpf', 'bands', 'dyn', 'delay', 'sends', 'direct', 'osc'])
 /** Text fields with a fixed list; anything else falls back to the factory value. */
-const LISTS: Record<string, readonly string[]> = { color: COLOR_NAMES, show: ['A', 'B', 'A+B', 'A+B MIX'], mode: ['HY1', 'HY2', 'HY3', 'LOCAL', 'SLOT BRIDGE'], 'eq.type': EQ_TYPES, 'dyn.type': DYN_TYPES, 'silk.color': ['BLUE', 'RED'], bank: BANKS, view: ['overview', 'selected'], sendKind: ['mix', 'mtx'],
+const LISTS: Record<string, readonly string[]> = { ...PREF_LISTS, clock: ['96 kHz', '88.2 kHz', '48 kHz', '44.1 kHz'], color: COLOR_NAMES, show: ['A', 'B', 'A+B', 'A+B MIX'], mode: ['HY1', 'HY2', 'HY3', 'LOCAL', 'SLOT BRIDGE'], 'eq.type': EQ_TYPES, 'dyn.type': DYN_TYPES, 'silk.color': ['BLUE', 'RED'], bank: BANKS, view: ['overview', 'selected'], sendKind: ['mix', 'mtx'],
   insertPoint: [...INSERT_POINTS, ...OUT_INSERT_POINTS], 'delay.point': DELAY_POINTS, 'direct.point': DIRECT_POINTS, stPoint: ST_POINTS, 'dyn.keyFilter': ['', 'HPF', 'BPF', 'LPF'],
   outMode: [...MONITOR_MODES, ...CUE_MODES], inPoint: IN_CUE_POINTS, dcaPoint: DCA_CUE_POINTS, outPoint: OUT_CUE_POINTS, mon: PHONES_POINTS, cue: ['OFF', 'CUE A', 'CUE B', ...PHONES_POINTS], side: ['L', 'R', 'C'], 'osc.mode': OSC_MODES,
   meters: ['INPUT', 'OUTPUT', 'IN/OUT'], meterIn: METER_IN, meterOut: METER_OUT, delayScale: DELAY_SCALES, frameRate: FRAME_RATES }

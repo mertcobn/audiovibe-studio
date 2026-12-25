@@ -41,7 +41,7 @@ function asChannel(x: Strip): Channel {
   if (isChannel(x)) return x
   blank ??= createPm7State().channels[0]
   const col = <T,>(k: 'level' | 'on' | 'pre', none: T) => [...Array<T>(MIXES).fill(none), ...((hasSends(x) ? x.sends[k] : Array(24).fill(none)) as T[])]
-  return { ...blank, ...x, dyn: [x.dyn[0], x.dyn[0]], toStereo: 'toStereo' in x ? (x.toStereo as boolean[]) : [false, false], sends: { level: col('level', OFF_DB), on: col('on', false), pre: col('pre', false), pan: [], follow: [] } }
+  return { ...blank, ...x, dyn: [x.dyn[0], x.dyn[0]], toStereo: 'toStereo' in x ? (x.toStereo as boolean[]) : [false, false], sends: { level: col('level', OFF_DB), on: col('on', false), pre: col('pre', false), pan: [], follow: [], prePoint: [], postPoint: [] } }
 }
 
 export function S({ x, y, s = 7, a, c = '', p, rot, children }: { x: number; y: number; s?: number; a?: 'start' | 'end'; c?: string; p?: Px; rot?: number; children: ReactNode }) {

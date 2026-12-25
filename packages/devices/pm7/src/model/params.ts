@@ -186,6 +186,8 @@ export function encoderParam(s: S, id: string, fn: string): string {
     'PAN/BALANCE': 'pan', 'ANALOG GAIN': 'gain', 'DIGITAL GAIN': 'dgain', 'HPF FREQUENCY': 'hpf', 'LPF FREQUENCY': 'lpf',
     'DYNAMICS1 THRESHOLD': 'dyn1-threshold', 'DYNAMICS2 THRESHOLD': 'dyn2-threshold', DELAY: 'delay', 'SILK TEXTURE': 'texture',
   }
+  // ALTERNATE FUNCTION (OM p.371)
+  if (s.ui.alt && /^(ANALOG|DIGITAL) GAIN$/.test(fn)) return fn === 'ANALOG GAIN' ? 'dgain' : 'gain'
   if (fixed[fn]) return fixed[fn]
   const bus = fn === 'SELECTED SEND' ? s.ui.sendTo : fn.replace(/^MIX(\d+) SEND$/, 'mix $1').replace(/^MATRIX(\d+) SEND$/, 'mtx $1')
   return `send-${/^(mix|mtx) \d+$/.test(bus) ? sendIndex(s, id, bus) : -1}`

@@ -7,7 +7,7 @@ import { eqFilters, passFilter } from '../model/eq'
 import { dbToGain, nodeOf } from '../model/gains'
 import { activeInputs, channelPorts, portSources, rioOutJacks, usesSilk } from '../model/patch'
 import { DELAY_POINTS, DIRECT_POINTS, GAIN_MIN, type Channel, type Dynamics, type Pm7State, type Strip } from '../model/state'
-import { isChannel, SELECTABLE, stripOf } from '../model/strips'
+import { hasSends, isChannel, SELECTABLE, stripOf } from '../model/strips'
 import { OUTPUT_JACKS } from '../layout'
 import { AUX, JACKS, KEY_PORT, KEY_POST, KEY_PRE, MATRIX0, MIX0, STA_L, type NodeProc } from './protocol'
 
@@ -38,6 +38,7 @@ function nodeProc(x: Strip, silk: boolean, keep: boolean, fs: number): NodeProc 
     delay: x.delay.on ? Math.round((x.delay.ms * fs) / 1000) : 0,
     delayAt: ch ? (DELAY_POINTS as readonly string[]).indexOf(ch.delay.point) : 4,
     direct: ch?.direct.on ? Math.min(4, (DIRECT_POINTS as readonly string[]).indexOf(ch.direct.point)) : -1,
+    points: [0, 1, 2, 3].map((p) => hasSends(x) && x.sends.prePoint.some((v, i) => v === p && x.sends.pre[i])),
   }
 }
 

@@ -4,13 +4,13 @@
 import type { Draft } from 'immer'
 import { level, lin, log, type Param } from './params'
 import {
-  CUE_MODES, DCA_CUE_POINTS, GAIN_MAX, GAIN_MIN, IN_CUE_POINTS, MONITOR_MODES, OUT_CUE_POINTS, PHONES_POINTS, type Pm7State,
+  CUE_MODES, DCA_CUE_POINTS, GAIN_MAX, GAIN_MIN, IN_CUE_POINTS, MONITOR_MODES, OUT_CUE_POINTS, PHONES_POINTS, PREF_LISTS, type Pm7State,
 } from './state'
 
 type S = Pm7State | Draft<Pm7State>
 type Value = string | number | boolean
 /** The parts of the state the menus may set this way. */
-const ROOTS = new Set(['monitor', 'cue', 'phones', 'osc', 'talk', 'rta'])
+const ROOTS = new Set(['prefs', 'setup', 'monitor', 'cue', 'phones', 'osc', 'talk', 'rta'])
 
 function place(s: S, path: string): [Record<string, Value>, string] | null {
   const keys = path.split('.')
@@ -43,7 +43,7 @@ const nameOf = (path: string) => path.split('.').filter((k) => Number.isNaN(Numb
 const OPTIONS: Record<string, readonly string[]> = {
   'cue.outMode': CUE_MODES, 'monitor.outMode': MONITOR_MODES, inPoint: IN_CUE_POINTS, dcaPoint: DCA_CUE_POINTS, outPoint: OUT_CUE_POINTS, mon: PHONES_POINTS, cue: PHONES_POINTS,
 }
-export const optionsOf = (path: string) => OPTIONS[nameOf(path)] ?? OPTIONS[`${path.split('.')[0]}.${nameOf(path)}`] ?? []
+export const optionsOf = (path: string): readonly string[] => (path.startsWith('prefs.') ? PREF_LISTS[path.slice(6) as 'fn'] : undefined) ?? OPTIONS[nameOf(path)] ?? OPTIONS[`${path.split('.')[0]}.${nameOf(path)}`] ?? []
 
 /** How a path's knob turns; undefined where it has none. */
 export function pathParam(s: S, path: string): Param | undefined {

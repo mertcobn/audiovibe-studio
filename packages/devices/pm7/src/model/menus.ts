@@ -9,14 +9,15 @@ import { setPath, togglePath } from './menuPath'
 import { editText, openKeyboard, pressName, typeKey } from './names'
 import { clearPatch, continuous, jumpGrid, pressCell, type PatchTab } from './patchGrid'
 import { openPort, pressPort } from './ports'
+import { pressSetup } from './setup'
 import { CHANNELS, CUES, OSC_MODES, type Pm7State } from './state'
 
 type S = Pm7State | Draft<Pm7State>
 type D = Draft<Pm7State>
 /** First page of each menu. */
-export const MENUS: Record<string, string> = { monitor: 'monitor/main', patch: 'patch/in' }
+export const MENUS: Record<string, string> = { monitor: 'monitor/main', patch: 'patch/in', setup: 'setup/main' }
 /** The page a window of a menu closes back to. */
-export const parentOf = (popup: string) => (/^monitor\/(?!main$)/.test(popup) ? 'monitor/main' : '')
+export const parentOf = (popup: string) => (/^(monitor|setup)\/(?!main$)/.test(popup) ? `${popup.split('/')[0]}/main` : '')
 export const isMenu = (popup: string) => popup.split('/')[0] in MENUS
 
 function show(d: D, bay: number, page: string): void {
@@ -89,15 +90,16 @@ export function pressMenu(d: D, btn: string, _shift = false): boolean {
     case 'lib-pick': case 'lib-store': case 'lib-update': case 'lib-recall': case 'lib-delete': pressLibrary(d, verb, a, a === 'sure'); return true
     case 'hide-icons': d.ui.hideIcons = !d.ui.hideIcons; return true
   }
-  return false
+  return pressSetup(d, verb, a, b, c)
 }
 
 /** The knobs of a menu over each of the twelve screen encoders, by parameter name (model/menuParams.ts). */
 export function menuKnobs(s: S): string[][] {
   const [menu, page] = s.ui.popup.split('/')
   const at = (o: Record<number, string[]>) => Array.from({ length: 12 }, (_, i) => o[i] ?? [])
-  if (s.ui.sub) return at(s.ui.sub.startsWith('lib|') ? { 3: ['lib-no'] } : s.ui.sub.startsWith('port|') ? { 1: ['port-group'] } : {})
+  if (s.ui.sub) return at(s.ui.sub.startsWith('lib|') ? { 3: ['lib-no'] } : s.ui.sub.startsWith('port|') ? { 1: ['port-group'] } : s.ui.sub.startsWith('udk|') ? { 1: ['udkcol-0'], 4: ['udkcol-1'], 7: ['udkcol-2'], 10: ['udkcol-3'] } : {})
   if (menu === 'patch') return page === 'name' ? at({ 1: ['top-0'], 4: ['top-1'], 6: ['top-2'], 9: ['top-3'] }) : at({ 0: ['grid-row'], 10: ['grid-col'] })
+  if (menu === 'setup') return at(page === 'main' ? { 4: ['bright-contrast'], 5: ['bright-name'], 6: ['bright-color'], 7: ['bright-panel'], 8: ['bright-screen'], 9: ['bright-lamp'] } : page === 'spin' ? { 0: ['sptop-0'] } : page === 'spout' ? { 0: ['sptop-1'] } : {})
   if (menu === 'monitor') return at(monitorKnobs(s, page))
   return at({})
 }

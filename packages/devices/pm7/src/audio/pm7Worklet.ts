@@ -62,6 +62,8 @@ class Node {
   raw: Float32Array | null = null
   /** What DIRECT OUT carries. */
   direct: Float32Array | null = null
+  /** At the PRE points of the sends but PRE FADER: PRE FILTER, EQ, DYN1, DYN2 (of a bus: DELAY); empty until a send asks. */
+  points: (Float32Array | null)[] = [null, null, null, null]
   /** Before a POST FADER delay. */
   early: Float32Array | null = null
   /** Peaks since the last report, per point. */
@@ -85,6 +87,7 @@ class Node {
     this.pre = p.keys.includes(KEY_PRE) ? this.pre ?? buffer() : null
     this.post = p.keep || p.keys.length > 1 ? this.post ?? buffer() : null
     this.direct = p.direct >= 0 ? this.direct ?? buffer() : null
+    this.points = this.points.map((b, i) => (p.points[i] ? b ?? buffer() : null))
     this.early = p.delay && p.delayAt === 5 ? this.early ?? buffer() : null
   }
   private meter(i: number, gain = 1) {
@@ -94,6 +97,8 @@ class Node {
   /** DIRECT OUT and DELAY at point `i` of the signal. */
   private at(i: number, gain = 1) {
     if (this.directAt === i && this.direct) for (let j = 0; j < Q; j++) this.direct[j] = this.buf[j] * gain
+    const point = this.points[i]
+    if (point) for (let j = 0; j < Q; j++) point[j] = this.buf[j] * gain
     if (this.delayAt === i) this.late()
   }
   private late() {
@@ -157,7 +162,7 @@ function addTo(dst: Float32Array, src: Float32Array, g0: number, g1: number) {
 }
 
 const SILENT: WorkletGains = {
-  power: false, direct: new Float32Array(N_STRIPS), before: new Uint8Array(N_STRIPS * BUSES), keyCue: null, rta: [], strips: new Float32Array(N_STRIPS * STRIP_STRIDE), mixes: new Float32Array(N_MIXES * MIX_STRIDE), stereo: new Float32Array(4 * ST_STRIDE),
+  power: false, direct: new Float32Array(N_STRIPS), before: new Uint8Array(N_STRIPS * BUSES), beforeOut: new Uint8Array((N_MIXES + 4) * N_MATRICES), keyCue: null, rta: [], strips: new Float32Array(N_STRIPS * STRIP_STRIDE), mixes: new Float32Array(N_MIXES * MIX_STRIDE), stereo: new Float32Array(4 * ST_STRIDE),
   out: new Float32Array(N_NODES), taps: new Float32Array(TAPS * N_NODES), virtual: new Float32Array(VIRTUAL.length), mono: false,
   links: Array<boolean>(BUSES / 2).fill(false), jacks: Array<number>(JACKS).fill(-1), raw: [], aux: [],
   monitors: [0, 1].map(() => ({ delay: 0, dimCue: 1, cue: false, mode: 'LCR' as const, center: true, eq: [], dim: 1 })), cues: [0, 1].map(() => ({ mono: false, eq: [] })),
@@ -316,6 +321,15 @@ class Pm7Processor extends AudioWorkletProcessor {
     n.live = true
   }
 
+  /** A bus into a matrix, `at`: from which of its PRE points (0: after its fader). */
+  private toMatrix(j: number, from: Node, at: number, g0: number, g1: number) {
+    const point = at ? from.points[at - 1] : null
+    if (!point) return this.feed(MATRIX0 + j, from, g0, g1)
+    if (!g0 && !g1) return
+    addTo(this.nodes[MATRIX0 + j].buf, point, g0, g1)
+    this.nodes[MATRIX0 + j].live = true
+  }
+
   /** The key signal of processor `i` of node `k` (KEY IN SOURCE). */
   private keyOf(k: number, i: number): Float32Array {
     const n = this.nodes[k]
@@ -413,8 +427,10 @@ class Pm7Processor extends AudioWorkletProcessor {
       for (let j = 0; j < BUSES; j++) {
         const g0 = a.strips[o + 4 + j]
         const g1 = b.strips[o + 4 + j]
-        if (early && b.before[k * BUSES + j] && (g0 || g1)) {
-          addTo(nodes[MIX0 + j].buf, early, g0, g1)
+        const at = b.before[k * BUSES + j]
+        const from = at && (g0 || g1) ? n.points[at - 1] ?? early : null
+        if (from) {
+          addTo(nodes[MIX0 + j].buf, from, g0, g1)
           nodes[MIX0 + j].live = true
         } else this.feed(MIX0 + j, n, g0, g1)
       }
@@ -433,7 +449,7 @@ class Pm7Processor extends AudioWorkletProcessor {
       if (!n.live) continue
       const o = k * MIX_STRIDE
       for (let j = 0; j < 4; j++) this.feed(STA_L + j, n, a.mixes[o + j], b.mixes[o + j])
-      for (let j = 0; j < N_MATRICES; j++) this.feed(MATRIX0 + j, n, a.mixes[o + 4 + j], b.mixes[o + 4 + j])
+      for (let j = 0; j < N_MATRICES; j++) this.toMatrix(j, n, b.beforeOut[k * N_MATRICES + j], a.mixes[o + 4 + j], b.mixes[o + 4 + j])
     }
     if (b.mono) {
       const l = nodes[STA_L + 2]
@@ -444,7 +460,7 @@ class Pm7Processor extends AudioWorkletProcessor {
     for (let k = 0; k < 4; k += 2) this.bus(STA_L + k, true)
     for (let k = 0; k < 4; k++) {
       const n = nodes[STA_L + k]
-      if (n.live) for (let j = 0; j < N_MATRICES; j++) this.feed(MATRIX0 + j, n, a.stereo[k * ST_STRIDE + j], b.stereo[k * ST_STRIDE + j])
+      if (n.live) for (let j = 0; j < N_MATRICES; j++) this.toMatrix(j, n, b.beforeOut[(N_MIXES + k) * N_MATRICES + j], a.stereo[k * ST_STRIDE + j], b.stereo[k * ST_STRIDE + j])
     }
     this.buses(MATRIX0, N_MATRICES, N_MIXES / 2)
 

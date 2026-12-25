@@ -47,6 +47,8 @@ export interface NodeProc {
   delayAt: number
   /** DIRECT OUT taken at: 0 PRE FILTER … 4 PRE FADER, -1 none. After the fader it is PRE FADER with the fader in its gain. */
   direct: number
+  /** Which of PRE FILTER, EQ, DYN1, DYN2 (of a bus: DELAY) a send takes. */
+  points: boolean[]
 }
 
 /** Per channel: STEREO A L, R, STEREO B L, R, then the 84 buses. */
@@ -74,8 +76,10 @@ export interface WorkletGains {
   power: boolean
   /** DIRECT OUT level of every channel. */
   direct: Float32Array
-  /** Per channel and bus: a send from before the fader, which a POST FADER delay does not reach. */
+  /** Per channel and bus: a send from before the fader, 1 PRE FILTER … 5 PRE FADER, which a POST FADER delay does not reach; 0 after it. */
   before: Uint8Array
+  /** The same of MIX, then of the four sides of STEREO, per matrix. */
+  beforeOut: Uint8Array
   /** KEY IN CUE: the processor whose key is heard on CUE A, through its KEY IN FILTER. */
   keyCue: { node: number; dyn: number; gain: number; filter: Biquad[] } | null
   /** What the RTA reads: nothing, one signal or two. */

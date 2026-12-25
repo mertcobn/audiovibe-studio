@@ -52,8 +52,8 @@ describe('nothing on the panel is dead', () => {
     s.scenes = [{ num: 100, title: 'A', comment: '', protect: false, data: '{}' }, { num: 300, title: 'B', comment: '', protect: false, data: '{}' }]
     Object.assign(s.scene, { cur: 100, sel: 100, title: 'A', undo: { kind: 'recall', num: 100, cur: 300, title: 'B', data: '{"dcas":{"0":{"on":false}}}' } })
     s.clip = JSON.stringify({ kind: 'ch', strip: { fader: -3 } })
-    s.udk.keys.forEach((b) => b.fill('MUTE MASTER|1'))
-    s.udk.knobs.forEach((b) => b.fill('CH|ch 1|fader'))
+    s.udk.keys.forEach((b) => b.fill('MUTE MASTER|MASTER 1'))
+    s.udk.knobs.forEach((b) => b.fill('INPUT GAIN|ANALOG GAIN|CH 1'))
     s.ui.bays.forEach((b) => { Object.assign(b, { bank: 'mix', layer: 1, sendBank: 1, enc: 1 }) })
     s.ui.bays.forEach((b) => { b.home.bank = 'dca'; b.home.layer = 0 })
     s.patch.useB[4] = true
@@ -267,7 +267,7 @@ describe('channel strips (OM p.70)', () => {
   })
 
   it('a mute group makes [ON] flash; [ON] defeats it for that channel (p.235, p.237)', () => {
-    const t = live((s) => { s.channels[0].muteGroups[3] = s.channels[1].muteGroups[3] = s.channels[1].muteSafe = true; s.udk.keys[0][0] = 'MUTE MASTER|4' })
+    const t = live((s) => { s.channels[0].muteGroups[3] = s.channels[1].muteGroups[3] = s.channels[1].muteSafe = true; s.udk.keys[0][0] = 'MUTE MASTER|MASTER 4' })
     t.key('udk-1')
     expect([t.flash('on-l-1'), t.flash('on-l-2'), t.lit('udk-1')]).toEqual([true, false, true])
     t.key('on-l-1')
@@ -461,7 +461,7 @@ describe('UTILITY and USER DEFINED (OM p.67-68, p.360-370)', () => {
   it('[SYSTEM] shows SYSTEM CONFIG; held it shuts the surface down after a question (p.84)', () => {
     const t = live()
     t.key('system')
-    expect(t.popup()).toBe('system')
+    expect(t.popup()).toBe('setup/config')
     t.hold('system')
     expect(t.popup()).toBe('shutdown?')
     t.btn('ok')
@@ -472,7 +472,7 @@ describe('UTILITY and USER DEFINED (OM p.67-68, p.360-370)', () => {
     expect(t.box.s.channels[0].on).toBe(false)
   })
   it('banks [A]-[D]; the factory knobs are the brightness (p.364)', () => {
-    const t = live((s) => { s.udk.keys[2][4] = 'TALKBACK' })
+    const t = live((s) => { s.udk.keys[2][4] = 'TALKBACK|LATCH|CURRENT GROUP' })
     t.wheel('udk-knob-2', -10)
     expect(t.box.s.bright.screen).toBeCloseTo(0.8)
     t.key('udk-bank-c')

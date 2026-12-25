@@ -9,7 +9,7 @@
 import { produce, type Draft } from 'immer'
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type RefObject } from 'react'
 import { PM7_CANVAS } from '../layout'
-import { canHold, holdKey, laneStrip, moveFader, pressButton, pressKey, pressTurn, pushKnob, shownFader, touchFader, turnKnob, turnTouch } from '../model/panel'
+import { canHold, holdKey, isMomentary, laneStrip, moveFader, pressButton, pressKey, pressTurn, pushKnob, shownFader, touchFader, turnKnob, turnTouch } from '../model/panel'
 import { stepLevel } from '../model/params'
 import type { Pm7State } from '../model/state'
 import { FADER_BOTTOM, FADER_TOP, faderDb, faderY } from './geo'
@@ -24,7 +24,7 @@ const SLACK = 12
 const WHEEL_STEP = 40
 
 type Kind = 'key' | 'knob' | 'fader' | 'btn' | 'turn'
-interface Hold { kind: Kind; id: string; x: number; y: number; last: number; rest: number; from: number; moved: boolean; done: boolean; timer?: ReturnType<typeof setTimeout> }
+interface Hold { kind: Kind; id: string; x: number; y: number; last: number; rest: number; from: number; moved: boolean; done: boolean; again?: boolean; timer?: ReturnType<typeof setTimeout> }
 
 function partOf(target: EventTarget | null): { kind: Kind; id: string } | null {
   const el = (target as Element | null)?.closest?.('[data-btn],[data-turn],[data-key],[data-knob],[data-fader]')
@@ -91,6 +91,7 @@ export function usePanel(svg: RefObject<SVGSVGElement | null>, state: Pm7State, 
       const h = holds.get(pointer)
       if (h?.timer) clearTimeout(h.timer)
       holds.delete(pointer)
+      if (h?.again) edit((d) => pressKey(d, h.id))
       if (!holds.size) unbind()
       return h
     }
@@ -152,7 +153,8 @@ export function usePanel(svg: RefObject<SVGSVGElement | null>, state: Pm7State, 
         e.preventDefault()
       }
       if (part.kind === 'key') {
-        if (canHold(part.id)) h.timer = setTimeout(() => { h.done = true; edit((d) => holdKey(d, part.id)) }, HOLD_MS)
+        if (canHold(latest.current, part.id)) h.timer = setTimeout(() => { h.done = true; edit((d) => holdKey(d, part.id)) }, HOLD_MS)
+        else if (isMomentary(latest.current, part.id)) { h.done = h.again = true; edit((d) => pressKey(d, part.id)) }
         else if (/^scene-(dec|inc)$/.test(part.id)) h.timer = setTimeout(() => repeat(h), 600)
       }
       drop(e.pointerId)

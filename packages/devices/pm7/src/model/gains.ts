@@ -85,6 +85,7 @@ export function stateGains(s: Pm7State): WorkletGains {
   const out = new Float32Array(N_NODES)
   const direct = new Float32Array(N_STRIPS)
   const before = new Uint8Array(N_STRIPS * BUSES)
+  const beforeOut = new Uint8Array((MIXES + 4) * MATRICES)
   const pairs = s.buses.stereo
   const into = (gains: Float32Array, at: number, pan: number, g: number, side: Side, to: boolean[], lcr: Lcr) => {
     const [l, r] = panGains(pan)
@@ -118,8 +119,8 @@ export function stateGains(s: Pm7State): WorkletGains {
       const pan = s.buses.panLink[b >> 1] ? c.pan : c.sends.pan[b >> 1]
       strips[o + 4 + b] = s.buses.fixed[b >> 1]
         ? (c.sends.on[b] ? fader * on * (to ? panGains(c.pan)[to === 'L' ? 0 : 1] : 1) : 0)
-        : sendGain(c.sends, b, null, to, pan, following(c.sends.follow[b], lv), fader * on)
-      before[k * BUSES + b] = c.sends.pre[b] && !s.buses.fixed[b >> 1] ? 1 : 0
+        : sendGain(c.sends, b, null, to, pan, following(c.sends.follow[b], lv), c.sends.postPoint[b] ? fader * on : fader * following(c.sends.follow[b] & FOLLOW.on, lv))
+      before[k * BUSES + b] = c.sends.pre[b] && !s.buses.fixed[b >> 1] ? c.sends.prePoint[b] + 1 : 0
     }
   })
   s.mixes.forEach((x, k) => {
@@ -129,7 +130,10 @@ export function stateGains(s: Pm7State): WorkletGains {
     out[MIX0 + k] = fader * on
     // a stereo MIX is balanced by its left side's knob
     into(mixes, o, side === 'R' ? s.mixes[k - 1].pan : x.pan, x.stPoint === 'POST FADER' ? fader * on : on, side, x.toStereo, x.lcr)
-    for (let b = 0; b < MATRICES; b++) mixes[o + 4 + b] = sendGain(x.sends, b, side, sideOf(s, (MIXES + b) >> 1, b), x.sends.pan[b >> 1], on, fader * on)
+    for (let b = 0; b < MATRICES; b++) {
+      mixes[o + 4 + b] = sendGain(x.sends, b, side, sideOf(s, (MIXES + b) >> 1, b), x.sends.pan[b >> 1], on, x.sends.postPoint[b] ? fader * on : fader)
+      beforeOut[k * MATRICES + b] = x.sends.pre[b] ? x.sends.prePoint[b] + 1 : 0
+    }
   })
   s.stereos.forEach((x, k) => {
     const { fader, on } = stripLevel(s, `st ${'ab'[k]}`, x)
@@ -137,7 +141,10 @@ export function stateGains(s: Pm7State): WorkletGains {
     for (const r of [0, 1]) {
       const n = 2 * k + r
       out[STA_L + n] = fader * on * bal[r]
-      for (let b = 0; b < MATRICES; b++) stereo[n * ST_STRIDE + b] = sendGain(x.sends, b, r ? 'R' : 'L', sideOf(s, (MIXES + b) >> 1, b), x.sends.pan[b >> 1], on, fader * on)
+      for (let b = 0; b < MATRICES; b++) {
+        stereo[n * ST_STRIDE + b] = sendGain(x.sends, b, r ? 'R' : 'L', sideOf(s, (MIXES + b) >> 1, b), x.sends.pan[b >> 1], on, x.sends.postPoint[b] ? fader * on : fader)
+        beforeOut[(MIXES + n) * MATRICES + b] = x.sends.pre[b] ? x.sends.prePoint[b] + 1 : 0
+      }
     }
   })
   s.matrices.forEach((x, k) => {
@@ -243,7 +250,7 @@ export function stateGains(s: Pm7State): WorkletGains {
   const on = (list: Record<string, boolean>) => Object.keys(list).filter((id) => list[id])
   const side = (id: string) => VIRTUAL.indexOf(id)
   return {
-    power, direct, before, rta: power ? rtaSources(s) : [],
+    power, direct, before, beforeOut, rta: power ? rtaSources(s) : [],
     keyCue: kd ? { node: nodeOf(keyStrip), dyn: Number(keyDyn), gain: 1, filter: kf ? [kf] : [] } : null,
     strips, mixes, stereo, out, taps, virtual, raw, aux, monitors,
     cues: [0, 1].map((b) => ({ mono: s.cue.outMode[b] === 'MONO', eq: eqFilters(48000, s.cue.eq[b]) })),
