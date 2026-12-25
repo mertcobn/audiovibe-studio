@@ -2,16 +2,19 @@
 
 import type { DeviceViewProps, DeviceViews } from '@audiovibe/device-kit'
 import { createElement, type JSX } from 'react'
-import { PM7_CANVAS, PM7_REAR_CANVAS } from './layout'
 import type { Pm7State } from './model/state'
-import { Placeholder } from './ui/Placeholder'
+import { Front } from './ui/Front'
+import { Rear } from './ui/Rear'
+import '@fontsource/source-sans-3/latin-500.css'
+import '@fontsource/source-sans-3/latin-700.css'
+import './ui/pm7.css'
 
 export function Pm7View(props: DeviceViewProps<Pm7State>): JSX.Element {
-  return createElement(Placeholder, { label: `${props.label} · RIVAGE PM7`, ...PM7_CANVAS })
+  return createElement(Front, { label: props.label, state: props.state, onStateChange: props.onStateChange })
 }
 
 export function Pm7RearView(props: DeviceViewProps<Pm7State>): JSX.Element {
-  return createElement(Placeholder, { label: `${props.label} · RIVAGE PM7 rear`, ...PM7_REAR_CANVAS })
+  return createElement(Rear, { label: props.label, jacks: props.jacks, selected: props.selected, onJack: props.onJack })
 }
 
 export const pm7Views: DeviceViews<Pm7State> = { View: Pm7View, RearView: Pm7RearView }

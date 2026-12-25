@@ -1,0 +1,592 @@
+// The two touch screens as on the front photo, drawn live from the state: OVERVIEW (OM p.105) on bay L and
+// SELECTED CHANNEL VIEW (OM p.99) on bay C. Positions are photo pixels; `du` moves a view to the other bay.
+// Touching them comes with the screens' stage.
+
+import { memo, type ReactNode } from 'react'
+import type { Pm7Meters } from '../meters'
+import { OFF_DB, type Channel, type Pm7State } from '../model/state'
+import { colorOf } from './colors'
+import { fmtDb, fmtFreq, fmtMs } from './format'
+import { at, BAYS, HALF, levelPos, outline, U, X } from './geo'
+import { SIGNATURE } from './logos'
+
+export interface ScreenProps { state: Pm7State; first: number; meters: Pm7Meters }
+
+/** x of a photo point, moved by `du` to the other bay. */
+type Px = (x: number, y: number) => number
+const shift = (du: number): Px => (x, y) => (du ? X(U(x, y) + du, y) : x)
+const BAY_C = BAYS[1][0] - BAYS[0][0]
+
+function S({ x, y, s = 7, a, c = '', p, rot, children }: { x: number; y: number; s?: number; a?: 'start' | 'end'; c?: string; p?: Px; rot?: number; children: ReactNode }) {
+  return <text transform={at(p ? p(x, y) : x, y) + (rot ? ` rotate(${rot})` : '')} y={s * 0.36} fontSize={s} textAnchor={a} className={`pm7-s ${c}`}>{children}</text>
+}
+/** A box between two x at its top edge; its sides lean with the panel. */
+const quad = (p: Px, x0: number, x1: number, y0: number, y1: number, r = 0) => {
+  const [a, b] = [U(p(x0, y0), y0), U(p(x1, y0), y0)]
+  return outline([[X(a, y0), y0], [X(b, y0), y0], [X(b, y1), y1], [X(a, y1), y1]], r)
+}
+const BTN = { dark: 'url(#pm7-s-dark)', light: 'url(#pm7-s-light)', red: 'url(#pm7-s-red)', green: 'url(#pm7-s-green)', blue: 'url(#pm7-s-blue)', yellow: 'url(#pm7-s-yellow)', black: '#040507' }
+/** A touch button; its lettering in one or two lines. */
+function B({ p, x0, x1, y0, y1, kind, s = 8.6, children }: { p: Px; x0: number; x1: number; y0: number; y1: number; kind: keyof typeof BTN; s?: number; children?: string | [string, string] }) {
+  const lines = typeof children === 'string' ? [children] : children ?? []
+  const ym = (y0 + y1) / 2
+  const ink = kind === 'light' || kind === 'yellow' ? 'is-dark is-btn' : kind === 'dark' ? 'is-grey is-btn' : 'is-btn'
+  return (
+    <g>
+      <path d={quad(p, x0, x1, y0, y1, 1.6)} fill={BTN[kind]} className="pm7-s-btn" />
+      {lines.map((t, i) => <S key={i} p={p} x={(x0 + x1) / 2 - (ym - y0) * 0.02} y={ym + (lines.length === 2 ? (i ? s * 0.6 : -s * 0.55) : 0)} s={s} c={ink}>{t}</S>)}
+    </g>
+  )
+}
+const onOff = (on: boolean) => (on ? 'light' : 'dark') as 'light' | 'dark'
+/** Header bar with the line down its right side. */
+function Head({ p, x0, x1, y, end, text }: { p: Px; x0: number; x1: number; y: number; end: number; text: string }) {
+  const u = U(p(x1, y), y)
+  return (
+    <g>
+      <path d={`M${p(x0, y)} ${y}H${p(x1, y) - 4}Q${p(x1, y)} ${y} ${p(x1, y)} ${y + 4}V${y + 8.8}H${p(x0, y)}Z`} className="pm7-s-head" />
+      <path d={`M${p(x1, y) - 0.8} ${y + 4}L${X(u, end) - 0.8} ${end}`} className="pm7-s-line is-strip" />
+      <S p={p} x={x0 + 4} y={y + 4.8} s={8.6} a="start" c="is-dark is-plain">{text}</S>
+    </g>
+  )
+}
+/** A knob on the screen: notched grey rim, coloured middle, white pointer. `pos` 0…1. */
+function K({ p, x, y, r, mid, flat, pos, arc }: { p: Px; x: number; y: number; r: number; mid?: string; flat?: string; pos: number; arc?: string }) {
+  const t = ((-140 + Math.min(1, Math.max(0, pos)) * 280) * Math.PI) / 180
+  const d = (k: number) => `${(Math.sin(t) * k).toFixed(2)} ${(-Math.cos(t) * k).toFixed(2)}`
+  return (
+    <g transform={at(p(x, y), y)}>
+      {arc && <path d={`M${-r * 0.92} ${r * 1.02}A${r * 1.38} ${r * 1.38} 0 1 1 ${r * 0.92} ${r * 1.02}`} fill="none" stroke={arc} strokeWidth={r * 0.26} />}
+      <circle r={r} fill={flat ?? '#a3acbc'} />
+      {mid && <circle r={r * 0.86} fill="none" stroke="#7a8394" strokeWidth={r * 0.22} strokeDasharray={`${r * 0.26} ${r * 0.28}`} />}
+      {mid && <circle r={r * 0.6} fill={mid} />}
+      <path d={`M${d(mid ? r * 0.2 : r * 0.1)}L${d(r)}`} stroke="#f3f5f9" strokeWidth={r * 0.17} />
+    </g>
+  )
+}
+const logPos = (v: number, lo: number, hi: number) => Math.log(v / lo) / Math.log(hi / lo)
+
+/** The factory channel icon: a cheering crowd, 20 × 13, from the bottom left corner. */
+const CROWD = 'M0.8 -7.4Q1.4 -3.4 4.4 -2.6Q7 -3.2 6.8 -8.4M7.4 -9.6Q7.6 -4.4 10.6 -3.8Q13.6 -4.4 13.4 -10.6M14.2 -8Q14.4 -3.2 16.6 -2.6Q19.4 -3.6 19.2 -9M4.4 -2.6V0M10.6 -3.8V0M16.6 -2.6V0'
+const HEADS: [number, number][] = [[3.9, -5.6], [10.4, -7.2], [16.6, -5.6]]
+const Crowd = ({ x, y, k, off }: { x: number; y: number; k: number; off?: boolean }) => (
+  <g transform={`${at(x, y)} scale(${k})`} className={off ? 'pm7-s-crowd is-off' : 'pm7-s-crowd'}>
+    <path d={CROWD} className="is-arm" />
+    <path d="M1.6 0Q2 -2.6 4.4 -2.8Q6.8 -2.6 7.6 -.8Q8 -3.8 10.6 -4Q13.2 -3.8 13.8 -.8Q14.6 -2.6 16.6 -2.8Q18.8 -2.6 19 0Z" fillOpacity={0.75} />
+    {HEADS.map(([a, b]) => <circle key={a} cx={a} cy={b} r={1.7} />)}
+  </g>
+)
+
+const dots = (cells: [number, number][], r = 1.15) => cells.map(([x, y]) => `M${(x - r).toFixed(1)} ${(y - r).toFixed(1)}h${2 * r}v${2 * r}h${-2 * r}Z`).join('')
+/** Thirteen steps of the bridge's meters: two red, six amber, five green. */
+const BRIDGE = [0, -3, -6, -9, -12, -15, -18, -21, -24, -30, -40, -50, -60]
+const ROW_COLOR = (r: number) => (r < 2 ? 'r' : r < 8 ? 'y' : 'g')
+
+/** Meter bridge along the top edge: a block of 12 per fader layer, STEREO, CUE. */
+const Bridge = memo(function Bridge({ du, first, meters }: { du: number; first: number; meters: Pm7Meters }) {
+  const p = shift(du)
+  const cells: Record<string, [number, number][]> = { r: [], y: [], g: [], off: [] }
+  const add = (x: number, r: number, db: number | undefined) => {
+    const y = 213.3 + r * 3.78
+    cells[db !== undefined && db >= BRIDGE[r] ? ROW_COLOR(r) : 'off'].push([p(x + (y - 213) * 0.05, y), y])
+  }
+  for (let b = 0; b < 10; b++) {
+    for (let i = 0; i < 12; i++) for (let r = 0; r < 13; r++) add(174.6 + b * 52.25 + (i % 4) * 3.3 + Math.floor(i / 4) * 15.6, r, meters.strips[`ch ${b * 12 + i + 1}`])
+  }
+  for (const [x, id] of [[807.5, 'st a'], [812.3, 'st a'], [822.5, 'st b'], [827.3, 'st b']] as [number, string][]) for (let r = 0; r < 13; r++) add(x, r, meters.strips[id])
+  const cue = [847.5, 853.7].map((x, i) => ({ x, n: Math.round(20 * Math.min(1, Math.max(0, (meters.cue[i] + 60) / 60))) }))
+  const block = Math.floor(first / 12)
+  return (
+    <g>
+      <path d={quad(p, 170, 868, 209, 279)} className="pm7-s-bg2" />
+      {Array.from({ length: 10 }, (_, b) => (
+        <g key={b}>
+          <path d={quad(p, 170.8 + b * 52.25, 221.6 + b * 52.25, 209.5, 277)} className="pm7-s-black" />
+          <S p={p} x={199 + b * 52.2} y={272} s={7.4}>{`CH${b * 12 + 1}-${b * 12 + 12}`}</S>
+        </g>
+      ))}
+      <path d={quad(p, 801, 834.5, 209.5, 277)} className="pm7-s-black" />
+      <path d={quad(p, 837, 866, 209.5, 241.5)} className="pm7-s-black" />
+      <S p={p} x={811} y={263.6} s={6.4}>A</S><S p={p} x={826} y={263.6} s={6.4}>B</S><S p={p} x={818.6} y={272.4} s={6.8}>ST</S>
+      <S p={p} x={852} y={237.4} s={6.6}>CUE A</S>
+      {Object.entries(cells).map(([k, v]) => <path key={k} d={dots(v)} className={`pm7-s-m-${k}`} />)}
+      {cue.map(({ x, n }) => (
+        <g key={x} transform={at(p(x, 222), 222)}>
+          <rect x={-1.1} y={-10.5} width={2.2} height={22} className="pm7-s-m-off" />
+          <rect x={-1.1} y={11.5 - n * 1.1} width={2.2} height={n * 1.1} fill="url(#pm7-s-cue)" />
+        </g>
+      ))}
+      <path d={quad(p, 171.4 + block * 52.25, 221.4 + block * 52.25, 210, 276)} className="pm7-s-frame" />
+    </g>
+  )
+})
+
+const MENU: [string, string[]][] = [
+  ['M10 -9V-3M14 -9V-3M18 -9V-3M22 -9V-3M9 -9H24M9 -3H24M10 1V-2M23 1V-2', ['SENDS ON', 'FADER']],
+  ['M14 -1V-4A7 7 0 0 1 28 -4V-1M14 -3Q11 0 14.6 3M28 -3Q31 0 27.4 3', ['MONITOR']],
+  ['M4 -5H16V-1H4ZM5 1H15M19 -8V4M24.5 -1A2.2 2.2 0 1 1 27 -1M31 -1A2.2 2.2 0 1 1 33.4 -1M23 1.2H35', ['RACK&REC']],
+  ['M14 3L26 -8M14 -8L27 4M25 -9L28 -6M12 -6L16 -9', ['SETUP']],
+  ['M15 -9H28V4H15ZM19.3 -9V4M23.6 -9V4M15 -4.7H28M15 -0.4H28', ['PATCH']],
+  ['M12 -5H30V3H12ZM17 -5V-8H25V-5M12 -1H30', ['CH JOB']],
+]
+/** Selected channel, scene, status and the menu buttons (positions of bay C). */
+/** `busy`: something is cued (the engine's CUE meters run); the other lamps follow with their functions. */
+function Toolbar({ du, state, busy }: { du: number; state: Pm7State; busy: boolean }) {
+  const lamp = (on: string) => (busy ? on : '#4b5464')
+  const p = shift(du)
+  const [, n] = state.selected.split(' ')
+  const ch = state.channels[Number(n) - 1] ?? state.channels[0]
+  const pill = (x0: number, x1: number, y0: number, y1: number, fill: string) => <path d={quad(p, x0, x1, y0, y1, 2)} fill={fill} />
+  return (
+    <g>
+      <path d={quad(p, 1144, 1789, 280.6, 312.4)} fill="url(#pm7-s-bar)" />
+      <path d={quad(p, 1154.8, 1232.5, 283.3, 305.8)} className="pm7-s-sel" />
+      <S p={p} x={1157.5} y={288.4} s={7} a="start">{`CH ${n}`}</S>
+      <S p={p} x={1157.5} y={300.4} s={9} a="start">{ch.name}</S>
+      <Crowd x={p(1203, 303.6)} y={303.6} k={1.28} />
+      <S p={p} x={1149.5} y={295} s={9} c="is-grey">−</S><S p={p} x={1237.6} y={294.6} s={9} c="is-grey">+</S>
+      <path d={`M${p(1242.6, 281)} 281V312M${p(1276.6, 281)} 281V312`} className="pm7-s-line is-soft" />
+      {pill(1246.8, 1273.4, 285.4, 291.4, '#1f63e0')}<S p={p} x={1260} y={288.6} s={6}>CS 1</S>
+      {pill(1247, 1273.6, 297.4, 303.6, '#0d9a5a')}<S p={p} x={1260.3} y={300.6} s={6}>2</S>
+      <S p={p} x={1293.4} y={287.8} s={10.6} a="start">1.00 RIVAGE PM7</S>
+      <S p={p} x={1455.5} y={302} s={8.4}>11:11:11</S>
+      <path d={`M${p(1278, 308)} 308H${p(1483, 308)}`} className="pm7-s-line is-soft" />
+      <path d={quad(p, 1484, 1526, 280.6, 312.4)} className="pm7-s-black" />
+      {pill(1485.6, 1493, 282.4, 288, lamp('#dbe04c'))}<S p={p} x={1489.2} y={285.4} s={5.6} c="is-dark">M</S>
+      {pill(1501.6, 1508.4, 282.4, 288, lamp('#12a06a'))}<S p={p} x={1505} y={285.4} s={5.6}>C</S>
+      {pill(1509.8, 1516.6, 282.4, 288, lamp('#12a06a'))}<S p={p} x={1513.2} y={285.4} s={5.6}>D</S>
+      {pill(1518, 1525, 282.4, 288, '#4b5464')}<S p={p} x={1521.4} y={285.4} s={5.6}>E</S>
+      {pill(1508.4, 1525.2, 288.8, 294.6, lamp('#dbe04c'))}<S p={p} x={1516.6} y={291.8} s={5.8} c="is-dark">OSC</S>
+      {pill(1485.6, 1525.6, 302, 308.4, lamp('#dbe04c'))}<S p={p} x={1505.4} y={305.4} s={6.4} c="is-dark">CUE A</S>
+      {MENU.map(([icon, label], i) => {
+        const x = 1527.8 + i * 43.45
+        const two = label.length > 1
+        return (
+          <g key={label[0]}>
+            <path d={quad(p, x, x + 42.2, 280.8, 311.6)} fill="url(#pm7-s-menu)" />
+            <path d={`M${p(x, 312)} 312H${p(x + 42, 312)}`} className="pm7-s-line is-soft" />
+            <g transform={`${at(p(x, two ? 295 : 294), two ? 295 : 294)} translate(0 ${two ? -1.6 : -0.4})`}><path d={icon} className="pm7-s-icon" /></g>
+            {label.map((t, k) => <S key={t} p={p} x={x + 21} y={two ? 297.6 + k * 6.4 : 302.8} s={7.2} c="is-grey is-menu">{t}</S>)}
+          </g>
+        )
+      })}
+      <path d={quad(p, 1789.6, 1839.4, 279, 313)} className="pm7-s-bg2" />
+      <g transform={at(p(1799, 299.6), 299.6)}>{[16, 14, 14, 10, 11, 12.6, 10, 13].map((h, i) => <rect key={i} x={i * 4.1} y={-h} width={3} height={h} fill="#8790a0" />)}<path d="M33.5 -15.8H38.5L36 -13.2Z" fill="#d6dbe4" /></g>
+      <S p={p} x={1814.5} y={304.6} s={7.8} c="is-grey">INPUT</S>
+    </g>
+  )
+}
+
+/** The names along the bottom edge, each over its fader. */
+const Names = memo(function Names({ state, bay, first }: { state: Pm7State; bay: number; first: number }) {
+  return (
+    <g>
+      {BAYS[bay].map((u, i) => {
+        const c = state.channels[first + i]
+        const id = `ch ${first + i + 1}`
+        const sel = state.selected === id && bay === 0
+        const x = (d: number, y: number) => X(u - HALF, y) + d
+        return (
+          <g key={id}>
+            <path d={quad((v) => v, x(1.6, 654.6), x(57.2, 654.6), 654.6, 672)} className={sel ? 'pm7-s-sel' : 'pm7-s-black'} />
+            <path d={`M${x(1.6, 671)} 671H${x(57, 671)}`} stroke={colorOf(c.color).screen} strokeWidth={2} />
+            <S x={x(4, 658.6)} y={658.6} s={7.2} a="start">{`CH ${first + i + 1}A`}</S>
+            <S x={x(4, 666)} y={666.4} s={9.4} a="start">{c.name}</S>
+            <Crowd x={x(37, 669.6)} y={669.6} k={0.96} off={!sel} />
+            <path d={`M${x(0, 654)} 654L${x(0, 672)} 672`} className="pm7-s-line is-strip" />
+          </g>
+        )
+      })}
+    </g>
+  )
+})
+
+const EqLine = ({ ch, x0, x1, y, h }: { ch: Channel; x0: number; x1: number; y: number; h: number }) => {
+  const pts = Array.from({ length: 41 }, (_, i) => {
+    const f = 20 * 1000 ** (i / 40)
+    let db = 0
+    if (ch.eq.on) for (const b of ch.eq.bands) if (!b.bypass) db += b.gain * Math.exp(-((Math.log2(f / b.freq) * Math.max(0.4, b.q)) ** 2))
+    if (ch.hpf.on) db -= (10 * Math.log10(1 + (ch.hpf.freq / f) ** (ch.hpf.slope / 3)))
+    if (ch.lpf.on) db -= (10 * Math.log10(1 + (f / ch.lpf.freq) ** (ch.lpf.slope / 3)))
+    return [x0 + ((x1 - x0) * i) / 40, y - Math.max(-20, Math.min(20, db)) * (h / 20)] as [number, number]
+  })
+  return pts
+}
+
+/** One channel of the OVERVIEW: fields top to bottom as on the photo. */
+const OverviewStrip = memo(function OverviewStrip({ ch, n, u, selected, meterDb, mixNames }: { ch: Channel; n: number; u: number; selected: boolean; meterDb: number | undefined; mixNames: string }) {
+  const x = (d: number, y: number) => X(u - HALF, y) + d
+  const id: Px = (v) => v
+  const t = (d: number, y: number, s: number, text: string, c = '', a?: 'start' | 'end') => <S key={`${text}${d}${y}`} x={x(d, y)} y={y} s={s} c={c} a={a}>{text}</S>
+  const q = (d0: number, d1: number, y0: number, y1: number, r = 0) => quad(id, x(d0, y0), x(d1, y0), y0, y1, r)
+  const names = mixNames.split('\n')
+  const eq = EqLine({ ch, x0: x(5, 437.4), x1: x(57, 437.4), y: 437.4, h: 9 })
+  const level = meterDb === undefined ? 0 : Math.min(1, Math.max(0, (meterDb + 60) / 60))
+  const dyn = (d: number, k: 0 | 1, badge: string) => (
+    <g key={k}>
+      <rect x={x(d, 460) - 1} y={452} width={2} height={16} fill="#222833" />
+      <rect x={x(d, 460) - 1} y={452 + 16 * (1 - level)} width={2} height={16 * level} fill="url(#pm7-s-dyn)" />
+      {t(d + 13, 455, 7.4, String(Math.round(ch.dyn[k].threshold)))}
+      <path d={q(d + 7, d + 18, 460, 466.8, 2)} fill={ch.dyn[k].on || ch.dyn[k].threshold > -138 ? '#e6eaf1' : '#4d5666'} />
+      {t(d + 12.6, 463.6, 6.6, badge, 'is-dark')}
+    </g>
+  )
+  return (
+    <g data-overview={n}>
+      <path d={q(1.6, 57.2, 311, 329.6)} className={selected ? 'pm7-s-sel' : 'pm7-s-head'} />
+      <path d={`M${x(1.6, 328.8)} 328.8H${x(57, 328.8)}`} stroke={colorOf(ch.color).screen} strokeWidth={2} />
+      {t(4, 316.2, 9.4, ch.name, '', 'start')}
+      {t(4, 324.2, 9, 'CUE A', '', 'start')}
+      <Crowd x={x(36.6, 327.6)} y={327.6} k={0.96} off={!selected} />
+      <path d={q(1.6, 57.2, 330, 378)} className="pm7-s-bg2" />
+      <K p={id} x={x(13, 348)} y={348} r={7.4} pos={(ch.gain + 6) / 72} arc={selected ? '#c31fd0' : '#f0f2f6'} />
+      {t(13, 357.4, 6.2, String(Math.round(ch.gain)))}
+      <path d={q(4.6, 23, 360.4, 367.4, 1)} fill={ch.phantom ? '#d8231c' : '#1c222c'} />
+      {t(13.8, 364, 6.6, '+48V', ch.phantom ? '' : 'is-dim')}
+      {t(14, 371.4, 6, 'Ø', ch.invert ? '' : 'is-dim')}
+      <path d={q(1.6, 57.2, 378, 471)} className="pm7-s-black" />
+      <path d={q(4, 29.4, 378.6, 398.6, 1.5)} fill="#a9bfe4" />
+      <path d={`M${x(9, 384)} 382.6L${x(11, 394)} 395.4M${x(8.4, 384)} 382.4Q${x(18, 384)} 381 ${x(15.4, 384)} 386Q${x(14, 384)} 388.8 ${x(11, 384)} 390.4L${x(17, 394)} 395`} fill="none" stroke="#3a62b4" strokeWidth={0.9} />
+      <path d={q(22.6, 27.4, 380.8, 396.4)} fill="#0a1020" /><path d={q(22.6, 27.4, 396.4 - 15.6 * (ch.silk.on ? Math.max(0.1, ch.silk.texture / 10) : 0.72), 396.4)} fill={ch.silk.color === 'RED' ? '#c33' : '#1d55d8'} />
+      {t(42.6, 385, 7, 'DELAY', ch.delay.on ? '' : 'is-dim')}
+      {t(54, 393.4, 7.4, ch.delay.ms.toFixed(2), '', 'end')}
+      {t(17.6, 404.2, 7, 'D.OUT', 'is-dim')}
+      {['A', 'B', 'C', 'D'].map((k, i) => t(34.4 + i * 6.2, 404.2, 6.8, k, 'is-grey'))}
+      {[0, 1].map((k) => (
+        <g key={k}>
+          <path d={q(6.6, 29, 409.2 + k * 8, 416 + k * 8, 1)} fill={ch.insert[k] ? '#dfe4ec' : '#1c222c'} />
+          {t(17.8, 412.8 + k * 8, 7, `INS ${k + 1}`, ch.insert[k] ? 'is-dark' : 'is-dim')}
+          {ch.insert[k] ? <circle cx={x(35, 413)} cy={412.4 + k * 8} r={2} fill="#dfe85a" /> : null}
+          <path d={`M${x(33, 416)} 416.2h22`} className="pm7-s-grid" strokeDasharray=".8 5.4" />
+        </g>
+      ))}
+      <path d={[5, 17.8, 34, 48, 57].map((d) => `M${x(d, 428.6)} 428.6V447`).join('') + [428.6, 447].map((y) => `M${x(5, y)} ${y}H${x(57, y)}`).join('')} className="pm7-s-grid" />
+      <polyline points={eq.map(([a, b]) => `${a.toFixed(1)},${b.toFixed(1)}`).join(' ')} className="pm7-s-curve" />
+      {dyn(10.6, 0, { GATE: 'GT', DUCKING: 'DK', EXPANDER: 'EX', 'DE-ESSER': 'DE' }[ch.dyn[0].type] ?? 'C1')}
+      {dyn(36, 1, ch.dyn[1].type === 'COMP260' ? 'C2' : 'C1')}
+      <path d={q(1.6, 57.2, 471, 604.6)} className="pm7-s-bg2" />
+      {Array.from({ length: 12 }, (_, i) => {
+        const [cx, y] = [i % 2 ? 27.6 : 0, 471.4 + Math.floor(i / 2) * 22.25]
+        const on = ch.sends.on[i] && ch.sends.level[i] > OFF_DB
+        return (
+          <g key={i}>
+            {t(cx + 4.4, y + 3.4, 5.4, String(i + 1), 'is-grey')}
+            <K p={id} x={x(cx + 16.8, y + 8.2)} y={y + 8.2} r={7} pos={ch.sends.level[i] <= OFF_DB ? 0 : levelPos(ch.sends.level[i]) * 1.1} />
+            <rect x={x(cx + 3, y + 18)} y={y + 15.6} width={3} height={4.6} fill={on ? '#e8891e' : '#343c49'} />
+            {t(cx + 17.4, y + 18.2, 6.8, names[i])}
+          </g>
+        )
+      })}
+      <path d={Array.from({ length: 7 }, (_, i) => `M${x(2, 471.4 + i * 22.25)} ${471.4 + i * 22.25}H${x(57, 471.4 + i * 22.25)}`).join('') + `M${x(28.6, 471.4)} 471.4L${x(28.6, 604.6)} 604.6`} className="pm7-s-line is-soft" />
+      <path d={q(1.6, 57.2, 605.4, 631)} className="pm7-s-bg2" />
+      <K p={id} x={x(14, 616.4)} y={616.4} r={7.4} flat="#a1436d" pos={(ch.pan + 63) / 126} />
+      {t(14, 626, 5.8, ch.pan === 0 ? 'C' : `${ch.pan < 0 ? 'L' : 'R'}${Math.abs(ch.pan)}`)}
+      {[0, 1].map((k) => (
+        <g key={k}>
+          <path d={q(33, 53.4, 610.4 + k * 10, 617.4 + k * 10, 1)} fill={ch.toStereo[k] ? '#dfe4ec' : '#1d232d'} />
+          {t(43, 614.2 + k * 10, 6, 'AB'[k], ch.toStereo[k] ? 'is-dark' : 'is-dim')}
+        </g>
+      ))}
+      <path d={q(1.6, 57.2, 631.4, 654)} className="pm7-s-black" />
+      {[true, false].map((on) => <path key={String(on)} d={dots(ch.dca.flatMap((v, i) => { const k = i % 12; const y = i < 12 ? 635.8 : 640.8; return v === on ? [[x(5.4 + k * 4.15 + Math.floor(k / 4) * 1.4, y), y] as [number, number]] : [] }), 1.6)} fill={on ? '#e4e84a' : '#262c37'} />)}
+      {[true, false].map((on) => <path key={String(on)} d={dots(ch.muteGroups.flatMap((v, k) => (v === on ? [[x(5.4 + k * 4.15 + Math.floor(k / 4) * 1.4, 648.6), 648.6] as [number, number]] : [])), 1.6)} fill={on ? '#e2401f' : '#262c37'} />)}
+      <path d={`M${x(3, 644.6)} 644.6H${x(56, 644.6)}`} className="pm7-s-line is-soft" />
+      <path d={`M${X(u - HALF, 311)} 311L${X(u - HALF, 654)} 654`} className="pm7-s-line is-strip" />
+    </g>
+  )
+})
+
+const mixNames = (s: Pm7State) => s.mixes.slice(0, 12).map((m, i) => (m.name === `MX${i + 1}` ? `MX${String(i + 1).padStart(2)}` : m.name)).join('\n')
+
+export function OverviewScreen({ state, first, meters }: ScreenProps) {
+  const names = mixNames(state)
+  return (
+    <g className="pm7-screen">
+      <ScreenDefs />
+      <path d={quad(shift(0), 170, 868, 209.5, 673)} className="pm7-s-bg" />
+      <Bridge du={0} first={first} meters={meters} />
+      <Toolbar du={-BAY_C} state={state} busy={Number.isFinite(meters.cue[0])} />
+      {BAYS[0].map((u, i) => <OverviewStrip key={i} u={u} n={first + i + 1} ch={state.channels[first + i]} selected={state.selected === `ch ${first + i + 1}`} meterDb={meters.strips[`ch ${first + i + 1}`]} mixNames={names} />)}
+      <Names state={state} bay={0} first={first} />
+      <path d={`M${X(BAYS[0][11] + HALF, 311)} 311L${X(BAYS[0][11] + HALF, 672)} 672`} className="pm7-s-line is-strip" />
+    </g>
+  )
+}
+
+const TEAL = '#129484'
+/** SELECTED CHANNEL VIEW, input channel. */
+export function SelectedScreen({ state, first, meters }: ScreenProps) {
+  const p = shift(0)
+  const n = state.selected.startsWith('ch') ? Number(state.selected.slice(3)) : 1
+  const ch = state.channels[n - 1]
+  const t = (x: number, y: number, s: number, text: string, c = '', a?: 'start' | 'end') => <S key={`${text}${x}${y}`} p={p} x={x} y={y} s={s} c={c} a={a}>{text}</S>
+  const k = (x: number, y: number, r: number, mid: string, pos: number, arc?: string) => <K key={`${x}${y}`} p={p} x={x} y={y} r={r} mid={mid} pos={pos} arc={arc} />
+  const black = (x0: number, x1: number, y0: number, y1: number) => <path d={quad(p, x0, x1, y0, y1)} className="pm7-s-black" />
+  const level = meters.strips[state.selected]
+  const cued = Number.isFinite(meters.cue[0])
+  const input = state.patch.useB[n - 1] ? state.patch.inputsB[n - 1] : state.patch.inputs[n - 1]
+  const port = (v: string) => (v ? `CS1:${v.replace(' ', '')}` : '----')
+  const popup = (x: number, y: number) => <path d={`M${x} ${y}h4.4v-1.6h-4.4ZM${x - 1.4} ${y + 1.6}h3.4v-1h-3.4Z`} fill="#eef1f6" stroke="#eef1f6" strokeWidth={0.8} />
+  const vMeter = (x: number, y0: number, y1: number) => {
+    const m = level === undefined ? 0 : Math.min(1, Math.max(0, (level + 60) / 60))
+    return (
+      <g key={`${x}${y0}`} transform={at(x, y0)}>
+        <rect x={-1.6} width={3.2} height={y1 - y0} fill="#232a35" />
+        <rect x={-1.6} y={(y1 - y0) * (1 - m)} width={3.2} height={(y1 - y0) * m} fill="url(#pm7-s-dyn)" />
+        <path d={Array.from({ length: Math.floor((y1 - y0) / 2.6) }, (_, i) => `M-1.6 ${i * 2.6}h3.2`).join('')} stroke="#0b0e13" strokeWidth={0.6} />
+      </g>
+    )
+  }
+  const eq = EqLine({ ch, x0: 1392, x1: 1539.6, y: 381.6, h: 23.2 })
+  const curve = eq.map(([a, b]) => `${a.toFixed(1)} ${b.toFixed(1)}`).join('L')
+  const eqRow = (i: number) => {
+    const b = ch.eq.bands[3 - i]
+    const y = 437.3 + i * 53.2
+    const x = (v: number) => X(U(v, 440), y + 20)
+    const shelf = i === 0 ? ch.eq.highShelf : ch.eq.lowShelf
+    return (
+      <g key={i}>
+        <path d={quad(p, x(1380.8), x(1545), y, y + 10)} className="pm7-s-bg2" fillOpacity={0.6} />
+        <path d={`M${x(1380.6)} ${y}H${x(1545)}`} className="pm7-s-line" />
+        {t(x(1386.6), y + 6.6, 7.6, String(4 - i), 'is-grey is-plain')}
+        {t(x(1407), y + 11.8, 6.2, 'Q', 'is-grey')}
+        {k(x(1407.6), y + 30.2, 12, TEAL, 1 - logPos(b.q, 0.1, 16))}
+        {t(x(1406.6), y + 45.2, 6.8, b.q.toFixed(1))}
+        {(i === 0 || i === 3) && (
+          <g>
+            <B p={p} x0={x(1424.6)} x1={x(1450.6)} y0={y + 4.2} y1={y + 21} kind={shelf ? 'light' : 'dark'} />
+            <path d={i === 0 ? `M${x(1431)} ${y + 13}h6q2.4 -3.6 7.6 -3.6M${x(1437)} ${y + 13}q2.4 3.4 7.6 3.4` : `M${x(1444)} ${y + 12.6}h-6q-2.4 -3.4 -7 -3.4M${x(1438)} ${y + 12.6}q-2.4 3.4 -7 3.4`} fill="none" stroke={shelf ? '#1b202a' : '#a9b1c0'} strokeWidth={1.4} />
+          </g>
+        )}
+        {t(x(1465), y + 16, 6.8, 'FREQ', 'is-grey')}
+        {k(x(1465.2), y + 34, 12, TEAL, logPos(b.freq, 20, 20000))}
+        {t(x(1465), y + 49.6, 6.8, fmtFreq(b.freq))}
+        <B p={p} x0={x(1481)} x1={x(1504.8)} y0={y + 4.2} y1={y + 20.8} kind={b.bypass ? 'light' : 'dark'} s={7.4}>BYP</B>
+        {t(x(1521.8), y + 12, 6.8, 'GAIN', 'is-grey')}
+        {k(x(1522.4), y + 30.2, 12, TEAL, (b.gain + 18) / 36)}
+        {t(x(1522), y + 45.2, 6.8, b.gain.toFixed(1))}
+      </g>
+    )
+  }
+  const filter = (i: 0 | 1) => {
+    const f = i ? ch.hpf : ch.lpf
+    const y = 315.3 + i * 53.2
+    return (
+      <g key={`f${i}`}>
+        {t(1554, y + 3, 7.6, i ? 'HPF' : 'LPF', 'is-grey is-plain', 'start')}
+        {t(1574.8, y + 10.6, 6.8, 'FREQ', 'is-grey')}
+        {k(1575, y + 29, 11.8, TEAL, logPos(f.freq, i ? 20 : 1000, i ? 2000 : 20000))}
+        {t(1574.8, y + 44.4, 6.6, fmtFreq(f.freq))}
+        <B p={p} x0={1597.5} x1={1636.5} y0={y} y1={y + 19} kind={onOff(f.on)}>ON</B>
+        {black(1597.3, 1637, y + 23.6, y + 44.6)}
+        {t(1617, y + 29.4, 8.8, `-${f.slope}dB`)}
+        {t(1619.6, y + 39.6, 8.8, '/oct')}
+        <path d={`M${1631} ${y + 26.4}h4l-2 2.4Z`} fill="#fff" />
+      </g>
+    )
+  }
+  const insert = (i: 0 | 1) => {
+    const y = 427.5 + i * 33.2
+    return (
+      <g key={`i${i}`}>
+        {black(1562.4, 1601.8, y, y + 27.4)}
+        {[1605.8, 1648.8, 1691.8].map((x) => <g key={x}>{black(x, x + 39.8, y, y + 27.4)}{t(x + 19.6, y + 13.6, 8.6, 'BLANK')}</g>)}
+        {t(1582, y + 13.6, 8.6, 'BLANK')}
+        <B p={p} x0={1739.8} x1={1777} y0={y} y1={y + 19} kind={onOff(ch.insert[i])}>ON</B>
+      </g>
+    )
+  }
+  const dyn = (i: 0 | 1) => {
+    const d = ch.dyn[i]
+    const y = 493 + i * 81.2
+    const gate = d.type === 'GATE' || d.type === 'DUCKING' || d.type === 'EXPANDER'
+    const cells: [number, number, string, string, number][] = gate
+      ? [[1631.8, 0, 'RANGE', String(Math.round(d.range)), (d.range + 72) / 72], [1673.5, 0, 'ATTACK', String(d.attack), d.attack / 120], [1631.8, 1, 'HOLD', fmtMs(d.hold), logPos(d.hold, 0.01, 2130)], [1673.5, 1, 'DECAY', fmtMs(d.release), logPos(d.release, 5, 42300)]]
+      : [[1631.8, 0, 'RATIO', d.ratio >= 1000 ? '∞:1' : `${d.ratio.toFixed(1)}:1`, logPos(d.ratio, 1, 20)], [1673.5, 0, 'ATTACK', fmtMs(d.attack), d.attack / 120], [1631.8, 1, 'RELEASE', fmtMs(d.release), logPos(d.release, 5, 42300)], [1673.5, 1, 'OUTGAIN', d.gain.toFixed(1), (d.gain + 18) / 42], [1715.8, 1, 'KNEE', d.knee ? `Soft-${d.knee}` : 'Hard', d.knee / 5]]
+    return (
+      <g key={`d${i}`}>
+        <Head p={p} x0={1553.5} x1={1734.5} y={y} end={y + 77} text={`DYNAMICS${i + 1}`} />
+        {black(1555.3, 1606.5, y + 12, y + 36)}
+        <path d={`M${1562.6} ${y + 14}V${y + 34}`} stroke="#2f3744" strokeWidth={1.4} />
+        <path d={`M${1559} ${y + 14.6 - d.threshold * 0.24}h7`} stroke="#eef1f6" strokeWidth={1.3} />
+        {vMeter(1571.4, y + 14.4, y + 34.4)}
+        {vMeter(1582.8, y + 14.4, y + 34.4)}
+        <path d={Array.from({ length: 6 }, (_, j) => `M1577.6 ${y + 15 + j * 3.8}h3`).join('')} stroke="#c9cfda" strokeWidth={0.8} />
+        {t(1597.4, y + 16.4, 6.8, String(Math.round(d.threshold)))}
+        <path d={quad(p, 1592.6, 1604, y + 27.4, y + 35, 2)} fill="#e6eaf1" />
+        {t(1598.4, y + 31.6, 6, gate ? 'GT' : d.type === 'COMP260' ? 'C2' : 'C1', 'is-dark')}
+        {t(1583, y + 43, 7, 'THRESHOLD', 'is-grey')}
+        {k(1583.6, y + 61, 12, '#454e5e', (d.threshold + 72) / 72)}
+        {t(1583, y + 76, 6.8, d.threshold.toFixed(1))}
+        {cells.map(([x, row, name, v, pos]) => (
+          <g key={name}>
+            {t(x, y + 12.4 + row * 36.2, 7, name, 'is-grey')}
+            {k(x, y + 27.4 + row * 36.2, 10, '#454e5e', pos)}
+            {t(x, y + 39.6 + row * 36.2, 6.6, v)}
+          </g>
+        ))}
+        <path d={`M1613 ${y + 43.6}H1728`} className="pm7-s-line" />
+        <B p={p} x0={1693.8} x1={1732.8} y0={y + 1.8} y1={y + 20.8} kind={onOff(d.on)}>ON</B>
+      </g>
+    )
+  }
+  // the send columns: a bar per bus, four to a group
+  const sendBars = (x0: number, y0: number, from: number, count: number, label: number, color: string, bx: number, full: number) => {
+    const bars = Array.from({ length: count }, (_, i) => {
+      const lv = ch.sends.level[from + i]
+      const y = y0 + 2.8 + (i % 4) * 3.1 + Math.floor(i / 4) * 15.3
+      return { y, w: ch.sends.on[from + i] && lv > OFF_DB ? levelPos(lv) * full : 0 }
+    })
+    return (
+      <g key={`${x0}${y0}`}>
+        {black(x0, x0 + 44, y0, y0 + 46)}
+        <path d={bars.map(({ y }) => `M${bx} ${y}h${full}`).join('')} stroke="#2c3440" strokeWidth={1.8} />
+        <path d={bars.filter((b) => b.w).map(({ y, w }) => `M${bx} ${y}h${w.toFixed(1)}`).join('')} stroke={color} strokeWidth={2.1} />
+        {[0, 4, 8].map((i) => t(x0 + 5.4, y0 + 3.4 + (i / 4) * 15.3, 6.6, String(label + i)))}
+        {popup(x0 + 36.6, y0 + 3)}
+      </g>
+    )
+  }
+  return (
+    <g className="pm7-screen">
+      <path d={quad(p, 1141, 1839, 209.5, 673)} className="pm7-s-bg" />
+      <Bridge du={BAY_C} first={first} meters={meters} />
+      <Toolbar du={0} state={state} busy={cued} />
+      <path d={quad(p, 1144.5, 1838, 313, 654)} className="pm7-s-bg" />
+
+      <path d={quad(p, 1149.4, 1194.8, 312.6, 338.6, 2)} fill="#8f99ab" />
+      <B p={p} x0={1151.6} x1={1192.6} y0={315.4} y1={335.6} kind={ch.isolate ? 'red' : 'dark'}>ISO</B>
+      <B p={p} x0={1209.8} x1={1249.6} y0={315.4} y1={335.2} kind={ch.recallSafe ? 'green' : 'dark'}>{['RCL', 'SAFE']}</B>
+      {black(1195.8, 1250.5, 340, 360.4)}{t(1222.2, 350.4, 9, 'ALL')}{popup(1243, 343.4)}
+      <B p={p} x0={1154} x1={1193.8} y0={367} y1={386.6} kind="dark">{['SOLO', 'SAFE']}</B>
+      <B p={p} x0={1210.8} x1={1250.4} y0={367} y1={386.6} kind={ch.muteSafe ? 'green' : 'dark'}>{['MUTE', 'SAFE']}</B>
+      <path d="M1151 391.6H1254.4M1153.4 488.6H1256" className="pm7-s-line" />
+      <B p={p} x0={1154.6} x1={1181.8} y0={403} y1={435.2} kind={onOff(ch.toStereo[0])}>{['TO', 'ST A']}</B>
+      <B p={p} x0={1156} x1={1183.2} y0={445.4} y1={478} kind={onOff(ch.toStereo[1])}>{['TO', 'ST B']}</B>
+      {t(1221.2, 401.6, 6.6, 'PAN', 'is-grey')}
+      {k(1221.4, 419, 11.4, '#7a2436', (ch.pan + 63) / 126, '#b414c0')}
+      {t(1221.6, 435, 6.6, ch.pan === 0 ? 'C' : `${ch.pan < 0 ? 'L' : 'R'}${Math.abs(ch.pan)}`)}
+      {vMeter(1162.4, 495.5, 541.4)}
+      {([['Σ', 496], ['OVER', 500.4], ['-6', 508.2], ['-12', 515.6], ['-18', 522.8], ['-30', 530], ['-60', 541]] as [string, number][]).map(([m, y]) => t(1177.6, y, 6.4, m, 'is-grey'))}
+      <path d="M1203.8 493L1206 571.6" className="pm7-s-line" />
+      <B p={p} x0={1213.4} x1={1252.4} y0={494} y1={513.2} kind={onOff(ch.on)}>ON</B>
+      {t(1232.8, 527, 6.6, 'FADER', 'is-grey')}
+      {k(1233.4, 545, 11.4, '#454e5e', levelPos(ch.fader))}
+      {black(1214.2, 1253.4, 560.2, 571.6)}{t(1234, 566, 8.8, fmtDb(ch.fader))}
+      <B p={p} x0={1157.8} x1={1196.8} y0={551.4} y1={570.4} kind={cued ? 'yellow' : 'dark'}>{['CUE', 'A']}</B>
+      <path d={quad(p, 1153.8, 1258.4, 576.8, 654, 3)} fill="#949eb0" />
+      <B p={p} x0={1157.2} x1={1204.4} y0={585} y1={607} kind="dark" />
+      <path d="M1175.6 589.6h3.6l1 1.2h6v1.4h-10ZM1174.6 593h12l-1.4 4.4h-10Z" fill="#dde2ea" />{t(1181, 601.4, 7.6, 'LIBRARY')}{popup(1197.6, 588.4)}
+      {black(1158.2, 1256, 611, 633.4)}{t(1160.4, 622.8, 8.8, ch.name, '', 'start')}{popup(1249, 614.4)}
+      {black(1158.6, 1193.4, 635.2, 647.6)}{t(1175.6, 640.6, 8.8, `CH ${n}`)}
+      <path d={quad(p, 1158.8, 1193.6, 648.2, 652)} fill={colorOf(ch.color).screen} />
+      {black(1222.4, 1257.2, 635.2, 647.6)}{t(1239.4, 640.6, 7, '---')}
+      <path d={quad(p, 1222.6, 1257.4, 648.2, 652)} fill="#2a303c" />
+      <B p={p} x0={1194.2} x1={1222.4} y0={635} y1={653} kind="dark" />
+      <path d="M1208.4 648.6l-5 -4.8a2.8 2.8 0 0 1 5 -3a2.8 2.8 0 0 1 5 3Z" fill="#5a6374" />
+      <path d={`M${1257.8} 315L${1264.2} 650M1431.6 316L1432 340M1546.8 316L1547.2 338`} className="pm7-s-line is-strip" />
+
+      {black(1263, 1342, 316.4, 338.6)}{t(1300, 322.4, 8.6, port(input))}{popup(1334.6, 318.8)}
+      {black(1348.6, 1427.4, 316.4, 338.6)}{t(1367.6, 323, 7.6, port(state.patch.inputsB[n - 1]))}{popup(1420, 318.8)}
+      <path d="M1311 338.6V343M1356.4 338.6V343" className="pm7-s-line" />
+      {t(1437, 318.8, 7.6, 'D.OUT', 'is-grey is-plain', 'start')}
+      {black(1437, 1468.6, 330.2, 338.4)}{t(1452, 334.4, 6.4, '0.00')}
+      <B p={p} x0={1472.2} x1={1497} y0={317.4} y1={337.4} kind="dark" /><path d="M1481 323h8v7h-8ZM1479 325v7.4h8" className="pm7-s-line" />
+      <B p={p} x0={1502.4} x1={1541.6} y0={317.4} y1={337} kind="dark">ON</B>
+      {t(1275, 346, 6.4, 'INPUT :', 'is-grey is-plain')}
+      <B p={p} x0={1290.6} x1={1329.4} y0={343} y1={362} kind={onOff(!state.patch.useB[n - 1])}>A</B>
+      <B p={p} x0={1330} x1={1369.8} y0={343} y1={362} kind={onOff(state.patch.useB[n - 1])}>B</B>
+
+      <Head p={p} x0={1264} x1={1375.2} y={366.2} end={432.4} text="ANALOG GAIN" />
+      {k(1291.8, 397.8, 12.4, '#8b94a5', (ch.gain + 6) / 72)}
+      {t(1291.6, 413, 6.6, String(Math.round(ch.gain)))}
+      <path d={quad(p, 1280, 1301.4, 416.4, 423.4, 1)} fill={ch.phantom ? '#d8231c' : '#242b36'} />{t(1290.6, 420, 6.4, '+48V', ch.phantom ? '' : 'is-dim')}
+      {t(1290.8, 427.8, 6.4, 'HPF', ch.hpf.on ? 'is-grey' : 'is-dim')}
+      <path d="M1313 387.6h3M1313 391.6h3M1313 395.6h3M1313 399.6h3M1313 403.6h3M1313 407.6h3" stroke="#8d95a4" strokeWidth={0.9} />
+      <Head p={p} x0={1265.8} x1={1376} y={437.2} end={501.4} text="SILK" />
+      <path d={quad(p, 1266.4, 1373.6, 446.6, 501.4)} fill="#aebde2" stroke="#e8ecf5" strokeWidth={1} />
+      {t(1291.8, 451.8, 6.8, 'TEXTURE', 'is-blue')}
+      <path d={Array.from({ length: 11 }, (_, i) => { const a = ((-140 + i * 28) * Math.PI) / 180; return `M${1292.6 + Math.sin(a) * 11.4} ${469.6 - Math.cos(a) * 11.4}L${1292.6 + Math.sin(a) * 13.8} ${469.6 - Math.cos(a) * 13.8}` }).join('')} stroke="#1b202a" strokeWidth={1} />
+      <circle cx={1292.6} cy={469.6} r={11.2} fill="#a32636" />
+      <path d="M-1.6 -11.4H1.6V-4.4H-1.6Z" transform={`translate(1292.6 469.6) rotate(${-140 + ch.silk.texture * 28})`} fill="#f3f5f9" />
+      {black(1276.8, 1308.4, 482.2, 488.6)}{t(1292.6, 485.6, 6.4, ch.silk.texture.toFixed(1))}
+      {t(1292.4, 494, 5.6, 'approved by', 'is-blue is-plain')}
+      <path d={SIGNATURE} transform="translate(-220.4 199.7) scale(0.66)" fill="#2f5a9c" />
+      <B p={p} x0={1332.6} x1={1370.6} y0={450.2} y1={469.4} kind={onOff(ch.silk.on)}>ON</B>
+      {t(1350.8, 475, 6, 'BLUE / RED', 'is-blue')}
+      <B p={p} x0={1333.4} x1={1371.2} y0={479} y1={498.8} kind={ch.silk.color === 'RED' ? 'red' : 'blue'} />
+      <Head p={p} x0={1266.8} x1={1377.2} y={506.6} end={576.4} text="DIGITAL GAIN" />
+      <B p={p} x0={1271.6} x1={1295} y0={517.8} y1={534.6} kind={onOff(ch.invert)} s={9}>Φ</B>
+      {k(1294.6, 558.8, 12, '#8b94a5', 0.5 + ch.dgain / 60)}
+      {t(1294.2, 574.2, 6.8, ch.dgain.toFixed(1))}
+      {vMeter(1313.8, 549.6, 570)}
+      <Head p={p} x0={1268} x1={1378} y={581} end={650} text="DELAY" />
+      <B p={p} x0={1337.4} x1={1376.6} y0={582.8} y1={602} kind={onOff(ch.delay.on)}>ON</B>
+      {k(1291, 624.8, 12, '#1478c8', ch.delay.ms / 1000)}
+      {t(1290.6, 638.4, 6.8, ch.delay.ms.toFixed(2))}
+      {t(1291, 644.8, 6, 'ms', 'is-grey')}
+
+      <Head p={p} x0={1379} x1={1548} y={343} end={650} text="EQ" />
+      {black(1379.4, 1544, 357, 411)}
+      <path d={`M1392 358H1539.8V404.8H1392ZM1392 369.7H1539.8M1392 393.2H1539.8M1426 358V404.8M1475 358V404.8M1524.8 358V404.8`} className="pm7-s-grid" />
+      <path d={`M1392 381.6L${curve}L1539.6 381.6Z`} className="pm7-s-area" />
+      <path d={`M${curve}`} className="pm7-s-curve is-white" />
+      {([['+20', 358], ['+10', 369.4], ['0', 380.4], ['-10', 391], ['-20', 402]] as [string, number][]).map(([m, y]) => t(1389.6, y, 5, m, 'is-grey', 'end'))}
+      {t(1394, 407.6, 4.8, '20', 'is-grey')}{t(1426, 407.6, 4.8, '100', 'is-grey')}{t(1475, 407.6, 4.8, '1K', 'is-grey')}{t(1524.8, 407.6, 4.8, '10K', 'is-grey')}
+      {vMeter(1486, 414.8, 434.8)}
+      <B p={p} x0={1503.6} x1={1542.6} y0={414} y1={433.4} kind={onOff(ch.eq.on)}>ON</B>
+      {[0, 1, 2, 3].map(eqRow)}
+      <path d={`M${1381} 437.3L${X(U(1381, 437), 650)} 650H${X(U(1545, 437), 650)}L1545 437.3`} className="pm7-s-line is-soft" />
+
+      {filter(0)}
+      {filter(1)}
+      <path d="M1552 363.6H1638M1553 457.8H1779" className="pm7-s-line" />
+      <path d={`M1642.4 315L${1644} 412.6`} className="pm7-s-line is-strip" />
+      <Head p={p} x0={1647} x1={1781.6} y={315.4} end={383.4} text="DCA/MUTE ASSIGN" />
+      {black(1648.4, 1776, 328.4, 383.6)}
+      {Array.from({ length: 12 }, (_, i) => {
+        const x = 1661.8 + i * 8.83
+        const dot = (y: number, on: boolean, c: string) => <circle key={y} cx={x} cy={y} r={2.5} fill={on ? c : '#2a313d'} />
+        return <g key={i}>{t(x, 335.2, 7, String(i + 1))}{dot(341, ch.dca[i], '#e2e64a')}{t(x, 349.2, 7, String(i + 13))}{dot(355, ch.dca[i + 12], '#e2e64a')}{t(x, 369.4, 7, String(i + 1))}{dot(375, ch.muteGroups[i], '#dd3d1c')}</g>
+      })}
+      <S p={p} x={1653.6} y={344.6} s={5.8} rot={-90} c="is-grey">DCA</S><S p={p} x={1653.8} y={372} s={5.8} rot={-90} c="is-grey">MUTE</S>
+      <path d="M1651 360.8H1771.6M1647 387.6H1781.6" className="pm7-s-line" />
+      {popup(1768, 331.6)}
+      <B p={p} x0={1647.8} x1={1732.4} y0={392.6} y1={412} kind="dark" />{t(1690.4, 402.4, 9, 'SIGNAL FLOW')}{popup(1725.6, 396)}
+      <path d="M1780.8 392L1781 412.4" className="pm7-s-line is-strip" />
+      <Head p={p} x0={1786.4} x1={1835} y={315.4} end={488} text="MATRIX" />
+      {sendBars(1787.4, 329.6, 60, 12, 1, '#1fb58f', 1796.4, 24)}
+      {sendBars(1787.4, 386, 72, 12, 13, '#1fb58f', 1796.4, 24)}
+      <Head p={p} x0={1552.4} x1={1781.6} y={417} end={488} text="INSERT" />
+      {insert(0)}
+      {insert(1)}
+      {dyn(0)}
+      {dyn(1)}
+      <Head p={p} x0={1739} x1={1834.6} y={493} end={650} text="MIX" />
+      {[[1740, 505, 0], [1740, 556, 12], [1740, 606.4, 24]].map(([x, y, f]) => sendBars(x, y, f, 12, f + 1, '#1fb58f', 1749.4, 24))}
+      {[[1786.6, 505, 36], [1786.6, 556, 48]].map(([x, y, f]) => sendBars(x, y, f, 12, f + 1, '#e0761a', 1796.4, 24))}
+      <Names state={state} bay={1} first={first} />
+      <path d={`M${X(BAYS[1][11] + HALF, 654)} 654L${X(BAYS[1][11] + HALF, 672)} 672`} className="pm7-s-line is-strip" />
+    </g>
+  )
+}
+
+const ScreenDefs = memo(function ScreenDefs() {
+  const g = (id: string, a: string, b: string, c: string, d: string) => (
+    <linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={a} /><stop offset="0.5" stopColor={b} /><stop offset="0.5" stopColor={c} /><stop offset="1" stopColor={d} /></linearGradient>
+  )
+  return (
+    <defs>
+      {g('pm7-s-dark', '#39414e', '#2f3642', '#262d38', '#222832')}
+      {g('pm7-s-light', '#f4f2ec', '#e6e3dc', '#dedbd3', '#cfccc4')}
+      {g('pm7-s-red', '#ec7f78', '#e25a52', '#d6281a', '#c9200f')}
+      {g('pm7-s-green', '#7fc6a4', '#4fb488', '#189a60', '#0f8f54')}
+      {g('pm7-s-blue', '#6b74e8', '#5058de', '#0c10d0', '#0a0cc0')}
+      {g('pm7-s-yellow', '#eef07a', '#e6e95a', '#dcdf30', '#cfd222')}
+      {g('pm7-s-bar', '#323946', '#1d232d', '#12161e', '#1a1f29')}
+      {g('pm7-s-menu', '#3a4250', '#262d38', '#161b24', '#1c212b')}
+      <linearGradient id="pm7-s-dyn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#e79a2e" /><stop offset="0.55" stopColor="#e8a83a" /><stop offset="0.55" stopColor="#22b877" /><stop offset="1" stopColor="#22b877" /></linearGradient>
+      <linearGradient id="pm7-s-cue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#c8321a" /><stop offset="0.2" stopColor="#d08a2a" /><stop offset="0.6" stopColor="#b7982f" /><stop offset="0.7" stopColor="#1fa86c" /><stop offset="1" stopColor="#1fa86c" /></linearGradient>
+    </defs>
+  )
+})
