@@ -195,10 +195,10 @@ const SelectedParts = memo(function SelectedParts({ strip, id, level, gr1, gr2, 
         <Key id={`dyn${n}-prev`} x={x(2672.5, 486.4)} y={486.4 + dy} w={33} h={20} face={3.6} />
         <Key id={`dyn${n}-next`} x={x(2853.6, 486.4)} y={486.4 + dy} w={33} h={20} face={3.6} />
         <Lcd x={x(2763.3, 477.5)} y={477.5 + dy} w={87} h={31} b={3.6}>
-          <rect x={-31} y={-13.4} width={61} height={9.4} className="pm7-lcd-sel" />
+          {d && <rect x={-31} y={-13.4} width={61} height={9.4} className="pm7-lcd-sel" />}
           <L x={0} y={-8.6} s={8.6} c="pm7-lcd-text is-inv">{d ? (d.type === 'COMP260' ? 'Comp 260' : d.type) : ''}</L>
           <L x={36} y={-8.8} s={9}>{more}</L>
-          <path d="M-14.6 -3V14M14.2 -3V14M-42 -3H42" className="pm7-lcd-line" />
+          {d && <path d="M-14.6 -3V14M14.2 -3V14M-42 -3H42" className="pm7-lcd-line" />}
           {cells.map(([k, v], i) => (
             <g key={k}><L x={-28.6 + i * 28.8} y={1.2} s={5.8} c="pm7-lcd-text is-small">{k}</L><L x={-29.4 + i * 29} y={8.8} s={6.8} c="pm7-lcd-text is-small">{v}</L></g>
           ))}
@@ -235,8 +235,8 @@ const SelectedParts = memo(function SelectedParts({ strip, id, level, gr1, gr2, 
       <g key={row}>
         <g transform={at(x, y)}><rect x={-46.5} y={-19} width={93} height={49.5} rx={2} className="pm7-lcd-bezel" /></g>
         <Lcd x={x} y={y} w={87} h={31} b={0}>
-          <rect x={-42.5} y={3.3} width={85} height={4.8} className="pm7-lcd-sel" />
-          <path d="M-42 -7H42M0 -14.6V14.6" className="pm7-lcd-line" />
+          {buses.some(Boolean) && <rect x={-42.5} y={3.3} width={85} height={4.8} className="pm7-lcd-sel" />}
+          {buses.some(Boolean) && <path d="M-42 -7H42M0 -14.6V14.6" className="pm7-lcd-line" />}
           {buses.map((b, s) => {
             if (!b) return null
             const cx = s ? 21 : -22
@@ -421,7 +421,7 @@ const CentreParts = memo(function CentreParts({ state }: { state: Pm7State }) {
 })
 
 /** Function and parameter of a USER DEFINED key or knob, each as much as half a display holds. */
-const udkText = (assign: string) => (assign === 'LAMP' ? ['', ''] : [assign.split('|')[0].slice(0, 9), assign.split('|').slice(1).join(' ').toUpperCase().slice(0, 9)])
+const udkText = (assign: string) => (assign === 'LAMP' ? ['', ''] : [assign.split('|')[0].replace('BRIGHTNESS', 'BRIGHT').slice(0, 9), assign.split('|').slice(1).join(' ').toUpperCase().slice(0, 9)])
 
 const UtilityParts = memo(function UtilityParts({ monitor, off }: { monitor: Pm7State['monitor']; off: boolean }) {
   return (

@@ -247,6 +247,7 @@
 .pm7-root.is-off .pm7-key { --lit: #7d8595; --lit-hi: #767e8e; }
 .pm7-root.is-off .pm7-bar.is-on, .pm7-root.is-off .pm7-assign { fill: #39424e; }
 .pm7-root.is-off :is(.pm7-dot-g, .pm7-dot-r) { fill: #20252e; }
+.pm7-root.is-off use:is([href="#pm7-deck-glow"], [href="#pm7-panel-glow"]) { visibility: hidden; }
 .pm7-power.is-standby { fill: #ff9a2a; }
 .pm7-s.is-less { fill: #7cc8f0; }
 .pm7-s.is-more { fill: #f29ac0; }
