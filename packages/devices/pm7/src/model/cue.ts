@@ -51,7 +51,9 @@ export function pressCue(d: Draft<Pm7State>, id: string, shift = false, alt = fa
   // coming back to a group that was silenced starts it afresh
   const fresh = active(d) !== g
   const clear = ([a, b]: [number, number]) => c.on.fill(false, a, b)
-  GROUPS.forEach((r, k) => { if (k < g || (k === g && (fresh || !c.mix))) clear(r) })
+  GROUPS.forEach((r, k) => { if (k < g || (k === g && fresh)) clear(r) })
+  // LAST CUE: the key alone on each bus it goes to
+  for (let k = GROUPS[g][0]; k < GROUPS[g][1]; k++) if (k !== i && [1, 2].some((b) => !c.mix[b - 1] && c.dest[i] & b && c.dest[k] & b)) c.on[k] = false
   c.on[i] = true
 }
 export function clearCue(d: Draft<Pm7State>, bus = 3): void {

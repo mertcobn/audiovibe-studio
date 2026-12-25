@@ -21,12 +21,13 @@ const INK: Partial<Record<Kind, string>> = { tab: 'is-dark is-btn', light: 'is-d
 export const onOff = (on: boolean): Kind => (on ? 'light' : 'off')
 
 /** Middle of a knob by what it turns: grey for the gains, as on the pictures. */
-const MID = (name: string) => (name === 'texture' ? '' : /^(pan|csr)$/.test(name) ? '#7a2436' : name === 'delay' ? '#2c86cf' : /^(eq|hpf|lpf)/.test(name) ? '#129484' : name.startsWith('dyn') ? '#59616f' : '#8b94a5')
-export function kit(oy: number, s: Pm7State, bay: number) {
+const MID = (name: string) => (/texture$/.test(name) ? '' : /^@.*hpf|^@.*lpf|^@.*bands/.test(name) ? '#129484' : /delay.*ms$/.test(name) ? '#2c86cf' : /^(pan|csr)$/.test(name) ? '#7a2436' : name === 'delay' ? '#2c86cf' : /^(eq|hpf|lpf)/.test(name) ? '#129484' : name.startsWith('dyn') ? '#59616f' : '#8b94a5')
+/** `ky`: a picture whose height was not kept is drawn at that scale. */
+export function kit(oy: number, s: Pm7State, bay: number, ky = 1) {
   const { sx, sy, k } = SCREEN
   const ring = rings(s, bay)
-  const x = (a: number, b: number) => sx(a, b + oy)
-  const y = (b: number) => sy(b + oy)
+  const x = (a: number, b: number) => sx(a, b * ky + oy)
+  const y = (b: number) => sy(b * ky + oy)
   const path = (x0: number, y0: number, x1: number, y1: number, r = 0) => outline([[x(x0, y0), y(y0)], [x(x1, y0), y(y0)], [x(x1, y1), y(y1)], [x(x0, y1), y(y1)]], r)
   const rect = (x0: number, y0: number, x1: number, y1: number, fill: string, r = 0, stroke?: string, w = 1) => <path key={`r${x0},${y0},${x1},${y1}`} d={path(x0, y0, x1, y1, r)} fill={fill} stroke={stroke} strokeWidth={stroke && w} />
   const line = (points: [number, number][], stroke = '#8d95a4', w = 0.9, fill = 'none') => <path key={`l${points[0]},${points.at(-1)},${points.length}${fill}`} d={`M${points.map(([a, b]) => `${x(a, b).toFixed(1)} ${y(b).toFixed(1)}`).join('L')}`} stroke={stroke} strokeWidth={w} fill={fill} />
@@ -42,7 +43,7 @@ export function kit(oy: number, s: Pm7State, bay: number) {
   const popupMark = (a: number, b: number) => <path d={`M${x(a, b)} ${y(b)}h3.6v-2h-3.6ZM${x(a, b) - 1.4} ${y(b) + 1.6}h3.2`} fill="none" stroke="#eef1f6" strokeWidth={0.7} />
   /** A black field. `list`: 'name|strip' of the list it drops down; `id`: what it opens. */
   const field = (x0: number, y0: number, x1: number, y1: number, label: Lines, { list, id, size = 13 }: { list?: string; id?: string; size?: number } = {}) => {
-    const press = list ? `list|${list}|${x0}|${y1 + oy}|${Math.max(x1 - x0, 96)}|${'lc'[bay]}` : id
+    const press = list ? `list|${list}|${x0}|${Math.round(y1 * ky + oy)}|${Math.max(x1 - x0, 96)}|${'lc'[bay]}` : id
     return (
       <g key={`${list ?? id}${x0},${y0}`} data-btn={press} role={press && 'button'} className={press && 'pm7-btn'}>
         <path d={path(x0, y0, x1, y1, 1.4)} fill="#08090b" stroke="#3a404b" strokeWidth={0.6} />
@@ -80,7 +81,7 @@ export function kit(oy: number, s: Pm7State, bay: number) {
         {label && text(a, b - up, 11, label, dark ? 'is-dark' : 'is-grey')}
         <g data-turn={`${'lc'[bay]}|${id}|${param_}`} role="slider" aria-label={`${id} ${param_}`} aria-valuenow={v.value} className="pm7-btn">
           <circle cx={cx} cy={cy} r={R * 1.3} fill="#000" fillOpacity={0} />
-          <K p={(p) => p} x={cx} y={cy} r={R} pos={v.pos} mid={(v.ring === 'bar' && param_.startsWith('send-') ? MID('pan') : MID(param_)) || undefined} flat={param_ === 'texture' ? '#a32636' : undefined} arc={ring(id, param_)} />
+          <K p={(p) => p} x={cx} y={cy} r={R} pos={v.pos} mid={(v.ring === 'bar' && param_.startsWith('send-') ? MID('pan') : MID(param_)) || undefined} flat={/texture$/.test(param_) ? '#a32636' : undefined} arc={ring(id, param_)} />
         </g>
         {value > 0 && boxed && rect(a - 20, b + value - 6, a + 20, b + value + 6, '#07080a', 1)}
         {value > 0 && text(a, b + value, size, valueText(s, id, param_))}

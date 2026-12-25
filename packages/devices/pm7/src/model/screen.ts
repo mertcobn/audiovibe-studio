@@ -3,9 +3,11 @@
 // on top of it `ui.sub` holds a list, a question or a chooser. The panel's own keys on a screen are 'key|<key>'.
 
 import type { Draft } from 'immer'
+import { chooseBySel, openChooser } from './chooser'
 import { clearCue, pressCue } from './cue'
 import { exists, select, setLayer } from './layers'
 import { isMenu, menuKnobs, pressMenu } from './menus'
+import { getPath, optionsOf, setPath } from './menuPath'
 import { dynKnobs, pairOf, param, toggleGc, toggleSend } from './params'
 import {
   CHANNELS, createPm7State, DCAS, DELAY_POINTS, DELAY_SCALES, DIRECT_POINTS, DYN_TYPES, EQ_TYPES, FOLLOW, FRAME_RATES, HPF_SLOPES, INSERT_POINTS, LPF_SLOPES,
@@ -60,7 +62,7 @@ function windowKnobs(s: S): Knob[][] {
   const copy = COPY_KNOBS[s.ui.sub.split('|')[0]]
   if (copy) return none.map((_, c) => copy.filter(([k]) => k === c).map(([, name]) => ['', name]))
   if (s.ui.over || s.ui.edit) return none
-  if (s.ui.sub.startsWith('lib|')) return none.map((_, c) => (c === 3 ? [['', 'lib-no']] : []))
+  if (/^(lib|port)\|/.test(s.ui.sub)) return menuKnobs(s).map((list) => list.map((n): Knob => ['', n]))
   if (s.ui.sub && !s.ui.sub.startsWith('list')) return none
   if (isMenu(s.ui.popup)) return menuKnobs(s).map((list) => list.map((n): Knob => n.includes('|') ? (n.split('|') as Knob) : ['', n]))
   const [win, tab, page] = popupPage(s)
@@ -178,6 +180,8 @@ const slope = (key: 'hpf' | 'lpf', slopes: readonly number[]): List => ({
 })
 const ui = <K extends 'meters' | 'meterIn' | 'meterOut' | 'frameRate'>(key: K, options: readonly string[]): List => ({ options: () => options, get: (s) => s.ui[key], set: (d, _, v) => { d.ui[key] = v } })
 export const LISTS: Record<string, List> = {
+  // settings of the menus by their path (menuPath.ts)
+  opt: { options: (_, path) => optionsOf(path), get: (s, path) => String(getPath(s, path) ?? ''), set: (d, path, v) => setPath(d, path, v) },
   'eq-type': { options: () => EQ_TYPES, get: (s, id) => stripOf(s, id)?.eq.type ?? '', set: (d, id, v) => { stripOf(d, id)!.eq.type = v } },
   'dyn1-type': dynType(0), 'dyn2-type': dynType(1), 'dyn1-src': keySource(0), 'dyn2-src': keySource(1), 'ins1-point': insertPoint(0), 'ins2-point': insertPoint(1),
   hpf: slope('hpf', HPF_SLOPES), lpf: slope('lpf', LPF_SLOPES),
@@ -357,6 +361,7 @@ export const IN_PORTS = [...Array.from({ length: 8 }, (_, i) => `OMNI ${i + 1}`)
 
 /** With SET BY SEL on, a [SEL] key puts its channel into the shown group or takes it out (OM p.231). */
 export function onSelKey(d: D, id: string): void {
+  if (d.ui.assign.bySel && openChooser(d)) return chooseBySel(d, id)
   if (!d.ui.assign.bySel || !windowOn(d, d.ui.popupBay)) return
   const page = popupPage(d)[2]
   if (page === 'dca' || page === 'mute') flipGroup(d, id, page === 'dca')

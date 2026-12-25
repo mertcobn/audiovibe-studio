@@ -285,8 +285,11 @@ export interface Pm7Ui {
   /** A question over all else, 'TITLE|text|the button OK stands for, its | as ~' ('' none), and the text the keyboard window edits. */
   over: string
   edit: string
-  /** The preset number on a library's knob. */
+  /** The preset number on a library's knob; the group of a port window; tabs of OSCILLATOR and pages of CUE SETTINGS. */
   lib: number
+  port: number
+  oscTab: number
+  cueTop: number[]
   /** Templates of the NAME window that were saved over the factory ones: 'icon|n' → name. */
   templates: Record<string, string>
 }
@@ -471,7 +474,7 @@ export function createPm7State(): Pm7State {
       graph: { eq: true, rta: false, peak: false, hold: false, ballistics: false, slow: false },
       assign: { dca: 0, mute: 0, bySel: false }, buffers: { eq: '', dyn: '', delay: '' }, copy: { ch: [0, 0], bus: [0, 0] },
       patch: { row: [0, 0, 0, 0, 0], col: [0, 0, 0, 0, 0], top: [0, 0, 0, 0, 0], left: [0, 0, 0, 0, 0], show: 'A', cont: '', mode: 'HY1', nameTop: [0, 0, 0, 0, 0] },
-      kbd: { caret: 0, shift: false, clip: '' }, hideIcons: false, over: '', edit: '', lib: 1, templates: {},
+      kbd: { caret: 0, shift: false, clip: '' }, hideIcons: false, over: '', edit: '', lib: 1, port: 0, oscTab: 0, cueTop: [0, 0], templates: {},
     },
     override: {},
     // factory cue points (OM p.171-172, the pictures): input PFL (PRE FADER), DCA PRE PAN, output AFL
@@ -549,7 +552,7 @@ const RANGES: Record<string, [number, number]> = {
   dca: [-1, DCAS - 1], bay: [0, 2], popupBay: [0, 1], first: [0, 200], popupNum: [0, 99999],
   dest: [1, 3], level: [OFF_DB, FADER_MAX], knob: [0, 1], talkbackLevel: [0, 1], source: [0, 7],
   cur: [0, 99999], sel: [0, 99999], num: [0, 99999],
-  row: [0, 400], col: [0, 400], top: [0, 400], left: [0, 400], nameTop: [0, 120], lib: [1, 200], caret: [0, 64],
+  row: [0, 400], col: [0, 400], top: [0, 400], left: [0, 400], nameTop: [0, 120], lib: [1, 200], port: [0, 10], oscTab: [0, 4], cueTop: [0, 9], caret: [0, 64],
   name: [0, 1], screen: [0, 1], panel: [0, 1], lamp: [0, 1],
 }
 /** Objects whose number fields have a range of their own ('hpf.freq', not 'freq'). */

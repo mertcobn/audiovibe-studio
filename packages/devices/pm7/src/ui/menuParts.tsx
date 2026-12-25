@@ -1,8 +1,9 @@
 // Parts shared by the menu screens (Patch.tsx, Monitor.tsx, Setup.tsx…), in the pixels of the manual's pictures.
 
 import type { ReactNode } from 'react'
+import { getPath } from '../model/menuPath'
 import { textOf } from '../model/names'
-import type { Tools } from './windowParts'
+import { onOff, type Tools } from './windowParts'
 
 export const range = (n: number) => Array.from({ length: n }, (_, i) => i)
 export const PANEL = '#232425'
@@ -81,3 +82,23 @@ export function Ask({ t, title, lines, ok }: { t: Tools; title: string; lines: s
     </g>
   )
 }
+
+/** A switch of a setting by its path (model/menuPath.ts). */
+export const tog = (t: Tools, x0: number, y0: number, x1: number, y1: number, label: string | string[], path: string, size = 14) => t.btn(x0, y0, x1, y1, label, onOff(getPath(t.s, path) === true), `tog|${path}`, size)
+/** One of several values of a setting. */
+export const put = (t: Tools, x0: number, y0: number, x1: number, y1: number, label: string | string[], path: string, value: string | number, size = 14) => t.btn(x0, y0, x1, y1, label, onOff(getPath(t.s, path) === value), `put|${path}|${value}`, size)
+/** A list of a setting's values. */
+export const opt = (t: Tools, x0: number, y0: number, x1: number, y1: number, path: string, label: string | string[] = String(getPath(t.s, path)), size = 13) => t.field(x0, y0, x1, y1, label, { list: `opt|${path}`, size })
+/** Names in the middle of a thin line. */
+export const ruled = (t: Tools, y: number, text: string, x0 = 9, x1 = 1013) => {
+  const [m, h] = [(x0 + x1) / 2, text.length * 4.6 + 8]
+  return <g key={`${text}${y}`}>{t.line([[x0, y], [m - h, y]], '#7b808a', 0.7)}{t.line([[m + h, y], [x1, y]], '#7b808a', 0.7)}{t.text(m, y, 13, text, 'is-grey')}</g>
+}
+/** A list of blocks of twelve, the shown one framed. */
+export const blockList = (t: Tools, x0: number, x1: number, y0: number, h: number, labels: string[], at: number, press: (i: number) => string) => (
+  <g>
+    {t.rect(x0 - 3, y0 - 3, x1 + 3, y0 + h * labels.length + 3, '#1a1b1c', 1)}
+    {labels.map((l, i) => <g key={l} data-btn={press(i)} role="button" className="pm7-btn">{t.rect(x0, y0 + i * h, x1, y0 + (i + 1) * h - 1.4, i === at ? '#4a4c51' : BOX, 0, i === at ? '#eef1f6' : undefined, 0.9)}{t.text(x0 + 5, y0 + (i + 0.5) * h, 13, l, 'is-grey', 'start')}</g>)}
+    {t.line([[x0 + 29, y0 + h * labels.length + 4], [x0 + 29, y0 + h * labels.length + 14]], '#a9a9ac', 1)}
+  </g>
+)

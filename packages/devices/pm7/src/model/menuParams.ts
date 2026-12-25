@@ -2,14 +2,17 @@
 
 import type { Draft } from 'immer'
 import { LIB_NUMBERS } from './library'
+import { pathParam } from './menuPath'
 import { NAME_COLUMNS } from './names'
 import { lin, type Param } from './params'
 import { gridCols, gridRows, turnGrid, type PatchTab } from './patchGrid'
+import { openPorts } from './ports'
 import { PATCH_TABS, type Pm7State } from './state'
 
 type S = Pm7State | Draft<Pm7State>
 
 export function menuParam(s: S, name: string): Param | undefined {
+  if (name[0] === '@') return pathParam(s, name.slice(1))
   const d = s as Draft<Pm7State>
   const [kind, a] = name.split('-')
   const count = (get: () => number, set: (v: number) => void, max: number) => lin(get, set, 0, max, 1, 0, 'fill', 1)
@@ -22,6 +25,8 @@ export function menuParam(s: S, name: string): Param | undefined {
       return count(() => now, (v) => turnGrid(d, tab, a as 'row' | 'col', v - now), (a === 'row' ? gridRows(s, tab) : gridCols(s, tab)).length - 1)
     }
     case 'lib': return lin(() => s.ui.lib, (v) => { d.ui.lib = Math.round(v) }, 1, LIB_NUMBERS, 1, 0, 'fill', 1)
+    case 'port': return count(() => s.ui.port, (v) => { d.ui.port = Math.round(v) }, (openPorts(s)?.groups.length ?? 1) - 1)
+    case 'cuetop': { const i = Number(a); return count(() => s.ui.cueTop[i], (v) => { d.ui.cueTop[i] = Math.round(v) }, 9) }
     case 'top': { const i = Number(a); const top = s.ui.patch.nameTop; return count(() => top[i], (v) => { top[i] = Math.round(v) }, NAME_COLUMNS[i][1].length - 12) }
   }
 }

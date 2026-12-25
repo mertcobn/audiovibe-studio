@@ -5,7 +5,7 @@
 import type { Draft } from 'immer'
 import { pressCue } from './cue'
 import { exists, select, setLayer } from './layers'
-import { isMenu } from './menus'
+import { isMenu, parentOf } from './menus'
 import { clearOffsets, faderKey, offsetOf, sendKey, setOffset, toggleOverlay } from './overlay'
 import { dynPages, DYN_PARAMS, encoderParam, pairOf, param, toggleParam, toggleSend, turnParam } from './params'
 import { activeKnob, onSelKey, pressScreen, touchKnob } from './screen'
@@ -397,6 +397,7 @@ export function pressButton(d: D, button: string, shift = false): void {
       if (d.ui.over) d.ui.over = ''
       else if (d.ui.edit) d.ui.edit = ''
       else if (d.ui.sub) d.ui.sub = d.ui.entry = ''
+      else if (parentOf(d.ui.popup)) popup(d, parentOf(d.ui.popup), d.ui.popupBay)
       else d.ui.popup = d.cue.key = ''
   }
 }
