@@ -40,8 +40,8 @@ const Fader = memo(function Fader({ id, u, db, red }: { id: string; u: number; d
 })
 
 /** One lane's lights, knobs, name display and fader. `tag`, `num`: 'IN' and the number under the name (none on A and B). */
-const LaneParts = memo(function LaneParts({ id, u, strip, name, color, tag, num, db, on, selected, cue, safeR, safeM, iso, from, to, screenKnob }: {
-  id: string; u: number; strip: string; name: string; color: string; tag: string; num: string; db: number; on: Lamp; selected: boolean; cue: Lamp
+const LaneParts = memo(function LaneParts({ id, u, strip, name, color, tag, num, db, on, selected, temp, cue, safeR, safeM, iso, from, to, screenKnob }: {
+  id: string; u: number; strip: string; name: string; color: string; tag: string; num: string; db: number; on: Lamp; selected: boolean; temp: boolean; cue: Lamp
   safeR: boolean; safeM: boolean; iso: boolean; screenKnob: boolean
 } & Lit) {
   const x = (d: number, y: number) => X(u, y) + d
@@ -52,7 +52,7 @@ const LaneParts = memo(function LaneParts({ id, u, strip, name, color, tag, num,
       <Ring x={x(1, 846)} y={846.5} from={from} to={to} />
       <DeckKnob id={`encoder-${id}`} x={x(0, 872)} y={872} glow={to >= from} />
       <Key id={`fn-${id}`} x={x(0, 917)} y={917} w={31} h={20} face={6} />
-      <Key id={`sel-${id}`} x={x(0, 956)} y={956} w={40} h={24} face={6.6} led="green" on={selected} label="SEL" size={10.4} />
+      <Key id={`sel-${id}`} x={x(0, 956)} y={956} w={40} h={24} face={6.6} led="green" on={selected || temp} flash={temp} label="SEL" size={10.4} />
       <MeterLeds x={x(-14.6, 980)} y={980} colors={METER_CLASS} read={(m) => levelLeds(m, strip)} />
       <MeterLeds x={x(14.4, 998)} y={997.8} colors={DYN_CLASS} read={(m) => dynLit(m.dyn1[strip])} />
       <MeterLeds x={x(14.6, 1032)} y={1032.4} colors={DYN_CLASS} read={(m) => dynLit(m.dyn2[strip])} />
@@ -463,6 +463,7 @@ function lane(s: Pm7State, key: string) {
     db: shownFader(s, key),
     on: (flash ? 'flash' : on ? 'on' : '') as Lamp,
     selected: dca ? s.ui.rollout.dca === numOf(id) : id !== '' && s.selected === id,
+    temp: id !== '' && s.ui.temp.split('|').includes(id),
     cue: cueLamp(s, id) as Lamp,
     safeR: !!(x ?? dca)?.recallSafe, safeM: !!x?.muteSafe, iso: !!(x ?? dca)?.isolate,
     from: ring.from, to: ring.to,

@@ -303,6 +303,9 @@ export interface Pm7Ui {
   /** The keyboard window: cursor, SHIFT LOCK, its clipboard. */
   kbd: { caret: number; shift: boolean; clip: string }
   hideIcons: boolean
+  /** The temporary link ('ch 1|ch 5'), and the windows of CH JOB: the chosen strips, the one copied from or moved to, the step, the page. */
+  temp: string
+  job: { picks: string; from: string; step: string; page: number; out: boolean; bySel: boolean; mtx: boolean }
   /** A question over all else, 'TITLE|text|the button OK stands for, its | as ~' ('' none), and the text the keyboard window edits. */
   over: string
   edit: string
@@ -409,6 +412,8 @@ export interface Pm7State {
     gpi: { latch: boolean[]; inHigh: boolean[]; outHigh: boolean[]; in: string[]; out: string[] } }
   /** Names of the custom fader banks: per bay CUSTOM 1 A-F, then CUSTOM 2. */
   customNames: string[]
+  /** CH LINK (model/links.ts): the group of each strip in the order of SELECTABLE (-1 none), and by group the parameters and buses that go along, as rows of 0 and 1 ('' all). */
+  links: { of: number[]; params: string[]; buses: string[] }
   /** The libraries, by kind (LIBRARY_KINDS), each in the order of its numbers. */
   libs: Record<string, LibItem[]>
   /** [COPY] buffer: the kind of strip and its parameters ('' empty). */
@@ -510,6 +515,7 @@ export function createPm7State(): Pm7State {
       rec: ['', ''],
     },
     portToPort: {},
+    links: { of: times(CHANNELS + MIXES + MATRICES + 2, () => -1), params: times(104, () => ''), buses: times(104, () => '') },
     libs: Object.fromEntries(LIBRARY_KINDS.map((k) => [k, []])),
     selected: 'ch 1',
     ui: {
@@ -525,7 +531,7 @@ export function createPm7State(): Pm7State {
       graph: { eq: true, rta: false, peak: false, hold: false, ballistics: false, slow: false },
       assign: { dca: 0, mute: 0, bySel: false }, buffers: { eq: '', dyn: '', delay: '' }, copy: { ch: [0, 0], bus: [0, 0] },
       patch: { row: [0, 0, 0, 0, 0], col: [0, 0, 0, 0, 0], top: [0, 0, 0, 0, 0], left: [0, 0, 0, 0, 0], show: 'A', cont: '', mode: 'HY1', nameTop: [0, 0, 0, 0, 0] },
-      kbd: { caret: 0, shift: false, clip: '' }, hideIcons: false, over: '', edit: '', lib: 1, port: 0, oscTab: 0, cueTop: [0, 0], templates: {}, alt: false, marks: times(48, () => ''), locked: false,
+      kbd: { caret: 0, shift: false, clip: '' }, hideIcons: false, temp: '', job: { picks: '', from: '', step: 'from', page: 0, out: false, bySel: true, mtx: false }, over: '', edit: '', lib: 1, port: 0, oscTab: 0, cueTop: [0, 0], templates: {}, alt: false, marks: times(48, () => ''), locked: false,
       setup: { udkTab: 0, pick: '', fbay: 0, flayer: 0, ffader: 0, fclip: '', spTop: [0, 0], spTo: ['mix 1', 'mtx 1'], busTab: 0, date: clock(), dev: 'CS1', init: times(4, () => true), calib: [true, true], test: times(8, () => false), pass: ['', ''], passAt: 0 },
     },
     override: {},
@@ -612,13 +618,14 @@ const RANGES: Record<string, [number, number]> = {
   cur: [0, 99999], sel: [0, 99999], num: [0, 99999],
   row: [0, 400], col: [0, 400], top: [0, 400], left: [0, 400], nameTop: [0, 120], lib: [1, 200], port: [0, 10], oscTab: [0, 4], cueTop: [0, 9], caret: [0, 64],
   contrast: [0, 1], color: [0, 1], bank: [0, 3], udkTab: [0, 3], fbay: [0, 6], flayer: [0, 5], ffader: [0, 11], spTop: [0, 9], busTab: [0, 3], 'sends.prePoint': [0, 4], 'sends.postPoint': [0, 1],
+  of: [-1, 103], page: [0, 4],
   order: [0, 2], ip: [0, 255], mask: [0, 255], gw: [0, 255], passAt: [0, 1],
   name: [0, 1], screen: [0, 1], panel: [0, 1], lamp: [0, 1],
 }
 /** Objects whose number fields have a range of their own ('hpf.freq', not 'freq'). */
 const SCOPES = new Set(['silk', 'hpf', 'lpf', 'bands', 'dyn', 'delay', 'sends', 'direct', 'osc'])
 /** Text fields with a fixed list; anything else falls back to the factory value. */
-const LISTS: Record<string, readonly string[]> = { ...PREF_LISTS, clock: ['96 kHz', '88.2 kHz', '48 kHz', '44.1 kHz', 'WORD CLOCK IN', 'HY SLOT 2', 'SLAVE'], txCh: MIDI_CH, rxCh: MIDI_CH, pcMode: ['SINGLE', 'MULTI'], color: COLOR_NAMES, show: ['A', 'B', 'A+B', 'A+B MIX'], mode: ['HY1', 'HY2', 'HY3', 'LOCAL', 'SLOT BRIDGE'], 'eq.type': EQ_TYPES, 'dyn.type': DYN_TYPES, 'silk.color': ['BLUE', 'RED'], bank: BANKS, view: ['overview', 'selected'], sendKind: ['mix', 'mtx'],
+const LISTS: Record<string, readonly string[]> = { ...PREF_LISTS, clock: ['96 kHz', '88.2 kHz', '48 kHz', '44.1 kHz', 'WORD CLOCK IN', 'HY SLOT 2', 'SLAVE'], step: ['from', 'to'], txCh: MIDI_CH, rxCh: MIDI_CH, pcMode: ['SINGLE', 'MULTI'], color: COLOR_NAMES, show: ['A', 'B', 'A+B', 'A+B MIX'], mode: ['HY1', 'HY2', 'HY3', 'LOCAL', 'SLOT BRIDGE'], 'eq.type': EQ_TYPES, 'dyn.type': DYN_TYPES, 'silk.color': ['BLUE', 'RED'], bank: BANKS, view: ['overview', 'selected'], sendKind: ['mix', 'mtx'],
   insertPoint: [...INSERT_POINTS, ...OUT_INSERT_POINTS], 'delay.point': DELAY_POINTS, 'direct.point': DIRECT_POINTS, stPoint: ST_POINTS, 'dyn.keyFilter': ['', 'HPF', 'BPF', 'LPF'],
   outMode: [...MONITOR_MODES, ...CUE_MODES], inPoint: IN_CUE_POINTS, dcaPoint: DCA_CUE_POINTS, outPoint: OUT_CUE_POINTS, mon: PHONES_POINTS, cue: ['OFF', 'CUE A', 'CUE B', ...PHONES_POINTS], side: ['L', 'R', 'C'], 'osc.mode': OSC_MODES,
   meters: ['INPUT', 'OUTPUT', 'IN/OUT'], meterIn: METER_IN, meterOut: METER_OUT, delayScale: DELAY_SCALES, frameRate: FRAME_RATES }

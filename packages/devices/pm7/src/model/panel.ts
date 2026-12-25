@@ -14,6 +14,7 @@ import { HPF_SLOPES, LPF_SLOPES, MATRICES, MIXES, OFF_DB, repairPart, createPm7S
 import { dcaMembers, hasSends, isChannel, kindOf, laneIds, lastIndex, levelOf, numOf, sendIndex, setLevel, stripOf, toggleOn } from './strips'
 import { bayCue, linkedBays } from './prefs'
 import { assignFader } from './setup'
+import { jobSel, NOT_COPIED, tempLink } from './links'
 import { pressLocked } from './system'
 import { holdUdk, pressUdk, selWithUdk, stepSelected, turnUdk, udkBySel, udkHolds, udkMomentary } from './udk'
 import { isUdk, KEY_TREE } from './udkMenu'
@@ -58,8 +59,6 @@ function pressRange(o: { sendKind: string; sendBank: number }, what: string): vo
 export const scBus = (s: S, k: number) => `${s.ui.sendKind} ${s.ui.sendBank * 12 + k + 1}`
 export const scSend = (s: S, k: number) => sendIndex(s, s.selected, scBus(s, k))
 
-/** Parameters [COPY] leaves out (OM p.241 NOTE: analog HA, patch, name, phantom), and the safes. */
-const NOT_COPIED = ['name', 'gain', 'phantom', 'silk', 'gc', 'gcGain', 'recallSafe', 'muteSafe', 'isolate']
 
 export interface PressContext {
   shift?: boolean
@@ -85,7 +84,7 @@ export function pressKey(d: D, key: string, { shift = false, with: held = () => 
       const at = d.udk.keys[d.ui.udkBank].findIndex((a, i) => udkBySel(a) && held(`udk-${i + 1}`))
       if (at >= 0) return selWithUdk(d, d.udk.keys[d.ui.udkBank][at], d.ui.udkBank * 12 + at, laneStrip(d, m[2]))
     }
-    return pressLane(d, m[1], m[2], shift)
+    return pressLane(d, m[1], m[2], shift, m[1] === 'sel' && d.ui.popup === 'job/link' ? heldSel(d, held) : '')
   }
 
   m = /^udk-bank-([abcd])$/.exec(key)
@@ -200,7 +199,13 @@ function paste(d: D, strip: Strip): void {
   Object.assign(strip, repairPart(stripOf(f, d.selected)!, { ...JSON.parse(JSON.stringify(strip)), ...raw.strip }))
 }
 
-function pressLane(d: D, what: string, lane: string, shift: boolean): void {
+/** The strip whose [SEL] is held. */
+const heldSel = (d: D, held: (key: string) => boolean): string => {
+  const lanes = [...['l', 'c', 'r'].flatMap((b) => Array.from({ length: 12 }, (_, i) => `${b}-${i + 1}`)), 'm-1', 'm-2']
+  const lane = lanes.find((x) => held(`sel-${x}`))
+  return lane ? laneStrip(d, lane) : ''
+}
+function pressLane(d: D, what: string, lane: string, shift: boolean, heldStrip = ''): void {
   const id = laneStrip(d, lane)
   if (!id) return
   switch (what) {
@@ -212,7 +217,8 @@ function pressLane(d: D, what: string, lane: string, shift: boolean): void {
         Object.assign(r, r.dca === n ? { dca: -1 } : { dca: b >= 0 ? n : -1, bay: Math.max(0, b), first: 0 })
         return
       }
-      if (assignFader(d, id)) return
+      if (assignFader(d, id) || jobSel(d, id, heldStrip)) return
+      if (stripOf(d, id)) tempLink(d, id, shift)
       select(d, id)
       onSelKey(d, id)
       if (b >= 0 && d.ui.rollout.dca < 0) d.ui.bays[b].last[lastIndex(d.ui.bays[b].bank, d.ui.bays[b].layer)] = Number(lane.split('-')[1]) - 1

@@ -7,6 +7,7 @@ import { chooseBySel, openChooser } from './chooser'
 import { clearCue, pressCue } from './cue'
 import { exists, select, setLayer } from './layers'
 import { isMenu, menuKnobs, pressMenu } from './menus'
+import { tempLink } from './links'
 import { getPath, optionsOf, setPath } from './menuPath'
 import { dynKnobs, pairOf, param, toggleGc, toggleSend } from './params'
 import {
@@ -387,7 +388,7 @@ export function pressScreen(d: D, btn: string, shift: boolean): void {
       Object.assign(d.ui.bays[a === 'l' ? 0 : 1], { sendKind: b, sendBank: Number(c) })
       return open(d, a === 'l' ? 0 : 1, 'ch/from')
     case 'tab': return open(d, d.ui.popupBay, a)
-    case 'sel': return select(d, a)
+    case 'sel': tempLink(d, a, shift); return select(d, a)
     case 'step': return select(d, step(SELECTABLE, d.selected, Number(a)))
     case 'flip': {
       const m = /^(send|follow)-(\w+)-(\d+)$/.exec(b)

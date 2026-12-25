@@ -275,6 +275,7 @@ const Names = memo(function Names({ state, bay, lanes, mark }: { state: Pm7State
             <S x={x(4, 658.6)} y={658.6} s={7.2} a="start">{id && longName(id) + (id.startsWith('ch') ? (state.patch.useB[numOf(id)] ? 'B' : 'A') : '')}</S>
             <S x={x(4, 666)} y={666.4} s={9.4} a="start">{c?.name ?? ''}</S>
             {id && !state.ui.hideIcons && <Icon name={(c as Strip | undefined)?.icon} x={x(37, 669.6)} y={669.6} k={0.96} off={!sel} />}
+            {id && state.ui.temp.split('|').includes(id) && <path d={quad((v) => v, x(1.6, 654.6), x(57.2, 654.6), 631.4, 672)} fill="none" stroke="#f2e23a" strokeWidth={1.6} pointerEvents="none" />}
             {stripOf(state, id) && <Hit p={(v) => v} x0={x(1.6, 654.6)} x1={x(57.2, 654.6)} y0={654.6} y1={672} btn={`sel|${id}`} />}
             <path d={`M${x(0, 654)} 654L${x(0, 672)} 672`} className="pm7-s-line is-strip" />
           </g>

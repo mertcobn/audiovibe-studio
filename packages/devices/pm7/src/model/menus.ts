@@ -10,15 +10,16 @@ import { editText, openKeyboard, pressName, typeKey } from './names'
 import { clearPatch, continuous, jumpGrid, pressCell, type PatchTab } from './patchGrid'
 import { openPort, pressPort } from './ports'
 import { pressSetup } from './setup'
+import { pressJob } from './links'
 import { pressSystem } from './system'
 import { CHANNELS, CUES, OSC_MODES, type Pm7State } from './state'
 
 type S = Pm7State | Draft<Pm7State>
 type D = Draft<Pm7State>
 /** First page of each menu. */
-export const MENUS: Record<string, string> = { monitor: 'monitor/main', patch: 'patch/in', setup: 'setup/main' }
+export const MENUS: Record<string, string> = { monitor: 'monitor/main', patch: 'patch/in', setup: 'setup/main', job: 'job/menu' }
 /** The page a window of a menu closes back to. */
-export const parentOf = (popup: string) => (/^(monitor|setup)\/(?!main$)/.test(popup) ? `${popup.split('/')[0]}/main` : '')
+export const parentOf = (popup: string) => (/^(monitor|setup)\/(?!main$)/.test(popup) ? `${popup.split('/')[0]}/main` : popup === 'job/linkch' ? 'job/link' : '')
 export const isMenu = (popup: string) => popup.split('/')[0] in MENUS
 
 function show(d: D, bay: number, page: string): void {
@@ -92,7 +93,7 @@ export function pressMenu(d: D, btn: string, _shift = false): boolean {
     case 'lib-pick': case 'lib-store': case 'lib-update': case 'lib-recall': case 'lib-delete': pressLibrary(d, verb, a, a === 'sure'); return true
     case 'hide-icons': d.ui.hideIcons = !d.ui.hideIcons; return true
   }
-  return pressSystem(d, verb, a) || pressSetup(d, verb, a, b, c)
+  return pressJob(d, verb, a) || pressSystem(d, verb, a) || pressSetup(d, verb, a, b, c)
 }
 
 /** The knobs of a menu over each of the twelve screen encoders, by parameter name (model/menuParams.ts). */
