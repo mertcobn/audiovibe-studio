@@ -163,7 +163,7 @@ export function GainPatchWindow() {
         ALL OFF
       </button>
       {big ? (
-        <div className="gp-params">
+        <div className="gp-paramsel">
           {(['analog', 'digital', 'patch'] as const).map((p) => (
             <button key={p} type="button" className={`gp-param ${popup.param === p ? 'on' : ''}`} onClick={() => setParam(p)}>
               {p === 'patch' ? 'PATCH' : `${p.toUpperCase()}\nGAIN`}

@@ -1,7 +1,8 @@
 // I/O DEVICE screen: DANTE PATCH page and the I/O device (Rio) page (RM p154-156).
 
-import { useNetwork } from '../network'
-import { deviceAt, isVirtual } from '../../model/danteSetup'
+import { identifyUnit, useNetwork } from '../network'
+import { useRef } from 'react'
+import { clashOf, deviceAt, deviceKind, isVirtual } from '../../model/danteSetup'
 import { openDanteSetup } from './danteSetupUi'
 import { DeviceKindPage, ExternalHaPage } from './IoExtraPages'
 import { produce } from 'immer'
@@ -11,7 +12,7 @@ import { HA_GAIN_MAX, HA_GAIN_MIN } from '../../model/headamp'
 import { useStore } from '../store'
 import { knobAngle } from '../params'
 import { ScreenButton, ScreenKnob } from './widgets'
-import { DeviceEntry } from './DeviceIcon'
+import { ClashMark, DeviceEntry } from './DeviceIcon'
 import { knobFocus, useKnobFocusSubscription } from './knobFocus'
 
 const LIST_SLOTS = 24 // #1-#24 on the DANTE PATCH page (RM p154 screenshot)
@@ -57,11 +58,11 @@ function DantePatchPage() {
           return (
             <div key={i} className="io-slot">
               <span className="io-num">#{i + 1}</span>
-              <button type="button" className="io-dev" disabled={!dev} onClick={() => dev && openPopup({ kind: 'IO_OUTPUT_PATCH', device: dev.id })}>
+              <button type="button" className="io-dev" disabled={!dev || deviceKind(dev.model) === 'console'} onClick={() => dev && openPopup({ kind: 'IO_OUTPUT_PATCH', device: dev.id })}>
                 {dev ? (
                   <>
                     {/* VIRTUAL: not found on the network (RM p154) */}
-                    <DeviceEntry model={dev.model} label={deviceLabel(dev.id)} inputs={dev.inputs} outputs={dev.outputs} virtual={isVirtual(setup, dev)} />
+                    <DeviceEntry model={dev.model} label={deviceLabel(dev.id)} inputs={dev.inputs} outputs={dev.outputs} virtual={isVirtual(setup, dev)} clash={clashOf(dev.id)} />
                     <span className="sb-popup" />
                   </>
                 ) : (
@@ -102,12 +103,17 @@ function DantePatchPage() {
   )
 }
 
+/** Holding a Rio's button this long blinks its LEDs (RM p156). TODO(verify) the time */
+const IDENTIFY_MS = 800
+
 /** I/O device page: head amps and outputs of the selected Rio (RM p156 screenshot). */
 function RioPage() {
   useNetwork((n) => n.online) // redraw when a Rio comes or goes
   const c = useStore((s) => s.console)
   useKnobFocusSubscription()
   const { editSurface } = useStore.getState()
+  const hold = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const letGo = () => clearTimeout(hold.current)
   const devId = useStore((s) => s.surface.io.device)
   const dev = c.dante.devices.find((d) => d.id === devId)
   const ha = c.dante.ha[devId] ?? []
@@ -128,10 +134,11 @@ function RioPage() {
           const r = c.system.danteSetup.remoteHa[i]
           const d = r ? c.dante.devices.find((x) => x.id === r.device) : undefined
           return (
-            <button key={i} type="button" className={`rio-devbtn ${d && d.id === devId ? 'on' : ''}`} disabled={!d} onClick={() => d && editSurface((s) => void (s.io.device = d.id))}>
+            <button key={i} type="button" className={`rio-devbtn ${d && d.id === devId ? 'on' : ''}`} disabled={!d} onClick={() => d && editSurface((s) => void (s.io.device = d.id))} onPointerDown={() => { letGo(); if (d) hold.current = setTimeout(() => identifyUnit(d.id), IDENTIFY_MS) }} onPointerUp={letGo} onPointerLeave={letGo} onPointerCancel={letGo}>
               #{i + 1} {d ? `HA${i + 1}` : ''}
               <br />
               {d?.model ?? ''}
+              <ClashMark clash={d && clashOf(d.id)} />
             </button>
           )
         })}

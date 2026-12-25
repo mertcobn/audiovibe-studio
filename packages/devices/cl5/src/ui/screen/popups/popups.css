@@ -896,7 +896,7 @@
   background: linear-gradient(#55585e, #3a3c41);
   border-color: #111;
 }
-.gp-params {
+.gp-paramsel {
   display: flex;
   margin: 0 6px;
 }

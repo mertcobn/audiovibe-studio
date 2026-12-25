@@ -8,7 +8,7 @@ import { stripLabel } from '../labels'
 import { formatStep } from '../../model/fader'
 import { isStripSelected, type SurfaceState } from '../../model/surface'
 import type { ConsoleState } from '../../model/console'
-import { stripChannel, stripCue, stripFader, stripName, stripOn, useStore } from '../store'
+import { stripChannel, stripCue, stripFader, stripName, stripOn, holdSel, releaseSel, touchStripFader, useStore } from '../store'
 import { Fader, Key, StripMeter } from './controls'
 import { useStripLed } from '../meters'
 import { sofSlot } from '../../model/sendsOnFader'
@@ -46,7 +46,7 @@ export function ChannelStrip(props: { target: StripTarget; knob: ReactNode; numb
     <div className={`strip ${empty ? 'strip-empty' : ''}`} style={{ width: props.width }}>
       <div className="strip-num">{props.number}</div>
       <div className="strip-knob">{props.knob}</div>
-      <Key label="SEL" led="sel" lit={selLit} blink={linkBlink} onPress={() => sel(target)} className="key-sel" />
+      <Key label="SEL" led="sel" lit={selLit} blink={linkBlink} onPress={() => sel(target)} onDown={() => target && holdSel(target)} onUp={() => releaseSel(target)} className="key-sel" />
       <Key label="CUE" led="cue" lit={stripCue(c, target) || cueBlink} blink={cueBlink && !stripCue(c, target)} onPress={() => !empty && toggleStripCue(target)} className="key-cue" />
       <StripMeter levelDb={led} />
       <Key label="ON" led="on" lit={!empty && lamp !== 'off'} blink={lamp === 'blink'} onPress={() => !empty && toggleStripOn(target)} className="key-on" />
@@ -73,7 +73,7 @@ export function ChannelStrip(props: { target: StripTarget; knob: ReactNode; numb
         )}
       </div>
       <div className={`color-indicator ${empty ? '' : `cc-${color}`}`} />
-      <Fader step={fader} height={FADER_HEIGHT} onChange={(v) => !empty && setStripFader(target, v)} />
+      <Fader step={fader} height={FADER_HEIGHT} onChange={(v) => !empty && setStripFader(target, v)} onTouch={() => touchStripFader(target)} />
       <div className="strip-num strip-num-bottom">{props.number}</div>
     </div>
   )

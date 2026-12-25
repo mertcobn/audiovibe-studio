@@ -4,6 +4,7 @@
 // maker logos except Yamaha's (decision 47). The manual shows only Rio3224-D, DVS, the XMV and ULXD4Q:
 // the other devices are drawn the same way. TODO(verify): their pictures on a real console.
 
+import type { Clash } from '../../model/danteSetup'
 import type { ReactNode } from 'react'
 
 type Family = 'rio' | 'ri' | 'rmio' | 'console' | 'amp' | 'wireless' | 'dvs' | 'other'
@@ -184,13 +185,19 @@ export function DeviceThumb({ model, className }: { model: string; className?: s
   )
 }
 
+/** Devices sharing a UNIT ID (RM p154): red CONFLICT at the left, yellow DUPLICATE at the right, below the device. */
+export function ClashMark({ clash }: { clash?: Clash | null }) {
+  return clash ? <span className={`dev-clash ${clash.toLowerCase()}`}>{clash}</span> : null
+}
+
 /** A device in a list: the picture with VIRTUAL under it, the label and the model line (RM p154, p232). */
-export function DeviceEntry({ model, label, inputs, outputs, virtual }: { model: string; label: string; inputs: number; outputs: number; virtual: boolean }) {
+export function DeviceEntry({ model, label, inputs, outputs, virtual, clash }: { model: string; label: string; inputs: number; outputs: number; virtual: boolean; clash?: Clash | null }) {
   return (
     <div className="dev-entry">
       <div className="dev-thumb">
         <DeviceThumb model={model} className="dev-thumb-pic" />
         {virtual && <span className="dev-virtual">VIRTUAL</span>}
+        <ClashMark clash={clash} />
       </div>
       <div className="dev-text">
         <div className="dev-label">{label}</div>

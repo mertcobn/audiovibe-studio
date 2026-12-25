@@ -25,6 +25,10 @@ import {
   REMOTE_HA_SLOTS,
   SUPPORTED_DEVICES,
   unitLabel,
+  clashOf,
+  consoleDeviceId,
+  deviceKind,
+  deviceNumber,
   type ConsoleId,
   type DanteSetupState,
 } from '../../../model/danteSetup'
@@ -177,7 +181,7 @@ function DeviceButton({ n, dante, setup, onPress, extra }: { n: number; dante: D
       <button type="button" className="ds-devbtn" onClick={onPress}>
         {dev ? (
           <>
-            <DeviceEntry model={dev.model} label={dev.label ?? unitLabel(dev.id)} inputs={dev.inputs} outputs={dev.outputs} virtual={isVirtual(setup, dev)} />
+            <DeviceEntry model={dev.model} label={dev.label ?? unitLabel(dev.id)} inputs={dev.inputs} outputs={dev.outputs} virtual={isVirtual(setup, dev)} clash={clashOf(dev.id)} />
           </>
         ) : (
           <div className="io-dev-empty">----</div>
@@ -196,7 +200,7 @@ function DeviceMountPage() {
   const open = (slot: number) => {
     const dev = deviceAt(dante, slot)
     const t = Math.max(0, SUPPORTED_DEVICES.findIndex((x) => x.model === (dev?.model ?? 'Rio3224-D')))
-    const sel: DeviceSelect = { slot, mode: dev ? 'SUPPORTED DEVICE' : 'NO ASSIGN', listIdx: 0, typeIdx: t, unitId: dev?.id ?? freeUnitId(dante), label: dev?.label ?? '', inputs: dev?.inputs ?? 16, outputs: dev?.outputs ?? 16 }
+    const sel: DeviceSelect = { slot, mode: dev ? 'SUPPORTED DEVICE' : 'NO ASSIGN', listIdx: 0, typeIdx: t, unitId: dev ? deviceNumber(dev.id) : freeUnitId(dante), label: dev?.label ?? '', inputs: dev?.inputs ?? 16, outputs: dev?.outputs ?? 16 }
     setP((x) => void (x.select = sel))
   }
   return (
@@ -279,7 +283,7 @@ function DeviceSelectWindow({ sel }: { sel: DeviceSelect }) {
     if (sel.mode === 'DEVICE LIST') {
       const o = onlineDevices()[sel.listIdx]
       dev = { id: o.id, model: o.model, inputs: o.inputs, outputs: o.outputs, label: o.label.slice(0, 4) }
-    } else if (sel.mode === 'SUPPORTED DEVICE') dev = { id: sel.unitId, model: type.model, inputs: type.inputs, outputs: type.outputs }
+    } else if (sel.mode === 'SUPPORTED DEVICE') dev = { id: deviceKind(type.model) === 'console' ? consoleDeviceId(sel.unitId) : sel.unitId, model: type.model, inputs: type.inputs, outputs: type.outputs }
     else if (sel.mode === 'DVS' || sel.mode === 'MANUAL') dev = { id: 0x800 + sel.slot, model: sel.mode, inputs: sel.inputs, outputs: sel.outputs, label: edit.text || '----' }
     const dante = useStore.getState().console.dante
     if (dev && dante.devices.some((x) => x.id === dev!.id && x.model !== dev!.model && x !== deviceAt(dante, sel.slot))) {
@@ -326,7 +330,7 @@ function DeviceSelectWindow({ sel }: { sel: DeviceSelect }) {
                   <>
                     <span className="ds-row1">
                       <span>{o.label}</span>
-                      <span>#{o.id}</span>
+                      <span>#{deviceNumber(o.id)}</span>
                     </span>
                     <i>({o.model})</i>
                   </>
@@ -409,7 +413,7 @@ function RemoteHaPage() {
               <button type="button" className="ds-devbtn" onClick={() => setP((p) => void (p.haSelect = { slot: i, device: r?.device ?? null, withRecall: r?.withRecall ?? false }))}>
                 {dev ? (
                   <>
-                    <DeviceEntry model={dev.model} label={unitLabel(dev.id)} inputs={dev.inputs} outputs={dev.outputs} virtual={isVirtual(setup, dev)} />
+                    <DeviceEntry model={dev.model} label={unitLabel(dev.id)} inputs={dev.inputs} outputs={dev.outputs} virtual={isVirtual(setup, dev)} clash={clashOf(dev.id)} />
                   </>
                 ) : (
                   <div className="io-dev-empty">----</div>

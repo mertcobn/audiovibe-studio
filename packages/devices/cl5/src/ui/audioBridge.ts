@@ -4,10 +4,12 @@
 
 import { listening, listenRows, setHeadAmpHpf, type Hear, type Listener } from '@audiovibe/engine'
 import { compensatedGains, headAmpHpf } from '../model/gainComp'
-import { connectMic, initAudio, setMix, setOscillator, setRioGains, setTalkbackGain } from '../audio/engine'
+import { padSwitches } from '../model/headamp'
+import { masterFrequency } from '../model/systemSetup'
+import { connectMic, initAudio, padClick, setMix, setOscillator, setRioGains, setTalkbackGain } from '../audio/engine'
 import type { MixArgs } from '../audio/engine'
 import type { StageGains } from '../audio/mixWorklet'
-import { isVirtual, onlineDevices, type OnlineDevice } from '../model/danteSetup'
+import { consoleDeviceId, isVirtual, onlineIo, type OnlineDevice } from '../model/danteSetup'
 import { makeBasis, omniInKey, portKey } from '../model/sourceBasis'
 import { OMNI_COUNT } from '../model/patch'
 
@@ -36,7 +38,28 @@ import { useNetwork } from './network'
  */
 function liveDevices(c: ConsoleState): OnlineDevice[] {
   const setup = c.system.danteSetup
-  return onlineDevices().filter((o) => c.dante.devices.some((d) => d.id === o.id && d.model === o.model && !isVirtual(setup, d)))
+  return onlineIo().filter((o) => c.dante.devices.some((d) => d.id === o.id && d.model === o.model && !isVirtual(setup, d)))
+}
+
+/** Dante lines one console can take from the other (one audio node output: 32 channels). */
+export const MAX_LINKS = 32
+
+/** The two CL5s of a project on one network: which of the other console's Dante outputs this one hears, and which of its own it sends. */
+export interface ConsoleLink {
+  /** CONSOLE ID of the other console (null: none, or off the network). */
+  from: number | null
+  /** This console's Dante outputs the other one hears (its linkChannels). */
+  send: number[]
+}
+const NO_LINK: ConsoleLink = { from: null, send: [] }
+
+/** The Dante outputs of console `from` this console hears: the console mounted, and patched on DANTE INPUT PATCH. */
+export function linkChannels(c: ConsoleState, from: number | null): number[] {
+  if (from === null || c.system.danteSetup.consoleId === 'OFF') return []
+  const id = consoleDeviceId(from)
+  if (!c.dante.devices.some((d) => d.id === id && d.model === 'CL5')) return []
+  const chs = c.dante.inputPatch.flatMap((s) => (s?.device === id ? [s.ch] : []))
+  return [...new Set(chs)].sort((a, b) => a - b).slice(0, MAX_LINKS)
 }
 
 /** The model's first columns: every input of the live devices ("Y1.1" … "Y1.32", "Y2.1" …), then OMNI IN 1-8. */
@@ -44,23 +67,45 @@ function inputPorts(devices: OnlineDevice[]): string[] {
   return [...devices.flatMap((d) => Array.from({ length: d.inputs }, (_, i) => portKey(d.id, i + 1))), ...OMNI_IN_PORTS]
 }
 
+/** The head amp gains last heard, to hear their PAD switch; null: none yet (a console just loaded does not click). */
+let heardGains: Record<string, number> | null = null
+
+/** Around loading a console: its head amps are set at once, silently. */
+export function silentLoad(load: () => void): void {
+  heardGains = null
+  load()
+  heardGains = null
+}
+
 function pushGains(c: ConsoleState) {
   const gains: Record<string, number> = {}
   for (const d of liveDevices(c)) (c.dante.ha[d.id] ?? []).forEach((h, i) => (gains[portKey(d.id, i + 1)] = h.gain))
   // The console's own head amps on its OMNI IN jacks (OM p16)
   c.omniHa.forEach((h, i) => (gains[omniInKey(i + 1)] = h.gain))
-  setRioGains(compensatedGains(c, gains))
+  const own = compensatedGains(c, gains)
+  const was = heardGains
+  heardGains = gains
+  const pads = was ? Object.keys(gains).filter((p) => p in was && padSwitches(was[p], gains[p])) : []
+  if (pads.length) padClick(pads)
+  // GC the other console set on a port no channel of this one hears
+  setRioGains(otherClaim ? compensatedGains(otherClaim.console, own) : own)
   setHeadAmpHpf(headAmpHpf(c, liveDevices(c).map((d) => d.id)))
 }
 
 /** The project's other CL5 (device.ts setOtherConsole) and whether it is the FOH: the Rio outputs it keeps. */
-let otherClaim: { console: ConsoleState; foh: boolean } | null = null
+interface OtherClaim {
+  console: ConsoleState
+  foh: boolean
+  /** The lines between the two consoles, from this console's side. */
+  link?: ConsoleLink
+}
+let otherClaim: OtherClaim | null = null
 let otherKey = ''
 let repush: (() => void) | null = null
 
-export function setOtherClaim(x: { console: ConsoleState; foh: boolean } | null): void {
+export function setOtherClaim(x: OtherClaim | null): void {
   otherClaim = x
-  const key = x ? JSON.stringify([x.foh, patchedRioJacks(x.console)]) : ''
+  const key = x ? JSON.stringify([x.foh, patchedRioJacks(x.console), x.link]) : ''
   if (key === otherKey) return
   otherKey = key
   repush?.()
@@ -69,17 +114,17 @@ export function setOtherClaim(x: { console: ConsoleState; foh: boolean } | null)
 function pushMix(c: ConsoleState, panel: FrontPanelState) {
   const { hear, listeners } = listening.getState()
   const yielded = otherClaim ? yieldedJacks(c, otherClaim.console, !otherClaim.foh) : []
-  const m = mixArgs(c, panel, hear, listeners, yielded)
-  setMix(m.basis, m.graph, m.stages, m.taps, m.reverbs, m.rackRows)
+  const m = mixArgs(c, panel, hear, listeners, yielded, otherClaim?.link)
+  setMix(m.basis, m.graph, m.stages, m.taps, m.reverbs, m.rackRows, m.clock)
 }
 
 /**
  * The console model as a mixer runs it: what the computer's speakers play is the console's PHONES
  * output × PHONES LEVEL (`hear` 'phones') or the listened speakers plugged into its jacks ('stage').
  */
-export function mixArgs(c: ConsoleState, panel: FrontPanelState, hear: Hear, listeners: Listener[], yielded: readonly string[] = []): MixArgs {
+export function mixArgs(c: ConsoleState, panel: FrontPanelState, hear: Hear, listeners: Listener[], yielded: readonly string[] = [], link: ConsoleLink = NO_LINK): MixArgs {
   const devices = liveDevices(c)
-  const ports = inputPorts(devices)
+  const ports = [...inputPorts(devices), ...linkChannels(c, link.from).map((ch) => portKey(consoleDeviceId(link.from!), ch))]
   const basis = makeBasis(ports)
   const n = ports.length
   // Every channel and bus is a node with its HPF and EQ (nodeGraph.ts); effect sends and returns
@@ -106,6 +151,8 @@ export function mixArgs(c: ConsoleState, panel: FrontPanelState, hear: Hear, lis
       })
   }
   const omni = portFeeds(c, basis, n, OMNI_JACKS, feeds, monLevel)
+  const linkPorts = link.send.map((ch) => `DANTE${ch}`)
+  const lines = portFeeds(c, basis, n, linkPorts, feeds, monLevel)
   const omniDelays = OMNI_JACKS.map((j) => portDelayMs(c, j))
   const width = mon.phones[0].length
   const k = phonesLevelGain(panel.phonesLevel)
@@ -125,7 +172,9 @@ export function mixArgs(c: ConsoleState, panel: FrontPanelState, hear: Hear, lis
     hear === 'stage'
       ? listenRows(listeners, jacks, wide)
       : { main: mon.phones.map((r) => r.map((g) => g * k)), sub: [Array<number>(width).fill(0), Array<number>(width).fill(0)] }
+  const source = c.system.wordClock
   return {
+    clock: { source, ok: masterFrequency(source) !== 'UNLOCK' },
     basis: ports,
     graph: { rows: graph.rows, order: graph.order, eq: graph.eq, dyn: graph.dyn, keys: graph.keys, inserts: graph.inserts, racks: rackProcs(c), delays: inputDelays(c) },
     stages: BUS_IDS.map((b) => {
@@ -145,6 +194,8 @@ export function mixArgs(c: ConsoleState, panel: FrontPanelState, hear: Hear, lis
       subs: [out.sub[0], out.sub[1]],
       rackPorts: [...RACK_METER_PORTS, ...OSC_PORTS, TB_PORT],
       rack: [...rackPortRows(c, basis, n, feeds), ...oscPortRows(c, n), talkbackJackRow(n)],
+      links: linkPorts.map((p) => lines[p]),
+      linkDelays: linkPorts.map((p) => portDelayMs(c, p)),
       cueFilter: keyInCueFilter(c),
       cueFilterSpeakers: hear === 'phones',
     },

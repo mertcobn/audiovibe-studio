@@ -7,7 +7,7 @@
 // HPF: 80 Hz, -12 dB/oct. TODO(verify) the HPF frequency of the Rio3224-D head amp.
 
 import type { ConsoleState } from './console'
-import { headAmpOf } from './headamp'
+import { DIGITAL_GAIN_MAX, DIGITAL_GAIN_MIN, headAmpOf } from './headamp'
 import { INPUT_IDS } from './ids'
 import { omniInKey, portKey } from './sourceBasis'
 
@@ -28,6 +28,62 @@ export function setGc(c: ConsoleState, id: string, on: boolean): void {
   const ch = c.channels[id]
   ch.gc = on
   ch.gcGain = on ? headAmpOf(c, id)?.gain : undefined
+}
+
+/**
+ * AG-DG LINK (RM p30): with GC on, the channel's digital gain follows its analog gain, dB for dB.
+ * After an edit (`prev` → `out`, a draft); a new patch or GC switched in the same edit moves nothing.
+ */
+export function syncAgDg(prev: ConsoleState, out: ConsoleState): void {
+  for (const id of INPUT_IDS) {
+    const was = prev.channels[id]
+    if (!was.agDgLink || !was.gc || !out.channels[id].gc || !out.channels[id].agDgLink) continue
+    if (channelPort(prev, id) !== channelPort(out, id)) continue
+    const d = (headAmpOf(out, id)?.gain ?? 0) - (headAmpOf(prev, id)?.gain ?? 0)
+    if (!d) continue
+    const g = Math.min(DIGITAL_GAIN_MAX, Math.max(DIGITAL_GAIN_MIN, was.digitalGain + d))
+    out.channels[id].digitalGain = g
+  }
+}
+
+/** A Rio input's head amp settings and GC belong to the Rio: what a console sets, every console on the network sees. */
+function deviceGc(c: ConsoleState): Map<string, { gc: boolean; gcGain?: number }> {
+  const out = new Map<string, { gc: boolean; gcGain?: number }>()
+  for (const id of INPUT_IDS) {
+    const port = channelPort(c, id)
+    if (!port?.startsWith('Y') || out.get(port)?.gc) continue
+    out.set(port, { gc: c.channels[id].gc, gcGain: c.channels[id].gcGain })
+  }
+  return out
+}
+
+/**
+ * Copies the Rios' head amps (gain, +48V, HPF) and their GC from one console to another on the same
+ * network (`to`: a draft); true when anything changed. The digital gains stay each console's own:
+ * with AG-DG LINK only the console whose gain is turned moves its digital gain. TODO(verify)
+ */
+export function copyHeadAmps(from: ConsoleState, to: ConsoleState): boolean {
+  let changed = false
+  for (const [id, ha] of Object.entries(to.dante.ha)) {
+    const src = from.dante.ha[Number(id)]
+    if (!src || src.length !== ha.length) continue
+    src.forEach(({ gain, phantom, hpf }, i) => {
+      const h = ha[i]
+      if (h.gain === gain && h.phantom === phantom && h.hpf === hpf) return
+      Object.assign(h, { gain, phantom, hpf })
+      changed = true
+    })
+  }
+  const gcs = deviceGc(from)
+  for (const id of INPUT_IDS) {
+    const g = gcs.get(channelPort(to, id) ?? '')
+    const ch = to.channels[id]
+    if (!g || (ch.gc === g.gc && (!g.gc || ch.gcGain === g.gcGain))) continue
+    ch.gc = g.gc
+    ch.gcGain = g.gcGain
+    changed = true
+  }
+  return changed
 }
 
 /** The head amp gains with GC applied: a port under a channel with GC on keeps its GC gain. */

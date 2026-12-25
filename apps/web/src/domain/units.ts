@@ -51,15 +51,13 @@ export function withUnits(ws: Workspace): Workspace {
   return out
 }
 
+/** Every switched-on Rio on the cable, clashing UNIT IDs included: the CL5 marks those (CONFLICT, DUPLICATE). */
+export function cabledRios(ws: Workspace, on: (id: string) => boolean): { device: Device; unit: number }[] {
+  return ws.devices.filter((d) => isRio(d) && on(d.id)).map((d) => ({ device: d, unit: rioUnit(ws, d) }))
+}
+
 /** The Rios on the mixer's network: switched on, one per UNIT ID (a clashing one stays off the network). */
 export function networkRios(ws: Workspace, on: (id: string) => boolean): { device: Device; unit: number }[] {
   const seen = new Set<number>()
-  const out: { device: Device; unit: number }[] = []
-  for (const d of ws.devices.filter(isRio)) {
-    const unit = rioUnit(ws, d)
-    if (!on(d.id) || seen.has(unit)) continue
-    seen.add(unit)
-    out.push({ device: d, unit })
-  }
-  return out
+  return cabledRios(ws, on).filter((r) => !seen.has(r.unit) && seen.add(r.unit))
 }

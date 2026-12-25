@@ -178,8 +178,8 @@ function CueWindow() {
   const groupOn = useStore((s) => s.console)
   const { editMonitor } = useStore.getState()
   const active = (['input', 'dca', 'output'] as const).map((g) => ({ g, on: activeGroupIs(groupOn, g) }))
-  const trim = (id: string, v: number, set: (x: number) => void) => (
-    <MonKnob id={id} angle={knobAngle(v, TRIM_MIN, TRIM_MAX)} value={String(v)} caption={id.endsWith('dca') ? 'DCA TRIM' : 'PFL TRIM'} turn={(d) => editMon(() => set(stepDb(v, d, TRIM_MIN, TRIM_MAX)))} />
+  const trim = (id: string, key: 'inputTrim' | 'dcaTrim' | 'outputTrim') => (
+    <MonKnob id={id} angle={knobAngle(cue[key], TRIM_MIN, TRIM_MAX)} value={String(cue[key])} caption={id.endsWith('dca') ? 'DCA TRIM' : 'PFL TRIM'} turn={(d) => editMon((m) => void (m.cue[key] = stepDb(m.cue[key], d, TRIM_MIN, TRIM_MAX)))} />
   )
   return (
     <div className="cuew">
@@ -219,7 +219,7 @@ function CueWindow() {
               {pt}
             </ScreenButton>
           ))}
-          {trim('cue:intrim', cue.inputTrim, (v) => editMon((m) => void (m.cue.inputTrim = v)))}
+          {trim('cue:intrim', 'inputTrim')}
         </div>
         <div>
           <span>DCA</span>
@@ -228,7 +228,7 @@ function CueWindow() {
               {pt}
             </ScreenButton>
           ))}
-          {trim('cue:dca', cue.dcaTrim, (v) => editMon((m) => void (m.cue.dcaTrim = v)))}
+          {trim('cue:dca', 'dcaTrim')}
           <ScreenButton variant="on" on={cue.dcaUnity} onPress={() => editMon((m) => void (m.cue.dcaUnity = !m.cue.dcaUnity))}>
             UNITY
           </ScreenButton>
@@ -240,7 +240,7 @@ function CueWindow() {
               {pt}
             </ScreenButton>
           ))}
-          {trim('cue:outtrim', cue.outputTrim, (v) => editMon((m) => void (m.cue.outputTrim = v)))}
+          {trim('cue:outtrim', 'outputTrim')}
         </div>
       </div>
       <div className="cuew-meters">

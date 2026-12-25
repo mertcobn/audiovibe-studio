@@ -1,5 +1,6 @@
 // Parameter editing shared by panel knobs and on-screen knobs.
 
+import { DIGITAL_GAIN_MAX, DIGITAL_GAIN_MIN } from '../model/headamp'
 import { surroundOf } from '../model/buses'
 import { createSurroundPan, SURROUND_SEND_KNOBS, turnSurround } from '../model/surroundPan'
 import { createInitialConsole, type ChannelState, type ConsoleState } from '../model/console'
@@ -34,8 +35,7 @@ export type ParamKey =
   | 'dolevel'
 
 // Ranges from RM p299.
-export const DIGITAL_GAIN_MIN = -96
-export const DIGITAL_GAIN_MAX = 24
+export { DIGITAL_GAIN_MAX, DIGITAL_GAIN_MIN }
 
 /** True if the channel's input port has a head amp (RM p29). */
 export function hasHeadAmp(id: string): boolean {

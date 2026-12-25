@@ -4,7 +4,8 @@ import { gainsToSet, peakDb, SILENT_PEAK, UPLOAD_REF_GAIN, type UploadChannel } 
 import { useEffect, useRef, useState } from 'react'
 import { deviceType } from '../../domain/catalog'
 import { deviceOn, followMixer, mixerHearing, mixerRole, phonesMixer, soundTogether, trackFeeds } from '../../domain/listen'
-import { networkRios } from '../../domain/units'
+import { cabledRios, networkRios } from '../../domain/units'
+import { identify } from '../../domain/identify'
 import { dawChannelCount, mixerStartup, setDeviceState, type Workspace } from '../../domain/workspace'
 import { dawSource } from '../../domain/daw'
 import { usePanelStore } from '../../state/PanelProvider'
@@ -47,7 +48,6 @@ const canPlay = typeof AudioContext !== 'undefined'
  */
 export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
   const store = usePanelStore()
-  const cl5s = ws.devices.filter((d) => d.type === 'cl5')
   // The mixer that plays: the last opened mixer tab (CL5 or X32), else the first mixer.
   const mixers = ws.devices.filter((d) => deviceType(d.type).category === 'mixer')
   const [picked, setPicked] = useState(() => (mixers.some((d) => d.id === tab) ? tab : null))
@@ -116,7 +116,7 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
         // a Rio the console has not mounted yet: next time
         if (!ha[n - 1]) continue
         ha[n - 1] = { ...ha[n - 1], gain: t.gain }
-        cl5.setHeadAmps(ha, unit)
+        cl5.setHeadAmps(ha, unit, true)
         set.add(t.id)
       }
     }
@@ -169,6 +169,10 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
       startupSent.current = mixerStartup(latest.current)
       if (initial === undefined) cl5.resetState()
       else cl5.importState(initial)
+      // Two CL5s on the same Rios have the same head amps: the monitor console (or a new one) takes the other's.
+      const otherId = otherCl5(latest.current, active)
+      const others = otherId ? latest.current.deviceState?.[otherId] : undefined
+      if (others !== undefined && (initial === undefined || mixerRole(latest.current, active) !== 'foh')) cl5.takeHeadAmps(others)
       setLiveCl5({ wsId, deviceId: active })
       if (canPlay) cl5.startAudio(AUDIO_BASE)
       mixer.current = cl5
@@ -182,7 +186,13 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
         const s = store.getState()
         // Taslak atıldıysa ya da proje silindiyse yazılacak yer yok.
         if (s.draft?.id !== wsId && !s.workspaces.some((w) => w.id === wsId)) return
-        s.update(wsId, (w) => setDeviceState(w, active, cl5.exportState()))
+        s.update(wsId, (w) => {
+          const next = setDeviceState(w, active, cl5.exportState())
+          const otherId = otherCl5(w, active)
+          const others = otherId ? w.deviceState?.[otherId] : undefined
+          const shared = cl5.shareHeadAmps(others)
+          return otherId && shared !== others ? setDeviceState(next, otherId, shared) : next
+        })
       }
       const off = cl5.onStateChange(() => {
         if (!timer) timer = setTimeout(save, CL5_SAVE_MS)
@@ -206,11 +216,16 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
       }
       pushRio.current = pushToRio
       pushToRio()
+      const offIdentify = cl5.onIdentify((unit) => {
+        const w = latest.current
+        for (const r of cabledRios(w, (id) => deviceOn(w, id))) if (r.unit === unit) identify(r.device.id)
+      })
       const offHa = cl5.onHeadAmpChange(() => pushToRio())
       // after the subscription: the Rios follow the starting gains
       applyUploadGains(active)
       stop = () => {
         offHa()
+        offIdentify()
         pushRio.current = null
         mixer.current = null
         off()
@@ -301,7 +316,7 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
   }, [ws, mixerId])
 
   // The other CL5 (FOH ↔ monitor): its own mixer, from its saved state.
-  const other = active ? (cl5s.find((d) => d.id !== active)?.id ?? null) : null
+  const other = active ? otherCl5(ws, active) : null
   const otherState = other ? ws.deviceState?.[other] : undefined
   // foh: the other CL5 is the FOH and keeps a Rio output both consoles patch (cl5 yieldedJacks)
   const otherHearing = other ? JSON.stringify({ ...mixerHearing(ws, other), foh: mixerRole(ws, other) === 'foh' }) : ''
@@ -323,9 +338,12 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
   return x32 ? <X32Host key={x32} ws={ws} deviceId={x32} /> : null
 }
 
-/** Tells the CL5 which Rios are on its network: UNIT ID and model of every switched-on Rio (only when that changes). */
+/** The project's other CL5, or null. */
+const otherCl5 = (ws: Workspace, active: string): string | null => ws.devices.find((d) => d.type === 'cl5' && d.id !== active)?.id ?? null
+
+/** Tells the CL5 which Rios are on its network: UNIT ID and model of every switched-on Rio, two with one UNIT ID too (only when that changes). */
 function sendNetwork(cl5: typeof import('@audiovibe/cl5'), ws: Workspace, sent: { current: string }) {
-  const list = networkRios(ws, (id) => deviceOn(ws, id)).map((r) => ({ unit: r.unit, model: deviceType(r.device.type).model }))
+  const list = cabledRios(ws, (id) => deviceOn(ws, id)).map((r) => ({ unit: r.unit, model: deviceType(r.device.type).model }))
   const key = JSON.stringify(list)
   if (key === sent.current) return
   sent.current = key

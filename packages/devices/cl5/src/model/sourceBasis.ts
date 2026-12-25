@@ -3,6 +3,8 @@
 // of the project and its own OMNI IN jacks: a basis lists those inputs ("Y1.5" = Dante device 1,
 // input 5; "OMNI3" = OMNI IN 3), one column each, in order. The audio engine uses the same names.
 
+import { consoleDeviceId, deviceNumber } from './dante'
+
 export interface SourceBasis {
   ports: string[]
   index: Map<string, number>
@@ -11,8 +13,8 @@ export interface SourceBasis {
 /** The source of a signal row: one device ID, or a basis of inputs. */
 export type Source = number | SourceBasis
 
-/** Name of input `ch` of Dante device `device`. */
-export const portKey = (device: number, ch: number): string => `Y${device}.${ch}`
+/** Name of input `ch` of Dante device `device`; another CL console's Dante output: "CL2.40". */
+export const portKey = (device: number, ch: number): string => (device > consoleDeviceId(0) ? `CL${deviceNumber(device)}.${ch}` : `Y${device}.${ch}`)
 
 /** Name of the console's OMNI IN jack n. */
 export const omniInKey = (n: number): string => `OMNI${n}`

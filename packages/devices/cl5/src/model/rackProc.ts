@@ -9,7 +9,7 @@
 
 import type { ConsoleState } from './console'
 import { coveredBy, parseRackPort, rackModule, type RackKind, type RackSide } from './rack'
-import { insertOutSource, insertPasses, portOfSource } from './insert'
+import { insertOutSource, insertPasses, insertWorks, portOfSource } from './insert'
 import { omniColumnOf, type Source } from './sourceBasis'
 import { rackOutBase } from './consoleSources'
 import type { RackSideProc } from '../audio/rackDsp'
@@ -68,6 +68,12 @@ function premiumProc(c: ConsoleState, n: number, side: RackSide): RackSideProc |
   return { kind: 'premium', type: r.module, params: { ...r.units[u] }, ...(r.mount === 'STEREO' ? { stereo: true } : {}) }
 }
 
+/** A unit whose insert the mixer runs, doing something or not: also a flat GEQ delays the sound (OM p54). */
+function rackUnitThere(c: ConsoleState, kind: RackKind, n: number): boolean {
+  const m = rackModule(c, kind, n)
+  return kind === 'premium' ? m !== 'BLANK' : m === '31BandGEQ' || m === 'Flex15GEQ' || m === '8BandPEQ'
+}
+
 /** Every slot's units, L and R. */
 export function rackProcs(c: ConsoleState): [RackSideProc | null, RackSideProc | null][] {
   return RACK_SLOTS.map(({ kind, n }) => [rackSideProc(c, kind, n, 'L'), rackSideProc(c, kind, n, 'R')])
@@ -91,6 +97,7 @@ export function channelInserts(c: ConsoleState, id: string, device: Source = 1):
   if (!ch.insertOn || !insertPasses(c, id)) return []
   const out: ChannelInsert[] = []
   for (const k of [1, 2] as const) {
+    if (!insertWorks(c, id, k)) continue
     const omni = /^OMNI(\d+)$/.exec(ch.insertIn[k - 1] ?? '')
     if (omni) {
       out.push({ slot: -1, side: 0, pre: ch.insertPoint === 'PRE EQ', col: omniColumnOf(device, Number(omni[1])) })
@@ -99,7 +106,7 @@ export function channelInserts(c: ConsoleState, id: string, device: Source = 1):
     const port = portOfSource(c.patch, insertOutSource(id, k))
     const r = port ? parseRackPort(port) : null
     if (!r || !r.input) continue
-    if (!rackSideProc(c, r.kind, r.n, r.side)) continue
+    if (!rackUnitThere(c, r.kind, r.n) && !rackSideProc(c, r.kind, r.n, r.side)) continue
     out.push({ slot: rackSlotIndex(r.kind, r.n), side: r.side === 'L' ? 0 : 1, pre: ch.insertPoint === 'PRE EQ' })
   }
   return out

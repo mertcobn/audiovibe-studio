@@ -2,7 +2,7 @@
 
 import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { FADER_SCALE, FADER_TOP_STEP } from '../../model/fader'
-import { keyHold } from './holdState'
+import { anyKeyHeld, keyHold, selKeyHeld } from './holdState'
 import { DRAG_PX_PER_DETENT, takeDetents, wheelPixels, WHEEL_PX_PER_DETENT } from './turn'
 
 // ---------- Key ----------
@@ -34,6 +34,8 @@ export function Key(props: {
   const timer = useRef<number | undefined>(undefined)
   const longFired = useRef(false)
   const held = useRef(false)
+  /** This key set keyHold (only the first held key does). */
+  const owns = useRef(false)
   // The mouse button went down on this key (cleared wherever it goes up)
   const pressed = useRef(false)
   const style: CSSProperties = { width: props.width, height: props.height }
@@ -44,17 +46,34 @@ export function Key(props: {
   const release = () => {
     if (!held.current) return
     held.current = false
-    keyHold.active = false
+    if (owns.current) keyHold.by = null
+    owns.current = false
     props.onUp?.()
   }
-  const down = () => {
+  const down = (e: { pointerId?: number }) => {
     pressed.current = true
-    window.addEventListener('pointerup', () => (pressed.current = false), { once: true })
+    // the same finger: another one lifted meanwhile leaves this key down
+    const id = e.pointerId
+    const untilUp = (fn: () => void) => {
+      const lifted = (ev: PointerEvent) => {
+        if (ev.pointerId !== id) return
+        window.removeEventListener('pointerup', lifted)
+        window.removeEventListener('pointercancel', lifted)
+        fn()
+      }
+      window.addEventListener('pointerup', lifted)
+      window.addEventListener('pointercancel', lifted)
+    }
+    untilUp(() => (pressed.current = false))
     props.onDown?.()
     if (props.onUp) {
       held.current = true
-      keyHold.active = true
-      window.addEventListener('pointerup', release, { once: true })
+      if (keyHold.by === null) {
+        owns.current = true
+        keyHold.by = props.led === 'sel' ? 'sel' : 'any'
+        keyHold.since = Date.now()
+      }
+      untilUp(release)
     }
     longFired.current = false
     if (props.repeat) {
@@ -75,7 +94,7 @@ export function Key(props: {
   const up = () => {
     // Released over a key the button did not go down on: a finger sliding off a key presses
     // nothing, unless a held key waits for this one (holdState.ts). Break session, 7 Oct 2026.
-    const here = pressed.current || keyHold.active
+    const here = pressed.current || anyKeyHeld() || (props.led === 'sel' && selKeyHeld())
     release()
     window.clearTimeout(timer.current)
     if (here && !longFired.current && !props.repeat) props.onPress?.()
@@ -123,6 +142,8 @@ export function Encoder(props: {
   className?: string
   cap?: KnobCap
   pot?: number
+  /** A held [SEL] key released over it presses it (MIX MINUS, RM p84). */
+  takesSel?: boolean
 }) {
   const size = props.size ?? 30
   const drag = useRef<{ y: number; acc: number; moved: boolean } | null>(null)
@@ -159,7 +180,7 @@ export function Encoder(props: {
         }}
         onPointerUp={() => {
           // pressed here, or released here while a held key waits for a knob (holdState.ts)
-          if (drag.current ? !drag.current.moved : keyHold.active) props.onPress?.()
+          if (drag.current ? !drag.current.moved : anyKeyHeld() || (props.takesSel && selKeyHeld())) props.onPress?.()
           drag.current = null
         }}
         onWheel={(e) => {
@@ -213,7 +234,14 @@ const FADER_WHEEL_STEPS_PER_PX = 1.5
 const FADER_MARKS = ['10', '5', '0', '5', '10', '20', '30', '40', '50', '60', '∞']
 
 /** 100 mm motor fader (OM p56), 1024 steps (RM p299). */
-export function Fader(props: { step: number; onChange: (step: number) => void; height: number; label?: string }) {
+export function Fader(props: {
+  step: number
+  onChange: (step: number) => void
+  height: number
+  label?: string
+  /** The cap is touched: pressed, wheeled, or reached with a held [SEL] (RM p96: stops a fade). */
+  onTouch?: () => void
+}) {
   const track = useRef<HTMLDivElement>(null)
   const capH = 34
   const travel = props.height - capH
@@ -243,11 +271,20 @@ export function Fader(props: { step: number; onChange: (step: number) => void; h
           onWheel={(e) => {
             // two fingers on a touchpad or the mouse wheel move the fader (Mert, Plan 4)
             const px = -wheelPixels(e.deltaY, e.deltaMode)
+            props.onTouch?.()
             props.onChange(props.step + px * FADER_WHEEL_STEPS_PER_PX * (e.shiftKey ? 0.2 : 1))
           }}
           onPointerDown={(e) => {
             if (e.button !== 0) return
             e.currentTarget.setPointerCapture(e.pointerId)
+            props.onTouch?.()
+            drag.current = { y: e.clientY, step: props.step }
+          }}
+          // One mouse button: held on [SEL], it slides onto the cap and moves the fader (holdState.ts)
+          onPointerEnter={(e) => {
+            if (drag.current || !(e.buttons & 1) || !selKeyHeld()) return
+            e.currentTarget.setPointerCapture(e.pointerId)
+            props.onTouch?.()
             drag.current = { y: e.clientY, step: props.step }
           }}
           onPointerMove={(e) => {

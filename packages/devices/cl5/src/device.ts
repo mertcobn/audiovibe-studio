@@ -8,15 +8,16 @@ import { clearLineCheckNames, fillLineCheckNames, setStartupMode, startupConsole
 import { parseConsole, saveFileName, serializeConsole } from './model/saveLoad'
 import { createFrontPanel } from './model/frontPanel'
 import { setAudioActive, setAudioBase, setOtherMix } from './audio/engine'
-import { mixArgs, setOtherClaim, startAudio as bridge } from './ui/audioBridge'
+import { linkChannels, mixArgs, setOtherClaim, silentLoad, startAudio as bridge } from './ui/audioBridge'
 import { yieldedJacks } from './model/jacks'
-import { mountOnline } from './model/danteSetup'
+import { mountOnline, type ConsoleId } from './model/danteSetup'
+import { copyHeadAmps } from './model/gainComp'
 import type { Hear, Listener } from '@audiovibe/engine'
 import { Console, CANVAS_H, CANVAS_W } from './ui/Console'
 import { RearPanel, REAR_H, REAR_W, type RearPanelProps } from './ui/RearPanel'
 import { useFrontPanel } from './ui/frontPanelStore'
 import { liveConsole, processing, useStore } from './ui/store'
-import { mountNetwork, setNetwork, useNetwork } from './ui/network'
+import { mountNetwork, setNetwork, setPeer, useNetwork } from './ui/network'
 import type { ConsoleState } from './model/console'
 import type { FrontPanelState } from './model/frontPanel'
 import './ui/console.css'
@@ -57,9 +58,11 @@ export function parseFile(text: string): { ok: true; state: unknown } | { ok: fa
 
 /** Factory console (Scene 000) with the line check, front-panel knobs at the site defaults. */
 export function resetState(): void {
-  useStore.getState().loadConsole(startupConsole())
-  useFrontPanel.getState().loadPanel(createFrontPanel())
-  mountNetwork()
+  silentLoad(() => {
+    useStore.getState().loadConsole(startupConsole())
+    useFrontPanel.getState().loadPanel(createFrontPanel())
+    mountNetwork()
+  })
 }
 
 /**
@@ -90,9 +93,12 @@ export function importState(data: unknown): boolean {
     return false
   }
   // The user's own sounds: a console saved with the site's channel names takes the factory ones back.
-  useStore.getState().loadConsole(startupMode() === 'plain' ? produce(r.console, clearLineCheckNames) : r.console)
-  useFrontPanel.getState().loadPanel(r.frontPanel)
-  mountNetwork()
+  const { console: loaded, frontPanel } = r
+  silentLoad(() => {
+    useStore.getState().loadConsole(startupMode() === 'plain' ? produce(loaded, clearLineCheckNames) : loaded)
+    useFrontPanel.getState().loadPanel(frontPanel)
+    mountNetwork()
+  })
   return true
 }
 
@@ -133,11 +139,15 @@ export interface HeadAmpSetting {
 /**
  * The Rios on stage (audiovibe studio): UNIT ID and model of every switched-on Rio of the project.
  * They are the console's Dante network: mounted when they appear (DEVICE MOUNT, REMOTE HA ASSIGN),
- * VIRTUAL when they go (switched off or removed). Their inputs and outputs carry sound.
+ * VIRTUAL when they go (switched off or removed). Their inputs and outputs carry sound. Of several with
+ * one UNIT ID the first works and the ID is marked CONFLICT / DUPLICATE (RM p154).
  */
 export function setIoDevices(list: { unit: number; model: string }[]): void {
   setNetwork(list.map((d) => ({ id: d.unit, model: d.model })))
 }
+
+/** Called when the console asks a Rio to blink its LEDs (I/O DEVICE, a held Rio button, RM p156). */
+export { onIdentify } from './ui/network'
 
 /** The head amps of Rio `unit` as the console sets them (index 0 = input 1); empty when it has none. */
 export function getHeadAmps(unit = 1): HeadAmpSetting[] {
@@ -146,13 +156,14 @@ export function getHeadAmps(unit = 1): HeadAmpSetting[] {
 
 /**
  * Rio `unit`'s own panel changed its head amps (audiovibe studio keeps the Rio and the console the same).
+ * `silent`: starting gains, set without the click of the head amp's PAD.
  * Only differing inputs are written; equal settings change nothing (no loop back through onHeadAmpChange).
  */
-export function setHeadAmps(ha: HeadAmpSetting[], unit = 1): void {
+export function setHeadAmps(ha: HeadAmpSetting[], unit = 1, silent = false): void {
   const cur = useStore.getState().console.dante.ha[unit] ?? []
   const differs = (i: number) => ha[i] && cur[i] && (cur[i].gain !== ha[i].gain || cur[i].phantom !== ha[i].phantom || cur[i].hpf !== ha[i].hpf)
   if (!cur.some((_, i) => differs(i))) return
-  useStore.getState().editConsole((c) => {
+  const write = () => useStore.getState().editConsole((c) => {
     c.dante.ha[unit].forEach((h, i) => {
       if (!ha[i]) return
       h.gain = ha[i].gain
@@ -160,11 +171,41 @@ export function setHeadAmps(ha: HeadAmpSetting[], unit = 1): void {
       h.hpf = ha[i].hpf
     })
   })
+  if (silent) silentLoad(write)
+  else write()
 }
 
 /** Called when the console changes the head amps of any Rio. */
 export function onHeadAmpChange(cb: () => void): () => void {
   return useStore.subscribe((s, old) => s.console.dante.ha !== old.console.dante.ha && cb())
+}
+
+/**
+ * Two CL5s on the same Rios: a Rio's head amps are its own, so what the loaded console sets the other
+ * one has too. The other console's saved state with them; the same object when nothing differs, or
+ * when there is no (readable) state.
+ */
+export function shareHeadAmps(state: unknown): unknown {
+  try {
+    const live = processing(useStore.getState())
+    return produce(state as { console: ConsoleState }, (d) => void copyHeadAmps(live, d.console))
+  } catch {
+    return state
+  }
+}
+
+/** The loaded console takes the head amps of its Rios from the other console's saved state. */
+export function takeHeadAmps(state: unknown): void {
+  let r: ReturnType<typeof parseConsole>
+  try {
+    r = parseConsole(JSON.stringify(state))
+  } catch {
+    return
+  }
+  if (!r.ok) return
+  const from = r.console
+  const next = produce(useStore.getState().console, (d) => void copyHeadAmps(from, d))
+  if (next !== useStore.getState().console) silentLoad(() => useStore.getState().editConsole((d) => void copyHeadAmps(from, d)))
 }
 
 /** The second CL5 of a project, as the other console's mixer runs it (`setOtherConsole`). */
@@ -178,6 +219,16 @@ export interface OtherConsole {
   foh?: boolean
 }
 
+/** The GC settings of a console, to see a change (channels change at every fader move). */
+let gcMemo: { channels: ConsoleState['channels']; key: string }[] = []
+function gcKey(c: ConsoleState): string {
+  const hit = gcMemo.find((m) => m.channels === c.channels)
+  if (hit) return hit.key
+  const key = Object.values(c.channels).map((ch) => (ch.gc ? ch.gcGain : '')).join()
+  gcMemo = [{ channels: c.channels, key }, ...gcMemo.slice(0, 2)]
+  return key
+}
+
 let otherParsed: { state: unknown; console: ConsoleState; panel: FrontPanelState } | null = null
 let otherWanted: OtherConsole | null = null
 
@@ -187,13 +238,19 @@ let otherWanted: OtherConsole | null = null
  */
 export function setOtherConsole(o: OtherConsole | null): void {
   otherWanted = o
-  pushOther()
+  pushing = true
+  try {
+    pushOther()
+  } finally {
+    pushing = false
+  }
 }
 
 function pushOther() {
   const o = otherWanted
   if (!o) {
     otherParsed = null
+    setPeer(null)
     setOtherClaim(null)
     setOtherMix(null)
     return
@@ -211,14 +268,49 @@ function pushOther() {
   }
   // the Rios of the project, as on the loaded console (DEVICE MOUNT)
   const p = otherParsed!
-  const c = produce(p.console, (d) => void mountOnline(d.dante, d.system.danteSetup))
   const foh = !!o.foh
-  setOtherClaim({ console: c, foh })
-  setOtherMix(mixArgs(c, p.panel, o.hear, o.listeners, yieldedJacks(c, processing(useStore.getState()), foh)))
+  const ids = consoleIds(useStore.getState().console.system.danteSetup.consoleId, p.console.system.danteSetup.consoleId, foh)
+  if (ids.mine !== useStore.getState().console.system.danteSetup.consoleId) {
+    useStore.getState().editConsole((d) => void (d.system.danteSetup.consoleId = ids.mine))
+  }
+  const live = processing(useStore.getState())
+  const c = produce(p.console, (d) => {
+    mountOnline(d.dante, d.system.danteSetup)
+    copyHeadAmps(live, d)
+    d.system.danteSetup.consoleId = ids.his
+  })
+  // the consoles see each other on the network unless one has CONSOLE ID OFF
+  const net = ids.mine !== 'OFF' && ids.his !== 'OFF'
+  const his = net ? (ids.his as number) : null
+  const mine = net ? (ids.mine as number) : null
+  setPeer(his)
+  setOtherClaim({ console: c, foh, link: { from: his, send: linkChannels(c, mine) } })
+  setOtherMix(mixArgs(c, p.panel, o.hear, o.listeners, yieldedJacks(c, live, foh), { from: mine, send: linkChannels(live, his) }))
 }
 
-useNetwork.subscribe(pushOther)
-// the loaded console patches a Rio output: the other one may have to give it up, or may take it back
+/** CONSOLE IDs of the two consoles: factory consoles are both #1 (RM p227), so the monitor one takes the first free ID. */
+function consoleIds(mine: ConsoleId, his: ConsoleId, hisIsFoh: boolean): { mine: ConsoleId; his: ConsoleId } {
+  if (mine === 'OFF' || mine !== his) return { mine, his }
+  const free: ConsoleId = mine === 1 ? 2 : 1
+  return hisIsFoh ? { mine: free, his } : { mine, his: free }
+}
+
+// setPeer changes the network too: no second round for it
+let pushing = false
+function repushOther() {
+  if (pushing || !otherWanted) return
+  pushing = true
+  try {
+    pushOther()
+  } finally {
+    pushing = false
+  }
+}
+useNetwork.subscribe(repushOther)
+// What the loaded console changes for the other one: a Rio output it patches (the other one may have to
+// give it up, or may take it back), the Rios' head amps and GC, the lines between them, its CONSOLE ID
 useStore.subscribe((s, old) => {
-  if (otherWanted && processing(s).dante.outputPatch !== processing(old).dante.outputPatch) pushOther()
+  if (!otherWanted) return
+  const [a, b] = [processing(s), processing(old)]
+  if (a.dante !== b.dante || a.system.danteSetup !== b.system.danteSetup || gcKey(a) !== gcKey(b)) repushOther()
 })

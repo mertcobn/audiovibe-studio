@@ -8,6 +8,7 @@ import { dynSettings, KEY_SELF_EQ, keyFilterBiquad } from './dynDsp'
 import { rackSideSettings } from './rackDsp'
 import { createDynamics, RATIOS } from '../model/dynamics'
 import { fastest } from './timing'
+import { RACK_INSERT_MS } from './glitchDsp'
 
 const FS = 44100
 const Q = 128
@@ -692,5 +693,64 @@ describe('mixing worklet: a reverb rebuilt while playing (tone, ROOM SIZE)', () 
       longest = Math.max(longest, zeros)
     }
     expect(longest).toBeLessThan(8)
+  })
+})
+
+it('taps played after the four speaker ones go to output 2: the lines to the other console', () => {
+  const { p, send, cols } = mixer(2, 0)
+  send({ t: 'taps', taps: [row(cols, {}), row(cols, {}), row(cols, {}), row(cols, {}), row(cols, { 0: 1 }), row(cols, { 1: 0.5 }), row(cols, { 0: 0.25 })], play: [0, 1, 2, 3, 4, 5, 6] })
+  const ch = () => new Float32Array(Q)
+  const outs = [[ch(), ch()], [ch(), ch()], [ch(), ch(), ch()]]
+  for (let b = 0; b < 40; b++) p.process([[ch().fill(1)], [ch().fill(1)]], outs)
+  expect(outs[2].map((c) => +c[Q - 1].toFixed(3))).toEqual([1, 0.5, 0.25])
+  expect(outs[0][0][Q - 1]).toBe(0)
+  // a line that went silent is silent, not the last block again
+  const quiet = [[ch(), ch()], [ch(), ch()], [ch(), ch(), ch()]]
+  send({ t: 'taps', taps: Array.from({ length: 4 }, () => row(cols, {})), play: [0, 1, 2, 3] })
+  p.process([[ch().fill(1)], [ch().fill(1)]], quiet)
+  expect(quiet[2][0][Q - 1]).toBe(0)
+})
+
+describe('delays and clicks of the real console', () => {
+  const impulse = (b: number) => Float32Array.from({ length: Q }, (_, i) => (b === 60 && i === 0 ? 1 : 0))
+  const peakAt = (x: Float32Array) => x.reduce((best, v, i) => (Math.abs(v) > Math.abs(x[best]) ? i : best), 0)
+
+  it('a rack insert delays its channel by RACK_INSERT_MS, also when the unit does nothing (OM p54)', () => {
+    const at = (inserts: number) => {
+      const { p, send, cols, node } = mixer(1, 0, 1, 0, 2)
+      send({ t: 'nodes', rows: [row(cols, { 0: 1 })], order: [0] })
+      send({ t: 'inserts', nodes: [Array.from({ length: inserts }, (_, k) => ({ slot: k, side: 0 as const, pre: false }))] })
+      play(send, row(cols, { [node(0) + 1]: 1 }))
+      return peakAt(run(p, 1, 80, impulse)) - 60 * Q
+    }
+    const n = Math.round((RACK_INSERT_MS / 1000) * FS)
+    expect(at(0)).toBe(0)
+    expect(at(1)).toBe(n)
+    expect(at(2)).toBe(2 * n)
+  })
+
+  it('the head amp PAD: one short click on that input, then exactly the input again', () => {
+    const { p, send, cols } = mixer(2, 0)
+    play(send, row(cols, { 0: 1, 1: 1 }))
+    const src = (b: number) => (b >= 0 ? new Float32Array(Q) : null)
+    run(p, 2, 40, src)
+    send({ t: 'click', inputs: [0] })
+    const out = run(p, 2, 40, src)
+    expect(Math.max(...out.map(Math.abs))).toBeGreaterThan(0.01)
+    expect(Math.max(...out.map(Math.abs))).toBeLessThan(0.2)
+    expect(out.subarray(Math.round(0.01 * FS)).every((v) => v === 0)).toBe(true)
+  })
+
+  it('word clock UNLOCK crackles on what is played until it locks; locked adds nothing', () => {
+    const { p, send, cols } = mixer(1, 0)
+    play(send, row(cols, { 0: 1 }))
+    const quiet = () => new Float32Array(Q)
+    const sec = Math.round(FS / Q)
+    expect(run(p, 1, sec, quiet).every((v) => v === 0)).toBe(true)
+    send({ t: 'clock', ok: false })
+    expect(run(p, 1, 2 * sec, quiet).filter((v) => Math.abs(v) > 0.01).length).toBeGreaterThan(20)
+    send({ t: 'clock', ok: true })
+    run(p, 1, 10, quiet) // the noise of the change itself (RM p219 NOTE)
+    expect(run(p, 1, sec, quiet).every((v) => v === 0)).toBe(true)
   })
 })

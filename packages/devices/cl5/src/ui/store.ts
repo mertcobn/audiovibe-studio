@@ -28,11 +28,13 @@ import { applyLineCheck } from '../model/lineCheck'
 import { destOfChannel, selectSofDest, sofSlot } from '../model/sendsOnFader'
 import { editLinkedSends, isFixedDest, sendDestId } from '../model/buses'
 import { pressChannelOn, setDcaOn } from '../model/groups'
-import { syncLinks } from '../model/chlink'
+import { groupOf, linkChannels, syncLinks, unlinkChannels } from '../model/chlink'
+import { syncAgDg } from '../model/gainComp'
 import { pressSortSel, unitOf } from '../model/chsort'
 import { isInput } from '../model/ids'
 import { pressRollOut } from '../model/rollOut'
-import { cancelOtherCue, pressCue } from '../model/monitor'
+import { safeUnitOf } from '../model/recallSafe'
+import { cancelOtherCue, pressCue, releaseCueByFader } from '../model/monitor'
 import { activeUser, currentLevel, levelEditable, settingsOf, type UserLevel, type Users } from '../model/userSetup'
 import { editAllowed, NOT_ALLOWED } from '../model/userLevel'
 import { consoleNow } from '../model/systemSetup'
@@ -61,6 +63,8 @@ interface Store {
   sofSelect: (dest: number) => void
   centralogicBank: (key: number, long: boolean) => void
   functionButton: (screen: MainScreen) => void
+  /** The CH JOB button: opens the menu, pressed again closes it (OM p20). */
+  toggleChJob: () => void
   showMix: (screen: 'SELECTED_CHANNEL_VIEW' | 'OVERVIEW') => void
   stepSelected: (delta: 1 | -1) => void
   setKnobFunction: (block: 'A' | 'C', fn: KnobFunction) => void
@@ -116,10 +120,58 @@ function guarded(prev: ConsoleState, next: ConsoleState): ConsoleState {
 }
 const sceneListOk = (a: ConsoleState, b: ConsoleState) => a.scenes.scenes === b.scenes.scenes || (currentLevel(a.users)?.sceneList.storeSort ?? true)
 
-/** Linked channels follow the edited one (Channel Link, RM p76-80). */
+/** The strip whose [SEL] key is held down (RM p76-80 channel link, RM p96 fade). */
+let heldSel: StripTarget | null = null
+
+/** [SEL] pressed down; the first one held stays the held one. */
+export function holdSel(target: StripTarget): void {
+  heldSel ??= target
+}
+
+/** [SEL] released (`target`: only if that one is held). */
+export function releaseSel(target?: StripTarget): void {
+  if (target === undefined || target === heldSel) heldSel = null
+}
+
+const heldChannels = (): string[] => (heldSel ? stripChannels(heldSel) : [])
+
+/**
+ * Another [SEL] pressed while one is held (RM p78, p80): the channel joins the held one's link group,
+ * or leaves it; the CH LINK MODE window shows it (RM p77 NOTE). False: not a pair that links.
+ */
+function linkByHeldSel(target: StripTarget): boolean {
+  const from = heldChannels()
+  const ids = stripChannels(target)
+  if (heldSel === target || !from.length || !ids.length || isInput(from[0]) !== isInput(ids[0])) return false
+  const st = useStore.getState()
+  const member = groupOf(st.console, from[0])?.members.includes(ids[0])
+  st.editConsole((c) => (member ? unlinkChannels(c, ids) : linkChannels(c, [...from, ...ids])))
+  st.editSurface((s) => void (s.selected = from[0]))
+  if (st.surface.popup?.kind !== 'CH_LINK') st.openPopup({ kind: 'CH_LINK', output: !isInput(ids[0]), set: false, picked: [] })
+  return true
+}
+
+/**
+ * A MIX/MATRIX knob of SELECTED CHANNEL pressed while an input's [SEL] is held: MIX MINUS opens with that
+ * channel and bus (RM p84). False: no input held, the knob does its usual work.
+ */
+export function mixMinusByHeldSel(dest: number): boolean {
+  const ids = heldChannels()
+  if (!heldSel || !ids.length || !isInput(ids[0])) return false
+  useStore.getState().openPopup({ kind: 'MIX_MINUS', removed: [safeUnitOf(ids[0])], dest })
+  return true
+}
+
+/** A fader touched while its [SEL] is held stops where it is in a fade (RM p96 NOTE). */
+export function touchStripFader(target: StripTarget): void {
+  if (!fade || heldSel !== target) return
+  for (const id of isDca(target) ? [target] : stripChannels(target)) delete fade.moves[id]
+}
+
+/** Linked channels follow the edited one (Channel Link, RM p76-80), the digital gain the analog gain (AG-DG LINK, RM p30). */
 function withLinks(prev: ConsoleState, next: ConsoleState): ConsoleState {
-  if (!next.links.input.length && !next.links.output.length) return next
-  return produce(next, (d) => syncLinks(prev, next, d))
+  const linked = next.links.input.length || next.links.output.length ? produce(next, (d) => syncLinks(prev, next, d, heldChannels())) : next
+  return linked.dante.ha === prev.dante.ha && linked.omniHa === prev.omniHa ? linked : produce(linked, (d) => syncAgDg(prev, d))
 }
 
 /** An on-screen CUE button (KEY IN CUE) is canceled when its window closes or the screen changes (RM p62, p110). */
@@ -180,9 +232,9 @@ function startFade(set: SetStore, moves: Record<string, [number, number]>, secon
     if (!fade) return
     const t = Math.min(1, (Date.now() - start) / (seconds * 1000))
     if (t >= 1) return finishFade(set)
-    setFaders(set, moves, t)
+    setFaders(set, fade.moves, t)
   }, 30)
-  fade = { moves, start, dur: seconds, timer }
+  fade = { moves: { ...moves }, start, dur: seconds, timer }
 }
 
 export const useStore = create<Store>((set, get) => ({
@@ -248,6 +300,8 @@ export const useStore = create<Store>((set, get) => ({
       })
     }
     get().editStrip(target, (ch) => void (ch.fader = v), (d) => void (d.fader = v))
+    const keys = isDca(target) ? [target] : stripChannels(target)
+    if (get().console.monitor.cue.faderRelease.on) get().editMonitor((c) => releaseCueByFader(c, keys, v))
   },
   toggleStripOn: (target) => {
     autoSelect(target)
@@ -387,6 +441,7 @@ export const useStore = create<Store>((set, get) => ({
       if (unit) get().editPopup((p) => p.kind === 'CH_SORT' && pressSortSel(p, unit))
       return
     }
+    if (linkByHeldSel(target)) return
     // [SEL] of a DCA strip rolls its members out, or ends Roll-out mode (RM p68)
     if (isDca(target)) return get().editSurface((s) => pressRollOut(s.rollOut, dcaIndex(target)))
     // SENDS ON FADER: [SEL] on a MIX/MATRIX strip selects that bus (OM p30 NOTE)
@@ -409,6 +464,7 @@ export const useStore = create<Store>((set, get) => ({
     cancelScreenCue(set)
     get().editSurface((s) => pressFunctionButton(s, screen))
   },
+  toggleChJob: () => (get().surface.popup?.kind === 'CH_JOB' ? get().closePopup() : get().openPopup({ kind: 'CH_JOB' })),
   showMix: (screen) => get().editSurface((s) => showMixScreen(s, screen)),
   stepSelected: (delta) => get().editSurface((s) => stepSelected(s, delta)),
   setKnobFunction: (block, fn) => get().editSurface((s) => void (s.knobFunction[block] = fn)),

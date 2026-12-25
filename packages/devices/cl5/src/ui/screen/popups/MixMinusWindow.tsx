@@ -1,7 +1,7 @@
 // MIX MINUS window (RM p84-85). The [SEL] keys pick the input channels taken out of the mix
 // (store.ts sel); a DESTINATION button picks the bus; OK sets the sends (model/mixMinus.ts).
 // Opening it by holding [SEL] and pressing a bus key in the SELECTED CHANNEL section needs two
-// hands; with one mouse pointer it is opened from the CH JOB menu, which the manual also provides.
+// hands; with one mouse: hold [SEL], release over the knob. Also in the CH JOB menu.
 
 import { MATRIX_COUNT, MIX_COUNT, MONO_INPUT_IDS, ST_IN_COUNT } from '../../../model/ids'
 import { applyMixMinus, canMixMinus } from '../../../model/mixMinus'

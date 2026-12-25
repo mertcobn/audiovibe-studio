@@ -16,6 +16,8 @@ const fake = vi.hoisted(() => {
     setHa: 0,
     network: [] as { unit: number; model: string }[][],
     other: [] as unknown[],
+    took: [] as unknown[],
+    identify: null as ((unit: number) => void) | null,
     startup: [] as string[],
     converted: [] as string[],
     change(v: number) {
@@ -65,6 +67,13 @@ const fake = vi.hoisted(() => {
     },
     onHeadAmpChange: (cb: () => void) => { api.haSubs.add(cb); return () => api.haSubs.delete(cb) },
     setOtherConsole: (o: unknown) => { api.other.push(o) },
+    takeHeadAmps: (state: unknown) => { api.took.push(state) },
+    // the console's head amps in the other console's record: here one number
+    shareHeadAmps: (state: unknown) => {
+      const s = state as { gain?: number } | undefined
+      return !s || s.gain === api.ha[0].gain ? s : { ...s, gain: api.ha[0].gain }
+    },
+    onIdentify: (cb: (unit: number) => void) => { api.identify = cb; return () => { api.identify = null } },
     setStartup: (m: string) => { api.startup.push(m) },
     convertNames: (m: string) => { api.converted.push(m) },
   }
@@ -84,6 +93,7 @@ beforeEach(() => {
   fake.api.setHa = 0
   fake.api.network = []
   fake.api.other = []
+  fake.api.took = []
   fake.api.startup = []
   fake.api.converted = []
 })
@@ -333,4 +343,51 @@ it('the mixer opens with the site\'s line check only with the site\'s sounds; ot
   await waitFor(() => expect(fake.api.startup.at(-1)).toBe('plain'))
   act(() => app.store.getState().update(id, (w) => toggleSource(w, 'builtin')))
   await waitFor(() => expect(fake.api.converted).toEqual(['lineCheck']))
+})
+
+it('two Rios with one UNIT ID: the CL5 hears of both (CONFLICT / DUPLICATE), the first one is the one it uses', async () => {
+  const app = await renderApp('/panel')
+  const id = idOf(app, FESTIVAL)
+  await app.router.navigate(`/w/${id}?tab=cl5-1`)
+  await screen.findByTestId('cl5-console')
+  await waitFor(() => expect(stateOf(app, id, 'rio3224d3-1')).toBeDefined())
+  act(() => app.store.getState().update(id, (w) => {
+    const s = w.deviceState?.['rio3224d3-1'] as { setup: object }
+    return { ...w, deviceState: { ...w.deviceState, 'rio3224d3-1': { ...s, setup: { ...s.setup, unitId: 1 } } } }
+  }))
+  await waitFor(() => expect(fake.api.network.at(-1)).toEqual([{ unit: 1, model: 'Rio3224-D2' }, { unit: 1, model: 'Rio3224-D3' }]))
+})
+
+it('the CL5 identifies a Rio: all its LEDs blink for a while, on its own tab only', async () => {
+  const app = await renderApp('/panel')
+  const id = idOf(app, FESTIVAL)
+  await app.router.navigate(`/w/${id}?tab=cl5-1`)
+  await screen.findByTestId('cl5-console')
+  await waitFor(() => expect(fake.api.identify).not.toBeNull())
+  act(() => fake.api.identify!(1))
+  await app.router.navigate(`/w/${id}?tab=rio3224d2-1`)
+  const leds = () => [...document.querySelectorAll('.rio-led')].map((e) => e.getAttribute('data-on'))
+  await waitFor(() => expect(leds().length).toBeGreaterThan(30))
+  await waitFor(() => expect(leds()).not.toContain('false'))
+  await waitFor(() => expect(leds()).not.toContain('true'))
+  await app.router.navigate(`/w/${id}?tab=rio3224d3-1`)
+  await waitFor(() => expect(leds().length).toBeGreaterThan(30))
+  expect(leds()).toContain('false')
+})
+
+it('two CL5s on one Rio: a gain set on one is the other one\'s too; the monitor console takes the FOH\'s when it opens', async () => {
+  const app = await renderApp('/panel')
+  const id = idOf(app, FESTIVAL)
+  const foh = { app: 'cl5-demo-learning', value: 3, gain: 5 }
+  act(() => app.store.getState().update(id, (w) => ({ ...w, deviceState: { ...w.deviceState, 'cl5-1': foh, 'cl5-2': { ...foh, value: 4 } } })))
+  await app.router.navigate(`/w/${id}?tab=cl5-1`)
+  await screen.findByTestId('cl5-console')
+  await waitFor(() => expect(fake.api.started).toBe(1))
+  expect(fake.api.took).toEqual([]) // the FOH keeps its own
+  fake.api.ha = fake.api.ha.map((h, i) => (i === 0 ? { ...h, gain: 33 } : h))
+  act(() => fake.api.change(5))
+  await app.user.click(screen.getByRole('tab', { name: 'CL5 2' }))
+  await waitFor(() => expect(stateOf(app, id, 'cl5-2')).toMatchObject({ gain: 33 }))
+  await waitFor(() => expect(fake.api.took).toHaveLength(1))
+  expect(fake.api.took[0]).toMatchObject({ value: 5 })
 })

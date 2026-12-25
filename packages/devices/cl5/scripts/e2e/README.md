@@ -78,6 +78,8 @@ Chromium yolu betiklerde sabit: `/opt/pw-browsers/chromium`.
 | pictures.mjs | 15. oturum, resimler: PREMIUM RACK MOUNTER'da 7 işlemci resmi ve takılı rack'te resim (RM s.145); DANTE SETUP DEVICE MOUNT, REMOTE HA ASSIGN ve I/O DEVICE listelerinde cihaz resmi + VIRTUAL, satır yükseklikleri değişmedi (RM s.154, s.232-235); AMP/WIRELESS'ta ön panel, basınca OUTPUT PATCH (RM s.159-160); Function Access Area ikonları, düğme boyları değişmedi | 19 |
 | stereo.mjs | 2. adım (sesli): bitti ölçütü (CH5 ON → STEREO metresi), pan, STEREO ON/fader, ölçüm noktaları, MONO, patch; sol/sağ hoparlör ayrı ölçülür | 33 |
 
+**`taskgaps.mjs`:** görev kitabının (25 Aralık 2026) bulduğu eksikler gerçek fareyle: AG-DG LINK, basılı [SEL], FADER CUE RELEASE, R scene, OSC yazısı, word clock, PAD.
+
 **Bozma betikleri (14. oturum):** `breakfile.mjs` eski site sürümlerinin dosyalarını da yükler: `OLD_FILES=<klasör> node breakfile.mjs /tmp/e2e` (dosyalar her `main` birleşmesinin `serializeConsole`'uyla üretilir; nasıl üretildiği `docs/handoff.md` §6 madde 127'de). `breaklong.mjs` uzun sürer: `E2E_MINUTES=10` (varsayılan 10 dk). `fuzz.mjs` sabit tohumlu rastgele tıklama: `SEED=1 N=600 node fuzz.mjs`.
 
 Multifunction knob'u çevirmek için `encoder.dispatchEvent('wheel', { deltaY: -100 })` kullanılır (fare tekerleği sayfayı kaydırır).

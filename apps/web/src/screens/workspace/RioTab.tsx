@@ -1,7 +1,9 @@
 import type { JackState } from '@audiovibe/device-kit'
+import { LedForce } from '@audiovibe/device-kit/ui'
 import { rioMeters, rioOutMeters } from '@audiovibe/engine'
 import { useEffect, useMemo, useState } from 'react'
 import { deviceOn } from '../../domain/listen'
+import { BLINK_MS, identifyLeft, onIdentifyChange } from '../../domain/identify'
 import { networkRios } from '../../domain/units'
 import { DANTE_MIXERS, deviceType } from '../../domain/catalog'
 import { deviceModel } from '../../domain/deviceModels'
@@ -28,6 +30,32 @@ function useLevels(unit: number | undefined): Record<string, number> | undefined
   return levels
 }
 
+/** While the CL5 identifies this Rio: its LEDs all on, all off, in turn (null: not now). */
+function useIdentify(deviceId: string): boolean | null {
+  const [lit, setLit] = useState<boolean | null>(null)
+  useEffect(() => {
+    let id: ReturnType<typeof setInterval> | undefined
+    const start = () => {
+      clearInterval(id)
+      if (!identifyLeft(deviceId)) return
+      setLit(true)
+      id = setInterval(() => {
+        const left = identifyLeft(deviceId) > 0
+        setLit((v) => (left ? !v : null))
+        if (!left) clearInterval(id)
+      }, BLINK_MS)
+    }
+    start()
+    const off = onIdentifyChange(start)
+    return () => {
+      off()
+      clearInterval(id)
+      setLit(null)
+    }
+  }, [deviceId])
+  return lit
+}
+
 /**
  * Kendi görünümü olan cihazın ön ya da arka paneli (packages/devices/<slug>; Rio3224-D, D2, D3, splitter). Görünüm
  * `deviceViews`'ten, ayarların okunması `deviceModels`'ten gelir. Kabloları panel tutar; cihaz yalnız
@@ -39,6 +67,7 @@ export default function RioTab({ ws, device, selected, onJack, rear = false }: {
   const update = usePanel((s) => s.update)
   const onNet = networkRios(ws, (id) => deviceOn(ws, id)).find((r) => r.device.id === device.id)
   const levels = useLevels(onNet?.unit)
+  const blink = useIdentify(device.id)
   const jacks: Record<string, JackState> = {}
   for (const j of deviceType(device.type).jacks) {
     const other = otherEnd(ws, device, j)
@@ -54,6 +83,6 @@ export default function RioTab({ ws, device, selected, onJack, rear = false }: {
   // on a Dante mixer's network the mixer sends its head amps: D2 HA READ ONLY, D3 leaves REFRESH's mute (their manuals)
   const mixer = ws.devices.some((d) => DANTE_MIXERS.has(d.type) && deviceOn(ws, d.id))
   const common = { label: device.label, jacks, selected, onJack, levels, synced: !!onNet && mixer }
-  if (!settings) return <View {...common} />
-  return <View {...common} state={state} onStateChange={(s: unknown) => update(ws.id, (w) => setDeviceState(w, device.id, s))} />
+  const view = settings ? <View {...common} state={state} onStateChange={(s: unknown) => update(ws.id, (w) => setDeviceState(w, device.id, s))} /> : <View {...common} />
+  return <LedForce value={blink}>{view}</LedForce>
 }

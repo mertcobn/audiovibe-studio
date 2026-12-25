@@ -6,6 +6,7 @@
 // MAKE DIR and FORMAT work on the drive itself, which the site does not have: they stay dim.
 // Load/Save do not work in PREVIEW mode (RM p101).
 
+import { keepReadOnly } from '../../../model/scene'
 import { consoleNow } from '../../../model/systemSetup'
 import { useRef } from 'react'
 import { useStore } from '../../store'
@@ -56,7 +57,9 @@ export function SaveLoadWindow() {
     if (!file || !useStore.getState().permit((l) => Object.values(l.fileLoad).every(Boolean))) return
     const r = parseConsole(await file.text())
     if (!r.ok) return say(r.error)
-    loadConsole(withDanteSetup(useStore.getState().console, r.console, withDante))
+    const own = useStore.getState().console
+    const next = withDanteSetup(own, r.console, withDante)
+    loadConsole({ ...next, scenes: keepReadOnly(own.scenes, next.scenes) })
     useFrontPanel.getState().loadPanel(r.frontPanel)
     remember(file.name, new Date(file.lastModified || Date.now()))
     useStore.getState().openPopup({ kind: 'SAVE_LOAD', message: `Loaded ${file.name}`, withDante, row: 0 })
