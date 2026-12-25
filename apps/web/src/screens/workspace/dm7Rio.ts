@@ -1,6 +1,6 @@
 import type { SharedHa } from './rioSync'
 
-/** What a DM7 channel says of the head amp it takes (its gain and +48V). */
+/** What a DM7 or PM7 channel says of the head amp it takes (its gain and +48V). */
 export interface Dm7Ha {
   gain: number
   phantom: boolean

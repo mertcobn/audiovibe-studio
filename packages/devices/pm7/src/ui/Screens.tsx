@@ -3,17 +3,18 @@
 // Touching them comes with the screens' stage.
 
 import { memo, type ReactNode } from 'react'
-import type { Pm7Meters } from '../meters'
 import { sceneNo, sceneTitle } from '../model/scenes'
+import { eqCurve } from '../model/eq'
 import { createPm7State, MIXES, OFF_DB, type Channel, type Pm7State, type Strip } from '../model/state'
 import { hasSends, isChannel, kindOf, numOf, stripOf } from '../model/strips'
 import { colorOf } from './colors'
 import { fmtDb, fmtFreq, fmtMs } from './format'
 import { at, BAYS, CX, HALF, levelPos, outline, U, X } from './geo'
 import { SIGNATURE } from './logos'
+import { useMeter } from './parts'
 
 /** `lanes`: the strips on the bay's faders ('' none). */
-export interface ScreenProps { state: Pm7State; bay: 0 | 1; lanes: string[]; meters: Pm7Meters }
+export interface ScreenProps { state: Pm7State; bay: 0 | 1; lanes: string[] }
 
 /** x of a photo point, moved by `du` to the other bay. */
 export type Px = (x: number, y: number) => number
@@ -103,19 +104,45 @@ const dots = (cells: [number, number][], r = 1.15) => cells.map(([x, y]) => `M${
 const BRIDGE = [0, -3, -6, -9, -12, -15, -18, -21, -24, -30, -40, -50, -60]
 const ROW_COLOR = (r: number) => (r < 2 ? 'r' : r < 8 ? 'y' : 'g')
 
-/** Meter bridge along the top edge: a block of 12 per fader layer, STEREO, CUE. */
-const Bridge = memo(function Bridge({ du, block, meters }: { du: number; block: number; meters: Pm7Meters }) {
-  const p = shift(du)
-  const cells: Record<string, [number, number][]> = { r: [], y: [], g: [], off: [] }
-  const add = (x: number, r: number, db: number | undefined) => {
+const cellsPath = (p: Px, id: string, x: number, lit: number, cells: Record<string, [number, number][]>) => {
+  for (let r = 0; r < BRIDGE.length; r++) {
     const y = 213.3 + r * 3.78
-    cells[db !== undefined && db >= BRIDGE[r] ? ROW_COLOR(r) : 'off'].push([p(x + (y - 213) * 0.05, y), y])
+    ;(cells[id && r >= BRIDGE.length - lit ? ROW_COLOR(r) : 'off'] ??= []).push([p(x + (y - 213) * 0.05, y), y])
   }
-  for (let b = 0; b < 10; b++) {
-    for (let i = 0; i < 12; i++) for (let r = 0; r < 13; r++) add(174.6 + b * 52.25 + (i % 4) * 3.3 + Math.floor(i / 4) * 15.6, r, meters.strips[`ch ${b * 12 + i + 1}`])
-  }
-  for (const [x, id] of [[807.5, 'st a'], [812.3, 'st a'], [822.5, 'st b'], [827.3, 'st b']] as [number, string][]) for (let r = 0; r < 13; r++) add(x, r, meters.strips[id])
-  const cue = [847.5, 853.7].map((x, i) => ({ x, n: Math.round(20 * Math.min(1, Math.max(0, (meters.cue[i] + 60) / 60))) }))
+}
+/** The columns of one block of the bridge; drawn again when a lit step changes. */
+const Columns = memo(function Columns({ du, columns }: { du: number; columns: [number, string][] }) {
+  const lit = useMeter((m) => columns.map(([, id]) => BRIDGE.filter((s) => m.strips[id] >= s).length).join()).split(',').map(Number)
+  const cells: Record<string, [number, number][]> = {}
+  columns.forEach(([x, id], i) => cellsPath(shift(du), id, x, lit[i], cells))
+  return <>{Object.entries(cells).map(([k, v]) => <path key={k} d={dots(v)} className={`pm7-s-m-${k}`} />)}</>
+})
+const BLOCKS: [number, string][][] = [
+  ...Array.from({ length: 10 }, (_, b) => Array.from({ length: 12 }, (_, i) => [174.6 + b * 52.25 + (i % 4) * 3.3 + Math.floor(i / 4) * 15.6, `ch ${b * 12 + i + 1}`] as [number, string])),
+  [[807.5, 'st a'], [812.3, 'st a'], [822.5, 'st b'], [827.3, 'st b']],
+]
+function CueMeter({ x, side, p }: { x: number; side: 0 | 1; p: Px }) {
+  const n = useMeter((m) => Math.round(20 * Math.min(1, Math.max(0, (m.cue[side] + 60) / 60))))
+  return (
+    <g transform={at(p(x, 222), 222)}>
+      <rect x={-1.1} y={-10.5} width={2.2} height={22} className="pm7-s-m-off" />
+      <rect x={-1.1} y={11.5 - n * 1.1} width={2.2} height={n * 1.1} fill="url(#pm7-s-cue)" />
+    </g>
+  )
+}
+/** A strip's level 0 … 1 over 60 dB, in the steps a bar on the screens can show. */
+const useLevel = (id: string) => useMeter((m) => Math.round(60 * Math.min(1, Math.max(0, ((m.strips[id] ?? -60) + 60) / 60))) / 60)
+/** Something is cued: the CUE meters run. */
+const useCued = () => useMeter((m) => Number.isFinite(m.cue[0]))
+/** A level bar from the bottom of its slot. */
+function LevelBar({ id, x, y, w, h }: { id: string; x: number; y: number; w: number; h: number }) {
+  const m = useLevel(id)
+  return <rect x={x} y={y + h * (1 - m)} width={w} height={h * m} fill="url(#pm7-s-dyn)" />
+}
+
+/** Meter bridge along the top edge: a block of 12 per fader layer, STEREO, CUE. */
+const Bridge = memo(function Bridge({ du, block }: { du: number; block: number }) {
+  const p = shift(du)
   return (
     <g>
       <path d={quad(p, 170, 868, 209, 279)} className="pm7-s-bg2" />
@@ -129,13 +156,8 @@ const Bridge = memo(function Bridge({ du, block, meters }: { du: number; block: 
       <path d={quad(p, 837, 866, 209.5, 241.5)} className="pm7-s-black" />
       <S p={p} x={811} y={263.6} s={6.4}>A</S><S p={p} x={826} y={263.6} s={6.4}>B</S><S p={p} x={818.6} y={272.4} s={6.8}>ST</S>
       <S p={p} x={852} y={237.4} s={6.6}>CUE A</S>
-      {Object.entries(cells).map(([k, v]) => <path key={k} d={dots(v)} className={`pm7-s-m-${k}`} />)}
-      {cue.map(({ x, n }) => (
-        <g key={x} transform={at(p(x, 222), 222)}>
-          <rect x={-1.1} y={-10.5} width={2.2} height={22} className="pm7-s-m-off" />
-          <rect x={-1.1} y={11.5 - n * 1.1} width={2.2} height={n * 1.1} fill="url(#pm7-s-cue)" />
-        </g>
-      ))}
+      {BLOCKS.map((c) => <Columns key={c[0][0]} du={du} columns={c} />)}
+      <CueMeter p={p} x={847.5} side={0} /><CueMeter p={p} x={853.7} side={1} />
       {block >= 0 && <path d={quad(p, 171.4 + block * 52.25, 221.4 + block * 52.25, 210, 276)} className="pm7-s-frame" />}
     </g>
   )
@@ -150,8 +172,9 @@ const MENU: [string, string[]][] = [
   ['M12 -5H30V3H12ZM17 -5V-8H25V-5M12 -1H30', ['CH JOB']],
 ]
 /** Selected channel, scene, status and the menu buttons (positions of bay C). */
-/** `busy`: something is cued (the engine's CUE meters run); the other lamps follow with their functions. */
-function Toolbar({ du, state, busy }: { du: number; state: Pm7State; busy: boolean }) {
+/** The lamps read the CUE meters; the others follow with their functions. */
+function Toolbar({ du, state }: { du: number; state: Pm7State }) {
+  const busy = useCued()
   const lamp = (on: string) => (busy ? on : '#4b5464')
   const p = shift(du)
   const { scene } = state
@@ -224,20 +247,13 @@ const Names = memo(function Names({ state, bay, lanes, mark }: { state: Pm7State
   )
 })
 
-const EqLine = ({ ch, x0, x1, y, h }: { ch: Channel; x0: number; x1: number; y: number; h: number }) => {
-  const pts = Array.from({ length: 41 }, (_, i) => {
-    const f = 20 * 1000 ** (i / 40)
-    let db = 0
-    if (ch.eq.on) for (const b of ch.eq.bands) if (!b.bypass) db += b.gain * Math.exp(-((Math.log2(f / b.freq) * Math.max(0.4, b.q)) ** 2))
-    if (ch.hpf.on) db -= (10 * Math.log10(1 + (ch.hpf.freq / f) ** (ch.hpf.slope / 3)))
-    if (ch.lpf.on) db -= (10 * Math.log10(1 + (f / ch.lpf.freq) ** (ch.lpf.slope / 3)))
-    return [x0 + ((x1 - x0) * i) / 40, y - Math.max(-20, Math.min(20, db)) * (h / 20)] as [number, number]
-  })
-  return pts
-}
+const EQ_FREQS = Array.from({ length: 41 }, (_, i) => 20 * 1000 ** (i / 40))
+/** The curve as it is heard (model/eq.ts). */
+const eqLine = ({ ch, x0, x1, y, h }: { ch: Strip; x0: number; x1: number; y: number; h: number }) =>
+  eqCurve(ch, EQ_FREQS).map((db, i) => [x0 + ((x1 - x0) * i) / 40, y - Math.max(-20, Math.min(20, db)) * (h / 20)] as [number, number])
 
 /** One channel of the OVERVIEW: fields top to bottom as on the photo. */
-const OverviewStrip = memo(function OverviewStrip({ strip, id: strId, u, selected, meterDb, mixNames, first, arc }: { strip: Strip; id: string; u: number; selected: boolean; meterDb: number | undefined; mixNames: string; first: number; arc: boolean }) {
+const OverviewStrip = memo(function OverviewStrip({ strip, id: strId, u, selected, mixNames, first, arc }: { strip: Strip; id: string; u: number; selected: boolean; mixNames: string; first: number; arc: boolean }) {
   const ch = asChannel(strip)
   const input = isChannel(strip)
   const x = (d: number, y: number) => X(u - HALF, y) + d
@@ -245,12 +261,11 @@ const OverviewStrip = memo(function OverviewStrip({ strip, id: strId, u, selecte
   const t = (d: number, y: number, s: number, text: string, c = '', a?: 'start' | 'end') => <S key={`${text}${d}${y}`} x={x(d, y)} y={y} s={s} c={c} a={a}>{text}</S>
   const q = (d0: number, d1: number, y0: number, y1: number, r = 0) => quad(id, x(d0, y0), x(d1, y0), y0, y1, r)
   const names = mixNames.split('\n')
-  const eq = EqLine({ ch, x0: x(5, 437.4), x1: x(57, 437.4), y: 437.4, h: 9 })
-  const level = meterDb === undefined ? 0 : Math.min(1, Math.max(0, (meterDb + 60) / 60))
+  const eq = eqLine({ ch, x0: x(5, 437.4), x1: x(57, 437.4), y: 437.4, h: 9 })
   const dyn = (d: number, k: 0 | 1, badge: string) => (
     <g key={k}>
       <rect x={x(d, 460) - 1} y={452} width={2} height={16} fill="#222833" />
-      <rect x={x(d, 460) - 1} y={452 + 16 * (1 - level)} width={2} height={16 * level} fill="url(#pm7-s-dyn)" />
+      <LevelBar id={strId} x={x(d, 460) - 1} y={452} w={2} h={16} />
       {t(d + 13, 455, 7.4, String(Math.round(ch.dyn[k].threshold)))}
       <path d={q(d + 7, d + 18, 460, 466.8, 2)} fill={ch.dyn[k].on || ch.dyn[k].threshold > -138 ? '#e6eaf1' : '#4d5666'} />
       {t(d + 12.6, 463.6, 6.6, badge, 'is-dark')}
@@ -335,18 +350,18 @@ const busNames = (s: Pm7State, kind: string, bank: number) => (kind === 'mtx' ? 
 /** Which block of the bridge a bay's faders are; -1 for the layers it does not show. */
 const blockOf = (lanes: string[]) => (kindOf(lanes[0]) === 'ch' && numOf(lanes[0]) % 12 === 0 && lanes[11] === `ch ${numOf(lanes[0]) + 12}` ? numOf(lanes[0]) / 12 : -1)
 
-export function OverviewScreen({ state, bay, lanes, meters }: ScreenProps) {
+export function OverviewScreen({ state, bay, lanes }: ScreenProps) {
   const { sendKind, sendBank } = state.ui.bays[bay]
   const names = busNames(state, sendKind, sendBank)
   return (
     <g className="pm7-screen" transform={bay ? moved(BAY_C) : undefined}>
       <path d={quad(shift(0), 170, 868, 209.5, 673)} className="pm7-s-bg" />
-      <Bridge du={0} block={blockOf(lanes)} meters={meters} />
-      <Toolbar du={-BAY_C} state={state} busy={Number.isFinite(meters.cue[0])} />
+      <Bridge du={0} block={blockOf(lanes)} />
+      <Toolbar du={-BAY_C} state={state} />
       {BAYS[0].map((u, i) => {
         const id = lanes[i]
         const strip = stripOf(state, id)
-        return strip && <OverviewStrip key={i} u={u} id={id} strip={strip} selected={state.selected === id} meterDb={meters.strips[id]} mixNames={names} first={(sendKind === 'mtx' ? MIXES : 0) + sendBank * 12} arc={state.ui.touch === 'gain'} />
+        return strip && <OverviewStrip key={i} u={u} id={id} strip={strip} selected={state.selected === id} mixNames={names} first={(sendKind === 'mtx' ? MIXES : 0) + sendBank * 12} arc={state.ui.touch === 'gain'} />
       })}
       <Names state={state} bay={0} lanes={lanes} mark />
       <path d={`M${X(BAYS[0][11] + HALF, 311)} 311L${X(BAYS[0][11] + HALF, 672)} 672`} className="pm7-s-line is-strip" />
@@ -356,7 +371,7 @@ export function OverviewScreen({ state, bay, lanes, meters }: ScreenProps) {
 
 const TEAL = '#129484'
 /** SELECTED CHANNEL VIEW, input channel. */
-export function SelectedScreen({ state, bay, lanes, meters }: ScreenProps) {
+export function SelectedScreen({ state, bay, lanes }: ScreenProps) {
   const p = shift(0)
   const strip = stripOf(state, state.selected) ?? state.channels[0]
   const inputs = isChannel(strip)
@@ -366,22 +381,20 @@ export function SelectedScreen({ state, bay, lanes, meters }: ScreenProps) {
   const t = (x: number, y: number, s: number, text: string, c = '', a?: 'start' | 'end') => <S key={`${text}${x}${y}`} p={p} x={x} y={y} s={s} c={c} a={a}>{text}</S>
   const k = (x: number, y: number, r: number, mid: string, pos: number, arc?: string) => <K key={`${x}${y}`} p={p} x={x} y={y} r={r} mid={mid} pos={pos} arc={arc} />
   const black = (x0: number, x1: number, y0: number, y1: number) => <path d={quad(p, x0, x1, y0, y1)} className="pm7-s-black" />
-  const level = meters.strips[state.selected]
-  const cued = Number.isFinite(meters.cue[0])
+  const cued = useCued()
   const input = state.patch.useB[n - 1] ? state.patch.inputsB[n - 1] : state.patch.inputs[n - 1]
   const port = (v: string) => (v ? `CS1:${v.replace(' ', '')}` : '----')
   const popup = (x: number, y: number) => <path d={`M${x} ${y}h4.4v-1.6h-4.4ZM${x - 1.4} ${y + 1.6}h3.4v-1h-3.4Z`} fill="#eef1f6" stroke="#eef1f6" strokeWidth={0.8} />
   const vMeter = (x: number, y0: number, y1: number) => {
-    const m = level === undefined ? 0 : Math.min(1, Math.max(0, (level + 60) / 60))
     return (
       <g key={`${x}${y0}`} transform={at(x, y0)}>
         <rect x={-1.6} width={3.2} height={y1 - y0} fill="#232a35" />
-        <rect x={-1.6} y={(y1 - y0) * (1 - m)} width={3.2} height={(y1 - y0) * m} fill="url(#pm7-s-dyn)" />
+        <LevelBar id={state.selected} x={-1.6} y={0} w={3.2} h={y1 - y0} />
         <path d={Array.from({ length: Math.floor((y1 - y0) / 2.6) }, (_, i) => `M-1.6 ${i * 2.6}h3.2`).join('')} stroke="#0b0e13" strokeWidth={0.6} />
       </g>
     )
   }
-  const eq = EqLine({ ch, x0: 1392, x1: 1539.6, y: 381.6, h: 23.2 })
+  const eq = eqLine({ ch, x0: 1392, x1: 1539.6, y: 381.6, h: 23.2 })
   const curve = eq.map(([a, b]) => `${a.toFixed(1)} ${b.toFixed(1)}`).join('L')
   const eqRow = (i: number) => {
     const b = ch.eq.bands[eqFirst + 3 - i]
@@ -494,8 +507,8 @@ export function SelectedScreen({ state, bay, lanes, meters }: ScreenProps) {
   return (
     <g className="pm7-screen" transform={bay ? undefined : moved(-BAY_C)}>
       <path d={quad(p, 1141, 1839, 209.5, 673)} className="pm7-s-bg" />
-      <Bridge du={BAY_C} block={blockOf(lanes)} meters={meters} />
-      <Toolbar du={0} state={state} busy={cued} />
+      <Bridge du={BAY_C} block={blockOf(lanes)} />
+      <Toolbar du={0} state={state} />
       <path d={quad(p, 1144.5, 1838, 313, 654)} className="pm7-s-bg" />
 
       <path d={quad(p, 1149.4, 1194.8, 312.6, 338.6, 2)} fill="#8f99ab" />

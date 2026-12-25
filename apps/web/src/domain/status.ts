@@ -36,10 +36,10 @@ export function setupStatus(ws: Workspace): { overall: LedState; lines: StatusLi
 }
 
 /** Kaynağı varsayılan olarak Rio'dan gelen mikserler (Mert, 19 Aralık 2026; CL5'in satırları değişmedi). */
-const RIO_FED = new Set(['dm7'])
+const RIO_FED = new Set(['dm7', 'pm7'])
 
 /**
- * Rio'dan beslenen mikser (DM7): kaynak var ama Rio yok ve kaynak arkaya da elle takılmamışsa "Rio yok";
+ * Rio'dan beslenen mikser (DM7, PM7): kaynak var ama Rio yok ve kaynak arkaya da elle takılmamışsa "Rio yok";
  * Rio'ların girişi kaynağa yetmiyorsa açıkta kalan kanal sayısı.
  */
 export function rioLines(ws: Workspace): StatusLine[] {

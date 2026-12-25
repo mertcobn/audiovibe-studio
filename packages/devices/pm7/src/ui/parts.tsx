@@ -1,7 +1,8 @@
 // The pieces the PM7's panel is made of, drawn from the photos (knobs and caps: tilta/tiltb close-ups).
 // Every piece is drawn flat around its own origin and set on the panel with `at` (geo.ts).
 
-import { memo, type ReactNode } from 'react'
+import { memo, useSyncExternalStore, type ReactNode } from 'react'
+import { pm7Meters, type Pm7Meters } from '../meters'
 import type { Param } from '../model/params'
 import { OFF_DB } from '../model/state'
 import { at, CX } from './geo'
@@ -166,6 +167,14 @@ export const Leds = memo(function Leds({ x, y, colors, lit, w = 7.9, h = 3.9, pi
     </g>
   )
 })
+
+/** A value read from the meters: whoever reads it is drawn again only when the value changes, not at every report. */
+export const useMeter = <T extends string | number | boolean>(read: (m: Pm7Meters) => T): T =>
+  useSyncExternalStore(pm7Meters.subscribe, () => read(pm7Meters.getState()), () => read(pm7Meters.getInitialState()))
+/** `Leds` lit by the meters. */
+export function MeterLeds({ read, ...leds }: { x: number; y: number; colors: readonly string[]; pitch?: number; read: (m: Pm7Meters) => number }) {
+  return <Leds {...leds} lit={useMeter(read)} />
+}
 
 export const Screw = ({ x, y }: { x: number; y: number }) => <use href="#pm7-screw" x={x} y={y} />
 

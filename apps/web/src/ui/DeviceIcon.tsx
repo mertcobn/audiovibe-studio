@@ -11,7 +11,10 @@ export function DeviceIcon({ category, type }: { category: Category; type: strin
   const dots = (n: number, x0: number, dx: number, y: number, r: number) =>
     Array.from({ length: n }, (_, i) => <circle key={i} cx={x0 + i * dx} cy={y} r={r} style={part} />)
   let inner
-  if (category === 'mixer') {
+  if (type === 'pm7') {
+    // three bays of faders under two touch screens
+    inner = <><rect x={2} y={8} width={76} height={34} rx={3} style={body} />{row(4, 5, 5, 28, 3, 10)}{row(4, 27, 5, 28, 3, 10)}{row(5, 52, 5, 28, 3, 10)}<rect x={5} y={12} width={18} height={12} rx={1} style={glow} /><rect x={27} y={12} width={18} height={12} rx={1} style={glow} /></>
+  } else if (category === 'mixer') {
     inner = <><rect x={2} y={8} width={76} height={34} rx={3} style={body} />{type === 'dm7' ? row(12, 6, 5.5, 26, 3, 12) : row(type === 'x32' ? 8 : 9, 8, 7.5, 26, 3, 12)}<rect x={48} y={12} width={24} height={11} rx={1} style={glow} /></>
   } else if (category === 'stagebox') {
     inner = <><rect x={2} y={12} width={76} height={26} rx={2} style={body} />{dots(8, 10, 8, 25, 2.6)}</>

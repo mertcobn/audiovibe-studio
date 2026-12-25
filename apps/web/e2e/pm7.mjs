@@ -1,0 +1,117 @@
+// PM7 turu (gerçek tarayıcıda): PM7 kataloğda, kaynak Rio'dan gelir (Mert 19 Aralık 2026); Rio yoksa uyarı.
+// Ses (aşama 4): kaynak Rio'ya takılı, Dante ile PM7'ye gelir, PM7 Rio'nun head amp'ını açar, PHONES duyulur
+// (E2E_OPUS gerekir, panel.mjs gibi). Çalıştırma: node e2e/pm7.mjs (port 5203)
+import { spawn } from 'node:child_process'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+
+const require = createRequire(import.meta.url)
+let chromium
+try { ({ chromium } = require('playwright')) } catch { ({ chromium } = require('playwright-core')) }
+
+const BASE = 'http://localhost:5203'
+const OUT = new URL('./out/', import.meta.url).pathname
+mkdirSync(OUT, { recursive: true })
+
+let pass = 0
+const fails = []
+async function step(name, fn) {
+  try { await fn(); pass++; console.log(`  ok   ${name}`) }
+  catch (e) {
+    fails.push(name); console.log(`  FAIL ${name}\n       ${String(e.message ?? e).split('\n').slice(0, 3).join(' / ')}`)
+    await sp?.screenshot({ path: OUT + `pm7-fail-${fails.length}.png` }).catch(() => {})
+  }
+}
+const expect = (cond, msg) => { if (!cond) throw new Error(msg) }
+
+async function serverUp() { try { return (await fetch(BASE)).ok } catch { return false } }
+let server
+if (!(await serverUp())) {
+  server = spawn('pnpm', ['exec', 'vite', '--port', '5203', '--strictPort'], { cwd: new URL('..', import.meta.url).pathname, stdio: 'ignore' })
+  for (let i = 0; i < 80 && !(await serverUp()); i++) await new Promise((r) => setTimeout(r, 250))
+}
+const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {})
+const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'tr-TR' })
+const sp = await ctx.newPage()
+const OPUS = process.env.E2E_OPUS
+const withSound = !!(OPUS && existsSync(OPUS))
+if (withSound) {
+  // Chromium cannot decode AAC: Opus copies of the site's tracks
+  await sp.route(/\/audio\/ch\d+\.m4a$/, (r) => r.fulfill({ status: 200, contentType: 'audio/ogg', body: readFileSync(`${OPUS}/${r.request().url().match(/(ch\d+)\.m4a$/)[1]}.opus`) }))
+  // measures what goes to the computer's speakers
+  await sp.addInitScript(() => {
+    const orig = AudioNode.prototype.connect
+    AudioNode.prototype.connect = function (dest, ...rest) {
+      if (dest instanceof AudioDestinationNode && !window.__a) { window.__a = this.context.createAnalyser(); window.__a.fftSize = 4096; orig.call(this, window.__a) }
+      return orig.call(this, dest, ...rest)
+    }
+  })
+}
+const peak = (ms = 1500) => sp.evaluate(async (ms) => {
+  let p = 0
+  for (let k = 0; k < ms / 40; k++) { const d = new Float32Array(4096); window.__a?.getFloatTimeDomainData(d); for (const v of d) p = Math.max(p, Math.abs(v)); await new Promise((r) => setTimeout(r, 40)) }
+  return p ? 20 * Math.log10(p) : -Infinity
+}, ms)
+const errors = []
+sp.on('pageerror', (e) => errors.push(String(e)))
+sp.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+
+await step('PM7 + the site\'s sounds, no Rio: nothing is plugged in, the panel says "Rio yok"', async () => {
+  await sp.goto(BASE + '/login')
+  await sp.getByRole('button', { name: /Önizlemeyi aç/ }).click()
+  await sp.getByRole('link', { name: '+ Yeni proje' }).first().click()
+  await sp.getByLabel('Proje adı').fill('PM7 denemesi')
+  await sp.getByRole('button', { name: 'Oluştur' }).click()
+  await sp.getByRole('button', { name: 'Yamaha RIVAGE PM7 ekle', exact: true }).click()
+  await sp.getByRole('button', { name: 'Sitenin sesleri' }).click()
+  await sp.getByText('PM7 1: Rio yok').first().waitFor()
+})
+await step('with a Rio the warning goes away (the source plugs into the Rio)', async () => {
+  await sp.getByRole('button', { name: 'Yamaha Rio3224-D ekle', exact: true }).click()
+  await sp.waitForTimeout(300)
+  expect((await sp.getByText('PM7 1: Rio yok').count()) === 0, 'warning still shown')
+})
+await step('the PM7 tab opens front and rear', async () => {
+  await sp.getByRole('link', { name: 'Projeye dön' }).click()
+  await sp.getByRole('link', { name: 'Çalışma alanını aç →' }).click()
+  await sp.getByRole('tab', { name: 'PM7 1' }).click()
+  await sp.waitForTimeout(800)
+  await sp.screenshot({ path: OUT + 'pm7-front.png' })
+  await sp.getByRole('button', { name: 'Arka panel' }).click()
+  await sp.waitForTimeout(400)
+  await sp.screenshot({ path: OUT + 'pm7-rear.png' })
+  expect(errors.length === 0, `console errors: ${errors[0]}`)
+})
+if (withSound) {
+  await step('sound: source → Rio → Dante → PM7 → PHONES (the PM7 opens the Rio head amps)', async () => {
+    await sp.getByRole('button', { name: 'Ön panel' }).click().catch(() => {})
+    await sp.mouse.click(5, 300) // the browser allows sound after a click
+    await sp.waitForFunction(() => !document.querySelector('[role=region][aria-label="Sitenin sesleri"]')?.textContent?.includes('Yükleniyor'), null, { timeout: 60000 })
+    await sp.waitForTimeout(500)
+    const db = await peak(3000)
+    expect(db > -60, `PHONES ${db} dBFS`)
+  })
+  await step('the meters move while the source plays', async () => {
+    const lit = () => sp.locator('[data-bay-screen]').first().evaluate((el) => el.innerHTML)
+    const seen = new Set()
+    for (let i = 0; i < 6; i++) { seen.add(await lit()); await sp.waitForTimeout(200) }
+    await sp.screenshot({ path: OUT + 'pm7-playing.png' })
+    expect(seen.size > 2, `the touch screen stood still (${seen.size} pictures)`)
+  })
+  await step('the MASTER fader pulled down with the mouse silences PHONES', async () => {
+    const box = await sp.locator('[data-fader="m-1"]').boundingBox()
+    await sp.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await sp.mouse.down()
+    await sp.mouse.move(box.x + box.width / 2, box.y + 400, { steps: 8 })
+    await sp.mouse.up()
+    await sp.waitForTimeout(500)
+    const db = await peak(1000)
+    expect(db < -60, `PHONES ${db} dBFS`)
+  })
+}
+
+console.log(errors.length ? `console errors:\n${errors.slice(0, 5).join('\n')}` : 'no console errors')
+console.log(`${pass} ok, ${fails.length} fail`)
+await browser.close()
+server?.kill()
+process.exit(fails.length ? 1 : 0)

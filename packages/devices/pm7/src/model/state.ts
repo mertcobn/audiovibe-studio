@@ -11,6 +11,8 @@ export const MIXES = 60
 export const MATRICES = 24
 export const DCAS = 24
 export const MUTE_GROUPS = 12
+/** Dante outputs that Rio OUTPUTs can play: 16 for each of UNIT ID 1-4. */
+export const DANTE_OUTS = 64
 
 /** Fader and send floor (−∞ on the console). */
 export const OFF_DB = -138
@@ -112,6 +114,8 @@ export interface Channel extends Strip {
   silk: { on: boolean; color: 'BLUE' | 'RED'; texture: number }
   /** Gain compensation. */
   gc: boolean
+  /** The analog gain when GC was turned on: what the network keeps (OM p.25). */
+  gcGain: number
   dgain: number
   invert: boolean
   toStereo: boolean[]
@@ -201,9 +205,9 @@ export interface Pm7State {
   /**
    * PATCH. `inputs` and `inputsB`: port of each channel's INPUT A and B ('' = none, as from the factory:
    * System Setup Guide p.37). `useB`: the channel plays INPUT B. `outputs`: what OUTPUT_JACKS play ('' = nothing).
-   * Port names are set by model/patch.ts (sound stage): 'OMNI n', 'AES n', 'M<unit> RY<slot> n', 'DANTE n'.
+   * `dante`: what the Dante ports of the Rio OUTPUTs play. Names: model/patch.ts.
    */
-  patch: { inputs: string[]; inputsB: string[]; useB: boolean[]; outputs: string[] }
+  patch: { inputs: string[]; inputsB: string[]; useB: boolean[]; outputs: string[]; dante: string[] }
   /** The selected strip: 'ch n', 'mix n', 'mtx n', 'st a', 'st b' (1-based). */
   selected: string
   ui: Pm7Ui
@@ -215,7 +219,11 @@ export interface Pm7State {
    */
   cue: { on: boolean[]; dest: number[]; mix: boolean; level: number[]; out: boolean[] }
   /** MONITOR A, B: fader and output (strips of the MATRIX bank), and the UTILITY knobs, 0…1 of their travel. */
-  monitor: { fader: number[]; on: boolean[]; knob: number[]; talkback: boolean; talkbackLevel: number; talkback48: boolean; dimmer: boolean }
+  monitor: { fader: number[]; on: boolean[]; knob: number[]; talkback: boolean; talkbackLevel: number; talkback48: boolean; dimmer: boolean
+    /** DEFINE 1-8 of MONITOR SOURCE SELECT, up to eight strips each, and the one MONITOR A and B play (OM p.163-166). */
+    defines: string[][]; source: number[]
+    /** Buses TALKBACK goes to: MIX 1-60, MATRIX 1-24, STEREO A, B (OM p.182, TALK GROUPS). */
+    talkTo: boolean[] }
   /** CUSTOM banks: per bay two banks of six layers of twelve strip names ('' none), and the two master faders. */
   custom: string[][][]
   masters: string[]
@@ -276,6 +284,7 @@ const channel = (i: number): Channel => ({
   phantom: false,
   silk: { on: false, color: 'BLUE', texture: 0 },
   gc: false,
+  gcGain: GAIN_MIN,
   dgain: 0,
   invert: false,
   toStereo: [true, false],
@@ -302,6 +311,7 @@ export function createPm7State(): Pm7State {
       useB: times(CHANNELS, () => false),
       // OMNI OUT 1-8 and AES/EBU OUT 1/2 … 7/8 (layout.ts OUTPUT_JACKS)
       outputs: times(12, () => ''),
+      dante: times(DANTE_OUTS, () => ''),
     },
     selected: 'ch 1',
     ui: {
@@ -314,7 +324,9 @@ export function createPm7State(): Pm7State {
     },
     override: {},
     cue: { on: times(CUES, () => false), dest: times(CUES, () => 1), mix: false, level: [0, 0], out: [true, true] },
-    monitor: { fader: [0, 0], on: [true, true], knob: [0.7, 0.7], talkback: false, talkbackLevel: 0, talkback48: false, dimmer: false },
+    monitor: { fader: [0, 0], on: [true, true], knob: [0.7, 0.7], talkback: false, talkbackLevel: 0, talkback48: false, dimmer: false,
+      // TODO(verify) the factory DEFINEs: the OM prints none; as on the DM7, DEFINE 1 = STEREO A
+      defines: times(8, (i) => times(8, (k) => (i + k ? '' : 'st a'))), source: [0, 0], talkTo: times(MIXES + MATRICES + 2, () => false) },
     custom: times(3, () => times(2, () => times(72, () => ''))),
     masters: ['st a', 'st b'],
     scenes: [],
@@ -334,6 +346,7 @@ export function createPm7State(): Pm7State {
 // clamped to the field's range (by its path from the strip down); arrays keep the factory length.
 const RANGES: Record<string, [number, number]> = {
   gain: [GAIN_MIN, GAIN_MAX],
+  gcGain: [GAIN_MIN, GAIN_MAX],
   dgain: [-96, 24],
   'silk.texture': [0, 10],
   'hpf.freq': [20, 2000],
@@ -359,7 +372,7 @@ const RANGES: Record<string, [number, number]> = {
   'sends.pan': [-63, 63],
   layer: [0, 5], sendBank: [0, 4], enc: [0, 4], last: [0, 11], udkBank: [0, 3], dynPage: [0, 1],
   dca: [-1, DCAS - 1], bay: [0, 2], popupBay: [0, 1], first: [0, 200], popupNum: [0, 99999],
-  dest: [1, 3], level: [OFF_DB, FADER_MAX], knob: [0, 1], talkbackLevel: [0, 1],
+  dest: [1, 3], level: [OFF_DB, FADER_MAX], knob: [0, 1], talkbackLevel: [0, 1], source: [0, 7],
   cur: [0, 99999], sel: [0, 99999], num: [0, 99999],
   name: [0, 1], screen: [0, 1], panel: [0, 1], lamp: [0, 1],
 }

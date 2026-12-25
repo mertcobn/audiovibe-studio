@@ -1,0 +1,371 @@
+// The PM7's signal flow end to end, through one running mixer worklet (as in the browser): every level, bus,
+// processor, cue, monitor and output jack that the panel's keys and knobs change is heard here.
+import { beforeAll, describe, expect, it } from 'vitest'
+import { produce, type Draft } from 'immer'
+import type { Pm7Peaks, ToPm7Worklet } from './protocol'
+import { inputMap, portGains, procs, stateGains } from './params'
+import { createPm7State, type Pm7State } from '../model/state'
+import { pressKey } from '../model/panel'
+import { toggleGc } from '../model/params'
+import { sounding } from '../model/scenes'
+
+const FS = 48000
+const Q = 128
+interface Proc {
+  port: { onmessage: ((e: { data: ToPm7Worklet }) => void) | null; postMessage: (m: Pm7Peaks) => void }
+  process(inputs: Float32Array[][], outputs: Float32Array[][]): boolean
+}
+let Ctor: new () => Proc
+
+beforeAll(async () => {
+  const g = globalThis as Record<string, unknown>
+  g.sampleRate = FS
+  g.AudioWorkletProcessor = class {
+    port = { onmessage: null, postMessage: () => {} }
+  }
+  g.registerProcessor = (_: string, c: typeof Ctor) => (Ctor = c)
+  await import('./pm7Worklet')
+})
+
+/** One running PM7: feeds 0 and 1 on OMNI IN 1 and 2, constant 0.5 and 0, or a sine of `hz` on the first. */
+function mixer(start: Pm7State) {
+  const p = new Ctor()
+  const meters: Pm7Peaks[] = []
+  p.port.postMessage = (m) => meters.push(m)
+  const send = (m: ToPm7Worklet) => p.port.onmessage!({ data: m })
+  let s = start
+  let hz = 0
+  let n = 0
+  const amp = [0.5, 0]
+  const sent = new Map<number, string>()
+  const apply = (next: Pm7State) => {
+    s = next
+    const play = sounding(s)
+    send({ t: 'inputs', map: inputMap('pm7-1', ['pm7-1:IN1', 'pm7-1:IN2'], [], play) })
+    send({ t: 'proc', list: procs(play, FS, sent) })
+    send({ t: 'gains', gains: stateGains(play) })
+  }
+  apply(start)
+  let outs: Float32Array[][] = []
+  return {
+    get state() { return s },
+    edit(fn: (d: Draft<Pm7State>) => void) { apply(produce(s, fn)) },
+    key(k: string, shift = false) { apply(produce(s, (d) => pressKey(d, k, { shift }))) },
+    jack(k: number) { send({ t: 'listen', hear: 'stage', rows: [Array.from({ length: 76 }, (_, i) => (i === k ? 1 : 0)), [], [], []] }) },
+    feed(k: number, v: number) { amp[k] = v },
+    sine(f: number) { hz = f },
+    /** Runs and gives the peaks of the last `Q` × 24 samples. */
+    run(blocks = 60) {
+      let l = 0
+      let r = 0
+      const tail: number[] = []
+      for (let b = 0; b < blocks; b++) {
+        const ins = amp.map((a) => {
+          const x = new Float32Array(Q)
+          for (let i = 0; i < Q; i++) x[i] = hz ? a * Math.sin((2 * Math.PI * hz * (n + i)) / FS) : a
+          return [x]
+        })
+        n += Q
+        outs = [[new Float32Array(Q), new Float32Array(Q)], [new Float32Array(Q), new Float32Array(Q)]]
+        p.process(ins, outs)
+        if (b >= blocks - 24) {
+          for (let i = 0; i < Q; i++) {
+            l = Math.max(l, Math.abs(outs[0][0][i]))
+            r = Math.max(r, Math.abs(outs[0][1][i]))
+            tail.push(outs[0][0][i])
+          }
+        }
+      }
+      return { l, r, tail, meters: meters[meters.length - 1] }
+    },
+  }
+}
+
+/** CH 1 from OMNI IN 1 and CH 2 from OMNI IN 2, faders at 0 dB, MONITOR A at 0 dB: PHONES play STEREO A. */
+const open = (fn: (d: Draft<Pm7State>) => void = () => {}) => produce(createPm7State(), (d) => {
+  d.patch.inputs[0] = 'OMNI 1'
+  d.patch.inputs[1] = 'OMNI 2'
+  d.channels[0].fader = d.channels[1].fader = 0
+  d.monitor.knob = [150 / 199, 150 / 199]
+  for (const c of d.channels) c.eq.on = false
+  fn(d)
+})
+const db = (v: number) => 20 * Math.log10(Math.abs(v))
+const CH1 = 0
+
+describe('PM7 signal flow (one running mixer)', () => {
+  it('everything at 0 dB, pan centre: the input comes out unchanged (OM p.28: nominal at centre)', () => {
+    const o = mixer(open()).run()
+    expect(o.l).toBeCloseTo(0.5, 4)
+    expect(o.r).toBeCloseTo(0.5, 4)
+  })
+  it('pan hard left: +3 dB left, nothing right', () => {
+    const o = mixer(open((d) => { d.channels[0].pan = -63 })).run()
+    expect(db(o.l / 0.5)).toBeCloseTo(3.01, 1)
+    expect(o.r).toBeCloseTo(0, 6)
+  })
+  it('fader dB is heard as dB; −∞ is silence', () => {
+    const m = mixer(open())
+    for (const f of [-6, -20, 10]) {
+      m.edit((d) => { d.channels[0].fader = f })
+      expect(db(m.run().l / 0.5)).toBeCloseTo(f, 1)
+    }
+    m.edit((d) => { d.channels[0].fader = -138 })
+    expect(m.run().l).toBe(0)
+  })
+  it('[ON], a mute group and a DCA that is off silence the channel; the DCA fader adds dB; ISOLATE keeps out of both', () => {
+    const m = mixer(open((d) => { d.channels[0].dca[2] = true; d.channels[0].muteGroups[4] = true }))
+    m.edit((d) => { d.channels[0].on = false })
+    expect(m.run().l).toBe(0)
+    m.edit((d) => { d.channels[0].on = true; d.muteGroups[4] = true })
+    expect(m.run().l).toBe(0)
+    m.edit((d) => { d.muteGroups[4] = false; d.dcas[2].fader = -10 })
+    expect(db(m.run().l / 0.5)).toBeCloseTo(-10, 1)
+    m.edit((d) => { d.dcas[2].on = false })
+    expect(m.run().l).toBe(0)
+    m.edit((d) => { d.channels[0].isolate = true })
+    expect(m.run().l).toBeCloseTo(0.5, 3)
+  })
+  it('digital gain and Ø act before the filters', () => {
+    const m = mixer(open((d) => { d.channels[0].dgain = -6; d.channels[0].invert = true }))
+    const o = m.run()
+    expect(db(o.l / 0.5)).toBeCloseTo(-6, 1)
+    expect(o.tail[o.tail.length - 1]).toBeLessThan(0)
+  })
+  it('INPUT A/B switches the source', () => {
+    const m = mixer(open((d) => { d.patch.inputsB[0] = 'OMNI 2'; d.channels[1].on = false }))
+    m.edit((d) => { d.patch.useB[0] = true })
+    expect(m.run().l).toBe(0)
+  })
+  it.each([6, 12, 18, 24])('HPF at %i dB/oct: an octave below it falls by that much more', (slope) => {
+    const at = (hz: number) => {
+      const m = mixer(open((d) => { Object.assign(d.channels[0].hpf, { on: true, freq: 2000, slope }) }))
+      m.sine(hz)
+      return db(m.run(400).l)
+    }
+    expect(at(500) - at(250)).toBeCloseTo(slope, -0.3)
+    expect(db(10 ** (at(2000) / 20) / 0.5)).toBeCloseTo(-3, 0)
+  })
+  it.each([6, 12])('LPF at %i dB/oct', (slope) => {
+    const at = (hz: number) => {
+      const m = mixer(open((d) => { Object.assign(d.channels[0].lpf, { on: true, freq: 1000, slope }) }))
+      m.sine(hz)
+      return db(m.run(200).l)
+    }
+    expect(Math.abs(at(4000) - at(8000) - slope)).toBeLessThan(2)
+  })
+  it('EQ: a band boosts at its frequency, its bypass and EQ off take it away; a shelf reaches the end', () => {
+    const m = mixer(open((d) => { d.channels[0].eq.on = true; d.channels[0].eq.bands[2].freq = 3000; d.channels[0].eq.bands[2].gain = -12 }))
+    m.sine(3000)
+    expect(db(m.run(200).l / 0.5)).toBeCloseTo(-12, 0)
+    m.edit((d) => { d.channels[0].eq.bands[2].bypass = true })
+    expect(db(m.run(200).l / 0.5)).toBeCloseTo(0, 1)
+    m.edit((d) => { Object.assign(d.channels[0].eq, { highShelf: true }); d.channels[0].eq.bands[3].freq = 1000; d.channels[0].eq.bands[3].gain = -10 })
+    m.sine(12000)
+    expect(db(m.run(200).l / 0.5)).toBeCloseTo(-10, 0)
+  })
+  it.each(['LEGACY COMP', 'COMP260'])('%s turns a loud signal down and lights the gain reduction', (type) => {
+    const m = mixer(open((d) => { Object.assign(d.channels[0].dyn[1], { on: true, type, threshold: -30, ratio: 4, attack: 1, release: 50, knee: 0 }) }))
+    m.sine(1000)
+    const o = m.run(400)
+    // 24 dB over the threshold at 4:1: 18 dB less
+    expect(db(o.l / 0.5)).toBeGreaterThan(-20)
+    expect(db(o.l / 0.5)).toBeLessThan(-15)
+    expect(db(o.meters.dyn2[CH1])).toBeLessThan(-14)
+  })
+  it('GATE closes under its threshold by RANGE', () => {
+    const m = mixer(open((d) => { Object.assign(d.channels[0].dyn[0], { on: true, type: 'GATE', threshold: -20, range: -40, attack: 0, hold: 1, release: 10 }) }))
+    m.feed(0, 0.01)
+    expect(db(m.run(400).l / 0.01)).toBeCloseTo(-40, 0)
+  })
+  it('DUCKING, EXPANDER and DE-ESSER run', () => {
+    const with_ = (type: string, more: object, amp: number, hz = 0) => {
+      const m = mixer(open((d) => { Object.assign(d.channels[0].dyn[0], { on: true, type, attack: 0, hold: 1, release: 10, knee: 0, ...more }) }))
+      m.feed(0, amp)
+      if (hz) m.sine(hz)
+      return db(m.run(400).l / amp)
+    }
+    expect(with_('DUCKING', { threshold: -20, range: -30 }, 0.5)).toBeCloseTo(-30, 0)
+    expect(with_('EXPANDER', { threshold: -20, ratio: 2 }, 0.01)).toBeLessThan(-10)
+    expect(with_('DE-ESSER', { threshold: -30, freq: 6000, q: 1 }, 0.5, 6000)).toBeLessThan(-6)
+    expect(with_('DE-ESSER', { threshold: -30, freq: 6000, q: 4 }, 0.5, 200)).toBeGreaterThan(-1)
+  })
+  it('DELAY holds the sound back', () => {
+    const m = mixer(open((d) => { d.channels[0].delay = { on: true, ms: 100 } }))
+    expect(m.run(37).l).toBe(0)
+    expect(m.run(60).l).toBeCloseTo(0.5, 3)
+  })
+  it('SILK colours an OMNI IN: more TEXTURE, more overtones; RED and BLUE differ', () => {
+    const harmonics = (silk: Pm7State['channels'][0]['silk'], hz: number) => {
+      const m = mixer(open((d) => { d.channels[0].silk = silk }))
+      m.sine(hz)
+      const x = m.run(300).tail
+      // all energy but the tone's own
+      let a = 0, b = 0, all = 0
+      x.forEach((v, i) => { const w = (2 * Math.PI * hz * i) / FS; a += v * Math.sin(w); b += v * Math.cos(w); all += v * v })
+      return Math.sqrt(Math.max(0, all / x.length - (2 * (a * a + b * b)) / x.length ** 2))
+    }
+    const off = harmonics({ on: false, color: 'BLUE', texture: 10 }, 125)
+    const low = harmonics({ on: true, color: 'BLUE', texture: 2 }, 125)
+    const high = harmonics({ on: true, color: 'BLUE', texture: 10 }, 125)
+    expect(off).toBeLessThan(1e-4)
+    expect(low).toBeGreaterThan(off)
+    expect(high).toBeGreaterThan(low * 2)
+    expect(harmonics({ on: true, color: 'RED', texture: 10 }, 125)).toBeLessThan(high / 2)
+    expect(harmonics({ on: true, color: 'RED', texture: 10 }, 3000)).toBeGreaterThan(harmonics({ on: true, color: 'BLUE', texture: 10 }, 3000))
+  })
+  it('GAIN COMPENSATION: the head amp moves, the level stays (OM p.25)', () => {
+    const m = mixer(open((d) => { d.channels[0].gain = 30; d.selected = 'ch 1' }))
+    m.edit((d) => toggleGc(d, 'ch 1'))
+    m.edit((d) => { d.channels[0].gain = 45 })
+    expect(portGains('pm7-1', m.state, [])['pm7-1:IN1']).toBe(30)
+    m.edit((d) => toggleGc(d, 'ch 1'))
+    expect(portGains('pm7-1', m.state, [])['pm7-1:IN1']).toBe(45)
+  })
+
+  it('MIX send: post follows the fader and [ON], pre does neither; OMNI OUT plays the MIX', () => {
+    const m = mixer(open((d) => { d.channels[0].sends.level[2] = -10; d.patch.outputs[4] = 'mix 3' }))
+    m.jack(4)
+    expect(db(m.run().l / 0.5)).toBeCloseTo(-10, 1)
+    m.edit((d) => { d.channels[0].fader = -10 })
+    expect(db(m.run().l / 0.5)).toBeCloseTo(-20, 1)
+    m.edit((d) => { d.channels[0].sends.pre[2] = true })
+    expect(db(m.run().l / 0.5)).toBeCloseTo(-10, 1)
+    m.edit((d) => { d.mixes[2].fader = -5 })
+    expect(db(m.run().l / 0.5)).toBeCloseTo(-15, 1)
+    m.edit((d) => { d.channels[0].sends.on[2] = false })
+    expect(m.run().l).toBe(0)
+  })
+  it('a stereo MIX pair takes the send pan; a FIXED bus takes the channel at 0 dB', () => {
+    const m = mixer(open((d) => {
+      d.buses.stereo[0] = true
+      d.channels[0].sends.level[0] = d.channels[0].sends.level[1] = 0
+      d.channels[0].sends.pan[0] = 63
+      d.patch.outputs.splice(0, 3, 'mix 1', 'mix 2', 'mix 3')
+      d.buses.fixed[1] = true
+    }))
+    m.jack(0)
+    expect(m.run().l).toBeCloseTo(0, 6)
+    m.jack(1)
+    expect(db(m.run().l / 0.5)).toBeCloseTo(3.01, 1)
+    m.jack(2)
+    expect(m.run().l).toBeCloseTo(0.5, 3)
+  })
+  it('channel → MATRIX, MIX → MATRIX, STEREO → MATRIX', () => {
+    const base = open((d) => { d.patch.outputs[0] = 'mtx 5' })
+    const hear = (fn: (d: Draft<Pm7State>) => void) => { const m = mixer(produce(base, fn)); m.jack(0); return m.run().l }
+    expect(hear(() => {})).toBe(0)
+    expect(hear((d) => { d.channels[0].sends.level[64] = 0 })).toBeCloseTo(0.5, 3)
+    expect(hear((d) => { d.channels[0].sends.level[0] = 0; d.mixes[0].sends.level[4] = -6 })).toBeCloseTo(0.25, 2)
+    expect(hear((d) => { d.stereos[0].sends.level[4] = -6 })).toBeCloseTo(0.5, 2)
+  })
+  it('an output bus has its own EQ, dynamics, delay, DCA and [ON]', () => {
+    const m = mixer(open((d) => { d.stereos[0].eq.bands[4].gain = -12; d.stereos[0].eq.bands[4].freq = 1000 }))
+    m.sine(1000)
+    expect(db(m.run(200).l / 0.5)).toBeCloseTo(-12, 0)
+    m.edit((d) => { d.stereos[0].eq.on = false; Object.assign(d.stereos[0].dyn[0], { on: true, threshold: -30, ratio: 1000, attack: 0, knee: 0 }) })
+    expect(db(m.run(300).l)).toBeCloseTo(-30, -0.4)
+    m.edit((d) => { d.stereos[0].dyn[0].on = false; d.stereos[0].dca[0] = true; d.dcas[0].fader = -20 })
+    expect(db(m.run(400).l / 0.5)).toBeCloseTo(-20, 0)
+    m.edit((d) => { d.stereos[0].on = false })
+    expect(m.run().l).toBe(0)
+  })
+  it('the two sides of STEREO keep their balance under a compressor', () => {
+    const m = mixer(open((d) => { d.channels[0].pan = -40; d.stereos[0].eq.on = false }))
+    const a = m.run(100)
+    m.edit((d) => { Object.assign(d.stereos[0].dyn[0], { on: true, threshold: -30, ratio: 10, attack: 1, knee: 0 }) })
+    const b = m.run(400)
+    expect(b.l).toBeLessThan(a.l / 2)
+    expect(b.l / b.r).toBeCloseTo(a.l / a.r, 2)
+  })
+  it('STEREO B, and MONO on both sides', () => {
+    const m = mixer(open((d) => { d.channels[0].toStereo = [false, true]; d.channels[0].pan = -63; d.patch.outputs.splice(0, 2, 'st b l', 'st b r') }))
+    expect(m.run().l).toBe(0)
+    m.jack(1)
+    expect(m.run().l).toBeCloseTo(0, 6)
+    m.edit((d) => { d.stereos[1].mono = true })
+    const r = m.run().l
+    m.jack(0)
+    expect(m.run().l).toBeCloseTo(r, 6)
+    expect(r).toBeGreaterThan(0.3)
+  })
+
+  it('[CUE] puts the channel before its fader in the phones; the cue level turns it', () => {
+    const m = mixer(open((d) => { d.channels[0].fader = -138; d.selected = 'ch 1' }))
+    expect(m.run().l).toBe(0)
+    m.key('cue-l-1')
+    const o = m.run()
+    expect(o.l).toBeCloseTo(0.5, 3)
+    expect(o.meters.cue[0]).toBeGreaterThan(0.4)
+    m.edit((d) => { d.cue.level[0] = -20 })
+    expect(db(m.run().l / 0.5)).toBeCloseTo(-20, 1)
+    m.key('cue-l-1')
+    expect(m.run().l).toBe(0)
+  })
+  it('CUE of a DCA plays its members after their faders; of a MIX the bus after its fader', () => {
+    const m = mixer(open((d) => { d.channels[0].dca[0] = true; d.channels[0].fader = -10; d.channels[0].toStereo = [false, false]; d.channels[0].sends.level[0] = 0; d.mixes[0].fader = -5 }))
+    m.edit((d) => { d.cue.on[120 + 60 + 24 + 2] = true })
+    expect(db(m.run().l / 0.5)).toBeCloseTo(-10, 1)
+    m.edit((d) => { d.cue.on.fill(false); d.cue.on[120] = true })
+    expect(db(m.run().l / 0.5)).toBeCloseTo(-15, 1)
+  })
+  it('CUE B is heard on MONITOR B, not in PHONES A', () => {
+    const m = mixer(open((d) => { d.channels[0].fader = -138; d.cue.on[0] = true; d.cue.dest[0] = 2; d.patch.outputs.splice(0, 2, 'mon b l', 'cue b l') }))
+    expect(m.run().l).toBe(0)
+    for (const j of [0, 1]) {
+      m.jack(j)
+      expect(m.run().l).toBeCloseTo(0.5, 3)
+    }
+  })
+  it('MONITOR: knob, fader and DIMMER set the phones; [ON] only the MONITOR OUT (OM p.166)', () => {
+    const m = mixer(open((d) => { d.patch.outputs[0] = 'mon a l' }))
+    m.edit((d) => { d.monitor.fader[0] = -10 })
+    expect(db(m.run().l / 0.5)).toBeCloseTo(-10, 1)
+    m.edit((d) => { d.monitor.dimmer = true })
+    expect(db(m.run().l / 0.5)).toBeCloseTo(-30, 1)
+    m.edit((d) => { d.monitor.dimmer = false; d.monitor.on[0] = false })
+    expect(db(m.run().l / 0.5)).toBeCloseTo(-10, 1)
+    m.jack(0)
+    expect(m.run().l).toBe(0)
+    m.edit((d) => { d.monitor.on[0] = true; d.monitor.knob[0] = 0 })
+    expect(m.run().l).toBe(0)
+  })
+  it('TALKBACK reaches the buses it is assigned to while it is on', () => {
+    const m = mixer(open((d) => { d.patch.outputs[0] = 'mix 2'; d.monitor.talkTo[1] = true; d.monitor.talkbackLevel = 0.75 }))
+    m.jack(0)
+    expect(m.run(400).l).toBe(0)
+    m.key('talkback-on')
+    expect(m.run(400).l).toBeGreaterThan(0.01)
+  })
+  it('PREVIEW: the mix before goes on sounding while the panel is changed (OM p.338)', () => {
+    const m = mixer(open())
+    m.key('scene-preview')
+    m.edit((d) => { d.channels[0].fader = -138 })
+    expect(m.run().l).toBeCloseTo(0.5, 3)
+    m.key('scene-preview')
+    expect(m.run().l).toBeCloseTo(0.5, 3)
+  })
+  it('OVERLAY goes on sounding in PREVIEW', () => {
+    const m = mixer(open((d) => { d.overlay.offsets['fader|ch 1'] = -10 }))
+    m.key('overlay', true)
+    expect(db(m.run().l / 0.5)).toBeCloseTo(-10, 1)
+    m.key('scene-preview')
+    expect(db(m.run().l / 0.5)).toBeCloseTo(-10, 1)
+  })
+  it('the console switched off is silent and dark', () => {
+    const m = mixer(open())
+    m.edit((d) => { d.ui.popup = 'off' })
+    const o = m.run()
+    expect(o.l).toBe(0)
+    expect(o.meters.nodes[CH1]).toBe(0)
+  })
+  it('meters: inputs before the filters, outputs after [ON] (OM p.192)', () => {
+    const m = mixer(open((d) => { d.channels[0].fader = -20; d.channels[0].dgain = -6 }))
+    let o = m.run(200)
+    expect(db(o.meters.nodes[CH1] / 0.5)).toBeCloseTo(-6, 1)
+    expect(db(o.meters.nodes[204] / 0.5)).toBeCloseTo(-26, 1)
+    m.edit((d) => { d.stereos[0].on = false })
+    o = m.run(200)
+    expect(o.meters.nodes[204]).toBe(0)
+  })
+})

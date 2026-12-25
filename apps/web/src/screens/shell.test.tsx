@@ -136,7 +136,7 @@ it('third mixer add button disabled with reason', async () => {
   expect(await screen.findByRole('button', { name: 'Yamaha CL5 ekle' })).toBeDisabled()
   expect(screen.getByRole('button', { name: 'Behringer X32 ekle' })).toBeDisabled()
   expect(screen.getByRole('button', { name: 'Yamaha DM7 ekle' })).toBeDisabled()
-  expect(screen.getAllByText('En fazla 2 mikser')).toHaveLength(3)
+  expect(screen.getAllByText('En fazla 2 mikser')).toHaveLength(4)
   expect(screen.getByRole('button', { name: 'Yamaha Rio3224-D ekle' })).toBeEnabled()
 })
 

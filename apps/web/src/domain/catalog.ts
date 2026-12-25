@@ -1,6 +1,6 @@
 /** Cihaz kataloğu. Cihaz ve jak adları gerçek dünyadaki gibi her zaman İngilizce (spec §5). */
 
-import { DM7, RIO_MODELS, SPLITTER32, X32 } from './deviceModels'
+import { DM7, PM7, RIO_MODELS, SPLITTER32, X32 } from './deviceModels'
 
 export type Category = 'mixer' | 'stagebox' | 'splitter' | 'iem' | 'speaker' | 'source'
 export type JackKind = 'analog' | 'aes' | 'omni' | 'dante' | 'line'
@@ -78,7 +78,7 @@ const stereoIn: JackSpec[] = [
  * Dante ile stagebox'a bağlanan mikserler (X32'de Dante yok): Rio ile aralarında kablo olmaz. Kaynak varsayılan
  * olarak Rio'ya takılır (Mert, 19 Aralık 2026: "gerçek dünyada nasılsa"); arkaya isteyen elle ya da splitter'la bağlar.
  */
-export const DANTE_MIXERS: ReadonlySet<string> = new Set(['cl5', 'dm7'])
+export const DANTE_MIXERS: ReadonlySet<string> = new Set(['cl5', 'dm7', 'pm7'])
 
 export const CATALOG: DeviceType[] = [
   {
@@ -102,6 +102,13 @@ export const CATALOG: DeviceType[] = [
     view: DM7.model.canvas.front,
     rear: DM7.model.canvas.rear,
     jacks: DM7.jacks.map((j) => ({ ...j, enabled: true })),
+  },
+  {
+    // Yamaha RIVAGE PM7, CSD-R7 (spec 2026-12-25-pm7-rpio622-design.md): OMNI IN/OUT 1-8, AES/EBU; Rio'lar Dante ile.
+    type: 'pm7', idPrefix: 'pm7', brand: 'Yamaha', model: 'PM7', name: 'Yamaha RIVAGE PM7', category: 'mixer',
+    view: PM7.model.canvas.front,
+    rear: PM7.model.canvas.rear,
+    jacks: PM7.jacks.map((j) => ({ ...j, enabled: true })),
   },
   ...(['', '2', '3'] as const).map(rio),
   {

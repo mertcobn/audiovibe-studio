@@ -191,3 +191,10 @@ export function toggleSend(d: Draft<Pm7State>, id: string, i: number, key: 'on' 
   if (d.buses.stereo[pair]) col[i - (i % 2)] = col[i - (i % 2) + 1] = v
   else col[i] = v
 }
+/** GAIN COMPENSATION on or off (OM p.25): on keeps the network's level where the analog gain is now. */
+export function toggleGc(d: Draft<Pm7State>, id: string): void {
+  const x = stripOf(d, id)
+  if (!isChannel(x)) return
+  x.gc = !x.gc
+  if (x.gc) x.gcGain = x.gain
+}
