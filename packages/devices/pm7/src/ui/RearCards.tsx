@@ -13,7 +13,7 @@ const V = ({ x, y0, y1, h, children }: { x: number; y0: number; y1: number; h: n
   <P x={x} y={(y0 + y1) / 2} h={h} w={y0 - y1} v c="pm7r-card-print">{children}</P>
 )
 const Maker = () => <path d={YAMAHA} fillRule="evenodd" className="pm7r-card-print" transform="translate(54 197) rotate(-90) scale(.3) translate(-231.2 -225.3)" />
-const CardScrew = ({ x, y }: { x: number; y: number }) => <use href="#pm7r-silver-screw" transform={`translate(${x} ${y}) scale(3.6)`} opacity={0.62} />
+const CardScrew = ({ x, y }: { x: number; y: number }) => <use href="#pm7r-silver-screw" transform={`translate(${x} ${y}) scale(3.6)`} opacity={0.4} />
 
 const Plate = () => (
   <>
@@ -64,7 +64,7 @@ const Dante = () => (
     <Ether y={490} name="SECONDARY" end={[590, 447]} /><Ether y={705} name="PRIMARY" end={[767, 665]} />
     {/* Dante wordmark with its ring mark */}
     <g className="pm7r-card-print is-bright">
-      <path d="M61 918A17 17 0 1 0 95 918V884H84A20 20 0 0 0 61 906" fill="none" stroke="#7c8697" strokeWidth={6} />
+      <path d="M90 920H78A17 17 0 1 1 90 890V920M80 906V914" fill="none" stroke="#7c8697" strokeWidth={6} />
       <P x={75} y={842} h={26} w={78} v c="pm7r-card-print is-bright is-bold">Dante</P>
     </g>
   </g>
@@ -93,8 +93,8 @@ const TwinLane = () => (
         <V x={x} y0={495 + w / 2} y1={495 - w / 2} h={20}>{t}</V>
       </g>
     ))}
-    <path d="M44 838L68 830V852L44 860ZM44 866L68 858V880L44 872ZM74 830V880" fill="none" stroke="#7c8697" strokeWidth={5} />
-    <P x={77} y={853} h={14} w={127} v c="pm7r-card-print is-bright is-bold">TWINLANe</P>
+    <path d="M46 876V838L66 872V832M46 838V852M66 872V858" fill="none" stroke="#7c8697" strokeWidth={6} />
+    <P x={80} y={853} h={14} w={127} v c="pm7r-card-print is-bright is-bold">TWINLANe</P>
   </g>
 )
 
@@ -117,5 +117,7 @@ export const RearCards = () => (
       </g>
     ))}
     {CARD_X.map((x, i) => <g key={x} transform={`translate(${x} ${TOP}) scale(${U})`}>{i < 2 ? <Dante /> : <TwinLane />}</g>)}
+    {/* the cards sit deep in the cage, in its shade */}
+    <rect x={2589} y={487} width={376} height={357} fill="#04060a" fillOpacity={0.2} />
   </g>
 )

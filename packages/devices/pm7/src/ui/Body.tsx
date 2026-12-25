@@ -17,13 +17,17 @@ export const COLUMN_DU = [0, BAYS[1][0] - BAYS[0][0], BAYS[2][0] - BAYS[0][0]] a
 function Shell() {
   const side = (flip: boolean) => {
     const m = (pts: [number, number][]) => pts.map(([x, y]) => [flip ? 3625 - x : x, y] as [number, number])
-    const edge: [number, number][] = [[102, 100], [78, 101], [68, 104], [62, 114], [60.5, 130], [60, 400], [62, 740], [60, 810], [55, 900], [1, 1745], [1, 1768], [5, 1790], [20, 1810], [44, 1821], [76, 1825], [75, 1609]]
-    const inner: [number, number][] = [[X(108.8, 1580), 1580], [X(108.8, 1200), 1200], [X(108.8, 750), 750], [X(108.8, 200), 200], [102, 100]]
-    const d = outline(m([...edge, ...inner]), 0)
+    const edge: [number, number][] = [[102, 100], [87, 100], [70, 103], [66, 106], [63, 110], [61.5, 116], [61, 130], [60, 400], [63, 700], [61, 800], [55, 900], [23, 1400], [4, 1700], [1, 1750], [1, 1768], [5, 1790], [11, 1800], [20, 1810], [27, 1815], [39, 1820], [53, 1823], [78, 1825]]
+    const inner: [number, number][] = [[92, 1825], [92, 1609], [X(112, 1580), 1580], [X(108.8, 750), 750], [X(108.8, 200), 200]]
+    const id = `pm7-cheek-${flip ? 'r' : 'l'}`
+    // the rounded outer edge catches the light: nested strokes along it, cut to the cheek
     return (
       <g>
-        <path d={d} fill="url(#pm7-cheek-v)" />
-        <path d={d} fill={`url(#pm7-cheek-${flip ? 'r' : 'l'})`} fillOpacity={0.8} />
+        <clipPath id={id}><path d={outline(m([...edge, ...inner]), 6)} /></clipPath>
+        <g clipPath={`url(#${id})`}>
+          <rect x={flip ? 3485 : 0} y={98} width={140} height={1730} fill="url(#pm7-cheek)" />
+          {[5, 8, 11, 14, 17, 20, 23, 26, 29, 33].map((w) => <path key={w} d={outline(m(edge), 6, false)} fill="none" stroke={flip ? '#66758e' : '#6f7f98'} strokeWidth={w * 2} strokeOpacity={0.072} />)}
+        </g>
       </g>
     )
   }

@@ -67,12 +67,12 @@ function K({ p, x, y, r, mid, flat, pos, arc }: { p: Px; x: number; y: number; r
 const logPos = (v: number, lo: number, hi: number) => Math.log(v / lo) / Math.log(hi / lo)
 
 /** The factory channel icon: a cheering crowd, 20 × 13, from the bottom left corner. */
-const CROWD = 'M0.6 -6L2 -3.4Q3 -2 3.2 0H7Q6.8 -2 7.8 -3.4L6.4 -10.6M7 -8L8.2 -5Q9 -2.4 8.8 0H12.4Q12.2 -2.4 13 -5L14.6 -12M14 -7L14.6 -3.4Q15.4 -2 15.2 0H18.4Q18 -2 18.6 -3.4L19.4 -9.4M3 0H18'
-const HEADS: [number, number][] = [[4.6, -5.6], [10.6, -8.2], [16.4, -5.6]]
+const CROWD = 'M0.8 -7.4Q1.4 -3.4 4.4 -2.6Q7 -3.2 6.8 -8.4M7.4 -9.6Q7.6 -4.4 10.6 -3.8Q13.6 -4.4 13.4 -10.6M14.2 -8Q14.4 -3.2 16.6 -2.6Q19.4 -3.6 19.2 -9M4.4 -2.6V0M10.6 -3.8V0M16.6 -2.6V0'
+const HEADS: [number, number][] = [[3.9, -5.6], [10.4, -7.2], [16.6, -5.6]]
 const Crowd = ({ x, y, k, off }: { x: number; y: number; k: number; off?: boolean }) => (
   <g transform={`${at(x, y)} scale(${k})`} className={off ? 'pm7-s-crowd is-off' : 'pm7-s-crowd'}>
     <path d={CROWD} className="is-arm" />
-    <path d="M2.6 0Q3 -3.6 4.6 -3.6T6.8 0ZM8.4 0Q8.6 -5.8 10.6 -5.8T12.6 0ZM14.6 0Q14.8 -3.6 16.4 -3.6T18.2 0Z" />
+    <path d="M1.6 0Q2 -2.6 4.4 -2.8Q6.8 -2.6 7.6 -.8Q8 -3.8 10.6 -4Q13.2 -3.8 13.8 -.8Q14.6 -2.6 16.6 -2.8Q18.8 -2.6 19 0Z" fillOpacity={0.75} />
     {HEADS.map(([a, b]) => <circle key={a} cx={a} cy={b} r={1.7} />)}
   </g>
 )
@@ -233,12 +233,12 @@ const OverviewStrip = memo(function OverviewStrip({ ch, n, u, selected, meterDb,
   )
   return (
     <g data-overview={n}>
-      <path d={q(1.6, 57.2, 311, 334)} className={selected ? 'pm7-s-sel' : 'pm7-s-black'} />
-      <path d={`M${x(1.6, 333.4)} 333.4H${x(57, 333.4)}`} stroke={colorOf(ch.color).screen} strokeWidth={2} />
+      <path d={q(1.6, 57.2, 311, 329.6)} className={selected ? 'pm7-s-sel' : 'pm7-s-head'} />
+      <path d={`M${x(1.6, 328.8)} 328.8H${x(57, 328.8)}`} stroke={colorOf(ch.color).screen} strokeWidth={2} />
       {t(4, 316.2, 9.4, ch.name, '', 'start')}
-      {t(4, 325, 9, 'CUE A', '', 'start')}
-      <Crowd x={x(36.6, 328.6)} y={328.6} k={0.96} off={!selected} />
-      <path d={q(1.6, 57.2, 335, 378)} className="pm7-s-bg2" />
+      {t(4, 324.2, 9, 'CUE A', '', 'start')}
+      <Crowd x={x(36.6, 327.6)} y={327.6} k={0.96} off={!selected} />
+      <path d={q(1.6, 57.2, 330, 378)} className="pm7-s-bg2" />
       <K p={id} x={x(13, 348)} y={348} r={7.4} pos={(ch.gain + 6) / 72} arc={selected ? '#c31fd0' : '#f0f2f6'} />
       {t(13, 357.4, 6.2, String(Math.round(ch.gain)))}
       <path d={q(4.6, 23, 360.4, 367.4, 1)} fill={ch.phantom ? '#d8231c' : '#1c222c'} />
@@ -257,7 +257,7 @@ const OverviewStrip = memo(function OverviewStrip({ ch, n, u, selected, meterDb,
           <path d={q(6.6, 29, 409.2 + k * 8, 416 + k * 8, 1)} fill={ch.insert[k] ? '#dfe4ec' : '#1c222c'} />
           {t(17.8, 412.8 + k * 8, 7, `INS ${k + 1}`, ch.insert[k] ? 'is-dark' : 'is-dim')}
           {ch.insert[k] ? <circle cx={x(35, 413)} cy={412.4 + k * 8} r={2} fill="#dfe85a" /> : null}
-          <path d={`M${x(33, 416)} ${416.2 + k * 0}h22`} className="pm7-s-grid" strokeDasharray=".8 5.4" />
+          <path d={`M${x(33, 416)} 416.2h22`} className="pm7-s-grid" strokeDasharray=".8 5.4" />
         </g>
       ))}
       <path d={[5, 17.8, 34, 48, 57].map((d) => `M${x(d, 428.6)} 428.6V447`).join('') + [428.6, 447].map((y) => `M${x(5, y)} ${y}H${x(57, y)}`).join('')} className="pm7-s-grid" />

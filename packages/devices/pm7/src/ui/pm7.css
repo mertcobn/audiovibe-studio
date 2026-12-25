@@ -75,7 +75,7 @@
 .pm7-key-cap { fill: #1c212b; }
 .pm7-key-face { fill: #767e8e; }
 .pm7-key-led { fill: #7d8595; }
-.pm7-key-label { fill: #6d7586; font-weight: 700; letter-spacing: .2px; }
+.pm7-key-label { fill: #858d9d; font-weight: 700; letter-spacing: .2px; }
 .pm7-key.is-on .pm7-key-label { stroke: var(--lit); stroke-width: .35px; }
 .pm7-green { --lit: #05f5ae; --lit-hi: #3dffc4; }
 .pm7-red { --lit: #fb7a5e; --lit-hi: #ff9b85; }
@@ -127,7 +127,7 @@
 
 /* LCDs */
 .pm7-lcd-bezel { fill: #171b23; stroke: #2b323f; stroke-width: 1; }
-.pm7-lcd { fill: #b4c9e8; }
+.pm7-lcd { fill: #b6cce9; }
 .pm7-lcd.is-up { fill: #cfe2f9; }
 .pm7-lcd-text { fill: #4a5fc4; font-family: 'Source Sans 3', Arial, sans-serif; font-weight: 500; letter-spacing: .3px; white-space: pre; }
 .pm7-lcd-text.is-small { fill: #6d80c4; letter-spacing: .5px; }
@@ -176,6 +176,7 @@
 .pm7-s-m-g { fill: #22b877; }
 .pm7-s-m-off { fill: #20262f; }
 .pm7-s-crowd { fill: #a9bdf5; }
+.pm7-s-head { fill: #1b202a; }
 .pm7-s-crowd .is-arm { fill: none; stroke: #a9bdf5; stroke-width: 1.1; stroke-linecap: round; }
 .pm7-s-crowd.is-off { fill: #4c5464; }
 .pm7-s-crowd.is-off .is-arm { stroke: #4c5464; }
@@ -194,7 +195,7 @@
 .pm7-s.is-menu { fill: #7f8898; }
 
 /* rear */
-.pm7r-print { fill: #e3e7ee; font-weight: 500; stroke: #e3e7ee; stroke-width: .25; }
+.pm7r-print { fill: #e3e7ee; font-weight: 500; stroke: #e3e7ee; stroke-width: .4; word-spacing: 2.5px; }
 .pm7r-print.is-bold, .pm7r-neg.is-dark { font-weight: 700; stroke: none; }
 .pm7r-print.is-wide { fill: #ccd3e0; word-spacing: 4px; }
 .pm7r-neg { fill: #697282; }
@@ -202,6 +203,7 @@
 .pm7r-line { fill: none; stroke: #dfe4ec; stroke-width: 1.7; }
 .pm7r-hair { fill: none; stroke: #dfe4ec; stroke-width: 1.1; }
 .pm7r-white { fill: #dfe4ec; }
+.pm7r-white.is-bright { fill: #f1f3f6; }
 .pm7r-logo { fill: #c9d0de; }
 .pm7r-flat { fill: #4a5364; fill-opacity: .5; stroke: #1f2632; stroke-width: 1.7; }
 .pm7r-base { fill: #181f2e; }
@@ -211,8 +213,8 @@
 .pm7r-led.is-green { fill: #34d06c; }
 .pm7r-led.is-yellow { fill: #b8a043; }
 .pm7r-led.is-off { fill: #10141b; }
-.pm7r-card-print { fill: #59616f; }
-.pm7r-card-print.is-bright { fill: #7c8697; }
+.pm7r-card-print { fill: #6b7483; }
+.pm7r-card-print.is-bright { fill: #9099aa; }
 .pm7r-card-print.is-bold { font-weight: 700; }
 .pm7r-jack { cursor: pointer; }
 .pm7r-hit { fill: transparent; }

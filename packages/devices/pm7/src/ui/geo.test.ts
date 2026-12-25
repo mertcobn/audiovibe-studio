@@ -6,7 +6,7 @@ describe('the front photo’s view', () => {
     // [strip, y, x of the lane's right line on the photo]
     const lines: [number, number, number][] = [
       [BAYS[0][0], 720, 256], [BAYS[0][0], 1200, 232], [BAYS[0][0], 1500, 215],
-      [BAYS[1][0], 720, 1211], [BAYS[1][5], 1500, 1428],
+      [BAYS[1][0], 720, 1211], [BAYS[1][5], 1500, 1487],
       [BAYS[2][4], 1200, 2720], [BAYS[2][4], 1500, 2730], [MASTERS[0], 1500, 3398],
     ]
     for (const [u, y, x] of lines) expect(Math.abs(X(u + HALF, y) - x)).toBeLessThan(2)

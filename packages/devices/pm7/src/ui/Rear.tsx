@@ -66,7 +66,8 @@ const Shell = () => (
     {[155, 372, 590, 807.6, 1025, 1242.6, 1460, 1635.6, 1850, 2064, 2278, 2492, 2619, 2833, 3047.5, 3262, 3476.5].map((x) => <FlatScrew key={x} x={x} y={78.6} />)}
     {[103, 1557.6, 2541.6, 3521.6].map((x) => <FlatScrew key={x} x={x} y={155} />)}
     {EDGE_SCREWS.flatMap((x) => [365, 871].map((y) => <Screw key={`${x} ${y}`} x={x} y={y} />))}
-    {[93.5, 1553.5, 2537.7, 3532].flatMap((x) => [402.3, 613, 824].map((y) => (x === 1553.5 && y === 824 ? null : <Screw key={`${x} ${y}`} x={x} y={y} />)))}
+    {[93.5, 1553.5, 2537.7, 3532].flatMap((x) => [402.3, 613, 824].map((y) => <Screw key={`${x} ${y}`} x={x} y={y} />))}
+    <path d="M3043 94H3097M3301 94H3355M3032.4 106V131" className="pm7r-line" />
     <path d={YAMAHA} fillRule="evenodd" className="pm7r-logo" />
     <path d={RIVAGE} fillRule="evenodd" className="pm7r-logo" />
     <P x={1847} y={112} h={12.6} w={246} c="pm7r-print is-wide">DIGITAL MIXING SYSTEM</P>
@@ -81,7 +82,7 @@ const JackPrint = ({ j }: { j: Pm7Jack }) => {
   return (
     <g>
       {out
-        ? <><path d={`M${x - 25.8} ${top - 0.6}H${x + 22}Q${x + 27} ${top - 0.6} ${x + 27} ${top + 5}V${top + 24.4}H${x + 25.6}V${top + 14}Q${x + 25} ${top + 12.4} ${x + 23} ${top + 12.4}H${x - 25.8}Z`} className="pm7r-white" /></>
+        ? <><path d={`M${x - 25.8} ${top - 0.6}H${x + 22}Q${x + 27} ${top - 0.6} ${x + 27} ${top + 5}V${top + 24.4}H${x + 25.6}V${top + 14}Q${x + 25} ${top + 12.4} ${x + 23} ${top + 12.4}H${x - 25.8}Z`} className="pm7r-white is-bright" /></>
         : <><path d={tab} className="pm7r-line" /><path d={`M${x - 25.6} ${top}V${top + 11.6}H${x + 22}Q${x + 25.4} ${top + 11.8} ${x + 26} ${top + 15}`} className="pm7r-line" /></>}
       <P x={x} y={top + 5.9} h={7.4} w={j.kind === 'aes' ? 16 : undefined} c={out ? 'pm7r-neg' : 'pm7r-print is-bold'}>{j.label.replace(/^.* /, '')}</P>
       {j.kind === 'aes' && (
@@ -110,11 +111,11 @@ const Omni = () => (
     {series(7, 266.3, 55.1).map((x) => <g key={x}><Slot x0={x - 20.5} x1={x + 20.4} y={634} /><Slot x0={x - 20.5} x1={x + 20.4} y={730} c="#1d2432" /></g>)}
     {[656, 672.4, 688.8, 705.2].map((y) => <Slot key={y} x0={689.6} x1={730.6} y={y} c="#161d2b" />)}
     {[752, 768.5, 785, 801.4].map((y) => <Slot key={y} x0={690.4} x1={730.6} y={y} c="#141a26" />)}
+    {PM7_JACKS.map((j) => <JackPrint key={j.id} j={j} />)}
     {PM7_JACKS.map((j) => {
       const y = j.y + dy(j)
       return (
         <g key={j.id}>
-          <JackPrint j={j} />
           <Screw x={j.x - 23} y={y - 23.4} r={6.6} ring />
           <Screw x={j.x + 23.3} y={y + 23} r={6.6} ring={j.kind !== 'aes'} />
         </g>
@@ -186,7 +187,7 @@ const Middle = () => (
     <rect x={1822} y={516} width={62} height={9} fill="url(#pm7r-drop-down)" />
     <rect x={1821.4} y={497.2} width={61.6} height={22} rx={5} fill="#5a6476" stroke="#97a1b1" strokeWidth={1} />
     <path d="M1826 501H1878.6V512Q1878 516 1874.6 516H1830Q1826.4 516 1826 512Z" fill="#06080b" stroke="#a9b1be" strokeWidth={0.8} />
-    {[[1597.4, 508.8], [1710, 508.8], [1813, 507.4], [1887.8, 507.4], [1627, 652.3], [1892.7, 652.3], [2221.5, 652.3], [2488, 652.3], [1943.5, 708], [2177.6, 708], [2060.8, 749.2], [2060.8, 806], [2218.8, 429.4], [2288.8, 429.4]].map(([x, y]) => <Screw key={`${x} ${y}`} x={x} y={y} r={7.2} />)}
+    {[[1597.4, 508.8], [1710, 508.8], [1813, 507.4], [1887.8, 507.4], [1627, 652.3], [1892.7, 652.3], [1385, 812], [2221.5, 652.3], [2488, 652.3], [1943.5, 708], [2177.6, 708], [2060.8, 749.2], [2060.8, 806], [2218.8, 429.4], [2288.8, 429.4]].map(([x, y]) => <Screw key={`${x} ${y}`} x={x} y={y} r={7.2} />)}
     <path d="M1677.3 729.4H1731.2M1817.3 729.4H1871.4M1665.8 741.6V767.4" className="pm7r-line" />
 
     <Box x0={2181} y0={391} x1={2325.6} y1={460.4} g0={2233.4} g1={2273.2} />
@@ -215,7 +216,7 @@ const Clock = () => (
     <P x={2876.2} y={446} h={6.6} w={40} a="start" v>LINK/ACT</P><Led x={2876} y={452.6} r={3.8} c="off" />
     <path d="M2892 423.6H2896Q2900 424 2900 428V467" className="pm7r-line" />
     {[2776.8, 2837.6].map((x) => <g key={x}><Screw x={x - 23} y={406} r={6.6} ring /><Screw x={x + 23.4} y={453} r={6.6} ring /></g>)}
-    <use href="#pm7r-xlrf" x={2776.8} y={429.8} /><EtherCon x={2837.6} y={429.8} />
+    <use href="#pm7r-xlrf" x={2776.8} y={429.8} /><circle cx={2776.8} cy={429.8} r={24.2} fill="none" stroke="url(#pm7r-con)" strokeWidth={2.6} /><EtherCon x={2837.6} y={429.8} />
     {([[2679.8, '3'], [2785.2, '2'], [2890.6, '1']] as const).map(([x, n]) => (
       <g key={n}>
         <P x={x - 48.4} y={473.3} h={8.4} w={14.6} a="start">HY</P><P x={x - 33.4} y={474.8} h={5.6} w={15.4} a="start">256</P>
@@ -228,8 +229,8 @@ const Clock = () => (
 const Cover = () => (
   <g>
     <path d={COVER} transform="translate(.8 1)" className="pm7r-cover-lo" /><path d={COVER} className="pm7r-cover" />
-    {[[3014.6, 450], [3066.7, 455], [3137, 450], [3207.5, 455], [3277.5, 450], [3348, 455], [3400.4, 450], [3048, 860], [3207.5, 860], [3366, 860]].map(([x, y]) => <Screw key={x} x={x} y={y} r={7} />)}
-    {[516.3, 569, 657, 745, 798].flatMap((y, i) => [i % 2 ? 2980.4 : 2986.3, i % 2 ? 3434 : 3428].map((x) => <Screw key={x + y} x={x} y={y} r={7} />))}
+    {[[3014.6, 450], [3066.7, 455], [3137, 450], [3207.5, 455], [3277.5, 450], [3348, 455], [3400.4, 450], [3048, 860], [3207.5, 860], [3366, 860]].map(([x, y]) => <Screw key={`${x} ${y}`} x={x} y={y} r={7} />)}
+    {[516.3, 569, 657, 745, 798].flatMap((y, i) => [i % 2 ? 2980.4 : 2986.3, i % 2 ? 3434 : 3428].map((x) => <Screw key={`${x} ${y}`} x={x} y={y} r={7} />))}
   </g>
 )
 
@@ -237,11 +238,11 @@ const Panel = memo(function Panel() {
   return (
     <g>
       <RearDefs />
-      <Shell />
+      <Shell /><Cover />
       {[[131, 424.4], [131, 804], [1518.4, 424.4], [1518.4, 804], [2571.6, 424.4], [2562.6, 774], [3497, 483], [3497, 804]].map(([x, y]) => <Rubber key={`${x} ${y}`} x={x} y={y} />)}
       {[868.3, 1604.6, 2497.4, 3442.6].map((x) => <Lamp key={x} x={x} y={417.6} />)}
       {[797.6, 1647.4, 2425.8, 3371.6].map((x) => <LampPrint key={x} x={x} y={409.6} />)}
-      <Omni /><Slots /><Middle /><Clock /><RearCards /><Cover />
+      <Omni /><Slots /><Middle /><Clock /><RearCards />
     </g>
   )
 })

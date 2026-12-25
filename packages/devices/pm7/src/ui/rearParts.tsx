@@ -86,10 +86,10 @@ export const Bnc = ({ x, y }: { x: number; y: number }) => (
     <ellipse cx={2} cy={15} rx={14} ry={11} fill="url(#pm7r-drop)" />
     <circle r={16} fill="url(#pm7r-bnc)" stroke="#3a3936" strokeWidth={0.7} />
     <circle r={12.6} fill="none" stroke="#4b4a47" strokeWidth={1} />
-    <circle r={11} fill="#77756f" />
-    <circle r={6.4} fill="#e4e6ea" stroke="#4a4946" strokeWidth={1} />
+    <circle r={11} fill="#5a5d64" />
+    <circle r={6.4} fill="#c3c6cc" stroke="#4a4946" strokeWidth={1} />
     <path d="M-3.2 -.8H3.2M-2 1.4H2.4" stroke="#6c7078" strokeWidth={1} />
-    <path d="M-15 0H-11.4M11.4 0H15" stroke="#d9d8d4" strokeWidth={2.4} />
+    <path d="M-15 0H-11.4M11.4 0H15" stroke="#c0beb8" strokeWidth={2} />
   </g>
 )
 
@@ -121,7 +121,7 @@ const FAN_R = [104.2, 90.6, 77, 63.4, 49.2, 35.2, 21.5]
 const VANES = Array.from({ length: 7 }, (_, i) => i * 51.4 + 12)
 const rj = 'M-13.4 -8.6H13.4V3.6H9.4V7.4H5.6V11H-5.6V7.4H-9.4V3.6H-13.4Z'
 /** Embossed maker's plate that serves as the latch of the XLRs and etherCONs, 21 × 12. */
-const latch = 'M-6 -6H6Q8 -6 8.4 -3.6Q10.6 -3.4 10.6 -1V2.6Q10.4 5 8 5H5.6Q5 6.4 3 6.4H-3Q-5 6.4 -5.6 5H-8Q-10.4 5 -10.6 2.6V-1Q-10.6 -3.4 -8.4 -3.6Q-8 -6 -6 -6Z'
+const latch = 'M-5 -6.2Q0 -7 5 -6.2Q7 -5.6 7.4 -4Q10.4 -3.6 10.6 0Q10.4 4 7.4 4.4Q6.6 6.4 4 6.4H-4Q-6.6 6.4 -7.4 4.4Q-10.4 4 -10.6 0Q-10.4 -3.6 -7.4 -4Q-7 -5.6 -5 -6.2Z'
 
 export const RearDefs = () => (
   <defs>
@@ -147,9 +147,9 @@ export const RearDefs = () => (
     <linearGradient id="pm7r-xlr" x1="0" y1="0" x2=".5" y2="1"><stop offset="0" stopColor="#8f8b80" /><stop offset=".5" stopColor="#a5a196" /><stop offset="1" stopColor="#c3c0b6" /></linearGradient>
     <linearGradient id="pm7r-con" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stopColor="#3b4251" /><stop offset=".5" stopColor="#8f98a8" /><stop offset="1" stopColor="#c2c8d2" /></linearGradient>
     <radialGradient id="pm7r-black" cx=".4" cy=".35" r=".7"><stop offset="0" stopColor="#272b33" /><stop offset=".6" stopColor="#0f1217" /><stop offset="1" stopColor="#07090d" /></radialGradient>
-    <radialGradient id="pm7r-bnc"><stop offset=".6" stopColor="#8d8b85" /><stop offset=".85" stopColor="#c4c2bc" /><stop offset="1" stopColor="#7c7a74" /></radialGradient>
+    <radialGradient id="pm7r-bnc"><stop offset=".6" stopColor="#6e7178" /><stop offset=".85" stopColor="#999ca3" /><stop offset="1" stopColor="#5c5f66" /></radialGradient>
     <radialGradient id="pm7r-steel" cx=".4" cy=".35" r=".7"><stop offset="0" stopColor="#f2f4f8" /><stop offset=".6" stopColor="#b1b7c1" /><stop offset="1" stopColor="#7c8493" /></radialGradient>
-    <radialGradient id="pm7r-drop"><stop offset="0" stopColor="#0c1018" stopOpacity=".6" /><stop offset=".55" stopColor="#0c1018" stopOpacity=".34" /><stop offset="1" stopColor="#0c1018" stopOpacity="0" /></radialGradient>
+    <radialGradient id="pm7r-drop"><stop offset="0" stopColor="#0c1018" stopOpacity=".6" /><stop offset=".5" stopColor="#0c1018" stopOpacity=".38" /><stop offset=".78" stopColor="#0c1018" stopOpacity=".12" /><stop offset="1" stopColor="#0c1018" stopOpacity="0" /></radialGradient>
     <linearGradient id="pm7r-drop-down" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#0c1018" stopOpacity=".55" /><stop offset="1" stopColor="#0c1018" stopOpacity="0" /></linearGradient>
     <linearGradient id="pm7r-rocker" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#181d26" /><stop offset=".5" stopColor="#343c4b" /><stop offset="1" stopColor="#202632" /></linearGradient>
     <linearGradient id="pm7r-cheek" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#10141b" /><stop offset=".55" stopColor="#7a879e" /><stop offset="1" stopColor="#10141b" /></linearGradient>
@@ -160,7 +160,7 @@ export const RearDefs = () => (
     <g id="pm7r-screw">
       <ellipse cx={1.2} cy={4.4} rx={11.4} ry={10.6} fill="url(#pm7r-drop)" />
       <circle r={9.5} fill="url(#pm7r-black)" />
-      <path d="M-4.2 -.6L4.2 .6M-.7 4.2L.7 -4.2" stroke="#000" strokeWidth={2.6} />
+      <path d="M-4.2 -.6L4.2 .6M-.7 4.2L.7 -4.2" stroke="#000" strokeWidth={2} />
       <path d="M-3.4 -1.6L-1.4 -1.2M1.4 1.4L3.6 1.8M-1.4 2.2L-1.6 3.8M1.6 -3.6L1.4 -1.8" stroke="#565d69" strokeWidth={0.8} />
       <path d="M-6.6 -4.6A8 8 0 0 1 3 -7.6" fill="none" stroke="#3d434e" strokeWidth={1.1} />
     </g>
@@ -189,7 +189,7 @@ export const RearDefs = () => (
     </g>
     <g id="pm7r-latch">
       <path d={latch} fill="#a39f98" stroke="#5f5d59" strokeWidth={0.6} />
-      <path d="M-7 -2.6V2.6M-3.8 -3.6V0L-1.4 -3.6V2.4M1 -3V2.4H3M5.4 -3.4V2.4M-6.4 -4H6" stroke="#e8e6e0" strokeWidth={1.1} fill="none" />
+      <path d="M-7.4 -1.6V2M-4.6 -3.4V1.6L-2 -3.4V2.4M.6 -3V2.4H2.6M5 -3V1M7.6 -1.6V2M-4 -4.8H4" stroke="#dedbd4" strokeWidth={0.8} fill="none" />
       <path d="M-5 3.8H5M-5.4 0H-4.6M2.4 -1.4H4" stroke="#5c5a56" strokeWidth={0.8} />
     </g>
     <g id="pm7r-xlrf">
@@ -251,18 +251,18 @@ export const RearDefs = () => (
           <ellipse cx={2} cy={7} rx={16} ry={14} fill="url(#pm7r-drop)" />
           <circle r={13.8} fill="#a9b1be" fillOpacity={0.55} /><circle r={13.4} fill="none" stroke="#c6ccd6" strokeOpacity={0.6} strokeWidth={0.8} />
           <circle r={9.6} fill="url(#pm7r-steel)" />
-          <path d="M-2.6 -2.4V-1M2.6 -2.4V-1M-2.6 2.6H2.6M-3 .8H-1.4M1.4 .8H3" stroke="#3f3f42" strokeWidth={1.8} />
+          <path d="M-3.4 -2.6H-1.2M1.2 -2.6H3.4M-3.4 2.6H-1.2M1.2 2.6H3.4" stroke="#3f3f42" strokeWidth={2.4} />
         </g>
       ))}
     </g>
     <g id="pm7r-rubber">
-      <path d="M-17 36H19L10 74Q3 82 -6 74Z" fill="url(#pm7r-drop-down)" />
+      <ellipse cx={6} cy={34} rx={36} ry={48} fill="url(#pm7r-drop)" />
       <rect x={-20.4} y={-40.2} width={41} height={80.6} rx={8} fill="#1a1f2a" />
       <rect x={-17.6} y={-37.4} width={35.4} height={74.6} rx={5} fill="#222733" stroke="#343b49" strokeWidth={0.8} />
       <path d="M-12.6 -34.4H12.8" stroke="#c4cbd6" strokeWidth={1.7} strokeLinecap="round" />
       <path d="M-13 34.8H13" stroke="#59627280" strokeWidth={1.2} strokeLinecap="round" />
-      <circle cy={1} r={10.4} fill="#14181f" />
-      <use href="#pm7r-screw" transform="translate(0 0) scale(.86)" />
+      <circle cy={1.4} r={10.6} fill="#2b313d" /><circle r={9.8} fill="#07090d" />
+      <path d="M-4 -1L4 1M-1 4L1 -4" stroke="#1d222b" strokeWidth={2.4} /><path d="M-2 -.6H1" stroke="#737a86" strokeWidth={1} />
     </g>
     <g id="pm7r-switch">
       <rect x={-22} y={-36} width={52} height={84} rx={4} fill="url(#pm7r-drop-down)" />

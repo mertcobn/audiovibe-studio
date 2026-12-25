@@ -150,7 +150,7 @@ export function L({ x, y, s, a, c = 'pm7-lcd-text', children }: { x: number; y: 
 
 export const METER_CLASS = ['r', 'r', 'y', 'y', 'y', 'y', 'y', 'g', 'g', 'g', 'g', 'g']
 /** A column of LEDs from the top down; `lit` from the bottom. Colours: r(ed), y(ellow), g(reen). */
-export const Leds = memo(function Leds({ x, y, colors, lit, w = 8.6, h = 4.4, pitch = 5.77 }: { x: number; y: number; colors: readonly string[]; lit: number; w?: number; h?: number; pitch?: number }) {
+export const Leds = memo(function Leds({ x, y, colors, lit, w = 7.9, h = 3.9, pitch = 5.77 }: { x: number; y: number; colors: readonly string[]; lit: number; w?: number; h?: number; pitch?: number }) {
   const n = colors.length
   return (
     <g transform={at(x, y)}>
@@ -208,9 +208,7 @@ export const Defs = memo(function Defs() {
       {v('pm7-trim', 98, 1580, [[98, '#8f96a3'], [112, '#c6cbd4'], [126, '#ffffff'], [142, '#d8dce4'], [200, '#c3c8d1'], [640, '#aeb5c1'], [710, '#c5cbd5'], [755, '#f6f8fb'], [800, '#d8dde6'], [900, '#aab1be'], [1200, '#b5bbc8'], [1580, '#c4c9d5']])}
       {v('pm7-rail', 1579, 1610, [[1579, '#8b92a1'], [1582, '#dde1ea'], [1587, '#b3bac8'], [1597, '#c3c9d6'], [1602, '#a8afbe'], [1604, '#5e6675'], [1610, '#2f3643']])}
       {v('pm7-arm', 1609, 1825, [[1609, '#101318'], [1612, '#020203'], [1750, '#030303'], [1762, '#333333'], [1772, '#444444'], [1784, '#2c2c2c'], [1796, '#020203'], [1805, '#010102'], [1806.5, '#4a5160'], [1812, '#353b48'], [1814, '#0a0c11'], [1825, '#090b10']])}
-      {v('pm7-cheek-v', 98, 1825, [[98, '#5a6373', ], [125, '#474f60'], [150, '#2c3340'], [640, '#2a303d'], [735, '#3b4351'], [800, '#2c323f'], [1500, '#262c38'], [1700, '#2e3543'], [1790, '#394152'], [1825, '#2a303d']])}
-      {h('pm7-cheek-l', [[0, '#4a5364'], [0.35, '#394150', 0.8], [0.62, '#1d232d', 0.9], [1, '#161b24', 0.95]])}
-      {h('pm7-cheek-r', [[0, '#161b24', 0.95], [0.38, '#1d232d', 0.9], [0.65, '#394150', 0.8], [1, '#4a5364']])}
+      {v('pm7-cheek', 98, 1825, [[98, '#4a5465'], [112, '#444d5d'], [135, '#272d39'], [200, '#1c212b'], [600, '#1c222c'], [690, '#212732'], [745, '#2e3544'], [785, '#394050'], [830, '#262d38'], [900, '#1d232d'], [1500, '#20252f'], [1700, '#232833'], [1825, '#1b2029']])}
       {h('pm7-knob-g', [[0, '#dfe5ee', 0.75], [0.1, '#6f7a8d', 0.35], [0.26, '#3d4656', 0.5], [0.36, '#aeb7c6', 0.4], [0.5, '#e3e8f0', 0.5], [0.6, '#3d4656', 0.5], [0.78, '#8a94a5', 0.4], [0.9, '#59637a', 0.4], [1, '#e6ebf2', 0.8]])}
       {h('pm7-body-g', [[0, '#8b93a3'], [0.1, '#2c3340'], [0.25, '#58616f'], [0.33, '#12161d'], [0.48, '#3b4452'], [0.6, '#0e1218'], [0.75, '#555e6d'], [0.9, '#1c212b'], [1, '#8b93a3']])}
       <linearGradient id="pm7-well-g" x1="0.2" y1="0" x2="0.7" y2="1">
@@ -291,9 +289,9 @@ export const Defs = memo(function Defs() {
         <path d="M-7.4 -21L-5 -8M-2.6 -22L-2 -8M2.6 -22L2 -8M7.4 -21L5 -8" stroke="#2c0a06" strokeOpacity={0.65} strokeWidth={1.4} />
       </symbol>
       <symbol id="pm7-panel-rim" overflow="visible">
-        <circle r={11} fill="#565f70" />
-        <circle r={10} fill="none" stroke="#eceff4" strokeWidth={2.4} strokeDasharray="4.4 1.3" />
-        <circle r={9} fill="#d9dde5" stroke="#4d5566" strokeWidth={0.6} />
+        <circle r={10.2} fill="#565f70" />
+        <circle r={9.4} fill="none" stroke="#eceff4" strokeWidth={2} strokeDasharray="4.4 1.3" />
+        <circle r={8.8} fill="#d9dde5" stroke="#4d5566" strokeWidth={0.6} />
       </symbol>
 
       <symbol id="pm7-pointer" overflow="visible">
