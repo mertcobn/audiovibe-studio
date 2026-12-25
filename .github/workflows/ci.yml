@@ -30,7 +30,7 @@ jobs:
 
       - name: Birim testleri
         run: |
-          for p in packages/engine packages/device-kit packages/devices/rio3224d packages/devices/rio3224d2 packages/devices/rio3224d3 packages/devices/splitter32 packages/devices/x32 packages/devices/dm7 packages/devices/cl5 apps/web; do
+          for p in packages/engine packages/device-kit packages/devices/rio3224d packages/devices/rio3224d2 packages/devices/rio3224d3 packages/devices/splitter32 packages/devices/x32 packages/devices/dm7 packages/devices/pm7 packages/devices/rpio622 packages/devices/cl5 apps/web; do
             echo "::group::$p"
             (cd "$p" && npx vitest run) || { echo "::error::$p testleri kırıldı"; exit 1; }
             echo "::endgroup::"
@@ -38,13 +38,13 @@ jobs:
 
       - name: Tip denetimi
         run: |
-          for p in packages/engine packages/device-kit packages/devices/rio3224d packages/devices/rio3224d2 packages/devices/rio3224d3 packages/devices/splitter32 packages/devices/x32 packages/devices/dm7 packages/devices/cl5 apps/web; do
+          for p in packages/engine packages/device-kit packages/devices/rio3224d packages/devices/rio3224d2 packages/devices/rio3224d3 packages/devices/splitter32 packages/devices/x32 packages/devices/dm7 packages/devices/pm7 packages/devices/rpio622 packages/devices/cl5 apps/web; do
             (cd "$p" && npx tsc -b) || { echo "::error::$p tip denetimi kırıldı"; exit 1; }
           done
 
       - name: Lint
         run: |
-          for p in apps/web packages/devices/cl5 packages/devices/x32 packages/devices/dm7; do
+          for p in apps/web packages/devices/cl5 packages/devices/x32 packages/devices/dm7 packages/devices/pm7 packages/devices/rpio622; do
             (cd "$p" && npx oxlint src) || exit 1
           done
 
