@@ -457,7 +457,7 @@ const RANGES: Record<string, [number, number]> = {
   'sends.follow': [0, 7],
   csr: [0, 100],
   muteDimmer: [OFF_DB, 0],
-  picks: [0, 90], winPicks: [0, 90], mute: [0, MUTE_GROUPS - 1], ch: [0, CHANNELS - 1], bus: [0, MIXES + MATRICES - 1],
+  picks: [0, 90], winPicks: [0, 90], mute: [0, MUTE_GROUPS], ch: [0, CHANNELS - 1], bus: [0, MIXES + MATRICES - 1],
   'delay.ms': [0, 1000],
   'sends.level': [OFF_DB, FADER_MAX],
   fader: [OFF_DB, FADER_MAX],
@@ -511,6 +511,8 @@ export function parsePm7State(raw: unknown): Pm7State {
   return {
     ...s,
     version: VERSION,
+    // a question or list left open is not asked again
+    ui: { ...s.ui, sub: '', entry: '', popup: /^(ch|meter)/.test(s.ui.popup) ? '' : s.ui.popup, assign: { ...s.ui.assign, dca: Math.max(0, s.ui.assign.dca) } },
     scenes: scenes.slice(0, SCENES_MAX),
     override: record(r.override, (v) => v === true),
     overlay: { ...s.overlay, offsets: record(r.overlay?.offsets, (v) => typeof v === 'number' && v >= -20 && v <= 10) },

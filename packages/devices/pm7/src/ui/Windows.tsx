@@ -135,7 +135,7 @@ const gainCell: Cell = (t, id, strip, x0) => {
       {t.text(c, 312, 10.5, 'SILK', 'is-blue')}
       {t.btn(x0 + 5, 319, x0 + 38, 350, 'ON', onOff(strip.silk.on), flip('silk'))}
       {t.btn(x0 + 43, 319, x0 + 76, 350, '', strip.silk.color === 'RED' ? 'red' : 'blue', flip('silkcolor'))}
-      {t.knob(c, 377, id, 'texture', { r: 18, value: 28, boxed: true })}
+      {t.knob(c, 377, id, 'texture', { r: 17, value: 28, boxed: true })}
       <path d={SIGNATURE} transform={`translate(${t.x(x0 - 6, 400) - 545} ${t.y(400) - 209}) scale(0.42)`} fill="#2f5a9c" />
       {t.btn(x0 + 4, 421, x0 + 43, 452, 'GC', strip.gc ? 'blue' : 'off', flip('gc'))}
       {t.rect(x0 + 47, 439, x0 + 79, 454, strip.hpf.on ? '#dfe1e6' : '#202226', 1)}{t.text(x0 + 63, 447, 10.5, 'HPF', strip.hpf.on ? 'is-dark is-plain' : 'is-dim')}
@@ -186,11 +186,11 @@ const delayCell: Cell = (t, id, x, x0) => (
     {t.btn(x0 + 3, 323, x0 + 78, 355, 'ON', onOff(x.delay.on), `flip|${id}|delay`)}
     {isChannel(x) && t.text(x0 + 40, 371, 10.5, 'DELAY POINT', 'is-grey')}
     {isChannel(x) && t.field(x0 + 2, 379, x0 + 79, 421, split(x.delay.point), { list: `delay-point|${id}` })}
-    {t.text(x0 + 45, 499, 11, `${x.delay.ms.toFixed(2)}ms`)}
-    {t.knob(x0 + 40, 530, id, 'delay', { value: 999 })}
+    {t.text(x0 + 45, 492, 11, `${x.delay.ms.toFixed(2)}ms`)}
+    {t.knob(x0 + 40, 523, id, 'delay', { value: 0 })}
     <g data-btn={`ask|time|${id}`} role="button" className="pm7-btn">
-      {t.rect(x0 + 12, 549, x0 + 68, 569, 'transparent')}
-      {t.text(x0 + 40, 555, 11, delayShown(t.s, x.delay.ms))}{t.text(x0 + 40, 564, 10, t.s.ui.delayScale, 'is-grey')}
+      {t.rect(x0 + 12, 541, x0 + 68, 568, 'transparent')}
+      {t.text(x0 + 40, 547, 11, delayShown(t.s, x.delay.ms))}{t.text(x0 + 40, 559, 10, t.s.ui.delayScale, 'is-grey')}
     </g>
   </g>
 )
@@ -253,7 +253,7 @@ const SendTo = ({ t }: { t: Tools }) => (
   <>
     {stepper(t, 149, 'send-to', t.s.ui.sendTo, ORANGE)}
     {t.text(276, 186, 14, 'SEND TO', 'is-grey')}
-    {t.line([[45, 202], [45, 186], [242, 186]])}{t.line([[705, 186], [982, 186], [982, 202]])}{t.line([[309, 185], [321, 185]], '#c9cfda', 2)}
+    {t.line([[45, 202], [45, 186], [242, 186]])}{t.line([[705, 186], [982, 186], [982, 202]])}{t.line([[309, 185], [317, 185]], '#aeb5c0', 2.4)}{t.line([[315, 179], [322, 185], [315, 191]], 'none', 0, '#aeb5c0')}
     {iconBtn(t, 847, 138, 'ALL PRE', 'all-pre|', false, 79, 39)}{iconBtn(t, 937, 138, 'ALL POST', 'all-post|', false, 79, 39)}
   </>
 )
@@ -576,7 +576,6 @@ function GroupAll({ t, dca }: { t: Tools; dca: boolean }) {
   const now = s.ui.assign[dca ? 'dca' : 'mute']
   const safe = !dca && now === MUTE_GROUPS
   const tint = dca ? LIME : safe ? '#2fae6e' : s.muteDimmer[now] > -138 ? '#ee8a2c' : RED
-  const y = dca ? 0 : -46
   const what = dca ? 'dca' : 'mute'
   const label = dca ? s.dcas[now].name : safe ? 'MUTE SAFE' : `Mute ${now + 1}`
   const field = (x0: number, y0: number, x1: number, y1: number, page: string, body: ReactNode) => <g data-btn={`choose|${what}||0|${page}`} role="button" className="pm7-btn" key={x0}>{t.rect(x0, y0, x1, y1, '#17181a', 1.4)}{body}</g>
@@ -587,10 +586,10 @@ function GroupAll({ t, dca }: { t: Tools; dca: boolean }) {
         : <>{Array.from({ length: MUTE_GROUPS }, (_, i) => <g key={i}>{now === i && t.rect(14 + i * 77.2, 129, 91 + i * 77.2, 176, '#b9bcc2', 1.6)}{group(t, 18 + i * 77.2, 133, 67, false, i, now === i, `group|mute|${i}`, 38)}</g>)}
           {t.btn(944, 133, 1010, 170, ['MUTE', 'SAFE'], safe ? 'green' : 'off', `group|mute|${MUTE_GROUPS}`, 12.5)}</>}
       {t.rect(13, 244 + (dca ? 0 : -68), 1004 + (dca ? 0 : 9), 536 + (dca ? 0 : -98), '#303236', 2.4, '#b9bcc2', 1)}
-      <g transform={dca ? undefined : `translate(1.4 ${(t.y(0) - t.y(68)).toFixed(1)})`}>
+      <g transform={dca ? undefined : `translate(1.4 ${(t.y(0) - t.y(83)).toFixed(1)})`}>
         {!safe && <g>{t.rect(29, 263, 182, 302, '#141518', 0, '#3a404b', 0.5)}{t.rect(29, 299, 182, 302, tint)}{t.text(32, 270, 11.8, `${dca ? 'DCA' : 'MUTE'} ${now + 1}`, '', 'start')}{t.text(32, 283, 13, label, '', 'start')}</g>}
       </g>
-      <g transform={dca ? undefined : `translate(1.4 ${(t.y(0) - t.y(-y + 52)).toFixed(1)})`}>
+      <g transform={dca ? undefined : `translate(1.4 ${(t.y(0) - t.y(89)).toFixed(1)})`}>
         {t.rect(29, 313, 892, 522, '#232427', 2)}
         {field(37, 319, 477, 516, 'in', <>{Array.from({ length: CHANNELS / 12 }, (_, i) => { const [x0, y0] = [45 + (i % 4) * 111, 335 + Math.floor(i / 4) * 70]; return <g key={i}>{t.text(x0 + 46, y0 - 7, 11, `CH${i * 12 + 1}-${i * 12 + 12}`)}{miniFaders(t, x0 + 2, y0, range('ch', i * 12, 12), dca, tint)}</g> })}</>)}
         {field(485, 319, 703, 516, 'out', <>{Array.from({ length: MIXES / 12 }, (_, i) => { const [x0, y0] = [492 + (i % 2) * 111, 335 + Math.floor(i / 2) * 70]; return <g key={i}>{t.text(x0 + 46, y0 - 7, 11, `MIX${i * 12 + 1}-${i * 12 + 12}`)}{miniFaders(t, x0 + 2, y0, range('mix', i * 12, 12), dca, tint)}</g> })}</>)}
@@ -630,7 +629,7 @@ function Flow({ t, x, id }: { t: Tools; x: Strip; id: string }) {
   return (
     <g>
       {row(135, 196, 'INSERT 1')}{row(203, 264, 'INSERT 2')}{input && row(427, 488, 'DELAY')}{input && row(495, 556, 'DIRECT OUT')}
-      {INS_X.map((a) => arrow(a + 45, 193, 340))}{INS2_X.map((a, i) => arrow([203, 337, 471, 605, 739, 983][i], 261, 340) && <g key={a}>{arrow([203, 337, 471, 605, 739, 983][i], 261, 340)}</g>)}
+      {INS_X.slice(0, 5).map((a) => arrow(a + 45, 193, 340))}{arrow(915, 193, 272)}{t.line([[915, 271], [967, 271], [967, 340]], '#4d5058', 2.4)}{[203, 337, 471, 605, 739, 983].map((a) => arrow(a, 261, 340))}
       {input && DELAY_X.map((_, i) => arrow([227, 361, 495, 629, 763, 873][i], 351, 432))}{input && DOUT_X.map((_, i) => <g key={i}>{arrow([211, 345, 479, 613, 747, 857, 991][i], 499, 351)}</g>)}
       {t.line([[13, 346], [1012, 346]], '#b9bcc2', 1.8)}{t.line([[1008, 341], [1016, 346], [1008, 351]], 'none', 0, '#b9bcc2')}
       {names.filter((_, i) => input || i !== 5).map(([n, a]) => <g key={n}>{t.rect(a - 32, 272, a + 32, 285, '#1f2022')}{t.text(a, 278, 10.5, n, 'is-grey')}</g>)}
@@ -700,7 +699,7 @@ const rangeKnobs = (t: Tools, x: number, y: number, key: 'ch' | 'bus', title: st
   return (
     <g>
       {t.rect(x, y, x + 172, y + 122, '#38393c', 2)}{t.text(x + 86, y + 10, 12.5, title, 'is-grey')}
-      {(['from', 'to'] as const).map((k, i) => <g key={k}>{t.knob(x + 44 + i * 85, y + 58, '', `${k}-${key}`, { label: k.toUpperCase(), value: 999 })}{t.name(x + 4 + i * 85, y + 87, id(list[i]), { w: 80, h: 32, id: '', on: false, tint: key === 'bus' ? ORANGE : undefined })}</g>)}
+      {(['from', 'to'] as const).map((k, i) => <g key={k}>{t.knob(x + 44 + i * 85, y + 58, '', `${k}-${key}`, { label: k.toUpperCase(), value: 0 })}{t.name(x + 4 + i * 85, y + 87, id(list[i]), { w: 80, h: 32, id: '', on: false, tint: key === 'bus' ? ORANGE : undefined })}</g>)}
     </g>
   )
 }

@@ -105,7 +105,7 @@ const isGate = (type: string) => type === 'GATE' || type === 'DUCKING'
 /** The factory channel icon: a cheering crowd, 20 × 13, from the bottom left corner. */
 const CROWD = 'M0.8 -7.4Q1.4 -3.4 4.4 -2.6Q7 -3.2 6.8 -8.4M7.4 -9.6Q7.6 -4.4 10.6 -3.8Q13.6 -4.4 13.4 -10.6M14.2 -8Q14.4 -3.2 16.6 -2.6Q19.4 -3.6 19.2 -9M4.4 -2.6V0M10.6 -3.8V0M16.6 -2.6V0'
 const HEADS: [number, number][] = [[3.9, -5.6], [10.4, -7.2], [16.6, -5.6]]
-const Crowd = ({ x, y, k, off }: { x: number; y: number; k: number; off?: boolean }) => (
+export const Crowd = ({ x, y, k, off }: { x: number; y: number; k: number; off?: boolean }) => (
   <g transform={`${at(x, y)} scale(${k})`} className={off ? 'pm7-s-crowd is-off' : 'pm7-s-crowd'}>
     <path d={CROWD} className="is-arm" />
     <path d="M1.6 0Q2 -2.6 4.4 -2.8Q6.8 -2.6 7.6 -.8Q8 -3.8 10.6 -4Q13.2 -3.8 13.8 -.8Q14.6 -2.6 16.6 -2.8Q18.8 -2.6 19 0Z" fillOpacity={0.75} />
@@ -600,8 +600,10 @@ export function SelectedScreen({ state, bay, lanes }: ScreenProps) {
       <B p={p} x0={1154} x1={1193.8} y0={367} y1={386.6} kind={ch.soloSafe ? 'green' : 'dark'} btn={flip('solosafe')}>{['SOLO', 'SAFE']}</B>
       <B p={p} x0={1210.8} x1={1250.4} y0={367} y1={386.6} kind={ch.muteSafe ? 'green' : 'dark'} btn={flip('mutesafe')}>{['MUTE', 'SAFE']}</B>
       <path d="M1151 391.6H1254.4M1153.4 488.6H1256" className="pm7-s-line" />
+      {'toStereo' in strip && <>
       <B p={p} x0={1154.6} x1={1181.8} y0={403} y1={435.2} kind={onOff(ch.toStereo[0])} btn={flip('st-a')}>{['TO', 'ST A']}</B>
       <B p={p} x0={1156} x1={1183.2} y0={445.4} y1={478} kind={onOff(ch.toStereo[1])} btn={flip('st-b')}>{['TO', 'ST B']}</B>
+      </>}
       {t(1221.2, 401.6, 6.6, 'PAN', 'is-grey')}
       {k(1221.4, 419, 11.4, '#7a2436', 'pan')}
       {t(1221.6, 435, 6.6, ch.pan === 0 ? 'C' : `${ch.pan < 0 ? 'L' : 'R'}${Math.abs(ch.pan)}`)}
@@ -623,7 +625,7 @@ export function SelectedScreen({ state, bay, lanes }: ScreenProps) {
       <path d={quad(p, 1222.6, 1257.4, 648.2, 652)} fill="#2a303c" />
       <B p={p} x0={1194.2} x1={1222.4} y0={635} y1={653} kind="dark" />
       <path d="M1208.4 648.6l-5 -4.8a2.8 2.8 0 0 1 5 -3a2.8 2.8 0 0 1 5 3Z" fill="#5a6374" />
-      <path d={`M${1257.8} 315L${1264.2} 650M1431.6 316L1432 340M1546.8 316L1547.2 338`} className="pm7-s-line is-strip" />
+      <path d={`M${1257.8} 315L${1264.2} 650${inputs ? 'M1431.6 316L1432 340' : ''}M1546.8 316L1547.2 338`} className="pm7-s-line is-strip" />
 
       {inputs && <>
       {black(1263, 1342, 316.4, 338.6)}{t(1300, 322.4, 8.6, port(input))}{popup(1334.6, 318.8)}
@@ -699,18 +701,18 @@ export function SelectedScreen({ state, bay, lanes }: ScreenProps) {
       {popup(1768, 331.6)}{hit(1647, 1781, 315.4, 384, win('dca'))}
       <B p={p} x0={1647.8} x1={1732.4} y0={392.6} y1={412} kind="dark" />{t(1690.4, 402.4, 9, 'SIGNAL FLOW')}{popup(1725.6, 396)}{hit(1647.8, 1732.4, 392.6, 412, win('flow'))}
       <path d="M1780.8 392L1781 412.4" className="pm7-s-line is-strip" />
-      <Head p={p} x0={1786.4} x1={1835} y={315.4} end={488} text="MATRIX" />
-      {sendBars(1787.4, 329.6, 60, 12, 1, '#1fb58f', 1796.4, 24)}
-      {sendBars(1787.4, 386, 72, 12, 13, '#1fb58f', 1796.4, 24)}
+      {hasSends(strip) && <Head p={p} x0={1786.4} x1={1835} y={315.4} end={488} text="MATRIX" />}
+      {hasSends(strip) && sendBars(1787.4, 329.6, 60, 12, 1, '#1fb58f', 1796.4, 24)}
+      {hasSends(strip) && sendBars(1787.4, 386, 72, 12, 13, '#1fb58f', 1796.4, 24)}
       <Head p={p} x0={1552.4} x1={1781.6} y={417} end={488} text="INSERT" />
       {insert(0)}
       {insert(1)}
       {dyn(0)}
       {inputs && dyn(1)}
-      <Head p={p} x0={1739} x1={1834.6} y={493} end={650} text="MIX" />
-      {[[1740, 505, 0], [1740, 556, 12], [1740, 606.4, 24]].map(([x, y, f]) => sendBars(x, y, f, 12, f + 1, '#1fb58f', 1749.4, 24))}
-      {[[1786.6, 505, 36], [1786.6, 556, 48]].map(([x, y, f]) => sendBars(x, y, f, 12, f + 1, '#e0761a', 1796.4, 24))}
-      <Names state={state} bay={1} lanes={lanes} mark={bay === 0} />
+      {inputs && <Head p={p} x0={1739} x1={1834.6} y={493} end={650} text="MIX" />}
+      {inputs && [[1740, 505, 0], [1740, 556, 12], [1740, 606.4, 24]].map(([x, y, f]) => sendBars(x, y, f, 12, f + 1, '#1fb58f', 1749.4, 24))}
+      {inputs && [[1786.6, 505, 36], [1786.6, 556, 48]].map(([x, y, f]) => sendBars(x, y, f, 12, f + 1, '#e0761a', 1796.4, 24))}
+      <Names state={state} bay={1} lanes={lanes} mark={bay === 0 || state.ui.popup !== ''} />
       <path d={`M${X(BAYS[1][11] + HALF, 654)} 654L${X(BAYS[1][11] + HALF, 672)} 672`} className="pm7-s-line is-strip" />
     </g>
   )
@@ -731,6 +733,7 @@ export const ScreenDefs = memo(function ScreenDefs() {
       {g('pm7-s-off', '#4a4c51', '#3a3c40', '#2a2b2e', '#232427')}
       {g('pm7-s-white', '#f7f7f5', '#ededeb', '#e6e6e3', '#dddcd8')}
       {g('pm7-s-tab', '#e9e9ea', '#c9cacc', '#a8aaad', '#c0c1c4')}
+      {g('pm7-w-btn', '#3e3f42', '#343538', '#2c2d2f', '#28292b')}
       {g('pm7-w-title', '#54555a', '#4b4c51', '#46474c', '#404146')}
       {g('pm7-w-bg', '#1c1d1f', '#202123', '#202123', '#1a1b1d')}
       {g('pm7-w-dark', '#2a2b2e', '#26272a', '#26272a', '#222326')}

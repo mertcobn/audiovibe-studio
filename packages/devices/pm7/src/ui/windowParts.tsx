@@ -12,12 +12,12 @@ import { colorOf } from './colors'
 import { valueText } from './format'
 import { at, outline, SCREEN } from './geo'
 import { useMeter } from './parts'
-import { BTN, K, longName, nameOf, S } from './Screens'
+import { BTN, Crowd, K, longName, nameOf, S } from './Screens'
 
 export type Tools = ReturnType<typeof kit>
 export type Kind = keyof typeof BTN
 type Lines = string | string[]
-const INK: Partial<Record<Kind, string>> = { light: 'is-dark is-btn', white: 'is-dark is-btn', yellow: 'is-dark is-btn', orange: 'is-btn', dark: 'is-grey is-btn', off: 'is-off is-btn' }
+const INK: Partial<Record<Kind, string>> = { tab: 'is-dark is-btn', light: 'is-dark is-btn', white: 'is-dark is-btn', yellow: 'is-dark is-btn', orange: 'is-btn', dark: 'is-grey is-btn', off: 'is-off is-btn' }
 export const onOff = (on: boolean): Kind => (on ? 'light' : 'off')
 
 /** Middle of a knob by what it turns: grey for the gains, as on the pictures. */
@@ -28,14 +28,14 @@ export function kit(oy: number, s: Pm7State, bay: number) {
   const x = (a: number, b: number) => sx(a, b + oy)
   const y = (b: number) => sy(b + oy)
   const path = (x0: number, y0: number, x1: number, y1: number, r = 0) => outline([[x(x0, y0), y(y0)], [x(x1, y0), y(y0)], [x(x1, y1), y(y1)], [x(x0, y1), y(y1)]], r)
-  const rect = (x0: number, y0: number, x1: number, y1: number, fill: string, r = 0, stroke?: string, w = 1) => <path key={`r${x0},${y0}`} d={path(x0, y0, x1, y1, r)} fill={fill} stroke={stroke} strokeWidth={stroke && w} />
-  const line = (points: [number, number][], stroke = '#8d95a4', w = 0.9, fill = 'none') => <path key={`l${points[0]}`} d={`M${points.map(([a, b]) => `${x(a, b).toFixed(1)} ${y(b).toFixed(1)}`).join('L')}`} stroke={stroke} strokeWidth={w} fill={fill} />
+  const rect = (x0: number, y0: number, x1: number, y1: number, fill: string, r = 0, stroke?: string, w = 1) => <path key={`r${x0},${y0},${x1},${y1}`} d={path(x0, y0, x1, y1, r)} fill={fill} stroke={stroke} strokeWidth={stroke && w} />
+  const line = (points: [number, number][], stroke = '#8d95a4', w = 0.9, fill = 'none') => <path key={`l${points[0]},${points.at(-1)},${points.length}${fill}`} d={`M${points.map(([a, b]) => `${x(a, b).toFixed(1)} ${y(b).toFixed(1)}`).join('L')}`} stroke={stroke} strokeWidth={w} fill={fill} />
   /** `size` in screen pixels, `b` its middle. */
   const text = (a: number, b: number, size: number, str: string, c = '', anchor?: 'start' | 'end') => <S key={`${str}${a},${b}`} x={x(a, b)} y={y(b)} s={size * k} c={c} a={anchor}>{str}</S>
   const lines = (a: number, b: number, size: number, list: Lines, c = '') => (typeof list === 'string' ? [list] : list).map((t, i, all) => <S key={i} x={x(a, b)} y={y(b + (i - (all.length - 1) / 2) * size * 1.12)} s={size * k} c={c}>{t}</S>)
   const btn = (x0: number, y0: number, x1: number, y1: number, label: Lines, kind: Kind, id?: string, size = 14) => (
     <g key={id ?? `${label}${x0},${y0}`} data-btn={id} role={id && 'button'} className={id && 'pm7-btn'}>
-      <path d={path(x0, y0, x1, y1, 1.6)} fill={BTN[kind]} className="pm7-s-btn" />
+      <path d={path(x0, y0, x1, y1, 1.6)} fill={kind === 'dark' ? 'url(#pm7-w-btn)' : BTN[kind]} className="pm7-s-btn" />
       {lines((x0 + x1) / 2, (y0 + y1) / 2, size, label, INK[kind] ?? 'is-btn')}
     </g>
   )
@@ -60,13 +60,14 @@ export function kit(oy: number, s: Pm7State, bay: number) {
       <g key={`n${strip}${x0},${y0}`} data-btn={id || undefined} role={id && 'button'} className={id && 'pm7-btn'}>
         <path d={path(x0, y0, x0 + w, y0 + h)} fill={on ? tint ?? '#3150b4' : '#16181c'} stroke="#3a404b" strokeWidth={0.5} />
         <path d={path(x0, y0 + h - 3, x0 + w, y0 + h)} fill={color} />
+        {strip.startsWith('dca') || <Crowd x={x(x0 + w - 28, y0 + h - 5)} y={y(y0 + h - 5)} k={0.82} off={!on} />}
         {text(x0 + 3, y0 + h * 0.23, size, screenName(s, strip), '', 'start')}
         {text(x0 + 3, y0 + h * 0.65, size, c?.name ?? '', '', 'start')}
       </g>
     )
   }
   /** A knob with its value under it; none where the strip lacks the parameter. */
-  const knob = (a: number, b: number, id: string, param_: string, { r = 19, value = 26, label, up = 29, boxed, size = 11.5, dark }: { r?: number; value?: number; label?: string; up?: number; boxed?: boolean; size?: number; dark?: boolean } = {}) => {
+  const knob = (a: number, b: number, id: string, param_: string, { r = 17.4, value = 26, label, up = 29, boxed, size = 11.5, dark }: { r?: number; value?: number; label?: string; up?: number; boxed?: boolean; size?: number; dark?: boolean } = {}) => {
     const v = param(s, id, param_)
     if (!v) return null
     const cy = y(b)
@@ -77,10 +78,10 @@ export function kit(oy: number, s: Pm7State, bay: number) {
         {label && text(a, b - up, 11, label, dark ? 'is-dark' : 'is-grey')}
         <g data-turn={`${'lc'[bay]}|${id}|${param_}`} role="slider" aria-label={`${id} ${param_}`} aria-valuenow={v.value} className="pm7-btn">
           <circle cx={cx} cy={cy} r={R * 1.3} fill="#000" fillOpacity={0} />
-          <K p={(p) => p} x={cx} y={cy} r={R} pos={v.pos} mid={MID(param_) || undefined} flat={param_ === 'texture' ? '#a32636' : undefined} arc={ring(id, param_)} />
+          <K p={(p) => p} x={cx} y={cy} r={R} pos={v.pos} mid={(v.ring === 'bar' && param_.startsWith('send-') ? MID('pan') : MID(param_)) || undefined} flat={param_ === 'texture' ? '#a32636' : undefined} arc={ring(id, param_)} />
         </g>
-        {boxed && rect(a - 20, b + value - 6, a + 20, b + value + 6, '#07080a', 1)}
-        {text(a, b + value, size, valueText(s, id, param_))}
+        {value > 0 && boxed && rect(a - 20, b + value - 6, a + 20, b + value + 6, '#07080a', 1)}
+        {value > 0 && text(a, b + value, size, valueText(s, id, param_))}
       </g>
     )
   }

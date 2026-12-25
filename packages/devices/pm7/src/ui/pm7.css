@@ -160,7 +160,7 @@
 .pm7-s.is-grey { fill: #8d95a4; }
 .pm7-s.is-dim { fill: #525b6a; }
 .pm7-s.is-dark { fill: #1b202a; }
-.pm7-s.is-plain { font-weight: 400; stroke: currentColor; }
+.pm7-s.is-plain { font-weight: 400; stroke: currentColor; color: #eef1f6; stroke-width: .25px; }
 .pm7-s-bg { fill: #1a1f29; }
 .pm7-s-bg2 { fill: #2a303c; }
 .pm7-s-black { fill: #040507; }

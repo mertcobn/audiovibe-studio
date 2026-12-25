@@ -212,7 +212,7 @@ export function flip(d: D, id: string, name: string): void {
     case 'low': x.eq.lowShelf = !x.eq.lowShelf; return
     case 'high': x.eq.highShelf = !x.eq.highShelf; return
     case 'byp': { const k = x.eq.bands[Number(a) - 1]; if (k) k.bypass = !k.bypass; return }
-    case 'dyn': { const k = x.dyn[Number(a) - 1]; if (k) k.on = !k.on; return }
+    case 'dyn1': case 'dyn2': { const k = x.dyn[kind === 'dyn1' ? 0 : 1]; if (k) k.on = !k.on; return }
     case 'keyfilter': { const k = x.dyn[Number(a) - 1]; if (k) k.keyFilter = k.keyFilter === b ? '' : b; return }
     case 'keycue': { const key = `${id}|${Number(a) - 1}`; const on = d.cue.key !== key; clearCue(d); d.cue.key = on ? key : ''; return }
     case 'ins': flipIn(x.insert, Number(a) - 1); return
@@ -390,7 +390,10 @@ export function pressScreen(d: D, btn: string, shift: boolean): void {
       if (shift && isChannel(stripOf(d, b)) && a.endsWith('-type')) { d.ui.sub = `set|${a.slice(0, -5)}|${b}`; return revert(d) }
       d.ui.sub = d.ui.sub === btn ? '' : btn
       return
-    case 'pick': d.ui.sub = ''; LISTS[a].set(d, b, c); return
+    case 'pick':
+      if (d.ui.sub !== 'scale') d.ui.sub = ''
+      LISTS[a].set(d, b, c)
+      return
     case 'point': {
       const x = stripOf(d, a)
       if (b === 'ins1' || b === 'ins2') { if (x) x.insertPoint[b === 'ins1' ? 0 : 1] = c } else LISTS[`${b}-point`].set(d, a, c)

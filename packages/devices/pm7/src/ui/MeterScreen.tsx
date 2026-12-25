@@ -20,13 +20,13 @@ interface Column { id: string; read: Read; held?: Read; label: string }
 const Clip = ({ t, x, y, read }: { t: Tools; x: number; y: number; read: (m: Pm7Meters) => boolean }) => t.rect(x - 4, y, x + 4, y + 4, useMeter(read) ? '#e2351f' : '#2b2f36')
 
 /** Meters, cue lamps, [ON], faders and values of up to twelve strips; a touch brings their layer to the bay. */
-function Block({ t, x, y, columns, press, marks = true }: { t: Tools; x: number; y: number; columns: Column[]; press: string; marks?: boolean }) {
+function Block({ t, x, y, columns, press, last }: { t: Tools; x: number; y: number; columns: Column[]; press: string; last: boolean }) {
   const { s } = t
   const w = (columns.length - 1) * PITCH
   const fy = (db: number) => y + 184 - levelPos(db) * 54
   return (
     <g data-btn={press || undefined} role={press ? 'button' : undefined} className={press ? 'pm7-btn' : undefined}>
-      {t.rect(x - 32, y - 3, x + w + 32, y + 213, '#1c1d1f')}
+      {t.rect(x - 32, y - 3, x + w + 32, y + 213, 'transparent')}
       {columns.map(({ id, read, held, label }, i) => {
         const a = x + i * PITCH
         const { fader, on } = levelOf(s, id)
@@ -47,9 +47,9 @@ function Block({ t, x, y, columns, press, marks = true }: { t: Tools; x: number;
           </g>
         )
       })}
-      {marks && [x - 19, x + w + 19].map((a, i) => (
+      {[x - 19, ...(last ? [x + w + 19] : [])].map((a, i) => (
         <g key={i}>
-          {t.text(a, y + 9, 9, 'Σ', 'is-grey is-plain')}{scale(t, a, y + 13, 73, meterSteps.coarse, 8.4, 7)}
+          {t.text(a, y + 7, 8, 'Σ', 'is-grey is-plain')}{scale(t, a, y + 13, 73, meterSteps.coarse, 8.4, 7)}
           {t.text(a, y + 91, 7.6, 'CUE A', 'is-grey is-plain')}{t.text(a, y + 100, 7.6, 'CUE B', 'is-grey is-plain')}
           {[10, 0, -10, -30, OFF_DB].map((db) => t.text(a, fy(db), 9, db === OFF_DB ? '∞' : String(Math.abs(db)), 'is-grey is-plain'))}
         </g>
@@ -72,7 +72,7 @@ const Masters = memo(function Masters({ t }: { t: Tools }) {
         const fy = (db: number) => y + 197 - levelPos(db) * 54
         return (
           <g key={k} data-btn={kind === 'mon' ? undefined : `bridge|${'lc'[t.bay]}|${kind}|${i}`} role="button" className="pm7-btn">
-            {t.rect(a - 28, y + 3, a + 28, y + 216, '#1c1d1f')}
+            {t.rect(a - 28, y + 3, a + 28, y + 216, 'transparent')}
             {t.text(a, y + 8, 11, `– ${k.toUpperCase()} –`, 'is-grey')}
             {[0, 1].map((c) => <g key={c}>{t.text(a - 9 + c * 18, y + 19, 10.5, 'LR'[c], 'is-grey')}<Seg t={t} x={a - 9 + c * 18} y={y + 30} h={73} steps={meterSteps.coarse} read={read(i, c)} /></g>)}
             {t.rect(a - 7, y + 128, a + 7, y + 139, on ? '#efe9d8' : '#26282c', 0.6)}{t.text(a, y + 134, 9, 'ON', on ? 'is-dark is-plain' : 'is-dim')}
@@ -100,7 +100,7 @@ export function MeterScreen({ s, bay }: { s: Pm7State; bay: 0 | 1 }) {
   const { meterIn, meterOut, peakHold } = s.ui
   const side = 'lc'[bay]
   const blocks = (kind: string, from: number, count: number, y: number, x0: number) => Array.from({ length: count / 12 }, (_, b) => (
-    <Block key={`${kind}${from + b}`} t={t} x={x0 + b * 248} y={y} press={`bridge|${side}|${kind}|${from + b}`} columns={Array.from({ length: 12 }, (_, i) => { const n = (from + b) * 12 + i + 1; return strip(`${kind} ${n}`, String(n)) })} />
+    <Block key={`${kind}${from + b}`} last={b === count / 12 - 1} t={t} x={x0 + b * 248} y={y} press={`bridge|${side}|${kind}|${from + b}`} columns={Array.from({ length: 12 }, (_, i) => { const n = (from + b) * 12 + i + 1; return strip(`${kind} ${n}`, String(n)) })} />
   ))
   const rule = (y: number, label: string) => <g key={y}>{t.line([[3, y - 9], [807, y - 9]], '#7b808a', 0.7)}{t.text(4, y - 1, 11, label, 'is-grey', 'start')}</g>
   const points = tab === 'in' ? METER_IN : METER_OUT
@@ -119,7 +119,7 @@ export function MeterScreen({ s, bay }: { s: Pm7State; bay: 0 | 1 }) {
       {t.btn(972, 6, 1020, 37, '×', 'dark', 'close', 22)}
       {tab === 'in' && Array.from({ length: Math.ceil(CHANNELS / 48) }, (_, r) => <g key={r}>{r > 0 && t.line([[3, 43 + r * 225], [r === 2 ? 760 : 1010, 43 + r * 225]], '#7b808a', 0.7)}{blocks('ch', r * 4, Math.min(48, CHANNELS - r * 48), 52 + r * 225, 36)}</g>)}
       {tab === 'out' && <>{blocks('mix', 0, 36, 52, 68)}{blocks('mix', 3, 24, 277, 68)}{rule(502, '')}{blocks('mtx', 0, 24, 502, 68)}{t.text(4, 51, 11, 'MIX', 'is-grey', 'start')}{t.text(4, 501, 11, 'MTRX', 'is-grey', 'start')}<Masters t={t} /></>}
-      {tab === 'dca' && <>{t.text(130, 278, 11, 'DCA', 'is-grey')}{[0, 1].map((b) => <Block key={b} t={t} x={185 + b * 248} y={278} press={`bridge|${side}|dca|${b}`} columns={Array.from({ length: 12 }, (_, i) => { const n = b * 12 + i; return { id: `dca ${n + 1}`, label: String(n + 1), read: most(s, n, 'strips'), held: most(s, n, 'held') } })} />)}<Masters t={t} /></>}
+      {tab === 'dca' && <>{t.text(130, 278, 11, 'DCA', 'is-grey')}{[0, 1].map((b) => <Block key={b} last={b === 1} t={t} x={185 + b * 248} y={278} press={`bridge|${side}|dca|${b}`} columns={Array.from({ length: 12 }, (_, i) => { const n = b * 12 + i; return { id: `dca ${n + 1}`, label: String(n + 1), read: most(s, n, 'strips'), held: most(s, n, 'held') } })} />)}<Masters t={t} /></>}
     </g>
   )
 }
