@@ -51,12 +51,20 @@ export function pathParam(s: S, path: string): Param | undefined {
   const get = () => getPath(s, path) as number
   const set = (v: number) => setPath(s as Draft<Pm7State>, path, v)
   const name = nameOf(path)
+  if (path.includes('.bands.')) {
+    if (name === 'gain') return lin(get, set, -18, 18, 0.5, 0, 'bar', 0.1)
+    if (name === 'freq') return log(get, set, 20, 20000, 24, 1000)
+    // to the right the band widens, as in the channel's EQ
+    const p = log(get, set, 0.1, 16, 8, 1.4)
+    return { ...p, ring: 'spread', pos: 1 - p.pos, step: (n, fine) => p.step(-n, fine) }
+  }
   if (path.startsWith('osc.freq')) return log(get, set, 20, 20000, 24, 1000)
   if (path.startsWith('osc.level')) return lin(get, set, -96, 0, 0.5, -14, 'fill', 0.1)
   switch (name) {
     case 'fader': case 'level': return level(get, set, 0)
-    case 'dimLevel': case 'dimCue': case 'dimTalk': case 'dimBus': return level(get, (v) => set(Math.min(0, v)), -20)
-    case 'inTrim': case 'dcaTrim': case 'outTrim': return lin(get, set, -20, 20, 0.5, 0, 'bar', 0.1)
+    case 'dimLevel': case 'dimCue': case 'dimTalk': case 'dimBus': return lin(get, set, -96, 0, 0.5, -20, 'fill', 0.1)
+    // TODO(verify) the range: read from where the picture's knobs stand at 0.00 (OM p.172)
+    case 'inTrim': case 'dcaTrim': case 'outTrim': return lin(get, set, -20, 10, 0.5, 0, 'fill', 0.1)
     case 'ms': return lin(get, set, 0, 1000, get() < 10 ? 0.1 : get() < 100 ? 1 : 10, 0, 'fill', 0.02)
     case 'gain': return lin(get, set, GAIN_MIN, GAIN_MAX, 1, GAIN_MIN, 'fill', 1)
     case 'texture': return lin(get, set, 0, 10, 0.1, 0, 'fill', 0.1)
@@ -70,6 +78,7 @@ export function pathText(s: S, path: string): string {
   const v = getPath(s, path)
   if (typeof v !== 'number') return ''
   const name = nameOf(path)
+  if (name === 'gain' && path.includes('.bands.')) return (v > 0 ? '+' : '') + v.toFixed(1)
   if (name === 'gain') return v > 0 ? `+${Math.round(v)}` : String(Math.round(v))
   if (name === 'freq') return v >= 10000 ? `${(v / 1000).toFixed(1)}k` : v >= 1000 ? `${(v / 1000).toFixed(2)}k` : v < 100 ? v.toFixed(1) : String(Math.round(v))
   if (name === 'texture') return v.toFixed(1)

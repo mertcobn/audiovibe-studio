@@ -125,7 +125,7 @@ function Grid({ t, tab }: { t: Tools; tab: PatchTab }) {
             {shownCols.map((c, k) => (
               <g key={c.id} data-btn={`cell|${tab}|${top + i}|${left + k}`} role="button" className="pm7-btn">
                 {t.rect(cx(k), cy(i), cx(k + 1), cy(i + 1), '#1a1a1b')}
-                {t.rect(cx(k) + 3, cy(i) + 3, cx(k + 1) - 4, cy(i + 1) - 5, isPatched(s, tab, top + i, left + k) ? 'url(#pm7-s-light)' : 'url(#pm7-w-btn)', 1.6)}
+                {t.rect(cx(k) + 3, cy(i) + 3, cx(k + 1) - 4, cy(i + 1) - 5, isPatched(s, tab, top + i, left + k) ? 'url(#pm7-w-light)' : 'url(#pm7-w-btn)', 1.6)}
               </g>
             ))}
           </g>

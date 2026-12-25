@@ -4,6 +4,7 @@
 import { libUsage, openLibrary } from '../model/library'
 import { textOf } from '../model/names'
 import type { Pm7State } from '../model/state'
+import { ChooserWindow, PortsWindow } from './Choosers'
 import { Ask, Keyboard, range, textBox, trash } from './menuParts'
 import { Frame, kit, type Tools } from './windowParts'
 
@@ -34,8 +35,8 @@ function LibraryWindow({ t }: { t: Tools }) {
         return (
           <g key={i}>
             {[[147, 211], [213, 453], [455, 715]].map(([a, b]) => t.rect(X + a, y, X + b, y + 38, lit ? '#a9a9ac' : '#333437'))}
-            {no > 0 && no <= 200 && <g data-btn={lit ? undefined : `lib-pick|${no}`} role={lit ? undefined : 'button'} className="pm7-btn">{t.rect(X + 149, y + 2, X + 209, y + 36, lit ? 'url(#pm7-s-light)' : '#121315', 1.4, '#0d0e10', 1)}{t.text(X + 179, y + 19, 13, String(no), ink)}</g>}
-            {x && <g data-btn={`text|lib|${no}`} role="button" className="pm7-btn">{t.rect(X + 215, y + 2, X + 451, y + 36, lit ? 'url(#pm7-s-light)' : '#121315', 1.4, '#0d0e10', 1)}{t.text(X + 221, y + 19, 13, x.title, ink, 'start')}{t.popupMark(X + 441, y + 7)}</g>}
+            {no > 0 && no <= 200 && <g data-btn={lit ? undefined : `lib-pick|${no}`} role={lit ? undefined : 'button'} className="pm7-btn">{t.rect(X + 149, y + 2, X + 209, y + 36, lit ? 'url(#pm7-w-light)' : '#121315', 1.4, '#0d0e10', 1)}{t.text(X + 179, y + 19, 13, String(no), ink)}</g>}
+            {x && <g data-btn={`text|lib|${no}`} role="button" className="pm7-btn">{t.rect(X + 215, y + 2, X + 451, y + 36, lit ? 'url(#pm7-w-light)' : '#121315', 1.4, '#0d0e10', 1)}{t.text(X + 221, y + 19, 13, x.title, ink, 'start')}{t.popupMark(X + 441, y + 7)}</g>}
             {x && t.text(X + 462, y + 19, 13, x.type, ink, 'start')}{x && o.conflict(x) && t.text(X + 706, y + 19, 12.5, 'CONFLICT', 'is-warn', 'end')}
           </g>
         )
@@ -56,6 +57,8 @@ export function OnTop({ s, bay }: { s: Pm7State; bay: 0 | 1 }) {
   const edit = s.ui.edit && textOf(s)
   return (
     <g>
+      <ChooserWindow t={t} />
+      <PortsWindow t={t} />
       <LibraryWindow t={t} />
       {edit && <Frame t={t} title={EDIT_TITLES[s.ui.edit.split('|')[0]] ?? 'TITLE EDIT'} y1={602}>
         {t.rect(3, 45, 1024, 117, '#1f2022')}{textBox(t, 171, 62, 782, 98, edit.get(), { live: true })}

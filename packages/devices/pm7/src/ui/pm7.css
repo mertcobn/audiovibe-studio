@@ -190,6 +190,11 @@
 .pm7-s.is-btn.is-grey { fill: #c2c8d3; color: #c2c8d3; }
 .pm7-s.is-plain.is-dark { color: #1b202a; stroke-width: .25px; }
 .pm7-s.is-plain.is-grey { color: #8d95a4; stroke-width: .25px; }
+.pm7-s.is-ink, .pm7-s.is-btn.is-ink { fill: #26272c; color: #26272c; }
+/* the windows are grey where the views are blue (pictures of the OM) */
+[data-popup] .pm7-s.is-grey { fill: #97979b; }
+[data-popup] .pm7-s.is-btn.is-grey { fill: #dededf; color: #dededf; }
+[data-popup] .pm7-s.is-plain.is-grey { color: #97979b; }
 .pm7-s.is-blue { fill: #2f5a9c; color: #2f5a9c; }
 .pm7-s.is-menu { fill: #7f8898; }
 

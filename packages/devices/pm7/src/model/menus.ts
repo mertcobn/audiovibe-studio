@@ -65,6 +65,7 @@ export function pressMenu(d: D, btn: string, _shift = false): boolean {
     case 'port-group': case 'port-pick': case 'port-none': case 'port-step': pressPort(d, verb, a); return true
     case 'solo': if (d.cue.solo) d.cue.solo = false; else if (a) d.cue.solo = true; else d.ui.over = 'CONFIRMATION|Turn SOLO on?|solo~ok'; return true
     case 'cue-mode': { const i = Number(a); d.cue.mix[i] = b === 'mix'; clearCue(d, i + 1); return true }
+    case 'eq-flat': for (const i of [0, 1, 2, 3, 4, 5, 6, 7]) setPath(d, `${a}.bands.${i}.gain`, 0); return true
     case 'cue-clear': clearCue(d, Number(a) + 1); return true
     // CUE SETTINGS: a strip on CUE A or B, never on neither
     case 'cue-dest': { const k = Number(a); const v = d.cue.dest[k] ^ (1 << Number(b)); if (v) d.cue.dest[k] = v; return true }
@@ -118,5 +119,7 @@ function monitorKnobs(s: S, page: string): Record<number, string[]> {
       : { 3: ['@osc.level.0', ...(two ? ['@osc.level.1'] : [])], 4: ['@osc.freq.0', ...(two ? ['@osc.freq.1'] : [])] }
     case 'talk': return { 1: s.talk.input.port ? ['@talk.input.gain'] : [], 2: s.talk.input.port ? ['@talk.input.silk.texture'] : [], 4: ['@talk.gain', ...(s.talk.input.port ? ['@talk.input.hpf.freq'] : [])], 5: ['@talk.hpf.freq'], 11: ['@talk.dimBus'] }
   }
+  // the EQ of MONITOR and CUE: a band over each encoder but the outer ones
+  if (page === 'eq') { const path = s.ui.popup.split('/')[2]; return Object.fromEntries(Array.from({ length: 8 }, (_, i) => [Math.min(11, Math.round((69 + i * 127) / 85.6 - 0.5)), ['q', 'freq', 'gain'].map((k) => `@${path}.bands.${i}.${k}`)])) }
   return {}
 }

@@ -236,7 +236,7 @@ export function Toolbar({ du, state, bay }: { du: number; state: Pm7State; bay: 
       {pill(1501.6, 1508.4, 282.4, 288, lamp('#12a06a'))}<S p={p} x={1505} y={285.4} s={5.6}>C</S>
       {pill(1509.8, 1516.6, 282.4, 288, lamp('#12a06a'))}<S p={p} x={1513.2} y={285.4} s={5.6}>D</S>
       {pill(1518, 1525, 282.4, 288, '#4b5464')}<S p={p} x={1521.4} y={285.4} s={5.6}>E</S>
-      {pill(1508.4, 1525.2, 288.8, 294.6, lamp('#dbe04c'))}<S p={p} x={1516.6} y={291.8} s={5.8} c="is-dark">OSC</S>
+      {pill(1508.4, 1525.2, 288.8, 294.6, state.osc.on ? '#dbe04c' : '#4b5464')}<S p={p} x={1516.6} y={291.8} s={5.8} c="is-dark">OSC</S>
       {pill(1485.6, 1525.6, 302, 308.4, lamp('#dbe04c'))}<S p={p} x={1505.4} y={305.4} s={6.4} c="is-dark">CUE A</S>
       {MENU.map(([icon, label], i) => {
         const x = 1527.8 + i * 43.45
@@ -731,6 +731,8 @@ export const ScreenDefs = memo(function ScreenDefs() {
       {g('pm7-s-off', '#4a4c51', '#3a3c40', '#2a2b2e', '#232427')}
       {g('pm7-s-white', '#f7f7f5', '#ededeb', '#e6e6e3', '#dddcd8')}
       {g('pm7-s-tab', '#e9e9ea', '#c9cacc', '#a8aaad', '#c0c1c4')}
+      {g('pm7-w-light', '#ede0c6', '#ebdec3', '#e8dcbe', '#e7dcbf')}
+      <radialGradient id="pm7-w-rim"><stop offset="0.6" stopColor="#7d8290" /><stop offset="0.85" stopColor="#6b6f7a" /><stop offset="1" stopColor="#8b8f9b" /></radialGradient>
       {g('pm7-w-btn', '#3e3f42', '#343538', '#2c2d2f', '#28292b')}
       {g('pm7-w-title', '#54555a', '#4b4c51', '#46474c', '#404146')}
       {g('pm7-w-bg', '#1c1d1f', '#202123', '#202123', '#1a1b1d')}

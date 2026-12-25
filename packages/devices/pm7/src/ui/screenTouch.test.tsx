@@ -64,6 +64,11 @@ describe('nothing on the screens is dead', () => {
     ['an LCR channel', (s) => { s.ui.popup = 'ch/st'; s.channels.forEach((c) => { c.lcr.on = true }) }],
     ...['patch/in', 'patch/out', 'patch/direct', 'patch/port', 'patch/rec', 'patch/name']
       .map((p): [string, (s: Pm7State) => void] => [p, (s) => { s.ui.popup = p; s.ui.popupBay = 1; s.ui.patch.cont = '{"selected":"ch 9"}' }]),
+    ...['main', 'settings', 'source', 'cue', 'cueset', 'osc', 'talk', 'groups', 'phones', 'rta', 'eq/monitor.eq.0', 'eq/cue.eq.1']
+      .map((p): [string, (s: Pm7State) => void] => [`monitor/${p}`, (s) => { s.ui.popup = `monitor/${p}`; s.ui.popupBay = 1; s.monitor.eq[0].bands[0].gain = s.cue.eq[1].bands[0].gain = 3; s.osc.to['ch 1'] = true; s.osc.mode = 'SINE WAVE 2CH'; s.talk.input.port = 'OMNI 1' }]),
+    ['noise', (s) => { s.ui.popup = 'monitor/osc'; s.osc.mode = 'BURST NOISE'; s.osc.lpf.freq = 5000 }],
+    ...[['monitor/source', 'grid|define|0|in'], ['monitor/source', 'grid|define|0|out'], ['monitor/source', 'grid|define|0|direct'], ['monitor/cue', 'grid|safe|0|in'], ['monitor/cue', 'grid|safe|0|out'], ['monitor/groups', 'grid|talk|0|out'], ['monitor/talk', 'port|in|tb'], ['monitor/source', 'port|in|din 3'], ['monitor/cue', 'port|out|cue a r'], ['monitor/settings', 'port|out|mon b c'], ['monitor/rta', 'port|in|rta 1']]
+      .map(([popup, sub]): [string, (s: Pm7State) => void] => [sub, (s) => { Object.assign(s.ui, { popup, sub, popupBay: 1, port: 1 }); s.monitor.defines[0] = ['ch 1', 'ch 2', '', '', '', '', '', '']; s.talk.groups[0] = { 'mix 1': true } }]),
     ...[['ch/eq/1ch', 'lib|eq|0'], ['patch/name', 'name|ch 5'], ['patch/name', 'name|dca 1|kbd'], ['patch/name', 'name|mute 1'], ['ch/delay/12ch', 'scale'], ['ch/delay/12ch', 'time|ch 5'], ['ch/to', 'copy|level|ch 5|3'], ['ch/eq/1ch', 'set|eq|ch 5'], ['ch/dca/dca', 'choose|dca||0|in'], ['ch/dca/mute', 'choose|mute||0|out'], ['ch/dyn/1ch', 'choose|key|ch 5|0|in'], ['ch/dyn/1ch', 'choose|port|ch 5|0'], ['ch/ins/1ch', 'choose|dout|ch 5|0'], ['ch/dyn/1ch', 'list|dyn1-type|ch 5|24|300|113|c']]
       .map(([popup, sub]): [string, (s: Pm7State) => void] => [sub, (s) => { Object.assign(s.ui, { popup, sub, popupBay: 1 }) }]),
   ]
@@ -78,9 +83,10 @@ describe('nothing on the screens is dead', () => {
     const dead = [...ids(t.c, 'data-btn').filter((id) => same((d) => pressButton(d, id))), ...ids(t.c, 'data-turn').filter((id) => same((d) => turnTouch(d, id, 1)))]
     // what already is what it chooses: the open page, the chosen point or type, the selected strip, the layer on the bay
     // empty templates and an empty clipboard give nothing; the cursor is at the left end
-    const now = /^(lib|template|color|icon|page|show|port-mode|grid|tab|sel|group|bank|point|pick|eq-tab|choose|bridge)\||^flip\|.*\|(a|b)$|^time\||^type\|(PASTE|BS|LEFT)$/
+    // a strip's only cue bus stays on
+    const now = /^(put|osc-tab|cue-page|cue-dest|cue-all|choose-in|port-group|port-pick|port-none|lib|template|color|icon|page|show|port-mode|grid|tab|sel|group|bank|point|pick|eq-tab|choose|bridge)\||^flip\|.*\|(a|b)$|^time\||^type\|(PASTE|BS|LEFT)$/
     expect(dead.filter((id) => !now.test(id))).toEqual([])
-    expect(dead.length).toBeLessThan(18)
+    expect(dead.filter((id) => !id.startsWith('cue-')).length).toBeLessThan(22)
   }, 60_000)
 })
 

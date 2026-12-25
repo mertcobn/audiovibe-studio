@@ -484,7 +484,7 @@ function RtaWindow({ t }: { t: Tools }) {
       <RtaBars t={t} />
       {box(241, 401, 428, 542)}{t.text(334, 409, 11, 'SOURCE', 'is-grey')}
       {['A', 'B', 'A+B MIX'].map((v, i) => put(t, 247, 418 + i * 40, 311, 457 + i * 40, v, 'rta.show', v, 13.5))}
-      {AB.map((b) => t.field(320, 420 + b * 40, 420, 455 + b * 40, idText(s.rta.src[b]), { id: `rta-src|${b}`, size: 13 }))}
+      {AB.map((b) => t.field(320, 420 + b * 40, 420, 455 + b * 40, idText(s.rta.src[b]), { id: `port-in|rta ${b + 1}`, size: 13 }))}
       {box(468, 401, 578, 542)}{t.text(522, 409, 11, 'CUE OVERRIDE', 'is-grey')}{['OFF', 'CUE A', 'CUE B'].map((v, i) => put(t, 474, 418 + i * 40, 572, 457 + i * 40, v, 'rta.cue', v, 13.5))}
       {box(616, 401, 789, 494)}{t.btn(622, 407, 721, 441, 'PEAK HOLD', onOff(graph.peak), 'graph|peak', 13.5)}{t.btn(727, 407, 782, 441, 'HOLD', onOff(graph.hold), 'graph|hold', 13.5)}
       {t.line([[622, 451], [668, 451]], '#8d95a4', 0.6)}{t.line([[736, 451], [782, 451]], '#8d95a4', 0.6)}{t.text(702, 451, 11, 'BALLISTICS', 'is-grey')}{t.field(622, 459, 721, 491, graph.slow ? 'SLOW' : 'FAST', { list: 'ballistics|', size: 13.5 })}{t.btn(727, 459, 782, 491, 'ON', onOff(graph.ballistics), 'graph|ballistics', 13.5)}

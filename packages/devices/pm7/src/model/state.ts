@@ -543,7 +543,7 @@ const RANGES: Record<string, [number, number]> = {
   'delay.ms': [0, 1000],
   'sends.level': [OFF_DB, FADER_MAX],
   dimLevel: [OFF_DB, 0], dimCue: [OFF_DB, 0], dimTalk: [OFF_DB, 0], dimBus: [OFF_DB, 0],
-  inTrim: [-20, 20], dcaTrim: [-20, 20], outTrim: [-20, 20], width: [0.1, 10], interval: [1, 30], group: [0, 7], ms: [0, 1000],
+  inTrim: [-20, 10], dcaTrim: [-20, 10], outTrim: [-20, 10], width: [0.1, 10], interval: [1, 30], group: [0, 7], ms: [0, 1000],
   'osc.level': [-96, 0], 'osc.freq': [20, 20000],
   fader: [OFF_DB, FADER_MAX],
   pan: [-63, 63],

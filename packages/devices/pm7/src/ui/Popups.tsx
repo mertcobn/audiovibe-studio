@@ -12,6 +12,7 @@ import { fmtDb } from './format'
 import { BAYS, levelPos } from './geo'
 import { OnTop } from './Library'
 import { MeterScreen } from './MeterScreen'
+import { MonitorScreen } from './Monitor'
 import { PatchScreen } from './Patch'
 import { B, K, longName, moved, quad, S, Toolbar, type Px } from './Screens'
 import { ChannelWindow } from './Windows'
@@ -55,7 +56,7 @@ export function Popup({ state, bay, lanes }: { state: Pm7State; bay: 0 | 1; lane
   const [kind] = state.ui.popup.split('/')
   return (
     <g className="pm7-screen" data-popup={state.ui.popup} transform={bay ? undefined : moved(-BAY_C)}>
-      {kind === 'patch' ? <PatchScreen s={state} bay={bay} /> : kind === 'ch' ? <ChannelWindow s={state} bay={bay} lanes={lanes} /> : kind === 'meter' ? <><MeterScreen s={state} bay={bay} /><g transform="translate(0 -70.6)"><Toolbar du={0} state={state} bay={bay} /></g></> : content(state, bay, lanes)}
+      {kind === 'patch' ? <PatchScreen s={state} bay={bay} /> : kind === 'monitor' ? <MonitorScreen s={state} bay={bay} /> : kind === 'ch' ? <ChannelWindow s={state} bay={bay} lanes={lanes} /> : kind === 'meter' ? <><MeterScreen s={state} bay={bay} /><g transform="translate(0 -70.6)"><Toolbar du={0} state={state} bay={bay} /></g></> : content(state, bay, lanes)}
       <OnTop s={state} bay={bay} />
     </g>
   )
