@@ -5,6 +5,7 @@
 import type { Draft } from 'immer'
 import { pressCue } from './cue'
 import { exists, select, setLayer } from './layers'
+import { isMenu } from './menus'
 import { clearOffsets, faderKey, offsetOf, sendKey, setOffset, toggleOverlay } from './overlay'
 import { dynPages, DYN_PARAMS, encoderParam, pairOf, param, toggleParam, toggleSend, turnParam } from './params'
 import { activeKnob, onSelKey, pressScreen, touchKnob } from './screen'
@@ -34,7 +35,7 @@ const laneSof = (s: S, lane: string) => { const b = bayOf(lane.split('-')[0]); r
 export const laneSend = (s: S, lane: string) => (laneSof(s, lane) ? sendIndex(s, laneStrip(s, lane), s.ui.sendTo) : -1)
 
 const pick = <T>(list: readonly T[], now: T) => list[(list.indexOf(now) + 1) % list.length]
-export const popup = (d: D, name: string, bay = 1) => { d.ui.popup = name; d.ui.popupBay = Math.min(1, bay); d.ui.sub = d.cue.key = '' }
+export const popup = (d: D, name: string, bay = 1) => { d.ui.popup = name; d.ui.popupBay = Math.min(1, bay); d.ui.sub = d.ui.over = d.ui.edit = d.cue.key = '' }
 
 /** Send bus bank keys: [MIX], [MATRIX], [1-12] … [49-60]. */
 function pressRange(o: { sendKind: string; sendBank: number }, what: string): void {
@@ -304,7 +305,7 @@ export function turnKnob(d: D, knob: string, n: number, fine = false): void {
   if (knob === 'monitor-a' || knob === 'monitor-b') { const i = knob === 'monitor-a' ? 0 : 1; d.monitor.knob[i] = clamp(d.monitor.knob[i] + n * (fine ? 0.005 : 0.02)); return }
   if (knob.startsWith('udk-knob-')) return turnUdk(d, d.udk.knobs[d.ui.udkBank][Number(knob.slice(9)) - 1], n, fine)
   const [part, tag, at] = knob.split('-')
-  if (part === 'screen' && d.ui.popupBay === bayOf(tag) && d.ui.popup && !/^(ch|meter)\//.test(d.ui.popup)) {
+  if (part === 'screen' && d.ui.popupBay === bayOf(tag) && d.ui.popup && !/^(ch|meter)\//.test(d.ui.popup) && !isMenu(d.ui.popup)) {
     if (d.ui.popup === 'store' && (at === '1' || at === '2')) turnNumber(d, n, at === '2')
     return
   }
@@ -364,7 +365,9 @@ export function touchFader(d: D, lane: string): void {
 }
 
 /** A touch on a screen: a button (`data-btn`), or a knob (`data-turn`: bay, strip, parameter, encoder over it). */
-export function pressButton(d: D, id: string, shift = false): void {
+export function pressButton(d: D, button: string, shift = false): void {
+  // CANCEL of a question, beside the × that does the same
+  const id = button === 'close|' ? 'close' : button
   if (d.ui.popup === 'off') return
   if (id.startsWith('key|')) return pressKey(d, id.slice(4), { shift })
   if (id.includes('|')) return pressScreen(d, id, shift)
@@ -391,7 +394,9 @@ export function pressButton(d: D, id: string, shift = false): void {
       else if (p === 'shutdown?') d.ui.popup = 'off'
       return
     case 'cancel': case 'close':
-      if (d.ui.sub) d.ui.sub = ''
+      if (d.ui.over) d.ui.over = ''
+      else if (d.ui.edit) d.ui.edit = ''
+      else if (d.ui.sub) d.ui.sub = d.ui.entry = ''
       else d.ui.popup = d.cue.key = ''
   }
 }

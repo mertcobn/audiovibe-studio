@@ -12,7 +12,7 @@ import { colorOf } from './colors'
 import { valueText } from './format'
 import { at, outline, SCREEN } from './geo'
 import { useMeter } from './parts'
-import { BTN, Crowd, K, longName, nameOf, S } from './Screens'
+import { BTN, Icon, onColor, K, longName, nameOf, S } from './Screens'
 
 export type Tools = ReturnType<typeof kit>
 export type Kind = keyof typeof BTN
@@ -55,14 +55,16 @@ export function kit(oy: number, s: Pm7State, bay: number) {
   /** A channel's name box; `id`: what a touch does (selects it unless given). */
   const name = (x0: number, y0: number, strip: string, { w = 80, h = 32, id = `sel|${strip}`, on = s.selected === strip, tint, size = 12.5 }: { w?: number; h?: number; id?: string; on?: boolean; tint?: string; size?: number } = {}) => {
     const c = nameOf(s, strip)
-    const color = tint ?? (kindOf(strip) === 'dca' ? '#d4dc2a' : colorOf(c?.color ?? 'OFF').screen)
+    const color = tint ?? colorOf(c?.color ?? 'OFF').screen
+    const lit = on ? tint ?? (c?.color === 'OFF' ? '#3150b4' : color) : '#16181c'
+    const ink = on && !tint ? onColor(c?.color ?? '') : ''
     return (
       <g key={`n${strip}${x0},${y0}`} data-btn={id || undefined} role={id && 'button'} className={id && 'pm7-btn'}>
-        <path d={path(x0, y0, x0 + w, y0 + h)} fill={on ? tint ?? '#3150b4' : '#16181c'} stroke="#3a404b" strokeWidth={0.5} />
+        <path d={path(x0, y0, x0 + w, y0 + h)} fill={lit} stroke="#3a404b" strokeWidth={0.5} />
         <path d={path(x0, y0 + h - 3, x0 + w, y0 + h)} fill={color} />
-        {strip.startsWith('dca') || <Crowd x={x(x0 + w - 28, y0 + h - 5)} y={y(y0 + h - 5)} k={0.82} off={!on} />}
-        {text(x0 + 3, y0 + h * 0.23, size, screenName(s, strip), '', 'start')}
-        {text(x0 + 3, y0 + h * 0.65, size, c?.name ?? '', '', 'start')}
+        {!s.ui.hideIcons && <Icon name={c?.icon} x={x(x0 + w - 31, y0 + h - 5)} y={y(y0 + h - 5)} k={0.9} off={!on} />}
+        {text(x0 + 3, y0 + h * 0.23, size, screenName(s, strip), ink, 'start')}
+        {text(x0 + 3, y0 + h * 0.65, size, c?.name ?? '', ink, 'start')}
       </g>
     )
   }

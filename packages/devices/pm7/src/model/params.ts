@@ -3,6 +3,7 @@
 
 import type { Draft } from 'immer'
 import { faderDb, faderY, levelPos, FADER_BOTTOM, FADER_TOP } from '../ui/geo'
+import { menuParam } from './menuParams'
 import { CHANNELS, GAIN_MAX, GAIN_MIN, MATRICES, MIXES, OFF_DB, type Channel, type Pm7State } from './state'
 import { hasSends, isChannel, levelOf, sendIndex, setLevel, stripOf } from './strips'
 
@@ -32,13 +33,13 @@ export function stepLevel(db: number, n: number, fine = false): number {
 
 type Get = () => number
 type Set = (v: number) => void
-const lin = (get: Get, set: Set, lo: number, hi: number, by: number, home: number, ring: Param['ring'] = 'fill', small = by / 5): Param => {
+export const lin = (get: Get, set: Set, lo: number, hi: number, by: number, home: number, ring: Param['ring'] = 'fill', small = by / 5): Param => {
   const value = get()
   const digits = Math.max(0, Math.ceil(-Math.log10(small)))
   return { value, home, ring, pos: (value - lo) / (hi - lo), set: (v) => set(clamp(v, lo, hi)), step: (n, fine) => clamp(round(value + n * (fine ? small : by), digits), lo, hi) }
 }
 /** Equal steps of ratio: `per` detents to a doubling. */
-const log = (get: Get, set: Set, lo: number, hi: number, per: number, home: number): Param => {
+export const log = (get: Get, set: Set, lo: number, hi: number, per: number, home: number): Param => {
   const value = get()
   return {
     value, home, ring: 'fill', pos: Math.log(value / lo) / Math.log(hi / lo), set: (v) => set(clamp(v, lo, hi)),
@@ -50,7 +51,7 @@ const log = (get: Get, set: Set, lo: number, hi: number, per: number, home: numb
     },
   }
 }
-const level = (get: Get, set: Set, home: number): Param => {
+export const level = (get: Get, set: Set, home: number): Param => {
   const value = get()
   return { value, home, ring: 'fill', pos: levelPos(value), set: (v) => set(clamp(v, OFF_DB, 10)), step: (n, fine) => stepLevel(value, n, fine) }
 }
@@ -115,6 +116,7 @@ export function param(s: S, id: string, name: string): Param | undefined {
     const most = at === 'ch' ? CHANNELS - 1 : MIXES + MATRICES - 1
     return lin(() => range[k], (v) => { range[k] = Math.round(v); range[1 - k] = k ? Math.min(range[0], range[1]) : Math.max(range[0], range[1]) }, 0, most, 1, 0, 'fill', 1)
   }
+  if (!id) return menuParam(s, name)
   const x = stripOf(s, id)
   if (!x) return undefined
   const ch = isChannel(x) ? x : undefined

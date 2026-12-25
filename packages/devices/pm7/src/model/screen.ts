@@ -5,6 +5,7 @@
 import type { Draft } from 'immer'
 import { clearCue, pressCue } from './cue'
 import { exists, select, setLayer } from './layers'
+import { isMenu, menuKnobs, pressMenu } from './menus'
 import { dynKnobs, pairOf, param, toggleGc, toggleSend } from './params'
 import {
   CHANNELS, createPm7State, DCAS, DELAY_POINTS, DELAY_SCALES, DIRECT_POINTS, DYN_TYPES, EQ_TYPES, FOLLOW, FRAME_RATES, HPF_SLOPES, INSERT_POINTS, LPF_SLOPES,
@@ -58,7 +59,10 @@ function windowKnobs(s: S): Knob[][] {
   const none: Knob[][] = Array.from({ length: 12 }, () => [])
   const copy = COPY_KNOBS[s.ui.sub.split('|')[0]]
   if (copy) return none.map((_, c) => copy.filter(([k]) => k === c).map(([, name]) => ['', name]))
+  if (s.ui.over || s.ui.edit) return none
+  if (s.ui.sub.startsWith('lib|')) return none.map((_, c) => (c === 3 ? [['', 'lib-no']] : []))
   if (s.ui.sub && !s.ui.sub.startsWith('list')) return none
+  if (isMenu(s.ui.popup)) return menuKnobs(s).map((list) => list.map((n): Knob => n.includes('|') ? (n.split('|') as Knob) : ['', n]))
   const [win, tab, page] = popupPage(s)
   if (win !== 'ch') return none
   const all = (...names: string[]) => lanes.map((l) => names.filter((n) => param(s, l, n)).map((n): Knob => [l, n]))
@@ -87,7 +91,7 @@ function windowKnobs(s: S): Knob[][] {
   }
   return none
 }
-const windowOn = (s: S, bay: number) => s.ui.popup !== '' && s.ui.popup !== 'off' && s.ui.popupBay === bay && /^(ch|meter)\//.test(s.ui.popup)
+const windowOn = (s: S, bay: number) => s.ui.popup !== '' && s.ui.popup !== 'off' && s.ui.popupBay === bay && (/^(ch|meter)\//.test(s.ui.popup) || isMenu(s.ui.popup))
 
 /** The knob a screen encoder turns (columns 0…11 of bay L or C). */
 export function activeKnob(s: S, bay: number, col: number): Knob {
@@ -370,6 +374,7 @@ export function pressScreen(d: D, btn: string, shift: boolean): void {
   const [verb, a = '', b = '', c = ''] = btn.split('|')
   // a touch beside a list closes it
   if (d.ui.sub.startsWith('list|') && verb !== 'pick' && verb !== 'list') d.ui.sub = ''
+  if (pressMenu(d, btn, shift)) return
   switch (verb) {
     case 'win': if (c) select(d, c); return open(d, a === 'l' ? 0 : 1, b)
     // a MIX or MATRIX field: SENDS FROM with its twelve buses

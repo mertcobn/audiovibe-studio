@@ -175,11 +175,9 @@
 .pm7-s-m-y { fill: #e9a634; }
 .pm7-s-m-g { fill: #22b877; }
 .pm7-s-m-off { fill: #20262f; }
-.pm7-s-crowd { fill: #a9bdf5; }
 .pm7-s-name { fill: #1b202a; }
-.pm7-s-crowd .is-arm { fill: none; stroke: #a9bdf5; stroke-width: 1.1; stroke-linecap: round; }
-.pm7-s-crowd.is-off { fill: #4c5464; }
-.pm7-s-crowd.is-off .is-arm { stroke: #4c5464; }
+.pm7-s-icon2 { fill: #a9bdf5; fill-rule: evenodd; }
+.pm7-s-icon2.is-off { fill: #62666e; }
 .pm7-s-curve { fill: none; stroke: #2bb594; stroke-width: 1; }
 .pm7-s-curve.is-off { stroke: #6b7382; }
 .pm7-s-curve.is-white { stroke: #cfe0e2; stroke-width: 1; }

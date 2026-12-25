@@ -11,8 +11,14 @@ export const MIXES = 60
 export const MATRICES = 24
 export const DCAS = 24
 export const MUTE_GROUPS = 12
-/** Dante outputs that Rio OUTPUTs can play: 16 for each of UNIT ID 1-4. */
-export const DANTE_OUTS = 64
+/** Outputs of the HY144-D in HY slot 2; those of the Rio OUTPUTs are the first 16 for each of UNIT ID 1-4. */
+export const DANTE_OUTS = 144
+/** Channel colours (OM p.159), in the order of the NAME window. */
+export const COLOR_NAMES = ['BLUE', 'ORANGE', 'YELLOW', 'PURPLE', 'CYAN', 'MAGENTA', 'RED', 'GREEN', 'LTGREEN', 'WHITE', 'OFF'] as const
+/** The kinds of library (OM p.93). */
+export const LIBRARY_KINDS = ['eq', 'dyn', 'name-ch', 'name-mix', 'name-mtx', 'dca', 'mute'] as const
+/** Tabs of the PATCH screen with a grid. */
+export const PATCH_TABS = ['in', 'out', 'direct', 'port', 'rec'] as const
 
 /** Fader and send floor (−∞ on the console). */
 export const OFF_DB = -138
@@ -114,8 +120,10 @@ export interface Banks {
 /** What every channel strip, input or output, has. */
 export interface Strip {
   name: string
-  /** Channel colour name (OM p.70: eleven, OFF among them). */
+  /** Channel colour name (COLOR_NAMES). */
   color: string
+  /** Channel icon as the NAME window calls it (ui/icons.ts). */
+  icon: string
   hpf: Filter
   lpf: Filter
   eq: Eq
@@ -210,6 +218,9 @@ export interface Scene {
   data: string
 }
 
+/** A preset of a library (model/library.ts). */
+export interface LibItem { no: number; title: string; type: string; data: string }
+
 export interface Pm7Ui {
   /** Bays L, C, R. */
   bays: Bay[]
@@ -255,6 +266,21 @@ export interface Pm7Ui {
   buffers: { eq: string; dyn: string; delay: string }
   /** PARAMETER COPY and SET: ranges of channels and of buses to copy to, 0-based, both ends in. */
   copy: { ch: number[]; bus: number[] }
+  /**
+   * PATCH: per tab (PATCH_TABS) the crosspoint of its two knobs and the first row and column shown; SHOW PORT; the patch as it was
+   * before a continuous patch ('' none going on); DISPLAY MODE of PORT-PORT. `nameTop`: first row of the NAME columns.
+   */
+  patch: { row: number[]; col: number[]; top: number[]; left: number[]; show: string; cont: string; mode: string; nameTop: number[] }
+  /** The keyboard window: cursor, SHIFT LOCK, its clipboard. */
+  kbd: { caret: number; shift: boolean; clip: string }
+  hideIcons: boolean
+  /** A question over all else, 'TITLE|text|the button OK stands for, its | as ~' ('' none), and the text the keyboard window edits. */
+  over: string
+  edit: string
+  /** The preset number on a library's knob. */
+  lib: number
+  /** Templates of the NAME window that were saved over the factory ones: 'icon|n' → name. */
+  templates: Record<string, string>
 }
 
 export interface Pm7State {
@@ -263,9 +289,10 @@ export interface Pm7State {
   mixes: MixBus[]
   matrices: Strip[]
   stereos: StereoBus[]
-  dcas: { name: string; color: string; fader: number; on: boolean; recallSafe: boolean; isolate: boolean }[]
+  dcas: { name: string; color: string; icon: string; fader: number; on: boolean; recallSafe: boolean; isolate: boolean }[]
   /** Mute groups that are muting now. */
   muteGroups: boolean[]
+  muteNames: string[]
   /** MUTE GROUP DIMMER LEVEL (OM p.236): what a muted group still lets through, dB. */
   muteDimmer: number[]
   /** BUS SETUP per pair, MIX 1-60 then MATRIX 1-24 (OM p.141). FIXED: MIX pairs only. */
@@ -273,9 +300,11 @@ export interface Pm7State {
   /**
    * PATCH. `inputs` and `inputsB`: port of each channel's INPUT A and B ('' = none, as from the factory:
    * System Setup Guide p.37). `useB`: the channel plays INPUT B. `outputs`: what OUTPUT_JACKS play ('' = nothing).
-   * `dante`: what the Dante ports of the Rio OUTPUTs play. Names: model/patch.ts.
+   * `dante`: what the Dante outputs play. `rec`: the USB recorder's L and R. Names: model/patch.ts.
    */
-  patch: { inputs: string[]; inputsB: string[]; useB: boolean[]; outputs: string[]; dante: string[] }
+  patch: { inputs: string[]; inputsB: string[]; useB: boolean[]; outputs: string[]; dante: string[]; rec: string[] }
+  /** PORT-PORT (OM p.160): destination → the input port or bridge channel it plays. Not in scenes. */
+  portToPort: Record<string, string>
   /** The selected strip: 'ch n', 'mix n', 'mtx n', 'st a', 'st b' (1-based). */
   selected: string
   ui: Pm7Ui
@@ -309,6 +338,8 @@ export interface Pm7State {
   udk: { keys: string[][]; knobs: string[][] }
   /** BRIGHTNESS, 0…1. */
   bright: { name: number; screen: number; panel: number; lamp: number }
+  /** The libraries, by kind (LIBRARY_KINDS), each in the order of its numbers. */
+  libs: Record<string, LibItem[]>
   /** [COPY] buffer: the kind of strip and its parameters ('' empty). */
   clip: string
 }
@@ -333,7 +364,9 @@ const lcr = (): Lcr => ({ on: false, send: true, csr: 50 })
 function strip(name: string, input: boolean): Strip {
   return {
     name,
-    color: 'OFF',
+    // the pictures of a console with factory names (OM p.156-158): blue inputs with a microphone, orange buses, yellow DCAs
+    color: input ? 'BLUE' : 'ORANGE',
+    icon: input ? 'Dynamic' : 'Blank',
     hpf: { on: false, freq: 80, slope: 12 },
     lpf: { on: false, freq: 16000, slope: 12 },
     eq: { on: true, type: 'PRECISE', bands: (input ? INPUT_EQ : OUTPUT_EQ).map(band), lowShelf: false, highShelf: false },
@@ -378,11 +411,12 @@ export function createPm7State(): Pm7State {
   return {
     version: VERSION,
     channels: times(CHANNELS, channel),
-    mixes: times(MIXES, (i) => ({ ...strip(`MX${i + 1}`, false), toStereo: [false, false], stPoint: 'POST FADER', lcr: lcr(), sends: sends(MATRICES) })),
-    matrices: times(MATRICES, (i) => strip(`MT${i + 1}`, false)),
+    mixes: times(MIXES, (i) => ({ ...strip(`MX${String(i + 1).padStart(2)}`, false), toStereo: [false, false], stPoint: 'POST FADER', lcr: lcr(), sends: sends(MATRICES) })),
+    matrices: times(MATRICES, (i) => strip(`MT${String(i + 1).padStart(2)}`, false)),
     stereos: ['ST A', 'ST B'].map((n) => ({ ...strip(n, false), mono: false, sends: sends(MATRICES) })),
-    dcas: times(DCAS, (i) => ({ name: `DCA${i + 1}`, color: 'OFF', fader: 0, on: true, recallSafe: false, isolate: false })),
+    dcas: times(DCAS, (i) => ({ name: `DCA${String(i + 1).padStart(2)}`, color: 'YELLOW', icon: 'Blank', fader: 0, on: true, recallSafe: false, isolate: false })),
     muteGroups: times(MUTE_GROUPS, () => false),
+    muteNames: times(MUTE_GROUPS, (i) => `Mute${String(i + 1).padStart(2)}`),
     muteDimmer: times(MUTE_GROUPS, () => OFF_DB),
     buses: { stereo: times(pairs, () => false), fixed: times(pairs, () => false), panLink: times(pairs, () => false) },
     patch: {
@@ -392,7 +426,10 @@ export function createPm7State(): Pm7State {
       // OMNI OUT 1-8 and AES/EBU OUT 1/2 … 7/8 (layout.ts OUTPUT_JACKS)
       outputs: times(12, () => ''),
       dante: times(DANTE_OUTS, () => ''),
+      rec: ['', ''],
     },
+    portToPort: {},
+    libs: Object.fromEntries(LIBRARY_KINDS.map((k) => [k, []])),
     selected: 'ch 1',
     ui: {
       bays: times(3, (b) => ({ ...view(b), enc: 0, sof: false, last: times(BANKS.length * 6, () => 0), home: view(b) })),
@@ -406,6 +443,8 @@ export function createPm7State(): Pm7State {
       delayScale: 'msec', frameRate: '30',
       graph: { eq: true, rta: false, peak: false, hold: false, ballistics: false, slow: false },
       assign: { dca: 0, mute: 0, bySel: false }, buffers: { eq: '', dyn: '', delay: '' }, copy: { ch: [0, 0], bus: [0, 0] },
+      patch: { row: [0, 0, 0, 0, 0], col: [0, 0, 0, 0, 0], top: [0, 0, 0, 0, 0], left: [0, 0, 0, 0, 0], show: 'A', cont: '', mode: 'HY1', nameTop: [0, 0, 0, 0, 0] },
+      kbd: { caret: 0, shift: false, clip: '' }, hideIcons: false, over: '', edit: '', lib: 1, templates: {},
     },
     override: {},
     cue: { on: times(CUES, () => false), dest: times(CUES, () => 1), mix: false, level: [0, 0], out: [true, true], key: '' },
@@ -467,12 +506,13 @@ const RANGES: Record<string, [number, number]> = {
   dca: [-1, DCAS - 1], bay: [0, 2], popupBay: [0, 1], first: [0, 200], popupNum: [0, 99999],
   dest: [1, 3], level: [OFF_DB, FADER_MAX], knob: [0, 1], talkbackLevel: [0, 1], source: [0, 7],
   cur: [0, 99999], sel: [0, 99999], num: [0, 99999],
+  row: [0, 400], col: [0, 400], top: [0, 400], left: [0, 400], nameTop: [0, 120], lib: [1, 200], caret: [0, 64],
   name: [0, 1], screen: [0, 1], panel: [0, 1], lamp: [0, 1],
 }
 /** Objects whose number fields have a range of their own ('hpf.freq', not 'freq'). */
 const SCOPES = new Set(['silk', 'hpf', 'lpf', 'bands', 'dyn', 'delay', 'sends', 'direct'])
 /** Text fields with a fixed list; anything else falls back to the factory value. */
-const LISTS: Record<string, readonly string[]> = { 'eq.type': EQ_TYPES, 'dyn.type': DYN_TYPES, 'silk.color': ['BLUE', 'RED'], bank: BANKS, view: ['overview', 'selected'], sendKind: ['mix', 'mtx'],
+const LISTS: Record<string, readonly string[]> = { color: COLOR_NAMES, show: ['A', 'B', 'A+B'], mode: ['HY1', 'HY2', 'HY3', 'LOCAL', 'SLOT BRIDGE'], 'eq.type': EQ_TYPES, 'dyn.type': DYN_TYPES, 'silk.color': ['BLUE', 'RED'], bank: BANKS, view: ['overview', 'selected'], sendKind: ['mix', 'mtx'],
   insertPoint: [...INSERT_POINTS, ...OUT_INSERT_POINTS], 'delay.point': DELAY_POINTS, 'direct.point': DIRECT_POINTS, stPoint: ST_POINTS, 'dyn.keyFilter': ['', 'HPF', 'BPF', 'LPF'],
   meters: ['INPUT', 'OUTPUT', 'IN/OUT'], meterIn: METER_IN, meterOut: METER_OUT, delayScale: DELAY_SCALES, frameRate: FRAME_RATES }
 const SLOPES: Record<string, readonly number[]> = { 'hpf.slope': HPF_SLOPES, 'lpf.slope': LPF_SLOPES }
@@ -512,13 +552,18 @@ export function parsePm7State(raw: unknown): Pm7State {
     ...s,
     version: VERSION,
     // a question or list left open is not asked again
-    ui: { ...s.ui, sub: '', entry: '', popup: /^(ch|meter)/.test(s.ui.popup) ? '' : s.ui.popup, assign: { ...s.ui.assign, dca: Math.max(0, s.ui.assign.dca) } },
+    ui: { ...s.ui, sub: '', entry: '', over: '', edit: '', popup: /^(ch|meter)/.test(s.ui.popup) ? '' : s.ui.popup, patch: { ...s.ui.patch, cont: '' }, templates: record(r.ui?.templates, (v) => typeof v === 'string'), assign: { ...s.ui.assign, dca: Math.max(0, s.ui.assign.dca) } },
     scenes: scenes.slice(0, SCENES_MAX),
+    libs: Object.fromEntries(LIBRARY_KINDS.map((k) => [k, libItems(r.libs?.[k])])),
+    portToPort: record(r.portToPort, (v) => typeof v === 'string'),
     override: record(r.override, (v) => v === true),
     overlay: { ...s.overlay, offsets: record(r.overlay?.offsets, (v) => typeof v === 'number' && v >= -20 && v <= 10) },
   }
 }
 
+function libItems(raw: unknown): LibItem[] {
+  return (Array.isArray(raw) ? raw : []).filter((x) => x && typeof x === 'object' && typeof x.data === 'string' && x.no > 0).map((x) => repair({ no: 1, title: '', type: '', data: '' }, x))
+}
 function record<T>(raw: unknown, keep: (v: unknown) => boolean): Record<string, T> {
   return raw !== null && typeof raw === 'object' ? (Object.fromEntries(Object.entries(raw).filter(([, v]) => keep(v))) as Record<string, T>) : {}
 }

@@ -6,11 +6,13 @@ import { memo, type ReactNode } from 'react'
 import { sceneNo, sceneTitle } from '../model/scenes'
 import { eqCurve } from '../model/eq'
 import { cueLamp } from '../model/cue'
+import { MENUS } from '../model/menus'
 import { rings } from '../model/screen'
 import { DYN_SHORT, dynKnobs, param } from '../model/params'
 import { CHANNELS, createPm7State, DCAS, MATRICES, MIXES, OFF_DB, type Channel, type Pm7State, type Strip } from '../model/state'
 import { dcaMembers, hasSends, isChannel, kindOf, numOf, stripOf } from '../model/strips'
 import { colorOf } from './colors'
+import { ICONS } from './icons'
 import { fmtDb, fmtFreq, valueText } from './format'
 import { at, BAYS, CX, HALF, levelPos, outline, SCREEN, U, X } from './geo'
 import { SIGNATURE } from './logos'
@@ -102,16 +104,11 @@ export const GateDots = ({ x, ys, id, n, r = 1.6 }: { x: number; ys: number[]; i
 }
 const isGate = (type: string) => type === 'GATE' || type === 'DUCKING'
 
-/** The factory channel icon: a cheering crowd, 20 × 13, from the bottom left corner. */
-const CROWD = 'M0.8 -7.4Q1.4 -3.4 4.4 -2.6Q7 -3.2 6.8 -8.4M7.4 -9.6Q7.6 -4.4 10.6 -3.8Q13.6 -4.4 13.4 -10.6M14.2 -8Q14.4 -3.2 16.6 -2.6Q19.4 -3.6 19.2 -9M4.4 -2.6V0M10.6 -3.8V0M16.6 -2.6V0'
-const HEADS: [number, number][] = [[3.9, -5.6], [10.4, -7.2], [16.6, -5.6]]
-export const Crowd = ({ x, y, k, off }: { x: number; y: number; k: number; off?: boolean }) => (
-  <g transform={`${at(x, y)} scale(${k})`} className={off ? 'pm7-s-crowd is-off' : 'pm7-s-crowd'}>
-    <path d={CROWD} className="is-arm" />
-    <path d="M1.6 0Q2 -2.6 4.4 -2.8Q6.8 -2.6 7.6 -.8Q8 -3.8 10.6 -4Q13.2 -3.8 13.8 -.8Q14.6 -2.6 16.6 -2.8Q18.8 -2.6 19 0Z" fillOpacity={0.75} />
-    {HEADS.map(([a, b]) => <circle key={a} cx={a} cy={b} r={1.7} />)}
-  </g>
-)
+/** A channel's icon (ui/icons.ts) in 20 × 16 units, from the bottom left corner; grey unless its channel is selected. */
+export const Icon = ({ name = 'Blank', x, y, k, off }: { name?: string; x: number; y: number; k: number; off?: boolean }) =>
+  ICONS[name] ? <path transform={`${at(x, y - 15.8 * k)} scale(${(k * 20) / 192})`} d={ICONS[name]} className={off ? 'pm7-s-icon2 is-off' : 'pm7-s-icon2'} /> : null
+/** Lettering on a tile filled with a channel colour. */
+export const onColor = (color: string) => (/^(YELLOW|CYAN|LTGREEN|WHITE)$/.test(color) ? 'is-dark' : '')
 
 const dots = (cells: [number, number][], r = 1.15) => cells.map(([x, y]) => `M${(x - r).toFixed(1)} ${(y - r).toFixed(1)}h${2 * r}v${2 * r}h${-2 * r}Z`).join('')
 /** Thirteen steps of the bridge's meters: two red, six amber, five green. */
@@ -206,6 +203,7 @@ const MENU: [string, string[]][] = [
   ['M15 -9H28V4H15ZM19.3 -9V4M23.6 -9V4M15 -4.7H28M15 -0.4H28', ['PATCH']],
   ['M12 -5H30V3H12ZM17 -5V-8H25V-5M12 -1H30', ['CH JOB']],
 ]
+const OPENS = ['', 'monitor', 'rack', 'setup', 'patch', 'job']
 /** Selected channel, scene, status and the menu buttons (positions of bay C). */
 /** The lamps read the CUE meters; the others follow with their functions. */
 export function Toolbar({ du, state, bay }: { du: number; state: Pm7State; bay: 0 | 1 }) {
@@ -221,7 +219,7 @@ export function Toolbar({ du, state, bay }: { du: number; state: Pm7State; bay: 
       <path d={quad(p, 1154.8, 1232.5, 283.3, 305.8)} className="pm7-s-sel" />
       <S p={p} x={1157.5} y={288.4} s={7} a="start">{longName(state.selected)}</S>
       <S p={p} x={1157.5} y={300.4} s={9} a="start">{stripOf(state, state.selected)?.name ?? ''}</S>
-      <Crowd x={p(1203, 303.6)} y={303.6} k={1.28} />
+      <Icon name={state.ui.hideIcons ? undefined : stripOf(state, state.selected)?.icon} x={p(1203, 303.6)} y={303.6} k={1.28} />
       <S p={p} x={1149.5} y={295} s={9} c="is-grey">−</S><S p={p} x={1237.6} y={294.6} s={9} c="is-grey">+</S>
       <Hit p={p} x0={1143} x1={1154.6} y0={283} y1={306} btn="step|-1" /><Hit p={p} x0={1232.8} x1={1242.4} y0={283} y1={306} btn="step|1" />
       <path d={`M${p(1242.6, 281)} 281V312M${p(1276.6, 281)} 281V312`} className="pm7-s-line is-soft" />
@@ -249,7 +247,7 @@ export function Toolbar({ du, state, bay }: { du: number; state: Pm7State; bay: 
             <path d={`M${p(x, 312)} 312H${p(x + 42, 312)}`} className="pm7-s-line is-soft" />
             <g transform={`${at(p(x, two ? 295 : 294), two ? 295 : 294)} translate(0 ${two ? -1.6 : -0.4})`}><path d={icon} className="pm7-s-icon" /></g>
             {label.map((t, k) => <S key={t} p={p} x={x + 21} y={two ? 297.6 + k * 6.4 : 302.8} s={7.2} c="is-grey is-menu">{t}</S>)}
-            {i === 0 && <Hit p={p} x0={x} x1={x + 42.2} y0={280.8} y1={311.6} btn={`key|sof-${'lc'[bay]}`} />}
+            {(i === 0 || OPENS[i] in MENUS) && <Hit p={p} x0={x} x1={x + 42.2} y0={280.8} y1={311.6} btn={i ? `open|${'lc'[bay]}|${OPENS[i]}` : `key|sof-${'lc'[bay]}`} />}
           </g>
         )
       })}
@@ -276,7 +274,7 @@ const Names = memo(function Names({ state, bay, lanes, mark }: { state: Pm7State
             <path d={`M${x(1.6, 671)} 671H${x(57, 671)}`} stroke={colorOf(c?.color ?? 'OFF').screen} strokeWidth={2} />
             <S x={x(4, 658.6)} y={658.6} s={7.2} a="start">{id && longName(id) + (id.startsWith('ch') ? (state.patch.useB[numOf(id)] ? 'B' : 'A') : '')}</S>
             <S x={x(4, 666)} y={666.4} s={9.4} a="start">{c?.name ?? ''}</S>
-            {id && <Crowd x={x(37, 669.6)} y={669.6} k={0.96} off={!sel} />}
+            {id && !state.ui.hideIcons && <Icon name={(c as Strip | undefined)?.icon} x={x(37, 669.6)} y={669.6} k={0.96} off={!sel} />}
             {stripOf(state, id) && <Hit p={(v) => v} x0={x(1.6, 654.6)} x1={x(57.2, 654.6)} y0={654.6} y1={672} btn={`sel|${id}`} />}
             <path d={`M${x(0, 654)} 654L${x(0, 672)} 672`} className="pm7-s-line is-strip" />
           </g>
@@ -292,7 +290,7 @@ const eqLine = ({ ch, x0, x1, y, h }: { ch: Strip; x0: number; x1: number; y: nu
   eqCurve(ch, EQ_FREQS).map((db, i) => [x0 + ((x1 - x0) * i) / 40, y - Math.max(-20, Math.min(20, db)) * (h / 20)] as [number, number])
 
 /** One channel of the OVERVIEW: fields top to bottom as on the photo. */
-const OverviewStrip = memo(function OverviewStrip({ strip, id: strId, u, selected, mixNames, first, touch, pairs }: { strip: Strip; id: string; u: number; selected: boolean; mixNames: string; first: number; touch: string; pairs: string }) {
+const OverviewStrip = memo(function OverviewStrip({ strip, id: strId, u, selected, mixNames, first, touch, pairs, hide }: { hide: boolean; strip: Strip; id: string; u: number; selected: boolean; mixNames: string; first: number; touch: string; pairs: string }) {
   const ch = asChannel(strip)
   const input = isChannel(strip)
   const x = (d: number, y: number) => X(u - HALF, y) + d
@@ -323,7 +321,7 @@ const OverviewStrip = memo(function OverviewStrip({ strip, id: strId, u, selecte
       <path d={`M${x(1.6, 328.8)} 328.8H${x(57, 328.8)}`} stroke={colorOf(ch.color).screen} strokeWidth={2} />
       {t(4, 316.2, 9.4, ch.name, '', 'start')}
       {t(4, 324.2, 9, 'CUE A', '', 'start')}
-      <Crowd x={x(36.6, 327.6)} y={327.6} k={0.96} off={!selected} />
+      <Icon name={hide ? undefined : ch.icon} x={x(36.6, 327.6)} y={327.6} k={0.96} off={!selected} />
       <path d={q(1.6, 57.2, 330, 378)} className="pm7-s-bg2" />
       {input && <>
       {ch.gc && <><path d={q(8, 18, 331.6, 337.6, 1)} fill="#2a5fd0" />{t(13, 334.8, 5.4, 'GC')}</>}
@@ -426,7 +424,7 @@ export function OverviewScreen({ state, bay, lanes }: ScreenProps) {
       {BAYS[0].map((u, i) => {
         const id = lanes[i]
         const strip = stripOf(state, id)
-        return strip && <OverviewStrip key={i} u={u} id={id} strip={strip} selected={state.selected === id} mixNames={names} first={(sendKind === 'mtx' ? MIXES : 0) + sendBank * 12} touch={state.ui.touch} pairs={pairs} />
+        return strip && <OverviewStrip key={i} hide={state.ui.hideIcons} u={u} id={id} strip={strip} selected={state.selected === id} mixNames={names} first={(sendKind === 'mtx' ? MIXES : 0) + sendBank * 12} touch={state.ui.touch} pairs={pairs} />
       })}
       <Names state={state} bay={0} lanes={lanes} mark />
       <path d={`M${X(BAYS[0][11] + HALF, 311)} 311L${X(BAYS[0][11] + HALF, 672)} 672`} className="pm7-s-line is-strip" />

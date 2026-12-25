@@ -246,7 +246,7 @@ const SelectedParts = memo(function SelectedParts({ strip, id, state }: { strip:
             return (
               <g key={s}>
                 <L x={cx} y={-10.6} s={6} c="pm7-lcd-text is-small">{`${short} ${n}`}</L>
-                <L x={cx} y={-2.4} s={6.4} c="pm7-lcd-text is-small">{b.name === `${short}${n}` ? `${tag} ${n}` : b.name}</L>
+                <L x={cx} y={-2.4} s={6.4} c="pm7-lcd-text is-small">{b.name.replace(' ', '') === `${short}${n}` ? `${tag} ${n}` : b.name}</L>
                 <L x={cx} y={5.7} s={6} c="pm7-lcd-text is-small is-inv">{b.v}</L>
                 <L x={cx} y={11.3} s={6} c="pm7-lcd-text is-small">{b.v}</L>
               </g>

@@ -51,6 +51,9 @@ describe('nothing on the screens is dead', () => {
     s.ui.entry = '12'
     s.ui.assign = { dca: 0, mute: 0, bySel: false }
     s.ui.touch = 'fader'
+    s.libs.eq = [{ no: 1, title: 'a', type: 'INPUT', data: '{"eq":{"on":true}}' }]
+    s.ui.lib = 1
+    s.portToPort['OUT 0'] = 'OMNI 1'
   }
   const cases: [string, (s: Pm7State) => void][] = [
     ['the two views', () => {}],
@@ -59,7 +62,9 @@ describe('nothing on the screens is dead', () => {
     ...['ch/gain', 'ch/eq/1ch', 'ch/eq/in1', 'ch/eq/mtx', 'ch/dyn/1ch', 'ch/dyn/in2', 'ch/ins/1ch', 'ch/ins/i1', 'ch/ins/do', 'ch/delay/12ch', 'ch/delay/mix', 'ch/delay/point', 'ch/to', 'ch/from', 'ch/st', 'ch/dca/1ch', 'ch/dca/dca', 'ch/dca/mute', 'ch/flow', 'meter/in', 'meter/out', 'meter/dca']
       .map((p): [string, (s: Pm7State) => void] => [p, (s) => { s.ui.popup = p; s.ui.popupBay = 1 }]),
     ['an LCR channel', (s) => { s.ui.popup = 'ch/st'; s.channels.forEach((c) => { c.lcr.on = true }) }],
-    ...[['ch/delay/12ch', 'scale'], ['ch/delay/12ch', 'time|ch 5'], ['ch/to', 'copy|level|ch 5|3'], ['ch/eq/1ch', 'set|eq|ch 5'], ['ch/dca/dca', 'choose|dca||0|in'], ['ch/dca/mute', 'choose|mute||0|out'], ['ch/dyn/1ch', 'choose|key|ch 5|0|in'], ['ch/dyn/1ch', 'choose|port|ch 5|0'], ['ch/ins/1ch', 'choose|dout|ch 5|0'], ['ch/dyn/1ch', 'list|dyn1-type|ch 5|24|300|113|c']]
+    ...['patch/in', 'patch/out', 'patch/direct', 'patch/port', 'patch/rec', 'patch/name']
+      .map((p): [string, (s: Pm7State) => void] => [p, (s) => { s.ui.popup = p; s.ui.popupBay = 1; s.ui.patch.cont = '{"selected":"ch 9"}' }]),
+    ...[['ch/eq/1ch', 'lib|eq|0'], ['patch/name', 'name|ch 5'], ['patch/name', 'name|dca 1|kbd'], ['patch/name', 'name|mute 1'], ['ch/delay/12ch', 'scale'], ['ch/delay/12ch', 'time|ch 5'], ['ch/to', 'copy|level|ch 5|3'], ['ch/eq/1ch', 'set|eq|ch 5'], ['ch/dca/dca', 'choose|dca||0|in'], ['ch/dca/mute', 'choose|mute||0|out'], ['ch/dyn/1ch', 'choose|key|ch 5|0|in'], ['ch/dyn/1ch', 'choose|port|ch 5|0'], ['ch/ins/1ch', 'choose|dout|ch 5|0'], ['ch/dyn/1ch', 'list|dyn1-type|ch 5|24|300|113|c']]
       .map(([popup, sub]): [string, (s: Pm7State) => void] => [sub, (s) => { Object.assign(s.ui, { popup, sub, popupBay: 1 }) }]),
   ]
   it.each(cases)('%s', (_, set) => {
@@ -72,9 +77,10 @@ describe('nothing on the screens is dead', () => {
     const same = (change: (d: Draft<Pm7State>) => void) => produce(from, change) === from
     const dead = [...ids(t.c, 'data-btn').filter((id) => same((d) => pressButton(d, id))), ...ids(t.c, 'data-turn').filter((id) => same((d) => turnTouch(d, id, 1)))]
     // what already is what it chooses: the open page, the chosen point or type, the selected strip, the layer on the bay
-    const now = /^(tab|sel|group|bank|point|pick|eq-tab|choose|bridge)\||^flip\|.*\|(a|b)$|^time\|/
+    // empty templates and an empty clipboard give nothing; the cursor is at the left end
+    const now = /^(lib|template|color|icon|page|show|port-mode|grid|tab|sel|group|bank|point|pick|eq-tab|choose|bridge)\||^flip\|.*\|(a|b)$|^time\||^type\|(PASTE|BS|LEFT)$/
     expect(dead.filter((id) => !now.test(id))).toEqual([])
-    expect(dead.length).toBeLessThan(12)
+    expect(dead.length).toBeLessThan(18)
   }, 60_000)
 })
 

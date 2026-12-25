@@ -15,7 +15,7 @@ export const MATRIX0 = MIX0 + N_MIXES
 export const STA_L = MATRIX0 + N_MATRICES
 export const N_NODES = STA_L + 4
 /** Output sources that are not nodes, numbered after them. */
-export const VIRTUAL = ['mon a l', 'mon a r', 'mon b l', 'mon b r', 'cue a l', 'cue a r', 'cue b l', 'cue b r']
+export const VIRTUAL = ['mon a l', 'mon a r', 'mon b l', 'mon b r', 'cue a l', 'cue a r', 'cue b l', 'cue b r', 'mon a c', 'mon b c', 'tb']
 /** OMNI OUT 1-8, AES/EBU OUT, then the Dante ports of the Rio OUTPUTs (model/patch.ts outputSources). */
 export const JACKS = 12 + 64
 /** Jack sources after the VIRTUAL ones: DIRECT OUT of each channel. */
@@ -89,8 +89,8 @@ export interface WorkletGains {
 }
 
 export type ToPm7Worklet =
-  /** Per channel: the worklet inputs (feeds) it sums; `keys`: node, processor and feeds of a KEY IN from an input port. */
-  | { t: 'inputs'; map: number[][]; keys: [number, number, number[]][] }
+  /** Per channel: the worklet inputs (feeds) it sums; `keys`: node, processor and feeds of a KEY IN from an input port; `jacks`: PORT-PORT, a jack and its feeds. */
+  | { t: 'inputs'; map: number[][]; keys: [number, number, number[]][]; jacks?: [number, number[]][] }
   /** Nodes whose processing changed. */
   | { t: 'proc'; list: [number, NodeProc][] }
   | { t: 'gains'; gains: WorkletGains }

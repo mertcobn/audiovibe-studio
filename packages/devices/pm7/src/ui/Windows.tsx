@@ -54,7 +54,7 @@ const iconBtn = (t: Tools, x: number, y: number, word: string, id?: string, dim 
 const editBtns = (t: Tools, x: number, k: number) => {
   const { s } = t
   const held = k ? s.ui.buffers.dyn : s.ui.buffers.eq
-  return <>{iconBtn(t, x, 5, 'LIBRARY')}{['DEFAULT', 'COPY', 'PASTE', 'COMPARE'].map((w, i) => iconBtn(t, x + 78 * (i + 1), 5, w, i > 1 && !held ? undefined : `edit|${w.toLowerCase()}|${s.selected}|${k}`, i > 1 && !held))}</>
+  return <>{iconBtn(t, x, 5, 'LIBRARY', k ? `lib|dyn|${k - 1}` : 'lib|eq|0')}{['DEFAULT', 'COPY', 'PASTE', 'COMPARE'].map((w, i) => iconBtn(t, x + 78 * (i + 1), 5, w, i > 1 && !held ? undefined : `edit|${w.toLowerCase()}|${s.selected}|${k}`, i > 1 && !held))}</>
 }
 
 export function ChannelWindow({ s, bay, lanes }: { s: Pm7State; bay: 0 | 1; lanes: string[] }) {
@@ -84,7 +84,7 @@ function bar(t: Tools, tab: string, page: string): ReactNode {
     return <>{iconBtn(t, 241, 5, 'DEFAULT', `edit|default|${s.selected}|1`)}{two && iconBtn(t, 646, 5, 'DEFAULT', `edit|default|${s.selected}|2`)}</>
   }
   if (tab === 'delay' && page !== 'point') return <>{iconBtn(t, 686, 5, 'COPY', 'delay-copy|')}{iconBtn(t, 765, 5, 'PASTE', s.ui.buffers.delay ? 'delay-paste|' : undefined, !s.ui.buffers.delay)}</>
-  if (tab === 'dca' && page !== '1ch') return iconBtn(t, 530, 5, 'LIBRARY')
+  if (tab === 'dca' && page !== '1ch') return iconBtn(t, 530, 5, 'LIBRARY', `lib|${page}`)
 }
 
 // ---- windows with the twelve strips of the bay

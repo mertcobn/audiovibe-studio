@@ -21,6 +21,8 @@ over('dca-in', 'ch/dca/dca', 'choose|dca||0|in'); over('mute-out', 'ch/dca/mute'
 over('list-type', 'ch/dyn/1ch', 'list|dyn1-type|ch 1|24|358|113|c'); over('list-point', 'ch/delay/12ch', 'list|delay-point|ch 12|942|587|96|c')
 states.push(['stereo-to', { stereo: true, ui: { popup: 'ch/to' } }], ['stereo-from', { stereo: true, ui: { popup: 'ch/from' } }], ['lcr', { lcr: true, ui: { popup: 'ch/st' } }], ['mute-safe', { ui: { popup: 'ch/dca/mute', assign: { dca: 0, mute: 12, bySel: true } } }])
 for (const type of ['LEGACY COMP', 'DE-ESSER', 'EXPANDER', 'DUCKING']) states.push([`dyn-${type}`, { dyn: type, ui: { popup: 'ch/dyn/1ch' } }], [`selected-${type}`, { dyn: type }])
+for (const x of ['in', 'out', 'direct', 'port', 'rec', 'name']) states.push([`patch-${x}`, { ui: { popup: `patch/${x}` } }])
+over('name', 'patch/name', 'name|ch 1'); over('name-kbd', 'patch/name', 'name|ch 1|kbd'); over('lib', 'ch/eq/1ch', 'lib|eq|0')
 const report = []
 for (const [name, set] of states.filter(([n]) => new RegExp(ONLY).test(n))) {
   await p.evaluate((set) => window.__pm7((s) => {
