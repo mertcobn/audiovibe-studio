@@ -684,7 +684,7 @@ function DelayTime({ t, id }: { t: Tools; id: string }) {
       {t.rect(x + 31, y + 112, x + 584, y + 478, '#303134', 2)}{t.rect(x + 43, y + 190, x + 572, y + 465, '#47484d', 2)}
       {t.btn(x + 193, y + 134, x + 243, y + 174, '−', 'dark', 'time|-1', 24)}{t.name(x + 249, y + 135, id, { w: 116, h: 38, id: '', on: true })}{t.btn(x + 373, y + 134, x + 423, y + 174, '+', 'dark', 'time|1', 24)}
       {t.rect(x + 58, y + 202, x + 203, y + 255, '#0c0d0f', 1.4, '#b9bcc2', 0.9)}
-      {!s.ui.entry && t.rect(x + 108, y + 219, x + 153, y + 238, '#43ab7d')}
+      {!s.ui.entry && t.rect(x + 98, y + 219, x + 162, y + 238, '#43ab7d')}
       {t.text(x + 130, y + 229, 16, s.ui.entry || delayShown(s, stripOf(s, id)?.delay.ms ?? 0))}{t.text(x + 199, y + 271, 14, s.ui.delayScale, '', 'end')}
       {['7', '8', '9', '4', '5', '6', '1', '2', '3', '0', '.', 'CLEAR'].map((k, i) => t.btn(x + 216 + (i % 3) * 72, y + 202 + Math.floor(i / 3) * 65, x + 277 + (i % 3) * 72, y + 256 + Math.floor(i / 3) * 65, k, 'dark', `digit|${k}`, 13.5))}
       {t.btn(x + 440, y + 397, x + 560, y + 451, 'ENTER & NEXT', 'dark', 'time|next', 13.5)}

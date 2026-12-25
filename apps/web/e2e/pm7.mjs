@@ -82,6 +82,17 @@ await step('the PM7 tab opens front and rear', async () => {
   await sp.screenshot({ path: OUT + 'pm7-rear.png' })
   expect(errors.length === 0, `console errors: ${errors[0]}`)
 })
+await step('the touch screen: a touch on the EQ opens CH PARAMETER, a tab changes the page, X closes', async () => {
+    await sp.getByRole('button', { name: 'Ön panel' }).click().catch(() => {})
+    await sp.locator('[data-bay-screen="c"] [data-btn^="win|"][data-btn*="ch/eq"]').first().click()
+    await sp.getByText('SHOW GRAPH').waitFor()
+    await sp.screenshot({ path: OUT + 'pm7-eq.png' })
+    await sp.locator('[data-btn="tab|ch/dyn"]').click()
+    await sp.getByText('KEY IN').first().waitFor()
+    await sp.locator('[data-btn^="close"]').first().click()
+    await sp.waitForFunction(() => !document.querySelector('[data-bay-screen="c"]').textContent.includes('CH PARAMETER'))
+    expect(errors.length === 0, `console errors: ${errors[0]}`)
+})
 if (withSound) {
   await step('sound: source → Rio → Dante → PM7 → PHONES (the PM7 opens the Rio head amps)', async () => {
     await sp.getByRole('button', { name: 'Ön panel' }).click().catch(() => {})

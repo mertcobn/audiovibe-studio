@@ -40,8 +40,8 @@ for (const [name, set] of states.filter(([n]) => new RegExp(ONLY).test(n))) {
   const issues = await p.evaluate((n) => {
     const out = []
     const root = document.querySelector('[data-bay-screen="c"]')
-    const all = [...root.querySelectorAll('text')].filter((t) => t.textContent.trim())
-    // letters without the font's own space above and below
+    const all = [...root.querySelectorAll('text')].filter((t) => t.textContent.trim() && t.textContent !== '✛')
+    // (✛ marks a point on a graph and may stand on its edge) letters without the font's own space above and below
     const info = all.map((t) => { const r = t.getBoundingClientRect(); return { t, x0: r.left, x1: r.right, y0: r.top + r.height * 0.24, y1: r.bottom - r.height * 0.24, txt: t.textContent.trim() } })
       .filter((i) => i.x1 > i.x0 && document.elementsFromPoint((i.x0 + i.x1) / 2, (i.y0 + i.y1) / 2).filter((e) => e.tagName !== 'text' && getComputedStyle(e).fillOpacity !== '0' && getComputedStyle(e).fill !== 'none' && e.tagName === 'path').slice(0, 1).every((e) => e.compareDocumentPosition(i.t) & Node.DOCUMENT_POSITION_FOLLOWING))
     const screen = root.querySelector('.pm7-screen > path').getBoundingClientRect()
