@@ -1,5 +1,5 @@
 // Pointer and wheel handling of the whole panel in one place: every part only carries its name (`data-key`,
-// `data-knob`, `data-fader`, `data-btn`); model/panel.ts says what it does.
+// `data-knob`, `data-fader`, `data-btn`, `data-turn` for a knob on a screen); model/panel.ts says what it does.
 //
 // A key acts when it is let go where it was pressed, so moving a zoomed view by touch presses nothing. A knob or a
 // fader cap is held by its pointer and let go with it, wherever that happens (window listeners); a move with no
@@ -9,7 +9,7 @@
 import { produce, type Draft } from 'immer'
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type RefObject } from 'react'
 import { PM7_CANVAS } from '../layout'
-import { canHold, holdKey, laneStrip, moveFader, pressButton, pressKey, pushKnob, shownFader, touchFader, turnKnob } from '../model/panel'
+import { canHold, holdKey, laneStrip, moveFader, pressButton, pressKey, pressTurn, pushKnob, shownFader, touchFader, turnKnob, turnTouch } from '../model/panel'
 import { stepLevel } from '../model/params'
 import type { Pm7State } from '../model/state'
 import { FADER_BOTTOM, FADER_TOP, faderDb, faderY } from './geo'
@@ -23,13 +23,13 @@ const SLACK = 12
 /** Wheel delta of a detent: a mouse notch is one, touchpad deltas add up. */
 const WHEEL_STEP = 40
 
-type Kind = 'key' | 'knob' | 'fader' | 'btn'
+type Kind = 'key' | 'knob' | 'fader' | 'btn' | 'turn'
 interface Hold { kind: Kind; id: string; x: number; y: number; last: number; rest: number; from: number; moved: boolean; done: boolean; timer?: ReturnType<typeof setTimeout> }
 
 function partOf(target: EventTarget | null): { kind: Kind; id: string } | null {
-  const el = (target as Element | null)?.closest?.('[data-btn],[data-key],[data-knob],[data-fader]')
+  const el = (target as Element | null)?.closest?.('[data-btn],[data-turn],[data-key],[data-knob],[data-fader]')
   if (!el) return null
-  for (const kind of ['btn', 'key', 'knob', 'fader'] as const) {
+  for (const kind of ['btn', 'turn', 'key', 'knob', 'fader'] as const) {
     const id = el.getAttribute(`data-${kind}`)
     if (id) return { kind, id }
   }
@@ -98,14 +98,15 @@ export function usePanel(svg: RefObject<SVGSVGElement | null>, state: Pm7State, 
       const h = holds.get(e.pointerId)
       if (!h) return
       if (e.buttons === 0) return void drop(e.pointerId)
-      if (Math.hypot(e.clientX - h.x, e.clientY - h.y) > (h.kind === 'knob' ? 2 : SLACK)) h.moved = true
-      if (h.kind === 'knob') {
+      if (Math.hypot(e.clientX - h.x, e.clientY - h.y) > (h.kind === 'knob' || h.kind === 'turn' ? 2 : SLACK)) h.moved = true
+      if (h.kind === 'knob' || h.kind === 'turn') {
+        const turn = h.kind === 'knob' ? turnKnob : turnTouch
         const dy = h.last - e.clientY
         h.last = e.clientY
         const px = dy * unit() * (Math.abs(dy) > 8 ? 2 : 1) + h.rest
         const n = Math.trunc(px / DETENT)
         h.rest = px - n * DETENT
-        if (n) edit((d) => turnKnob(d, h.id, n, e.shiftKey))
+        if (n) edit((d) => turn(d, h.id, n, e.shiftKey))
       } else if (h.kind === 'fader') {
         h.from = Math.min(FADER_BOTTOM, Math.max(FADER_TOP, h.from + (e.clientY - h.last) * unit() * (e.shiftKey ? 0.2 : 1)))
         h.last = e.clientY
@@ -116,7 +117,13 @@ export function usePanel(svg: RefObject<SVGSVGElement | null>, state: Pm7State, 
       const h = drop(e.pointerId)
       if (!h || h.done || h.moved) return
       if (h.kind === 'key') press(h.id, e)
-      else if (h.kind === 'btn') edit((d) => pressButton(d, h.id))
+      else if (h.kind === 'btn' || h.kind === 'turn') {
+        const s = heldKey((k) => k.kind === 'key' && k.id.startsWith('shift-'))
+        if (s) s.done = true
+        const on = !!s || latched || e.shiftKey
+        edit((d) => (h.kind === 'btn' ? pressButton : pressTurn)(d, h.id, on))
+        if (latched) latch(false)
+      }
       else if (h.kind === 'knob') {
         let paired = false
         edit((d) => pushKnob(d, h.id, (k) => (paired ||= together('knob')(k))))
@@ -140,7 +147,7 @@ export function usePanel(svg: RefObject<SVGSVGElement | null>, state: Pm7State, 
         h.from = faderY(shownFader(latest.current, part.id))
         edit((d) => touchFader(d, part.id))
       }
-      if (part.kind === 'fader' || part.kind === 'knob') {
+      if (part.kind === 'fader' || part.kind === 'knob' || part.kind === 'turn') {
         e.stopPropagation()
         e.preventDefault()
       }
@@ -159,7 +166,7 @@ export function usePanel(svg: RefObject<SVGSVGElement | null>, state: Pm7State, 
 
     const wheel = (e: WheelEvent) => {
       const part = partOf(e.target)
-      if (!part || (part.kind !== 'knob' && part.kind !== 'fader') || e.ctrlKey || e.metaKey) return
+      if (!part || !['knob', 'fader', 'turn'].includes(part.kind) || e.ctrlKey || e.metaKey) return
       e.preventDefault()
       const raw = e.deltaY || e.deltaX
       const px = -(e.deltaMode === 1 ? raw * 33 : e.deltaMode === 2 ? raw * 800 : raw)
@@ -168,6 +175,7 @@ export function usePanel(svg: RefObject<SVGSVGElement | null>, state: Pm7State, 
       const n = Math.sign(wheelRest)
       wheelRest = 0
       if (part.kind === 'knob') edit((d) => turnKnob(d, part.id, n, e.shiftKey))
+      else if (part.kind === 'turn') edit((d) => turnTouch(d, part.id, n, e.shiftKey))
       else edit((d) => moveFader(d, part.id, stepLevel(shownFader(d, part.id), n * 4, e.shiftKey)))
     }
     const end = () => {

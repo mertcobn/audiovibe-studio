@@ -63,6 +63,13 @@ const GATE: [DynKey, string][] = [['threshold', 'THR'], ['attack', 'ATK'], ['ran
 export const DYN_PARAMS: Record<string, [DynKey, string][]> = {
   GATE, DUCKING: GATE, 'LEGACY COMP': COMP, COMP260: COMP, EXPANDER: COMP, 'DE-ESSER': [['threshold', 'THR'], ['freq', 'FREQ'], ['q', 'Q']],
 }
+/** The knobs of a dynamics type on the screens, left to right, with their names there (OM p.204). */
+const COMP_KNOBS: [DynKey, string][] = [['threshold', 'THRESHOLD'], ['ratio', 'RATIO'], ['attack', 'ATTACK'], ['release', 'RELEASE'], ['gain', 'OUTGAIN'], ['knee', 'KNEE']]
+const GATE_KNOBS: [DynKey, string][] = [['threshold', 'THRESHOLD'], ['range', 'RANGE'], ['attack', 'ATTACK'], ['hold', 'HOLD'], ['release', 'DECAY']]
+export const dynKnobs = (type: string): [DynKey, string][] =>
+  type === 'GATE' || type === 'DUCKING' ? GATE_KNOBS : type === 'DE-ESSER' ? [['threshold', 'THRESHOLD'], ['freq', 'FREQUENCY'], ['q', 'Q']] : COMP_KNOBS
+/** Abbreviations of the types (OM p.204). */
+export const DYN_SHORT: Record<string, string> = { 'LEGACY COMP': 'LC', COMP260: 'C2', GATE: 'GT', 'DE-ESSER': 'DS', EXPANDER: 'EX', DUCKING: 'DK' }
 export const dynPages = (type: string) => Math.ceil(DYN_PARAMS[type].length / 3)
 
 function dynParam(d: Pm7State['channels'][number]['dyn'][number], key: DynKey): Param {

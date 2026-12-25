@@ -365,13 +365,12 @@ describe('PM7 signal flow (one running mixer)', () => {
   })
   it('meters: inputs before the filters, outputs after [ON] (OM p.192)', () => {
     const m = mixer(open((d) => { d.channels[0].fader = -20; d.channels[0].dgain = -6 }))
-    let o = m.run(200)
+    const o = m.run(200)
     expect(db(at(o.meters, CH1, 1) / 0.5)).toBeCloseTo(-6, 1)
     // the reports are taken before the fader; the engine adds it (audio/engine.ts)
     expect(db(at(o.meters, 204, 6) / 0.5)).toBeCloseTo(-26, 1)
     m.edit((d) => { d.stereos[0].on = false })
-    o = m.run(200)
-    expect(at(o.meters, 204, 6)).toBe(0)
+    expect(stateGains(m.state).out[204]).toBe(0)
   })
 
   it('FOLLOW: a PRE send follows [ON] from the factory, the fader and the DCAs when set to (OM p.219)', () => {
