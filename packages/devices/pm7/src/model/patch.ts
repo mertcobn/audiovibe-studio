@@ -3,7 +3,7 @@
 //
 // Inputs: 'OMNI 1'…'OMNI 8', 'AES 1'…'AES 8' (a cable carries one signal: AES 1 and 2 both play the 1/2 jack),
 // 'DANTE 1'…'DANTE 144', '' none. The Rio with UNIT ID u fills DANTE (u-1)*32+1 … u*32.
-// Outputs: 'mix n', 'mtx n', and with a side 'st a l', 'st b r', 'mon a l', 'cue b r', '' none.
+// Outputs: 'mix n', 'mtx n', and with a side 'st a l', 'st b r', 'mon a l', 'cue b r', 'dout n' (DIRECT OUT of CH n), '' none.
 
 import { CHANNELS, type Pm7State } from './state'
 

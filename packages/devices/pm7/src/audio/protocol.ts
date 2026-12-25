@@ -18,6 +18,14 @@ export const N_NODES = STA_L + 4
 export const VIRTUAL = ['mon a l', 'mon a r', 'mon b l', 'mon b r', 'cue a l', 'cue a r', 'cue b l', 'cue b r']
 /** OMNI OUT 1-8, AES/EBU OUT, then the Dante ports of the Rio OUTPUTs (model/patch.ts outputSources). */
 export const JACKS = 12 + 64
+/** Jack sources after the VIRTUAL ones: DIRECT OUT of each channel. */
+export const DIRECT0 = N_NODES + VIRTUAL.length
+/** Where the peaks of a node are taken: after the head amp (a bus: its sum), digital gain, filters, EQ, dynamics 1, 2, delay (= before the fader). */
+export const POINTS = 7
+/** KEY IN of a processor: a node (its signal after the EQ), its own signal before or after its EQ, or an input port. */
+export const KEY_PRE = -1
+export const KEY_POST = -2
+export const KEY_PORT = -3
 
 /** Processing of one node (audio/params.ts). */
 export interface NodeProc {
@@ -30,8 +38,15 @@ export interface NodeProc {
   eq: Biquad[]
   /** DYNAMICS 1 and 2 (an output has one); `rms`: COMP260's detector. */
   dyn: ({ set: DynSettings; rms: boolean } | null)[]
-  /** Samples. */
+  /** KEY IN of dynamics 1 and 2: a node, or KEY_PRE, KEY_POST, KEY_PORT. */
+  keys: number[]
+  /** Its signal after the EQ is kept: it keys another strip, or KEY IN CUE or the RTA reads it. */
+  keep: boolean
+  /** Samples, and where: 0 PRE HPF … 4 PRE FADER, 5 POST FADER (model/state.ts DELAY_POINTS). */
   delay: number
+  delayAt: number
+  /** DIRECT OUT taken at: 0 PRE FILTER … 4 PRE FADER, -1 none. After the fader it is PRE FADER with the fader in its gain. */
+  direct: number
 }
 
 /** Per channel: STEREO A L, R, STEREO B L, R, then the 84 buses. */
@@ -46,6 +61,14 @@ export const TAPS = 4
 /** The levels (model/gains.ts), linear. */
 export interface WorkletGains {
   power: boolean
+  /** DIRECT OUT level of every channel. */
+  direct: Float32Array
+  /** Per channel and bus: a send from before the fader, which a POST FADER delay does not reach. */
+  before: Uint8Array
+  /** KEY IN CUE: the processor whose key is heard on CUE A, through its KEY IN FILTER. */
+  keyCue: { node: number; dyn: number; gain: number; filter: Biquad[] } | null
+  /** The node the RTA reads, -1 none. */
+  rta: number
   strips: Float32Array
   mixes: Float32Array
   stereo: Float32Array
@@ -66,8 +89,8 @@ export interface WorkletGains {
 }
 
 export type ToPm7Worklet =
-  /** Per channel: the worklet inputs (feeds) it sums. */
-  | { t: 'inputs'; map: number[][] }
+  /** Per channel: the worklet inputs (feeds) it sums; `keys`: node, processor and feeds of a KEY IN from an input port. */
+  | { t: 'inputs'; map: number[][]; keys: [number, number, number[]][] }
   /** Nodes whose processing changed. */
   | { t: 'proc'; list: [number, NodeProc][] }
   | { t: 'gains'; gains: WorkletGains }
@@ -77,12 +100,16 @@ export type ToPm7Worklet =
 /** Peaks (linear) since the last report. */
 export interface Pm7Peaks {
   t: 'meters'
-  /** Per node: channels before their filters, buses after [ON] (METERING POINT, OM p.192). */
+  /** Per node, POINTS of them. */
   nodes: Float32Array
   /** Lowest gain of dynamics 1 and 2 (1 = none). */
   dyn1: Float32Array
   dyn2: Float32Array
   jacks: Float32Array
-  /** CUE A L, R. */
-  cue: [number, number]
+  /** MONITOR A, B, CUE A, B: left and right. */
+  taps: Float32Array
+  /** The last RTA_SIZE samples of the RTA's node, null while it is off. */
+  wave: Float32Array | null
 }
+
+export const RTA_SIZE = 4096

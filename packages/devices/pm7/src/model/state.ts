@@ -26,6 +26,16 @@ export const DYN_TYPES = ['LEGACY COMP', 'COMP260', 'GATE', 'DE-ESSER', 'EXPANDE
 export const HPF_SLOPES = [6, 12, 18, 24] as const
 export const LPF_SLOPES = [6, 12] as const
 
+/** Insert, direct out and delay points of a channel, in the order of the signal (OM p.209-215); outputs have DYNA for DYN1. */
+export const INSERT_POINTS = ['PRE FILTER', 'PRE EQ', 'PRE DYN1', 'PRE DYN2', 'PRE FADER', 'POST ON'] as const
+export const OUT_INSERT_POINTS = ['PRE FILTER', 'PRE EQ', 'PRE DYNA', 'PRE DELAY', 'PRE FADER', 'POST ON'] as const
+export const DIRECT_POINTS = ['PRE FILTER', 'PRE EQ', 'PRE DYN1', 'PRE DYN2', 'PRE FADER', 'POST FADER', 'POST ON'] as const
+export const DELAY_POINTS = ['PRE HPF', 'PRE EQ', 'PRE DYN1', 'PRE DYN2', 'PRE FADER', 'POST FADER'] as const
+/** TO STEREO send point of a MIX (OM p.228). */
+export const ST_POINTS = ['PRE FILTER', 'PRE EQ', 'PRE DYNA', 'PRE DELAY', 'PRE FADER', 'POST FADER'] as const
+/** Bits of a FOLLOW setting: FAD, ON, DCA. */
+export const FOLLOW = { fad: 1, on: 2, dca: 4 } as const
+
 export interface Filter {
   on: boolean
   freq: number
@@ -67,6 +77,12 @@ export interface Dynamics {
   /** DE-ESSER. */
   freq: number
   q: number
+  /** KEY IN SOURCE: 'SELF PRE EQ', 'SELF POST EQ', a strip ('ch 5': its signal after the EQ) or an input port ('OMNI 2'). */
+  keySrc: string
+  /** KEY IN FILTER: '' none, HPF, BPF, LPF. */
+  keyFilter: string
+  keyQ: number
+  keyFreq: number
 }
 
 /** Sends as columns (120 channels × 84 buses): far smaller to save than one object per send. */
@@ -76,12 +92,23 @@ export interface Sends {
   pre: boolean[]
   /** Per bus pair: pan / balance into a stereo bus (its left knob, OM p.222), −63…+63. */
   pan: number[]
+  /** FOLLOW of a channel's send, whatever its send point (OM p.219): bits of FOLLOW. */
+  follow: number[]
 }
 
 export interface Delay {
   on: boolean
   /** ms, 0…1000 */
   ms: number
+  /** Input channels: where it sits in the signal (DELAY_POINTS). */
+  point: string
+}
+
+/** The other set of the A/B switches of EQ and DYNAMICS 1, 2 (OM p.199, p.203), as JSON; '' as from the factory. */
+export interface Banks {
+  /** Bank B is in use. */
+  b: boolean[]
+  other: string[]
 }
 
 /** What every channel strip, input or output, has. */
@@ -96,6 +123,8 @@ export interface Strip {
   delay: Delay
   /** [ON] of INSERT 1 and 2. */
   insert: boolean[]
+  insertPoint: string[]
+  banks: Banks
   fader: number
   on: boolean
   /** −63…+63; balance on a stereo strip. */
@@ -104,8 +133,12 @@ export interface Strip {
   muteGroups: boolean[]
   recallSafe: boolean
   muteSafe: boolean
+  soloSafe: boolean
   isolate: boolean
 }
+
+/** LCR mode of TO STEREO (OM p.226-227): one switch for STEREO A and B, CSR 0…100 %. */
+export interface Lcr { on: boolean; send: boolean; csr: number }
 
 export interface Channel extends Strip {
   /** Analog gain, +48V and SILK belong to the head amp in use; the panel shares them with the RPio622 / Rio. */
@@ -119,6 +152,9 @@ export interface Channel extends Strip {
   dgain: number
   invert: boolean
   toStereo: boolean[]
+  lcr: Lcr
+  /** DIRECT OUT; its ports are those of `patch` that play 'dout n'. */
+  direct: { on: boolean; level: number; point: string; follow: number }
   /** MIX 1-60, then MATRIX 1-24. */
   sends: Sends
 }
@@ -126,6 +162,9 @@ export interface Channel extends Strip {
 /** MIX: sends into MATRIX 1-24 and STEREO A, B. */
 export interface MixBus extends Strip {
   toStereo: boolean[]
+  /** TO STEREO send point (ST_POINTS). */
+  stPoint: string
+  lcr: Lcr
   sends: Sends
 }
 
@@ -136,6 +175,10 @@ export interface StereoBus extends Strip {
 }
 
 export type SendKind = 'mix' | 'mtx'
+export const METER_IN = ['PRE HPF', 'PRE FADER', 'POST ON'] as const
+export const METER_OUT = ['PRE EQ', 'PRE FADER', 'POST ON'] as const
+export const DELAY_SCALES = ['meter', 'feet', 'sample', 'msec', 'frame'] as const
+export const FRAME_RATES = ['30', '29.97', '25', '30D', '29.97D', '24'] as const
 export const BANKS = ['in1', 'in2', 'mix', 'mtx', 'dca', 'c1', 'c2'] as const
 export type Bank = (typeof BANKS)[number]
 /** What a bay is set to; all of it is what [HOME] keeps (OM p.71). */
@@ -189,6 +232,29 @@ export interface Pm7Ui {
   popupBay: number
   popupNum: number
   udkBank: number
+  /** What is open on top of the window: a list ('list …'), a question or a chooser (model/screen.ts). */
+  sub: string
+  /** Text typed into it. */
+  entry: string
+  /** The knob each screen encoder turns: which of those over it, in SELECTED CHANNEL VIEW and in a window. */
+  picks: number[]
+  winPicks: number[]
+  /** Meter area: INPUT, OUTPUT or IN/OUT; METERING POINT of inputs and outputs; PEAK HOLD (OM p.190-192). */
+  meters: string
+  meterIn: string
+  meterOut: string
+  peakHold: boolean
+  /** DELAY SCALE and its frame rate (OM p.217). */
+  delayScale: string
+  frameRate: string
+  /** SHOW GRAPH of the EQ window (OM p.199). */
+  graph: { eq: boolean; rta: boolean; peak: boolean; hold: boolean; ballistics: boolean; slow: boolean }
+  /** The DCA and mute group shown by DCA/MUTE ASSIGN, and SET BY SEL. */
+  assign: { dca: number; mute: number; bySel: boolean }
+  /** [COPY] buffers of the windows: EQ, dynamics, delay ('' empty). */
+  buffers: { eq: string; dyn: string; delay: string }
+  /** PARAMETER COPY and SET: ranges of channels and of buses to copy to, 0-based, both ends in. */
+  copy: { ch: number[]; bus: number[] }
 }
 
 export interface Pm7State {
@@ -200,6 +266,8 @@ export interface Pm7State {
   dcas: { name: string; color: string; fader: number; on: boolean; recallSafe: boolean; isolate: boolean }[]
   /** Mute groups that are muting now. */
   muteGroups: boolean[]
+  /** MUTE GROUP DIMMER LEVEL (OM p.236): what a muted group still lets through, dB. */
+  muteDimmer: number[]
   /** BUS SETUP per pair, MIX 1-60 then MATRIX 1-24 (OM p.141). FIXED: MIX pairs only. */
   buses: { stereo: boolean[]; fixed: boolean[]; panLink: boolean[] }
   /**
@@ -217,7 +285,9 @@ export interface Pm7State {
    * CUE keys (model/cue.ts), in the order ch, mix, mtx, st, dca. `dest`: 1 CUE A, 2 CUE B, 3 both.
    * `mix`: MIX CUE instead of LAST CUE.
    */
-  cue: { on: boolean[]; dest: number[]; mix: boolean; level: number[]; out: boolean[] }
+  cue: { on: boolean[]; dest: number[]; mix: boolean; level: number[]; out: boolean[]
+    /** KEY IN CUE: 'ch 3|0' hears the key-in signal of its DYNAMICS 1 on CUE A ('' off). */
+    key: string }
   /** MONITOR A, B: fader and output (strips of the MATRIX bank), and the UTILITY knobs, 0…1 of their travel. */
   monitor: { fader: number[]; on: boolean[]; knob: number[]; talkback: boolean; talkbackLevel: number; talkback48: boolean; dimmer: boolean
     /** DEFINE 1-8 of MONITOR SOURCE SELECT, up to eight strips each, and the one MONITOR A and B play (OM p.163-166). */
@@ -248,13 +318,17 @@ const times = <T>(n: number, f: (i: number) => T): T[] => Array.from({ length: n
 // TODO(verify) factory LPF, dynamics and output EQ values: not printed in the OM.
 const dynamics = (type: string): Dynamics => ({
   on: false, type, threshold: -20, ratio: 2, attack: 30, release: 250, hold: 10, range: -40, gain: 0, knee: 2, freq: 2000, q: 1,
+  keySrc: 'SELF POST EQ', keyFilter: '', keyQ: 0.7, keyFreq: 12500,
 })
 const band = (freq: number): EqBand => ({ freq, gain: 0, q: 1.4, bypass: false })
 /** Input: as the displays of the product photo show it (125, 355, 3.55k, 10.0k). */
 const INPUT_EQ = [125, 355, 3550, 10000]
 const OUTPUT_EQ = [63, 125, 250, 500, 1000, 2000, 4000, 8000]
 
-const sends = (n: number): Sends => ({ level: times(n, () => OFF_DB), on: times(n, () => true), pre: times(n, () => false), pan: times(n / 2, () => 0) })
+const sends = (n: number): Sends => ({ level: times(n, () => OFF_DB), on: times(n, () => true), pre: times(n, () => false), pan: times(n / 2, () => 0),
+  // both SENDS pictures of a console with factory names have FOLLOW [ON] lit (OM p.219-220)
+  follow: times(n, () => FOLLOW.on) })
+const lcr = (): Lcr => ({ on: false, send: true, csr: 50 })
 
 function strip(name: string, input: boolean): Strip {
   return {
@@ -264,8 +338,10 @@ function strip(name: string, input: boolean): Strip {
     lpf: { on: false, freq: 16000, slope: 12 },
     eq: { on: true, type: 'PRECISE', bands: (input ? INPUT_EQ : OUTPUT_EQ).map(band), lowShelf: false, highShelf: false },
     dyn: input ? [dynamics('GATE'), dynamics('LEGACY COMP')] : [dynamics('LEGACY COMP')],
-    delay: { on: false, ms: 0 },
+    delay: { on: false, ms: 0, point: 'PRE FADER' },
     insert: [false, false],
+    insertPoint: ['PRE EQ', 'PRE EQ'],
+    banks: { b: [false, false, false], other: ['', '', ''] },
     fader: input ? OFF_DB : 0,
     on: true,
     pan: 0,
@@ -273,6 +349,7 @@ function strip(name: string, input: boolean): Strip {
     muteGroups: times(MUTE_GROUPS, () => false),
     recallSafe: false,
     muteSafe: false,
+    soloSafe: false,
     isolate: false,
   }
 }
@@ -288,6 +365,8 @@ const channel = (i: number): Channel => ({
   dgain: 0,
   invert: false,
   toStereo: [true, false],
+  lcr: lcr(),
+  direct: { on: false, level: 0, point: 'PRE FILTER', follow: 0 },
   sends: sends(MIXES + MATRICES),
 })
 
@@ -299,11 +378,12 @@ export function createPm7State(): Pm7State {
   return {
     version: VERSION,
     channels: times(CHANNELS, channel),
-    mixes: times(MIXES, (i) => ({ ...strip(`MX${i + 1}`, false), toStereo: [false, false], sends: sends(MATRICES) })),
+    mixes: times(MIXES, (i) => ({ ...strip(`MX${i + 1}`, false), toStereo: [false, false], stPoint: 'POST FADER', lcr: lcr(), sends: sends(MATRICES) })),
     matrices: times(MATRICES, (i) => strip(`MT${i + 1}`, false)),
     stereos: ['ST A', 'ST B'].map((n) => ({ ...strip(n, false), mono: false, sends: sends(MATRICES) })),
     dcas: times(DCAS, (i) => ({ name: `DCA${i + 1}`, color: 'OFF', fader: 0, on: true, recallSafe: false, isolate: false })),
     muteGroups: times(MUTE_GROUPS, () => false),
+    muteDimmer: times(MUTE_GROUPS, () => OFF_DB),
     buses: { stereo: times(pairs, () => false), fixed: times(pairs, () => false), panLink: times(pairs, () => false) },
     patch: {
       inputs: times(CHANNELS, () => ''),
@@ -321,9 +401,14 @@ export function createPm7State(): Pm7State {
       fn: 'ENCODER PARAM', touch: 'gain',
       rollout: { dca: -1, bay: 0, first: 0 },
       popup: '', popupBay: 1, popupNum: 0, udkBank: 0,
+      sub: '', entry: '', picks: times(12, () => 0), winPicks: times(12, () => 0),
+      meters: 'INPUT', meterIn: 'PRE HPF', meterOut: 'POST ON', peakHold: false,
+      delayScale: 'msec', frameRate: '30',
+      graph: { eq: true, rta: false, peak: false, hold: false, ballistics: false, slow: false },
+      assign: { dca: 0, mute: 0, bySel: false }, buffers: { eq: '', dyn: '', delay: '' }, copy: { ch: [0, 0], bus: [0, 0] },
     },
     override: {},
-    cue: { on: times(CUES, () => false), dest: times(CUES, () => 1), mix: false, level: [0, 0], out: [true, true] },
+    cue: { on: times(CUES, () => false), dest: times(CUES, () => 1), mix: false, level: [0, 0], out: [true, true], key: '' },
     monitor: { fader: [0, 0], on: [true, true], knob: [0.7, 0.7], talkback: false, talkbackLevel: 0, talkback48: false, dimmer: false,
       // TODO(verify) the factory DEFINEs: the OM prints none; as on the DM7, DEFINE 1 = STEREO A
       defines: times(8, (i) => times(8, (k) => (i + k ? '' : 'st a'))), source: [0, 0], talkTo: times(MIXES + MATRICES + 2, () => false) },
@@ -365,6 +450,14 @@ const RANGES: Record<string, [number, number]> = {
   'dyn.knee': [0, 5],
   'dyn.freq': [20, 20000],
   'dyn.q': [0.1, 16],
+  'dyn.keyQ': [0.1, 16],
+  'dyn.keyFreq': [20, 20000],
+  'direct.level': [OFF_DB, FADER_MAX],
+  'direct.follow': [0, 7],
+  'sends.follow': [0, 7],
+  csr: [0, 100],
+  muteDimmer: [OFF_DB, 0],
+  picks: [0, 90], winPicks: [0, 90], mute: [0, MUTE_GROUPS - 1], ch: [0, CHANNELS - 1], bus: [0, MIXES + MATRICES - 1],
   'delay.ms': [0, 1000],
   'sends.level': [OFF_DB, FADER_MAX],
   fader: [OFF_DB, FADER_MAX],
@@ -377,9 +470,11 @@ const RANGES: Record<string, [number, number]> = {
   name: [0, 1], screen: [0, 1], panel: [0, 1], lamp: [0, 1],
 }
 /** Objects whose number fields have a range of their own ('hpf.freq', not 'freq'). */
-const SCOPES = new Set(['silk', 'hpf', 'lpf', 'bands', 'dyn', 'delay', 'sends'])
+const SCOPES = new Set(['silk', 'hpf', 'lpf', 'bands', 'dyn', 'delay', 'sends', 'direct'])
 /** Text fields with a fixed list; anything else falls back to the factory value. */
-const LISTS: Record<string, readonly string[]> = { 'eq.type': EQ_TYPES, 'dyn.type': DYN_TYPES, 'silk.color': ['BLUE', 'RED'], bank: BANKS, view: ['overview', 'selected'], sendKind: ['mix', 'mtx'] }
+const LISTS: Record<string, readonly string[]> = { 'eq.type': EQ_TYPES, 'dyn.type': DYN_TYPES, 'silk.color': ['BLUE', 'RED'], bank: BANKS, view: ['overview', 'selected'], sendKind: ['mix', 'mtx'],
+  insertPoint: [...INSERT_POINTS, ...OUT_INSERT_POINTS], 'delay.point': DELAY_POINTS, 'direct.point': DIRECT_POINTS, stPoint: ST_POINTS, 'dyn.keyFilter': ['', 'HPF', 'BPF', 'LPF'],
+  meters: ['INPUT', 'OUTPUT', 'IN/OUT'], meterIn: METER_IN, meterOut: METER_OUT, delayScale: DELAY_SCALES, frameRate: FRAME_RATES }
 const SLOPES: Record<string, readonly number[]> = { 'hpf.slope': HPF_SLOPES, 'lpf.slope': LPF_SLOPES }
 
 function repair<T>(factory: T, raw: unknown, key = ''): T {
