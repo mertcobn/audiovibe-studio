@@ -1,7 +1,8 @@
 // The PM7's settings in the worklet's terms (pm7Worklet.ts): processing of every node (CL5 DSP), which feeds each
 // channel sums and the head amp of each input port.
 
-import { DYN_RATIOS, dynSettings, keyFilterBiquad, type DynKind } from '@audiovibe/cl5/dsp/dynDsp'
+import { keyFilterBiquad } from '@audiovibe/cl5/dsp/dynDsp'
+import { dynSettingsOf } from '../model/dyn'
 import { eqFilters, passFilter } from '../model/eq'
 import { dbToGain, nodeOf } from '../model/gains'
 import { activeInputs, channelPorts, rioOutJacks, usesSilk } from '../model/patch'
@@ -12,19 +13,12 @@ import { JACKS, KEY_PORT, KEY_POST, KEY_PRE, MATRIX0, MIX0, STA_L, type NodeProc
 
 export { stateGains } from '../model/gains'
 
-const KIND: Record<string, DynKind> = { 'LEGACY COMP': 'COMPRESSOR', COMP260: 'COMPRESSOR', GATE: 'GATE', DUCKING: 'DUCKING', EXPANDER: 'EXPANDER', 'DE-ESSER': 'DE-ESSER' }
-
 const KEY_PORTS = /^(OMNI|AES|DANTE) /
 /** The node or signal that keys a processor. */
 const keyNode = (src: string) => (src === 'SELF PRE EQ' ? KEY_PRE : KEY_PORTS.test(src) ? KEY_PORT : nodeOf(src) >= 0 ? nodeOf(src) : KEY_POST)
 
 function dynProc(d: Dynamics, fs: number): NodeProc['dyn'][number] {
-  const ratio = DYN_RATIOS.reduce((a, r, i) => (Math.abs(Math.min(r, 1000) - d.ratio) < Math.abs(Math.min(DYN_RATIOS[a], 1000) - d.ratio) ? i : a), 0)
-  const set = dynSettings({
-    on: d.on, type: KIND[d.type] ?? 'COMPRESSOR', threshold: d.threshold, range: d.range < -72 ? -Infinity : d.range,
-    attack: d.attack, hold: d.hold, decay: d.release, release: d.release, ratio, outGain: d.gain, knee: d.knee, width: 0,
-    freq: d.freq, deType: 'BPF', q: d.q, keyFilter: { type: null, q: 1, freq: 1000 },
-  }, fs)
+  const set = dynSettingsOf(d, fs)
   // every type but the DE-ESSER has the KEY IN FILTER (OM p.203); the CL5's only its gates
   if (set && d.type !== 'DE-ESSER') set.filter = keyFilterBiquad(fs, (d.keyFilter || null) as 'HPF' | null, d.keyFreq, d.keyQ)
   return set && { set, rms: d.type === 'COMP260' }

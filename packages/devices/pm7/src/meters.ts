@@ -37,3 +37,8 @@ export const clips = (m: Pm7Meters, id: string): boolean => !!m.points?.[id]?.so
 export const METER_STEPS = [0, -3, -6, -9, -12, -15, -18, -24, -30, -40, -50, -60]
 /** How many LEDs a level lights, from the bottom. */
 export const ledsLit = (db: number) => METER_STEPS.filter((s) => db >= s).length
+/** Segments of the meters on the touch screens: `fine` in the windows of one channel (OM p.198), `coarse` in METER. */
+export const meterSteps = {
+  fine: [0, -1.5, -3, -4.5, -6, -7.5, -9, -10.5, -12, -13.5, -15, -16.5, -18, -21, -24, -27, -30, -35, -40, -45, -50, -55, -60],
+  coarse: METER_STEPS,
+}

@@ -58,7 +58,7 @@ function windowKnobs(s: S): Knob[][] {
   const none: Knob[][] = Array.from({ length: 12 }, () => [])
   const copy = COPY_KNOBS[s.ui.sub.split('|')[0]]
   if (copy) return none.map((_, c) => copy.filter(([k]) => k === c).map(([, name]) => ['', name]))
-  if (s.ui.sub) return none
+  if (s.ui.sub && !s.ui.sub.startsWith('list')) return none
   const [win, tab, page] = popupPage(s)
   if (win !== 'ch') return none
   const all = (...names: string[]) => lanes.map((l) => names.filter((n) => param(s, l, n)).map((n): Knob => [l, n]))
@@ -334,8 +334,15 @@ function execute(d: D): void {
 export function chosen(s: S, id: string): boolean {
   const [, what, of, n] = s.ui.sub.split('|')
   if (what === 'key') return stripOf(s, of)?.dyn[Number(n)]?.keySrc === id
-  return !!stripOf(s, id)?.[what === 'dca' ? 'dca' : 'muteGroups'][s.ui.assign[what === 'dca' ? 'dca' : 'mute']]
+  return inGroup(s, id, what === 'dca')
 }
+/** In the shown DCA or mute group (MUTE_GROUPS: MUTE SAFE, OM p.235). */
+export function inGroup(s: S, id: string, dca: boolean): boolean {
+  const x = stripOf(s, id)
+  const n = s.ui.assign.mute
+  return !!x && (dca ? x.dca[s.ui.assign.dca] : n === MUTE_GROUPS ? x.muteSafe : x.muteGroups[n])
+}
+const flipGroup = (d: D, id: string, dca: boolean) => flip(d, id, dca ? `dca-${d.ui.assign.dca + 1}` : d.ui.assign.mute === MUTE_GROUPS ? 'mutesafe' : `mute-${d.ui.assign.mute + 1}`)
 const outsOf = (s: S) => [...s.patch.outputs, ...s.patch.dante]
 /** Output ports of DIRECT OUT PATCH as the screens write them. */
 export const OUT_PORTS = [...Array.from({ length: 8 }, (_, i) => `CS1:OMNI${i + 1}`), ...[1, 3, 5, 7].map((i) => `CS1:AES${i}/${i + 1}`), ...Array.from({ length: 64 }, (_, i) => `DANTE${i + 1}`)]
@@ -348,8 +355,7 @@ export const IN_PORTS = [...Array.from({ length: 8 }, (_, i) => `OMNI ${i + 1}`)
 export function onSelKey(d: D, id: string): void {
   if (!d.ui.assign.bySel || !windowOn(d, d.ui.popupBay)) return
   const page = popupPage(d)[2]
-  if (page === 'dca') flip(d, id, `dca-${d.ui.assign.dca + 1}`)
-  else if (page === 'mute') flip(d, id, `mute-${d.ui.assign.mute + 1}`)
+  if (page === 'dca' || page === 'mute') flipGroup(d, id, page === 'dca')
 }
 
 /** The layer a block of the meter area stands for, and the send buses it shows. */
@@ -362,20 +368,26 @@ const BUS_IDS = [...Array.from({ length: MIXES }, (_, i) => `mix ${i + 1}`), ...
 
 export function pressScreen(d: D, btn: string, shift: boolean): void {
   const [verb, a = '', b = '', c = ''] = btn.split('|')
+  // a touch beside a list closes it
+  if (d.ui.sub.startsWith('list|') && verb !== 'pick' && verb !== 'list') d.ui.sub = ''
   switch (verb) {
     case 'win': if (c) select(d, c); return open(d, a === 'l' ? 0 : 1, b)
+    // a MIX or MATRIX field: SENDS FROM with its twelve buses
+    case 'sends':
+      Object.assign(d.ui.bays[a === 'l' ? 0 : 1], { sendKind: b, sendBank: Number(c) })
+      return open(d, a === 'l' ? 0 : 1, 'ch/from')
     case 'tab': return open(d, d.ui.popupBay, a)
     case 'sel': return select(d, a)
     case 'step': return select(d, step(SELECTABLE, d.selected, Number(a)))
     case 'flip': {
       const m = /^(send|follow)-(\w+)-(\d+)$/.exec(b)
       if (shift && m && isChannel(stripOf(d, a))) return openCopy(d, m[1] === 'follow' ? 'follow' : m[2], a, Number(m[3]))
-      if (shift && /^dout-/.test(b)) { d.ui.sub = `set|dout|${a}`; return revert(d) }
+      if (shift && b.startsWith('dout-')) { d.ui.sub = `set|dout|${a}`; return revert(d) }
       return flip(d, a, b)
     }
-    // list|name|strip|x|y|width: where it drops down
+    // list|name|strip|x|y|width|bay: where it drops down
     case 'list':
-      if (shift && isChannel(stripOf(d, b)) && /-type$/.test(a)) { d.ui.sub = `set|${a.slice(0, -5)}|${b}`; return revert(d) }
+      if (shift && isChannel(stripOf(d, b)) && a.endsWith('-type')) { d.ui.sub = `set|${a.slice(0, -5)}|${b}`; return revert(d) }
       d.ui.sub = d.ui.sub === btn ? '' : btn
       return
     case 'pick': d.ui.sub = ''; LISTS[a].set(d, b, c); return
@@ -413,15 +425,16 @@ export function pressScreen(d: D, btn: string, shift: boolean): void {
       d.ui.entry = ''
       return
     }
-    case 'group': d.ui.assign[a as 'dca' | 'mute'] = Math.min((a === 'dca' ? DCAS : MUTE_GROUPS) - 1, Number(b)); return
+    case 'group': d.ui.assign[a as 'dca' | 'mute'] = Math.min(a === 'dca' ? DCAS - 1 : MUTE_GROUPS, Number(b)); return
     case 'master': d.muteGroups[Number(a)] = !d.muteGroups[Number(a)]; d.override = {}; return
     case 'by-sel': d.ui.assign.bySel = !d.ui.assign.bySel; return
-    case 'clear-group': for (const id of SELECTABLE) { const x = stripOf(d, id)!; if (a === 'dca') x.dca[d.ui.assign.dca] = false; else x.muteGroups[d.ui.assign.mute] = false } return
+    case 'clear-group': for (const id of SELECTABLE) if (inGroup(d, id, a === 'dca')) flipGroup(d, id, a === 'dca')
+      return
     case 'choose': d.ui.sub = btn; return
     case 'member': {
       const [, what, of, n] = d.ui.sub.split('|')
       if (what === 'key') { stripOf(d, of)!.dyn[Number(n)].keySrc = a; d.ui.sub = '' }
-      else flip(d, a, `${what === 'dca' ? 'dca' : 'mute'}-${d.ui.assign[what === 'dca' ? 'dca' : 'mute'] + 1}`)
+      else flipGroup(d, a, what === 'dca')
       return
     }
     case 'port': {

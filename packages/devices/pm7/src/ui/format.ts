@@ -1,4 +1,5 @@
-import { OFF_DB } from '../model/state'
+import { param } from '../model/params'
+import { OFF_DB, type Pm7State } from '../model/state'
 
 /** 0.00, −12.5, −∞ as the displays write levels. */
 export const fmtDb = (db: number) => (db <= OFF_DB ? '-∞' : db.toFixed(Math.abs(db) >= 10 ? 1 : 2))
@@ -8,3 +9,28 @@ export const fmtFreq = (f: number) => (f >= 10000 ? `${(f / 1000).toFixed(1)}k` 
 export const fmtMs = (ms: number) => (ms >= 1000 ? `${(ms / 1000).toFixed(2)}s` : `${Number(ms.toFixed(3))}m`)
 /** 125 Hz, 3.55 K, 10.0 K on the panel's small displays. */
 export const lcdFreq = (f: number) => (f >= 10000 ? `${(f / 1000).toFixed(1)} K` : f >= 1000 ? `${(f / 1000).toFixed(2)} K` : `${f < 100 ? f.toFixed(1) : Math.round(f)} Hz`)
+
+const pan = (v: number) => (v === 0 ? 'C' : `${v < 0 ? 'L' : 'R'}${Math.abs(v)}`)
+/** A parameter's value as the screens write it. */
+export function valueText(s: Pm7State, id: string, name: string): string {
+  const v = param(s, id, name)?.value ?? 0
+  const last = name.split('-').at(-1)!
+  if (name === 'pan') return pan(v)
+  if (name === 'gain' || name === 'csr') return `${name === 'gain' && v > 0 ? '+' : ''}${Math.round(v)}`
+  if (name === 'dgain' || name === 'texture') return v.toFixed(1)
+  if (name === 'delay') return v.toFixed(2)
+  if (name.startsWith('send-') && param(s, id, name)?.ring === 'bar') return pan(v)
+  if (/^(hpf|lpf|eq-f|dyn.-(freq|keyFreq))/.test(name)) return fmtFreq(v)
+  if (name.startsWith('eq-g')) return v.toFixed(1)
+  if (name.startsWith('eq-q') || last === 'q' || last === 'keyQ') return v < 1 ? v.toFixed(2) : v.toFixed(1)
+  switch (last) {
+    case 'threshold': return v.toFixed(1)
+    case 'range': return v < -72 ? '-∞' : String(Math.round(v))
+    case 'ratio': return v >= 1000 ? '∞:1' : `${v.toFixed(1)}:1`
+    case 'attack': case 'hold': case 'release': return fmtMs(v)
+    case 'gain': return v === 0 ? '±0.0' : v.toFixed(1)
+    case 'knee': return v ? `Soft-${v}` : 'Hard'
+  }
+  return fmtDb(v)
+}
+
