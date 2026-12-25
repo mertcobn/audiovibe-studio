@@ -74,8 +74,7 @@ export function portGains(deviceId: string, s: Pm7State, units: readonly number[
   const out: Record<string, number> = {}
   channelPorts(deviceId, units, activeInputs(s.patch)).forEach((p, k) => {
     const c = s.channels[k]
-    // several channels on one port share its head amp: the first one's gain
-    if (p && !(p in out)) out[p] = c.gc ? c.gcGain : c.gain
+    if (p) out[p] = c.gc ? c.gcGain : c.gain
   })
   return out
 }

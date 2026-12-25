@@ -19,6 +19,7 @@
     "@audiovibe/rio3224d3": "workspace:*",
     "@audiovibe/splitter32": "workspace:*",
     "@audiovibe/dm7": "workspace:*",
+    "@audiovibe/pm7": "workspace:*",
     "@audiovibe/x32": "workspace:*",
     "@supabase/supabase-js": "^2.120.0",
     "i18next": "^27.2.11",

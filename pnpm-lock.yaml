@@ -22,6 +22,9 @@ importers:
       '@audiovibe/engine':
         specifier: workspace:*
         version: link:../../packages/engine
+      '@audiovibe/pm7':
+        specifier: workspace:*
+        version: link:../../packages/devices/pm7
       '@audiovibe/rio3224d':
         specifier: workspace:*
         version: link:../../packages/devices/rio3224d

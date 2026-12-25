@@ -13,6 +13,7 @@ import { setLiveCl5 } from './cl5Live'
 import { haKey, rioHa, rioState, withMixerHa } from './rioSync'
 import { X32Host } from './X32Host'
 import { Dm7Host } from './Dm7Host'
+import { Pm7Host } from './Pm7Host'
 import { setDawWanted } from '../../daw/useDaw'
 
 /** Konsoldaki değişiklik en geç bu kadar sonra projeye yazılır; CL5 değişince ya da çıkınca hemen. */
@@ -71,6 +72,7 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
   const active = playingMixer?.type === 'cl5' ? playingMixer.id : null
   const x32 = playingMixer?.type === 'x32' ? playingMixer.id : null
   const dm7 = playingMixer?.type === 'dm7' ? playingMixer.id : null
+  const pm7 = playingMixer?.type === 'pm7' ? playingMixer.id : null
   const mixerId = playingMixer?.id ?? null
   const latest = useRef(ws)
   latest.current = ws
@@ -335,6 +337,7 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
   }, [other])
 
   if (dm7) return <Dm7Host key={dm7} ws={ws} deviceId={dm7} />
+  if (pm7) return <Pm7Host key={pm7} ws={ws} deviceId={pm7} />
   return x32 ? <X32Host key={x32} ws={ws} deviceId={x32} /> : null
 }
 

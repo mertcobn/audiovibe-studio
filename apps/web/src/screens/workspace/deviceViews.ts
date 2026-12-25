@@ -8,6 +8,7 @@ import { rio3224d3Views } from '@audiovibe/rio3224d3'
 import { splitter32Views } from '@audiovibe/splitter32'
 import { x32Views } from '@audiovibe/x32'
 import { dm7Views } from '@audiovibe/dm7'
+import { pm7Views } from '@audiovibe/pm7'
 
 // oxlint-disable-next-line no-explicit-any
 const VIEWS: Record<string, DeviceViews<any>> = {
@@ -16,6 +17,7 @@ const VIEWS: Record<string, DeviceViews<any>> = {
   rio3224d3: rio3224d3Views,
   x32: x32Views,
   dm7: dm7Views,
+  pm7: pm7Views,
   splitter32: splitter32Views,
 }
 
