@@ -5,8 +5,10 @@ import { INPUTS } from '../layout'
 
 export const GAIN_MIN = -6
 export const GAIN_MAX = 66
-/** M1-M8: the units a CSD-R7 recognises (RIVAGE PM7 System Setup Guide p.36). */
-export const UNIT_MAX = 8
+/** 1-16 = M1-M8, S1-S8. A CSD-R7 recognises only M1-M8 (RIVAGE PM7 System Setup Guide p.36). */
+export const UNIT_MAX = 16
+/** Highest Brightns and Contrast. TODO(verify): the manual gives no range. */
+export const LEVEL_MAX = 10
 
 export interface RpioHa {
   gain: number
@@ -70,8 +72,8 @@ export function parseRpio622State(raw: unknown): Rpio622State {
     master48v: bool(r.master48v, f.master48v),
     unitId: Math.round(num(r.unitId, 1, UNIT_MAX, f.unitId)),
     fanHigh: bool(r.fanHigh, f.fanHigh),
-    brightness: num(r.brightness, 1, 10, f.brightness),
-    contrast: num(r.contrast, 1, 10, f.contrast),
+    brightness: num(r.brightness, 1, LEVEL_MAX, f.brightness),
+    contrast: num(r.contrast, 1, LEVEL_MAX, f.contrast),
     faultYellow: bool(r.faultYellow, f.faultYellow),
     ha: f.ha.map((d, i) => {
       const h = obj(list[i])

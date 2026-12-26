@@ -1,13 +1,19 @@
 import { StrictMode, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { createRpio622State, Rpio622RearView, Rpio622View } from './device'
+import { createRpio622State, RPIO622_JACKS, Rpio622RearView, Rpio622View } from './device'
 
-// Test page: ?side=rear shows the rear panel (screenshots). Not connected to sound here.
+// Test page, not connected to sound: ?side=rear shows the rear panel, ?photo lights everything Yamaha's photo has lit.
+const query = new URLSearchParams(location.search)
+const photo = query.has('photo')
+const levels = photo ? Object.fromEntries(RPIO622_JACKS.map((j) => [j.id, -20])) : {}
 function Top() {
-  const [state, setState] = useState(createRpio622State)
-  return <Rpio622View label="RPio622" jacks={{}} state={state} onStateChange={setState} />
+  const [state, setState] = useState(() => {
+    const s = createRpio622State()
+    return photo ? { ...s, ha: s.ha.map((h) => ({ ...h, phantom: true })) } : s
+  })
+  return <Rpio622View label="RPio622" jacks={{}} state={state} onStateChange={setState} levels={levels} photo={photo} />
 }
-const rear = new URLSearchParams(location.search).get('side') === 'rear'
+const rear = query.get('side') === 'rear'
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <div style={{ width: 'max-content' }}>{rear ? <Rpio622RearView label="RPio622" jacks={{}} /> : <Top />}</div>

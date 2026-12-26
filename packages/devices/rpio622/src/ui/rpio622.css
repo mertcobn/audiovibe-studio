@@ -1,0 +1,45 @@
+/* Yamaha RPio622. Everything lives under .rp622: no :root / html / body rules. The unit keeps its own colours in both
+   panel themes (spec §14); values sampled from Yamaha's photos. */
+.rp622 { font-family: Arial, 'Helvetica Neue', Helvetica, sans-serif; user-select: none; display: block; outline: none; }
+.rp622 .rp-print { fill: #f3f5f9; stroke: #f3f5f9; stroke-width: .9; word-spacing: 4px; }
+.rp622 .rp-print.is-bold { stroke-width: 2.3; }
+.rp622 .rp-print.is-mid { stroke-width: 1.4; }
+.rp622 .rp-print.is-low { fill: #e0e3ea; stroke: none; }
+.rp622 .rp-neg { fill: #5b6577; stroke: #5b6577; stroke-width: .5; word-spacing: 5px; }
+.rp622 .rp-neg.is-mid { stroke-width: 1.2; }
+.rp622 .rp-white { fill: #f7f8fb; }
+.rp622 .rp-white.is-low { fill: #e4e7ed; }
+.rp622 .rp-line { fill: none; stroke: #f5f7fa; stroke-width: 4; stroke-linejoin: round; }
+.rp622 .rp-line.is-low { stroke: #e0e3ea; }
+.rp622 .rp-line.is-thin { stroke-width: 2.8; }
+.rp622 .rp-hole { fill: #0b0d12; }
+.rp622 .rp-seam { fill: none; stroke: #1c222d; stroke-width: 1.8; opacity: .55; }
+.rp622 .rp-gap { fill: none; stroke: #151a23; stroke-width: 3.4; }
+.rp622 .rp-gap.is-wide { stroke: #06080c; stroke-width: 6; }
+.rp622 .rp-lens { fill: none; stroke: #fff; stroke-opacity: .12; stroke-width: 1.5; stroke-linecap: round; }
+.rp622 .rp-lens.is-on { stroke-opacity: .5; }
+
+/* inside <use>: no ancestor to select by */
+.rp-emboss { fill: #272728; }
+.rp-torx { fill: #000; fill-opacity: .1; stroke: #10141c; stroke-opacity: .35; stroke-width: 1.6; }
+.rp-stamp { fill: #7a7367; }
+.rp-stamp circle, .rp-stamp path { fill: none; stroke: #7a7367; stroke-width: 1.4; }
+.rp-stamp text { font-weight: 700; }
+.rp622 .rp-glass { fill: #f2f7fb; }
+.rp622 .rp-glass.is-off { fill: #39404b; }
+.rp622 .rp-lcd { fill: #14171c; font-weight: 700; }
+.rp622 .rp-lcd-line { stroke: #14171c; stroke-width: 3; }
+.rp622 .rp-status { fill: #2f3746; stroke: #11151d; stroke-width: 1.4; }
+.rp622 .rp-glow { fill: #fff; stroke: none; opacity: .28; }
+.rp622 .rp-status.is-off .rp-glow { opacity: .03; }
+.rp622 .rp-status.is-green { fill: #2fc457; }
+.rp622 .rp-status.is-yellow { fill: #efc421; }
+.rp622 .rp-status.is-blue { fill: #35c8fb; }
+.rp622 .rp-status.is-blue .rp-glow { opacity: .55; }
+.rp622 .rp-key { cursor: pointer; }
+.rp622 .rp-hit { fill: transparent; cursor: pointer; }
+.rp622 .rp-selected { fill: none; stroke: #ffb020; stroke-width: 9; }
+.rp622 .rp-tip { pointer-events: none; }
+.rp622 .rp-tip rect { fill: #0d1015; stroke: #4a5468; stroke-width: 2; }
+.rp622 .rp-tip text { fill: #f3f5f9; }
+.rp622 .rio-plug { pointer-events: none; }
