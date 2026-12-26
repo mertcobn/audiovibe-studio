@@ -99,7 +99,7 @@ const DRAWINGS: Record<string, { box: string; art: ReactNode }> = {
         <Box x={217} y={32} w={150} h={96} fill={LIT} />
         <Box x={392} y={36} w={54} h={90} fill={LIT} />
         <Dots xs={[204, 380]} ys={at(6, 40, 16)} r={3.5} />
-        <path d="M8 143H482" stroke={ZONE} strokeWidth={3} />
+        <path d="M14 143H476" stroke={ZONE} strokeWidth={3} />
         <Dots xs={[...at(12, 46, 12.6), ...at(12, 222, 12.6), ...at(4, 398, 14)]} ys={[156]} r={3.6} />
         <Faders xs={[...at(12, 44, 12.6), ...at(12, 222, 12.6), ...at(4, 398, 14)]} y={186} h={68} cap={200} />
         <Box x={196} y={176} w={16} h={62} />
@@ -112,7 +112,7 @@ const DRAWINGS: Record<string, { box: string; art: ReactNode }> = {
     art: (
       <>
         <path d="M22 2H508L514 18L520 120L529 235V272Q529 288 513 288H17Q1 288 1 272V235L10 120L16 18Z" fill={BODY} />
-        <path d="M8 14H522" stroke={ZONE} strokeWidth={3} />
+        <path d="M17 14H513" stroke={ZONE} strokeWidth={3} />
         <path d="M157 18V240M299 18V240" stroke={ZONE} strokeWidth={3} />
         <Box x={24} y={30} w={104} h={70} fill={LIT} />
         <Box x={166} y={30} w={104} h={70} fill={LIT} />
@@ -155,9 +155,9 @@ const DRAWINGS: Record<string, { box: string; art: ReactNode }> = {
     box: '0 0 530 255',
     art: rio(
       <>
-        <Box x={240} y={10} w={192} h={52} />
-        <Dots xs={[258]} ys={[34]} r={5} />
-        <Dots xs={[290, 411]} ys={[34]} r={11} />
+        <Box x={264} y={10} w={170} h={52} />
+        <Dots xs={[277]} ys={[34]} r={5} />
+        <Dots xs={[303, 413]} ys={[34]} r={11} />
         <Box x={344} y={22} w={26} h={24} fill={LIT} />
         <Dots xs={[329, 381]} ys={[26, 44]} r={4} />
         <Box x={448} y={14} w={20} h={34} fill={LIT} />
@@ -205,4 +205,15 @@ const generic = (category: Category) =>
 export function DeviceIcon({ category, type }: { category: Category; type: string }) {
   const d = DRAWINGS[type]
   return <svg aria-hidden viewBox={d?.box ?? '0 0 530 254'} className="h-20 w-full max-w-40">{d?.art ?? generic(category)}</svg>
+}
+
+/** Tanıtımdaki büyük çizim: alan ve ölçek her cihazda aynı (bütün çizimler aynı birimle), cihaz ortada. */
+export function DeviceDrawing({ category, type, name, className }: { category: Category; type: string; name: string; className?: string }) {
+  const d = DRAWINGS[type]
+  const [, , w, h] = (d?.box ?? '0 0 530 254').split(' ').map(Number)
+  return (
+    <svg role="img" aria-label={name} viewBox="0 0 530 300" className={className}>
+      <g transform={`translate(${(530 - w) / 2} ${(300 - h) / 2})`}>{d?.art ?? generic(category)}</g>
+    </svg>
+  )
 }
