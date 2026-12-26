@@ -8,12 +8,17 @@ import { createPm7State, type Pm7State } from './state'
 
 export type Pm7Startup = 'lineCheck' | 'plain'
 
-/** The CL5 line check (packages/devices/cl5/src/model/lineCheck.ts): name and head amp, dB (the PM7 has the same scale). */
+/**
+ * Name and head amp, dB. Not the CL5's gains: those only match the tracks' peaks, so the guitars covered everything
+ * else and STEREO A clipped. These are a rough balance with every fader at 0 dB (Mert, 26 Dec 2026: "hepsi gelsin ama
+ * abartmadan"), set from the loudness of each file: voice on top, then kick, snare, bass, toms, the guitars under
+ * them, cymbals last; the whole song peaks at about -1 dBFS on STEREO A.
+ */
 const LINE_CHECK: [string, number][] = [
-  ['Kick In', 20], ['Kick Out', 25], ['SnareUp1', 25], ['SnareUp2', 25], ['SnareDn', 25], ['Hi-Hat', 30], ['Ride', 30],
-  ['OH L', 25], ['OH R', 25], ['Crash 1', 30], ['Crash 2', 30], ['Tom 1', 25], ['Tom 2', 25], ['Tom 3', 25],
-  ['Bass DI', 10], ['BassCab', 25], ['AcGtr DI', 10], ['AcGtr Hi', 35], ['AcGtr Lo', 35],
-  ['EGtr 1', 30], ['EGtr 2', 30], ['EGtr 3', 30], ['EGtr 4', 30], ['EGtr 5', 30], ['Lead Vox', 35], ['Vox Harm', 35],
+  ['Kick In', 15], ['Kick Out', 19], ['SnareUp1', 24], ['SnareUp2', 18], ['SnareDn', 22], ['Hi-Hat', 23], ['Ride', 29],
+  ['OH L', 22], ['OH R', 22], ['Crash 1', 24], ['Crash 2', 27], ['Tom 1', 17], ['Tom 2', 22], ['Tom 3', 22],
+  ['Bass DI', 5], ['BassCab', 21], ['AcGtr DI', 5], ['AcGtr Hi', 31], ['AcGtr Lo', 31],
+  ['EGtr 1', 21], ['EGtr 2', 22], ['EGtr 3', 19], ['EGtr 4', 19], ['EGtr 5', 19], ['Lead Vox', 35], ['Vox Harm', 33],
 ]
 const outs = (mixes: number) => [...Array.from({ length: mixes }, (_, i) => `mix ${i + 1}`), 'st a l', 'st a r']
 
