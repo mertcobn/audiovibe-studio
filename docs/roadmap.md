@@ -191,8 +191,10 @@ Bugün "dışa aktar" bizim kendi dosyamızı indiriyor ve gerçek konsol bunu a
 
 **E7. Bilinen cihaz kusurları** · ⬜ · Ö3
 - OMNI'nin sesi kulakla denenmedi (MONITOR, talkback ve insert dönüşü 11 Aralık'ta bağlandı, birim testli).
-- CL5 denetiminin kalanları (11 Aralık 2026): proje dosyalarında `cl5-denetim/cl5-tam-denetim.md`.
-- Ekranda olmayan ikinci CL5'in osilatörü, talkback'i ve ölçerleri yok.
+- ✅ CL5 denetiminin kalanları kapandı (26 Aralık 2026): `cl5-denetim/cl5-tam-denetim.md`.
+- ✅ Ekranda olmayan CL5'in de osilatörü, talkback'i ve çıkış jakı ölçerleri var (26 Aralık 2026).
+- Açık: RMio64-D, XMV ve ULXD sitede yok (hep VIRTUAL). Kaynağı olmadığı için açık: INSERT penceresinde Dante portları (RM s.23'te yok), Dante SECONDARY/BIT/LATENCY'nin etkisi, CASCADE sesi, AES/EBU jakına takılan hoparlör L+R çalar (`TODO(verify)`).
+- Gerçek konsol dosyası (`.CLF`) beklemede (Mert, 26 Aralık 2026).
 
 ---
 

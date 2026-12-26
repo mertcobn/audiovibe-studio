@@ -1,6 +1,7 @@
 // Rio1608-D, Ri8-D, Ro8-D (packages/devices/riod) as stage boxes of a project.
 import { expect, it } from 'vitest'
 import { listeners, toggleListen, trackFeeds } from './listen'
+import { layoutStage } from './stageLayout'
 import { setupStatus } from './status'
 import { addDevice, connect, emptyWorkspace, toggleSource, type Workspace } from './workspace'
 
@@ -26,4 +27,8 @@ it('a speaker on a Ro8-D output is heard as that box\'s jack', () => {
 
 it('only a Ro8-D: a DM7 still has no stage inputs', () => {
   expect(setupStatus(toggleSource(project('dm7', 'ro8d'), 'builtin')).lines.map((l) => l.msg.key)).toContain('status.noRio')
+})
+
+it('a Ri8-D has no outputs to plug a speaker into: no jack plate on the stage', () => {
+  expect(layoutStage(project('cl5', 'ri8d', 'ro8d')).plates.map((p) => p.deviceId)).toEqual(['ro8d-1', 'cl5-1'])
 })

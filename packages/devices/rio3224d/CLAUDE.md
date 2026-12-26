@@ -1,6 +1,6 @@
 # Rio3224-D (audiovibe studio cihazı)
 
-Yamaha Rio3224-D Dante I/O rack'in birebir görünümü. Yalnız Rio3224-D: D2, D3 ve Rio1608 burada yok.
+Yamaha Rio3224-D Dante I/O rack'in birebir görünümü. Yalnız Rio3224-D: D2 ve D3 kendi paketlerinde; küçükleri (Rio1608-D, Ri8-D, Ro8-D) `packages/devices/riod`, bu paketin parçalarını kullanır.
 Bu klasörde çalışırken yalnızca bu klasörü ve `packages/devices/cl5/CLAUDE.md`'deki "birebir konsol" kurallarını oku.
 
 ## Kurallar
