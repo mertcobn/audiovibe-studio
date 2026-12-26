@@ -203,6 +203,8 @@ export function Lamp({ id, x, y, c, on: lit, r = 6.6, lens }: { id: string; x: n
 }
 
 export interface RioPlaces {
+  /** How many INPUT, OUTPUT and AES/EBU connectors; 32, 16 and 4 when left out (Rio3224). */
+  count?: { in: number; out: number; aes: number }
   /** Centre of the first connector, and the steps to the next column and row. */
   in: { x: number; y: number; dx: number; dy: number }
   out: { x: number; y: number; dx: number; dy: number }
@@ -215,7 +217,7 @@ export interface RioPlaces {
   /** Frames of AES/EBU OUT and OUTPUT: left, top, right, bottom. */
   aesBox: [number, number, number, number]
   outBox: [number, number, number, number]
-  /** The outputs' field: left, top, right of the upper part, top of the lower part, right, bottom. */
+  /** The outputs' field: left, top, right of the upper part, top of the lower part, right, bottom; without a step the upper part is as wide and high as the whole. */
   field: [number, number, number, number, number, number]
   /** White tabs AES/EBU OUT and OUTPUT +4dBu: left, top, bottom (162 wide). */
   tabs: [[number, number, number], [number, number, number]]
@@ -295,9 +297,10 @@ export const RioFrontPlate = memo(function RioFrontPlate({ at, look, children }:
   const [f1, f2, f3, f4, f5, f6] = at.field
   const [a1, a2, a3, a4] = at.aesBox
   const [o1, o2, o3, o4] = at.outBox
-  const ins = range(32).map((i) => ({ n: i + 1, x: at.in.x + at.in.dx * (i % 8), y: at.in.y + at.in.dy * Math.floor(i / 8) }))
-  const outs = range(16).map((i) => ({ n: i + 1, x: at.out.x + at.out.dx * (i % 8), y: at.out.y + at.out.dy * Math.floor(i / 8) }))
-  const aes = range(4).map((i) => ({ n: `${2 * i + 1}/${2 * i + 2}`, x: at.aes.x + at.aes.dx * i, y: at.aes.y }))
+  const n = at.count ?? FULL
+  const ins = range(n.in).map((i) => ({ n: i + 1, x: at.in.x + at.in.dx * (i % 8), y: at.in.y + at.in.dy * Math.floor(i / 8) }))
+  const outs = range(n.out).map((i) => ({ n: i + 1, x: at.out.x + at.out.dx * (i % 8), y: at.out.y + at.out.dy * Math.floor(i / 8) }))
+  const aes = range(n.aes).map((i) => ({ n: `${2 * i + 1}/${2 * i + 2}`, x: at.aes.x + at.aes.dx * i, y: at.aes.y }))
   const males = [...aes, ...outs]
   const frame = `M${tx1} ${iy1}V${ty + 3}Q${tx1} ${ty} ${tx1 + 3} ${ty}H${tx2 - 3}Q${tx2} ${ty} ${tx2} ${ty + 3}V${iy1}M${ix1 + 9} ${iy1}H${ix2 - 9}Q${ix2} ${iy1} ${ix2} ${iy1 + 9}V${iy2 - 9}Q${ix2} ${iy2} ${ix2 - 9} ${iy2}H${ix1 + 9}Q${ix1} ${iy2} ${ix1} ${iy2 - 9}V${iy1 + 9}Q${ix1} ${iy1} ${ix1 + 9} ${iy1}Z`
   return (
@@ -311,18 +314,25 @@ export const RioFrontPlate = memo(function RioFrontPlate({ at, look, children }:
       {ins.slice(0, 8).map((c) => <Slot key={c.n} x={c.x} y={at.inSlotsY} w={at.slot} />)}
 
       {/* the outputs' field, a step at its upper right */}
-      <path d={`M${f1 + 9} ${f2}H${f3 - 9}Q${f3} ${f2} ${f3} ${f2 + 9}V${f4 - 26}Q${f3} ${f4} ${f3 + 26} ${f4}H${f5 - 9}Q${f5} ${f4} ${f5} ${f4 + 9}V${f6 - 9}Q${f5} ${f6} ${f5 - 9} ${f6}H${f1 + 9}Q${f1} ${f6} ${f1} ${f6 - 9}V${f2 + 9}Q${f1} ${f2} ${f1 + 9} ${f2}Z`} fill={url('out')} />
-      <rect x={a1 + 5} y={a2 + 5} width={a3 - a1 - 10} height={a4 - a2 - 8} fill={url('ribs')} />
-      {/* white band around the AES/EBU connectors */}
-      <path d={`M${a1} ${at.aes.y - 24.4}H${a3}V${at.aes.y + 27}H${a1}Z`} fill={look.tab ?? url('print')} />
+      {f4 === f2
+        ? <rect x={f1} y={f2} width={f5 - f1} height={f6 - f2} rx={9} fill={url('out')} />
+        : <path d={`M${f1 + 9} ${f2}H${f3 - 9}Q${f3} ${f2} ${f3} ${f2 + 9}V${f4 - 26}Q${f3} ${f4} ${f3 + 26} ${f4}H${f5 - 9}Q${f5} ${f4} ${f5} ${f4 + 9}V${f6 - 9}Q${f5} ${f6} ${f5 - 9} ${f6}H${f1 + 9}Q${f1} ${f6} ${f1} ${f6 - 9}V${f2 + 9}Q${f1} ${f2} ${f1 + 9} ${f2}Z`} fill={url('out')} />}
+      {n.aes > 0 && (
+        <g>
+          <rect x={a1 + 5} y={a2 + 5} width={a3 - a1 - 10} height={a4 - a2 - 8} fill={url('ribs')} />
+          {/* white band around the AES/EBU connectors */}
+          <path d={`M${a1} ${at.aes.y - 24.4}H${a3}V${at.aes.y + 27}H${a1}Z`} fill={look.tab ?? url('print')} />
+        </g>
+      )}
       {aes.map((c) => (
         <g key={c.n}>
           <circle cx={c.x} cy={c.y} r={60.8} fill={look.tab ?? url('print')} />
           <path d={[-1, 1].map((s) => `M${c.x + s * 63} ${c.y - 24}Q${c.x + s * 56.6} ${c.y - 24.6} ${c.x + s * 52} ${c.y - 32.4}L${c.x + s * 46} ${c.y - 23}ZM${c.x + s * 63} ${c.y + 26.6}Q${c.x + s * 56.6} ${c.y + 27.2} ${c.x + s * 52} ${c.y + 33}L${c.x + s * 46} ${c.y + 26}Z`).join('')} fill={look.tab ?? url('print')} />
         </g>
       ))}
-      <L d={`M${a1 + 9} ${a4}Q${a1} ${a4} ${a1} ${a4 - 9}V${a2 + 9}Q${a1} ${a2} ${a1 + 9} ${a2}H${a3 - 9}Q${a3} ${a2} ${a3} ${a2 + 9}V${a4 - 9}Q${a3} ${a4} ${a3 - 9} ${a4}M${o1 + 9} ${o2}H${o3 - 9}Q${o3} ${o2} ${o3} ${o2 + 9}V${o4 - 9}Q${o3} ${o4} ${o3 - 9} ${o4}H${o1 + 9}Q${o1} ${o4} ${o1} ${o4 - 9}V${o2 + 9}Q${o1} ${o2} ${o1 + 9} ${o2}Z`} w={2.8} />
-      {at.tabs.map(([x, y1, y2], i) => (
+      {n.aes > 0 && <L d={`M${a1 + 9} ${a4}Q${a1} ${a4} ${a1} ${a4 - 9}V${a2 + 9}Q${a1} ${a2} ${a1 + 9} ${a2}H${a3 - 9}Q${a3} ${a2} ${a3} ${a2 + 9}V${a4 - 9}Q${a3} ${a4} ${a3 - 9} ${a4}Z`} w={2.8} />}
+      <L d={`M${o1 + 9} ${o2}H${o3 - 9}Q${o3} ${o2} ${o3} ${o2 + 9}V${o4 - 9}Q${o3} ${o4} ${o3 - 9} ${o4}H${o1 + 9}Q${o1} ${o4} ${o1} ${o4 - 9}V${o2 + 9}Q${o1} ${o2} ${o1 + 9} ${o2}Z`} w={2.8} />
+      {at.tabs.map(([x, y1, y2], i) => (i || n.aes > 0) && (
         <g key={x}>
           <path d={`M${x} ${y2}V${y1 + 4}Q${x} ${y1} ${x + 4} ${y1}H${x + 158}Q${x + 162} ${y1} ${x + 162} ${y1 + 4}V${y2}Z`} fill={look.tab ?? url('print')} />
           <P x={x + 81} y={(y1 + y2) / 2 + 0.4} h={13} w={i ? 132 : 126} b={0.1} c={look.ink}>{i ? 'OUTPUT +4dBu' : 'AES/EBU OUT'}</P>
@@ -345,17 +355,18 @@ export const RioFrontPlate = memo(function RioFrontPlate({ at, look, children }:
   )
 })
 
-/** Lamps of the 32 inputs and 24 outputs. `on` says whether one is lit: IN5-SIG, IN5-PEAK, IN5-48V, OUT3-SIG. */
+/** Lamps of the inputs and outputs (an AES/EBU connector has two). `on` says whether one is lit: IN5-SIG, IN5-PEAK, IN5-48V, OUT3-SIG. */
 export function RioLamps({ at, on }: { at: RioPlaces; on: (jack: string, lamp: 'SIG' | 'PEAK' | '48V') => boolean }) {
+  const n = at.count ?? FULL
   return (
     <g>
-      {range(32).map((i) => {
+      {range(n.in).map((i) => {
         const [id, x, y] = [`IN${i + 1}`, at.in.x + at.in.dx * (i % 8), at.in.y + at.in.dy * Math.floor(i / 8) - at.up - 104.2]
         return <g key={i}><Lamp id={`${id}-48V`} x={x - 25} y={y} c="red" on={on(id, '48V')} /><Lamp id={`${id}-SIG`} x={x} y={y} c="green" on={on(id, 'SIG')} /><Lamp id={`${id}-PEAK`} x={x + 24.8} y={y} c="red" on={on(id, 'PEAK')} /></g>
       })}
-      {range(24).map((i) => {
+      {range(n.out + 2 * n.aes).map((i) => {
         const id = `OUT${i + 1}`
-        const [x, y] = i < 16 ? [at.out.x + at.out.dx * (i % 8), at.out.y + at.out.dy * Math.floor(i / 8)] : [at.aes.x + at.aes.dx * ((i - 16) >> 1) + (i % 2 ? 25 : -25), at.aes.y]
+        const [x, y] = i < n.out ? [at.out.x + at.out.dx * (i % 8), at.out.y + at.out.dy * Math.floor(i / 8)] : [at.aes.x + at.aes.dx * ((i - n.out) >> 1) + (i % 2 ? 25 : -25), at.aes.y]
         return <Lamp key={i} id={`${id}-SIG`} x={x} y={y - at.up - 104} c="green" on={on(id, 'SIG')} />
       })}
     </g>
@@ -375,12 +386,15 @@ export interface RioJackPlace {
   r: number
 }
 
+const FULL = { in: 32, out: 16, aes: 4 }
+
 export function rioJacks(at: RioPlaces): RioJackPlace[] {
   const r = 55.8
+  const n = at.count ?? FULL
   return [
-    ...range(32).map((i): RioJackPlace => ({ ids: [`IN${i + 1}`], kind: 'in', print: String(i + 1), x: at.in.x + at.in.dx * (i % 8), y: at.in.y + at.in.dy * Math.floor(i / 8), r })),
-    ...range(16).map((i): RioJackPlace => ({ ids: [`OUT${i + 1}`], kind: 'out', print: String(i + 1), x: at.out.x + at.out.dx * (i % 8), y: at.out.y + at.out.dy * Math.floor(i / 8), r })),
-    ...range(4).map((i): RioJackPlace => ({ ids: [`OUT${17 + 2 * i}`, `OUT${18 + 2 * i}`], kind: 'aes', print: `${2 * i + 1}/${2 * i + 2}`, x: at.aes.x + at.aes.dx * i, y: at.aes.y, r })),
+    ...range(n.in).map((i): RioJackPlace => ({ ids: [`IN${i + 1}`], kind: 'in', print: String(i + 1), x: at.in.x + at.in.dx * (i % 8), y: at.in.y + at.in.dy * Math.floor(i / 8), r })),
+    ...range(n.out).map((i): RioJackPlace => ({ ids: [`OUT${i + 1}`], kind: 'out', print: String(i + 1), x: at.out.x + at.out.dx * (i % 8), y: at.out.y + at.out.dy * Math.floor(i / 8), r })),
+    ...range(n.aes).map((i): RioJackPlace => ({ ids: [`OUT${17 + 2 * i}`, `OUT${18 + 2 * i}`], kind: 'aes', print: `${2 * i + 1}/${2 * i + 2}`, x: at.aes.x + at.aes.dx * i, y: at.aes.y, r })),
   ]
 }
 

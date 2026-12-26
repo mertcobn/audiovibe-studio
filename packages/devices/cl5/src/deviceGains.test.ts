@@ -58,3 +58,13 @@ it('GC set on the Rio holds the gain the channel hears; GC set on the console re
   expect(told).toBe(1)
   expect(getHeadAmps(1)[1]).toMatchObject({ gc: true, gcGain: 12 })
 })
+
+it('the smaller racks of the Rio family: as many head amps as they have inputs, none on a Ro8-D', () => {
+  resetState()
+  setIoDevices([{ unit: 1, model: 'Rio1608-D' }, { unit: 2, model: 'Ro8-D' }, { unit: 3, model: 'Ri8-D' }])
+  expect([getHeadAmps(1).length, getHeadAmps(2).length, getHeadAmps(3).length]).toEqual([16, 0, 8])
+  const d = useStore.getState().console.dante
+  expect([d.outputPatch[1].length, d.outputPatch[2].length]).toEqual([8, 8])
+  setIoDevices([{ unit: 1, model: 'Rio3224-D2' }])
+  expect(getHeadAmps(1)).toHaveLength(32)
+})

@@ -33,14 +33,15 @@ export interface Rio3224DState {
 
 export const defaultHa = (): Rio3224DHa => ({ gain: -6, phantom: false, hpf: false })
 
-export function createRio3224DState(): Rio3224DState {
+/** Factory settings; `inputs`: 32 on the Rio3224-D, fewer on the smaller racks of its generation (packages/devices/riod). */
+export function createRio3224DState(inputs = INPUTS): Rio3224DState {
   return {
     version: 1,
     power: true,
     master48v: true,
     unitId: 1,
     dip: Array(8).fill(false),
-    ha: Array.from({ length: INPUTS }, defaultHa),
+    ha: Array.from({ length: inputs }, defaultHa),
   }
 }
 
@@ -58,7 +59,7 @@ export function unitWithRange(unitId: number, high: boolean): number {
 /** Turning the power switch: on with INITIALIZE set, the unit starts from the factory head amps. */
 export function switchPower(s: Rio3224DState): Rio3224DState {
   if (s.power) return { ...s, power: false }
-  return initialize(s) ? { ...s, power: true, ha: Array.from({ length: INPUTS }, defaultHa) } : { ...s, power: true }
+  return initialize(s) ? { ...s, power: true, ha: s.ha.map(defaultHa) } : { ...s, power: true }
 }
 
 const int = (v: unknown, lo: number, hi: number, d: number) => (typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi ? v : d)
@@ -66,8 +67,8 @@ const bool = (v: unknown, d: boolean) => (typeof v === 'boolean' ? v : d)
 const rec = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {})
 
 /** Reads a saved state. Unknown or broken fields fall back to the factory value. */
-export function parseRio3224DState(data: unknown): Rio3224DState {
-  const f = createRio3224DState()
+export function parseRio3224DState(data: unknown, inputs = INPUTS): Rio3224DState {
+  const f = createRio3224DState(inputs)
   const d = rec(data)
   const dip = Array.isArray(d.dip) ? d.dip : []
   const ha = Array.isArray(d.ha) ? d.ha : []
