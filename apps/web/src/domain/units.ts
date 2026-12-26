@@ -9,9 +9,6 @@ import { findDeviceType, RACK_TYPE } from './catalog'
 import { deviceModel } from './deviceModels'
 import type { Device, Workspace } from './workspace'
 
-/** The engine's name of a Rio input (@audiovibe/engine rioPort): "Y2.5". */
-export const rioPort = (unit: number, input: number): string => `Y${unit}.${input}`
-
 /** UNIT ID 1-127 (Rio3224-D2 OM p.18, Rio3224-D3 RM p.25). */
 const MAX_UNIT = 127
 
