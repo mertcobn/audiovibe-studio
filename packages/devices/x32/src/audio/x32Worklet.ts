@@ -12,9 +12,7 @@
 
 import { FilterStage } from '@audiovibe/cl5/dsp/eqDsp'
 import { Dynamics } from '@audiovibe/cl5/dsp/dynDsp'
-import { Reverb } from '@audiovibe/cl5/dsp/reverbDsp'
-import { makeFx, type FxBase } from '@audiovibe/cl5/dsp/fxTypes'
-import { makeInsert, type InsertFx } from './insertFx'
+import { FxUnit } from './fxUnit'
 import { FX_RTN0, N_FX, type FxRun } from './protocol'
 import { BUS_STRIDE, MAIN_C, MAIN_L, MAIN_R, MATRIX0, N_BUSES, N_JACKS, N_MATRICES, N_NODES, N_STRIPS, STRIP_STRIDE, type NodeProc, type ToX32Worklet, type WorkletGains, type X32Options, type X32Peaks } from './protocol'
 
@@ -120,7 +118,7 @@ class Node {
     for (let i = 0; i < Q; i++) b[i] = this.dry[i] * (1 - m) + b[i] * m
   }
   /** `nodes`: every node, for a key from another channel (a later one's is a quantum old). */
-  run(nodes: Node[], insert?: Fx | null, side = 0) {
+  run(nodes: Node[], insert?: FxUnit | null, side = 0) {
     const b = this.buf
     if (this.invert) for (let i = 0; i < Q; i++) b[i] = -b[i]
     if (!this.lowCut.passThrough) this.lowCut.process(b, b, Q)
@@ -148,66 +146,6 @@ class Node {
   }
   ringing(): boolean {
     return this.lowCut.ringing || this.eq.ringing
-  }
-}
-
-/** One effect slot: a reverb (reverbDsp) or another type (fxTypes), stereo out. */
-class Fx {
-  rev: Reverb | null = null
-  fx: FxBase | null = null
-  ins: InsertFx | null = null
-  type = ''
-  private mix = 1
-  outL = new Float32Array(Q)
-  outR = new Float32Array(Q)
-  private mono = new Float32Array(Q)
-  set(r: FxRun) {
-    this.mix = r.mix ?? 1
-    if (r.kind === 'ins') {
-      const type = r.settings.type === 'premium' ? r.settings.name : r.settings.type
-      this.rev = this.fx = null
-      if (!this.ins || this.type !== type) this.ins = makeInsert(r.settings, sampleRate)
-      this.ins.configure(r.settings)
-      this.type = type
-      return
-    }
-    this.ins = null
-    if (r.kind === 'rev') {
-      this.fx = null
-      if (!this.rev) this.rev = new Reverb(sampleRate)
-      this.rev.configure(r.settings)
-      this.type = 'rev'
-    } else {
-      this.rev = null
-      if (!this.fx || this.type !== r.settings.type) this.fx = makeFx(r.settings.type, sampleRate)
-      this.fx?.configure(r.settings)
-      this.type = r.settings.type
-    }
-  }
-  /** Runs on its left and right input; silent: nothing came in. A reverb hears both summed. */
-  run(input: Float32Array, right: Float32Array, silent: boolean) {
-    if (this.rev) {
-      if (right !== input) for (let i = 0; i < Q; i++) this.mono[i] = (input[i] + right[i]) * 0.5
-      this.rev.process(right === input ? input : this.mono, this.outL, this.outR, silent)
-    } else if (this.fx) this.fx.process(input, right, this.outL, this.outR, Q, silent)
-    else if (this.ins) this.ins.process(input, right, this.outL, this.outR, Q)
-    else {
-      this.outL.fill(0)
-      this.outR.fill(0)
-    }
-    const m = this.mix
-    if (m < 1) for (let i = 0; i < Q; i++) {
-      this.outL[i] = input[i] * (1 - m) + this.outL[i] * m
-      this.outR[i] = right[i] * (1 - m) + this.outR[i] * m
-    }
-  }
-  /** As an insert: the signal replaced by the effect. `side` 0: a mono channel hears both sides summed;
-   * 1 / 2: the slot's left / right side, of the first / second channel it is inserted into. */
-  insert(b: Float32Array, side: number) {
-    this.mono.set(b)
-    this.run(this.mono, this.mono, false)
-    if (side) b.set(side === 1 ? this.outL : this.outR)
-    else for (let i = 0; i < Q; i++) b[i] = (this.outL[i] + this.outR[i]) * 0.5
   }
 }
 
@@ -266,6 +204,7 @@ const EMPTY_GAINS = (): WorkletGains => ({
 class X32Processor extends AudioWorkletProcessor {
   private nodes: Node[]
   private map: number[][] = []
+  private through: number[][] = []
   private cur: WorkletGains = EMPTY_GAINS()
   private next: WorkletGains = EMPTY_GAINS()
   private hear: 'phones' | 'stage' = 'phones'
@@ -280,9 +219,9 @@ class X32Processor extends AudioWorkletProcessor {
   private pickR = new Float32Array(Q)
   private monR = new Float32Array(Q)
   private jackBufs = Array.from({ length: N_JACKS }, () => new Float32Array(Q))
-  private fx = Array.from({ length: N_FX }, () => new Fx())
+  private fx = Array.from({ length: N_FX }, () => new FxUnit(sampleRate))
   /** The right side of an insert in two channels (FX 5L in one, FX 5R in the other). */
-  private fxR: (Fx | null)[] = Array<Fx | null>(N_FX).fill(null)
+  private fxR: (FxUnit | null)[] = Array<FxUnit | null>(N_FX).fill(null)
   private fxRuns: (FxRun | null)[] = Array<FxRun | null>(N_FX).fill(null)
   private fxBuf = new Float32Array(Q)
   private fxBufR = new Float32Array(Q)
@@ -330,6 +269,7 @@ class X32Processor extends AudioWorkletProcessor {
     switch (m.t) {
       case 'inputs':
         this.map = m.map.map((l) => l.slice())
+        this.through = m.jacks.map((l) => l.slice())
         break
       case 'proc':
         m.nodes.forEach((p, k) => p && this.nodes[k]?.set(p))
@@ -380,16 +320,16 @@ class X32Processor extends AudioWorkletProcessor {
     users.fill(0)
     claimed.fill(0)
     for (const slot of b.inserts) if (slot >= 0 && slot < N_FX) users[slot]++
-    /** The side of the insert just handed out (Fx.insert). */
+    /** The side of the insert just handed out (FxUnit.insert). */
     let side = 0
-    const insertOf = (k: number): Fx | null => {
+    const insertOf = (k: number): FxUnit | null => {
       const slot = b.inserts[k] ?? -1
       if (slot < 0 || slot >= N_FX || claimed[slot] >= 2) return null
       side = users[slot] > 1 ? ++claimed[slot] : 0
       if (!side) claimed[slot] = 2
       if (side < 2) return this.fx[slot]
       if (!this.fxR[slot]) {
-        this.fxR[slot] = new Fx()
+        this.fxR[slot] = new FxUnit(sampleRate)
         if (this.fxRuns[slot]) this.fxR[slot]!.set(this.fxRuns[slot]!)
       }
       return this.fxR[slot]
@@ -566,6 +506,7 @@ class X32Processor extends AudioWorkletProcessor {
         const g0 = s0 === s1 && a.jackTaps[j] === tap ? this.tapOf(a, s0, tap, b.jackMute[j])[0] : g1
         if (src) addTo(buf, src, g0, g1)
       }
+      for (const i of this.through[j] ?? []) if (inputs[i]?.[0]) addTo(buf, inputs[i][0], 1, 1)
       this.jackLines[j].run(buf, b.jackDelay[j])
       const p = peak(buf)
       if (p > this.pJack[j]) this.pJack[j] = p
