@@ -234,6 +234,8 @@ export interface OtherConsole {
   /** Its place among the project's mixers (3: the recording console) and the loaded console's: the CONSOLE ID it takes when both have the same. */
   seat?: number
   mySeat?: number
+  /** Its id in the project: its rear jacks' levels are named with it (audio/jackLevels.ts). */
+  id?: string
 }
 
 /** The GC settings of a console, to see a change (channels change at every fader move). */
@@ -321,7 +323,7 @@ function pushOther() {
   const mine = net ? (ids.mine as number) : null
   setPeer(his)
   setOtherClaim({ console: c, foh, link: { from: his, send: linkChannels(c, mine) } })
-  setOtherMix(mixArgs(c, p.panel, o.hear, o.listeners, yieldedJacks(c, live, foh), { from: mine, send: linkChannels(live, his) }))
+  setOtherMix({ ...mixArgs(c, p.panel, o.hear, o.listeners, yieldedJacks(c, live, foh), { from: mine, send: linkChannels(live, his) }), id: o.id })
 }
 
 /** After pushOther: the extra console gives way to the other one. */
@@ -342,7 +344,7 @@ function pushExtra() {
   })
   setExtraClaim(o.foh ? c : null)
   const yielded = [...(otherParsed ? yieldedJacks(c, otherParsed.console, false) : []), ...yieldedJacks(c, live, !!o.foh)]
-  setExtraMix(mixArgs(c, p.panel, o.hear, o.listeners, yielded))
+  setExtraMix({ ...mixArgs(c, p.panel, o.hear, o.listeners, yielded), id: o.id })
 }
 
 /** CONSOLE IDs of the two consoles: factory consoles are both #1 (RM p227), so the later one takes the first free ID, the recording one #3. */

@@ -271,12 +271,12 @@ it('two CL5s: FOH and MON on their tabs; the one not on screen sounds from its s
   expect(screen.getByRole('tab', { name: 'CL5 1' })).toHaveTextContent('FOH')
   expect(screen.getByRole('tab', { name: 'CL5 2' })).toHaveTextContent('MON')
   // the monitor console is on screen; FOH runs beside it (and keeps the Rio outputs both patch), at first a factory console, on PHONES silent
-  await waitFor(() => expect(fake.api.other.at(-1)).toEqual({ state: { app: 'cl5-demo-learning', value: 0 }, hear: 'phones', listeners: [], foh: true }))
+  await waitFor(() => expect(fake.api.other.at(-1)).toEqual({ id: 'cl5-1', state: { app: 'cl5-demo-learning', value: 0 }, hear: 'phones', listeners: [], foh: true }))
   const bar = screen.getByRole('region', { name: 'Sitenin sesleri' })
   expect(within(bar).getByRole('button', { name: 'FOH' })).toHaveAttribute('aria-pressed', 'true')
   await app.user.click(within(bar).getByRole('button', { name: 'Monitör' }))
   expect(within(bar).getByRole('button', { name: 'Monitör' })).toHaveAttribute('aria-pressed', 'true')
-  await waitFor(() => expect(fake.api.other.at(-1)).toEqual({ state: { app: 'cl5-demo-learning', value: 0 }, hear: 'stage', listeners: [], foh: true }))
+  await waitFor(() => expect(fake.api.other.at(-1)).toEqual({ id: 'cl5-1', state: { app: 'cl5-demo-learning', value: 0 }, hear: 'stage', listeners: [], foh: true }))
   // FOH's settings follow it when the monitor tab is left
   act(() => fake.api.change(7))
   await app.user.click(screen.getByRole('tab', { name: 'CL5 1' }))

@@ -331,7 +331,7 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
   const otherState = other ? ws.deviceState?.[other] : undefined
   const place = (id: string) => mixers.findIndex((d) => d.id === id)
   // foh: the other CL5 comes before this one and keeps a Rio output both consoles patch (cl5 yieldedJacks)
-  const hearingOf = (id: string) => ({ ...mixerHearing(ws, id), foh: place(id) < place(active!), ...(mixers.length > 2 && { seat: place(id) + 1, mySeat: place(active!) + 1 }) })
+  const hearingOf = (id: string) => ({ id, ...mixerHearing(ws, id), foh: place(id) < place(active!), ...(mixers.length > 2 && { seat: place(id) + 1, mySeat: place(active!) + 1 }) })
   const otherHearing = other ? JSON.stringify(hearingOf(other)) : ''
   const third = beside.find((id) => id !== other)
   const thirdHearing = third ? hearingOf(third) : null

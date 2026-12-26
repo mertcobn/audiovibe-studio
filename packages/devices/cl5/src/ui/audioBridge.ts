@@ -6,6 +6,7 @@ import { listening, listenRows, setHeadAmpHpf, type Hear, type Listener } from '
 import { compensatedGains, headAmpHpf } from '../model/gainComp'
 import { padSwitches } from '../model/headamp'
 import { masterFrequency } from '../model/systemSetup'
+import type { OscParams } from '../audio/oscillatorDsp'
 import { connectMic, initAudio, padClick, setMix, setOscillator, setRioGains } from '../audio/engine'
 import type { MixArgs } from '../audio/engine'
 import type { StageGains } from '../audio/mixWorklet'
@@ -190,6 +191,7 @@ export function mixArgs(c: ConsoleState, panel: FrontPanelState, hear: Hear, lis
       : { main: mon.phones, sub: [Array<number>(width).fill(0), Array<number>(width).fill(0)] }
   const source = c.system.wordClock
   return {
+    osc: oscParams(c),
     clock: { source, ok: masterFrequency(source) !== 'UNLOCK' },
     basis: ports,
     graph: { rows: graph.rows, order: graph.order, eq: graph.eq, dyn: graph.dyn, keys: graph.keys, inserts: graph.inserts, racks: rackProcs(c), delays: inputDelays(c) },
@@ -224,8 +226,12 @@ export function mixArgs(c: ConsoleState, panel: FrontPanelState, hear: Hear, lis
 
 /** The oscillator's waveform settings (RM p117-118); its LEVEL and ASSIGN are in the mixer gains. */
 function pushOsc(c: ConsoleState) {
+  setOscillator(oscParams(c))
+}
+
+function oscParams(c: ConsoleState): OscParams {
   const o = c.monitor.oscillator
-  setOscillator({ mode: o.mode, freq: o.freq, freqR: o.freqR, hpf: o.hpf, lpf: o.lpf, width: o.width, interval: o.interval, running: o.output })
+  return { mode: o.mode, freq: o.freq, freqR: o.freqR, hpf: o.hpf, lpf: o.lpf, width: o.width, interval: o.interval, running: o.output }
 }
 
 let bridged = false
