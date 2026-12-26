@@ -70,6 +70,7 @@ void Slot::setName(std::string name, uint32_t rgb) {
 void Slot::prepare(double rate, int) {
   rate_ = rate;
   unsupported = rate < kMinRate || rate > kMaxRate;
+  ready_ = true;
 }
 
 bool Slot::write(const float* left, int n, int64_t pos) {
@@ -175,11 +176,35 @@ struct Hub::Impl {
     std::vector<Slot*> byOrder;
     for (auto& s : slots) byOrder.push_back(s.get());
     std::sort(byOrder.begin(), byOrder.end(), [](Slot* a, Slot* b) { return a->order_ < b->order_; });
+    numberAuto(byOrder);
     for (Slot* s : byOrder) {
       const int ch = s->channel.load();
       const bool taken = ch >= 0 && owner.count(ch);
       if (ch >= 0 && !taken) owner[ch] = s;
       if (s->inUse.exchange(taken) != taken) metaDirty = true;
+    }
+  }
+
+  // Auto channels: hand-picked numbers and those of instances not prepared yet (their saved number, the DAW
+  // is still loading the project) are kept; each ready auto instance, in the order they opened, takes the
+  // DAW's track number if free, else keeps its own if free, else the lowest free. No two share a number.
+  void numberAuto(const std::vector<Slot*>& byOrder) {
+    std::vector<bool> taken(kMaxChannel + 1, false);
+    auto fixed = [](Slot* s) { return !s->autoChannel || !s->ready_; };
+    for (Slot* s : byOrder) {
+      const int ch = s->channel.load();
+      if (fixed(s) && ch >= 0 && ch <= kMaxChannel) taken[(size_t)ch] = true;
+    }
+    for (Slot* s : byOrder) {
+      if (fixed(s)) continue;
+      const int host = s->hostIndex.load(), own = s->channel.load();
+      auto freeAt = [&](int c) { return c >= 0 && c <= kMaxChannel && !taken[(size_t)c]; };
+      int ch = freeAt(host) ? host : freeAt(own) ? own : -1;
+      for (int c = 0; ch < 0 && c <= kMaxChannel; ++c)
+        if (!taken[(size_t)c]) ch = c;
+      if (ch < 0) continue;  // all 144 taken
+      taken[(size_t)ch] = true;
+      if (s->channel.exchange(ch) != ch) metaDirty = true;
     }
   }
 

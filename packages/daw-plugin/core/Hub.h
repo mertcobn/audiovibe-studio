@@ -17,8 +17,16 @@ constexpr double kMinRate = 44100, kMaxRate = 96000;
 class Hub;
 
 struct Slot {
-  /** Wire channel 0..143, -1: off. Set by the editor. */
+  /** Wire channel 0..143, -1: off. Set by the editor, or by the hub while autoChannel. */
   std::atomic<int> channel{-1};
+  /**
+   * The hub picks the channel (Mert, 26 Dec 2026: no clicking through 50 tracks): the DAW's track number
+   * when it gives one (hostIndex), else the lowest free number in the order instances open. A channel
+   * picked by hand turns this off; both are saved in the DAW project.
+   */
+  std::atomic<bool> autoChannel{true};
+  /** The DAW's track number, 0-based (VST3 channel context), -1: not given (Logic, AU). */
+  std::atomic<int> hostIndex{-1};
   /** Another instance (attached earlier) uses the same channel: this one is not sent. */
   std::atomic<bool> inUse{false};
   /** The DAW rate is outside 44.1-96 kHz: nothing is sent. */
@@ -45,6 +53,8 @@ struct Slot {
   SpscRing<float> samples_{1 << 18};
   SpscRing<Marker> markers_{1 << 12};
   std::atomic<double> rate_{44100};
+  /** prepare() was called: the DAW has given this instance its saved state by now, so the hub may number it. */
+  std::atomic<bool> ready_{false};
   std::mutex nameMu_;
   std::string name_;
   uint32_t rgb_ = 0;
