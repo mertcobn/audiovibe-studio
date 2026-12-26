@@ -1,7 +1,7 @@
 // The PM7 with no saved settings. With the site's sounds a line check (Mert, 10 Dec 2026, as on the CL5, X32 and
 // DM7): CH 1-26 named after the tracks, head amps set, the inputs patched 1 to 1 from the Rios or the RPio622 (System Setup Guide p.37 does
-// that first) and the first outputs playing MIX and STEREO A. The DAW: the same patch, factory names and gains.
-// Otherwise a console as it leaves the factory: nothing patched (System Setup Guide p.37; the PATCH screens do it). Either way the faders are up.
+// that first) and the first outputs playing MIX and STEREO A. The DAW and uploads: the same patch, factory names and gains.
+// With no source a console as it leaves the factory: nothing patched (System Setup Guide p.37; the PATCH screens do it). Either way the faders are up.
 
 import type { Draft } from 'immer'
 import { RACK_INS, RACK_OUTS } from './patch'
@@ -27,7 +27,7 @@ const outs = (mixes: number) => [...Array.from({ length: mixes }, (_, i) => `mix
 
 /**
  * `rack`: the UNIT ID of the RPio622 the sounds come through, null for the Rios on Dante. `patched`: patched 1 to 1;
- * the line check always is, a plain start only with the DAW (its channels connect by themselves).
+ * the line check always is, a plain start when there is a source (the DAW, uploads).
  */
 export function startupState(mode: Pm7Startup, rack: number | null = null, patched = mode === 'lineCheck'): Pm7State {
   const s = createPm7State()
