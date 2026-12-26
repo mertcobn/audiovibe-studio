@@ -66,5 +66,5 @@ export const STRIP = {
   fader: sy(873.5) - FADER_CAP_H / 2, faderH: sy(1039.9) - sy(873.5) + FADER_CAP_H, faderX: sw(-2.9),
 }
 export const SEL_KEY = { y: STRIP.sel, width: 44, height: 29, size: 13 }
-export const CUE_KEY = { y: STRIP.cue, width: 34.6, height: 24, size: 9.4 }
+export const CUE_KEY = { y: STRIP.cue, width: 34.6, height: 24, size: 8.6 }
 export const ON_KEY = { y: STRIP.on, width: 42.6, height: 28, size: 13 }

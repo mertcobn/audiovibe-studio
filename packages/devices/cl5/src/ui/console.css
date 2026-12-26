@@ -6,7 +6,7 @@
   height: 100%;
   font-family: 'Helvetica Neue', Arial, sans-serif;
   user-select: none;
-  --print: #dcdcdc;
+  --print: #d2d2d2;
   /* key lights: [SEL] and the bank keys green, [CUE], [ON] and the others orange */
   --lit-green: #43dcb8;
   --lit-green-hi: #d8fff4;
@@ -63,11 +63,11 @@
 }
 .console .print.dark { fill: #303030; }
 .console .print.bold { font-weight: 600; }
-.b-div { fill: none; stroke: #b4b4b4; stroke-width: 2; }
+.b-div { fill: none; stroke: #aaa; stroke-width: 1.8; }
 .b-frame { fill: none; stroke: #d2d2d2; }
 .b-hair { fill: none; stroke: #a3a3a3; stroke-width: 1.2; }
-.b-line { fill: none; stroke: #cfcfcf; stroke-width: 2.2; }
-.b-thin { fill: none; stroke: #b9b9b9; stroke-width: 1.4; }
+.b-line { fill: none; stroke: #c2c2c2; stroke-width: 1.9; }
+.b-thin { fill: none; stroke: #adadad; stroke-width: 1.2; }
 .b-bell { fill: none; stroke: #b9b9b9; stroke-width: 1; }
 .b-plate { fill: #b3b4b6; }
 .b-logo { fill: #d3d3d3; }
@@ -99,10 +99,10 @@
   border: 0;
   background: none;
   cursor: pointer;
-  --frame: #666;
-  --face: #8b8b8b;
-  --window: #2d2d2d;
-  --label: #868686;
+  --frame: #585858;
+  --face: #7e7e7e;
+  --window: #2c2c2c;
+  --label: #747474;
 }
 .console .key svg {
   display: block;
@@ -144,10 +144,10 @@
 .console .key.blink.lit::after { animation: cl5-blink 0.6s steps(1, end) infinite; }
 @keyframes cl5-blink {
   50% {
-    --frame: #666;
-    --face: #8b8b8b;
-    --window: #2d2d2d;
-    --label: #868686;
+    --frame: #585858;
+    --face: #7e7e7e;
+    --window: #2c2c2c;
+    --label: #747474;
     box-shadow: none;
   }
 }
@@ -173,19 +173,19 @@
 .encoder.cap-green { --cap: #43a09a; --foot: #2f8a80; }
 .encoder.cap-white { --cap: #cfcfcb; --foot: #d0d0cc; }
 .encoder.cap-red { --cap: #c23a3e; --foot: #8c2a30; }
-.encoder.cap-grey { --cap: #7f7f7f; --foot: #9c9c9c; }
+.encoder.cap-grey { --cap: #858585; --foot: #9c9c9c; }
 .encoder.cap-ice { --cap: #a5cdd2; --foot: #a8cfd4; }
-.encoder.cap-dark { --cap: #565656; --foot: #2a2a2a; }
+.encoder.cap-dark { --cap: #626262; --foot: #2a2a2a; }
 .encoder.cap-light { --cap: #989898; --foot: #888; }
 .k-cap { fill: var(--cap); }
 .k-ring { fill: var(--foot); }
-.k-grip { fill: #171717; stroke: #3c3c3c; stroke-width: 0.8; }
-.k-grip-in { fill: none; stroke: #2f2f2f; stroke-width: 1.4; }
+.k-grip { fill: #141414; stroke: #2c2c2c; stroke-width: 0.7; }
+.k-grip-top { fill: #1d1d1d; stroke: #333; stroke-width: 0.6; }
 .k-crown { fill: #131313; }
-.k-shine { fill: none; stroke: #fff; stroke-opacity: 0.22; stroke-width: 1; stroke-linecap: round; }
-.k-lip { fill: none; stroke: #fff; stroke-opacity: 0.3; stroke-width: 1; }
-.k-rib { fill: none; stroke: #5a5a5a; stroke-opacity: 0.55; stroke-width: 1; }
-.k-rib-dark { fill: none; stroke: #000; stroke-opacity: 0.75; stroke-width: 1.6; }
+.k-shine { fill: none; stroke: #fff; stroke-opacity: 0.12; stroke-width: 1; stroke-linecap: round; }
+.k-lip { fill: none; stroke: #fff; stroke-opacity: 0.16; stroke-width: 1; }
+.k-rib { fill: none; stroke: #4a4a4a; stroke-opacity: 0.6; stroke-width: 1.6; }
+.k-rib-dark { fill: none; stroke: #000; stroke-opacity: 0.6; stroke-width: 3; }
 .k-dial { fill: #161616; stroke: #000; stroke-width: 0.8; }
 .k-pointer { fill: none; stroke: #b9b9b9; stroke-width: 2.8; stroke-linecap: round; }
 
@@ -222,13 +222,13 @@
 }
 .strip-meter {
   position: absolute;
-  left: -18.8px;
+  left: -13.9px;
   top: 189.1px;
 }
 .strip-meter .led {
   position: absolute;
   left: 0;
-  width: 8.4px;
+  width: 7.7px;
   height: 10.6px;
   border-radius: 1px;
   background: #4a4543;
@@ -240,8 +240,8 @@
 .strip-meter .led:nth-child(5) { top: 48.6px; }
 .strip-meter .led:nth-child(6) { top: 60.75px; }
 .strip-meter .led.led-green { background: #eef05c; box-shadow: 0 0 5px #d8dc2c; }
-.strip-meter .led.led-green:nth-child(-n + 4) { background: #ff9d84; box-shadow: 0 0 5px #ff5f44; }
-.strip-meter .led.led-red { background: #ff6054; box-shadow: 0 0 6px #ff2c20; }
+.strip-meter .led.led-green:nth-child(-n + 4) { background: #ff937c; box-shadow: 0 0 4px #ff5f44; }
+.strip-meter .led.led-red { background: #ff7264; box-shadow: 0 0 5px #ff2c20; }
 
 .name-display {
   position: absolute;
@@ -256,22 +256,26 @@
   white-space: nowrap;
   overflow: hidden;
 }
-.nd-top {
+.nd-top,
+.nd-knob {
   position: absolute;
   left: 2px;
   right: 2px;
-  top: 1.4px;
-  display: flex;
-  justify-content: space-between;
-  font: 700 7.4px/9px Arial, sans-serif;
+  top: 1.2px;
+  font: 700 7.4px/8.6px Arial, sans-serif;
   letter-spacing: -0.1px;
+}
+.nd-knob {
+  top: 8.4px;
+  font-size: 6.6px;
+  text-align: right;
 }
 .nd-name {
   position: absolute;
   left: 50%;
-  top: 10.6px;
+  top: 14.4px;
   transform: translateX(-50%);
-  font: 700 13.5px/16px 'Courier New', monospace;
+  font: 700 13.5px/15px 'Courier New', monospace;
   color: #22388a;
 }
 .nd-foot {
@@ -281,7 +285,7 @@
   bottom: 1px;
   display: flex;
   justify-content: space-between;
-  font: 600 7.2px/9px Arial, sans-serif;
+  font: 600 6.6px/9px Arial, sans-serif;
   letter-spacing: -0.2px;
 }
 .nd-gr {
@@ -302,7 +306,7 @@
   margin-left: auto;
   background: #2c4494;
 }
-/* SENDS ON FADER, send on: inverted display (RM p40) */
+/* SENDS ON FADER, send off: inverted display (RM p40) */
 .name-display.nd-inverse { background: linear-gradient(160deg, #24398a, #2c479f); color: #cfe3ff; }
 .nd-inverse .nd-name { color: #e6f1ff; }
 

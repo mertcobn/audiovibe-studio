@@ -45,7 +45,9 @@ export function ChannelStrip(props: { target: StripTarget; knob: ReactNode; x: n
   const cueBlink = !isDca(target) && !!ch && stripChannels(target).some((id) => cueLamp(c, id) === 'blink')
 
   const style = useStore((s) => activeUser(s.console.users).preference.nameDisplay)
-  const info = style === 'ENCODER INFO' ? props.knobInfo : undefined
+  const top = send
+    ? { label: `⊙${c.channels[sendDestId(surface.sof.dest)].name}`, value: formatStep(fader) }
+    : style === 'ENCODER INFO' ? props.knobInfo : undefined
 
   return (
     <div className={`strip ${empty ? 'strip-empty' : ''}`} style={{ transform: stripTransform(props.x) }}>
@@ -54,23 +56,16 @@ export function ChannelStrip(props: { target: StripTarget; knob: ReactNode; x: n
       <Key label="CUE" led="cue" {...CUE_KEY} lit={stripCue(c, target) || cueBlink} blink={cueBlink && !stripCue(c, target)} onPress={() => !empty && toggleStripCue(target)} className="key-cue" />
       <StripMeter levelDb={led} />
       <Key label="ON" led="on" {...ON_KEY} lit={!empty && lamp !== 'off'} blink={lamp === 'blink'} onPress={() => !empty && toggleStripOn(target)} className="key-on" />
-      <div className={`name-display ${send?.on ? 'nd-inverse' : ''}`} style={{ top: STRIP.display }}>
-        {!empty &&
-          (send ? (
-            // SENDS ON FADER layout: label + send level, name, ⊙destination (RM p40)
-            <>
-              <div className="nd-top">⊙{c.channels[sendDestId(surface.sof.dest)].name}</div>
-              <Name text={stripName(c, target)} />
-              <Foot label={stripLabel(target)} value={formatStep(fader)} />
-            </>
-          ) : (
-            <>
-              {info && <div className="nd-top">{info.label}<span>{info.value}</span></div>}
-              {style === 'GR METER' && ch && <GrBars id={stripChannels(target)[0]} />}
-              <Name text={stripName(c, target)} />
-              <Foot label={style === 'GR METER' ? '' : stripLabel(target)} value={style === 'NAME ONLY' ? '' : formatStep(fader)} />
-            </>
-          ))}
+      {/* RM p40: the knob and its value, the name, the channel and the fader's level; dark while the send is off */}
+      <div className={`name-display ${send && !send.on ? 'nd-inverse' : ''}`} style={{ top: STRIP.display }}>
+        {!empty && (
+          <>
+            {top && <><div className="nd-top">{top.label}</div><div className="nd-knob">{top.value}</div></>}
+            {style === 'GR METER' && !send && ch && <GrBars id={stripChannels(target)[0]} />}
+            <Name text={stripName(c, target)} />
+            <Foot label={stripLabel(target)} value={style === 'NAME ONLY' && !send ? '' : formatStep(fader)} />
+          </>
+        )}
       </div>
       <div className={`color-indicator ${empty ? '' : `cc-${color}`}`} style={{ top: STRIP.color }} />
       <Fader step={fader} x={STRIP.faderX} y={STRIP.fader} height={STRIP.faderH} red={props.red} onChange={(v) => !empty && setStripFader(target, v)} onTouch={() => touchStripFader(target)} />

@@ -33,9 +33,9 @@ function Block({ x0, x1, n, thick = 5 }: { x0: number; x1: number; n: number; th
   const div = Array.from({ length: n - 1 }, (_, i) => x0 + (i + 1) * step)
   return (
     <g>
-      <path d={div.map((x) => `M${d(x, A.top)}L${d(x, A.bottom)}`).join('')} className="b-div" />
       <path d={`M${d(x0 + 1.6, 610)}L${d(x1 - 1.6, 610)}L${d(x1 - 1.6, 640.4)}L${d(x0 + 1.6, 640.4)}Z`} fill="url(#cl5-hatch)" />
       <path d={`M${d(x0 + 1.6, 610)}L${d(x1 - 1.6, 610)}M${d(x0 + 1.6, 640)}L${d(x1 - 1.6, 640)}`} className="b-hair" />
+      <path d={div.map((x) => `M${d(x, A.top)}L${d(x, A.bottom)}`).join('')} className="b-div" />
       <path d={`M${d(x0, A.bottom)}L${d(x0, 566)}Q${d(x0, A.top)} ${d(x0 + 4, A.top)}L${d(x1 - 4, A.top)}Q${d(x1, A.top)} ${d(x1, 566)}L${d(x1, A.bottom)}`} className="b-frame" strokeWidth={2.4} />
       <path d={`M${d(x0, A.bottom)}L${d(x0, 564)}M${d(x1, 564)}L${d(x1, A.bottom)}`} className="b-frame" strokeWidth={thick} />
     </g>
@@ -74,8 +74,8 @@ function Scale({ x, n }: { x: number; n: string }) {
       <path d={MINOR.map((y) => ticks(y, 14.4)).join('') + FINE.map((y) => `M${d(x - 14.4, y)}L${d(x - 9, y)}`).join('')} className="b-minor" />
       <path d={`M${d(x - 2.3, 863)}L${d(x - 2.3, 1048.8)}`} className="b-slot-edge" />
       <path d={`M${d(x - 2.6, 863)}L${d(x - 2.6, 1048.8)}`} className="b-slot" />
-      {MAJOR.map(([y, t], i) => <T key={i} x={dx(x + 9.6, y)} y={dy(y) + 0.4} s={9.6} a="start">{t}</T>)}
-      {METER.map((t, i) => <T key={t} x={dx(x - 1.4, 676 + i * 8.45)} y={dy(676 + i * 8.45)} s={8.8} a="start" w={i ? undefined : 20}>{t}</T>)}
+      {MAJOR.map(([y, t], i) => <T key={i} x={dx(x + 9.6, y)} y={dy(y) + 0.4} s={9} a="start">{t}</T>)}
+      {METER.map((t, i) => <T key={t} x={dx(x - 1.4, 676 + i * 8.45)} y={dy(675.4 + i * 8.45)} s={8.4} a="start" w={i ? undefined : 20}>{t}</T>)}
       <T x={dx(x + 0.8, 1077.5)} y={dy(1077.5)} s={12}>{n}</T>
       <T x={dx(x, 568.5)} y={dy(568.5)} s={11}>{n}</T>
     </g>
@@ -166,15 +166,21 @@ function CentralogicPanel() {
   const n = 8
   const step = (x1 - x0) / n
   const upper = (i: number) => (i === 0 ? 1169 : i === n ? 1572.6 : 1222 + (i - 1) * 49.95)
-  const line = (i: number) => `M${upper(i)} 470L${upper(i) + (i - 4) * 0.7} 520L${d(x0 + i * step, 556)}L${d(x0 + i * step, A.bottom)}`
+  // from the bent plate under the screen onto the deck in one soft curve
+  const line = (i: number) => {
+    const x = x0 + i * step
+    return `M${upper(i)} 470L${upper(i)} 490C${upper(i)} 520 ${dx(x, 550)} 540 ${d(x, 566)}L${d(x, A.bottom)}`
+  }
+  const right = `C1575 520 ${dx(x1, 550)} 540 ${d(x1, 566)}`
+  const left = `L${d(x0, 566)}C${dx(x0, 550)} 540 1167 520 1167 490Z`
   return (
     <g>
-      <path d={`M1167 470H1575L1578 520L${d(x1, 556)}L${d(x1, A.bottom + 1)}L${d(x0, A.bottom + 1)}L${d(x0, 556)}L1167 520Z`} className="b-cl" />
-      <path d={`M1167 470H1575L1578 520L${d(x1, 556)}L${d(x1, 620)}L${d(x0, 620)}L${d(x0, 556)}L1167 520Z`} fill="url(#cl5-cl-light)" />
+      <path d={`M1167 470H1575V490${right}L${d(x1, A.bottom + 1)}L${d(x0, A.bottom + 1)}${left}`} className="b-cl" />
+      <path d={`M1167 470H1575V490${right}L${d(x1, 620)}L${d(x0, 620)}${left}`} fill="url(#cl5-cl-light)" />
       <path d="M1169 472H1574L1575.6 508H1168Z" fill="url(#cl5-perf)" />
-      <path d={[1, 2, 3, 4, 5, 6, 7].map(line).join('')} className="b-div" />
       <path d={`M${d(x0 + 1.6, 610)}L${d(x1 - 1.6, 610)}L${d(x1 - 1.6, 640.4)}L${d(x0 + 1.6, 640.4)}Z`} fill="url(#cl5-hatch-light)" />
       <path d={`M${d(x0 + 1.6, 610)}L${d(x1 - 1.6, 610)}M${d(x0 + 1.6, 640)}L${d(x1 - 1.6, 640)}`} className="b-hair" />
+      <path d={[1, 2, 3, 4, 5, 6, 7].map(line).join('')} className="b-div" />
       <path d={line(0) + line(8)} className="b-frame" strokeWidth={5.4} strokeLinejoin="round" />
     </g>
   )
@@ -305,8 +311,8 @@ function Defs() {
       {v('cl5-bar', 486, 497, [[486, '#8f8b86'], [488.5, '#fdfcfa'], [491, '#e4e1dc'], [494, '#a19b93'], [497, '#4d4945']])}
       {lines('cl5-ribs', 4.15, '#3d3d3d', '#2e2e2e', 1.7)}
       {lines('cl5-perf', 3, '#555453', '#3f3e3d', 1.4)}
-      {lines('cl5-hatch', 3.4, '#6f6f6f', '#4b4b4b', 1.5)}
-      {lines('cl5-hatch-light', 3.4, '#8d8d8d', '#6b6b6b', 1.5)}
+      {lines('cl5-hatch', 3.4, '#747474', '#5a5a5a', 1.4)}
+      {lines('cl5-hatch-light', 3.4, '#8d8d8d', '#767676', 1.4)}
       <symbol id="cl5-screw" overflow="visible">
         <circle r={7.6} fill="#2a2a2a" /><path d="M-6.8 3.4A7.6 7.6 0 0 0 6.8 3.4" fill="none" stroke="#777" strokeOpacity={0.6} />
         <circle r={5.4} fill="#191919" /><circle r={3.4} fill="#383838" /><circle r={1.7} fill="#060606" />

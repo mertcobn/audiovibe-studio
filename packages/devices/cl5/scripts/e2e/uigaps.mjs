@@ -44,5 +44,5 @@ check('EFFECT TYPE: 54 icons, each with a drawing', all === 54 && drawn === 54, 
 
 // maker logo (ABOUT and the site box left the console in Plan 4)
 await run('s.closePopup()')
-check('YAMAHA logo and DIGITAL MIXING CONSOLE under the meters', (await pg.locator('.maker-word').first().textContent()) === 'YAMAHA' && (await pg.locator('.model-name-text').first().textContent()) === 'DIGITAL MIXING CONSOLE')
+check('YAMAHA logo over the screen, DIGITAL MIXING CONSOLE under the meters', (await pg.locator('.cl5-body .b-logo').count()) === 1 && (await pg.locator('.cl5-body text', { hasText: 'DIGITAL MIXING CONSOLE' }).count()) === 1)
 await t.finish()

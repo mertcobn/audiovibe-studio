@@ -256,9 +256,13 @@ function DeckKnob({ turn, lean }: { turn: number; lean: number }) {
       <ellipse cx={lean < 0 ? 8 : -8} cy={1} rx={19} ry={17} fill="url(#cl5k-shade)" />
       <g className="encoder-cap" style={{ transform: `rotate(${turn}deg)` }}>
         <path d={GRIP} className="k-grip" />
-        <path d={GRIP} transform="rotate(15) scale(.78)" className="k-grip-in" />
       </g>
-      <circle cx={lean * 0.6} r={12} fill="url(#cl5k-cone)" />
+      <circle cx={lean * 0.5} r={13.4} fill="url(#cl5k-cone)" />
+      <g transform={`translate(${lean * 0.86} -0.6)`}>
+        <g className="encoder-cap" style={{ transform: `rotate(${turn}deg)` }}>
+          <path d={GRIP} transform="scale(.755)" className="k-grip-top" />
+        </g>
+      </g>
       <circle cx={lean} cy={-0.8} r={10} className="k-cap" />
       <circle cx={lean} cy={-0.8} r={10} fill="url(#cl5k-dish)" />
       <path d={`M${lean - 8.6} -4.4A9.4 9.4 0 0 1 ${lean + 6.4} -7.6`} className="k-shine" />
@@ -278,21 +282,34 @@ function ribs(turn: number): string {
   return path
 }
 
+/** Outline round the lower part of a panel knob, `drop` below its cap: the flutes show as waves that turn. */
+function skirt(turn: number, drop: number): string {
+  let path = `M-10.4 -1C-11.6 4 -14.4 ${8 + drop * 0.3} -14.8 ${15 + drop}`
+  for (let i = 0; i <= 36; i++) {
+    const t = Math.PI - (i * Math.PI) / 36
+    const wave = 1 + (drop ? 0 : 0.02 * Math.cos(11 * (t - (turn * Math.PI) / 180)))
+    path += `L${(Math.cos(t) * 14.9 * wave).toFixed(1)} ${(16 + drop + Math.sin(t) * 9.6 * wave).toFixed(1)}`
+  }
+  return `${path}L14.8 ${15 + drop}C14.4 ${8 + drop * 0.3} 11.6 4 10.4 -1Z`
+}
+
 /** A knob on the raised panel: (0, 0) is its coloured cap, the ribbed black grip widens to its coloured foot. */
 function PanelKnob({ turn }: { turn: number }) {
   return (
     <>
-      <ellipse cx={2} cy={17} rx={17} ry={13} fill="url(#cl5k-shade)" />
-      <path d="M-11 0C-11.4 8 -14.8 13 -14.8 19C-14 26.6 -7 28 0 28C7 28 14 26.6 14.8 19C14.8 13 11.4 8 11 0Z" className="k-ring" />
-      <path d="M-11 0C-11.4 8 -14.8 12 -14.8 17.6C-14 24.8 -7 26 0 26C7 26 14 24.8 14.8 17.6C14.8 12 11.4 8 11 0Z" fill="url(#cl5k-body)" />
-      <circle r={10.9} className="k-crown" />
+      <ellipse cx={2.4} cy={19} rx={20} ry={15} fill="url(#cl5k-shade)" />
+      <path d={skirt(0, 2)} className="k-ring" />
+      <path d={skirt(turn, 0)} fill="url(#cl5k-body)" />
       <g className="encoder-cap" style={{ '--turn': `${turn}deg` } as CSSProperties}>
-        <path d={ribs(turn + 8)} className="k-rib-dark" />
+        <path d={ribs(turn + 9)} className="k-rib-dark" />
         <path d={ribs(turn)} className="k-rib" />
+        <path d={GRIP} transform={`rotate(${turn}) scale(.735)`} className="k-crown" />
       </g>
-      <circle r={9.7} className="k-cap" />
-      <circle r={9.7} fill="url(#cl5k-dish)" />
-      <path d="M-9.2 1.4A9.3 9.3 0 0 0 9.2 1.4" className="k-lip" />
+      <path d={skirt(turn, 0)} fill="url(#cl5k-fall)" />
+      <circle r={9.6} className="k-cap" />
+      <circle r={9.6} fill="url(#cl5k-dish)" />
+      <circle cy={0.5} r={7.4} fill="url(#cl5k-hollow)" />
+      <path d="M-7.6 5.4A9.3 9.3 0 0 0 7.6 5.4" className="k-lip" />
     </>
   )
 }
@@ -317,14 +334,19 @@ export const ControlDefs = memo(function ControlDefs() {
   return (
     <svg className="control-defs" width={0} height={0} aria-hidden="true">
       <defs>
-        <radialGradient id="cl5k-shade">{stops([[0.45, '#000', 0.6], [1, '#000', 0]])}</radialGradient>
+        <radialGradient id="cl5k-shade">{stops([[0.45, '#000', 0.55], [1, '#000', 0]])}</radialGradient>
         <radialGradient id="cl5k-cone" cx="0.5" cy="0.4">{stops([[0.6, '#0b0b0b'], [1, '#0b0b0b', 0]])}</radialGradient>
-        <radialGradient id="cl5k-dish" cx="0.6" cy="0.62" r="0.7">{stops([[0, '#fff', 0.26], [0.4, '#fff', 0.1], [0.75, '#000', 0.06], [1, '#000', 0.34]])}</radialGradient>
+        <radialGradient id="cl5k-dish" cx="0.6" cy="0.62" r="0.7">{stops([[0, '#fff', 0.24], [0.4, '#fff', 0.1], [0.7, '#000', 0.08], [1, '#000', 0.42]])}</radialGradient>
+        <linearGradient id="cl5k-hollow" x1="0.3" y1="0" x2="0.6" y2="1">{stops([[0, '#000', 0.2], [0.45, '#000', 0], [0.7, '#fff', 0.05], [1, '#fff', 0.24]])}</linearGradient>
+        <linearGradient id="cl5k-fall" x1="0" y1="0" x2="0" y2="1">{stops([[0, '#000', 0.55], [0.45, '#000', 0.05], [0.8, '#fff', 0.03], [1, '#000', 0.4]])}</linearGradient>
         <radialGradient id="cl5k-dial-top" cx="0.4" cy="0.3">{stops([[0, '#454545'], [0.7, '#2a2a2a'], [1, '#1b1b1b']])}</radialGradient>
         <linearGradient id="cl5k-body">{stops([[0, '#2c2c2c'], [0.08, '#0c0c0c'], [0.22, '#1a1a1a'], [0.34, '#080808'], [0.52, '#1d1d1d'], [0.66, '#080808'], [0.86, '#191919'], [0.95, '#0a0a0a'], [1, '#323232']])}</linearGradient>
         <linearGradient id="cl5k-fader" x1="0" y1="0" x2="0" y2="1">
-          {stops([[0, '#8e8e8e'], [0.03, '#f0f0f0'], [0.09, '#d9d9d9'], [0.12, '#a2a2a2'], [0.14, '#dedede'], [0.19, '#7e7e7e'], [0.26, '#8d8d8d'], [0.33, '#d6d6d6'], [0.4, '#b1b1b1'], [0.47, '#7a7a7a'], [0.505, '#9b9b9b'], [0.53, '#fafafa'], [0.64, '#ffffff'], [0.76, '#ececec'], [0.82, '#c6c6c6'], [0.86, '#8a8a8a'], [0.89, '#e2e2e2'], [0.95, '#b4b4b4'], [1, '#6d6d6d']])}
+          {stops([[0, '#8a8a8a'], [0.03, '#e6e6e6'], [0.1, '#d2d2d2'], [0.18, '#a8a8a8'], [0.3, '#bdbdbd'], [0.42, '#b0b0b0'], [0.5, '#a2a2a2'], [0.54, '#e2e2e2'], [0.66, '#f4f4f4'], [0.78, '#dcdcdc'], [0.86, '#c4c4c4'], [0.93, '#dadada'], [1, '#777']])}
         </linearGradient>
+        <clipPath id="cl5k-fader-clip"><rect x={1.6} y={1} width={FADER_CAP_W - 3.2} height={FADER_CAP_H - 2} /></clipPath>
+        <radialGradient id="cl5k-chrome-dark">{stops([[0, '#3a3a3a', 0.62], [0.5, '#444', 0.4], [1, '#555', 0]])}</radialGradient>
+        <radialGradient id="cl5k-chrome-light">{stops([[0, '#fff', 0.75], [1, '#fff', 0]])}</radialGradient>
         <linearGradient id="cl5k-fader-side">{stops([[0, '#000', 0.42], [0.1, '#000', 0.06], [0.3, '#fff', 0.14], [0.62, '#000', 0.04], [0.9, '#fff', 0.1], [1, '#000', 0.36]])}</linearGradient>
         <linearGradient id="cl5k-fader-shade">{stops([[0, '#000', 0.75], [1, '#000', 0]])}</linearGradient>
       </defs>
@@ -413,10 +435,16 @@ const FaderCap = memo(function FaderCap({ red }: { red?: boolean }) {
       <path d={`M3 3Q${w / 2} -3 ${w - 3} 3V9H3ZM3 ${h - 9}H${w - 3}V${h - 3}Q${w / 2} ${h + 4} 3 ${h - 3}Z`} fill="#151515" fillOpacity={0.85} />
       <path d={shape} fill="url(#cl5k-fader)" stroke="#3a3a3a" strokeWidth={0.6} />
       <path d={shape} fill="url(#cl5k-fader-side)" />
-      <path d={`M3.4 13Q9 9.4 14 12.4T26 14.4Q29 14.6 ${w - 3} 13.6V18Q24 21 17 18.4T3.4 19Z`} fill="#4e4e4e" fillOpacity={0.55} />
-      <path d={`M3.6 26Q10 23.4 14 26V30H3.6Z`} fill="#3d3d3d" fillOpacity={0.5} />
-      <path d={`M6 ${h - 11.4}Q12 ${h - 9.4} ${w - 5} ${h - 11}`} stroke="#4c4c4c" strokeWidth={1.4} fill="none" strokeOpacity={0.8} />
-      <path d={`M1.8 ${h / 2 + 0.6}H${w - 1.8}`} stroke={red ? '#c2514b' : '#1a1a1a'} strokeWidth={1.8} />
+      <g clipPath="url(#cl5k-fader-clip)">
+        <ellipse cx={11} cy={19.6} rx={14} ry={4.4} fill="url(#cl5k-chrome-dark)" />
+        <ellipse cx={25} cy={13.6} rx={11} ry={3.8} fill="url(#cl5k-chrome-dark)" />
+        <ellipse cx={17} cy={24} rx={15} ry={3.4} fill="url(#cl5k-chrome-light)" />
+        <ellipse cx={5.6} cy={28} rx={8} ry={3.4} fill="url(#cl5k-chrome-dark)" />
+        <ellipse cx={27} cy={35} rx={9} ry={5} fill="url(#cl5k-chrome-dark)" opacity={0.35} />
+        <ellipse cx={13} cy={40} rx={13} ry={7} fill="url(#cl5k-chrome-light)" />
+        <ellipse cx={w / 2} cy={h - 10.4} rx={16} ry={1.7} fill="url(#cl5k-chrome-dark)" />
+      </g>
+      <path d={`M1.8 ${h / 2 + 0.5}H${w - 1.8}`} stroke={red ? '#c2514b' : '#3f3f3f'} strokeWidth={red ? 1.8 : 1.5} />
     </svg>
   )
 })

@@ -146,24 +146,26 @@ export function SelectedChannelSection() {
         <Key led="bank" x={911.2} y={86} lit={sendBank === 1} onPress={() => editSurface((s) => void (s.sendBank = 1))} width={33} height={23} />
         <Print x={896} y={106.4} s={7.8} w={70} a="start" c="print dark">MIX17-24/MATRIX</Print>
       </div>
-      {sendIdx.map((idx, k) => {
-        // Level knob; the left knob of a STEREO pair turns the pair's pan; a FIXED bus has no level (RM p37-38)
-        const key = sendKnobKey(buses, selected, idx)
-        // the four send groups have their own cap colour
-        const cap = SEND_CAPS[Math.floor(k / 4)]
-        const at = { x: SEND_X[k >> 1][k % 2], y: SEND_Y[k >> 1] }
-        return (
-          <div key={k} className="sel-send-cell">
-            <Print x={at.x + 1.8} y={at.y + 34.8} s={9}>{k + 1}</Print>
-            {key === null ? (
-              // No send here, but pressing still opens SELECTED CHANNEL VIEW (OM p28)
-              <Encoder look="panel" {...at} cap={cap} onPress={() => (useStore.getState().surface.sof.active ? sofKnobPress(idx) : useStore.getState().showMix('SELECTED_CHANNEL_VIEW'))} />
-            ) : (
-              <SelKnob param={key} {...at} cap={cap} dest={idx} />
-            )}
-          </div>
-        )
-      })}
+      <div className="sel-send-grid">
+        {sendIdx.map((idx, k) => {
+          // Level knob; the left knob of a STEREO pair turns the pair's pan; a FIXED bus has no level (RM p37-38)
+          const key = sendKnobKey(buses, selected, idx)
+          // the four send groups have their own cap colour
+          const cap = SEND_CAPS[Math.floor(k / 4)]
+          const at = { x: SEND_X[k >> 1][k % 2], y: SEND_Y[k >> 1] }
+          return (
+            <div key={k} className="sel-send-cell">
+              <Print x={at.x + 1.8} y={at.y + 34.8} s={9}>{k + 1}</Print>
+              {key === null ? (
+                // No send here, but pressing still opens SELECTED CHANNEL VIEW (OM p28)
+                <Encoder look="panel" {...at} cap={cap} onPress={() => (useStore.getState().surface.sof.active ? sofKnobPress(idx) : useStore.getState().showMix('SELECTED_CHANNEL_VIEW'))} />
+              ) : (
+                <SelKnob param={key} {...at} cap={cap} dest={idx} />
+              )}
+            </div>
+          )
+        })}
+      </div>
       <div className="sel-box"><Print x={979.9} y={106.1} s={8.4} w={20} a="start" c="print dark">GAIN</Print><SelKnob param="gain" x={1011} y={115.6} cap="white" /></div>
       <div className="sel-box"><Print x={1059.3} y={106.1} s={8.4} w={51.5} a="start" c="print dark">DYNAMICS 1</Print><SelKnob param="dyn1" x={1087} y={117} cap="grey" /></div>
       <div className="sel-box"><Print x={979.1} y={160.7} s={8.4} w={16.4} a="start" c="print dark">PAN</Print><SelKnob param="pan" x={1010.6} y={171} cap="red" /></div>
