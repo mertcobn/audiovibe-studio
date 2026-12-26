@@ -25,7 +25,7 @@ import { dcaMembers, hasSends, isChannel, kindOf, numOf, stripOf } from '../mode
 import { colorOf } from './colors'
 import { ICONS } from './icons'
 import { fmtDb, fmtFreq, valueText } from './format'
-import { at, BAYS, CX, HALF, levelPos, outline, SCREEN, U, X } from './geo'
+import { at, BAYS, CX, dialPos, HALF, levelPos, outline, SCREEN, U, X } from './geo'
 import { SIGNATURE } from './logos'
 import { useMeter } from './parts'
 
@@ -90,7 +90,7 @@ function Head({ p, x0, x1, y, end, text }: { p: Px; x0: number; x1: number; y: n
 }
 /** A knob on the screen: notched grey rim, coloured middle, white pointer. `pos` 0…1. */
 export function K({ p, x, y, r, mid, flat, pos, arc, ink = '#f3f5f9' }: { p: Px; x: number; y: number; r: number; mid?: string; flat?: string; pos: number; arc?: string; ink?: string }) {
-  const t = ((-140 + Math.min(1, Math.max(0, pos)) * 280) * Math.PI) / 180
+  const t = ((-150 + Math.min(1, Math.max(0, pos)) * 300) * Math.PI) / 180
   const d = (k: number) => `${(Math.sin(t) * k).toFixed(2)} ${(-Math.cos(t) * k).toFixed(2)}`
   return (
     <g transform={at(p(x, y), y)}>
@@ -395,7 +395,7 @@ const OverviewStrip = memo(function OverviewStrip({ strip, id: strId, u, selecte
         const [stereo, fixed] = [pairs[i >> 1] === 's', pairs[i >> 1] === 'f']
         const pan = stereo && i % 2 === 0
         const name = `send-${own}`
-        const pos = pan ? ((strip.sends.pan[own >> 1] ?? 0) + 63) / 126 : ch.sends.level[bus] <= OFF_DB ? 0 : levelPos(ch.sends.level[bus])
+        const pos = pan ? ((strip.sends.pan[own >> 1] ?? 0) + 63) / 126 : dialPos(ch.sends.level[bus])
         return (
           <g key={i}>
             {t(cx + 4.4, y + 3.4, 5.4, String((bus < MIXES ? bus : bus - MIXES) + 1), 'is-grey')}
@@ -477,7 +477,7 @@ export function SelectedScreen({ state, bay, lanes }: ScreenProps) {
   /** A knob of the selected strip by its parameter's name. */
   const k = (x: number, y: number, r: number, mid: string, name: string, flat?: string) => {
     const v = param(state, id, name)
-    return v && <Turn key={name} id={`${side}|${id}|${name}`} p={p} x={x} y={y} r={r}><K p={p} x={x} y={y} r={r} mid={mid || undefined} flat={flat} pos={v.pos} arc={ring(id, name)} /></Turn>
+    return v && <Turn key={name} id={`${side}|${id}|${name}`} p={p} x={x} y={y} r={r}><K p={p} x={x} y={y} r={r} mid={mid || undefined} flat={flat} pos={v.dial ?? v.pos} arc={ring(id, name)} /></Turn>
   }
   const flip = (what: string) => `flip|${id}|${what}`
   const hit = (x0: number, x1: number, y0: number, y1: number, btn: string) => <Hit p={p} x0={x0} x1={x1} y0={y0} y1={y1} btn={btn} />
@@ -677,7 +677,7 @@ export function SelectedScreen({ state, bay, lanes }: ScreenProps) {
       <Turn id={`${side}|${id}|texture`} p={p} x={1292.6} y={469.6} r={11.2}>
         {ring(id, 'texture') && <circle cx={1292.6} cy={469.6} r={13.6} fill="none" stroke={ring(id, 'texture')} strokeWidth={2.2} strokeDasharray="66 20" transform="rotate(130 1292.6 469.6)" />}
         <circle cx={1292.6} cy={469.6} r={11.2} fill="#a32636" />
-        <path d="M-1.6 -11.4H1.6V-4.4H-1.6Z" transform={`translate(1292.6 469.6) rotate(${-140 + ch.silk.texture * 28})`} fill="#f3f5f9" />
+        <path d="M-1.6 -11.4H1.6V-4.4H-1.6Z" transform={`translate(1292.6 469.6) rotate(${-150 + ch.silk.texture * 30})`} fill="#f3f5f9" />
       </Turn>
       {black(1276.8, 1308.4, 482.2, 488.6)}{t(1292.6, 485.6, 6.4, ch.silk.texture.toFixed(1))}
       {t(1292.4, 494, 5.6, 'approved by', 'is-blue is-plain')}
@@ -770,6 +770,7 @@ export const ScreenDefs = memo(function ScreenDefs() {
       {g('pm7-s-tab', '#e9e9ea', '#c9cacc', '#a8aaad', '#c0c1c4')}
       {g('pm7-w-light', '#ede0c6', '#ebdec3', '#e8dcbe', '#e7dcbf')}
       <radialGradient id="pm7-w-rim"><stop offset="0.6" stopColor="#7d8290" /><stop offset="0.85" stopColor="#6b6f7a" /><stop offset="1" stopColor="#8b8f9b" /></radialGradient>
+      <linearGradient id="pm7-w-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f1efe6" /><stop offset="0.35" stopColor="#b9b5a8" /><stop offset="0.55" stopColor="#d9d6cb" /><stop offset="0.8" stopColor="#a19d90" /><stop offset="1" stopColor="#cfccc0" /></linearGradient>
       {g('pm7-w-btn', '#3e3f42', '#343538', '#2c2d2f', '#28292b')}
       {g('pm7-w-title', '#54555a', '#4b4c51', '#46474c', '#404146')}
       {g('pm7-w-bg', '#1c1d1f', '#202123', '#202123', '#1a1b1d')}

@@ -13,7 +13,7 @@ import { openPort } from './ports'
 import { RACK_LISTS, touched } from './rackMenu'
 import { getPath, optionsOf, setPath } from './menuPath'
 import { dynKnobs, pairOf, param, toggleGc, toggleSend } from './params'
-import {
+import { dynHome,
   CHANNELS, createPm7State, DCAS, DELAY_POINTS, DELAY_SCALES, DIRECT_POINTS, DYN_TYPES, EQ_TYPES, FOLLOW, FRAME_RATES, HPF_SLOPES, INSERT_POINTS, LPF_SLOPES,
   MATRICES, METER_IN, METER_OUT, MIXES, MUTE_GROUPS, OFF_DB, OUT_INSERT_POINTS, repairPart, ST_POINTS, type Channel, type MixBus, type Pm7State, type Strip,
 } from './state'
@@ -105,9 +105,13 @@ export function activeKnob(s: S, bay: number, col: number): Knob {
   if (s.ui.bays[bay].view === 'selected') { const list = selectedKnobs(s)[col]; return [s.selected, list[s.ui.picks[col]] ?? list[0] ?? ''] }
   return [laneIds(s, bay)[col], s.ui.touch]
 }
-/** How each knob on a bay's screen is ringed: the one [TOUCH AND TURN] turns purple, those of the encoders white. */
+/**
+ * How each knob on a bay's screen is ringed: the one [TOUCH AND TURN] turns purple; white, the others of a row
+ * whose twelve knobs turn alike (OM p.212-227). The pictures of the other windows and of SELECTED CHANNEL VIEW
+ * ring only the purple one (p.99, 198, 203).
+ */
 export function rings(s: S, bay: number): (id: string, name: string) => string | undefined {
-  const active = new Set(Array.from({ length: 12 }, (_, c) => activeKnob(s, bay, c).join('|')))
+  const active = new Set(windowOn(s, bay) && LINKED.test(s.ui.popup) ? Array.from({ length: 12 }, (_, c) => activeKnob(s, bay, c).join('|')) : [])
   return (id, name) => {
     if (s.ui.touch === name && (id === s.selected || id === '')) return '#b414c0'
     return active.has(`${id}|${name}`) ? '#f0f2f6' : undefined
@@ -162,7 +166,7 @@ export function open(d: D, bay: number, page: string): void {
 interface List { options: (s: S, id: string) => readonly string[]; get: (s: S, id: string) => string; set: (d: D, id: string, v: string) => void }
 const dynType = (n: number): List => ({
   options: () => DYN_TYPES, get: (s, id) => stripOf(s, id)?.dyn[n]?.type ?? '',
-  set: (d, id, v) => { const x = stripOf(d, id)?.dyn[n]; if (x) { x.type = v; d.ui.dynPage[n] = 0 } },
+  set: (d, id, v) => { const x = stripOf(d, id)?.dyn[n]; if (x && x.type !== v) { Object.assign(x, dynHome(v), { type: v }); d.ui.dynPage[n] = 0 } },
 })
 const KEY_SOURCES = ['SELF PRE EQ', 'SELF POST EQ', 'OTHER PRE EQ', 'DIRECT INPUT']
 const keySource = (n: number): List => ({

@@ -57,7 +57,7 @@ describe('nothing on the screens is dead', () => {
   }
   const cases: [string, (s: Pm7State) => void][] = [
     ['the two views', () => {}],
-    ['the views of a MIX', (s) => { s.selected = 'mix 3'; s.mixes.forEach((m) => { m.sends.level.fill(-20) }); s.ui.bays[0].bank = 'mix'; s.ui.bays[0].sendKind = 'mtx' }],
+    ['the views of a MIX', (s) => { s.selected = 'mix 3'; s.mixes.forEach((m) => { m.dyn.forEach((d) => { d.threshold = -30 }) }); s.mixes.forEach((m) => { m.sends.level.fill(-20) }); s.ui.bays[0].bank = 'mix'; s.ui.bays[0].sendKind = 'mtx' }],
     ['meters IN/OUT', (s) => { s.ui.meters = 'IN/OUT' }],
     ...['ch/gain', 'ch/eq/1ch', 'ch/eq/in1', 'ch/eq/mtx', 'ch/dyn/1ch', 'ch/dyn/in2', 'ch/ins/1ch', 'ch/ins/i1', 'ch/ins/do', 'ch/delay/12ch', 'ch/delay/mix', 'ch/delay/point', 'ch/to', 'ch/from', 'ch/st', 'ch/dca/1ch', 'ch/dca/dca', 'ch/dca/mute', 'ch/flow', 'meter/in', 'meter/out', 'meter/dca']
       .map((p): [string, (s: Pm7State) => void] => [p, (s) => { s.ui.popup = p; s.ui.popupBay = 1 }]),

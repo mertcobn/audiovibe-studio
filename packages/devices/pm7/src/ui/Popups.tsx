@@ -9,7 +9,7 @@ import { sceneNo, sceneTitle } from '../model/scenes'
 import { MATRICES, MIXES, type Pm7State } from '../model/state'
 import { hasSends, stripOf } from '../model/strips'
 import { fmtDb } from './format'
-import { BAYS, levelPos } from './geo'
+import { BAYS, dialPos } from './geo'
 import { JobScreen } from './Job'
 import { OnTop } from './Library'
 import { MeterScreen } from './MeterScreen'
@@ -116,7 +116,7 @@ function SendsOnFader({ s, bay, lanes }: { s: Pm7State; bay: 0 | 1; lanes: strin
         return (
           <g key={i}>
             <B p={p} x0={x - 21} x1={x + 21} y0={570} y1={588} kind={strip.on ? 'light' : 'dark'}>ON</B>
-            <K p={p} x={x} y={610} r={12} mid="#454e5e" pos={pan ? (side + 63) / 126 : levelPos(db)} />
+            <K p={p} x={x} y={610} r={12} mid="#454e5e" pos={pan ? (side + 63) / 126 : dialPos(db)} />
             {t(x, 632, 7.6, pan ? (side ? `${side < 0 ? 'L' : 'R'}${Math.abs(side)}` : 'C') : fmtDb(db))}
           </g>
         )

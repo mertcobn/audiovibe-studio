@@ -21,17 +21,23 @@ const INK: Partial<Record<Kind, string>> = { tab: 'is-dark is-btn', light: 'is-d
 export const onOff = (on: boolean): Kind => (on ? 'light' : 'off')
 
 /** A knob as the windows draw it: a silver knurled rim, its middle dark or in the colour of what it turns. */
-function Dial({ x, y, r, mid, flat, pos, arc }: { x: number; y: number; r: number; mid?: string; flat?: string; pos: number; arc?: string }) {
-  const a = ((-140 + Math.min(1, Math.max(0, pos || 0)) * 280) * Math.PI) / 180
+function Dial({ x, y, r, mid, flat, pos, arc, gold }: { gold?: boolean;  x: number; y: number; r: number; mid?: string; flat?: string; pos: number; arc?: string }) {
+  const a = ((-150 + Math.min(1, Math.max(0, pos || 0)) * 300) * Math.PI) / 180
   const end = `${(Math.sin(a) * r * 0.88).toFixed(2)} ${(-Math.cos(a) * r * 0.88).toFixed(2)}`
   const ring = `M${-r * 0.79} ${r * 0.94}A${r * 1.23} ${r * 1.23} 0 1 1 ${r * 0.79} ${r * 0.94}`
   return (
     <g transform={at(x, y)}>
       {arc && <><path d={ring} fill="none" stroke="#0d0e10" strokeWidth={r * 0.36} /><path d={ring} fill="none" stroke={arc} strokeWidth={r * 0.24} /></>}
-      <circle r={r * 1.02} fill={flat ?? 'url(#pm7-w-rim)'} stroke="#0d0e10" strokeWidth={0.5} />
+      {gold && <>
+        <circle r={r * 1.16} fill="#1b1c1e" stroke="#08090b" strokeWidth={0.6} />
+        <circle r={r * 1.04} fill="none" stroke="#4d4e50" strokeWidth={r * 0.16} strokeDasharray={`${r * 0.1} ${r * 0.1}`} />
+        <circle r={r * 0.92} fill="url(#pm7-w-gold)" stroke="#77736a" strokeWidth={0.4} />
+        <path d={`M${(Math.sin(a) * r * 0.2).toFixed(2)} ${(-Math.cos(a) * r * 0.2).toFixed(2)}L${end}`} stroke="#0b0c0d" strokeWidth={r * 0.26} />
+      </>}
+      {!gold && <><circle r={r * 1.02} fill={flat ?? 'url(#pm7-w-rim)'} stroke="#0d0e10" strokeWidth={0.5} />
       {!flat && <circle r={r * 0.71} fill="none" stroke="#c9ccd8" strokeWidth={r * 0.2} strokeDasharray={`${r * 0.3} ${r * 0.1462}`} />}
       {!flat && <circle r={r * 0.57} fill={mid ?? '#47484c'} stroke="#c9ccd8" strokeWidth={r * 0.13} />}
-      <path d={`M0 0L${end}`} stroke="#15161a" strokeWidth={r * 0.26} /><path d={`M0 0L${end}`} stroke="#fff" strokeWidth={r * 0.13} />
+      <path d={`M0 0L${end}`} stroke="#15161a" strokeWidth={r * 0.26} /><path d={`M0 0L${end}`} stroke="#fff" strokeWidth={r * 0.13} /></>}
     </g>
   )
 }
@@ -85,7 +91,7 @@ export function kit(oy: number, s: Pm7State, bay: number, ky = 1) {
     )
   }
   /** A knob with its value under it; none where the strip lacks the parameter. */
-  const knob = (a: number, b: number, id: string, param_: string, { r = 17.4, value = 26, label, up = 29, boxed, size = 11.5, dark }: { r?: number; value?: number; label?: string; up?: number; boxed?: boolean; size?: number; dark?: boolean } = {}) => {
+  const knob = (a: number, b: number, id: string, param_: string, { r = 17.4, value = 26, label, up = 29, boxed, size = 11.5, dark, gold }: { gold?: boolean;  r?: number; value?: number; label?: string; up?: number; boxed?: boolean; size?: number; dark?: boolean } = {}) => {
     const v = param(s, id, param_)
     if (!v) return null
     const cy = y(b)
@@ -96,7 +102,7 @@ export function kit(oy: number, s: Pm7State, bay: number, ky = 1) {
         {label && text(a, b - up, 11, label, dark ? 'is-dark' : 'is-grey')}
         <g data-turn={`${'lc'[bay]}|${id}|${param_}`} role="slider" aria-label={`${id} ${param_}`} aria-valuenow={v.value} className="pm7-btn">
           <circle cx={cx} cy={cy} r={R * 1.3} fill="#000" fillOpacity={0} />
-          <Dial x={cx} y={cy} r={R * 0.95} pos={v.pos} mid={(v.ring === 'bar' && param_.startsWith('send-') ? MID('pan') : MID(param_)) || undefined} flat={/texture$/.test(param_) ? '#a32636' : undefined} arc={ring(id, param_)} />
+          <Dial x={cx} y={cy} r={R * 0.95} pos={v.dial ?? v.pos} gold={gold} mid={(v.ring === 'bar' && param_.startsWith('send-') ? MID('pan') : MID(param_)) || undefined} flat={/texture$/.test(param_) ? '#a32636' : undefined} arc={ring(id, param_)} />
         </g>
         {value > 0 && boxed && rect(a - 20, b + value - 6, a + 20, b + value + 6, '#07080a', 1)}
         {value > 0 && text(a, b + value, size, valueText(s, id, param_))}

@@ -476,14 +476,22 @@ export const MIDI_CH = Array.from({ length: 16 }, (_, i) => `CH${i + 1}`)
 
 const times = <T>(n: number, f: (i: number) => T): T[] => Array.from({ length: n }, (_, i) => f(i))
 
-// TODO(verify) factory LPF, dynamics and output EQ values: not printed in the OM.
+/**
+ * What a dynamics type starts from. GATE and COMP260: every untouched channel on the front photo's screens and on
+ * the pictures of OM p.99, 203, 204 shows these. TODO(verify) the other types and the output EQ: no picture has them.
+ */
+export function dynHome(type: string): Pick<Dynamics, 'threshold' | 'ratio' | 'attack' | 'release' | 'hold' | 'range' | 'gain' | 'knee' | 'freq' | 'q'> {
+  const own = type === 'GATE' || type === 'DUCKING' ? { threshold: -26, range: -56, attack: 0, hold: 2.54, release: 323 }
+    : type === 'COMP260' ? { threshold: 0, ratio: 8, attack: 3.148, release: 290.6 } : {}
+  return { threshold: -20, ratio: 2, attack: 30, release: 250, hold: 10, range: -40, gain: 0, knee: 2, freq: 2000, q: 1, ...own }
+}
 const dynamics = (type: string): Dynamics => ({
-  on: false, type, threshold: -20, ratio: 2, attack: 30, release: 250, hold: 10, range: -40, gain: 0, knee: 2, freq: 2000, q: 1,
+  on: false, type, ...dynHome(type),
   keySrc: 'SELF POST EQ', keyFilter: '', keyQ: 0.7, keyFreq: 12500,
 })
 const band = (freq: number): EqBand => ({ freq, gain: 0, q: 1.4, bypass: false })
-/** Input: as the displays of the product photo show it (125, 355, 3.55k, 10.0k). */
-const INPUT_EQ = [125, 355, 3550, 10000]
+/** Input: as the screen of the product photo and OM p.99, 198 show it. */
+const INPUT_EQ = [125, 355, 3550, 6300]
 const OUTPUT_EQ = [63, 125, 250, 500, 1000, 2000, 4000, 8000]
 
 const flatEq = (): Eq => ({ on: true, type: 'PRECISE', bands: OUTPUT_EQ.map(band), lowShelf: false, highShelf: false })
@@ -499,10 +507,10 @@ function strip(name: string, input: boolean): Strip {
     // the pictures of a console with factory names (OM p.156-158): blue inputs with a microphone, orange buses, yellow DCAs
     color: input ? 'BLUE' : 'ORANGE',
     icon: input ? 'Dynamic' : 'Blank',
-    hpf: { on: false, freq: 80, slope: 12 },
+    hpf: { on: false, freq: 80, slope: 18 },
     lpf: { on: false, freq: 16000, slope: 12 },
     eq: { on: true, type: 'PRECISE', bands: (input ? INPUT_EQ : OUTPUT_EQ).map(band), lowShelf: false, highShelf: false },
-    dyn: input ? [dynamics('GATE'), dynamics('LEGACY COMP')] : [dynamics('LEGACY COMP')],
+    dyn: input ? [dynamics('GATE'), dynamics('COMP260')] : [dynamics('COMP260')],
     delay: { on: false, ms: 0, point: 'PRE FADER' },
     insert: [false, false],
     insertPoint: ['PRE EQ', 'PRE EQ'],

@@ -20,6 +20,15 @@ describe('PM7 state', () => {
     }
   })
 
+  it('has the channel settings the screens of a factory console show (PM7 front photo; OM p.198-205)', () => {
+    const [gate, comp] = createPm7State().channels[5].dyn
+    expect(gate).toMatchObject({ type: 'GATE', threshold: -26, range: -56, attack: 0, hold: 2.54, release: 323 })
+    expect(comp).toMatchObject({ type: 'COMP260', threshold: 0, ratio: 8, attack: 3.148, release: 290.6, gain: 0, knee: 2 })
+    const ch = createPm7State().channels[5]
+    expect(ch.eq.bands.map((b) => [b.freq, b.q])).toEqual([[125, 1.4], [355, 1.4], [3550, 1.4], [6300, 1.4]])
+    expect([ch.hpf, ch.lpf]).toMatchObject([{ freq: 80, slope: 18 }, { freq: 16000, slope: 12 }])
+  })
+
   it('leaves the factory with no input patched (System Setup Guide p.37)', () => {
     expect(createPm7State().patch.inputs.every((p) => p === '')).toBe(true)
   })

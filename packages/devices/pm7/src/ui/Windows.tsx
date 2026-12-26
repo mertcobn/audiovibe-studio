@@ -152,7 +152,7 @@ const gainCell: Cell = (t, id, strip, x0) => {
 const SMALL = [0, -3, -6, -12, -18, -24, -30, -40, -50, -60]
 /** A mark outside the ring of a gain knob: the gain GC keeps for the network. */
 function needle(x: number, y: number, v: number): [number, number][] {
-  const a = ((-140 + ((v + 6) / 72) * 280) * Math.PI) / 180
+  const a = ((-150 + ((v + 6) / 72) * 300) * Math.PI) / 180
   return [[x + Math.sin(a) * 21, y - Math.cos(a) * 21], [x + Math.sin(a) * 29, y - Math.cos(a) * 29]]
 }
 
@@ -411,7 +411,7 @@ function DynPage({ t, id, d, n, b, buses }: { t: Tools; id: string; d: Dynamics;
   const o = n * 510
   const gx = (v: number) => o + 183 + ((v + 72) / 90) * 172
   const gy = (v: number) => 333 - ((Math.max(-72, Math.min(18, v)) + 72) / 90) * 168
-  const pts = dynLine(d, LEVELS).map((v, i): [number, number, number] => [gx(LEVELS[i]), gy(v), LEVELS[i]]).filter((p) => p[2] >= -72).map(([a, c]): [number, number] => [a, c])
+  const pts = dynLine(d, LEVELS).map((v, i): [number, number, number] => [gx(LEVELS[i]), gy(v), LEVELS[i]]).filter((p, i, all) => p[2] >= -72 && (p[1] < 333 || (all[i + 1]?.[1] ?? 333) < 333)).map(([a, c]): [number, number] => [a, c]) // no line along the graph's bottom (OM p.202)
   const k = `dyn${n + 1}`
   const flip = (what: string) => `flip|${id}|${what}`
   const cue = s.cue.key === `${id}|${n}`
@@ -428,7 +428,8 @@ function DynPage({ t, id, d, n, b, buses }: { t: Tools; id: string; d: Dynamics;
       {t.rect(o + 158, 158, o + 359, 347, '#0f1011', 1.4)}
       {[0, -20, -40, -60].map((v) => <g key={v}>{t.line([[o + 183, gy(v)], [o + 355, gy(v)]], '#34373c', 0.5)}{t.line([[gx(v), 165], [gx(v), 333]], '#34373c', 0.5)}{t.text(o + 180, gy(v), 9.5, String(v), 'is-grey is-plain', 'end')}{t.text(gx(v), 341, 9.5, String(v), 'is-grey is-plain')}</g>)}
       {t.text(o + 180, 166, 9.5, '+18', 'is-grey is-plain', 'end')}{t.text(o + 346, 341, 9.5, '+18', 'is-grey is-plain')}
-      {t.line(pts, d.on ? '#63dfb2' : '#c9cfda', 0.9)}
+      {/* the first processor's curve is green, the second's yellow (OM p.203) */}
+      {t.line(pts, d.on ? (n ? '#c3cb3f' : '#3fae72') : '#7d828c', 0.7)}
       {t.btn(o + 416, 154, o + 501, 198, 'ON', onOff(d.on), flip(k))}
       {([['GR', 394], ['IN', 436], ['OUT', 488]] as [string, number][]).map(([w, a]) => t.text(o + a, 217, 10.5, w, 'is-grey'))}
       <Reduction t={t} x={o + 390} y={230} h={102} read={(m) => (n ? m.dyn2 : m.dyn1)[id] ?? 0} />
@@ -446,14 +447,14 @@ function DynPage({ t, id, d, n, b, buses }: { t: Tools; id: string; d: Dynamics;
         {t.knob(o + 215, 448, id, `${k}-keyQ`, { label: 'Q', up: 30, boxed: true })}{t.knob(o + 300, 448, id, `${k}-keyFreq`, { label: 'FREQUENCY', up: 30, boxed: true })}
         {t.btn(o + 383, 408, o + 470, 448, ['KEY IN', 'CUE A'], cue ? 'yellow' : 'off', flip(`keycue-${n + 1}`), 13)}
       </>}
-      {dynKnobs(d.type).map(([key, label], i) => t.knob(o + 45 + i * 85, 528, id, `${k}-${key}`, { label, boxed: true, up: 30 }))}
+      {dynKnobs(d.type).map(([key, label], i) => t.knob(o + 45 + i * 85, 528, id, `${k}-${key}`, { label, boxed: true, up: 30, gold: d.type === 'COMP260' }))}
     </g>
   )
 }
 /** Gain reduction, 0 to −36 dB down from the top. */
 function Reduction({ t, x, y, h, read }: { t: Tools; x: number; y: number; h: number; read: (m: Pm7Meters) => number }) {
   const gr = useMeter((m) => Math.round(Math.min(1, Math.max(0, -read(m) / 33)) * 40) / 40)
-  return <g>{t.rect(x, y, x + 9, y + h, '#26282c')}{gr > 0 && t.rect(x, y, x + 9, y + h * gr, '#e2453a')}</g>
+  return <g>{t.rect(x, y, x + 9, y + h, '#1c1d20', 0, '#0a0b0d', 0.7)}{gr > 0 && t.rect(x, y, x + 9, y + h * gr, '#e2453a')}</g>
 }
 function DynCell({ t, id, d, n, x0, y0 }: { t: Tools; id: string; d: Dynamics; n: number; x0: number; y0: number }) {
   const gate = d.type === 'GATE' || d.type === 'DUCKING'

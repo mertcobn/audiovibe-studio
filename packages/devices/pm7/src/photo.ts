@@ -27,6 +27,7 @@ export function photoState(): Pm7State {
   c.lpf = { on: true, freq: 10000, slope: 12 }
   c.eq.highShelf = true
   c.eq.bands.forEach((b) => { b.q = 0.7 })
+  c.eq.bands[3].freq = 10000
   c.delay.on = false
   Object.assign(c.dyn[0], { on: true, threshold: -50, attack: 0, range: -56 })
   Object.assign(c.dyn[1], { on: true, type: 'COMP260', threshold: -6, attack: 3.148, release: 290.6 })

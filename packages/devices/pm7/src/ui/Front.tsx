@@ -35,7 +35,7 @@ export interface Pm7FrontProps {
 const Fader = memo(function Fader({ id, u, db, red }: { id: string; u: number; db: number; red: boolean }) {
   const y = faderY(db)
   return (
-    <g data-fader={id} data-wheel="" className="pm7-fader" transform={at(X(u - 5.6, y), y + 0.5)}>
+    <g data-fader={id} data-wheel="" className="pm7-fader" transform={at(X(u - 5.6, y), y)}>
       <use href="#pm7-fader-cap" />
       <path d="M-15.2 -7.5Q0 -6.4 15.2 -7.5" className={red ? 'pm7-fader-mark is-red' : 'pm7-fader-mark'} />
     </g>
