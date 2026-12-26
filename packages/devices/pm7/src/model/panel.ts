@@ -5,6 +5,7 @@
 import type { Draft } from 'immer'
 import { pressCue } from './cue'
 import { exists, select, setLayer } from './layers'
+import { askLeave, LEAVE } from './io'
 import { isMenu, parentOf } from './menus'
 import { setBand } from './rack'
 import { closeUnit, geqLane, openInsert } from './rackMenu'
@@ -461,6 +462,7 @@ export function pressButton(d: D, button: string, shift = false): void {
       else if (d.ui.sub) d.ui.sub = d.ui.entry = ''
       else if (p === 'store' || p === 'store?') leaveStore(d)
       else if (/^(ins\/|rack\/(unit|gunit|auto)$)/.test(d.ui.popup)) closeUnit(d)
+      else if (askLeave(d)) d.ui.over = LEAVE
       else if (parentOf(d.ui.popup)) popup(d, parentOf(d.ui.popup), d.ui.popupBay)
       else d.ui.popup = d.cue.key = ''
   }

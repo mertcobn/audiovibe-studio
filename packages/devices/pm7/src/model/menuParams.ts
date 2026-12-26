@@ -2,8 +2,10 @@
 
 import type { Draft } from 'immer'
 import { eventParam } from './events'
+import { ioParam } from './io'
 import { LIB_NUMBERS } from './library'
 import { pathParam } from './menuPath'
+import { midiParam } from './midiMenu'
 import { NAME_COLUMNS } from './names'
 import { lin, type Param } from './params'
 import { gridCols, gridRows, turnGrid, type PatchTab } from './patchGrid'
@@ -19,6 +21,7 @@ type S = Pm7State | Draft<Pm7State>
 
 export function menuParam(s: S, name: string): Param | undefined {
   if (name[0] === '@') return pathParam(s, name.slice(1))
+  if (name.startsWith('io:')) return ioParam(s, name)
   if (/^([%&]|rk-)/.test(name)) return rackParam(s, name)
   const d = s as Draft<Pm7State>
   const [kind, a] = name.split('-')
@@ -32,6 +35,7 @@ export function menuParam(s: S, name: string): Param | undefined {
       return count(() => now, (v) => turnGrid(d, tab, a as 'row' | 'col', v - now), (a === 'row' ? gridRows(s, tab) : gridCols(s, tab)).length - 1)
     }
     case 'ev': return eventParam(s, a)
+    case 'md': return midiParam(s, a)
     case 'rec': return recorderParam(s, a)
     case 'scn': return sceneParam(s, a)
     case 'lib': return lin(() => s.ui.lib, (v) => { d.ui.lib = Math.round(v) }, 1, LIB_NUMBERS, 1, 0, 'fill', 1)

@@ -3,6 +3,7 @@
 
 import { produce, type Draft } from 'immer'
 import { createStore } from 'zustand/vanilla'
+import { endPulses, faderStarts } from './model/gpo'
 import type { IoRack, Pm7State } from './model/state'
 
 export interface Pm7Live {
@@ -39,7 +40,12 @@ export function setPm7Racks(list: IoRack[]): void {
 /** A whole-state change of the console on screen (its front panel). */
 export function replacePm7(next: Pm7State): void {
   const { state } = pm7Live.getState()
-  if (state && next !== state) pm7Live.setState({ state: next })
+  if (!state || next === state) return
+  const done = faderStarts(state, next)
+  pm7Live.setState({ state: done })
+  // a pulse of a GPI OUT port ends by itself
+  const until = Math.max(...done.ui.gpo)
+  if (until > 0 && done.ui.gpo !== state.ui.gpo) setTimeout(() => editPm7((d) => endPulses(d, Date.now())), Math.max(1, until - Date.now()))
 }
 /** One edit of the console on screen. */
 export function editPm7(fn: (d: Draft<Pm7State>) => void): void {

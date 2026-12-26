@@ -5,7 +5,7 @@ import type { Draft } from 'immer'
 import { lin, type Param } from './params'
 import { CHANNELS, MATRICES, MIXES, OFF_DB, type Pm7State, type Sends } from './state'
 import { hasSends, isChannel, kindOf, numOf, stripOf } from './strips'
-import { ENCODERS, GPO_TREE, KEY_TREE, KNOB_TREE, udkColumn, udkWords } from './udkMenu'
+import { CC_TREE, ENCODERS, GPO_TREE, KEY_TREE, KNOB_TREE, udkColumn, udkWords } from './udkMenu'
 
 type S = Pm7State | Draft<Pm7State>
 type D = Draft<Pm7State>
@@ -22,8 +22,8 @@ export function setBank(d: D, n: number): void {
 // ---- the window that gives a USER DEFINED key or knob its function: `ui.sub` 'udk|key|<bank>|<n>', 'udk|knob|…', 'udk|enc|0|<n>'
 
 /** What each kind of assignment chooses from, and where it is kept. */
-const TREES: Record<string, typeof KEY_TREE> = { key: KEY_TREE, gpi: KEY_TREE, knob: KNOB_TREE, gpo: GPO_TREE }
-const listOf = (d: S, kind: string, bank: number) => (kind === 'enc' ? d.ui.encoders : kind === 'gpi' ? d.setup.gpi.in : kind === 'gpo' ? d.setup.gpi.out : (kind === 'key' ? d.udk.keys : d.udk.knobs)[bank])
+const TREES: Record<string, typeof KEY_TREE> = { key: KEY_TREE, gpi: KEY_TREE, knob: KNOB_TREE, gpo: GPO_TREE, cc: CC_TREE }
+const listOf = (d: S, kind: string, bank: number) => (kind === 'enc' ? d.ui.encoders : kind === 'cc' ? d.setup.cc : kind === 'gpi' ? d.setup.gpi.in : kind === 'gpo' ? d.setup.gpi.out : (kind === 'key' ? d.udk.keys : d.udk.knobs)[bank])
 
 export function openUdk(s: S) {
   const [verb, kind, bank = '0', n = '0'] = s.ui.sub.split('|')

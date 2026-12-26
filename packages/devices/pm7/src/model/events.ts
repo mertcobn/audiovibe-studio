@@ -1,6 +1,6 @@
 // EVENT LIST (OM p.334-337): scenes and presets in the order of a show, recalled by hand, after an interval or by time code.
 // An event: `trig` 'M' by hand, 'I<seconds>' after the one before, 'T<frames>' at a time code; `what` 'SCENE|<number>', 'SCENE INC', 'SCENE DEC',
-// '<library>|<preset>|<strip>', '' nothing. Only INTERNAL time code runs here: the others come in at jacks nothing is connected to.
+// '<library>|<preset>|<strip>', '' nothing. INTERNAL time code runs here; the others come in by MIDI or as sound (../midi.ts, `tcIn`), and the start time is then their offset.
 
 import type { Draft } from 'immer'
 import { recallPreset } from './library'
@@ -26,7 +26,23 @@ export function tcParts(frames: number, rate: string): number[] {
 const toFrames = ([h, m, s, f]: number[], rate: string) => ((h * 60 + m) * 60 + s) * perSecond(rate) + f
 export const tcText = (frames: number, rate: string) => { const [h, m, s, f] = tcParts(frames, rate).map(two); return `${h}:${m}:${s}.${f}` }
 /** The time code now. */
-export const tcNow = (s: S, now: number) => (s.events.source === 'INTERNAL' ? s.ui.ev.tc + (s.ui.ev.play ? ((now - s.ui.ev.since) / 1000) * parseFloat(s.events.rate) : 0) : 0)
+export const tcNow = (s: S, now: number) => (s.events.source === 'OFF' ? 0 : s.ui.ev.tc + (s.events.source === 'INTERNAL' ? 0 : s.events.offset) + (s.ui.ev.play ? ((now - s.ui.ev.since) / 1000) * parseFloat(s.events.rate) : 0))
+/** The time code that comes from outside; one that runs as expected changes nothing. */
+export function tcIn(d: D, parts: number[], now: number, late = 0): void {
+  const ev = d.ui.ev
+  const to = toFrames(parts, d.events.rate) + late
+  const off = to + d.events.offset - tcNow(d, now)
+  if (ev.play && Math.abs(off) <= 1.5) return
+  const jump = !ev.play || Math.abs(off) > perSecond(d.events.rate)
+  Object.assign(ev, { play: true, tc: to, since: now })
+  if (jump) ev.seen = to + d.events.offset - 1
+}
+/** It no longer comes: the last one stays. */
+export function tcLost(d: D, now: number): void {
+  if (d.events.source === 'INTERNAL' || !d.ui.ev.play) return
+  const at = tcNow(d, now)
+  Object.assign(d.ui.ev, { tc: d.events.source === 'OFF' ? 0 : at - d.events.offset, play: false })
+}
 
 const LIBS: Record<string, [string, string[]]> = {
   'INPUT EQ': ['eq', SELECTABLE.filter((x) => x.startsWith('ch'))], 'OUTPUT EQ': ['eq', SELECTABLE.filter((x) => !x.startsWith('ch'))], 'DYNAMICS 1': ['dyn|0', SELECTABLE], 'DYNAMICS 2': ['dyn|1', SELECTABLE.filter((x) => x.startsWith('ch'))], 'USER SETUP': ['setup', []],
@@ -88,6 +104,14 @@ export function stepEvents(d: D, now: number): void {
   ev.seen = to
   if (active) d.events.list.forEach((e, i) => { const at = Number(e.trig.slice(1)); if (e.trig[0] === 'T' && at > from && at <= to) carryOut(d, i, now) })
 }
+/** The keys of EVENT LIST among the USER DEFINED ones (OM p.369). */
+export function eventKey(d: D, a: string, b: string): void {
+  const { last } = d.ui.ev
+  if (a === 'ENABLE' || a === 'ENABLE (MANUAL)') { const to = a === 'ENABLE' ? 'ENABLE' : 'MANUAL'; d.events.mode = d.events.mode === to ? 'DISABLE' : to; d.ui.ev.last = -1 } else {
+    const i = a === 'NEXT' ? last + 1 : a === 'PREV' ? last - 1 : Number(b)
+    if (i in d.events.list) carryOut(d, i, Date.now())
+  }
+}
 /** AUTO CAPTURE: a scene recalled by hand becomes an event at the time code. */
 export function captureScene(d: D): void {
   if (d.ui.ev.capture && d.ui.ev.play) insert(d, { trig: `T${Math.floor(tcNow(d, Date.now()))}`, what: `SCENE|${d.scene.cur}` }, d.events.list.length - 1)
@@ -102,7 +126,7 @@ function insert(d: D, e: ShowEvent, after = d.ui.ev.at): void {
   if (d.ui.ev.last >= at) d.ui.ev.last++
   d.ui.ev.at = at
 }
-const play = (d: D, on: boolean, now = Date.now()) => { d.ui.ev.tc = tcNow(d, now); d.ui.ev.seen = d.ui.ev.tc; Object.assign(d.ui.ev, { play: on && d.events.source === 'INTERNAL', since: now }) }
+const play = (d: D, on: boolean, now = Date.now()) => { if (d.events.source !== 'INTERNAL') return; d.ui.ev.tc = tcNow(d, now); d.ui.ev.seen = d.ui.ev.tc; Object.assign(d.ui.ev, { play: on, since: now }) }
 
 /** The numbers of the trigger window: hours, minutes, seconds, frames, or seconds and tenths. */
 export function trigFields(s: S): { kind: string; values: number[]; max: number[] } {
@@ -153,8 +177,8 @@ export function pressEvent(d: D, verb: string, a: string, b: string): boolean {
     case 'ev-follow': ev.follow = !ev.follow; if (ev.follow && ev.last >= 0) ev.at = ev.last; return true
     case 'ev-comments': d.events.comments = !d.events.comments; return true
     case 'ev-recall': { const i = a === 'direct' ? ev.at : a === 'next' ? ev.last + 1 : ev.last - 1; if (i in list) carryOut(d, i, Date.now()); return true }
-    case 'ev-rewind': Object.assign(ev, { tc: d.events.offset, since: Date.now(), seen: d.events.offset - 1 }); return true
-    case 'ev-stop': play(d, false); Object.assign(ev, { tc: d.events.offset, seen: d.events.offset - 1 }); return true
+    case 'ev-rewind': if (d.events.source === 'INTERNAL') Object.assign(ev, { tc: d.events.offset, since: Date.now(), seen: d.events.offset - 1 }); return true
+    case 'ev-stop': play(d, false); if (d.events.source === 'INTERNAL') Object.assign(ev, { tc: d.events.offset, seen: d.events.offset - 1 }); return true
     case 'ev-play': play(d, !ev.play); if (ev.play && ev.tc <= d.events.offset) ev.seen = d.events.offset - 1; return true
     // EVENT TRIGGER SETTING, and with it OFFSET TIME
     case 'ev-trig': if (ev.at in list) openTrig(d, 'trig|event', list[ev.at].trig); return true
@@ -165,7 +189,7 @@ export function pressEvent(d: D, verb: string, a: string, b: string): boolean {
     case 'ev-trig-ok': {
       const { kind, values } = trigFields(d)
       const v = kind === 'T' ? toFrames(values, d.events.rate) : kind === 'I' ? values[0] + values[1] / 10 : 0
-      if (d.ui.sub === 'trig|offset') { d.events.offset = v; if (!ev.play) Object.assign(ev, { tc: v, seen: v - 1 }) } else if (ev.at in list) { keep(d); list[ev.at].trig = kind === 'M' ? 'M' : `${kind}${v}` }
+      if (d.ui.sub === 'trig|offset') { d.events.offset = v; if (!ev.play && d.events.source === 'INTERNAL') Object.assign(ev, { tc: v, seen: v - 1 }) } else if (ev.at in list) { keep(d); list[ev.at].trig = kind === 'M' ? 'M' : `${kind}${v}` }
       d.ui.sub = ''
       return true
     }

@@ -36,6 +36,7 @@ async function run<T>(store: 'list' | 'songs', mode: IDBTransactionMode, fn: (s:
 
 export const readList = () => run<StickList>('list', 'readonly', (s) => s.get(LIST))
 export const writeList = (x: StickList) => run('list', 'readwrite', (s) => { s.put(x, LIST) })
-export const readSong = (id: number) => run<Pcm>('songs', 'readonly', (s) => s.get(id))
-export const writeSong = (id: number, pcm: Pcm) => run('songs', 'readwrite', (s) => { s.put(pcm, id) })
+/** The file of a song; those of the first version are samples at the engine's rate. */
+export const readSong = (id: number) => run<ArrayBuffer | Pcm>('songs', 'readonly', (s) => s.get(id))
+export const writeSong = (id: number, file: ArrayBuffer) => run('songs', 'readwrite', (s) => { s.put(file, id) })
 export const dropSongs = (ids: number[]) => run('songs', 'readwrite', (s) => { for (const id of ids) s.delete(id) })

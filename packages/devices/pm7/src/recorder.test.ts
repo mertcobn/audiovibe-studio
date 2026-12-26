@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fakeFiles } from './testFiles'
+import { SongFile } from './audio/songFile'
 import { createPm7State } from './model/state'
-import { ask, freeText, listChanged, listed, pm7Usb, setRecorderBackend, takePiece, tapeAt, timeText } from './recorder'
+import { addFile, ask, freeText, listChanged, listed, pm7Usb, setRecorderBackend, takePiece, tapeAt, timeText } from './recorder'
 
 const base = createPm7State().recorder
 const calls: object[] = []
@@ -14,7 +16,7 @@ beforeEach(() => {
   setRecorderBackend(null)
   pm7Usb.setState(pm7Usb.getInitialState(), true)
   calls.length = 0
-  setRecorderBackend({ rate: 48000, tape: (m) => calls.push(m), decode: () => Promise.reject(new Error()) })
+  setRecorderBackend({ rate: 48000, tape: (m) => calls.push(m), ...fakeFiles })
 })
 
 describe('USB recorder', () => {
@@ -38,6 +40,20 @@ describe('USB recorder', () => {
   it('a recording stopped while it pauses is kept', () => {
     go('recstart'); take(); go('play'); takePiece(new Float32Array(0), new Float32Array(0), true); go('stop')
     expect(files()).toEqual(['REC_0001.wav'])
+  })
+  it('the format and rate chosen are those of the file; its size is the real one', async () => {
+    go('recstart', { format: 'MP3 192kbps', rate: '44.1kHz' }); take(); go('stop'); takePiece(new Float32Array(0), new Float32Array(0), true)
+    expect(s().items[0]).toMatchObject({ file: 'REC_0001.mp3', format: 'MP3 192kbps 44.1kHz', secs: 1 })
+    await vi.waitFor(() => expect(s().items[0].bytes).toBeGreaterThan(0))
+    expect(Math.abs(s().items[0].bytes - 24000)).toBeLessThan(3000)
+  })
+  it('a brought MP3 shows the title and artist of its ID3 tag, and its own rate', async () => {
+    const f = await SongFile.open('MP3 320kbps', 48000, 44100)
+    f.add(new Float32Array(48000), new Float32Array(48000))
+    const text = (id: string, v: string) => [...id].map((c) => c.charCodeAt(0)).concat([0, 0, 0, v.length + 1, 0, 0, 0], [...v].map((c) => c.charCodeAt(0)))
+    const frames = [...text('TIT2', 'Intro'), ...text('TPE1', 'Band')]
+    await addFile(new File([Uint8Array.from([0x49, 0x44, 0x33, 3, 0, 0, 0, 0, 0, frames.length, ...frames]), f.end()], 'x01.mp3'))
+    expect(s().items[0]).toMatchObject({ title: 'Intro', artist: 'Band', file: 'x01.mp3', format: 'MP3 320kbps 44.1kHz' })
   })
   it('AUTO REC closes the file and goes on in a new one', () => {
     go('autorec'); take(); go('autorec')

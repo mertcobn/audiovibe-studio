@@ -5,15 +5,18 @@ import { keyFilterBiquad } from '@audiovibe/cl5/dsp/dynDsp'
 import { dynSettingsOf } from '../model/dyn'
 import { eqFilters, passFilter } from '../model/eq'
 import { dbToGain, nodeOf } from '../model/gains'
-import { activeInputs, channelPorts, portSources, rackOutJacks, rioOutJacks, usesSilk } from '../model/patch'
+import { cardOf, CS_CARDS, evenOf, haOf, inOf, msOn, oddOf, onTwin, RY_CARDS } from '../model/io'
+import { activeInputs, channelPort, channelPorts, portSources, rackOutJacks, rioOutJacks, usesSilk } from '../model/patch'
+import { rackPort } from '../model/rack'
 import { DELAY_POINTS, DIRECT_POINTS, GAIN_MIN, type Channel, type Dynamics, type Pm7State, type Strip } from '../model/state'
 import { hasSends, isChannel, SELECTABLE, stripOf } from '../model/strips'
 import { OUTPUT_JACKS } from '../layout'
-import { AUX, JACKS, KEY_PORT, KEY_POST, KEY_PRE, MATRIX0, MIX0, STA_L, type NodeProc } from './protocol'
+import { AUX, JACKS, KEY_PORT, KEY_POST, KEY_PRE, MATRIX0, MIX0, STA_L, V_PORT, V_RACK, V_TAPE, type NodeProc, type PortStage } from './protocol'
+import { unitOf } from './rackParams'
 
 export { stateGains } from '../model/gains'
 
-const KEY_PORTS = /^(OMNI|AES|DANTE|RPIO) /
+const KEY_PORTS = /^(OMNI|AES|DANTE|RPIO|USB|PLUG|GEQ) /
 /** The node or signal that keys a processor. */
 const keyNode = (src: string) => (src === 'SELF PRE EQ' ? KEY_PRE : KEY_PORTS.test(src) ? KEY_PORT : nodeOf(src) >= 0 ? nodeOf(src) : KEY_POST)
 
@@ -65,7 +68,7 @@ export function procs(s: Pm7State, fs: number, sent: Map<number, string>): [numb
     list.push([node, k.proc])
   }
   const inputs = activeInputs(s.patch)
-  s.channels.forEach((c, i) => add(i, c, usesSilk(inputs[i])))
+  s.channels.forEach((c, i) => add(i, c, usesSilk(inputs[i]) && !msOn(s, inputs[i])))
   s.mixes.forEach((x, i) => add(MIX0 + i, x))
   s.matrices.forEach((x, i) => add(MATRIX0 + i, x))
   s.stereos.forEach((x, i) => { add(STA_L + 2 * i, x); add(STA_L + 2 * i + 1, x) })
@@ -75,40 +78,94 @@ export function procs(s: Pm7State, fs: number, sent: Map<number, string>): [numb
 /** UNIT IDs of the RPio622s on TWINLANe. */
 export const racksOf = (s: Pm7State): number[] => s.racks.map((r) => r.unit)
 
+/** The settings of the ports themselves (OM p.117-123): HPF, Ø and the M/S decoder of a pair, in the order they are worked out. */
+function stagesOf(s: Pm7State): { names: Map<string, number>; list: { port: string; ms?: [number, number, number] }[] } {
+  const names = new Map<string, number>()
+  const list: { port: string; ms?: [number, number, number] }[] = []
+  for (const port of new Set(Object.keys(s.io.in).flatMap((p) => (s.io.in[p].ms ? [oddOf(p), evenOf(p)] : [p])))) {
+    const x = inOf(s, port)
+    if (x.invert || x.hpf.on || msOn(s, port)) { names.set(port, list.length); list.push({ port }) }
+  }
+  // the decoder takes M from the odd port, S from the even one: L = M + S, R = M − S
+  for (const port of [...names.keys()]) if (inOf(s, port).ms) {
+    const [m, side, g] = [names.get(port)!, names.get(evenOf(port))!, dbToGain(inOf(s, port).sGain)]
+    names.set(port, list.length)
+    list.push({ port, ms: [m, side, g] })
+    names.set(evenOf(port), list.length)
+    list.push({ port, ms: [m, side, -g] })
+  }
+  return { names, list }
+}
+/** The feeds playing into a port of the console, or what stands for it in the worklet. */
+function wiring(deviceId: string, ports: (string | undefined)[], units: readonly number[], s: Pm7State) {
+  const { names, list } = stagesOf(s)
+  const racks = racksOf(s)
+  const cache = new Map<string, number[]>()
+  const raw = (src: string): number[] => {
+    let k = cache.get(src)
+    if (!k) { const p = src && onTwin(s, src) ? channelPort(deviceId, units, src, racks) : null; cache.set(src, (k = p ? ports.flatMap((q, i) => (q === p ? [i] : [])) : [])) }
+    return k
+  }
+  return { raw, list, of: (src: string): number[] => (names.has(src) ? [V_PORT + names.get(src)!] : raw(src)) }
+}
+/** The sides of rack units heard outside the channels, in the order the worklet numbers them. */
+const rackSides = (s: Pm7State): [string, [string, number]][] => [...new Set([...auxPorts(s), ...portKeys(s).map((k) => k[2])])].flatMap((p): [string, [string, number]][] => { const b = /^(PLUG|GEQ) /.test(p) ? rackPort(s.rack, p) : null; return b ? [[p, unitOf(s, b)]] : [] })
+/** The same with the USB recorder and the racks, for places that are no channels. */
+function heard(w: ReturnType<typeof wiring>, s: Pm7State): (src: string) => number[] {
+  const sides = rackSides(s).map((x) => x[0])
+  return (src) => (src.startsWith('USB ') ? [V_TAPE + Number(src.slice(4)) - 1] : sides.includes(src) ? [V_RACK + sides.indexOf(src)] : w.of(src))
+}
+
+/** The settings of the ports for the worklet: the input stages, the outputs, and the rack units heard at V_RACK. */
+export function portDsp(deviceId: string, ports: (string | undefined)[], units: readonly number[], s: Pm7State, fs: number): { ports: PortStage[]; outs: [number, number, number][]; sides: [string, number][] } {
+  const w = wiring(deviceId, ports, units, s)
+  return {
+    ports: w.list.map(({ port, ms }) => {
+      if (ms) return { sum: [[V_PORT + ms[0], 1], [V_PORT + ms[1], ms[2]]], silk: null, filter: [] }
+      const x = inOf(s, port)
+      const { silk } = haOf(s, port)
+      return {
+        sum: w.raw(port).map((i): [number, number] => [i, x.invert ? -1 : 1]),
+        // before the decoder, so not in the channel
+        silk: msOn(s, port) && usesSilk(port) && silk.on ? { red: silk.color === 'RED', texture: silk.texture } : null,
+        // TODO(verify) the slope, which the OM does not print: as the HPF of INPUT TO TALKBACK, 12 dB/oct
+        filter: passFilter(fs, { on: x.hpf.on, freq: x.hpf.freq, slope: 12 }, true),
+      }
+    }),
+    outs: Object.entries(s.io.out).flatMap(([at, x]): [number, number, number][] => (x.invert || x.trim || x.delay.on ? [[Number(at), x.delay.on ? Math.round((x.delay.ms * fs) / 1000) : 0, (x.invert ? -1 : 1) * dbToGain(x.trim)]] : [])),
+    sides: rackSides(s).map((x) => x[1]),
+  }
+}
+
 /** Which feeds each channel sums: those playing into its port. */
 export function inputMap(deviceId: string, ports: (string | undefined)[], units: readonly number[], s: Pm7State): number[][] {
-  return channelPorts(deviceId, units, activeInputs(s.patch), racksOf(s)).map((p) => (p ? ports.flatMap((q, k) => (q === p ? [k] : [])) : []))
+  const w = wiring(deviceId, ports, units, s)
+  return activeInputs(s.patch).map(w.of)
 }
 
 /** PORT-PORT: outputs of the worklet and the feeds they play. */
 export function jackFeeds(deviceId: string, ports: (string | undefined)[], units: readonly number[], s: Pm7State): [number, number[]][] {
-  return Object.entries(portSources(s)).filter(([j]) => Number(j) < JACKS).map(([j, src]) => {
-    const p = channelPorts(deviceId, units, [src], racksOf(s))[0]
-    return [Number(j), p ? ports.flatMap((q, k) => (q === p ? [k] : [])) : []]
-  })
+  const w = wiring(deviceId, ports, units, s)
+  return Object.entries(portSources(s)).filter(([j]) => Number(j) < JACKS).map(([j, src]) => [Number(j), w.of(src)])
 }
 
 /** OUTBOARDs in the INSERTs and the feeds of the ports they come back on. */
 export function boardFeeds(deviceId: string, ports: (string | undefined)[], units: readonly number[], s: Pm7State): [string, number[]][] {
-  return Object.entries(s.rack.boards).flatMap(([at, b]) => b.in.flatMap((src, side): [string, number[]][] => {
-    const p = src && channelPorts(deviceId, units, [src], racksOf(s))[0]
-    return p ? [[`o${at} ${side}`, ports.flatMap((q, k) => (q === p ? [k] : []))]] : []
-  }))
+  const w = wiring(deviceId, ports, units, s)
+  return Object.entries(s.rack.boards).flatMap(([at, b]) => b.in.flatMap((src, side): [string, number[]][] => (src && channelPort(deviceId, units, src, racksOf(s)) ? [[`o${at} ${side}`, w.of(src)]] : [])))
 }
 
 /** Ports of the aux inputs (protocol.ts AUX). */
 const auxPorts = (s: Pm7State) => [...s.monitor.directIn.map((d) => d.port), s.talk.input.port, ...s.rta.src]
 export function auxFeeds(deviceId: string, ports: (string | undefined)[], units: readonly number[], s: Pm7State): number[][] {
-  return channelPorts(deviceId, units, auxPorts(s), racksOf(s)).slice(0, AUX).map((p) => (p ? ports.flatMap((q, k) => (q === p ? [k] : [])) : []))
+  return auxPorts(s).slice(0, AUX).map(heard(wiring(deviceId, ports, units, s), s))
 }
 
 /** Processors keyed by an input port (KEY IN SOURCE, DIRECT INPUT): node, processor, port name. */
 const portKeys = (s: Pm7State) => SELECTABLE.flatMap((id) => stripOf(s, id)!.dyn.flatMap((d, i): [number, number, string][] => (KEY_PORTS.test(d.keySrc) ? [[nodeOf(id), i, d.keySrc]] : [])))
 export function keyMap(deviceId: string, ports: (string | undefined)[], units: readonly number[], s: Pm7State): [number, number, number[]][] {
-  return portKeys(s).map(([node, dyn, src]) => {
-    const p = channelPorts(deviceId, units, [src], racksOf(s))[0]
-    return [node, dyn, p ? ports.flatMap((q, k) => (q === p ? [k] : [])) : []]
-  })
+  const of = heard(wiring(deviceId, ports, units, s), s)
+  return portKeys(s).map(([node, dyn, src]) => [node, dyn, of(src)])
 }
 
 /**
@@ -125,6 +182,9 @@ export function portGains(deviceId: string, s: Pm7State, units: readonly number[
   if (talk) out[talk] ??= s.talk.input.gain
   // a port that only keys a processor or plays straight into an output: its head amp as from the factory
   for (const src of [...portKeys(s).map((k) => k[2]), ...Object.values(portSources(s)), ...auxPorts(s), ...Object.values(s.rack.boards).flatMap((b) => b.in)]) { const p = channelPorts(deviceId, units, [src], racksOf(s))[0]; if (p) out[p] ??= GAIN_MIN }
+  // the ports of the back and of the racks that nothing takes: their own head amps, for the meters of their windows (io.ts)
+  const own = [...CS_CARDS, ...racksOf(s).flatMap((u) => RY_CARDS.map((_, i) => `M${u}:RY${i + 1}`))].flatMap((id) => cardOf(id)!.ins)
+  for (const src of own) { const p = channelPort(deviceId, units, src, racksOf(s)); if (p && !(p in out)) { const h = haOf(s, src); out[p] = h.gc ? h.gcGain : h.gain } }
   return out
 }
 

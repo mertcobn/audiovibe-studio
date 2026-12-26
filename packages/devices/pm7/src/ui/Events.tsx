@@ -53,7 +53,7 @@ export function EventList({ t }: { t: Tools }) {
       {t.line([[258, 555], [278, 555]], '#a9a9ac')}{t.line([[321, 555], [350, 555]], '#a9a9ac')}{t.knob(299, 554, '', 'ev-at', { r: 18, value: 0 })}
       {group(350, 502, 681, 587)}{label(515, 514, 'EVENT RECALL')}{t.btn(360, 533, 458, 577, 'DIRECT', mode === 'DISABLE' || !list.length ? 'off' : 'dark', 'ev-recall|direct')}{t.btn(496, 533, 569, 577, 'PREV', mode !== 'DISABLE' && last > 0 ? 'dark' : 'off', 'ev-recall|prev')}{t.btn(571, 533, 671, 577, 'NEXT', mode !== 'DISABLE' && last + 1 in list ? 'dark' : 'off', 'ev-recall|next')}
       {t.rect(825, 52, 1018, 496, '#2b2c30', 2)}{group(830, 54, 922, 217)}{label(876, 68, 'INSERT')}{[['MANUAL', 'M'], ['INTERVAL', 'I'], ['TIME CODE', 'T']].map(([l, k], i) => t.btn(835, 83 + i * 44.6, 917, 124 + i * 44.6, l, 'dark', `ev-insert|${k}`, 13.4))}
-      {t.btn(929, 83, 1008, 123, ['AUTO', 'CAPTURE'], onOff(capture), alive ? 'ev-capture|' : undefined, 13.4)}
+      {t.btn(929, 83, 1008, 123, ['AUTO', 'CAPTURE'], onOff(capture), source !== 'OFF' ? 'ev-capture|' : undefined, 13.4)}
       {group(830, 228, 922, 344)}{label(876, 241, 'MOVE')}{t.btn(835, 253, 917, 294, '▲  UP', at > 0 ? 'dark' : 'off', 'ev-move|-1', 13.4)}{t.btn(835, 299, 917, 340, '▼ DOWN', at < list.length - 1 ? 'dark' : 'off', 'ev-move|1', 13.4)}
       <g opacity={list.length ? 1 : 0.4}>{trash(t, 838, 382, 918, 422, 'DELETE', 'ev-del|')}{trash(t, 925, 538, 1007, 577, 'DELETE ALL', 'ev-clear|')}</g>
       {t.line([[834, 432], [1010, 432]], '#8b8d92', 0.8)}{t.btn(925, 443, 1007, 481, 'UNDO', undo ? 'dark' : 'off', 'ev-undo|')}

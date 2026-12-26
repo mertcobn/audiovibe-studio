@@ -2,7 +2,7 @@
 // Ses (aşama 4): kaynak Rio'ya takılı, Dante ile PM7'ye gelir, PM7 Rio'nun head amp'ını açar, PHONES duyulur
 // (E2E_OPUS gerekir, panel.mjs gibi). Çalıştırma: node e2e/pm7.mjs (port 5203)
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 
 const require = createRequire(import.meta.url)
@@ -30,7 +30,24 @@ if (!(await serverUp())) {
   server = spawn('pnpm', ['exec', 'vite', '--port', '5203', '--strictPort'], { cwd: new URL('..', import.meta.url).pathname, stdio: 'ignore' })
   for (let i = 0; i < 80 && !(await serverUp()); i++) await new Promise((r) => setTimeout(r, 250))
 }
-const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {})
+// what the computer's input hears: ten seconds of SMPTE time code from 01:00:00:00, 25 frames a second
+const TC = OUT + 'ltc.wav'
+{
+  const fs = 48000
+  const x = Buffer.alloc(44 + fs * 20)
+  x.write('RIFF', 0); x.writeUInt32LE(36 + fs * 20, 4); x.write('WAVEfmt ', 8); x.writeUInt32LE(16, 16); x.writeUInt16LE(1, 20); x.writeUInt16LE(1, 22); x.writeUInt32LE(fs, 24); x.writeUInt32LE(fs * 2, 28); x.writeUInt16LE(2, 32); x.writeUInt16LE(16, 34); x.write('data', 36); x.writeUInt32LE(fs * 20, 40)
+  let [level, at] = [9000, 0]
+  for (let f = 0; f < 250; f++) {
+    const bits = Array(80).fill(0)
+    const put = (from, v, n) => { for (let k = 0; k < n; k++) bits[from + k] = (v >> k) & 1 }
+    put(0, (f % 25) % 10, 4); put(8, Math.floor((f % 25) / 10), 2); put(16, Math.floor(f / 25), 4); put(48, 1, 4)
+    ;[...'0011111111111101'].forEach((b, i) => { bits[64 + i] = Number(b) })
+    // 24 samples to a bit
+    for (const b of bits) for (const half of [0, 1]) { if (!half || b) level = -level; for (let i = 0; i < 12; i++) x.writeInt16LE(level, 44 + 2 * at++) }
+  }
+  writeFileSync(TC, x)
+}
+const browser = await chromium.launch({ ...(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {}), args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${TC}`] })
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'tr-TR' })
 const sp = await ctx.newPage()
 const OPUS = process.env.E2E_OPUS
@@ -152,6 +169,39 @@ if (withSound) {
     expect(db < -60, `PHONES ${db} dBFS`)
   })
 }
+
+await step('USB RECORDER: an MP3 is recorded, written and played', async () => {
+  const c = sp.locator('[data-bay-screen="c"]')
+  await c.locator('[data-btn^="open|c|rack"]').first().click()
+  await c.locator('[data-btn$="rack/rec"]').first().click()
+  await c.locator('[data-btn^="rec-format"]').first().click()
+  await c.locator('[data-btn="rec-set|format|MP3 192kbps"]').click()
+  await c.locator('[data-btn^="close"]').last().click()
+  await c.locator('[data-btn="rec-do|rec"]').click()
+  await c.locator('[data-btn="rec-do|play"]').click()
+  await sp.waitForTimeout(2500)
+  await c.locator('[data-btn="rec-do|stop"]').click()
+  await c.getByText('REC_0001').first().waitFor()
+  await sp.waitForTimeout(1500)
+  await c.locator('[data-btn="rec-do|play"]').click()
+  await sp.waitForTimeout(1500)
+  await sp.screenshot({ path: OUT + 'pm7-rec.png' })
+  const file = await sp.evaluate(() => new Promise((done) => { const q = indexedDB.open('audiovibe-pm7-usb'); q.onsuccess = () => { const g = q.result.transaction('songs').objectStore('songs').getAll(); g.onsuccess = () => { const b = new Uint8Array(g.result.at(-1)); done([b.length, b[0], b[1] >> 4]) } } }))
+  expect(file[1] === 0xff && file[2] === 0xf && file[0] > 24000 * 1.5 && file[0] < 24000 * 6, `not an MP3: ${file}`)
+  await c.locator('[data-btn="rec-do|stop"]').click()
+  expect(errors.length === 0, `console errors: ${errors[0]}`)
+})
+await step('EVENT LIST: TC IN follows the time code at the computer\'s input', async () => {
+  const c = sp.locator('[data-bay-screen="c"]')
+  await c.locator('[data-btn^="close"], [data-btn^="open|c|rack"]').first().click()
+  await c.locator('[data-btn="open|c|scene/list"]').first().click()
+  await c.locator('[data-btn="page|scene/events"]').first().click()
+  await c.locator('[data-btn^="list|ev-source"]').first().click()
+  await c.getByText('TC IN', { exact: true }).last().click()
+  await sp.waitForFunction(() => /01:00:0\d\.\d\d/.test(document.querySelector('[data-bay-screen="c"]').textContent), null, { timeout: 15000 })
+  await sp.screenshot({ path: OUT + 'pm7-tc.png' })
+  expect(errors.length === 0, `console errors: ${errors[0]}`)
+})
 
 console.log(errors.length ? `console errors:\n${errors.slice(0, 5).join('\n')}` : 'no console errors')
 console.log(`${pass} ok, ${fails.length} fail`)

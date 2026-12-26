@@ -33,6 +33,8 @@ export interface Rpio622State {
   /** FaultOut: false "Red", true "Y&R". */
   faultYellow: boolean
   ha: RpioHa[]
+  /** SRC of the AES/EBU pairs, IN 1/2-15/16, then OUT, as the PM7 sets them. */
+  src: boolean[]
 }
 
 export function createRpio622State(): Rpio622State {
@@ -48,6 +50,7 @@ export function createRpio622State(): Rpio622State {
     contrast: 5,
     faultYellow: false,
     ha: Array.from({ length: INPUTS }, () => ({ gain: GAIN_MIN, phantom: false, hpf: false })),
+    src: Array<boolean>(16).fill(false),
   }
 }
 
@@ -82,5 +85,6 @@ export function parseRpio622State(raw: unknown): Rpio622State {
         hpf: false,
       }
     }),
+    src: f.src.map((d, i) => bool(Array.isArray(r.src) ? r.src[i] : undefined, d)),
   }
 }
