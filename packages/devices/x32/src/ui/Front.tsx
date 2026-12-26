@@ -11,16 +11,17 @@ import { useStore } from 'zustand'
 import { editX32, replaceX32, x32Live } from '../live'
 import { x32Meters, type X32Meters } from '../audio/engine'
 import { channelOf, draftChannel, groupBank, inputBank, meterNode, stripNumber } from '../model/banks'
-import { BUSES, CONFIG_PREFS, defaultName, EQ_TYPES, GAIN_MAX, GAIN_MIN, isSelectable, OFF_DB, SCENE_SLOTS, stripIndex, type Bus, type Dyn, type Eq, type Master, type Page, type Strip, type X32State } from '../model/state'
+import { BUSES, CONFIG_PREFS, defaultName, EQ_TYPES, GAIN_MAX, GAIN_MIN, isSelectable, OFF_DB, stripIndex, type Bus, type Dyn, type Eq, type Master, type Page, type Strip, type X32State } from '../model/state'
 import { Button, ControlDefs, Encoder, Fader, Knob, Led, Scribble } from './controls'
 import { Body, EQ_LAMPS, eqLampX } from './panel/Body'
 import { grpX, inX, LAYER_X, MAIN_X, METER_Y, MID_X, px, r2, ROW } from './panel/geo'
-import { encoders, loadScene, onUsbAddFile, openPage, openUtility, pageStep, rowStep, SETUP_TAB } from './screen/specs'
+import { encoders, goShow, nameTarget, onUsbAddFile, openPage, openUtility, pageStep, rowStep } from './screen/specs'
 import { undoRecall } from '../model/scenes'
 import { assignButtons, assignKnobs } from '../model/assign'
 import { usbAddFiles, usbInit, usbPlay, usbRecord, usbStop, usbStore } from '../audio/usb'
-import { namedOf, insertChar, backspace } from '../model/names'
-import { SCRIBBLE } from './screen/specs'
+import { insertChar, backspace } from '../model/names'
+import { headAmp } from '../model/patch'
+import { stepShow } from '../model/cues'
 import { Display } from './Display'
 import { selection } from './selection'
 
@@ -128,6 +129,7 @@ function FaderStrip({ s, x, id, held, onSelect }: { s: X32State; x: number; id: 
 
 export function Front({ label }: { label: string }) {
   const s = useStore(x32Live, (l) => l.state)
+  const home = useHomeHold()
   /** DCA whose SELECT is held (assigning channels to it), mute group being edited (MUTE GRP on). */
   const [dcaHeld, setDcaHeld] = useState<number | null>(null)
   const [groupPicked, setGroupPicked] = useState<number | null>(null)
@@ -189,20 +191,24 @@ export function Front({ label }: { label: string }) {
   const panTarget = sel.kind === 'strip' || sel.kind === 'bus' || sel.kind === 'main'
 
   const stk = sel.kind === 'strip' ? sel.k : 0
+  // the gain knob and 48V are the head amp of the input the channel plays
+  const haK = headAmp(s, stk)
+  const ha = strip && s.strips[haK]
   const monoTarget = sel.kind === 'strip' || sel.kind === 'bus'
   return (
-    <div className="x32-root" aria-label={`${label} · X32`}>
+    <div className={`x32-root${ui.power === 'on' ? '' : ' is-off'}`} aria-label={`${label} · X32`}>
+      <div style={{ display: 'contents' }} inert={ui.power !== 'on' || ui.locked}>
       <Body />
       <ControlDefs />
 
       {/* ---- CONFIG / PREAMP ---- */}
-      <Knob x={248.7} y={137.5} value={strip?.gain ?? 0} min={GAIN_MIN} max={GAIN_MAX} step={0.25} aria="GAIN"
-        onChange={strip ? (v) => editX32((d) => void (d.strips[stk].gain = v)) : undefined} />
+      <Knob x={248.7} y={137.5} value={ha?.gain ?? 0} min={GAIN_MIN} max={GAIN_MAX} step={0.25} aria="GAIN"
+        onChange={strip ? (v) => editX32((d) => void (d.strips[haK].gain = v)) : undefined} />
       <PreMeter s={s} />
       <Knob x={382.3} y={137.5} value={strip?.lowCut.freq ?? 20} min={20} max={400} step={1} aria="LOW CUT FREQUENCY"
         onChange={strip ? (v) => editX32((d) => void (d.strips[stk].lowCut.freq = v)) : undefined} />
-      <Button x={216.5} y={185.5} color="amber" aria="48V" lit={!!strip?.phantom} disabled={!strip}
-        onClick={() => strip && editX32((d) => void (d.strips[stk].phantom = !strip.phantom))} />
+      <Button x={216.5} y={185.5} color="amber" aria="48V" lit={!!ha?.phantom} disabled={!strip}
+        onClick={() => strip && editX32((d) => void (d.strips[haK].phantom = !ha!.phantom))} />
       <Button x={267.4} y={185.5} color="amber" lit={!!strip?.invert} aria="PHASE" disabled={!strip}
         onClick={() => strip && editX32((d) => void (d.strips[stk].invert = !strip.invert))} />
       <Button x={377} y={185.5} color="amber" aria="LOW CUT" lit={!!strip?.lowCut.on} disabled={!strip}
@@ -285,6 +291,7 @@ export function Front({ label }: { label: string }) {
       <DisplayEncoders s={s} />
       {CATEGORIES.map(([c, page], i) => (
         <Button key={c} x={1543.3 + i * 1.4} y={21 + i * 24.85} w={53} h={19} color="cat" label={c} lit={ui.page === page}
+          onPress={page === 'home' ? home : undefined}
           onClick={() => {
             if (page === 'mutegrp') setGroupPicked(null)
             // MUTE GRP pressed again leaves the mute group page
@@ -353,9 +360,9 @@ export function Front({ label }: { label: string }) {
 
       {/* ---- SCENES ---- */}
       {['PREV', 'NEXT'].map((t, i) => <Button key={t} x={1616.4 + i * 48.8} y={369.4} w={16.4} h={11.4} color="white" aria={t}
-        onClick={() => editX32((d) => void (d.ui.scene = Math.max(0, Math.min(SCENE_SLOTS - 1, d.ui.scene + (i ? 1 : -1)))))} />)}
+        onClick={() => replaceX32((x) => stepShow(x, i ? 1 : -1))} />)}
       <Button x={1718.5} y={370} color="white" aria="UNDO" onClick={() => replaceX32(undoRecall)} />
-      <Button x={1786.5} y={370} color="white" aria="GO" onClick={() => replaceX32((x) => loadScene(x, x.ui.scene))} />
+      <Button x={1786.5} y={370} color="white" aria="GO" onClick={() => replaceX32(goShow)} />
       <View x={1844} y={386.4} page="scenes" aria="SCENES VIEW" />
 
       {/* ---- ASSIGN: three sets of 4 knobs and 8 buttons (assign.ts) ---- */}
@@ -380,6 +387,37 @@ export function Front({ label }: { label: string }) {
         <Button key={i} x={1642.5 + (i % 2) * 52.8 + (i >> 1) * 3.5} y={712.6 + (i >> 1) * 40.4} color="red" lit={muteEdit ? groupPicked === i : on} aria={`MUTE GROUP ${i + 1}`}
           onClick={() => (muteEdit ? setGroupPicked(groupPicked === i ? null : i) : editX32((d) => void (d.muteGroups[i] = !d.muteGroups[i])))} />
       ))}
+      </div>
+      {(ui.power !== 'on' || ui.locked) && <Blocked power={ui.power} home={home} />}
+    </div>
+  )
+}
+
+/** HOME held three seconds locks the console, and unlocks it (UM p29). */
+function useHomeHold(): (down: boolean) => void {
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const stop = () => {
+    if (timer.current) clearTimeout(timer.current)
+    timer.current = null
+  }
+  useEffect(() => stop, [])
+  return (down) => {
+    stop()
+    if (down) timer.current = setTimeout(() => editX32((d) => void (d.ui.locked = !d.ui.locked)), 3000)
+  }
+}
+
+/** Over the panel while the console is off, starting or locked: only POWER ON and HOME work. */
+function Blocked({ power, home }: { power: X32State['ui']['power']; home: (down: boolean) => void }) {
+  useEffect(() => {
+    if (power !== 'boot') return
+    const t = setTimeout(() => editX32((d) => void (d.ui.power = 'on')), 2500)
+    return () => clearTimeout(t)
+  }, [power])
+  return (
+    <div className="x32-blocked">
+      {power === 'off' && <button type="button" className="x32-poweron" aria-label="POWER ON" style={{ left: 1086, top: 33.4, width: 300, height: 158 }} onClick={() => editX32((d) => void (d.ui.power = 'boot'))} />}
+      {power === 'on' && <Button x={1543.3} y={21} w={53} h={19} color="cat" label="HOME" aria="HOME" onPress={home} />}
     </div>
   )
 }
@@ -473,7 +511,7 @@ function UsbFilePicker() {
 
 /** While the scribble strip name pop-up is open the computer keyboard types into it too. */
 function useNameKeys(s: X32State) {
-  const open = !!s.ui.nameEdit && s.ui.page === 'setup' && s.ui.tab === SETUP_TAB.scribble
+  const open = !!nameTarget(s)
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
@@ -486,7 +524,7 @@ function useNameKeys(s: X32State) {
       e.preventDefault()
       editX32((d) => {
         const ne = d.ui.nameEdit
-        const x = ne && namedOf(d as X32State, SCRIBBLE[d.ui.row] ?? 'ch1')
+        const x = nameTarget(d as X32State)?.of
         if (!ne || !x) return
         if (e.key === 'Enter' || e.key === 'Escape') d.ui.nameEdit = null
         else if (e.key === 'ArrowLeft') ne.cursor = Math.max(0, ne.cursor - 1)

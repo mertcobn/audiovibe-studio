@@ -5,14 +5,16 @@
 import { useSyncExternalStore } from 'react'
 import { x32Meters } from '../../audio/engine'
 import { FX_DEFS, FX_INSERT, FX_SEND_SLOTS, formatParam } from '../../model/fx'
-import { CHAN_SAFE_IDS, CONFIG_PREFS, defaultName, LINK_PREFS, GAIN_MAX, GAIN_MIN, LIB_CH_SCOPE, MIDI_OPTIONS, OFF_DB, PARAM_SAFE, RATIOS, stripId, type X32State } from '../../model/state'
+import { CHAN_SAFE_IDS, CUE_MIDI_TYPES, defaultName, LINK_PREFS, GAIN_MAX, GAIN_MIN, LIB_CH_SCOPE, MIDI_OPTIONS, OFF_DB, PARAM_SAFE, RATIOS, stripId, type X32State } from '../../model/state'
 import { CHARSETS, namedOf, targetName } from '../../model/names'
 import { oscDestName } from '../../model/osc'
 import { targetLabel } from '../../model/assign'
 import { clock, usbStore } from '../../audio/usb'
 import { OUTPUT_JACKS, jackName } from '../../layout'
 import { selection } from '../selection'
-import { CHAN_COLS, chanSafeName, PARAM_COLS, panText, preampBlock, SCRIBBLE, SETUP_TAB, SOLO_OPTIONS, SNIP_COLS, snipItem, sourceName, talkDestName, USB_ACTIONS } from './specs'
+import { headAmp } from '../../model/patch'
+import { cueNumber } from '../../model/cues'
+import { CHAN_COLS, chanSafeName, CUE_MIDI_PARAMS, nameTarget, PARAM_COLS, panText, prefOn, PREF_ROWS, USER_TAB, preampBlock, SCRIBBLE, SETUP_TAB, SOLO_OPTIONS, SNIP_COLS, snipItem, sourceName, talkDestName, USB_ACTIONS } from './specs'
 import { Rta } from './Rta'
 
 /** The blue area between the page tabs and the encoder boxes. */
@@ -28,10 +30,9 @@ function Panel({ children }: { children?: React.ReactNode }) {
 }
 
 /** A list of rows with the cursor row lit; shows the 13 rows around the cursor. */
-function List({ title, count, cursor, cols, row }: { title: string; count: number; cursor: number; cols: string[]; row: (k: number) => (string | number)[] }) {
-  const SHOW = 13
-  const first = Math.max(0, Math.min(count - SHOW, cursor - 6))
-  const widths = cols.length === 2 ? [200, 560] : cols.length === 3 ? [120, 320, 320] : [100, 220, 220, 220]
+function List({ title, count, cursor, cols, row, show: SHOW = 13 }: { title: string; show?: number; count: number; cursor: number; cols: string[]; row: (k: number) => (string | number)[] }) {
+  const first = Math.max(0, Math.min(count - SHOW, cursor - Math.floor(SHOW / 2)))
+  const widths = cols.length === 2 ? [200, 560] : cols.length === 6 ? [80, 190, 170, 170, 90, 60] : cols.length === 3 ? [120, 320, 320] : [100, 220, 220, 220]
   const xs = widths.map((_, i) => 24 + widths.slice(0, i).reduce((a, b) => a + b, 0))
   return (
     <Panel>
@@ -139,6 +140,10 @@ export function RoutingPage({ s }: { s: X32State }) {
     const name = (k: number) => (tab === 1 ? `Out ${k + 1}` : tab === 2 ? `Aux Out ${k + 1}` : `P16 ${k + 1}`)
     return <List title={['', 'Out 1-16', 'Aux Out 1-6', 'P16 Out 1-16'][tab]} count={list.length} cursor={row} cols={['Output', 'Source', 'Tap']} row={(k) => [name(k), sourceName(list[k]), taps[k]]} />
   }
+  if (tab === USER_TAB) {
+    const list = s.ui.picks[0] ? r.userOut : r.userIn
+    return <List title={s.ui.picks[0] ? 'User Out 1-48' : 'User In 1-32'} count={list.length} cursor={row} cols={['Slot', 'Source']} row={(k) => [`${s.ui.picks[0] ? 'User Out' : 'User In'} ${k + 1}`, sourceName(list[k])]} />
+  }
   const blocks = tab === 4 ? r.card : tab === 5 ? r.aes50a : tab === 6 ? r.aes50b : r.xlr
   const size = tab === 7 ? 4 : 8
   const title = ['', '', '', '', 'Card Out 1-32', 'AES50-A Out 1-48', 'AES50-B Out 1-48', 'XLR Out 1-16'][tab]
@@ -170,7 +175,7 @@ export function SetupPage({ s, clock }: { s: X32State; clock: string }) {
   if (tab === SETUP_TAB.config) {
     return (
       <g>
-        <List title="Preferences" count={CONFIG_PREFS.length} cursor={s.ui.row} cols={['Preference', 'State']} row={(k) => [CONFIG_PREFS[k], on(s.setup.prefs[k])]} />
+        <List title="Preferences" show={8} count={PREF_ROWS.length} cursor={s.ui.row} cols={['Preference', 'State']} row={(k) => [PREF_ROWS[k], on(prefOn(s, k))]} />
         <text x={20} y={290} className="x32d-boxtitle">Link / Pan</text>
         {LINK_PREFS.map((l, i) => <text key={l} x={24 + i * 128} y={312} className="x32d-rowtext">{`${l}: ${on(s.setup.linkPrefs[i])}`}</text>)}
         <text x={20} y={346} className="x32d-boxtitle">{`Mix Bus: ${s.buses.every((b) => b.tap === 'pre') ? 'All Pre' : s.buses.every((b) => b.tap === 'post') ? 'All Post' : 'Mixed'}`}</text>
@@ -247,12 +252,31 @@ function SnippetsPage({ s }: { s: X32State }) {
   )
 }
 
+const midiText = (m: X32State['cues'][number]['midi']): string => {
+  const [a, b] = CUE_MIDI_PARAMS[m.type]
+  return m.type ? `${CUE_MIDI_TYPES[m.type]}  ${a} ${m.p1 + (m.type === 1 ? 1 : 0)}${b ? `  ${b} ${m.p2}` : ''}` : '—'
+}
+
 export function ScenesPage({ s }: { s: X32State }) {
   const tab = s.ui.tab
   if (tab === 2) return <SnippetsPage s={s} />
   if (tab === 3) return <Checks title="Parameter Safe" cols={PARAM_COLS} names={(i) => PARAM_SAFE[i]} flags={s.paramSafe} picks={s.ui.picks} />
   if (tab === 4) return <Checks title="Channel Safe" cols={CHAN_COLS} names={(i) => chanSafeName(CHAN_SAFE_IDS[i])} flags={s.chanSafe} picks={s.ui.picks} />
-  if (tab === 5) return <Panel><text x={20} y={114} className="x32d-boxtitle">MIDI</text><Fields items={[['Receive', s.midi.rx ? 'ON' : 'OFF'], ['Transmit', s.midi.tx ? 'ON' : 'OFF'], ['Channel', `${s.midi.channel}`]]} /></Panel>
+  if (tab === 5) {
+    return <List title="MIDI" count={s.cues.length} cursor={s.ui.cue} cols={['Cue', 'Name', 'Type', 'Channel']}
+      row={(k) => [cueNumber(s.cues[k].num), s.cues[k].name || '—', midiText(s.cues[k].midi), s.cues[k].midi.type ? s.cues[k].midi.ch : '']} />
+  }
+  const name = nameTarget(s)
+  if (name) return <NamePopup s={s} title={name.title} name={name.of.name} />
+  const slot = (list: ({ name: string } | null)[], k: number) => (k < 0 ? '—' : `${String(k).padStart(2, '0')} ${list[k]?.name ?? '—'}`)
+  if (tab === 0 && s.setup.showControl === 'Cues') {
+    return <List title="Cues" count={s.cues.length} cursor={s.ui.cue} cols={['Cue', 'Name', 'Scene', 'Snippet', 'MIDI', 'State']}
+      row={(k) => {
+        const c = s.cues[k]
+        return [`${c.num % 100 ? (c.num % 10 ? '    ' : '  ') : ''}${cueNumber(c.num)}`, c.name || '—', slot(s.scenes, c.scene), slot(s.snippets, c.bit), ['—', 'PC', 'CC', 'Note'][c.midi.type], c.skip ? 'skip' : k === s.ui.cueLoaded ? 'loaded' : '']
+      }} />
+  }
+  if (tab === 0 && s.setup.showControl === 'Snippets') return <List title="Snippets" count={s.snippets.length} cursor={s.ui.snip} cols={['#', 'Name']} row={(k) => [String(k).padStart(2, '0'), s.snippets[k]?.name ?? '—']} />
   return <List title={s.ui.sceneLoaded >= 0 ? `Scenes · loaded ${String(s.ui.sceneLoaded).padStart(2, '0')}` : 'Scenes'} count={s.scenes.length} cursor={s.ui.scene} cols={['#', 'Name', 'State']}
     row={(k) => [String(k).padStart(2, '0'), s.scenes[k]?.name ?? '—', [k === s.ui.sceneLoaded ? 'loaded' : '', s.sceneSkip[k] ? 'skip' : ''].filter(Boolean).join(' · ')]} />
 }
@@ -374,7 +398,7 @@ export function HomeDetail({ s, tab, graph }: { s: X32State; tab: number; graph:
       {graph}
       {tab === 1 && sel.kind === 'strip' && (
         <g>
-          {[['Gain', `${sel.c.gain.toFixed(1)} dB${sel.c.link ? ' · Link' : ''}`], ['Lo Cut', sel.c.lowCut.on ? `${Math.round(sel.c.lowCut.freq)} Hz` : 'OFF'], ['Source', sourceName(sel.c.source)], ['Delay', sel.c.delay.on ? `${sel.c.delay.ms.toFixed(1)} ms` : 'OFF'], ['Ins Pos', sel.c.insertPos.toUpperCase()], ['Insert', sel.c.insert ? `FX${sel.c.insert}` : 'OFF']].map(([k, v], i) => (
+          {[['Gain', `${s.strips[headAmp(s, sel.k)].gain.toFixed(1)} dB${sel.c.link ? ' · Link' : ''}`], ['Lo Cut', sel.c.lowCut.on ? `${Math.round(sel.c.lowCut.freq)} Hz` : 'OFF'], ['Source', sourceName(sel.c.source)], ['Delay', sel.c.delay.on ? `${sel.c.delay.ms.toFixed(1)} ms` : 'OFF'], ['Ins Pos', sel.c.insertPos.toUpperCase()], ['Insert', sel.c.insert ? `FX${sel.c.insert}` : 'OFF']].map(([k, v], i) => (
             <g key={k} transform={`translate(${20 + (i % 3) * 258} ${130 + Math.floor(i / 3) * 110})`}>
               <rect width={246} height={96} rx={6} className="x32d-col" />
               <text x={123} y={30} className="x32d-coltitle">{k}</text>
@@ -439,34 +463,35 @@ const dbText = (v: number) => (v <= OFF_DB ? '-∞' : `${v > 0 ? '+' : ''}${v.to
 
 // ---- SETUP › scribble strip, preamps (UM 7.5.5, 7.5.6) ----
 
+/** The name pop-up: 12 places, the cursor and the keyboard the encoders pick from. */
+function NamePopup({ s, title, name }: { s: X32State; title: string; name: string }) {
+  const ne = s.ui.nameEdit!
+  const set = CHARSETS[ne.set]
+  const pick = ne.pick % set.length
+  return (
+    <Panel>
+      <text x={20} y={114} className="x32d-boxtitle">{`Edit name · ${title}`}</text>
+      <rect x={150} y={128} width={500} height={44} className="x32d-field" />
+      {Array.from({ length: 12 }, (_, i) => (
+        <g key={i}>
+          <text x={176 + i * 38} y={160} className="x32d-bigfield">{name[i] ?? ''}</text>
+          {i === ne.cursor && <rect x={158 + i * 38} y={164} width={36} height={4} className="x32d-cursor" />}
+        </g>
+      ))}
+      {ne.cursor === 12 && <rect x={158 + 12 * 38 - 2} y={164} width={4} height={4} className="x32d-cursor" />}
+      {[...set].map((ch, i) => (
+        <g key={i} transform={`translate(${24 + (i % 18) * 42} ${196 + Math.floor(i / 18) * 46})`}>
+          <rect width={38} height={38} rx={4} className={i === pick ? 'x32d-num is-on' : 'x32d-num'} />
+          <text x={19} y={26} className="x32d-numtext">{ch === ' ' ? '␣' : ch}</text>
+        </g>
+      ))}
+    </Panel>
+  )
+}
+
 export function ScribblePage({ s }: { s: X32State }) {
-  const id = SCRIBBLE[s.ui.row] ?? 'ch1'
-  const t = namedOf(s, id)
-  const ne = s.ui.nameEdit
-  const name = t?.name || ''
-  if (ne && t) {
-    const set = CHARSETS[ne.set]
-    const pick = ne.pick % set.length
-    return (
-      <Panel>
-        <text x={20} y={114} className="x32d-boxtitle">{`Edit name · ${id.toUpperCase()}`}</text>
-        <rect x={150} y={128} width={500} height={44} className="x32d-field" />
-        {Array.from({ length: 12 }, (_, i) => (
-          <g key={i}>
-            <text x={176 + i * 38} y={160} className="x32d-bigfield">{name[i] ?? ''}</text>
-            {i === ne.cursor && <rect x={158 + i * 38} y={164} width={36} height={4} className="x32d-cursor" />}
-          </g>
-        ))}
-        {ne.cursor === 12 && <rect x={158 + 12 * 38 - 2} y={164} width={4} height={4} className="x32d-cursor" />}
-        {[...set].map((ch, i) => (
-          <g key={i} transform={`translate(${24 + (i % 18) * 42} ${196 + Math.floor(i / 18) * 46})`}>
-            <rect width={38} height={38} rx={4} className={i === pick ? 'x32d-num is-on' : 'x32d-num'} />
-            <text x={19} y={26} className="x32d-numtext">{ch === ' ' ? '␣' : ch}</text>
-          </g>
-        ))}
-      </Panel>
-    )
-  }
+  const target = nameTarget(s)
+  if (target) return <NamePopup s={s} title={target.title} name={target.of.name || ''} />
   return (
     <List title="Scribble strip" count={SCRIBBLE.length} cursor={s.ui.row} cols={['Channel', 'Name', 'Color']}
       row={(k) => [SCRIBBLE[k].toUpperCase(), targetName(s, SCRIBBLE[k]), namedOf(s, SCRIBBLE[k])?.color ?? '']} />

@@ -266,6 +266,7 @@ const EMPTY_GAINS = (): WorkletGains => ({
 class X32Processor extends AudioWorkletProcessor {
   private nodes: Node[]
   private map: number[][] = []
+  private through: number[][] = []
   private cur: WorkletGains = EMPTY_GAINS()
   private next: WorkletGains = EMPTY_GAINS()
   private hear: 'phones' | 'stage' = 'phones'
@@ -330,6 +331,7 @@ class X32Processor extends AudioWorkletProcessor {
     switch (m.t) {
       case 'inputs':
         this.map = m.map.map((l) => l.slice())
+        this.through = m.jacks.map((l) => l.slice())
         break
       case 'proc':
         m.nodes.forEach((p, k) => p && this.nodes[k]?.set(p))
@@ -566,6 +568,7 @@ class X32Processor extends AudioWorkletProcessor {
         const g0 = s0 === s1 && a.jackTaps[j] === tap ? this.tapOf(a, s0, tap, b.jackMute[j])[0] : g1
         if (src) addTo(buf, src, g0, g1)
       }
+      for (const i of this.through[j] ?? []) if (inputs[i]?.[0]) addTo(buf, inputs[i][0], 1, 1)
       this.jackLines[j].run(buf, b.jackDelay[j])
       const p = peak(buf)
       if (p > this.pJack[j]) this.pJack[j] = p

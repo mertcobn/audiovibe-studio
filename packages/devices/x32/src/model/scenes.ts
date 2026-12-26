@@ -8,9 +8,10 @@ import { CHAN_SAFE_IDS, CONFIG_PREFS, PARAM_SAFE, parseX32State, SCENE_SLOTS, st
 
 /** The mix part of a state, as a scene stores it. */
 export function snapOf(s: X32State): unknown {
-  const { ui: _ui, scenes: _scenes, library: _library, libFx: _lf, libRoute: _lr, sceneSkip: _sk, snippets: _sn, snipFilter: _sf, paramSafe: _ps, chanSafe: _cs, libScope: _ls, ...mix } = s
+  const { ui: _ui, scenes: _scenes, library: _library, libFx: _lf, libRoute: _lr, sceneSkip: _sk, snippets: _sn, cues: _cu, snipFilter: _sf, paramSafe: _ps, chanSafe: _cs, libScope: _ls, ...mix } = s
   void _sk
   void _sn
+  void _cu
   void _sf
   void _ps
   void _cs
@@ -23,10 +24,15 @@ export function snapOf(s: X32State): unknown {
   return JSON.parse(JSON.stringify(mix))
 }
 
+/** The console's own preferences (X32 /-prefs: rate, brightness, remote, network, card, clock…): no scene changes them. */
+const ownSetup = (of: X32State['setup'], now: X32State['setup']): X32State['setup'] => ({
+  ...of, rate: now.rate, lcd: now.lcd, led: now.led, remote: now.remote, net: now.net, card: now.card, prefs: now.prefs, clockOffset: now.clockOffset, showControl: now.showControl, lamp: now.lamp,
+})
+
 /** A state with the mix of `snap` and everything else of `s` (a broken snap repairs like a save). */
 export function withSnap(s: X32State, snap: unknown): X32State {
   const mix = parseX32State({ ...(snap && typeof snap === 'object' ? snap : {}), version: 1 })
-  return { ...mix, ui: s.ui, scenes: s.scenes, library: s.library, libFx: s.libFx, libRoute: s.libRoute, sceneSkip: s.sceneSkip, snippets: s.snippets, snipFilter: s.snipFilter, paramSafe: s.paramSafe, chanSafe: s.chanSafe, libScope: s.libScope }
+  return { ...mix, setup: ownSetup(mix.setup, s.setup), cues: s.cues, ui: s.ui, scenes: s.scenes, library: s.library, libFx: s.libFx, libRoute: s.libRoute, sceneSkip: s.sceneSkip, snippets: s.snippets, snipFilter: s.snipFilter, paramSafe: s.paramSafe, chanSafe: s.chanSafe, libScope: s.libScope }
 }
 
 export function saveScene(s: X32State, slot: number, name: string): X32State {
@@ -88,6 +94,11 @@ function withSafes(now: X32State, next: X32State): X32State {
 
 const SAFE_MAIN = CONFIG_PREFS.indexOf('Safe Main Levels')
 const ADVANCE = CONFIG_PREFS.indexOf('Scene Advance')
+/** UNDO goes back to `s`. */
+export function markUndo(s: X32State): void {
+  undo = snapOf(s)
+}
+
 /** The next saved scene that is not skipped (UM 7.13.1), or the same. */
 function nextScene(s: X32State, slot: number): number {
   for (let k = slot + 1; k < SCENE_SLOTS; k++) if (s.scenes[k] && !s.sceneSkip[k]) return k
@@ -237,7 +248,7 @@ export function saveRoutePreset(d: Draft<X32State>, slot: number): void {
 }
 
 /** What each LIBRARY › routing recall item loads (LIB_ROUTE_SCOPE order, after channel inputs). */
-const ROUTE_FIELDS: string[][] = [[], ['out', 'outTap', 'outDelay'], ['aux', 'auxTap'], ['p16', 'p16Tap'], ['card'], ['aes50a', 'aes50b'], ['xlr']]
+const ROUTE_FIELDS: string[][] = [[], ['out', 'outTap', 'outDelay'], ['aux', 'auxTap'], ['p16', 'p16Tap'], ['card'], ['aes50a', 'aes50b'], ['xlr', 'userOut']]
 
 /** Loads routing preset `slot`: what the recall list has on (UM 7.6.3). */
 export function loadRoutePreset(d: Draft<X32State>, slot: number): void {
