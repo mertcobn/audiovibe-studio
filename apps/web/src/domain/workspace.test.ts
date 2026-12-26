@@ -1,3 +1,5 @@
+import { exportWorkspace, importWorkspace } from './fileFormat'
+import { readStored } from './stored'
 import { addDevice, allDevices, cableInto, connect, disconnect, emptyWorkspace, limitFor, moveDevice, normalizeWorkspace, isReady, removeDevice, renameDevice, setDeviceState, SOURCE_DEVICE_ID, toggleSource, type Workspace } from './workspace'
 
 function add(ws: Workspace, type: string) {
@@ -275,6 +277,17 @@ describe('the site\'s sounds (26 channels) are plugged into the first Rio', () =
     expect(out.devices.map((d) => d.type)).not.toContain('rio1608d2')
     expect(out.cables.some((c) => c.from.startsWith('rio1608d2-1'))).toBe(false)
     expect(out.deviceState?.['rio1608d2-1']).toBeUndefined()
+  })
+
+  it.each(['rio1608d', 'ri8d', 'ro8d'])('a saved project with a %s (on the site for a few hours) opens without it, the rest stays', (type) => {
+    let ws = add(add(add(toggleSource(base(), 'builtin'), 'cl5').ws, 'rio3224d').ws, 'iem').ws
+    ws = { ...ws, deviceState: { 'cl5-1': { value: 1 } } }
+    const kept = normalizeWorkspace(readStored(JSON.parse(JSON.stringify(ws)))!)
+    const saved = { ...ws, devices: [...ws.devices, { id: `${type}-1`, type, label: type }],
+      cables: [...ws.cables, { from: `${type}-1:OUT1`, to: 'iem-1:L' }], deviceState: { ...ws.deviceState, [`${type}-1`]: { power: true } } }
+    expect(normalizeWorkspace(readStored(JSON.parse(JSON.stringify(saved)))!)).toEqual(kept)
+    const file = importWorkspace(exportWorkspace(saved), new Date(ws.createdAt), ws.id)
+    expect(file.ok && file.ws.devices.map((d) => d.type)).toEqual(ws.devices.map((d) => d.type))
   })
 
   it('removing the wired Rio moves the source to the next Rio', () => {

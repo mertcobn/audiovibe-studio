@@ -34,9 +34,6 @@ importers:
       '@audiovibe/rio3224d3':
         specifier: workspace:*
         version: link:../../packages/devices/rio3224d3
-      '@audiovibe/riod':
-        specifier: workspace:*
-        version: link:../../packages/devices/riod
       '@audiovibe/rpio622':
         specifier: workspace:*
         version: link:../../packages/devices/rpio622
@@ -397,49 +394,6 @@ importers:
       '@fontsource/vt323':
         specifier: ^6.0.0
         version: 6.0.0
-      react:
-        specifier: ^19.3.0
-        version: 19.3.1
-      react-dom:
-        specifier: ^19.3.0
-        version: 19.3.1(react@19.3.1)
-    devDependencies:
-      '@testing-library/react':
-        specifier: ^16.3.3
-        version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@types/node':
-        specifier: ^24.13.3
-        version: 24.19.4
-      '@types/react':
-        specifier: ^19.2.18
-        version: 19.3.3
-      '@types/react-dom':
-        specifier: ^19.2.7
-        version: 19.3.0(@types/react@19.3.3)
-      '@vitejs/plugin-react':
-        specifier: ^6.1.1
-        version: 6.3.1(vite@8.4.2(@types/node@24.19.4)(jiti@2.7.0))
-      jsdom:
-        specifier: ^31.0.1
-        version: 31.0.1
-      typescript:
-        specifier: ~6.0.2
-        version: 6.0.3
-      vite:
-        specifier: ^8.3.0
-        version: 8.4.2(@types/node@24.19.4)(jiti@2.7.0)
-      vitest:
-        specifier: ^5.0.3
-        version: 5.1.2(@types/node@24.19.4)(jsdom@31.0.1)(vite@8.4.2(@types/node@24.19.4)(jiti@2.7.0))
-
-  packages/devices/riod:
-    dependencies:
-      '@audiovibe/device-kit':
-        specifier: workspace:*
-        version: link:../../device-kit
-      '@audiovibe/rio3224d':
-        specifier: workspace:*
-        version: link:../rio3224d
       react:
         specifier: ^19.3.0
         version: 19.3.1
