@@ -36,6 +36,12 @@ describe('PM7 with no saved settings', () => {
     expect(s.channels[0]).toMatchObject({ name: 'ch 1', gain: -6, fader: 0 })
     expect([...s.patch.inputs, ...s.patch.outputs, ...s.patch.dante].join('')).toBe('')
   })
+  it.each([['the Rios', null, 'DANTE 1'], ['an RPio622', 2, 'RPIO 81']] as const)('the DAW, from %s: factory names and gains, patched like the line check', (_, rack, first) => {
+    const s = startupState('plain', rack, true)
+    expect(s.channels[0]).toMatchObject({ name: 'ch 1', gain: -6, fader: 0 })
+    expect(s.patch.inputs[0]).toBe(first)
+    expect(s.patch).toEqual(startupState('lineCheck', rack).patch)
+  })
   it('the source changes: untouched names, microphone gains and pans follow it; the patch and what the user set stay', () => {
     const lc = produce(startupState('lineCheck'), (d) => void (d.channels[1].gain = 12))
     const plain = produce(lc, (d) => convertStartup(d, 'plain'))

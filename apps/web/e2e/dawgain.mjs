@@ -1,6 +1,5 @@
 // DAW gain turu (gerçek tarayıcıda): CL5, DM7 ve PM7 sitenin sesleriyle açılıp kaydedilir, kaynak DAW'a çevrilir;
 // sahte eklentinin tonu PHONES'ta yeni bir DAW projesindekiyle aynı seviyede duyulmalı, kanalın [ON] tuşu susturmalı.
-// PM7 yeni DAW projesinde fabrika gibi patch'siz (sessiz) açılır; onda bilinen seviyeye bakılır.
 // Çalıştırma: node e2e/dawgain.mjs  (dev sunucusu yoksa kendisi açar, port 5201; ses dosyası gerekmez)
 import { spawn } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
@@ -23,7 +22,6 @@ if (!(await serverUp())) {
 const hub = await startFakeHub({ channels: 1 })
 const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {})
 let fails = 0
-const PM7_LEVEL = -34.2
 // `on`: the [ON] key of the channel the DAW's first track reaches, `next`: the one beside it (an edit, so that the console is saved)
 const MIXERS = [
   { add: 'Yamaha CL5', tab: 'CL5 1', on: [337, 605], next: [358, 605] },
@@ -87,8 +85,7 @@ for (const m of MIXERS) {
   try {
     const fresh = await run(m, false)
     const was = await run(m, true)
-    const expected = m.tab === 'PM7 1' ? PM7_LEVEL : fresh.level
-    const ok = Math.abs(was.level - expected) < 1 && was.muted < -90
+    const ok = fresh.level > -60 && Math.abs(was.level - fresh.level) < 1 && was.muted < -90
     if (!ok) fails++
     console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${m.tab}: new DAW project ${fresh.level} dB, switched from the site's sounds ${was.level} dB, [ON] off ${was.muted} dB`)
   } catch (e) { fails++; console.log(`  FAIL ${m.tab} ${String(e).split('\n')[0]}`) }

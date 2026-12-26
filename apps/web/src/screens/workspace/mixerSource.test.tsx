@@ -1,7 +1,8 @@
 // The source changes (the site's sounds ↔ the DAW): the line check's microphone gains go with it on the
 // mixers fed by a Rio and on the X32, whether the workspace is open or not; what the user set stays.
 import { act, waitFor } from '@testing-library/react'
-import { addDevice, removeDevice, setDeviceState, toggleSource, type SourceKind, type Workspace } from '../../domain/workspace'
+import type { Pm7State } from '@audiovibe/pm7/host'
+import { addDevice, markStartup, removeDevice, setDeviceState, toggleSource, type SourceKind, type Workspace } from '../../domain/workspace'
 import { idOf, renderApp, type App } from '../../test/renderApp'
 
 const NAME = 'Cumartesi provası'
@@ -68,5 +69,38 @@ describe.each(['dm7', 'pm7', 'x32'] as const)('%s', (type) => {
     await t.leave()
     await t.back()
     expect(t.ch(0).gain).toBe(mixer.gain)
+  })
+})
+
+describe('pm7: the opening patch', () => {
+  const open = async (kind: SourceKind | null, saved?: (s: Pm7State) => Pm7State) => {
+    const { pm7Live, startupState } = await import('@audiovibe/pm7/host')
+    const app = await renderApp('/panel')
+    const id = idOf(app, NAME)
+    update(app, id, (w) => {
+      let ws: Workspace = { ...w, sources: [] }
+      for (const d of w.devices.filter((x) => x.type === 'cl5')) ws = removeDevice(ws, d.id)
+      const r = addDevice(ws, 'pm7')
+      if (!r.ok) throw new Error(r.error)
+      return saved ? setDeviceState(r.ws, 'pm7-1', markStartup(saved(startupState('plain')), 'plain')) : r.ws
+    })
+    if (kind) source(app, id, kind)
+    await app.router.navigate(`/w/${id}?tab=pm7-1`)
+    await waitFor(() => expect(pm7Live.getState().state).toBeTruthy(), { timeout: 5000 })
+    return { app, id, inputs: () => pm7Live.getState().state!.patch.inputs }
+  }
+
+  it('a new console with the DAW opens patched', async () => {
+    expect((await open('daw')).inputs()[0]).toBe('DANTE 1')
+  })
+  it('with uploads it opens as from the factory; the DAW chosen before any edit patches it', async () => {
+    const t = await open('upload')
+    expect(t.inputs()[0]).toBe('')
+    source(t.app, t.id, 'daw')
+    await waitFor(() => expect(t.inputs()[0]).toBe('DANTE 1'))
+  })
+  it('a saved console keeps its own patch', async () => {
+    const t = await open('daw', (s) => ({ ...s, patch: { ...s.patch, inputs: s.patch.inputs.map((_, i) => (i === 3 ? 'DANTE 9' : '')) } }))
+    expect(t.inputs().slice(0, 4)).toEqual(['', '', '', 'DANTE 9'])
   })
 })
