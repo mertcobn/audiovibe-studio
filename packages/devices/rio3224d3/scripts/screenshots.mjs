@@ -37,7 +37,7 @@ try {
   await page.goto(`http://localhost:${port}/?state=phantom`)
   await page.waitForSelector('svg.rio-root')
   await page.focus('svg.rio-root')
-  const ctrl = await page.$('.d3-ctrl')
+  const ctrl = await page.$('.rio-panel')
   const tap = async (k) => { await page.keyboard.down(k); await page.waitForTimeout(60); await page.keyboard.up(k) }
   const hold = async (k, ms) => { await page.keyboard.down(k); await page.waitForTimeout(ms) }
   const shot = async (name) => {

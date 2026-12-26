@@ -63,10 +63,10 @@ describe('Rio3224D3View', () => {
     expect(seen).toEqual(new Set(['true', 'false']))
   })
 
-  it('shows the home screen: UNIT ID and the model name', () => {
+  it('shows the home screen: UNIT ID and the start of the device label', () => {
     render(<Rio3224D3View label="Sahne Rio" jacks={{}} />)
     expect(lcd()).toContain('Y001')
-    expect(lcd()).toContain('Rio3224-D3')
+    expect(lcd()).toContain('Yamaha-Rio')
   })
 
   it('edits an input from METER IN with the keys and the encoder', () => {

@@ -31,7 +31,7 @@ describe('factory state (RM p.32)', () => {
     expect(d.setup).toMatchObject({ unitId: 1, startUp: 0, secPort: 0, fanSpeed: 0, brightness: 20, contrast: 10, ledColor: 1, ledAction: 2, dimmer: 1, impedance: 0 })
     expect(d.nwPort).toMatchObject({ mode: 1, ip: '192.168.0.2', subnet: '255.255.255.0', gateway: '192.168.0.1' })
     expect(d.dantePort.mode).toBe(0)
-    expect(homeLabel(d.setup).startsWith('Rio3224-D3')).toBe(true)
+    expect(homeLabel(d.setup).startsWith('Yamaha-Rio')).toBe(true)
   })
 
   it('repairs a broken saved state', () => {

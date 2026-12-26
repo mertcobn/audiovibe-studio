@@ -1,0 +1,14 @@
+/* What the three Rio3224's share (rio.tsx, rioRear.tsx): only what an attribute cannot say. The unit keeps its own
+   colours in both panel themes (spec §14), so they are in the drawing itself. */
+.rio-root { display: block; font-family: Arial, 'Helvetica Neue', Helvetica, sans-serif; user-select: none; }
+.rio-root:focus { outline: none; }
+.rio-root .rio-control { cursor: pointer; }
+.rio-root .rio-turn { cursor: ns-resize; }
+.rio-root .rio-area { fill: transparent; }
+.rio-root .rio-hit { fill: transparent; cursor: pointer; }
+.rio-root .rio-hit.is-disabled { cursor: default; }
+.rio-root .rio-hit:hover { fill: rgba(255, 255, 255, 0.06); }
+.rio-root .rio-selected { fill: none; stroke: #ffffff; stroke-width: 5; filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.85)); }
+.rio-root .rio-hover rect { fill: rgba(12, 12, 13, 0.94); stroke: #9a9a9d; stroke-width: 1.5; }
+.rio-root .rio-hover text { fill: #fff; font-size: 22px; font-weight: 600; text-anchor: middle; }
+.rio-root .rio-plug { pointer-events: none; }

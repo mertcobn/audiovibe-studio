@@ -6,13 +6,21 @@ Bu klasörde çalışırken yalnızca bu klasörü ve `packages/devices/cl5/CLAU
 ## Kurallar
 - Görünüm gerçek cihazdır: gerçekte olmayan hiçbir şey eklenmez. Emin olunmayan her şey `TODO(verify)` ile işaretlenir.
 - Çizim SVG, stil düz CSS (`src/ui/rio.css`). Bütün kurallar `.rio-root` altında; `:root`, `html`, `body` kuralı yazılmaz.
-- Referans fotoğraflar depoya konmaz (telif). Dışarıdan resim, logo dosyası kullanılmaz; "YAMAHA" düz metin.
+- Referans fotoğraflar depoya konmaz (telif). Dışarıdan resim, logo dosyası kullanılmaz; logolar fotoğraftan çıkarılmış SVG yoludur.
 - Kod ve cihaz üzerindeki yazılar İngilizce, belgeler Türkçe.
 
+## Panelin çizimi
+Ölçüler Yamaha'nın ürün fotoğrafından (usa.yamaha.com, R Series AD/DA): fotoğraf tuvale oturtulur (0,2 mm = 1 birim), her parçanın yeri, boyu ve rengi ölçülür, sitenin görüntüsüyle bölge bölge karşılaştırılır. Fotoğraf depoda ve sitede yoktur.
+- Üç Rio'nun ortak parçaları kit'te: `@audiovibe/device-kit/rio` (gövde, konektörler, lambalar, anahtarlar), `/rio-rear` (arka gövde, etherCON, AC girişi, fanlar, yazılar), `/rio-logos` ve `/rio-marks` (potrace ile çıkarılmış yollar), `/rio.css`. Bu cihazın yerleri `src/layout.ts`, renkleri `src/ui/look.ts`, arkanın ölçüleri `src/ui/RearPanel.tsx`.
+- Arka panelin tuvali ön panelinkinden farklıdır: `REAR_CANVAS`.
+- Karşılaştırma görselleri proje dosyalarında: `ekipman/yamaha-rio/karsilastirma-rio3224-d-on.png`, `-arka.png`.
+- Arka Dante lambaları temsilidir: PRIMARY yanar, SECONDARY söner. TODO(verify)
+- Durum lambalarının sönük rengi (sütlü yeşil/turuncu) fotoğraftan kestirildi. TODO(verify)
+
 ## Yapı
-- Ortak dil: `docs/device-contract.md` ve `@audiovibe/device-kit` (sözleşme tipleri, vida/LED/XLR/fiş çizimi, LED eşikleri, ortak testler). `src/model.ts` panelin okuduğu saf model, `src/ui/parts.tsx` kit parçalarını bu cihazın ölçeğiyle sarar.
-- `src/layout.ts`: tuval (2400 × 1172; panel 2400 × 1100 = 480 × 220 mm, 5 px/mm, altında ayaklar), jakların yeri ve adı, LED eşikleri. Ölçüler fotoğraf pikseli olarak yazılır, `fx/fy/fs` tuvale çevirir.
-- `src/ui/FrontPanel.tsx` ön panel, `src/ui/RearPanel.tsx` arka panel, `src/ui/parts.tsx` vida, LED, XLR, fiş.
+- Ortak dil: `docs/device-contract.md` ve `@audiovibe/device-kit` (sözleşme tipleri, vida/LED/XLR/fiş çizimi, LED eşikleri, ortak testler). `src/model.ts` panelin okuduğu saf model.
+- `src/layout.ts`: tuval (2400 × 1155; panel 2400 × 1100 = 480 × 220 mm, 5 px/mm, altında ayaklar), jakların yeri ve adı, LED eşikleri.
+- `src/ui/FrontPanel.tsx` ön panel, `src/ui/RearPanel.tsx` arka panel.
 - `src/state.ts`: cihazın kaydı (`Rio3224DState`, projeyle saklanır): POWER, +48V MASTER, UNIT ID (döner anahtar 1…F'ye çevirir; kayıtta 1-127), 8 DIP anahtarı ve konsolun verdiği head amp'ler (gain, +48V, HPF). +48V LED'i = konsolun +48V'si ve +48V MASTER açık ve cihaz açık. DIP'lerin ne yaptığı `TODO(verify)`. Eski projelerde yalnız `unitId` vardı; okununca gerisi fabrika.
 - `src/device.ts`: panele verilenler: `RIO3224D_CANVAS`, `RioJack`, `RioView` (ve deneme sayfası için `RioRearView`).
 - Jak kimlikleri panelin kataloğundakilerdir (`apps/web/src/domain/catalog.ts`): IN1-32, OUT1-16, OUT17-24 (AES/EBU; bir XLR iki kanal: 1/2 = OUT17-18). AES/EBU şimdilik kablo almaz: `onJack` çağrılmaz.

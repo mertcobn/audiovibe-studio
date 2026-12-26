@@ -4,6 +4,7 @@
 // SETUP, CONTROL, FUNCTION LIST) are a plain JSON state the panel can save with the project.
 
 import type { DeviceViewProps, DeviceViews, JackState } from '@audiovibe/device-kit'
+import '@fontsource/vt323/latin-400.css'
 import { createElement, type JSX } from 'react'
 import { CANVAS } from './layout'
 import type { Rio3224D3State } from './model/state'
