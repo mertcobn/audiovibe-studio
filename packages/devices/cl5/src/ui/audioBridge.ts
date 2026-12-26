@@ -100,6 +100,9 @@ interface OtherClaim {
   link?: ConsoleLink
 }
 let otherClaim: OtherClaim | null = null
+/** With three CL5s, the third one that sounds (device.ts setExtraConsole) while it comes before this one: it keeps its Rio outputs. */
+let extraClaim: ConsoleState | null = null
+let extraKey = ''
 let otherKey = ''
 let repush: (() => void) | null = null
 
@@ -111,9 +114,18 @@ export function setOtherClaim(x: OtherClaim | null): void {
   repush?.()
 }
 
+export function setExtraClaim(c: ConsoleState | null): void {
+  extraClaim = c
+  const key = c ? JSON.stringify(patchedRioJacks(c)) : ''
+  if (key === extraKey) return
+  extraKey = key
+  repush?.()
+}
+
 function pushMix(c: ConsoleState, panel: FrontPanelState) {
   const { hear, listeners } = listening.getState()
   const yielded = otherClaim ? yieldedJacks(c, otherClaim.console, !otherClaim.foh) : []
+  if (extraClaim) yielded.push(...yieldedJacks(c, extraClaim, false))
   const m = mixArgs(c, panel, hear, listeners, yielded, otherClaim?.link)
   setMix(m.basis, m.graph, m.stages, m.taps, m.reverbs, m.rackRows, m.clock)
 }

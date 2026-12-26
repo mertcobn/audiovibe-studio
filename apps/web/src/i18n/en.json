@@ -92,7 +92,7 @@
       "speaker": "Speakers and monitors"
     },
     "removeOne": "Remove one {{name}}",
-    "required": "required with X32"
+    "required": "Required"
   },
   "account": {
     "title": "Profile",
@@ -200,12 +200,14 @@
     "phones": "Headphones",
     "foh": "FOH",
     "mon": "Monitor",
+    "rec": "Recording",
     "stage": "Stage"
   },
   "listen": {
     "on": "Listen",
     "foh": "FOH",
     "mon": "MON",
+    "rec": "REC",
     "side": "Position"
   },
   "setup": {
@@ -290,6 +292,7 @@
     "audience": "AUDIENCE",
     "foh": "FOH",
     "mon": "MON",
+    "rec": "REC",
     "listen": "Listen to {{name}}",
     "remove": "Remove {{name}}",
     "signal": "SIGNAL"

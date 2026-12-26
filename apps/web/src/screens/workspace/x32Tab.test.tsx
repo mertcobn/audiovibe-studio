@@ -72,6 +72,6 @@ it('CL5 with a Rio and an X32: the splitter cannot be taken out', async () => {
     return r.ws
   }))
   await app.router.navigate(`/w/${id}?tab=splitter-1`)
-  expect(await screen.findByText('X32 ile gerekli')).toBeInTheDocument()
+  expect(await screen.findByText('Gerekli')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: /Analog splitter 32 1/ })).toBeDisabled()
 })

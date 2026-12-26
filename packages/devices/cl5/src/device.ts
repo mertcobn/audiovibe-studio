@@ -7,8 +7,8 @@ import { produce } from 'immer'
 import { clearLineCheckNames, fillLineCheckNames, setStartupMode, startupConsole, startupMode, type Startup } from './model/lineCheck'
 import { parseConsole, saveFileName, serializeConsole } from './model/saveLoad'
 import { createFrontPanel } from './model/frontPanel'
-import { setAudioActive, setAudioBase, setOtherMix } from './audio/engine'
-import { linkChannels, mixArgs, setOtherClaim, silentLoad, startAudio as bridge } from './ui/audioBridge'
+import { setAudioActive, setAudioBase, setOtherMix, setExtraMix } from './audio/engine'
+import { linkChannels, mixArgs, setExtraClaim, setOtherClaim, silentLoad, startAudio as bridge } from './ui/audioBridge'
 import { yieldedJacks } from './model/jacks'
 import { mountOnline, type ConsoleId } from './model/danteSetup'
 import { copyHeadAmps } from './model/gainComp'
@@ -208,7 +208,7 @@ export function takeHeadAmps(state: unknown): void {
   if (next !== useStore.getState().console) silentLoad(() => useStore.getState().editConsole((d) => void copyHeadAmps(from, d)))
 }
 
-/** The second CL5 of a project, as the other console's mixer runs it (`setOtherConsole`). */
+/** Another CL5 of a project, as the other console's mixer runs it (`setOtherConsole`). */
 export interface OtherConsole {
   /** Its saved state (exportState); missing or broken: the factory console. */
   state: unknown
@@ -217,6 +217,9 @@ export interface OtherConsole {
   listeners: Listener[]
   /** The other console is the project's FOH (its first CL5): it keeps a Rio output both consoles patch (model/jacks.ts yieldedJacks). */
   foh?: boolean
+  /** Its place among the project's mixers (3: the recording console) and the loaded console's: the CONSOLE ID it takes when both have the same. */
+  seat?: number
+  mySeat?: number
 }
 
 /** The GC settings of a console, to see a change (channels change at every fader move). */
@@ -229,8 +232,23 @@ function gcKey(c: ConsoleState): string {
   return key
 }
 
-let otherParsed: { state: unknown; console: ConsoleState; panel: FrontPanelState } | null = null
+interface Parsed { state: unknown; console: ConsoleState; panel: FrontPanelState }
+let otherParsed: Parsed | null = null
 let otherWanted: OtherConsole | null = null
+let extraParsed: Parsed | null = null
+let extraWanted: OtherConsole | null = null
+
+/** A saved state as a console (missing or broken: the factory one); `was` when it is the same state. */
+function parsedOf(state: unknown, was: Parsed | null): Parsed {
+  if (was?.state === state && was) return was
+  let r: ReturnType<typeof parseConsole> = { ok: false, error: '' }
+  try {
+    if (state && typeof state === 'object') r = parseConsole(JSON.stringify(state))
+  } catch {
+    // broken: factory console
+  }
+  return r.ok ? { state, console: r.console, panel: r.frontPanel } : { state, console: startupConsole(), panel: createFrontPanel() }
+}
 
 /**
  * A project with two CL5s (FOH and monitor): the one on screen is the loaded console; the other one
@@ -238,9 +256,24 @@ let otherWanted: OtherConsole | null = null
  */
 export function setOtherConsole(o: OtherConsole | null): void {
   otherWanted = o
+  push()
+}
+
+/**
+ * Three CL5s (FOH, monitor and recording) listened to on the stage: the third one sounds besides the loaded and the
+ * other one, from its saved state. It comes after the other one (a Rio output both patch stays with the other);
+ * `foh`: it comes before the loaded one. No Dante lines to it. null: none.
+ */
+export function setExtraConsole(o: OtherConsole | null): void {
+  extraWanted = o
+  push()
+}
+
+function push() {
   pushing = true
   try {
     pushOther()
+    pushExtra()
   } finally {
     pushing = false
   }
@@ -255,21 +288,10 @@ function pushOther() {
     setOtherMix(null)
     return
   }
-  if (otherParsed?.state !== o.state) {
-    let r: ReturnType<typeof parseConsole> = { ok: false, error: '' }
-    try {
-      if (o.state && typeof o.state === 'object') r = parseConsole(JSON.stringify(o.state))
-    } catch {
-      // broken: factory console
-    }
-    otherParsed = r.ok
-      ? { state: o.state, console: r.console, panel: r.frontPanel }
-      : { state: o.state, console: startupConsole(), panel: createFrontPanel() }
-  }
   // the Rios of the project, as on the loaded console (DEVICE MOUNT)
-  const p = otherParsed!
+  const p = (otherParsed = parsedOf(o.state, otherParsed))
   const foh = !!o.foh
-  const ids = consoleIds(useStore.getState().console.system.danteSetup.consoleId, p.console.system.danteSetup.consoleId, foh)
+  const ids = consoleIds(useStore.getState().console.system.danteSetup.consoleId, p.console.system.danteSetup.consoleId, foh, o)
   if (ids.mine !== useStore.getState().console.system.danteSetup.consoleId) {
     useStore.getState().editConsole((d) => void (d.system.danteSetup.consoleId = ids.mine))
   }
@@ -288,23 +310,38 @@ function pushOther() {
   setOtherMix(mixArgs(c, p.panel, o.hear, o.listeners, yieldedJacks(c, live, foh), { from: mine, send: linkChannels(live, his) }))
 }
 
-/** CONSOLE IDs of the two consoles: factory consoles are both #1 (RM p227), so the monitor one takes the first free ID. */
-function consoleIds(mine: ConsoleId, his: ConsoleId, hisIsFoh: boolean): { mine: ConsoleId; his: ConsoleId } {
+/** After pushOther: the extra console gives way to the other one. */
+function pushExtra() {
+  const o = extraWanted
+  if (!o) {
+    if (!extraParsed) return
+    extraParsed = null
+    setExtraClaim(null)
+    setExtraMix(null)
+    return
+  }
+  const p = (extraParsed = parsedOf(o.state, extraParsed))
+  const live = processing(useStore.getState())
+  const c = produce(p.console, (d) => {
+    mountOnline(d.dante, d.system.danteSetup)
+    copyHeadAmps(live, d)
+  })
+  setExtraClaim(o.foh ? c : null)
+  const yielded = [...(otherParsed ? yieldedJacks(c, otherParsed.console, false) : []), ...yieldedJacks(c, live, !!o.foh)]
+  setExtraMix(mixArgs(c, p.panel, o.hear, o.listeners, yielded))
+}
+
+/** CONSOLE IDs of the two consoles: factory consoles are both #1 (RM p227), so the later one takes the first free ID, the recording one #3. */
+function consoleIds(mine: ConsoleId, his: ConsoleId, hisIsFoh: boolean, seats: { seat?: number; mySeat?: number }): { mine: ConsoleId; his: ConsoleId } {
   if (mine === 'OFF' || mine !== his) return { mine, his }
-  const free: ConsoleId = mine === 1 ? 2 : 1
+  const free: ConsoleId = (hisIsFoh ? seats.mySeat : seats.seat) === 3 && mine !== 3 ? 3 : mine === 1 ? 2 : 1
   return hisIsFoh ? { mine: free, his } : { mine, his: free }
 }
 
 // setPeer changes the network too: no second round for it
 let pushing = false
 function repushOther() {
-  if (pushing || !otherWanted) return
-  pushing = true
-  try {
-    pushOther()
-  } finally {
-    pushing = false
-  }
+  if (!pushing && otherWanted) push()
 }
 useNetwork.subscribe(repushOther)
 // What the loaded console changes for the other one: a Rio output it patches (the other one may have to

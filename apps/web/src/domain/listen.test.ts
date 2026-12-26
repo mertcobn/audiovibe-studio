@@ -176,6 +176,7 @@ describe('two CL5s: FOH and monitor (Mert, 9 Aralık 2026)', () => {
     const ws = two()
     expect(mixerRole(ws, 'cl5-1')).toBe('foh')
     expect(mixerRole(ws, 'cl5-2')).toBe('mon')
+    expect(mixerRole(add(ws, 'x32'), 'x32-1')).toBe('rec')
     expect(mixerRole(ws, 'rio3224d2-1')).toBeNull()
     expect(mixerRole(add(base(), 'cl5'), 'cl5-1')).toBeNull()
   })
@@ -207,5 +208,20 @@ describe('two CL5s: FOH and monitor (Mert, 9 Aralık 2026)', () => {
     expect(parseListen({ hear: 'phones', on: [], phones: 'cl5-2' }, ws)?.phones).toBe('cl5-2')
     expect(parseListen({ hear: 'phones', on: [], phones: 'nope' }, ws)?.phones).toBeUndefined()
     expect(phonesMixer({ ...ws, listen: { ...listenOf(ws), phones: 'gone' } })).toBe('cl5-1')
+  })
+})
+
+describe('three mixers: which of them the computer plays', () => {
+  const three = (rec: string) => toggleSource(add(base(), 'cl5', 'cl5', 'rio3224d2', rec), 'builtin')
+
+  it('two CL5s next to a mixer they cannot sound with: only the PHONES of the one that plays', () => {
+    const ws = setPhones(three('dm7'), 'cl5-2')
+    expect(mixerHearing(ws, 'cl5-2').hear).toBe('phones')
+    expect(mixerHearing(ws, 'cl5-1')).toEqual({ hear: 'stage', listeners: [] })
+  })
+
+  it('three CL5s: the one picked is heard, REC too', () => {
+    const ws = setPhones(three('cl5'), 'cl5-3')
+    expect(['cl5-1', 'cl5-2', 'cl5-3'].map((id) => mixerHearing(ws, id).hear)).toEqual(['stage', 'stage', 'phones'])
   })
 })

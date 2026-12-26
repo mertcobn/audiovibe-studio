@@ -6,7 +6,8 @@ import type { Category } from './catalog'
  * Hoparlör/wedge için sınır henüz yok; sonra bakılacak.
  */
 export const CATEGORY_LIMITS: Partial<Record<Category, number>> = {
-  mixer: 2,
+  // FOH, MON, REC (Mert, 26 Aralık 2026)
+  mixer: 3,
   // CL5 en fazla 8 I/O cihazının head amp'ini yönetir (REMOTE HA ASSIGN #1-#8, CL RM p.234).
   stagebox: 8,
   // IEM ve Tonmeister IEM birlikte (Mert, 13 Aralık 2026: wedge ve IEM yarıya)

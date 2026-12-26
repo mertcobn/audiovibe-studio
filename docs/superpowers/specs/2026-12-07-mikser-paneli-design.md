@@ -327,7 +327,7 @@ Bu bölüm önceki bölümlerle çeliştiğinde bu bölüm geçerlidir.
 
 * **"Çanta" adı kalkar.** Arayüzde ve belgelerde **Ekipman** denir (Claude'un önerisi; Mert "daha düzgün bir isim" istedi). Önceki bölümlerde "çanta" geçen yerler "ekipman" diye okunur.
 * **Hazır sahne yok.** §4.4'teki hazır sahneler ve §6.5'teki "Kulaklıkla dinle"/"Kulüp sahnesi" ölçütü kalkar. Kullanıcı kendi sahnesini kurar ve kaydeder. İleride Mert isterse eklenebilir.
-* **Sınırlar (§10):** bir projede/çalışmada en fazla **2 mikser** (ör. biri FOH, biri monitör; şimdilik birbirine bağlı değil), **her Rio modelinden 3**, toplam **5 stage box**, **15 IEM** (Tonmeister dahil), **1 band**. Hoparlör ve wedge için sınır henüz yok, sonra bakılacak.
+* **Sınırlar (§10):** bir projede/çalışmada en fazla **3 mikser** (FOH, monitör, kayıt; Mert, 26 Aralık 2026; şimdilik birbirine bağlı değil), **her Rio modelinden 3**, toplam **5 stage box**, **15 IEM** (Tonmeister dahil), **1 band**. Hoparlör ve wedge için sınır henüz yok, sonra bakılacak.
 * **Cihaz adları değiştirilebilir.** "IEM 1", "Wedge 2" varsayılan addır; kullanıcı "Vokal monitörü" gibi kendi adını verir. İleride markalı IEM'ler gelince marka/model ayrı, kullanıcının verdiği ad ayrı durur.
 * **Rio modelleri:** Rio3224-D, Rio3224-D2, Rio3224-D3 (32 giriş, 16 analog çıkış, 8 AES çıkış) ve Rio1608-D, Rio1608-D2, Rio1608-D3 (16 giriş, 8 çıkış). Yeni nesil kataloğa tek satırla eklenir. Kaynak: Yamaha R Series sayfaları.
 * **Analog splitter** kataloğa girer (32 kanal; her kanalda IN → A ve B çıkışı). Bir jak tek kablo alır (giriş de çıkış da); bir kaynağı iki yere (ör. FOH ve monitör mikserine) vermek splitter'la olur.

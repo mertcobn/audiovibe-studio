@@ -84,7 +84,7 @@ let outGains: GainNode[] = []
 let active = true
 export function setAudioActive(on: boolean): void {
   active = on
-  if (ctx) for (const g of [...outGains, ...otherGains]) g.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, 0.01)
+  if (ctx) for (const g of [...outGains, ...otherGains, ...extraGains]) g.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, 0.01)
 }
 
 /** Start the shared engine and build the console's mixer in its context. Safe to call more than once. */
@@ -123,10 +123,12 @@ export async function initAudio(): Promise<void> {
     })
     pushMix()
     buildOther()
+    buildExtra()
     // The panel's cables move a track to another Rio input
     routing.subscribe(() => {
       pushMix()
       if (other && otherMix) postMix(other, otherMix, otherSent)
+      if (extra && extraMix) postMix(extra, extraMix, extraSent)
     })
   } catch (err) {
     console.error('Console mixer failed to start', err)
@@ -379,11 +381,11 @@ function postMix(node: AudioWorkletNode, m: MixArgs, sent: SentState) {
   node.port.postMessage({ t: 'racks', settings: [], rows: m.rackRows.map(([l, r]) => [byRow(l), byRow(r)]) } satisfies ToMixWorklet)
 }
 
-/** The head amp PAD of these inputs ("Y1.25", "OMNI3") switched: a click on what plays into them, on both consoles. */
+/** The head amp PAD of these inputs ("Y1.25", "OMNI3") switched: a click on what plays into them, on every console. */
 export function padClick(ports: string[]): void {
   const inputs = feeds().flatMap((f, k) => (ports.includes(f.port) ? [k] : []))
   if (!inputs.length) return
-  for (const node of [mix, other]) node?.port.postMessage({ t: 'click', inputs } satisfies ToMixWorklet)
+  for (const node of [mix, other, extra]) node?.port.postMessage({ t: 'click', inputs } satisfies ToMixWorklet)
 }
 
 // ---- the other console ----
@@ -446,33 +448,68 @@ function unwireLinks() {
 function buildOther() {
   const g = engineGraph()
   if (!ctx || !g || !mix || other || !otherMix) return
-  other = mixNode(ctx)
-  other.port.onmessage = null
-  for (let i = 0; i < MAX_FEEDS; i++) g.tracks.connect(other, i, i)
-  otherGains = [ctx.createGain(), ctx.createGain()]
-  otherGains.forEach((gain, k) => {
+  ;[other, otherGains] = besideNode(ctx, g)
+  otherSent = newSent()
+  postMix(other, otherMix, otherSent)
+  wireLinks()
+}
+
+/** A mixer that plays besides the console on screen: every feed in, its speaker outputs into the computer's. */
+function besideNode(ac: AudioContext, g: NonNullable<ReturnType<typeof engineGraph>>): [AudioWorkletNode, GainNode[]] {
+  const node = mixNode(ac)
+  node.port.onmessage = null
+  for (let i = 0; i < MAX_FEEDS; i++) g.tracks.connect(node, i, i)
+  const gains = [ac.createGain(), ac.createGain()]
+  gains.forEach((gain, k) => {
     gain.gain.value = active ? 1 : 0
-    other!.connect(gain, k)
+    node.connect(gain, k)
     gain.connect(k === 0 ? g.main : g.sub)
   })
-  otherSent = newSent()
-  if (otherMix) postMix(other, otherMix, otherSent)
-  wireLinks()
+  return [node, gains]
+}
+
+function dropNode(node: AudioWorkletNode, gains: GainNode[]) {
+  node.disconnect()
+  gains.forEach((gain) => gain.disconnect())
+  try {
+    engineGraph()?.tracks.disconnect(node)
+  } catch {
+    // already gone
+  }
+  node.port.close()
 }
 
 function dropOther() {
   if (!other) return
   unwireLinks()
-  other.disconnect()
-  otherGains.forEach((gain) => gain.disconnect())
-  try {
-    engineGraph()?.tracks.disconnect(other)
-  } catch {
-    // already gone
-  }
-  other.port.close()
+  dropNode(other, otherGains)
   other = null
   otherGains = []
+}
+
+// The third CL5 of a project (device.ts setExtraConsole): like the other console, without Dante lines.
+let extra: AudioWorkletNode | null = null
+let extraGains: GainNode[] = []
+let extraMix: MixArgs | null = null
+let extraSent = newSent()
+
+export function setExtraMix(m: MixArgs | null): void {
+  extraMix = m
+  if (m && extra) postMix(extra, m, extraSent)
+  else if (m) buildExtra()
+  else if (extra) {
+    dropNode(extra, extraGains)
+    extra = null
+    extraGains = []
+  }
+}
+
+function buildExtra() {
+  const g = engineGraph()
+  if (!ctx || !g || !mix || extra || !extraMix) return
+  ;[extra, extraGains] = besideNode(ctx, g)
+  extraSent = newSent()
+  postMix(extra, extraMix, extraSent)
 }
 
 // ---- real time analyzer ----

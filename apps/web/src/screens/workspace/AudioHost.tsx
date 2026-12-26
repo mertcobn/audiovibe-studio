@@ -171,9 +171,8 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
       startupSent.current = mixerStartup(latest.current)
       if (initial === undefined) cl5.resetState()
       else cl5.importState(initial)
-      // Two CL5s on the same Rios have the same head amps: the monitor console (or a new one) takes the other's.
-      const otherId = otherCl5(latest.current, active)
-      const others = otherId ? latest.current.deviceState?.[otherId] : undefined
+      // CL5s on the same Rios have the same head amps: the monitor or recording console (or a new one) takes the first one's.
+      const others = otherCl5s(latest.current, active).map((id) => latest.current.deviceState?.[id]).find((s) => s !== undefined)
       if (others !== undefined && (initial === undefined || mixerRole(latest.current, active) !== 'foh')) cl5.takeHeadAmps(others)
       setLiveCl5({ wsId, deviceId: active })
       if (canPlay) cl5.startAudio(AUDIO_BASE)
@@ -189,11 +188,13 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
         // Taslak atıldıysa ya da proje silindiyse yazılacak yer yok.
         if (s.draft?.id !== wsId && !s.workspaces.some((w) => w.id === wsId)) return
         s.update(wsId, (w) => {
-          const next = setDeviceState(w, active, cl5.exportState())
-          const otherId = otherCl5(w, active)
-          const others = otherId ? w.deviceState?.[otherId] : undefined
-          const shared = cl5.shareHeadAmps(others)
-          return otherId && shared !== others ? setDeviceState(next, otherId, shared) : next
+          let next = setDeviceState(w, active, cl5.exportState())
+          for (const id of otherCl5s(w, active)) {
+            const others = w.deviceState?.[id]
+            const shared = cl5.shareHeadAmps(others)
+            if (shared !== others) next = setDeviceState(next, id, shared)
+          }
+          return next
         })
       }
       const off = cl5.onStateChange(() => {
@@ -308,7 +309,7 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
       sent.current.inputs = key
       setFeeds(feeds)
     }
-    // The console on screen; a second CL5 sounds too, from its saved state (FOH and monitor).
+    // The console on screen; the other CL5s sound too, from its saved state (FOH and monitor).
     const h = mixerId ? mixerHearing(ws, mixerId) : { hear: 'phones' as const, listeners: [] }
     const lkey = JSON.stringify([h.hear, h.listeners])
     if (lkey !== sent.current.listen) {
@@ -317,11 +318,20 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
     }
   }, [ws, mixerId])
 
-  // The other CL5 (FOH ↔ monitor): its own mixer, from its saved state.
-  const other = active ? otherCl5(ws, active) : null
+  // The other CL5 (FOH ↔ monitor): its own mixer, from its saved state. Of three, the one whose PHONES is
+  // picked, else the first; the third one sounds only while something on the stage is plugged into it.
+  const beside = active ? otherCl5s(ws, active) : []
+  const other = (ws.listen?.hear !== 'stage' && beside.find((id) => id === phonesMixer(ws))) || (beside[0] ?? null)
   const otherState = other ? ws.deviceState?.[other] : undefined
-  // foh: the other CL5 is the FOH and keeps a Rio output both consoles patch (cl5 yieldedJacks)
-  const otherHearing = other ? JSON.stringify({ ...mixerHearing(ws, other), foh: mixerRole(ws, other) === 'foh' }) : ''
+  const place = (id: string) => mixers.findIndex((d) => d.id === id)
+  // foh: the other CL5 comes before this one and keeps a Rio output both consoles patch (cl5 yieldedJacks)
+  const hearingOf = (id: string) => ({ ...mixerHearing(ws, id), foh: place(id) < place(active!), ...(mixers.length > 2 && { seat: place(id) + 1, mySeat: place(active!) + 1 }) })
+  const otherHearing = other ? JSON.stringify(hearingOf(other)) : ''
+  const third = beside.find((id) => id !== other)
+  const thirdHearing = third ? hearingOf(third) : null
+  const extra = third && thirdHearing?.listeners.some((l) => l.inputs.some((j) => j !== null)) ? third : null
+  const extraState = extra ? ws.deviceState?.[extra] : undefined
+  const extraHearing = extra ? JSON.stringify(thirdHearing) : ''
   useEffect(() => {
     if (!other || !canPlay) return
     let alive = true
@@ -335,14 +345,27 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
     if (!other || !canPlay) return
     return () => { void import('@audiovibe/cl5').then((cl5) => cl5.setOtherConsole(null)) }
   }, [other])
+  useEffect(() => {
+    if (!extra || !canPlay) return
+    let alive = true
+    void import('@audiovibe/cl5').then((cl5) => {
+      if (!alive) return
+      cl5.setExtraConsole({ state: extraState ?? cl5.factoryState(mixerStartup(latest.current)), ...JSON.parse(extraHearing) })
+    })
+    return () => { alive = false }
+  }, [extra, extraState, extraHearing])
+  useEffect(() => {
+    if (!extra || !canPlay) return
+    return () => { void import('@audiovibe/cl5').then((cl5) => cl5.setExtraConsole(null)) }
+  }, [extra])
 
   if (dm7) return <Dm7Host key={dm7} ws={ws} deviceId={dm7} />
   if (pm7) return <Pm7Host key={pm7} ws={ws} deviceId={pm7} />
   return x32 ? <X32Host key={x32} ws={ws} deviceId={x32} /> : null
 }
 
-/** The project's other CL5, or null. */
-const otherCl5 = (ws: Workspace, active: string): string | null => ws.devices.find((d) => d.type === 'cl5' && d.id !== active)?.id ?? null
+/** The project's other CL5s, in tab order. */
+const otherCl5s = (ws: Workspace, active: string): string[] => ws.devices.filter((d) => d.type === 'cl5' && d.id !== active).map((d) => d.id)
 
 /** Tells the CL5 which Rios are on its network: UNIT ID and model of every switched-on Rio, two with one UNIT ID too (only when that changes). */
 function sendNetwork(cl5: typeof import('@audiovibe/cl5'), ws: Workspace, sent: { current: string }) {
