@@ -2,6 +2,7 @@
 // '<menu>/<page>'; on top of it `ui.sub`. Called by model/screen.ts for the verbs it does not know.
 
 import type { Draft } from 'immer'
+import { midiKnobs, pressMidi } from './midiMenu'
 import { pressEvent } from './events'
 import { CHOOSERS, openChooser } from './chooser'
 import { clearCue } from './cue'
@@ -110,7 +111,7 @@ function touch(d: D, btn: string, _shift: boolean): boolean {
     case 'lib-pick': case 'lib-store': case 'lib-update': case 'lib-recall': case 'lib-delete': pressLibrary(d, verb, a, a === 'sure'); return true
     case 'hide-icons': d.ui.hideIcons = !d.ui.hideIcons; return true
   }
-  return pressRack(d, btn) || pressRecorder(d, btn) || pressEvent(d, verb, a, b) || pressScene(d, verb, a, b) || pressJob(d, verb, a) || pressSystem(d, verb, a) || pressSetup(d, verb, a, b, c)
+  return pressRack(d, btn) || pressRecorder(d, btn) || pressEvent(d, verb, a, b) || pressScene(d, verb, a, b) || pressJob(d, verb, a) || pressSystem(d, verb, a) || pressMidi(d, verb, a) || pressSetup(d, verb, a, b, c)
 }
 
 /** The knobs of a menu over each of the twelve screen encoders, by parameter name (model/menuParams.ts). */
@@ -119,6 +120,8 @@ export function menuKnobs(s: S): string[][] {
   const at = (o: Record<number, string[]>) => Array.from({ length: 12 }, (_, i) => o[i] ?? [])
   if (menu === 'scene') return at(sceneKnobs(s, page))
   if (menu === 'rack' || menu === 'ins') return at(rackKnobs(s))
+  const midi = menu === 'setup' ? midiKnobs(s, page) : null
+  if (midi) return at(midi)
   if (s.ui.sub) return at(s.ui.sub.startsWith('lib|') ? { 3: ['lib-no'] } : s.ui.sub.startsWith('port|') ? { 1: ['port-group'] } : s.ui.sub.startsWith('udk|') ? { 1: ['udkcol-0'], 4: ['udkcol-1'], 7: ['udkcol-2'], 10: ['udkcol-3'] } : {})
   if (menu === 'patch') return page === 'name' ? at({ 1: ['top-0'], 4: ['top-1'], 6: ['top-2'], 9: ['top-3'] }) : at({ 0: ['grid-row'], 10: ['grid-col'] })
   if (page === 'card') return at(ioKnobs(s))

@@ -6,6 +6,7 @@ import { rackUnits, rackWires } from './rackParams'
 import { engineGraph, feeds, listening, listenRows, MAX_FEEDS, MeterPoint, rioMeters, rioOutMeters, routing, SAMPLE_RATE, setPortGains, setSoundHold, startEngine } from '@audiovibe/engine'
 import workletUrl from './pm7Worklet.ts?worker&url'
 import { pm7Live } from '../live'
+import { startPm7Midi, stopPm7Midi } from '../midi'
 import { pm7Meters, type Pm7Meters } from '../meters'
 import { stripLevel } from '../model/gains'
 import type { Pm7State } from '../model/state'
@@ -37,6 +38,7 @@ function post(m: ToPm7Worklet) {
 /** Start the shared engine and build the PM7's mixer in its context. Safe to call more than once. */
 export async function startPm7Audio(): Promise<void> {
   active = true
+  startPm7Midi()
   if (started) {
     connectRecorder()
     setOutputs()
@@ -78,6 +80,7 @@ export async function startPm7Audio(): Promise<void> {
 /** Silences the PM7 (another mixer plays, or the workspace closed); its ports lose their gains. */
 export function stopPm7Audio(): void {
   active = false
+  stopPm7Midi()
   setRecorderBackend(null)
   setOutputs()
   setPortGains('pm7', {})

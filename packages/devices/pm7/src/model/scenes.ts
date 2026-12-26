@@ -6,6 +6,8 @@ import { faderDb, faderY } from '../ui/geo'
 import { copyParam, FILTER_PARAMS, FILTER_STRIPS, hasParam, OTHER, otherOn, paramOn, RACK_ALL, RACK_ROWS, rackOn, stripOn } from './filters'
 import { askRecorder } from './recorderMenu'
 import { keepIo } from './io'
+import { gpiOfScene } from './gpo'
+import { programFor, sendMidi } from './midiSend'
 import { createIo, repairIo } from './ioState'
 import { repairRack, type RackState } from './rackState'
 import { applyOffsets } from './overlay'
@@ -224,6 +226,8 @@ export function recallScene(d: Draft<Pm7State>, num: number, now = Date.now()): 
   if (x?.playOn && x.song && !d.scene.live) askRecorder(d, `link ${x.offset} ${x.song}`)
   d.scene.cur = d.scene.sel = num
   d.scene.title = sceneTitle(d, num)
+  if (x?.gpiOn) gpiOfScene(d, x.gpi, now)
+  if (d.setup.midi.pcTx && num) sendMidi(programFor(d, num))
   return true
 }
 /** Fade (OM p.326): each fader where it is by now, along its travel. */

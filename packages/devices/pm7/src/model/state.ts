@@ -357,6 +357,9 @@ export interface Pm7Ui {
     draft: string; fadePage: number; bySel: boolean
     /** GLOBAL PASTE: its switches, the scenes ('100|200'), SELECT MODE, the scene on the knob. */
     paste: Filters; to: string; many: string; pick: number }
+  /** MIDI/GPI pages: the lines chosen, the window of a program, the port of FADER START; the bank received last (MSB, LSB). `gpo`: model/gpo.ts. */
+  midi: { row: number; no: number; cc: number; scene: boolean; direct: boolean; pick: number; port: number; bySel: boolean; bank: number[] }
+  gpo: number[]
   /** EVENT LIST: the chosen event, the one recalled last and when, UNDO; the time code where it was started (`since`, ms), the last frame looked at; what its windows hold. */
   ev: { at: number; last: number; lastAt: number; follow: boolean; capture: boolean; undo: string; play: boolean; tc: number; since: number; seen: number; draft: string; field: number }
   /**
@@ -463,7 +466,9 @@ export interface Pm7State {
     sync: boolean[]; date: Clock; net: Net; dnet: Net; pass: string; remember: boolean
     midi: { txCh: string; rxCh: string; pcTx: boolean; pcRx: boolean; pcEcho: boolean; ccTx: boolean; ccRx: boolean; ccEcho: boolean; echo: boolean; pcMode: string; omni: boolean; bankSel: boolean }
     /** GPI (OM p.381-384): what the ports do; `high`: POLARITY MODE. */
-    gpi: { latch: boolean[]; inHigh: boolean[]; outHigh: boolean[]; in: string[]; out: string[] } }
+    gpi: { latch: boolean[]; inHigh: boolean[]; outHigh: boolean[]; in: string[]; out: string[] }
+    /** MIDI assignments: scene by 'channel or bank|program', parameter by control number; FADER START: thresholds, mode and faders by GPI OUT port. */
+    pc: Record<string, number>; cc: string[]; fstart: { up: number; down: number; mode: string[]; on: Record<string, boolean>[] } }
   /** Names of the custom fader banks: per bay CUSTOM 1 A-F, then CUSTOM 2. */
   customNames: string[]
   /** CH LINK (model/links.ts): the group of each strip in the order of SELECTABLE (-1 none), and by group the parameters and buses that go along, as rows of 0 and 1 ('' all). */
@@ -605,6 +610,7 @@ export function createPm7State(): Pm7State {
       setup: { udkTab: 0, pick: '', fbay: 0, flayer: 0, ffader: 0, fclip: '', spTop: [0, 0], spTo: ['mix 1', 'mtx 1'], busTab: 0, date: clock(), dev: 'CS1', init: times(4, () => true), calib: [true, true], test: times(8, () => false), pass: ['', ''], passAt: 0 },
       sc: { tab: 'comment', sort: 'no', down: false, multi: false, from: 0, at: -1, open: '', row: 0, col: 0, rackTab: 0, cell: 'fader|ch 1', does: 'store', title: '', comment: '', field: 'title', overlay: false, back: '', draft: '', fadePage: 0, bySel: true, paste: filters(), to: '', many: 'SINGLE', pick: 0 },
       rk: { top: 0, insTop: 0, geqTop: 0, at: 0, gat: 0, side: 0, tab: 'REVERB', pick: '', ver: 'STEREO', place: 0, to: '', group: 0, assist: false, back: 'rack/send', faders: -1, cue: ['', ''], clip: '', geqClip: '', auTop: 0, auSel: 0, taps: [], links: 0, h3: 0, typed: '', zoom: 3, eqZoom: 1 },
+      midi: { row: 0, no: 0, cc: 0, scene: false, direct: false, pick: 0, port: 0, bySel: false, bank: [0, 0] }, gpo: times(8, () => 0),
       ev: { at: 0, last: -1, lastAt: 0, follow: false, capture: false, undo: '', play: false, tc: 0, since: 0, seen: -1, draft: '', field: 0 },
       fading: { list: [], at: 0, ms: 0 },
     },
@@ -643,7 +649,8 @@ export function createPm7State(): Pm7State {
     setup: { phantom: true, clock: '96 kHz', compIn: true, compBus: true, compOut: true, bank: 0, banks: times(4, bright),
       sync: times(9, () => true), date: clock(), net: net(192, 168, 0, 128), dnet: net(169, 254, 58, 234), pass: '', remember: false,
       midi: { txCh: 'CH1', rxCh: 'CH1', pcTx: false, pcRx: false, pcEcho: false, ccTx: false, ccRx: false, ccEcho: false, echo: false, pcMode: 'SINGLE', omni: false, bankSel: true },
-      gpi: { latch: times(8, () => true), inHigh: times(8, () => true), outHigh: times(8, () => false), in: times(8, () => ''), out: ['CUE ON', 'DCA ONLY', 'INPUT ONLY', 'OUTPUT ONLY'].flatMap((w) => [`CUE ACTIVE|${w}|A`, `CUE ACTIVE|${w}|B`]) } },
+      gpi: { latch: times(8, () => true), inHigh: times(8, () => true), outHigh: times(8, () => false), in: times(8, () => ''), out: ['CUE ON', 'DCA ONLY', 'INPUT ONLY', 'OUTPUT ONLY'].flatMap((w) => [`CUE ACTIVE|${w}|A`, `CUE ACTIVE|${w}|B`]) },
+      pc: {}, cc: times(120, () => ''), fstart: { up: -60, down: OFF_DB, mode: times(8, () => 'NO ASSIGN'), on: times(8, () => ({})) } },
     customNames: times(36, (i) => `Custom${Math.floor(i / 6) % 2 + 1}${'ABCDEF'[i % 6]}`),
     clip: '',
   }
@@ -742,6 +749,9 @@ export function parsePm7State(raw: unknown): Pm7State {
   s.io = repairIo(r.io)
   s.talk.groups = s.talk.groups.map((_, i) => record(r.talk?.groups?.[i], (v) => v === true))
   s.osc.to = record(r.osc?.to, (v) => v === true)
+  s.setup.pc = record(r.setup?.pc, (v) => typeof v === 'number' && v > 0)
+  s.setup.fstart.on = s.setup.fstart.on.map((_, i) => record(r.setup?.fstart?.on?.[i], (v) => v === true))
+  s.ui.gpo.fill(0)
   return {
     ...s,
     version: VERSION,

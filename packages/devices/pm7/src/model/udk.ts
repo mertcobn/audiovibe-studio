@@ -7,6 +7,9 @@ import { clearCue, cueIndex, cueLamp, pressCue } from './cue'
 import { setLayer } from './layers'
 import { param, type Param } from './params'
 import { recallScene, selectScene } from './scenes'
+import { eventKey } from './events'
+import { HELD } from './gpo'
+import { midiKey } from './midiSend'
 import { pressAuto } from './automix'
 import { stepBands } from './rackMenu'
 import { tapTempo } from './rack'
@@ -53,6 +56,9 @@ export function pressUdk(d: D, assign: string, key = 0): void {
     case 'ALTERNATE FUNCTION': d.ui.alt = !d.ui.alt; return
     case 'AUTOMIXER': return pressAuto(d, a.includes('OVERRIDE') ? 'OVERRIDE' : 'PRESET', 'ABCDE'.indexOf(a[6]))
     case 'GEQ FREQ BANK': return stepBands(d, BAY[b.at(-1)!], a === 'INC' ? 1 : -1)
+    case 'EVENT LIST': return eventKey(d, a, b)
+    case 'GPI OUT': { const i = Number(b) - 1; d.ui.gpo[i] = d.ui.gpo[i] ? 0 : HELD; return }
+    case 'MIDI[CS]': return midiKey(d, a, b)
     case 'RECORDER': return recorderKey(d, a, b)
     case 'TAP TEMPO': return tapTempo(d, Number(a.at(-1)) - 1)
     case 'BRIGHTNESS': return setBank(d, 'ABCD'.indexOf(b))
@@ -178,6 +184,8 @@ export function udkLit(s: S, assign: string): boolean {
   switch (fn) {
     case 'ALTERNATE FUNCTION': return s.ui.alt
     case 'AUTOMIXER': { const g = 'ABCDE'.indexOf(a[6]); return a.includes('OVERRIDE') ? s.rack.auto.override[g] : false }
+    case 'EVENT LIST': return a === 'ENABLE' ? s.events.mode === 'ENABLE' : a === 'ENABLE (MANUAL)' && s.events.mode === 'MANUAL'
+    case 'GPI OUT': return !!s.ui.gpo[Number(b) - 1]
     case 'RECORDER': return recorderLit(a, b)
     case 'BRIGHTNESS': return s.setup.bank === 'ABCD'.indexOf(b)
     case 'CH ON': return levelOf(s, id).on

@@ -88,7 +88,7 @@ export function datePart(c: Clock, i: number): string {
 // ---- GPI OUT
 /** Whether the function of a GPI OUT port, or its TEST, is on. */
 export function gpoActive(s: S, i: number): boolean {
-  if (s.ui.setup.test[i]) return true
+  if (s.ui.setup.test[i] || s.ui.gpo[i]) return true
   const [what, kind, side] = s.setup.gpi.out[i].split('|')
   if (what === 'USER DEF. KEY ACTIVE IND.') return udkLit(s, s.udk.keys[s.ui.udkBank][Number(side.split(' ').at(-1)) - 1])
   if (what !== 'CUE ACTIVE') return false
