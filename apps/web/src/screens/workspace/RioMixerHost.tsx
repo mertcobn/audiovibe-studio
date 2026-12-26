@@ -23,8 +23,8 @@ export interface RioMixer<S extends { channels: Dm7Ha[] }> {
   onEdit: (cb: () => void) => () => void
   /** Her kanalın aldığı giriş ('Y1.5', 'dm7-1:IN5'). */
   ports: (deviceId: string, units: number[], state: S | null) => (string | null)[]
-  /** `rack`: kaynağın takılı olduğu RPio622'nin birim numarası, yoksa null. */
-  startup: (mode: ReturnType<typeof mixerStartup>, rack: number | null) => S
+  /** `rack`: kaynağın takılı olduğu RPio622'nin birim numarası, yoksa null. `patched`: PM7 patch'i hazır açılır. */
+  startup: (mode: ReturnType<typeof mixerStartup>, rack: number | null, patched: boolean) => S
   /** The source changed: what the opening list set and the user left follows it. */
   convert: (mode: ReturnType<typeof mixerStartup>) => void
   parse: (raw: unknown) => S
@@ -62,9 +62,12 @@ export function RioMixerHost<S extends { channels: Dm7Ha[] }>({ ws, deviceId, mi
     const port = feeds.find((f) => f.track === feeds[0].track && f.port.startsWith('M'))?.port
     return port ? Number(port.slice(1).split('.')[0]) : null
   }
-  const opening = (mix: RioMixer<S>, w: Workspace) => mix.startup(mixerStartup(w), mix.setRacks ? sourceRack(w) : null)
-  /** A console opened from its opening list and not edited yet follows the source to another stage box. */
-  const untouched = useRef<{ rack: number | null } | null>(null)
+  /** The site's sounds and the DAW are heard at once; uploads open a PM7 unpatched, as from the factory. */
+  const wantsPatch = (w: Workspace) => w.sources.includes('builtin') || w.sources.includes('daw')
+  const freshNow = (w: Workspace) => ({ rack: sourceRack(w), patched: wantsPatch(w) })
+  const opening = (mix: RioMixer<S>, w: Workspace) => mix.startup(mixerStartup(w), mix.setRacks ? sourceRack(w) : null, wantsPatch(w))
+  /** A console opened from its opening list and not edited yet follows the source to another stage box, and is patched when the DAW is chosen. */
+  const untouched = useRef<{ rack: number | null; patched: boolean } | null>(null)
   /** The startup (line check / plain) the open console follows. */
   const startup = useRef(mixerStartup(ws))
   /** The source changed while the console is open. */
@@ -77,7 +80,7 @@ export function RioMixerHost<S extends { channels: Dm7Ha[] }>({ ws, deviceId, mi
     // stays as it is patched, or the DAW would fall silent on a PM7.
     if (untouched.current && startup.current === 'lineCheck') {
       mix.load(deviceId, opening(mix, w))
-      untouched.current = { rack: sourceRack(w) }
+      untouched.current = freshNow(w)
     } else mix.convert(startup.current)
   }
   /** Each mixer channel's port on this project's network. */
@@ -110,9 +113,9 @@ export function RioMixerHost<S extends { channels: Dm7Ha[] }>({ ws, deviceId, mi
     mix.setNetwork(unitsOf(w))
     mix.setRacks?.(networkRacks(w, (id) => deviceOn(w, id)).map((r) => ({ unit: r.unit, state: w.deviceState?.[r.device.id] })))
     const fresh = untouched.current
-    if (fresh && mix.setRacks && sourceRack(w) !== fresh.rack) {
+    if (fresh && mix.setRacks && (sourceRack(w) !== fresh.rack || (wantsPatch(w) && !fresh.patched))) {
       mix.load(deviceId, opening(mix, w))
-      untouched.current = { rack: sourceRack(w) }
+      untouched.current = freshNow(w)
     }
     for (const id of rioSeen.current.keys()) if (!rios.some((r) => r.device.id === id)) rioSeen.current.delete(id)
     const ports = portsOf(w)
@@ -189,7 +192,7 @@ export function RioMixerHost<S extends { channels: Dm7Ha[] }>({ ws, deviceId, mi
         const state = mix.state()
         if (state) s.update(wsId, (w) => setDeviceState(w, deviceId, markStartup(state, startup.current)))
       }
-      untouched.current = saved === undefined ? { rack: sourceRack(latest.current) } : null
+      untouched.current = saved === undefined ? freshNow(latest.current) : null
       const off = mix.onEdit(() => {
         untouched.current = null
         if (!timer) timer = setTimeout(save, SAVE_MS)
