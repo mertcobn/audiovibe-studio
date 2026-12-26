@@ -1,6 +1,6 @@
 // The CL5 rear panel (OM p16, Rear Panel drawing), as seen from behind: LAMP, MIDI IN/OUT, WORD CLOCK
 // IN/OUT, GPI, DIGITAL OUT, OMNI IN 1-8 and OMNI OUT 1-8, Dante PRIMARY/SECONDARY, NETWORK, SLOT 1-3,
-// the fan, DC POWER INPUT, AC IN and the POWER switch. Only the OMNI jacks take cables here: audiovibe
+// the fan, DC POWER INPUT, AC IN and the POWER switch. Only the OMNI jacks and DIGITAL OUT take cables here: audiovibe
 // studio keeps the cables, the view draws the plugs and reports clicks.
 
 import { useState } from 'react'
@@ -14,7 +14,7 @@ export interface RearJack {
 }
 
 export interface RearPanelProps {
-  /** OMNIIN1-8, OMNIOUT1-8. */
+  /** OMNIIN1-8, OMNIOUT1-8, DIGOUT. */
   jacks?: Record<string, RearJack>
   selected?: string | null
   onJack?: (id: string) => void
@@ -120,10 +120,11 @@ function Slot({ x, n }: { x: number; n: number }) {
 
 export function RearPanel({ jacks = {}, selected = null, onJack }: RearPanelProps) {
   const [hover, setHover] = useState<{ id: string; x: number; y: number } | null>(null)
-  const omni = [
+  const cables = [
     ...OMNI_X.map((x, i) => ({ id: `OMNIIN${i + 1}`, name: `OMNI IN ${i + 1}`, x, y: OMNI_IN_Y, male: false })),
     ...OMNI_X.map((x, i) => ({ id: `OMNIOUT${i + 1}`, name: `OMNI OUT ${i + 1}`, x, y: OMNI_OUT_Y, male: true })),
-  ]
+    { id: 'DIGOUT', name: 'DIGITAL OUT', x: 960, y: 170, r: 26, male: true },
+  ].map((j) => ({ r: XLR_R, ...j }))
   return (
     <div className="cl5-rear">
       <svg viewBox={`0 0 ${REAR_W} ${REAR_H}`} width={REAR_W} height={REAR_H} role="img" aria-label="CL5 rear panel">
@@ -141,7 +142,6 @@ export function RearPanel({ jacks = {}, selected = null, onJack }: RearPanelProp
         <path d="M720 150 h150 l-12 44 h-126 Z" className="rp-flange" />
         <path d="M736 158 h118 l-9 28 h-100 Z" className="rp-hole" />
         <text x={795} y={228} className="rp-label">GPI</text>
-        <XlrMale x={960} y={170} r={26} />
         <text x={960} y={228} className="rp-label">DIGITAL OUT</text>
 
         {/* OMNI IN 1-8, OMNI OUT 1-8 */}
@@ -153,7 +153,7 @@ export function RearPanel({ jacks = {}, selected = null, onJack }: RearPanelProp
             <text x={x} y={OMNI_OUT_Y - 52} className="rp-num">{i + 1}</text>
           </g>
         ))}
-        {omni.map((j) => (j.male ? <XlrMale key={j.id} x={j.x} y={j.y} r={XLR_R} /> : <XlrFemale key={j.id} x={j.x} y={j.y} r={XLR_R} />))}
+        {cables.map((j) => (j.male ? <XlrMale key={j.id} x={j.x} y={j.y} r={j.r} /> : <XlrFemale key={j.id} x={j.x} y={j.y} r={j.r} />))}
 
         {/* Dante, NETWORK */}
         <rect x={130} y={600} width={420} height={0} className="rp-line" />
@@ -185,13 +185,13 @@ export function RearPanel({ jacks = {}, selected = null, onJack }: RearPanelProp
         <text x={2400} y={228} className="rp-label">LAMP</text>
         <text x={2400} y={640} className="rp-model">CL5</text>
 
-        {omni.filter((j) => jacks[j.id]?.plugged).map((j) => (
-          <Plug key={j.id} x={j.x} y={j.y} r={XLR_R} />
+        {cables.filter((j) => jacks[j.id]?.plugged).map((j) => (
+          <Plug key={j.id} x={j.x} y={j.y} r={j.r} />
         ))}
-        {omni.map((j) => (
+        {cables.map((j) => (
           <g key={j.id}>
-            {selected === j.id && <circle cx={j.x} cy={j.y} r={XLR_R + 12} className="rp-selected" />}
-            <circle cx={j.x} cy={j.y} r={XLR_R + 6} className="rp-hit" data-jack={j.id} aria-label={j.name}
+            {selected === j.id && <circle cx={j.x} cy={j.y} r={j.r + 12} className="rp-selected" />}
+            <circle cx={j.x} cy={j.y} r={j.r + 6} className="rp-hit" data-jack={j.id} aria-label={j.name}
               data-selected={selected === j.id ? 'true' : 'false'}
               onMouseEnter={() => setHover({ id: j.name, x: j.x, y: j.y })}
               onMouseLeave={() => setHover(null)}

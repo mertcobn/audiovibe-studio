@@ -4,9 +4,9 @@
 import { memo, useRef, useState, type CSSProperties } from 'react'
 import { FADER_TOP_STEP } from '../../model/fader'
 import { FADER_CAP_H, FADER_CAP_W } from './geo'
-import { anyKeyHeld, keyHold, selKeyHeld } from './holdState'
+import { anyKeyHeld, chordDone, chordDown, chordUp, keyHold, selKeyHeld } from './holdState'
 import { T } from './Print'
-import { DRAG_PX_PER_DETENT, takeDetents, wheelPixels, WHEEL_PX_PER_DETENT } from './turn'
+import { DRAG_PX_PER_DETENT, LIST_DRAG_PX, LIST_WHEEL_PX, takeDetents, wheelPixels, WHEEL_PX_PER_DETENT } from './turn'
 
 // ---------- Key ----------
 
@@ -45,6 +45,8 @@ export function Key(props: {
   width?: number
   height?: number
   onPress?: () => void
+  /** A held [SEL] released over it presses it, with the [SEL] still held ([RECALL], RM p73 NOTE). */
+  takesSel?: boolean
   /** Called instead of onPress when the key is held for 2 s (OM p28). */
   onLongPress?: () => void
   /** Acts on press and repeats while held (SCENE MEMORY [INC]/[DEC], RM p87 NOTE). */
@@ -52,6 +54,9 @@ export function Key(props: {
   /** Key pressed down / released (keys whose function lasts while held, RM p197-203). */
   onDown?: () => void
   onUp?: () => void
+  /** Name of a pair of keys pressed together, and what the pair does (holdState.ts). */
+  chord?: string
+  onChord?: () => void
   title?: string
   className?: string
 }) {
@@ -62,6 +67,7 @@ export function Key(props: {
   const owns = useRef(false)
   // The mouse button went down on this key (cleared wherever it goes up)
   const pressed = useRef(false)
+  const me = useRef({})
   const [w, h] = [props.width ?? 34, props.height ?? 23]
 
   // A key that acts while held is released wherever the mouse button goes up: pressing it and
@@ -89,6 +95,12 @@ export function Key(props: {
       window.addEventListener('pointercancel', lifted)
     }
     untilUp(() => (pressed.current = false))
+    if (props.chord) {
+      const chord = props.chord
+      const both = chordDown(chord, me.current)
+      untilUp(() => chordUp(chord, me.current))
+      if (both) return props.onChord?.()
+    }
     props.onDown?.()
     if (props.onUp) {
       held.current = true
@@ -103,6 +115,7 @@ export function Key(props: {
     if (props.repeat) {
       props.onPress?.()
       timer.current = window.setTimeout(function again() {
+        if (chordDone(props.chord)) return
         props.onPress?.()
         timer.current = window.setTimeout(again, KEY_REPEAT_RATE)
       }, KEY_REPEAT_DELAY)
@@ -118,7 +131,7 @@ export function Key(props: {
   const up = () => {
     // Released over a key the button did not go down on: a finger sliding off a key presses
     // nothing, unless a held key waits for this one (holdState.ts). Break session, 7 Oct 2026.
-    const here = pressed.current || anyKeyHeld() || (props.led === 'sel' && selKeyHeld())
+    const here = pressed.current || anyKeyHeld() || ((props.led === 'sel' || props.takesSel) && selKeyHeld())
     release()
     window.clearTimeout(timer.current)
     if (here && !longFired.current && !props.repeat) props.onPress?.()
@@ -134,6 +147,13 @@ export function Key(props: {
       onPointerDown={down}
       onPointerUp={up}
       onPointerLeave={cancel}
+      // one mouse button: held on the other key of the pair, slid onto this one
+      onPointerEnter={(e) => {
+        if (!props.chord || !(e.buttons & 1) || pressed.current) return
+        const both = chordDown(props.chord, me.current)
+        chordUp(props.chord, me.current)
+        if (both) props.onChord?.()
+      }}
     >
       <KeyArt w={w} h={h} label={props.label} size={props.size} />
     </button>
@@ -183,10 +203,16 @@ export function Encoder(props: {
   lean?: number
   /** A held [SEL] key released over it presses it (MIX MINUS, RM p84). */
   takesSel?: boolean
+  /** It drives a list or a number now: one step per wheel notch. */
+  steps?: () => boolean
+  /** Name of a pair of knobs pressed together, and what the pair does (holdState.ts). */
+  chord?: string
+  onChord?: () => void
 }) {
   const look = props.look ?? 'deck'
   const [bx, by, bw, bh] = KNOB_BOX[look]
-  const drag = useRef<{ y: number; acc: number; moved: boolean } | null>(null)
+  const drag = useRef<{ x: number; y: number; acc: number; moved: boolean; aside: boolean } | null>(null)
+  const me = useRef({})
   const wheel = useRef(0)
   const [spin, setSpin] = useState(0)
   const turn = (detents: number, fine: boolean) => {
@@ -203,28 +229,48 @@ export function Encoder(props: {
         data-wheel
         onPointerDown={(e) => {
           ;(e.target as HTMLElement).setPointerCapture(e.pointerId)
-          drag.current = { y: e.clientY, acc: 0, moved: false }
+          drag.current = { x: e.clientX, y: e.clientY, acc: 0, moved: false, aside: false }
+          if (props.chord && chordDown(props.chord, me.current)) props.onChord?.()
         }}
         onPointerMove={(e) => {
           const d = drag.current
           if (!d) return
+          // sliding sideways to the pair's other knob turns nothing
+          if (props.chord && !d.moved && Math.abs(e.clientX - d.x) > 8) d.aside = true
+          if (d.aside || chordDone(props.chord)) return
           d.acc += d.y - e.clientY
           d.y = e.clientY
-          const { detents, rest } = takeDetents(d.acc, DRAG_PX_PER_DETENT)
+          const { detents, rest } = takeDetents(d.acc, props.steps?.() ? LIST_DRAG_PX : DRAG_PX_PER_DETENT)
           if (detents !== 0) {
             d.acc = rest
             d.moved = true
             turn(detents, e.shiftKey)
           }
         }}
-        onPointerUp={() => {
+        data-chord={props.chord}
+        onPointerCancel={() => {
+          drag.current = null
+          if (props.chord) chordUp(props.chord, me.current)
+        }}
+        onPointerUp={(e) => {
+          const d = drag.current
+          if (props.chord && d) {
+            drag.current = null
+            const done = chordDone(props.chord)
+            chordUp(props.chord, me.current)
+            if (done) return
+            const over = d.moved ? null : document.elementFromPoint?.(e.clientX, e.clientY)?.closest('[data-chord]')
+            if (over && over !== e.currentTarget && over.getAttribute('data-chord') === props.chord) return props.onChord?.()
+            if (!d.moved && !d.aside) props.onPress?.()
+            return
+          }
           // pressed here, or released here while a held key waits for a knob (holdState.ts)
           if (drag.current ? !drag.current.moved : anyKeyHeld() || (props.takesSel && selKeyHeld())) props.onPress?.()
           drag.current = null
         }}
         onWheel={(e) => {
           wheel.current += -wheelPixels(e.deltaY, e.deltaMode)
-          const { detents, rest } = takeDetents(wheel.current, WHEEL_PX_PER_DETENT)
+          const { detents, rest } = takeDetents(wheel.current, props.steps?.() ? LIST_WHEEL_PX : WHEEL_PX_PER_DETENT)
           wheel.current = rest
           if (detents !== 0) turn(detents, e.shiftKey)
         }}

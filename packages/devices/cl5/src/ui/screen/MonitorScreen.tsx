@@ -1,6 +1,8 @@
 // MONITOR screen: CUE, MONITOR, OSCILLATOR and TALKBACK fields (RM p104, p111, p115, p116-117;
 // layout of the RM p104 screenshot). The monitor and cue signals are heard from build step 5.
 
+import { monitorFaderAssign } from '../../model/monitorFader'
+import { activeUser } from '../../model/userSetup'
 import { useState } from 'react'
 import { useStore } from '../store'
 import { FADER_TOP_STEP, formatStep } from '../../model/fader'
@@ -77,6 +79,7 @@ function CueField() {
 
 function MonitorField() {
   const m = useStore((s) => s.console.monitor.monitor)
+  const fassign = useStore((s) => monitorFaderAssign(activeUser(s.console.users)))
   return (
     <div className="mon-sec mon-mon">
       <div className="mon-sec-title">MONITOR</div>
@@ -110,8 +113,7 @@ function MonitorField() {
           <br />
           ASSIGN
         </span>
-        {/* FADER ASSIGN: "----" until a fader is assigned in USER SETUP (RM p104) */}
-        <b className="mon-fassign">----</b>
+        <b className="mon-fassign">{fassign}</b>
       </div>
       {/* Meter field: press to open the MONITOR window (RM p104) */}
       <div className="mon-meterfield" onClick={() => openMonitorWindow('monitor')}>

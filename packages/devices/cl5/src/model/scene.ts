@@ -11,6 +11,7 @@ import { headAmpOf } from './headamp'
 import { createRecallSafe, globalSafeParams, isRecallSafe, paramsOf, safeUnitOf, SAFE_UNITS, type RecallSafeState, type SafeParam } from './recallSafe'
 import { SCENE_000 } from './scene000'
 import { activeUser } from './userSetup'
+import { formatDate, type DateFormat } from './systemSetup'
 import { BLOCK_A_BANKS, BLOCK_C_BANKS } from './banks'
 
 export const SCENE_MAX = 300
@@ -97,7 +98,8 @@ export interface SceneMemory {
   buffer: Scene | null
   /** Undo memories: STORE UNDO, RECALL UNDO and the list operations' UNDO (RM p89-92). */
   storeUndo: { numbers: number[]; before: (Scene | undefined)[] } | null
-  recallUndo: { data: SceneData; current: number } | null
+  /** `banks`: the panel's fader banks at the recall. */
+  recallUndo: { data: SceneData; current: number; banks?: FaderBanks } | null
   listUndo: Record<number, Scene> | null
 }
 
@@ -182,6 +184,12 @@ export function timeStamp(d: Date): string {
   return `${p(d.getMonth() + 1)}/${p(d.getDate())}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`
 }
 
+/** A time stamp for the SCENE LIST: date in the DATE/TIME window's format (RM p225 3), and time. */
+export function shownTimeStamp(t: string, f: DateFormat): [string, string] {
+  const x = /^(\d\d)\/(\d\d)\/(\d{4}) (.+)$/.exec(t)
+  return x ? [formatDate(new Date(Number(x[3]), Number(x[1]) - 1, Number(x[2])), f), x[4]] : ['', '']
+}
+
 /**
  * STORE (RM p86-87): the mix and the CURRENT SETTING into one or more scene numbers. The last
  * stored number becomes the current scene. STORE UNDO keeps what was there (RM p89 A).
@@ -262,6 +270,13 @@ export function excluded(r: RecallSafeState, focus: RecallSafeState | null, id: 
   return !f || !f.safe || !(f.all || f.params.includes(p))
 }
 
+/** Recall Safe with the held units on; a unit with no safe parameter is safe as a whole. */
+function heldSafe(r: RecallSafeState, held: string[]): RecallSafeState {
+  if (!held.length) return r
+  const on = held.filter((u) => r.channels[u]).map((u) => [u, { ...r.channels[u], safe: true, all: r.channels[u].all || !r.channels[u].params.length }])
+  return { ...r, channels: { ...r.channels, ...Object.fromEntries(on) } }
+}
+
 /** The whole channel is kept: Recall Safe ALL, or Focus leaves it out entirely. */
 function wholeChannelKept(r: RecallSafeState, focus: RecallSafeState | null, id: string): boolean {
   const ch = r.channels[safeUnitOf(id)]
@@ -286,16 +301,19 @@ export function sourceOwner(src: string | null | undefined): [string, SafeParam]
  * channel links and bus settings are always recalled (RM p73 NOTE) unless the CH LINK global is
  * safe. TODO(verify): the parameters a field belongs to (FIELDS), and that a rack is kept when
  * either of its A/B Recall Safe buttons is on.
+ *
+ * `held`: units whose [SEL] is held during the recall, Recall Safe for this one (RM p73 NOTE).
+ * `banks`: the fader banks on the panel, for RECALL UNDO.
  */
-export function recallScene(c: ConsoleState, m: SceneMemory, n: number): boolean {
+export function recallScene(c: ConsoleState, m: SceneMemory, n: number, held: string[] = [], banks?: FaderBanks): boolean {
   const scene = m.scenes[n]
   if (!scene) return false
-  const r = c.recallSafe
+  const r = heldSafe(c.recallSafe, held)
   const focus = scene.focusOn ? scene.focus : null
   const ex = (id: string, p: SafeParam) => excluded(r, focus, id, p)
   const prev = snapshotScene(c)
   const next = deepCopy(scene.data)
-  m.recallUndo = { data: prev, current: m.current }
+  m.recallUndo = { data: prev, current: m.current, ...(banks && { banks }) }
 
   // channels
   for (const id of Object.keys(next.channels)) {

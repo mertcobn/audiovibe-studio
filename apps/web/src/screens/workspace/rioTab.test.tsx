@@ -61,12 +61,11 @@ it('the jack menu closes with its close button, Escape and a second click', asyn
   expect(screen.queryByText('Rio3224-D 1 IN 1')).not.toBeInTheDocument()
 })
 
-it('AES/EBU outputs take no cable', async () => {
+it('an AES/EBU output takes a cable', async () => {
   const app = await renderApp('/panel')
   await app.router.navigate(`/w/${idOf(app, REHEARSAL)}?tab=rio3224d-1`)
   await app.user.click(await screen.findByLabelText('AES/EBU 17-18'))
-  expect(screen.queryByRole('button', { name: 'Kabloyu çıkar' })).not.toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: 'Kapat' })).not.toBeInTheDocument()
+  expect(await screen.findByRole('button', { name: 'Kapat' })).toBeInTheDocument()
 })
 
 const FESTIVAL = 'Festival B sahnesi'

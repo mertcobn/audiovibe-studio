@@ -226,3 +226,12 @@
 .x32d-statustext.is-rec { fill: #ff4b3e; }
 .x32d-coltitle.is-on { fill: #ffd84a; }
 .x32d-tiny.is-hot { fill: #ff4b3e; }
+
+/* off, starting, locked (SETUP › global System): the panel is dark or takes nothing but HOME */
+.x32-blocked { position: absolute; inset: 0; z-index: 5; }
+.x32-poweron { position: absolute; padding: 0; border: 0; background: none; cursor: pointer; }
+.x32-root.is-off .x32-led.is-on, .x32-root.is-off .x32-usbled.is-on { background: #232322; box-shadow: none; }
+.x32-root.is-off .x32-btn.is-lit::before { box-shadow: none; }
+.x32-root.is-off .x32-btn.is-lit { filter: brightness(.45) saturate(.3); }
+.x32-root.is-off .x32-lcd, .x32-root.is-off .x32-assign-lcd { filter: brightness(.18); }
+.x32d-bigfield.is-light { fill: #fff; }

@@ -12,7 +12,7 @@ export const GAIN_MIN = -12
 export const GAIN_MAX = 60
 
 import { createFx, defaultParams, FX_DEFS, FX_INSERT, FX_SLOTS, FX_TYPES, type FxSlot } from './fx'
-import { BUTTON_TARGETS, factoryAssign, KNOB_TARGETS } from './targets'
+import { factoryAssign, knownTarget } from './targets'
 
 export type ScribbleColor = 'OFF' | 'RD' | 'GN' | 'YE' | 'BL' | 'MG' | 'CY' | 'WH'
 export const COLORS: ScribbleColor[] = ['OFF', 'RD', 'GN', 'YE', 'BL', 'MG', 'CY', 'WH']
@@ -225,7 +225,16 @@ export const OUT_SOURCES = [
   'monL', 'monR',
 ] as const
 /** A channel's input (CONFIG / ROUTING); USBL/USBR: the USB recorder's player (aux 7/8, UM 5.17). */
-export const IN_SOURCES = ['OFF', ...Array.from({ length: 32 }, (_, i) => `IN${i + 1}`), ...Array.from({ length: 6 }, (_, i) => `AUXIN${i + 1}`), 'USBL', 'USBR']
+export const IN_SOURCES = ['OFF', ...Array.from({ length: 32 }, (_, i) => `IN${i + 1}`), ...Array.from({ length: 6 }, (_, i) => `AUXIN${i + 1}`), 'USBL', 'USBR', ...Array.from({ length: 32 }, (_, i) => `UIN${i + 1}`)]
+const ids = (p: string, n: number) => Array.from({ length: n }, (_, i) => `${p}${i + 1}`)
+/** What a User In slot can carry (X32 /config/userrout/in): local, AES50, card and aux inputs, talkback. */
+export const USER_IN_CATS: [string, string[]][] = [
+  ['Off', ['off']], ['Local In', ids('IN', 32)], ['AES50 A', ids('A', 48)], ['AES50 B', ids('B', 48)], ['Card', ids('C', 32)], ['Aux In', ids('AUXIN', 6)], ['Talkback', ['TBINT', 'TBEXT']],
+]
+/** A User Out slot takes the same and the console's outputs (/config/userrout/out). */
+export const USER_OUT_CATS: [string, string[]][] = [...USER_IN_CATS, ['Outputs', ids('OUT', 16)], ['P16', ids('P16-', 16)], ['Aux Out', ids('AUXOUT', 6)], ['Monitor', ['monL', 'monR']]]
+export const USER_INS = USER_IN_CATS.flatMap(([, l]) => l)
+export const USER_OUTS = USER_OUT_CATS.flatMap(([, l]) => l)
 
 /** Where the oscillator plays (UM 7.10.3). */
 export const OSC_DESTS = [...Array.from({ length: 16 }, (_, i) => `bus${i + 1}`), 'mainL', 'mainR', 'mainLR', 'mainC', ...Array.from({ length: 6 }, (_, i) => `mtx${i + 1}`)]
@@ -238,6 +247,11 @@ export const USB_SOURCES = OUT_SOURCES.filter((v) => v !== 'off')
 export const TALK_DESTS = 18
 
 export const SCENE_SLOTS = 100
+export const CUE_SLOTS = 500
+/** SETUP › config › Show Control: what SCENES VIEW opens and GO / PREV / NEXT walk. */
+export const SHOW_CONTROLS = ['Cues', 'Scenes', 'Snippets'] as const
+export type ShowControl = (typeof SHOW_CONTROLS)[number]
+export const CUE_MIDI_TYPES = ['Off', 'Program Change', 'Control Change', 'Note'] as const
 export const LIBRARY_SLOTS = 16
 
 /** Monitor sources (UM 7.10.1, 6th encoder). */
@@ -253,7 +267,10 @@ export const OUT_BLOCKS = [
   'Card 1-8', 'Card 9-16', 'Card 17-24', 'Card 25-32', 'Out 1-8', 'Out 9-16', 'P16 1-8', 'P16 9-16', 'Aux 1-6/Mon',
 ] as const
 /** What feeds a block of four rear XLR outputs (UM 7.4.7). */
-export const xlrBlocks = (b: number): string[] => ['Local', 'AES50-A', 'AES50-B', 'Card'].map((x) => `${x} ${b * 4 + 1}-${b * 4 + 4}`)
+export const xlrBlocks = (b: number): string[] => [
+  ...['Local', 'AES50-A', 'AES50-B', 'Card'].map((x) => `${x} ${b * 4 + 1}-${b * 4 + 4}`),
+  ...[0, 16, 32].map((o) => `User ${o + b * 4 + 1}-${o + b * 4 + 4}`),
+]
 /** SETUP › remote (UM 7.5.3). */
 export const REMOTE_PROTOCOLS = ['Mackie', 'HUI', 'Generic CC'] as const
 export const MIDI_OPTIONS = ['MIDI In/Out', 'Card MIDI', 'USB In/Out', 'RTP', 'Scene Recall'] as const
@@ -301,6 +318,25 @@ export interface Snippet {
   snap: unknown
 }
 
+/** The MIDI event a cue sends when it is loaded (SCENES › midi): type 0 off, 1 program change, 2 control
+ * change, 3 note; channel 1-16; number and value 0-127. */
+export interface CueMidi {
+  type: number
+  ch: number
+  p1: number
+  p2: number
+}
+
+/** A cue (UM 7.13.1): its number (10327 = 103.2.7), the scene and the snippet it loads (-1: none). */
+export interface Cue {
+  num: number
+  name: string
+  skip: boolean
+  scene: number
+  bit: number
+  midi: CueMidi
+}
+
 export interface Preset {
   name: string
   /** A strip's settings without its fader, mute, solo, source. */
@@ -334,7 +370,7 @@ export interface X32State {
   /** MONITOR (UM 7.10.1): source, trim dB, speaker delay. */
   monitor: { phones: number; level: number; mono: boolean; dim: boolean; source: string; trim: number; delay: Delay }
   /** ROUTING: OUT 1-16 and AUX OUT 1-6 sources (OUT_SOURCES), their tap points and OUT delays; P16, card,
-   * AES50 and XLR out patches (the site has no such outputs: kept, not heard). */
+   * AES50 patches (the site has no such outputs: kept, not heard); XLR out blocks. */
   routing: {
     out: string[]
     aux: string[]
@@ -347,6 +383,9 @@ export interface X32State {
     aes50a: string[]
     aes50b: string[]
     xlr: string[]
+    /** User routing (firmware 4): what User In 1-32 (USER_INS) and User Out 1-48 (USER_OUTS) carry. */
+    userIn: string[]
+    userOut: string[]
   }
   fx: FxSlot[]
   /** SETUP / MONITOR: dim amount (dB) and the solo methods (UM 7.10.1). */
@@ -377,6 +416,9 @@ export interface X32State {
     prefs: boolean[]
     linkPrefs: boolean[]
     clockOffset: number
+    showControl: ShowControl
+    /** The gooseneck lamp (MONITOR › talk, 6th encoder): brightness %, on. */
+    lamp: { level: number; on: boolean }
   }
   /** Talkback A/B: on, destinations (TALK_DESTS each), buttons latch. */
   talk: { a: boolean; b: boolean; level: number; destA: boolean[]; destB: boolean[]; latch: boolean; extA: boolean; extB: boolean; autoDim: boolean }
@@ -397,11 +439,12 @@ export interface X32State {
   sceneSkip: boolean[]
   /** SCENES › bits (UM 7.13.3). */
   snippets: (Snippet | null)[]
+  /** The cue list, by number. */
+  cues: Cue[]
   /** What the next saved snippet holds (PARAM_SAFE, CHAN_SAFE_IDS flags). */
   snipFilter: { params: boolean[]; chans: boolean[] }
   paramSafe: boolean[]
   chanSafe: boolean[]
-  midi: { rx: boolean; tx: boolean; channel: number }
   /** LIBRARY: what a channel / routing preset loads. */
   libScope: { ch: boolean[]; route: boolean[] }
   /** LIBRARY: channel presets. */
@@ -429,6 +472,10 @@ export interface X32State {
     /** SCENES: the scene picked, and the last one recalled (-1 none). */
     scene: number
     sceneLoaded: number
+    /** The cue picked and the last one loaded (-1 none); the snippet picked. */
+    cue: number
+    cueLoaded: number
+    snip: number
     /** ASSIGN set A/B/C. */
     assignSet: number
     /** SETUP scribble strip: the name edit pop-up (null: closed): cursor, character set, character picked. */
@@ -441,8 +488,17 @@ export interface X32State {
     picks: number[]
     /** A YES/NO question on screen (PAGE ▶ YES, ◀ NO): what YES does. */
     confirm: string | null
+    /** SETUP › global System: off after a shutdown, boot while it starts; locked: only HOME (held) works. */
+    power: 'on' | 'off' | 'boot'
+    locked: boolean
+    /** What each ASSIGN MIDI command stands at, by its target ('mcc:1:7'), 0-127. */
+    midi: Record<string, number>
+    /** DAW REMOTE on the group section (UM p73): the MUTE row's layer, lamps and faders (0-1) the DAW sets. */
+    daw: { on: boolean; layer: number; sof: boolean; select: boolean[]; solo: boolean[]; mute: boolean[]; rec: boolean[]; transport: boolean[]; fader: number[] }
   }
 }
+
+const dawSection = (): X32State['ui']['daw'] => ({ on: false, layer: 2, sof: false, select: flags(8), solo: flags(8), mute: flags(8), rec: flags(8), transport: flags(8), fader: Array<number>(8).fill(0) })
 
 export const CHANNELS = 32
 export const AUXES = 8
@@ -571,6 +627,9 @@ export function createX32State(): X32State {
       aes50a: [...OUT_BLOCKS.slice(0, 4), 'Out 1-8', 'Out 9-16'],
       aes50b: [...OUT_BLOCKS.slice(0, 4), 'Out 1-8', 'Out 9-16'],
       xlr: [0, 1, 2, 3].map((b) => xlrBlocks(b)[0]),
+      // TODO(verify) the factory's user routing: straight through here
+      userIn: Array.from({ length: 32 }, (_, i) => `IN${i + 1}`),
+      userOut: Array.from({ length: 48 }, (_, i) => (i < 16 ? `OUT${i + 1}` : 'off')),
     },
     fx: createFx(),
     setup: {
@@ -584,6 +643,8 @@ export function createX32State(): X32State {
       prefs: [true, false, false, false, false, false, false],
       linkPrefs: [false, true, true, true, false, false],
       clockOffset: 0,
+      showControl: 'Scenes',
+      lamp: { level: 50, on: false },
     },
     talk: { a: false, b: false, level: 0, destA: flags(TALK_DESTS), destB: flags(TALK_DESTS), latch: true, extA: false, extB: false, autoDim: false },
     osc: { on: false, level: -20, f1: 1000, f2: 100, alt: false, type: 'SINE', dest: 'mainLR' },
@@ -595,13 +656,13 @@ export function createX32State(): X32State {
     scenes: Array<Scene | null>(SCENE_SLOTS).fill(null),
     sceneSkip: flags(SCENE_SLOTS),
     snippets: Array.from({ length: SCENE_SLOTS }, () => null),
+    cues: [],
     snipFilter: { params: flags(PARAM_SAFE.length), chans: flags(CHAN_SAFE_IDS.length) },
     paramSafe: flags(PARAM_SAFE.length),
     chanSafe: flags(CHAN_SAFE_IDS.length),
-    midi: { rx: false, tx: false, channel: 1 },
     libScope: { ch: LIB_CH_SCOPE.map(() => true), route: LIB_ROUTE_SCOPE.map(() => true) },
     library: Array<Preset | null>(LIBRARY_SLOTS).fill(null),
-    ui: { inputLayer: 0, groupLayer: 0, selected: 'ch1', sendsOnFader: -1, sendBank: 0, eqBand: 0, page: 'home', tab: 0, row: 0, fxSlot: 0, scene: 0, sceneLoaded: -1, assignSet: 0, nameEdit: null, namePreset: 0, layer: 0, picks: [0, 0, 0, 0, 0, 0], confirm: null },
+    ui: { inputLayer: 0, groupLayer: 0, selected: 'ch1', sendsOnFader: -1, sendBank: 0, eqBand: 0, page: 'home', tab: 0, row: 0, fxSlot: 0, scene: 0, sceneLoaded: -1, cue: 0, cueLoaded: -1, snip: 0, assignSet: 0, nameEdit: null, namePreset: 0, layer: 0, picks: [0, 0, 0, 0, 0, 0], confirm: null, power: 'on', locked: false, midi: {}, daw: dawSection() },
   }
 }
 
@@ -804,6 +865,17 @@ export function isSelectable(id: string): boolean {
   return !!mtx && Number(mtx[1]) >= 1 && Number(mtx[1]) <= MATRICES
 }
 
+function parseCues(raw: unknown): Cue[] {
+  return arr(raw).map(obj).filter((x) => typeof x.num === 'number' && x.num >= 0 && x.num <= 99999).slice(0, CUE_SLOTS).map((x) => {
+    const m = obj(x.midi)
+    const slot = (v: unknown) => (typeof v === 'number' && v >= 0 && v < SCENE_SLOTS ? Math.round(v) : -1)
+    return {
+      num: Math.round(x.num as number), name: str(x.name, '', 32), skip: bool(x.skip, false), scene: slot(x.scene), bit: slot(x.bit),
+      midi: { type: int(m.type, 0, 0, 3), ch: int(m.ch, 1, 1, 16), p1: int(m.p1, 0, 0, 127), p2: int(m.p2, 0, 0, 127) },
+    }
+  }).sort((a, b) => a.num - b.num)
+}
+
 /** Reads saved data; anything missing or broken takes the factory value. */
 export function parseX32State(raw: unknown): X32State {
   const f = createX32State()
@@ -824,6 +896,7 @@ export function parseX32State(raw: unknown): X32State {
   // saves from before the pages: screen 'meters' is the METERS page
   const page = ui.page ?? (ui.screen === 'meters' ? 'meters' : undefined)
   const sel = typeof ui.selected === 'string' && isSelectable(ui.selected) ? ui.selected : f.ui.selected
+  const cues = parseCues(r.cues)
   return {
     version: 1,
     rev: 2,
@@ -853,6 +926,8 @@ export function parseX32State(raw: unknown): X32State {
       aes50a: f.routing.aes50a.map((v, i) => pick(arr(rt.aes50a)[i], OUT_BLOCKS as readonly string[], v)),
       aes50b: f.routing.aes50b.map((v, i) => pick(arr(rt.aes50b)[i], OUT_BLOCKS as readonly string[], v)),
       xlr: f.routing.xlr.map((v, i) => pick(arr(rt.xlr)[i], xlrBlocks(i), v)),
+      userIn: f.routing.userIn.map((v, i) => pick(arr(rt.userIn)[i], USER_INS, v)),
+      userOut: f.routing.userOut.map((v, i) => pick(arr(rt.userOut)[i], USER_OUTS, v)),
     },
     fx: parseFx(r.fx, f.fx),
     setup: {
@@ -860,6 +935,8 @@ export function parseX32State(raw: unknown): X32State {
       // saves from before the preferences worked start at the factory's
       prefs: r.rev === 2 ? flagsOf(su.prefs, f.setup.prefs) : f.setup.prefs,
       rate: pick(su.rate, ['48K', '44.1K'] as const, '48K'),
+      lamp: { level: num(obj(su.lamp).level, 50, 0, 100), on: bool(obj(su.lamp).on, false) },
+      showControl: pick(su.showControl, SHOW_CONTROLS, 'Scenes'),
       lcd: num(su.lcd, f.setup.lcd, 0, 100),
       led: num(su.led, f.setup.led, 0, 100),
       card: { port: pick(obj(su.card).port, ['USB', 'FireWire'] as const, 'USB'), config: pick(obj(su.card).config, CARD_CONFIGS, '32/32') },
@@ -887,8 +964,8 @@ export function parseX32State(raw: unknown): X32State {
       tap: f.usb.tap.map((v, i) => pick(arr(us.tap)[i], OUT_TAPS as readonly string[], v)),
     },
     assign: {
-      knobs: f.assign.knobs.map((v, i) => (typeof arr(as.knobs)[i] === 'string' ? pick(arr(as.knobs)[i], KNOB_TARGETS, 'none') : v)),
-      buttons: f.assign.buttons.map((v, i) => (typeof arr(as.buttons)[i] === 'string' ? pick(arr(as.buttons)[i], BUTTON_TARGETS, 'none') : v)),
+      knobs: f.assign.knobs.map((v, i) => (typeof arr(as.knobs)[i] === 'string' ? knownTarget(arr(as.knobs)[i] as string, true) : v)),
+      buttons: f.assign.buttons.map((v, i) => (typeof arr(as.buttons)[i] === 'string' ? knownTarget(arr(as.buttons)[i] as string, false) : v)),
       color: f.assign.color.map((v, i) => color(arr(as.color)[i], v)),
       invert: flagsOf(as.invert, f.assign.invert),
     },
@@ -897,10 +974,10 @@ export function parseX32State(raw: unknown): X32State {
     scenes: listOf(r.scenes, SCENE_SLOTS, (x) => ('snap' in x ? { name: str(x.name, '', 32), snap: x.snap } : null)),
     sceneSkip: flagsOf(r.sceneSkip, f.sceneSkip),
     snippets: listOf(r.snippets, SCENE_SLOTS, (x) => ('snap' in x ? { name: str(x.name, '', 32), params: flagsOf(x.params, f.snipFilter.params), chans: flagsOf(x.chans, f.snipFilter.chans), snap: x.snap } : null)),
+    cues,
     snipFilter: { params: flagsOf(obj(r.snipFilter).params, f.snipFilter.params), chans: flagsOf(obj(r.snipFilter).chans, f.snipFilter.chans) },
     paramSafe: flagsOf(r.paramSafe, f.paramSafe),
     chanSafe: flagsOf(r.chanSafe, f.chanSafe),
-    midi: { rx: bool(obj(r.midi).rx, false), tx: bool(obj(r.midi).tx, false), channel: int(obj(r.midi).channel, 1, 1, 16) },
     libScope: { ch: flagsOf(obj(r.libScope).ch, f.libScope.ch), route: flagsOf(obj(r.libScope).route, f.libScope.route) },
     library: listOf(r.library, LIBRARY_SLOTS, (x) => ('strip' in x ? { name: str(x.name, '', 32), strip: x.strip } : null)),
     ui: {
@@ -916,11 +993,18 @@ export function parseX32State(raw: unknown): X32State {
       fxSlot: int(ui.fxSlot, 0, 0, FX_SLOTS - 1),
       scene: int(ui.scene, 0, 0, SCENE_SLOTS - 1),
       sceneLoaded: int(ui.sceneLoaded, -1, -1, SCENE_SLOTS - 1),
+      cue: int(ui.cue, 0, 0, Math.max(0, cues.length - 1)),
+      cueLoaded: int(ui.cueLoaded, -1, -1, cues.length - 1),
+      snip: int(ui.snip, 0, 0, SCENE_SLOTS - 1),
       assignSet: int(ui.assignSet, 0, 0, 2),
       namePreset: int(ui.namePreset, 0, 0, 99),
-      layer: int(ui.layer, 0, 0, 5),
+      layer: int(ui.layer, 0, 0, 10),
       picks: f.ui.picks.map((v, i) => int(arr(ui.picks)[i], v, 0, 999)),
       confirm: null,
+      power: 'on',
+      locked: false,
+      midi: {},
+      daw: f.ui.daw,
       nameEdit: ne ? { cursor: int(ne.cursor, 0, 0, NAME_LEN), set: int(ne.set, 0, 0, 2), pick: int(ne.pick, 0, 0, 99) } : null,
     },
   }

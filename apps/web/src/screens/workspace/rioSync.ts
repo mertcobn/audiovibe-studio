@@ -1,7 +1,7 @@
 import type { HeadAmp, HeadAmpState } from '@audiovibe/device-kit'
 import { deviceModel } from '../../domain/deviceModels'
 
-/** The head amp settings the Rio and the mixer share (gain, +48V, HPF on/off). */
+/** The head amp settings the Rio and the mixer share (gain, +48V, HPF on/off, GC). */
 export type SharedHa = HeadAmp
 
 /** What the panel needs of a Rio that keeps its own settings (D2, D3): power and the head amps. */
@@ -14,17 +14,25 @@ export function rioState(type: string, raw: unknown): RioState | undefined {
 }
 
 export function rioHa(state: RioState): SharedHa[] {
-  return state.ha.map(({ gain, phantom, hpf }) => ({ gain, phantom, hpf }))
+  return state.ha.map(({ gain, phantom, hpf, gc, gcGain }) => ({ gain, phantom, hpf, ...(gc !== undefined && { gc, gcGain }) }))
 }
+
+/** The HPF cutoffs set on the Rio's own panel, in Hz; empty for a model without the setting. */
+export function rioHpfHz(type: string, state: RioState): number[] {
+  return deviceModel(type)?.haHpfHz?.(state) ?? []
+}
+
+/** GC as the mixer sets it, where both know it (a Rio3224-D or a mixer without GC says nothing). */
+const gcDiffers = (h: SharedHa, to: SharedHa) => h.gc !== undefined && to.gc !== undefined && (h.gc !== to.gc || (to.gc && h.gcGain !== to.gcGain))
 
 /** The Rio's settings with the mixer's head amps; the same object when nothing differs (no save, no loop). */
 export function withMixerHa<S extends RioState>(state: S, ha: SharedHa[]): S {
   const differs = (i: number) => {
     const h = state.ha[i]
-    return !!ha[i] && (h.gain !== ha[i].gain || h.phantom !== ha[i].phantom || h.hpf !== ha[i].hpf)
+    return !!ha[i] && (h.gain !== ha[i].gain || h.phantom !== ha[i].phantom || h.hpf !== ha[i].hpf || gcDiffers(h, ha[i]))
   }
   if (!state.ha.some((_, i) => differs(i))) return state
-  return { ...state, ha: state.ha.map((h, i) => (differs(i) ? { ...h, gain: ha[i].gain, phantom: ha[i].phantom, hpf: ha[i].hpf } : h)) }
+  return { ...state, ha: state.ha.map((h, i) => (differs(i) ? { ...h, gain: ha[i].gain, phantom: ha[i].phantom, hpf: ha[i].hpf, ...(gcDiffers(h, ha[i]) && { gc: ha[i].gc, gcGain: ha[i].gcGain ?? ha[i].gain }) } : h)) }
 }
 
 export const haKey = (ha: SharedHa[]) => JSON.stringify(ha)

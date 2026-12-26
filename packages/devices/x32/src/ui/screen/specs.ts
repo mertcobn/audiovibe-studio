@@ -8,10 +8,14 @@ import { defaultParams, formatParam, FX_DEFS, FX_INSERT, FX_SEND_SLOTS, fxTypesO
 import { loadFxPreset, loadPreset, loadRoutePreset, recallScene, saveFxPreset, saveRoutePreset, saveScene, savePreset, recallSnippet, saveSnippet, sceneName, snippetName, undoRecall } from '../../model/scenes'
 import { backspace, CHARSETS, insertChar, namedOf, PRESET_NAMES, scribbleTargets, targetName } from '../../model/names'
 import { BUTTON_TARGETS, KNOB_TARGETS, assignKnobs, targetLabel } from '../../model/assign'
+import { midiTargets } from '../../model/midi'
+import { isMidiTarget } from '../../model/targets'
 import { oscDestName } from '../../model/osc'
 import { usbJump, usbPick, usbPlay, usbPlayPicked, usbRecord, usbStop, usbDownload, usbDelete, usbStore, clock } from '../../audio/usb'
-import { KEY_SRCS, OUT_SOURCES, SEND_TAPS, SEND_TAP_NAMES, CARD_CONFIGS, CONFIG_PREFS, LINK_PREFS, RTA_OPTIONS, RTA_SOURCES, CHAN_SAFE_IDS, COLORS, createStrip, createX32State, defaultName, EQ_TYPES, GATE_MODES, ICONS, KEY_TYPES, LIB_CH_SCOPE, LIB_ROUTE_SCOPE, MIDI_OPTIONS, MON_SOURCES, OSC_DESTS, OSC_TYPES, OUT_BLOCKS, OUT_TAPS, PARAM_SAFE, REMOTE_PROTOCOLS, TALK_DESTS, GAIN_MAX, GAIN_MIN, IN_SOURCES, LIBRARY_SLOTS, OFF_DB, RATIOS, SCENE_SLOTS, stripId, stripIndex, xlrBlocks, type Bus, type Dyn, type Eq, type Key, type Master, type Page, type Strip, type X32State } from '../../model/state'
+import { KEY_SRCS, OUT_SOURCES, SEND_TAPS, SEND_TAP_NAMES, CARD_CONFIGS, CONFIG_PREFS, CUE_MIDI_TYPES, SHOW_CONTROLS, USER_IN_CATS, USER_OUT_CATS, LINK_PREFS, RTA_OPTIONS, RTA_SOURCES, CHAN_SAFE_IDS, COLORS, createStrip, createX32State, defaultName, EQ_TYPES, GATE_MODES, ICONS, KEY_TYPES, LIB_CH_SCOPE, LIB_ROUTE_SCOPE, MIDI_OPTIONS, MON_SOURCES, OSC_DESTS, OSC_TYPES, OUT_BLOCKS, OUT_TAPS, PARAM_SAFE, REMOTE_PROTOCOLS, TALK_DESTS, GAIN_MAX, GAIN_MIN, IN_SOURCES, LIBRARY_SLOTS, OFF_DB, RATIOS, SCENE_SLOTS, stripId, stripIndex, xlrBlocks, type Bus, type Dyn, type Eq, type Key, type Master, type Page, type Strip, type X32State } from '../../model/state'
 import { selection } from '../selection'
+import { headAmp } from '../../model/patch'
+import { addCue, CUE_LEVELS, cueNumber, deleteCue, recallCue } from '../../model/cues'
 
 export interface Enc {
   label: string
@@ -37,7 +41,7 @@ export interface Enc {
 export const TABS: Record<Page, string[]> = {
   home: ['home', 'config', 'gate', 'dyn', 'eq', 'sends', 'main'],
   meters: ['channel', 'mix bus', 'aux/fx', 'in/out', 'rta'],
-  routing: ['home', 'out 1-16', 'aux out', 'p16 out', 'card out', 'aes50-a', 'aes50-b', 'xlr out'],
+  routing: ['home', 'out 1-16', 'aux out', 'p16 out', 'card out', 'aes50-a', 'aes50-b', 'xlr out', 'user'],
   setup: ['global', 'config', 'remote', 'network', 'scribble strip', 'preamps', 'card'],
   library: ['channel', 'effects', 'routing'],
   effects: ['home', 'fx1', 'fx2', 'fx3', 'fx4', 'fx5', 'fx6', 'fx7', 'fx8'],
@@ -52,6 +56,9 @@ export const TABS: Record<Page, string[]> = {
 /** Tab numbers the code names. */
 export const SETUP_TAB = { global: 0, config: 1, remote: 2, network: 3, scribble: 4, preamps: 5, card: 6 } as const
 
+/** ROUTING › user (firmware 4). */
+export const USER_TAB = 8
+
 /** Pages whose tab has a second row of encoders (LAYER ▲▼; UM 7.1.3). */
 export function layers(s: X32State): number {
   const { page, tab } = s.ui
@@ -64,8 +71,8 @@ export function layers(s: X32State): number {
 /** Rows of the page's list (0: none). */
 export function rows(s: X32State): number {
   const { page, tab } = s.ui
-  if (page === 'routing') return [40, 16, 6, 16, 0, 0, 0, 0][tab] ?? 0
-  if (page === 'setup' && tab === SETUP_TAB.config) return CONFIG_PREFS.length
+  if (page === 'routing') return tab === USER_TAB ? (pk(s, 0) ? 48 : 32) : [40, 16, 6, 16][tab] ?? 0
+  if (page === 'setup' && tab === SETUP_TAB.config) return PREF_ROWS.length
   if (page === 'setup' && tab === SETUP_TAB.scribble) return SCRIBBLE.length
   if (page === 'setup' && tab === SETUP_TAB.preamps) return PREAMP_BLOCKS
   if (page === 'library') return LIBRARY_SLOTS
@@ -73,6 +80,7 @@ export function rows(s: X32State): number {
   if (page === 'usb' && tab === 1) return USB_ACTIONS.length
   if (page === 'assign' && tab > 0) return 12
   if (page === 'effects' && tab === 0) return 8
+  if (page === 'scenes' && ((tab === 0 && s.setup.showControl === 'Cues') || tab === 5)) return s.cues.length
   if (page === 'scenes' && tab <= 2) return SCENE_SLOTS
   if (page === 'utility') return SCENE_SLOTS
   return 0
@@ -105,6 +113,12 @@ const selStrip = (d: Draft<X32State>): Draft<Strip> | null => {
 export function sourceName(v: string): string {
   if (v === 'OFF' || v === 'off') return 'OFF'
   if (/^IN\d+$/.test(v)) return `Local ${v.slice(2)}`
+  if (/^UIN\d+$/.test(v)) return `User In ${v.slice(3)}`
+  if (/^[ABC]\d+$/.test(v)) return `${{ A: 'AES50 A', B: 'AES50 B', C: 'Card' }[v[0]]} ${v.slice(1)}`
+  if (/^OUT\d+$/.test(v)) return `Out ${v.slice(3)}`
+  if (/^P16-\d+$/.test(v)) return `P16 ${v.slice(4)}`
+  if (/^AUXOUT\d+$/.test(v)) return `Aux Out ${v.slice(6)}`
+  if (v === 'TBINT' || v === 'TBEXT') return v === 'TBINT' ? 'TB Internal' : 'TB External'
   if (/^AUXIN\d+$/.test(v)) return `Aux In ${v.slice(5)}`
   if (v === 'USBL') return 'USB L'
   if (v === 'USBR') return 'USB R'
@@ -130,10 +144,15 @@ export const SELECTABLE: string[] = [
 ]
 const dynOf = (d: Draft<X32State>) => (selDraft(d) as unknown as Draft<Proc>).dyn
 const insPos = (c: { insertPos?: 'pre' | 'post' }) => (c.insertPos === 'post' ? 'POST' : 'PRE')
-const gain = (strip: Strip): Enc => ({
-  label: 'Gain', text: db(strip.gain), t: (strip.gain - GAIN_MIN) / (GAIN_MAX - GAIN_MIN), on: strip.link, pushLabel: 'Link',
-  turn: (d, n) => void (selStrip(d)!.gain = clamp(strip.gain + n * 0.5, GAIN_MIN, GAIN_MAX)), push: (d) => void (selStrip(d)!.link = !strip.link),
-})
+const gain = (s: X32State, k: number): Enc => {
+  // the knob turns the head amp of the input the channel plays
+  const ha = headAmp(s, k)
+  const v = s.strips[ha].gain
+  return {
+    label: 'Gain', text: db(v), t: (v - GAIN_MIN) / (GAIN_MAX - GAIN_MIN), on: s.strips[k].link, pushLabel: 'Link',
+    turn: (d, n) => void (d.strips[ha].gain = clamp(v + n * 0.5, GAIN_MIN, GAIN_MAX)), push: (d) => void (d.strips[k].link = !s.strips[k].link),
+  }
+}
 const insertPosEnc = (c: Strip | Bus): Enc => ({
   label: 'Ins Pos', text: insPos(c), on: c.insert > 0, pushLabel: 'Insert',
   turn: (d) => void (selDraft(d).insertPos = c.insertPos === 'post' ? 'pre' : 'post'),
@@ -144,6 +163,7 @@ function homeTab(s: X32State): Enc[] {
   const sel = selection(s)
   const c = sel.c as Strip & Bus & Master
   const strip = sel.kind === 'strip' ? sel.c : null
+  const ha = sel.kind === 'strip' ? headAmp(s, sel.k) : 0
   const hasPan = sel.kind !== 'mainc' && sel.kind !== 'mtx'
   const hasIns = sel.kind === 'strip' || sel.kind === 'bus'
   if (s.ui.layer === 1) {
@@ -151,8 +171,8 @@ function homeTab(s: X32State): Enc[] {
     const dca = pk(s, 2)
     const mg = pk(s, 3)
     return [
-      { label: 'Channel', text: s.ui.selected.toUpperCase(), t: SELECTABLE.indexOf(s.ui.selected) / (SELECTABLE.length - 1), on: strip?.phantom, pushLabel: strip ? '48V' : undefined,
-        turn: (d, n) => void (d.ui.selected = cycle(SELECTABLE, s.ui.selected, n)), push: strip ? (d) => void (selStrip(d)!.phantom = !strip.phantom) : undefined },
+      { label: 'Channel', text: s.ui.selected.toUpperCase(), t: SELECTABLE.indexOf(s.ui.selected) / (SELECTABLE.length - 1), on: strip ? s.strips[ha].phantom : undefined, pushLabel: strip ? '48V' : undefined,
+        turn: (d, n) => void (d.ui.selected = cycle(SELECTABLE, s.ui.selected, n)), push: strip ? (d) => void (d.strips[ha].phantom = !s.strips[ha].phantom) : undefined },
       strip ? { label: 'Phase', text: strip.invert ? 'INV' : 'NORM', on: strip.invert, pushLabel: 'Phase', push: (d) => void (selStrip(d)!.invert = !strip.invert) } : blank,
       groups ? { label: 'DCA', text: `DCA ${dca + 1}`, t: dca / 7, on: c.dca[dca], pushLabel: 'Assign', turn: (d, n) => setPick(d, 2, clamp(dca + n, 0, 7)), push: (d) => void (selDraft(d).dca[dca] = !c.dca[dca]) } : blank,
       groups ? { label: 'Mute Grp', text: `Grp ${mg + 1}`, t: mg / 5, on: c.muteGroups[mg], pushLabel: 'Assign', turn: (d, n) => setPick(d, 3, clamp(mg + n, 0, 5)), push: (d) => void (selDraft(d).muteGroups[mg] = !c.muteGroups[mg]) } : blank,
@@ -161,7 +181,7 @@ function homeTab(s: X32State): Enc[] {
     ]
   }
   return [
-    strip ? gain(strip) : blank,
+    sel.kind === 'strip' ? gain(s, sel.k) : blank,
     strip
       ? { label: 'Gate', text: strip.gate.threshold.toFixed(1), t: (strip.gate.threshold + 80) / 80, on: strip.gate.on, pushLabel: 'Gate', turn: (d, n) => void (selStrip(d)!.gate.threshold = clamp(strip.gate.threshold + n * 0.5, -80, 0)), push: (d) => void (selStrip(d)!.gate.on = !strip.gate.on) }
       : blank,
@@ -195,7 +215,7 @@ function configTab(s: X32State): Enc[] {
   const k = sel.c
   const fxRet = sel.k >= 40
   return [
-    gain(k),
+    gain(s, sel.k),
     { label: 'Lo Cut', text: `${hz(k.lowCut.freq)} Hz`, t: logT(k.lowCut.freq, 20, 400), on: k.lowCut.on, pushLabel: 'Lo Cut', turn: (d, n) => void (selStrip(d)!.lowCut.freq = Math.round(logStep(k.lowCut.freq, n, 20, 400))), push: (d) => void (selStrip(d)!.lowCut.on = !k.lowCut.on) },
     fxRet ? { label: 'Source', text: `FX ${((sel.k - 40) >> 1) + 1}` } : sourceEnc(s, k),
     { label: 'Delay', text: `${k.delay.ms.toFixed(1)} ms`, t: logT(k.delay.ms, 0.3, 500), on: k.delay.on, pushLabel: 'Delay', turn: (d, n) => void (selStrip(d)!.delay.ms = Math.round(logStep(k.delay.ms, n, 0.3, 500) * 10) / 10), push: (d) => void (selStrip(d)!.delay.on = !k.delay.on) },
@@ -375,13 +395,14 @@ function sourcePicker(s: X32State, cur: string, set: (d: Draft<X32State>, v: str
 }
 
 /** The 8-channel inputs that feed channels 1-8 … 25-32 (UM 7.4.1; the site has no AES50 or card inputs). */
-export const IN_BLOCKS = ['Local 1-8', 'Local 9-16', 'Local 17-24', 'Local 25-32'] as const
-/** The block feeding channels b*8+1…: a Local block when all eight follow it, else 'User'. */
+export const IN_BLOCKS = ['Local 1-8', 'Local 9-16', 'Local 17-24', 'Local 25-32', 'User 1-8', 'User 9-16', 'User 17-24', 'User 25-32'] as const
+const blockSource = (v: string, j: number): string => {
+  const i = IN_BLOCKS.indexOf(v as (typeof IN_BLOCKS)[number])
+  return `${i < 4 ? 'IN' : 'UIN'}${(i % 4) * 8 + j + 1}`
+}
+/** The block feeding channels b*8+1…: a Local block when all eight follow it, else 'User def'. */
 export function inBlock(s: X32State, b: number): string {
-  const first = /^IN(\d+)$/.exec(s.strips[b * 8].source)
-  if (!first || (Number(first[1]) - 1) % 8) return 'User'
-  const base = Number(first[1]) - 1
-  return s.strips.slice(b * 8, b * 8 + 8).every((c, j) => c.source === `IN${base + j + 1}`) ? IN_BLOCKS[base / 8] : 'User'
+  return IN_BLOCKS.find((v) => s.strips.slice(b * 8, b * 8 + 8).every((c, j) => c.source === blockSource(v, j))) ?? 'User def'
 }
 const AUX_BLOCKS = ['Aux 1-4', 'Local 1-4'] as const
 export const auxBlock = (s: X32State): string => (s.strips.slice(32, 36).every((c, j) => c.source === `AUXIN${j + 1}`) ? AUX_BLOCKS[0] : s.strips.slice(32, 36).every((c, j) => c.source === `IN${j + 1}`) ? AUX_BLOCKS[1] : 'User')
@@ -398,8 +419,7 @@ function routing(s: X32State): Enc[] {
   if (tab === 0) {
     return [
       ...[0, 1, 2, 3].map((b) => blockEnc(s, b, `Inputs ${b * 8 + 1}-${b * 8 + 8}`, IN_BLOCKS, inBlock(s, b), (d, v) => {
-        const base = IN_BLOCKS.indexOf(v as (typeof IN_BLOCKS)[number]) * 8
-        for (let j = 0; j < 8; j++) d.strips[b * 8 + j].source = `IN${base + j + 1}`
+        for (let j = 0; j < 8; j++) d.strips[b * 8 + j].source = blockSource(v, j)
       })),
       blockEnc(s, 4, 'Aux 1-4', AUX_BLOCKS, auxBlock(s), (d, v) => {
         for (let j = 0; j < 4; j++) d.strips[32 + j].source = v === AUX_BLOCKS[0] ? `AUXIN${j + 1}` : `IN${j + 1}`
@@ -435,13 +455,38 @@ function routing(s: X32State): Enc[] {
     const k = tab === 5 ? 'aes50a' : 'aes50b'
     return [0, 1, 2, 3, 4, 5].map((b) => blockEnc(s, b, `${b * 8 + 1}-${b * 8 + 8}`, OUT_BLOCKS, s.routing[k][b], (d, v) => void (d.routing[k][b] = v)))
   }
+  if (tab === USER_TAB) return userRouting(s)
   return [...[0, 1, 2, 3].map((b) => blockEnc(s, b, `Out ${b * 4 + 1}-${b * 4 + 4}`, xlrBlocks(b), s.routing.xlr[b], (d, v) => void (d.routing.xlr[b] = v))), blank, blank]
 }
 
-export const SYSTEM = ['Shutdown', 'Reboot', 'Update'] as const
+/** ROUTING › user: 32 User In slots or 48 User Out slots, each with its own source. */
+function userRouting(s: X32State): Enc[] {
+  const out = pk(s, 0) === 1
+  const key = out ? 'userOut' : 'userIn'
+  const cats = out ? USER_OUT_CATS : USER_IN_CATS
+  const r = clamp(s.ui.row, 0, s.routing[key].length - 1)
+  const go = (d: Draft<X32State>, dir: number, row: number) => {
+    d.ui.picks[0] = dir
+    d.ui.row = row
+    initPicks(d)
+  }
+  return [
+    { label: 'Direction', text: out ? 'Outputs' : 'Inputs', t: out ? 1 : 0, pushLabel: out ? 'Out' : 'In', turn: (d, n) => go(d, n > 0 ? 1 : 0, 0), push: (d) => go(d, out ? 0 : 1, 0) },
+    { ...rowEnc(s, out ? 'User Out' : 'User In'), turn: (d, n) => go(d, out ? 1 : 0, clamp(r + n, 0, s.routing[key].length - 1)) },
+    ...sourcePicker(s, s.routing[key][r], (d, v) => void (d.routing[key][r] = v), cats),
+    blank,
+    blank,
+  ]
+}
+
+export const SYSTEM = ['Shutdown', 'Reboot', 'Update', 'Lock Console'] as const
 export const INIT_ITEMS = ['Console', 'Show Data', 'Libraries'] as const
 export const NET_FIELDS = ['IP Address', 'Subnet Mask', 'Gateway'] as const
 const NET_KEYS = ['ip', 'mask', 'gw'] as const
+
+/** SETUP › config, 1st encoder: the check boxes, then the three choices of Show Control. */
+export const PREF_ROWS: string[] = [...CONFIG_PREFS, ...SHOW_CONTROLS.map((c) => `Show Control: ${c}`)]
+export const prefOn = (s: X32State, r: number): boolean => (r < CONFIG_PREFS.length ? s.setup.prefs[r] : s.setup.showControl === SHOW_CONTROLS[r - CONFIG_PREFS.length])
 
 function setup(s: X32State): Enc[] {
   const tab = s.ui.tab
@@ -449,11 +494,12 @@ function setup(s: X32State): Enc[] {
   if (tab === SETUP_TAB.preamps) return preamps(s)
   if (tab === SETUP_TAB.config) {
     // UM 7.5.2: preferences (1st), link and pan preferences (4th), bus pre-configuration (5th)
-    const r = clamp(s.ui.row, 0, CONFIG_PREFS.length - 1)
+    const r = clamp(s.ui.row, 0, PREF_ROWS.length - 1)
+    const show = r < CONFIG_PREFS.length ? null : SHOW_CONTROLS[r - CONFIG_PREFS.length]
     const lk = clamp(pk(s, 3), 0, LINK_PREFS.length - 1)
     const scheme = clamp(pk(s, 4), 0, 1)
     return [
-      { label: 'Preferences', text: CONFIG_PREFS[r], t: r / (CONFIG_PREFS.length - 1), on: s.setup.prefs[r], pushLabel: onOff(s.setup.prefs[r]), turn: (d, n) => void (d.ui.row = clamp(r + n, 0, CONFIG_PREFS.length - 1)), push: (d) => void (d.setup.prefs[r] = !s.setup.prefs[r]) },
+      { label: 'Preferences', text: PREF_ROWS[r], t: r / (PREF_ROWS.length - 1), on: prefOn(s, r), pushLabel: show ? 'Select' : onOff(prefOn(s, r)), turn: (d, n) => void (d.ui.row = clamp(r + n, 0, PREF_ROWS.length - 1)), push: (d) => void (show ? (d.setup.showControl = show) : (d.setup.prefs[r] = !s.setup.prefs[r])) },
       blank,
       blank,
       { label: 'Link', text: LINK_PREFS[lk], t: lk / (LINK_PREFS.length - 1), on: s.setup.linkPrefs[lk], pushLabel: onOff(s.setup.linkPrefs[lk]), turn: (d, n) => setPick(d, 3, clamp(lk + n, 0, LINK_PREFS.length - 1)), push: (d) => void (d.setup.linkPrefs[lk] = !s.setup.linkPrefs[lk]) },
@@ -504,7 +550,7 @@ function setup(s: X32State): Enc[] {
   const led = pk(s, 5) === 1
   const bright = led ? s.setup.led : s.setup.lcd
   return [
-    { label: 'System', text: SYSTEM[sys], t: sys / (SYSTEM.length - 1), turn: (d, n) => setPick(d, 0, clamp(sys + n, 0, SYSTEM.length - 1)) },
+    { label: 'System', text: SYSTEM[sys], t: sys / (SYSTEM.length - 1), pushLabel: 'Select', turn: (d, n) => setPick(d, 0, clamp(sys + n, 0, SYSTEM.length - 1)), push: (d) => void (d.ui.confirm = `sys:${sys}`) },
     { label: 'Rate', text: ['48K', '44.1K'][rate], t: rate, on: s.setup.rate === ['48K', '44.1K'][rate], pushLabel: 'Set', turn: (d, n) => setPick(d, 1, clamp(rate + n, 0, 1)), push: (d) => void (d.setup.rate = rate ? '44.1K' : '48K') },
     blank,
     { label: 'Initialize', text: INIT_ITEMS[init], t: init / (INIT_ITEMS.length - 1), pushLabel: 'Init', turn: (d, n) => setPick(d, 3, clamp(init + n, 0, INIT_ITEMS.length - 1)), push: (d) => void (d.ui.confirm = `init:${init}`) },
@@ -531,34 +577,46 @@ export const preampBlock = (b: number): number[] => Array.from({ length: 8 }, (_
 export const PREAMP_OPTIONS = ['Lock Stagebox', 'HA Gain Split', 'HA Remote'] as const
 const PREAMP_KEYS = ['lock', 'split', 'remote'] as const
 
+/** The name pop-up's encoders (UM 7.5.5): cursor / backspace, character / insert, keyboard / done. */
+function nameEncs(ne: NonNullable<X32State['ui']['nameEdit']>, title: string, name: string, of: (d: Draft<X32State>) => { name: string }): Enc[] {
+  const set = CHARSETS[ne.set]
+  const ch = set[ne.pick % set.length]
+  const put = (d: Draft<X32State>, r: { name: string; cursor: number }) => {
+    of(d).name = r.name
+    d.ui.nameEdit!.cursor = r.cursor
+  }
+  return [
+    { label: 'Edit', text: title },
+    blank,
+    blank,
+    { label: 'Cursor', text: `${ne.cursor}`, t: ne.cursor / 12, turn: (d, n) => void (d.ui.nameEdit!.cursor = clamp(ne.cursor + n, 0, name.length)), push: (d) => put(d, backspace(name, ne.cursor)) },
+    { label: 'Char', text: ch === ' ' ? 'space' : ch, t: (ne.pick % set.length) / (set.length - 1), turn: (d, n) => void (d.ui.nameEdit!.pick = (((ne.pick + n) % set.length) + set.length) % set.length), push: (d) => put(d, insertChar(name, ne.cursor, ch)) },
+    { label: 'Keys', text: ['ABC', 'abc', '123'][ne.set], on: true, turn: (d, n) => {
+      d.ui.nameEdit!.set = clamp(ne.set + n, 0, 2)
+      d.ui.nameEdit!.pick = 1
+    }, push: (d) => void (d.ui.nameEdit = null) },
+  ]
+}
+
+/** What the open name pop-up names: a scribble strip or a cue. */
+export function nameTarget(s: X32State): { title: string; of: { name: string } } | null {
+  if (!s.ui.nameEdit) return null
+  if (s.ui.page === 'scenes') {
+    const c = s.cues[s.ui.cue]
+    return s.ui.tab === 0 && c ? { title: `Cue ${cueNumber(c.num)}`, of: c } : null
+  }
+  const id = SCRIBBLE[s.ui.row] ?? 'ch1'
+  const of = s.ui.page === 'setup' && s.ui.tab === SETUP_TAB.scribble ? namedOf(s, id) : null
+  return of ? { title: id.toUpperCase(), of } : null
+}
+
 function scribble(s: X32State): Enc[] {
   const id = SCRIBBLE[s.ui.row] ?? 'ch1'
   const t = namedOf(s, id)
   const ne = s.ui.nameEdit
   const draftT = (d: Draft<X32State>) => namedOf(d as X32State, id)!
   if (ne && t) {
-    const name = t.name || ''
-    const set = CHARSETS[ne.set]
-    const ch = set[ne.pick % set.length]
-    return [
-      { label: 'Edit', text: id.toUpperCase() },
-      blank,
-      blank,
-      { label: 'Cursor', text: `${ne.cursor}`, t: ne.cursor / 12, turn: (d, n) => void (d.ui.nameEdit!.cursor = clamp(ne.cursor + n, 0, name.length)), push: (d) => {
-        const r = backspace(name, ne.cursor)
-        draftT(d).name = r.name
-        d.ui.nameEdit!.cursor = r.cursor
-      } },
-      { label: 'Char', text: ch === ' ' ? 'space' : ch, t: (ne.pick % set.length) / (set.length - 1), turn: (d, n) => void (d.ui.nameEdit!.pick = (((ne.pick + n) % set.length) + set.length) % set.length), push: (d) => {
-        const r = insertChar(name, ne.cursor, ch)
-        draftT(d).name = r.name
-        d.ui.nameEdit!.cursor = r.cursor
-      } },
-      { label: 'Keys', text: ['ABC', 'abc', '123'][ne.set], on: true, turn: (d, n) => {
-        d.ui.nameEdit!.set = clamp(ne.set + n, 0, 2)
-        d.ui.nameEdit!.pick = 1
-      }, push: (d) => void (d.ui.nameEdit = null) },
-    ]
+    return nameEncs(ne, id.toUpperCase(), t.name || '', draftT)
   }
   const preset = PRESET_NAMES[s.ui.namePreset % PRESET_NAMES.length]
   return [
@@ -612,7 +670,7 @@ function monitor(s: X32State): Enc[] {
       { label: 'Level', text: db(s.talk.level), t: lvlT(s.talk.level), on: s.talk.autoDim, pushLabel: 'Auto Dim', turn: (d, n) => void (d.talk.level = stepLevel(s.talk.level, n)), push: (d) => void (d.talk.autoDim = !s.talk.autoDim) },
       { label: 'Destination', text: talkDestName(r), t: r / (TALK_DESTS - 1), on: s.talk[dest][r], pushLabel: 'On', turn: (d, n) => void (d.ui.row = clamp(r + n, 0, TALK_DESTS - 1)), push: (d) => void (d.talk[dest][r] = !s.talk[dest][r]) },
       { label: 'Latch', text: onOff(s.talk.latch), on: s.talk.latch, pushLabel: 'Latch', push: (d) => void (d.talk.latch = !s.talk.latch) },
-      blank,
+      { label: 'Lamp', text: `${s.setup.lamp.level} %`, t: s.setup.lamp.level / 100, on: s.setup.lamp.on, pushLabel: 'Lamp', turn: (d, n) => void (d.setup.lamp.level = clamp(s.setup.lamp.level + n * 5, 0, 100)), push: (d) => void (d.setup.lamp.on = !s.setup.lamp.on) },
     ]
   }
   if (tab === 3) {
@@ -695,8 +753,10 @@ export function assignCats(isKnob: boolean): [string, string[]][] {
   const groups: [string, RegExp][] = isKnob
     ? [['Not Assigned', /^none$/], ['FX Parameters', /^fx\dp$/], ['Fader', /^(ch|aux|bus|mtx|dca|main)\d*lvl$/], ['Monitor', /^(mon|phones|talk|osc)lvl$/]]
     : [['Not Assigned', /^none$/], ['Mute Channel', /mute$/], ['Mute Group', /^mg\d$/], ['Talkback', /^talk[AB]$|^dim$|^osc$/], ['USB', /^usb/]]
-  return groups.map(([n, re]) => [n, list.filter((t) => re.test(t))])
+  return [...groups.map(([n, re]): [string, string[]] => [n, list.filter((t) => re.test(t))]), ['MIDI', midiTargets(isKnob, 1, 0)]]
 }
+
+const MIDI_KINDS: Record<string, string> = { mcc: 'CC', mpc: 'Program', mnote: 'Note', 'mcc:push': 'CC Push', 'mpc:push': 'Prog Push', 'mnote:push': 'Note Push', 'mcc:toggle': 'CC Toggle', 'mnote:toggle': 'Note Toggle' }
 
 function assign(s: X32State): Enc[] {
   const set = s.ui.assignSet
@@ -719,7 +779,10 @@ function assign(s: X32State): Enc[] {
   const cur = isKnob ? s.assign.knobs[idx] : s.assign.buttons[idx]
   const cats = assignCats(isKnob)
   const c = clamp(pk(s, 2), 0, cats.length - 1)
-  const list = cats[c][1]
+  const midi = cats[c][0] === 'MIDI'
+  const ch = clamp(pk(s, 4), 0, 15)
+  const num = clamp(pk(s, 5), 0, 127)
+  const list = midi ? midiTargets(isKnob, ch + 1, num) : cats[c][1]
   const i = clamp(pk(s, 3), 0, list.length - 1)
   const pick = list[i]
   const setT = (d: Draft<X32State>, v: string) => {
@@ -736,9 +799,9 @@ function assign(s: X32State): Enc[] {
       setPick(d, 2, clamp(c + n, 0, cats.length - 1))
       setPick(d, 3, 0)
     } },
-    { label: 'Parameter', text: targetLabel(s, pick, isKnob), t: list.length > 1 ? i / (list.length - 1) : 0, on: pick === cur, pushLabel: 'Assign', turn: (d, n) => setPick(d, 3, clamp(i + n, 0, list.length - 1)), push: (d) => setT(d, pick) },
-    blank,
-    blank,
+    { label: 'Parameter', text: midi ? MIDI_KINDS[pick.replace(/:\d+/g, '')] : targetLabel(s, pick, isKnob), t: list.length > 1 ? i / (list.length - 1) : 0, on: pick === cur, pushLabel: 'Assign', turn: (d, n) => setPick(d, 3, clamp(i + n, 0, list.length - 1)), push: (d) => setT(d, pick) },
+    midi ? { label: 'Channel', text: `${ch + 1}`, t: ch / 15, turn: (d, n) => setPick(d, 4, clamp(ch + n, 0, 15)) } : blank,
+    midi && !(isKnob && pick.startsWith('mpc')) ? { label: 'Value', text: `${num}`, t: num / 127, turn: (d, n) => setPick(d, 5, clamp(num + n, 0, 127)) } : blank,
   ]
 }
 
@@ -936,6 +999,87 @@ function snippets(s: X32State): Enc[] {
   ]
 }
 
+const slotText = (list: ({ name: string } | null)[], k: number): string => (k < 0 ? '—' : `${String(k).padStart(2, '0')}: ${list[k]?.name ?? '—'}`)
+
+/** GO: loads what the list Show Control names points at. */
+export function goShow(s: X32State): X32State {
+  if (s.setup.showControl === 'Snippets') return recallSnippet(s, s.ui.snip)
+  if (s.setup.showControl === 'Scenes') return loadScene(s, s.ui.scene)
+  return s.cues[s.ui.cue] && s.setup.prefs[2] ? ask(s, `cue:${s.ui.cue}`) : recallCue(s, s.ui.cue)
+}
+
+const CUE_DOES = [...CUE_LEVELS, 'Rename', 'Delete']
+/** SCENES › home 3rd encoder: add a cue (new, or under the picked one) and name it, rename it, delete it. */
+function cueEnc(s: X32State): Enc {
+  const count = s.cues.length ? CUE_DOES.length : 1
+  const k = clamp(pk(s, 2), 0, count - 1)
+  const edit = (x: X32State): X32State => ({ ...x, ui: { ...x.ui, row: x.ui.cue, nameEdit: { cursor: x.cues[x.ui.cue].name.length, set: 0, pick: 1 } } })
+  return {
+    label: 'Cue', text: CUE_DOES[k], t: count > 1 ? k / (count - 1) : 0, pushLabel: k < CUE_LEVELS.length ? 'Add' : CUE_DOES[k], turn: (d, n) => setPick(d, 2, clamp(k + n, 0, count - 1)),
+    act: (x) => {
+      if (CUE_DOES[k] === 'Delete') return ask(x, `delcue:${x.ui.cue}`)
+      if (CUE_DOES[k] === 'Rename') return edit(x)
+      const next = addCue(x, k)
+      return next === x ? x : edit(next)
+    },
+  }
+}
+
+/** A cue's scene or snippet (4th and 5th encoders): a turn points, a push puts it in the cue (— takes it out). */
+function cueSlot(s: X32State, i: number, label: string, key: 'scene' | 'bit', list: ({ name: string } | null)[]): Enc {
+  const c = s.cues[s.ui.cue]
+  if (!c) return blank
+  const v = clamp(pk(s, i), 0, SCENE_SLOTS) - 1
+  return { label, text: slotText(list, v), t: (v + 1) / SCENE_SLOTS, on: c[key] === v, pushLabel: 'Select', turn: (d, n) => setPick(d, i, clamp(v + 1 + n, 0, SCENE_SLOTS)), push: (d) => void (d.cues[s.ui.cue][key] = v) }
+}
+
+const cuePick = (s: X32State): Enc => {
+  const c = s.cues[s.ui.cue]
+  return {
+    label: 'Cue', text: c ? `${cueNumber(c.num)} ${c.name}` : '—', t: s.cues.length > 1 ? s.ui.cue / (s.cues.length - 1) : 0,
+    turn: (d, n) => {
+      d.ui.cue = d.ui.row = clamp(s.ui.cue + n, 0, Math.max(0, s.cues.length - 1))
+      initPicks(d)
+    },
+  }
+}
+
+/** SCENES › home with Show Control on Cues (UM 7.13.1). */
+function cueHome(s: X32State): Enc[] {
+  const c = s.cues[s.ui.cue]
+  const name = nameTarget(s)
+  if (name) return nameEncs(s.ui.nameEdit!, name.title, name.of.name, (d) => d.cues[s.ui.cue])
+  return [
+    { ...cuePick(s), pushLabel: c ? 'GO' : undefined, act: c ? goShow : undefined },
+    c ? { label: 'Skip', text: cueNumber(c.num), on: c.skip, pushLabel: 'Skip', push: (d) => void (d.cues[s.ui.cue].skip = !c.skip) } : blank,
+    cueEnc(s),
+    cueSlot(s, 3, 'Scene', 'scene', s.scenes),
+    cueSlot(s, 4, 'Snippet', 'bit', s.snippets),
+    { label: 'Undo', text: '', pushLabel: 'Undo', act: (x) => undoRecall(x) },
+  ]
+}
+
+/** What the 5th and 6th encoders of the midi tab set, by event type. */
+export const CUE_MIDI_PARAMS: [string, string][] = [['', ''], ['Program', ''], ['Controller', 'Value'], ['Note', 'Velocity']]
+
+/** SCENES › midi (UM 7.13.6): the event the cue sends each time it is loaded. */
+function cueMidi(s: X32State): Enc[] {
+  const c = s.cues[s.ui.cue]
+  if (!c) return [cuePick(s), blank, blank, blank, blank, blank]
+  const m = c.midi
+  const [a, b] = CUE_MIDI_PARAMS[m.type]
+  const set = (fn: (x: Draft<typeof m>) => void) => (d: Draft<X32State>) => fn(d.cues[s.ui.cue].midi)
+  const num = (label: string, key: 'p1' | 'p2'): Enc => (label ? { label, text: `${m[key] + (label === 'Program' ? 1 : 0)}`, t: m[key] / 127, turn: (d, n) => set((x) => void (x[key] = clamp(m[key] + n, 0, 127)))(d) } : blank)
+  return [
+    cuePick(s),
+    blank,
+    { label: 'Type', text: CUE_MIDI_TYPES[m.type], t: m.type / 3, on: m.type > 0, turn: (d, n) => set((x) => void (x.type = clamp(m.type + n, 0, 3)))(d) },
+    m.type ? { label: 'Channel', text: `${m.ch}`, t: (m.ch - 1) / 15, turn: (d, n) => set((x) => void (x.ch = clamp(m.ch + n, 1, 16)))(d) } : blank,
+    num(a, 'p1'),
+    num(b, 'p2'),
+  ]
+}
+
 function scenes(s: X32State): Enc[] {
   const tab = s.ui.tab
   const r = s.ui.scene
@@ -956,23 +1100,29 @@ function scenes(s: X32State): Enc[] {
   if (tab === 2) return snippets(s)
   if (tab === 3) return safeCols(s, PARAM_COLS, (i) => PARAM_SAFE[i], s.paramSafe, 'paramSafe')
   if (tab === 4) return safeCols(s, CHAN_COLS, (i) => chanSafeName(CHAN_SAFE_IDS[i]), s.chanSafe, 'chanSafe')
-  if (tab === 5) {
-    const m = s.midi
+  if (tab === 5) return cueMidi(s)
+  if (s.setup.showControl === 'Cues') return cueHome(s)
+  const undo: Enc = { label: 'Undo', text: '', pushLabel: 'Undo', act: (x) => undoRecall(x) }
+  if (s.setup.showControl === 'Snippets') {
+    const k = s.ui.snip
+    const sn = s.snippets[k]
     return [
-      { label: 'Receive', text: onOff(m.rx), on: m.rx, pushLabel: 'Rx', push: (d) => void (d.midi.rx = !m.rx) },
-      { label: 'Transmit', text: onOff(m.tx), on: m.tx, pushLabel: 'Tx', push: (d) => void (d.midi.tx = !m.tx) },
-      { label: 'Channel', text: `${m.channel}`, t: (m.channel - 1) / 15, turn: (d, n) => void (d.midi.channel = clamp(m.channel + n, 1, 16)) },
-      blank, blank, blank,
+      { label: 'Snippet', text: slotText(s.snippets, k), t: k / (SCENE_SLOTS - 1), pushLabel: sn ? 'GO' : undefined, turn: (d, n) => void (d.ui.snip = d.ui.row = clamp(k + n, 0, SCENE_SLOTS - 1)), act: sn ? goShow : undefined },
+      blank,
+      cueEnc(s),
+      blank,
+      blank,
+      undo,
     ]
   }
   const skip = clamp(pk(s, 1), 0, SCENE_SLOTS - 1)
   return [
-    { ...pickScene, pushLabel: sc ? 'GO' : undefined, act: sc ? (x) => loadScene(x, r) : undefined },
+    { ...pickScene, pushLabel: sc ? 'GO' : undefined, act: sc ? goShow : undefined },
     { label: 'Skip', text: `${String(skip).padStart(2, '0')}`, t: skip / (SCENE_SLOTS - 1), on: s.sceneSkip[skip], pushLabel: 'Skip', turn: (d, n) => setPick(d, 1, clamp(skip + n, 0, SCENE_SLOTS - 1)), push: (d) => void (d.sceneSkip[skip] = !s.sceneSkip[skip]) },
+    cueEnc(s),
     blank,
     blank,
-    blank,
-    { label: 'Undo', text: '', pushLabel: 'Undo', act: (x) => undoRecall(x) },
+    undo,
   ]
 }
 
@@ -1022,6 +1172,12 @@ export function initPicks(d: Draft<X32State>): void {
       const v = s.routing[tab === 1 ? 'out' : tab === 2 ? 'aux' : 'p16'][row] ?? 'off'
       p[2] = catOf(v)
       p[3] = Math.max(0, OUT_CATS[p[2]][1].indexOf(v))
+    } else if (tab === USER_TAB) {
+      p[0] = clamp(pk(s, 0), 0, 1)
+      const v = s.routing[p[0] ? 'userOut' : 'userIn'][row] ?? 'off'
+      const cats = p[0] ? USER_OUT_CATS : USER_IN_CATS
+      p[2] = Math.max(0, cats.findIndex(([, l]) => l.includes(v)))
+      p[3] = Math.max(0, cats[p[2]][1].indexOf(v))
     } else if (tab === 7) s.routing.xlr.forEach((v, b) => void (p[b] = Math.max(0, xlrBlocks(b).indexOf(v))))
     else (tab === 4 ? s.routing.card : tab === 5 ? s.routing.aes50a : s.routing.aes50b).forEach((v, b) => void (p[b] = Math.max(0, OUT_BLOCKS.indexOf(v as (typeof OUT_BLOCKS)[number]))))
   } else if (page === 'setup') {
@@ -1052,17 +1208,39 @@ export function initPicks(d: Draft<X32State>): void {
     const ts = tab - 1
     const cur = isKnob ? s.assign.knobs[ts * 4 + row] : s.assign.buttons[ts * 8 + row - 4]
     const cats = assignCats(isKnob)
-    p[2] = Math.max(0, cats.findIndex(([, l]) => l.includes(cur)))
-    p[3] = Math.max(0, cats[p[2]][1].indexOf(cur))
+    if (isMidiTarget(cur, isKnob)) {
+      const [, ch, n] = cur.split(':')
+      p[2] = cats.length - 1
+      p[4] = Number(ch) - 1
+      p[5] = Number(n ?? 0)
+      p[3] = midiTargets(isKnob, p[4] + 1, p[5]).indexOf(cur)
+    } else {
+      p[2] = Math.max(0, cats.findIndex(([, l]) => l.includes(cur)))
+      p[3] = Math.max(0, cats[p[2]][1].indexOf(cur))
+      p[4] = 0
+      p[5] = 0
+    }
+  } else if (page === 'scenes' && tab === 0) {
+    const c = s.cues[s.ui.cue]
+    p[3] = (c?.scene ?? -1) + 1
+    p[4] = (c?.bit ?? -1) + 1
   } else if (page === 'scenes' && tab === 1) p[1] = s.ui.scene
   d.ui.picks = p
+}
+
+/** The list row of a SCENES tab: the picked cue, scene or snippet. */
+function showRow(s: X32State): number {
+  const { tab, cue, snip, scene } = s.ui
+  if (tab === 5 || (tab === 0 && s.setup.showControl === 'Cues')) return cue
+  return tab === 2 || (tab === 0 && s.setup.showControl === 'Snippets') ? snip : scene
 }
 
 /** A key of the eight beside the display, SCENES' VIEW or a channel strip VIEW. */
 export function openPage(d: Draft<X32State>, page: Page, tab = 0): void {
   d.ui.page = page
   d.ui.tab = tab
-  d.ui.row = page === 'effects' ? d.ui.fxSlot : page === 'scenes' || page === 'utility' ? d.ui.scene : 0
+  d.ui.row = page === 'effects' ? d.ui.fxSlot : page === 'scenes' ? showRow(d as X32State) : page === 'utility' ? d.ui.scene : 0
+  d.ui.picks = [0, 0, 0, 0, 0, 0]
   d.ui.layer = 0
   d.ui.nameEdit = null
   d.ui.confirm = null
@@ -1082,19 +1260,32 @@ function runConfirm(d: Draft<X32State>, what: string): void {
   const whole = (x: X32State) => void Object.assign(d, x)
   if (kind === 'load') return whole(recallScene(current(d) as X32State, n))
   if (kind === 'save') return whole(saveScene(current(d) as X32State, n, d.scenes[n]?.name ?? sceneName(n)))
+  if (kind === 'cue') return whole(recallCue(current(d) as X32State, n))
+  if (kind === 'delcue') return whole(deleteCue(current(d) as X32State, n))
+  if (kind === 'sys') {
+    if (n === 0) d.ui.power = 'off'
+    else if (n === 1) d.ui.power = 'boot'
+    // no update file on the USB stick
+    else if (n === 2) d.ui.confirm = 'info:update'
+    else d.ui.locked = true
+    return
+  }
   if (kind === 'savebit') return whole(saveSnippet(current(d) as X32State, n))
   if (kind !== 'init') return
   const f = createX32State()
   if (n === 1) {
     d.scenes = f.scenes
     d.snippets = f.snippets
+    d.cues = []
+    d.ui.cue = 0
+    d.ui.cueLoaded = -1
     d.ui.sceneLoaded = -1
   } else if (n === 2) {
     d.library = f.library
     d.libFx = f.libFx
     d.libRoute = f.libRoute
   } else {
-    const keep = { ui: d.ui, scenes: d.scenes, snippets: d.snippets, library: d.library, libFx: d.libFx, libRoute: d.libRoute, sceneSkip: d.sceneSkip }
+    const keep = { ui: d.ui, scenes: d.scenes, snippets: d.snippets, cues: d.cues, library: d.library, libFx: d.libFx, libRoute: d.libRoute, sceneSkip: d.sceneSkip }
     Object.assign(d, f, JSON.parse(JSON.stringify(keep)))
   }
 }
@@ -1111,7 +1302,7 @@ export function pageStep(d: Draft<X32State>, n: number): void {
   d.ui.tab = clamp(d.ui.tab + n, 0, tabs - 1)
   d.ui.nameEdit = null
   d.ui.layer = 0
-  d.ui.row = d.ui.page === 'effects' && d.ui.tab === 0 ? d.ui.fxSlot : Math.min(d.ui.row, Math.max(0, rows(d as X32State) - 1))
+  d.ui.row = d.ui.page === 'effects' && d.ui.tab === 0 ? d.ui.fxSlot : d.ui.page === 'scenes' ? showRow(d as X32State) : Math.min(d.ui.row, Math.max(0, rows(d as X32State) - 1))
   if (d.ui.page === 'effects' && d.ui.tab > 0) d.ui.fxSlot = d.ui.tab - 1
   initPicks(d)
 }
@@ -1133,6 +1324,11 @@ export function rowStep(d: Draft<X32State>, n: number): void {
   if (!count) return
   d.ui.row = clamp(d.ui.row + n, 0, count - 1)
   if (d.ui.page === 'effects') d.ui.fxSlot = d.ui.row
-  if (d.ui.page === 'scenes' || d.ui.page === 'utility') d.ui.scene = d.ui.row
+  if (d.ui.page === 'scenes') {
+    const cues = d.ui.tab === 5 || (d.ui.tab === 0 && d.setup.showControl === 'Cues')
+    d.ui[cues ? 'cue' : d.ui.tab === 2 || (d.ui.tab === 0 && d.setup.showControl === 'Snippets') ? 'snip' : 'scene'] = d.ui.row
+    if (cues) initPicks(d)
+  }
+  if (d.ui.page === 'utility') d.ui.scene = d.ui.row
   if (d.ui.page === 'routing' || d.ui.page === 'assign') initPicks(d)
 }

@@ -2,7 +2,7 @@
 
 import { canInsert, canStore, clearScenes, copyScene, cutScene, insertScenes, listStep, pasteScenes, SCENE_MAX, sceneListRows } from '../../model/scene'
 import { sceneTargets, type SceneAction } from '../../model/surface'
-import { useStore } from '../store'
+import { heldUnits, useStore } from '../store'
 import { activeUser } from '../../model/userSetup'
 
 export const pad3 = (n: number) => String(n).padStart(3, '0')
@@ -18,7 +18,7 @@ export function confirmText(action: SceneAction, numbers: number[]): string {
 export function askScene(action: SceneAction, numbers = sceneTargets(useStore.getState().surface)): void {
   // RECALL CONFIRMATION off: recall at once (RM p196 PREFERENCE)
   if (action === 'recall' && !activeUser(useStore.getState().console.users).preference.recallConfirm) return runScene(action, numbers)
-  useStore.getState().openPopup({ kind: 'SCENE_CONFIRM', action, numbers })
+  useStore.getState().openPopup({ kind: 'SCENE_CONFIRM', action, numbers, held: heldUnits() })
 }
 
 /** STORE in the SCENE STORE window: asks STORE CONFIRMATION when the PREFERENCE says so (RM p87 NOTE, p196). */
@@ -32,9 +32,9 @@ export function confirmStore(): void {
 }
 
 /** Run a confirmed scene operation. */
-export function runScene(action: SceneAction, numbers: number[]): void {
+export function runScene(action: SceneAction, numbers: number[], held = heldUnits()): void {
   const { recallScene, editScenes } = useStore.getState()
-  if (action === 'recall') return recallScene(numbers[0])
+  if (action === 'recall') return recallScene(numbers[0], held)
   editScenes((c) => {
     const m = c.scenes
     if (action === 'copy') copyScene(m, numbers[0])
@@ -95,6 +95,11 @@ export function pressRecallKey(): void {
 /** SCENE MEMORY [UNDO] key: cancels the scene recall; its LED lights while that is possible (OM p14). */
 export function pressUndoKey(): void {
   useStore.getState().recallUndo()
+}
+
+/** SCENE MEMORY [INC] and [DEC] pressed together: back to the current scene's number (OM p14, RM p87). */
+export function backToCurrentScene(): void {
+  useStore.getState().editSurface((s) => void ((s.scene.selectNumber = useStore.getState().console.scenes.current), (s.scene.anchor = null)))
 }
 
 /**

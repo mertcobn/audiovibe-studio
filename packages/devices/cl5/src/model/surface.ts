@@ -132,7 +132,7 @@ export type Popup =
   /** SCENE TITLE EDIT / SCENE COMMENT EDIT windows (RM p88 4, p91 3-4). */
   | { kind: 'SCENE_TEXT'; n: number; field: 'title' | 'comment'; text: string }
   /** CONFIRMATION dialogs of the scene operations (RM p89-92). */
-  | { kind: 'SCENE_CONFIRM'; action: SceneAction; numbers: number[] }
+  | { kind: 'SCENE_CONFIRM'; action: SceneAction; numbers: number[]; held?: string[] }
   /** FADE TIME window (RM p97) of a scene or the CURRENT SETTING: the channels and time being set, applied with OK. */
   | { kind: 'SCENE_FADE'; slot: SceneSlot; targets: string[]; time: number }
   /** SONG SELECT window of PLAYBACK LINK (RM p100). */
@@ -415,6 +415,7 @@ export function centralogicStrips(ref: CentralogicBankRef): StripTarget[] {
 export function pressSel(s: SurfaceState, target: StripTarget): void {
   if (target === '' || isDca(target)) return
   const [left, right] = stripChannels(target)
+  if (left === undefined) return // the MONITOR fader
   if (right === undefined) {
     s.selected = left
     return

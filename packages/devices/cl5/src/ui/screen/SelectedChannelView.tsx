@@ -27,6 +27,9 @@ import { openDynWindow, openEqWindow, withPartner } from './popups/procChannels'
 import { DynMeter } from './DynMeter'
 import { ScvSurround } from './SurroundParts'
 import { surroundOf } from '../../model/buses'
+import { onLamp, pressChannelOn, toggleMuteSafe } from '../../model/groups'
+import { knobFocus, useKnobFocusSubscription } from './knobFocus'
+import { faderTurn } from './monitorUi'
 import { knobWithHeldKey } from '../userKeys'
 
 
@@ -42,6 +45,9 @@ export function SelectedChannelView() {
   const kind = channelKind(selected)
   const ids = withPartner(selected) // L and R of a stereo channel are edited together (RM p6)
 
+  useKnobFocusSubscription()
+  // the fader on the screen follows TOUCH AND TURN once touched (RM p11)
+  const faderFocus = knobFocus('scv:fader', 'scv:fader', undefined, (d, fine) => toggle((x) => void (x.fader = faderTurn(x.fader, d, fine))))
   const toggle = (fn: (x: typeof ch) => void) => editChannels(ids, fn)
   const safeUnit = safeUnitOf(selected)
   const scale = c.setup.delayScale
@@ -317,7 +323,7 @@ export function SelectedChannelView() {
       {/* FADER field (RM p11) */}
       <Field title="FADER" style={{ left: 426, top: 468, width: 112, height: 120 }}>
         <div className="fader-field">
-          <div className="mini-fader">
+          <div className={`mini-fader ${faderFocus.selected ? 'touched' : ''}`} onClick={faderFocus.onPress}>
             {['10', '0', '10', '30', '∞'].map((m, i) => (
               <span key={i} style={{ top: `${i * 24}%` }}>
                 {m}
@@ -328,7 +334,7 @@ export function SelectedChannelView() {
           <div className="fader-right">
             <OverIndicator id={selected}>ΣCLIP</OverIndicator>
             <div className="fader-val">{formatStep(ch.fader)}</div>
-            <ScreenButton variant="on" on={ch.on} className="fader-on" onPress={() => toggle((x) => void (x.on = !x.on))}>
+            <ScreenButton variant="on" on={onLamp(c, selected) !== 'off'} blink={onLamp(c, selected) === 'blink'} className="fader-on" onPress={() => useStore.getState().editConsole((x) => ids.forEach((id) => pressChannelOn(x, id)))}>
               ON
             </ScreenButton>
           </div>
@@ -353,7 +359,12 @@ function DcaMuteField({ id }: { id: string }) {
   const ch = useStore((s) => s.console.channels[id])
   const { editChannels } = useStore.getState()
   const tab = useStore((s) => s.surface.dcaMuteTab)
-  const setTab = (t: 'dca' | 'mute') => useStore.getState().editSurface((s) => void (s.dcaMuteTab = t))
+  const groups = useStore((s) => s.console.muteGroups)
+  // the selected tab pressed again opens DCA/MUTE GROUP ASSIGN MODE (RM p11 1)
+  const setTab = (t: 'dca' | 'mute') =>
+    t === tab
+      ? useStore.getState().openPopup({ kind: 'GROUP_ASSIGN', tab: t, group: 0, muteSafe: false, nameEdit: false })
+      : useStore.getState().editSurface((s) => void (s.dcaMuteTab = t))
   return (
     <Field style={{ left: 542, top: 270, width: 140, height: 318 }} className="dcamute">
       <div className="tabs">
@@ -383,11 +394,11 @@ function DcaMuteField({ id }: { id: string }) {
         ) : (
           <div className="dm-grid mute">
             {ch.mute.map((on, i) => (
-              <ScreenButton key={i} on={on} variant="plain" className="dm-btn" onPress={() => editChannels([id], (x) => void (x.mute[i] = !x.mute[i]))}>
+              <ScreenButton key={i} on={on} variant="plain" className={`dm-btn ${on && groups[i].dimmer > -Infinity ? 'dm-dim' : ''}`} onPress={() => editChannels([id], (x) => void (x.mute[i] = !x.mute[i]))}>
                 {i + 1}
               </ScreenButton>
             ))}
-            <ScreenButton variant="plain" className="dm-safe">
+            <ScreenButton variant="plain" on={ch.muteSafe} className="dm-safe" onPress={() => useStore.getState().editConsole((x) => toggleMuteSafe(x, id))}>
               SAFE
             </ScreenButton>
           </div>

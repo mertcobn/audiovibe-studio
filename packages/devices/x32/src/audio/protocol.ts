@@ -108,8 +108,8 @@ export const STRIP_STRIDE = 20
 export const BUS_STRIDE = 11
 
 export type ToX32Worklet =
-  /** Per strip: the worklet inputs (feeds) it sums. */
-  | { t: 'inputs'; map: number[][] }
+  /** Per strip: the worklet inputs (feeds) it sums; per jack: the feeds it carries straight through. */
+  | { t: 'inputs'; map: number[][]; jacks: number[][] }
   | { t: 'proc'; nodes: (NodeProc | null)[] }
   | { t: 'gains'; gains: WorkletGains }
   /** Effect settings per slot (null keeps a slot's). */

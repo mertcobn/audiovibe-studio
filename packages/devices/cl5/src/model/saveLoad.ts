@@ -7,6 +7,7 @@
 import type { ConsoleState } from './console'
 import { createInitialConsole } from './console'
 import { createFrontPanel, type FrontPanelState } from './frontPanel'
+import { splitPremiumLibrary } from './library'
 import { fixNumber } from './fileRanges'
 
 export const SAVE_APP = 'cl5-demo-learning'
@@ -88,6 +89,8 @@ export function parseConsole(text: string): LoadResult {
   }
   if (data?.app !== SAVE_APP || typeof data.version !== 'number' || !data.console) return { ok: false, error: 'Not a CL5 file.' }
   if (data.version > SAVE_VERSION) return { ok: false, error: 'This file was saved by a newer version.' }
+  const raw = data.console as { libraries?: unknown }
+  if (raw.libraries && typeof raw.libraries === 'object') raw.libraries = splitPremiumLibrary(raw.libraries as Record<string, unknown>)
   // A file without the knob opens with it at the site's default; what older files say of PHONES and TALKBACK LEVEL is left out.
   try {
     const { monitorLevel } = mergeDefaults(createFrontPanel(), data.frontPanel) as FrontPanelState

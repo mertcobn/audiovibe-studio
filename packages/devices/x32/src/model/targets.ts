@@ -22,6 +22,18 @@ export const BUTTON_TARGETS: readonly string[] = [
   'mainmute', 'talkA', 'talkB', 'osc', 'dim', 'usbplay', 'usbrec',
 ]
 
+/** MIDI commands (UM p72): a knob's 'mcc:ch:n', 'mnote:ch:n' or 'mpc:ch'; a button's with ':push' or ':toggle'. */
+const MIDI_KNOB = /^m(?:(?:cc|note):(\d+):(\d+)|pc:(\d+))$/
+const MIDI_BUTTON = /^m(?:(?:cc|note):(\d+):(\d+):(?:push|toggle)|pc:(\d+):(\d+):push)$/
+export function isMidiTarget(t: string, isKnob: boolean): boolean {
+  const m = (isKnob ? MIDI_KNOB : MIDI_BUTTON).exec(t)
+  if (!m) return false
+  const ch = Number(m[1] ?? m[3])
+  return ch >= 1 && ch <= 16 && Number(m[2] ?? m[4] ?? 0) <= 127
+}
+/** A saved target, or 'none' for one this console does not know. */
+export const knownTarget = (t: string, isKnob: boolean): string => ((isKnob ? KNOB_TARGETS : BUTTON_TARGETS).includes(t) || isMidiTarget(t, isKnob) ? t : 'none')
+
 /**
  * The sets the console opened with before ASSIGN could be edited (TODO(verify) the X32's factory sets):
  * A: FX 1-4 main parameter, FX RTN 1-4 mute, DCA 1-4 mute. B: bus 1-4 level, bus 1-8 mute.

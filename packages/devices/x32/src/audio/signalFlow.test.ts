@@ -4,7 +4,7 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { produce, type Draft } from 'immer'
 import type { ToX32Worklet, X32Options, X32Peaks } from './protocol'
-import { fxRuns, inputMap, nodeProcs, stateGains } from './params'
+import { fxRuns, inputsOf, nodeProcs, stateGains } from './params'
 import { defaultParams, FX_DEFS, FX_TYPES, type FxType } from '../model/fx'
 import { bandsOf, RTA_FREQS } from './engine'
 import { createX32State, OFF_DB, type X32State } from '../model/state'
@@ -36,7 +36,7 @@ function mixer(start: X32State) {
   let s = start
   const apply = (next: X32State) => {
     s = next
-    send({ t: 'inputs', map: inputMap('x32-1', ['x32-1:IN1', 'x32-1:IN2'], s.strips.map((c) => c.source)) })
+    send({ t: 'inputs', ...inputsOf('x32-1', ['x32-1:IN1', 'x32-1:IN2'], s) })
     send({ t: 'proc', nodes: nodeProcs(s, FS) })
     send({ t: 'fx', slots: fxRuns(s, FS) })
     send({ t: 'gains', gains: stateGains(s, FS) })
@@ -485,5 +485,35 @@ describe('RTA bands', () => {
     const top = b.indexOf(Math.max(...b))
     expect(b[top]).toBeCloseTo(0, 5)
     expect(Math.abs(RTA_FREQS[top] - 1000)).toBeLessThan(40)
+  })
+})
+
+describe('user routing, power', () => {
+  const rows = (j: number) => [0, 1, 2, 3].map((r) => Array.from({ length: 24 }, (_, i) => (r === 0 && i === j ? 1 : 0)))
+  it('a channel on User In plays the input the slot names', () => {
+    const m = mixer(produce(open(), (d) => { d.strips[0].source = 'UIN4'; d.routing.userIn[3] = 'IN2' }))
+    m.feed(1, 0.25)
+    expect(m.run().meters?.stripIn[0] ?? m.run(20).meters.stripIn[0]).toBeCloseTo(0.25, 5)
+  })
+  it('an XLR block on User Out plays an input straight or another output; one on AES50 is silent', () => {
+    const m = mixer(produce(open(), (d) => { d.routing.xlr[0] = 'User 1-4'; d.routing.userOut[0] = 'IN1'; d.routing.userOut[1] = 'OUT15'; d.routing.userOut[2] = 'off' }))
+    m.listen(rows(0))
+    expect(m.run(20).l).toBeCloseTo(0.5, 5)
+    m.listen(rows(14))
+    const main = m.run(20).l
+    m.listen(rows(1))
+    expect(m.run(20).l).toBeCloseTo(main, 5)
+    m.listen(rows(2))
+    expect(m.run(20).l).toBe(0)
+    m.edit((d) => void (d.routing.xlr[0] = 'AES50-A 1-4'))
+    m.listen(rows(0))
+    expect(m.run(20).l).toBe(0)
+  })
+  it('a console that is off plays nothing', () => {
+    const m = mixer(open())
+    m.listen(rows(14))
+    expect(Math.abs(m.run(20).l)).toBeGreaterThan(0.01)
+    m.edit((d) => void (d.ui.power = 'off'))
+    expect(m.run(20).l).toBe(0)
   })
 })

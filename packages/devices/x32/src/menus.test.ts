@@ -20,7 +20,7 @@ const labels = (s: X32State) => encoders(s).map((e) => e.label)
 
 describe('tabs (UM 7.2-7.13, FW 4.00)', () => {
   it('every page has the console\'s tabs', () => {
-    expect(TABS.routing).toEqual(['home', 'out 1-16', 'aux out', 'p16 out', 'card out', 'aes50-a', 'aes50-b', 'xlr out'])
+    expect(TABS.routing).toEqual(['home', 'out 1-16', 'aux out', 'p16 out', 'card out', 'aes50-a', 'aes50-b', 'xlr out', 'user'])
     expect(TABS.setup).toEqual(['global', 'config', 'remote', 'network', 'scribble strip', 'preamps', 'card'])
     expect(TABS.effects).toEqual(['home', 'fx1', 'fx2', 'fx3', 'fx4', 'fx5', 'fx6', 'fx7', 'fx8'])
     expect(TABS.scenes).toEqual(['home', 'scenes', 'bits', 'param safe', 'chan safe', 'midi'])
@@ -161,7 +161,7 @@ describe('SETUP', () => {
 describe('SCENES', () => {
   it('home: scene/GO, skip, undo; scenes tab: load, save, delete (YES/NO)', () => {
     const s = on(createX32State(), 'scenes')
-    expect(labels(s)).toEqual(['Scene', 'Skip', '', '', '', 'Undo'])
+    expect(labels(s)).toEqual(['Scene', 'Skip', 'Cue', '', '', 'Undo'])
     let x = on(s, 'scenes', 1)
     x = push(x, 2)
     expect(x.scenes[0]).not.toBeNull()
@@ -354,5 +354,142 @@ describe('third check (26 Dec 2026): what the menus change is heard', () => {
     expect(s.ui.confirm).toBe('load:0')
     s = edit(s, (d) => pageStep(d, 1))
     expect([s.ui.confirm, s.ui.sceneLoaded, s.ui.scene, s.main.fader]).toEqual([null, 0, 4, -9])
+  })
+})
+
+describe('SCENES › cue list and midi (UM 7.13.1, 7.13.6)', () => {
+  const withCue = () => {
+    let s = saveScene(createX32State(), 7, 'Song')
+    s = on(edit(s, (d) => void (d.strips[0].fader = -30)), 'scenes')
+    // the 3rd encoder adds a cue and opens its name
+    return push(s, 3)
+  }
+
+  it('the 3rd encoder adds a cue and names it; the 4th and 5th give it a scene and a snippet; the 1st goes', () => {
+    let s = withCue()
+    expect([s.cues.length, s.setup.showControl, s.ui.nameEdit !== null]).toEqual([1, 'Cues', true])
+    expect(labels(s)).toEqual(['Edit', '', '', 'Cursor', 'Char', 'Keys'])
+    s = push(turn(s, 5, 3), 5)
+    expect(s.cues[0].name.length).toBe(1)
+    s = push(s, 6)
+    expect(labels(s)).toEqual(['Cue', 'Skip', 'Cue', 'Scene', 'Snippet', 'Undo'])
+    s = push(turn(s, 4, 8), 4)
+    expect(s.cues[0].scene).toBe(7)
+    s = push(s, 1)
+    expect([s.strips[0].fader, s.ui.cueLoaded, s.ui.sceneLoaded]).toEqual([createX32State().strips[0].fader, 0, 7])
+    s = push(s, 2)
+    expect(s.cues[0].skip).toBe(true)
+  })
+
+  it('the 3rd encoder also renames and deletes (YES/NO) the picked cue', () => {
+    let s = push(withCue(), 6)
+    s = push(turn(s, 3, 3), 3)
+    expect(s.ui.nameEdit).not.toBeNull()
+    s = push(turn(push(s, 6), 3, 4), 3)
+    expect(s.ui.confirm).toBe('delcue:0')
+    expect(edit(s, (d) => pageStep(d, 1)).cues).toEqual([])
+  })
+
+  it('with Confirm Scene Load a cue asks first', () => {
+    let s = edit(push(withCue(), 6), (d) => void (d.setup.prefs[2] = true))
+    s = push(s, 1)
+    expect([s.ui.confirm, s.ui.cueLoaded]).toEqual(['cue:0', -1])
+    expect(edit(s, (d) => pageStep(d, 1)).ui.cueLoaded).toBe(0)
+  })
+
+  it('midi tab: the cue, its event type, channel, number and value', () => {
+    let s = on(push(withCue(), 6), 'scenes', 5)
+    expect(labels(s)).toEqual(['Cue', '', 'Type', '', '', ''])
+    s = turn(s, 3, 3)
+    expect(labels(s)).toEqual(['Cue', '', 'Type', 'Channel', 'Note', 'Velocity'])
+    s = turn(turn(turn(s, 4, 4), 5, 60), 6, 100)
+    expect(s.cues[0].midi).toEqual({ type: 3, ch: 5, p1: 60, p2: 100 })
+    s = turn(s, 3, -2)
+    expect(labels(s)).toEqual(['Cue', '', 'Type', 'Channel', 'Program', ''])
+  })
+
+  it('SETUP › config › Show Control picks what the home tab walks', () => {
+    let s = on(createX32State(), 'setup', 1)
+    s = push(turn(s, 1, 9), 1)
+    expect(s.setup.showControl).toBe('Snippets')
+    expect(labels(on(s, 'scenes'))[0]).toBe('Snippet')
+    s = push(turn(s, 1, -2), 1)
+    expect(s.setup.showControl).toBe('Cues')
+  })
+})
+
+describe('SETUP › global System, console lock', () => {
+  const sys = (n: number) => push(turn(on(createX32State(), 'setup'), 1, n), 1)
+  const yes = (s: X32State) => edit(s, (d) => pageStep(d, 1))
+  it('asks, then shuts down, reboots or locks; an update finds no file', () => {
+    expect(sys(0).ui.confirm).toBe('sys:0')
+    expect(edit(sys(0), (d) => pageStep(d, -1)).ui.power).toBe('on')
+    expect(yes(sys(0)).ui.power).toBe('off')
+    expect(yes(sys(1)).ui.power).toBe('boot')
+    expect(yes(sys(2)).ui.confirm).toBe('info:update')
+    expect(yes(yes(sys(2))).ui.confirm).toBeNull()
+    expect(yes(sys(3)).ui.locked).toBe(true)
+  })
+  it('a console opens switched on and unlocked', () => {
+    const s = edit(yes(sys(0)), (d) => void (d.ui.locked = true))
+    const back = parseX32State(JSON.parse(JSON.stringify(s)))
+    expect([back.ui.power, back.ui.locked]).toEqual(['on', false])
+  })
+})
+
+describe('MONITOR › talk: the lamp (UM 7.10.2)', () => {
+  it('the 6th encoder dims and switches it', () => {
+    let s = on(createX32State(), 'monitor', 1)
+    expect(enc(s, 6).label).toBe('Lamp')
+    s = push(turn(s, 6, -2), 6)
+    expect(s.setup.lamp).toEqual({ level: 40, on: true })
+    expect(parseX32State(JSON.parse(JSON.stringify(s))).setup.lamp).toEqual({ level: 40, on: true })
+  })
+})
+
+describe('ROUTING › user (firmware 4)', () => {
+  it('user in: slot, category, source; a channel block set to User In plays them', () => {
+    let s = on(createX32State(), 'routing', 8)
+    expect(labels(s)).toEqual(['Direction', 'User In', 'Category', 'Source', '', ''])
+    s = turn(s, 2)
+    s = push(turn(s, 4, 8), 4)
+    expect(s.routing.userIn.slice(0, 3)).toEqual(['IN1', 'IN10', 'IN3'])
+    s = on(s, 'routing', 0)
+    s = push(turn(s, 1, 4), 1)
+    expect(s.strips.slice(0, 2).map((c) => c.source)).toEqual(['UIN1', 'UIN2'])
+    expect(enc(s, 1).text).toBe('User 1-8')
+  })
+  it('user out: 48 slots, also outputs and inputs; XLR out can take a user block', () => {
+    let s = push(on(createX32State(), 'routing', 8), 1)
+    expect(labels(s)[1]).toBe('User Out')
+    s = turn(s, 2, 99)
+    expect(s.ui.row).toBe(47)
+    s = push(turn(turn(s, 3, 1), 4, 4), 4)
+    expect(s.routing.userOut[47]).toBe('IN5')
+    s = on(s, 'routing', 7)
+    s = push(turn(s, 1, 4), 1)
+    expect(s.routing.xlr[0]).toBe('User 1-4')
+  })
+  it('the gain knob turns the head amp of the input a channel plays', () => {
+    let s = edit(createX32State(), (d) => { d.strips[0].source = 'UIN1'; d.routing.userIn[0] = 'IN9' })
+    s = turn(on(s, 'home'), 1, 4)
+    expect([s.strips[0].gain, s.strips[8].gain]).toEqual([0, 2])
+  })
+})
+
+describe('ASSIGN MIDI and DAW REMOTE (UM p72-73)', () => {
+  it('the MIDI category: kind, channel, number, then Assign', () => {
+    let s = edit(createX32State(), (d) => {
+      openPage(d, 'assign')
+      pageStep(d, 1)
+    })
+    const cat = encoders(s)[2]
+    s = produce(s, (d) => cat.turn!(d, 9))
+    expect(encoders(s)[2].text).toBe('MIDI')
+    s = produce(s, (d) => encoders(s)[4].turn!(d, 2))
+    s = produce(s, (d) => encoders(s)[5].turn!(d, 20))
+    expect(encoders(s).slice(3).map((e) => e.text)).toEqual(['CC', '3', '20'])
+    s = produce(s, (d) => encoders(s)[3].push!(d))
+    expect(s.assign.knobs[0]).toBe('mcc:3:20')
   })
 })

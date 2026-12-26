@@ -167,7 +167,7 @@ function ChSelectWindow() {
       </div>
       <div className="pn-select">
         <CategoryList items={SOURCE_CATEGORIES.map((x) => x.label)} selected={catIdx} onSelect={(i) => editSurface((s) => void (s.chSelect = { ...s.chSelect!, category: i }))} />
-        <div className="port-grid">
+        <div className={`port-grid ${cat.ports.length > 32 ? 'long' : ''}`}>
           {cat.ports.map((p) => {
             const [pt, pb] = sourceButtonText(p)
             return <PortButton key={p} top={pt} bottom={pb} on={src === p} onPress={() => editPatch((x) => pressPortSource(x, sel.port, p))} />

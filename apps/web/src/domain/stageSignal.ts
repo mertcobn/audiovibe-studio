@@ -19,7 +19,8 @@ export function hotCables(ws: Workspace, jacks: Record<string, number>): Set<str
     const [dev, jack] = part(c.from)
     const box = boxes.get(dev)
     const key = box !== undefined && /^(AES)?OUT\d+$/.test(jack) ? `${box}.${jack}` : jack
-    const level = jacks[key]
+    // ekranda olmayan CL5'in arka jakları cihazın adıyla gelir ('cl5-2:OMNIOUT1')
+    const level = jacks[c.from] ?? jacks[key]
     if (level !== undefined && level > HOT_DB) out.add(c.to)
   }
   return out

@@ -418,3 +418,14 @@
 .console.locked .deck {
   z-index: 901;
 }
+
+/* BRIGHTNESS and CONTRAST knobs of the SETUP screen (RM p224): set by panel/brightness.ts, none at the factory setting */
+.touch-screen { filter: var(--b-screen, none); }
+.name-display { filter: var(--b-name, none); }
+.color-indicator { filter: var(--b-color, none); }
+.console .key.lit,
+.strip-meter .led-green,
+.strip-meter .led-red,
+.led-rect.lit,
+.mb-green,
+.mb-red { filter: var(--b-panel, none); }
