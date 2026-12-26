@@ -1,4 +1,5 @@
 import { setupStatus } from './status'
+import { setHear } from './listen'
 import { addDevice, connect, emptyWorkspace, type Workspace } from './workspace'
 
 const base = () => emptyWorkspace({ id: 'w', kind: 'project', name: 'T', now: '2026-12-08T00:00:00.000Z' })
@@ -15,13 +16,6 @@ function plug(ws: Workspace, from: string, to: string) {
 
 it('empty workspace is off', () => {
   expect(setupStatus(base())).toEqual({ overall: 'off', lines: [{ led: 'off', msg: { key: 'status.empty' } }] })
-})
-
-it('mixer only: no listener is off', () => {
-  const ws = add(base(), 'cl5').ws
-  const s = setupStatus(ws)
-  expect(s.overall).toBe('off')
-  expect(s.lines).toContainEqual({ led: 'off', msg: { key: 'status.noListener' } })
 })
 
 it('IEM without cables warns, half warns with the missing side, both ok', () => {
@@ -55,4 +49,10 @@ it('overall is the worst line and never error without audio', () => {
   const s = setupStatus(ws)
   expect(s.overall).toBe('warn')
   expect(s.lines.some((l) => l.led === 'error')).toBe(false)
+})
+
+it('a mixer without stage listeners is heard on its PHONES; "no listening device" only when the stage is picked', () => {
+  const ws = add(base(), 'cl5').ws
+  expect(setupStatus(ws)).toEqual({ overall: 'off', lines: [{ led: 'off', msg: { key: 'status.phones' } }] })
+  expect(setupStatus(setHear(ws, 'stage')).lines).toEqual([{ led: 'off', msg: { key: 'status.noListener' } }])
 })

@@ -1,4 +1,5 @@
 import { findDeviceType, RACK_TYPE } from './catalog'
+import { listenOf } from './listen'
 import type { Msg } from './message'
 import { cableInto, cablesFrom, sourceOutputs, type Workspace } from './workspace'
 
@@ -29,7 +30,9 @@ export function setupStatus(ws: Workspace): { overall: LedState; lines: StatusLi
     }
   }
   lines.push(...rioLines(ws))
-  if (listeners === 0) lines.push({ led: 'off', msg: { key: 'status.noListener' } })
+  // Sahne boşken mikserin PHONES'u duyulur: "Dinleme cihazı yok" yalnız sahne dinleniyorsa doğru
+  const phones = listenOf(ws).hear === 'phones' && ws.devices.some((d) => findDeviceType(d.type)?.category === 'mixer')
+  if (listeners === 0) lines.push({ led: 'off', msg: { key: phones ? 'status.phones' : 'status.noListener' } })
 
   const overall = lines.reduce<LedState>((worst, l) => (rank[l.led] > rank[worst] ? l.led : worst), 'off')
   return { overall, lines }
