@@ -101,11 +101,11 @@ function Scales({ us }: { us: readonly number[] }) {
   const tick = (ys: number[], x0: number, x1: number) => us.flatMap((u) => ys.map((y) => line(X(u, y) + x0, y, X(u, y) + x1))).join('')
   return (
     <g>
-      <path d={tick(MARKS.map(([, y]) => y), -25.5, 9)} className="pm7-scale-major" />
+      <path d={tick(MARKS.map(([, y]) => y), -25.5, 13.5)} className="pm7-scale-major" />
       <path d={tick(MINOR, -25.5, 14.5)} className="pm7-scale-minor" />
       <path d={tick(FINE, -23, 13)} className="pm7-scale-minor" />
       {us.map((u) => <path key={u} d={`M${run(u - 4.6, 1234.5, 1455)}`} className="pm7-slot" />)}
-      {us.flatMap((u) => MARKS.map(([v, y, t]) => <T key={`${u}${v}`} x={X(u, y) + (t === '5' || t === '0' ? 17.5 : 19.5)} y={y} s={t === '∞' ? 13 : 8.4} c="pm7-print is-scale">{t}</T>))}
+      {us.flatMap((u) => MARKS.map(([v, y, t]) => <T key={`${u}${v}`} x={X(u, y) + (t === '5' || t === '0' ? 19.8 : 21.8)} y={y} s={t === '∞' ? 13 : 8.4} c="pm7-print is-scale">{t}</T>))}
     </g>
   )
 }
@@ -120,10 +120,10 @@ function LanePrint({ u, n, top }: { u: number; n: string; top: boolean }) {
       {([['OVER', 980], ['-6', 991.5], ['-12', 1003], ['-18', 1014.5], ['-30', 1026], ['-60', 1043.5]] as [string, number][]).map(([t, y]) => p(-9.2, y, 6.6, t, 'start'))}
       {p(14.6, 991.5, 6.6, 'DYN1')}
       {p(14.6, 1026, 6.6, 'DYN2')}
-      {p(-15.5, 1504, 7, 'SAFE')}
+      {p(-14, 1504, 7, 'SAFE')}
       {p(-21.5, 1514.5, 6.6, 'R')}
       {p(-21, 1532, 6.6, 'M')}
-      {p(-13.4, 1550, 6.8, 'ISOLATE')}
+      {p(-10.8, 1550, 6.8, 'ISOLATE')}
       <path d={`M${X(u, 1514) - 17} 1514.5h4.5M${X(u, 1510) - 12.2} 1508.5L${X(u, 1530) - 12.4} 1530Q${X(u, 1532) - 12.4} 1532 ${X(u, 1532) - 14} 1532H${X(u, 1532) - 17}`} className="pm7-hair" />
       <T x={X(u, 1566.5)} y={1566.5} s={11}>{n}</T>
     </g>
@@ -198,7 +198,7 @@ function KeyColumn({ du, encoder }: { du: number; encoder: boolean }) {
       {[1092, 1144, 1192].map((y) => <path key={y} d={`M${x(963.5, y)} ${y - 5.5}h10q-2.6 2 -2.6 5.5t2.6 5.5h-10q2.6 -2 2.6 -5.5t-2.6 -5.5Z`} className="pm7-fill" />)}
       {['A', 'B', 'C', 'D', 'E', 'F'].map((k, i) => <T key={k} x={x([972, 971, 969.7, 968.5, 967.3, 966][i], LAYER_Y[i])} y={LAYER_Y[i]} s={9.4}>{k}</T>)}
       <path d={[1281, 1358, 1435.5].map((y) => line(glass(y) + 20, y, x(1019, y)) ).join('') + [1319.5, 1397].map((y) => line(x(904, y), y, x(1019, y))).join('')} className="pm7-line is-thin" />
-      <path d={frame(912.5 + du, 966 + du, 1508.5, 1549, 5)} className="pm7-line" />
+      <path d={frame(912.5 + du, 964 + du, 1508.5, 1549, 5)} className="pm7-line" />
       {t(926, 1515.5, 8.6, 'HOME')}
     </g>
   )
@@ -430,33 +430,42 @@ function Utility() {
       {[263, 312].map((y, i) => (
         <g key={y} transform={at(3421.8 - i * 3, y)} {...(i ? { 'data-btn': 'rec-do|load', role: 'button', 'aria-label': 'RECORDING USB', className: 'pm7-btn' } : {})}>
           <rect x={-18.5} y={-8} width={37} height={16} rx={3} className="pm7-well" />
-          <path d="M-14 -5.6H14L16.4 -3V4.4L13.5 6.6H-13.5L-16.4 4.4V-3Z" className="pm7-usb" />
-          <rect x={-12.4} y={-4} width={24.8} height={4.6} className="pm7-usb-tongue" />
+          <path d="M-14 -6.2H-8.6L-7.6 -4.8H-4L-3 -6.2H3L4 -4.8H7.6L8.6 -6.2H14V-2.6L16.6 -0.6V4.6L14 6.6H4.6L3 4.6H-3L-4.6 6.6H-14L-16.6 4.6V-0.6L-14 -2.6Z" className="pm7-usb" />
+          <rect x={-12.6} y={-4.6} width={25.2} height={5.6} className="pm7-usb-tongue" />
         </g>
       ))}
       {t(3417.5, 341.5, 'SYSTEM')}
       {t(3415.5, 384.5, 'TALKBACK')}
       <path d={outline([[3377.5, 390.5], [3454, 390.5], [3444.5, 580.5], [3367, 580.5]], 5)} className="pm7-line is-thin" />
       <g transform={at(3412.5, 431)}>
-        <circle cx={-21} cy={-20} r={7} className="pm7-xlr-screw" /><circle cx={22.5} cy={20.5} r={7} className="pm7-xlr-screw" />
-        <circle r={25} className="pm7-xlr-ring" />
-        <circle r={21.5} className="pm7-xlr-gap" />
-        <circle r={17.5} className="pm7-xlr-core" />
-        {[[-8.4, 0], [8.4, 0], [0, 8.8]].map(([x, y]) => <circle key={x} cx={x} cy={y} r={3} className="pm7-hole" />)}
-        <path d="M-9.5 -26.5H9.5Q11.5 -20 7.5 -17H-7.5Q-11.5 -20 -9.5 -26.5Z" className="pm7-xlr-latch" />
-        <text y={-19.5} fontSize={5.4} className="pm7-xlr-push">PUSH</text>
+        {[[-19.8, -20], [23.5, 19.5]].map(([x, y]) => (
+          <g key={x} transform={`translate(${x} ${y})`}><circle r={6.4} className="pm7-xlr-screw" /><path d="M-4.4 -1.4A4.6 4.6 0 0 1 3 -3.4M-3.4 3A4.6 4.6 0 0 0 4.4 1.2M-1.8 -1.8L1.8 1.8M1.8 -1.8L-1.8 1.8" className="pm7-xlr-slot" /></g>
+        ))}
+        <g transform="translate(0.8 0.4)">
+          <circle r={26} className="pm7-xlr-edge" />
+          <circle r={24} className="pm7-xlr-ring" />
+          <path d="M-19.6 13.6A24 24 0 0 0 19.6 13.6M23.6 -4A24 24 0 0 0 15 -18.8" className="pm7-xlr-shine" />
+          <circle r={21.6} className="pm7-xlr-gap" />
+          <circle r={18.4} className="pm7-xlr-core" />
+          <path d="M-11 -5.6H11.4" className="pm7-xlr-mould" />
+          {[[-8.6, 0.4], [8.8, 0.4], [-0.2, 9]].map(([x, y]) => <circle key={x} cx={x} cy={y} r={2.7} className="pm7-hole" />)}
+          <circle cy={1} r={3} className="pm7-xlr-key" />
+          <path d="M-7 -26.6Q2.2 -28.6 11.4 -26.6Q13.6 -24 12.4 -20.6Q10.6 -16.6 7 -16H-3Q-6.6 -16.6 -8.2 -20.6Q-9.2 -24 -7 -26.6Z" className="pm7-xlr-latch" />
+          <path d="M-5.6 -25.6Q2.2 -27.2 9.8 -25.6" className="pm7-xlr-shine" />
+          <text x={2.2} y={-19.2} fontSize={5.6} className="pm7-xlr-push">PUSH</text>
+        </g>
       </g>
       {t(3409.5, 472.5, '+48V', 8.4, 'start')}
       {t(3388, 525, '0', 8.2)}
       {t(3427.8, 525, '10', 8.2)}
-      {t(3399.5, 535, 'LEVEL', 8)}
+      {t(3407.5, 535, 'LEVEL', 8)}
       {([['A', 3375], ['B', 3431.5]] as [string, number][]).map(([k, x]) => (
         <g key={k}>
           {t(x, 607, 'MONITOR', 8.6)}
           {t(x, 614, k, 8.4)}
           {t(x - 22.5, 655, '0', 8.2)}
           {t(x + 18.8, 655, '10', 8.2)}
-          {t(x - 9, 665, 'LEVEL', 8)}
+          {t(x - 1.5, 665, 'LEVEL', 8)}
         </g>
       ))}
     </g>

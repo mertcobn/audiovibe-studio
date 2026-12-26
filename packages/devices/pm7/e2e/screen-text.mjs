@@ -57,8 +57,11 @@ const LINKED = { items: SONGS.slice(0, 3).map((x, i) => ({ ...x, title: `Song0${
 states.push(['usb-link', { usb: LINKED, ui: { popup: 'scene/play' } }], ['usb-links', { usb: LINKED, sc: { tab: 'play' }, ui: { popup: 'scene/list' } }])
 for (const [name, usb, sub, edit, set] of [['play', USB, '', '', { titles: false, repeat: true, gain: [0, -6], rate: '96kHz' }], ['rec', LONG], ['format', USB, 'recfmt'], ['in', USB, 'port|rec|0'], ['out', USB, 'port|usb|0'], ['edit', USB, '', 'rec|title'], ['mkdir', USB, '', 'rec|mkdir']])
   states.push([`usb-${name}`, { usb, rec: set, ui: { popup: 'rack/rec', sub: sub ?? '', edit: edit ?? '' } }])
+// SHARD=0/3 … 2/3: run three at once, each its part
+const [PART, PARTS] = (process.env.SHARD ?? '0/1').split('/').map(Number)
+const todo = states.filter(([n]) => new RegExp(ONLY).test(n)).filter((_, i) => i % PARTS === PART)
 const report = []
-for (const [name, set] of states.filter(([n]) => new RegExp(ONLY).test(n))) {
+for (const [name, set] of todo) {
   await p.evaluate((usb) => window.__pm7Usb.setState(usb ?? { items: [], cur: -1, now: -1, pos: 0, mode: 'stop' }), set.usb)
   await p.evaluate((set) => window.__pm7((s) => {
     const { ui, sc, selected, view, bank, stereo, lcr, dyn, osc, mount, geq, auto, rk, filled, usb, rec } = { ui: {}, selected: 'ch 1', view: 'selected', bank: 'in1', ...set }
@@ -124,6 +127,6 @@ for (const [name, set] of states.filter(([n]) => new RegExp(ONLY).test(n))) {
   }
 }
 await b.close()
-writeFileSync(`${OUT}/report${ONLY.replace(/\W/g, '')}.txt`, report.join('\n'))
-console.log(`${states.filter(([n]) => new RegExp(ONLY).test(n)).length} screens, ${report.length} issues, ${errs.length} errors`)
+writeFileSync(`${OUT}/report${ONLY.replace(/\W/g, '')}${PARTS > 1 ? `-${PART}` : ''}.txt`, report.join('\n'))
+console.log(`${todo.length} screens, ${report.length} issues, ${errs.length} errors`)
 if (errs.length) console.log(errs.slice(0, 3).join('\n'))
