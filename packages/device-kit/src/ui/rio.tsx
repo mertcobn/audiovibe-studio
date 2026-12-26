@@ -403,16 +403,16 @@ export function RioJacks({ places, jacks, selected, onJack }: {
   return (
     <g>
       {/* drawn right to left: each plug's cable runs behind its left neighbour's plug */}
-      {places.filter((j) => j.kind !== 'aes' && jacks[j.ids[0]]?.plugged).reverse().map((j) => <Plug key={j.ids[0]} x={j.x} y={j.y} r={j.r} />)}
+      {places.filter((j) => jacks[j.ids[0]]?.plugged).reverse().map((j) => <Plug key={j.ids[0]} x={j.x} y={j.y} r={j.r} />)}
       {places.map((j) => {
         const sel = j.ids.includes(selected ?? '')
         return (
           <g key={j.ids[0]}>
             {sel && <circle cx={j.x} cy={j.y} r={j.r + 6} className="rio-selected" />}
-            <circle cx={j.x} cy={j.y} r={j.r} className={`rio-hit${j.kind === 'aes' ? ' is-disabled' : ''}`}
+            <circle cx={j.x} cy={j.y} r={j.r} className="rio-hit"
               data-jack={j.ids[0]} data-jacks={j.ids.join(' ')} data-selected={sel ? 'true' : 'false'} aria-label={rioJackName(places, j.ids[0])}
               onMouseEnter={() => setHover(j)} onMouseLeave={() => setHover((h) => (h === j ? null : h))}
-              onClick={() => j.kind !== 'aes' && onJack?.(j.ids[0])} />
+              onClick={() => onJack?.(j.ids[0])} />
           </g>
         )
       })}

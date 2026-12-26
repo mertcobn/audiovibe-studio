@@ -19,13 +19,13 @@ const lcd = () => document.querySelector('[data-display]')!.textContent ?? ''
 const tick = (ms: number) => act(() => void vi.advanceTimersByTime(ms))
 
 describe('Rio3224D3View', () => {
-  it('calls onJack with the jack id, never for an AES/EBU connector', () => {
+  it('calls onJack with the jack id, an AES/EBU connector by its first channel', () => {
     const onJack = vi.fn()
     render(<Rio3224D3View label="Sahne Rio" jacks={{}} onJack={onJack} />)
     fireEvent.click(jack('IN5'))
     fireEvent.click(jack('OUT12'))
     fireEvent.click(jack('OUT17'))
-    expect(onJack.mock.calls).toEqual([['IN5'], ['OUT12']])
+    expect(onJack.mock.calls).toEqual([['IN5'], ['OUT12'], ['OUT17']])
     fireEvent.mouseEnter(jack('OUT17'))
     expect(screen.getByText('AES/EBU 17-18')).toBeTruthy()
   })

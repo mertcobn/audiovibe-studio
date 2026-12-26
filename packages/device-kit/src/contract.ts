@@ -62,6 +62,8 @@ export interface DeviceModel<S = unknown> {
   unitId?: UnitIdPlace
   /** Its settings carry `power` and the head amps a console shares (`HeadAmpState`). */
   headAmps?: true
+  /** The HPF cutoff set on the device for every input, in Hz (a console only shows it). Left out: fixed 80 Hz. */
+  haHpfHz?(state: S): number[]
 }
 
 /** The device's React views. */
@@ -71,11 +73,15 @@ export interface DeviceViews<S = undefined> {
   RearView?: ComponentType<DeviceViewProps<S>>
 }
 
-/** The head amp settings a stage box and its console share (gain, +48V, HPF on/off). */
+/** The head amp settings a stage box and its console share (gain, +48V, HPF on/off; Gain Compensation where the box has it). */
 export interface HeadAmp {
   gain: number
   phantom: boolean
   hpf: boolean
+  /** Gain Compensation; left out by a device or console that says nothing of it. */
+  gc?: boolean
+  /** The gain held since GC was turned on. */
+  gcGain?: number
 }
 
 /** What the panel reads of a device with `headAmps`: power and one head amp per input. */

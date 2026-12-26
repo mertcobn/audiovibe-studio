@@ -5,7 +5,9 @@ import { useRta } from '../rtaUi'
 import { ChannelIcon } from '../ChannelIcon'
 import { useState } from 'react'
 import { isInput } from '../../../model/ids'
+import { channelPort, HA_HPF_HZ } from '../../../model/gainComp'
 import { headAmpOf } from '../../../model/headamp'
+import { useNetwork } from '../../network'
 import {
   applyEq, bandFilterAvailable, bandGainText, canPasteEq, defaultEq, EQ_BAND_NAMES, eqSettings, flatEq, hasQ, isPassFilter, toggleBandFilter, type BandFilter,
 } from '../../../model/eq'
@@ -88,6 +90,8 @@ function BandKnobs({ id, row }: { id: string; row: 'top' | 'bot' }) {
 function Eq1ch({ id }: { id: string }) {
   const ch = useStore((s) => s.console.channels[id])
   const ha = useStore((s) => (isInput(id) ? headAmpOf(s.console, id) : undefined))
+  const haPort = useStore((s) => (isInput(id) ? channelPort(s.console, id) : null))
+  const haHz = useNetwork((s) => (haPort && s.hpfHz[haPort]) || HA_HPF_HZ)
   useKnobFocusSubscription()
   const [rta, setRta] = useState({ on: false, hold: false })
   const levels = useRta(rta.on ? { node: id, post: true } : null, { hold: rta.hold })
@@ -144,11 +148,11 @@ function Eq1ch({ id }: { id: string }) {
           <ScreenKnob color="white" size={40} angle={knobAngle(ch.eq.att, -96, 0)} value={ch.eq.att.toFixed(1)} caption="ATT" {...sharedKnob(0, turn(id, 'att'))} />
           {ha && (
             // HPF of the head amp the channel is patched to (RM p59 N, O; the Rio's HPF, I/O DEVICE RM p156),
-            // as the HA field of SELECTED CHANNEL VIEW shows it (RM p8). TODO(verify): the Rio3224-D HPF frequency
+            // as the HA field of SELECTED CHANNEL VIEW shows it (RM p8). TODO(verify): the Rio3224-D HPF frequency (80 Hz)
             <div className="eq1-hahpf">
               <span>HA HPF</span>
               <span className={`eq1-ind ${ha.hpf ? 'lit' : ''}`}>ON</span>
-              <span className="eq1-hafreq">80.0</span>
+              <span className="eq1-hafreq">{haHz < 100 ? haHz.toFixed(1) : Math.round(haHz)}</span>
               <small>FREQUENCY</small>
             </div>
           )}

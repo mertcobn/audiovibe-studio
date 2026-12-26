@@ -25,7 +25,7 @@ import { deviceOutputFeeds, portFeeds } from '../model/outputPorts'
 import { keyInCueFilter, monitorFeeds } from '../model/monitorPath'
 import { oscPortRows, OSC_PORTS } from '../model/oscillator'
 import { talkbackJackRow, TB_PORT } from '../model/talkback'
-import { OMNI_JACKS, patchedRioJacks, RIO_ANALOG_OUTS, rioOutKey, yieldedJacks } from '../model/jacks'
+import { aesFirst, aesPair, patchedRioJacks, REAR_PORTS, rioOutKey, yieldedJacks } from '../model/jacks'
 import { monitorLevelGain, type FrontPanelState } from '../model/frontPanel'
 import type { ConsoleState } from '../model/console'
 import { processing, useStore } from './store'
@@ -89,7 +89,7 @@ function pushGains(c: ConsoleState) {
   if (pads.length) padClick(pads)
   // GC the other console set on a port no channel of this one hears
   setRioGains(otherClaim ? compensatedGains(otherClaim.console, own) : own)
-  setHeadAmpHpf(headAmpHpf(c, liveDevices(c).map((d) => d.id)))
+  setHeadAmpHpf(headAmpHpf(c, liveDevices(c).map((d) => d.id), useNetwork.getState().hpfHz))
 }
 
 /** The project's other CL5 (device.ts setOtherConsole) and whether it is the FOH: the Rio outputs it keeps. */
@@ -145,7 +145,7 @@ export function mixArgs(c: ConsoleState, panel: FrontPanelState, hear: Hear, lis
   const feeds = graph.feeds
   const monLevel = monitorLevelGain(panel.monitorLevel)
   const mon = monitorFeeds(c, basis, n, feeds, monLevel)
-  // Each Rio's analog OUTPUT 1-16 through its OUTPUT PATCH (RM p155-156)
+  // Each Rio's OUTPUT 1-16 and AES/EBU 17-24 through its OUTPUT PATCH (RM p155-156)
   const rioJacks: string[] = []
   const rioOut: number[][] = []
   const rioDelays: number[] = []
@@ -153,7 +153,6 @@ export function mixArgs(c: ConsoleState, panel: FrontPanelState, hear: Hear, lis
     if (!d.outputs) continue
     const delays = deviceOutputDelays(c, d.id)
     deviceOutputFeeds(c, d.id, basis, n, feeds, monLevel)
-      .slice(0, RIO_ANALOG_OUTS)
       .forEach((row, k) => {
         const jack = rioOutKey(d.id, k + 1)
         rioJacks.push(jack)
@@ -162,16 +161,16 @@ export function mixArgs(c: ConsoleState, panel: FrontPanelState, hear: Hear, lis
         rioDelays.push(delays[k] ?? 0)
       })
   }
-  const omni = portFeeds(c, basis, n, OMNI_JACKS, feeds, monLevel)
+  const omni = portFeeds(c, basis, n, REAR_PORTS, feeds, monLevel)
   const linkPorts = link.send.map((ch) => `DANTE${ch}`)
   const lines = portFeeds(c, basis, n, linkPorts, feeds, monLevel)
-  const omniDelays = OMNI_JACKS.map((j) => portDelayMs(c, j))
+  const omniDelays = REAR_PORTS.map((j) => portDelayMs(c, j))
   const width = mon.phones[0].length
-  // A jack with a delay is heard through its delayed tap (mixWorklet.ts): Rio jacks, then OMNI OUT
+  // A jack with a delay is heard through its delayed tap (mixWorklet.ts): Rio jacks, then the rear ports
   const jacks: Record<string, number[]> = {}
   const jackDelays = [...rioDelays, ...omniDelays]
   let wide = width
-  ;[...rioJacks, ...OMNI_JACKS].forEach((j, t) => {
+  ;[...rioJacks, ...REAR_PORTS].forEach((j, t) => {
     const row = t < rioJacks.length ? rioOut[t] : omni[j]
     if (!(jackDelays[t] > 0) || t >= MAX_TAP_COLS) return void (jacks[j] = row)
     const unit = Array<number>(width + t + 1).fill(0)
@@ -179,6 +178,12 @@ export function mixArgs(c: ConsoleState, panel: FrontPanelState, hear: Hear, lis
     jacks[j] = unit
     wide = Math.max(wide, unit.length)
   })
+  // One AES/EBU cable carries two channels (OM p21)
+  for (const j of rioJacks) {
+    const m = /^(.*\.OUT)(\d+)$/.exec(j)!
+    if (aesFirst(Number(m[2])) && jacks[`${m[1]}${Number(m[2]) + 1}`]) jacks[j] = aesPair(jacks[j], jacks[`${m[1]}${Number(m[2]) + 1}`])
+  }
+  jacks.DIGOUT = aesPair(jacks.DIGOUTL, jacks.DIGOUTR)
   const out =
     hear === 'stage'
       ? listenRows(listeners, jacks, wide)
@@ -195,7 +200,7 @@ export function mixArgs(c: ConsoleState, panel: FrontPanelState, hear: Hear, lis
     taps: {
       rioJacks,
       rioOut,
-      omniOut: OMNI_JACKS.map((j) => omni[j]),
+      omniOut: REAR_PORTS.map((j) => omni[j]),
       rioDelays,
       omniDelays,
       cue: mon.cue,

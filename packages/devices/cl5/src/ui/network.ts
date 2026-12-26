@@ -3,9 +3,17 @@
 
 import { create } from 'zustand'
 import { mountOnline, onlineDevices, setOnlineDevices, setPeerConsole, type OnlineDevice } from '../model/danteSetup'
+import { portKey } from '../model/sourceBasis'
 import { useStore } from './store'
 
-export const useNetwork = create<{ online: OnlineDevice[] }>(() => ({ online: onlineDevices() }))
+export const useNetwork = create<{ online: OnlineDevice[]; hpfHz: Record<string, number> }>(() => ({ online: onlineDevices(), hpfHz: {} }))
+
+/** The HPF cutoffs set on Rio `unit`'s own panel, in Hz (index 0 = input 1): the Rio's setting, not the console's (no scene holds it). */
+export function setHpfHz(unit: number, hz: number[]): void {
+  const cur = useNetwork.getState().hpfHz
+  const next = Object.fromEntries(hz.map((f, i) => [portKey(unit, i + 1), f]))
+  if (Object.entries(next).some(([p, f]) => cur[p] !== f)) useNetwork.setState({ hpfHz: { ...cur, ...next } })
+}
 
 /** Mount the online devices that are not mounted yet (an edit of the console, like DEVICE MOUNT). */
 export function mountNetwork(): void {

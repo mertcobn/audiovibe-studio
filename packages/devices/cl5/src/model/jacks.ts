@@ -1,6 +1,6 @@
 // The output jacks the CL5 feeds on stage: the Rio3224-D OUTPUT 1-16 (analog, through the Rio's
-// OUTPUT PATCH, RM p155-156) and the CL5's own OMNI OUT 1-8 (OUTPUT PORT, OM p16). The Rio's AES/EBU
-// outputs 17-24 take no speaker cable. The cables and the speakers are the panel's (audiovibe studio);
+// OUTPUT PATCH, RM p155-156), its AES/EBU OUT 17-24, and the CL5's own OMNI OUT 1-8 and DIGITAL OUT
+// (OUTPUT PORT, OM p16). The cables and the speakers are the panel's (audiovibe studio);
 // the console only says what signal each jack carries.
 
 import type { ConsoleState } from './console'
@@ -18,6 +18,20 @@ export const rioJack = (n: number) => `RIO${n}`
 export const omniJack = (n: number) => `OMNIOUT${n}`
 export const RIO_JACKS = Array.from({ length: RIO_ANALOG_OUTS }, (_, i) => rioJack(i + 1))
 export const OMNI_JACKS = Array.from({ length: OMNI_COUNT }, (_, i) => omniJack(i + 1))
+
+/** The console's own output ports on its rear jacks: OMNI OUT 1-8, then the two channels of DIGITAL OUT. */
+export const REAR_PORTS = [...OMNI_JACKS, 'DIGOUTL', 'DIGOUTR']
+
+/** AES/EBU connectors on a Rio: one XLR carries OUTPUT 17-18, 19-20… The panel names it by its first channel. */
+export const aesFirst = (n: number): boolean => n > RIO_ANALOG_OUTS && n % 2 === 1
+
+/**
+ * What a listener hears of an AES/EBU cable's two channels: both, added at half level, as a powered speaker
+ * with a digital input set to L+R does. TODO(verify): such a speaker can also be set to L or R alone.
+ */
+export function aesPair(a: Row, b: Row): Row {
+  return Array.from({ length: Math.max(a.length, b.length) }, (_, i) => ((a[i] ?? 0) + (b[i] ?? 0)) / 2)
+}
 
 /** Stage jacks from the Rio's jack rows (index 0 = OUTPUT 1) and the OMNI OUT port rows. */
 export function stageJacks(rioRows: Row[], omni: Record<string, Row>, inputs: number): Record<string, Row> {

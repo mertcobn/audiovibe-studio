@@ -19,6 +19,7 @@ import { dynSettings, keyFilterBiquad, type DynSource } from './dynDsp'
 import { rackSideSettings, type RackSideProc } from './rackDsp'
 import type { ToOscWorklet } from './oscWorklet'
 import type { OscParams } from './oscillatorDsp'
+import { REAR_PORTS } from '../model/jacks'
 import { BUS_IDS, CONSOLE_SOURCES, FX_WET_SOURCES, NODE_IDS, RACK_OUT_SOURCES } from '../model/consoleSources'
 
 // The source player and the Rio input meters are the engine's; the screens read them from here.
@@ -682,7 +683,7 @@ function updateTapMeters(peaks: number[]) {
   const b = o + mixTaps.cue.length
   const jacks: Record<string, number> = {}
   mixTaps.rioJacks.forEach((j, k) => (jacks[j] = tapLevels[k] ?? -Infinity))
-  for (let k = 0; k < o - a; k++) jacks[`OMNIOUT${k + 1}`] = tapLevels[a + k] ?? -Infinity
+  for (let k = 0; k < o - a; k++) jacks[REAR_PORTS[k]] = tapLevels[a + k] ?? -Infinity
   rioOutMeters.setState({ jacks })
   omniOutMeters.setState({ levels: tapLevels.slice(a, o) })
   monitorMeters.setState({ cue: tapLevels.slice(o, b), monitor: tapLevels.slice(b, b + mixTaps.monitor.length) })

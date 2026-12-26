@@ -60,6 +60,7 @@ const fake = vi.hoisted(() => {
     setIoDevices: (list: { unit: number; model: string }[]) => { api.network.push(list) },
     getHeadAmps: () => api.ha.map((h) => ({ ...h })),
     // as the real console: a head amp edit is a change of the console (its record is saved)
+    setHeadAmpHpfHz: () => {},
     setHeadAmps: (ha: typeof api.ha) => {
       api.setHa++
       const differs = JSON.stringify(ha) !== JSON.stringify(api.ha)

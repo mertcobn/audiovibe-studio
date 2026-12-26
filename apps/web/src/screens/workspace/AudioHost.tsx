@@ -10,7 +10,7 @@ import { dawChannelCount, markStartup, mixerStartup, savedStartup, setDeviceStat
 import { dawSource } from '../../domain/daw'
 import { usePanelStore } from '../../state/PanelProvider'
 import { setLiveCl5 } from './cl5Live'
-import { haKey, rioHa, rioState, withMixerHa } from './rioSync'
+import { haKey, rioHa, rioHpfHz, rioState, withMixerHa } from './rioSync'
 import { X32Host } from './X32Host'
 import { Dm7Host } from './Dm7Host'
 import { Pm7Host } from './Pm7Host'
@@ -214,10 +214,11 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
           if (only && rio.id !== only) continue
           const cur = rioState(rio.type, stored.deviceState?.[rio.id])
           if (!cur) continue
+          cl5.setHeadAmpHpfHz(unit, rioHpfHz(rio.type, cur))
           const ha = cl5.getHeadAmps(unit)
           if (!ha.length) continue
-          rioSeen.current.set(rio.id, haKey(ha))
           const next = withMixerHa(cur, ha)
+          rioSeen.current.set(rio.id, haKey(rioHa(next)))
           if (next !== cur) s.update(wsId, (x) => setDeviceState(x, rio.id, next))
         }
       }
@@ -257,6 +258,7 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
     for (const { device: rio, unit } of networkRios(ws, () => true)) {
       const state = rioState(rio.type, ws.deviceState?.[rio.id])
       if (!state) continue
+      cl5.setHeadAmpHpfHz(unit, rioHpfHz(rio.type, state))
       // A Rio that joins the network (added while the CL5 plays) takes the console's head amps, as
       // REMOTE HA WITH RECALL does (RM p234): its own factory settings do not overwrite the console's.
       if (state.power && !known.has(rio.id)) {

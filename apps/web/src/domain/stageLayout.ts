@@ -52,6 +52,10 @@ export function shortJack(label: string): string {
   if (/^MONITOR [LR]$/.test(label)) return `M${label.slice(-1)}`
   const aux = /^AUX OUT (\d+)$/.exec(label)
   if (aux) return `A${aux[1]}`
+  // an AES/EBU connector by its first channel ('AES/EBU 17-18', 'AES/EBU OUT 1/2'), the CL5's DIGITAL OUT
+  const aes = /^AES\/EBU (?:OUT )?(\d+)/.exec(label) ?? /^.*AES\/EBU OUT (\d+)/.exec(label)
+  if (aes) return `D${aes[1]}`
+  if (label === 'DIGITAL OUT') return 'D'
   return /(\d+)$/.exec(label)?.[1] ?? label
 }
 

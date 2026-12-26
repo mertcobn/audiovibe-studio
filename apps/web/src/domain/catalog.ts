@@ -60,7 +60,7 @@ function rio(gen: '' | '2' | '3'): DeviceType {
     // Tuvaller cihazın kendi modelinden (packages/devices/rio3224d…/src/model.ts).
     view: RIO_MODELS[gen].canvas.front,
     rear: RIO_MODELS[gen].canvas.rear,
-    jacks: [...jacks('IN', range(1, 32), 'in', 'analog'), ...jacks('OUT', range(1, 16), 'out', 'analog'), ...jacks('OUT', range(17, 24), 'out', 'aes', false)],
+    jacks: [...jacks('IN', range(1, 32), 'in', 'analog'), ...jacks('OUT', range(1, 16), 'out', 'analog'), ...jacks('OUT', [17, 19, 21, 23], 'out', 'aes', true, ['AES/EBU 17-18', 'AES/EBU 19-20', 'AES/EBU 21-22', 'AES/EBU 23-24'])],
   }
 }
 
@@ -90,7 +90,8 @@ export const CATALOG: DeviceType[] = [
     rear: { width: 2546, height: 760 }, // cl5 RearPanel.tsx REAR_W × REAR_H
     // Arka paneldeki OMNI IN 1-8 ve OMNI OUT 1-8 (OM s.16): kaynak/splitter OMNI IN'e, OMNI OUT sahneye.
     jacks: [...jacks('OMNI IN', range(1, 8), 'in', 'omni'), ...jacks('OMNI OUT', range(1, 8), 'out', 'omni')]
-      .map((j) => ({ ...j, id: j.id.replace(' ', '') })),
+      .map((j) => ({ ...j, id: j.id.replace(' ', '') }))
+      .concat({ id: 'DIGOUT', label: 'DIGITAL OUT', direction: 'out', kind: 'aes', enabled: true }),
   },
   {
     // Behringer X32 (UM s.17-18): girişler doğrudan mikserin arkasına gelir, Rio yok.
