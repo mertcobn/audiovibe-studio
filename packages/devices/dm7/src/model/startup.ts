@@ -4,6 +4,7 @@
 // CH 33-58 after the tracks (the CL5's head amps: the DM7 has the same scale) and the left and centre bays
 // show CH 25-48.
 
+import type { Draft } from 'immer'
 import { createDm7State, type Dm7State } from './state'
 
 export type Dm7Startup = 'lineCheck' | 'plain'
@@ -34,4 +35,23 @@ export function startupState(mode: Dm7Startup): Dm7State {
     })
   }
   return s
+}
+
+/**
+ * The source changed on a console that is open or saved: away from the site's sounds, a channel still
+ * named, gained or panned as the line check left it goes back to the factory's (its microphone gain
+ * would drive a DAW far too hot); to the site's sounds, an untouched channel takes the line check.
+ * What the user changed stays.
+ */
+export function convertStartup(d: Draft<Dm7State>, mode: Dm7Startup): void {
+  const [from, to] = mode === 'plain' ? [startupState('lineCheck'), startupState('plain')] : [startupState('plain'), startupState('lineCheck')]
+  LINE_CHECK.forEach((_, k) => {
+    const c = d.channels[LINE_CHECK_FIRST + k]
+    const a = from.channels[LINE_CHECK_FIRST + k]
+    const b = to.channels[LINE_CHECK_FIRST + k]
+    if (mode === 'lineCheck' && (c.name !== a.name || c.gain !== a.gain)) return
+    if (c.name === a.name) c.name = b.name
+    if (c.gain === a.gain) c.gain = b.gain
+    if (a.pan !== b.pan && c.pan === a.pan) c.pan = b.pan
+  })
 }

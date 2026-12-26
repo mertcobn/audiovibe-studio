@@ -1,0 +1,72 @@
+// The source changes (the site's sounds ↔ the DAW): the line check's microphone gains go with it on the
+// mixers fed by a Rio and on the X32, whether the workspace is open or not; what the user set stays.
+import { act, waitFor } from '@testing-library/react'
+import { addDevice, removeDevice, setDeviceState, toggleSource, type SourceKind, type Workspace } from '../../domain/workspace'
+import { idOf, renderApp, type App } from '../../test/renderApp'
+
+const NAME = 'Cumartesi provası'
+beforeAll(async () => { await Promise.all([import('@audiovibe/dm7/host'), import('@audiovibe/pm7/host'), import('@audiovibe/x32'), import('@audiovibe/cl5')]) }, 60_000)
+
+type Channel = { name: string; gain: number }
+const MIXERS = {
+  dm7: { first: 32, list: 'channels', gain: 20, plain: -6, live: async () => { const m = await import('@audiovibe/dm7/host'); return { state: () => m.dm7Live.getState().state, edit: m.editDm7, open: m.startupState('lineCheck') } } },
+  pm7: { first: 0, list: 'channels', gain: 15, plain: -6, live: async () => { const m = await import('@audiovibe/pm7/host'); return { state: () => m.pm7Live.getState().state, edit: m.editPm7, open: m.startupState('lineCheck') } } },
+  x32: { first: 0, list: 'strips', gain: 6, plain: 0, live: async () => { const m = await import('@audiovibe/x32'); return { state: () => m.x32Live.getState().state, edit: m.editX32, open: m.startupState('lineCheck') } } },
+} as const
+
+const update = (app: App, id: string, fn: (w: Workspace) => Workspace) => act(() => app.store.getState().update(id, fn))
+const source = (app: App, id: string, kind: SourceKind) => update(app, id, (w) => (w.sources.includes(kind) ? w : toggleSource(w, kind)))
+
+describe.each(['dm7', 'pm7', 'x32'] as const)('%s', (type) => {
+  const mixer = MIXERS[type]
+  const open = async (kind: SourceKind, saved: boolean) => {
+    const app = await renderApp('/panel')
+    const id = idOf(app, NAME)
+    const live = await mixer.live()
+    update(app, id, (w) => {
+      let ws = w
+      for (const d of w.devices.filter((x) => x.type === 'cl5')) ws = removeDevice(ws, d.id)
+      const r = addDevice(ws, type)
+      if (!r.ok) throw new Error(r.error)
+      return saved ? setDeviceState(r.ws, `${type}-1`, live.open) : r.ws
+    })
+    source(app, id, kind)
+    await app.router.navigate(`/w/${id}?tab=${type}-1`)
+    await waitFor(() => expect(live.state()).toBeTruthy(), { timeout: 5000 })
+    const ch = (k: number) => (live.state() as unknown as Record<string, Channel[]>)[mixer.list][mixer.first + k]
+    const edit = (k: number, gain: number) => act(() => live.edit((d) => { (d as unknown as Record<string, Channel[]>)[mixer.list][mixer.first + k].gain = gain }))
+    const leave = async () => { await app.router.navigate('/panel'); await waitFor(() => expect(live.state()).toBeNull()) }
+    const back = async () => { await app.router.navigate(`/w/${id}?tab=${type}-1`); await waitFor(() => expect(live.state()).toBeTruthy()) }
+    return { app, id, live, ch, edit, leave, back }
+  }
+
+  it('while it is open: to the DAW and back', async () => {
+    const t = await open('builtin', false)
+    expect(t.ch(0)).toMatchObject({ name: 'Kick In', gain: mixer.gain })
+    t.edit(1, 9)
+    source(t.app, t.id, 'daw')
+    await waitFor(() => expect(t.ch(0).gain).toBe(mixer.plain))
+    expect(t.ch(0).name).not.toBe('Kick In')
+    expect(t.ch(1).gain).toBe(9)
+    source(t.app, t.id, 'builtin')
+    await waitFor(() => expect(t.ch(0)).toMatchObject({ name: 'Kick In', gain: mixer.gain }))
+  })
+
+  it('saved with the site\'s sounds, opened with the DAW, and back', async () => {
+    const t = await open('daw', true)
+    await waitFor(() => expect(t.ch(0).gain).toBe(mixer.plain))
+    await t.leave()
+    source(t.app, t.id, 'builtin')
+    await t.back()
+    await waitFor(() => expect(t.ch(0)).toMatchObject({ name: 'Kick In', gain: mixer.gain }))
+  })
+
+  it('a gain set with the DAW is kept the next time, also when the line check has the same', async () => {
+    const t = await open('daw', true)
+    await waitFor(() => expect(t.ch(0).gain).toBe(mixer.plain))
+    t.edit(0, mixer.gain)
+    await t.leave()
+    await t.back()
+    expect(t.ch(0).gain).toBe(mixer.gain)
+  })
+})

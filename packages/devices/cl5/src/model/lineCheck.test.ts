@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { produce } from 'immer'
+import { setGc } from './gainComp'
 import { createInitialConsole } from './console'
-import { applyLineCheck, applyPlainStart, clearLineCheckNames, fillLineCheckNames, LINE_CHECK } from './lineCheck'
+import { applyLineCheck, applyPlainStart, clearLineCheck, fillLineCheck, LINE_CHECK } from './lineCheck'
 import { headAmpOf, HA_GAIN_MAX, HA_GAIN_MIN } from './headamp'
 import { CHANNEL_ICONS, CHANNEL_NAME_MAX } from './icons'
 import { UNITY_STEP } from './fader'
@@ -74,7 +75,7 @@ describe('plain start: the user\'s own sounds (audiovibe studio, Mert 10 Aralık
       applyLineCheck(d)
       d.channels.CH2.name = 'My Kick'
     })
-    const plain = produce(lc, clearLineCheckNames)
+    const plain = produce(lc, clearLineCheck)
     expect(plain.channels.CH1.name).toBe(factory.channels.CH1.name)
     expect(plain.channels.CH1.icon).toBe(factory.channels.CH1.icon)
     expect(plain.channels.CH2.name).toBe('My Kick')
@@ -82,9 +83,41 @@ describe('plain start: the user\'s own sounds (audiovibe studio, Mert 10 Aralık
   })
 
   it('and back: factory-named CH1-26 take the line check names and icons', () => {
-    const back = produce(produce(createInitialConsole(), applyPlainStart), fillLineCheckNames)
+    const back = produce(produce(createInitialConsole(), applyPlainStart), fillLineCheck)
     expect(back.channels.CH1.name).toBe('Kick In')
     expect(back.channels.CH1.icon).toBe('Kick')
     expect(back.channels.CH27.name).toBe(factory.channels.CH27.name)
+  })
+
+  it('the microphone gains go back to the factory on every Rio (a DAW at line level would be far too hot); a gain the user set stays', () => {
+    const lc = produce(createInitialConsole(), (d) => {
+      applyLineCheck(d)
+      d.dante.ha[1][1].gain = 12
+      d.dante.ha[2] = d.dante.ha[1].map((h) => ({ ...h }))
+    })
+    const plain = produce(lc, clearLineCheck)
+    for (const unit of [1, 2]) {
+      expect(plain.dante.ha[unit][0].gain).toBe(-6)
+      expect(plain.dante.ha[unit][24].gain).toBe(-6)
+      expect(plain.dante.ha[unit][1].gain).toBe(12)
+    }
+  })
+
+  it('GAIN COMPENSATION kept at the microphone gain goes back too', () => {
+    const lc = produce(createInitialConsole(), (d) => {
+      applyLineCheck(d)
+      setGc(d, 'CH1', true)
+    })
+    expect(produce(lc, clearLineCheck).channels.CH1.gcGain).toBe(-6)
+  })
+
+  it('and back: factory head amps take the line check gains, a gain the user set stays', () => {
+    const plain = produce(createInitialConsole(), (d) => {
+      applyPlainStart(d)
+      d.dante.ha[1][1].gain = 12
+    })
+    const back = produce(plain, fillLineCheck)
+    expect(back.dante.ha[1][0].gain).toBe(13)
+    expect(back.dante.ha[1][1].gain).toBe(12)
   })
 })

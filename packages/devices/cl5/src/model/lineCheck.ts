@@ -92,22 +92,30 @@ export function applyPlainStart(c: ConsoleState): void {
 
 const factoryChannels = () => createInitialConsole().channels
 
-/** CH1-26 still named as the line check names them get their factory name and icon back. */
-export function clearLineCheckNames(c: ConsoleState): void {
+/**
+ * Away from the site's sounds: CH1-26 still named as the line check names them get their factory name
+ * and icon back, and a Rio input still at its line check gain its factory gain (a microphone gain would
+ * drive a DAW far too hot). What the user changed stays.
+ */
+export function clearLineCheck(c: ConsoleState): void {
   const f = factoryChannels()
   LINE_CHECK.forEach((l, i) => {
     const ch = c.channels[`CH${i + 1}`]
+    for (const ha of Object.values(c.dante.ha)) if (ha[i]?.gain === l.gain) ha[i].gain = HA_DEFAULT_GAIN
+    // GAIN COMPENSATION switched on at the line check gain holds that gain (gainComp.ts)
+    if (ch.gcGain === l.gain) ch.gcGain = HA_DEFAULT_GAIN
     if (ch.name !== l.name.slice(0, CHANNEL_NAME_MAX) || ch.icon !== l.icon) return
     ch.name = f[`CH${i + 1}`].name
     ch.icon = f[`CH${i + 1}`].icon
   })
 }
 
-/** CH1-26 still factory-named take the line check names and icons (the site's sounds chosen again). */
-export function fillLineCheckNames(c: ConsoleState): void {
+/** The site's sounds chosen again: CH1-26 still factory-named, and head amps at the factory gain, take the line check's. */
+export function fillLineCheck(c: ConsoleState): void {
   const f = factoryChannels()
   LINE_CHECK.forEach((l, i) => {
     const ch = c.channels[`CH${i + 1}`]
+    for (const ha of Object.values(c.dante.ha)) if (ha[i]?.gain === HA_DEFAULT_GAIN) ha[i].gain = l.gain
     if (ch.name !== f[`CH${i + 1}`].name || ch.icon !== f[`CH${i + 1}`].icon) return
     ch.name = l.name.slice(0, CHANNEL_NAME_MAX)
     ch.icon = l.icon

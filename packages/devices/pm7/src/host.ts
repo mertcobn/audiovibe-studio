@@ -3,5 +3,5 @@
 export { loadPm7, setPm7Network, setPm7Racks, editPm7, replacePm7, onPm7Edit, pm7Live } from './live'
 export { startPm7Audio, stopPm7Audio } from './audio/engine'
 export { parsePm7State, GAIN_MIN, GAIN_MAX, type IoRack, type Pm7State } from './model/state'
-export { startupState } from './model/startup'
+export { convertStartup, startupState } from './model/startup'
 export { activeInputs, channelPorts } from './model/patch'

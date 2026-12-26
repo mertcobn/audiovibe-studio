@@ -101,6 +101,12 @@ jobs:
           NODE_PATH: /tmp/pw/node_modules
         run: node e2e/x32daw.mjs
 
+      - name: CL5, DM7, PM7 + DAW gain turu
+        working-directory: apps/web
+        env:
+          NODE_PATH: /tmp/pw/node_modules
+        run: node e2e/dawgain.mjs
+
       - name: Üç mikser (REC) turu
         working-directory: apps/web
         env:

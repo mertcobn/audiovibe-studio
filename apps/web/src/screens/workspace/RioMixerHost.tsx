@@ -4,7 +4,7 @@ import { networkBoxes, networkRacks, networkRios } from '../../domain/units'
 import { haKey, rioHa, rioState, withMixerHa } from './rioSync'
 import { dm7ToRio, rioToDm7, type Dm7Ha } from './dm7Rio'
 import { gainsToSet } from '../../domain/uploads'
-import { mixerStartup, setDeviceState, type Workspace } from '../../domain/workspace'
+import { markStartup, mixerStartup, savedStartup, setDeviceState, type Workspace } from '../../domain/workspace'
 import { usePanelStore } from '../../state/PanelProvider'
 /** Like the CL5 (AudioHost CL5_SAVE_MS): a change is written at most this long after. */
 const SAVE_MS = 1500
@@ -25,6 +25,8 @@ export interface RioMixer<S extends { channels: Dm7Ha[] }> {
   ports: (deviceId: string, units: number[], state: S | null) => (string | null)[]
   /** `rack`: kaynağın takılı olduğu RPio622'nin birim numarası, yoksa null. */
   startup: (mode: ReturnType<typeof mixerStartup>, rack: number | null) => S
+  /** The source changed: what the opening list set and the user left follows it. */
+  convert: (mode: ReturnType<typeof mixerStartup>) => void
   parse: (raw: unknown) => S
   start: () => Promise<void>
   stop: () => void
@@ -63,6 +65,21 @@ export function RioMixerHost<S extends { channels: Dm7Ha[] }>({ ws, deviceId, mi
   const opening = (mix: RioMixer<S>, w: Workspace) => mix.startup(mixerStartup(w), mix.setRacks ? sourceRack(w) : null)
   /** A console opened from its opening list and not edited yet follows the source to another stage box. */
   const untouched = useRef<{ rack: number | null } | null>(null)
+  /** The startup (line check / plain) the open console follows. */
+  const startup = useRef(mixerStartup(ws))
+  /** The source changed while the console is open. */
+  const followSource = () => {
+    const mix = mod.current
+    const w = stored()
+    if (!mix || !w || mixerStartup(w) === startup.current) return
+    startup.current = mixerStartup(w)
+    // Not edited yet, back to the site's sounds: the whole opening list, its patch too. Otherwise the console
+    // stays as it is patched, or the DAW would fall silent on a PM7.
+    if (untouched.current && startup.current === 'lineCheck') {
+      mix.load(deviceId, opening(mix, w))
+      untouched.current = { rack: sourceRack(w) }
+    } else mix.convert(startup.current)
+  }
   /** Each mixer channel's port on this project's network. */
   const portsOf = (w: Workspace) => mod.current?.ports(deviceId, unitsOf(w), mod.current.state()) ?? []
 
@@ -158,6 +175,7 @@ export function RioMixerHost<S extends { channels: Dm7Ha[] }>({ ws, deviceId, mi
       if (!alive) return
       const saved = latest.current.deviceState?.[deviceId]
       mix.load(deviceId, saved === undefined ? opening(mix, latest.current) : mix.parse(saved))
+      startup.current = mixerStartup(latest.current)
       if (canPlay) void mix.start()
       mod.current = mix
       let timer: ReturnType<typeof setTimeout> | null = null
@@ -169,7 +187,7 @@ export function RioMixerHost<S extends { channels: Dm7Ha[] }>({ ws, deviceId, mi
         // Taslak atıldıysa ya da proje silindiyse yazılacak yer yok.
         if (s.draft?.id !== wsId && !s.workspaces.some((w) => w.id === wsId)) return
         const state = mix.state()
-        if (state) s.update(wsId, (w) => setDeviceState(w, deviceId, state))
+        if (state) s.update(wsId, (w) => setDeviceState(w, deviceId, markStartup(state, startup.current)))
       }
       untouched.current = saved === undefined ? { rack: sourceRack(latest.current) } : null
       const off = mix.onEdit(() => {
@@ -177,6 +195,8 @@ export function RioMixerHost<S extends { channels: Dm7Ha[] }>({ ws, deviceId, mi
         if (!timer) timer = setTimeout(save, SAVE_MS)
         pushToRio()
       })
+      // saved with the other kind of source
+      if (saved !== undefined && savedStartup(saved) !== startup.current) mix.convert(startup.current)
       syncRios()
       applyUploadGains()
       stop = () => {
@@ -196,6 +216,7 @@ export function RioMixerHost<S extends { channels: Dm7Ha[] }>({ ws, deviceId, mi
   }, [store, wsId, deviceId])
 
   useEffect(() => {
+    followSource()
     syncRios()
     applyUploadGains()
     // oxlint-disable-next-line exhaustive-deps

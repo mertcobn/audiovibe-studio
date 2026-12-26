@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { trackFeeds } from '../../domain/listen'
 import { gainsToSet } from '../../domain/uploads'
-import { mixerStartup, setDeviceState, type Workspace } from '../../domain/workspace'
+import { markStartup, mixerStartup, savedStartup, setDeviceState, type Workspace } from '../../domain/workspace'
 import { usePanelStore } from '../../state/PanelProvider'
 /** Like the CL5 (AudioHost CL5_SAVE_MS): a change is written at most this long after. */
 const SAVE_MS = 1500
@@ -70,13 +70,13 @@ export function X32Host({ ws, deviceId }: { ws: Workspace; deviceId: string }) {
         // Taslak atıldıysa ya da proje silindiyse yazılacak yer yok.
         if (s.draft?.id !== wsId && !s.workspaces.some((w) => w.id === wsId)) return
         const state = x32.x32Live.getState().state
-        if (state) s.update(wsId, (w) => setDeviceState(w, deviceId, state))
+        if (state) s.update(wsId, (w) => setDeviceState(w, deviceId, markStartup(state, startup.current)))
       }
       const off = x32.onX32Edit(() => {
         if (!timer) timer = setTimeout(save, SAVE_MS)
       })
-      // saved with the site's sounds, opened with the DAW: the line check's microphone gains go
-      if (startup.current === 'plain') x32.editX32((d) => x32.convertStartup(d, 'plain'))
+      // saved with the other kind of source: the line check's names and microphone gains go, or come
+      if (saved !== undefined && savedStartup(saved) !== startup.current) x32.editX32((d) => x32.convertStartup(d, startup.current))
       applyUploadGains()
       stop = () => {
         off()

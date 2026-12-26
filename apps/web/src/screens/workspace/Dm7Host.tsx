@@ -9,6 +9,7 @@ const mixer = () => import('@audiovibe/dm7/host').then((m): RioMixer<ReturnType<
   onEdit: m.onDm7Edit,
   ports: (id, units, s) => m.channelPorts(id, units, s ? m.activeInputs(s.patch) : []),
   startup: m.startupState,
+  convert: (mode) => m.editDm7((d) => m.convertStartup(d, mode)),
   parse: m.parseDm7State,
   start: m.startDm7Audio,
   stop: m.stopDm7Audio,

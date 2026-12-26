@@ -6,7 +6,7 @@ import { deviceType } from '../../domain/catalog'
 import { deviceOn, followMixer, mixerHearing, mixerRole, phonesMixer, soundTogether, trackFeeds } from '../../domain/listen'
 import { cabledRios, networkRios } from '../../domain/units'
 import { identify } from '../../domain/identify'
-import { dawChannelCount, mixerStartup, setDeviceState, type Workspace } from '../../domain/workspace'
+import { dawChannelCount, markStartup, mixerStartup, savedStartup, setDeviceState, type Workspace } from '../../domain/workspace'
 import { dawSource } from '../../domain/daw'
 import { usePanelStore } from '../../state/PanelProvider'
 import { setLiveCl5 } from './cl5Live'
@@ -188,7 +188,7 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
         // Taslak atıldıysa ya da proje silindiyse yazılacak yer yok.
         if (s.draft?.id !== wsId && !s.workspaces.some((w) => w.id === wsId)) return
         s.update(wsId, (w) => {
-          let next = setDeviceState(w, active, cl5.exportState())
+          let next = setDeviceState(w, active, markStartup(cl5.exportState(), startupSent.current === 'plain' ? 'plain' : 'lineCheck'))
           for (const id of otherCl5s(w, active)) {
             const others = w.deviceState?.[id]
             const shared = cl5.shareHeadAmps(others)
@@ -200,6 +200,10 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
       const off = cl5.onStateChange(() => {
         if (!timer) timer = setTimeout(save, CL5_SAVE_MS)
       })
+      // saved with the other kind of source: CH1-26 names and gains follow, in the saved states too
+      // (another CL5's too: its head amps are this one's)
+      const mode = mixerStartup(latest.current)
+      if ([initial, others].some((x) => x !== undefined && savedStartup(x) !== mode)) cl5.convertStartup(mode)
       // The mixer drives the head amps of its Rios (a real CL sets the Rios it controls): CL5 → D2 / D3.
       const pushToRio = (only?: string) => {
         const s = store.getState()
@@ -274,11 +278,11 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
       rioSeen.current.set(rio.id, key)
       cl5.setHeadAmps(ha, unit)
     }
-    // the source changed while the console is open: CH1-26 names follow
+    // the source changed while the console is open: CH1-26 names and gains follow
     const startup = mixerStartup(ws)
     if (startupSent.current !== startup) {
       startupSent.current = startup
-      cl5.convertNames(startup)
+      cl5.convertStartup(startup)
     }
     applyUploadGains(active)
   }, [ws])

@@ -4,7 +4,7 @@
 
 import { createElement } from 'react'
 import { produce } from 'immer'
-import { clearLineCheckNames, fillLineCheckNames, setStartupMode, startupConsole, startupMode, type Startup } from './model/lineCheck'
+import { clearLineCheck, fillLineCheck, setStartupMode, startupConsole, startupMode, type Startup } from './model/lineCheck'
 import { parseConsole, saveFileName, serializeConsole } from './model/saveLoad'
 import { createFrontPanel } from './model/frontPanel'
 import { setAudioActive, setAudioBase, setOtherMix, setExtraMix } from './audio/engine'
@@ -74,10 +74,10 @@ export function setStartup(mode: Startup): void {
   setStartupMode(mode)
 }
 
-/** The source changed while this console is open: CH1-26 names follow (only where the user has not renamed them). */
-export function convertNames(mode: Startup): void {
+/** The source changed while this console is open: CH1-26 names and the Rios' gains follow (only where the user has not changed them). */
+export function convertStartup(mode: Startup): void {
   setStartupMode(mode)
-  useStore.getState().editConsole((c) => (mode === 'plain' ? clearLineCheckNames(c) : fillLineCheckNames(c)))
+  silentLoad(() => useStore.getState().editConsole((c) => (mode === 'plain' ? clearLineCheck(c) : fillLineCheck(c))))
 }
 
 /** Loads a saved state. Broken or foreign data opens the factory console and returns false. */
@@ -92,10 +92,9 @@ export function importState(data: unknown): boolean {
     resetState()
     return false
   }
-  // The user's own sounds: a console saved with the site's channel names takes the factory ones back.
   const { console: loaded, frontPanel } = r
   silentLoad(() => {
-    useStore.getState().loadConsole(startupMode() === 'plain' ? produce(loaded, clearLineCheckNames) : loaded)
+    useStore.getState().loadConsole(loaded)
     useFrontPanel.getState().loadPanel(frontPanel)
     mountNetwork()
   })

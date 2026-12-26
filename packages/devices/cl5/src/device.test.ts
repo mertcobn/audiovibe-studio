@@ -75,7 +75,7 @@ it('head amps: read, write only what differs, and report console changes', async
 })
 
 it('the user\'s own sounds (plain start): a fresh console is factory-named with faders at 0 dB; a saved one loses the site\'s names', async () => {
-  const { setStartup, convertNames, getHeadAmps } = await import('./device')
+  const { setStartup, convertStartup, getHeadAmps } = await import('./device')
   const saved = (() => { resetState(); return exportState() })()
   try {
     setStartup('plain')
@@ -86,11 +86,15 @@ it('the user\'s own sounds (plain start): a fresh console is factory-named with 
     expect(c.channels.CH40.fader).toBe(c.channels.CH1.fader)
     expect(getHeadAmps()[0].gain).toBe(-6)
     importState(saved)
+    convertStartup('plain')
     expect(useStore.getState().console.channels.CH1.name).not.toBe('Kick In')
-    convertNames('lineCheck')
+    expect(getHeadAmps()[0].gain).toBe(-6)
+    convertStartup('lineCheck')
     expect(useStore.getState().console.channels.CH1.name).toBe('Kick In')
-    convertNames('plain')
+    expect(getHeadAmps()[0].gain).toBe(13)
+    convertStartup('plain')
     expect(useStore.getState().console.channels.CH1.name).not.toBe('Kick In')
+    expect(getHeadAmps()[0].gain).toBe(-6)
   } finally {
     setStartup('lineCheck')
   }

@@ -89,6 +89,18 @@ export function mixerStartup(ws: Workspace): 'lineCheck' | 'plain' {
   return ws.sources.includes('builtin') ? 'lineCheck' : 'plain'
 }
 
+/**
+ * The startup a mixer's saved state follows, kept in the state itself: 'plain' is marked, no mark means the
+ * line check. A state opened with the other kind of source is converted once (its package's convertStartup).
+ */
+export function savedStartup(state: unknown): 'lineCheck' | 'plain' {
+  return (state as { startup?: unknown } | null | undefined)?.startup === 'plain' ? 'plain' : 'lineCheck'
+}
+export function markStartup(state: unknown, mode: 'lineCheck' | 'plain'): unknown {
+  const { startup: _was, ...rest } = state as { startup?: unknown }
+  return mode === 'plain' ? { ...rest, startup: mode } : rest
+}
+
 /** Kablo takılabilen her şey: seçili kaynaklar, sonra ekipman. */
 export function allDevices(ws: Workspace): Device[] {
   return [...sourceDevices(ws), ...ws.devices]

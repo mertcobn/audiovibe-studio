@@ -11,6 +11,7 @@ const mixer = () => import('@audiovibe/pm7/host').then((m): RioMixer<ReturnType<
   onEdit: m.onPm7Edit,
   ports: (id, units, s) => m.channelPorts(id, units, s ? m.activeInputs(s.patch) : [], s ? s.racks.map((r) => r.unit) : []),
   startup: m.startupState,
+  convert: (mode) => m.editPm7((d) => m.convertStartup(d, mode)),
   parse: m.parsePm7State,
   start: m.startPm7Audio,
   stop: m.stopPm7Audio,
