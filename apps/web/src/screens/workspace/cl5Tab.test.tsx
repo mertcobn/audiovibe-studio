@@ -87,6 +87,9 @@ vi.mock('@audiovibe/cl5', () => fake.mod)
 vi.hoisted(() => { (globalThis as { AudioContext?: unknown }).AudioContext ??= class {} })
 vi.mock('@audiovibe/engine', async (orig) => ({ ...(await orig<object>()), startEngine: async () => {} }))
 
+// The device panels load together on first use; on a busy CI machine that takes longer than findBy's 5 s.
+beforeAll(async () => { await import('./deviceViews') }, 60_000)
+
 beforeEach(() => {
   fake.api.value = 0
   fake.api.imported = []
@@ -254,6 +257,8 @@ it('the Rio switched off and on again (REFRESH: factory head amps) takes the con
   const id = idOf(app, FESTIVAL)
   await app.router.navigate(`/w/${id}?tab=rio3224d2-1`)
   await waitFor(() => expect((stateOf(app, id, 'rio3224d2-1') as { ha: { gain: number }[] } | undefined)?.ha[0].gain).toBe(20))
+  // a click on a missing switch would pass silently
+  await waitFor(() => expect(document.querySelector('[data-control="power"]')).not.toBeNull())
   await app.user.click(document.querySelector('[data-control="power"]')!)
   expect((stateOf(app, id, 'rio3224d2-1') as { power: boolean }).power).toBe(false)
   await app.user.click(document.querySelector('[data-control="power"]')!)

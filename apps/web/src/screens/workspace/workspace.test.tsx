@@ -6,6 +6,9 @@ import { fitScale } from '../../ui/FitFrame'
 const CONCERT = '13 Aralık 2026 · XX grubu konseri'
 const REHEARSAL = 'Cumartesi provası'
 
+// The device panels load together on first use; on a busy CI machine that takes longer than findBy's 5 s.
+beforeAll(async () => { await import('./deviceViews') }, 60_000)
+
 it('fitScale fits the console canvas inside the box', () => {
   expect(fitScale(1273, 1000, 2546, 1300)).toBeCloseTo(0.5)
   expect(fitScale(2546, 650, 2546, 1300)).toBeCloseTo(0.5)
