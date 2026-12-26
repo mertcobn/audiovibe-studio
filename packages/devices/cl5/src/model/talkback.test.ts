@@ -7,7 +7,6 @@ import { monitorFeeds } from './monitorPath'
 import { sourceColumn } from './consoleSources'
 import { talkbackInputSource, talkbackJackRow, talkbackRow } from './talkback'
 import { makeBasis } from './sourceBasis'
-import { createFrontPanel, talkbackLevelGain, TALKBACK_LEVEL_UNITY } from './frontPanel'
 import type { TalkbackState } from './monitor'
 
 const start = produce(createInitialConsole(), applyLineCheck)
@@ -98,13 +97,5 @@ describe('talkback (RM p114-116)', () => {
       N,
     )
     expect(both.monitorOut[0][4] / off.monitorOut[0][4]).toBeCloseTo(0.01)
-  })
-
-  it('TALKBACK LEVEL knob: 0 dB at its opening position, 5 dB a step, off at 0 (site stage)', () => {
-    expect(createFrontPanel().talkbackLevel).toBe(TALKBACK_LEVEL_UNITY)
-    expect(talkbackLevelGain(TALKBACK_LEVEL_UNITY)).toBeCloseTo(1)
-    expect(talkbackLevelGain(10)).toBeCloseTo(10)
-    expect(talkbackLevelGain(4)).toBeCloseTo(Math.pow(10, -0.5))
-    expect(talkbackLevelGain(0)).toBe(0)
   })
 })

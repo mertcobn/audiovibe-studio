@@ -1,12 +1,12 @@
 // Connects the console model to the audio engine. The computer's speakers play the console's PHONES
-// output × PHONES LEVEL, or, when the panel listens to the stage, the speakers and in-ears plugged
+// output, or, when the panel listens to the stage, the speakers and in-ears plugged
 // into the jacks of this console's Rio and its OMNI OUT (@audiovibe/engine listening).
 
 import { listening, listenRows, setHeadAmpHpf, type Hear, type Listener } from '@audiovibe/engine'
 import { compensatedGains, headAmpHpf } from '../model/gainComp'
 import { padSwitches } from '../model/headamp'
 import { masterFrequency } from '../model/systemSetup'
-import { connectMic, initAudio, padClick, setMix, setOscillator, setRioGains, setTalkbackGain } from '../audio/engine'
+import { connectMic, initAudio, padClick, setMix, setOscillator, setRioGains } from '../audio/engine'
 import type { MixArgs } from '../audio/engine'
 import type { StageGains } from '../audio/mixWorklet'
 import { consoleDeviceId, isVirtual, onlineIo, type OnlineDevice } from '../model/danteSetup'
@@ -26,7 +26,7 @@ import { keyInCueFilter, monitorFeeds } from '../model/monitorPath'
 import { oscPortRows, OSC_PORTS } from '../model/oscillator'
 import { talkbackJackRow, TB_PORT } from '../model/talkback'
 import { OMNI_JACKS, patchedRioJacks, RIO_ANALOG_OUTS, rioOutKey, yieldedJacks } from '../model/jacks'
-import { monitorLevelGain, phonesLevelGain, talkbackLevelGain, type FrontPanelState } from '../model/frontPanel'
+import { monitorLevelGain, type FrontPanelState } from '../model/frontPanel'
 import type { ConsoleState } from '../model/console'
 import { processing, useStore } from './store'
 import { useFrontPanel } from './frontPanelStore'
@@ -120,7 +120,7 @@ function pushMix(c: ConsoleState, panel: FrontPanelState) {
 
 /**
  * The console model as a mixer runs it: what the computer's speakers play is the console's PHONES
- * output × PHONES LEVEL (`hear` 'phones') or the listened speakers plugged into its jacks ('stage').
+ * output (`hear` 'phones') or the listened speakers plugged into its jacks ('stage').
  */
 export function mixArgs(c: ConsoleState, panel: FrontPanelState, hear: Hear, listeners: Listener[], yielded: readonly string[] = [], link: ConsoleLink = NO_LINK): MixArgs {
   const devices = liveDevices(c)
@@ -155,7 +155,6 @@ export function mixArgs(c: ConsoleState, panel: FrontPanelState, hear: Hear, lis
   const lines = portFeeds(c, basis, n, linkPorts, feeds, monLevel)
   const omniDelays = OMNI_JACKS.map((j) => portDelayMs(c, j))
   const width = mon.phones[0].length
-  const k = phonesLevelGain(panel.phonesLevel)
   // A jack with a delay is heard through its delayed tap (mixWorklet.ts): Rio jacks, then OMNI OUT
   const jacks: Record<string, number[]> = {}
   const jackDelays = [...rioDelays, ...omniDelays]
@@ -171,7 +170,7 @@ export function mixArgs(c: ConsoleState, panel: FrontPanelState, hear: Hear, lis
   const out =
     hear === 'stage'
       ? listenRows(listeners, jacks, wide)
-      : { main: mon.phones.map((r) => r.map((g) => g * k)), sub: [Array<number>(width).fill(0), Array<number>(width).fill(0)] }
+      : { main: mon.phones, sub: [Array<number>(width).fill(0), Array<number>(width).fill(0)] }
   const source = c.system.wordClock
   return {
     clock: { source, ok: masterFrequency(source) !== 'UNLOCK' },
@@ -220,7 +219,6 @@ export function startAudio(): void {
   bridged = true
   pushGains(processing(useStore.getState()))
   pushOsc(processing(useStore.getState()))
-  setTalkbackGain(talkbackLevelGain(useFrontPanel.getState().panel.talkbackLevel))
   const panel = () => useFrontPanel.getState().panel
   const push = () => pushMix(processing(useStore.getState()), panel())
   repush = push
@@ -239,10 +237,9 @@ export function startAudio(): void {
     // Faders, pan, patch and inserts change the bus gains.
     if (s !== prev) pushMix(s, panel())
   })
-  // PHONES LEVEL and TALKBACK LEVEL
+  // MONITOR LEVEL
   useFrontPanel.subscribe((st, old) => {
-    if (st.panel.talkbackLevel !== old.panel.talkbackLevel) setTalkbackGain(talkbackLevelGain(st.panel.talkbackLevel))
-    if (st.panel.phonesLevel !== old.panel.phonesLevel || st.panel.monitorLevel !== old.panel.monitorLevel) push()
+    if (st.panel.monitorLevel !== old.panel.monitorLevel) push()
   })
   // The panel's PHONES / stage switch, its cables and listen switches
   listening.subscribe(push)

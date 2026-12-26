@@ -40,8 +40,7 @@
   isolation: isolate;
 }
 /* every drawing lets the pointer through to its control */
-.cl5-body,
-.fe-plate {
+.cl5-body {
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -211,6 +210,14 @@
 
 /* ---------- strips ---------- */
 
+.deck {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+}
+
 /* drawn flat, set on the deck by its transform (geo.ts stripTransform) */
 .strip {
   position: absolute;
@@ -354,11 +361,6 @@
 .mb-led.mb-green:nth-child(-n + 7) { fill: #ff5a45; }
 .mb-led.mb-red { fill: #f8283c; }
 
-/* ---------- front edge ---------- */
-
-.fe-line { fill: none; stroke: #6f6f6f; stroke-width: 1.4; }
-.console .fe-print { fill: #8d8d8d; }
-
 /* ---------- the touch screen in the panel ---------- */
 
 .display-frame {
@@ -398,8 +400,8 @@
   position: relative;
 }
 
-/* CONSOLE LOCK (RM p210): a cover over every control; the screen, MONITOR LEVEL, the front edge and the
-   source player stay above it */
+/* CONSOLE LOCK (RM p210): a cover over every control; the screen, MONITOR LEVEL and the source player
+   stay above it; the deck has its own cover */
 .lock-cover {
   position: absolute;
   inset: 0;
@@ -408,6 +410,6 @@
 .console.locked .display-frame,
 .console.locked .monitor-level .encoder,
 .console.locked .left-col,
-.console.locked .front-edge .encoder {
+.console.locked .deck {
   z-index: 901;
 }
