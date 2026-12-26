@@ -3,6 +3,7 @@
 
 import type { DynSettings } from '@audiovibe/cl5/dsp/dynDsp'
 import type { Biquad } from '@audiovibe/cl5/dsp/eqDsp'
+import type { RackWires, UnitMeter, UnitProc } from './rackEngine'
 
 export const N_STRIPS = 120
 export const N_MIXES = 60
@@ -16,6 +17,8 @@ export const STA_L = MATRIX0 + N_MATRICES
 export const N_NODES = STA_L + 4
 /** Output sources that are not nodes, numbered after them. */
 export const VIRTUAL = ['mon a l', 'mon a r', 'mon b l', 'mon b r', 'cue a l', 'cue a r', 'cue b l', 'cue b r', 'mon a c', 'mon b c', 'tb']
+/** PHONES A L, R as the hosts of an insert, after the VIRTUAL ones (rackEngine.ts). */
+export const PHONES0 = N_NODES + 12
 /** OMNI OUT 1-8, AES/EBU OUT, then the Dante ports of the Rio OUTPUTs (model/patch.ts outputSources). */
 export const JACKS = 12 + 64
 /** Jack sources after the VIRTUAL ones: DIRECT OUT of each channel. */
@@ -119,6 +122,8 @@ export type ToPm7Worklet =
   /** Nodes whose processing changed. */
   | { t: 'proc'; list: [number, NodeProc][] }
   | { t: 'gains'; gains: WorkletGains }
+  /** The racks: units that changed (null: gone), and all of their patching when any of it did. */
+  | { t: 'rack'; units: [string, UnitProc | null][]; wires: RackWires | null }
   /** What the computer plays: 'phones' PHONES A; 'stage' rows over the jacks (main L, main R, sub L, sub R). */
   | { t: 'listen'; hear: 'phones' | 'stage'; rows: [number[], number[], number[], number[]] }
 
@@ -137,6 +142,8 @@ export interface Pm7Peaks {
   extra: Float32Array
   /** The last RTA_SIZE samples of what the RTA reads. */
   waves: Float32Array[]
+  /** Of every running unit of the racks (rackParams.ts names them). */
+  rack: Record<string, UnitMeter>
 }
 
 export const RTA_SIZE = 4096

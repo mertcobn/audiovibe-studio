@@ -26,10 +26,12 @@ export interface Pm7Meters {
   /** RTA bars, dBFS, and their held peaks; empty while it is off. */
   rta?: readonly number[]
   rtaHeld?: readonly number[]
+  /** Of every running unit of the racks (audio/rackParams.ts unitOf): dBFS into and out of L and R, gain reductions and the bands of multiband ones. */
+  rack: Record<string, { io: number[]; gr: number[]; x: number[][] }>
 }
 
 const silent = (): [number, number] => [-Infinity, -Infinity]
-export const pm7Meters = createStore<Pm7Meters>(() => ({ strips: {}, dyn1: {}, dyn2: {}, cue: silent() }))
+export const pm7Meters = createStore<Pm7Meters>(() => ({ strips: {}, dyn1: {}, dyn2: {}, cue: silent(), rack: {} }))
 
 /** A strip's level at one point of its signal. */
 export const levelAt = (m: Pm7Meters, id: string, point: MeterPointName): number => m.points?.[id]?.[METER_POINTS.indexOf(point)] ?? -Infinity

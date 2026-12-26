@@ -5,7 +5,9 @@ import { produce, type Draft } from 'immer'
 import { POINTS, type Pm7Peaks, type ToPm7Worklet } from './protocol'
 import { RTA_BANDS, rtaLevels } from './rta'
 import { auxFeeds, inputMap, jackFeeds, keyMap, portGains, procs, stateGains } from './params'
-import { createPm7State, DELAY_POINTS, DIRECT_POINTS, type Pm7State } from '../model/state'
+import { rackUnits, rackWires } from './rackParams'
+import { insertUnit, mountAuto, mountGeq, mountPlug, setBand, setPlug, setSource } from '../model/rack'
+import { createPm7State, DELAY_POINTS, DIRECT_POINTS, INSERT_POINTS, type Pm7State } from '../model/state'
 import { pressKey } from '../model/panel'
 import { toggleGc } from '../model/params'
 import { sounding } from '../model/scenes'
@@ -40,11 +42,13 @@ function mixer(start: Pm7State) {
   let n = 0
   const amp = [0.5, 0]
   const sent = new Map<number, string>()
+  const sentRack = new Map<string, string>()
   const apply = (next: Pm7State) => {
     s = next
     const play = sounding(s)
     send({ t: 'inputs', map: inputMap('pm7-1', PORTS, [], play), keys: keyMap('pm7-1', PORTS, [], play), jacks: jackFeeds('pm7-1', PORTS, [], play), aux: auxFeeds('pm7-1', PORTS, [], play) })
     send({ t: 'proc', list: procs(play, FS, sent) })
+    send({ t: 'rack', units: rackUnits(play, FS, sentRack), wires: rackWires(play) })
     send({ t: 'gains', gains: stateGains(play) })
   }
   apply(start)
@@ -561,5 +565,141 @@ describe('PM7 signal flow (one running mixer)', () => {
     expect(RTA_BANDS[top] / 1000).toBeCloseTo(1, 1)
     expect(Math.abs(bars[top] + 6)).toBeLessThan(1.5)
     expect(bars[top - 20]).toBeLessThan(-60)
+  })
+
+  // ---- the racks (OM p.246-297)
+
+  /** RupertComp830 as a plain gain of `db`. */
+  const amp = (d: Draft<Pm7State>, at: number, db: number, to: string, ver = 'STEREO') => {
+    mountPlug(d, at, 'RupertComp830', ver, to)
+    for (const k of d.rack.units[at].params.keys()) { setPlug(d, at, k, 'THRESHOLD', 0); setPlug(d, at, k, 'GAIN', db) }
+  }
+  const quiet = (d: Draft<Pm7State>) => { d.channels[0].fader = -20 }
+  it('INSERT: heard at every point with [ON], not without; BYPASS passes through', () => {
+    const m = mixer(open((d) => { quiet(d); amp(d, 0, 6, 'ins 0 0 ch 1') }))
+    m.feed(0, 0.1)
+    m.sine(1000)
+    const dry = m.run(80).l
+    for (const point of INSERT_POINTS) {
+      m.edit((d) => { d.channels[0].insert[0] = true; d.channels[0].insertPoint[0] = point })
+      expect(db(m.run(80).l / dry), point).toBeCloseTo(6, 0)
+    }
+    m.edit((d) => { d.rack.units[0].bypass[0] = true })
+    expect(db(m.run(80).l / dry)).toBeCloseTo(0, 1)
+  })
+  it('INSERT blocks A-D and INSERT 1, 2 add up; outputs, STEREO and the monitor have them too', () => {
+    const m = mixer(open((d) => {
+      quiet(d)
+      amp(d, 0, 6, 'ins 0 0 ch 1')
+      amp(d, 3, 6, 'ins 0 3 ch 1')
+      amp(d, 6, 6, 'ins 1 1 ch 1')
+      amp(d, 9, 6, 'ins 0 0 st a')
+      amp(d, 12, 6, 'ins 0 0 ph a')
+      amp(d, 16, 6, 'ins 0 0 mon a')
+    }))
+    m.feed(0, 0.02)
+    m.sine(1000)
+    const dry = m.run(80).l
+    m.edit((d) => { d.channels[0].insert[0] = true })
+    expect(db(m.run(80).l / dry)).toBeCloseTo(12, 0)
+    m.edit((d) => { d.channels[0].insert[1] = true })
+    expect(db(m.run(80).l / dry)).toBeCloseTo(18, 0)
+    m.edit((d) => { d.stereos[0].insert[0] = true })
+    const o = m.run(80)
+    expect(db(o.l / dry)).toBeCloseTo(24, 0)
+    expect(db(o.r / dry)).toBeCloseTo(24, 0)
+    m.edit((d) => { d.phones[0].insert = true })
+    expect(db(m.run(80).r / dry)).toBeCloseTo(30, 0)
+    const mon = m.run(80).meters.taps[1]
+    m.edit((d) => { d.monitor.insert[0] = true })
+    expect(db(m.run(80).meters.taps[1] / mon)).toBeCloseTo(6, 0)
+  })
+  it('a STEREO plug-in on two channels turns both down alike, a DUAL one each its own', () => {
+    for (const ver of ['STEREO', 'DUAL']) {
+      const m = mixer(open((d) => {
+        mountPlug(d, 0, 'RupertComp830', ver)
+        d.rack.units[0].params.forEach((_, k) => { setPlug(d, 0, k, 'THRESHOLD', -40); setPlug(d, 0, k, 'RATIO', 10) })
+        setSource(d, { kind: 'plug', at: 0, side: 0 }, 'ins 0 0 ch 1')
+        setSource(d, { kind: 'plug', at: 0, side: 1 }, 'ins 0 0 ch 2')
+        d.channels[0].insert[0] = d.channels[1].insert[0] = true
+        d.channels[0].fader = -138
+      }))
+      m.sine(1000)
+      m.feed(1, 0.005)
+      const o = m.run(200)
+      if (ver === 'STEREO') expect(db(o.l / 0.005)).toBeLessThan(-15)
+      else expect(db(o.l / 0.005)).toBeGreaterThan(-3)
+    }
+  })
+  it('a reverb between a MIX and a channel: SEND in, the channel plays it, and it rings on', () => {
+    const m = mixer(open((d) => {
+      mountPlug(d, 0, 'REV-X', '')
+      setSource(d, { kind: 'plug', at: 0, side: 0 }, 'mix 1')
+      setSource(d, { kind: 'plug', at: 0, side: 1 }, 'mix 1')
+      d.patch.inputs[4] = 'PLUG 1 L'
+      d.channels[4].fader = 0
+      d.channels[0].toStereo = [false, false]
+      d.channels[0].sends.on[0] = true
+      d.channels[0].sends.level[0] = 0
+      d.mixes[0].fader = 0
+    }))
+    m.sine(500)
+    const on = m.run(200)
+    expect(on.l).toBeGreaterThan(0.01)
+    expect(on.meters.rack['p0.0'].io[0]).toBeGreaterThan(0.1)
+    m.feed(0, 0)
+    expect(m.run(60).l).toBeGreaterThan(0.003)
+    m.edit((d) => { d.channels[4].on = false })
+    expect(m.run(60).l).toBe(0)
+  })
+  it('GEQ and PEQ in an insert; GEQ ON', () => {
+    const m = mixer(open((d) => {
+      quiet(d)
+      mountGeq(d, 0, '31BandGEQ', 'ins 0 0 ch 1')
+      d.channels[0].insert[0] = true
+    }))
+    m.sine(1000)
+    const dry = m.run(80).l
+    m.edit((d) => setBand(d, 0, 17, 10))
+    expect(db(m.run(120).l / dry)).toBeCloseTo(10, 0)
+    m.edit((d) => { d.rack.geq[0].on = false })
+    expect(db(m.run(120).l / dry)).toBeCloseTo(0, 1)
+    m.edit((d) => {
+      mountGeq(d, 2, '8BandPEQ', 'ins 0 0 ch 1')
+      Object.assign(d.rack.geq[2].peq!.bands[4], { freq: 1000, gain: -9 })
+    })
+    expect(db(m.run(120).l / dry)).toBeCloseTo(-9, 0)
+  })
+  it('Automixer: channels of one group share one gain; override and mute', () => {
+    const m = mixer(open((d) => {
+      mountAuto(d, 32)
+      for (const i of [0, 1]) {
+        setSource(d, { kind: 'auto', at: i, side: 0 }, `ins 0 0 ch ${i + 1}`)
+        d.channels[i].insert[0] = true
+        d.channels[i].insertPoint[0] = 'POST ON'
+      }
+    }))
+    m.sine(1000)
+    m.feed(1, 0.5)
+    const o = m.run(300)
+    expect(20 * Math.log10(o.meters.rack.a0.gr[0])).toBeCloseTo(-3, 1)
+    m.edit((d) => { d.rack.auto.ch[1].mode = 'mute' })
+    const one = m.run(300)
+    expect(20 * Math.log10(one.meters.rack.a0.gr[0])).toBeCloseTo(0, 1)
+    expect(one.meters.rack.a1.gr[0]).toBeLessThan(0.001)
+    m.edit((d) => { d.rack.auto.mute[0] = true })
+    expect(m.run(900).l).toBeLessThan(0.001)
+  })
+  it('CUE of a plug-in is heard in the phones', () => {
+    const m = mixer(open((d) => {
+      quiet(d)
+      amp(d, 0, 6, 'ins 0 0 ch 1')
+      d.channels[0].insert[0] = true
+      insertUnit(d, 0, 0, 0, 'ch 1')
+    }))
+    m.sine(1000)
+    m.feed(0, 0.1)
+    m.edit((d) => { d.ui.rk.cue[0] = 'plug 0 0' })
+    expect(db(m.run(80).l / 0.1)).toBeCloseTo(6, 0)
   })
 })

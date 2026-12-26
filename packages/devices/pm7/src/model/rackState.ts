@@ -17,8 +17,9 @@ export const TEMPOS = ['OFF', 'TEMPO 1', 'TEMPO 2', 'TEMPO 3', 'TEMPO 4', 'MIDI 
 /**
  * A mounted plug-in. A STEREO one (or one with a single version) has one set of parameters and its sides L and R, a DUAL one two of each: A and B.
  * `src`: what each side processes: '' nothing, a bus ('mix 1', 'mtx 2', 'st a l') as a send, or 'ins <0|1> <0-3> <strip>', a block of an INSERT.
+ * `key`: what the EXT of a KEY IN hears (a strip's name).
  */
-export interface PlugUnit { type: string; version: string; title: string[]; params: Params[]; bypass: boolean[]; safe: boolean[]; src: string[]; tempo: string; bpm: number }
+export interface PlugUnit { type: string; version: string; title: string[]; params: Params[]; bypass: boolean[]; safe: boolean[]; src: string[]; tempo: string; bpm: number; key: string }
 export interface PeqBand { freq: number; gain: number; q: number; bypass: boolean }
 export interface Peq { type: string; bands: PeqBand[]; lowShelf: boolean; highShelf: boolean; notch: { on: boolean; q: number; freq: number }[] }
 export type GeqType = '31BandGEQ' | 'Flex15GEQ' | '8BandPEQ'
@@ -48,7 +49,7 @@ export const createAuto = (size: Automix['size'] = 0): Automix => ({ size, meter
 export function createPlug(type: string, version: string): PlugUnit {
   const t = plugType(type)!
   const sides = version === 'DUAL' ? 2 : 1
-  return { type, version, title: times(sides, () => type), params: times(sides, () => plugDefaults(t, version)), bypass: times(sides, () => false), safe: [false, false], src: ['', ''], tempo: 'OFF', bpm: 120 }
+  return { type, version, title: times(sides, () => type), params: times(sides, () => plugDefaults(t, version)), bypass: times(sides, () => false), safe: [false, false], src: ['', ''], tempo: 'OFF', bpm: 120, key: '' }
 }
 export const createRack = (): RackState => ({ units: {}, geq: {}, auto: createAuto(), safeAlloc: false, range: 12, tempo: [120, 120, 120, 120] })
 
@@ -81,6 +82,7 @@ export function repairPlug(raw: unknown): PlugUnit | null {
   u.src = u.src.map((_, i) => source(at('src', i)))
   u.tempo = pick(r.tempo, TEMPOS, 'OFF')
   u.bpm = num(r.bpm, 20, 300, 120)
+  u.key = typeof r.key === 'string' && !r.key.startsWith('ins') ? source(r.key) : ''
   return u
 }
 export function repairGeq(raw: unknown): GeqUnit | null {

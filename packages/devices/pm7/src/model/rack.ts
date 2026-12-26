@@ -274,14 +274,14 @@ export function followTempo(d: D, at: number, tempo: string): void {
   const m = /^TEMPO (\d)$/.exec(tempo)
   if (m) { u.bpm = d.rack.tempo[Number(m[1]) - 1]; applyTempo(u) }
 }
-/** TAP TEMPO: the mean of the taps; a tap further than 20 BPM away begins again, one beyond 300 BPM does not count (OM p.297). */
+/** TAP TEMPO: the mean interval of the last taps; outside 20-300 BPM they count for nothing (OM p.297). */
 export function tapTempo(d: D, tempo: number, now = Date.now()): void {
   const last = d.ui.rk.taps.at(-1) ?? 0
   const gap = now - last
-  if (gap < 200) return
   d.ui.rk.taps = gap > 3000 ? [now] : [...d.ui.rk.taps, now].slice(-5)
   const t = d.ui.rk.taps
-  if (t.length > 1) setTempo(d, tempo, 60000 / ((t.at(-1)! - t[0]) / (t.length - 1)))
+  const bpm = 60000 / ((t.at(-1)! - t[0]) / (t.length - 1))
+  if (bpm >= 20 && bpm <= 300) setTempo(d, tempo, bpm)
 }
 
 export const paramOf = (u: PlugUnit | Draft<PlugUnit>, name: string): PlugParam | undefined => plugParams(plugType(u.type)!, u.version).find((p) => p.name === name)
@@ -433,3 +433,6 @@ export function pasteGeq(d: D, half: number, swap = false, raw = d.ui.rk.geqClip
 export { createPeq, GEQ_TYPES }
 /** The strip a source belongs to: 'ins 0 2 st a l' → 'st a l'. */
 export const stripOfSource = (x: string) => x.replace(/^ins \d \d /, '')
+/** Whether a key or a band of a plug-in is on CUE (SIDECHAIN CUE, KEY IN CUE, CUE of the MBC4): it takes CUE A. */
+export const rackKeyCue = (r: RackState) => Object.values(r.units).some((u) => u.src.some(Boolean) && u.params.some((p) => CUES_OF.some((k) => p[k] === 'ON')))
+const CUES_OF = ['LOW', 'LOW MID', 'HIGH MID', 'HIGH'].map((b) => `${b} CUE`).concat([...'ABCD'].map((b) => `${b} KEY IN CUE`), ['1 SC CUE', '2 SC CUE'])

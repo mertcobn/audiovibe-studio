@@ -43,5 +43,5 @@ export function photoState(): Pm7State {
 export function photoMeters(): Pm7Meters {
   const ids = [...Array.from({ length: 120 }, (_, i) => `ch ${i + 1}`), 'st a', 'st b']
   const all = (v: number) => Object.fromEntries(ids.map((id) => [id, v]))
-  return { strips: all(0), dyn1: { ...all(-20), 'ch 1': 0 }, dyn2: all(-30), cue: [0, 0] }
+  return { strips: all(0), dyn1: { ...all(-20), 'ch 1': 0 }, dyn2: all(-30), cue: [0, 0], rack: {} }
 }

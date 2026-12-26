@@ -10,6 +10,7 @@ import { faderDb, FADER_BOTTOM, FADER_TOP } from '../ui/geo'
 import { keyFilterBiquad } from '@audiovibe/cl5/dsp/dynDsp'
 import { cued, soloMuted } from './cue'
 import { eqFilters, passFilter } from './eq'
+import { rackKeyCue } from './rack'
 import { outputSources, usesSilk } from './patch'
 import { FOLLOW, MATRICES, MIXES, OFF_DB, type Lcr, type Pm7State, type Sends, type Strip } from './state'
 import { groupMuted, isMuted, kindOf, numOf, SELECTABLE, stripOf } from './strips'
@@ -185,7 +186,7 @@ export function stateGains(s: Pm7State): WorkletGains {
   const active = [false, false]
   for (const b of [0, 1] as const) {
     const list = cued(s, (b + 1) as 1 | 2)
-    active[b] = list.length > 0 || (b === 0 && !!s.cue.key)
+    active[b] = list.length > 0 || !!s.ui.rk.cue[b] || (b === 0 && (!!s.cue.key || rackKeyCue(s.rack)))
     const done = new Set<string>()
     const add = (id: string, viaDca: boolean) => {
       const x = numOf(id)

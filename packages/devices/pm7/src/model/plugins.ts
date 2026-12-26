@@ -47,14 +47,16 @@ const NONE = /^$/
 const prem = (type: keyof typeof PREMIUM_PARAMS): PlugParam[] => PREMIUM_PARAMS[type].map((d) => ({ name: d.name, spec: d.spec, def: d.def, ...(d.mount ? { mount: d.mount } : {}) }))
 
 const NOTE = 'NOTES'
-const dynBand = (b: string, freq: number, wide: number, thr: number, ratio: string, shelf: boolean): PlugParam[] => [
-  q(`${b} ON`, ONOFF, 'ON'), q(`${b} SC CUE`, ONOFF, 'OFF'), ...(shelf ? [q(`${b} SHELF`, ONOFF, 'OFF')] : []),
+/** Boost and cut of the Dynamic EQ4: finer than the Dynamic EQ's (4.5:1, 2.9:1 and 1.70:1 in the picture, OM p.283). TODO(verify) the steps. */
+const RATIOS4 = ['∞:1', '20.0:1', '10.0:1', '8.00:1', '6.00:1', '5.00:1', '4.50:1', '4.00:1', '3.50:1', '3.20:1', '2.90:1', '2.60:1', '2.40:1', '2.20:1', '2.00:1', '1.90:1', '1.80:1', '1.70:1', ...DYN_EQ_RATIOS.slice(DYN_EQ_RATIOS.indexOf('1.60:1'))]
+const dynBand = (b: string, freq: number, wide: number, thr: number, ratio: string, speed: string, shelf: boolean): PlugParam[] => [
+  q(`${b} ON`, ONOFF, 'ON'), q(`${b} KEY IN`, 'INT, EXT'), q(`${b} KEY IN CUE`, ONOFF, 'OFF'), ...(shelf ? [q(`${b} SHELF`, ONOFF, 'OFF')] : []),
   q(`${b} FREQUENCY`, '20.0 Hz to 20.0 kHz', freq), q(`${b} Q`, '15.0-0.50', wide), q(`${b} THRESHOLD`, '-80.0 to +10.0 dB', thr),
-  q(`${b} RATIO`, list(...DYN_EQ_RATIOS), ratio), q(`${b} MODE`, 'BELOW, ABOVE', 'ABOVE'), q(`${b} ATK/REL`, 'FAST, SLOW, AUTO', 'FAST'),
+  q(`${b} RATIO`, list(...RATIOS4), ratio), q(`${b} MODE`, 'BELOW, ABOVE', 'ABOVE'), q(`${b} ATK/REL`, 'FAST, SLOW, AUTO', speed),
 ]
-const mbc = (b: string): PlugParam[] => [
-  q(`${b} IN`, ONOFF, 'ON'), q(`${b} CUE`, ONOFF, 'OFF'), q(`${b} GAIN`, '-18.0 to +12.0 dB', 0), q(`${b} THRESHOLD`, '-80.0 to 0.0 dB', -20),
-  q(`${b} RATIO`, { kind: 'num', from: 1, to: 20, decimals: 1, unit: ':1', log: true, pre: [], post: [] }, 2), q(`${b} ATTACK`, '0.1-120.0 ms', 20), q(`${b} RELEASE`, '5-1000 ms', 100),
+const mbc = (b: string, gain: number, thr: number, attack: number, release: number): PlugParam[] => [
+  q(`${b} IN`, ONOFF, 'ON'), q(`${b} CUE`, ONOFF, 'OFF'), q(`${b} GAIN`, '-18.0 to +12.0 dB', gain), q(`${b} THRESH`, '-80.0 to 0.0 dB', thr),
+  q(`${b} RATIO`, { kind: 'num', from: 1, to: 20, decimals: 1, unit: ':1', log: true, pre: [], post: [] }, 3.5), q(`${b} ATTACK`, '0.1-120.0 ms', attack), q(`${b} RELEASE`, '5-1000 ms', release),
 ]
 const num = (from: number, to: number, decimals: number, unit = '', log = false, pre: string[] = [], post: string[] = []): ParamSpec => ({ kind: 'num', from, to, decimals, unit, log, pre, post })
 
@@ -96,7 +98,7 @@ export const PLUGINS: PlugType[] = [
   type('Phaser', 'DELAY / MOD', 2, 2, 'fx', fx('PHASER')),
   type('Max100', 'DELAY / MOD', 1, 2, 'own', [q('SPEED', '0.10-10.00 Hz', 0.5), q('MODE', '1, 2, 3, 4', '4'), q('FOOT', ONOFF, 'ON'), q('SYNC', 'OFF/ON'), q('NOTE', NOTE, '1/4')]),
   type('Dual Phaser', 'DELAY / MOD', 1, 2, 'own', [
-    q('LFO1 RATE', '0.067-20.000 Hz', 0.5), q('LFO1 SHAPE', 'SINE, SQUARE'), q('LFO2 RATE', '0.111-20.000 Hz', 1), q('A ON', ONOFF, 'ON'), q('A DEPTH', num(1, 10, 1), 5), q('A FEEDBACK', num(1, 10, 1), 3),
+    q('LFO1 RATE', '0.067-20.000 Hz', 0.5), q('LFO1 SHAPE', 'SINE, SQUARE'), q('LFO2 RATE', '0.111-20.000 Hz', 1), q('LFO2 SHAPE', 'SINE, SQUARE'), q('A ON', ONOFF, 'ON'), q('A DEPTH', num(1, 10, 1), 5), q('A FEEDBACK', num(1, 10, 1), 3),
     q('B ON', ONOFF, 'ON'), q('B DEPTH', num(1, 10, 1), 5), q('B FEEDBACK', num(1, 10, 1), 3), q('B SWEEP', 'LFO1, LFO2'), q('B PHASE', 'NORM, REV'), q('MODE', '1, 2, 3, 4'),
     q('SYNC 1', 'OFF/ON'), q('NOTE 1', NOTE, '1/4'), q('SYNC 2', 'OFF/ON'), q('NOTE 2', NOTE, '1/4'),
   ], { tempo: true, short: 'Dual Ph' }),
@@ -130,8 +132,7 @@ export const PLUGINS: PlugType[] = [
   type('Equalizer601', 'EQ', 2, 2, 'fx', fx('EQUALIZER601', {}, NONE), { short: 'EQ601' }),
   type('DynamicEQ', 'EQ', 2, 2, 'premium', prem('Dynamic EQ'), V),
   type('DynamicEQ4', 'EQ', 3, 2, 'own', [
-    q('KEY IN SOURCE', 'INT, EXT'), q('KEY IN CUE', ONOFF, 'OFF'),
-    ...dynBand('A', 160, 3, -34, '5.00:1', true), ...dynBand('B', 500, 5, -36, '3.00:1', false), ...dynBand('C', 4870, 10, -42, '10.0:1', false), ...dynBand('D', 20000, 5, -30, '1.80:1', true),
+    ...dynBand('A', 160, 3, -34, '4.50:1', 'FAST', true), ...dynBand('B', 500, 5, -36, '2.90:1', 'AUTO', false), ...dynBand('C', 4870, 10, -42, '10.0:1', 'FAST', false), ...dynBand('D', 20000, 5, -30, '1.70:1', 'FAST', true),
   ], { ...V, short: 'DynEQ4' }),
 
   type('RupertComp754', 'DYNAMICS', 3, 2, 'own', [
@@ -140,7 +141,7 @@ export const PLUGINS: PlugType[] = [
     q('LIMIT IN', ONOFF, 'ON'), q('LIMIT THRESHOLD', '4.0 to 12.0 dB', 12), q('LIMIT RECOVERY', '100, 200, 800, AUTO'), q('LIMIT ATTACK', 'FAST, SLOW'),
   ], { ...V, short: 'Comp754' }),
   type('RupertComp830', 'DYNAMICS', 3, 2, 'own', [
-    q('SC HPF', '20-400 Hz', 20), q('SC LPF', '1.00 kHz-20.0 kHz', 20000), q('SC MF ON', ONOFF, 'OFF'), q('SC MF FREQ', '60-600 Hz', 200), q('SC MF x10', ONOFF, 'OFF'), q('SC MF GAIN', '-12.0 to +12.0 dB', 0), q('SC LISTEN', ONOFF, 'OFF'),
+    q('HPF ON', ONOFF, 'OFF'), q('HPF FREQ', '20-400 Hz', 80), q('LPF ON', ONOFF, 'OFF'), q('LPF FREQ', '1.00 kHz-20.0 kHz', 10000), q('MF ON', ONOFF, 'OFF'), q('MF FREQ', '60-600 Hz', 200), q('MF x10', ONOFF, 'OFF'), q('MF GAIN', '-12.0 to +12.0 dB', 0),
     q('COMP IN', ONOFF, 'ON'), q('THRESHOLD', '-52.0 to 0.0 dB', -20), q('RATIO', num(1.5, 20, 1, ':1', true, [], ['∞']), 2), q('ATTACK', '0.20-73.00 ms', 10), q('RELEASE', num(100, 2000, 0, 'ms', true), 400), q('AUTO RELEASE', ONOFF, 'OFF'), q('GAIN', '0.0 to 20.0 dB', 0),
   ], { ...V, short: 'Comp830' }),
   type('Portico5043', 'DYNAMICS', 2, 2, 'premium', prem('Portico5043'), V),
@@ -154,7 +155,7 @@ export const PLUGINS: PlugType[] = [
   type('BussComp369', 'DYNAMICS', 3, 2, 'premium', prem('Buss Comp 369'), { ...V, short: 'Comp369' }),
   type('MBC4', 'DYNAMICS', 3, 2, 'own', [
     q('XOVER LOW', '20.0 Hz to 20.0 kHz', 80), q('XOVER MID', '20.0 Hz to 20.0 kHz', 1000), q('XOVER HIGH', '20.0 Hz to 20.0 kHz', 8000),
-    ...mbc('LOW'), ...mbc('LO MID'), ...mbc('HI MID'), ...mbc('HIGH'), q('MASTER GAIN', '-18.0 to +12.0 dB', 0), q('KNEE', 'SOFT, HARD'), q('FLAVOUR', 'VCA, OPTO'), q('HARMONICS', num(0, 10, 1), 0),
+    ...mbc('LOW', -1.4, -34, 20, 100), ...mbc('LOW MID', 0, -24, 10, 50), ...mbc('HIGH MID', -1.5, -29.4, 3, 20), ...mbc('HIGH', 2, -33, 1.5, 10), q('MASTER', '-18.0 to +12.0 dB', 0), q('KNEE', '0-5', 2), q('FLAVOUR', 'VCA, OPTO'), q('HARMO', ONOFF, 'ON'),
   ], V),
 
   type('Distortion', 'SATURATION', 2, 1, 'fx', fx('DISTORTION'), { short: 'Dist.' }),
