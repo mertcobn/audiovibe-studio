@@ -23,7 +23,7 @@ describe('Yamaha RIVAGE PM7', () => {
     expect(t.jacks).toHaveLength(24)
     expect(t.jacks.find((j) => j.id === 'OUT8')).toMatchObject({ label: 'OMNI OUT 8', direction: 'out', kind: 'analog' })
     expect(t.jacks.find((j) => j.id === 'AESIN12')).toMatchObject({ kind: 'aes', direction: 'in' })
-    expect(t.view).toEqual({ width: 3625, height: 1825 })
+    expect(t.view).toEqual({ width: 3625, height: 1967 })
     expect(t.rear).toEqual({ width: 3625, height: 978 })
     expect(deviceModel('pm7')?.type).toBe('pm7')
   })

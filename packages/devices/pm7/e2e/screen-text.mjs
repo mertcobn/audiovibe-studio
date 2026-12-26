@@ -9,6 +9,8 @@ mkdirSync(OUT, { recursive: true })
 const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 3700, height: 900 }, deviceScaleFactor: Number(process.env.DPR ?? 1.5) })
 const errs = []; p.on('pageerror', (e) => errs.push(String(e)))
 await p.goto('http://localhost:5310/'); await p.waitForSelector('.pm7-screen')
+// only the centre screen is drawn: many times faster
+await p.evaluate(() => { for (let e = document.querySelector('[data-bay-screen="c"]'); e?.tagName !== 'svg'; e = e.parentElement) for (const x of e.parentElement.children) if (x !== e && !/^(defs|style)$/i.test(x.tagName) && !x.querySelector?.('defs')) x.style.display = 'none' })
 const PAGES = { gain: [''], eq: ['1ch', 'in1', 'in2', 'mix', 'mtx'], dyn: ['1ch', 'in1', 'in2', 'mix', 'mtx'], ins: ['1ch', 'i1', 'i2', 'do'], delay: ['12ch', 'in1', 'in2', 'mix', 'mtx', 'point'], to: [''], from: [''], st: [''], dca: ['1ch', 'dca', 'mute'], flow: [''] }
 const states = [['selected', {}], ['selected-mix', { selected: 'mix 3' }], ['selected-st', { selected: 'st a' }], ['overview', { view: 'overview' }], ['overview-mix', { view: 'overview', bank: 'mix' }],
   ['meters-out', { ui: { meters: 'OUTPUT' } }], ['meters-inout', { ui: { meters: 'IN/OUT' } }], ['list-meters', { ui: { sub: 'list|meters|c|905|166|118|c' } }], ['list-hpf', { ui: { sub: 'list|hpf|ch 1|670|280|100|c' } }]]
@@ -44,6 +46,7 @@ for (const tab of ['REVERB', 'DELAY / MOD', 'EQ', 'DYNAMICS', 'SATURATION', 'GEQ
 racked('mount', 'rack/send', { ui: { sub: 'mount' }, rk: { tab: 'REVERB', to: 'rack' } })
 racked('assign', 'rack/send', { ui: { sub: 'assign' }, rk: { pick: 'Reverb', place: 24, to: 'rack' } }); racked('assign-geq', 'rack/geq', { ui: { sub: 'assign' }, rk: { pick: '31BandGEQ', place: 0, to: 'geq 0' } })
 racked('ins', 'ins/0/0'); for (const [type, half] of [['31BandGEQ', 0], ['Flex15GEQ', 0], ['8BandPEQ', 0]]) racked(`g-${type}`, 'rack/gunit', { geq: [[type, half], [type, type[0] === '3' ? 2 : 1]], rk: { faders: 0 } })
+racked('board', 'ins/0/2', { board: 'ch 1' }); racked('board-st', 'ins/0/2', { board: 'st a', selected: 'st a' }); racked('board-in', 'ins/0/2', { board: 'ch 1', ui: { sub: 'port|in|board 0 0' } }); racked('board-out', 'ins/0/2', { board: 'ch 1', ui: { sub: 'port|out|iout 0 2 ch 1' } })
 racked('glink', 'rack/gunit', { geq: [['Flex15GEQ', 0], ['Flex15GEQ', 1]], ui: { sub: 'glink|0' } })
 for (const [name, ver] of await p.evaluate(() => window.__pm7Rack.pluginNames())) racked(`p-${name.replace(/ /g, '')}${ver[0] ?? ''}`, 'rack/unit', { mount: [[name, ver, 0]] })
 // the blocks of the INSERTs as the other screens show them
@@ -57,11 +60,14 @@ const LINKED = { items: SONGS.slice(0, 3).map((x, i) => ({ ...x, title: `Song0${
 states.push(['usb-link', { usb: LINKED, ui: { popup: 'scene/play' } }], ['usb-links', { usb: LINKED, sc: { tab: 'play' }, ui: { popup: 'scene/list' } }])
 for (const [name, usb, sub, edit, set] of [['play', USB, '', '', { titles: false, repeat: true, gain: [0, -6], rate: '96kHz' }], ['rec', LONG], ['format', USB, 'recfmt'], ['in', USB, 'port|rec|0'], ['out', USB, 'port|usb|0'], ['edit', USB, '', 'rec|title'], ['mkdir', USB, '', 'rec|mkdir']])
   states.push([`usb-${name}`, { usb, rec: set, ui: { popup: 'rack/rec', sub: sub ?? '', edit: edit ?? '' } }])
+// SHARD=0/3 … 2/3: run three at once, each its part
+const [PART, PARTS] = (process.env.SHARD ?? '0/1').split('/').map(Number)
+const todo = states.filter(([n]) => new RegExp(ONLY).test(n)).filter((_, i) => i % PARTS === PART)
 const report = []
-for (const [name, set] of states.filter(([n]) => new RegExp(ONLY).test(n))) {
+for (const [name, set] of todo) {
   await p.evaluate((usb) => window.__pm7Usb.setState(usb ?? { items: [], cur: -1, now: -1, pos: 0, mode: 'stop' }), set.usb)
   await p.evaluate((set) => window.__pm7((s) => {
-    const { ui, sc, selected, view, bank, stereo, lcr, dyn, osc, mount, geq, auto, rk, filled, usb, rec } = { ui: {}, selected: 'ch 1', view: 'selected', bank: 'in1', ...set }
+    const { ui, sc, selected, view, bank, stereo, lcr, dyn, osc, mount, geq, auto, rk, filled, usb, rec, board } = { ui: {}, selected: 'ch 1', view: 'selected', bank: 'in1', ...set }
     s.selected = selected
     Object.assign(s.ui.bays[1], { view, bank, layer: 0, sendKind: stereo || bank === 'in1' ? 'mix' : 'mtx', sendBank: 0 })
     Object.assign(s.ui, { popup: '', sub: '', popupBay: 1, meters: 'INPUT', sendTo: 'mix 1', assign: { dca: 0, mute: 0, bySel: false }, ...ui })
@@ -82,6 +88,7 @@ for (const [name, set] of states.filter(([n]) => new RegExp(ONLY).test(n))) {
     for (const [type, ver, at] of mount ?? []) R.mountPlug(s, at, type, ver, 'rack')
     for (const [type, at, to] of filled ?? []) R.mountPlug(s, at, type, 'STEREO', to)
     if (s.rack.units[0] && !filled) { s.rack.units[0].src = ['mix 1', 'mix 2']; s.rack.units[0].safe = [true, true]; s.patch.inputs[0] = 'PLUG 1 L'; s.patch.inputsB[0] = 'PLUG 1 R' }
+    s.rack.boards = {}; if (board) { R.mountBoard(s, 0, 2, board); s.rack.boards[0].in[0] = 'OMNI 7'; s.patch.outputs[4] = 'iout 0 2 ch 1' }
     s.rack.units = { ...s.rack.units } // a fresh object: the rack keeps its sources by it
     Object.assign(s.ui.rk, { at: 0, gat: 0, side: 0, group: 0, faders: -1, links: 0, top: 0, insTop: 0, geqTop: 0, auSel: 0, auTop: 0, pick: '', ver: '', ...rk })
     const c = s.channels[0]
@@ -124,6 +131,6 @@ for (const [name, set] of states.filter(([n]) => new RegExp(ONLY).test(n))) {
   }
 }
 await b.close()
-writeFileSync(`${OUT}/report${ONLY.replace(/\W/g, '')}.txt`, report.join('\n'))
-console.log(`${states.filter(([n]) => new RegExp(ONLY).test(n)).length} screens, ${report.length} issues, ${errs.length} errors`)
+writeFileSync(`${OUT}/report${ONLY.replace(/\W/g, '')}${PARTS > 1 ? `-${PART}` : ''}.txt`, report.join('\n'))
+console.log(`${todo.length} screens, ${report.length} issues, ${errs.length} errors`)
 if (errs.length) console.log(errs.slice(0, 3).join('\n'))

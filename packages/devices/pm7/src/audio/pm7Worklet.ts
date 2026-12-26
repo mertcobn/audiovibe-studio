@@ -164,6 +164,8 @@ class Node {
     this.early?.set(this.buf)
     if (this.delayAt === 5) this.late()
   }
+  /** After the inserts at POST ON: a DIRECT OUT from there. */
+  postOn() { if (this.directAt === 5) this.direct?.set(this.buf) }
   ringing(): boolean {
     return this.filter.ringing || this.eq.ringing || this.delay.ringing
   }
@@ -191,7 +193,7 @@ const SILENT: WorkletGains = {
   out: new Float32Array(N_NODES), taps: new Float32Array(TAPS * N_NODES), virtual: new Float32Array(VIRTUAL.length), mono: false,
   links: Array<boolean>(BUSES / 2).fill(false), jacks: Array<number>(JACKS).fill(-1), raw: [], aux: [],
   monitors: [0, 1].map(() => ({ delay: 0, dimCue: 1, cue: false, mode: 'LCR' as const, center: true, eq: [], dim: 1 })), cues: [0, 1].map(() => ({ mono: false, eq: [] })),
-  phones: { gain: 0, cue: false, monPost: false, cuePost: false, center: true }, osc: null, usb: { from: [-1, -1], gain: [1, 1], into: [], cue: ['', ''] },
+  phones: { from: 0, gain: 0, cue: false, monPost: false, cuePost: false, center: true }, osc: null, usb: { from: [-1, -1], gain: [1, 1], into: [], cue: ['', ''] },
   talk: { on: false, jack: 0, input: 0, jackHpf: [], inputHpf: [], silk: null, nodes: [], dim: 1, taps: [] },
 }
 
@@ -278,6 +280,9 @@ class Pm7Processor extends AudioWorkletProcessor {
   private waves = [new Float32Array(RTA_SIZE), new Float32Array(RTA_SIZE)]
   private wavePos = 0
   /** Outputs over PORT-PORT: jack → the feeds it plays. */
+  /** OUTBOARDs on output ports, by jack. */
+  private boards = new Map<number, [string, number]>()
+  private portBoards = new Map<string, number[]>()
   private portJacks = new Map<number, number[]>()
   private auxFeeds: number[][] = Array.from({ length: AUX }, () => [])
   private aux = Array.from({ length: AUX }, buffer)
@@ -322,12 +327,14 @@ class Pm7Processor extends AudioWorkletProcessor {
         this.map = m.map
         this.portKeys = new Map(m.keys.map(([n, i, feeds]) => [n * 2 + i, { buf: buffer(), feeds }]))
         this.portJacks = new Map(m.jacks)
+        this.portBoards = new Map(m.boards)
         this.auxFeeds = m.aux
       }
       else if (m.t === 'rack') {
         this.rack.setUnits(m.units)
         if (m.wires) {
           this.rack.wire(m.wires)
+          this.boards = new Map(m.wires.outs.map(([j, id, side]) => [j, [id, side]]))
           this.nodes.forEach((n, k) => n.inserts(this.rack.has(k, 0), this.rack.has(k, 5)))
         }
       }
@@ -487,6 +494,7 @@ class Pm7Processor extends AudioWorkletProcessor {
       n.live = true
     }
     const all = this.all
+    this.rack.outboards(this.portBoards, (i) => inputs[i]?.[0])
     if (b.power) this.rack.wake(this.host, 0)
     this.stage(all, (n) => n.start(), 0)
     this.stage(all, (n) => n.toFilter(), 1)
@@ -513,6 +521,7 @@ class Pm7Processor extends AudioWorkletProcessor {
     for (let k = 0; k < N_STRIPS; k++) {
       const n = nodes[k]
       if (!n.live) continue
+      n.postOn()
       this.meterDyn(k)
       const o = k * STRIP_STRIDE
       for (let j = 0; j < 4; j++) this.feed(STA_L + j, n, a.strips[o + j], b.strips[o + j])
@@ -580,6 +589,12 @@ class Pm7Processor extends AudioWorkletProcessor {
       if (ports && b.power) {
         this.jack.fill(0)
         for (const i of ports) if (inputs[i]?.[0]) addTo(this.jack, inputs[i][0], 1, 1)
+        this.play(j, stage)
+        continue
+      }
+      const board = this.boards.get(j)
+      if (board && b.power) {
+        this.jack.set(this.rack.outboard(...board) ?? this.silent)
         this.play(j, stage)
         continue
       }
@@ -669,7 +684,7 @@ class Pm7Processor extends AudioWorkletProcessor {
     b.monitors.forEach((m, k) => {
       const lrc = [taps[2 * k], taps[2 * k + 1], taps[8 + k]]
       const cue = [taps[4 + 2 * k], taps[5 + 2 * k]]
-      const p = k ? null : b.phones
+      const p = k === b.phones.from ? b.phones : null
       const hear = (post: boolean) => {
         if (!p) return
         const c = p.center ? Math.SQRT1_2 : 0

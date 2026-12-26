@@ -58,6 +58,16 @@ export function unpackMix(data: string): Mix {
   const { rack: _none, ...base } = factory()
   return { ...repairPart(base, patch(base, raw)), rack: repairRack((raw as { rack?: unknown } | null)?.rack) }
 }
+let stored: { data: string; mix: Mix } | undefined
+/** Whether the mix differs from the current scene, whose number the menu bar then marks with [E]; the fader layers do not count. */
+export function sceneEdited(s: Pm7State): boolean {
+  const data = s.scene.cur ? s.scenes.find((x) => x.num === s.scene.cur)?.data : undefined
+  if (data === undefined) return false
+  if (stored?.data !== data) stored = { data, mix: unpackMix(data) }
+  const { bays: _was, rack: _r, ...was } = stored.mix
+  const { bays: _now, rack: _q, ...now } = mixOf(s)
+  return diff(was, now) !== undefined
+}
 /** Whether a parameter of a strip comes from the scene. */
 type Pass = (id: string, param: string) => boolean
 const idOf = (kind: string, i: number) => (kind === 'st' ? `st ${'ab'[i]}` : `${kind} ${i + 1}`)

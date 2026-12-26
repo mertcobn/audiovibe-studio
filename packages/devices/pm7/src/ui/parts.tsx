@@ -126,11 +126,13 @@ export const PanelKnob = memo(function PanelKnob({ id, x, y, cap, glow }: { id: 
 
 /** The black pointer knobs: TALKBACK LEVEL, MONITOR A / B. `turn`: 0 … 1 of the travel. */
 export const Pointer = memo(function Pointer({ id, x, y, turn }: { id: string; x: number; y: number; turn: number }) {
-  const dots = Array.from({ length: 21 }, (_, i) => ((-150 + i * 15) * Math.PI) / 180)
+  // the scale lies on the panel, a little off the cap that stands out of it: 0 … 10 with four dots between two marks
+  const marks = Array.from({ length: 51 }, (_, i) => ((-135 + i * 5.4) * Math.PI) / 180)
+  const mark = (t: number, r: number) => `${(Math.sin(t) * r - 3.6).toFixed(1)} ${(-Math.cos(t) * r - 16.6).toFixed(1)}`
   return (
     <g data-knob={id} data-wheel="" className="pm7-knob" transform={at(x, y)}>
-      <path d={dots.map((t, i) => (i % 2 ? '' : `M${(Math.sin(t) * 19).toFixed(1)} ${(-Math.cos(t) * 19 - 18).toFixed(1)}L${(Math.sin(t) * 22).toFixed(1)} ${(-Math.cos(t) * 22 - 18).toFixed(1)}`)).join('')} className="pm7-tick" />
-      {dots.map((t, i) => (i % 2 ? <circle key={i} cx={Math.sin(t) * 20.6} cy={-Math.cos(t) * 20.6 - 18} r={0.9} className="pm7-dot" /> : null))}
+      <path d={marks.map((t, i) => (i % 5 ? '' : `M${mark(t, 18.6)}L${mark(t, 23)}`)).join('')} className="pm7-tick" />
+      <path d={marks.map((t, i) => (i % 5 ? `M${mark(t, 20.2)}L${mark(t, 21.7)}` : '')).join('')} className="pm7-tick is-dot" />
       <use href="#pm7-pointer" />
       <rect x={-1.7} y={-11.5} width={3.4} height={13} rx={0.8} transform={`rotate(${-150 + turn * 300})`} className="pm7-pointer-line" />
     </g>
@@ -221,8 +223,12 @@ export const Defs = memo(function Defs() {
       {v('pm7-back', 0, 100, [[0, '#767c86'], [5, '#3d4353'], [20, '#404959'], [100, '#424b5a']])}
       {v('pm7-trim', 98, 1580, [[98, '#8f96a3'], [112, '#c6cbd4'], [126, '#ffffff'], [142, '#d8dce4'], [200, '#c3c8d1'], [640, '#aeb5c1'], [710, '#c5cbd5'], [755, '#f6f8fb'], [800, '#d8dde6'], [900, '#aab1be'], [1200, '#b5bbc8'], [1580, '#c4c9d5']])}
       {v('pm7-rail', 1579, 1610, [[1579, '#8b92a1'], [1582, '#dde1ea'], [1587, '#b3bac8'], [1597, '#c3c9d6'], [1602, '#a8afbe'], [1604, '#5e6675'], [1610, '#2f3643']])}
+      {v('pm7-under', 1825, 1967, [[1825, '#05070a'], [1836, '#10141b'], [1879, '#171c25'], [1890, '#0d1117'], [1950, '#141820'], [1967, '#0b0e13']])}
+      {v('pm7-underlight', 1825, 1967, [[1825, '#e9f1ff'], [1860, '#7f93b8'], [1910, '#33405a'], [1967, '#151b28']])}
+      {v('pm7-edge-plate', 1855, 1961, [[1855, '#333b49'], [1862, '#252c38'], [1950, '#1d232d'], [1961, '#151a22']])}
+      {v('pm7-hanger', -19, 19, [[-19, '#4a5362'], [0, '#262c37'], [19, '#1a1f28']])}
       {v('pm7-arm', 1609, 1825, [[1609, '#101318'], [1612, '#020203'], [1750, '#030303'], [1762, '#333333'], [1772, '#444444'], [1784, '#2c2c2c'], [1796, '#020203'], [1805, '#010102'], [1806.5, '#4a5160'], [1812, '#353b48'], [1814, '#0a0c11'], [1825, '#090b10']])}
-      {v('pm7-cheek', 98, 1825, [[98, '#4a5465'], [112, '#444d5d'], [135, '#272d39'], [200, '#1c212b'], [600, '#1c222c'], [690, '#212732'], [745, '#2e3544'], [785, '#394050'], [830, '#262d38'], [900, '#1d232d'], [1500, '#20252f'], [1700, '#232833'], [1825, '#1b2029']])}
+      {v('pm7-cheek', 98, 1825, [[98, '#4a5465'], [112, '#3b4453'], [124, '#566171'], [136, '#444d5d'], [152, '#2a303d'], [200, '#1c212b'], [600, '#1c222c'], [690, '#212732'], [738, '#39414f'], [760, '#505b6b'], [784, '#454e5e'], [812, '#2d3441'], [845, '#1f252f'], [900, '#1d232d'], [1500, '#20252f'], [1700, '#232833'], [1825, '#1b2029']])}
       {h('pm7-knob-g', [[0, '#dfe5ee', 0.75], [0.1, '#6f7a8d', 0.35], [0.26, '#3d4656', 0.5], [0.36, '#aeb7c6', 0.4], [0.5, '#e3e8f0', 0.5], [0.6, '#3d4656', 0.5], [0.78, '#8a94a5', 0.4], [0.9, '#59637a', 0.4], [1, '#e6ebf2', 0.8]])}
       {h('pm7-body-g', [[0, '#8b93a3'], [0.1, '#2c3340'], [0.25, '#58616f'], [0.33, '#12161d'], [0.48, '#3b4452'], [0.6, '#0e1218'], [0.75, '#555e6d'], [0.9, '#1c212b'], [1, '#8b93a3']])}
       <linearGradient id="pm7-well-g" x1="0.2" y1="0" x2="0.7" y2="1">
@@ -231,6 +237,9 @@ export const Defs = memo(function Defs() {
       <radialGradient id="pm7-ball-g" cx="0.5" cy="0.35"><stop offset="0" stopColor="#56606f" /><stop offset="0.55" stopColor="#262d38" /><stop offset="0.85" stopColor="#4c5564" /><stop offset="1" stopColor="#8a93a3" /></radialGradient>
       <radialGradient id="pm7-foot-shadow"><stop offset="0.45" stopColor="#0b0e14" stopOpacity="0.6" /><stop offset="1" stopColor="#0b0e14" stopOpacity="0" /></radialGradient>
       <radialGradient id="pm7-hot" cx="0.5" cy="0.45"><stop offset="0" stopColor="#ff5a33" stopOpacity="0.95" /><stop offset="0.6" stopColor="#d1361c" stopOpacity="0.75" /><stop offset="1" stopColor="#7e1f12" stopOpacity="0" /></radialGradient>
+      <linearGradient id="pm7-touch-foot" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#dfe3ea" /><stop offset="0.3" stopColor="#8f98a8" /><stop offset="0.55" stopColor="#c9ced8" /><stop offset="0.8" stopColor="#8a93a3" /><stop offset="1" stopColor="#e8ebf0" /></linearGradient>
+      {h('pm7-touch-g', [[0, '#e9edf3'], [0.14, '#7b8494'], [0.3, '#c5cbd6'], [0.46, '#6a7383'], [0.6, '#d9dee6'], [0.78, '#717a8a'], [1, '#eef1f5']])}
+      <linearGradient id="pm7-touch-cap" x1="0" y1="0" x2="0.3" y2="1"><stop offset="0" stopColor="#8f98a8" /><stop offset="0.45" stopColor="#b9c0cc" /><stop offset="0.75" stopColor="#f3f5f8" /><stop offset="1" stopColor="#9aa3b2" /></linearGradient>
       <linearGradient id="pm7-silk-g" x1="0" y1="0" x2="1" y2="1">
         <stop offset="0" stopColor="#c4cbd3" /><stop offset="0.35" stopColor="#d9dee5" /><stop offset="0.65" stopColor="#a9b0bd" /><stop offset="1" stopColor="#c5cbd6" />
       </linearGradient>
@@ -241,14 +250,15 @@ export const Defs = memo(function Defs() {
       <linearGradient id="pm7-fader-b" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stopColor="#c9ced8" /><stop offset="0.35" stopColor="#8d94a3" /><stop offset="0.5" stopColor="#5d6473" /><stop offset="0.7" stopColor="#a7adba" /><stop offset="1" stopColor="#d5d9e1" />
       </linearGradient>
-      <linearGradient id="pm7-orange"><stop offset="0" stopColor="#ff4a10" /><stop offset="0.5" stopColor="#ff7a1c" /><stop offset="1" stopColor="#ff4a10" /></linearGradient>
-      <radialGradient id="pm7-orange-c" cx="0.5" cy="0.55" r="0.62"><stop offset="0" stopColor="#ffffa8" /><stop offset="0.55" stopColor="#ffff78" /><stop offset="0.82" stopColor="#ffd23e" /><stop offset="1" stopColor="#ff9a1e" /></radialGradient>
+      <linearGradient id="pm7-orange"><stop offset="0" stopColor="#f0280a" /><stop offset="0.5" stopColor="#ff6414" /><stop offset="1" stopColor="#e8300c" /></linearGradient>
+      <radialGradient id="pm7-orange-c" cx="0.5" cy="0.55" r="0.62"><stop offset="0" stopColor="#ffffb0" /><stop offset="0.72" stopColor="#ffff80" /><stop offset="0.88" stopColor="#ffe04a" /><stop offset="1" stopColor="#ff9a1e" /></radialGradient>
 
       <symbol id="pm7-screw" overflow="visible">
-        <circle r={7.4} fill="#3a4251" stroke="#10141b" strokeWidth={1.7} />
-        <circle r={4.4} fill="#4d5668" />
-        <path d="M0 -3.2L1 -1.2L3.2 0L1 1.2L0 3.2L-1 1.2L-3.2 0L-1 -1.2Z" fill="#06080c" />
-        <path d="M-6 5.4A8 8 0 0 0 6 5.4" fill="none" stroke="#6b7588" strokeWidth={0.7} />
+        <circle r={7.6} fill="#454e5f" stroke="#151a22" strokeWidth={1.5} />
+        <circle r={5.6} fill="none" stroke="#6b7588" strokeWidth={0.9} />
+        <circle r={4.6} fill="#424b5b" />
+        <path d="M0 -3.4L0.8 -0.8L3.4 0L0.8 0.8L0 3.4L-0.8 0.8L-3.4 0L-0.8 -0.8Z" fill="#080a0f" />
+        <path d="M-6 5.6A8.2 8.2 0 0 0 6 5.6" fill="none" stroke="#7b8598" strokeWidth={0.7} />
       </symbol>
       <symbol id="pm7-screw-light" overflow="visible">
         <circle r={7} fill="#c3c9d5" stroke="#4e5665" strokeWidth={1.3} />
@@ -257,35 +267,40 @@ export const Defs = memo(function Defs() {
 
       <symbol id="pm7-deck-foot" overflow="visible">
         <ellipse cx={15} cy={1} rx={30} ry={15} fill="url(#pm7-foot-shadow)" />
-        <path d={scallop(15.2, 1.6, 10)} fill="#7e8899" fillOpacity={0.28} stroke="#aab3c2" strokeOpacity={0.6} strokeWidth={0.6} />
-        <path d="M-13.4 3Q-10 13.4 0 13.6Q10 13.4 13.4 3" fill="none" stroke="#dfe4ec" strokeOpacity={0.6} strokeWidth={1.1} />
-        <path d="M-10.5 6Q0 14.5 10.5 6" fill="none" stroke="#39414f" strokeOpacity={0.6} strokeWidth={1.6} />
+        <path d="M-14.8 -2Q-15.6 6 -10.6 11Q0 17 10.6 11Q15.6 6 14.8 -2Z" fill="#1b212b" fillOpacity={0.55} />
+        <path d={scallop(15, 1.2, 12)} fill="#566070" fillOpacity={0.55} stroke="#c3cad6" strokeOpacity={0.45} strokeWidth={0.6} />
+        <path d="M-10.8 11.2Q0 16.4 10.8 11.2" fill="none" stroke="#12161d" strokeOpacity={0.8} strokeWidth={1.6} />
       </symbol>
       <symbol id="pm7-deck-glow" overflow="visible">
-        <path d="M-13.6 -9L-11 -3L-13 3L-8 7M10.5 -14L12.6 -9L14.6 -3L11 3L6 8" fill="none" stroke="#e2492c" strokeOpacity={0.85} strokeWidth={1.9} />
-        <path d="M-9 -6L-6 4M9 -8L7 2" stroke="#b8341c" strokeOpacity={0.7} strokeWidth={1.6} />
+        <path d="M-12.8 -7L-13.8 -1L-9.6 2.6M10.8 -13L13 -7L14.6 -2L11.4 1.6" fill="none" stroke="#e2492c" strokeOpacity={0.8} strokeWidth={1.7} />
+        <path d="M-10 -8L-8.4 1M9.4 -9L8 0M-6 8.4L-2 10M6 8.4L2.4 10" stroke="#c23a20" strokeOpacity={0.6} strokeWidth={1.4} />
       </symbol>
       <symbol id="pm7-deck-top" overflow="visible">
-        <path d="M-8 -15L-11.4 4Q0 12 11.4 4L8 -15Z" fill="url(#pm7-knob-g)" />
-        <path d="M-11.4 4L-6.4 6.6L-4 9.4L0 8L4 9.4L6.4 6.6L11.4 4" fill="none" stroke="#e4e8ef" strokeOpacity={0.5} strokeWidth={0.8} />
-        <path d="M-2.4 -6L-3 5M3 -6L3.6 4" stroke="#f7f9fc" strokeOpacity={0.55} strokeWidth={1.1} />
-        {[[-10.4, 8.4], [-5.6, 11.6], [0, 12.8], [5.6, 11.6], [10.4, 8.4], [-14.4, -1], [14.4, -1]].map(([x, y]) => <circle key={x} cx={x} cy={y} r={1} fill="#fff" fillOpacity={0.9} />)}
-        <path d={scallop(9.9, 1, 11)} transform="translate(0 -15.4)" fill="#667080" stroke="#c6cdd8" strokeWidth={0.7} />
-        <circle cy={-17.6} r={8.6} fill="#9099a8" stroke="#dde2ea" strokeWidth={1.1} />
-        <circle cy={-18} r={6.7} fill="url(#pm7-well-g)" stroke="#59616f" strokeWidth={0.6} />
+        <path d="M-10.4 -14L-12.8 -4L-14.4 1Q-9 8.6 0 8.8Q9 8.6 14.4 1L12.8 -4L10.4 -14Z" fill="url(#pm7-knob-g)" />
+        <path d="M-9.6 -9L-11.4 1.6L-6.8 5M-4.4 -6.4L-5.4 5.4M4.4 -6.4L5.4 5.4M9.6 -9L11.4 1.6L6.8 5" fill="none" stroke="#10141b" strokeOpacity={0.6} strokeWidth={1.5} />
+        <path d="M-7.2 -7.4L-8.6 2.4M-1.6 -6V5M2.2 -6L2.6 4M7.8 -7.6L9.2 1.8" stroke="#e9edf4" strokeOpacity={0.5} strokeWidth={0.9} />
+        <path d="M-14.4 1L-9.8 6.4L-4.8 5.8L0 9L4.8 5.8L9.8 6.4L14.4 1" fill="none" stroke="#eef1f6" strokeOpacity={0.4} strokeWidth={0.9} />
+        <path d="M-13.4 5.6Q-8.6 12.4 0 12.8Q8.6 12.4 13.4 5.6" fill="none" stroke="#f2f4f8" strokeOpacity={0.5} strokeWidth={1.1} />
+        {[[-13.6, 5], [-7.6, 10.6], [0, 12.6], [7.6, 10.6], [13.6, 5]].map(([x, y]) => <circle key={x} cx={x} cy={y} r={1.25} fill="#fff" fillOpacity={0.95} />)}
+        <path d={scallop(11, 0.8, 12)} transform="translate(0 -13.2) scale(1 0.8)" fill="#525c6b" stroke="#dbe0e8" strokeWidth={0.7} />
+        <circle cy={-16.6} r={9.6} fill="#7f8999" stroke="#dce1e9" strokeWidth={1} />
+        <path d="M-9 -13.8A9.6 9.6 0 0 0 9 -13.8" fill="none" stroke="#fff" strokeOpacity={0.7} strokeWidth={1.2} />
+        <circle cy={-17.4} r={7.3} fill="url(#pm7-well-g)" stroke="#3b4350" strokeWidth={0.8} />
       </symbol>
       {/* TOUCH AND TURN: a clear dome on a wide foot, over the plate's light */}
       <symbol id="pm7-touch" overflow="visible">
-        <ellipse cx={4} cy={2} rx={27} ry={20} fill="url(#pm7-foot-shadow)" fillOpacity={0.6} />
-        <circle r={20} fill="#c4cad4" stroke="#8b93a2" strokeWidth={1} />
-        <path d="M-19 5Q-14 17 0 18.5Q14 17 19 5" fill="none" stroke="#fff" strokeWidth={2.4} strokeOpacity={0.9} />
-        <path d="M-16 -4Q-15 9 0 12.6Q15 9 16 -4" fill="none" stroke="#6b7484" strokeWidth={2} />
-        <path d="M-12.5 20Q0 25 12.5 20L11.5 25.5Q0 29.5 -11.5 25.5Z" fill="#8f97a6" stroke="#f3f5f8" strokeWidth={0.9} />
-        <path d="M-10.5 -16L-13 4Q0 13 13 4L10.5 -16Z" fill="url(#pm7-knob-g)" stroke="#5f6878" strokeWidth={0.7} />
-        <path d="M-6 -12L-7.4 6M-1.4 -11V8M4 -12L5 7M8 -13L10 4" stroke="#39414f" strokeOpacity={0.55} strokeWidth={1.5} />
-        <path d="M-10.6 -14Q0 -7.6 10.6 -14" fill="none" stroke="#fff" strokeWidth={1.3} />
-        <circle cy={-20} r={9.8} fill="#9aa2b0" stroke="#f2f4f8" strokeWidth={1.4} />
-        <ellipse cy={-21.4} rx={6.6} ry={5.4} fill="#c9cfd9" />
+        <ellipse cx={10} cy={3} rx={28} ry={19} fill="url(#pm7-foot-shadow)" fillOpacity={0.55} />
+        <circle r={20} fill="url(#pm7-touch-foot)" stroke="#7d8697" strokeWidth={0.8} />
+        <path d="M-18.6 4Q-15 16.6 0 18Q15 16.6 18.6 4" fill="none" stroke="#fff" strokeWidth={2.2} strokeOpacity={0.9} />
+        <path d="M-15.4 -8Q-17.4 4 -9 10.4M15 -9Q17.4 2 11 9.6" fill="none" stroke="#fff" strokeOpacity={0.55} strokeWidth={2.4} />
+        <path d="M-12.4 20Q0 25 12.4 20L11.6 25.2Q0 28.6 -11.6 25.2Z" fill="#8a93a3" stroke="#626b7b" strokeWidth={0.9} />
+        <path d="M-10 -15L-11.4 6Q0 14 11.4 6L10 -15Z" fill="url(#pm7-touch-g)" />
+        <path d="M-7.4 -8L-8 7.4M-2.6 -6V9.6M7.6 -8L8.4 7" stroke="#2f3643" strokeOpacity={0.7} strokeWidth={1.9} />
+        <path d="M-5 -7L-5.4 8M2 -6.6V9M5 -7.6L5.4 7.6" stroke="#fff" strokeOpacity={0.85} strokeWidth={1.3} />
+        <path d="M-11.4 6Q-6 12.6 0 12.8Q6 12.6 11.4 6" fill="none" stroke="#5d6676" strokeWidth={1.2} />
+        <path d="M-10.8 -16Q-10.4 -9.4 0 -8.4Q10.4 -9.4 10.8 -16Z" fill="#aab1be" stroke="#f4f6f9" strokeWidth={1} />
+        <circle cy={-19.6} r={9.8} fill="url(#pm7-touch-cap)" stroke="#e9ecf2" strokeWidth={0.9} />
+        <path d="M-8.6 -17Q0 -10.6 8.6 -17" fill="none" stroke="#566072" strokeOpacity={0.7} strokeWidth={1.2} />
       </symbol>
 
       <symbol id="pm7-panel-body" overflow="visible">
@@ -309,23 +324,28 @@ export const Defs = memo(function Defs() {
       </symbol>
 
       <symbol id="pm7-pointer" overflow="visible">
-        <ellipse cy={-6} rx={30} ry={22} fill="url(#pm7-foot-shadow)" />
-        <path d="M-13.4 -20A13.4 12.6 0 0 1 13.4 -20L13.4 0H-13.4Z" fill="#14171d" />
-        <path d="M-10 -28V-6M-6 -30V-9M-2 -31.5V-10M2 -31.5V-10M6 -30V-9M10 -28V-6" stroke="#2b313c" strokeWidth={1.3} />
-        <circle r={13.6} fill="#3c4453" stroke="#191d25" strokeWidth={1} strokeDasharray="3 1.4" />
-        <circle r={11.6} fill="#424b5b" />
+        <ellipse cy={-4} rx={32} ry={24} fill="url(#pm7-foot-shadow)" />
+        <path d="M-17.4 -15A14.2 13 0 0 1 10.8 -17L13.2 -2H-13.6Z" fill="#06080b" />
+        <path d="M-13.6 -25L-10.4 -4M-9.4 -28L-6.6 -8M-5 -29.6L-2.4 -10M-0.4 -29.4L1.8 -10M4 -27.6L6 -8M8 -24.4L10 -4" stroke="#222833" strokeWidth={1.1} />
+        <path d="M-15.6 -21Q-11 -28.6 -3.4 -28.8Q5 -28.6 9.2 -22" fill="none" stroke="#39414f" strokeWidth={0.9} />
+        <circle r={13.6} fill="#454e5e" stroke="#0d1015" strokeWidth={1.3} strokeDasharray="4.6 1.6" />
+        <circle r={12} fill="#4b5465" />
       </symbol>
 
       <symbol id="pm7-fader-cap" overflow="visible">
-        <ellipse cx={17} cy={-1} rx={21} ry={34} fill="url(#pm7-foot-shadow)" />
-        <path d="M-14.8 -31Q0 -28.6 14.8 -31L15.2 -7.5H-15.2Z" fill="url(#pm7-fader-a)" />
-        <path d="M-14.8 -31Q0 -28.6 14.8 -31L15.2 -7.5H-15.2Z" fill="url(#pm7-fader-shine)" />
-        <path d="M-15.2 -7.5H15.2L15 7Q0 9.6 -15 7Z" fill="url(#pm7-fader-b)" />
-        <path d="M-15.6 9.4Q0 6.6 15.6 9.4L15 25.5Q12.4 27.6 11.4 23.5H-11.4Q-12.4 27.6 -15 25.5Z" fill="#c5cad4" />
-        <path d="M-15.6 9.4Q0 6.6 15.6 9.4L15.4 13Q0 9.8 -15.4 13Z" fill="#eef1f5" />
-        <path d="M-11 22.5A11 11 0 0 1 11 22.5Z" fill="#474f5f" />
-        <path d="M-7.4 22.5A11 12 0 0 1 -5 14.4M-2.6 22.5V12M2.6 22.5V12M7.4 22.5A11 12 0 0 0 5 14.4" fill="none" stroke="#8c94a4" strokeWidth={1} />
-        <path d="M-14.8 -31Q0 -28.6 14.8 -31" fill="none" stroke="#fff" strokeWidth={0.8} />
+        <ellipse cx={20} cy={0} rx={18} ry={32} fill="url(#pm7-foot-shadow)" />
+        <path d="M-14.6 -30.2Q-13 -31 -11 -30L-4 -29.4Q6 -29.8 11 -30.2L14.4 -30.6L14.8 -7.5H-14.9Z" fill="url(#pm7-fader-a)" />
+        <path d="M-14.6 -30.2Q0 -28.6 14.4 -30.6L14.8 -7.5H-14.9Z" fill="url(#pm7-fader-shine)" />
+        <path d="M-14.6 -30.2L-12.6 -30L-13 -8H-14.9ZM14.4 -30.4L13.2 -30.2L13.6 -8H14.8Z" fill="#6d7584" fillOpacity={0.55} />
+        <path d="M-14.9 -7.5H14.8L14.6 7.6Q0 9.6 -14.8 7.6Z" fill="url(#pm7-fader-b)" />
+        <path d="M-14.6 -5.4Q-4 -3 2 -5T14.6 -4.4V-2Q6 -3 0 -1.6T-14.6 -1.8Z" fill="#dfe3ea" fillOpacity={0.7} />
+        <path d="M-14.6 2.4Q-8 0.4 -2 2.6T14.4 1.6V4Q6 3.4 0 4.8T-14.6 4.6Z" fill="#454d5b" fillOpacity={0.55} />
+        <path d="M-15.8 7.4Q0 11.4 14.6 7.4L14.8 23.6Q12.6 26.4 11.2 22.6H-11.6Q-12.8 26.4 -15.4 23.6Z" fill="#b7bdc9" />
+        <path d="M-15.8 7.4Q0 11.4 14.6 7.4L14.6 11.6Q0 13.4 -15.8 11.6Z" fill="#fafbfd" />
+        <path d="M-15.6 14Q-13.6 18 -13.4 25M14.6 14Q13 18 12.8 25" fill="none" stroke="#737b8a" strokeWidth={1} />
+        <path d="M-11 22.8Q-9.6 11.4 0 11.2Q9.2 11.4 10.6 22.8Z" fill="#2c333f" />
+        <path d="M-7.6 21.6Q-6.6 15.6 -4 13.4M-3 21.6V12.8M2.4 21.6V12.8M7 21.6Q6.2 15.6 3.6 13.4" fill="none" stroke="#7d8595" strokeWidth={1.1} />
+        <path d="M-14.6 -30.2Q-13 -31 -11 -30L-4 -29.4Q6 -29.8 11 -30.2L14.4 -30.6" fill="none" stroke="#fff" strokeWidth={0.8} />
       </symbol>
     </defs>
   )

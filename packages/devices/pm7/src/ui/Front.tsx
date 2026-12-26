@@ -5,6 +5,7 @@ import { useStore } from 'zustand'
 import { pm7Usb } from '../recorder'
 import { memo, useRef, useState, type CSSProperties } from 'react'
 import { PM7_CANVAS as C } from '../layout'
+import { FrontEdge } from './FrontEdge'
 import { ledsLit, type Pm7Meters } from '../meters'
 import { cueLamp } from '../model/cue'
 import { editable, faderKey, offsetOf, sendKey } from '../model/overlay'
@@ -35,7 +36,7 @@ export interface Pm7FrontProps {
 const Fader = memo(function Fader({ id, u, db, red }: { id: string; u: number; db: number; red: boolean }) {
   const y = faderY(db)
   return (
-    <g data-fader={id} data-wheel="" className="pm7-fader" transform={at(X(u - 4.6, y), y)}>
+    <g data-fader={id} data-wheel="" className="pm7-fader" transform={at(X(u - 5.6, y), y)}>
       <use href="#pm7-fader-cap" />
       <path d="M-15.2 -7.5Q0 -6.4 15.2 -7.5" className={red ? 'pm7-fader-mark is-red' : 'pm7-fader-mark'} />
     </g>
@@ -62,9 +63,9 @@ const LaneParts = memo(function LaneParts({ id, u, strip, name, color, tag, num,
       <Key id={`on-${id}`} x={x(0, 1068)} y={1068} w={40} h={24} face={6} on={on !== ''} flash={on === 'flash'} label="ON" size={10.4} />
       <Lcd x={x(2.6, 1128)} y={1128} w={49} h={31} b={0} up>
         {strip && <L x={0} y={num ? -0.6 : 0} s={12.6} c="pm7-lcd-text is-name">{name}</L>}
-        {num && <L x={-22.4} y={9.8} s={6} a="start" c="pm7-lcd-text is-small">{tag}</L>}
-        {num && <L x={-4.6} y={9.8} s={6} a="end" c="pm7-lcd-text is-small">{num}</L>}
-        {num && <L x={16} y={9.8} s={6} a="end" c="pm7-lcd-text is-small">{fmtDb(db)}</L>}
+        {num && <L x={-22.4} y={9.8} s={6.8} a="start" c="pm7-lcd-text is-small">{tag}</L>}
+        {num && <L x={-3.4} y={9.8} s={6.8} a="end" c="pm7-lcd-text is-small">{num}</L>}
+        {num && <L x={16.6} y={9.8} s={6.8} a="end" c="pm7-lcd-text is-small">{fmtDb(db)}</L>}
       </Lcd>
       <rect transform={at(x(2.8, 1153), 1153.2)} x={-19.2} y={-3} width={38.4} height={6} rx={0.8} fill={colorOf(color).led} />
       <Fader id={id} u={u} db={db} red={id[0] === 'm'} />
@@ -119,9 +120,9 @@ const ColumnParts = memo(function ColumnParts({ bay, bank, layer, names, view, s
         const y = [1281, 1358.5, 1436][i]
         return (
           <Lcd key={y} x={x([933.5, 931.3, 929][i], y)} y={y} w={49} h={32} b={4.6} up>
-            <L x={-20} y={-7.6} s={8.4} a="start" c="pm7-lcd-text is-bank">{a}</L>
+            <L x={-21.4} y={-7.6} s={8.6} a="start" c="pm7-lcd-text is-bank">{a}</L>
             <path d="M-22 -0.4H22" className="pm7-lcd-line is-thick" />
-            <L x={-20} y={7.4} s={8.4} a="start" c="pm7-lcd-text is-bank">{b}</L>
+            <L x={-21.4} y={7.4} s={8.6} a="start" c="pm7-lcd-text is-bank">{b}</L>
           </Lcd>
         )
       })}
@@ -416,10 +417,12 @@ const CentreParts = memo(function CentreParts({ state }: { state: Pm7State }) {
       {[0, 1, 2, 3].map((i) => (
         <g key={i} data-key={`udk-${i + 9}`} role="button" className={lit[i + 8] ? 'pm7-key is-on' : 'pm7-key is-dim'} transform={at(2148 + i * 58.4, 1528)}>
           <rect x={-25.5} y={-28} width={51} height={57} rx={1} className="pm7-big-well" />
-          <path d="M-24 -27.6H24V-23H-24ZM-24 24H24V28H-24Z" className="pm7-big-glow" />
+          <path d="M-20 -27.6H21V-23H-20ZM-20 25H21V27.6H-20Z" className="pm7-big-glow" />
+          <path d="M-23.6 -8V8M24 -8V8" className="pm7-big-side" />
           <rect x={-20.5} y={-23} width={42} height={43} rx={1.5} fill="url(#pm7-orange)" />
-          <path d="M-18 -20Q0 -14.5 18.5 -20M-18 17Q0 11.5 18.5 17M-18 -20Q-12.5 -1 -18 17M18.5 -20Q13 -1 18.5 17" className="pm7-big-line" />
-          <rect x={-14.5} y={-16.5} width={29.5} height={30} rx={4} fill="url(#pm7-orange-c)" />
+          <path d="M-14 -20.4H15M-14 17.6H15" className="pm7-big-hot" />
+          <path d="M-18 -20Q0 -14.5 18.5 -20M-18 17Q0 11.5 18.5 17M-18 -20Q-13.5 -1 -18 17M18.5 -20Q14 -1 18.5 17" className="pm7-big-line" />
+          <path d="M-14.6 -16.6Q0.5 -13.6 15.4 -16.6Q13.4 -1 15.4 14Q0.5 11 -14.6 14Q-12.6 -1 -14.6 -16.6Z" fill="url(#pm7-orange-c)" />
         </g>
       ))}
     </g>
@@ -514,6 +517,7 @@ export function Front({ label, state: given, onStateChange }: Pm7FrontProps) {
       <SelectedParts strip={stripOf(state, sel) ?? state.channels[0]} id={sel} state={state} />
       <CentreParts state={state} />
       <UtilityParts monitor={state.monitor} off={off} />
+      <FrontEdge phones={state.monitor.phones} plug={state.monitor.plug} light={off ? 0 : state.monitor.light} />
     </svg>
   )
 }

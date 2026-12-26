@@ -178,7 +178,7 @@ export const library = (t: Tools, x: number, y: number, id: string) => (
 const COLORS_SHOWN = ['Blue', 'Orange', 'Yellow', 'Purple', 'Cyan', 'Magenta', 'Red', 'Green', 'LtGreen', 'White', 'OFF']
 const ICON_ROWS = [8, 10, 9, 10, 10, 9]
 const ICON_NAMES = [...Object.keys(ICONS), 'Blank']
-function NameWindow({ t, id, kbd }: { t: Tools; id: string; kbd: boolean }) {
+export function NameWindow({ t, id, kbd }: { t: Tools; id: string; kbd: boolean }) {
   const { s } = t
   const x = named(s, id)
   const color = x?.color ?? 'RED'

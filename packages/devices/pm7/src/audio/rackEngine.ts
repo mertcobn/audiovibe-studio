@@ -18,6 +18,8 @@ export type UnitProc =
   | { kind: 'plug'; type: string; own: boolean; mono: boolean; link: boolean; mix: number; fx?: RackEffectSettings; proc?: Params }
   | { kind: 'eq'; on: boolean; biquads: Biquad[] }
   | { kind: 'auto'; group: number; mode: 'man' | 'auto' | 'mute'; weight: number; mute: boolean }
+  /** OUTBOARD: out over an output port, back from an input port. */
+  | { kind: 'board' }
 
 /** Hosts of an insert: the nodes, then the rows of VIRTUAL (monitor and cue). */
 export interface RackWires {
@@ -31,8 +33,10 @@ export interface RackWires {
   cues: [number, string, number][]
   /** Unit, node: what its KEY IN EXT hears. */
   keys: [string, number][]
+  /** Jack, unit, side: an OUTBOARD on an output port. */
+  outs: [number, string, number][]
 }
-export const NO_WIRES: RackWires = { inserts: [], sends: [], returns: [], cues: [], keys: [] }
+export const NO_WIRES: RackWires = { inserts: [], sends: [], returns: [], cues: [], keys: [], outs: [] }
 /** Peaks into and out of L and R (linear), gain reduction of every compressor (dB ≤ 0), and what the graph of a multiband one moves. */
 /** Of the DYNAMIC EQ: what its bands hear, over their thresholds. The proc does not report it, so it is read from its bands. */
 const keyLevels = (x: unknown): number[] => ((x as { type?: string; b?: { env?: number; thr: number }[] } | null)?.b ?? []).flatMap((b) => (typeof b.env === 'number' ? [b.env > 1e-9 ? 20 * Math.log10(b.env) - b.thr : -100] : []))
@@ -73,6 +77,9 @@ class Unit {
   io: [number, number, number, number] = [0, 0, 0, 0]
   /** What CUE of its key or bands sends to CUE A. */
   heard: Float32Array | null = null
+  /** Of an OUTBOARD: what it sends, and what comes back this quantum. */
+  sent = [buffer(), buffer()]
+  back = [buffer(), buffer()]
   private fx: EffectUnit | FxBase | null = null
   private was: RackEffectSettings | null = null
   private proc: (PremiumProc | null)[] = [null, null]
@@ -123,6 +130,7 @@ class Unit {
   }
   get ringing(): boolean {
     if (this.eq?.ringing) return true
+    if (this.p?.kind === 'board') return top(this.back[0]) > 0 || top(this.back[1]) > 0
     if (this.fx) return this.fx.active
     return this.p !== null && this.p.kind !== 'eq' && this.quiet * Q < 0.3 * this.fs
   }
@@ -137,7 +145,8 @@ class Unit {
     for (const k of [0, 1]) this.io[k] = Math.max(this.io[k], pk[k])
     this.live = this.quiet < HOLD || this.ringing
     if (!p || !this.live) { this.out[0].fill(0); this.out[1].fill(0); this.heard = null; return }
-    if (p.kind === 'eq') this.eq!.process(a, this.out[0], Q)
+    if (p.kind === 'board') { this.sent[0].set(a); this.sent[1].set(b); this.back.forEach((x, k) => this.out[k].set(x)) }
+    else if (p.kind === 'eq') this.eq!.process(a, this.out[0], Q)
     else if (p.kind === 'auto') this.auto(p, a)
     else this.plug(p, a, b, l !== null, r !== null)
     for (const k of [0, 1]) this.io[2 + k] = Math.max(this.io[2 + k], (k ? r : l) || p.kind === 'plug' ? top(this.out[k]) : 0)
@@ -300,6 +309,16 @@ export class RackEngine {
     }
     if (level) for (const h of bufs) { const g = level(h); const b = host(h).buf; if (g > 1e-4) for (let i = 0; i < Q; i++) b[i] /= g }
   }
+  /** At the start of a quantum: what comes back to the OUTBOARDs, from the feeds of their input ports. */
+  outboards(feeds: Map<string, number[]>, input: (i: number) => Float32Array | undefined): void {
+    for (const [id, u] of this.units) if (u.p?.kind === 'board') for (const k of [0, 1]) {
+      u.sent[k].fill(0)
+      u.back[k].fill(0)
+      for (const i of feeds.get(`${id} ${k}`) ?? []) { const x = input(i); if (x) for (let j = 0; j < Q; j++) u.back[k][j] += x[j] }
+    }
+  }
+  /** What an OUTBOARD sends to its output port. */
+  outboard(id: string, side: number): Float32Array | undefined { return this.units.get(id)?.sent[side] }
   /** At the start of a quantum: the plug-ins that play into channels. */
   returns(put: (ch: number, x: Float32Array) => void): void {
     this.auto.now++

@@ -10,7 +10,7 @@ import { AUTO_METERS, pressAuto } from './automix'
 import { lin, log, type Param } from './params'
 import { PLUG_TABS, plugParams, plugType } from './plugins'
 import {
-  blockOf, clearBlock, clearUnused, copyGeq, copyPlug, defaultGeq, defaultPlug, editPeq, fits, flatGeq, followTempo, geqAt, geqFits, geqPair, geqs, hasTempo, linkGeq, mountAuto, mounted, mountGeq,
+  blockOf, clearBlock, clearUnused, copyGeq, copyPlug, defaultGeq, defaultPlug, editPeq, fits, flatGeq, followTempo, geqAt, geqFits, geqPair, geqs, hasTempo, linkGeq, mountAuto, mountBoard, mounted, mountGeq,
   mountPlug, nextGeq, nextPlace, pasteGeq, pastePlug, pasteUnit, plugPos, plugValue, pressPlug, rackList, setBand, setGeqOn, setLimit, setPlug, sidesOf, specOf, stripBlock, toggleBlock, turnPlug, unitAt, unmount, type Block,
 } from './rack'
 import { AUTO_GROUPS, GEQ_HALVES, geqSize, PLUG_UNITS, TEMPOS, type GeqType, type PlugUnit } from './rackState'
@@ -106,9 +106,10 @@ function openMount(d: D, to: string): void {
   const u = d.rack.units[at]
   const g = /^geq (\d+)$/.exec(to) ? d.rack.geq[Number(to.slice(4))] : block?.kind === 'geq' ? d.rack.geq[block.at] : undefined
   if (to.startsWith('geq') || g) d.ui.rk.tab = 'GEQ / PEQ'
-  else if (d.ui.rk.tab === 'GEQ / PEQ' && !b) d.ui.rk.tab = 'REVERB'
+  else if (/^(GEQ|OUT)/.test(d.ui.rk.tab) && !b) d.ui.rk.tab = 'REVERB'
   if (u) Object.assign(d.ui.rk, { tab: plugType(u.type)!.tab, pick: u.type, ver: u.version })
   if (g) d.ui.rk.pick = g.type
+  if (block?.kind === 'board') Object.assign(d.ui.rk, { tab: 'OUTBOARD', pick: 'OUTBOARD' })
   d.ui.sub = 'mount'
 }
 export const isGeqPick = (pick: string) => /^(31BandGEQ|Flex15GEQ|8BandPEQ)$/.test(pick)
@@ -129,6 +130,7 @@ function mountOk(d: D): void {
     d.ui.sub = ''
     return
   }
+  if (pick === 'OUTBOARD') { if (ins) mountBoard(d, Number(ins[1]), Number(ins[2]), ins[3]); d.ui.sub = ''; return }
   if (/^(32|64)ch/.test(pick)) {
     if (mountAuto(d, pick.startsWith('32') ? 32 : 64)) { d.ui.sub = ''; if (d.ui.popup === 'rack/gunit') d.ui.popup = 'rack/auto' }
     else d.ui.over = 'CONFIRMATION|GEQ is mounted here already.|'

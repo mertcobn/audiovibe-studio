@@ -26,7 +26,7 @@
 .pm7-lane-edge { fill: none; stroke: #eef1f6; stroke-width: 4.6; stroke-linejoin: round; }
 .pm7-plate { fill: #20252f; }
 .pm7-plate-hi { fill: #0c0f15; }
-.pm7-scale-major { stroke: #e9edf4; stroke-width: 1.9; }
+.pm7-scale-major { stroke: #dfe4ec; stroke-width: 1.7; }
 .pm7-scale-minor { stroke: #c9cfdb; stroke-width: 1.2; }
 .pm7-slot { fill: none; stroke: #030406; stroke-width: 6.6; stroke-linecap: round; }
 
@@ -88,9 +88,12 @@
 .pm7-grey-face { fill: #727c8e; }
 .pm7-grey-hi { stroke: #c3c9d5; stroke-width: 1; }
 .pm7-soft-shadow { fill: #1c222d; fill-opacity: .4; }
-.pm7-big-well { fill: #7d2a1c; }
-.pm7-big-glow { fill: #d8432c; fill-opacity: .7; }
-.pm7-big-line { fill: none; stroke: #c92c08; stroke-width: 1.6; }
+.pm7-big-well { fill: #54211c; }
+.pm7-big-glow { fill: #c9483a; fill-opacity: .75; }
+.pm7-big-side { stroke: #1c0b0a; stroke-width: 3; }
+.pm7-big-hot { fill: none; stroke: #ffb03c; stroke-width: 2; stroke-linecap: round; }
+.pm7-key.is-dim .pm7-big-hot { stroke: #6b2413; }
+.pm7-big-line { fill: none; stroke: #a81f0a; stroke-width: 1.8; }
 
 /* knobs, rings */
 .pm7-knob { cursor: ns-resize; }
@@ -105,6 +108,7 @@
 .pm7-cap-silver { fill: #747d8e; stroke: #3b4250; stroke-width: .8; }
 .pm7-cap-shine { fill: none; stroke: #fff; stroke-opacity: .28; stroke-width: 1.2; }
 .pm7-tick { stroke: #cfd5df; stroke-width: 1.1; }
+.pm7-tick.is-dot { stroke-opacity: .75; }
 .pm7-dot { fill: #cfd5df; }
 .pm7-pointer-line { fill: #eef1f6; }
 
@@ -128,9 +132,9 @@
 /* LCDs */
 .pm7-lcd-bezel { fill: #171b23; stroke: #2b323f; stroke-width: 1; }
 .pm7-lcd { fill: #b6cce9; }
-.pm7-lcd.is-up { fill: #cfe2f9; }
-.pm7-lcd-text { fill: #4a5fc4; font-family: 'Source Sans 3', Arial, sans-serif; font-weight: 500; letter-spacing: .3px; white-space: pre; }
-.pm7-lcd-text.is-small { fill: #6d80c4; letter-spacing: .5px; }
+.pm7-lcd.is-up { fill: #cfe3f9; }
+.pm7-lcd-text { fill: #4b63b4; font-family: 'Source Sans 3', Arial, sans-serif; font-weight: 500; letter-spacing: .3px; white-space: pre; }
+.pm7-lcd-text.is-small { fill: #5f75b2; letter-spacing: .5px; }
 .pm7-lcd-text.is-name { letter-spacing: .9px; word-spacing: 2.4px; }
 .pm7-lcd-text.is-bank { letter-spacing: .75px; }
 .pm7-lcd-text.is-inv { fill: #dbe7fa; }
@@ -148,11 +152,18 @@
 .pm7-usb { fill: #14181f; stroke: #f1f3f7; stroke-width: 1.8; }
 .pm7-usb-tongue { fill: #f4f6f9; }
 .pm7-xlr-screw { fill: #1b2029; stroke: #0b0d12; stroke-width: 1; }
-.pm7-xlr-ring { fill: #10131a; stroke: #e6e1d6; stroke-width: 2.6; }
+.pm7-xlr-edge { fill: #14181f; }
+.pm7-xlr-ring { fill: #10131a; stroke: #cfccc4; stroke-width: 2; }
+.pm7-xlr-shine { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; }
+.pm7-xlr-slot { fill: none; stroke: #434b59; stroke-width: 1; }
+.pm7-xlr-mould { stroke: #12161c; stroke-width: 1.4; stroke-dasharray: 2 1; }
+.pm7-xlr-key { fill: #1a1f27; }
 .pm7-xlr-gap { fill: #090b0f; }
+.pm7-edge-frame { fill: none; stroke: #cfd5df; stroke-width: 1.2; }
+.pm7-cord { fill: none; stroke: #08090b; stroke-width: 6; stroke-linecap: round; }
 .pm7-xlr-core { fill: #20262f; }
 .pm7-hole { fill: #050608; }
-.pm7-xlr-latch { fill: #d8d6d2; stroke: #8f8d88; stroke-width: .8; }
+.pm7-xlr-latch { fill: #dcdad6; stroke: #5a5853; stroke-width: 1; }
 .pm7-xlr-push { fill: #75706a; font-weight: 700; }
 
 /* touch screens */
@@ -189,7 +200,10 @@
 .pm7-s-curve.is-white { stroke: #cfe0e2; stroke-width: 1; }
 .pm7-s-area { fill: #0b6a5a; }
 .pm7-s-grid { fill: none; stroke: #2b323d; stroke-width: .7; }
-.pm7-s-icon { fill: none; stroke: #6d7585; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.pm7-s-icon { fill: #646d7e; }
+.pm7-s-icon.is-on { fill: #fff0cf; }
+.pm7-s-icon .is-line { fill: none; stroke: #646d7e; stroke-linecap: butt; }
+.pm7-s-icon.is-on .is-line { stroke: #fff0cf; }
 .pm7-s-iconf { fill: #6d7585; }
 .pm7-s.is-btn { font-weight: 400; stroke-width: .35px; stroke: currentColor; color: #eef1f6; }
 .pm7-s.is-btn.is-dark { color: #1b202a; }
@@ -203,6 +217,7 @@
 [data-popup] .pm7-s.is-plain.is-grey { color: #97979b; }
 .pm7-s.is-blue { fill: #2f5a9c; color: #2f5a9c; }
 .pm7-s.is-menu { fill: #7f8898; }
+.pm7-s.is-menu.is-on { fill: #ffe9c0; }
 
 /* rear */
 .pm7r-print { fill: #e3e7ee; font-weight: 500; stroke: #e3e7ee; stroke-width: .4; word-spacing: 2.5px; }

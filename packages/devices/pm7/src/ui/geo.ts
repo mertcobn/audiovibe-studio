@@ -94,6 +94,12 @@ export function faderY(db: number): number {
 /** 0…1 along the fader's travel, also what the LED rings show for a level. */
 export const levelPos = (db: number) => (FADER_BOTTOM - faderY(db)) / (FADER_BOTTOM - FADER_TOP)
 
+/** Where a level's knob on the screens points, 0…1: 0 dB stands level at three o'clock (OM p.208, 212). */
+export const dialPos = (db: number) => {
+  const [p, zero] = [levelPos(db), levelPos(0)]
+  return p <= zero ? (p / zero) * 0.8 : 0.8 + ((p - zero) / (1 - zero)) * 0.2
+}
+
 /** Fader value at height y, in the 0.05 dB steps the displays write. */
 export function faderDb(y: number): number {
   if (y <= FADER_TOP) return MARKS[0][0]

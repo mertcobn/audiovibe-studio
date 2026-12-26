@@ -3,7 +3,7 @@
 // x 188…3813, y 1511…2489. A photo point (px, py) is (px - ORIGIN.x, py - ORIGIN.y) here. The console is
 // 1549 mm wide (data sheet p.3): 2.34 px/mm, between the DM7's drawing (2.1) and the CL5's (2.57).
 
-export const PM7_CANVAS = { width: 3625, height: 1825 } as const
+export const PM7_CANVAS = { width: 3625, height: 1967 } as const
 export const PM7_REAR_CANVAS = { width: 3625, height: 978 } as const
 export const PM7_ORIGIN = { x: 188, y: 1088 } as const
 export const PM7_REAR_ORIGIN = { x: 188, y: 1511 } as const

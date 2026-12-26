@@ -21,17 +21,23 @@ const INK: Partial<Record<Kind, string>> = { tab: 'is-dark is-btn', light: 'is-d
 export const onOff = (on: boolean): Kind => (on ? 'light' : 'off')
 
 /** A knob as the windows draw it: a silver knurled rim, its middle dark or in the colour of what it turns. */
-function Dial({ x, y, r, mid, flat, pos, arc }: { x: number; y: number; r: number; mid?: string; flat?: string; pos: number; arc?: string }) {
-  const a = ((-140 + Math.min(1, Math.max(0, pos || 0)) * 280) * Math.PI) / 180
+function Dial({ x, y, r, mid, flat, pos, arc, gold }: { gold?: boolean;  x: number; y: number; r: number; mid?: string; flat?: string; pos: number; arc?: string }) {
+  const a = ((-150 + Math.min(1, Math.max(0, pos || 0)) * 300) * Math.PI) / 180
   const end = `${(Math.sin(a) * r * 0.88).toFixed(2)} ${(-Math.cos(a) * r * 0.88).toFixed(2)}`
   const ring = `M${-r * 0.79} ${r * 0.94}A${r * 1.23} ${r * 1.23} 0 1 1 ${r * 0.79} ${r * 0.94}`
   return (
     <g transform={at(x, y)}>
       {arc && <><path d={ring} fill="none" stroke="#0d0e10" strokeWidth={r * 0.36} /><path d={ring} fill="none" stroke={arc} strokeWidth={r * 0.24} /></>}
-      <circle r={r * 1.02} fill={flat ?? 'url(#pm7-w-rim)'} stroke="#0d0e10" strokeWidth={0.5} />
+      {gold && <>
+        <circle r={r * 1.16} fill="#1b1c1e" stroke="#08090b" strokeWidth={0.6} />
+        <circle r={r * 1.04} fill="none" stroke="#4d4e50" strokeWidth={r * 0.16} strokeDasharray={`${r * 0.1} ${r * 0.1}`} />
+        <circle r={r * 0.92} fill="url(#pm7-w-gold)" stroke="#77736a" strokeWidth={0.4} />
+        <path d={`M${(Math.sin(a) * r * 0.2).toFixed(2)} ${(-Math.cos(a) * r * 0.2).toFixed(2)}L${end}`} stroke="#0b0c0d" strokeWidth={r * 0.26} />
+      </>}
+      {!gold && <><circle r={r * 1.02} fill={flat ?? 'url(#pm7-w-rim)'} stroke="#0d0e10" strokeWidth={0.5} />
       {!flat && <circle r={r * 0.71} fill="none" stroke="#c9ccd8" strokeWidth={r * 0.2} strokeDasharray={`${r * 0.3} ${r * 0.1462}`} />}
       {!flat && <circle r={r * 0.57} fill={mid ?? '#47484c'} stroke="#c9ccd8" strokeWidth={r * 0.13} />}
-      <path d={`M0 0L${end}`} stroke="#15161a" strokeWidth={r * 0.26} /><path d={`M0 0L${end}`} stroke="#fff" strokeWidth={r * 0.13} />
+      <path d={`M0 0L${end}`} stroke="#15161a" strokeWidth={r * 0.26} /><path d={`M0 0L${end}`} stroke="#fff" strokeWidth={r * 0.13} /></>}
     </g>
   )
 }
@@ -55,7 +61,7 @@ export function kit(oy: number, s: Pm7State, bay: number, ky = 1) {
       {lines((x0 + x1) / 2, (y0 + y1) / 2, size, label, INK[kind] ?? 'is-btn')}
     </g>
   )
-  const popupMark = (a: number, b: number) => <path d={`M${x(a, b)} ${y(b)}h3.6v-2h-3.6ZM${x(a, b) - 1.4} ${y(b) + 1.6}h3.2`} fill="none" stroke="#eef1f6" strokeWidth={0.7} />
+  const popupMark = (a: number, b: number) => <g transform={at(x(a, b), y(b))}><path d="M0 -2h3.7v2.2H0Z" fill="#eef1f6" /><path d="M-1.1 -1.5V1.3H2.9" fill="none" stroke="#eef1f6" strokeWidth={0.8} /></g>
   /** A black field. `list`: 'name|strip' of the list it drops down; `id`: what it opens. */
   const field = (x0: number, y0: number, x1: number, y1: number, label: Lines, { list, id, size = 13 }: { list?: string; id?: string; size?: number } = {}) => {
     const press = list ? `list|${list}|${x0}|${Math.round(y1 * ky + oy)}|${Math.max(x1 - x0, 96)}|${'lc'[bay]}` : id
@@ -69,7 +75,7 @@ export function kit(oy: number, s: Pm7State, bay: number, ky = 1) {
     )
   }
   /** A channel's name box; `id`: what a touch does (selects it unless given). */
-  const name = (x0: number, y0: number, strip: string, { w = 80, h = 32, id = `sel|${strip}`, on = s.selected === strip, tint, size = 12.5 }: { w?: number; h?: number; id?: string; on?: boolean; tint?: string; size?: number } = {}) => {
+  const name = (x0: number, y0: number, strip: string, { w = 80, h = 32, id = `sel|${strip}`, on = s.selected === strip, tint, size = 12.5, icons = true }: { w?: number; h?: number; id?: string; on?: boolean; tint?: string; size?: number; icons?: boolean } = {}) => {
     const c = nameOf(s, strip)
     const color = tint ?? colorOf(c?.color ?? 'OFF').screen
     const lit = on ? tint ?? (c?.color === 'OFF' ? '#3150b4' : color) : '#16181c'
@@ -78,14 +84,14 @@ export function kit(oy: number, s: Pm7State, bay: number, ky = 1) {
       <g key={`n${strip}${x0},${y0}`} data-btn={id || undefined} role={id && 'button'} className={id && 'pm7-btn'}>
         <path d={path(x0, y0, x0 + w, y0 + h)} fill={lit} stroke="#3a404b" strokeWidth={0.5} />
         <path d={path(x0, y0 + h - 3, x0 + w, y0 + h)} fill={color} />
-        {!s.ui.hideIcons && <Icon name={c?.icon} x={x(x0 + w - 31, y0 + h - 5)} y={y(y0 + h - 5)} k={0.9} off={!on} />}
+        {icons && !s.ui.hideIcons && <Icon name={c?.icon} x={x(x0 + w - 31, y0 + h - 5)} y={y(y0 + h - 5)} k={0.9} off={!on} />}
         {text(x0 + 3, y0 + h * 0.23, size, screenName(s, strip), ink, 'start')}
         {text(x0 + 3, y0 + h * 0.65, size, c?.name ?? '', ink, 'start')}
       </g>
     )
   }
   /** A knob with its value under it; none where the strip lacks the parameter. */
-  const knob = (a: number, b: number, id: string, param_: string, { r = 17.4, value = 26, label, up = 29, boxed, size = 11.5, dark }: { r?: number; value?: number; label?: string; up?: number; boxed?: boolean; size?: number; dark?: boolean } = {}) => {
+  const knob = (a: number, b: number, id: string, param_: string, { r = 17.4, value = 26, label, up = 29, boxed, size = 11.5, dark, gold }: { gold?: boolean;  r?: number; value?: number; label?: string; up?: number; boxed?: boolean; size?: number; dark?: boolean } = {}) => {
     const v = param(s, id, param_)
     if (!v) return null
     const cy = y(b)
@@ -96,7 +102,7 @@ export function kit(oy: number, s: Pm7State, bay: number, ky = 1) {
         {label && text(a, b - up, 11, label, dark ? 'is-dark' : 'is-grey')}
         <g data-turn={`${'lc'[bay]}|${id}|${param_}`} role="slider" aria-label={`${id} ${param_}`} aria-valuenow={v.value} className="pm7-btn">
           <circle cx={cx} cy={cy} r={R * 1.3} fill="#000" fillOpacity={0} />
-          <Dial x={cx} y={cy} r={R * 0.95} pos={v.pos} mid={(v.ring === 'bar' && param_.startsWith('send-') ? MID('pan') : MID(param_)) || undefined} flat={/texture$/.test(param_) ? '#a32636' : undefined} arc={ring(id, param_)} />
+          <Dial x={cx} y={cy} r={R * 0.95} pos={v.dial ?? v.pos} gold={gold} mid={(v.ring === 'bar' && param_.startsWith('send-') ? MID('pan') : MID(param_)) || undefined} flat={/texture$/.test(param_) ? '#a32636' : undefined} arc={ring(id, param_)} />
         </g>
         {value > 0 && boxed && rect(a - 20, b + value - 6, a + 20, b + value + 6, '#07080a', 1)}
         {value > 0 && text(a, b + value, size, valueText(s, id, param_))}

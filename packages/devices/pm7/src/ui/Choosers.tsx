@@ -3,9 +3,10 @@
 
 import { openChooser } from '../model/chooser'
 import { playsText, recText, openPorts, outPortText, portText } from '../model/ports'
+import { blockFrom, sourceOf, sourceText } from '../model/rack'
 import type { Pm7State } from '../model/state'
 import { kindOf, numOf } from '../model/strips'
-import { range, subTabs } from './menuParts'
+import { range } from './menuParts'
 import { DirectIn, StripGrid } from './Monitor'
 import { longName } from './Screens'
 import { Frame, onOff, type Tools } from './windowParts'
@@ -20,7 +21,7 @@ export function ChooserWindow({ t }: { t: Tools }) {
   return (
     <g data-sub={o.title}>
       <Frame t={t} title={o.title} y1={602}>
-        {o.pages.length > 1 && subTabs(t, o.pages.map((p): [string, string | string[]] => [p, PAGE_TABS[p]]), o.page, 53, 96, 102, press)}
+        {o.pages.length > 1 && o.pages.map((p, i) => t.btn((p === 'direct' ? 314 : 6 + i * 102), 53, (p === 'direct' ? 410 : 102 + i * 102), 85, PAGE_TABS[p], p === o.page ? 'tab' : 'dark', press(p), 13))}
         {o.clear && <>{t.btn(786, 52, 884, 86, 'SET BY SEL', onOff(s.ui.assign.bySel), 'by-sel|')}{t.btn(905, 52, 1004, 86, 'CLEAR ALL', 'dark', 'chosen-clear|')}</>}
         {o.page === 'direct' ? <DirectIn t={t} n={o.n} /> : <StripGrid t={t} page={o.page} sides={o.sides} talkback={o.extra === 'tb'} has={(id) => o.has(s, id, o.n)} press={(id) => `chosen|${id}`} />}
       </Frame>
@@ -34,6 +35,8 @@ function patchName(s: Pm7State, what: string): [string, string] {
   switch (kindOf(what)) {
     case 'din': return ['DIRECT INPUT', `DIRECT IN ${n + 1}`]
     case 'dout': return ['DIRECT OUT', `CH ${n + 1}`]
+    case 'iout': return ['INSERT OUT', sourceText(what).replace('\n', '')]
+    case 'board': { const b = blockFrom(what); return ['INSERT IN', b ? sourceText(sourceOf(s.rack, b)).replace('\n', '') : ''] }
     case 'tb': return ['TALKBACK', 'TALKBACK']
     case 'rta': return ['RTA', `RTA ${'AB'[n]}`]
     case 'key': return ['KEY IN', longName(what.slice(4).replace(/ \d$/, ''))]

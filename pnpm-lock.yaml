@@ -272,6 +272,9 @@ importers:
       '@vitejs/plugin-react':
         specifier: ^6.1.1
         version: 6.3.1(vite@8.4.2(@types/node@24.19.4)(jiti@2.7.0))
+      fake-indexeddb:
+        specifier: ^6.2.9
+        version: 6.2.9
       jsdom:
         specifier: ^31.0.1
         version: 31.0.1

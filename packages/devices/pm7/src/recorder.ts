@@ -1,10 +1,11 @@
-// The USB recorder's stick, title list and transport (OM p.298-306). The songs live in the browser's memory: a stick
-// that is plugged in while the console is open. The audio engine registers what plays and records (audio/engine.ts);
+// The USB recorder's stick, title list and transport (OM p.298-306). The stick is this browser: what is recorded or
+// loaded is there again on the next visit (recorderStore.ts). The audio engine registers what plays and records (audio/engine.ts);
 // the console's keys and screens only ask (`ask`, model/recorderMenu.ts), so its view never loads the audio code.
 
 import { createStore } from 'zustand/vanilla'
 import type { Pcm } from './audio/tape'
 import type { RecorderSet } from './model/state'
+import { dropSongs, readList, readSong, writeList, writeSong } from './recorderStore'
 
 export const SONGS = '/YPE/SONGS/'
 /** Seconds the FF and REW keys go in a second while held. TODO(verify) Yamaha prints no speed. */
@@ -38,6 +39,7 @@ export interface RecorderBackend {
 }
 export const pm7Usb = createStore<UsbState>(() => ({ mode: 'stop', items: [], path: SONGS, cur: -1, now: -1, pos: 0, saved: {} }))
 
+/** Those recorded, loaded or played since the page was opened. */
 const songs = new Map<number, Pcm>()
 let backend: RecorderBackend | null = null
 let ids = 0
@@ -56,6 +58,20 @@ const put = pm7Usb.setState
 export function setRecorderBackend(b: RecorderBackend | null): void {
   if (!b && backend) ask('stop', set)
   backend = b
+  if (b) void openStick()
+}
+let stick: Promise<void> | null = null
+/** Puts back what the stick held on the last visit, once; from then on every change of its list is kept. */
+export function openStick(): Promise<void> {
+  return (stick ??= readList().then((was) => {
+    if (was) {
+      ids = Math.max(ids, ...was.items.map((x) => x.id))
+      put((s) => ({ items: [...was.items, ...s.items.filter((x) => !was.items.some((y) => y.id === x.id))], saved: { ...was.saved, ...s.saved } }))
+    }
+    const keep = ({ items, saved }: UsbState) => void writeList({ items, saved })
+    if (get().items.length !== (was?.items.length ?? 0)) keep(get())
+    pm7Usb.subscribe((s, old) => { if (s.items !== old.items || s.saved !== old.saved) keep(s) })
+  }))
 }
 /** What the open folder holds, folders first come first as they were made. */
 export const listed = (s: UsbState) => s.items.filter((x) => x.path === s.path)
@@ -77,8 +93,9 @@ export function listChanged(s: UsbState): boolean {
 const bytesOf = (format: string, secs: number) => { const n = parseFloat(/[\d.]+(?=kHz)/.exec(format)?.[0] ?? '48') * 1000; const mp3 = /(\d+)kbps/.exec(format); return Math.round(secs * (mp3 ? Number(mp3[1]) * 125 : (n * 2 * (format.includes('24') ? 24 : 16)) / 8)) }
 
 function add(x: Omit<UsbItem, 'id' | 'check' | 'bytes'>, pcm?: Pcm): number {
-  const id = ++ids
-  if (pcm) songs.set(id, pcm)
+  // by the clock, so that a second tab never gives the same one
+  const id = (ids = Math.max(ids + 1, Date.now()))
+  if (pcm) { songs.set(id, pcm); void writeSong(id, pcm) }
   put((s) => ({ items: [...s.items, { ...x, id, check: !x.dir, bytes: x.dir ? 0 : bytesOf(x.format, x.secs) }] }))
   return id
 }
@@ -89,15 +106,23 @@ function neighbour(id: number, step: number, round: boolean): number {
   const i = q.findIndex((x) => x.id === id) + step
   return (q[i] ?? (round ? q[(i + q.length) % q.length] : undefined))?.id ?? -1
 }
+/** Counts what is asked of the player: a song that comes late from the stick does not go over a later key. */
+let asked = 0
 function load(id: number, play: boolean): void {
   const pcm = songs.get(id)
-  if (!backend || !pcm) return
+  if (!backend) return
+  const turn = ++asked
+  if (!pcm) {
+    void readSong(id).then((x) => { if (x && itemOf(id)) { songs.set(id, x); if (turn === asked) load(id, play) } })
+    return
+  }
   backend.tape({ song: pcm, pos: 0, play })
   put((s) => ({ mode: play ? 'play' : s.mode === 'play' ? 'pause' : s.mode, now: id, pos: 0, cur: set.follow || s.cur < 0 ? id : s.cur }))
 }
 function stop(): void {
   clearTimeout(waiting)
   once = false
+  asked++
   const { mode } = get()
   if (mode === 'rec' || mode === 'recpause') backend?.tape({ record: false })
   else backend?.tape({ song: null, play: false })
@@ -106,6 +131,7 @@ function stop(): void {
 function record(): void {
   if (!backend || freeBytes(get()) <= 0 || get().items.filter((x) => x.path === get().path).length >= MAX_SONGS) return
   if (get().mode !== 'recpause') { pieces = []; taking = { format: `${set.format} ${set.rate}`, path: get().path } }
+  asked++
   backend.tape({ record: true })
   put((s) => ({ mode: 'rec', now: -1, pos: s.mode === 'recpause' ? s.pos : 0 }))
 }
@@ -241,6 +267,7 @@ export function ask(cmd: string, settings: RecorderSet): void {
       const gone = under(cur).map((x) => x.id)
       if (gone.includes(s.now)) stop()
       gone.forEach((id) => songs.delete(id))
+      void dropSongs(gone)
       const l = listed(s)
       const i = l.findIndex((x) => x.id === cur.id)
       return put((v) => ({ items: v.items.filter((x) => !gone.includes(x.id)), cur: l[i + 1]?.id ?? l[i - 1]?.id ?? -1 }))

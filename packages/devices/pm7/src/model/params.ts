@@ -2,9 +2,9 @@
 // Ranges and steps: OM p.193-217 and the RIVAGE PM Data List (EQ, DYNAMICS tables).
 
 import type { Draft } from 'immer'
-import { faderDb, faderY, levelPos, FADER_BOTTOM, FADER_TOP } from '../ui/geo'
+import { dialPos, faderDb, faderY, levelPos, FADER_BOTTOM, FADER_TOP } from '../ui/geo'
 import { menuParam } from './menuParams'
-import { CHANNELS, GAIN_MAX, GAIN_MIN, MATRICES, MIXES, OFF_DB, type Channel, type Pm7State } from './state'
+import { CHANNELS, GAIN_MAX, GAIN_MIN, dynHome, MATRICES, MIXES, OFF_DB, type Channel, type Pm7State } from './state'
 import { hasSends, isChannel, levelOf, sendIndex, setLevel, stripOf } from './strips'
 
 type S = Pm7State | Draft<Pm7State>
@@ -14,6 +14,8 @@ export interface Param {
   pos: number
   /** How a ring shows it: filled from the left, opening from the top, or one bar. */
   ring: 'fill' | 'spread' | 'bar'
+  /** Where its knob on the screens points when that is not `pos`. */
+  dial?: number
   /** The value `n` detents further (`fine`: a fifth of the step). */
   step: (n: number, fine: boolean) => number
   set: (v: number) => void
@@ -53,7 +55,7 @@ export const log = (get: Get, set: Set, lo: number, hi: number, per: number, hom
 }
 export const level = (get: Get, set: Set, home: number): Param => {
   const value = get()
-  return { value, home, ring: 'fill', pos: levelPos(value), set: (v) => set(clamp(v, OFF_DB, 10)), step: (n, fine) => stepLevel(value, n, fine) }
+  return { value, home, ring: 'fill', pos: levelPos(value), dial: dialPos(value), set: (v) => set(clamp(v, OFF_DB, 10)), step: (n, fine) => stepLevel(value, n, fine) }
 }
 
 export const RATIOS = [1, 1.1, 1.3, 1.5, 1.7, 2, 2.5, 3, 3.5, 4, 5, 6, 8, 10, 20, 1000]
@@ -75,17 +77,18 @@ export const dynPages = (type: string) => Math.ceil(DYN_PARAMS[type].length / 3)
 
 function dynParam(d: Pm7State['channels'][number]['dyn'][number], key: DynKey): Param {
   const get = () => d[key]
+  const home = dynHome(d.type)[key as 'threshold'] ?? 0
   const set = (v: number) => { d[key] = v }
   const gate = d.type === 'GATE' || d.type === 'DUCKING'
   const c260 = d.type === 'COMP260'
   switch (key) {
-    case 'threshold': return lin(get, set, gate ? -72 : -60, 0, 0.5, -20, 'fill', 0.1)
-    case 'attack': return c260 ? log(get, set, 0.01, 80, 6, 30) : lin(get, set, 0, 120, 1, 30, 'fill', 1)
-    case 'release': return c260 ? log(get, set, 6.2, 999000, 6, 250) : log(get, set, 3.34, 42700, 6, 250)
-    case 'hold': return log(get, set, 0.02, 1960, 6, 10)
+    case 'threshold': return lin(get, set, gate ? -72 : -60, 0, 0.5, home, 'fill', 0.1)
+    case 'attack': return c260 ? log(get, set, 0.01, 80, 6, home) : lin(get, set, 0, 120, 1, home, 'fill', 1)
+    case 'release': return c260 ? log(get, set, 6.2, 999000, 6, home) : log(get, set, 3.34, 42700, 6, home)
+    case 'hold': return log(get, set, 0.02, 1960, 6, home)
     case 'range': {
       // −∞ below −72 dB
-      const p = lin(get, set, -73, 0, 1, -40, 'fill', 1)
+      const p = lin(get, set, -73, 0, 1, home, 'fill', 1)
       return { ...p, pos: clamp(p.pos, 0, 1), set: (v) => set(v < -72 ? OFF_DB : Math.min(0, v)), step: (n) => { const v = clamp((d.range < -72 ? -73 : d.range) + n, -73, 0); return v < -72 ? OFF_DB : v } }
     }
     case 'gain': return lin(get, set, -20, 40, 0.5, 0, 'bar', 0.1)
@@ -96,7 +99,7 @@ function dynParam(d: Pm7State['channels'][number]['dyn'][number], key: DynKey): 
     case 'q': return log(get, set, 0.5, 25, 6, 1)
     case 'ratio': {
       const near = RATIOS.reduce((a, r, i) => (Math.abs(r - d.ratio) < Math.abs(RATIOS[a] - d.ratio) ? i : a), 0)
-      return { value: d.ratio, home: 2, ring: 'fill', pos: near / (RATIOS.length - 1), set, step: (n) => RATIOS[clamp(near + n, 0, RATIOS.length - 1)] }
+      return { value: d.ratio, home, ring: 'fill', pos: near / (RATIOS.length - 1), set, step: (n) => RATIOS[clamp(near + n, 0, RATIOS.length - 1)] }
     }
   }
 }

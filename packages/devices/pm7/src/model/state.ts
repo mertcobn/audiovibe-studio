@@ -410,6 +410,8 @@ export interface Pm7State {
     solo: boolean }
   /** MONITOR A, B: fader and output (strips of the MATRIX bank), and the UTILITY knobs, 0…1 of their travel. */
   monitor: { fader: number[]; on: boolean[]; knob: number[]; talkback: boolean; talkbackLevel: number; talkback48: boolean; dimmer: boolean
+    /** On the front edge (OM p.72): PHONES A, B [LEVEL] and BRIGHTNESS, 0…1 of their travel, and the jack the headphones are in. */
+    phones: number[]; plug: number; light: number
     /** DIMMER LEVEL, DIMMER ON CUE, DIMMER ON TALKBACK (OM p.164), dB. */
     dimLevel: number; dimCue: number; dimTalk: number
     delay: { on: boolean; ms: number }[]; interrupt: boolean[]; outMode: string[]; center: boolean[]; eq: Eq[]; insert: boolean[]; link: boolean[]
@@ -476,14 +478,22 @@ export const MIDI_CH = Array.from({ length: 16 }, (_, i) => `CH${i + 1}`)
 
 const times = <T>(n: number, f: (i: number) => T): T[] => Array.from({ length: n }, (_, i) => f(i))
 
-// TODO(verify) factory LPF, dynamics and output EQ values: not printed in the OM.
+/**
+ * What a dynamics type starts from. GATE and COMP260: every untouched channel on the front photo's screens and on
+ * the pictures of OM p.99, 203, 204 shows these. TODO(verify) the other types and the output EQ: no picture has them.
+ */
+export function dynHome(type: string): Pick<Dynamics, 'threshold' | 'ratio' | 'attack' | 'release' | 'hold' | 'range' | 'gain' | 'knee' | 'freq' | 'q'> {
+  const own = type === 'GATE' || type === 'DUCKING' ? { threshold: -26, range: -56, attack: 0, hold: 2.54, release: 323 }
+    : type === 'COMP260' ? { threshold: 0, ratio: 8, attack: 3.148, release: 290.6 } : {}
+  return { threshold: -20, ratio: 2, attack: 30, release: 250, hold: 10, range: -40, gain: 0, knee: 2, freq: 2000, q: 1, ...own }
+}
 const dynamics = (type: string): Dynamics => ({
-  on: false, type, threshold: -20, ratio: 2, attack: 30, release: 250, hold: 10, range: -40, gain: 0, knee: 2, freq: 2000, q: 1,
+  on: false, type, ...dynHome(type),
   keySrc: 'SELF POST EQ', keyFilter: '', keyQ: 0.7, keyFreq: 12500,
 })
 const band = (freq: number): EqBand => ({ freq, gain: 0, q: 1.4, bypass: false })
-/** Input: as the displays of the product photo show it (125, 355, 3.55k, 10.0k). */
-const INPUT_EQ = [125, 355, 3550, 10000]
+/** Input: as the screen of the product photo and OM p.99, 198 show it. */
+const INPUT_EQ = [125, 355, 3550, 6300]
 const OUTPUT_EQ = [63, 125, 250, 500, 1000, 2000, 4000, 8000]
 
 const flatEq = (): Eq => ({ on: true, type: 'PRECISE', bands: OUTPUT_EQ.map(band), lowShelf: false, highShelf: false })
@@ -499,10 +509,10 @@ function strip(name: string, input: boolean): Strip {
     // the pictures of a console with factory names (OM p.156-158): blue inputs with a microphone, orange buses, yellow DCAs
     color: input ? 'BLUE' : 'ORANGE',
     icon: input ? 'Dynamic' : 'Blank',
-    hpf: { on: false, freq: 80, slope: 12 },
+    hpf: { on: false, freq: 80, slope: 18 },
     lpf: { on: false, freq: 16000, slope: 12 },
     eq: { on: true, type: 'PRECISE', bands: (input ? INPUT_EQ : OUTPUT_EQ).map(band), lowShelf: false, highShelf: false },
-    dyn: input ? [dynamics('GATE'), dynamics('LEGACY COMP')] : [dynamics('LEGACY COMP')],
+    dyn: input ? [dynamics('GATE'), dynamics('COMP260')] : [dynamics('COMP260')],
     delay: { on: false, ms: 0, point: 'PRE FADER' },
     insert: [false, false],
     insertPoint: ['PRE EQ', 'PRE EQ'],
@@ -592,7 +602,7 @@ export function createPm7State(): Pm7State {
       inPoint: ['PFL PRE FADER', 'PFL PRE FADER'], followPan: [false, false], inTrim: [0, 0], dcaPoint: ['PRE PAN', 'PRE PAN'], dcaTrim: [0, 0], unity: [false, false], outPoint: ['AFL', 'AFL'], outTrim: [0, 0],
       outMode: ['STEREO', 'STEREO'], eq: times(2, flatEq), insert: [false, false], solo: false },
     // the pictures of p.162-164 stand at these levels. TODO(verify) MONITOR OUT MODE from the factory
-    monitor: { fader: [0, 0], on: [true, true], knob: [0.7, 0.7], talkback: false, talkbackLevel: 0, talkback48: false, dimmer: false,
+    monitor: { fader: [0, 0], on: [true, true], knob: [0.7, 0.7], phones: [0.754, 0.754], plug: 0, light: 0, talkback: false, talkbackLevel: 0, talkback48: false, dimmer: false,
       dimLevel: -20, dimCue: -20, dimTalk: -20, delay: times(2, () => ({ on: false, ms: 0 })), interrupt: [true, true], outMode: ['LCR', 'LCR'], center: [true, true],
       eq: times(2, flatEq), insert: [false, false], link: [true, true],
       // TODO(verify) the factory DEFINEs: the OM prints none; as on the DM7, DEFINE 1 = STEREO A
@@ -668,7 +678,7 @@ const RANGES: Record<string, [number, number]> = {
   'sends.pan': [-63, 63],
   layer: [0, 5], sendBank: [0, 4], enc: [0, 4], last: [0, 11], udkBank: [0, 3], dynPage: [0, 1],
   dca: [-1, DCAS - 1], bay: [0, 2], popupBay: [0, 1], first: [0, 200], popupNum: [0, 99999],
-  dest: [1, 3], level: [OFF_DB, FADER_MAX], knob: [0, 1], talkbackLevel: [0, 1], source: [0, 7],
+  dest: [1, 3], level: [OFF_DB, FADER_MAX], knob: [0, 1], phones: [0, 1], plug: [0, 1], light: [0, 1], talkbackLevel: [0, 1], source: [0, 7],
   cur: [0, 99999], sel: [0, 99999], num: [0, 99999],
   row: [0, 400], col: [0, 400], top: [0, 400], left: [0, 400], nameTop: [0, 120], lib: [1, 200], port: [0, 10], oscTab: [0, 4], cueTop: [0, 9], caret: [0, 64],
   contrast: [0, 1], color: [0, 1], bank: [0, 3], udkTab: [0, 3], fbay: [0, 6], flayer: [0, 5], ffader: [0, 11], spTop: [0, 9], busTab: [0, 3], 'sends.prePoint': [0, 4], 'sends.postPoint': [0, 1],

@@ -18,7 +18,7 @@ export const STA_L = MATRIX0 + N_MATRICES
 export const N_NODES = STA_L + 4
 /** Output sources that are not nodes, numbered after them. */
 export const VIRTUAL = ['mon a l', 'mon a r', 'mon b l', 'mon b r', 'cue a l', 'cue a r', 'cue b l', 'cue b r', 'mon a c', 'mon b c', 'tb']
-/** PHONES A L, R as the hosts of an insert, after the VIRTUAL ones (rackEngine.ts). */
+/** The PHONES the headphones are in, L, R, as the hosts of an insert, after the VIRTUAL ones (rackEngine.ts). */
 export const PHONES0 = N_NODES + 12
 /** OMNI OUT 1-8, AES/EBU OUT, then the Dante ports of the Rio OUTPUTs (model/patch.ts outputSources). */
 export const JACKS = 12 + 64
@@ -49,7 +49,7 @@ export interface NodeProc {
   /** Samples, and where: 0 PRE HPF … 4 PRE FADER, 5 POST FADER (model/state.ts DELAY_POINTS). */
   delay: number
   delayAt: number
-  /** DIRECT OUT taken at: 0 PRE FILTER … 4 PRE FADER, -1 none. After the fader it is PRE FADER with the fader in its gain. */
+  /** DIRECT OUT taken at: 0 PRE FILTER … 4 PRE FADER, 5 after the inserts at POST ON, -1 none. After the fader it is one of those two with the fader in its gain. */
   direct: number
   /** Which of PRE FILTER, EQ, DYN1, DYN2 (of a bus: DELAY) a send takes. */
   points: boolean[]
@@ -109,8 +109,8 @@ export interface WorkletGains {
   monitors: MonitorProc[]
   /** CUE A, B: CUE OUT MODE and EQ. */
   cues: { mono: boolean; eq: Biquad[] }[]
-  /** PHONES A: level, whether the cue plays, the points after the delay, CENTER CH. */
-  phones: { gain: number; cue: boolean; monPost: boolean; cuePost: boolean; center: boolean }
+  /** PHONES A or B (`from` 0, 1), the one the headphones are in: level, whether the cue plays, the points after the delay, CENTER CH. */
+  phones: { from: number; gain: number; cue: boolean; monPost: boolean; cuePost: boolean; center: boolean }
   /** TALKBACK: gains of the jack and of INPUT TO TALKBACK (0 off, negative with Ø), whether it is on, its nodes, what DIM LEVEL leaves of theirs, the rows it is a source of. */
   talk: { on: boolean; jack: number; input: number; jackHpf: Biquad[]; inputHpf: Biquad[]; silk: NodeProc['silk']; nodes: number[]; dim: number; taps: number[] }
   /** USB recorder: what its L and R record, the two GAINs, the channels its L and R play into, whether CUE A and B hear its input or its playback. */
@@ -120,8 +120,8 @@ export interface WorkletGains {
 }
 
 export type ToPm7Worklet =
-  /** Per channel: the worklet inputs (feeds) it sums; `keys`: node, processor and feeds of a KEY IN from an input port; `jacks`: PORT-PORT, a jack and its feeds; `aux`: feeds of the aux inputs. */
-  | { t: 'inputs'; map: number[][]; keys: [number, number, number[]][]; jacks: [number, number[]][]; aux: number[][] }
+  /** Per channel: the worklet inputs (feeds) it sums; `keys`: node, processor and feeds of a KEY IN from an input port; `jacks`: PORT-PORT, a jack and its feeds; `aux`: feeds of the aux inputs; `boards`: an OUTBOARD and its side ('o0 1'), and the feeds that come back to it. */
+  | { t: 'inputs'; map: number[][]; keys: [number, number, number[]][]; jacks: [number, number[]][]; aux: number[][]; boards: [string, number[]][] }
   /** Nodes whose processing changed. */
   | { t: 'proc'; list: [number, NodeProc][] }
   | { t: 'gains'; gains: WorkletGains }
@@ -129,7 +129,7 @@ export type ToPm7Worklet =
   | { t: 'rack'; units: [string, UnitProc | null][]; wires: RackWires | null }
   /** USB recorder: a song to play (null: none), a place in it (samples), whether it runs, whether it records. */
   | { t: 'tape'; song?: Pcm | null; pos?: number; play?: boolean; record?: boolean }
-  /** What the computer plays: 'phones' PHONES A; 'stage' rows over the jacks (main L, main R, sub L, sub R). */
+  /** What the computer plays: 'phones' the headphones; 'stage' rows over the jacks (main L, main R, sub L, sub R). */
   | { t: 'listen'; hear: 'phones' | 'stage'; rows: [number[], number[], number[], number[]] }
 
 /** A piece of what the USB recorder records; `end`: the last one. */

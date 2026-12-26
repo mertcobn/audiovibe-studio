@@ -19,6 +19,7 @@ import { hasSends, isChannel, numOf, sendIndex, stripOf } from '../model/strips'
 import { fmtDb, valueText } from './format'
 import { at } from './geo'
 import { SIGNATURE } from './logos'
+import { NameWindow } from './Patch'
 import { useMeter } from './parts'
 import { GateDots } from './Screens'
 import { Dialog, Frame, kit, onOff, scale, screenName, Seg, type Tools } from './windowParts'
@@ -152,7 +153,7 @@ const gainCell: Cell = (t, id, strip, x0) => {
 const SMALL = [0, -3, -6, -12, -18, -24, -30, -40, -50, -60]
 /** A mark outside the ring of a gain knob: the gain GC keeps for the network. */
 function needle(x: number, y: number, v: number): [number, number][] {
-  const a = ((-140 + ((v + 6) / 72) * 280) * Math.PI) / 180
+  const a = ((-150 + ((v + 6) / 72) * 300) * Math.PI) / 180
   return [[x + Math.sin(a) * 21, y - Math.cos(a) * 21], [x + Math.sin(a) * 29, y - Math.cos(a) * 29]]
 }
 
@@ -411,7 +412,7 @@ function DynPage({ t, id, d, n, b, buses }: { t: Tools; id: string; d: Dynamics;
   const o = n * 510
   const gx = (v: number) => o + 183 + ((v + 72) / 90) * 172
   const gy = (v: number) => 333 - ((Math.max(-72, Math.min(18, v)) + 72) / 90) * 168
-  const pts = dynLine(d, LEVELS).map((v, i): [number, number, number] => [gx(LEVELS[i]), gy(v), LEVELS[i]]).filter((p) => p[2] >= -72).map(([a, c]): [number, number] => [a, c])
+  const pts = dynLine(d, LEVELS).map((v, i): [number, number, number] => [gx(LEVELS[i]), gy(v), LEVELS[i]]).filter((p, i, all) => p[2] >= -72 && (p[1] < 333 || (all[i + 1]?.[1] ?? 333) < 333)).map(([a, c]): [number, number] => [a, c]) // no line along the graph's bottom (OM p.202)
   const k = `dyn${n + 1}`
   const flip = (what: string) => `flip|${id}|${what}`
   const cue = s.cue.key === `${id}|${n}`
@@ -428,7 +429,8 @@ function DynPage({ t, id, d, n, b, buses }: { t: Tools; id: string; d: Dynamics;
       {t.rect(o + 158, 158, o + 359, 347, '#0f1011', 1.4)}
       {[0, -20, -40, -60].map((v) => <g key={v}>{t.line([[o + 183, gy(v)], [o + 355, gy(v)]], '#34373c', 0.5)}{t.line([[gx(v), 165], [gx(v), 333]], '#34373c', 0.5)}{t.text(o + 180, gy(v), 9.5, String(v), 'is-grey is-plain', 'end')}{t.text(gx(v), 341, 9.5, String(v), 'is-grey is-plain')}</g>)}
       {t.text(o + 180, 166, 9.5, '+18', 'is-grey is-plain', 'end')}{t.text(o + 346, 341, 9.5, '+18', 'is-grey is-plain')}
-      {t.line(pts, d.on ? '#63dfb2' : '#c9cfda', 0.9)}
+      {/* the first processor's curve is green, the second's yellow (OM p.203) */}
+      {t.line(pts, d.on ? (n ? '#c3cb3f' : '#3fae72') : '#7d828c', 0.7)}
       {t.btn(o + 416, 154, o + 501, 198, 'ON', onOff(d.on), flip(k))}
       {([['GR', 394], ['IN', 436], ['OUT', 488]] as [string, number][]).map(([w, a]) => t.text(o + a, 217, 10.5, w, 'is-grey'))}
       <Reduction t={t} x={o + 390} y={230} h={102} read={(m) => (n ? m.dyn2 : m.dyn1)[id] ?? 0} />
@@ -446,14 +448,14 @@ function DynPage({ t, id, d, n, b, buses }: { t: Tools; id: string; d: Dynamics;
         {t.knob(o + 215, 448, id, `${k}-keyQ`, { label: 'Q', up: 30, boxed: true })}{t.knob(o + 300, 448, id, `${k}-keyFreq`, { label: 'FREQUENCY', up: 30, boxed: true })}
         {t.btn(o + 383, 408, o + 470, 448, ['KEY IN', 'CUE A'], cue ? 'yellow' : 'off', flip(`keycue-${n + 1}`), 13)}
       </>}
-      {dynKnobs(d.type).map(([key, label], i) => t.knob(o + 45 + i * 85, 528, id, `${k}-${key}`, { label, boxed: true, up: 30 }))}
+      {dynKnobs(d.type).map(([key, label], i) => t.knob(o + 45 + i * 85, 528, id, `${k}-${key}`, { label, boxed: true, up: 30, gold: d.type === 'COMP260' }))}
     </g>
   )
 }
 /** Gain reduction, 0 to −36 dB down from the top. */
 function Reduction({ t, x, y, h, read }: { t: Tools; x: number; y: number; h: number; read: (m: Pm7Meters) => number }) {
   const gr = useMeter((m) => Math.round(Math.min(1, Math.max(0, -read(m) / 33)) * 40) / 40)
-  return <g>{t.rect(x, y, x + 9, y + h, '#26282c')}{gr > 0 && t.rect(x, y, x + 9, y + h * gr, '#e2453a')}</g>
+  return <g>{t.rect(x, y, x + 9, y + h, '#1c1d20', 0, '#0a0b0d', 0.7)}{gr > 0 && t.rect(x, y, x + 9, y + h * gr, '#e2453a')}</g>
 }
 function DynCell({ t, id, d, n, x0, y0 }: { t: Tools; id: string; d: Dynamics; n: number; x0: number; y0: number }) {
   const gate = d.type === 'GATE' || d.type === 'DUCKING'
@@ -545,7 +547,7 @@ const LIME = '#cfd927'
 const RED = '#dc2626'
 const group = (t: Tools, x0: number, y0: number, w: number, dca: boolean, n: number, on: boolean, id: string, h = 38) => {
   const tint = dca ? LIME : RED
-  const names = dca ? [`DCA ${n + 1}`, t.s.dcas[n].name] : [`MUTE ${n + 1}`, `Mute ${n + 1}`]
+  const names = dca ? [`DCA ${n + 1}`, t.s.dcas[n].name] : [`MUTE ${n + 1}`, t.s.muteNames[n]]
   const c = on && dca ? 'is-dark' : ''
   return <g key={id} data-btn={id} role="button" className="pm7-btn">{t.rect(x0, y0, x0 + w, y0 + h, on ? tint : '#141518', 0, '#3a404b', 0.5)}{t.rect(x0, y0 + h - 3, x0 + w, y0 + h, tint)}{t.text(x0 + 3, y0 + h * 0.26, 11.8, names[0], c, 'start')}{t.text(x0 + 3, y0 + h * 0.6, 12.5, names[1], c, 'start')}</g>
 }
@@ -579,17 +581,18 @@ function GroupAll({ t, dca }: { t: Tools; dca: boolean }) {
   const safe = !dca && now === MUTE_GROUPS
   const tint = dca ? LIME : safe ? '#2fae6e' : s.muteDimmer[now] > -138 ? '#ee8a2c' : RED
   const what = dca ? 'dca' : 'mute'
-  const label = dca ? s.dcas[now].name : safe ? 'MUTE SAFE' : `Mute ${now + 1}`
+  const label = dca ? s.dcas[now].name : safe ? 'MUTE SAFE' : s.muteNames[now]
   const field = (x0: number, y0: number, x1: number, y1: number, page: string, body: ReactNode) => <g data-btn={`choose|${what}||0|${page}`} role="button" className="pm7-btn" key={x0}>{t.rect(x0, y0, x1, y1, '#17181a', 1.4)}{body}</g>
   return (
     <g>
+      {!safe && t.rect((dca ? 47 : 44) + (now % 12) * (dca ? 83.3 : 77.2), dca ? 180 : 170, (dca ? 57 : 54) + (now % 12) * (dca ? 83.3 : 77.2), dca ? 246 : 178, '#b9bcc2')}
       {dca
         ? Array.from({ length: DCAS }, (_, i) => <g key={i}>{now === i && t.rect(11 + (i % 12) * 83.3, 140 + Math.floor(i / 12) * 50, 91 + (i % 12) * 83.3, 191 + Math.floor(i / 12) * 50, '#b9bcc2', 1.6)}{group(t, 15 + (i % 12) * 83.3, 146 + Math.floor(i / 12) * 50, 71, true, i, now === i, `group|dca|${i}`)}</g>)
         : <>{Array.from({ length: MUTE_GROUPS }, (_, i) => <g key={i}>{now === i && t.rect(14 + i * 77.2, 129, 91 + i * 77.2, 176, '#b9bcc2', 1.6)}{group(t, 18 + i * 77.2, 133, 67, false, i, now === i, `group|mute|${i}`, 38)}</g>)}
           {t.btn(944, 133, 1010, 170, ['MUTE', 'SAFE'], safe ? 'green' : 'off', `group|mute|${MUTE_GROUPS}`, 12.5)}</>}
       {t.rect(13, 244 + (dca ? 0 : -68), 1004 + (dca ? 0 : 9), 536 + (dca ? 0 : -98), '#303236', 2.4, '#b9bcc2', 1)}
       <g transform={dca ? undefined : `translate(1.4 ${(t.y(0) - t.y(83)).toFixed(1)})`}>
-        {!safe && <g>{t.rect(29, 263, 182, 302, '#141518', 0, '#3a404b', 0.5)}{t.rect(29, 299, 182, 302, tint)}{t.text(32, 270, 11.8, `${dca ? 'DCA' : 'MUTE'} ${now + 1}`, '', 'start')}{t.text(32, 283, 13, label, '', 'start')}</g>}
+        {!safe && <g data-btn={`name|${what} ${now + 1}`} role="button" className="pm7-btn">{t.rect(29, 263, 182, 302, '#141518', 0, '#3a404b', 0.5)}{t.rect(29, 299, 182, 302, tint)}{t.text(32, 270, 11.8, `${dca ? 'DCA' : 'MUTE'} ${now + 1}`, '', 'start')}{t.text(32, 283, 13, label, '', 'start')}{t.popupMark(176, 267)}</g>}
       </g>
       <g transform={dca ? undefined : `translate(1.4 ${(t.y(0) - t.y(89)).toFixed(1)})`}>
         {t.rect(29, 313, 892, 522, '#232427', 2)}
@@ -606,7 +609,7 @@ function GroupAll({ t, dca }: { t: Tools; dca: boolean }) {
         {t.line([[15, 450], [430, 450]], '#7b808a', 0.7)}{t.text(514, 450, 13, 'MUTE GROUP MASTER', 'is-grey')}{t.line([[598, 450], [1013, 450]], '#7b808a', 0.7)}
         {s.muteGroups.map((on, i) => {
           const x0 = 16 + i * 84
-          return <g key={i}>{i > 0 && t.line([[x0 - 8, 460], [x0 - 8, 556]], '#a5abb6', 1)}{t.btn(x0, 464, x0 + 69, 496, [String(i + 1), `Mute ${i + 1}`], on ? (s.muteDimmer[i] > -138 ? 'orange' : 'red') : 'off', `master|${i}`, 12)}{t.knob(x0 + 34, 531, '', `dimmer-${i}`)}</g>
+          return <g key={i}>{i > 0 && t.line([[x0 - 8, 460], [x0 - 8, 556]], '#a5abb6', 1)}{t.btn(x0, 464, x0 + 69, 496, [String(i + 1), s.muteNames[i]], on ? (s.muteDimmer[i] > -138 ? 'orange' : 'red') : 'off', `master|${i}`, 12)}{t.knob(x0 + 34, 531, '', `dimmer-${i}`)}</g>
         })}
       </>}
     </g>
@@ -660,6 +663,7 @@ function Over({ t }: { t: Tools }) {
     case 'time': return <DelayTime t={t} id={a} />
     case 'copy': return <Copy t={t} what={a} id={b} bus={Number(c)} />
     case 'set': return <SetType t={t} what={a} id={b} />
+    case 'name': return <NameWindow t={t} id={a} kbd={b === 'kbd'} />
     case 'choose': return <Chooser t={t} what={a} id={b} n={c} page={page} />
   }
   return null
@@ -757,14 +761,14 @@ function SetType({ t, what, id }: { t: Tools; what: string; id: string }) {
 /** DCA ASSIGN and MUTE GROUP ASSIGN (OM p.231), and the channel that keys a dynamics. */
 function Chooser({ t, what, id, n, page }: { t: Tools; what: string; id: string; n: string; page: string }) {
   const { s } = t
-  const member = (sid: string, x0: number, y0: number, tint?: string) => t.name(x0, y0, sid, { w: 78, h: 33, id: `member|${sid}`, on: chosen(s, sid), tint: tint ?? '#3150b4', size: 12 })
-  const title = (y: number, text: string, x1 = 1013) => <>{t.line([[9, y], [x1, y]], '#7b808a', 0.7)}{t.rect((x1 + 9) / 2 - 34, y - 7, (x1 + 9) / 2 + 34, y + 7, '#1f2022')}{t.text((x1 + 9) / 2, y, 13, text, 'is-grey')}</>
+  const member = (sid: string, x0: number, y0: number, tint?: string) => t.name(x0, y0, sid, { w: 78, h: 33, id: `member|${sid}`, on: chosen(s, sid), tint: tint ?? '#3150b4', size: 12, icons: what === 'key' })
+  const title = (y: number, text: string, x1 = 1013, half = 34) => <>{t.line([[9, y], [x1, y]], '#7b808a', 0.7)}{t.rect((x1 + 9) / 2 - half, y - 7, (x1 + 9) / 2 + half, y + 7, '#1f2022')}{t.text((x1 + 9) / 2, y, 13, text, 'is-grey')}</>
   return (
     <Frame t={t} title={what === 'dca' ? 'DCA ASSIGN' : what === 'mute' ? 'MUTE GROUP ASSIGN' : 'KEY IN SOURCE'} y1={602}>
       {[['in', 'INPUT'], ['out', 'OUTPUT']].map(([k, label], i) => t.btn(6 + i * 102, 53, 102 + i * 102, 84, label, page === k ? 'white' : 'dark', `choose|${what}|${id}|${n}|${k}`, 13.5))}
       {what !== 'key' && <>{t.btn(782, 53, 879, 85, 'SET BY SEL', onOff(s.ui.assign.bySel), 'by-sel|', 13.5)}{t.btn(902, 53, 976, 85, 'CLEAR ALL', 'dark', `clear-group|${what}`, 13)}</>}
       {page === 'in'
-        ? <>{title(99, 'CH')}{range('ch', 0, CHANNELS).map((sid, i) => member(sid, 10 + (i % 12) * 84, 110 + Math.floor(i / 12) * 47))}</>
+        ? <>{title(99, what === 'key' ? 'CH' : 'INPUT CHANNEL', 1013, what === 'key' ? 34 : 60)}{range('ch', 0, CHANNELS).map((sid, i) => member(sid, 10 + (i % 12) * 84, 110 + Math.floor(i / 12) * 42))}</>
         : <>{title(99, 'MIX')}{range('mix', 0, MIXES).map((sid, i) => member(sid, 10 + (i % 12) * 84, 110 + Math.floor(i / 12) * 41.5, ORANGE))}{title(389, 'STEREO', 341)}{['st a', 'st b'].map((sid, i) => member(sid, 10 + i * 84, 400, ORANGE))}{title(471, 'MATRIX')}{range('mtx', 0, MATRICES).map((sid, i) => member(sid, 10 + (i % 12) * 84, 482 + Math.floor(i / 12) * 41.5, ORANGE))}</>}
     </Frame>
   )

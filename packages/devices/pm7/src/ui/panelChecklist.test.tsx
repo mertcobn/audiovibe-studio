@@ -60,12 +60,13 @@ describe('nothing on the panel is dead', () => {
     s.ui.sendBank = 1
     s.ui.dynPage = [1, 0]
     s.ui.udkBank = 1
-    s.channels.forEach((c) => { c.fader = -20; c.silk.on = true; c.sends.level.fill(-20) })
+    s.channels.forEach((c) => { c.dyn[1].threshold = -20; c.fader = -20; c.silk.on = true; c.sends.level.fill(-20) })
     s.monitor.talkbackLevel = 0.5
+    s.monitor.plug = 1
   }
   /** Keys that already are what they choose in `busy`, or need another key or a bus the strip does not feed. */
   const setting = new Set(['layer-f-l', 'layer-f-c', 'layer-f-r',
-    'range-mix-l', 'range-mix-c', 'range-mix-sc', 'range-2-l', 'range-2-c', 'range-2-sc', 'sc-input-b', 'udk-bank-b', 'dyn1-next', 'dyn2-prev',
+    'range-mix-l', 'range-mix-c', 'range-mix-sc', 'range-2-l', 'range-2-c', 'range-2-sc', 'sc-input-b', 'udk-bank-b', 'dyn1-next', 'dyn2-prev', 'phones-jack-2',
     'sc-eq-1-4', 'sc-eq-5-8', 'shift-l', 'shift-c', 'shift-r'])
 
   it('every key changes something', () => {
@@ -327,7 +328,7 @@ describe('Selected Channel (OM p.64-66, p.197)', () => {
     const t = live()
     const c = () => t.box.s.channels[0]
     for (const k of ['sc-isolate', 'sc-rclsafe', 'sc-mutesafe', 'sc-phantom', 'sc-silk-on', 'sc-silk-color', 'sc-phase', 'sc-delay-on', 'sc-eq-hshelf', 'sc-eq-lshelf', 'sc-lpf-on', 'sc-hpf-on', 'sc-hpf-slope', 'sc-lpf-slope', 'sc-ins1', 'dyn2-on', 'sc-input-b', 'sc-stb']) t.key(k)
-    expect(c()).toMatchObject({ isolate: true, recallSafe: true, muteSafe: true, phantom: true, silk: { on: true, color: 'RED' }, invert: true, insert: [true, false], toStereo: [true, true], hpf: { on: true, slope: 18 }, lpf: { on: true, slope: 6 }, eq: { highShelf: true, lowShelf: true } })
+    expect(c()).toMatchObject({ isolate: true, recallSafe: true, muteSafe: true, phantom: true, silk: { on: true, color: 'RED' }, invert: true, insert: [true, false], toStereo: [true, true], hpf: { on: true, slope: 24 }, lpf: { on: true, slope: 6 }, eq: { highShelf: true, lowShelf: true } })
     expect([c().delay.on, c().dyn[1].on, t.box.s.patch.useB[0]]).toEqual([true, true, true])
     t.wheel('eq-g-4', 4)
     t.wheel('eq-f-1', 24)
@@ -360,10 +361,10 @@ describe('Selected Channel (OM p.64-66, p.197)', () => {
     t.wheel('dyn1-3')
     t.key('dyn1-next')
     t.wheel('dyn1-1')
-    expect([d()[0].range, d()[0].hold > 10]).toEqual([-39, true])
+    expect([d()[0].range, d()[0].hold > 2.54]).toEqual([-55, true])
     t.key('dyn2-next')
     t.wheel('dyn2-1')
-    expect(d()[1].ratio).toBe(2.5)
+    expect(d()[1].ratio).toBe(10)
   })
 
   it('SENDS: bank keys, level, [PRE], [ON]; a stereo bus has its pan on the left; a FIXED one no knob (p.222)', () => {

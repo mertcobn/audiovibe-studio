@@ -13,7 +13,7 @@ import { openPort } from './ports'
 import { RACK_LISTS, touched } from './rackMenu'
 import { getPath, optionsOf, setPath } from './menuPath'
 import { dynKnobs, pairOf, param, toggleGc, toggleSend } from './params'
-import {
+import { dynHome,
   CHANNELS, createPm7State, DCAS, DELAY_POINTS, DELAY_SCALES, DIRECT_POINTS, DYN_TYPES, EQ_TYPES, FOLLOW, FRAME_RATES, HPF_SLOPES, INSERT_POINTS, LPF_SLOPES,
   MATRICES, METER_IN, METER_OUT, MIXES, MUTE_GROUPS, OFF_DB, OUT_INSERT_POINTS, repairPart, ST_POINTS, type Channel, type MixBus, type Pm7State, type Strip,
 } from './state'
@@ -101,21 +101,29 @@ const windowOn = (s: S, bay: number) => s.ui.popup !== '' && s.ui.popup !== 'off
 
 /** The knob a screen encoder turns (columns 0…11 of bay L or C). */
 export function activeKnob(s: S, bay: number, col: number): Knob {
-  if (windowOn(s, bay)) { const list = windowKnobs(s)[col]; return list[s.ui.winPicks[col]] ?? list[0] ?? ['', ''] }
+  if (windowOn(s, bay)) {
+    const list = windowKnobs(s)[col]
+    const knob = list[s.ui.winPicks[col]] ?? list[0] ?? ['', '']
+    // while a knob of KEY IN is touched, only that row turns (OM p.203)
+    return s.ui.popup === 'ch/dyn/1ch' && /-key[QF]/.test(s.ui.touch) && !/-key/.test(knob[1]) ? ['', ''] : knob
+  }
   if (s.ui.bays[bay].view === 'selected') { const list = selectedKnobs(s)[col]; return [s.selected, list[s.ui.picks[col]] ?? list[0] ?? ''] }
   return [laneIds(s, bay)[col], s.ui.touch]
 }
-/** How each knob on a bay's screen is ringed: the one [TOUCH AND TURN] turns purple, those of the encoders white. */
+/**
+ * How each knob on a bay's screen is ringed: the one [TOUCH AND TURN] turns purple, those of the encoders under the screen white
+ * (OM p.188, 198, 203). The pictures of SELECTED CHANNEL VIEW ring only the purple one (p.99).
+ */
 export function rings(s: S, bay: number): (id: string, name: string) => string | undefined {
-  const active = new Set(Array.from({ length: 12 }, (_, c) => activeKnob(s, bay, c).join('|')))
+  const active = new Set(windowOn(s, bay) || s.ui.bays[bay].view !== 'selected' ? Array.from({ length: 12 }, (_, c) => activeKnob(s, bay, c).join('|')) : [])
   return (id, name) => {
     if (s.ui.touch === name && (id === s.selected || id === '')) return '#b414c0'
     return active.has(`${id}|${name}`) ? '#f0f2f6' : undefined
   }
 }
 
-/** Windows whose twelve columns turn alike: a touch in one moves all the encoders (overview pictures, OM p.105). */
-const LINKED = /^ch\/(gain|ins\/do|delay|to|from|st)/
+/** Windows whose encoders change rows together: a touch in one moves them all (OM p.105, 203). */
+const LINKED = /^ch\/(gain|ins\/do|delay|to|from|st|dyn\/1ch)/
 /** A touch on a knob gives it to [TOUCH AND TURN] and to the encoder under it; touched again it opens its window. */
 export function touchKnob(d: D, turn: string, shift: boolean): void {
   const [tag, id, name] = turn.split('|')
@@ -162,7 +170,7 @@ export function open(d: D, bay: number, page: string): void {
 interface List { options: (s: S, id: string) => readonly string[]; get: (s: S, id: string) => string; set: (d: D, id: string, v: string) => void }
 const dynType = (n: number): List => ({
   options: () => DYN_TYPES, get: (s, id) => stripOf(s, id)?.dyn[n]?.type ?? '',
-  set: (d, id, v) => { const x = stripOf(d, id)?.dyn[n]; if (x) { x.type = v; d.ui.dynPage[n] = 0 } },
+  set: (d, id, v) => { const x = stripOf(d, id)?.dyn[n]; if (x && x.type !== v) { Object.assign(x, dynHome(v), { type: v }); d.ui.dynPage[n] = 0 } },
 })
 const KEY_SOURCES = ['SELF PRE EQ', 'SELF POST EQ', 'OTHER PRE EQ', 'DIRECT INPUT']
 const keySource = (n: number): List => ({
