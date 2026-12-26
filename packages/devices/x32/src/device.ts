@@ -8,6 +8,8 @@ import { createElement, type JSX } from 'react'
 import type { X32State } from './model/state'
 import { Front } from './ui/Front'
 import { X32Rear, type X32RearProps } from './ui/Rear'
+import '@fontsource/source-sans-3/latin-600.css'
+import '@fontsource/source-sans-3/latin-700.css'
 import './ui/x32.css'
 
 /** The top panel of the X32 on screen (the live console; nothing until one is loaded). */

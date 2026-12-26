@@ -1,9 +1,11 @@
-// The X32's hardware controls, drawn at canvas size (the panel scales the whole console): endless
-// knobs with an amber LED collar, lit buttons, motor faders (moved by their cap only, like the CL5's),
-// LED meters and colour scribble strips.
+// The X32's hardware controls, each placed by its middle and drawn as Behringer's top-front photo shows it
+// (seen from the chair, light from above): lit rubber keys, endless knobs in an LED collar, motor faders
+// (moved by their cap only, like the CL5's), LEDs and colour scribble strips. The panel under them, with all
+// the printing, is panel/Body.tsx; places are photo pixels (panel/geo.ts). Colours: x32.css.
 
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode, type WheelEvent as ReactWheelEvent } from 'react'
+import { memo, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type WheelEvent as ReactWheelEvent } from 'react'
 import { faderDb, faderPos } from '../model/fader'
+import { FADER_BOTTOM, FADER_CAP_H, FADER_CAP_W, FADER_TOP, leanAt, px, r2 } from './panel/geo'
 import type { ScribbleColor } from '../model/state'
 
 const at = (x: number, y: number, w?: number, h?: number): CSSProperties => ({ left: x, top: y, width: w, height: h })
@@ -58,37 +60,100 @@ const KNOB_WHEEL_PX = 2500
 /** Encoder wheel: a detent every 50 px, so a notch is two (as the CL5's encoders). */
 const ENCODER_WHEEL_PX = 50
 
-/** Text printed on the panel. */
-export function Print({ x, y, w, children, align = 'center', size = 13, className = '' }: { x: number; y: number; w: number; children: ReactNode; align?: 'left' | 'center' | 'right'; size?: number; className?: string }) {
-  return <div className={`x32-print ${className}`} style={{ ...at(x, y, w), textAlign: align, fontSize: size }}>{children}</div>
-}
+/** cat, arrow: the dark keys of the display's pod (cat: the label lit in its own colour). */
+export type BtnColor = 'amber' | 'green' | 'red' | 'white' | 'cat' | 'arrow'
 
-/** A panel section frame with its title. */
-export function Section({ x, y, w, h, title }: { x: number; y: number; w: number; h: number; title?: string }) {
+/** A key: the well it stands in, the rubber cap with its front edge; a lit cap glows as a whole. */
+const KeyArt = memo(function KeyArt({ w, h }: { w: number; h: number }) {
+  const f = h * 0.25
   return (
-    <div className="x32-section" style={at(x, y, w, h)}>
-      {title && <div className="x32-section-title">{title}</div>}
-    </div>
+    <svg className="x32-keyart" width={w + 12} height={h + 14} viewBox={`${-w / 2 - 6} ${-h / 2 - 5} ${w + 12} ${h + 14}`} aria-hidden="true">
+      <rect x={-w / 2 - 2.8} y={-h / 2 + 0.6} width={w + 5.6} height={h + 5.6} rx={4.4} className="k-rim" />
+      <rect x={-w / 2 - 2} y={-h / 2 + 1.4} width={w + 4} height={h + 4.2} rx={3.8} className="k-well" />
+      <path d={`M${-w / 2 + 0.4} 0V${h / 2 + f - 2}Q${-w / 2 + 0.6} ${h / 2 + f} ${-w / 2 + 3} ${h / 2 + f}H${w / 2 - 3}Q${w / 2 - 0.6} ${h / 2 + f} ${w / 2 - 0.4} ${h / 2 + f - 2}V0Z`} className="k-front" />
+      <path d={`M${-w / 2 + 2.6} ${-h / 2}Q0 ${-h / 2 - 0.9} ${w / 2 - 2.6} ${-h / 2}Q${w / 2 - 0.2} ${-h / 2 + 0.2} ${w / 2 - 0.1} ${-h / 2 + 2.4}L${w / 2} ${h / 2 - 1.4}Q${w / 2} ${h / 2 + 0.4} ${w / 2 - 2} ${h / 2 + 0.3}Q0 ${h / 2 - 0.6} ${-w / 2 + 2} ${h / 2 + 0.3}Q${-w / 2} ${h / 2 + 0.4} ${-w / 2} ${h / 2 - 1.4}L${-w / 2 + 0.1} ${-h / 2 + 2.4}Q${-w / 2 + 0.2} ${-h / 2 + 0.2} ${-w / 2 + 2.6} ${-h / 2}Z`} className="k-cap" />
+      <path d={`M${-w / 2 + 2.6} ${-h / 2 + 0.6}Q0 ${-h / 2 - 0.3} ${w / 2 - 2.6} ${-h / 2 + 0.6}`} className="k-shine" />
+    </svg>
   )
-}
+})
 
-/** cat: the display's category buttons (dark, the label lit in its own colour). */
-export type BtnColor = 'amber' | 'green' | 'red' | 'white' | 'blue' | 'cat'
+/** The dark keys of the display's pod: a raised rim, the face, its lettering lit from behind. */
+const PodKeyArt = memo(function PodKeyArt({ w, h, label }: { w: number; h: number; label?: string }) {
+  const arrow = { '▲': 'M0 -4L4.8 3.4H-4.8Z', '▼': 'M0 4L4.8 -3.4H-4.8Z', '◀': 'M-4.4 0L3.8 -4.4V4.4Z', '▶': 'M4.4 0L-3.8 -4.4V4.4Z' }[label ?? '']
+  return (
+    <svg className="x32-keyart" width={w + 6} height={h + 6} viewBox={`${-w / 2 - 3} ${-h / 2 - 3} ${w + 6} ${h + 6}`} aria-hidden="true">
+      <rect x={-w / 2 - 0.6} y={-h / 2} width={w + 1.2} height={h + 1.6} rx={5.6} className="pk-well" />
+      <rect x={-w / 2 + 1.8} y={-h / 2 + 1.6} width={w - 3.6} height={h - 4.4} rx={4} className="pk-face" />
+      <path d={`M${-w / 2 + 5} ${-h / 2 + 2.1}H${w / 2 - 5}`} className="pk-shine" />
+      <path d={`M${-w / 2 + 5} ${h / 2 + 2}H${w / 2 - 5}`} className="pk-edge" />
+      {arrow ? <path d={arrow} transform="translate(0 -1)" className="pk-arrow" /> : <text transform="matrix(1.2,0,0,1,0,2)" className="pk-label">{label}</text>}
+    </svg>
+  )
+})
 
-export function Button({ x, y, w = 26, h = 20, lit = false, color = 'amber', label, caption, onClick, onHold, disabled, aria, className = '' }: {
-  x: number; y: number; w?: number; h?: number; lit?: boolean; color?: BtnColor; label?: string; caption?: string; onClick?: () => void; disabled?: boolean; aria?: string; className?: string
+/** A key by the middle of its cap (w × h); the ones of the pod carry their label. */
+export function Button({ x, y, w = 26, h = 16.4, lit = false, color = 'amber', label, onClick, onHold, disabled, aria }: {
+  x: number; y: number; w?: number; h?: number; lit?: boolean; color?: BtnColor; label?: string; onClick?: () => void; disabled?: boolean; aria?: string
   /** A non-latching button: on while held (instead of onClick). */
   onHold?: (down: boolean) => void
 }) {
+  const pod = color === 'cat' || color === 'arrow'
   return (
-    <>
-      <button type="button" className={`x32-btn x32-btn-${color}${lit ? ' is-lit' : ''}${color === 'cat' && label ? ` x32-cat-${label.replace(' ', '')}` : ''} ${className}`} style={at(x, y, w, h)} disabled={disabled}
-        aria-label={aria ?? caption?.replace('\n', ' ') ?? label} aria-pressed={onClick || onHold ? lit : undefined} onClick={onHold ? undefined : onClick}
-        onPointerDown={onHold ? () => onHold(true) : undefined} onPointerUp={onHold ? () => onHold(false) : undefined} onPointerLeave={onHold && lit ? () => onHold(false) : undefined}>
-        {label}
-      </button>
-      {caption && <div className="x32-print x32-caption" style={at(x - 30, y + h + 3, w + 60)}>{caption}</div>}
-    </>
+    <button type="button" className={`x32-btn x32-btn-${color}${lit ? ' is-lit' : ''}${color === 'cat' && label ? ` x32-cat-${label.replace(' ', '')}` : ''}`}
+      style={{ ...at(r2(x - w / 2), r2(y - h / 2), w, pod ? h : h * 1.25), transform: pod ? undefined : `skewX(${r2(Math.atan(leanAt(x)) * (180 / Math.PI))}deg)` }} disabled={disabled}
+      aria-label={aria ?? label} aria-pressed={onClick || onHold ? lit : undefined} onClick={onHold ? undefined : onClick}
+      onPointerDown={onHold ? () => onHold(true) : undefined} onPointerUp={onHold ? () => onHold(false) : undefined} onPointerLeave={onHold && lit ? () => onHold(false) : undefined}>
+      {pod ? <PodKeyArt w={w} h={h} label={label} /> : <KeyArt w={w} h={h} />}
+    </button>
+  )
+}
+
+/** Half width of a knob's cap and foot, how high the cap stands, and the half depth of both. */
+type KnobLook = 'collar' | 'pot' | 'encoder'
+const LOOK = {
+  collar: { top: 11.7, topY: 9.2, foot: 16, footY: 13.4, rise: 20.4, sink: 1 },
+  pot: { top: 10.6, topY: 8, foot: 15, footY: 11.6, rise: 26, sink: 0.6 },
+  encoder: { top: 13, topY: 9.8, foot: 16.8, footY: 11.4, rise: 17.4, sink: 0 },
+} as const
+/** Slots of the collar's light and the pointer, seen as the knob turns. */
+const SLOTS = [0, 45, 90, 135, 180, 225, 270, 315]
+
+/** The knob itself, a black cone that leans away from the middle of the console; `turn` in degrees. */
+function KnobArt({ x, look, turn, dark }: { x: number; look: KnobLook; turn: number; dark: boolean }) {
+  const { top, topY, foot, footY, rise, sink } = LOOK[look]
+  const lean = r2((x - 1000) * 0.0068 * (look === 'encoder' ? 0 : 1))
+  const side = (deg: number, k0: number, k1: number) => {
+    const t = (deg * Math.PI) / 180
+    const [s, c] = [Math.sin(t), Math.cos(t)]
+    // a line down the cone's side, from under the cap's edge to just above its foot
+    const p = (k: number) => `${r2(lean * (1 - k) + s * (top + (foot - top) * k))} ${r2(-rise * (1 - k) + c * (topY + (footY - topY) * k) + sink * k)}`
+    return { d: `M${p(k0)}L${p(k1)}`, front: c }
+  }
+  const cone = `M${lean - top} ${-rise}L${-foot} ${sink}A${foot} ${footY} 0 0 0 ${foot} ${sink}L${lean + top} ${-rise}A${top} ${topY} 0 0 1 ${lean - top} ${-rise}Z`
+  return (
+    <g>
+      <ellipse cx={0.6} cy={sink + 4.4} rx={foot * 1.1} ry={footY * 1.02} className="x32-knob-cast" />
+      <path d={cone} className="x32-knob-side" />
+      <path d={cone} fill="url(#x32-knob-round)" />
+      {look === 'collar' && SLOTS.map((a) => {
+        const l = side(a + turn, 0.12, 0.8)
+        return l.front > 0.12 ? <path key={a} d={l.d} className="x32-knob-light" opacity={r2((dark ? 0.16 : 0.95) * Math.min(1, l.front * 1.25))} /> : null
+      })}
+      {look === 'encoder' && [-60, -20, 20, 60].map((a) => <path key={a} d={side(a + (turn % 40), 0.3, 1).d} className="x32-knob-flute" />)}
+      <ellipse cx={lean} cy={-rise + 1.2} rx={top + 0.5} ry={topY + 0.4} className="x32-knob-lip" />
+      <ellipse cx={lean} cy={-rise} rx={top} ry={topY} fill={`url(#x32-knob-${look === 'encoder' ? 'top2' : 'top'})`} />
+      {look === 'pot' && (() => {
+        const t = (turn * Math.PI) / 180
+        const [s, c] = [Math.sin(t), -Math.cos(t)]
+        const l = side(180 - turn, 0, 0.72)
+        return (
+          <>
+            {l.front > -0.35 && <path d={l.d} className="x32-pot-line" />}
+            <path d={`M${r2(lean + s * top * 0.42)} ${r2(-rise + c * topY * 0.42)}L${r2(lean + s * top)} ${r2(-rise + c * topY)}`} className="x32-pot-line" />
+          </>
+        )
+      })()}
+    </g>
   )
 }
 
@@ -97,12 +162,10 @@ export function Button({ x, y, w = 26, h = 20, lit = false, color = 'amber', lab
  * wheel (a notch is 4 % of the range) or the arrow keys turn it; it stops when let go; `bipolar` lights the collar from the middle (pan, EQ gain). Without `onChange`
  * the collar is dark (UM p6: a dark collar is a parameter the selected channel has not).
  */
-export function Knob({ x, y, size = 40, value, min, max, step, onChange, bipolar = false, caption, aria, collar = true, plain = false }: {
-  x: number; y: number; size?: number; value: number; min: number; max: number; step: number; onChange?: (v: number) => void; bipolar?: boolean; caption?: string; aria: string
-  /** The LED ring of the channel strip's knobs; the monitor and display encoders have none. */
-  collar?: boolean
-  /** No scale either (the display encoders). */
-  plain?: boolean
+export function Knob({ x, y, value, min, max, step, onChange, bipolar = false, aria, look = 'collar' }: {
+  x: number; y: number; value: number; min: number; max: number; step: number; onChange?: (v: number) => void; bipolar?: boolean; aria: string
+  /** The channel strip's knobs stand in an LED collar; the monitor pots have a white line, the display's encoders nothing. */
+  look?: KnobLook
 }) {
   const drag = useHold<{ y: number; v: number }>()
   const wheel = useRef(0)
@@ -122,11 +185,11 @@ export function Knob({ x, y, size = 40, value, min, max, step, onChange, bipolar
     if (!bipolar) return p <= t + 1e-9
     return t >= 0.5 ? p >= 0.5 && p <= t + 1e-9 : p <= 0.5 && p >= t - 1e-9
   }
-  const r = size / 2
-  const angle = -135 + t * 270
+  const angle = (look === 'pot' ? -146 : -138) + t * (look === 'pot' ? 292 : 276)
+  const { foot, footY, rise } = LOOK[look]
+  const [hx, up, dn] = look === 'collar' ? [28, 30, 28] : [foot + 4, rise + 12, footY + 6]
   return (
-    <>
-      <div className={`x32-knob${onChange ? '' : ' is-off'}`} style={{ ...at(x - r - 12, y - r - 12, size + 24, size + 24), touchAction: onChange ? 'none' : undefined }}
+      <div className={`x32-knob${onChange ? '' : ' is-off'}`} style={{ ...at(r2(x - hx), r2(y - up), hx * 2, up + dn), touchAction: onChange ? 'none' : undefined }}
         role="slider" aria-label={aria} aria-valuemin={min} aria-valuemax={max} aria-valuenow={value} tabIndex={onChange ? 0 : -1}
         data-wheel={onChange ? '' : undefined}
         onPointerDown={(e) => {
@@ -155,72 +218,81 @@ export function Knob({ x, y, size = 40, value, min, max, step, onChange, bipolar
           if (e.key === 'ArrowUp' || e.key === 'ArrowRight') set(value + step)
           else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') set(value - step)
         }}>
-        <svg width={size + 24} height={size + 24} viewBox={`${-r - 12} ${-r - 12} ${size + 24} ${size + 24}`}>
-          {/* the dark collar the knob stands in; its LEDs show only when lit (top photo) */}
-          {collar && <circle r={r * 1.22} className="x32-knob-collar" />}
-          {collar && Array.from({ length: LEDS }, (_, k) => {
-            const a0 = ((-135 + (k / (LEDS - 1)) * 270 - 90 - 5) * Math.PI) / 180
-            const a1 = a0 + (10 * Math.PI) / 180
-            const R = r * 1.1
-            return lit(k) ? <path key={k} d={`M${Math.cos(a0) * R} ${Math.sin(a0) * R}A${R} ${R} 0 0 1 ${Math.cos(a1) * R} ${Math.sin(a1) * R}`} className="x32-collar is-on" /> : null
-          })}
-          {!collar && !plain && Array.from({ length: 11 }, (_, k) => {
-            const a = ((-135 + k * 27 - 90) * Math.PI) / 180
-            return <circle key={k} cx={Math.cos(a) * (r + 5)} cy={Math.sin(a) * (r + 5)} r={0.9} className="x32-knob-dot" />
-          })}
-          {/* a knurled black cylinder seen from a little above: its side, then its top face */}
-          <ellipse cy={r * 0.12} rx={r * 0.8} ry={r * 0.82} className="x32-knob-shadow" />
-          <ellipse cy={r * 0.06} rx={r * 0.76} ry={r * 0.78} className="x32-knob-side" />
-          {Array.from({ length: 13 }, (_, k) => {
-            const t = -0.9 + (k * 1.8) / 12
-            const xx = t * r * 0.76
-            const hh = Math.sqrt(Math.max(0, 1 - t * t)) * r * 0.74
-            return <line key={k} x1={xx} y1={-hh * 0.4 + r * 0.06} x2={xx} y2={hh + r * 0.06} className="x32-knob-knurl" />
-          })}
-          <circle cy={-r * 0.14} r={r * 0.6} className="x32-knob-cap" />
-          <line x1={0} y1={-r * 0.14} x2={0} y2={-r * 0.14 - r * 0.58} transform={`rotate(${angle} 0 ${-r * 0.14})`} className={collar ? 'x32-knob-mark' : plain ? 'x32-knob-mark is-plain' : 'x32-knob-mark is-white'} />
+        <svg width={hx * 2} height={up + dn} viewBox={`${-hx} ${-up} ${hx * 2} ${up + dn}`}>
+          {look === 'collar' && (
+            <>
+              <ellipse cy={3} rx={27.4} ry={25.6} className="x32-collar-cast" />
+              <ellipse rx={27} ry={25.4} className="x32-collar-rim" />
+              <ellipse rx={26.2} ry={24.6} cy={-0.3} fill="url(#x32-collar)" />
+              {Array.from({ length: LEDS }, (_, k) => {
+                const a = ((-138 + (k / (LEDS - 1)) * 276) * Math.PI) / 180
+                const [c, d] = [Math.sin(a), -Math.cos(a)]
+                return <path key={k} d={`M${r2(c * 18)} ${r2(d * 16.6)}L${r2(c * 24)} ${r2(d * 22.2)}`} className={lit(k) ? 'x32-ring is-on' : 'x32-ring'} />
+              })}
+            </>
+          )}
+          <KnobArt x={x} look={look} turn={angle} dark={!onChange} />
         </svg>
       </div>
-      {caption && <div className="x32-print x32-caption" style={at(x - 60, y + r + 7, 120)}>{caption}</div>}
-    </>
   )
 }
 
-const SCALE = [10, 5, 0, -5, -10, -20, -30, -40, -50, -60]
-/** Height of the fader cap, canvas px. */
-const CAP_H = 40
+/** Travel of the cap: from +10 dB to −∞ on the printed scale. */
+const TRAVEL = FADER_BOTTOM - FADER_TOP
 
-/** A 100 mm motor fader: only the cap moves it (a click on the track does nothing). */
-export function Fader({ x, y, h, db, onChange, aria }: { x: number; y: number; h: number; db: number; onChange?: (db: number) => void; aria: string }) {
-  const drag = useHold<{ y: number; pos: number; scale: number }>()
-  const travel = h - CAP_H
-  const pos = faderPos(db)
-  const capY = (1 - pos) * travel
-  const top = CAP_H / 2
+/** The brushed metal cap: a lit back edge, the hollow for the finger, the front edge and its dark skirt. */
+const CapArt = memo(function CapArt() {
+  const w = FADER_CAP_W
   return (
-    <div className="x32-fader" style={at(x - 24, y, 48, h)}>
-      {/* the two boxes printed around the 0 dB area, then the comb of ticks on both sides of the slot */}
-      <div className="x32-fader-box" style={{ top: top + (1 - faderPos(7)) * travel, height: ((faderPos(7) - faderPos(1)) * travel) }} />
-      <div className="x32-fader-box" style={{ top: top + (1 - faderPos(-1)) * travel, height: ((faderPos(-1) - faderPos(-7)) * travel) }} />
-      {Array.from({ length: 41 }, (_, k) => {
-        const yy = top + (k / 40) * travel
-        return (
-          <div key={k}>
-            <div className="x32-fader-comb" style={{ top: yy, left: 14 }} />
-            <div className="x32-fader-comb" style={{ top: yy, left: 29 }} />
-          </div>
-        )
-      })}
-      <div className="x32-fader-slot" style={{ top: top - 4, height: travel + 8 }} />
-      {SCALE.map((d) => (
-        <div key={d}>
-          <div className="x32-fader-tick" style={{ top: top + (1 - faderPos(d)) * travel - 4 }}>{d}</div>
-          <div className="x32-fader-line" style={{ top: top + (1 - faderPos(d)) * travel }} />
-          <div className="x32-fader-line x32-fader-line-r" style={{ top: top + (1 - faderPos(d)) * travel }} />
-        </div>
-      ))}
-      <div className="x32-fader-tick" style={{ top: top + travel - 4 }}>-∞</div>
-      <div className="x32-fader-cap" style={{ top: capY, touchAction: 'none' }} role="slider" aria-label={aria} aria-valuemin={-90} aria-valuemax={10} aria-valuenow={Math.round(db * 10) / 10}
+    <svg className="x32-capart" width={w + 12} height={FADER_CAP_H + 10} viewBox={`-6 -2 ${w + 12} ${FADER_CAP_H + 10}`} aria-hidden="true">
+      <path d={`M2 8L-1.6 38L-2.6 ${FADER_CAP_H - 2}Q${w / 2} ${FADER_CAP_H + 7} ${w + 2.6} ${FADER_CAP_H - 2}L${w + 3} 36V8Z`} className="cap-cast" />
+      <path d={`M1.6 0.9Q${w / 2} -0.7 ${w - 1.6} 0.9Q${w} 1.2 ${w} 3L${w - 0.3} 28L${w - 0.8} 38.6H0.4L0.2 28L0 3Q0 1.2 1.6 0.9Z`} fill="url(#x32-cap-top)" />
+      {/* the shaded roll at the back, bowed by the hollow */}
+      <path d={`M0.1 4Q${w / 2} 1.2 ${w - 0.1} 4L${w - 0.1} 11.4Q${w / 2} 14 0.1 11.4Z`} fill="url(#x32-cap-roll)" />
+      <path d={`M0.4 3.2Q5 1 9 2.6Q${w / 2} 4 ${w - 9} 2.6Q${w - 5} 1 ${w - 0.4} 3.2`} className="cap-glint" />
+      {/* light and dark bands down the hollow */}
+      <path d={`M0.2 22.6Q${w / 2} 26.4 ${w - 0.2} 20.4L${w - 0.3} 25Q${w / 2} 28.4 0.2 25Z`} fill="#a09d98" />
+      <path d={`M0.2 24.4Q${w / 2} 27.6 ${w - 0.2} 23.4L${w - 0.3} 31Q${w / 2} 33 0.2 30.4Z`} fill="url(#x32-cap-band)" />
+      <path d={`M0.2 31.4Q${w / 2} 34.4 ${w - 0.4} 31.2`} className="cap-line" />
+      <path d={`M0.3 33.4Q${w / 2} 36.4 ${w - 0.5} 33.2L${w - 0.6} 37.4Q${w / 2} 41 0.2 37.4Z`} fill="#7e7b77" />
+      {/* the front edge catches the light, its skirt falls into the dark */}
+      <path d={`M-0.9 38Q-0.6 36 1.4 36.6Q${w / 2} 41.6 ${w - 2} 36.6Q${w - 0.4} 36 ${w - 0.6} 38L${w - 0.6} ${FADER_CAP_H - 1.6}Q${w - 0.8} ${FADER_CAP_H - 0.4} ${w - 2} ${FADER_CAP_H - 0.4}H0.4Q-0.8 ${FADER_CAP_H - 0.4} -0.9 ${FADER_CAP_H - 1.6}Z`} fill="url(#x32-cap-skirt)" />
+      <path d={`M-0.9 38Q-0.6 36 1.4 36.6Q${w / 2} 41.6 ${w - 2} 36.6Q${w - 0.4} 36 ${w - 0.6} 38L${w - 0.6} ${FADER_CAP_H - 1.6}Q${w - 0.8} ${FADER_CAP_H - 0.4} ${w - 2} ${FADER_CAP_H - 0.4}H0.4Q-0.8 ${FADER_CAP_H - 0.4} -0.9 ${FADER_CAP_H - 1.6}Z`} fill="url(#x32-cap-mid)" />
+      <path d={`M-0.5 37.6Q0 36.6 1.6 37.2Q${w / 2} 42 ${w - 2.2} 37.2Q${w - 0.8} 36.6 ${w - 0.8} 37.8`} className="cap-edge" />
+    </svg>
+  )
+})
+
+/** Shared gradients of the controls (one hidden drawing per console). */
+export const ControlDefs = memo(function ControlDefs() {
+  return (
+    <svg className="x32-defs" width={0} height={0} aria-hidden="true">
+      <defs>
+        <radialGradient id="x32-collar" cx=".5" cy=".62" r=".62"><stop offset="0" stopColor="#1c1c1b" /><stop offset=".6" stopColor="#30302f" /><stop offset="1" stopColor="#3a3a39" /></radialGradient>
+        <linearGradient id="x32-knob-round" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#fff" stopOpacity=".07" /><stop offset=".12" stopColor="#fff" stopOpacity="0" /><stop offset=".6" stopColor="#fff" stopOpacity=".035" /><stop offset=".9" stopColor="#fff" stopOpacity="0" /><stop offset="1" stopColor="#fff" stopOpacity=".09" /></linearGradient>
+        <linearGradient id="x32-knob-top" x1=".3" y1="0" x2=".6" y2="1"><stop offset="0" stopColor="#2a2a29" /><stop offset=".55" stopColor="#393938" /><stop offset="1" stopColor="#474746" /></linearGradient>
+        <linearGradient id="x32-knob-top2" x1=".4" y1="0" x2=".6" y2="1"><stop offset="0" stopColor="#3a3a39" /><stop offset=".45" stopColor="#4a4a49" /><stop offset=".95" stopColor="#666463" /><stop offset="1" stopColor="#4c4c4b" /></linearGradient>
+        <linearGradient id="x32-cap-top" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#d9d6d0" /><stop offset=".3" stopColor="#f0eee9" /><stop offset=".36" stopColor="#fdfdfd" /><stop offset=".6" stopColor="#fbfbfa" /><stop offset=".74" stopColor="#c0bcb5" /><stop offset=".82" stopColor="#8d8a85" /><stop offset="1" stopColor="#8a8782" /></linearGradient>
+        <linearGradient id="x32-cap-roll" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#c4c0b8" /><stop offset=".3" stopColor="#98948d" /><stop offset=".6" stopColor="#85817a" /><stop offset="1" stopColor="#bdb9b1" /></linearGradient>
+        <linearGradient id="x32-cap-band" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#8f8c87" /><stop offset=".25" stopColor="#c9c6bf" /><stop offset=".55" stopColor="#8b8883" /><stop offset=".85" stopColor="#b3afa8" /><stop offset="1" stopColor="#807d79" /></linearGradient>
+        <linearGradient id="x32-cap-skirt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#d8d5ce" /><stop offset=".12" stopColor="#c0bdb6" /><stop offset=".3" stopColor="#8b8883" /><stop offset=".62" stopColor="#5a5856" /><stop offset="1" stopColor="#3f3e3d" /></linearGradient>
+        <radialGradient id="x32-cap-mid" cx=".5" cy="1" r=".62" gradientTransform="matrix(.62,0,0,1,.19,0)"><stop offset="0" stopColor="#141413" stopOpacity=".95" /><stop offset=".45" stopColor="#1f1e1e" stopOpacity=".6" /><stop offset="1" stopColor="#2a2a29" stopOpacity="0" /></radialGradient>
+      </defs>
+    </svg>
+  )
+})
+
+/** A 100 mm motor fader on its slot (printed on the panel): only the cap moves it (a click on the track does nothing). */
+export function Fader({ x, db, onChange, aria }: { x: number; db: number; onChange?: (db: number) => void; aria: string }) {
+  const drag = useHold<{ y: number; pos: number; scale: number }>()
+  const pos = faderPos(db)
+  const mid = FADER_TOP + (1 - pos) * TRAVEL
+  const top = FADER_TOP - FADER_CAP_H / 2
+  const h = TRAVEL + FADER_CAP_H
+  return (
+    <div className="x32-fader" style={at(r2(px(x, (FADER_TOP + FADER_BOTTOM) / 2) - 24), top, 48, h)}>
+      <div className="x32-fader-slot" />
+      <div className="x32-fader-cap" style={{ top: r2(mid - FADER_CAP_H / 2 - top), left: r2(24 + leanAt(x) * (mid - (FADER_TOP + FADER_BOTTOM) / 2) - FADER_CAP_W / 2), width: FADER_CAP_W, height: FADER_CAP_H, transform: `skewX(${r2(Math.atan(leanAt(x)) * (180 / Math.PI))}deg)`, touchAction: 'none' }} role="slider" aria-label={aria} aria-valuemin={-90} aria-valuemax={10} aria-valuenow={Math.round(db * 10) / 10}
         tabIndex={0}
         onPointerDown={(e) => {
           if (!onChange || e.button !== 0) return
@@ -233,7 +305,7 @@ export function Fader({ x, y, h, db, onChange, aria }: { x: number; y: number; h
         onPointerMove={(e) => {
           const d = drag.held(e)
           if (!d || !onChange) return
-          onChange(faderDb(d.pos - ((e.clientY - d.y) / d.scale / travel) * (e.shiftKey ? 0.2 : 1)))
+          onChange(faderDb(d.pos - ((e.clientY - d.y) / d.scale / TRAVEL) * (e.shiftKey ? 0.2 : 1)))
         }}
         data-wheel=""
         onWheel={(e) => {
@@ -248,33 +320,31 @@ export function Fader({ x, y, h, db, onChange, aria }: { x: number; y: number; h
           if (!onChange) return
           if (e.key === 'ArrowUp') onChange(faderDb(pos + 0.01))
           else if (e.key === 'ArrowDown') onChange(faderDb(pos - 0.01))
-        }} />
+        }}>
+        <CapArt />
+      </div>
     </div>
   )
 }
 
-/** LED meter: segments from the top (dB thresholds), lit at or above the level. */
-export function Meter({ x, y, w = 8, h, level, marks, labels }: { x: number; y: number; w?: number; h: number; level: number; marks: number[]; labels?: string[] }) {
-  const seg = h / marks.length
-  return (
-    <div className="x32-meter" style={at(x, y, w, h)}>
-      {marks.map((m, k) => (
-        <div key={k} className={`x32-seg ${k === 0 ? 'x32-seg-red' : m >= -12 ? 'x32-seg-amber' : 'x32-seg-green'}${level >= m ? ' is-on' : ''}`}
-          style={{ top: k * seg + 1, height: seg - 2 }} />
-      ))}
-      {labels && labels.map((l, k) => <div key={l} className="x32-meter-label" style={{ top: k * seg - 4 }}>{l}</div>)}
-    </div>
-  )
+/** One lamp of a meter. */
+export function Led({ x, y, color, on, w = 7, h = 2.7 }: { x: number; y: number; color: 'red' | 'amber' | 'green'; on: boolean; w?: number; h?: number }) {
+  return <div className={`x32-led x32-led-${color}${on ? ' is-on' : ''}`} style={at(r2(x - w / 2), r2(y - h / 2), w, h)} />
 }
 
 const SCRIBBLE: Record<ScribbleColor, string> = { OFF: 'off', RD: 'red', GN: 'green', YE: 'yellow', BL: 'blue', MG: 'magenta', CY: 'cyan', WH: 'white' }
 
-/** The channel's colour LCD (UM p7): number, name, and its backlight colour. */
-export function Scribble({ x, y, w, h = 28, number, name, color, selected }: { x: number; y: number; w: number; h?: number; number: string; name: string; color: ScribbleColor; selected?: boolean }) {
+/** The channel's colour LCD (UM p7): number, name, an icon, in its backlight colour. */
+export function Scribble({ x, y, w = 45, h = 28, number, name, color, selected, icon = 'list' }: { x: number; y: number; w?: number; h?: number; number: string; name: string; color: ScribbleColor; selected?: boolean; icon?: 'list' | 'fader' | 'main' }) {
   return (
-    <div className={`x32-lcd x32-lcd-${SCRIBBLE[color]}${selected ? ' is-selected' : ''}`} style={at(x, y, w, h)}>
+    <div className={`x32-lcd x32-lcd-${SCRIBBLE[color]}${selected ? ' is-selected' : ''}`} style={{ ...at(r2(x - w / 2), r2(y - h / 2), w, h), transform: `skewX(${r2(Math.atan(leanAt(x)) * (180 / Math.PI))}deg)` }}>
       <div className="x32-lcd-num">{number}</div>
       <div className="x32-lcd-name">{name}</div>
+      {number && (
+        <svg className="x32-lcd-icon" width={12} height={20} viewBox="0 0 12 20" aria-hidden="true">
+          {icon === 'list' ? <path d="M2 7H10M2 9.6H10M2 12.2H10M2 14.8H10" strokeWidth={1.3} /> : icon === 'fader' ? <path d="M7 2V18M5.4 5H8.6V9.4H5.4Z" strokeWidth={1.1} /> : <path d="M1.4 9.4L6 7.4L8 12.4L3.4 14.4ZM6.6 8L10.6 9.6L9 14.4L5.4 13" strokeWidth={1.2} />}
+        </svg>
+      )}
     </div>
   )
 }
@@ -283,11 +353,10 @@ export function Scribble({ x, y, w, h = 28, number, name, color, selected }: { x
  * A push encoder under the display (endless, no scale): a drag of 8 px, 50 px of wheel (a notch is two)
  * or an arrow key is one detent; a click without a drag, Enter or Space pushes it.
  */
-export function Encoder({ x, y, size = 40, aria, onTurn, onPush }: { x: number; y: number; size?: number; aria: string; onTurn?: (detents: number) => void; onPush?: () => void }) {
+export function Encoder({ x, y, aria, onTurn, onPush }: { x: number; y: number; aria: string; onTurn?: (detents: number) => void; onPush?: () => void }) {
   const drag = useHold<{ y: number; moved: boolean }>()
   const wheel = useRef(0)
   const [turns, setTurns] = useState(0)
-  const r = size / 2
   const turn = (n: number) => {
     if (!n || !onTurn) return
     setTurns((t) => t + n)
@@ -295,8 +364,8 @@ export function Encoder({ x, y, size = 40, aria, onTurn, onPush }: { x: number; 
   }
   return (
     <>
-      <Knob x={x} y={y} size={size} collar={false} plain value={(((turns % 20) + 20) % 20) / 20} min={0} max={1} step={0.05} aria={`${aria} knob`} />
-      <div className="x32-encoder" style={{ ...at(x - r - 4, y - r - 4, size + 8, size + 8), touchAction: 'none' }} role="button" tabIndex={0} aria-label={aria}
+      <Knob x={x} y={y} look="encoder" value={(((turns % 20) + 20) % 20) / 20} min={0} max={1} step={0.05} aria={`${aria} knob`} />
+      <div className="x32-encoder" style={{ ...at(x - 20, y - 30, 40, 44), touchAction: 'none' }} role="button" tabIndex={0} aria-label={aria}
         data-wheel=""
         onPointerDown={(e) => {
           if (e.button !== 0) return
