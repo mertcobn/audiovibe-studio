@@ -33,6 +33,7 @@ function patchName(s: Pm7State, what: string): [string, string] {
   const n = numOf(what)
   switch (kindOf(what)) {
     case 'din': return ['DIRECT INPUT', `DIRECT IN ${n + 1}`]
+    case 'dout': return ['DIRECT OUT', `CH ${n + 1}`]
     case 'tb': return ['TALKBACK', 'TALKBACK']
     case 'rta': return ['RTA', `RTA ${'AB'[n]}`]
     case 'key': return ['KEY IN', longName(what.slice(4).replace(/ \d$/, ''))]

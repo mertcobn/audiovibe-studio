@@ -9,6 +9,7 @@ import { clearCue, pressCue } from './cue'
 import { exists, select, setLayer } from './layers'
 import { isMenu, menuKnobs, pressMenu } from './menus'
 import { tempLink } from './links'
+import { openPort } from './ports'
 import { getPath, optionsOf, setPath } from './menuPath'
 import { dynKnobs, pairOf, param, toggleGc, toggleSend } from './params'
 import {
@@ -167,7 +168,7 @@ const keySource = (n: number): List => ({
   get: (s, id) => { const v = stripOf(s, id)?.dyn[n]?.keySrc ?? ''; return KEY_SOURCES.includes(v) ? v : stripOf(s, v) ? 'OTHER PRE EQ' : 'DIRECT INPUT' },
   set: (d, id, v) => {
     if (v === 'OTHER PRE EQ') d.ui.sub = `choose|key|${id}|${n}|in`
-    else if (v === 'DIRECT INPUT') d.ui.sub = `choose|port|${id}|${n}`
+    else if (v === 'DIRECT INPUT') openPort(d, 'in', `key ${id} ${n}`)
     else stripOf(d, id)!.dyn[n].keySrc = v
   },
 })
@@ -360,8 +361,6 @@ const outsOf = (s: S) => [...s.patch.outputs, ...s.patch.dante]
 export const OUT_PORTS = [...Array.from({ length: 8 }, (_, i) => `CS1:OMNI${i + 1}`), ...[1, 3, 5, 7].map((i) => `CS1:AES${i}/${i + 1}`), ...Array.from({ length: 64 }, (_, i) => `DANTE${i + 1}`)]
 /** The ports a channel's DIRECT OUT plays. */
 export const directPorts = (s: S, id: string) => { const me = `dout ${numOf(id) + 1}`; return outsOf(s).flatMap((v, i) => (v === me ? [i] : [])) }
-/** Input ports of DIRECT INPUT (KEY IN). */
-export const IN_PORTS = [...Array.from({ length: 8 }, (_, i) => `OMNI ${i + 1}`), ...Array.from({ length: 8 }, (_, i) => `AES ${i + 1}`), ...Array.from({ length: 144 }, (_, i) => `DANTE ${i + 1}`)]
 
 /** With SET BY SEL on, a [SEL] key puts its channel into the shown group or takes it out (OM p.231). */
 export function onSelKey(d: D, id: string): void {
@@ -452,15 +451,6 @@ export function pressScreen(d: D, btn: string, shift: boolean): void {
       const [, what, of, n] = d.ui.sub.split('|')
       if (what === 'key') { stripOf(d, of)!.dyn[Number(n)].keySrc = a; d.ui.sub = '' }
       else flipGroup(d, a, what === 'dca')
-      return
-    }
-    case 'port': {
-      const [, what, id, n] = d.ui.sub.split('|')
-      if (what === 'port') { stripOf(d, id)!.dyn[Number(n)].keySrc = IN_PORTS[Number(a)]; d.ui.sub = ''; return }
-      const i = Number(a)
-      const me = `dout ${numOf(id) + 1}`
-      const [list, at] = i < d.patch.outputs.length ? [d.patch.outputs, i] : [d.patch.dante, i - d.patch.outputs.length]
-      list[at] = list[at] === me ? '' : me
       return
     }
     case 'range': {

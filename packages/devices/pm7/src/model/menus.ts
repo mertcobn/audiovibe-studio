@@ -47,6 +47,8 @@ export function pressMenu(d: D, btn: string, _shift = false): boolean {
     }
     case 'page': show(d, d.ui.popupBay, a); return true
     case 'cell': pressCell(d, a as PatchTab, Number(b), Number(c)); return true
+    case 'cell-ok': pressCell(d, a as PatchTab, Number(b), Number(c), true); return true
+    case 'port-ok': pressPort(d, a, b, true); return true
     case 'grid': jumpGrid(d, tabOf(d), a as 'row' | 'col', Number(b)); return true
     case 'cont': continuous(d, tabOf(d), a); return true
     case 'clear-patch': if (a) clearPatch(d, tabOf(d)); else d.ui.over = 'CONFIRMATION|Clear all patches?|clear-patch~ok'; return true

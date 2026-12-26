@@ -357,7 +357,13 @@ export function turnKnob(d: D, knob: string, n: number, fine = false): void {
 }
 
 /** Knobs of an EQ band pressed together: [Q] + [FREQUENCY] bypass it (OM p.197), [Q] + [GAIN] set it to 0 dB (key command list V4). */
-export function pushKnob(d: D, knob: string, held: (knob: string) => boolean): void {
+export function pushKnob(d: D, knob: string, held: (knob: string) => boolean, heldKey: (key: string) => boolean = () => false): void {
+  // SET DEFAULT VALUE and SET NOMINAL VALUE held (OM p.359)
+  if (!dead(d) && d.udk.keys[d.ui.udkBank].some((a, i) => /^SET (DEFAULT|NOMINAL) VALUE/.test(a) && heldKey(`udk-${i + 1}`))) {
+    const p = param(d, ...knobTarget(d, knob))
+    p?.set(p.home)
+    return
+  }
   const m = /^eq-([qfg])-(\d)$/.exec(knob)
   if (!m) return
   const pair = (a: string, b: string) => (m[1] === a && held(`eq-${b}-${m[2]}`)) || (m[1] === b && held(`eq-${a}-${m[2]}`))

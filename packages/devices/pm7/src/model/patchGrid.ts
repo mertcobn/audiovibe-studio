@@ -2,6 +2,7 @@
 // the continuous patch. A PM7 has its OMNI and AES/EBU jacks (CONSOLE, System Setup Guide p.40) and the HY144-D in HY slot 2.
 
 import type { Draft } from 'immer'
+import { askPatch, inputUsed } from './ports'
 import { LOCAL_OUTS } from './patch'
 import { CHANNELS, MATRICES, MIXES, PATCH_TABS, type Pm7State } from './state'
 
@@ -85,9 +86,11 @@ const setPort = (d: D, tab: PatchTab, a: NonNullable<ReturnType<typeof access>>,
   if (tab === 'port' && !v) delete d.portToPort[gridCols(d, tab)[col].id]
 }
 /** A touch on a crosspoint sets or clears it; it becomes the one of the knobs. */
-export function pressCell(d: D, tab: PatchTab, row: number, col: number): void {
+export function pressCell(d: D, tab: PatchTab, row: number, col: number, sure = false): void {
   const a = access(d, tab, row, col)
   if (!a) return
+  const now = a.get()
+  if (!sure && askPatch(d, now !== a.value && (!!now || (tab === 'in' && inputUsed(d, a.value))), `cell-ok|${tab}|${row}|${col}`)) return
   setPort(d, tab, a, a.get() === a.value ? '' : a.value, col)
   moveTo(d, tab, row, col)
 }

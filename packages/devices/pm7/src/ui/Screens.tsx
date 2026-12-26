@@ -308,7 +308,7 @@ const eqLine = ({ ch, x0, x1, y, h }: { ch: Strip; x0: number; x1: number; y: nu
   eqCurve(ch, EQ_FREQS).map((db, i) => [x0 + ((x1 - x0) * i) / 40, y - Math.max(-20, Math.min(20, db)) * (h / 20)] as [number, number])
 
 /** One channel of the OVERVIEW: fields top to bottom as on the photo. */
-const OverviewStrip = memo(function OverviewStrip({ strip, id: strId, u, selected, mixNames, first, touch, pairs, hide }: { hide: boolean; strip: Strip; id: string; u: number; selected: boolean; mixNames: string; first: number; touch: string; pairs: string }) {
+const OverviewStrip = memo(function OverviewStrip({ strip, id: strId, u, selected, mixNames, first, touch, pairs, hide, digital }: { hide: boolean; digital: boolean; strip: Strip; id: string; u: number; selected: boolean; mixNames: string; first: number; touch: string; pairs: string }) {
   const ch = asChannel(strip)
   const input = isChannel(strip)
   const x = (d: number, y: number) => X(u - HALF, y) + d
@@ -343,12 +343,12 @@ const OverviewStrip = memo(function OverviewStrip({ strip, id: strId, u, selecte
       <path d={q(1.6, 57.2, 330, 378)} className="pm7-s-bg2" />
       {input && <>
       {ch.gc && <><path d={q(8, 18, 331.6, 337.6, 1)} fill="#2a5fd0" />{t(13, 334.8, 5.4, 'GC')}</>}
-      {t(13, 357.4, 6.2, String(Math.round(ch.gain)))}
+      {t(13, 357.4, 6.2, digital ? ch.dgain.toFixed(1) : String(Math.round(ch.gain)))}
       <path d={q(4.6, 23, 360.4, 367.4, 1)} fill={ch.phantom ? '#d8231c' : '#1c222c'} />
       {t(13.8, 364, 6.6, '+48V', ch.phantom ? '' : 'is-dim')}
       {ch.invert && <path d={q(4.6, 23, 368, 375, 1)} fill="#ec5f16" />}{t(14, 371.4, 6, 'Ø', ch.invert ? '' : 'is-dim')}
       {hit(1.6, 28, 358.6, 378, win('gain'))}
-      {turn('gain', 13, 348, <K p={id} x={x(13, 348)} y={348} r={7.4} pos={(ch.gain + 6) / 72} arc={arc('gain')} />)}
+      {turn(digital ? 'dgain' : 'gain', 13, 348, <K p={id} x={x(13, 348)} y={348} r={7.4} pos={digital ? (ch.dgain + 96) / 120 : (ch.gain + 6) / 72} arc={arc(digital ? 'dgain' : 'gain')} />)}
       {touch === 'texture' && <path d={q(3.4, 30, 378.2, 399, 1.5)} fill={arc('texture')} />}
       </>}
       <path d={q(1.6, 57.2, 378, 471)} className="pm7-s-black" />
@@ -442,7 +442,7 @@ export function OverviewScreen({ state, bay, lanes }: ScreenProps) {
       {BAYS[0].map((u, i) => {
         const id = lanes[i]
         const strip = stripOf(state, id)
-        return strip && <OverviewStrip key={i} hide={state.ui.hideIcons} u={u} id={id} strip={strip} selected={state.selected === id} mixNames={names} first={(sendKind === 'mtx' ? MIXES : 0) + sendBank * 12} touch={state.ui.touch} pairs={pairs} />
+        return strip && <OverviewStrip key={i} digital={state.prefs[bay ? 'gainC' : 'gainL'] === 'DIGITAL GAIN'} hide={state.ui.hideIcons} u={u} id={id} strip={strip} selected={state.selected === id} mixNames={names} first={(sendKind === 'mtx' ? MIXES : 0) + sendBank * 12} touch={state.ui.touch} pairs={pairs} />
       })}
       <Names state={state} bay={0} lanes={lanes} mark />
       <path d={`M${X(BAYS[0][11] + HALF, 311)} 311L${X(BAYS[0][11] + HALF, 672)} 672`} className="pm7-s-line is-strip" />

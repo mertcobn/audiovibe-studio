@@ -103,18 +103,20 @@ function SendsOnFader({ s, bay, lanes }: { s: Pm7State; bay: 0 | 1; lanes: strin
           </g>
         )
       })}
-      {t(1491, 560, 7.4, 'FADER LEVEL', 'is-grey')}
+      {t(1491, 560, 7.4, s.prefs.sofShows, 'is-grey')}
       {lanes.map((id, i) => {
         const x = 1176 + i * 57.2
         const n = laneSend(s, `${BAY_TAGS[bay]}-${i + 1}`)
         const strip = stripOf(s, id)
         if (n < 0 || !hasSends(strip)) return null
-        const db = strip.fader
+        const pan = s.prefs.sofShows === 'SEND PAN'
+        const db = s.prefs.sofShows === 'SEND LEVEL' ? strip.sends.level[n] : strip.fader
+        const side = strip.sends.pan[n >> 1] ?? 0
         return (
           <g key={i}>
             <B p={p} x0={x - 21} x1={x + 21} y0={570} y1={588} kind={strip.on ? 'light' : 'dark'}>ON</B>
-            <K p={p} x={x} y={610} r={12} mid="#454e5e" pos={levelPos(db)} />
-            {t(x, 632, 7.6, fmtDb(db))}
+            <K p={p} x={x} y={610} r={12} mid="#454e5e" pos={pan ? (side + 63) / 126 : levelPos(db)} />
+            {t(x, 632, 7.6, pan ? (side ? `${side < 0 ? 'L' : 'R'}${Math.abs(side)}` : 'C') : fmtDb(db))}
           </g>
         )
       })}

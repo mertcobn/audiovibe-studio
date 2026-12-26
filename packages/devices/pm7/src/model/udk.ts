@@ -150,14 +150,14 @@ const SET_BY_SEL: Record<string, (d: D, id: string) => void> = {
   'SET [GAIN COMPENSATION ON]': (d, id) => { const x = stripOf(d, id); if (isChannel(x)) x.gc = !x.gc },
 }
 /** Functions that work on the [SEL] keys pressed while theirs is held. */
-export const udkBySel = (assign: string) => /^(SET BY SEL|SET NOMINAL VALUE|OSCILLATOR\|SEL|MONITOR\|MONITOR .\|DEFINE|TALKBACK\|TALK GROUP)/.test(assign)
+export const udkBySel = (assign: string) => /^(SET BY SEL|SET DEFAULT VALUE|SET NOMINAL VALUE|OSCILLATOR\|SEL|MONITOR\|MONITOR .\|DEFINE|TALKBACK\|TALK GROUP)/.test(assign)
 /** [SEL] of `id` with such a key held. */
 export function selWithUdk(d: D, assign: string, key: number, id: string): void {
   const [fn, a = '', b = ''] = assign.split('|')
   const side = id.startsWith('st') ? `${id} l` : id
   switch (fn) {
     case 'SET BY SEL': SET_BY_SEL[a]?.(d, id); return
-    case 'SET NOMINAL VALUE': setLevel(d, id, 0); return
+    case 'SET DEFAULT VALUE': case 'SET NOMINAL VALUE': setLevel(d, id, 0); return
     case 'OSCILLATOR': CHOOSERS.osc.flip(d, side, 0); d.ui.marks[key] = JSON.stringify(d.osc.to); return
     case 'MONITOR': CHOOSERS.define.flip(d, side, Number(b.slice(7)) - 1); return
     case 'TALKBACK': if (!id.startsWith('ch')) CHOOSERS.talk.flip(d, side, Number(b) - 1)

@@ -136,7 +136,7 @@ export function usePanel(svg: RefObject<SVGSVGElement | null>, state: Pm7State, 
       }
       else if (h.kind === 'knob') {
         let paired = false
-        edit((d) => pushKnob(d, h.id, (k) => (paired ||= together('knob')(k))))
+        edit((d) => pushKnob(d, h.id, (k) => (paired ||= together('knob')(k)), together('key')))
         if (!paired) recent.set(h.id, performance.now())
       }
     }

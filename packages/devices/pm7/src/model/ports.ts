@@ -59,6 +59,16 @@ function outList(s: S, p: string): [string[], number] {
 /** What − and + go through beside the port. */
 const steps = (what: string): string[] => { const n = { ch: 120, din: 16, rta: 2 }[kindOf(what)] ?? 1; return n === 1 ? [what] : run(kindOf(what), 1, n) }
 
+/** Asks first where PREFERENCES say so: at every change, or when a patch that is there goes (OM p.356). True: asked.
+ * TODO(verify) the words, which the OM does not print. */
+export function askPatch(d: D, steals: boolean, cmd: string): boolean {
+  if (!d.prefs.patchChange && !(steals && d.prefs.patchSteal)) return false
+  d.ui.over = `CONFIRMATION|${steals ? 'Already patched. ' : ''}Change patch?|${cmd.replaceAll('|', '~')}`
+  return true
+}
+/** An input port that some channel plays. */
+export const inputUsed = (s: S, p: string) => s.patch.inputs.includes(p) || s.patch.inputsB.includes(p)
+
 export function openPort(d: D, side: string, what: string): void {
   d.ui.sub = `port|${side}|${what}`
   const groups = side === 'in' ? IN_GROUPS : OUT_GROUPS
@@ -66,13 +76,13 @@ export function openPort(d: D, side: string, what: string): void {
   d.ui.port = Math.max(0, groups.findIndex((g) => g.ports.some(o.lit)))
 }
 /** The verbs 'port-group', 'port-pick' (place in the group), 'port-none', 'port-step'. */
-export function pressPort(d: D, verb: string, a: string): void {
+export function pressPort(d: D, verb: string, a: string, sure = false): void {
   const o = openPorts(d)
   if (!o) return
   const p = o.groups[o.at].ports[Number(a)]
   switch (verb) {
     case 'port-group': d.ui.port = Math.min(o.groups.length - 1, Math.max(0, Number(a) || 0)); return
-    case 'port-none': inPlace(d, o.what)?.set(''); return
+    case 'port-none': if (o.now && !sure && askPatch(d, false, 'port-ok|port-none|')) return; inPlace(d, o.what)?.set(''); return
     case 'port-step': {
       const list = steps(o.what)
       const next = list[Math.min(list.length - 1, Math.max(0, list.indexOf(o.what) + Number(a)))]
@@ -81,7 +91,10 @@ export function pressPort(d: D, verb: string, a: string): void {
       return
     }
     case 'port-pick': {
-      if (!p) return
+      if (!p || (o.side === 'in' && p === o.now)) return
+      const [to, k] = outList(d, p)
+      const steals = o.side === 'in' ? !!o.now || inputUsed(d, p) : !!to[k] && to[k] !== o.what
+      if (!sure && askPatch(d, steals, `port-ok|port-pick|${a}`)) return
       if (o.side === 'in') { inPlace(d, o.what)?.set(p); return }
       const [list, i] = outList(d, p)
       list[i] = list[i] === o.what ? '' : o.what

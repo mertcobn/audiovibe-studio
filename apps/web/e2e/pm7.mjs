@@ -93,6 +93,23 @@ await step('the touch screen: a touch on the EQ opens CH PARAMETER, a tab change
     await sp.waitForFunction(() => !document.querySelector('[data-bay-screen="c"]').textContent.includes('CH PARAMETER'))
     expect(errors.length === 0, `console errors: ${errors[0]}`)
 })
+await step('every menu of the menu bar opens and closes, SCENE STORE too', async () => {
+  const c = sp.locator('[data-bay-screen="c"]')
+  for (const m of ['patch', 'setup', 'monitor', 'job', 'scene/list']) {
+    const menu = c.locator(`[data-btn="open|c|${m}"]`).first()
+    const before = await c.textContent()
+    await menu.click()
+    await sp.waitForTimeout(250)
+    expect((await c.textContent()) !== before, `${m} did not open`)
+    await sp.screenshot({ path: OUT + `pm7-menu-${m.split('/')[0]}.png` })
+    if (m !== 'scene/list') { await menu.click(); await sp.waitForTimeout(150) }
+  }
+  await c.locator('[data-btn="scn-open|store"]').click()
+  await sp.getByText('SCENE STORE').first().waitFor()
+  await c.locator('[data-btn^="close"]').first().click()
+  await c.locator('[data-btn="open|c|scene/list"]').first().click()
+  expect(errors.length === 0, `console errors: ${errors[0]}`)
+})
 if (withSound) {
   await step('sound: source → Rio → Dante → PM7 → PHONES (the PM7 opens the Rio head amps)', async () => {
     await sp.getByRole('button', { name: 'Ön panel' }).click().catch(() => {})
