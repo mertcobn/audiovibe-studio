@@ -6,7 +6,7 @@ import type { Pm7Meters } from '../meters'
 import { playsText } from '../model/ports'
 import { blockBypassed, blockId, geqAt, maxSize, mounted, nextGeq, portOf, rackList, sizeOf, sourceOf, sourceText, unitAt, unitName, usedGeq, usedUnits, type Block } from '../model/rack'
 import { GEQ_HALVES, geqSize, RACK_COLS, RACK_LETTERS, type PlugUnit } from '../model/rackState'
-import { GEQ_PAGES, isGeqPick, MOUNT_TABS, pagesOf, pickSize, placeFits, ROWS } from '../model/rackMenu'
+import { GEQ_PAGES, insertOf, isGeqPick, MOUNT_TABS, pagesOf, pickSize, placeFits, ROWS } from '../model/rackMenu'
 import { PLUGINS, plugType, typeLine } from '../model/plugins'
 import type { Pm7State } from '../model/state'
 import { PlugIcon } from './PlugIcons'
@@ -289,13 +289,14 @@ function AssignWindow({ t }: { t: Tools }) {
 export function InsertHead({ t, fresh, children }: { t: Tools; fresh?: boolean; children?: ReactNode }) {
   const { s } = t
   const [, n, k] = (s.ui.popup.startsWith('ins/') ? s.ui.popup : 'ins/0/0').split('/').map(Number)
-  const titles = insertTitles(s, s.selected, n)
+  const who = insertOf(s)
+  const titles = insertTitles(s, who, n)
   return (
     <g>
       {t.rect(0, 2, 1027, 43, fresh || !titles[k].b ? '#2f62f4' : BAR)}
-      <g data-btn={`rk-ins|${1 - n}|${k}`} role="button" className="pm7-btn">{t.rect(6, 6, 87, 41, 'url(#pm7-r-btn)', 1.4, '#0c0e0f', 1)}{[0, 1].map((i) => <g key={i}>{t.text(46, i ? 32 : 16, i === n ? 12.5 : 10, `INSERT ${i + 1}`, i === n ? 'is-btn' : 'is-grey')}</g>)}{t.line([[9, 23], [84, 23]], '#8d979c', 0.8)}</g>
+      <g data-btn={`rk-ins|${1 - n}|${k}||${who}`} role="button" className="pm7-btn">{t.rect(6, 6, 87, 41, 'url(#pm7-r-btn)', 1.4, '#0c0e0f', 1)}{[0, 1].map((i) => <g key={i}>{t.text(46, i ? 32 : 16, i === n ? 12.5 : 10, `INSERT ${i + 1}`, i === n ? 'is-btn' : 'is-grey')}</g>)}{t.line([[9, 23], [84, 23]], '#8d979c', 0.8)}</g>
       {titles.map(({ b, title, icon }, i) => (
-        <g key={i} data-btn={`rk-ins|${n}|${i}`} role="button" className="pm7-btn">
+        <g key={i} data-btn={`rk-ins|${n}|${i}||${who}`} role="button" className="pm7-btn">
           {t.line([[87 + i * 90, 23], [101 + i * 90, 23]], '#a9b7bd', 1)}{t.rect(101 + i * 90, 6, 183 + i * 90, 41, 'url(#pm7-r-btn)', 1.4, i === k ? '#fff' : '#0c0e0f', i === k ? 1.5 : 1)}
           {t.rect(105 + i * 90, 19, 115 + i * 90, 29, '#59636a')}{t.text(110 + i * 90, 24, 9, 'ABCD'[i], 'is-dark')}
           {b ? <PlugIcon t={t} type={icon} x={119 + i * 90} y={8} w={52} h={31} /> : t.text(143 + i * 90, 24, 13, title)}

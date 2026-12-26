@@ -1,5 +1,6 @@
 // Colours and small parts of RACK&REC and the windows of its units, measured on the manual's pictures.
 
+import { PlugIcon } from './PlugIcons'
 import { sidesOf, stripBlock, type Block } from '../model/rack'
 import type { Pm7State } from '../model/state'
 import type { Lines, Tools } from './windowParts'
@@ -25,6 +26,17 @@ export const rackTabs = (t: Tools, list: [string, string[]][], now: string) => (
   </g>
 )
 export const usage = (t: Tools, x: number, y: number, head: string, used: string, max: number) => <g>{t.rect(x - 1, y, x + 184, y + 57, '#1f2528', 2)}{t.text(x + 3, y + 8, 9.6, head, 'is-grey is-plain', 'start')}{t.rect(x + 2, y + 15, x + 181, y + 52, '#0b0e0f', 2)}{t.text(x + 10, y + 27, 12.5, used, '', 'start')}{t.text(x + 10, y + 42, 9.6, `(Max mountable size : ${max})`, '', 'start')}</g>
+
+/** A block of an INSERT on another screen: the icon of what is in it, or BLANK; it opens its window. */
+export function insertCell(t: Tools, id: string, n: number, k: number, x0: number, y0: number, x1: number, y1: number, size = 13) {
+  const { b, icon } = insertTitles(t.s, id, n)[k]
+  const [w, h] = [Math.min(x1 - x0 - 6, (y1 - y0 - 6) * 1.7, 100), Math.min(y1 - y0 - 6, (x1 - x0 - 6) / 1.7, 100 / 1.7)]
+  return (
+    <g key={`${id}${n}${k}`} data-btn={`rk-ins|${n}|${k}|${'lc'[t.bay]}|${id}`} role="button" className="pm7-btn">
+      {t.rect(x0, y0, x1, y1, '#0b0c0d', 1.4, '#3a404b', 0.6)}{b ? <PlugIcon t={t} type={icon} x={(x0 + x1 - w) / 2} y={(y0 + y1 - h) / 2} w={w} h={h} /> : t.text((x0 + x1) / 2, (y0 + y1) / 2, size, 'BLANK')}
+    </g>
+  )
+}
 
 /** What stands in the four blocks of an INSERT, by name and icon. */
 export function insertTitles(s: Pm7State, id: string, n: number): { b?: Block; title: string; icon: string }[] {

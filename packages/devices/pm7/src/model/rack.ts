@@ -86,6 +86,7 @@ export const blockOf = (r: R, n: number, k: number, strip: string) => sources(r)
 /** The two sides of what a name stands for, as the inserts and the ports know them: STEREO, MONITOR and CUE have an L and an R, a stereo bus its pair. */
 export function sidesOf(s: S, id: string): string[] {
   const kind = kindOf(id)
+  if (id.endsWith(' c')) return [id]
   if (/^(st|mon|cue|ph)$/.test(kind)) { const base = id.split(' ').slice(0, 2).join(' '); return [`${base} l`, `${base} r`] }
   if (kind === 'ch') return [id]
   const i = numOf(id)

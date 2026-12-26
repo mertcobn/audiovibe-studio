@@ -46,10 +46,13 @@ racked('assign', 'rack/send', { ui: { sub: 'assign' }, rk: { pick: 'Reverb', pla
 racked('ins', 'ins/0/0'); for (const [type, half] of [['31BandGEQ', 0], ['Flex15GEQ', 0], ['8BandPEQ', 0]]) racked(`g-${type}`, 'rack/gunit', { geq: [[type, half], [type, type[0] === '3' ? 2 : 1]], rk: { faders: 0 } })
 racked('glink', 'rack/gunit', { geq: [['Flex15GEQ', 0], ['Flex15GEQ', 1]], ui: { sub: 'glink|0' } })
 for (const [name, ver] of await p.evaluate(() => window.__pm7Rack.pluginNames())) racked(`p-${name.replace(/ /g, '')}${ver[0] ?? ''}`, 'rack/unit', { mount: [[name, ver, 0]] })
+// the blocks of the INSERTs as the other screens show them
+const BLOCKS = [['REV-X', 0, 'ins 0 0 ch 1'], ['RupertEQ773', 8, 'ins 0 1 ch 1'], ['U76', 16, 'ins 1 2 ch 1'], ['Stereo Delay', 24, 'ins 0 0 mon a l'], ['MBC4', 32, 'ins 0 0 cue a l'], ['Opt-2A', 40, 'ins 0 0 ph a l']]
+for (const x of ['', 'ch/ins/i1', 'ch/ins/1ch', 'monitor/settings', 'monitor/cueset', 'monitor/phones', 'ins/0/0/mon a']) states.push([`filled-${x.split('/')[1] ?? ''}${x.split('/')[2] ?? ''}`, { filled: BLOCKS, ui: { popup: x } }])
 const report = []
 for (const [name, set] of states.filter(([n]) => new RegExp(ONLY).test(n))) {
   await p.evaluate((set) => window.__pm7((s) => {
-    const { ui, sc, selected, view, bank, stereo, lcr, dyn, osc, mount, geq, auto, rk } = { ui: {}, selected: 'ch 1', view: 'selected', bank: 'in1', ...set }
+    const { ui, sc, selected, view, bank, stereo, lcr, dyn, osc, mount, geq, auto, rk, filled } = { ui: {}, selected: 'ch 1', view: 'selected', bank: 'in1', ...set }
     s.selected = selected
     Object.assign(s.ui.bays[1], { view, bank, layer: 0, sendKind: stereo || bank === 'in1' ? 'mix' : 'mtx', sendBank: 0 })
     Object.assign(s.ui, { popup: '', sub: '', popupBay: 1, meters: 'INPUT', sendTo: 'mix 1', assign: { dca: 0, mute: 0, bySel: false }, ...ui })
@@ -67,7 +70,9 @@ for (const [name, set] of states.filter(([n]) => new RegExp(ONLY).test(n))) {
     for (const [type, half] of geq ?? []) R.mountGeq(s, half, type, 'geq')
     for (const u of Object.values(s.rack.geq)) if (u.gain.length) [-5, 0, 4.5, 8.5, -6.5, -1].forEach((g, i) => { u.gain[i] = g })
     for (const [type, ver, at] of mount ?? []) R.mountPlug(s, at, type, ver, 'rack')
-    if (s.rack.units[0]) { s.rack.units[0].src = ['mix 1', 'mix 2']; s.rack.units[0].safe = [true, true]; s.patch.inputs[0] = 'PLUG 1 L'; s.patch.inputsB[0] = 'PLUG 1 R' }
+    for (const [type, at, to] of filled ?? []) R.mountPlug(s, at, type, 'STEREO', to)
+    if (s.rack.units[0] && !filled) { s.rack.units[0].src = ['mix 1', 'mix 2']; s.rack.units[0].safe = [true, true]; s.patch.inputs[0] = 'PLUG 1 L'; s.patch.inputsB[0] = 'PLUG 1 R' }
+    s.rack.units = { ...s.rack.units } // a fresh object: the rack keeps its sources by it
     Object.assign(s.ui.rk, { at: 0, gat: 0, side: 0, group: 0, faders: -1, links: 0, top: 0, insTop: 0, geqTop: 0, auSel: 0, auTop: 0, pick: '', ver: '', ...rk })
     const c = s.channels[0]
     Object.assign(c, { gain: 24, phantom: true, invert: true, gc: true, gcGain: 12 }); c.silk.on = true; c.silk.texture = 5; c.eq.bands[0].bypass = true; c.eq.bands[1].gain = 5; c.eq.bands[2].gain = -8; c.hpf.on = true; c.sends.pre[0] = true; c.sends.level[0] = -10

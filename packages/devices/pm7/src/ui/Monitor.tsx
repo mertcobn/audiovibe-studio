@@ -1,6 +1,7 @@
 // The MONITOR screen and its windows (OM p.162-188): MONITOR, CUE, PHONES, RTA, OSCILLATOR and TALKBACK, in the places of the
 // manual's pictures. SURROUND MONITOR and the Dual Console are not part of this console (design: first version).
 
+import { insertCell } from './rackParts'
 import { cued } from '../model/cue'
 import { busIds, directOn, stereoIds } from '../model/chooser'
 import { eqCurve } from '../model/eq'
@@ -165,8 +166,6 @@ const curve = (eq: Eq, n: number, most = 20): [number, number][] => {
 }
 const meters = (t: Tools, x: number, y: number, read: (c: number) => (m: Pm7Meters) => number, marks = false) => <g>{[0, 1, 2].map((c) => <g key={c}>{t.text(x + c * 34, y, 10, 'LRC'[c], 'is-grey is-plain')}<Seg t={t} x={x + c * 34} y={y + 8} h={73} w={10} steps={meterSteps.coarse} read={read(c)} /></g>)}{marks && [17, 85].map((d) => <g key={d}>{[0, -6, -12, -18, -30, -60].map((v) => t.text(x + d, y + 11 + (meterSteps.coarse.indexOf(v) + 0.2) * 6.1, 9.4, v ? String(v) : 'OVER', 'is-grey is-plain'))}</g>)}</g>
 const outField = (t: Tools, x0: number, y0: number, x1: number, y1: number, src: string) => t.field(x0, y0, x1, y1, outPortText(t.s, src), { id: `port-out|${src}`, size: 13.5 })
-/** The place of an insert; the plug-ins that go in it come with the RACK. */
-const insert = (t: Tools, x0: number, y0: number, x1: number, y1: number) => <g key={`${x0},${y0}`}>{t.rect(x0, y0, x1, y1, '#0b0c0d', 1.4, '#3a404b', 0.6)}{t.text((x0 + x1) / 2, (y0 + y1) / 2, 13, 'BLANK', 'is-grey')}</g>
 
 function Settings({ t }: { t: Tools }) {
   const { s } = t
@@ -188,7 +187,7 @@ function Settings({ t }: { t: Tools }) {
             {t.knob(208, 223 + y, '', `@monitor.delay.${b}.ms`, { r: 19, value: 0 })}{t.text(208, 247 + y, 11, delayShown(s, monitor.delay[b].ms), 'is-plain')}{t.text(208, 258 + y, 10.5, s.ui.delayScale === 'msec' ? 'ms' : s.ui.delayScale, 'is-grey is-plain')}{tog(t, 170, 288 + y, 244, 326 + y, 'ON', `monitor.delay.${b}.on`)}
             {plate(257, 119 + y, 374, b ? 572 : 263)}{tog(t, 262, 122 + y, 369, 161 + y, ['CUE', 'INTERRUPT'], `monitor.interrupt.${b}`)}{meters(t, 274, 173 + y, (c) => monAt(b, c), true)}
             {plate(382, 118 + y, 470, 327 + y)}{t.lines(426, 133 + y, 13.5, ['MONITOR', 'OUT MODE'], 'is-grey')}{opt(t, 387, 189 + y, 466, 230 + y, `monitor.outMode.${b}`, monitor.outMode[b].startsWith('LR+C') ? ['LR+C', 'DOWNMIX'] : monitor.outMode[b], 13.5)}{t.text(426, 283 + y, 10.8, 'CENTER CH', 'is-grey')}{tog(t, 388, 290 + y, 463, 328 + y, 'ON', `monitor.center.${b}`)}
-            {plate(479, 118 + y, 652, 331 + y)}{t.text(510, 126 + y, 13.5, 'INSERT', 'is-grey')}{tog(t, 572, 132 + y, 646, 171 + y, 'ON', `monitor.insert.${b}`)}{t.text(487, 175 + y, 10.5, 'LR', 'is-grey', 'start')}{insert(t, 483, 180 + y, 647, 271 + y)}{t.text(487, 280 + y, 10.5, 'C', 'is-grey', 'start')}{insert(t, 483, 286 + y, 647, 328 + y)}
+            {plate(479, 118 + y, 652, 331 + y)}{t.text(510, 126 + y, 13.5, 'INSERT', 'is-grey')}{tog(t, 572, 132 + y, 646, 171 + y, 'ON', `monitor.insert.${b}`)}{t.text(487, 175 + y, 10.5, 'LR', 'is-grey', 'start')}{insertCell(t, `mon ${'ab'[b]}`, 0, 0, 483, 180 + y, 647, 271 + y)}{t.text(487, 280 + y, 10.5, 'C', 'is-grey', 'start')}{insertCell(t, `mon ${'ab'[b]} c`, 0, 0, 483, 286 + y, 647, 328 + y)}
             {plate(660, eqY, 838, eqY + 63)}{t.text(749, eqY + 9, 13.5, 'EQ', 'is-grey')}{eqField(t, 665, eqY + 18, `monitor.eq.${b}`)}{tog(t, 759, eqY + 18, 833, eqY + 57, 'ON', `monitor.eq.${b}.on`)}
             {plate(660, patchY, 1007, patchY + 74)}{t.text(833, patchY + 9, 13.5, 'OUTPUT PATCH', 'is-grey')}{['l', 'r', 'c'].map((c, i) => <g key={c}>{t.text(719 + i * 115, patchY + 24, 10.5, c.toUpperCase(), 'is-grey')}{outField(t, 664 + i * 115, patchY + 32, 774 + i * 115, patchY + 71, `mon ${'ab'[b]} ${c}`)}</g>)}
             {plate(868, b ? 358 : 270, 1007, b ? 420 : 332)}{t.lines(873 + 31, b ? 388 : 299, 13.5, ['MONITOR', 'FADER'], 'is-grey')}{t.knob(973, b ? 383 : 296, '', `@monitor.fader.${b}`, { r: 19, value: 26 })}
@@ -311,7 +310,7 @@ function Cue({ t }: { t: Tools }) {
             {[341, 426].map((x) => t.line([[x, 80 + y], [x, 304 + y]], '#b9bcc2', 0.8))}
             {tog(t, 261, 155 + y, 337, 190 + y, ['FOLLOW', 'PAN'], `cue.followPan.${b}`)}{tog(t, 346, 268 + y, 422, 304 + y, 'UNITY', `cue.unity.${b}`)}
             {[0, 1].map((c) => <g key={c}>{t.text(530 + c * 35, 183 + y, 12.5, 'LR'[c], 'is-grey')}<Seg t={t} x={530 + c * 35} y={191 + y} h={105} w={10} read={cueAt(b, c)} /></g>)}{scale(t, 547, 191 + y, 105, meterSteps.fine, 10, 7)}
-            {t.rect(579, 74 + y, 760, 238 + y, '#3f4147', 2)}{t.text(669, 84 + y, 13.5, 'INSERT', 'is-grey')}{tog(t, 678, 98 + y, 751, 133 + y, 'ON', `cue.insert.${b}`)}{insert(t, 588, 142 + y, 752, 231 + y)}
+            {t.rect(579, 74 + y, 760, 238 + y, '#3f4147', 2)}{t.text(669, 84 + y, 13.5, 'INSERT', 'is-grey')}{tog(t, 678, 98 + y, 751, 133 + y, 'ON', `cue.insert.${b}`)}{insertCell(t, `cue ${'ab'[b]}`, 0, 0, 588, 142 + y, 752, 231 + y)}
             {t.rect(579, 244 + y, 760, 309 + y, '#3f4147', 2)}{t.text(669, 254 + y, 13.5, 'EQ', 'is-grey')}{eqField(t, 586, 266 + y, `cue.eq.${b}`)}{tog(t, 678, 267 + y, 751, 304 + y, 'ON', `cue.eq.${b}.on`)}
             {t.rect(764, modeY, 917, modeY + 67, '#3f4147', 2)}{t.text(840, modeY + 9, 13.5, 'CUE OUT MODE', 'is-grey')}{opt(t, 805, modeY + 22, 877, modeY + 61, `cue.outMode.${b}`, cue.outMode[b], 13.5)}
             {t.rect(767, patchY, 1009, patchY + 80, '#3f4147', 2)}{t.text(883, patchY + 10, 13.5, 'OUTPUT PATCH', 'is-grey')}{['l', 'r'].map((c, i) => <g key={c}>{t.text(828 + i * 116, patchY + 27, 10.5, c.toUpperCase(), 'is-grey')}{outField(t, 776 + i * 116, patchY + 34, 886 + i * 116, patchY + 74, `cue ${'ab'[b]} ${c}`)}</g>)}
@@ -452,7 +451,7 @@ function Phones({ t }: { t: Tools }) {
             {t.rect(8, 47 + y, 1018, 316 + y, '#303134', 2)}{t.text(512, 57 + y, 13.5, `PHONES ${'AB'[b]}`, 'is-grey')}
             {t.rect(198, 103 + y, 359, 264 + y, '#46484e', 2)}{t.text(279, 112 + y, 13.5, 'PHONES POINT', 'is-grey')}{t.text(279, 132 + y, 11, 'MONITOR', 'is-grey')}{opt(t, 209, 140 + y, 349, 180 + y, `phones.${b}.mon`, undefined, 14)}{t.text(279, 203 + y, 11, 'CUE', 'is-grey')}{opt(t, 209, 210 + y, 349, 250 + y, `phones.${b}.cue`, undefined, 14)}
             {t.text(433, 109 + y, 11, 'CENTER CH', 'is-grey')}{tog(t, 396, 118 + y, 470, 155 + y, 'ON', `phones.${b}.center`)}
-            {t.rect(506, 103 + y, 690, 286 + y, '#46484e', 2)}{t.text(597, 112 + y, 13.5, 'INSERT', 'is-grey')}{insert(t, 515, 167 + y, 680, 210 + y)}{tog(t, 607, 240 + y, 682, 278 + y, 'ON', `phones.${b}.insert`)}
+            {t.rect(506, 103 + y, 690, 286 + y, '#46484e', 2)}{t.text(597, 112 + y, 13.5, 'INSERT', 'is-grey')}{insertCell(t, `ph ${'ab'[b]}`, 0, 0, 515, 167 + y, 680, 210 + y)}{tog(t, 607, 240 + y, 682, 278 + y, 'ON', `phones.${b}.insert`)}
             {tog(t, 725, 106 + y, 824, 145 + y, ['PHONES', 'LEVEL LINK'], `monitor.link.${b}`)}
           </g>
         )

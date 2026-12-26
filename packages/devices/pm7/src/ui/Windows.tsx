@@ -1,6 +1,8 @@
 // The CH PARAMETER window (OM p.193-237): ten tabs and what opens on top of them, laid out in the pixels of the
 // manual's pictures. What a touch does is in model/screen.ts.
 
+import { blockBypassed } from '../model/rack'
+import { insertCell as insertBlock, insertTitles } from './rackParts'
 import { memo, type ReactNode } from 'react'
 import { levelAt, type MeterPointName, type Pm7Meters } from '../meters'
 import { dynLine } from '../model/dyn'
@@ -178,7 +180,7 @@ const insertCell = (n: 0 | 1): Cell => (t, id, x, x0) => (
     {t.btn(x0 + 3, 171, x0 + 78, 203, 'ON', onOff(x.insert[n]), `flip|${id}|ins-${n + 1}`)}
     {t.text(x0 + 41, 228, 10.5, 'INS POINT', 'is-grey')}
     {t.field(x0 + 2, 235, x0 + 79, 270, split(shownPoint(x, x.insertPoint[n])), { list: `ins${n + 1}-point|${id}` })}
-    {['A', 'B', 'C', 'D'].map((k, i) => <g key={k}>{t.text(x0 + 41, 279 + i * 72, 10.5, k, 'is-grey')}{t.field(x0 + 2, 285 + i * 72, x0 + 79, 340 + i * 72, 'BLANK')}</g>)}
+    {['A', 'B', 'C', 'D'].map((k, i) => <g key={k}>{t.text(x0 + 41, 279 + i * 72, 10.5, k, 'is-grey')}{insertBlock(t, id, n, i, x0 + 2, 285 + i * 72, x0 + 79, 340 + i * 72, 12)}</g>)}
   </g>
 )
 const delayCell: Cell = (t, id, x, x0) => (
@@ -484,8 +486,8 @@ function InsertPage({ t, x, id }: { t: Tools; x: Strip; id: string }) {
                 <g key={k}>
                   {t.line([[x0 - 19, y + 95], [x0 - 8, y + 95]], '#aeb5c0', 2)}{t.line([[x0 - 10, y + 91], [x0 - 5, y + 95], [x0 - 10, y + 99]], 'none', 0, '#aeb5c0')}
                   {t.rect(x0, y + 20, x0 + 176, y + 166, '#38393c', 2)}
-                  {t.text(x0 + 87, y + 32, 13, k, 'is-grey')}{t.btn(x0 + 107, y + 26, x0 + 171, y + 59, 'BYPASS', 'off', undefined, 13)}
-                  {t.field(x0 + 5, y + 73, x0 + 170, y + 115, 'BLANK', { size: 14 })}
+                  {t.text(x0 + 87, y + 32, 13, k, 'is-grey')}{(() => { const b = insertTitles(t.s, id, n)[i].b; const on = !!b && blockBypassed(t.s.rack, b); return t.btn(x0 + 107, y + 26, x0 + 171, y + 59, 'BYPASS', on ? 'orange' : 'off', b && `rk-byp|${b.kind}|${b.at}|${b.side}`, 13) })()}
+                  {insertBlock(t, id, n, i, x0 + 5, y + 66, x0 + 170, y + 122, 14)}
                 </g>
               )
             })}

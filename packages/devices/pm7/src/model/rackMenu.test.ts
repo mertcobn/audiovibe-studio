@@ -23,6 +23,12 @@ describe('RACK&REC', () => {
     expect(s.ui.popup).toBe('rack/unit')
     expect(run(s, 'close').ui.popup).toBe('rack/send')
   })
+  it('the INSERT of MONITOR opens and mounts for the monitor, not for the selected channel', () => {
+    const s = run(start(), 'rk-ins|0|0|l|mon a', 'rk-mount|ins 0 0 mon a', 'rk-pick|Comp276|STEREO', 'rk-mount-ok|', 'rk-assign-ok|')
+    expect(s.ui.popup).toBe('ins/0/0/mon a')
+    expect(Object.values(s.rack.units)[0].src).toEqual(['ins 0 0 mon a l', 'ins 0 0 mon a r'])
+    expect(run(s, 'rk-ins|0|0|c|mon a c').ui.popup).toBe('ins/0/0/mon a c')
+  })
   it('[PLUG-INS] opens the INSERT of the selected channel, where a plug-in is mounted', () => {
     const s = produce(start(), (d) => pressKey(d, 'sc-plugins'))
     expect(s.ui.popup).toBe('ins/0/0')

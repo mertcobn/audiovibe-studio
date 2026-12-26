@@ -2,6 +2,9 @@
 // SELECTED CHANNEL VIEW (OM p.99) on bay C. Positions are photo pixels; `du` moves a view to the other bay.
 // What a touch does: model/screen.ts; what opens over them: Popups.tsx, Windows.tsx, MeterScreen.tsx.
 
+import { PlugIcon } from './PlugIcons'
+import { insertTitles } from './rackParts'
+import type { Tools } from './windowParts'
 import { PanelDefs } from './panelKit'
 import { DynDefs } from './panels/Dyn'
 import { EqDefs } from './panels/Eq'
@@ -313,7 +316,7 @@ const eqLine = ({ ch, x0, x1, y, h }: { ch: Strip; x0: number; x1: number; y: nu
   eqCurve(ch, EQ_FREQS).map((db, i) => [x0 + ((x1 - x0) * i) / 40, y - Math.max(-20, Math.min(20, db)) * (h / 20)] as [number, number])
 
 /** One channel of the OVERVIEW: fields top to bottom as on the photo. */
-const OverviewStrip = memo(function OverviewStrip({ strip, id: strId, u, selected, mixNames, first, touch, pairs, hide, digital }: { hide: boolean; digital: boolean; strip: Strip; id: string; u: number; selected: boolean; mixNames: string; first: number; touch: string; pairs: string }) {
+const OverviewStrip = memo(function OverviewStrip({ strip, id: strId, u, selected, mixNames, first, touch, pairs, hide, digital, blocks }: { blocks: string; hide: boolean; digital: boolean; strip: Strip; id: string; u: number; selected: boolean; mixNames: string; first: number; touch: string; pairs: string }) {
   const ch = asChannel(strip)
   const input = isChannel(strip)
   const x = (d: number, y: number) => X(u - HALF, y) + d
@@ -372,6 +375,7 @@ const OverviewStrip = memo(function OverviewStrip({ strip, id: strId, u, selecte
         <g key={k}>
           <path d={q(6.6, 29, 409.2 + k * 8, 416 + k * 8, 1)} fill={ch.insert[k] ? '#dfe4ec' : '#1c222c'} />
           {t(17.8, 412.8 + k * 8, 7, `INS ${k + 1}`, ch.insert[k] ? 'is-dark' : 'is-dim')}
+          {[0, 1, 2, 3].map((i) => blocks[k * 4 + i] === 'x' && <path key={i} d={q(32 + i * 6.2, 36.8 + i * 6.2, 409.6 + k * 8, 415.4 + k * 8)} fill="#a9bfe4" />)}
           <path d={`M${x(33, 416)} 416.2h22`} className="pm7-s-grid" strokeDasharray=".8 5.4" />
         </g>
       ))}
@@ -447,7 +451,7 @@ export function OverviewScreen({ state, bay, lanes }: ScreenProps) {
       {BAYS[0].map((u, i) => {
         const id = lanes[i]
         const strip = stripOf(state, id)
-        return strip && <OverviewStrip key={i} digital={state.prefs[bay ? 'gainC' : 'gainL'] === 'DIGITAL GAIN'} hide={state.ui.hideIcons} u={u} id={id} strip={strip} selected={state.selected === id} mixNames={names} first={(sendKind === 'mtx' ? MIXES : 0) + sendBank * 12} touch={state.ui.touch} pairs={pairs} />
+        return strip && <OverviewStrip key={i} blocks={[0, 1].flatMap((n) => insertTitles(state, id, n).map(({ b }) => (b ? 'x' : '-'))).join('')} digital={state.prefs[bay ? 'gainC' : 'gainL'] === 'DIGITAL GAIN'} hide={state.ui.hideIcons} u={u} id={id} strip={strip} selected={state.selected === id} mixNames={names} first={(sendKind === 'mtx' ? MIXES : 0) + sendBank * 12} touch={state.ui.touch} pairs={pairs} />
       })}
       <Names state={state} bay={0} lanes={lanes} mark />
       <path d={`M${X(BAYS[0][11] + HALF, 311)} 311L${X(BAYS[0][11] + HALF, 672)} 672`} className="pm7-s-line is-strip" />
@@ -456,6 +460,8 @@ export function OverviewScreen({ state, bay, lanes }: ScreenProps) {
 }
 
 const TEAL = '#129484'
+/** The tools of an icon that stands on the canvas itself. */
+const FLAT = { x: (a: number, b: number) => X(a, b), y: (b: number) => b } as Tools
 /** SELECTED CHANNEL VIEW (OM p.99-104). */
 export function SelectedScreen({ state, bay, lanes }: ScreenProps) {
   const p = shift(0)
@@ -544,9 +550,7 @@ export function SelectedScreen({ state, bay, lanes }: ScreenProps) {
     const y = 427.5 + i * 33.2
     return (
       <g key={`i${i}`}>
-        {black(1562.4, 1601.8, y, y + 27.4)}
-        {[1605.8, 1648.8, 1691.8].map((x) => <g key={x}>{black(x, x + 39.8, y, y + 27.4)}{t(x + 19.6, y + 13.6, 8.6, 'BLANK')}</g>)}
-        {t(1582, y + 13.6, 8.6, 'BLANK')}
+        {insertTitles(state, id, i).map(({ b, icon }, k) => { const x = [1562.4, 1605.8, 1648.8, 1691.8][k]; return <g key={k}>{black(x, x + 39.7, y, y + 27.4)}{b ? <PlugIcon t={FLAT} type={icon} x={x + 1.4} y={y + 2.4} w={36.8} h={22.6} /> : t(x + 19.7, y + 13.6, 8.6, 'BLANK')}</g> })}
         <B p={p} x0={1739.8} x1={1777} y0={y} y1={y + 19} kind={onOff(ch.insert[i])} btn={flip(`ins-${i + 1}`)}>ON</B>
         {hit(1562.4, 1731.6, y, y + 27.4, win('ins'))}
       </g>

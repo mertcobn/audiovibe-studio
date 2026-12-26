@@ -19,6 +19,8 @@ import type { Pm7State } from './state'
 type S = Pm7State | Draft<Pm7State>
 type D = Draft<Pm7State>
 export const MOUNT_TABS = [...PLUG_TABS, 'GEQ / PEQ', 'OUTBOARD']
+/** Whose INSERT the open window shows. */
+export const insertOf = (s: S) => s.ui.popup.split('/')[3] ?? s.selected
 /** Rows of a rack page, six to a column. */
 export const ROWS = 6
 export const GEQ_PAGES = 8
@@ -29,9 +31,9 @@ export const CELLS = 8
 export function openBlock(s: S): Block | null {
   const [a, n, k] = s.ui.popup.split('/')
   if (a === 'ins') {
-    const b = stripBlock(s, s.selected, Number(n), Number(k)) ?? null
+    const b = stripBlock(s, insertOf(s), Number(n), Number(k)) ?? null
     // both sides of a stereo strip in a DUAL: A or B as chosen
-    return b?.kind === 'plug' && s.rack.units[b.at].src.every((x) => x.startsWith(`ins ${n} ${k} ${s.selected}`)) ? { ...b, side: Math.min(1, s.ui.rk.side) } : b
+    return b?.kind === 'plug' && s.rack.units[b.at].src.every((x) => x.startsWith(`ins ${n} ${k} ${insertOf(s)}`)) ? { ...b, side: Math.min(1, s.ui.rk.side) } : b
   }
   if (n === 'unit') return s.rack.units[s.ui.rk.at] ? { kind: 'plug', at: s.ui.rk.at, side: s.ui.rk.side } : null
   if (n === 'gunit') { const g = geqAt(s.rack, s.ui.rk.gat); return g ? { kind: 'geq', at: g[0], side: 0 } : null }
@@ -162,8 +164,10 @@ function windowOf(d: D, page: string, bay = d.ui.popupBay): void {
   d.ui.rk.group = 0
   d.ui.rk.faders = -1
 }
-export function openInsert(d: D, n: number, k: number, bay?: number): void {
-  windowOf(d, `ins/${n}/${k}`, bay)
+export function openInsert(d: D, n: number, k: number, bay?: number, id = ''): void {
+  // MONITOR, CUE and PHONES have inserts, too, but are no selected channel
+  if (/^(ch|mix|mtx|st) /.test(id)) d.selected = id
+  windowOf(d, `ins/${n}/${k}${/^(mon|cue|ph) /.test(id) ? `/${id}` : ''}`, bay)
 }
 /** × of a window: back to where it was opened. The faders let go of the GEQ (OM p.253). */
 export function closeUnit(d: D): void {
@@ -181,13 +185,13 @@ function openAny(d: D, kind: string, at: number, side = 0): void {
 
 /** True when the touch was the rack's. Block names: '<kind> <at> <side>'. */
 export function pressRack(d: D, btn: string): boolean {
-  const [verb, a = '', b = '', c = ''] = btn.split('|')
+  const [verb, a = '', b = '', c = '', id = ''] = btn.split('|')
   if (!verb.startsWith('rk-')) return false
   const r = d.rack
   const rk = d.ui.rk
   const n = Number(a)
   switch (verb) {
-    case 'rk-ins': openInsert(d, n, Number(b), c === 'l' ? 0 : c === 'c' ? 1 : undefined); break
+    case 'rk-ins': openInsert(d, n, Number(b), c === 'l' ? 0 : c === 'c' ? 1 : undefined, id); break
     case 'rk-open': openAny(d, a, Number(b), Number(c)); break
     // − and + of a window's title
     case 'rk-go': {

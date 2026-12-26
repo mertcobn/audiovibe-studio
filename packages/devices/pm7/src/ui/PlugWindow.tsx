@@ -4,14 +4,14 @@
 import type { ReactNode } from 'react'
 import { plugType, plugParams, typeLine } from '../model/plugins'
 import { blockId, geqPair, hasTempo, plugText, sourceText, unitName, geqName, type Block } from '../model/rack'
-import { knobName, openBlock, shownSide, unitPages } from '../model/rackMenu'
+import { insertOf, knobName, openBlock, shownSide, unitPages } from '../model/rackMenu'
 import { geqSize, type PlugUnit } from '../model/rackState'
 import { AutoWindow } from './AutoWindow'
 import { GeqWindow } from './GeqWindow'
 import { range } from './menuParts'
 import { Panel, PANELS } from './PlugPanels'
 import { copyMark, endField, InsertHead, ioOf, pasteMark } from './Rack'
-import { BAR, BG, rackBtn } from './rackParts'
+import { BAR, BG, insertPlace, rackBtn } from './rackParts'
 import { Seg, type Tools } from './windowParts'
 
 /** LIBRARY, DEFAULT, COPY, PASTE and COMPARE in the title. */
@@ -101,7 +101,7 @@ function PlugFrame({ t, b, head }: { t: Tools; b: Block; head: ReactNode }) {
 /** The block of the open INSERT, as the mount takes it. */
 function sourceOfPlace(t: Tools): string {
   const [, n, k] = t.s.ui.popup.split('/')
-  return `ins ${n} ${k} ${/^st /.test(t.s.selected) ? `${t.s.selected} l` : t.s.selected}`
+  return insertPlace(t.s, insertOf(t.s), Number(n), Number(k))
 }
 
 export function UnitWindow({ t }: { t: Tools }) {
