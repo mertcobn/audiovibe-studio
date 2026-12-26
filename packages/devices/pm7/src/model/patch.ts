@@ -39,7 +39,8 @@ export function rackOut(i: number): { unit: number; slot: string; no: string } {
   return { unit: Math.floor(i / RACK_OUTS) + 1, slot: k < 16 ? 'RY5' : 'RY6', no: k < 16 ? String(k + 1) : `${(k - 16) * 2 + 1}/${(k - 16) * 2 + 2}` }
 }
 
-function channelPort(deviceId: string, units: readonly number[], src: string, racks: readonly number[]): string | null {
+/** The engine's port behind a port name, null for none. */
+export function channelPort(deviceId: string, units: readonly number[], src: string, racks: readonly number[]): string | null {
   const m = /^(OMNI|AES|DANTE|RPIO) (\d+)$/.exec(src)
   const n = Number(m?.[2])
   if (!m || n < 1 || n > COUNT[m[1]]) return null

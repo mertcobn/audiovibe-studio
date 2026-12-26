@@ -5,6 +5,8 @@ import { current, isDraft, produce, type Draft } from 'immer'
 import { faderDb, faderY } from '../ui/geo'
 import { copyParam, FILTER_PARAMS, FILTER_STRIPS, hasParam, OTHER, otherOn, paramOn, RACK_ALL, RACK_ROWS, rackOn, stripOn } from './filters'
 import { askRecorder } from './recorderMenu'
+import { keepIo } from './io'
+import { createIo, repairIo } from './ioState'
 import { repairRack, type RackState } from './rackState'
 import { applyOffsets } from './overlay'
 import { createPm7State, newScene, repairPart, SCENES_MAX, sceneSet, type Filters, type Pm7State, type Scene, type SceneSet } from './state'
@@ -13,7 +15,7 @@ import { levelOf, setLevel } from './strips'
 export const TITLE_MAX = 16
 export const COMMENT_MAX = 128
 
-const MIX = ['channels', 'mixes', 'matrices', 'stereos', 'dcas', 'muteGroups', 'muteNames', 'muteDimmer', 'buses', 'patch', 'links', 'rack'] as const
+const MIX = ['channels', 'mixes', 'matrices', 'stereos', 'dcas', 'muteGroups', 'muteNames', 'muteDimmer', 'buses', 'patch', 'links', 'rack', 'io'] as const
 /** With it the fader bank of each bay (FADER BANK SELECT, OM p.325). */
 type Mix = Pick<Pm7State, (typeof MIX)[number]> & { bays: { bank: string; layer: number }[] }
 const STRIPS = [['channels', 'ch'], ['mixes', 'mix'], ['matrices', 'mtx'], ['stereos', 'st'], ['dcas', 'dca']] as const
@@ -41,8 +43,10 @@ function patch<T>(base: T, by: unknown): T {
   return Object.fromEntries(Object.entries(base).map(([k, b]) => [k, patch(b, d[k])])) as T
 }
 
-/** The racks go in whole: what is mounted has no place in the factory mix. */
-const dataOf = ({ rack, ...m }: Mix): string => { const { rack: none, ...base } = factory(); return JSON.stringify({ ...(diff(base, m) as object | undefined), ...(JSON.stringify(rack) === JSON.stringify(none) ? {} : { rack }) }) }
+const NO_IO = JSON.stringify(createIo())
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+/** The racks and the ports go in whole: what is mounted or set there has no place in the factory mix. */
+const dataOf = ({ rack, io, ...m }: Mix): string => { const { rack: none, io: _io, ...base } = factory(); return JSON.stringify({ ...(diff(base, m) as object | undefined), ...(same(rack, none) ? {} : { rack }), ...(JSON.stringify(io) === NO_IO ? {} : { io }) }) }
 /** The mix as scene data; OVERLAY offsets are left out unless `offsets` (OM p.313-314). */
 export function packMix(d: Draft<Pm7State>, offsets = false): string {
   const without = d.overlay.on && !offsets
@@ -55,8 +59,9 @@ export function packMix(d: Draft<Pm7State>, offsets = false): string {
 export function unpackMix(data: string): Mix {
   let raw: unknown
   try { raw = JSON.parse(data || '{}') } catch { raw = {} }
-  const { rack: _none, ...base } = factory()
-  return { ...repairPart(base, patch(base, raw)), rack: repairRack((raw as { rack?: unknown } | null)?.rack) }
+  const { rack: _none, io: _io, ...base } = factory()
+  const own = raw as { rack?: unknown; io?: unknown } | null
+  return { ...repairPart(base, patch(base, raw)), rack: repairRack(own?.rack), io: repairIo(own?.io) }
 }
 let stored: { data: string; mix: Mix } | undefined
 /** Whether the mix differs from the current scene, whose number the menu bar then marks with [E]; the fader layers do not count. */
@@ -64,9 +69,9 @@ export function sceneEdited(s: Pm7State): boolean {
   const data = s.scene.cur ? s.scenes.find((x) => x.num === s.scene.cur)?.data : undefined
   if (data === undefined) return false
   if (stored?.data !== data) stored = { data, mix: unpackMix(data) }
-  const { bays: _was, rack: _r, ...was } = stored.mix
-  const { bays: _now, rack: _q, ...now } = mixOf(s)
-  return diff(was, now) !== undefined
+  const { bays: _was, rack: _r, io, ...was } = stored.mix
+  const { bays: _now, rack: _q, io: nowIo, ...now } = mixOf(s)
+  return diff(was, now) !== undefined || !same([io.in, io.out], [nowIo.in, nowIo.out])
 }
 /** Whether a parameter of a strip comes from the scene. */
 type Pass = (id: string, param: string) => boolean
@@ -148,6 +153,7 @@ function loadMix(d: Draft<Pm7State>, data: string, focus?: Filters | null): void
   }
   const { bays, ...mix } = m
   Object.assign(d, mix)
+  if (focus !== undefined) keepIo(d, s)
   bays.forEach((b, i) => { Object.assign(d.ui.bays[i], b) })
   d.override = {}
   d.ui.fading.list = []

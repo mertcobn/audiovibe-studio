@@ -7,6 +7,7 @@ import { getPath } from '../model/menuPath'
 import { RACK_INS } from '../model/patch'
 import type { IoRack, Pm7State } from '../model/state'
 import { clockText, datePart, gpoActive, wallNow } from '../model/system'
+import { CardWindow, UnitWindow } from './IoRack'
 import { opt, put, range, subTabs, tog, trash } from './menuParts'
 import { opens, words } from './Setup'
 import { Dialog, Frame, kit, onOff, type Tools } from './windowParts'
@@ -40,12 +41,12 @@ function Config({ t, hy }: { t: Tools; hy: boolean }) {
       {tabBar(t)}{subTabs(t, [['setup/config', 'TWINLANe'], ['setup/hy', 'HY SLOT2']], hy ? 'setup/hy' : 'setup/config', 49, 104, 115)}
       {hy ? <Dante t={t} /> : (
         <g>
-          {range(8).map((i) => <g key={i}>{t.rect(157 + i * 85, 92, 239 + i * 85, 219, PLATE, 2)}{t.text(198 + i * 85, 102, 13, `M${i + 1}`, 'is-grey')}{t.field(160 + i * 85, 112, 236 + i * 85, 217, '')}{t.s.racks.filter((r) => r.unit === i + 1).map((r) => <g key={r.unit}><Rack t={t} x={160 + i * 85} r={r} />{t.line([[198 + i * 85, 219], [198 + i * 85, 235]], '#3f9f6e', 2)}</g>)}</g>)}
+          {range(8).map((i) => <g key={i}>{t.rect(157 + i * 85, 92, 239 + i * 85, 219, PLATE, 2)}{t.text(198 + i * 85, 102, 13, `M${i + 1}`, 'is-grey')}{t.field(160 + i * 85, 112, 236 + i * 85, 217, '', { id: t.s.racks.some((r) => r.unit === i + 1) ? `page|setup/io/M${i + 1}` : undefined })}{t.s.racks.filter((r) => r.unit === i + 1).map((r) => <g key={r.unit}><Rack t={t} x={160 + i * 85} r={r} />{t.line([[198 + i * 85, 219], [198 + i * 85, 235]], '#3f9f6e', 2)}</g>)}</g>)}
           {t.rect(848, 173, 1015, 219, '#17181a', 1.4)}{t.text(931, 187, 13, 'TWINLANe', 'is-grey')}{t.text(931, 206, 13, `${t.s.racks.length * (RACK_INS + 32)}/400 channels used`, 'is-grey')}
           {t.line([[157, 235], [1014, 235]], '#3f9f6e', 2)}
           {t.rect(9, 250, 262, 436, PLATE, 2)}{t.text(61, 259, 13, 'CSD-R7', 'is-grey')}{psu(t, 22, 268)}
           {t.line([[231, 248], [231, 240]], '#3f9f6e', 3)}{t.rect(209, 256, 256, 280, '#0f1011', 1.4)}{t.text(232, 269, 14, '0')}
-          {t.text(61, 310, 13, 'CS1', 'is-grey')}{t.field(15, 320, 109, 385, '')}<Surface t={t} x={21} y={336} w={82} h={42} />
+          {t.text(61, 310, 13, 'CS1', 'is-grey')}{t.field(15, 320, 109, 385, '', { id: 'page|setup/io/CS1' })}<Surface t={t} x={21} y={336} w={82} h={42} />
           {t.line([[110, 358], [162, 358]], '#3f9f6e', 2)}
           {t.text(213, 330, 13, 'DSP', 'is-grey')}{t.field(163, 337, 256, 403, '')}{t.rect(169, 353, 250, 397, '#2c5a3c')}{t.rect(195, 366, 232, 388, '#8b8f94')}{t.rect(170, 354, 193, 376, '#0f1011', 1.4)}{t.text(181, 366, 13, '1')}
           {t.rect(200, 356, 244, 371, '#35a35c', 1.4)}<path d={`M${t.x(208, 367)} ${t.y(367)}v-3.6h3v3.6h3v-3.6h3v3.6h3v-3.6h3.4`} stroke="#fff" fill="none" strokeWidth={0.8} />
@@ -223,6 +224,8 @@ function DateTime({ t }: { t: Tools }) {
 
 export function SystemWindow({ t, page }: { t: Tools; page: string }): ReactNode {
   switch (page) {
+    case 'io': return <UnitWindow t={t} />
+    case 'card': return <CardWindow t={t} />
     case 'config': case 'hy': return <Config t={t} hy={page === 'hy'} />
     case 'hynet': return <Network t={t} at="dnet" title="NETWORK" tag="HY SLOT 2" />
     case 'net': return <Network t={t} at="net" title="NETWORK" />

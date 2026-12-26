@@ -2,6 +2,7 @@
 
 import type { Draft } from 'immer'
 import { eventParam } from './events'
+import { ioParam } from './io'
 import { LIB_NUMBERS } from './library'
 import { pathParam } from './menuPath'
 import { NAME_COLUMNS } from './names'
@@ -19,6 +20,7 @@ type S = Pm7State | Draft<Pm7State>
 
 export function menuParam(s: S, name: string): Param | undefined {
   if (name[0] === '@') return pathParam(s, name.slice(1))
+  if (name.startsWith('io:')) return ioParam(s, name)
   if (/^([%&]|rk-)/.test(name)) return rackParam(s, name)
   const d = s as Draft<Pm7State>
   const [kind, a] = name.split('-')

@@ -22,6 +22,11 @@ export interface Pm7Meters {
   extra?: readonly number[]
   /** USB recorder: input L, R and playback L, R. */
   usb?: readonly number[]
+  /** Of every output, by its place (model/patch.ts outputSources). */
+  jacks?: readonly number[]
+  /** Of the input ports whose window is open, by name, and those with a cable in their jack. */
+  ins?: Record<string, number>
+  locked?: readonly string[]
   points?: Record<string, readonly number[]>
   /** PEAK HOLD: the highest level of each strip since it was turned on. */
   held?: Record<string, number>

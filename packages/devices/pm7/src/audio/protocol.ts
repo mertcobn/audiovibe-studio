@@ -31,6 +31,13 @@ export const KEY_PRE = -1
 export const KEY_POST = -2
 export const KEY_PORT = -3
 
+/** Inputs of the worklet that are no feeds: a port with settings of its own (`ports`), the USB recorder's playback L, R, a side of a rack unit (`sides`). */
+export const V_PORT = 1000
+export const V_TAPE = 2000
+export const V_RACK = 3000
+/** An input port's own settings: what it sums (with gains), SILK, HPF. */
+export interface PortStage { sum: [number, number][]; silk: NodeProc['silk']; filter: Biquad[] }
+
 /** Processing of one node (audio/params.ts). */
 export interface NodeProc {
   /** Digital gain, negative with Ø. */
@@ -121,7 +128,9 @@ export interface WorkletGains {
 
 export type ToPm7Worklet =
   /** Per channel: the worklet inputs (feeds) it sums; `keys`: node, processor and feeds of a KEY IN from an input port; `jacks`: PORT-PORT, a jack and its feeds; `aux`: feeds of the aux inputs; `boards`: an OUTBOARD and its side ('o0 1'), and the feeds that come back to it. */
-  | { t: 'inputs'; map: number[][]; keys: [number, number, number[]][]; jacks: [number, number[]][]; aux: number[][]; boards: [string, number[]][] }
+  | { t: 'inputs'; map: number[][]; keys: [number, number, number[]][]; jacks: [number, number[]][]; aux: number[][]; boards: [string, number[]][]
+      /** Port settings in the order they are worked out; `outs`: delay (samples) and gain of an output, negative with Ø. */
+      ports: PortStage[]; outs: [number, number, number][]; sides: [string, number][] }
   /** Nodes whose processing changed. */
   | { t: 'proc'; list: [number, NodeProc][] }
   | { t: 'gains'; gains: WorkletGains }

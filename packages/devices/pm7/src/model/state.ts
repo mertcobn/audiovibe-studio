@@ -3,6 +3,7 @@
 // `parsePm7State` repairs broken or partial saves and clamps numbers, so a damaged project always opens.
 // Later stages add their own parts (scenes, plug-ins, monitor, screens); a new field needs no new version.
 
+import { createIo, repairIo, type IoState } from './ioState'
 import { createRack, repairRack, type RackState } from './rackState'
 
 export const VERSION = 1
@@ -288,7 +289,7 @@ export interface Pm7Ui {
   rollout: { dca: number; bay: number; first: number }
   /** An open popup window ('' none; ui/Popups.tsx), the bay it is on, and the scene number it is about. */
   popup: string
-  popupBay: number
+  popupBay: number; /** Slots whose TWINLANe assignment waits for APPLY. */ ioDraft: string
   popupNum: number
   udkBank: number
   /** What is open on top of the window: a list ('list …'), a question or a chooser (model/screen.ts). */
@@ -397,6 +398,8 @@ export interface Pm7State {
   racks: IoRack[]
   /** PORT-PORT (OM p.160): destination → the input port or bridge channel it plays. Not in scenes. */
   portToPort: Record<string, string>
+  /** Settings of the ports themselves (model/ioState.ts). */
+  io: IoState
   /** The selected strip: 'ch n', 'mix n', 'mtx n', 'st a', 'st b' (1-based). */
   selected: string
   ui: Pm7Ui
@@ -579,6 +582,7 @@ export function createPm7State(): Pm7State {
     },
     racks: [],
     portToPort: {},
+    io: createIo(),
     links: { of: times(CHANNELS + MIXES + MATRICES + 2, () => -1), params: times(104, () => ''), buses: times(104, () => '') },
     rack: createRack(),
     recorder: { gain: [0, 0], single: false, repeat: false, titles: true, follow: false, format: 'WAV 16bit', rate: '48kHz', cmd: '' },
@@ -590,7 +594,7 @@ export function createPm7State(): Pm7State {
       encoders: ['ANALOG GAIN', 'HPF FREQUENCY', 'DYNAMICS1 THRESHOLD', 'DYNAMICS2 THRESHOLD', 'PAN/BALANCE'],
       touch: 'gain',
       rollout: { dca: -1, bay: 0, first: 0 },
-      popup: '', popupBay: 1, popupNum: 0, udkBank: 0,
+      popup: '', ioDraft: '', popupBay: 1, popupNum: 0, udkBank: 0,
       sub: '', entry: '', picks: times(12, () => 0), winPicks: times(12, () => 0),
       meters: 'INPUT', meterIn: 'PRE HPF', meterOut: 'POST ON', peakHold: false,
       delayScale: 'msec', frameRate: '30',
@@ -735,6 +739,7 @@ export function parsePm7State(raw: unknown): Pm7State {
     .map((x) => repair(newScene(0, '', ''), x))
   const s = repair(factory, raw)
   s.rack = repairRack(r.rack)
+  s.io = repairIo(r.io)
   s.talk.groups = s.talk.groups.map((_, i) => record(r.talk?.groups?.[i], (v) => v === true))
   s.osc.to = record(r.osc?.to, (v) => v === true)
   return {
