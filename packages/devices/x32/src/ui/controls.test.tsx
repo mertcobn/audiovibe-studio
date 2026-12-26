@@ -92,7 +92,7 @@ describe('X32 encoder and fader: same release rules', () => {
 
   it('fader: a move with no button held does not move it', () => {
     const onChange = vi.fn()
-    render(<Fader x={100} y={0} h={300} db={0} aria="F" onChange={onChange} />)
+    render(<Fader x={100} db={0} aria="F" onChange={onChange} />)
     const el = screen.getByRole('slider', { name: 'F' })
     down(el)
     move(el, 200, 0)

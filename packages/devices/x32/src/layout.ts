@@ -2,7 +2,7 @@
 // in the coordinates of the top-front photo (2000 px wide), so it looks as the photo does. Jack ids are
 // the catalog's.
 
-export const X32_CANVAS = { width: 2000, height: 1010 } as const
+export const X32_CANVAS = { width: 2000, height: 1030 } as const
 export const X32_REAR_CANVAS = { width: 2250, height: 560 } as const
 
 export interface X32Jack {
