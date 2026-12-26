@@ -74,9 +74,6 @@ let ctx: AudioContext | null = null
 let mix: AudioWorkletNode | null = null
 let osc: AudioWorkletNode | null = null
 let oscParams: OscParams | null = null
-/** TALKBACK jack: the microphone → TALKBACK LEVEL → AD (decision 45). */
-let micGain: GainNode | null = null
-let micGainValue = 1
 let micWanted = false
 let micAsked = false
 let started = false
@@ -543,8 +540,8 @@ export const talkbackMic = createStore<{ status: 'none' | 'asking' | 'on' | 'den
 
 /**
  * Plug the computer's microphone into the TALKBACK jack (decision 45): asks the browser once.
- * TALKBACK LEVEL is its gain, then the AD clips at 0 dBFS. The browser's echo canceller stays on
- * (speakers near the mic feed back); its gain control is off so the knob sets the level.
+ * It enters at 0 dB (the site has no TALKBACK LEVEL knob), then the AD clips at 0 dBFS. The browser's echo canceller stays on
+ * (speakers near the mic feed back); its gain control is off.
  */
 export async function connectMic(): Promise<void> {
   micWanted = true
@@ -554,10 +551,9 @@ export async function connectMic(): Promise<void> {
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false } })
     const src = ctx.createMediaStreamSource(stream)
-    micGain = ctx.createGain()
+    const micGain = ctx.createGain()
     micGain.channelCount = 1
     micGain.channelCountMode = 'explicit'
-    micGain.gain.value = micGainValue
     // AD: hard clip at 0 dBFS (a WaveShaper clamps its input to -1…1)
     const ad = ctx.createWaveShaper()
     ad.curve = new Float32Array([-1, 1])
@@ -568,12 +564,6 @@ export async function connectMic(): Promise<void> {
     console.warn('Talkback mic not available', err)
     talkbackMic.setState({ status: 'denied' })
   }
-}
-
-/** TALKBACK LEVEL knob gain (model/frontPanel.ts talkbackLevelGain). */
-export function setTalkbackGain(gain: number): void {
-  micGainValue = gain
-  if (micGain && ctx) micGain.gain.setTargetAtTime(gain, ctx.currentTime, 0.02)
 }
 
 // ---- meters ----

@@ -12,14 +12,14 @@ const setFader = (v: number) =>
 
 it('export → reset → import brings the console and the front-panel knobs back', () => {
   setFader(100)
-  useFrontPanel.getState().setPhonesLevel(0.3)
+  useFrontPanel.getState().setMonitorLevel(0.3)
   const saved = exportState()
   expect(saved).toMatchObject({ app: 'cl5-demo-learning', version: 1 })
   resetState()
   expect(fader()).not.toBe(100)
   expect(importState(saved)).toBe(true)
   expect(fader()).toBe(100)
-  expect(useFrontPanel.getState().panel.phonesLevel).toBe(0.3)
+  expect(useFrontPanel.getState().panel.monitorLevel).toBe(0.3)
 })
 
 it('the saved state survives JSON, like a database row', () => {
@@ -45,12 +45,12 @@ it('onStateChange fires on console or knob edits, not on selections', () => {
   const off = onStateChange(cb)
   useStore.setState({})
   expect(cb).not.toHaveBeenCalled()
-  useFrontPanel.getState().setPhonesLevel(0.5)
+  useFrontPanel.getState().setMonitorLevel(0.5)
   expect(cb).toHaveBeenCalledTimes(1)
   useStore.setState((s) => ({ console: { ...s.console } }))
   expect(cb).toHaveBeenCalledTimes(2)
   off()
-  useFrontPanel.getState().setPhonesLevel(0.6)
+  useFrontPanel.getState().setMonitorLevel(0.6)
   expect(cb).toHaveBeenCalledTimes(2)
 })
 

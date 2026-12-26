@@ -1,17 +1,17 @@
 // The talkback signal (RM p114-116, signal flow on RM p114). The TALKBACK jack on the front panel
-// (OM p16) goes through the TALKBACK LEVEL knob and an AD converter; the input port picked in
+// (OM p16) goes through an AD converter; the input port picked in
 // INPUT TO TALKBACK (DANTE IN 1-64, OMNI IN 1-8) is added to it; with TALKBACK ON the sum goes onto
 // the buses of the ASSIGN field (MIX, MATRIX, STEREO L/R, MONO). The settings live in monitor.ts.
 //
 // On this site the computer's microphone is the mic on the TALKBACK jack (Mert, decision 45); the
-// audio engine applies the TALKBACK LEVEL knob and the AD (engine.ts), so the jack is one column of
+// audio engine applies the AD (engine.ts; no TALKBACK LEVEL knob, frontPanel.ts), so the jack is one column of
 // the signal rows at unity (consoleSources.ts "TB IN").
 
 import { omniColumnOf, sourceColumnOf, type Source } from './sourceBasis'
 import type { ConsoleState } from './console'
 import { sourceColumn, zeroRow } from './consoleSources'
 
-/** The TALKBACK jack after TALKBACK LEVEL and AD, measured by the engine for the TALKBACK IN meter. */
+/** The TALKBACK jack after its AD, measured by the engine for the TALKBACK IN meter. */
 export const TB_PORT = 'TB IN'
 
 /**

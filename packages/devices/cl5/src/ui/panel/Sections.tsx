@@ -194,7 +194,7 @@ export function UserDefinedKnobs() {
       {['A', 'B', 'C', 'D'].map((k, i) => (
         <div key={k} className="ud-knob">
           <Print x={1757.4 + i * 1.4} y={232.6 + i * 62.2} s={10}>{k}</Print>
-          <Encoder look="panel" x={1760 + i * 1.3} y={198 + i * 62.2} cap="dark" onTurn={(d, fine) => turnUserKnob(i, d, fine)} />
+          <Encoder look="panel" x={1760 + i * 1.3} y={198 + i * 62.2} cap="black" onTurn={(d, fine) => turnUserKnob(i, d, fine)} />
         </div>
       ))}
     </div>

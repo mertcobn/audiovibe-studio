@@ -145,19 +145,18 @@ export function Key(props: {
 const DEGREES_PER_DETENT = 12
 
 /** Cap colours: the MIX send groups, GAIN, PAN, DYNAMICS, HPF, the EQ; dark and light ones on the deck. */
-export type KnobCap = 'pink' | 'blue' | 'cyan' | 'purple' | 'green' | 'white' | 'red' | 'grey' | 'ice' | 'dark' | 'light'
+export type KnobCap = 'pink' | 'blue' | 'cyan' | 'purple' | 'green' | 'white' | 'red' | 'grey' | 'ice' | 'dark' | 'light' | 'black'
 
 /**
- * How a knob is seen. `deck`: from above. `panel`: from the front, standing out of the raised panel.
- * `dial`: the MONITOR LEVEL pot on the deck. `edge`: the pots under the arm rest.
+ * How a knob is seen. `deck`: standing on the deck. `panel`: from the front, standing out of the raised panel.
+ * `dial`: the MONITOR LEVEL pot on the deck.
  */
-export type KnobLook = 'deck' | 'panel' | 'dial' | 'edge'
+export type KnobLook = 'deck' | 'panel' | 'dial'
 /** Box of each look round its (x, y): left, top, width, height. */
 const KNOB_BOX: Record<KnobLook, [number, number, number, number]> = {
-  deck: [-17, -17, 34, 34],
+  deck: [-17, -28, 34, 45],
   panel: [-17, -12, 34, 41],
-  dial: [-17, -17, 34, 34],
-  edge: [-20, -38, 40, 54],
+  dial: [-17, -22, 34, 39],
 }
 
 /** A limited pot turns 300° between its stops. */
@@ -167,7 +166,7 @@ const POT_SWEEP = 300
  * A knob. Without `pot` it is an endless rotary encoder: no stops, no scale, the cap simply
  * turns with the hand and its line shows nothing (the value is on the screen, OM p12).
  * With `pot` (0-1) it is a pot with end stops and a printed 0-10 scale, its line at the value
- * (MONITOR LEVEL OM p14, PHONES LEVEL and TALKBACK LEVEL OM p16).
+ * (MONITOR LEVEL OM p14).
  * Drag up/down or use the mouse wheel to turn it; `onTurn` receives detents (+ clockwise).
  * Shift while turning gives fine steps (OM p18: press and turn for finer steps).
  */
@@ -231,7 +230,7 @@ export function Encoder(props: {
         }}
       >
         <svg width={bw} height={bh} viewBox={`${bx} ${by} ${bw} ${bh}`} aria-hidden="true">
-          {look === 'deck' ? <DeckKnob turn={angle} lean={props.lean ?? 0} /> : look === 'panel' ? <PanelKnob turn={angle} /> : <Pot turn={angle} edge={look === 'edge'} />}
+          {look === 'deck' ? <DeckKnob turn={angle} lean={props.lean ?? 0} /> : look === 'panel' ? <PanelKnob turn={angle} /> : <Pot turn={angle} />}
         </svg>
       </div>
   )
@@ -249,23 +248,32 @@ const GRIP = (() => {
   return `${path}Z`
 })()
 
-/** A knob seen from above: the grip turns, the cap over it stands a little beside its foot. */
+/** How far a deck knob's cap stands above its foot in the picture, before the deck is slanted. */
+const STAND = 11.5
+
+/** A deck knob from the operator's chair: the ribbed grip widens to its foot, the cap on top faces up. */
 function DeckKnob({ turn, lean }: { turn: number; lean: number }) {
+  const x = lean * 0.6
+  const side = `M-15.4 0L${x - 11.4} ${-STAND}A11.4 11.4 0 0 1 ${x + 11.4} ${-STAND}L15.4 0A15.4 15.4 0 0 1 -15.4 0Z`
+  let rib = ''
+  for (let i = 0; i < 12; i++) {
+    const t = ((turn + 15 + i * 30) * Math.PI) / 180
+    const [s, c] = [Math.sin(t), Math.cos(t)]
+    if (c > -0.2) rib += `M${(x + s * 11.2).toFixed(1)} ${(c * 11.2 - STAND).toFixed(1)}L${(s * 15).toFixed(1)} ${(c * 15).toFixed(1)}`
+  }
   return (
     <>
-      <ellipse cx={lean < 0 ? 8 : -8} cy={1} rx={19} ry={17} fill="url(#cl5k-shade)" />
-      <g className="encoder-cap" style={{ transform: `rotate(${turn}deg)` }}>
-        <path d={GRIP} className="k-grip" />
+      <ellipse cx={lean < 0 ? 7 : -7} cy={4} rx={20} ry={18} fill="url(#cl5k-shade)" />
+      <g className="encoder-cap" style={{ '--turn': `${turn}deg` } as CSSProperties}>
+        <path d={GRIP} transform={`rotate(${turn})`} className="k-grip" />
+        <path d={side} fill="url(#cl5k-body)" />
+        <path d={rib} className="k-rib-dark" />
+        <path d={rib} transform="translate(1.6 0)" className="k-rib" />
+        <path d={GRIP} transform={`translate(${x} ${-STAND}) rotate(${turn}) scale(.76)`} className="k-grip-top" />
       </g>
-      <circle cx={lean * 0.5} r={13.4} fill="url(#cl5k-cone)" />
-      <g transform={`translate(${lean * 0.86} -0.6)`}>
-        <g className="encoder-cap" style={{ transform: `rotate(${turn}deg)` }}>
-          <path d={GRIP} transform="scale(.755)" className="k-grip-top" />
-        </g>
-      </g>
-      <circle cx={lean} cy={-0.8} r={10} className="k-cap" />
-      <circle cx={lean} cy={-0.8} r={10} fill="url(#cl5k-dish)" />
-      <path d={`M${lean - 8.6} -4.4A9.4 9.4 0 0 1 ${lean + 6.4} -7.6`} className="k-shine" />
+      <circle cx={x} cy={-STAND} r={9.8} className="k-cap" />
+      <circle cx={x} cy={-STAND} r={9.8} fill="url(#cl5k-dish)" />
+      <circle cx={x} cy={-STAND + 0.4} r={7.4} fill="url(#cl5k-hollow)" />
     </>
   )
 }
@@ -314,15 +322,18 @@ function PanelKnob({ turn }: { turn: number }) {
   )
 }
 
-/** A pot: smooth black, its line at the value. On the front edge it stands out toward the operator. */
-function Pot({ turn, edge }: { turn: number; edge: boolean }) {
+/** A pot: smooth black, standing on the deck, its line at the value. */
+function Pot({ turn }: { turn: number }) {
   return (
     <>
-      {edge ? <path d="M-16.4 -38H16.4V0H-16.4Z" fill="url(#cl5k-body)" /> : <ellipse cx={3} cy={3} rx={18} ry={17} fill="url(#cl5k-shade)" />}
-      <circle r={edge ? 15.4 : 14.4} className="k-dial" />
-      <circle r={edge ? 13 : 11.6} fill="url(#cl5k-dial-top)" />
-      <g className="encoder-cap" style={{ transform: `rotate(${turn}deg)` }}>
-        <path d={edge ? 'M0 -13.6V-1' : 'M0 -15.6V-1'} className="k-pointer" />
+      <ellipse cx={-3} cy={4} rx={19} ry={18} fill="url(#cl5k-shade)" />
+      <path d="M-14.4 0L-12.6 -8A12.6 12.6 0 0 1 12.6 -8L14.4 0A14.4 14.4 0 0 1 -14.4 0Z" fill="url(#cl5k-body)" />
+      <g transform="translate(0 -8)">
+        <circle r={12.6} className="k-dial" />
+        <circle r={11} fill="url(#cl5k-dial-top)" />
+        <g className="encoder-cap" style={{ transform: `rotate(${turn}deg)` }}>
+          <path d="M0 -12V-1" className="k-pointer" />
+        </g>
       </g>
     </>
   )
@@ -336,8 +347,9 @@ export const ControlDefs = memo(function ControlDefs() {
       <defs>
         <radialGradient id="cl5k-shade">{stops([[0.45, '#000', 0.55], [1, '#000', 0]])}</radialGradient>
         <radialGradient id="cl5k-cone" cx="0.5" cy="0.4">{stops([[0.6, '#0b0b0b'], [1, '#0b0b0b', 0]])}</radialGradient>
-        <radialGradient id="cl5k-dish" cx="0.6" cy="0.62" r="0.7">{stops([[0, '#fff', 0.24], [0.4, '#fff', 0.1], [0.7, '#000', 0.08], [1, '#000', 0.42]])}</radialGradient>
-        <linearGradient id="cl5k-hollow" x1="0.3" y1="0" x2="0.6" y2="1">{stops([[0, '#000', 0.2], [0.45, '#000', 0], [0.7, '#fff', 0.05], [1, '#fff', 0.24]])}</linearGradient>
+        {/* a dished cap under the photo's light: bright far rim, shaded hollow, bright near slope, dark near rim */}
+        <radialGradient id="cl5k-dish" cx="0.5" cy="0.46" r="0.56">{stops([[0, '#fff', 0], [0.62, '#fff', 0.02], [0.78, '#fff', 0.24], [0.88, '#fff', 0.1], [0.95, '#000', 0.25], [1, '#000', 0.5]])}</radialGradient>
+        <linearGradient id="cl5k-hollow" x1="0.42" y1="0" x2="0.58" y2="1">{stops([[0, '#000', 0.1], [0.2, '#000', 0.22], [0.5, '#000', 0.04], [0.72, '#fff', 0.14], [0.9, '#fff', 0.2], [1, '#fff', 0]])}</linearGradient>
         <linearGradient id="cl5k-fall" x1="0" y1="0" x2="0" y2="1">{stops([[0, '#000', 0.55], [0.45, '#000', 0.05], [0.8, '#fff', 0.03], [1, '#000', 0.4]])}</linearGradient>
         <radialGradient id="cl5k-dial-top" cx="0.4" cy="0.3">{stops([[0, '#454545'], [0.7, '#2a2a2a'], [1, '#1b1b1b']])}</radialGradient>
         <linearGradient id="cl5k-body">{stops([[0, '#2c2c2c'], [0.08, '#0c0c0c'], [0.22, '#1a1a1a'], [0.34, '#080808'], [0.52, '#1d1d1d'], [0.66, '#080808'], [0.86, '#191919'], [0.95, '#0a0a0a'], [1, '#323232']])}</linearGradient>
@@ -433,6 +445,8 @@ const FaderCap = memo(function FaderCap({ red }: { red?: boolean }) {
     <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
       <path d={`M${w - 1.6} 3L${w + 9} 9V${h + 2}L${w - 1.6} ${h - 1}Z`} fill="url(#cl5k-fader-shade)" />
       <path d={`M3 3Q${w / 2} -3 ${w - 3} 3V9H3ZM3 ${h - 9}H${w - 3}V${h - 3}Q${w / 2} ${h + 4} 3 ${h - 3}Z`} fill="#151515" fillOpacity={0.85} />
+      {/* its front, seen because the deck slants */}
+      <path d={`M.6 ${h - 1.4}L1.6 ${h + 5}Q2 ${h + 6} 3.4 ${h + 5.4}L7.4 ${h + 2.6}Q${w / 2} ${h - 3.4} ${w - 7.4} ${h + 2.6}L${w - 3.4} ${h + 5.4}Q${w - 2} ${h + 6} ${w - 1.6} ${h + 5}L${w - 0.6} ${h - 1.4}L${w - 7.4} ${h - 4}Q${w / 2} ${h - 10} 7.4 ${h - 4}Z`} fill="#6b6b6b" stroke="#1c1c1c" strokeWidth={0.8} />
       <path d={shape} fill="url(#cl5k-fader)" stroke="#3a3a3a" strokeWidth={0.6} />
       <path d={shape} fill="url(#cl5k-fader-side)" />
       <g clipPath="url(#cl5k-fader-clip)">
@@ -444,7 +458,7 @@ const FaderCap = memo(function FaderCap({ red }: { red?: boolean }) {
         <ellipse cx={13} cy={40} rx={13} ry={7} fill="url(#cl5k-chrome-light)" />
         <ellipse cx={w / 2} cy={h - 10.4} rx={16} ry={1.7} fill="url(#cl5k-chrome-dark)" />
       </g>
-      <path d={`M1.8 ${h / 2 + 0.5}H${w - 1.8}`} stroke={red ? '#c2514b' : '#3f3f3f'} strokeWidth={red ? 1.8 : 1.5} />
+      <path d={`M1.8 ${h / 2 + 0.5}H${w - 1.8}`} stroke={red ? '#bd7a72' : '#3f3f3f'} strokeWidth={red ? 1.8 : 1.5} />
     </svg>
   )
 })
