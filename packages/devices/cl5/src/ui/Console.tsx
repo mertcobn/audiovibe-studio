@@ -5,15 +5,14 @@ import { useEffect, useState } from 'react'
 import { BlockA, BlockC, CentralogicBankKeys, CentralogicStrips, MasterSection } from './panel/Blocks'
 import { Body } from './panel/Body'
 import { ControlDefs } from './panel/controls'
-import { CANVAS_H, CANVAS_W, SCREEN } from './panel/geo'
+import { CANVAS_H, CANVAS_W, DECK_END, HINGE_Y, SCREEN, SLANT } from './panel/geo'
 import { MeterSection, SceneMemorySection, SelectedChannelSection, UserDefinedKeys, UserDefinedKnobs } from './panel/Sections'
 import { TouchScreen } from './screen/TouchScreen'
 import { SourcePlayer } from './SourcePlayer'
-import { FrontEdge } from './FrontEdge'
 
 /**
  * The operator's view (Mert, 20 and 26 Dec 2026): the raised panel as in Yamaha's front photo, the fader deck as
- * in the overhead photo, every part at its measured place, size and colour (panel/geo.ts). All of it is SVG:
+ * in the overhead photo but seen at a slant, every part at its measured place, size and colour (panel/geo.ts). All of it is SVG:
  * Body draws what never moves, the controls stand over it.
  */
 export { CANVAS_H, CANVAS_W }
@@ -55,7 +54,7 @@ export function Console(props: { scale?: number; player?: boolean }) {
             height: CANVAS_H,
           }}
         >
-          {/* CONSOLE LOCK (RM p210): a cover over every control; the touch screen, MONITOR LEVEL, the front edge and the source player stay above it */}
+          {/* CONSOLE LOCK (RM p210): a cover over every control; the touch screen, MONITOR LEVEL and the source player stay above it */}
           {locked && <div className="lock-cover" />}
           <Body />
           <ControlDefs />
@@ -67,15 +66,18 @@ export function Console(props: { scale?: number; player?: boolean }) {
           </div>
           <UserDefinedKnobs />
           <MeterSection />
-          <BlockA />
-          <CentralogicStrips />
-          <SceneMemorySection />
-          <CentralogicBankKeys />
-          <UserDefinedKeys />
-          <BlockC />
-          <MasterSection />
+          {/* the fader deck: placed flat, seen at a slant (geo.ts SLANT) */}
+          <div className="deck" style={{ transformOrigin: `0 ${HINGE_Y}px`, transform: `scaleY(${SLANT})` }}>
+            {locked && <div className="lock-cover" style={{ width: CANVAS_W, top: HINGE_Y, bottom: 'auto', height: DECK_END - HINGE_Y }} />}
+            <BlockA />
+            <CentralogicStrips />
+            <SceneMemorySection />
+            <CentralogicBankKeys />
+            <UserDefinedKeys />
+            <BlockC />
+            <MasterSection />
+          </div>
           {props.player !== false && <div className="left-col"><SourcePlayer /></div>}
-          <FrontEdge />
         </div>
       </div>
     </div>

@@ -3,12 +3,23 @@
 // cl5-aci/). Both photos were laid on this canvas and every place is measured there, in canvas pixels.
 
 export const CANVAS_W = 2706
-export const CANVAS_H = 1590
+export const CANVAS_H = 1310
 export const CX = CANVAS_W / 2
 
 /** The raised panel meets the deck here; the deck ends at the arm rest. */
 export const HINGE_Y = 541
 export const DECK_END = 1335
+/**
+ * The deck is seen at a slant and the raised panel stands up to the operator, as on the DM7 (Mert, 26 Dec 2026;
+ * the front photo is steeper still, 0.5). Everything on the deck is placed flat, as in the overhead photo, and
+ * the whole deck is shortened by this about the hinge: `.deck` in Console.tsx, the deck's group in Body.tsx.
+ */
+export const SLANT = 0.72
+/** A flat height on the canvas as it is seen: the deck shortened, the arm rest moved up with its end. */
+export const seen = (y: number) =>
+  Math.round((y <= HINGE_Y ? y : y <= DECK_END ? HINGE_Y + (y - HINGE_Y) * SLANT : y - (DECK_END - HINGE_Y) * (1 - SLANT)) * 100) / 100
+/** The other way for what the deck's group draws above the hinge: the flat height seen at `y`. */
+export const flat = (y: number) => Math.round((HINGE_Y + (y - HINGE_Y) / SLANT) * 100) / 100
 
 /** One pixel of the overhead photo on the canvas. */
 export const K = 1.437

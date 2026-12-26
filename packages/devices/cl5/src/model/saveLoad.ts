@@ -1,10 +1,8 @@
 // SAVE/LOAD (CLAUDE.md rule 6, decision 22): the console is saved as a versioned JSON file and
 // loaded back. On the console this is the "ALL" file on a USB flash drive (RM p211-216); the site
 // downloads and opens a file instead. The file holds the whole console memory: current scene,
-// scene list, libraries, USER SETUP, Recall Safe, monitor and setup. The two front-edge knobs
-// (PHONES LEVEL, TALKBACK LEVEL, frontPanel.ts) ride along; they are not console memory. Files from
-// before audiovibe studio plan 3b kept them in a `stage` part with the virtual stage, which is now
-// the panel's: only the two knobs are read from it.
+// scene list, libraries, USER SETUP, Recall Safe, monitor and setup. The MONITOR LEVEL knob
+// (frontPanel.ts) rides along; it is not console memory.
 
 import type { ConsoleState } from './console'
 import { createInitialConsole } from './console'
@@ -82,7 +80,7 @@ function mergeDefaults(def: unknown, got: unknown, path = '', fill = true): unkn
 export type LoadResult = { ok: true; console: ConsoleState; frontPanel: FrontPanelState } | { ok: false; error: string }
 
 export function parseConsole(text: string): LoadResult {
-  let data: { app?: string; version?: number; console?: unknown; frontPanel?: unknown; stage?: unknown }
+  let data: { app?: string; version?: number; console?: unknown; frontPanel?: unknown }
   try {
     data = JSON.parse(text, (_k, v) => (v === NEG_INF ? -Infinity : v === POS_INF ? Infinity : v))
   } catch {
@@ -90,22 +88,14 @@ export function parseConsole(text: string): LoadResult {
   }
   if (data?.app !== SAVE_APP || typeof data.version !== 'number' || !data.console) return { ok: false, error: 'Not a CL5 file.' }
   if (data.version > SAVE_VERSION) return { ok: false, error: 'This file was saved by a newer version.' }
-  // A file without the knobs opens with them at the site's defaults.
+  // A file without the knob opens with it at the site's default; what older files say of PHONES and TALKBACK LEVEL is left out.
   try {
-    const knobs = data.frontPanel ?? pickKnobs(data.stage)
-    return { ok: true, console: mergeDefaults(createInitialConsole(), data.console) as ConsoleState, frontPanel: mergeDefaults(createFrontPanel(), knobs) as FrontPanelState }
+    const { monitorLevel } = mergeDefaults(createFrontPanel(), data.frontPanel) as FrontPanelState
+    return { ok: true, console: mergeDefaults(createInitialConsole(), data.console) as ConsoleState, frontPanel: { monitorLevel } }
   } catch (e) {
     if (e instanceof BadFile) return { ok: false, error: 'Not a valid file.' }
     throw e
   }
-}
-
-/** The two knobs from an older file's `stage` part (its cables and listen switches are the panel's now). */
-function pickKnobs(stage: unknown): unknown {
-  if (stage === undefined) return undefined
-  if (!stage || typeof stage !== 'object' || Array.isArray(stage)) throw new BadFile('.stage')
-  const { phonesLevel, talkbackLevel } = stage as Record<string, unknown>
-  return { ...(phonesLevel !== undefined && { phonesLevel }), ...(talkbackLevel !== undefined && { talkbackLevel }) }
 }
 
 /** File name: CL5_yyyymmdd_hhmm.json. */
