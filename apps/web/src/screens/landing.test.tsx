@@ -30,9 +30,23 @@ it('landing: Google ile başla goes straight to Google and returns to the panel'
   expect(adapter.signInWithGoogle).toHaveBeenCalledWith('/panel')
 })
 
-it('landing shows the console itself, and one name everywhere', async () => {
+it('landing: the devices are tabs, best mixer first; picking one shows its drawing at the same scale', async () => {
+  const app = await renderApp('/', undefined, { signedIn: false })
+  const tabs = (name: string) => within(screen.getByRole('group', { name })).getAllByRole('button').map((b) => b.textContent)
+  expect(tabs('Mikser')).toEqual(['PM7', 'DM7', 'CL5', 'X32'])
+  expect(tabs('Stage box')).toEqual(['Rio3224-D3', 'RPio622', 'Rio3224-D2', 'Rio3224-D'])
+  const first = screen.getByRole('img', { name: 'Yamaha RIVAGE PM7' })
+  const scale = first.getAttribute('viewBox')
+  await app.user.click(screen.getByRole('button', { name: 'RPio622' }))
+  expect(screen.getByRole('button', { name: 'RPio622' })).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByRole('img', { name: 'Yamaha RPio622' })).toHaveAttribute('viewBox', scale)
+  expect(screen.queryByRole('img', { name: 'Yamaha RIVAGE PM7' })).toBeNull()
+  // yalnız çizim: tıklamak sayfadan çıkarmaz
+  expect(app.router.state.location.pathname).toBe('/')
+})
+
+it('one name everywhere', async () => {
   await renderApp('/', undefined, { signedIn: false })
-  expect(screen.getByRole('img', { name: 'Yamaha CL5' })).toBeInTheDocument()
   expect(screen.getByRole('contentinfo')).toHaveTextContent('© 2026 audiovibe')
   expect(document.body).not.toHaveTextContent(/Audio Vibe|audiovibe studio/)
 })
