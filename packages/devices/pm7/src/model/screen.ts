@@ -3,8 +3,14 @@
 // on top of it `ui.sub` holds a list, a question or a chooser. The panel's own keys on a screen are 'key|<key>'.
 
 import type { Draft } from 'immer'
+import { TC_SOURCES } from './events'
+import { chooseBySel, openChooser } from './chooser'
 import { clearCue, pressCue } from './cue'
 import { exists, select, setLayer } from './layers'
+import { isMenu, menuKnobs, pressMenu } from './menus'
+import { tempLink } from './links'
+import { openPort } from './ports'
+import { getPath, optionsOf, setPath } from './menuPath'
 import { dynKnobs, pairOf, param, toggleGc, toggleSend } from './params'
 import {
   CHANNELS, createPm7State, DCAS, DELAY_POINTS, DELAY_SCALES, DIRECT_POINTS, DYN_TYPES, EQ_TYPES, FOLLOW, FRAME_RATES, HPF_SLOPES, INSERT_POINTS, LPF_SLOPES,
@@ -58,7 +64,10 @@ function windowKnobs(s: S): Knob[][] {
   const none: Knob[][] = Array.from({ length: 12 }, () => [])
   const copy = COPY_KNOBS[s.ui.sub.split('|')[0]]
   if (copy) return none.map((_, c) => copy.filter(([k]) => k === c).map(([, name]) => ['', name]))
+  if (s.ui.over || s.ui.edit) return none
+  if (/^(lib|port)\|/.test(s.ui.sub)) return menuKnobs(s).map((list) => list.map((n): Knob => ['', n]))
   if (s.ui.sub && !s.ui.sub.startsWith('list')) return none
+  if (isMenu(s.ui.popup)) return menuKnobs(s).map((list) => list.map((n): Knob => n.includes('|') ? (n.split('|') as Knob) : ['', n]))
   const [win, tab, page] = popupPage(s)
   if (win !== 'ch') return none
   const all = (...names: string[]) => lanes.map((l) => names.filter((n) => param(s, l, n)).map((n): Knob => [l, n]))
@@ -87,7 +96,7 @@ function windowKnobs(s: S): Knob[][] {
   }
   return none
 }
-const windowOn = (s: S, bay: number) => s.ui.popup !== '' && s.ui.popup !== 'off' && s.ui.popupBay === bay && /^(ch|meter)\//.test(s.ui.popup)
+const windowOn = (s: S, bay: number) => s.ui.popup !== '' && s.ui.popup !== 'off' && s.ui.popupBay === bay && (/^(ch|meter)\//.test(s.ui.popup) || isMenu(s.ui.popup))
 
 /** The knob a screen encoder turns (columns 0…11 of bay L or C). */
 export function activeKnob(s: S, bay: number, col: number): Knob {
@@ -159,7 +168,7 @@ const keySource = (n: number): List => ({
   get: (s, id) => { const v = stripOf(s, id)?.dyn[n]?.keySrc ?? ''; return KEY_SOURCES.includes(v) ? v : stripOf(s, v) ? 'OTHER PRE EQ' : 'DIRECT INPUT' },
   set: (d, id, v) => {
     if (v === 'OTHER PRE EQ') d.ui.sub = `choose|key|${id}|${n}|in`
-    else if (v === 'DIRECT INPUT') d.ui.sub = `choose|port|${id}|${n}`
+    else if (v === 'DIRECT INPUT') openPort(d, 'in', `key ${id} ${n}`)
     else stripOf(d, id)!.dyn[n].keySrc = v
   },
 })
@@ -174,6 +183,10 @@ const slope = (key: 'hpf' | 'lpf', slopes: readonly number[]): List => ({
 })
 const ui = <K extends 'meters' | 'meterIn' | 'meterOut' | 'frameRate'>(key: K, options: readonly string[]): List => ({ options: () => options, get: (s) => s.ui[key], set: (d, _, v) => { d.ui[key] = v } })
 export const LISTS: Record<string, List> = {
+  // settings of the menus by their path (menuPath.ts)
+  opt: { options: (_, path) => optionsOf(path), get: (s, path) => String(getPath(s, path) ?? ''), set: (d, path, v) => setPath(d, path, v) },
+  'ev-source': { options: () => TC_SOURCES, get: (s) => s.events.source, set: (d, _, v) => { d.events.source = v; d.ui.ev.play = false } },
+  'ev-rate': { options: () => FRAME_RATES, get: (s) => s.events.rate, set: (d, _, v) => { d.events.rate = v } },
   'eq-type': { options: () => EQ_TYPES, get: (s, id) => stripOf(s, id)?.eq.type ?? '', set: (d, id, v) => { stripOf(d, id)!.eq.type = v } },
   'dyn1-type': dynType(0), 'dyn2-type': dynType(1), 'dyn1-src': keySource(0), 'dyn2-src': keySource(1), 'ins1-point': insertPoint(0), 'ins2-point': insertPoint(1),
   hpf: slope('hpf', HPF_SLOPES), lpf: slope('lpf', LPF_SLOPES),
@@ -348,11 +361,10 @@ const outsOf = (s: S) => [...s.patch.outputs, ...s.patch.dante]
 export const OUT_PORTS = [...Array.from({ length: 8 }, (_, i) => `CS1:OMNI${i + 1}`), ...[1, 3, 5, 7].map((i) => `CS1:AES${i}/${i + 1}`), ...Array.from({ length: 64 }, (_, i) => `DANTE${i + 1}`)]
 /** The ports a channel's DIRECT OUT plays. */
 export const directPorts = (s: S, id: string) => { const me = `dout ${numOf(id) + 1}`; return outsOf(s).flatMap((v, i) => (v === me ? [i] : [])) }
-/** Input ports of DIRECT INPUT (KEY IN). */
-export const IN_PORTS = [...Array.from({ length: 8 }, (_, i) => `OMNI ${i + 1}`), ...Array.from({ length: 8 }, (_, i) => `AES ${i + 1}`), ...Array.from({ length: 144 }, (_, i) => `DANTE ${i + 1}`)]
 
 /** With SET BY SEL on, a [SEL] key puts its channel into the shown group or takes it out (OM p.231). */
 export function onSelKey(d: D, id: string): void {
+  if (d.ui.assign.bySel && openChooser(d)) return chooseBySel(d, id)
   if (!d.ui.assign.bySel || !windowOn(d, d.ui.popupBay)) return
   const page = popupPage(d)[2]
   if (page === 'dca' || page === 'mute') flipGroup(d, id, page === 'dca')
@@ -370,6 +382,7 @@ export function pressScreen(d: D, btn: string, shift: boolean): void {
   const [verb, a = '', b = '', c = ''] = btn.split('|')
   // a touch beside a list closes it
   if (d.ui.sub.startsWith('list|') && verb !== 'pick' && verb !== 'list') d.ui.sub = ''
+  if (pressMenu(d, btn, shift)) return
   switch (verb) {
     case 'win': if (c) select(d, c); return open(d, a === 'l' ? 0 : 1, b)
     // a MIX or MATRIX field: SENDS FROM with its twelve buses
@@ -377,7 +390,7 @@ export function pressScreen(d: D, btn: string, shift: boolean): void {
       Object.assign(d.ui.bays[a === 'l' ? 0 : 1], { sendKind: b, sendBank: Number(c) })
       return open(d, a === 'l' ? 0 : 1, 'ch/from')
     case 'tab': return open(d, d.ui.popupBay, a)
-    case 'sel': return select(d, a)
+    case 'sel': tempLink(d, a, shift); return select(d, a)
     case 'step': return select(d, step(SELECTABLE, d.selected, Number(a)))
     case 'flip': {
       const m = /^(send|follow)-(\w+)-(\d+)$/.exec(b)
@@ -438,15 +451,6 @@ export function pressScreen(d: D, btn: string, shift: boolean): void {
       const [, what, of, n] = d.ui.sub.split('|')
       if (what === 'key') { stripOf(d, of)!.dyn[Number(n)].keySrc = a; d.ui.sub = '' }
       else flipGroup(d, a, what === 'dca')
-      return
-    }
-    case 'port': {
-      const [, what, id, n] = d.ui.sub.split('|')
-      if (what === 'port') { stripOf(d, id)!.dyn[Number(n)].keySrc = IN_PORTS[Number(a)]; d.ui.sub = ''; return }
-      const i = Number(a)
-      const me = `dout ${numOf(id) + 1}`
-      const [list, at] = i < d.patch.outputs.length ? [d.patch.outputs, i] : [d.patch.dante, i - d.patch.outputs.length]
-      list[at] = list[at] === me ? '' : me
       return
     }
     case 'range': {

@@ -7,7 +7,7 @@ import { dynLine } from '../model/dyn'
 import { eqCurve } from '../model/eq'
 import { DYN_SHORT, dynKnobs, pairOf } from '../model/params'
 import {
-  busOf, COPY_NAMES, chosen, delayShown, directPorts, fromBuses, inGroup, IN_PORTS, LISTS, OUT_PORTS, popupPage, shownPoint,
+  busOf, COPY_NAMES, chosen, delayShown, directPorts, fromBuses, inGroup, LISTS, OUT_PORTS, popupPage, shownPoint,
 } from '../model/screen'
 import {
   CHANNELS, DCAS, DELAY_POINTS, DELAY_SCALES, DIRECT_POINTS, FOLLOW, FRAME_RATES, INSERT_POINTS, MATRICES, MIXES, MUTE_GROUPS,
@@ -54,7 +54,7 @@ const iconBtn = (t: Tools, x: number, y: number, word: string, id?: string, dim 
 const editBtns = (t: Tools, x: number, k: number) => {
   const { s } = t
   const held = k ? s.ui.buffers.dyn : s.ui.buffers.eq
-  return <>{iconBtn(t, x, 5, 'LIBRARY')}{['DEFAULT', 'COPY', 'PASTE', 'COMPARE'].map((w, i) => iconBtn(t, x + 78 * (i + 1), 5, w, i > 1 && !held ? undefined : `edit|${w.toLowerCase()}|${s.selected}|${k}`, i > 1 && !held))}</>
+  return <>{iconBtn(t, x, 5, 'LIBRARY', k ? `lib|dyn|${k - 1}` : 'lib|eq|0')}{['DEFAULT', 'COPY', 'PASTE', 'COMPARE'].map((w, i) => iconBtn(t, x + 78 * (i + 1), 5, w, i > 1 && !held ? undefined : `edit|${w.toLowerCase()}|${s.selected}|${k}`, i > 1 && !held))}</>
 }
 
 export function ChannelWindow({ s, bay, lanes }: { s: Pm7State; bay: 0 | 1; lanes: string[] }) {
@@ -84,7 +84,7 @@ function bar(t: Tools, tab: string, page: string): ReactNode {
     return <>{iconBtn(t, 241, 5, 'DEFAULT', `edit|default|${s.selected}|1`)}{two && iconBtn(t, 646, 5, 'DEFAULT', `edit|default|${s.selected}|2`)}</>
   }
   if (tab === 'delay' && page !== 'point') return <>{iconBtn(t, 686, 5, 'COPY', 'delay-copy|')}{iconBtn(t, 765, 5, 'PASTE', s.ui.buffers.delay ? 'delay-paste|' : undefined, !s.ui.buffers.delay)}</>
-  if (tab === 'dca' && page !== '1ch') return iconBtn(t, 530, 5, 'LIBRARY')
+  if (tab === 'dca' && page !== '1ch') return iconBtn(t, 530, 5, 'LIBRARY', `lib|${page}`)
 }
 
 // ---- windows with the twelve strips of the bay
@@ -126,7 +126,7 @@ const gainCell: Cell = (t, id, strip, x0) => {
   const flip = (what: string) => `flip|${id}|${what}`
   return (
     <g>
-      {t.field(x0 + 4, 172, x0 + 79, 193, portName(input), { size: 11.5 })}
+      {t.field(x0 + 4, 172, x0 + 79, 193, portName(input), { id: `port-in|${id}`, size: 11.5 })}
       {t.btn(x0 + 4, 201, x0 + 43, 232, '+48V', strip.phantom ? 'red' : 'off', flip('phantom'), 12.5)}
       {t.knob(c, 272, id, 'gain', { label: 'A.GAIN' })}
       {strip.gc && t.line(needle(c, 272, strip.gcGain), '#3c8be0', 1.6)}
@@ -166,7 +166,7 @@ const directCell: Cell = (t, id, x, x0) => isChannel(x) && (
   <g>
     {t.btn(x0 + 3, 168, x0 + 78, 200, 'ON', onOff(x.direct.on), `flip|${id}|dout`)}
     {t.text(x0 + 40, 219, 11, 'D.OUT PATCH', 'is-grey')}
-    {t.field(x0 + 2, 226, x0 + 79, 265, directName(t.s, id), { id: `choose|dout|${id}|0`, size: 11 })}
+    {t.field(x0 + 2, 226, x0 + 79, 265, directName(t.s, id), { id: `port-out|dout ${numOf(id) + 1}`, size: 11 })}
     {t.text(x0 + 40, 283, 11, 'D.OUT POINT', 'is-grey')}
     {t.field(x0 + 2, 290, x0 + 79, 325, split(x.direct.point), { list: `dout-point|${id}` })}
     {follow(t, id, x0, 358, x.direct.follow, (b) => `dout-${b}`)}
@@ -498,7 +498,7 @@ function InsertPage({ t, x, id }: { t: Tools; x: Strip; id: string }) {
         {head(480, 'DIRECT OUT')}{t.line([[1018, 492], [1018, 562]], '#8c8f95', 1.2)}
         {t.text(13, 511, 9.5, 'DIRECT OUT POINT', 'is-plain', 'start')}{t.field(11, 516, 109, 552, x.direct.point, { list: `dout-point|${id}`, size: 12.5 })}
         {t.knob(217, 532, id, 'dout', { label: 'LEVEL' })}
-        {t.text(375, 511, 9.5, 'DIRECT OUT PATCH', 'is-plain')}{t.field(323, 516, 422, 552, directName(t.s, id), { id: `choose|dout|${id}|0`, size: 12.5 })}
+        {t.text(375, 511, 9.5, 'DIRECT OUT PATCH', 'is-plain')}{t.field(323, 516, 422, 552, directName(t.s, id), { id: `port-out|dout ${numOf(id) + 1}`, size: 12.5 })}
         {t.btn(925, 501, 1010, 539, 'ON', onOff(x.direct.on), `flip|${id}|dout`)}
       </>}
     </g>
@@ -658,7 +658,7 @@ function Over({ t }: { t: Tools }) {
     case 'time': return <DelayTime t={t} id={a} />
     case 'copy': return <Copy t={t} what={a} id={b} bus={Number(c)} />
     case 'set': return <SetType t={t} what={a} id={b} />
-    case 'choose': return a === 'port' || a === 'dout' ? <Ports t={t} what={a} id={b} n={Number(c)} /> : <Chooser t={t} what={a} id={b} n={c} page={page} />
+    case 'choose': return <Chooser t={t} what={a} id={b} n={c} page={page} />
   }
   return null
 }
@@ -764,24 +764,6 @@ function Chooser({ t, what, id, n, page }: { t: Tools; what: string; id: string;
       {page === 'in'
         ? <>{title(99, 'CH')}{range('ch', 0, CHANNELS).map((sid, i) => member(sid, 10 + (i % 12) * 84, 110 + Math.floor(i / 12) * 47))}</>
         : <>{title(99, 'MIX')}{range('mix', 0, MIXES).map((sid, i) => member(sid, 10 + (i % 12) * 84, 110 + Math.floor(i / 12) * 41.5, ORANGE))}{title(389, 'STEREO', 341)}{['st a', 'st b'].map((sid, i) => member(sid, 10 + i * 84, 400, ORANGE))}{title(471, 'MATRIX')}{range('mtx', 0, MATRICES).map((sid, i) => member(sid, 10 + (i % 12) * 84, 482 + Math.floor(i / 12) * 41.5, ORANGE))}</>}
-    </Frame>
-  )
-}
-/** Input port of KEY IN, output ports of DIRECT OUT. */
-function Ports({ t, what, id, n }: { t: Tools; what: string; id: string; n: number }) {
-  const { s } = t
-  const list = what === 'port' ? IN_PORTS : OUT_PORTS
-  const on = new Set(what === 'port' ? [IN_PORTS.indexOf(stripOf(s, id)?.dyn[n]?.keySrc ?? '')] : directPorts(s, id))
-  const head = what === 'port' ? 16 : 12
-  // the console's own ports, then Dante, sixteen to a row
-  return (
-    <Frame t={t} title={what === 'port' ? 'KEY IN SOURCE' : `DIRECT OUT PATCH  ${screenName(s, id)}`} y1={602}>
-      {list.map((v, i) => {
-        const k = i < head ? i : i - head
-        const x0 = 8 + (k % 12) * 84.4
-        const y0 = (i < head ? 58 : 158) + Math.floor(k / 12) * 34
-        return t.btn(x0, y0, x0 + 80, y0 + 30, v.replace('CS1:', ''), on.has(i) ? 'white' : 'dark', `port|${i}`, 11.5)
-      })}
     </Frame>
   )
 }

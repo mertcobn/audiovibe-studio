@@ -6,10 +6,11 @@ import type { Pm7Meters } from './meters'
 
 export function photoState(): Pm7State {
   const s = createPm7State()
-  const colors = ['BLUE', 'YELLOW', 'SKYBLUE', 'RED', 'PURPLE', 'GREEN']
+  const colors = ['BLUE', 'YELLOW', 'CYAN', 'RED', 'PURPLE', 'GREEN']
   s.channels.forEach((c, i) => {
     c.sends.pre.fill(true)
     c.color = colors[Math.floor(i / 6)] ?? 'OFF'
+    c.icon = 'Audience'
     c.fader = 0
     c.recallSafe = c.muteSafe = c.isolate = true
     c.phantom = true
@@ -29,8 +30,8 @@ export function photoState(): Pm7State {
   c.delay.on = false
   Object.assign(c.dyn[0], { on: true, threshold: -50, attack: 0, range: -56 })
   Object.assign(c.dyn[1], { on: true, type: 'COMP260', threshold: -6, attack: 3.148, release: 290.6 })
-  s.mixes.forEach((m) => { m.color = 'YELLOW' })
-  for (const st of s.stereos) Object.assign(st, { color: 'PINK', recallSafe: true, muteSafe: true, isolate: true, fader: 0 })
+  s.mixes.forEach((m) => { m.color = 'YELLOW'; m.icon = 'Audience' })
+  for (const st of s.stereos) Object.assign(st, { color: 'RED', icon: 'Audience', recallSafe: true, muteSafe: true, isolate: true, fader: 0 })
   s.ui.encoders[0] = 'MIX1 SEND'
   s.ui.touch = 'pan'
   s.monitor.knob = [0, 0.05]

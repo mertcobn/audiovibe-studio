@@ -21,20 +21,42 @@ over('dca-in', 'ch/dca/dca', 'choose|dca||0|in'); over('mute-out', 'ch/dca/mute'
 over('list-type', 'ch/dyn/1ch', 'list|dyn1-type|ch 1|24|358|113|c'); over('list-point', 'ch/delay/12ch', 'list|delay-point|ch 12|942|587|96|c')
 states.push(['stereo-to', { stereo: true, ui: { popup: 'ch/to' } }], ['stereo-from', { stereo: true, ui: { popup: 'ch/from' } }], ['lcr', { lcr: true, ui: { popup: 'ch/st' } }], ['mute-safe', { ui: { popup: 'ch/dca/mute', assign: { dca: 0, mute: 12, bySel: true } } }])
 for (const type of ['LEGACY COMP', 'DE-ESSER', 'EXPANDER', 'DUCKING']) states.push([`dyn-${type}`, { dyn: type, ui: { popup: 'ch/dyn/1ch' } }], [`selected-${type}`, { dyn: type }])
+for (const x of ['in', 'out', 'direct', 'port', 'rec', 'name']) states.push([`patch-${x}`, { ui: { popup: `patch/${x}` } }])
+over('name', 'patch/name', 'name|ch 1'); over('name-kbd', 'patch/name', 'name|ch 1|kbd'); over('lib', 'ch/eq/1ch', 'lib|eq|0')
+for (const x of ['main', 'settings', 'source', 'cue', 'cueset', 'osc', 'talk', 'groups', 'phones', 'rta', 'eq/monitor.eq.0']) states.push([`mon-${x.replace(/\W.*/, '')}`, { ui: { popup: `monitor/${x}` } }])
+states.push(['mon-osc2', { osc: 'SINE WAVE 2CH', ui: { popup: 'monitor/osc' } }], ['mon-burst', { osc: 'BURST NOISE', ui: { popup: 'monitor/osc', oscTab: 3 } }])
+over('define-in', 'monitor/source', 'grid|define|0|in'); over('define-out', 'monitor/source', 'grid|define|0|out'); over('define-direct', 'monitor/source', 'grid|define|0|direct'); over('safe', 'monitor/cue', 'grid|safe|0|in'); over('talk', 'monitor/groups', 'grid|talk|0|out')
+over('port-in', 'monitor/source', 'port|in|din 1'); over('port-out', 'monitor/cue', 'port|out|cue a l'); over('port-mon', 'monitor/settings', 'port|out|mon a l')
+for (const x of ['main', 'config', 'hy', 'hynet', 'net', 'sync', 'clock', 'comp', 'gpi', 'gpi2', 'date', 'maint', 'fcal', 'tcal', 'init', 'pref1', 'pref2', 'pref3', 'pref4', 'bus', 'spin', 'spout', 'keys', 'knobs', 'custom']) states.push([`setup-${x}`, { ui: { popup: `setup/${x}` } }])
+over('udk-key', 'setup/keys', 'udk|key|0|0'); over('udk-enc', 'setup/knobs', 'udk|enc|0|1'); over('pass', 'setup/main', 'pass|set'); over('fader-in', 'setup/custom', 'grid|custom|0|in'); over('fader-dca', 'setup/custom', 'grid|custom|0|dca'); over('owner', 'setup/bus', 'grid|owner|2|in')
+for (const x of ['menu', 'link', 'linkch', 'copy', 'move', 'default']) states.push([`job-${x}`, { ui: { popup: `job/${x}` } }])
+for (const x of ['list', 'safe', 'overlay', 'events', 'focus', 'fade', 'gpi', 'paste', 'focus/bus', 'focus/rack', 'safe/bus']) states.push([`scene-${x.replace('/', '-')}`, { ui: { popup: `scene/${x}` } }])
+for (const x of ['focus', 'fade', 'gpi', 'play']) states.push([`scenes-${x}`, { sc: { tab: x }, ui: { popup: 'scene/list' } }])
+states.push(['scene-store', { ui: { popup: 'store', popupNum: 300 } }], ['scene-open', { sc: { open: 'ch|ha|mix0' }, ui: { popup: 'scene/focus' } }], ['scene-shut', { sc: { open: '!ch|!omix' }, ui: { popup: 'scene/overlay' } }])
+over('scene-to', 'scene/paste', 'scenes'); over('event', 'scene/events', 'event'); over('trig', 'scene/events', 'trig|event')
+states.push(['over-overlay', { ui: { popup: 'store', over: 'OVERLAY OPTION|You are about to enable "WITH OVERLAY APPLIED" option.\\n\\nIMPORTANT NOTICE:\\nWhen this option is enabled, scene data will be stored with\\nall OVERLAY offset levels that are currently applied.|x' } }])
 const report = []
 for (const [name, set] of states.filter(([n]) => new RegExp(ONLY).test(n))) {
   await p.evaluate((set) => window.__pm7((s) => {
-    const { ui, selected, view, bank, stereo, lcr, dyn } = { ui: {}, selected: 'ch 1', view: 'selected', bank: 'in1', ...set }
+    const { ui, sc, selected, view, bank, stereo, lcr, dyn, osc } = { ui: {}, selected: 'ch 1', view: 'selected', bank: 'in1', ...set }
     s.selected = selected
     Object.assign(s.ui.bays[1], { view, bank, layer: 0, sendKind: stereo || bank === 'in1' ? 'mix' : 'mtx', sendBank: 0 })
     Object.assign(s.ui, { popup: '', sub: '', popupBay: 1, meters: 'INPUT', sendTo: 'mix 1', assign: { dca: 0, mute: 0, bySel: false }, ...ui })
-    s.buses.stereo.fill(!!stereo)
+    s.buses.stereo.fill(!!stereo); s.ui.over = ui.over ?? ''
+    const time = Date.UTC(2015, 7, 7, 10, 38, 2)
+    s.scenes = [[100, 'SCENE1'], [105, 'SCENE1_5'], [110, 'SCENE1_10'], [115, 'SCENE1_15'], [200, 'SCENE2'], [210, 'SCENE2_10'], [220, 'SCENE2_20'], [300, 'SCENE3'], [500, 'SCENE5']].map(([num, title], i) => ({ ...structuredClone(s.scene.set), num, title, comment: `comment ${String(i + 1).padStart(2, '0')}`, protect: i !== 4, data: '{}', time, focusOn: i < 5, gpiOn: i > 1 && i < 7, fadeOn: i > 3, fade: i, gpi: i ? 'TTTTTTTTTTTTTTTT' : 'TTYY----TTYY----' }))
+    Object.assign(s.scene, { cur: 100, sel: 200, title: 'SCENE1' }); s.scene.set.comment = 'comment 01'; s.setup.date.offset = 0
+    s.events.list = [{ trig: 'M', what: '' }, { trig: 'I600', what: '' }, { trig: 'T5', what: 'SCENE|100' }]
+    s.overlay.on = true; s.overlay.offsets = { 'fader|ch 1': 1, 'send|ch 2|0': -3 }; s.overlay.exclude = { 'ch 1': true }
+    Object.assign(s.ui.ev, { draft: ui.sub === 'event' ? 'SCENE' : 'T,0,0,0,0', field: 3 })
+    Object.assign(s.ui.sc, { tab: 'comment', sort: 'no', down: false, multi: false, at: 100, open: '', row: 0, col: 0, cell: 'mix 1|ch 2', draft: ui.popup === 'scene/gpi' ? 'TTYY----TTYY----' : JSON.stringify({ fade: 0, to: '1'.repeat(230) }), title: 'SCENE1', comment: 'OPENING', to: '100', many: 'SINGLE', pick: 0, ...sc })
     const c = s.channels[0]
     Object.assign(c, { gain: 24, phantom: true, invert: true, gc: true, gcGain: 12 }); c.silk.on = true; c.silk.texture = 5; c.eq.bands[0].bypass = true; c.eq.bands[1].gain = 5; c.eq.bands[2].gain = -8; c.hpf.on = true; c.sends.pre[0] = true; c.sends.level[0] = -10
     for (const x of s.channels) { x.lcr.on = !!lcr; x.delay.ms = 999.98 }
     c.dyn[0].type = dyn ?? 'GATE'; c.dyn[1].type = 'COMP260'; c.dyn[0].on = true
     c.dca[0] = c.muteGroups[0] = true; s.muteGroups[1] = true
-    s.scene.title = 'Scene'
+    s.osc.mode = osc ?? 'SINE WAVE'; s.talk.input.port = 'OMNI 1'; s.talk.groups[0] = { 'mix 1': true, 'mtx 3': true }; s.monitor.defines[0] = ['ch 1', 'ch 2', 'mix 3', 'st a l', 'st a r', '', '', '']
+    s.scene.title = 'Scene'; s.links.of[0] = s.links.of[1] = 0; s.links.of[2] = s.links.of[4] = 1; if (ui.popup?.startsWith('job')) Object.assign(s.ui.job, { picks: 'ch 4|ch 5', from: 'ch 1', step: ui.popup === 'job/copy' ? 'to' : 'from', page: 0, out: false }); s.ui.setup.pick = 'MUTE MASTER|MASTER 1|ON'; s.ui.setup.pass = ['1234', '1234']; s.udk.keys[0][0] = 'MUTE MASTER|MASTER 1|ON'; s.buses.minus[2] = true; s.buses.stereo[1] = true; for (let i = 0; i < 24; i++) s.custom[0][0][i] = i < 20 ? `ch ${i + 1}` : ['dca 1', 'mon a', 'cue b', 'st a'][i - 20]
   }), set)
   await p.waitForTimeout(60)
   const issues = await p.evaluate((n) => {

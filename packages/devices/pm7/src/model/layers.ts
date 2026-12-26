@@ -14,8 +14,8 @@ export function setLayer(d: D, bay: number, bank: string, layer: number): void {
   b.bank = bank
   b.layer = layer
   if (d.ui.rollout.dca >= 0) d.ui.rollout.dca = -1
-  // [FADER BANK] > [SEL] LINK, on for input and output from the factory (OM p.355)
-  if (bank !== 'c1' && bank !== 'c2') {
+  // [FADER BANK] > [SEL] LINK (OM p.355)
+  if (bank[0] === 'c' ? d.prefs.bankSelCustom : bank.startsWith('in') ? d.prefs.bankSelIn : d.prefs.bankSelOut) {
     const ids = layerIds(d, bay, bank as Bank, layer)
     select(d, ids[b.last[lastIndex(bank, layer)]] ?? ids[0])
   }

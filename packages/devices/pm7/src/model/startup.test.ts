@@ -9,11 +9,9 @@ describe('PM7 with no saved settings', () => {
     expect(s.patch.inputs[0]).toBe('DANTE 1')
     expect(s.patch.outputs.slice(6, 8)).toEqual(['st a l', 'st a r'])
   })
-  it('own sounds: patched 1 to 1, the channels as from the factory', () => {
+  it('own sounds: as from the factory, nothing patched (System Setup Guide p.37)', () => {
     const s = startupState('plain')
-    expect(s.channels[0].name).toBe('ch 1')
-    expect(s.channels[0].gain).toBe(-6)
-    expect(s.patch.inputs[119]).toBe('DANTE 120')
-    expect(s.patch.dante.slice(14, 17)).toEqual(['st a l', 'st a r', ''])
+    expect(s.channels[0]).toMatchObject({ name: 'ch 1', gain: -6, fader: 0 })
+    expect([...s.patch.inputs, ...s.patch.outputs, ...s.patch.dante].join('')).toBe('')
   })
 })

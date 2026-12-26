@@ -43,8 +43,8 @@ export function layerIds(s: S, bay: number, bank: Bank, layer: number): string[]
   }
 }
 /** The layer's name on the display beside [A]-[F]. */
-export function layerName(bank: Bank, layer: number): string {
-  if (bank === 'c1' || bank === 'c2') return `CUST ${bank[1]}${'ABCDEF'[layer]}`
+export function layerName(bank: Bank, layer: number, custom?: string[]): string {
+  if (bank === 'c1' || bank === 'c2') return custom?.[(Number(bank[1]) - 1) * 6 + layer] ?? ''
   if (bank === 'mtx' && layer === 3) return 'ST A/B'
   if (bank === 'mtx' && layer === 4) return 'CUE/MON'
   const [tag, from, count] = { in1: ['IN ', 0, 72], in2: ['IN', 72, CHANNELS], mix: ['MX', 0, MIXES], mtx: ['MT', 0, MATRICES], dca: ['DCA', 0, DCAS] }[bank] as [string, number, number]
@@ -59,7 +59,7 @@ export const dcaMembers = (s: S, dca: number) => SELECTABLE.filter((id) => strip
 /** The strip names on a bay's twelve faders ('' for an empty one). */
 export function laneIds(s: S, bay: number): string[] {
   const { dca, bay: from, first } = s.ui.rollout
-  const at = dca < 0 ? -1 : rolloutBays(from).indexOf(bay)
+  const at = dca < 0 ? -1 : rolloutBays(from).slice(0, Number(s.prefs.rollBays)).indexOf(bay)
   const b = s.ui.bays[bay]
   const ids = at >= 0 ? dcaMembers(s, dca).slice(first + at * 12, first + at * 12 + 12) : layerIds(s, bay, b.bank as Bank, b.layer)
   return Array.from({ length: 12 }, (_, i) => ids[i] ?? '')
@@ -100,7 +100,7 @@ export function toggleOn(d: Draft<Pm7State>, id: string): void {
     const x = stripOf(d, id)
     if (!x) return
     // muted by a group: [ON] defeats the mute for this channel (OM p.237) and brings it back
-    if (x.on && groupMuted(d, x)) {
+    if (x.on && d.prefs.onMute === 'OVERRIDE' && groupMuted(d, x)) {
       if (d.override[id]) delete d.override[id]
       else d.override[id] = true
     } else x.on = !x.on

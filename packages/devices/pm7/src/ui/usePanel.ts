@@ -9,8 +9,11 @@
 import { produce, type Draft } from 'immer'
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type RefObject } from 'react'
 import { PM7_CANVAS } from '../layout'
-import { canHold, holdKey, laneStrip, moveFader, pressButton, pressKey, pressTurn, pushKnob, shownFader, touchFader, turnKnob, turnTouch } from '../model/panel'
+import { canHold, holdKey, isMomentary, laneStrip, moveFader, pressButton, pressKey, pressTurn, pushKnob, shownFader, touchFader, turnKnob, turnTouch } from '../model/panel'
+import { eventsRun, stepEvents } from '../model/events'
+import { settle } from '../model/links'
 import { stepLevel } from '../model/params'
+import { stepFades } from '../model/scenes'
 import type { Pm7State } from '../model/state'
 import { FADER_BOTTOM, FADER_TOP, faderDb, faderY } from './geo'
 
@@ -24,7 +27,7 @@ const SLACK = 12
 const WHEEL_STEP = 40
 
 type Kind = 'key' | 'knob' | 'fader' | 'btn' | 'turn'
-interface Hold { kind: Kind; id: string; x: number; y: number; last: number; rest: number; from: number; moved: boolean; done: boolean; timer?: ReturnType<typeof setTimeout> }
+interface Hold { kind: Kind; id: string; x: number; y: number; last: number; rest: number; from: number; moved: boolean; done: boolean; again?: boolean; timer?: ReturnType<typeof setTimeout> }
 
 function partOf(target: EventTarget | null): { kind: Kind; id: string } | null {
   const el = (target as Element | null)?.closest?.('[data-btn],[data-turn],[data-key],[data-knob],[data-fader]')
@@ -50,11 +53,17 @@ export function usePanel(svg: RefObject<SVGSVGElement | null>, state: Pm7State, 
     let wheelRest = 0
     const latch = (on: boolean) => { latched = on; setShift(on) }
 
-    const edit = (fn: (d: Draft<Pm7State>) => void) => {
-      const next = produce(latest.current, (d) => { fn(d) })
+    const put = (next: Pm7State) => {
       if (next === latest.current) return
       latest.current = next
       change.current?.(next)
+    }
+    /** What the console does by itself: nothing linked follows it. */
+    const run = (fn: (d: Draft<Pm7State>) => void) => put(produce(latest.current, (d) => { fn(d) }))
+    const edit = (fn: (d: Draft<Pm7State>) => void) => {
+      // a strip whose [SEL] is held goes without those it is linked with (OM p.239)
+      const alone = heldKey((h) => h.kind === 'key' && h.id.startsWith('sel-')) !== undefined
+      put(settle(latest.current, produce(latest.current, (d) => { fn(d) }), alone))
     }
     const heldKey = (test: (h: Hold) => boolean) => [...holds.values()].find(test)
     /** Whether `id` is down or was let go a moment ago; it is used up by the pair. */
@@ -91,6 +100,7 @@ export function usePanel(svg: RefObject<SVGSVGElement | null>, state: Pm7State, 
       const h = holds.get(pointer)
       if (h?.timer) clearTimeout(h.timer)
       holds.delete(pointer)
+      if (h?.again) edit((d) => pressKey(d, h.id))
       if (!holds.size) unbind()
       return h
     }
@@ -126,7 +136,7 @@ export function usePanel(svg: RefObject<SVGSVGElement | null>, state: Pm7State, 
       }
       else if (h.kind === 'knob') {
         let paired = false
-        edit((d) => pushKnob(d, h.id, (k) => (paired ||= together('knob')(k))))
+        edit((d) => pushKnob(d, h.id, (k) => (paired ||= together('knob')(k)), together('key')))
         if (!paired) recent.set(h.id, performance.now())
       }
     }
@@ -152,7 +162,8 @@ export function usePanel(svg: RefObject<SVGSVGElement | null>, state: Pm7State, 
         e.preventDefault()
       }
       if (part.kind === 'key') {
-        if (canHold(part.id)) h.timer = setTimeout(() => { h.done = true; edit((d) => holdKey(d, part.id)) }, HOLD_MS)
+        if (canHold(latest.current, part.id)) h.timer = setTimeout(() => { h.done = true; edit((d) => holdKey(d, part.id)) }, HOLD_MS)
+        else if (isMomentary(latest.current, part.id)) { h.done = h.again = true; edit((d) => pressKey(d, part.id)) }
         else if (/^scene-(dec|inc)$/.test(part.id)) h.timer = setTimeout(() => repeat(h), 600)
       }
       drop(e.pointerId)
@@ -182,7 +193,7 @@ export function usePanel(svg: RefObject<SVGSVGElement | null>, state: Pm7State, 
       holds.forEach((_, id) => drop(id))
       unbind()
     }
-    return { onPointerDown, wheel, end }
+    return { onPointerDown, wheel, end, run }
   }, [svg])
 
   useEffect(() => {
@@ -194,5 +205,19 @@ export function usePanel(svg: RefObject<SVGSVGElement | null>, state: Pm7State, 
       panel.end()
     }
   }, [panel, svg])
+  // faders on their way to a recalled scene (OM p.326)
+  const fading = state.ui.fading.list.length > 0
+  useEffect(() => {
+    if (!fading) return
+    const t = setInterval(() => panel.run((d) => stepFades(d, Date.now())), 80)
+    return () => clearInterval(t)
+  }, [fading, panel])
+  // the EVENT LIST: intervals and time code
+  const waiting = eventsRun(state)
+  useEffect(() => {
+    if (!waiting) return
+    const t = setInterval(() => panel.run((d) => stepEvents(d, Date.now())), 100)
+    return () => clearInterval(t)
+  }, [waiting, panel])
   return { onPointerDown: panel.onPointerDown, shift }
 }

@@ -2,15 +2,20 @@
 // SELECTED CHANNEL VIEW (OM p.99) on bay C. Positions are photo pixels; `du` moves a view to the other bay.
 // What a touch does: model/screen.ts; what opens over them: Popups.tsx, Windows.tsx, MeterScreen.tsx.
 
-import { memo, type ReactNode } from 'react'
+import { memo, useEffect, useState, type ReactNode } from 'react'
+import { eventText } from '../model/events'
+import { useTimeCode } from './timeCode'
+import { clockText, wallNow } from '../model/system'
 import { sceneNo, sceneTitle } from '../model/scenes'
 import { eqCurve } from '../model/eq'
 import { cueLamp } from '../model/cue'
+import { MENUS } from '../model/menus'
 import { rings } from '../model/screen'
 import { DYN_SHORT, dynKnobs, param } from '../model/params'
 import { CHANNELS, createPm7State, DCAS, MATRICES, MIXES, OFF_DB, type Channel, type Pm7State, type Strip } from '../model/state'
 import { dcaMembers, hasSends, isChannel, kindOf, numOf, stripOf } from '../model/strips'
 import { colorOf } from './colors'
+import { ICONS } from './icons'
 import { fmtDb, fmtFreq, valueText } from './format'
 import { at, BAYS, CX, HALF, levelPos, outline, SCREEN, U, X } from './geo'
 import { SIGNATURE } from './logos'
@@ -39,7 +44,7 @@ function asChannel(x: Strip): Channel {
   if (isChannel(x)) return x
   blank ??= createPm7State().channels[0]
   const col = <T,>(k: 'level' | 'on' | 'pre', none: T) => [...Array<T>(MIXES).fill(none), ...((hasSends(x) ? x.sends[k] : Array(24).fill(none)) as T[])]
-  return { ...blank, ...x, dyn: [x.dyn[0], x.dyn[0]], toStereo: 'toStereo' in x ? (x.toStereo as boolean[]) : [false, false], sends: { level: col('level', OFF_DB), on: col('on', false), pre: col('pre', false), pan: [], follow: [] } }
+  return { ...blank, ...x, dyn: [x.dyn[0], x.dyn[0]], toStereo: 'toStereo' in x ? (x.toStereo as boolean[]) : [false, false], sends: { level: col('level', OFF_DB), on: col('on', false), pre: col('pre', false), pan: [], follow: [], prePoint: [], postPoint: [] } }
 }
 
 export function S({ x, y, s = 7, a, c = '', p, rot, children }: { x: number; y: number; s?: number; a?: 'start' | 'end'; c?: string; p?: Px; rot?: number; children: ReactNode }) {
@@ -102,16 +107,11 @@ export const GateDots = ({ x, ys, id, n, r = 1.6 }: { x: number; ys: number[]; i
 }
 const isGate = (type: string) => type === 'GATE' || type === 'DUCKING'
 
-/** The factory channel icon: a cheering crowd, 20 × 13, from the bottom left corner. */
-const CROWD = 'M0.8 -7.4Q1.4 -3.4 4.4 -2.6Q7 -3.2 6.8 -8.4M7.4 -9.6Q7.6 -4.4 10.6 -3.8Q13.6 -4.4 13.4 -10.6M14.2 -8Q14.4 -3.2 16.6 -2.6Q19.4 -3.6 19.2 -9M4.4 -2.6V0M10.6 -3.8V0M16.6 -2.6V0'
-const HEADS: [number, number][] = [[3.9, -5.6], [10.4, -7.2], [16.6, -5.6]]
-export const Crowd = ({ x, y, k, off }: { x: number; y: number; k: number; off?: boolean }) => (
-  <g transform={`${at(x, y)} scale(${k})`} className={off ? 'pm7-s-crowd is-off' : 'pm7-s-crowd'}>
-    <path d={CROWD} className="is-arm" />
-    <path d="M1.6 0Q2 -2.6 4.4 -2.8Q6.8 -2.6 7.6 -.8Q8 -3.8 10.6 -4Q13.2 -3.8 13.8 -.8Q14.6 -2.6 16.6 -2.8Q18.8 -2.6 19 0Z" fillOpacity={0.75} />
-    {HEADS.map(([a, b]) => <circle key={a} cx={a} cy={b} r={1.7} />)}
-  </g>
-)
+/** A channel's icon (ui/icons.ts) in 20 × 16 units, from the bottom left corner; grey unless its channel is selected. */
+export const Icon = ({ name = 'Blank', x, y, k, off }: { name?: string; x: number; y: number; k: number; off?: boolean }) =>
+  ICONS[name] ? <path transform={`${at(x, y - 15.8 * k)} scale(${(k * 20) / 192})`} d={ICONS[name]} className={off ? 'pm7-s-icon2 is-off' : 'pm7-s-icon2'} /> : null
+/** Lettering on a tile filled with a channel colour. */
+export const onColor = (color: string) => (/^(YELLOW|CYAN|LTGREEN|WHITE)$/.test(color) ? 'is-dark' : '')
 
 const dots = (cells: [number, number][], r = 1.15) => cells.map(([x, y]) => `M${(x - r).toFixed(1)} ${(y - r).toFixed(1)}h${2 * r}v${2 * r}h${-2 * r}Z`).join('')
 /** Thirteen steps of the bridge's meters: two red, six amber, five green. */
@@ -206,6 +206,20 @@ const MENU: [string, string[]][] = [
   ['M15 -9H28V4H15ZM19.3 -9V4M23.6 -9V4M15 -4.7H28M15 -0.4H28', ['PATCH']],
   ['M12 -5H30V3H12ZM17 -5V-8H25V-5M12 -1H30', ['CH JOB']],
 ]
+const OPENS = ['', 'monitor', 'rack', 'setup', 'patch', 'job']
+/** The time of the internal clock (OM p.88). */
+function Clock({ p, state }: { p: Px; state: Pm7State }) {
+  const [, tick] = useState(0)
+  useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(t) }, [])
+  return <S p={p} x={1455.5} y={302} s={8.4}>{clockText({ ...state.setup.date, h12: false }, wallNow())[1].replaceAll(' ', '')}</S>
+}
+/** The SCENE field while an event list is on: the next event and the time code (OM p.335). */
+function EventField({ p, state }: { p: Px; state: Pm7State }) {
+  const time = useTimeCode(state)
+  const at = state.ui.ev.last + 1
+  const next = state.events.list[at]
+  return <><S p={p} x={1293.4} y={287.8} s={9.4} a="start">{next ? `${String(at).padStart(4, '0')} ${eventText(state, next)}`.slice(0, 32) : '----'}</S>{state.events.source !== 'OFF' && <S p={p} x={1293.4} y={300} s={8.4} a="start" c="is-grey">{time}</S>}</>
+}
 /** Selected channel, scene, status and the menu buttons (positions of bay C). */
 /** The lamps read the CUE meters; the others follow with their functions. */
 export function Toolbar({ du, state, bay }: { du: number; state: Pm7State; bay: 0 | 1 }) {
@@ -221,24 +235,25 @@ export function Toolbar({ du, state, bay }: { du: number; state: Pm7State; bay: 
       <path d={quad(p, 1154.8, 1232.5, 283.3, 305.8)} className="pm7-s-sel" />
       <S p={p} x={1157.5} y={288.4} s={7} a="start">{longName(state.selected)}</S>
       <S p={p} x={1157.5} y={300.4} s={9} a="start">{stripOf(state, state.selected)?.name ?? ''}</S>
-      <Crowd x={p(1203, 303.6)} y={303.6} k={1.28} />
+      <Icon name={state.ui.hideIcons ? undefined : stripOf(state, state.selected)?.icon} x={p(1203, 303.6)} y={303.6} k={1.28} />
       <S p={p} x={1149.5} y={295} s={9} c="is-grey">−</S><S p={p} x={1237.6} y={294.6} s={9} c="is-grey">+</S>
       <Hit p={p} x0={1143} x1={1154.6} y0={283} y1={306} btn="step|-1" /><Hit p={p} x0={1232.8} x1={1242.4} y0={283} y1={306} btn="step|1" />
       <path d={`M${p(1242.6, 281)} 281V312M${p(1276.6, 281)} 281V312`} className="pm7-s-line is-soft" />
       {pill(1246.8, 1273.4, 285.4, 291.4, '#1f63e0')}<S p={p} x={1260} y={288.6} s={6}>CS 1</S>
       {pill(1247, 1273.6, 297.4, 303.6, '#0d9a5a')}<S p={p} x={1260.3} y={300.6} s={6}>2</S>
-      <g className={scene.live ? 'pm7-s-preview' : undefined}>
+      {state.events.mode !== 'DISABLE' ? <EventField p={p} state={state} /> : <g className={scene.live ? 'pm7-s-preview' : undefined}>
         <g className={scene.sel === scene.cur ? undefined : 'pm7-blink'}><S p={p} x={1293.4} y={287.8} s={10.6} a="start">{`${sceneNo(scene.sel)} ${scene.sel === scene.cur ? scene.title : sceneTitle(state, scene.sel)}`}</S></g>
         {more.map((x, i) => <S key={x.num} p={p} x={1293.4} y={296.8 + i * 7} s={6.8} a="start" c="is-grey">{`${sceneNo(x.num)} ${x.title}`}</S>)}
-      </g>
-      <S p={p} x={1455.5} y={302} s={8.4}>11:11:11</S>
+      </g>}
+      <Clock p={p} state={state} />
+      <Hit p={p} x0={1277.4} x1={1483} y0={281} y1={312} btn={`open|${'lc'[bay]}|scene/list`} />
       <path d={`M${p(1278, 308)} 308H${p(1483, 308)}`} className="pm7-s-line is-soft" />
       <path d={quad(p, 1484, 1526, 280.6, 312.4)} className="pm7-s-black" />
       {pill(1485.6, 1493, 282.4, 288, lamp('#dbe04c'))}<S p={p} x={1489.2} y={285.4} s={5.6} c="is-dark">M</S>
       {pill(1501.6, 1508.4, 282.4, 288, lamp('#12a06a'))}<S p={p} x={1505} y={285.4} s={5.6}>C</S>
       {pill(1509.8, 1516.6, 282.4, 288, lamp('#12a06a'))}<S p={p} x={1513.2} y={285.4} s={5.6}>D</S>
       {pill(1518, 1525, 282.4, 288, '#4b5464')}<S p={p} x={1521.4} y={285.4} s={5.6}>E</S>
-      {pill(1508.4, 1525.2, 288.8, 294.6, lamp('#dbe04c'))}<S p={p} x={1516.6} y={291.8} s={5.8} c="is-dark">OSC</S>
+      {pill(1508.4, 1525.2, 288.8, 294.6, state.osc.on ? '#dbe04c' : '#4b5464')}<S p={p} x={1516.6} y={291.8} s={5.8} c="is-dark">OSC</S>
       {pill(1485.6, 1525.6, 302, 308.4, lamp('#dbe04c'))}<S p={p} x={1505.4} y={305.4} s={6.4} c="is-dark">CUE A</S>
       {MENU.map(([icon, label], i) => {
         const x = 1527.8 + i * 43.45
@@ -249,7 +264,7 @@ export function Toolbar({ du, state, bay }: { du: number; state: Pm7State; bay: 
             <path d={`M${p(x, 312)} 312H${p(x + 42, 312)}`} className="pm7-s-line is-soft" />
             <g transform={`${at(p(x, two ? 295 : 294), two ? 295 : 294)} translate(0 ${two ? -1.6 : -0.4})`}><path d={icon} className="pm7-s-icon" /></g>
             {label.map((t, k) => <S key={t} p={p} x={x + 21} y={two ? 297.6 + k * 6.4 : 302.8} s={7.2} c="is-grey is-menu">{t}</S>)}
-            {i === 0 && <Hit p={p} x0={x} x1={x + 42.2} y0={280.8} y1={311.6} btn={`key|sof-${'lc'[bay]}`} />}
+            {(i === 0 || OPENS[i] in MENUS) && <Hit p={p} x0={x} x1={x + 42.2} y0={280.8} y1={311.6} btn={i ? `open|${'lc'[bay]}|${OPENS[i]}` : `key|sof-${'lc'[bay]}`} />}
           </g>
         )
       })}
@@ -276,7 +291,8 @@ const Names = memo(function Names({ state, bay, lanes, mark }: { state: Pm7State
             <path d={`M${x(1.6, 671)} 671H${x(57, 671)}`} stroke={colorOf(c?.color ?? 'OFF').screen} strokeWidth={2} />
             <S x={x(4, 658.6)} y={658.6} s={7.2} a="start">{id && longName(id) + (id.startsWith('ch') ? (state.patch.useB[numOf(id)] ? 'B' : 'A') : '')}</S>
             <S x={x(4, 666)} y={666.4} s={9.4} a="start">{c?.name ?? ''}</S>
-            {id && <Crowd x={x(37, 669.6)} y={669.6} k={0.96} off={!sel} />}
+            {id && !state.ui.hideIcons && <Icon name={(c as Strip | undefined)?.icon} x={x(37, 669.6)} y={669.6} k={0.96} off={!sel} />}
+            {id && state.ui.temp.split('|').includes(id) && <path d={quad((v) => v, x(1.6, 654.6), x(57.2, 654.6), 631.4, 672)} fill="none" stroke="#f2e23a" strokeWidth={1.6} pointerEvents="none" />}
             {stripOf(state, id) && <Hit p={(v) => v} x0={x(1.6, 654.6)} x1={x(57.2, 654.6)} y0={654.6} y1={672} btn={`sel|${id}`} />}
             <path d={`M${x(0, 654)} 654L${x(0, 672)} 672`} className="pm7-s-line is-strip" />
           </g>
@@ -292,7 +308,7 @@ const eqLine = ({ ch, x0, x1, y, h }: { ch: Strip; x0: number; x1: number; y: nu
   eqCurve(ch, EQ_FREQS).map((db, i) => [x0 + ((x1 - x0) * i) / 40, y - Math.max(-20, Math.min(20, db)) * (h / 20)] as [number, number])
 
 /** One channel of the OVERVIEW: fields top to bottom as on the photo. */
-const OverviewStrip = memo(function OverviewStrip({ strip, id: strId, u, selected, mixNames, first, touch, pairs }: { strip: Strip; id: string; u: number; selected: boolean; mixNames: string; first: number; touch: string; pairs: string }) {
+const OverviewStrip = memo(function OverviewStrip({ strip, id: strId, u, selected, mixNames, first, touch, pairs, hide, digital }: { hide: boolean; digital: boolean; strip: Strip; id: string; u: number; selected: boolean; mixNames: string; first: number; touch: string; pairs: string }) {
   const ch = asChannel(strip)
   const input = isChannel(strip)
   const x = (d: number, y: number) => X(u - HALF, y) + d
@@ -323,16 +339,16 @@ const OverviewStrip = memo(function OverviewStrip({ strip, id: strId, u, selecte
       <path d={`M${x(1.6, 328.8)} 328.8H${x(57, 328.8)}`} stroke={colorOf(ch.color).screen} strokeWidth={2} />
       {t(4, 316.2, 9.4, ch.name, '', 'start')}
       {t(4, 324.2, 9, 'CUE A', '', 'start')}
-      <Crowd x={x(36.6, 327.6)} y={327.6} k={0.96} off={!selected} />
+      <Icon name={hide ? undefined : ch.icon} x={x(36.6, 327.6)} y={327.6} k={0.96} off={!selected} />
       <path d={q(1.6, 57.2, 330, 378)} className="pm7-s-bg2" />
       {input && <>
       {ch.gc && <><path d={q(8, 18, 331.6, 337.6, 1)} fill="#2a5fd0" />{t(13, 334.8, 5.4, 'GC')}</>}
-      {t(13, 357.4, 6.2, String(Math.round(ch.gain)))}
+      {t(13, 357.4, 6.2, digital ? ch.dgain.toFixed(1) : String(Math.round(ch.gain)))}
       <path d={q(4.6, 23, 360.4, 367.4, 1)} fill={ch.phantom ? '#d8231c' : '#1c222c'} />
       {t(13.8, 364, 6.6, '+48V', ch.phantom ? '' : 'is-dim')}
       {ch.invert && <path d={q(4.6, 23, 368, 375, 1)} fill="#ec5f16" />}{t(14, 371.4, 6, 'Ø', ch.invert ? '' : 'is-dim')}
       {hit(1.6, 28, 358.6, 378, win('gain'))}
-      {turn('gain', 13, 348, <K p={id} x={x(13, 348)} y={348} r={7.4} pos={(ch.gain + 6) / 72} arc={arc('gain')} />)}
+      {turn(digital ? 'dgain' : 'gain', 13, 348, <K p={id} x={x(13, 348)} y={348} r={7.4} pos={digital ? (ch.dgain + 96) / 120 : (ch.gain + 6) / 72} arc={arc(digital ? 'dgain' : 'gain')} />)}
       {touch === 'texture' && <path d={q(3.4, 30, 378.2, 399, 1.5)} fill={arc('texture')} />}
       </>}
       <path d={q(1.6, 57.2, 378, 471)} className="pm7-s-black" />
@@ -426,7 +442,7 @@ export function OverviewScreen({ state, bay, lanes }: ScreenProps) {
       {BAYS[0].map((u, i) => {
         const id = lanes[i]
         const strip = stripOf(state, id)
-        return strip && <OverviewStrip key={i} u={u} id={id} strip={strip} selected={state.selected === id} mixNames={names} first={(sendKind === 'mtx' ? MIXES : 0) + sendBank * 12} touch={state.ui.touch} pairs={pairs} />
+        return strip && <OverviewStrip key={i} digital={state.prefs[bay ? 'gainC' : 'gainL'] === 'DIGITAL GAIN'} hide={state.ui.hideIcons} u={u} id={id} strip={strip} selected={state.selected === id} mixNames={names} first={(sendKind === 'mtx' ? MIXES : 0) + sendBank * 12} touch={state.ui.touch} pairs={pairs} />
       })}
       <Names state={state} bay={0} lanes={lanes} mark />
       <path d={`M${X(BAYS[0][11] + HALF, 311)} 311L${X(BAYS[0][11] + HALF, 672)} 672`} className="pm7-s-line is-strip" />
@@ -733,6 +749,8 @@ export const ScreenDefs = memo(function ScreenDefs() {
       {g('pm7-s-off', '#4a4c51', '#3a3c40', '#2a2b2e', '#232427')}
       {g('pm7-s-white', '#f7f7f5', '#ededeb', '#e6e6e3', '#dddcd8')}
       {g('pm7-s-tab', '#e9e9ea', '#c9cacc', '#a8aaad', '#c0c1c4')}
+      {g('pm7-w-light', '#ede0c6', '#ebdec3', '#e8dcbe', '#e7dcbf')}
+      <radialGradient id="pm7-w-rim"><stop offset="0.6" stopColor="#7d8290" /><stop offset="0.85" stopColor="#6b6f7a" /><stop offset="1" stopColor="#8b8f9b" /></radialGradient>
       {g('pm7-w-btn', '#3e3f42', '#343538', '#2c2d2f', '#28292b')}
       {g('pm7-w-title', '#54555a', '#4b4c51', '#46474c', '#404146')}
       {g('pm7-w-bg', '#1c1d1f', '#202123', '#202123', '#1a1b1d')}

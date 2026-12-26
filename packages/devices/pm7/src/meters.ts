@@ -17,6 +17,9 @@ export interface Pm7Meters {
   cue: [number, number]
   cueB?: [number, number]
   mon?: [number, number, number, number]
+  monC?: [number, number]
+  /** TALKBACK jack, INPUT TO TALKBACK, OSCILLATOR odd and even. */
+  extra?: readonly number[]
   points?: Record<string, readonly number[]>
   /** PEAK HOLD: the highest level of each strip since it was turned on. */
   held?: Record<string, number>

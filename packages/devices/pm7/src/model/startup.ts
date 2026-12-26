@@ -1,9 +1,7 @@
 // The PM7 with no saved settings. With the site's sounds a line check (Mert, 10 Dec 2026, as on the CL5, X32 and
-// DM7): CH 1-26 named after the tracks, head amps set. Either way the faders are up, the inputs are patched 1 to 1
-// from the Rios (System Setup Guide p.37 does that first) and the first outputs play MIX and STEREO A.
-//
-// A real PM7 leaves the factory with no patch at all (System Setup Guide p.37; createPm7State).
-// TODO(stage 6) once the PATCH screens exist, open 'plain' unpatched like the real console.
+// DM7): CH 1-26 named after the tracks, head amps set, the inputs patched 1 to 1 from the Rios (System Setup Guide p.37 does
+// that first) and the first outputs playing MIX and STEREO A. Otherwise a console as it leaves the factory: nothing patched
+// (System Setup Guide p.37; the PATCH screens do it). Either way the faders are up.
 
 import { createPm7State, type Pm7State } from './state'
 
@@ -20,16 +18,13 @@ const outs = (mixes: number) => [...Array.from({ length: mixes }, (_, i) => `mix
 
 export function startupState(mode: Pm7Startup): Pm7State {
   const s = createPm7State()
-  s.channels.forEach((c, i) => {
-    c.fader = 0
-    s.patch.inputs[i] = `DANTE ${i + 1}`
-  })
+  for (const c of s.channels) c.fader = 0
+  if (mode === 'plain') return s
+  s.patch.inputs = s.channels.map((_, i) => `DANTE ${i + 1}`)
   s.patch.outputs.splice(0, 8, ...outs(6))
   s.patch.dante.splice(0, 16, ...outs(14))
-  if (mode === 'lineCheck') {
-    LINE_CHECK.forEach(([name, gain], i) => {
-      Object.assign(s.channels[i], { name, gain, pan: name.endsWith(' L') ? -63 : name.endsWith(' R') ? 63 : 0 })
-    })
-  }
+  LINE_CHECK.forEach(([name, gain], i) => {
+    Object.assign(s.channels[i], { name, gain, pan: name.endsWith(' L') ? -63 : name.endsWith(' R') ? 63 : 0 })
+  })
   return s
 }

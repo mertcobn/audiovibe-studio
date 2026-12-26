@@ -1,3 +1,4 @@
+import { pathText } from '../model/menuPath'
 import { param } from '../model/params'
 import { OFF_DB, type Pm7State } from '../model/state'
 
@@ -13,6 +14,7 @@ export const lcdFreq = (f: number) => (f >= 10000 ? `${(f / 1000).toFixed(1)} K`
 const pan = (v: number) => (v === 0 ? 'C' : `${v < 0 ? 'L' : 'R'}${Math.abs(v)}`)
 /** A parameter's value as the screens write it. */
 export function valueText(s: Pm7State, id: string, name: string): string {
+  if (name[0] === '@') return pathText(s, name.slice(1))
   const v = param(s, id, name)?.value ?? 0
   const last = name.split('-').at(-1)!
   if (name === 'pan') return pan(v)

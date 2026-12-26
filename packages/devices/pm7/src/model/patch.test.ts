@@ -31,7 +31,7 @@ describe('PM7 patch', () => {
   })
   it('every output jack and the Rio outputs have a source; Rio OUTPUTs follow the Dante ports', () => {
     const s = produce(createPm7State(), (d) => { d.patch.dante[17] = 'mix 3' })
-    expect(outputSources(s)).toHaveLength(12 + 64)
+    expect(outputSources(s)).toHaveLength(12 + 144)
     expect(outputSources(s)[12 + 17]).toBe('mix 3')
     expect(rioOutJacks([2, 9])).toContainEqual({ jack: 'Y2.OUT2', port: 12 + 17 })
     expect(rioOutJacks([2, 9])).toHaveLength(16)

@@ -5,11 +5,11 @@ import { keyFilterBiquad } from '@audiovibe/cl5/dsp/dynDsp'
 import { dynSettingsOf } from '../model/dyn'
 import { eqFilters, passFilter } from '../model/eq'
 import { dbToGain, nodeOf } from '../model/gains'
-import { activeInputs, channelPorts, rioOutJacks, usesSilk } from '../model/patch'
+import { activeInputs, channelPorts, portSources, rioOutJacks, usesSilk } from '../model/patch'
 import { DELAY_POINTS, DIRECT_POINTS, GAIN_MIN, type Channel, type Dynamics, type Pm7State, type Strip } from '../model/state'
-import { isChannel, SELECTABLE, stripOf } from '../model/strips'
+import { hasSends, isChannel, SELECTABLE, stripOf } from '../model/strips'
 import { OUTPUT_JACKS } from '../layout'
-import { JACKS, KEY_PORT, KEY_POST, KEY_PRE, MATRIX0, MIX0, STA_L, type NodeProc } from './protocol'
+import { AUX, JACKS, KEY_PORT, KEY_POST, KEY_PRE, MATRIX0, MIX0, STA_L, type NodeProc } from './protocol'
 
 export { stateGains } from '../model/gains'
 
@@ -38,6 +38,7 @@ function nodeProc(x: Strip, silk: boolean, keep: boolean, fs: number): NodeProc 
     delay: x.delay.on ? Math.round((x.delay.ms * fs) / 1000) : 0,
     delayAt: ch ? (DELAY_POINTS as readonly string[]).indexOf(ch.delay.point) : 4,
     direct: ch?.direct.on ? Math.min(4, (DIRECT_POINTS as readonly string[]).indexOf(ch.direct.point)) : -1,
+    points: [0, 1, 2, 3].map((p) => hasSends(x) && x.sends.prePoint.some((v, i) => v === p && x.sends.pre[i])),
   }
 }
 
@@ -76,6 +77,20 @@ export function inputMap(deviceId: string, ports: (string | undefined)[], units:
   return channelPorts(deviceId, units, activeInputs(s.patch)).map((p) => (p ? ports.flatMap((q, k) => (q === p ? [k] : [])) : []))
 }
 
+/** PORT-PORT: outputs of the worklet and the feeds they play. */
+export function jackFeeds(deviceId: string, ports: (string | undefined)[], units: readonly number[], s: Pm7State): [number, number[]][] {
+  return Object.entries(portSources(s)).filter(([j]) => Number(j) < JACKS).map(([j, src]) => {
+    const p = channelPorts(deviceId, units, [src])[0]
+    return [Number(j), p ? ports.flatMap((q, k) => (q === p ? [k] : [])) : []]
+  })
+}
+
+/** Ports of the aux inputs (protocol.ts AUX). */
+const auxPorts = (s: Pm7State) => [...s.monitor.directIn.map((d) => d.port), s.talk.input.port, ...s.rta.src]
+export function auxFeeds(deviceId: string, ports: (string | undefined)[], units: readonly number[], s: Pm7State): number[][] {
+  return channelPorts(deviceId, units, auxPorts(s)).slice(0, AUX).map((p) => (p ? ports.flatMap((q, k) => (q === p ? [k] : [])) : []))
+}
+
 /** Processors keyed by an input port (KEY IN SOURCE, DIRECT INPUT): node, processor, port name. */
 const portKeys = (s: Pm7State) => SELECTABLE.flatMap((id) => stripOf(s, id)!.dyn.flatMap((d, i): [number, number, string][] => (KEY_PORTS.test(d.keySrc) ? [[nodeOf(id), i, d.keySrc]] : [])))
 export function keyMap(deviceId: string, ports: (string | undefined)[], units: readonly number[], s: Pm7State): [number, number, number[]][] {
@@ -95,8 +110,10 @@ export function portGains(deviceId: string, s: Pm7State, units: readonly number[
     const c = s.channels[k]
     if (p) out[p] = c.gc ? c.gcGain : c.gain
   })
-  // a port that only keys a processor: its head amp as from the factory
-  for (const [, , src] of portKeys(s)) { const p = channelPorts(deviceId, units, [src])[0]; if (p) out[p] ??= GAIN_MIN }
+  const talk = channelPorts(deviceId, units, [s.talk.input.port])[0]
+  if (talk) out[talk] ??= s.talk.input.gain
+  // a port that only keys a processor or plays straight into an output: its head amp as from the factory
+  for (const src of [...portKeys(s).map((k) => k[2]), ...Object.values(portSources(s)), ...auxPorts(s)]) { const p = channelPorts(deviceId, units, [src])[0]; if (p) out[p] ??= GAIN_MIN }
   return out
 }
 

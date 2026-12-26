@@ -17,7 +17,7 @@ export const offsetOf = (s: S, key: string) => s.overlay.offsets[key] ?? 0
 /** Whether a fader or send can have an offset: not isolated, not a FIXED send, not at −∞ (OM p.341). */
 export function editable(s: S, key: string): boolean {
   const [what, id, i] = key.split('|')
-  if (stripOf(s, id)?.isolate || !['ch', 'mix', 'mtx', 'st', 'dca'].includes(kindOf(id))) return false
+  if (s.overlay.exclude[id] || stripOf(s, id)?.isolate || !['ch', 'mix', 'mtx', 'st', 'dca'].includes(kindOf(id))) return false
   if (offsetOf(s, key)) return true
   return what === 'fader' ? levelOf(s, id).fader > OFF_DB : (sendParam(s, id, Number(i))?.value ?? OFF_DB) > OFF_DB
 }
@@ -33,7 +33,15 @@ function add(d: Draft<Pm7State>, key: string, db: number): void {
 
 /** Adds (1) or takes off (−1) every offset. */
 export function applyOffsets(d: Draft<Pm7State>, sign: 1 | -1): void {
-  for (const [key, v] of Object.entries(d.overlay.offsets)) add(d, key, sign * v)
+  for (const [key, v] of Object.entries(d.overlay.offsets)) if (!d.overlay.exclude[key.split('|')[1]]) add(d, key, sign * v)
+}
+/** EXCLUDE of a strip (OM p.342): its offsets stay but do nothing. */
+export function toggleExclude(d: Draft<Pm7State>, id: string): void {
+  const mine = Object.entries(d.overlay.offsets).filter(([key]) => key.split('|')[1] === id)
+  const out = !d.overlay.exclude[id]
+  if (d.overlay.on) for (const [key, v] of mine) add(d, key, out ? -v : v)
+  if (out) d.overlay.exclude[id] = true
+  else delete d.overlay.exclude[id]
 }
 export function toggleOverlay(d: Draft<Pm7State>): void {
   d.overlay.on = !d.overlay.on

@@ -18,6 +18,7 @@ import { at, BAYS, faderY, MASTERS, U, X } from './geo'
 import { DARK, DeckKnob, Defs, GreyKey, Key, L, Lcd, litOf, MeterLeds, METER_CLASS, PanelKnob, Pointer, Ring, type Cap, type Lit } from './parts'
 import { Popup } from './Popups'
 import { DropList } from './windowParts'
+import { LockScreen } from './System'
 import { moved, OverviewScreen, ScreenDefs, SelectedScreen } from './Screens'
 import { fmtDb, fmtMs, lcdFreq } from './format'
 import { usePanel } from './usePanel'
@@ -39,8 +40,8 @@ const Fader = memo(function Fader({ id, u, db, red }: { id: string; u: number; d
 })
 
 /** One lane's lights, knobs, name display and fader. `tag`, `num`: 'IN' and the number under the name (none on A and B). */
-const LaneParts = memo(function LaneParts({ id, u, strip, name, color, tag, num, db, on, selected, cue, safeR, safeM, iso, from, to, screenKnob }: {
-  id: string; u: number; strip: string; name: string; color: string; tag: string; num: string; db: number; on: Lamp; selected: boolean; cue: Lamp
+const LaneParts = memo(function LaneParts({ id, u, strip, name, color, tag, num, db, on, selected, temp, cue, safeR, safeM, iso, from, to, screenKnob }: {
+  id: string; u: number; strip: string; name: string; color: string; tag: string; num: string; db: number; on: Lamp; selected: boolean; temp: boolean; cue: Lamp
   safeR: boolean; safeM: boolean; iso: boolean; screenKnob: boolean
 } & Lit) {
   const x = (d: number, y: number) => X(u, y) + d
@@ -51,7 +52,7 @@ const LaneParts = memo(function LaneParts({ id, u, strip, name, color, tag, num,
       <Ring x={x(1, 846)} y={846.5} from={from} to={to} />
       <DeckKnob id={`encoder-${id}`} x={x(0, 872)} y={872} glow={to >= from} />
       <Key id={`fn-${id}`} x={x(0, 917)} y={917} w={31} h={20} face={6} />
-      <Key id={`sel-${id}`} x={x(0, 956)} y={956} w={40} h={24} face={6.6} led="green" on={selected} label="SEL" size={10.4} />
+      <Key id={`sel-${id}`} x={x(0, 956)} y={956} w={40} h={24} face={6.6} led="green" on={selected || temp} flash={temp} label="SEL" size={10.4} />
       <MeterLeds x={x(-14.6, 980)} y={980} colors={METER_CLASS} read={(m) => levelLeds(m, strip)} />
       <MeterLeds x={x(14.4, 998)} y={997.8} colors={DYN_CLASS} read={(m) => dynLit(m.dyn1[strip])} />
       <MeterLeds x={x(14.6, 1032)} y={1032.4} colors={DYN_CLASS} read={(m) => dynLit(m.dyn2[strip])} />
@@ -83,8 +84,8 @@ const BANK_KEYS: [string, Bank, number, number][] = [
 /** Lines of the strip encoder's display: the function in use opens to the left box. */
 const ENC_ROWS = [-7.4, -3, 1.4, 5.8, 10.2]
 /** Keys and small displays right of a bay. `rolled`: a DCA is rolled out here, so no layer is lit. */
-const ColumnParts = memo(function ColumnParts({ bay, bank, layer, view, sendKind, sendBank, enc, encText, sof, rolled }: {
-  bay: 0 | 1 | 2; bank: Bank; layer: number; view: string; sendKind: string; sendBank: number; enc: number; encText: string; sof: boolean; rolled: boolean
+const ColumnParts = memo(function ColumnParts({ bay, bank, layer, names, view, sendKind, sendBank, enc, encText, sof, rolled }: {
+  bay: 0 | 1 | 2; bank: Bank; layer: number; names: string; view: string; sendKind: string; sendBank: number; enc: number; encText: string; sof: boolean; rolled: boolean
 }) {
   const du = COLUMN_DU[bay]
   const tag = 'lcr'[bay]
@@ -111,7 +112,7 @@ const ColumnParts = memo(function ColumnParts({ bay, bank, layer, view, sendKind
       {BANK_KEYS.map(([id, b, px, y]) => key(id, px, y, 41, 24, 6.6, b === bank))}
       {['a', 'b', 'c', 'd', 'e', 'f'].map((k, i) => key(`layer-${k}`, [996, 995, 993.7, 992.5, 991.5, 990.5][i], [1261, 1300, 1338, 1377, 1416, 1455][i], 32, 21, 5.4, i === layer && !rolled))}
       {[0, 1, 2].map((i) => {
-        const [a, b] = [layerName(bank, i * 2), layerName(bank, i * 2 + 1)]
+        const [a, b] = [layerName(bank, i * 2, names.split('|')), layerName(bank, i * 2 + 1, names.split('|'))]
         const y = [1281, 1358.5, 1436][i]
         return (
           <Lcd key={y} x={x([933.5, 931.3, 929][i], y)} y={y} w={49} h={32} b={4.6} up>
@@ -246,7 +247,7 @@ const SelectedParts = memo(function SelectedParts({ strip, id, state }: { strip:
             return (
               <g key={s}>
                 <L x={cx} y={-10.6} s={6} c="pm7-lcd-text is-small">{`${short} ${n}`}</L>
-                <L x={cx} y={-2.4} s={6.4} c="pm7-lcd-text is-small">{b.name === `${short}${n}` ? `${tag} ${n}` : b.name}</L>
+                <L x={cx} y={-2.4} s={6.4} c="pm7-lcd-text is-small">{b.name.replace(' ', '') === `${short}${n}` ? `${tag} ${n}` : b.name}</L>
                 <L x={cx} y={5.7} s={6} c="pm7-lcd-text is-small is-inv">{b.v}</L>
                 <L x={cx} y={11.3} s={6} c="pm7-lcd-text is-small">{b.v}</L>
               </g>
@@ -462,6 +463,7 @@ function lane(s: Pm7State, key: string) {
     db: shownFader(s, key),
     on: (flash ? 'flash' : on ? 'on' : '') as Lamp,
     selected: dca ? s.ui.rollout.dca === numOf(id) : id !== '' && s.selected === id,
+    temp: id !== '' && s.ui.temp.split('|').includes(id),
     cue: cueLamp(s, id) as Lamp,
     safeR: !!(x ?? dca)?.recallSafe, safeM: !!x?.muteSafe, iso: !!(x ?? dca)?.isolate,
     from: ring.from, to: ring.to,
@@ -494,6 +496,7 @@ export function Front({ label, state: given, onStateChange }: Pm7FrontProps) {
           </g>
         )
       })}
+      {ui.locked && !off && ([0, 1] as const).map((b) => <g key={b} transform={b ? undefined : moved(BAYS[0][0] - BAYS[1][0])}><LockScreen s={state} bay={b} /></g>)}
       {BAYS.map((us, b) => us.map((u, i) => {
         const key = `${BAY_TAGS[b]}-${i + 1}`
         return <LaneParts key={key} id={key} u={u} screenKnob={b < 2} {...lane(state, key)} />
@@ -501,7 +504,7 @@ export function Front({ label, state: given, onStateChange }: Pm7FrontProps) {
       {MASTERS.map((u, i) => <LaneParts key={u} id={`m-${i + 1}`} u={u} screenKnob={false} {...lane(state, `m-${i + 1}`)} />)}
       {([0, 1, 2] as const).map((b) => {
         const v = ui.bays[b]
-        return <ColumnParts key={b} bay={b} bank={v.bank as Bank} layer={v.layer} view={v.view} sendKind={v.sendKind} sendBank={v.sendBank} enc={v.enc} encText={encText(ui.encoders[v.enc])} sof={v.sof} rolled={ui.rollout.dca >= 0 && ui.rollout.bay !== b} />
+        return <ColumnParts key={b} bay={b} bank={v.bank as Bank} layer={v.layer} view={v.view} sendKind={v.sendKind} sendBank={v.sendBank} names={state.customNames.slice(b * 12, b * 12 + 12).join('|')} enc={v.enc} encText={encText(ui.encoders[v.enc])} sof={v.sof} rolled={ui.rollout.dca >= 0 && ui.rollout.bay !== b} />
       })}
       <SelectedParts strip={stripOf(state, sel) ?? state.channels[0]} id={sel} state={state} />
       <CentreParts state={state} />

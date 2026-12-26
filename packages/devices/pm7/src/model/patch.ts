@@ -3,7 +3,9 @@
 //
 // Inputs: 'OMNI 1'…'OMNI 8', 'AES 1'…'AES 8' (a cable carries one signal: AES 1 and 2 both play the 1/2 jack),
 // 'DANTE 1'…'DANTE 144', '' none. The Rio with UNIT ID u fills DANTE (u-1)*32+1 … u*32.
-// Outputs: 'mix n', 'mtx n', and with a side 'st a l', 'st b r', 'mon a l', 'cue b r', 'dout n' (DIRECT OUT of CH n), '' none.
+// Outputs: 'mix n', 'mtx n', and with a side 'st a l', 'st b r', 'mon a l' (l, r, c), 'cue b r', 'tb' (TALKBACK), 'dout n' (DIRECT OUT of CH n), '' none.
+// PORT-PORT (OM p.160): from an input port to 'OUT n' (place in the outputs, from 0) of its own slot; between slots over 'BI <slot> n'
+// (SLOT BRIDGE input) and 'BO <slot> n' (its output), 36 for each slot.
 
 import { CHANNELS, type Pm7State } from './state'
 
@@ -35,8 +37,23 @@ export function channelPorts(deviceId: string, units: readonly number[], inputs:
 /** SILK is in the head amps of OMNI IN (and of the RPio622's RY16-ML-SILK), OM p.25; a Rio has none. */
 export const usesSilk = (src: string) => src.startsWith('OMNI ')
 
-/** What each output plays: the jacks on the back, then the Dante ports. */
-export const outputSources = (s: Pm7State): string[] => [...s.patch.outputs, ...s.patch.dante]
+/** The input port each output plays over PORT-PORT, by its place in outputSources. */
+export function portSources(s: Pick<Pm7State, 'portToPort'>): Record<number, string> {
+  const out: Record<number, string> = {}
+  for (const to of Object.keys(s.portToPort)) {
+    if (!to.startsWith('OUT ')) continue
+    let src = s.portToPort[to]
+    for (let hops = 0; src?.startsWith('B') && hops < 4; hops++) src = s.portToPort[src]
+    if (src && !src.startsWith('B')) out[Number(to.slice(4))] = src
+  }
+  return out
+}
+/** What each output plays: the jacks on the back, then the Dante ports. A port with a PORT-PORT patch plays only that (OM p.161 NOTE). */
+export function outputSources(s: Pm7State): string[] {
+  const all = [...s.patch.outputs, ...s.patch.dante]
+  for (const to of Object.keys(s.portToPort)) if (to.startsWith('OUT ')) all[Number(to.slice(4))] = ''
+  return all
+}
 
 /** The Rio OUTPUT jacks on the network and the place in outputSources they play. */
 export function rioOutJacks(units: readonly number[]): { jack: string; port: number }[] {

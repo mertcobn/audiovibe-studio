@@ -15,7 +15,7 @@ export const MATRIX0 = MIX0 + N_MIXES
 export const STA_L = MATRIX0 + N_MATRICES
 export const N_NODES = STA_L + 4
 /** Output sources that are not nodes, numbered after them. */
-export const VIRTUAL = ['mon a l', 'mon a r', 'mon b l', 'mon b r', 'cue a l', 'cue a r', 'cue b l', 'cue b r']
+export const VIRTUAL = ['mon a l', 'mon a r', 'mon b l', 'mon b r', 'cue a l', 'cue a r', 'cue b l', 'cue b r', 'mon a c', 'mon b c', 'tb']
 /** OMNI OUT 1-8, AES/EBU OUT, then the Dante ports of the Rio OUTPUTs (model/patch.ts outputSources). */
 export const JACKS = 12 + 64
 /** Jack sources after the VIRTUAL ones: DIRECT OUT of each channel. */
@@ -47,6 +47,8 @@ export interface NodeProc {
   delayAt: number
   /** DIRECT OUT taken at: 0 PRE FILTER … 4 PRE FADER, -1 none. After the fader it is PRE FADER with the fader in its gain. */
   direct: number
+  /** Which of PRE FILTER, EQ, DYN1, DYN2 (of a bus: DELAY) a send takes. */
+  points: boolean[]
 }
 
 /** Per channel: STEREO A L, R, STEREO B L, R, then the 84 buses. */
@@ -55,20 +57,33 @@ export const STRIP_STRIDE = 4 + BUSES
 export const MIX_STRIDE = 4 + N_MATRICES
 /** Per side of STEREO A, B: the matrices. */
 export const ST_STRIDE = N_MATRICES
-/** MONITOR A, B, CUE A, B: each a left and a right row over all nodes. */
-export const TAPS = 4
+/** What is mixed for MONITOR and CUE: a row over all nodes for each of VIRTUAL but TALKBACK. */
+export const TAPS = VIRTUAL.length - 1
+/** Input ports heard outside the channels: DIRECT IN 1-16 of the monitor, INPUT TO TALKBACK, RTA A and B. */
+export const AUX_TALK = 16
+export const AUX_RTA = 17
+export const AUX = 19
+
+/** One of MONITOR A, B (OM p.36): DELAY → DIMMER ON CUE → the cue in its place → OUT MODE → EQ → dimmers (the level is in `virtual`). */
+export interface MonitorProc { delay: number; dimCue: number; cue: boolean; mode: 'LR+C DOWNMIX' | 'MONO' | 'LCR'; center: boolean; eq: Biquad[]; dim: number }
+/** OSCILLATOR: `freq` and `level` of the odd and even channels; WIDTH and INTERVAL in seconds; what it plays into. */
+export interface OscProc { mode: string; level: number[]; freq: number[]; filter: Biquad[]; width: number; interval: number; nodes: number[]; taps: number[] }
+/** A signal the RTA looks at: a node (`eq`: after its EQ), a row of the taps or an aux input. */
+export interface RtaSource { from: 'node' | 'tap' | 'aux'; i: number; eq?: boolean }
 
 /** The levels (model/gains.ts), linear. */
 export interface WorkletGains {
   power: boolean
   /** DIRECT OUT level of every channel. */
   direct: Float32Array
-  /** Per channel and bus: a send from before the fader, which a POST FADER delay does not reach. */
+  /** Per channel and bus: a send from before the fader, 1 PRE FILTER … 5 PRE FADER, which a POST FADER delay does not reach; 0 after it. */
   before: Uint8Array
+  /** The same of MIX, then of the four sides of STEREO, per matrix. */
+  beforeOut: Uint8Array
   /** KEY IN CUE: the processor whose key is heard on CUE A, through its KEY IN FILTER. */
   keyCue: { node: number; dyn: number; gain: number; filter: Biquad[] } | null
-  /** The node the RTA reads, -1 none. */
-  rta: number
+  /** What the RTA reads: nothing, one signal or two. */
+  rta: RtaSource[]
   strips: Float32Array
   mixes: Float32Array
   stereo: Float32Array
@@ -83,14 +98,24 @@ export interface WorkletGains {
   links: boolean[]
   /** Source of each jack, −1 none. */
   jacks: number[]
-  phones: number
-  /** TALKBACK: 0 while off, and the buses it goes to (MIX, MATRIX, STEREO A, B). */
-  talk: { gain: number; to: boolean[] }
+  /** Cue of channels before their filters: row, channel, gain. */
+  raw: [number, number, number][]
+  /** DIRECT IN in the monitors: aux input, row, gain. */
+  aux: [number, number, number][]
+  monitors: MonitorProc[]
+  /** CUE A, B: CUE OUT MODE and EQ. */
+  cues: { mono: boolean; eq: Biquad[] }[]
+  /** PHONES A: level, whether the cue plays, the points after the delay, CENTER CH. */
+  phones: { gain: number; cue: boolean; monPost: boolean; cuePost: boolean; center: boolean }
+  /** TALKBACK: gains of the jack and of INPUT TO TALKBACK (0 off, negative with Ø), whether it is on, its nodes, what DIM LEVEL leaves of theirs, the rows it is a source of. */
+  talk: { on: boolean; jack: number; input: number; jackHpf: Biquad[]; inputHpf: Biquad[]; silk: NodeProc['silk']; nodes: number[]; dim: number; taps: number[] }
+  /** null while it is off. */
+  osc: OscProc | null
 }
 
 export type ToPm7Worklet =
-  /** Per channel: the worklet inputs (feeds) it sums; `keys`: node, processor and feeds of a KEY IN from an input port. */
-  | { t: 'inputs'; map: number[][]; keys: [number, number, number[]][] }
+  /** Per channel: the worklet inputs (feeds) it sums; `keys`: node, processor and feeds of a KEY IN from an input port; `jacks`: PORT-PORT, a jack and its feeds; `aux`: feeds of the aux inputs. */
+  | { t: 'inputs'; map: number[][]; keys: [number, number, number[]][]; jacks: [number, number[]][]; aux: number[][] }
   /** Nodes whose processing changed. */
   | { t: 'proc'; list: [number, NodeProc][] }
   | { t: 'gains'; gains: WorkletGains }
@@ -106,10 +131,12 @@ export interface Pm7Peaks {
   dyn1: Float32Array
   dyn2: Float32Array
   jacks: Float32Array
-  /** MONITOR A, B, CUE A, B: left and right. */
+  /** In the order of VIRTUAL. */
   taps: Float32Array
-  /** The last RTA_SIZE samples of the RTA's node, null while it is off. */
-  wave: Float32Array | null
+  /** TALKBACK jack, INPUT TO TALKBACK, OSCILLATOR odd and even. */
+  extra: Float32Array
+  /** The last RTA_SIZE samples of what the RTA reads. */
+  waves: Float32Array[]
 }
 
 export const RTA_SIZE = 4096

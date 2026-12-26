@@ -175,11 +175,9 @@
 .pm7-s-m-y { fill: #e9a634; }
 .pm7-s-m-g { fill: #22b877; }
 .pm7-s-m-off { fill: #20262f; }
-.pm7-s-crowd { fill: #a9bdf5; }
 .pm7-s-name { fill: #1b202a; }
-.pm7-s-crowd .is-arm { fill: none; stroke: #a9bdf5; stroke-width: 1.1; stroke-linecap: round; }
-.pm7-s-crowd.is-off { fill: #4c5464; }
-.pm7-s-crowd.is-off .is-arm { stroke: #4c5464; }
+.pm7-s-icon2 { fill: #a9bdf5; fill-rule: evenodd; }
+.pm7-s-icon2.is-off { fill: #62666e; }
 .pm7-s-curve { fill: none; stroke: #2bb594; stroke-width: 1; }
 .pm7-s-curve.is-off { stroke: #6b7382; }
 .pm7-s-curve.is-white { stroke: #cfe0e2; stroke-width: 1; }
@@ -192,6 +190,11 @@
 .pm7-s.is-btn.is-grey { fill: #c2c8d3; color: #c2c8d3; }
 .pm7-s.is-plain.is-dark { color: #1b202a; stroke-width: .25px; }
 .pm7-s.is-plain.is-grey { color: #8d95a4; stroke-width: .25px; }
+.pm7-s.is-ink, .pm7-s.is-btn.is-ink { fill: #26272c; color: #26272c; }
+/* the windows are grey where the views are blue (pictures of the OM) */
+[data-popup] .pm7-s.is-grey { fill: #97979b; }
+[data-popup] .pm7-s.is-btn.is-grey { fill: #dededf; color: #dededf; }
+[data-popup] .pm7-s.is-plain.is-grey { color: #97979b; }
 .pm7-s.is-blue { fill: #2f5a9c; color: #2f5a9c; }
 .pm7-s.is-menu { fill: #7f8898; }
 
@@ -255,5 +258,12 @@
 .pm7-s-preview .pm7-s { fill: #ff4a3a; }
 .pm7-s.is-off { fill: #8a8e96; }
 .pm7-s.is-btn.is-off { color: #8a8e96; }
-.pm7-s.is-warn { fill: #f0731f; }
+.pm7-s.is-green { fill: #33905a; }
+.pm7-s.is-dim.is-btn, .pm7-s.is-dim.is-plain { fill: #5d6067; color: #5d6067; }
+.pm7-s.is-lime { fill: #cfe234; }
+.pm7-s.is-warn, .pm7-w-warn .pm7-s { fill: #f0731f; }
+.pm7-s.is-yellow { fill: #e6de3a; color: #e6de3a; }
+.pm7-s.is-red { fill: #ff4a3a; color: #ff4a3a; }
+.pm7-s.is-cyan { fill: #4fc3f0; color: #4fc3f0; }
+.pm7-s.is-pink { fill: #f06cb4; color: #f06cb4; }
 .pm7-s.is-cyan { fill: #6fd6d3; }
