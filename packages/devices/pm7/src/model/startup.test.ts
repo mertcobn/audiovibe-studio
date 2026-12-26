@@ -1,5 +1,6 @@
+import { produce } from 'immer'
 import { describe, expect, it } from 'vitest'
-import { startupState } from './startup'
+import { convertStartup, startupState } from './startup'
 
 /**
  * The site's tracks as measured on the files (26 Dec 2026): `ref` as in channels.json, `loud` the K-weighted level
@@ -34,5 +35,22 @@ describe('PM7 with no saved settings', () => {
     const s = startupState('plain')
     expect(s.channels[0]).toMatchObject({ name: 'ch 1', gain: -6, fader: 0 })
     expect([...s.patch.inputs, ...s.patch.outputs, ...s.patch.dante].join('')).toBe('')
+  })
+  it('the source changes: untouched names, microphone gains and pans follow it; the patch and what the user set stay', () => {
+    const lc = produce(startupState('lineCheck'), (d) => void (d.channels[1].gain = 12))
+    const plain = produce(lc, (d) => convertStartup(d, 'plain'))
+    expect(plain.channels[0]).toMatchObject({ name: 'ch 1', gain: -6, fader: 0 })
+    expect(plain.channels[7].pan).toBe(0)
+    expect(plain.channels[1].gain).toBe(12)
+    expect(plain.patch).toEqual(lc.patch)
+    expect(produce(plain, (d) => convertStartup(d, 'lineCheck')).channels[0]).toMatchObject({ name: 'Kick In', gain: 15 })
+  })
+  it('a console saved with the first line check gains (the CL5\'s, before 26 Dec 2026) goes back to the factory too', () => {
+    const old = produce(startupState('lineCheck'), (d) => {
+      d.channels[0].gain = 20
+      d.channels[24].gain = 35
+    })
+    const plain = produce(old, (d) => convertStartup(d, 'plain'))
+    expect([plain.channels[0].gain, plain.channels[24].gain]).toEqual([-6, -6])
   })
 })

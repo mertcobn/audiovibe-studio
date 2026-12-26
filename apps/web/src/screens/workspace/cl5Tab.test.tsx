@@ -77,7 +77,7 @@ const fake = vi.hoisted(() => {
     },
     onIdentify: (cb: (unit: number) => void) => { api.identify = cb; return () => { api.identify = null } },
     setStartup: (m: string) => { api.startup.push(m) },
-    convertNames: (m: string) => { api.converted.push(m) },
+    convertStartup: (m: string) => { api.converted.push(m) },
   }
   return { api, mod }
 })
@@ -158,11 +158,11 @@ it('two CL5s keep their own settings when switching tabs', async () => {
   await screen.findByTestId('cl5-console')
   act(() => fake.api.change(11))
   await app.user.click(screen.getByRole('tab', { name: 'CL5 2' }))
-  expect(stateOf(app, id, 'cl5-1')).toEqual({ app: 'cl5-demo-learning', value: 11 })
+  expect(stateOf(app, id, 'cl5-1')).toMatchObject({ app: 'cl5-demo-learning', value: 11 })
   expect(await screen.findByTestId('cl5-console')).toHaveTextContent('0')
   act(() => fake.api.change(22))
   await app.user.click(screen.getByRole('tab', { name: 'CL5 1' }))
-  expect(stateOf(app, id, 'cl5-2')).toEqual({ app: 'cl5-demo-learning', value: 22 })
+  expect(stateOf(app, id, 'cl5-2')).toMatchObject({ app: 'cl5-demo-learning', value: 22 })
   expect(await screen.findByTestId('cl5-console')).toHaveTextContent('11')
 })
 
@@ -172,7 +172,7 @@ it('changes are saved by themselves after a short while', async () => {
   await app.router.navigate(`/w/${id}?tab=cl5-1`)
   await screen.findByTestId('cl5-console')
   act(() => fake.api.change(5))
-  await waitFor(() => expect(stateOf(app, id, 'cl5-1')).toEqual({ app: 'cl5-demo-learning', value: 5 }), { timeout: 4000 })
+  await waitFor(() => expect(stateOf(app, id, 'cl5-1')).toMatchObject({ app: 'cl5-demo-learning', value: 5 }), { timeout: 4000 })
 })
 
 it('opening and closing the tab without changes does not save the console; the sound goes on in other tabs and stops on leaving', async () => {
@@ -195,7 +195,7 @@ it('the CL5 stays loaded while another tab is open: a change there is saved', as
   await screen.findByTestId('cl5-console')
   await app.user.click(screen.getByRole('tab', { name: 'Rio3224-D2 1' }))
   act(() => fake.api.change(9))
-  await waitFor(() => expect(stateOf(app, id, 'cl5-1')).toEqual({ app: 'cl5-demo-learning', value: 9 }), { timeout: 4000 })
+  await waitFor(() => expect(stateOf(app, id, 'cl5-1')).toMatchObject({ app: 'cl5-demo-learning', value: 9 }), { timeout: 4000 })
   expect(fake.api.started).toBe(1)
 })
 
@@ -345,6 +345,37 @@ it('the mixer opens with the site\'s line check only with the site\'s sounds; ot
   await screen.findByTestId('cl5-console')
   await waitFor(() => expect(fake.api.startup.at(-1)).toBe('plain'))
   act(() => app.store.getState().update(id, (w) => toggleSource(w, 'builtin')))
+  await waitFor(() => expect(fake.api.converted).toEqual(['lineCheck']))
+})
+
+it('a CL5 saved with the site\'s sounds is converted once when it opens with another source', async () => {
+  const app = await renderApp('/panel')
+  const id = idOf(app, FESTIVAL)
+  act(() => app.store.getState().update(id, (w) => {
+    const plain = toggleSource(w.sources.includes('builtin') ? toggleSource(w, 'builtin') : w, 'upload')
+    return { ...plain, deviceState: { ...plain.deviceState, 'cl5-1': { app: 'cl5-demo-learning', value: 3 } } }
+  }))
+  await app.router.navigate(`/w/${id}?tab=cl5-1`)
+  await screen.findByTestId('cl5-console')
+  await waitFor(() => expect(fake.api.converted).toEqual(['plain']))
+  act(() => fake.api.change(7))
+  await app.router.navigate('/panel')
+  await waitFor(() => expect(stateOf(app, id, 'cl5-1')).toMatchObject({ value: 7, startup: 'plain' }))
+  await app.router.navigate(`/w/${id}?tab=cl5-1`)
+  await screen.findByTestId('cl5-console')
+  await waitFor(() => expect(fake.api.imported).toHaveLength(2))
+  expect(fake.api.converted).toEqual(['plain'])
+})
+
+it('two CL5s on one Rio: the head amps taken from one last used with the DAW are converted for the site\'s sounds', async () => {
+  const app = await renderApp('/panel')
+  const id = idOf(app, FESTIVAL)
+  act(() => app.store.getState().update(id, (w) => {
+    const site = w.sources.includes('builtin') ? w : toggleSource(w, 'builtin')
+    return { ...site, deviceState: { ...site.deviceState, 'cl5-1': { app: 'cl5-demo-learning', value: 3, startup: 'plain' }, 'cl5-2': { app: 'cl5-demo-learning', value: 4 } } }
+  }))
+  await app.router.navigate(`/w/${id}?tab=cl5-2`)
+  await screen.findByTestId('cl5-console')
   await waitFor(() => expect(fake.api.converted).toEqual(['lineCheck']))
 })
 

@@ -3,6 +3,7 @@
 // that first) and the first outputs playing MIX and STEREO A. Otherwise a console as it leaves the factory: nothing patched
 // (System Setup Guide p.37; the PATCH screens do it). Either way the faders are up.
 
+import type { Draft } from 'immer'
 import { RACK_INS, RACK_OUTS } from './patch'
 import { createPm7State, type Pm7State } from './state'
 
@@ -20,6 +21,8 @@ const LINE_CHECK: [string, number][] = [
   ['Bass DI', 5], ['BassCab', 21], ['AcGtr DI', 5], ['AcGtr Hi', 31], ['AcGtr Lo', 31],
   ['EGtr 1', 21], ['EGtr 2', 22], ['EGtr 3', 19], ['EGtr 4', 19], ['EGtr 5', 19], ['Lead Vox', 35], ['Vox Harm', 33],
 ]
+/** The line check's gains until 26 Dec 2026 (the CL5's), still in consoles saved then. */
+const OLD_GAINS = [20, 25, 25, 25, 25, 30, 30, 25, 25, 30, 30, 25, 25, 25, 10, 25, 10, 35, 35, 30, 30, 30, 30, 30, 35, 35]
 const outs = (mixes: number) => [...Array.from({ length: mixes }, (_, i) => `mix ${i + 1}`), 'st a l', 'st a r']
 
 /** `rack`: the UNIT ID of the RPio622 the sounds come through, null for the Rios on Dante. */
@@ -35,4 +38,23 @@ export function startupState(mode: Pm7Startup, rack: number | null = null): Pm7S
     Object.assign(s.channels[i], { name, gain, pan: name.endsWith(' L') ? -63 : name.endsWith(' R') ? 63 : 0 })
   })
   return s
+}
+
+/**
+ * The source changed on a console that is open or saved: away from the site's sounds, a channel still
+ * named, gained or panned as the line check left it goes back to the factory's (its microphone gain
+ * would drive a DAW far too hot); to the site's sounds, an untouched channel takes the line check.
+ * What the user changed stays, and so does the patch: the new source comes in where the old one did.
+ */
+export function convertStartup(d: Draft<Pm7State>, mode: Pm7Startup): void {
+  const [from, to] = mode === 'plain' ? [startupState('lineCheck'), startupState('plain')] : [startupState('plain'), startupState('lineCheck')]
+  LINE_CHECK.forEach((_, k) => {
+    const c = d.channels[k]
+    const a = from.channels[k]
+    const b = to.channels[k]
+    if (mode === 'lineCheck' && (c.name !== a.name || c.gain !== a.gain)) return
+    if (c.name === a.name) c.name = b.name
+    if (c.gain === a.gain || (mode === 'plain' && c.gain === OLD_GAINS[k])) c.gain = b.gain
+    if (a.pan !== b.pan && c.pan === a.pan) c.pan = b.pan
+  })
 }
