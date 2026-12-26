@@ -16,11 +16,11 @@ describe('RioView', () => {
     expect(onJack.mock.calls).toEqual([['IN5'], ['OUT12']])
   })
 
-  it('does not call onJack on an AES/EBU connector, but still names it on hover', () => {
+  it('calls onJack once for an AES/EBU connector of two channels, and names it on hover', () => {
     const onJack = vi.fn()
     render(<RioView label="Sahne Rio" jacks={{}} onJack={onJack} />)
     fireEvent.click(jack('OUT17'))
-    expect(onJack).not.toHaveBeenCalled()
+    expect(onJack.mock.calls).toEqual([['OUT17']])
     fireEvent.mouseEnter(jack('OUT17'))
     expect(screen.getByText('AES/EBU 17-18')).toBeTruthy()
   })

@@ -6165,3 +6165,12 @@
     background: #3fcf4a;
   }
 }
+
+/* PREVIEW mode: the SCENE field is red (OM p20) */
+.fa-scene.fa-preview { background: linear-gradient(#c22a2a, #8f1717); color: #fff; }
+/* a mute group with a dimmer level (RM p11) */
+.sb-plain.sb-lit.dm-dim { background: linear-gradient(#ffb14d, #e8871a); color: #2a1600; }
+.mini-fader { cursor: pointer; }
+.mini-fader.touched { outline: 2px solid #ff6fc0; outline-offset: 2px; }
+.sb.blink.sb-lit { animation: sb-blink 0.6s steps(1, end) infinite; }
+@keyframes sb-blink { 50% { filter: brightness(0.35); } }

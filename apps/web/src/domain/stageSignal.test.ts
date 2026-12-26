@@ -33,3 +33,11 @@ it('X32 outputs are named by their routing; unknown ones have no name', () => {
   expect(outputLabel(ws, 'x32-1:AUXOUT2')).toBe('Monitor L')
   expect(outputLabel(add(base(), 'rio3224d'), 'rio3224d-1:OUT1')).toBeUndefined()
 })
+
+it('two CL5s: each cable follows the rear jack of its own console', () => {
+  let ws = addStageItem(addStageItem(add(add(base(), 'cl5'), 'cl5'), 'wedge'), 'wedge')
+  ws = plug(ws, 'cl5-1:OMNIOUT1', 'wedge-1:IN')
+  ws = plug(ws, 'cl5-2:OMNIOUT1', 'wedge-2:IN')
+  expect(hotCables(ws, { OMNIOUT1: -12, 'cl5-2:OMNIOUT1': -Infinity })).toEqual(new Set(['wedge-1:IN']))
+  expect(hotCables(ws, { OMNIOUT1: -Infinity, 'cl5-2:OMNIOUT1': -12 })).toEqual(new Set(['wedge-2:IN']))
+})

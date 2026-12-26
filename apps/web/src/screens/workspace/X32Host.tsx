@@ -60,6 +60,7 @@ export function X32Host({ ws, deviceId }: { ws: Workspace; deviceId: string }) {
       x32.loadX32(deviceId, saved === undefined ? x32.startupState(mixerStartup(latest.current)) : x32.parseX32State(saved))
       startup.current = mixerStartup(latest.current)
       if (canPlay) void x32.startX32Audio()
+      const stopMidi = canPlay ? x32.startX32Midi() : null
       mod.current = x32
       let timer: ReturnType<typeof setTimeout> | null = null
       const save = () => {
@@ -82,6 +83,7 @@ export function X32Host({ ws, deviceId }: { ws: Workspace; deviceId: string }) {
         off()
         save()
         mod.current = null
+        stopMidi?.()
         if (canPlay) x32.stopX32Audio()
         x32.loadX32(null, null)
       }

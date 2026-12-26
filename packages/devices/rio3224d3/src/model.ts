@@ -3,7 +3,7 @@
 
 import type { DeviceModel } from '@audiovibe/device-kit'
 import { CANVAS, jackName, REAR_CANVAS } from './layout'
-import { createRio3224D3State, parseRio3224D3State, type Rio3224D3State } from './model/state'
+import { HPF_FREQS, createRio3224D3State, parseRio3224D3State, type Rio3224D3State } from './model/state'
 
 const obj = (x: unknown): Record<string, unknown> => (x && typeof x === 'object' ? (x as Record<string, unknown>) : {})
 const canvas = { width: CANVAS.width, height: CANVAS.height }
@@ -18,4 +18,5 @@ export const rio3224d3Model: DeviceModel<Rio3224D3State> = {
     set: (raw, unit) => ({ ...obj(raw), setup: { ...obj(obj(raw).setup), unitId: unit } }),
   },
   headAmps: true,
+  haHpfHz: (s) => s.ha.map((h) => HPF_FREQS[h.hpfFreq]),
 }

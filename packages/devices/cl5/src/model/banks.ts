@@ -8,6 +8,7 @@ import { SCENE_000 } from './scene000'
  * - a channel id ("CH5", "STIN1L", "MIX3", "MTRX2", "MONO")
  * - a stereo pair ("STIN1", "ST"): one strip for both sides; [SEL] alternates L/R (OM p11, p15)
  * - a DCA group ("DCA4")
+ * - the monitor level ("MONITOR", RM p106)
  * - "" when the strip is empty
  */
 export type StripTarget = string
@@ -21,6 +22,11 @@ export function isDca(t: StripTarget): boolean {
   return t.startsWith('DCA')
 }
 
+/** The strip of the MONITOR fader (RM p106). */
+export function isMonitor(t: StripTarget): boolean {
+  return t === 'MONITOR'
+}
+
 /** True for a strip that controls both sides of a stereo channel. */
 export function isPair(t: StripTarget): boolean {
   return t === 'ST' || /^STIN\d$/.test(t)
@@ -28,7 +34,7 @@ export function isPair(t: StripTarget): boolean {
 
 /** Channel ids a strip writes to. Pairs control both sides (RM p6). */
 export function stripChannels(t: StripTarget): string[] {
-  if (t === '' || isDca(t)) return []
+  if (t === '' || isDca(t) || isMonitor(t)) return []
   if (t === 'ST') return ['STL', 'STR']
   if (/^STIN\d$/.test(t)) return [`${t}L`, `${t}R`]
   return [t]
@@ -102,7 +108,7 @@ export const CENTRALOGIC_OUTPUT_BANKS: BankKey[] = [
   { label: 'MIX 9-16', strips: seq('MIX', 9, 16) },
   { label: 'MIX 17-24', strips: seq('MIX', 17, 24) },
   { label: 'MATRIX', strips: seq('MTRX', 1, 8) },
-  { label: 'STEREO', strips: pad([...SCENE_000.centralogicStereoBank], 8) },
+  { label: 'STEREO', strips: pad([...SCENE_000.centralogicStereoBank, 'MONITOR'], 8) }, // the monitor fader: RM p106, its place TODO(verify)
   { label: 'ST IN', strips: seq('STIN', 1, 8) },
   { label: 'CUSTOM B1', strips: pad([], 8) }, // TODO(verify)
 ]

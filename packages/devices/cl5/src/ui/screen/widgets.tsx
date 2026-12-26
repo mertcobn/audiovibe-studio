@@ -48,6 +48,7 @@ export function GrayCircle({ size = 26 }: { size?: number }) {
 export function ScreenButton(props: {
   children?: ReactNode
   on?: boolean
+  blink?: boolean
   variant?: 'on' | 'red' | 'plain' | 'tab'
   popup?: boolean
   style?: CSSProperties
@@ -57,7 +58,7 @@ export function ScreenButton(props: {
   return (
     <button
       type="button"
-      className={`sb sb-${props.variant ?? 'plain'} ${props.on ? 'sb-lit' : ''} ${props.className ?? ''}`}
+      className={`sb sb-${props.variant ?? 'plain'} ${props.on ? 'sb-lit' : ''} ${props.blink ? 'blink' : ''} ${props.className ?? ''}`}
       style={props.style}
       onClick={props.onPress}
     >

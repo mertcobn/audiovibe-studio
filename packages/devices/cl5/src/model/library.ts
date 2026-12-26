@@ -13,9 +13,17 @@ import { createEffect, EFFECT_TYPES, type EffectState } from './effect'
 import { createPeqUnit, type PeqUnit } from './peq'
 import type { PremiumSnapshot } from './premium'
 import { createFactoryDante, type DanteSource } from './dante'
+import { PREMIUM_TYPES, type PremiumType } from './rack'
 import { CHANNEL_PRESET, DYNAMICS_PRESETS, INPUT_EQ_PRESETS, OUTPUT_EQ_PRESETS } from './libraryPresets'
 
-export type LibKind = 'inputEq' | 'outputEq' | 'dynamics' | 'inputCh' | 'outputCh' | 'geq' | 'effect' | 'peq' | 'premium' | 'danteIn'
+/** Each Premium Rack processor has its own library (RM p153, p213 PREMIUM tab). */
+const PREMIUM_LIBS = { Portico5033: 'p5033', Portico5043: 'p5043', U76: 'u76', 'Opt-2A': 'opt2a', 'EQ-1A': 'eq1a', 'Dynamic EQ': 'dynaEq', 'Buss Comp 369': 'bussComp' } as const satisfies Record<PremiumType, string>
+export type PremiumLib = (typeof PREMIUM_LIBS)[PremiumType]
+export const premiumLib = (t: PremiumType): PremiumLib => PREMIUM_LIBS[t]
+const eachPremium = <T,>(f: (t: PremiumType) => T) => Object.fromEntries((Object.keys(PREMIUM_LIBS) as PremiumType[]).map((t) => [PREMIUM_LIBS[t], f(t)])) as Record<PremiumLib, T>
+const isPremiumLib = (k: LibKind): k is PremiumLib => (Object.values(PREMIUM_LIBS) as string[]).includes(k)
+
+export type LibKind = 'inputEq' | 'outputEq' | 'dynamics' | 'inputCh' | 'outputCh' | 'geq' | 'effect' | 'peq' | PremiumLib | 'danteIn'
 
 /** Effect library item: type and parameters; TEMPO is not stored (RM p143). */
 export interface EffectSnapshot {
@@ -37,7 +45,7 @@ export interface ChannelSnapshot {
   ha?: { gain: number; phantom: boolean }
 }
 
-export interface LibData {
+export interface LibData extends Record<PremiumLib, PremiumSnapshot> {
   inputEq: EqSettings
   outputEq: EqSettings
   dynamics: DynamicsState
@@ -46,7 +54,6 @@ export interface LibData {
   geq: GeqSnapshot
   effect: EffectSnapshot
   peq: PeqUnit
-  premium: PremiumSnapshot
   /** DANTE INPUT PATCH LIBRARY (RM p155): the 64 Dante input patches. */
   danteIn: (DanteSource | null)[]
 }
@@ -59,6 +66,8 @@ export interface LibEntry<K extends LibKind = LibKind> {
 
 export type Libraries = { [K in LibKind]: Record<number, LibEntry<K>> }
 
+export const PREMIUM_LIB_RANGE: [number, number] = [0, 100]
+
 /** Numbers of the list (RM p299): EQ and dynamics 001-199; channel libraries 000-199. TODO(verify): channel numbering */
 export const LIB_RANGE: Record<LibKind, [number, number]> = {
   inputEq: [1, 199],
@@ -69,8 +78,19 @@ export const LIB_RANGE: Record<LibKind, [number, number]> = {
   geq: [0, 199], // RM p153: 200 items, 000 a read-only preset
   effect: [1, 199], // RM p153: 199 items, 1-27 read-only presets
   peq: [0, 199], // RM p153: like the GEQ library. TODO(verify)
-  premium: [0, 100], // RM p153: 101 items, 000 a preset
+  ...eachPremium((): [number, number] => PREMIUM_LIB_RANGE), // RM p153: 101 items, 000 a preset
   danteIn: [0, 10], // RM p155: ten sets; Data List p37 (RM p290): 0-10, 0 a preset
+}
+
+/** The library names of RM p213. TODO(verify) the title of the window */
+const PREMIUM_LIB_TITLE: Record<PremiumType, string> = {
+  Portico5033: 'PORTICO 5033 LIBRARY',
+  Portico5043: 'PORTICO 5043 LIBRARY',
+  U76: 'U76 LIBRARY',
+  'Opt-2A': 'OPT-2A LIBRARY',
+  'EQ-1A': 'EQ-1A LIBRARY',
+  'Dynamic EQ': 'DYNAMIC EQ LIBRARY',
+  'Buss Comp 369': 'BUSS COMP 369 LIBRARY',
 }
 
 export const LIB_TITLE: Record<LibKind, string> = {
@@ -82,8 +102,26 @@ export const LIB_TITLE: Record<LibKind, string> = {
   geq: 'GEQ LIBRARY',
   effect: 'EFFECT LIBRARY',
   peq: 'PEQ LIBRARY',
-  premium: 'PREMIUM RACK LIBRARY', // TODO(verify) title
+  ...eachPremium((t) => PREMIUM_LIB_TITLE[t]),
   danteIn: 'DANTE INPUT PATCH LIBRARY',
+}
+
+/** Numbers of a library as listed: LIST ORDER REVERSE puts the last first (RM p196). */
+export function libOrder(kind: LibKind, reverse: boolean): number[] {
+  const [first, last] = LIB_RANGE[kind]
+  const all = Array.from({ length: last - first + 1 }, (_, i) => first + i)
+  return reverse ? all.reverse() : all
+}
+
+/** Saves up to Dec 2026 held one Premium Rack library: each item goes to the library of its type. */
+export function splitPremiumLibrary(libraries: Record<string, unknown>): Record<string, unknown> {
+  const { premium, ...rest } = libraries
+  if (!premium || typeof premium !== 'object') return rest
+  for (const [n, e] of Object.entries(premium as Record<string, LibEntry<PremiumLib> | null>)) {
+    const k = PREMIUM_LIBS[e?.data?.type as PremiumType]
+    if (k) rest[k] = { ...(rest[k] as object | undefined), [n]: e }
+  }
+  return rest
 }
 
 /** Library titles are up to 16 characters. TODO(verify) */
@@ -98,12 +136,12 @@ export function snapshotChannel(c: ConsoleState, id: string): ChannelSnapshot {
 }
 
 export function createLibraries(): Libraries {
-  const libs: Libraries = { inputEq: {}, outputEq: {}, dynamics: {}, inputCh: {}, outputCh: {}, geq: {}, effect: {}, peq: {}, premium: {}, danteIn: {} }
+  const libs: Libraries = { inputEq: {}, outputEq: {}, dynamics: {}, inputCh: {}, outputCh: {}, geq: {}, effect: {}, peq: {}, ...eachPremium(() => ({})), danteIn: {} }
   // Item 0 of the Dante input patch library: the factory patch. TODO(verify) its title and contents
   libs.danteIn[0] = { title: 'Initial Data', readOnly: true, data: createFactoryDante().inputPatch }
   // TODO(verify): title of PEQ preset 000 (taken as the initial unit)
   // Item 000 is a read-only preset (RM p153); taken as the initial values of any processor. TODO(verify)
-  libs.premium[0] = { title: 'Initial Data', readOnly: true, data: { type: null, params: {} } }
+  for (const t of PREMIUM_TYPES) libs[premiumLib(t)][0] = { title: 'Initial Data', readOnly: true, data: { type: null, params: {} } }
   libs.peq[0] = { title: 'Initial Data', readOnly: true, data: createPeqUnit() }
   // Effect presets 1-27 are effect types 1-27 (RM p153). TODO(verify): their parameter values
   EFFECT_TYPES.slice(0, 27).forEach((t, i) => {
@@ -143,7 +181,7 @@ export function entryInfo(kind: LibKind, e: LibEntry): string {
   if (kind === 'inputCh' || kind === 'outputCh') return KIND_LABEL[(e.data as ChannelSnapshot).kind]
   if (kind === 'geq') return (e.data as GeqSnapshot).module
   if (kind === 'effect') return (e.data as EffectSnapshot).type
-  if (kind === 'premium') return (e.data as PremiumSnapshot).type ?? ''
+  if (isPremiumLib(kind)) return (e.data as PremiumSnapshot).type ?? ''
   return ''
 }
 
@@ -177,7 +215,7 @@ export const chLib = (id: string): LibKind => (isInput(id) ? 'inputCh' : 'output
 export function canRecall(kind: LibKind, e: LibEntry | undefined, id: string, d: 0 | 1 = 0): boolean {
   if (!e) return false
   if (kind === 'dynamics') return dynTypes(id, d).includes((e.data as DynamicsState).type)
-  if (kind === 'geq' || kind === 'effect' || kind === 'peq' || kind === 'premium') return true // checked by the window (canPasteGeq, effectAllowed)
+  if (kind === 'geq' || kind === 'effect' || kind === 'peq' || isPremiumLib(kind)) return true // checked by the window (canPasteGeq, effectAllowed)
   if (kind === 'inputEq' || kind === 'inputCh') return isInput(id)
   return !isInput(id)
 }

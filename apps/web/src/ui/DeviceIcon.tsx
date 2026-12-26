@@ -48,6 +48,18 @@ const rio = (panel: ReactNode) => (
   </>
 )
 
+/** Ri8-D ve Ro8-D: 1U, solda 8 konnektör, ortada ışıklar, sağda güç. */
+const rack8 = (jacks: ReactNode, lights: ReactNode) => (
+  <>
+    <Rack w={530} h={52} />
+    {jacks}
+    {lights}
+    <Box x={357} y={7} w={15} h={15} r={2} fill={LIT} />
+    <Box x={377} y={12} w={24} h={7} r={1} fill={LIT} />
+    <Box x={454} y={10} w={20} h={32} fill={LIT} />
+  </>
+)
+
 /** Cihazların kendi yerleşimi, sitedeki ön görünümlerinden (packages/devices) ölçülerek sadeleştirildi. */
 const DRAWINGS: Record<string, { box: string; art: ReactNode }> = {
   cl5: {
@@ -162,6 +174,38 @@ const DRAWINGS: Record<string, { box: string; art: ReactNode }> = {
         <Dots xs={[329, 381]} ys={[26, 44]} r={4} />
         <Box x={448} y={14} w={20} h={34} fill={LIT} />
       </>,
+    ),
+  },
+  rio1608d: {
+    box: '0 0 530 160',
+    art: (
+      <>
+        <Rack w={530} h={146} />
+        <Dots xs={at(8, 60, 26)} ys={[62, 114]} r={9.5} />
+        <Box x={261} y={61} w={230} h={77} />
+        <Dots xs={at(8, 279, 27.7)} ys={[112]} r={9.5} />
+        {at(4, 266, 24.3).map((x) => <Box key={x} x={x} y={13} w={20} h={10} r={2} />)}
+        <Box x={294} y={34} w={15} h={14} r={2} fill={LIT} />
+        <Box x={312} y={38} w={25} h={8} r={1} fill={LIT} />
+        <Dots xs={[397, 403, 411, 417]} ys={[45]} r={2.5} />
+        <Box x={462} y={40} w={19} h={31} fill={LIT} />
+        <Box x={60} y={146} w={28} h={12} fill={BODY} />
+        <Box x={440} y={146} w={28} h={12} fill={BODY} />
+      </>
+    ),
+  },
+  ri8d: {
+    box: '0 0 530 52',
+    art: rack8(<Dots xs={at(8, 63, 26)} ys={[24]} r={10} />, <Dots xs={at(8, 288, 7)} ys={[21, 30, 39]} r={2.2} />),
+  },
+  ro8d: {
+    box: '0 0 530 52',
+    art: rack8(
+      <>
+        <Dots xs={at(8, 61, 27.7)} ys={[22]} r={10} />
+        {at(8, 49, 27.7).map((x) => <Box key={x} x={x} y={38} w={24} h={6} r={1} fill={LIT} />)}
+      </>,
+      <Dots xs={at(8, 288, 7)} ys={[30]} r={2.2} />,
     ),
   },
   rpio622: {

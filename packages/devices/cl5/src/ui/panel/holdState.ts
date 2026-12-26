@@ -10,3 +10,24 @@ export const SEL_HOLD_MS = 300
 
 export const anyKeyHeld = () => keyHold.by === 'any'
 export const selKeyHeld = () => keyHold.by === 'sel' && Date.now() - keyHold.since >= SEL_HOLD_MS
+
+// Two controls with one job when pressed together (their `chord`): EQ [Q] and [GAIN] (OM p12), SCENE
+// MEMORY [INC] and [DEC] (RM p87). With one mouse button: press one, slide to the other.
+const chords = new Map<string, { down: Set<object>; done: boolean }>()
+
+/** `me` goes down; true when its partner is down already: the pair is pressed. */
+export function chordDown(chord: string, me: object): boolean {
+  const c = chords.get(chord) ?? { down: new Set(), done: false }
+  chords.set(chord, c)
+  c.down.add(me)
+  if (c.done || c.down.size < 2) return false
+  c.done = true
+  return true
+}
+/** The pair was pressed: neither control does its own work. */
+export const chordDone = (chord: string | undefined) => !!chord && !!chords.get(chord)?.done
+export function chordUp(chord: string, me: object): void {
+  const c = chords.get(chord)
+  c?.down.delete(me)
+  if (!c?.down.size) chords.delete(chord)
+}

@@ -130,6 +130,13 @@
   padding: 4px;
   border-radius: 4px;
 }
+/* more than four rows: the same buttons, scrolled */
+.port-grid.long {
+  grid-template-rows: none;
+  grid-auto-rows: 74px;
+  align-content: start;
+  overflow-y: auto;
+}
 .port-grid > .port-cell:nth-child(8n + 5) {
   grid-column: 6;
 }

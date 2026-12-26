@@ -238,7 +238,11 @@ export function mountDevice(d: DanteState, slot: number, dev: Omit<IoDevice, 'sl
   if (dup) d.devices.splice(d.devices.indexOf(dup), 1)
   d.devices.push({ ...dev, slot })
   const hasHa = SUPPORTED_DEVICES.find((t) => t.model === dev.model)?.ha ?? false
-  if (hasHa && !d.ha[dev.id]) d.ha[dev.id] = createHeadAmps(dev.inputs)
+  // a rack of another size with the same ID: the inputs both have keep their settings
+  if (hasHa) {
+    const ha = d.ha[dev.id] ?? []
+    if (ha.length !== dev.inputs) d.ha[dev.id] = createHeadAmps(dev.inputs).map((h, i) => ha[i] ?? h)
+  } else delete d.ha[dev.id]
   if (!d.outputPatch[dev.id] || old?.id === dev.id) d.outputPatch[dev.id] = d.outputPatch[dev.id]?.length === dev.outputs ? d.outputPatch[dev.id] : Array(dev.outputs).fill(null)
   return true
 }

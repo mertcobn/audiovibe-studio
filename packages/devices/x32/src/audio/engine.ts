@@ -5,7 +5,7 @@
 import { createStore } from 'zustand/vanilla'
 import { engineGraph, feeds, listening, listenRows, MAX_FEEDS, MeterPoint, routing, SAMPLE_RATE, setPortGains, setSoundHold, startEngine } from '@audiovibe/engine'
 import workletUrl from './x32Worklet.ts?worker&url'
-import { fxRuns, inputMap, nodeProcs, portGains, portUnity, stateGains } from './params'
+import { fxRuns, inputsOf, nodeProcs, portGains, portUnity, stateGains } from './params'
 import { N_JACKS, N_NODES, type FromX32Worklet, type NodeProc, type ToX32Worklet, type X32Peaks } from './protocol'
 import { OUTPUT_JACKS } from '../layout'
 import { x32Live } from '../live'
@@ -126,9 +126,9 @@ function pushAll() {
 
 function pushInputs() {
   const id = x32Live.getState().deviceId
-  if (!node || !id) return
   const state = x32Live.getState().state
-  post({ t: 'inputs', map: inputMap(id, feeds().map((f) => f.port), state?.strips.map((c) => c.source)) })
+  if (!node || !id || !state) return
+  post({ t: 'inputs', ...inputsOf(id, feeds().map((f) => f.port), state) })
 }
 
 let sentSources = ''
@@ -138,7 +138,7 @@ let lastId: string | null = null
 
 function pushState() {
   const { deviceId, state } = x32Live.getState()
-  const sources = state ? state.strips.map((c) => c.source).join() : ''
+  const sources = state ? [...state.strips.map((c) => c.source), ...state.routing.userIn, ...state.routing.userOut, ...state.routing.xlr, state.ui.power].join() : ''
   if (deviceId !== lastId || sources !== sentSources) {
     lastId = deviceId
     sentSources = sources

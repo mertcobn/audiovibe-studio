@@ -4,6 +4,9 @@
 export const DRAG_PX_PER_DETENT = 2
 /** Wheel: one detent every 50 px, so a mouse notch (100 px) turns two. */
 export const WHEEL_PX_PER_DETENT = 50
+/** Lists and scene numbers (`steps`): one row per mouse notch, and a slower drag. */
+export const LIST_DRAG_PX = 10
+export const LIST_WHEEL_PX = 100
 
 /** Whole detents in `acc` pixels and what is left over. */
 export function takeDetents(acc: number, perDetent: number): { detents: number; rest: number } {

@@ -2,6 +2,7 @@
 // screenshots): PREFERENCE, USER DEFINED KEYS, USER DEFINED KNOBS (with the ASSIGNABLE ENCODER),
 // CUSTOM FADER and USER LEVEL pages, FOR GUEST, and the assignment windows.
 
+import { isMonitor } from '../../../model/banks'
 import type { ReactNode } from 'react'
 import { useStore } from '../../store'
 import { channelLabel, MATRIX_IDS, MIX_IDS, MONO_INPUT_IDS } from '../../../model/ids'
@@ -198,7 +199,7 @@ function KnobsPage({ u }: { u: UserSettings }) {
   )
 }
 
-const unitName = (u: string) => (u === '' ? '----' : u === 'ST' ? 'ST' : u.startsWith('STIN') ? `ST IN${u.slice(4)}` : u.startsWith('DCA') ? `DCA${u.slice(3)}` : channelLabel(u))
+const unitName = (u: string) => (u === '' ? '----' : u === 'ST' ? 'ST' : u.startsWith('STIN') ? `ST IN${u.slice(4)}` : u.startsWith('DCA') ? `DCA${u.slice(3)}` : isMonitor(u) ? u : channelLabel(u))
 
 function CustomFaderPage({ p, u }: { p: US; u: UserSettings }) {
   const c = useStore((s) => s.console)
@@ -559,7 +560,7 @@ function AssignWindow({ p }: { p: US }) {
   )
 }
 
-const FADER_CHOICES = ['', ...MONO_INPUT_IDS, ...ST_IN_UNITS, ...MIX_IDS, ...MATRIX_IDS, 'ST', 'MONO', ...DCA_UNITS]
+const FADER_CHOICES = ['', ...MONO_INPUT_IDS, ...ST_IN_UNITS, ...MIX_IDS, ...MATRIX_IDS, 'ST', 'MONO', ...DCA_UNITS, 'MONITOR']
 
 /** Fader assign select window (RM p209 5): the channel for the selected fader. TODO(verify) its look */
 function FaderSelectWindow({ p }: { p: US }) {

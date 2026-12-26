@@ -6,9 +6,10 @@
 import { useState } from 'react'
 import { channelKind } from '../../../model/ids'
 import {
-  canRecall, clearEntry, dynSlots, entryInfo, isConflict, LIB_RANGE, LIB_TITLE, LIB_TITLE_MAX, renameEntry, storeEntry,
+  canRecall, clearEntry, dynSlots, entryInfo, isConflict, libOrder, LIB_RANGE, LIB_TITLE, LIB_TITLE_MAX, renameEntry, storeEntry,
   type LibData, type LibEntry, type LibKind,
 } from '../../../model/library'
+import { activeUser } from '../../../model/userSetup'
 import type { LibUi } from '../../../model/surface'
 import { useStore } from '../../store'
 import { applyKey, type TextEdit } from '../../textEdit'
@@ -44,7 +45,9 @@ export function LibraryWindow(props: {
   const lib = useStore((s) => s.console.libraries[kind]) as Record<number, LibEntry>
   useKnobFocusSubscription()
   const [first, last] = LIB_RANGE[kind]
-  const top = Math.max(first, Math.min(ui.sel - HIGHLIGHT_ROW, last - ROWS + 1))
+  const reverse = useStore((s) => activeUser(s.console.users).preference.listOrder === 'REVERSE') // RM p196
+  const order = libOrder(kind, reverse)
+  const top = Math.max(0, Math.min(order.indexOf(ui.sel) - HIGHLIGHT_ROW, order.length - ROWS))
   const sel = lib[ui.sel]
   const { editLibraries } = useStore.getState()
   const recallOk = props.canRecall
@@ -79,8 +82,8 @@ export function LibraryWindow(props: {
           <div className="lib-list">
             <div className="lib-head">{LIB_TITLE[kind]}</div>
             {Array.from({ length: ROWS }, (_, r) => {
-              const n = top + r
-              if (n > last) return <div key={r} className="lib-row empty" />
+              const n = order[top + r]
+              if (n === undefined) return <div key={r} className="lib-row empty" />
               const e = lib[n]
               const hi = n === ui.sel
               return (

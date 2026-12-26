@@ -1,6 +1,8 @@
 // MONITOR, CUE, OSCILLATOR and TALKBACK windows (RM p105-106, p112-113, p115-118; layouts of
 // the screenshots) and their PORT SELECT windows.
 
+import { monitorFaderAssign } from '../../../model/monitorFader'
+import { activeUser } from '../../../model/userSetup'
 import { useStore } from '../../store'
 import { clamp, FADER_TOP_STEP, formatStep } from '../../../model/fader'
 import type { ReactNode } from 'react'
@@ -60,6 +62,7 @@ function AssignGrid(props: { ids: string[]; on: (id: string) => boolean; press: 
 
 function MonitorWindow() {
   const m = useStore((s) => s.console.monitor.monitor)
+  const fassign = useStore((s) => monitorFaderAssign(activeUser(s.console.users)))
   const scale = useStore((s) => s.console.setup.delayScale)
   return (
     <div className="monw">
@@ -112,7 +115,7 @@ function MonitorWindow() {
           <br />
           ASSIGN
         </span>
-        <b className="mon-fassign">----</b>
+        <b className="mon-fassign">{fassign}</b>
       </div>
       <div className="mon-box monw-delay">
         <span>
