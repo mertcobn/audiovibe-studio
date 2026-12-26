@@ -120,7 +120,7 @@ function keep(m: Mix, now: Mix, pass: Pass, other: (i: number) => boolean, racks
   m.channels.forEach((_, i) => { if (!pass(`ch ${i + 1}`, 'patch')) for (const k of ['inputs', 'inputsB', 'useB'] as const) (m.patch[k] as unknown[])[i] = now.patch[k][i] })
   // an output port goes by the bus it plays, before or after
   const held = (src: string) => { const [kind, n] = src.split(' '); return kind === 'dout' ? !pass(`ch ${n}`, 'dout') : /^(mix|mtx|st)$/.test(kind) && !pass(`${kind} ${n}`, 'patch') }
-  for (const k of ['outputs', 'dante', 'rec'] as const) m.patch[k].forEach((src, i) => { if (held(src) || held(now.patch[k][i])) m.patch[k][i] = now.patch[k][i] })
+  for (const k of ['outputs', 'dante', 'twin', 'rec'] as const) m.patch[k].forEach((src, i) => { if (held(src) || held(now.patch[k][i])) m.patch[k][i] = now.patch[k][i] })
   for (let i = 0; i < OTHER.surround; i++) if (!other(i)) {
     for (const k of ['stereo', 'fixed', 'panLink', 'minus'] as const) m.buses[k][i] = now.buses[k][i]
     for (const j of [2 * i, 2 * i + 1]) m.buses.owner[j] = now.buses.owner[j]

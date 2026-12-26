@@ -1,6 +1,6 @@
 import type { Listen } from './listen'
 import { withUnits } from './units'
-import { DANTE_MIXERS, deviceType, FEEDS, findDeviceType, shortName, type JackSpec } from './catalog'
+import { DANTE_MIXERS, deviceType, FEEDS, findDeviceType, RACK_TYPE, shortName, type JackSpec } from './catalog'
 import { CATEGORY_LIMITS, MAX_LABEL_LENGTH } from './limits'
 import { uploadJacks, type UploadChannel } from './uploads'
 import { DAW_DEVICE_ID, DEFAULT_DAW_CHANNELS, MAX_DAW_CHANNELS, dawJacks } from './daw'
@@ -151,7 +151,18 @@ export function toggleSource(ws: Workspace, kind: SourceKind): Workspace {
 
 const isSourceEnd = (e: string) => e.startsWith(`${SOURCE_DEVICE_ID}:`) || e.startsWith(`${UPLOAD_DEVICE_ID}:`) || e.startsWith(`${DAW_DEVICE_ID}:`)
 
-const stageboxes = (ws: Workspace) => ws.devices.filter((d) => findDeviceType(d.type)?.category === 'stagebox')
+/**
+ * Mikserlerin gördüğü stage box'lar: RPio622 yalnız PM7 varken (TWINLANe). Projede Dante'li başka bir mikser de varsa
+ * Rio'lar önce gelir: kaynağı ikisi de Rio'dan duyar.
+ */
+function stageboxes(ws: Workspace): Device[] {
+  const all = ws.devices.filter((d) => findDeviceType(d.type)?.category === 'stagebox')
+  const racks = all.filter((d) => d.type === RACK_TYPE)
+  if (!racks.length) return all
+  const rios = all.filter((d) => d.type !== RACK_TYPE)
+  if (!ws.devices.some((d) => d.type === 'pm7')) return rios
+  return ws.devices.some((d) => d.type !== 'pm7' && DANTE_MIXERS.has(d.type)) ? [...rios, ...racks] : all
+}
 /**
  * Girişi arkasında olan Dante'siz mikser (X32): Rio'suz, kaynak doğrudan ona takılır. Dante'li mikserin (DM7)
  * arkası elle bağlanır; kaynağı Rio'dan gelir.

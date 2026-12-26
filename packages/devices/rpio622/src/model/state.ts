@@ -5,16 +5,17 @@ import { INPUTS } from '../layout'
 
 export const GAIN_MIN = -6
 export const GAIN_MAX = 66
-/** M1-M8: the units a CSD-R7 recognises (RIVAGE PM7 System Setup Guide p.36). */
-export const UNIT_MAX = 8
+/** 1-16 = M1-M8, S1-S8. A CSD-R7 recognises only M1-M8 (RIVAGE PM7 System Setup Guide p.36). */
+export const UNIT_MAX = 16
+/** Highest Brightns and Contrast. TODO(verify): the manual gives no range. */
+export const LEVEL_MAX = 10
 
+/** Gain and +48V as the PM7 sets them; GC and SILK have nothing on this panel and stay in the PM7's channels. */
 export interface RpioHa {
   gain: number
   phantom: boolean
   /** Part of the panel's head amp contract; the RY16-ML-SILK itself has no HPF, so it stays off. */
   hpf: boolean
-  gc: boolean
-  silk: { on: boolean; red: boolean; texture: number }
 }
 
 export interface Rpio622State {
@@ -46,7 +47,7 @@ export function createRpio622State(): Rpio622State {
     brightness: 5,
     contrast: 5,
     faultYellow: false,
-    ha: Array.from({ length: INPUTS }, () => ({ gain: GAIN_MIN, phantom: false, hpf: false, gc: false, silk: { on: false, red: false, texture: 0 } })),
+    ha: Array.from({ length: INPUTS }, () => ({ gain: GAIN_MIN, phantom: false, hpf: false })),
   }
 }
 
@@ -70,18 +71,15 @@ export function parseRpio622State(raw: unknown): Rpio622State {
     master48v: bool(r.master48v, f.master48v),
     unitId: Math.round(num(r.unitId, 1, UNIT_MAX, f.unitId)),
     fanHigh: bool(r.fanHigh, f.fanHigh),
-    brightness: num(r.brightness, 1, 10, f.brightness),
-    contrast: num(r.contrast, 1, 10, f.contrast),
+    brightness: num(r.brightness, 1, LEVEL_MAX, f.brightness),
+    contrast: num(r.contrast, 1, LEVEL_MAX, f.contrast),
     faultYellow: bool(r.faultYellow, f.faultYellow),
     ha: f.ha.map((d, i) => {
       const h = obj(list[i])
-      const s = obj(h.silk)
       return {
         gain: num(h.gain, GAIN_MIN, GAIN_MAX, d.gain),
         phantom: bool(h.phantom, d.phantom),
         hpf: false,
-        gc: bool(h.gc, d.gc),
-        silk: { on: bool(s.on, false), red: bool(s.red, false), texture: num(s.texture, 0, 10, 0) },
       }
     }),
   }

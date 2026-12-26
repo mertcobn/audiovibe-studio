@@ -2,6 +2,8 @@
 // 'flip|<strip>|<switch>'. The open window is `ui.popup`: 'ch/<tab>/<page>' for CH PARAMETER, 'meter/<tab>' for METER;
 // on top of it `ui.sub` holds a list, a question or a chooser. The panel's own keys on a screen are 'key|<key>'.
 
+import { allOutputs, LOCAL_OUTS, RACK_OUT0 } from './patch'
+import { outText } from './ports'
 import type { Draft } from 'immer'
 import { TC_SOURCES } from './events'
 import { chooseBySel, openChooser } from './chooser'
@@ -367,11 +369,10 @@ export function inGroup(s: S, id: string, dca: boolean): boolean {
   return !!x && (dca ? x.dca[s.ui.assign.dca] : n === MUTE_GROUPS ? x.muteSafe : x.muteGroups[n])
 }
 const flipGroup = (d: D, id: string, dca: boolean) => flip(d, id, dca ? `dca-${d.ui.assign.dca + 1}` : d.ui.assign.mute === MUTE_GROUPS ? 'mutesafe' : `mute-${d.ui.assign.mute + 1}`)
-const outsOf = (s: S) => [...s.patch.outputs, ...s.patch.dante]
-/** Output ports of DIRECT OUT PATCH as the screens write them. */
-export const OUT_PORTS = [...Array.from({ length: 8 }, (_, i) => `CS1:OMNI${i + 1}`), ...[1, 3, 5, 7].map((i) => `CS1:AES${i}/${i + 1}`), ...Array.from({ length: 64 }, (_, i) => `DANTE${i + 1}`)]
+/** An output port of DIRECT OUT PATCH as the screens write it. */
+export const directOutPort = (i: number) => (i >= LOCAL_OUTS && i < RACK_OUT0 ? `DANTE${i - LOCAL_OUTS + 1}` : outText(i))
 /** The ports a channel's DIRECT OUT plays. */
-export const directPorts = (s: S, id: string) => { const me = `dout ${numOf(id) + 1}`; return outsOf(s).flatMap((v, i) => (v === me ? [i] : [])) }
+export const directPorts = (s: S, id: string) => { const me = `dout ${numOf(id) + 1}`; return allOutputs(s).flatMap((v, i) => (v === me ? [i] : [])) }
 
 /** With SET BY SEL on, a [SEL] key puts its channel into the shown group or takes it out (OM p.231). */
 export function onSelKey(d: D, id: string): void {

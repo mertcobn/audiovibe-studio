@@ -4,8 +4,8 @@ import { rioMeters, rioOutMeters } from '@audiovibe/engine'
 import { useEffect, useMemo, useState } from 'react'
 import { deviceOn } from '../../domain/listen'
 import { BLINK_MS, identifyLeft, onIdentifyChange } from '../../domain/identify'
-import { networkRios } from '../../domain/units'
-import { DANTE_MIXERS, deviceType } from '../../domain/catalog'
+import { networkBoxes } from '../../domain/units'
+import { DANTE_MIXERS, deviceType, RACK_TYPE } from '../../domain/catalog'
 import { deviceModel } from '../../domain/deviceModels'
 import { setDeviceState, type Device, type Workspace } from '../../domain/workspace'
 import { usePanel } from '../../state/PanelProvider'
@@ -17,16 +17,16 @@ import { rioLevels } from './rioSync'
 const LED_MS = 100
 
 /** The Rio's LEDs: a Rio on the mixer's network shows the engine's input meters and the mixer's output jack meters. */
-function useLevels(unit: number | undefined): Record<string, number> | undefined {
+function useLevels(box: string | undefined): Record<string, number> | undefined {
   const [levels, setLevels] = useState<Record<string, number>>()
   useEffect(() => {
-    if (unit === undefined) return
-    const id = setInterval(() => setLevels(rioLevels(rioMeters.getState().inputs, rioOutMeters.getState().jacks, unit)), LED_MS)
+    if (box === undefined) return
+    const id = setInterval(() => setLevels(rioLevels(rioMeters.getState().inputs, rioOutMeters.getState().jacks, box)), LED_MS)
     return () => {
       clearInterval(id)
       setLevels(undefined)
     }
-  }, [unit])
+  }, [box])
   return levels
 }
 
@@ -65,8 +65,8 @@ function useIdentify(deviceId: string): boolean | null {
  */
 export default function RioTab({ ws, device, selected, onJack, rear = false }: { ws: Workspace; device: Device; selected: string | null; onJack: (jackId: string) => void; rear?: boolean }) {
   const update = usePanel((s) => s.update)
-  const onNet = networkRios(ws, (id) => deviceOn(ws, id)).find((r) => r.device.id === device.id)
-  const levels = useLevels(onNet?.unit)
+  const onNet = networkBoxes(ws, (id) => deviceOn(ws, id)).get(device.id)
+  const levels = useLevels(onNet)
   const blink = useIdentify(device.id)
   const jacks: Record<string, JackState> = {}
   for (const j of deviceType(device.type).jacks) {
@@ -81,7 +81,7 @@ export default function RioTab({ ws, device, selected, onJack, rear = false }: {
   const View = rear ? views.RearView : views.View
   if (!View) return null
   // on a Dante mixer's network the mixer sends its head amps: D2 HA READ ONLY, D3 leaves REFRESH's mute (their manuals)
-  const mixer = ws.devices.some((d) => DANTE_MIXERS.has(d.type) && deviceOn(ws, d.id))
+  const mixer = ws.devices.some((d) => (device.type === RACK_TYPE ? d.type === 'pm7' : DANTE_MIXERS.has(d.type)) && deviceOn(ws, d.id))
   const common = { label: device.label, jacks, selected, onJack, levels, synced: !!onNet && mixer }
   const view = settings ? <View {...common} state={state} onStateChange={(s: unknown) => update(ws.id, (w) => setDeviceState(w, device.id, s))} /> : <View {...common} />
   return <LedForce value={blink}>{view}</LedForce>

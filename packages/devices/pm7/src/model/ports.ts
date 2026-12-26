@@ -4,6 +4,7 @@
 import type { Draft } from 'immer'
 import { select } from './layers'
 import { blockFrom, geqName, geqs, sources, mounted, outputOf, portOf, setSource, sourceOf, sourceText, unitName } from './rack'
+import { allOutputs, outputCell, RACK_INS, RACK_OUT0, RACK_OUTS, rackIn, rackOut } from './patch'
 import { AUTO_CH, RACK_LETTERS } from './rackState'
 import { CHANNELS, MATRICES, MIXES, type Pm7State } from './state'
 import { kindOf, numOf, stripOf } from './strips'
@@ -22,6 +23,16 @@ export const OUT_GROUPS: PortGroup[] = [
   { label: 'CS1:OMNI OUT 1-8', ports: run('OUT', 0, 8) }, { label: 'CS1:AES/EBU 1-8', ports: run('OUT', 8, 4), names: ['1/2', '3/4', '5/6', '7/8'] },
   ...slots.map((a) => ({ label: `DSP:HY SLOT2 ${a + 1}-${a + 24}`, ports: run('OUT', 12 + a, 24) })),
 ]
+
+/** The RPio622s on the network, card by card. */
+const rackInGroups = (s: S): PortGroup[] => s.racks.flatMap(({ unit }) => [0, 1, 2, 3, 4].map((c) => {
+  const from = (unit - 1) * RACK_INS + c * 16 + 1
+  return { label: `M${unit}:RY SLOT${c < 4 ? c + 1 : 6} 1-16`, ports: run('RPIO', from, 16), names: Array.from({ length: 16 }, (_, i) => String(i + 1)) }
+}))
+const rackOutGroups = (s: S): PortGroup[] => s.racks.flatMap(({ unit }) => {
+  const from = RACK_OUT0 + (unit - 1) * RACK_OUTS
+  return [{ label: `M${unit}:RY SLOT5 1-16`, ports: run('OUT', from, 16) }, { label: `M${unit}:RY SLOT6 1-16`, ports: run('OUT', from + 16, 8) }].map((g) => ({ ...g, names: g.ports.map((p) => rackOut(Number(p.slice(4)) - RACK_OUT0).no) }))
+})
 
 /** What else a channel can play: the mounted plug-ins by half racks, the GEQs and the Automixer, the recorder (OM p.248, p.264, p.299). */
 export function rackGroups(s: S): PortGroup[] {
@@ -53,20 +64,22 @@ const SOURCES: Record<string, PortGroup[]> = {
 /** Channel inputs, A and B side by side. */
 const CHANNEL_INPUTS = Array.from({ length: CHANNELS / 12 }, (_, i): PortGroup => { const ch = Array.from({ length: 12 }, (_, k) => i * 12 + k + 1); return { label: `DSP:CH ${ch[0]}A-${ch[11]}B`, ports: ch.flatMap((n) => [`A ${n}`, `B ${n}`]), names: ch.flatMap((n) => [`${n}A`, `${n}B`]) } })
 function groupsOf(s: S, side: string, what: string): PortGroup[] {
-  return side === 'in' && what.startsWith('board') ? IN_GROUPS : side === 'in' ? [...IN_GROUPS, ...rackGroups(s)] : side === 'dst' || side === 'usb' ? CHANNEL_INPUTS : SOURCES[side] ?? OUT_GROUPS
+  return side === 'in' && what.startsWith('board') ? [...IN_GROUPS, ...rackInGroups(s)] : side === 'in' ? [...IN_GROUPS, ...rackInGroups(s), ...rackGroups(s)] : side === 'dst' || side === 'usb' ? CHANNEL_INPUTS : SOURCES[side] ?? [...OUT_GROUPS, ...rackOutGroups(s)]
 }
 
 /** 'OMNI 3' → 'CS1:OMNI3', as the buttons write a port. */
-export const portText = (p: string) => (!p ? '----' : /^(PLUG|GEQ|USB)/.test(p) ? rackText(p) : p.startsWith('DANTE') ? `DSP:HY2-${p.slice(6)}` : `CS1:${p.replace(' ', '')}`)
+export const portText = (p: string) => (!p ? '----' : /^(PLUG|GEQ|USB)/.test(p) ? rackText(p) : p.startsWith('DANTE') ? `DSP:HY2-${p.slice(6)}` : p.startsWith('RPIO') ? rackPort(Number(p.slice(5))) : `CS1:${p.replace(' ', '')}`)
+const rackPort = (n: number) => { const r = rackIn(n); return `M${r.unit}:${r.slot}-${r.no}` }
 /** 'PLUG 1 L' → 'PLUG:a1 L', 'GEQ 3' → 'GEQ2A', 'USB 1' → 'USB:L'. */
 function rackText(p: string): string {
   const n = Number(p.split(' ')[1]) - 1
   return p.startsWith('PLUG') ? `PLUG:${unitName(n)} ${p.split(' ')[2]}` : p.startsWith('GEQ') ? geqName(n) : `USB:${'LR'[n]}`
 }
-const outText = (i: number) => (i < 8 ? `CS1:OMNI${i + 1}` : i < 12 ? `CS1:AES${(i - 8) * 2 + 1}/${(i - 8) * 2 + 2}` : `DSP:HY2-${i - 11}`)
+export const outText = (i: number) => (i < 8 ? `CS1:OMNI${i + 1}` : i < 12 ? `CS1:AES${(i - 8) * 2 + 1}/${(i - 8) * 2 + 2}` : i < RACK_OUT0 ? `DSP:HY2-${i - 11}` : rackOutText(rackOut(i - RACK_OUT0)))
+const rackOutText = (r: ReturnType<typeof rackOut>) => `M${r.unit}:${r.slot}-${r.no}`
 /** Where a source goes: its first port, and + when there are more. */
 export function outPortText(s: S, src: string): string {
-  const at = [...s.patch.outputs, ...s.patch.dante].flatMap((v, i) => (v === src ? [i] : []))
+  const at = allOutputs(s).flatMap((v, i) => (v === src ? [i] : []))
   return at.length ? outText(at[0]) + (at.length > 1 ? ' +' : '') : '----'
 }
 
@@ -126,8 +139,7 @@ export function playsText(s: S, port: string): string {
 /** What the button of an input of the recorder says: 'MX 1', 'STA L', 'CH 5 DIR OUT'. */
 export const recText = (v: string) => (v.startsWith('dout ') ? `CH ${v.slice(5)} DIR OUT` : sourceText(v))
 function outList(s: S, p: string): [string[], number] {
-  const i = Number(p.slice(4))
-  return i < s.patch.outputs.length ? [s.patch.outputs, i] : [s.patch.dante, i - s.patch.outputs.length]
+  return outputCell(s.patch, Number(p.slice(4)))
 }
 /** What − and + go through beside the port. */
 const steps = (what: string): string[] => { const n = { ch: 120, din: 16, rta: 2 }[kindOf(what)] ?? 1; return n === 1 ? [what] : run(kindOf(what), 1, n) }

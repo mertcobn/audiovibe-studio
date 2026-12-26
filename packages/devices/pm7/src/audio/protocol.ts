@@ -20,8 +20,8 @@ export const N_NODES = STA_L + 4
 export const VIRTUAL = ['mon a l', 'mon a r', 'mon b l', 'mon b r', 'cue a l', 'cue a r', 'cue b l', 'cue b r', 'mon a c', 'mon b c', 'tb']
 /** The PHONES the headphones are in, L, R, as the hosts of an insert, after the VIRTUAL ones (rackEngine.ts). */
 export const PHONES0 = N_NODES + 12
-/** OMNI OUT 1-8, AES/EBU OUT, then the Dante ports of the Rio OUTPUTs (model/patch.ts outputSources). */
-export const JACKS = 12 + 64
+/** OMNI OUT 1-8, AES/EBU OUT, the Dante ports, then the outputs of the racks on TWINLANe (model/patch.ts outputSources). */
+export const JACKS = 12 + 144 + 192
 /** Jack sources after the VIRTUAL ones: DIRECT OUT of each channel. */
 export const DIRECT0 = N_NODES + VIRTUAL.length
 /** Where the peaks of a node are taken: after the head amp (a bus: its sum), digital gain, filters, EQ, dynamics 1, 2, delay (= before the fader). */

@@ -1,6 +1,7 @@
 // The CH PARAMETER window (OM p.193-237): ten tabs and what opens on top of them, laid out in the pixels of the
 // manual's pictures. What a touch does is in model/screen.ts.
 
+import { portText } from '../model/ports'
 import { blockBypassed } from '../model/rack'
 import { insertCell as insertBlock, insertTitles } from './rackParts'
 import { memo, type ReactNode } from 'react'
@@ -9,7 +10,7 @@ import { dynLine } from '../model/dyn'
 import { eqCurve } from '../model/eq'
 import { DYN_SHORT, dynKnobs, pairOf } from '../model/params'
 import {
-  busOf, COPY_NAMES, chosen, delayShown, directPorts, fromBuses, inGroup, LISTS, OUT_PORTS, popupPage, shownPoint,
+  busOf, COPY_NAMES, chosen, delayShown, directOutPort, directPorts, fromBuses, inGroup, LISTS, popupPage, shownPoint,
 } from '../model/screen'
 import {
   CHANNELS, DCAS, DELAY_POINTS, DELAY_SCALES, DIRECT_POINTS, FOLLOW, FRAME_RATES, INSERT_POINTS, MATRICES, MIXES, MUTE_GROUPS,
@@ -36,8 +37,8 @@ const PAGES: Record<string, [string, string | string[]][]> = {
 }
 const CH_POINTS = { ins: INSERT_POINTS, delay: DELAY_POINTS, dout: DIRECT_POINTS }
 const split = (v: string) => { const i = v.indexOf(' '); return i < 0 ? v : [v.slice(0, i), v.slice(i + 1)] }
-const portName = (v: string) => (v ? (v.startsWith('DANTE') ? v.replace(' ', '') : `CS1:${v.replace(' ', '')}`) : '----')
-const directName = (s: Pm7State, id: string) => { const p = directPorts(s, id); return p.length ? OUT_PORTS[p[0]] + (p.length > 1 ? ' +' : '') : '----' }
+const portName = (v: string) => (v ? (v.startsWith('DANTE') ? v.replace(' ', '') : v.startsWith('RPIO') ? portText(v) : `CS1:${v.replace(' ', '')}`) : '----')
+const directName = (s: Pm7State, id: string) => { const p = directPorts(s, id); return p.length ? directOutPort(p[0]) + (p.length > 1 ? ' +' : '') : '----' }
 
 const ICONS: Record<string, string> = {
   LIBRARY: 'M-8 -5h5l1.4 2h9v2H-8ZM-9 0H9l-2 7H-7Z', DEFAULT: 'M-5 -7H2l3 3V7H-5ZM2 -7v3h3', COPY: 'M-6 -7H3V4H-6ZM-3 -4H6V7H-3ZM-4 -4h5M-4 -1h5', PASTE: 'M-6 -5H6V7H-6ZM-3 -7H3V-4H-3Z',

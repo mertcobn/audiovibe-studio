@@ -1,6 +1,7 @@
 import { deviceModelContract } from '@audiovibe/device-kit/testing'
 import { describe, expect, it } from 'vitest'
 import { RPIO622_JACKS, rpio622Model } from './model'
+import { jackPlace } from './layout'
 import { createRpio622State, parseRpio622State } from './model/state'
 
 deviceModelContract(rpio622Model, RPIO622_JACKS.map((j) => j.id))
@@ -18,8 +19,12 @@ describe('RPio622 as in the product photo', () => {
     expect(rpio622Model.jackName('AESIN12')).toBe('RY6 AES/EBU IN 1-2')
   })
 
-  it('keeps UNIT ID within M1-M8, the IDs a CSD-R7 sees (System Setup Guide p.36)', () => {
-    const raw = { ...createRpio622State(), unitId: 12 }
-    expect(parseRpio622State(raw).unitId).toBe(8)
+  it('keeps UNIT ID within M1-M8 and S1-S8 (System Setup Guide p.36)', () => {
+    expect(parseRpio622State({ ...createRpio622State(), unitId: 40 }).unitId).toBe(16)
+  })
+
+  it('has every connector of the photo at a place of its own', () => {
+    expect(new Set(RPIO622_JACKS.map((j) => Object.values(jackPlace(j.id)).join())).size).toBe(96)
+    expect(jackPlace('AESOUT12').y).toBeGreaterThan(jackPlace('AESIN12').y)
   })
 })

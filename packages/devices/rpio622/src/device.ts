@@ -2,16 +2,17 @@
 
 import type { DeviceViewProps, DeviceViews } from '@audiovibe/device-kit'
 import { createElement, type JSX } from 'react'
-import { RPIO622_CANVAS, RPIO622_REAR_CANVAS } from './layout'
 import type { Rpio622State } from './model/state'
-import { Placeholder } from './ui/Placeholder'
+import { Front, type Rpio622Props } from './ui/Front'
+import { Rear } from './ui/Rear'
+import './ui/rpio622.css'
 
-export function Rpio622View(props: DeviceViewProps<Rpio622State>): JSX.Element {
-  return createElement(Placeholder, { label: `${props.label} · RPio622`, ...RPIO622_CANVAS })
+export function Rpio622View(props: Rpio622Props): JSX.Element {
+  return createElement(Front, props)
 }
 
 export function Rpio622RearView(props: DeviceViewProps<Rpio622State>): JSX.Element {
-  return createElement(Placeholder, { label: `${props.label} · RPio622 rear`, ...RPIO622_REAR_CANVAS })
+  return createElement(Rear, { label: props.label, state: props.state })
 }
 
 export const rpio622Views: DeviceViews<Rpio622State> = { View: Rpio622View, RearView: Rpio622RearView }

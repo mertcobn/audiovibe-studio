@@ -1,3 +1,4 @@
+import { parseRpio622State } from '@audiovibe/rpio622/model'
 import type { Workspace } from '../../domain/workspace'
 import { RioMixerHost, type RioMixer } from './RioMixerHost'
 
@@ -5,9 +6,10 @@ const mixer = () => import('@audiovibe/pm7/host').then((m): RioMixer<ReturnType<
   state: () => m.pm7Live.getState().state,
   load: m.loadPm7,
   setNetwork: m.setPm7Network,
+  setRacks: (racks) => m.setPm7Racks(racks.map((r) => { const s = parseRpio622State(r.state); return { unit: r.unit, psuA: s.powerA, psuB: s.powerB, v48: s.master48v } })),
   edit: m.editPm7,
   onEdit: m.onPm7Edit,
-  ports: (id, units, s) => m.channelPorts(id, units, s ? m.activeInputs(s.patch) : []),
+  ports: (id, units, s) => m.channelPorts(id, units, s ? m.activeInputs(s.patch) : [], s ? s.racks.map((r) => r.unit) : []),
   startup: m.startupState,
   parse: m.parsePm7State,
   start: m.startPm7Audio,

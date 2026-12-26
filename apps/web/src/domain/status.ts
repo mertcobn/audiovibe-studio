@@ -1,4 +1,4 @@
-import { findDeviceType } from './catalog'
+import { findDeviceType, RACK_TYPE } from './catalog'
 import type { Msg } from './message'
 import { cableInto, cablesFrom, sourceOutputs, type Workspace } from './workspace'
 
@@ -48,7 +48,7 @@ export function rioLines(ws: Workspace): StatusLine[] {
   if (!mixer || !outs.length) return []
   const open = outs.filter((o) => cablesFrom(ws, o).length === 0).length
   if (!open) return []
-  const rios = ws.devices.some((d) => findDeviceType(d.type)?.category === 'stagebox')
+  const rios = ws.devices.some((d) => findDeviceType(d.type)?.category === 'stagebox' && (d.type !== RACK_TYPE || mixer.type === 'pm7'))
   if (!rios) return open === outs.length ? [{ led: 'warn', msg: { key: 'status.noRio', params: { name: mixer.label } }, deviceId: mixer.id }] : []
   return [{ led: 'warn', msg: { key: 'status.rioShort', params: { name: mixer.label, n: open } }, deviceId: mixer.id }]
 }

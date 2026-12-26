@@ -2,6 +2,8 @@
 
 Tasarım `docs/superpowers/specs/2026-12-25-pm7-rpio622-design.md`, plan ve durum `docs/superpowers/plans/2026-12-25-pm7-rpio622.md`. Kılavuz ve fotoğraflar yalnız proje dosyalarında (`50923541.pdf`, `pm7/`, `ekipman/yamaha-pm7/`); depoya koyma.
 
+RPio622 (TWINLANe): `RPIO n` girişleri, `patch.twin` çıkışları, `state.racks` ağdaki rack'ler (panel yazar, `live.ts` `setPm7Racks`); ayrıntı `packages/devices/rpio622/CLAUDE.md`.
+
 - `src/layout.ts`: tuvaller fotoğraf pikselinde (köken `PM7_ORIGIN`, `PM7_REAR_ORIGIN`), 24 kablolu jak ve arkadaki yerleri.
 - `src/model/state.ts`: saf, sürüm 1; `parsePm7State` bozuk kaydı onarır, aralıkları kırpar. Send'ler sütun dizileri: MIX 1-60, sonra MATRIX 1-24.
 - Ön görünüm (`ui/Front.tsx`): `ui/geo.ts` fotoğrafın perspektifi (`X(u, y)`: şeridin yeri yüksekliğe göre), `ui/Body.tsx` değişmeyen çizim, `ui/parts.tsx` tuş, knob, LCD, ışık halkası, `ui/Screens.tsx` iki dokunmatik ekran. Hepsi durumdan (`state`) ve sayaçlardan (`meters.ts`) çizilir.

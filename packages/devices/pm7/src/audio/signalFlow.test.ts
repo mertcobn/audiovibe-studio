@@ -2,7 +2,7 @@
 // processor, cue, monitor and output jack that the panel's keys and knobs change is heard here.
 import { beforeAll, describe, expect, it } from 'vitest'
 import { produce, type Draft } from 'immer'
-import { POINTS, type Pm7Peaks, type Pm7Piece, type ToPm7Worklet } from './protocol'
+import { JACKS, POINTS, type Pm7Peaks, type Pm7Piece, type ToPm7Worklet } from './protocol'
 import { RTA_BANDS, rtaLevels } from './rta'
 import { auxFeeds, boardFeeds, inputMap, jackFeeds, keyMap, portGains, procs, stateGains } from './params'
 import { rackUnits, rackWires } from './rackParams'
@@ -32,7 +32,7 @@ beforeAll(async () => {
 })
 
 /** One running PM7: feeds 0 and 1 on OMNI IN 1 and 2, constant 0.5 and 0, or a sine of `hz` on the first. */
-function mixer(start: Pm7State) {
+function mixer(start: Pm7State, ports = PORTS) {
   const p = new Ctor()
   const meters: Pm7Peaks[] = []
   const got: { t: string }[] = []
@@ -47,7 +47,7 @@ function mixer(start: Pm7State) {
   const apply = (next: Pm7State) => {
     s = next
     const play = sounding(s)
-    send({ t: 'inputs', map: inputMap('pm7-1', PORTS, [], play), keys: keyMap('pm7-1', PORTS, [], play), jacks: jackFeeds('pm7-1', PORTS, [], play), aux: auxFeeds('pm7-1', PORTS, [], play), boards: boardFeeds('pm7-1', PORTS, [], play) })
+    send({ t: 'inputs', map: inputMap('pm7-1', ports, [], play), keys: keyMap('pm7-1', ports, [], play), jacks: jackFeeds('pm7-1', ports, [], play), aux: auxFeeds('pm7-1', ports, [], play), boards: boardFeeds('pm7-1', ports, [], play) })
     send({ t: 'proc', list: procs(play, FS, sent) })
     send({ t: 'rack', units: rackUnits(play, FS, sentRack), wires: rackWires(play) })
     send({ t: 'gains', gains: stateGains(play) })
@@ -58,7 +58,7 @@ function mixer(start: Pm7State) {
     get state() { return s },
     edit(fn: (d: Draft<Pm7State>) => void) { apply(produce(s, fn)) },
     key(k: string, shift = false) { apply(produce(s, (d) => pressKey(d, k, { shift }))) },
-    jack(k: number) { send({ t: 'listen', hear: 'stage', rows: [Array.from({ length: 76 }, (_, i) => (i === k ? 1 : 0)), [], [], []] }) },
+    jack(k: number) { send({ t: 'listen', hear: 'stage', rows: [Array.from({ length: JACKS }, (_, i) => (i === k ? 1 : 0)), [], [], []] }) },
     phones() { send({ t: 'listen', hear: 'phones', rows: [[], [], [], []] }) },
     send,
     pieces: () => got.filter((x) => x.t === 'piece') as unknown as Pm7Piece[],
@@ -789,4 +789,22 @@ describe('USB recorder', () => {
     m.run(130)
     expect(m.run(40).meters.tape.pos).toBe(200 * Q)
   })
+})
+
+it('an RPio622 on TWINLANe: its INPUT 1 plays a channel, its OUTPUT 1 what is patched there', () => {
+  const start = produce(createPm7State(), (d) => {
+    d.racks = [{ unit: 1, psuA: true, psuB: true, v48: true }]
+    d.patch.inputs[0] = 'RPIO 1'
+    d.patch.twin[0] = 'st a l'
+    d.channels[0].fader = 0
+    d.stereos[0].fader = 0
+  })
+  const m = mixer(start, ['M1.1', 'M1.2'])
+  m.jack(156)
+  expect(m.run().l).toBeGreaterThan(0.2)
+  m.edit((d) => { d.channels[0].on = false })
+  expect(m.run().l).toBeLessThan(0.001)
+  m.edit((d) => { d.channels[0].on = true; d.racks = [] })
+  expect(m.run().l).toBeLessThan(0.001)
+  expect(portGains('pm7-1', start, [])).toEqual({ 'M1.1': start.channels[0].gain })
 })

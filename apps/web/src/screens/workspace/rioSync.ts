@@ -29,14 +29,16 @@ export function withMixerHa<S extends RioState>(state: S, ha: SharedHa[]): S {
 
 export const haKey = (ha: SharedHa[]) => JSON.stringify(ha)
 
+const inputJack = (box: string, n: number) => (box[0] === 'M' && n > 64 ? `AESIN${n - 64}${n - 63}` : `IN${n}`)
+
 /**
- * Meter levels as the LEDs of the Rio with UNIT ID `unit` take them: IN n from the engine's input "Y<unit>.n",
- * OUT n from the mixer's jack "Y<unit>.OUTn".
+ * Meter levels as the LEDs of stage box `box` ('Y2' a Rio, 'M1' an RPio622) take them: IN n from the engine's input "Y2.n",
+ * OUT n from the mixer's jack "Y2.OUTn"; from 65 on the AES/EBU INs of an RPio622.
  */
-export function rioLevels(inputs: Record<string, number>, jacks: Record<string, number>, unit: number): Record<string, number> {
+export function rioLevels(inputs: Record<string, number>, jacks: Record<string, number>, box: string): Record<string, number> {
   const out: Record<string, number> = {}
-  const pre = `Y${unit}.`
-  for (const [port, l] of Object.entries(inputs)) if (port.startsWith(pre) && Number.isFinite(l)) out[`IN${port.slice(pre.length)}`] = l
-  for (const [jack, l] of Object.entries(jacks)) if (jack.startsWith(`${pre}OUT`) && Number.isFinite(l)) out[jack.slice(pre.length)] = l
+  const pre = `${box}.`
+  for (const [port, l] of Object.entries(inputs)) if (port.startsWith(pre) && Number.isFinite(l)) out[inputJack(box, Number(port.slice(pre.length)))] = l
+  for (const [jack, l] of Object.entries(jacks)) if ((jack.startsWith(`${pre}OUT`) || jack.startsWith(`${pre}AESOUT`)) && Number.isFinite(l)) out[jack.slice(pre.length)] = l
   return out
 }

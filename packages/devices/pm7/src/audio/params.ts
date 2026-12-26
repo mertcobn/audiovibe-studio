@@ -5,7 +5,7 @@ import { keyFilterBiquad } from '@audiovibe/cl5/dsp/dynDsp'
 import { dynSettingsOf } from '../model/dyn'
 import { eqFilters, passFilter } from '../model/eq'
 import { dbToGain, nodeOf } from '../model/gains'
-import { activeInputs, channelPorts, portSources, rioOutJacks, usesSilk } from '../model/patch'
+import { activeInputs, channelPorts, portSources, rackOutJacks, rioOutJacks, usesSilk } from '../model/patch'
 import { DELAY_POINTS, DIRECT_POINTS, GAIN_MIN, type Channel, type Dynamics, type Pm7State, type Strip } from '../model/state'
 import { hasSends, isChannel, SELECTABLE, stripOf } from '../model/strips'
 import { OUTPUT_JACKS } from '../layout'
@@ -13,7 +13,7 @@ import { AUX, JACKS, KEY_PORT, KEY_POST, KEY_PRE, MATRIX0, MIX0, STA_L, type Nod
 
 export { stateGains } from '../model/gains'
 
-const KEY_PORTS = /^(OMNI|AES|DANTE) /
+const KEY_PORTS = /^(OMNI|AES|DANTE|RPIO) /
 /** The node or signal that keys a processor. */
 const keyNode = (src: string) => (src === 'SELF PRE EQ' ? KEY_PRE : KEY_PORTS.test(src) ? KEY_PORT : nodeOf(src) >= 0 ? nodeOf(src) : KEY_POST)
 
@@ -72,15 +72,18 @@ export function procs(s: Pm7State, fs: number, sent: Map<number, string>): [numb
   return list
 }
 
+/** UNIT IDs of the RPio622s on TWINLANe. */
+export const racksOf = (s: Pm7State): number[] => s.racks.map((r) => r.unit)
+
 /** Which feeds each channel sums: those playing into its port. */
 export function inputMap(deviceId: string, ports: (string | undefined)[], units: readonly number[], s: Pm7State): number[][] {
-  return channelPorts(deviceId, units, activeInputs(s.patch)).map((p) => (p ? ports.flatMap((q, k) => (q === p ? [k] : [])) : []))
+  return channelPorts(deviceId, units, activeInputs(s.patch), racksOf(s)).map((p) => (p ? ports.flatMap((q, k) => (q === p ? [k] : [])) : []))
 }
 
 /** PORT-PORT: outputs of the worklet and the feeds they play. */
 export function jackFeeds(deviceId: string, ports: (string | undefined)[], units: readonly number[], s: Pm7State): [number, number[]][] {
   return Object.entries(portSources(s)).filter(([j]) => Number(j) < JACKS).map(([j, src]) => {
-    const p = channelPorts(deviceId, units, [src])[0]
+    const p = channelPorts(deviceId, units, [src], racksOf(s))[0]
     return [Number(j), p ? ports.flatMap((q, k) => (q === p ? [k] : [])) : []]
   })
 }
@@ -88,7 +91,7 @@ export function jackFeeds(deviceId: string, ports: (string | undefined)[], units
 /** OUTBOARDs in the INSERTs and the feeds of the ports they come back on. */
 export function boardFeeds(deviceId: string, ports: (string | undefined)[], units: readonly number[], s: Pm7State): [string, number[]][] {
   return Object.entries(s.rack.boards).flatMap(([at, b]) => b.in.flatMap((src, side): [string, number[]][] => {
-    const p = src && channelPorts(deviceId, units, [src])[0]
+    const p = src && channelPorts(deviceId, units, [src], racksOf(s))[0]
     return p ? [[`o${at} ${side}`, ports.flatMap((q, k) => (q === p ? [k] : []))]] : []
   }))
 }
@@ -96,14 +99,14 @@ export function boardFeeds(deviceId: string, ports: (string | undefined)[], unit
 /** Ports of the aux inputs (protocol.ts AUX). */
 const auxPorts = (s: Pm7State) => [...s.monitor.directIn.map((d) => d.port), s.talk.input.port, ...s.rta.src]
 export function auxFeeds(deviceId: string, ports: (string | undefined)[], units: readonly number[], s: Pm7State): number[][] {
-  return channelPorts(deviceId, units, auxPorts(s)).slice(0, AUX).map((p) => (p ? ports.flatMap((q, k) => (q === p ? [k] : [])) : []))
+  return channelPorts(deviceId, units, auxPorts(s), racksOf(s)).slice(0, AUX).map((p) => (p ? ports.flatMap((q, k) => (q === p ? [k] : [])) : []))
 }
 
 /** Processors keyed by an input port (KEY IN SOURCE, DIRECT INPUT): node, processor, port name. */
 const portKeys = (s: Pm7State) => SELECTABLE.flatMap((id) => stripOf(s, id)!.dyn.flatMap((d, i): [number, number, string][] => (KEY_PORTS.test(d.keySrc) ? [[nodeOf(id), i, d.keySrc]] : [])))
 export function keyMap(deviceId: string, ports: (string | undefined)[], units: readonly number[], s: Pm7State): [number, number, number[]][] {
   return portKeys(s).map(([node, dyn, src]) => {
-    const p = channelPorts(deviceId, units, [src])[0]
+    const p = channelPorts(deviceId, units, [src], racksOf(s))[0]
     return [node, dyn, p ? ports.flatMap((q, k) => (q === p ? [k] : [])) : []]
   })
 }
@@ -114,19 +117,19 @@ export function keyMap(deviceId: string, ports: (string | undefined)[], units: r
  */
 export function portGains(deviceId: string, s: Pm7State, units: readonly number[]): Record<string, number> {
   const out: Record<string, number> = {}
-  channelPorts(deviceId, units, activeInputs(s.patch)).forEach((p, k) => {
+  channelPorts(deviceId, units, activeInputs(s.patch), racksOf(s)).forEach((p, k) => {
     const c = s.channels[k]
     if (p) out[p] = c.gc ? c.gcGain : c.gain
   })
-  const talk = channelPorts(deviceId, units, [s.talk.input.port])[0]
+  const talk = channelPorts(deviceId, units, [s.talk.input.port], racksOf(s))[0]
   if (talk) out[talk] ??= s.talk.input.gain
   // a port that only keys a processor or plays straight into an output: its head amp as from the factory
-  for (const src of [...portKeys(s).map((k) => k[2]), ...Object.values(portSources(s)), ...auxPorts(s), ...Object.values(s.rack.boards).flatMap((b) => b.in)]) { const p = channelPorts(deviceId, units, [src])[0]; if (p) out[p] ??= GAIN_MIN }
+  for (const src of [...portKeys(s).map((k) => k[2]), ...Object.values(portSources(s)), ...auxPorts(s), ...Object.values(s.rack.boards).flatMap((b) => b.in)]) { const p = channelPorts(deviceId, units, [src], racksOf(s))[0]; if (p) out[p] ??= GAIN_MIN }
   return out
 }
 
 /** Each jack a listener can hear, as a row over the mixer's jacks. */
-export function listenJacks(units: readonly number[]): Record<string, number[]> {
+export function listenJacks(units: readonly number[], racks: readonly number[] = []): Record<string, number[]> {
   const row = (k: number) => Array.from({ length: JACKS }, (_, i) => (i === k ? 1 : 0))
-  return Object.fromEntries([...OUTPUT_JACKS.map((j, k) => [j, row(k)]), ...rioOutJacks(units).map((r) => [r.jack, row(r.port)])])
+  return Object.fromEntries([...OUTPUT_JACKS.map((j, k) => [j, row(k)]), ...[...rioOutJacks(units), ...rackOutJacks(racks)].map((r) => [r.jack, row(r.port)])])
 }

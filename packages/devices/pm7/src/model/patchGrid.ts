@@ -1,9 +1,10 @@
 // The grids of the PATCH screen (OM p.156-161): rows and columns of each tab, what a crosspoint does, its two knobs,
-// the continuous patch. A PM7 has its OMNI and AES/EBU jacks (CONSOLE, System Setup Guide p.40) and the HY144-D in HY slot 2.
+// the continuous patch. A PM7 has its OMNI and AES/EBU jacks (CONSOLE, System Setup Guide p.40) the HY144-D in HY slot 2 and
+// the RPio622s on TWINLANe (HY slot 1): a rack that is not on the network has no ports here.
 
 import type { Draft } from 'immer'
 import { askPatch, inputUsed, rackGroups } from './ports'
-import { LOCAL_OUTS } from './patch'
+import { LOCAL_OUTS, outputCell, RACK_INS, RACK_OUT0, RACK_OUTS, rackIn, rackOut } from './patch'
 import { RACK_LETTERS } from './rackState'
 import { CHANNELS, MATRICES, MIXES, PATCH_TABS, type Pm7State } from './state'
 
@@ -32,18 +33,25 @@ const OUTS = {
 const SLOTS = ['HY1', 'HY2', 'HY3', 'LOCAL']
 const bridge = (io: 'BI' | 'BO', slot: string) => cols(io === 'BI' ? 'BRIDGE IN' : 'BRIDGE OUT', slot, 36, (n) => `${io} ${slot} ${n}`)
 const JACKS = [...INS.OMNI, ...INS.AES, ...INS.DANTE]
-/** The input ports: the jacks, then what is mounted in the racks and the recorder. Kept for as long as the rack stands. */
-const kept = new WeakMap<object, [object, object, GridCol[]]>()
+/** The ports of the racks on the network, once worked out for each. */
+const perRack = Array.from({ length: 8 }, (_, u): { in: GridCol[]; out: GridCol[] } => ({
+  in: run(RACK_INS).map((k) => { const r = rackIn(u * RACK_INS + k); return { id: `RPIO ${u * RACK_INS + k}`, comp: `M${u + 1}`, slot: r.slot, no: r.no } }),
+  out: run(RACK_OUTS).map((k) => { const r = rackOut(u * RACK_OUTS + k - 1); return { id: `OUT ${RACK_OUT0 + u * RACK_OUTS + k - 1}`, comp: `M${u + 1}`, slot: r.slot, no: k > 16 ? k - 16 : k } }),
+}))
+const rackCols = (s: S, io: 'in' | 'out'): GridCol[] => s.racks.flatMap((r) => perRack[r.unit - 1]?.[io] ?? [])
+/** The input ports: the jacks, the racks', then what is mounted in the racks and the recorder. Kept for as long as the rack stands. */
+const kept = new WeakMap<object, [object, object, string, GridCol[]]>()
 function inCols(s: S): GridCol[] {
   const { units, geq, auto } = s.rack
   const old = kept.get(units)
-  if (old && old[0] === geq && old[1] === auto) return old[2]
-  const list = [...JACKS, ...rackGroups(s).flatMap((g) => g.ports.map((id): GridCol => {
+  const on = s.racks.map((r) => r.unit).join()
+  if (old && old[0] === geq && old[1] === auto && old[2] === on) return old[3]
+  const list = [...JACKS, ...rackCols(s, 'in'), ...rackGroups(s).flatMap((g) => g.ports.map((id): GridCol => {
     const n = Number(id.split(' ')[1]) - 1
     const [comp, slot] = id.startsWith('PLUG') ? ['PLUG-IN', `RACK ${RACK_LETTERS[n >> 4]}`] : id.startsWith('GEQ') ? ['RACK', n < auto.size ? 'AUTOMIXER' : 'GEQ'] : ['USB', 'RECORDER']
     return { id, comp, slot, no: id.startsWith('PLUG') ? (n % 16) + 1 : n + 1 }
   }))]
-  kept.set(units, [geq, auto, list])
+  kept.set(units, [geq, auto, on, list])
   return list
 }
 const OUT_COLS = [...OUTS.OMNI, ...OUTS.AES, ...OUTS.DANTE]
@@ -66,8 +74,8 @@ const OUT_ROWS: GridRow[] = [
   ...['st a l', 'st a r', 'st b l', 'st b r'].map((id) => ({ id, group: 'STEREO' })),
   ...['mon a l', 'mon a r', 'mon a c', 'mon b l', 'mon b r', 'mon b c', 'cue a l', 'cue a r', 'cue b l', 'cue b r', 'tb'].map((id) => ({ id, group: 'MON/CUE/TB' })),
 ]
-export const gridRows = (s: S, tab: PatchTab): GridRow[] => (tab === 'in' ? (s.ui.patch.show === 'A+B' ? CH_BOTH : CH_ROWS) : tab === 'direct' ? CH_ROWS : tab === 'port' ? PORT_ROWS[s.ui.patch.mode] : OUT_ROWS)
-export const gridCols = (s: S, tab: PatchTab): GridCol[] => (tab === 'in' ? inCols(s) : tab === 'port' ? PORT_COLS[s.ui.patch.mode] : tab === 'rec' ? REC_COLS : OUT_COLS)
+export const gridRows = (s: S, tab: PatchTab): GridRow[] => (tab === 'in' ? (s.ui.patch.show === 'A+B' ? CH_BOTH : CH_ROWS) : tab === 'direct' ? CH_ROWS : tab === 'port' ? (s.ui.patch.mode === 'HY1' ? [...rackCols(s, 'in').map(portRow), ...PORT_ROWS.HY1] : PORT_ROWS[s.ui.patch.mode]) : OUT_ROWS)
+export const gridCols = (s: S, tab: PatchTab): GridCol[] => (tab === 'in' ? inCols(s) : tab === 'port' ? (s.ui.patch.mode === 'HY1' ? [...rackCols(s, 'out'), ...PORT_COLS.HY1] : PORT_COLS[s.ui.patch.mode]) : tab === 'rec' ? REC_COLS : s.racks.length ? [...OUT_COLS, ...rackCols(s, 'out')] : OUT_COLS)
 /** 'A' or 'B' of an INPUT row. */
 export const rowSide = (s: S, id: string) => (id.endsWith(' B') || s.ui.patch.show === 'B' ? 'B' : 'A')
 
@@ -80,9 +88,8 @@ function access(s: S, tab: PatchTab, row: number, col: number): { get: () => str
   if (tab === 'in') return cell(rowSide(s, r.id) === 'B' ? s.patch.inputsB : s.patch.inputs, Number(r.id.split(' ')[1]) - 1, c.id)
   if (tab === 'port') return cell(s.portToPort, c.id, r.id)
   if (tab === 'rec') return cell(s.patch.rec, col, r.id)
-  const at = Number(c.id.slice(4))
   const value = tab === 'direct' ? `dout ${r.id.slice(3)}` : r.id
-  return at < LOCAL_OUTS ? cell(s.patch.outputs, at, value) : cell(s.patch.dante, at - LOCAL_OUTS, value)
+  return cell(...outputCell(s.patch, Number(c.id.slice(4))), value)
 }
 export const isPatched = (s: S, tab: PatchTab, row: number, col: number) => { const a = access(s, tab, row, col); return !!a && a.get() === a.value }
 
@@ -94,7 +101,7 @@ export function patchCount(s: S, tab: PatchTab, axis: 'row' | 'col', i: number):
   return s.patch.inputs.filter((p) => p === port).length + s.patch.inputsB.filter((p) => p === port).length
 }
 /** The port plays a PORT-PORT patch instead of its OUTPUT or DIRECT OUT one: its count is red (OM p.161 NOTE). */
-export const portTaken = (s: S, tab: PatchTab, col: number) => (tab === 'out' || tab === 'direct') && !!s.portToPort[OUT_COLS[col]?.id]
+export const portTaken = (s: S, tab: PatchTab, col: number) => (tab === 'out' || tab === 'direct') && !!s.portToPort[gridCols(s, tab)[col]?.id]
 
 const setPort = (d: D, tab: PatchTab, a: NonNullable<ReturnType<typeof access>>, v: string, col: number) => {
   a.set(v)
@@ -160,5 +167,5 @@ export function clearPatch(d: D, tab: PatchTab): void {
   if (tab === 'in') { if (d.ui.patch.show !== 'B') p.inputs.fill(''); if (d.ui.patch.show !== 'A') p.inputsB.fill('') }
   else if (tab === 'port') d.portToPort = {}
   else if (tab === 'rec') p.rec.fill('')
-  else { p.outputs = p.outputs.map(keep); p.dante = p.dante.map(keep) }
+  else { p.outputs = p.outputs.map(keep); p.dante = p.dante.map(keep); p.twin = p.twin.map(keep) }
 }

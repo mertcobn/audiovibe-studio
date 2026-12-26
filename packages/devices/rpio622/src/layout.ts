@@ -13,6 +13,14 @@ export const INPUT_CARDS = 4
 export const PER_CARD = 16
 export const INPUTS = INPUT_CARDS * PER_CARD
 
+/** The cards from RY 1 to RY 6, as the drawing takes them. */
+export const CARDS = ['input', 'input', 'input', 'input', 'output', 'aes'] as const
+export const JACKS_PER_CARD = 16
+const CARD_X = [916, 1238, 1555.4, 1873, 2193.5, 2511.6]
+/** Left edge of a card's printing (0-5) and the line over its connector `i` (0-15). */
+export const cardX = (card: number): number => CARD_X[card]
+export const rowY = (i: number): number => 256 + i * 182.4
+
 export interface Rpio622Jack {
   id: string
   label: string
@@ -37,4 +45,15 @@ const names = new Map(RPIO622_JACKS.map((j) => [j.id, j.label]))
 
 export function jackName(id: string): string {
   return names.get(id) ?? id
+}
+
+/** The centre of a connector on the front: IN 1-64 on cards 1-4, OUT on card 5, AES/EBU IN and OUT in turn on card 6. */
+export function jackPlace(id: string): { x: number; y: number } {
+  const m = /^(IN|OUT|AESIN|AESOUT)(\d+)$/.exec(id)
+  const at = (card: number, i: number) => ({ x: cardX(card) + 125.6, y: rowY(i) + 82.8 })
+  if (!m) return at(0, 0)
+  if (m[1] === 'IN') { const n = Number(m[2]) - 1; return at(Math.floor(n / PER_CARD), n % PER_CARD) }
+  if (m[1] === 'OUT') return at(4, Number(m[2]) - 1)
+  const k = RPIO622_JACKS.filter((j) => j.id.startsWith(m[1])).findIndex((j) => j.id === id)
+  return at(5, 2 * k + (m[1] === 'AESOUT' ? 1 : 0))
 }

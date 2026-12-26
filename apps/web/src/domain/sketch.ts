@@ -1,4 +1,4 @@
-import { DANTE_MIXERS, findDeviceType, shortName, type Category } from './catalog'
+import { DANTE_MIXERS, RACK_TYPE, findDeviceType, shortName, type Category } from './catalog'
 import { sourceDevices, type Workspace } from './workspace'
 
 /** Kablolama çiziminde bir kutu. `source`: seçili ses kaynağı (adı arayüzde çevrilir); `more`: sığmayanlar ("+n"). */
@@ -53,6 +53,6 @@ export function wiringSketch(ws: Workspace): Sketch {
     if (from && to) push({ from, to, dashed: false })
   }
   const boxes = ws.devices.filter((d) => findDeviceType(d.type)?.category === 'stagebox')
-  for (const box of boxes) for (const m of ws.devices) if (DANTE_MIXERS.has(m.type)) push({ from: box.id, to: m.id, dashed: true })
+  for (const box of boxes) for (const m of ws.devices) if (box.type === RACK_TYPE ? m.type === 'pm7' : DANTE_MIXERS.has(m.type)) push({ from: box.id, to: m.id, dashed: true })
   return { columns, edges }
 }

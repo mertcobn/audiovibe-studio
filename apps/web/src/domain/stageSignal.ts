@@ -3,7 +3,7 @@
  * routing'den. CL5'in Rio çıkışlarının adı (OUTPUT PORT → Dante → Rio) henüz okunmuyor: yalnız jak adı.
  */
 import { deviceOn } from './listen'
-import { networkRios } from './units'
+import { networkBoxes } from './units'
 import type { Workspace } from './workspace'
 
 /** Işık için en düşük seviye, dBFS. */
@@ -13,12 +13,12 @@ const part = (end: string) => [end.slice(0, end.indexOf(':')), end.slice(end.ind
 
 /** Sinyali olan kabloların giriş uçları: kablonun takılı olduğu mikser jakının seviyesi (`rioOutMeters`) HOT_DB'nin üstünde. */
 export function hotCables(ws: Workspace, jacks: Record<string, number>): Set<string> {
-  const units = new Map(networkRios(ws, (id) => deviceOn(ws, id)).map((r) => [r.device.id, r.unit]))
+  const boxes = networkBoxes(ws, (id) => deviceOn(ws, id))
   const out = new Set<string>()
   for (const c of ws.cables) {
     const [dev, jack] = part(c.from)
-    const unit = units.get(dev)
-    const key = unit !== undefined && /^OUT\d+$/.test(jack) ? `Y${unit}.${jack}` : jack
+    const box = boxes.get(dev)
+    const key = box !== undefined && /^(AES)?OUT\d+$/.test(jack) ? `${box}.${jack}` : jack
     const level = jacks[key]
     if (level !== undefined && level > HOT_DB) out.add(c.to)
   }

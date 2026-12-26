@@ -33,8 +33,8 @@ it('deviceType throws on unknown type', () => {
   expect(() => deviceType('dm3')).toThrow()
 })
 
-it('only the three Rio3224 models are on the site (no Rio1608)', () => {
-  expect(CATALOG.filter((t) => t.category === 'stagebox').map((t) => t.type)).toEqual(['rio3224d', 'rio3224d2', 'rio3224d3'])
+it('the stage boxes on the site: three Rio3224 models and the RPio622 (no Rio1608)', () => {
+  expect(CATALOG.filter((t) => t.category === 'stagebox').map((t) => t.type)).toEqual(['rio3224d', 'rio3224d2', 'rio3224d3', 'rpio622'])
   expect(findDeviceType('rio1608d2')).toBeUndefined()
 })
 
