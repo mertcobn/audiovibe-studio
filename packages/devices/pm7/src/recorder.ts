@@ -46,6 +46,9 @@ let taking: { format: string; path: string } | null = null
 /** AUTO REC while recording: what is taken goes on in a new file. */
 let again = false
 let set: RecorderSet = { gain: [0, 0], single: false, repeat: false, titles: true, follow: true, format: 'WAV 16bit', rate: '48kHz', cmd: '' }
+/** A song of PLAYBACK LINK waits for its offset, or plays: it plays only once. */
+let waiting: ReturnType<typeof setTimeout> | undefined
+let once = false
 let winding: ReturnType<typeof setInterval> | undefined
 
 const get = pm7Usb.getState
@@ -58,8 +61,9 @@ export function setRecorderBackend(b: RecorderBackend | null): void {
 export const listed = (s: UsbState) => s.items.filter((x) => x.path === s.path)
 const itemOf = (id: number) => get().items.find((x) => x.id === id)
 const change = (id: number, x: Partial<UsbItem>) => put((s) => ({ items: s.items.map((i) => (i.id === id ? { ...i, ...x } : i)) }))
-/** Of the songs right in the SONGS folder: what DIRECT PLAY can name. */
-export const songTitles = () => get().items.filter((x) => !x.dir && x.path === SONGS && !x.title.includes('|')).map((x) => x.title)
+/** Of the songs right in the SONGS folder: what DIRECT PLAY and PLAYBACK LINK can name. */
+export const linkable = (s = get()) => s.items.filter((x) => !x.dir && x.path === SONGS && !/[|]/.test(x.title + x.file))
+export const songTitles = () => linkable().map((x) => x.title)
 /** Free bytes of the stick. */
 export const freeBytes = (s: UsbState) => STICK - s.items.reduce((n, x) => n + x.bytes, 0)
 export const freeText = (s: UsbState) => `${(freeBytes(s) / 1e9).toFixed(2)}GB (${Math.floor((freeBytes(s) / STICK) * 100)}%)`
@@ -92,6 +96,8 @@ function load(id: number, play: boolean): void {
   put((s) => ({ mode: play ? 'play' : s.mode === 'play' ? 'pause' : s.mode, now: id, pos: 0, cur: set.follow || s.cur < 0 ? id : s.cur }))
 }
 function stop(): void {
+  clearTimeout(waiting)
+  once = false
   const { mode } = get()
   if (mode === 'rec' || mode === 'recpause') backend?.tape({ record: false })
   else backend?.tape({ song: null, play: false })
@@ -136,7 +142,7 @@ export function tapeAt(secs: number, ended: boolean): void {
   if (s.mode === 'play' || s.mode === 'pause') put({ pos: secs })
   if (!ended || s.mode !== 'play') return
   if (winding) return
-  const next = set.single ? (set.repeat ? s.now : -1) : neighbour(s.now, 1, set.repeat)
+  const next = once ? -1 : set.single ? (set.repeat ? s.now : -1) : neighbour(s.now, 1, set.repeat)
   if (next < 0) stop()
   else load(next, true)
 }
@@ -186,7 +192,8 @@ export function ask(cmd: string, settings: RecorderSet): void {
       if (s.mode === 'rec') { put({ mode: 'recpause' }); return backend?.tape({ record: false }) }
       if (s.mode === 'play') { backend?.tape({ play: false }); return put({ mode: 'pause' }) }
       if (s.mode === 'pause') { backend?.tape({ play: true }); return put({ mode: 'play' }) }
-      return cur && !cur.dir ? load(cur.id, true) : undefined
+      if (cur && !cur.dir) { stop(); load(cur.id, true) }
+      return
     // keys that have only one side of PLAY/PAUSE
     case 'start': return /^(play|rec)$/.test(s.mode) ? undefined : ask('play', settings)
     case 'pause': return /^(play|rec)$/.test(s.mode) ? ask('play', settings) : undefined
@@ -197,6 +204,13 @@ export function ask(cmd: string, settings: RecorderSet): void {
     case 'recstart': if (!/^rec/.test(s.mode)) { stop(); record() } return
     case 'autorec': if (/^rec/.test(s.mode)) { again = true; ask('stop', settings) } else ask('recstart', settings); return
     case 'direct': { const x = s.items.find((i) => !i.dir && i.path === SONGS && i.title === arg); if (x && !/^rec/.test(s.mode)) load(x.id, true); return }
+    case 'link': {
+      const [offset, ...name] = arg.split(' ')
+      if (/^rec|ready/.test(s.mode)) return
+      stop()
+      waiting = setTimeout(() => { const x = linkable().find((i) => i.file === name.join(' ')); if (x && !/^rec|ready/.test(get().mode)) { load(x.id, true); once = true } }, Number(offset) * 1000)
+      return
+    }
     case 'rew': return skip(-1)
     case 'ff': return skip(1)
     case 'wind': return wind(Number(arg))

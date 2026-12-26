@@ -258,10 +258,10 @@ export interface ShowEvent { trig: string; what: string }
 
 /** Switches of FOCUS, RECALL SAFE or GLOBAL PASTE as text (model/filters.ts): strips, their parameters, BUS / OTHERS, PLUG-IN / GEQ; '' as they start. */
 export interface Filters { on: string; rows: string; bus: string; racks: string }
-/** What a scene carries beside the mix (CURRENT SETTING, OM p.321-328): comment, Focus, Fade with its strips (0 and 1, '' none), GPI OUT of CS 1-8 and DSP 1-8 ('-', 'T' trigger, 'Y' tally). */
-export interface SceneSet { comment: string; focusOn: boolean; focus: Filters; fadeOn: boolean; fade: number; fadeTo: string; gpiOn: boolean; gpi: string }
+/** What a scene carries beside the mix (CURRENT SETTING, OM p.321-328): comment, Focus, Fade with its strips (0 and 1, '' none), GPI OUT of CS 1-8 and DSP 1-8 ('-', 'T' trigger, 'Y' tally), PLAYBACK LINK with the file and the seconds until it starts. */
+export interface SceneSet { comment: string; focusOn: boolean; focus: Filters; fadeOn: boolean; fade: number; fadeTo: string; gpiOn: boolean; gpi: string; playOn: boolean; song: string; offset: number }
 const filters = (): Filters => ({ on: '', rows: '', bus: '', racks: '' })
-export const sceneSet = (): SceneSet => ({ comment: '', focusOn: false, focus: filters(), fadeOn: false, fade: 0, fadeTo: '', gpiOn: false, gpi: '----------------' })
+export const sceneSet = (): SceneSet => ({ comment: '', focusOn: false, focus: filters(), fadeOn: false, fade: 0, fadeTo: '', gpiOn: false, gpi: '----------------', playOn: false, song: '', offset: 0 })
 
 /** A preset of a library (model/library.ts). */
 export interface LibItem { no: number; title: string; type: string; data: string }

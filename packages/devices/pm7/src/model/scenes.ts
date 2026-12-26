@@ -4,6 +4,7 @@
 import { current, isDraft, produce, type Draft } from 'immer'
 import { faderDb, faderY } from '../ui/geo'
 import { copyParam, FILTER_PARAMS, FILTER_STRIPS, hasParam, OTHER, otherOn, paramOn, stripOn } from './filters'
+import { askRecorder } from './recorderMenu'
 import { applyOffsets } from './overlay'
 import { createPm7State, newScene, repairPart, SCENES_MAX, sceneSet, type Filters, type Pm7State, type Scene, type SceneSet } from './state'
 import { levelOf, setLevel } from './strips'
@@ -123,7 +124,7 @@ export function suggestNumber(s: Pm7State | Draft<Pm7State>, sub: boolean): numb
   return half > cur ? half : cur
 }
 
-const setOf = (x: SceneSet): SceneSet => { const { comment, focusOn, focus, fadeOn, fade, fadeTo, gpiOn, gpi } = plain(x); return { comment, focusOn, focus: { ...focus }, fadeOn, fade, fadeTo, gpiOn, gpi } }
+const setOf = (x: SceneSet): SceneSet => { const { comment, focusOn, focus, fadeOn, fade, fadeTo, gpiOn, gpi, playOn, song, offset } = plain(x); return { comment, focusOn, focus: { ...focus }, fadeOn, fade, fadeTo, gpiOn, gpi, playOn, song, offset } }
 const NO_UNDO = { kind: '', num: 0, cur: 0, title: '', data: '' }
 const sort = (d: Draft<Pm7State>) => { d.scenes.sort((a, b) => a.num - b.num) }
 /** Whether a scene can be written under a number; 0.00 is the console's own. */
@@ -161,6 +162,8 @@ export function recallScene(d: Draft<Pm7State>, num: number, now = Date.now()): 
     for (const [id, from] of list) setLevel(d, id, from)
     d.ui.fading = { list, at: now, ms: x.fade * 1000 }
   }
+  // PLAYBACK LINK: once, whatever the PLAY MODE (OM p.328)
+  if (x?.playOn && x.song && !d.scene.live) askRecorder(d, `link ${x.offset} ${x.song}`)
   d.scene.cur = d.scene.sel = num
   d.scene.title = sceneTitle(d, num)
   return true

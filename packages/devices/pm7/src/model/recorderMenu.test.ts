@@ -2,6 +2,7 @@ import { produce } from 'immer'
 import { describe, expect, it } from 'vitest'
 import { pressButton, pressKey, turnTouch } from './panel'
 import { askedOf } from './recorderMenu'
+import { recallScene, storeScene } from './scenes'
 import { createPm7State, type Pm7State } from './state'
 import { udkLit } from './udk'
 
@@ -52,5 +53,16 @@ describe('USB RECORDER page', () => {
     expect(s.rack.auto.override[1]).toBe(true)
     expect(udkLit(s, 'AUTOMIXER|GROUP B OVERRIDE ON')).toBe(true)
     expect(key(createPm7State(), 'TAP TEMPO|TEMPO 2').ui.rk.taps).toHaveLength(1)
+  })
+})
+
+describe('PLAYBACK LINK', () => {
+  it('a scene keeps its song and offset; its recall asks for it', () => {
+    let s = run(createPm7State(), 'open|c|scene', 'scn-tab|play', 'scn-set|play|-1', 'play-song|Intro.wav')
+    s = run(produce(s, (d) => turnTouch(d, 'c||scn-offset', 12)), 'play-ok|', 'scn-on|playOn|-1')
+    expect(s.scene.set).toMatchObject({ playOn: true, song: 'Intro.wav', offset: 1.2 })
+    s = produce(s, (d) => { storeScene(d, 100, 'A'); storeScene(d, 200, 'B'); d.scenes[1].playOn = false; recallScene(d, 200) })
+    expect(s.recorder.cmd).toBe('')
+    expect(asked(produce(s, (d) => { recallScene(d, 100) }))).toBe('link 1.2 Intro.wav')
   })
 })

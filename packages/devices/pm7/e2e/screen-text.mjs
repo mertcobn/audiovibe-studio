@@ -53,6 +53,8 @@ for (const x of ['', 'ch/ins/i1', 'ch/ins/1ch', 'monitor/settings', 'monitor/cue
 const SONGS = [['44.1kHz.wav', 11, 44.1], ['48kHz.wav', 10, 48], ['88.2kHz.wav', 10, 88.2], ['96kHz.wav', 10, 96]].map(([file, secs, k], i) => ({ id: i + 1, dir: false, path: '/YPE/SONGS/', file, title: file.slice(0, -4), artist: '', secs, format: `WAV 16bit ${k}kHz`, bytes: 1.95e9 / 4, check: true }))
 const USB = { items: SONGS, cur: 1, now: 1, pos: 4.2, mode: 'play' }
 const LONG = { items: [{ id: 9, dir: true, path: '/YPE/SONGS/', file: 'REHEARSAL', title: 'REHEARSAL', artist: '', secs: 0, format: '', bytes: 0, check: false }, ...SONGS.map((x) => ({ ...x, title: 'A very long title of a song that does not fit into its cell', artist: 'An artist with a rather long name' }))], cur: 2, now: -1, pos: 75, mode: 'rec' }
+const LINKED = { items: SONGS.slice(0, 3).map((x, i) => ({ ...x, title: `Song0${i + 1}`, artist: `Artist0${i + 1}` })), cur: 1, now: -1, pos: 0, mode: 'stop' }
+states.push(['usb-link', { usb: LINKED, ui: { popup: 'scene/play' } }], ['usb-links', { usb: LINKED, sc: { tab: 'play' }, ui: { popup: 'scene/list' } }])
 for (const [name, usb, sub, edit, set] of [['play', USB, '', '', { titles: false, repeat: true, gain: [0, -6], rate: '96kHz' }], ['rec', LONG], ['format', USB, 'recfmt'], ['in', USB, 'port|rec|0'], ['out', USB, 'port|usb|0'], ['edit', USB, '', 'rec|title'], ['mkdir', USB, '', 'rec|mkdir']])
   states.push([`usb-${name}`, { usb, rec: set, ui: { popup: 'rack/rec', sub: sub ?? '', edit: edit ?? '' } }])
 const report = []
@@ -66,12 +68,12 @@ for (const [name, set] of states.filter(([n]) => new RegExp(ONLY).test(n))) {
     Object.assign(s.recorder, { titles: true, repeat: false, gain: [0, 0], rate: '48kHz', format: 'WAV 16bit', ...rec }); s.patch.rec = usb ? ['dout 1', 'dout 2'] : ['', '']; s.patch.inputs[72] = usb ? 'USB 1' : ''; s.patch.inputs[73] = usb ? 'USB 2' : ''; s.ui.edit = ui.edit ?? ''; s.ui.rk.typed = 'Song'
     s.buses.stereo.fill(!!stereo); s.ui.over = ui.over ?? ''
     const time = Date.UTC(2015, 7, 7, 10, 38, 2)
-    s.scenes = [[100, 'SCENE1'], [105, 'SCENE1_5'], [110, 'SCENE1_10'], [115, 'SCENE1_15'], [200, 'SCENE2'], [210, 'SCENE2_10'], [220, 'SCENE2_20'], [300, 'SCENE3'], [500, 'SCENE5']].map(([num, title], i) => ({ ...structuredClone(s.scene.set), num, title, comment: `comment ${String(i + 1).padStart(2, '0')}`, protect: i !== 4, data: '{}', time, focusOn: i < 5, gpiOn: i > 1 && i < 7, fadeOn: i > 3, fade: i, gpi: i ? 'TTTTTTTTTTTTTTTT' : 'TTYY----TTYY----' }))
+    s.scenes = [[100, 'SCENE1'], [105, 'SCENE1_5'], [110, 'SCENE1_10'], [115, 'SCENE1_15'], [200, 'SCENE2'], [210, 'SCENE2_10'], [220, 'SCENE2_20'], [300, 'SCENE3'], [500, 'SCENE5']].map(([num, title], i) => ({ ...structuredClone(s.scene.set), num, title, comment: `comment ${String(i + 1).padStart(2, '0')}`, protect: i !== 4, data: '{}', time, focusOn: i < 5, gpiOn: i > 1 && i < 7, fadeOn: i > 3, fade: i, playOn: true, song: i < 2 ? '44.1kHz.wav' : '', offset: i / 2, gpi: i ? 'TTTTTTTTTTTTTTTT' : 'TTYY----TTYY----' }))
     Object.assign(s.scene, { cur: 100, sel: 200, title: 'SCENE1' }); s.scene.set.comment = 'comment 01'; s.setup.date.offset = 0
     s.events.list = [{ trig: 'M', what: '' }, { trig: 'I600', what: '' }, { trig: 'T5', what: 'SCENE|100' }]
     s.overlay.on = true; s.overlay.offsets = { 'fader|ch 1': 1, 'send|ch 2|0': -3 }; s.overlay.exclude = { 'ch 1': true }
     Object.assign(s.ui.ev, { draft: ui.sub === 'event' ? 'SCENE' : 'T,0,0,0,0', field: 3 })
-    Object.assign(s.ui.sc, { tab: 'comment', sort: 'no', down: false, multi: false, at: 100, open: '', row: 0, col: 0, cell: 'mix 1|ch 2', draft: ui.popup === 'scene/gpi' ? 'TTYY----TTYY----' : JSON.stringify({ fade: 0, to: '1'.repeat(230) }), title: 'SCENE1', comment: 'OPENING', to: '100', many: 'SINGLE', pick: 0, ...sc })
+    Object.assign(s.ui.sc, { tab: 'comment', sort: 'no', down: false, multi: false, at: 100, open: '', row: 0, col: 0, cell: 'mix 1|ch 2', draft: ui.popup === 'scene/play' ? '{"song":"","offset":0}' : ui.popup === 'scene/gpi' ? 'TTYY----TTYY----' : JSON.stringify({ fade: 0, to: '1'.repeat(230) }), title: 'SCENE1', comment: 'OPENING', to: '100', many: 'SINGLE', pick: 0, ...sc })
     const R = window.__pm7Rack
     s.rack.units = {}; s.rack.geq = {}; s.rack.auto = { ...s.rack.auto, size: 0, ch: [] }
     if (auto) { R.mountAuto(s, auto); s.rack.auto.ch.forEach((x, i) => { x.group = Math.floor((i % 12) / 2) % 5 }); s.rack.auto.ch[0].weight = -17; s.rack.auto.ch[0].src = 'ins 0 0 ch 1' }
