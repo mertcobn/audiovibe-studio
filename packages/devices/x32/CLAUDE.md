@@ -5,7 +5,7 @@ Kaynak: Mert'in proje dosyalarındaki X32 kılavuzu ve fotoğraflar (proje dosya
 - `src/model/` saf: ayarlar (`state.ts`, sürüm 1, bozuk kayıt onarılır), kazanç hesabı (`gains.ts`), banklar, fader yasası (X32 OSC), açılış kanal listesi (`startup.ts`: sitenin sesleriyle line check, CL5'teki gain − 7).
 - `src/audio/`: `x32Worklet.ts` (miks), `params.ts` (ayarlar → worklet), `engine.ts` (motora bağlanır), `protocol.ts` (ortak tipler; worklet dosyasını testlerden başka yerde import etme).
 - EQ ve dinamik hesapları CL5'ten: `@audiovibe/cl5/dsp/eqDsp`, `dynDsp`. CL5'te değişirse X32 testlerini de çalıştır.
-- `src/ui/`: `Front.tsx` (üst yüzey, üst fotoğrafın koordinatlarında 2000×1010), `Display.tsx` + `screen/` (sayfalar; enkoderlerin ne yaptığı `screen/specs.ts`), `Rear.tsx` (2250×560, jak kimlikleri katalogdakiyle aynı), renkler cihazın kendi `x32.css`'inde.
+- `src/ui/`: `Front.tsx` (üst yüzey, üst fotoğrafın koordinatlarında 2000×1030; çalışan parçalar `controls.tsx`, sabit çizim `panel/Body.tsx`, ölçüler `panel/geo.ts`), `Display.tsx` + `screen/` (sayfalar; enkoderlerin ne yaptığı `screen/specs.ts`), `Rear.tsx` (2250×560, jak kimlikleri katalogdakiyle aynı), renkler cihazın kendi `x32.css`'inde.
 - Efektler `model/fx.ts` (türler, 6 parametre) → `audio/fxParams.ts` (CL5'in `reverbDsp`/`fxTypes` ayarları). Sahneler ve kütüphane `model/scenes.ts`; gerçek konsolun `.scn` dosyası `model/scn.ts` (TODO(verify) konsolda).
 - Ekran menüleri kılavuz bölüm 7 ve FW 4.00 ile birebir (`ui/screen/specs.ts`, testler `src/menus.test.ts`); bir menüyü değiştirmeden önce kılavuzdaki enkoder sırasına bak.
 - ASSIGN: `model/assign.ts` + hedef listesi `model/targets.ts` (set A/B/C kullanıcı atar). Kanal adları `model/names.ts` (SETUP › scribble strip; klavyeden de yazılır). Osilatör `model/osc.ts` (worklet'te, bus'lardan önce düğümlere eklenir).
@@ -13,3 +13,10 @@ Kaynak: Mert'in proje dosyalarındaki X32 kılavuzu ve fotoğraflar (proje dosya
 - SOLO (`model/gains.ts`, UM 7.10.1): kanal PFL/AFL (`setup.soloAfl`), bus ve matris AFL (`setup.busAfl`, fabrika açık), DCA solo üyelerini çalar (`dcas[i].solo`, `setup.dcaAfl`); matris solosu worklet'te `matSolo`. CLEAR SOLO ve exclusive solo DCA'ları da kapatır.
 - Demo: `pnpm dev` (`?side=rear`). Kontrol: `npx vitest run && npx tsc -b && npx oxlint src`.
 - Cihaz/jak adları İngilizce. Logolar (Behringer, X32, MIDAS) fotoğraftan çizildi (`ui/logos.ts`); Mert birebir görünüm istiyor.
+
+## Üst ve arka panelin çizimi (26 Aralık 2026, PM7 yöntemi)
+- Her parçanın yeri, boyu ve rengi Behringer'in üst ve arka fotoğrafından ölçüldü (proje dosyaları `Behringer x32/`); ışık ve gölge degrade ile çizilir. Depoda fotoğraf yok.
+- Üst panel fotoğraf pikselindedir ve operatöre doğru genişler: x'i elle kaydırma, `panel/geo.ts` `px(x, y)` kullan. Kontroller ortalarından yerleşir.
+- Arka panel de fotoğraf pikselindedir (2000 geniş), bütünü `scale(1.125)` ile 2250×560 tuvale oturur. Jak yerleri `JACKS` listesinde; sabit çizim `RearBody`.
+- Yazılar `panel/T.tsx` ile, yazı tipi Source Sans 3 (`@fontsource`).
+- Düzeltirken: fotoğrafla sitenin aynı kırpıntısını yan yana koy, renkleri pikselden oku. Karşılaştırma: proje dosyaları `x32/karsilastirma-pm7-yontemi-on.png`, `-arka.png`.

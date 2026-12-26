@@ -14,7 +14,7 @@ const OUTLINE = 'M175 19.6H1825C1846 20 1858 25 1866 37C1874 50 1880 62 1885 80C
 /** The painted top between the cheeks. */
 const EDGE: [number, number][] = [[166, 19.6], [158.6, 32], [152, 62], [143, 112], [128, 205], [110, 316], [98.6, 395], [74, 585], [56, 740], [45.6, 850], [40.6, 919]]
 const EDGE_L = EDGE.map((p) => p.join(' ')).join('L')
-const DECK = `M${EDGE_L}H${2000 - 40.6}L${EDGE.toReversed().map(([x, y]) => `${2000 - x} ${y}`).join('L')}Z`
+const DECK = `M${EDGE_L}H${2000 - 40.6}L${[...EDGE].reverse().map(([x, y]) => `${2000 - x} ${y}`).join('L')}Z`
 /** Arm rest: its ends curl in over the cheeks. */
 const REST = 'M40.5 920H1959.5C1959 948 1955 962 1949 976C1941 992 1933 1003 1932.5 1016C1932.5 1021 1935 1023 1938 1024H62C65 1023 67.5 1021 67.5 1016C67 1003 59 992 51 976C45 962 41 948 40.5 920Z'
 const CURL = 'M40.5 912C40.5 948 45 962 51 976C59 992 67 1003 67.5 1016C67.5 1021 65 1023 62 1024'
@@ -177,7 +177,7 @@ function Defs() {
 function Cheek({ right }: { right?: boolean }) {
   return (
     <g transform={right ? 'matrix(-1,0,0,1,2000,0)' : undefined}>
-      <path d={`M175 19.6C154 20 141 25 133 37C125 50 119 62 114 80C94 135 77 195 64.5 240C44 330 30 420 18 510C10 575 4.5 645 2 735C0.5 830 3.5 900 8 960C11 985 14 997 19 1008C24 1017 37 1019.5 56 1022L68 1024L${EDGE.toReversed().map((p) => p.join(' ')).join('L')}Z`} fill="url(#x32-cheek-l)" />
+      <path d={`M175 19.6C154 20 141 25 133 37C125 50 119 62 114 80C94 135 77 195 64.5 240C44 330 30 420 18 510C10 575 4.5 645 2 735C0.5 830 3.5 900 8 960C11 985 14 997 19 1008C24 1017 37 1019.5 56 1022L68 1024L${[...EDGE].reverse().map((p) => p.join(' ')).join('L')}Z`} fill="url(#x32-cheek-l)" />
       {/* the light on the round edge */}
       <path d="M150 27C134 40 126 66 119 86C99 141 82 200 69.5 245C49 335 35 424 23 513C15 578 9.5 648 7 737C5.6 832 8.4 900 13 958" fill="none" stroke="#4a4a49" strokeWidth={5} opacity={0.75} filter="url(#x32-soft2)" />
       <path d={`M${EDGE_L}`} fill="none" stroke="#0f0f0f" strokeWidth={2.4} />

@@ -196,49 +196,15 @@
 .x32d-tiny { fill: #b8c6e0; font-size: 10px; text-anchor: middle; }
 
 /* rear */
-.x32-rear .x32-rear-hump { fill: #2b2b2d; }
-.x32-rear text { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; }
-.x32-rear .x32-rear-auxlabel { fill: #6a6a6e; }
-.x32-rear .x32-rear-body { fill: #444447; stroke: #151516; stroke-width: 2; }
-.x32-rear .x32-rear-cap { fill: #232325; }
-.x32-rear .x32-rear-face { fill: #3c3c3f; stroke: #2a2a2c; stroke-width: 2; }
-.x32-rear .x32-grille { fill: #151516; }
-.x32-rear .x32-rear-foot { fill: #1c1c1e; }
-.x32-rear .x32-rear-numbox { fill: none; stroke: #d0d1d4; stroke-width: 1; }
-.x32-rear .x32-rear-numtext { fill: #e8e9eb; font-size: 9px; font-weight: 700; text-anchor: middle; }
-.x32-rear .x32-rca-red { fill: #c0281f; stroke: #777; stroke-width: 1.5; }
-.x32-rear .x32-rca-white { fill: #e4e5e8; stroke: #777; stroke-width: 1.5; }
-.x32-rear .x32-rear-led { fill: #5a1a16; }
-.x32-rear .x32-rear-led.is-on { fill: #ff3324; }
-.x32-rear .x32-rear-rocker { fill: #0d0d0e; stroke: #555; }
-.x32-rear .x32-rear-mark { fill: #d8d9dc; }
-.x32-rear .x32-rear-iec { fill: #121213; stroke: #666; }
-.x32-rear .x32-rear-pin { fill: #9a9ba0; }
-.x32-rear .x32-rear-usbb { fill: #e2e3e6; stroke: #777; }
-.x32-rear .x32-rear-rjclip { fill: #9a9ba0; }
-.x32-rear .x32-rear-ethercon { fill: #1a1a1b; stroke: #9fa0a4; stroke-width: 1.5; }
-.x32-rear .x32-rear-cardlogo { fill: #e6e7ea; }
-
-.x32-rear .x32-rear-xxs { fill: #d0d1d4; font-size: 7px; text-anchor: middle; }
-.x32-rear .x32-rear-model { fill: #e6e7ea; font-size: 46px; font-style: italic; font-weight: 800; text-anchor: middle; }
-.x32-rear .x32-rear-frame { fill: none; stroke: #9fa0a4; stroke-width: 1.5; }
-.x32-rear .x32-rear-sec { fill: #e8e9eb; font-size: 11px; font-weight: 700; text-anchor: middle; }
-.x32-rear .x32-rear-sm { fill: #e8e9eb; font-size: 11px; text-anchor: middle; }
-.x32-rear .x32-rear-xs { fill: #d0d1d4; font-size: 9px; text-anchor: middle; }
-.x32-rear .x32-rear-tag { fill: #e6e7ea; }
-.x32-rear .x32-rear-tagtext { fill: #1a1a1b; font-size: 11px; font-weight: 700; text-anchor: middle; }
-.x32-rear .x32-rear-power { fill: #18191b; stroke: #555; }
-.x32-rear .x32-rear-card { fill: #202124; stroke: #77787c; }
-.x32-rear .x32-rear-rj { fill: #0e0e0f; stroke: #9fa0a4; }
-.x32-rear .x32-rear-din { fill: #111; stroke: #9fa0a4; stroke-width: 2; }
-.x32-rear .x32-trs-nut { fill: #b9babd; stroke: #555; }
-.x32-rear .x32-trs-ring { fill: #2a2a2c; }
-.x32-rear .x32-trs-hole { fill: #050506; }
+.x32-rear text { font-family: 'Source Sans 3', 'Myriad Pro', Arial, sans-serif; }
+.x32-rear .x32-rear-frame { fill: none; stroke: #c9ccca; stroke-width: 1.5; }
+.x32-rear .x32-rear-tag { fill: #d6d9d8; }
+.x32-rear .x32-rear-name { fill: none; stroke: #c9ccca; stroke-width: 1.1; }
+.x32-rear .x32-t.is-pushed { fill: #a19f9b; stroke: #8b8985; stroke-width: .2; }
+.x32-rear .x32-rear-cardlogo { fill: #d4d2ce; }
 .x32-rear .x32-jack { cursor: pointer; }
 .x32-rear .x32-hit { fill: transparent; }
-.x32-rear .x32-jack-ring { fill: none; stroke: #ffb43c; stroke-width: 4; }
-.x32-rear .rio-xlr-num { fill: #3a3a3d; font-size: 8px; text-anchor: middle; }
-.x32-rear .rio-push { fill: #2a2a2c; font-size: 10px; font-weight: 700; text-anchor: middle; }
+.x32-rear .x32-jack-ring { fill: none; stroke: #ffb43c; stroke-width: 3.6; }
 .x32d-pagetab.is-off { fill: #1d3d6e; stroke: #3769b4; }
 .x32d-pagetabtext.is-off { fill: #9bbde6; }
 .x32d-listhead { fill: #e8f1fb; font-size: 11px; font-weight: 700; }
