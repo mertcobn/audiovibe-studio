@@ -4,11 +4,14 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "Hub.h"
 
-class SendProcessor : public juce::AudioProcessor {
+class TrackListener;  // Processor.cpp
+
+class SendProcessor : public juce::AudioProcessor, private juce::VST3ClientExtensions {
  public:
   SendProcessor();
   ~SendProcessor() override;
@@ -42,14 +45,25 @@ class SendProcessor : public juce::AudioProcessor {
 
   /** Wire channel 0..143, -1: off. */
   int channel() const { return slot_->channel.load(); }
+  /** Picked by hand (editor): the hub no longer numbers this instance. -1: off. */
   void setChannel(int wire);
+  /** The hub numbers this instance (the DAW's track number, else the order instances opened). */
+  void setAuto();
+  bool isAuto() const { return slot_->autoChannel.load(); }
+  /** VST3 channel context (Reaper, Cubase...): the track's name, colour and number (1-based, 0: unknown). */
+  void setTrack(const juce::String& name, std::optional<uint32_t> argb, int number);
+  juce::VST3ClientExtensions* getVST3ClientExtensions() override { return this; }
   const Slot& slot() const { return *slot_; }
   bool connected() const { return hub_->connected(); }
 
  private:
+  // JUCE passes the VST3 track name and colour on but drops the track number: this listener takes the
+  // host's channel context instead (Processor.cpp).
+  int32_t queryIEditController(const Steinberg::TUID, void** obj) override;
   std::shared_ptr<Hub> hub_;
   Slot* slot_;
   /** Audio thread: the DAW position and transport, onto the slot; the block's position. */
   int64_t position();
   std::vector<float> zeros_;
+  std::unique_ptr<TrackListener> trackListener_;
 };

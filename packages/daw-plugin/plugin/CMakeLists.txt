@@ -30,6 +30,8 @@ juce_add_plugin(AudiovibeSend
   VST3_CATEGORIES Fx Tools)
 
 target_sources(AudiovibeSend PRIVATE Processor.cpp Editor.cpp)
+# The VST3 SDK's interface headers (bundled with JUCE): the track number listener in Processor.cpp.
+target_include_directories(AudiovibeSend PRIVATE ${juce_SOURCE_DIR}/modules/juce_audio_processors_headless/format_types/VST3_SDK)
 target_compile_definitions(AudiovibeSend PUBLIC
   JUCE_WEB_BROWSER=0
   JUCE_USE_CURL=0

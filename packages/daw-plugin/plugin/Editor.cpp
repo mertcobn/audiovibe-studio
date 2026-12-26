@@ -6,6 +6,7 @@ namespace {
 // The plugin draws itself; the site's colour tokens do not apply here (spec §9).
 const juce::Colour kBg(0xff16171a), kText(0xffd8d8d8), kDim(0xff7a7d85), kOn(0xff3ccf5a), kWarn(0xffe0a030),
     kErr(0xffe05050);
+constexpr int kAutoId = 2000, kOffId = 1000;
 }
 
 SendEditor::SendEditor(SendProcessor& p) : AudioProcessorEditor(p), proc_(p) {
@@ -17,12 +18,15 @@ SendEditor::SendEditor(SendProcessor& p) : AudioProcessorEditor(p), proc_(p) {
     addAndMakeVisible(l);
   }
   status_.setColour(juce::Label::textColourId, kDim);
-  channel_.addItem("Off", 1000);
+  // Auto: the DAW's track number (VST3), else the order the plugins opened (Logic); shown as "Auto (5)".
+  channel_.addItem("Auto", kAutoId);
+  channel_.addItem("Off", kOffId);
   for (int i = 1; i <= kMaxChannel + 1; ++i) channel_.addItem(juce::String(i), i);
-  channel_.setSelectedId(proc_.channel() < 0 ? 1000 : proc_.channel() + 1, juce::dontSendNotification);
+  channel_.setSelectedId(proc_.isAuto() ? kAutoId : proc_.channel() < 0 ? kOffId : proc_.channel() + 1, juce::dontSendNotification);
   channel_.onChange = [this] {
     const int id = channel_.getSelectedId();
-    proc_.setChannel(id == 1000 ? -1 : id - 1);
+    if (id == kAutoId) proc_.setAuto();
+    else proc_.setChannel(id == kOffId ? -1 : id - 1);
   };
   addAndMakeVisible(channel_);
   setSize(260, 110);
@@ -33,6 +37,9 @@ SendEditor::SendEditor(SendProcessor& p) : AudioProcessorEditor(p), proc_(p) {
 void SendEditor::timerCallback() {
   const Slot& s = proc_.slot();
   const int ch = proc_.channel();
+  const juce::String autoText = ch >= 0 ? "Auto (" + juce::String(ch + 1) + ")" : "Auto";
+  if (channel_.getItemText(0) != autoText) channel_.changeItemText(kAutoId, autoText);
+  if (proc_.isAuto() && channel_.getText() != autoText) channel_.setText(autoText, juce::dontSendNotification);
   juce::String text;
   if (s.unsupported) { text = "Unsupported rate"; statusDot_ = kErr; }
   else if (ch >= 0 && s.inUse) { text = "Channel " + juce::String(ch + 1) + " in use"; statusDot_ = kErr; }

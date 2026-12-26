@@ -455,3 +455,83 @@ TEST_CASE("a track that stops writing in mid-play holds the others for at most ~
   hub->detach(a);
   hub->detach(b);
 }
+
+namespace {
+// The channel the hub gave a slot, once it settles.
+int settled(Slot* s, int want) {
+  waitFor([&] { return s->channel.load() == want; });
+  return s->channel.load();
+}
+}  // namespace
+
+TEST_CASE("auto channel: instances number themselves in the order they open (Logic: no track number)") {
+  auto hub = Hub::acquire();
+  Slot* a = hub->attach();
+  Slot* b = hub->attach();
+  Slot* c = hub->attach();
+  for (Slot* s : {a, b, c}) s->prepare(48000, 512);
+  CHECK(settled(a, 0) == 0);
+  CHECK(settled(b, 1) == 1);
+  CHECK(settled(c, 2) == 2);
+  hub->detach(a);
+  hub->detach(b);
+  hub->detach(c);
+}
+
+TEST_CASE("auto channel: the DAW's track number wins (VST3 channel index), others take the lowest free") {
+  auto hub = Hub::acquire();
+  Slot* a = hub->attach();
+  Slot* b = hub->attach();
+  a->hostIndex = 4;  // track 5
+  for (Slot* s : {a, b}) s->prepare(48000, 512);
+  CHECK(settled(a, 4) == 4);
+  CHECK(settled(b, 0) == 0);
+  // the track is moved to position 2 in the DAW: it follows
+  a->hostIndex = 1;
+  CHECK(settled(a, 1) == 1);
+  CHECK(b->channel.load() == 0);
+  hub->detach(a);
+  hub->detach(b);
+}
+
+TEST_CASE("auto channel: a channel picked by hand is kept and auto ones go around it; no two share a number") {
+  auto hub = Hub::acquire();
+  Slot* m = hub->attach();
+  Slot* a = hub->attach();
+  Slot* b = hub->attach();
+  m->autoChannel = false;
+  m->channel = 0;
+  a->hostIndex = 0;  // wants 1, which the hand-picked one has
+  b->hostIndex = 0;  // the same DAW number again
+  for (Slot* s : {m, a, b}) s->prepare(48000, 512);
+  const int ca = settled(a, 1), cb = settled(b, 2);
+  CHECK(m->channel.load() == 0);
+  CHECK(ca != 0);
+  CHECK(cb != 0);
+  CHECK(ca != cb);
+  CHECK_FALSE(a->inUse.load());
+  CHECK_FALSE(b->inUse.load());
+  hub->detach(m);
+  hub->detach(a);
+  hub->detach(b);
+}
+
+TEST_CASE("auto channel: a number restored from the DAW project is kept, even before that instance is prepared") {
+  auto hub = Hub::acquire();
+  Slot* restored = hub->attach();
+  restored->channel = 2;  // saved in the project (auto), its prepare comes later
+  Slot* b = hub->attach();
+  Slot* c = hub->attach();
+  Slot* d = hub->attach();
+  for (Slot* s : {b, c, d}) s->prepare(48000, 512);
+  CHECK(settled(b, 0) == 0);
+  CHECK(settled(c, 1) == 1);
+  CHECK(settled(d, 3) == 3);  // 2 is the restored one's
+  restored->prepare(48000, 512);
+  std::this_thread::sleep_for(std::chrono::milliseconds(50));
+  CHECK(restored->channel.load() == 2);
+  hub->detach(restored);
+  hub->detach(b);
+  hub->detach(c);
+  hub->detach(d);
+}
