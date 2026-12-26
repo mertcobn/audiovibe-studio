@@ -1,6 +1,8 @@
 import { StrictMode, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { createRpio622State, RPIO622_JACKS, Rpio622RearView, Rpio622View } from './device'
+import { createRpio622State, RPIO622_JACKS, Rpio622View } from './device'
+
+import { Rear } from './ui/Rear'
 
 // Test page, not connected to sound: ?side=rear shows the rear panel, ?photo lights everything Yamaha's photo has lit.
 const query = new URLSearchParams(location.search)
@@ -16,6 +18,6 @@ function Top() {
 const rear = query.get('side') === 'rear'
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <div style={{ width: 'max-content' }}>{rear ? <Rpio622RearView label="RPio622" jacks={{}} /> : <Top />}</div>
+    <div style={{ width: 'max-content' }}>{rear ? <Rear label="RPio622" photo={photo} /> : <Top />}</div>
   </StrictMode>,
 )

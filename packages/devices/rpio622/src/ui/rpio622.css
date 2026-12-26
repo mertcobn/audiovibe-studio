@@ -43,3 +43,12 @@
 .rp622 .rp-tip rect { fill: #0d1015; stroke: #4a5468; stroke-width: 2; }
 .rp622 .rp-tip text { fill: #f3f5f9; }
 .rp622 .rio-plug { pointer-events: none; }
+
+/* rear */
+.rp622 .rp-rear { fill: #f4f4f4; stroke: #f4f4f4; stroke-width: .5; word-spacing: 3px; }
+.rp622 path.rp-rear, .rp622 rect.rp-rear { stroke: none; }
+.rp622 .rp-rear.is-mid { stroke-width: 1.2; }
+.rp622 .rp-rear.is-bold { stroke-width: 2.2; }
+.rp622 .rp-rear-neg { fill: #2c2c2c; word-spacing: 6px; }
+.rp622 .rp-rear-line { fill: none; stroke: #f4f4f4; stroke-width: 3; }
+.rp622 .rp-rear-box path { fill: none; stroke: #f4f4f4; stroke-width: 5.4; }
