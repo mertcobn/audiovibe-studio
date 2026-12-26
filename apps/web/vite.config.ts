@@ -10,5 +10,7 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./src/test-setup.ts'],
+    // Bütün cihazları çizen testler tek başına 1 sn sürer; dolu CI makinesinde varsayılan 5 sn'yi aşabiliyor.
+    testTimeout: 15000,
   },
 })
