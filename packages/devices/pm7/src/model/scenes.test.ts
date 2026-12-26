@@ -1,7 +1,7 @@
 import { produce, type Draft } from 'immer'
 import { describe, expect, it } from 'vitest'
 import { filterOf, setOther, setParams, setStrips } from './filters'
-import { deleteScenes, duplicateScene, globalPaste, listUndo, recallScene, renameScene, scenesShown, stepFades, storeScene, suggestNumber, togglePreview, undoScene } from './scenes'
+import { deleteScenes, duplicateScene, globalPaste, listUndo, recallScene, renameScene, sceneEdited, scenesShown, stepFades, storeScene, suggestNumber, togglePreview, undoScene } from './scenes'
 import { createPm7State, newScene, SCENES_MAX, type Filters, type Pm7State } from './state'
 
 const run = (s: Pm7State, f: (d: Draft<Pm7State>) => void) => produce(s, f)
@@ -14,6 +14,17 @@ describe('scenes (OM p.312-317, p.338)', () => {
     s = run(s, (d) => { d.channels[4].fader = 0; d.channels[9].pan = 20; d.mixes[2].eq.bands[7].gain = 0; recallScene(d, 100) })
     expect(s.channels).toEqual(channels)
     expect(s.mixes).toEqual(mixes)
+  })
+
+  it('the menu bar marks an edited scene: not after a store or recall, nor for the layers of the surface', () => {
+    let s = run(createPm7State(), (d) => { d.channels[4].fader = -3; storeScene(d, 100, 'A') })
+    expect(sceneEdited(s)).toBe(false)
+    s = run(s, (d) => { d.ui.bays[0].bank = 'mix'; d.selected = 'ch 9' })
+    expect(sceneEdited(s)).toBe(false)
+    s = run(s, (d) => { d.channels[4].fader = -4 })
+    expect(sceneEdited(s)).toBe(true)
+    expect(sceneEdited(run(s, (d) => { recallScene(d, 100) }))).toBe(false)
+    expect(sceneEdited(run(createPm7State(), (d) => { d.channels[4].fader = -4 }))).toBe(false)
   })
 
   it('RECALL SAFE keeps a channel as it is; what belongs to the surface stays', () => {

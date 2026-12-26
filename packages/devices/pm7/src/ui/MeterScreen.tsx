@@ -10,7 +10,7 @@ import { meterSteps } from '../meters'
 import { fmtDb } from './format'
 import { levelPos } from './geo'
 import { useMeter } from './parts'
-import { kit, onOff, scale, Seg, type Tools } from './windowParts'
+import { kit, onOff, Seg, type Tools } from './windowParts'
 
 const PITCH = 19
 type Read = (m: Pm7Meters) => number
@@ -19,14 +19,43 @@ interface Column { id: string; read: Read; held?: Read; label: string }
 /** Σ over each column. */
 const Clip = ({ t, x, y, read }: { t: Tools; x: number; y: number; read: (m: Pm7Meters) => boolean }) => t.rect(x - 4, y, x + 4, y + 4, useMeter(read) ? '#e2351f' : '#2b2f36')
 
+const MARKS = [10, 0, -10, -30, OFF_DB]
+const STEPS = [0, -6, -12, -18, -30, -60]
+const RULE = '#6d6f73'
+/** Where a step stands in a column of meters that starts at y. */
+const stepY = (y: number, db: number) => y + (meterSteps.coarse.indexOf(db) + 0.36) * (73 / meterSteps.coarse.length)
+/** The lines behind the meters (`y` their top) and the faders (`fy`), and what is printed beside them (OM p.191). */
+const Lines = ({ t, x0, x1, y, fy }: { t: Tools; x0: number; x1: number; y: number; fy: (db: number) => number }) => (
+  <g>{STEPS.map((db) => t.line([[x0, stepY(y, db)], [x1, stepY(y, db)]], RULE, 0.7))}{MARKS.map((db) => t.line([[x0 - 3, fy(db)], [x1 + 3, fy(db)]], RULE, 0.8))}</g>
+)
+const Marks = ({ t, x, y, fy }: { t: Tools; x: number; y: number; fy: (db: number) => number }) => (
+  <g>
+    {t.text(x, y - 5.5, 8, 'Σ', 'is-grey is-plain')}{STEPS.map((db) => t.text(db ? x : x - 1, stepY(y, db), db ? 9 : 8, db ? String(db) : 'OVER', 'is-grey is-plain'))}
+    {MARKS.map((db) => t.text(x, fy(db), db === OFF_DB ? 12 : 9.4, db === OFF_DB ? '∞' : String(Math.abs(db)), 'is-grey is-plain'))}
+  </g>
+)
+const Fader = ({ t, x, fy, db, on }: { t: Tools; x: number; fy: (db: number) => number; db: number; on: boolean }) => {
+  const y = fy(db)
+  const [edge, groove] = on ? ['#8b8d90', '#2b2c2e'] : ['#2f3135', '#a9acb0']
+  return (
+    <g>
+      {t.line([[x, fy(10) - 1], [x, fy(OFF_DB) + 1]], '#07080a', 2)}
+      {t.rect(x - 5.2, y - 6.8, x + 5.2, y + 6.8, on ? '#d4d6d8' : '#4a4d52', 0, '#0c0d0e', 0.5)}
+      {[-6, 2.6].map((d) => t.rect(x - 4.8, y + d, x + 4.8, y + d + 1.8, on ? '#f6f7f8' : '#5d6066'))}{[-2.6, 5.4].map((d) => t.line([[x - 4.8, y + d], [x + 4.8, y + d]], edge, 0.9))}
+      {t.line([[x - 5, y], [x + 5, y]], groove, 1.1)}
+    </g>
+  )
+}
+
 /** Meters, cue lamps, [ON], faders and values of up to twelve strips; a touch brings their layer to the bay. */
 function Block({ t, x, y, columns, press, last }: { t: Tools; x: number; y: number; columns: Column[]; press: string; last: boolean }) {
   const { s } = t
   const w = (columns.length - 1) * PITCH
-  const fy = (db: number) => y + 184 - levelPos(db) * 54
+  const fy = (db: number) => y + 182 - levelPos(db) * 54
   return (
     <g data-btn={press || undefined} role={press ? 'button' : undefined} className={press ? 'pm7-btn' : undefined}>
       {t.rect(x - 32, y - 3, x + w + 32, y + 213, 'transparent')}
+      <Lines t={t} x0={x - 4} x1={x + w + 4} y={y + 13} fy={fy} />
       {columns.map(({ id, read, held, label }, i) => {
         const a = x + i * PITCH
         const { fader, on } = levelOf(s, id)
@@ -41,17 +70,15 @@ function Block({ t, x, y, columns, press, last }: { t: Tools; x: number; y: numb
             <Seg t={t} x={a} y={y + 13} h={73} steps={meterSteps.coarse} read={read} held={held} />
             {[1, 2].map((bus) => <circle key={bus} cx={t.x(a, y + 82 + bus * 9)} cy={t.y(y + 82 + bus * 9)} r={1.5} fill={lamp && dest & bus ? '#dfe64a' : '#26282c'} />)}
             {t.rect(a - 7, y + 108, a + 7, y + 119, on ? '#efe9d8' : '#26282c', 0.6)}{t.text(a, y + 114, 9, 'ON', on ? 'is-dark is-plain' : 'is-dim')}
-            {t.line([[a, y + 128], [a, y + 185]], '#07080a', 1.8)}
-            {t.rect(a - 5, fy(fader) - 6, a + 5, fy(fader) + 6, on ? '#d9dce2' : '#4a4e56')}{t.line([[a - 5, fy(fader)], [a + 5, fy(fader)]], '#24262a', 0.9)}
+            <Fader t={t} x={a} fy={fy} db={fader} on={on} />
             {t.rect(a - 17, vy - 5.5, a + 17, vy + 5.5, '#07080a', 0, isolated ? '#e2351f' : undefined, 0.8)}{t.text(a, vy, 9.4, fmtDb(fader), 'is-plain')}
           </g>
         )
       })}
       {[x - 19, ...(last ? [x + w + 19] : [])].map((a, i) => (
         <g key={i}>
-          {t.text(a, y + 7, 8, 'Σ', 'is-grey is-plain')}{scale(t, a, y + 13, 73, meterSteps.coarse, 8.4, 7)}
+          <Marks t={t} x={a} y={y + 13} fy={fy} />
           {t.text(a, y + 91, 7.6, 'CUE A', 'is-grey is-plain')}{t.text(a, y + 100, 7.6, 'CUE B', 'is-grey is-plain')}
-          {[10, 0, -10, -30, OFF_DB].map((db) => t.text(a, fy(db), 9, db === OFF_DB ? '∞' : String(Math.abs(db)), 'is-grey is-plain'))}
         </g>
       ))}
     </g>
@@ -60,36 +87,52 @@ function Block({ t, x, y, columns, press, last }: { t: Tools; x: number; y: numb
 const strip = (id: string, label: string): Column => ({ id, label, read: (m) => m.strips[id] ?? -Infinity, held: (m) => m.held?.[id] ?? -Infinity })
 const most = (s: Pm7State, n: number, from: 'strips' | 'held'): Read => { const ids = dcaMembers(s, n); return (m) => Math.max(-Infinity, ...ids.map((id) => m[from]?.[id] ?? -Infinity)) }
 
-/** STEREO, CUE and MONITOR down the right side. */
+/** STEREO, CUE and MONITOR down the right side: only STEREO is cued, only MONITOR has a centre (OM p.191). */
 const Masters = memo(function Masters({ t }: { t: Tools }) {
   const { s } = t
-  const pair = (y: number, title: string, kind: string, read: (side: number, ch: number) => Read) => (
-    <g key={title}>
-      {t.line([[815, y - 9], [1020, y - 9]], '#7b808a', 0.7)}{t.text(816, y - 2, 11, title, 'is-grey', 'start')}
-      {['a', 'b'].map((k, i) => {
-        const a = 920 + i * 59
-        const { fader, on } = levelOf(s, `${kind} ${k}`)
-        const fy = (db: number) => y + 197 - levelPos(db) * 54
-        return (
-          <g key={k} data-btn={kind === 'mon' ? undefined : `bridge|${'lc'[t.bay]}|${kind}|${i}`} role="button" className="pm7-btn">
-            {t.rect(a - 28, y + 3, a + 28, y + 216, 'transparent')}
-            {t.text(a, y + 8, 11, `– ${k.toUpperCase()} –`, 'is-grey')}
-            {[0, 1].map((c) => <g key={c}>{t.text(a - 9 + c * 18, y + 19, 10.5, 'LR'[c], 'is-grey')}<Seg t={t} x={a - 9 + c * 18} y={y + 30} h={73} steps={meterSteps.coarse} read={read(i, c)} /></g>)}
-            {t.rect(a - 7, y + 128, a + 7, y + 139, on ? '#efe9d8' : '#26282c', 0.6)}{t.text(a, y + 134, 9, 'ON', on ? 'is-dark is-plain' : 'is-dim')}
-            {t.line([[a, y + 141], [a, y + 198]], '#07080a', 1.8)}{t.rect(a - 5, fy(fader) - 6, a + 5, fy(fader) + 6, on ? '#d9dce2' : '#4a4e56')}{t.line([[a - 5, fy(fader)], [a + 5, fy(fader)]], '#24262a', 0.9)}
-            {t.rect(a - 17, y + 204, a + 17, y + 215, '#07080a')}{t.text(a, y + 210, 9.4, fmtDb(fader), 'is-plain')}
-          </g>
-        )
-      })}
-      {scale(t, 949.5, y + 30, 73, meterSteps.coarse, 8.4, 7)}
-    </g>
-  )
+  const pair = (rule: number, title: string, kind: string, read: (side: number, ch: number) => Read) => {
+    const cued = kind === 'st'
+    const three = kind === 'mon'
+    const y = rule + (cued ? 42 : 40)
+    const on0 = y + (cued ? 99 : 81)
+    const fy = (db: number) => on0 + 69 - levelPos(db) * 54
+    return (
+      <g key={title}>
+        {!cued && t.line([[816, rule], [1020, rule]], '#7b808a', 0.7)}{t.text(816, rule + (cued ? 9 : 7), 11, title, 'is-grey', 'start')}
+        {['a', 'b'].map((k, i) => {
+          const xs = three ? [[893, 911.5, 929.5], [971, 989, 1007]][i] : [[911.5, 930], [971, 989]][i]
+          const a = (xs[0] + xs[xs.length - 1]) / 2
+          const { fader, on } = levelOf(s, `${kind} ${k}`)
+          const id = `${kind} ${k}`
+          const dest = s.cue.dest[cueIndex(id)] ?? 0
+          return (
+            <g key={k} data-btn={three ? undefined : `bridge|${'lc'[t.bay]}|${kind}|${i}`} role="button" className="pm7-btn">
+              {t.rect(a - 28, y - 32, a + 28, fy(OFF_DB) + 22, 'transparent')}
+              {t.text(a, y - 25, 11, k.toUpperCase(), 'is-grey')}{[-1, 1].map((d) => <g key={d}>{t.line([[a + d * 7, y - 25], [a + d * (three ? 24 : 16.5), y - 25]], '#7b808a', 0.8)}</g>)}
+              <Lines t={t} x0={xs[0]} x1={xs[xs.length - 1]} y={y} fy={fy} />{MARKS.map((db) => t.line([[a - (three ? 26 : 17), fy(db)], [a + (three ? 26 : 17), fy(db)]], RULE, 0.8))}
+              {xs.map((x, c) => (
+                <g key={c}>
+                  {t.text(x, y - 14, 10.5, 'LRC'[c], 'is-grey')}<Clip t={t} x={x} y={y - 6} read={(m) => (cued ? clips(m, id) : read(i, c)(m) >= 0)} />
+                  <Seg t={t} x={x} y={y} h={73} steps={meterSteps.coarse} read={read(i, c)} />
+                  {cued && [1, 2].map((bus) => <circle key={bus} cx={t.x(x, y + 69 + bus * 9)} cy={t.y(y + 69 + bus * 9)} r={1.5} fill={cueLamp(s, id) && dest & bus ? '#dfe64a' : '#26282c'} />)}
+                </g>
+              ))}
+              {t.rect(a - 7, on0 - 5.5, a + 7, on0 + 5.5, on ? '#efe9d8' : '#26282c', 0.6)}{t.text(a, on0 + 0.5, 9, 'ON', on ? 'is-dark is-plain' : 'is-dim')}
+              <Fader t={t} x={a} fy={fy} db={fader} on={on} />
+              {t.rect(a - 17, fy(OFF_DB) + 7.5, a + 17, fy(OFF_DB) + 18.5, '#07080a')}{t.text(a, fy(OFF_DB) + 13, 9.4, fmtDb(fader), 'is-plain')}
+            </g>
+          )
+        })}
+        <Marks t={t} x={950.5} y={y} fy={fy} />{cued && ['CUE A', 'CUE B'].map((w, i) => t.text(950.5, y + 78 + i * 9, 7.6, w, 'is-grey is-plain'))}
+      </g>
+    )
+  }
   return (
     <g>
       {t.line([[811, 48], [811, 714]], '#7b808a', 0.8)}
-      {pair(52, 'STEREO / MONO', 'st', (i, c) => (m) => m.strips[`st ${'ab'[i]} ${'lr'[c]}`] ?? m.strips[`st ${'ab'[i]}`] ?? -Infinity)}
-      {pair(278, 'CUE', 'cue', (i, c) => (m) => (i ? m.cueB : m.cue)?.[c] ?? -Infinity)}
-      {pair(504, 'MONITOR', 'mon', (i, c) => (m) => m.mon?.[i * 2 + c] ?? -Infinity)}
+      {pair(41, 'STEREO / MONO', 'st', (i, c) => (m) => m.strips[`st ${'ab'[i]} ${'lr'[c]}`] ?? m.strips[`st ${'ab'[i]}`] ?? -Infinity)}
+      {pair(280, 'CUE', 'cue', (i, c) => (m) => (i ? m.cueB : m.cue)?.[c] ?? -Infinity)}
+      {pair(499, 'MONITOR', 'mon', (i, c) => (m) => (c === 2 ? m.monC?.[i] : m.mon?.[i * 2 + c]) ?? -Infinity)}
     </g>
   )
 }, (a, b) => a.t.s === b.t.s && a.t.bay === b.t.bay)
@@ -118,7 +161,7 @@ export function MeterScreen({ s, bay }: { s: Pm7State; bay: 0 | 1 }) {
       {t.btn(852, 6, 950, 37, 'PEAK HOLD', onOff(peakHold), 'peak-hold|', 13)}
       {t.btn(972, 6, 1020, 37, '×', 'dark', 'close', 22)}
       {tab === 'in' && Array.from({ length: Math.ceil(CHANNELS / 48) }, (_, r) => <g key={r}>{r > 0 && t.line([[3, 43 + r * 225], [r === 2 ? 760 : 1010, 43 + r * 225]], '#7b808a', 0.7)}{blocks('ch', r * 4, Math.min(48, CHANNELS - r * 48), 52 + r * 225, 36)}</g>)}
-      {tab === 'out' && <>{blocks('mix', 0, 36, 52, 68)}{blocks('mix', 3, 24, 277, 68)}{rule(502, '')}{blocks('mtx', 0, 24, 502, 68)}{t.text(4, 51, 11, 'MIX', 'is-grey', 'start')}{t.text(4, 501, 11, 'MTRX', 'is-grey', 'start')}<Masters t={t} /></>}
+      {tab === 'out' && <>{blocks('mix', 0, 36, 52, 68)}{blocks('mix', 3, 24, 277, 68)}{rule(502, '')}{blocks('mtx', 0, 24, 502, 68)}{t.text(4, 51, 11, 'MIX', 'is-grey', 'start')}{t.text(4, 501, 11, 'MATRIX', 'is-grey', 'start')}<Masters t={t} /></>}
       {tab === 'dca' && <>{t.text(130, 278, 11, 'DCA', 'is-grey')}{[0, 1].map((b) => <Block key={b} last={b === 1} t={t} x={185 + b * 248} y={278} press={`bridge|${side}|dca|${b}`} columns={Array.from({ length: 12 }, (_, i) => { const n = b * 12 + i; return { id: `dca ${n + 1}`, label: String(n + 1), read: most(s, n, 'strips'), held: most(s, n, 'held') } })} />)}<Masters t={t} /></>}
     </g>
   )

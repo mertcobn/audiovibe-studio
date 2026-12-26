@@ -6,6 +6,7 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { pm7Meters } from '../meters'
 import { pressButton, turnTouch } from '../model/panel'
+import { activeKnob } from '../model/screen'
 import { createPm7State, newScene, parsePm7State, type Pm7State } from '../model/state'
 import { Front } from './Front'
 
@@ -222,6 +223,24 @@ describe('CH PARAMETER', () => {
     t.btn('tab|ch/from')
     expect(t.has('flip|ch 1|send-on-0')).toBe(true)
     expect(t.has('flip|ch 1|send-on-1')).toBe(false)
+  })
+  it('DCA / MUTE ASSIGN: the group\'s name opens NAME, and the groups show the names (OM p.231, p.235)', () => {
+    const t = live((s) => { s.ui.popup = 'ch/dca/mute'; s.muteNames[1] = 'Band' })
+    t.btn('group|mute|1')
+    expect(t.c.textContent).toContain('Band')
+    t.btn('name|mute 2')
+    expect(t.box.s.ui.sub).toBe('name|mute 2')
+    expect(t.c.textContent).toContain('HIDE ICONS')
+    t.btn('close')
+    expect([t.box.s.ui.sub, t.box.s.ui.popup]).toEqual(['', 'ch/dca/mute'])
+  })
+  it('DYNAMICS 1CH: the encoders turn the row of the knob touched last (OM p.203)', () => {
+    const t = live((s) => { s.ui.popup = 'ch/dyn/1ch' })
+    expect(activeKnob(t.box.s, 1, 0)[1]).toBe('dyn1-threshold')
+    t.turn('c|ch 1|dyn1-keyQ')
+    expect([0, 2, 3, 9].map((c) => activeKnob(t.box.s, 1, c)[1])).toEqual(['', 'dyn1-keyQ', 'dyn1-keyFreq', 'dyn2-keyFreq'])
+    t.turn('c|ch 1|dyn1-range')
+    expect([0, 2, 8].map((c) => activeKnob(t.box.s, 1, c)[1])).toEqual(['dyn1-threshold', 'dyn1-attack', 'dyn2-attack'])
   })
   it('DCA / MUTE ASSIGN: SET BY SEL, the chooser, MUTE SAFE, MASTER and CLEAR ALL', () => {
     const t = at('ch/dca/dca')

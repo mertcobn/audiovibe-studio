@@ -11,12 +11,14 @@ import { EqDefs } from './panels/Eq'
 import { ModDefs } from './panels/Mod'
 import { IconDefs } from './PlugIcons'
 import { memo, useEffect, useState, type ReactNode } from 'react'
+import { useStore } from 'zustand'
+import { pm7Usb } from '../recorder'
 import { eventText } from '../model/events'
 import { useTimeCode } from './timeCode'
 import { clockText, wallNow } from '../model/system'
-import { sceneNo, sceneTitle } from '../model/scenes'
+import { sceneEdited, sceneNo, sceneTitle } from '../model/scenes'
 import { eqCurve } from '../model/eq'
-import { cueLamp } from '../model/cue'
+import { cued, cueLamp } from '../model/cue'
 import { MENUS } from '../model/menus'
 import { rings } from '../model/screen'
 import { DYN_SHORT, dynKnobs, param } from '../model/params'
@@ -206,15 +208,21 @@ const Bridge = memo(function Bridge({ du, mark, show, members }: { du: number; m
   )
 })
 
-const MENU: [string, string[]][] = [
-  ['M10 -9V-3M14 -9V-3M18 -9V-3M22 -9V-3M9 -9H24M9 -3H24M10 1V-2M23 1V-2', ['SENDS ON', 'FADER']],
-  ['M14 -1V-4A7 7 0 0 1 28 -4V-1M14 -3Q11 0 14.6 3M28 -3Q31 0 27.4 3', ['MONITOR']],
-  ['M4 -5H16V-1H4ZM5 1H15M19 -8V4M24.5 -1A2.2 2.2 0 1 1 27 -1M31 -1A2.2 2.2 0 1 1 33.4 -1M23 1.2H35', ['RACK&REC']],
-  ['M14 3L26 -8M14 -8L27 4M25 -9L28 -6M12 -6L16 -9', ['SETUP']],
-  ['M15 -9H28V4H15ZM19.3 -9V4M23.6 -9V4M15 -4.7H28M15 -0.4H28', ['PATCH']],
-  ['M12 -5H30V3H12ZM17 -5V-8H25V-5M12 -1H30', ['CH JOB']],
+/** The menu buttons' symbols in the console's pixels from the button's corner (OM p.156, and the photo). */
+const PATCH_ICON = `M21 5.7H42.2V27H21Z${Array.from({ length: 16 }, (_, k) => (k % 5 ? `M${22.1 + (k % 4) * 5} ${6.8 + Math.floor(k / 4) * 5}h4v4h-4Z` : '')).join('')}`
+const SLOTS = [19, 25, 31, 37].map((x, i) => `M${x} ${i === 1 ? 12 : 14}h4v${i === 1 ? 5.6 : 6}h-4ZM${x + 1.2} 9h1.7v${i === 1 ? 1.8 : 3.6}h-1.7Z`).join('')
+const MENU: [ReactNode, string[]][] = [
+  [<path key="i" fillRule="evenodd" d={`M16 7.6Q16 6 17.6 6H42.4Q44 6 44 7.6V20.8H16Z${SLOTS}`} />, ['SENDS ON', 'FADER']],
+  [<g key="i"><path className="is-line" d="M22 20.5C20.6 10 24.8 4.9 30 4.9S39.6 10 39.2 20.5" strokeWidth={2} /><circle cx={24.1} cy={22.6} r={3.4} /><circle cx={35.6} cy={25.1} r={4.8} /></g>, ['MONITOR']],
+  [<g key="i"><path fillRule="evenodd" d="M6.8 10H24.6L27.6 12.4H4.2ZM3 13H29V18.6H3ZM3 19.2H29V25H3ZM7 14.2V16.8H18V14.2ZM7 20.2V23H18V20.2ZM32.1 9H33V25H32.1Z" /><circle className="is-line" cx={39.8} cy={18} r={4.1} strokeWidth={1.9} /><circle className="is-line" cx={53.8} cy={18} r={4.1} strokeWidth={1.9} /><path className="is-line" d="M39.8 22.1H53.8" strokeWidth={1.9} /></g>, ['RACK&REC']],
+  [<g key="i"><path d="M28 6Q34.2 3.4 38.8 8.2L41 11.8L43.2 10.2L45 13L42 16.6L39.4 15.4L38 13.4Q36.4 13 35 15L33.6 17.2L31.4 15.6Q34 12 31.6 8.6Q30.2 6.8 28 6ZM26 21L28.2 22.8L23 28.6L20 26.2Z" /><path d="M17 9.4A5 5 0 0 0 24.2 14.8L36.4 27.6A2 2 0 0 0 39.8 24.6L26.2 11.9A5 5 0 0 0 20.8 5.4L23.4 8.6L22 11.4L19.2 11.5Z" /></g>, ['SETUP']],
+  [<path key="i" fillRule="evenodd" d={PATCH_ICON} />, ['PATCH']],
+  [<g key="i"><path fillRule="evenodd" d="M18 10H25V7Q25 5.8 26.2 5.8H35.8Q37 5.8 37 7V10H44V15L33.4 18.6V16.4H28.6V18.6L18 15ZM26.8 10H35.2V7.6H26.8ZM18 16.6L28.6 20.2V22.4H33.4V20.2L44 16.6V26H18Z" /><path d="M51.5 4.2H59L55.2 8.6Z" /></g>, ['CH JOB']],
 ]
+const METER_ICON = [13, 11, 11, 8, 9, 10, 8, 11].map((n, i) => Array.from({ length: n }, (_, k) => `M${i * 4.1} ${-0.8 - k * 1.27}h2.9v.8h-2.9Z`).join('')).join('')
 const OPENS = ['', 'monitor', 'rack', 'setup', 'patch', 'job']
+/** The first word of the windows each menu button opens. */
+const MENU_OF: Record<string, string> = { monitor: 'monitor', rack: 'rack', ins: 'rack', rec: 'rack', setup: 'setup', patch: 'patch', job: 'job' }
 /** The time of the internal clock (OM p.88). */
 function Clock({ p, state }: { p: Px; state: Pm7State }) {
   const [, tick] = useState(0)
@@ -229,10 +237,29 @@ function EventField({ p, state }: { p: Px; state: Pm7State }) {
   return <><S p={p} x={1293.4} y={287.8} s={9.4} a="start">{next ? `${String(at).padStart(4, '0')} ${eventText(state, next)}`.slice(0, 32) : '----'}</S>{state.events.source !== 'OFF' && <S p={p} x={1293.4} y={300} s={8.4} a="start" c="is-grey">{time}</S>}</>
 }
 /** Selected channel, scene, status and the menu buttons (positions of bay C). */
-/** The lamps read the CUE meters; the others follow with their functions. */
+/** What the status area shows under the network lamps: right column first, as in the manual (OM p.88, pictures p.215 and 227). */
+function useStatus(state: Pm7State): [string, string, string?][] {
+  const usb = useStore(pm7Usb, (u) => u.mode)
+  const all: [boolean, string, string, string?][] = [
+    [state.osc.on, 'OSC', '#dbe04c'], [state.monitor.talkback, 'TB', '#dbe04c'], [usb === 'rec', 'REC', '#e2351f', ''], [usb === 'play', 'PLAY', '#12a06a', ''],
+    [state.overlay.on, 'OVLY', '#dbe04c'], [state.ui.temp !== '', 'LINK', '#dbe04c'], [state.ui.alt, 'ALT', '#dbe04c'], [state.cue.solo, 'SOLO', '#e2351f', ''],
+  ]
+  return all.filter(([on]) => on).slice(0, 4).map(([, label, fill, dark]) => [label, fill, dark])
+}
+const SPOTS = [[1508.4, 1525.2, 288.8], [1485.6, 1502.4, 288.8], [1508.4, 1525.2, 295.4], [1485.6, 1502.4, 295.4]]
+
+/** [E]: the mix is no longer as the current scene has it. Looked at once the hands rest: the whole mix is compared. */
+function useEdited(state: Pm7State): boolean {
+  const [edited, set] = useState(false)
+  useEffect(() => { const t = setTimeout(() => set(sceneEdited(state)), 400); return () => clearTimeout(t) }, [state])
+  return edited
+}
 export function Toolbar({ du, state, bay }: { du: number; state: Pm7State; bay: 0 | 1 }) {
   const busy = useCued()
-  const lamp = (on: string) => (busy ? on : '#4b5464')
+  const buses = ([1, 2] as const).filter((b) => cued(state, b).length > 0).map((b) => 'AB'[b - 1]).join('+') || (busy ? 'A' : '')
+  const status = useStatus(state)
+  const edited = useEdited(state)
+  const [opened] = (state.ui.popupBay === bay ? state.ui.popup : '').split('/')
   const p = shift(du)
   const { scene } = state
   const more = scene.sel === scene.cur ? state.scenes.filter((x) => x.num > scene.cur).slice(0, 2) : []
@@ -250,34 +277,35 @@ export function Toolbar({ du, state, bay }: { du: number; state: Pm7State; bay: 
       {pill(1246.8, 1273.4, 285.4, 291.4, '#1f63e0')}<S p={p} x={1260} y={288.6} s={6}>CS 1</S>
       {pill(1247, 1273.6, 297.4, 303.6, '#0d9a5a')}<S p={p} x={1260.3} y={300.6} s={6}>2</S>
       {state.events.mode !== 'DISABLE' ? <EventField p={p} state={state} /> : <g className={scene.live ? 'pm7-s-preview' : undefined}>
-        <g className={scene.sel === scene.cur ? undefined : 'pm7-blink'}><S p={p} x={1293.4} y={287.8} s={10.6} a="start">{`${sceneNo(scene.sel)} ${scene.sel === scene.cur ? scene.title : sceneTitle(state, scene.sel)}`}</S></g>
+        <g className={scene.sel === scene.cur ? undefined : 'pm7-blink'}><S p={p} x={1293.4} y={287.8} s={10.6} a="start">{`${sceneNo(scene.sel)}\u00a0 ${scene.sel === scene.cur ? scene.title : sceneTitle(state, scene.sel)}`}</S></g>
         {more.map((x, i) => <S key={x.num} p={p} x={1293.4} y={296.8 + i * 7} s={6.8} a="start" c="is-grey">{`${sceneNo(x.num)} ${x.title}`}</S>)}
       </g>}
       <Clock p={p} state={state} />
+      {edited && <g data-status="E">{pill(1470.6, 1479, 283.6, 290.6, '#dbe04c')}<S p={p} x={1474.8} y={287.2} s={6.6} c="is-dark">E</S></g>}
       <Hit p={p} x0={1277.4} x1={1483} y0={281} y1={312} btn={`open|${'lc'[bay]}|scene/list`} />
       <path d={`M${p(1278, 308)} 308H${p(1483, 308)}`} className="pm7-s-line is-soft" />
       <path d={quad(p, 1484, 1526, 280.6, 312.4)} className="pm7-s-black" />
-      {pill(1485.6, 1493, 282.4, 288, lamp('#dbe04c'))}<S p={p} x={1489.2} y={285.4} s={5.6} c="is-dark">M</S>
-      {pill(1501.6, 1508.4, 282.4, 288, lamp('#12a06a'))}<S p={p} x={1505} y={285.4} s={5.6}>C</S>
-      {pill(1509.8, 1516.6, 282.4, 288, lamp('#12a06a'))}<S p={p} x={1513.2} y={285.4} s={5.6}>D</S>
-      {pill(1518, 1525, 282.4, 288, '#4b5464')}<S p={p} x={1521.4} y={285.4} s={5.6}>E</S>
-      {pill(1508.4, 1525.2, 288.8, 294.6, state.osc.on ? '#dbe04c' : '#4b5464')}<S p={p} x={1516.6} y={291.8} s={5.8} c="is-dark">OSC</S>
-      {pill(1485.6, 1525.6, 302, 308.4, lamp('#dbe04c'))}<S p={p} x={1505.4} y={305.4} s={6.4} c="is-dark">CUE A</S>
+      {/* the TWINLANe ring is open (one engine, no RPio), the console network and the engine run, no I/O rack */}
+      {([['M', 1485.6, '#dbe04c'], ['C', 1501.6, '#12a06a'], ['D', 1509.8, '#12a06a'], ['R', 1518, '#7b8494']] as [string, number, string][]).map(([c, x, fill]) => <g key={c}>{pill(x, x + 7, 282.4, 288, fill)}<S p={p} x={x + 3.5} y={285.4} s={5.6} c={c === 'M' || c === 'R' ? 'is-dark' : ''}>{c}</S></g>)}
+      {status.map(([label, fill, dark = 'is-dark'], i) => { const [a, b, y] = SPOTS[i]; return <g key={label} data-status={label}>{pill(a, b, y, y + 5.8, fill)}<S p={p} x={(a + b) / 2} y={y + 3} s={5.6} c={dark}>{label}</S></g> })}
+      {buses && <g data-status="CUE">{pill(1485.6, 1525.6, 302, 308.4, '#dbe04c')}<S p={p} x={1505.4} y={305.4} s={6.4} c="is-dark">{`CUE ${buses}`}</S></g>}
       {MENU.map(([icon, label], i) => {
         const x = 1527.8 + i * 43.45
         const two = label.length > 1
+        const on = i ? MENU_OF[opened] === OPENS[i] : state.ui.bays[bay].sof
         return (
           <g key={label[0]}>
-            <path d={quad(p, x, x + 42.2, 280.8, 311.6)} fill="url(#pm7-s-menu)" />
-            <path d={`M${p(x, 312)} 312H${p(x + 42, 312)}`} className="pm7-s-line is-soft" />
-            <g transform={`${at(p(x, two ? 295 : 294), two ? 295 : 294)} translate(0 ${two ? -1.6 : -0.4})`}><path d={icon} className="pm7-s-icon" /></g>
-            {label.map((t, k) => <S key={t} p={p} x={x + 21} y={two ? 297.6 + k * 6.4 : 302.8} s={7.2} c="is-grey is-menu">{t}</S>)}
+            <path d={quad(p, x - 0.8, x + 43.4, 280.6, 312.4)} fill="#0a0d12" /><path d={quad(p, x, x + 42.2, 280.8, 309)} fill="url(#pm7-s-menu)" />
+            <path d={`M${p(x, 281.2)} 281.2H${p(x + 42, 281.2)}`} stroke="#59606e" strokeWidth={0.5} />
+            <path d={`M${p(x, 308.4)} 308.4H${p(x + 42, 308.4)}`} stroke={on ? '#ffe9c0' : '#6d7583'} strokeWidth={1.4} />
+            <g transform={`${at(p(x, 290), 279.1)} scale(.679 .67)`} className={on ? 'pm7-s-icon is-on' : 'pm7-s-icon'}>{icon}</g>
+            {label.map((t, k) => <S key={t} p={p} x={x + 21} y={two ? 296.8 + k * 6.1 : 302.8} s={7.2} c={on ? 'is-menu is-on' : 'is-grey is-menu'}>{t}</S>)}
             {(i === 0 || OPENS[i] in MENUS) && <Hit p={p} x0={x} x1={x + 42.2} y0={280.8} y1={311.6} btn={i ? `open|${'lc'[bay]}|${OPENS[i]}` : `key|sof-${'lc'[bay]}`} />}
           </g>
         )
       })}
       <path d={quad(p, 1789.6, 1839.4, 279, 313)} className="pm7-s-bg2" />
-      <g transform={at(p(1799, 299.6), 299.6)}>{[16, 14, 14, 10, 11, 12.6, 10, 13].map((h, i) => <rect key={i} x={i * 4.1} y={-h} width={3} height={h} fill="#8790a0" />)}<path d="M33.5 -15.8H38.5L36 -13.2Z" fill="#d6dbe4" /></g>
+      <g transform={at(p(1799, 299.6), 299.6)}><path d={METER_ICON} fill="#8f98a8" /><path d="M33.5 -15.8H38.5L36 -13.2Z" fill="#d6dbe4" /></g>
       <S p={p} x={1814.5} y={304.6} s={7.8} c="is-grey">{state.ui.meters}</S>
       <Hit p={p} x0={1789.6} x1={1839.4} y0={279} y1={313} btn={`list|meters|${'lc'[bay]}|905|166|118|${'lc'[bay]}`} />
     </g>
@@ -780,7 +808,7 @@ export const ScreenDefs = memo(function ScreenDefs() {
       <linearGradient id="pm7-w-silver" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#c6c8cb" /><stop offset=".35" stopColor="#a5a8ad" /><stop offset=".6" stopColor="#b8bbbf" /><stop offset="1" stopColor="#8f9298" /></linearGradient>
       {g('pm7-s-yellow', '#eef07a', '#e6e95a', '#dcdf30', '#cfd222')}
       {g('pm7-s-bar', '#323946', '#1d232d', '#12161e', '#1a1f29')}
-      {g('pm7-s-menu', '#3a4250', '#262d38', '#161b24', '#1c212b')}
+      {g('pm7-s-menu', '#2f3643', '#1e242f', '#12161e', '#0b0e14')}
       <linearGradient id="pm7-s-dyn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#e79a2e" /><stop offset="0.55" stopColor="#e8a83a" /><stop offset="0.55" stopColor="#22b877" /><stop offset="1" stopColor="#22b877" /></linearGradient>
       <linearGradient id="pm7-s-cue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#c8321a" /><stop offset="0.2" stopColor="#d08a2a" /><stop offset="0.6" stopColor="#b7982f" /><stop offset="0.7" stopColor="#1fa86c" /><stop offset="1" stopColor="#1fa86c" /></linearGradient>
     </defs>

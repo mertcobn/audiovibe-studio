@@ -198,7 +198,10 @@
 .pm7-s-curve.is-white { stroke: #cfe0e2; stroke-width: 1; }
 .pm7-s-area { fill: #0b6a5a; }
 .pm7-s-grid { fill: none; stroke: #2b323d; stroke-width: .7; }
-.pm7-s-icon { fill: none; stroke: #6d7585; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.pm7-s-icon { fill: #646d7e; }
+.pm7-s-icon.is-on { fill: #fff0cf; }
+.pm7-s-icon .is-line { fill: none; stroke: #646d7e; stroke-linecap: butt; }
+.pm7-s-icon.is-on .is-line { stroke: #fff0cf; }
 .pm7-s-iconf { fill: #6d7585; }
 .pm7-s.is-btn { font-weight: 400; stroke-width: .35px; stroke: currentColor; color: #eef1f6; }
 .pm7-s.is-btn.is-dark { color: #1b202a; }
@@ -212,6 +215,7 @@
 [data-popup] .pm7-s.is-plain.is-grey { color: #97979b; }
 .pm7-s.is-blue { fill: #2f5a9c; color: #2f5a9c; }
 .pm7-s.is-menu { fill: #7f8898; }
+.pm7-s.is-menu.is-on { fill: #ffe9c0; }
 
 /* rear */
 .pm7r-print { fill: #e3e7ee; font-weight: 500; stroke: #e3e7ee; stroke-width: .4; word-spacing: 2.5px; }

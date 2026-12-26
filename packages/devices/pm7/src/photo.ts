@@ -36,6 +36,7 @@ export function photoState(): Pm7State {
   s.ui.encoders[0] = 'MIX1 SEND'
   s.ui.touch = 'pan'
   s.monitor.knob = [0, 0.05]
+  s.osc.on = true
   s.scene = { ...s.scene, cur: 100, sel: 100, title: 'RIVAGE PM7' }
   s.udk.keys[0].fill('LAMP', 8)
   return s

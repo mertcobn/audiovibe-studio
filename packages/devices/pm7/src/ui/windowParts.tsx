@@ -61,7 +61,7 @@ export function kit(oy: number, s: Pm7State, bay: number, ky = 1) {
       {lines((x0 + x1) / 2, (y0 + y1) / 2, size, label, INK[kind] ?? 'is-btn')}
     </g>
   )
-  const popupMark = (a: number, b: number) => <path d={`M${x(a, b)} ${y(b)}h3.6v-2h-3.6ZM${x(a, b) - 1.4} ${y(b) + 1.6}h3.2`} fill="none" stroke="#eef1f6" strokeWidth={0.7} />
+  const popupMark = (a: number, b: number) => <g transform={at(x(a, b), y(b))}><path d="M0 -2h3.7v2.2H0Z" fill="#eef1f6" /><path d="M-1.1 -1.5V1.3H2.9" fill="none" stroke="#eef1f6" strokeWidth={0.8} /></g>
   /** A black field. `list`: 'name|strip' of the list it drops down; `id`: what it opens. */
   const field = (x0: number, y0: number, x1: number, y1: number, label: Lines, { list, id, size = 13 }: { list?: string; id?: string; size?: number } = {}) => {
     const press = list ? `list|${list}|${x0}|${Math.round(y1 * ky + oy)}|${Math.max(x1 - x0, 96)}|${'lc'[bay]}` : id
@@ -75,7 +75,7 @@ export function kit(oy: number, s: Pm7State, bay: number, ky = 1) {
     )
   }
   /** A channel's name box; `id`: what a touch does (selects it unless given). */
-  const name = (x0: number, y0: number, strip: string, { w = 80, h = 32, id = `sel|${strip}`, on = s.selected === strip, tint, size = 12.5 }: { w?: number; h?: number; id?: string; on?: boolean; tint?: string; size?: number } = {}) => {
+  const name = (x0: number, y0: number, strip: string, { w = 80, h = 32, id = `sel|${strip}`, on = s.selected === strip, tint, size = 12.5, icons = true }: { w?: number; h?: number; id?: string; on?: boolean; tint?: string; size?: number; icons?: boolean } = {}) => {
     const c = nameOf(s, strip)
     const color = tint ?? colorOf(c?.color ?? 'OFF').screen
     const lit = on ? tint ?? (c?.color === 'OFF' ? '#3150b4' : color) : '#16181c'
@@ -84,7 +84,7 @@ export function kit(oy: number, s: Pm7State, bay: number, ky = 1) {
       <g key={`n${strip}${x0},${y0}`} data-btn={id || undefined} role={id && 'button'} className={id && 'pm7-btn'}>
         <path d={path(x0, y0, x0 + w, y0 + h)} fill={lit} stroke="#3a404b" strokeWidth={0.5} />
         <path d={path(x0, y0 + h - 3, x0 + w, y0 + h)} fill={color} />
-        {!s.ui.hideIcons && <Icon name={c?.icon} x={x(x0 + w - 31, y0 + h - 5)} y={y(y0 + h - 5)} k={0.9} off={!on} />}
+        {icons && !s.ui.hideIcons && <Icon name={c?.icon} x={x(x0 + w - 31, y0 + h - 5)} y={y(y0 + h - 5)} k={0.9} off={!on} />}
         {text(x0 + 3, y0 + h * 0.23, size, screenName(s, strip), ink, 'start')}
         {text(x0 + 3, y0 + h * 0.65, size, c?.name ?? '', ink, 'start')}
       </g>

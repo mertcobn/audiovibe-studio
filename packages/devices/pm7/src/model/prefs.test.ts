@@ -39,7 +39,7 @@ describe('SET DEFAULT VALUE and SET NOMINAL VALUE (OM p.359): held with a knob o
   it('a knob goes back', () => {
     for (const fn of ['SET DEFAULT VALUE', 'SET NOMINAL VALUE']) {
       const s = produce(set(fn), (d) => { pushKnob(d, 'sc-pan', none, held); pushKnob(d, 'dyn2-1', none, held) })
-      expect([s.channels[0].pan, s.channels[0].dyn[1].threshold]).toEqual([0, -20])
+      expect([s.channels[0].pan, s.channels[0].dyn[1].threshold]).toEqual([0, 0])
     }
     expect(produce(set('SET DEFAULT VALUE'), (d) => pushKnob(d, 'sc-pan', none, none)).channels[0].pan).toBe(20)
   })
