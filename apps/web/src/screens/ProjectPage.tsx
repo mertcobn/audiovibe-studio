@@ -85,6 +85,14 @@ export function ProjectPage() {
           ) : (
             <p className="text-sm text-muted">{t('project.equipmentEmpty')}</p>
           )}
+          <div role="group" aria-label={t('source.title')} className="mt-3.5">
+            <h3 className="mb-1.5 text-xs text-muted">{t('source.title')}</h3>
+            {ws.sources.length ? (
+              <div className="flex flex-wrap gap-1.5">{ws.sources.map((k) => <Chip key={k}>{t(`source.${k}`)}</Chip>)}</div>
+            ) : (
+              <p className="text-sm text-muted">{t('setup.no.source')}</p>
+            )}
+          </div>
         </Card>
         <Card title={t('project.status')}>
           <ul className="flex flex-col gap-2 text-sm">
