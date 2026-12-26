@@ -51,7 +51,7 @@ export const Defs = () => (
     <radialGradient id="rp-well" cx=".5" cy=".42" r=".6">{stops([[0, '#1c1c1d'], [0.8, '#131314'], [1, '#080808']])}</radialGradient>
 
     <pattern id="rp-grain" width={96} height={96} patternUnits="userSpaceOnUse">
-      <path d={GRAIN[0]} stroke="#fff" strokeOpacity={0.05} strokeWidth={2} /><path d={GRAIN[1]} stroke="#000" strokeOpacity={0.055} strokeWidth={2} />
+      <path d={GRAIN[0]} stroke="#fff" strokeOpacity={0.036} strokeWidth={2} /><path d={GRAIN[1]} stroke="#000" strokeOpacity={0.042} strokeWidth={2} />
     </pattern>
 
     {/* flush Torx screw of the painted panel */}
