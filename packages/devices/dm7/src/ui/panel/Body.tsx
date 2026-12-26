@@ -16,6 +16,9 @@ const LIGHT = {
 
 const line = (x: number, y: number, a: number, b: number) => `M${r2(x + a)} ${y}H${r2(x + b)}`
 
+/** The grey field of every other strip. */
+const field = (x: number) => `M${px(x - 20.37, 510)} 510H${px(x + 20.37, 510)}L${px(x + 20.37, ROW.end)} ${ROW.end}H${px(x - 20.37, ROW.end)}Z`
+
 function Strip({ x, n, light, pale }: { x: number; n: string; light: string; pale: boolean }) {
   const half = 20.37
   const at = (y: number) => px(x, y)
@@ -24,8 +27,7 @@ function Strip({ x, n, light, pale }: { x: number; n: string; light: string; pal
   const ribs = Array.from({ length: 19 }, (_, i) => r2(570 + i * 1.33))
   return (
     <g>
-      {pale && <path d={`M${px(x - half, 510)} 510H${px(x + half, 510)}L${px(x + half, ROW.end)} ${ROW.end}H${px(x - half, ROW.end)}Z`} className="dm7-lane" />}
-      <ellipse cx={at(548)} cy={547} rx={15.5} ry={8.5} fill="url(#dm7-contact)" />
+      <ellipse cx={at(548)} cy={547} rx={14.4} ry={8} fill="url(#dm7-contact)" />
       {/* the light in front of the knob */}
       <path d={`M${r2(l - 9)} 556.4Q${r2(l + 0.9)} 559 ${r2(l + 10.4)} 556.4Q${r2(l + 11.3)} 556.2 ${r2(l + 11.2)} 557.2L${r2(l + 10.6)} 560.6Q${r2(l + 10.5)} 561.4 ${r2(l + 9.6)} 561.6Q${l} 563.8 ${r2(l - 9.6)} 561.6Q${r2(l - 10.4)} 561.4 ${r2(l - 10.3)} 560.6L${r2(l - 10)} 557.2Q${r2(l - 9.9)} 556.2 ${r2(l - 9)} 556.4Z`} fill={light} />
       {/* the ribbed band the SEL key stands in */}
@@ -33,9 +35,9 @@ function Strip({ x, n, light, pale }: { x: number; n: string; light: string; pal
       {/* the fader's scale */}
       <path d={MINOR.map((y) => line(at(y), y, -17.4, 11)).join('')} className="dm7-tick is-minor" />
       <path d={MARKS.map(([y]) => line(at(y), y, -18, 11)).join('')} className="dm7-tick" />
-      {MARKS.map(([y, t]) => <T key={y} x={r2(at(y) + (t === '∞' ? 11.6 : 12))} y={y} s={t === '∞' ? 6.6 : 4.9} k={t === '∞' ? 1.5 : 1.32} m={leanAt(x)} a="start" c="dm7-t is-scale">{t}</T>)}
-      <path d={`M${s(690.4)} 690.4L${s(856)} 856`} className="dm7-slot-rim" />
-      <path d={`M${s(691.8)} 691.8L${s(854.6)} 854.6`} className="dm7-slot" />
+      {MARKS.map(([y, t]) => <T key={y} x={r2(at(y) + (t === '∞' ? 11.6 : 12))} y={t === '∞' ? y - 0.8 : y} s={t === '∞' ? 6.6 : 4.9} k={t === '∞' ? 1.5 : 1.32} m={leanAt(x)} a="start" c="dm7-t is-scale">{t}</T>)}
+      <path d={`M${s(692)} 692L${s(854.8)} 854.8`} className="dm7-slot-rim" />
+      <path d={`M${s(692)} 692L${s(854.6)} 854.6`} className="dm7-slot" />
       <T x={at(ROW.num)} y={ROW.num} s={7.3} k={1.25} m={leanAt(x)} c="dm7-t is-num">{n}</T>
     </g>
   )
@@ -57,7 +59,7 @@ const wx480 = (x: number, y: number) => 834 + (x - 834) * (0.9985 - 2.6e-5 * (y 
 
 /** Printing beside a big screen, and the FADER BANK field. */
 function Column({ x }: { x: number }) {
-  const t = (y: number, s: string, dx = 0) => <T x={r2(wx(x, y) + dx)} y={y} s={7.4} c="dm7-t is-wall">{s}</T>
+  const t = (y: number, s: string, dx = 0) => <T x={r2(wx(x, y) + dx)} y={y} s={7.3} k={0.95} c="dm7-t is-wall">{s}</T>
   const q = (a: number, b: number, y0: number, y1: number, r: number) => {
     const l = (y: number) => r2(wx(x, y) + a)
     const e = (y: number) => r2(wx(x, y) + b)
@@ -156,7 +158,7 @@ function Display({ d, text, bars, n, dots }: { d: SectionGeo['disp'][number]; te
           <g key={k}>
             <rect x={a} y={1.2} width={b - a} height={h - 2.4} className="dm7-lcdbox" />
             <T x={c} y={6.2} s={6.2} k={0.95} c="dm7-lcdin">{t[0]}</T>
-            <T x={c - 0.2} y={h - 6.2} s={7.4} k={1.2} a="end" c="dm7-lcdnum">{t[1]}</T>
+            <T x={c - 0.4} y={h - 6.2} s={7.2} k={1.34} a="end" c="dm7-lcdnum">{t[1]}</T>
             <T x={c + 0.8} y={h - 6.6} s={5.2} k={1.1} a="start" c="dm7-lcdin">{t[2]}</T>
           </g>
         )
@@ -183,9 +185,9 @@ function Section({ g, right }: { g: SectionGeo; right?: boolean }) {
       <path d={`M${a + 2} 520.9h8.4L${r2(a + 1.6 + m * 6)} 527Z`} className="dm7-platemark" />
       <path d={`M${x - 10} 540.2H${x + 10.2}V545.8Q${x} 549.6 ${x - 10} 545.8Z`} fill={light} />
       <path d={`M${x - 10} 540.2Q${x} 543.8 ${x + 10.2} 540.2V541.4Q${x} 545 ${x - 10} 541.4Z`} fill="#0b0b0b" />
-      <T x={x + (right ? -3.4 : 1.2)} y={482} s={7.5} k={0.99} c="dm7-t is-wall">TOUCH AND TURN</T>
+      <T x={x + (right ? -3.4 : 1.2)} y={482} s={7.3} k={0.93} c="dm7-t is-wall">TOUCH AND TURN</T>
       <T x={g.shift + (right ? -1.6 : 0)} y={561.1} s={5.1} k={1.32} m={m}>SHIFT</T>
-      <T x={g.title} y={590.6} s={5.4} k={1.28} m={m} c="dm7-t is-spaced">USER DEFINED KEYS</T>
+      <T x={g.title} y={590.6} s={5.4} k={1.31} m={m} c="dm7-t is-spaced">USER DEFINED KEYS</T>
       <g transform={`matrix(1 0 ${m} 1 ${right ? 1264.9 : 649.6} 594.6)`}>
         <path d="M2.4 0H73q2.4 0 2.4 2.4V18.4H0V2.4Q0 0 2.4 0Z" className="dm7-bankbox" />
       </g>
@@ -196,38 +198,46 @@ function Section({ g, right }: { g: SectionGeo; right?: boolean }) {
   )
 }
 
+const SIDE_EDGE = 'M58.9 37.6L60.2 130L63.4 340L63.8 480L62.4 512L60.4 606L49.4 680L28.6 800L11.4 900L2.6 950Q0 962 0 972V990'
 /** The left cheek and the end of the arm rest; the right one is its mirror. */
 function Side() {
   return (
     <g>
       {/* housing side: from the lid's round corner down to the arm rest's end */}
+      <clipPath id="dm7-side-clip"><path d="M59 40H120V990H0V972Q0 962 2.6 950L11.4 900L28.6 800L49.4 680L60.4 606L62.4 512L63.8 480L63.4 340L60.2 130Z" /></clipPath>
       <path d="M112 0.4H103Q97 1.2 92 4.4L69 18.6Q59.4 25 58.9 37.6L60.2 130L63.4 340L63.8 480L62.4 512L60.4 606L49.4 680L28.6 800L11.4 900L2.6 950Q0 962 0 972V983Q0 987 1.8 991Q7 1005 17 1017Q26 1027.6 36 1034.6Q45 1039.4 57 1038.8L59 1032H120V500L112 400Z" fill="url(#dm7-side)" />
-      <path d="M69 18.6L92 4.4Q97 1.2 103 0.4H112L88 17L84 18Q74 19 69 26Z" fill="#111" />
-      <path d="M61 34Q63 24 73 20.4L85 17.4" className="dm7-side-shine" />
-      <path d="M87.6 66L105 500V524H64V300L62.6 66Z" fill="url(#dm7-pillar)" />
-      <path d="M89 74.6L95 84L97.4 170L104.4 420V510H98.4L95.6 300L88.8 78Z" fill="url(#dm7-pillar-in)" />
-      <path d="M59 60L60.2 130L63.4 340L63.8 480L62.4 512L60.6 600H63L66.4 512L67.6 480L67 340L64.6 130L63 60Z" fill="#060606" opacity=".75" />
+      <path d="M69 18.6L92 4.4Q97 1.2 103 0.4H112L88 17L84 18Q74 19 69 26Z" fill="#0c0c0c" />
+      {[5, 3, 1.4].map((w) => <path key={w} d="M62.6 33Q64.4 24.6 73 21.6L86 18.2" className="dm7-side-shine" strokeWidth={w} />)}
+      <path d="M87.6 66L105 500V542H58V66Z" fill="url(#dm7-pillar)" clipPath="url(#dm7-side-clip)" />
+      <path d="M89 74.6L95 84L97.4 170L104.4 420V523L98.4 526.6L95.6 300L88.8 78Z" fill="url(#dm7-pillar-in)" />
       <path d="M97 66.4L98.6 170L103.4 380L104.8 500" className="dm7-gap" />
       <path d="M112 1L86 16.6L88.6 74" className="dm7-gap is-wide" />
       {/* the deck's own cheek, in front of the housing */}
-      <path d="M103.6 523.4L98 526.6L85 527.2Q75.6 528 73.4 541L61.4 604L49.4 680L28.6 800L11.4 900L2.6 950Q0 962 0 972L30 978L37.2 892H42.4L76 702L91 602Z" fill="url(#dm7-cheek)" />
-      <path d="M60.8 604L49.4 680L28.6 800L11.4 900L2.6 950L0 972L6 974L9 952L18.4 900L35.6 800L56 680L65.6 606Z" fill="#050505" opacity=".6" />
+      <path d="M103.6 523.4L98 526.6L85 527.2Q75.6 528 73.4 541L61.4 604L49.4 680L28.6 800L11.4 900L2.6 950Q0 962 0 972V986H30L28.4 948L37.2 892H42.4L76 702L91 602Z" fill="url(#dm7-cheek)" />
       <path d="M103.6 523.4L91 602L76 702L42.4 891" className="dm7-seam" />
-      <path d="M0 964Q2 950 6 951Q14 953 27.6 952.6V984H3Q0 984 0 964Z" fill="url(#dm7-rest)" />
-      <path d="M0 958V984H8V956Z" fill="#000" opacity=".55" />
-      <path d="M0 980V983Q0 987 1.8 991Q7 1005 17 1017Q26 1027.6 36 1034.6Q45 1039.4 57 1038.8L59 1032H120V980Z" fill="#000" />
+      <path d="M0 984V984Q0 987 1.8 991Q7 1005 17 1017Q26 1027.6 36 1034.6Q45 1039.4 57 1038.8L59 1032H120V984Z" fill="#000" />
+      {/* the outer edge turns away from the light */}
+      <g clipPath="url(#dm7-side-clip)">{[17, 15, 13, 11, 9, 7, 5, 3].map((w) => <path key={w} d={SIDE_EDGE} className="dm7-side-edge" strokeWidth={w} />)}</g>
     </g>
   )
 }
 
-/** A fine grain, always the same one. */
-const grain = (n: number, w: number, h: number, l: number) => {
-  let r = 7
-  const next = () => (r = (r * 16807) % 2147483647) / 2147483647
-  return Array.from({ length: n }, () => `M${(next() * w).toFixed(1)} ${(next() * h).toFixed(1)}h${(l * (0.5 + next())).toFixed(1)}`).join('')
+/** A fine grain, always the same one: short strokes, or little waves for the arm rest's leather. */
+const grain = (n: number, w: number, h: number, l: number, wave = 0) => {
+  let r = 20261
+  const next = () => {
+    r = (r + 0x6d2b79f5) | 0
+    let t = Math.imul(r ^ (r >>> 15), 1 | r)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+  return Array.from({ length: n }, () => {
+    const [x, y, k] = [next() * w, next() * h, l * (0.5 + next())]
+    return `M${x.toFixed(1)} ${y.toFixed(1)}${wave ? `q${(k / 4).toFixed(1)} ${(-wave * next()).toFixed(1)} ${(k / 2).toFixed(1)} 0t${(k / 2).toFixed(1)} 0` : `h${k.toFixed(1)}`}`
+  }).join('')
 }
-const GRAIN_A = grain(210, 61, 47, 1.6)
-const GRAIN_B = grain(260, 61, 47, 1.9)
+const LEATHER = [grain(1100, 97, 61, 2.8, 1.1), grain(1200, 96.4, 61, 3, 1.1)]
+const FINE = [grain(420, 37, 29, 0.6), grain(440, 36.5, 28, 0.6)]
 
 type Stop = [number, string, number?]
 const Grad = ({ id, stops, h, y }: { id: string; stops: Stop[]; h?: boolean; y?: [number, number] }) => (
@@ -243,15 +253,15 @@ function Defs() {
   return (
     <defs>
       <Grad id="dm7-lid" y={[0, 66]} stops={[[0, '#050505'], [0.2, '#0a0a0a'], [0.26, '#141414'], [0.29, '#3a3a3a'], [0.32, '#6a6a6a'], [0.35, '#3a3a3a'], [0.42, '#141414'], [1, '#141414']]} />
-      <Grad id="dm7-wall" y={[66, 498]} stops={[[0, '#959595'], [0.02, '#7d7d7d'], [0.045, '#6e6e6e'], [0.08, '#646464'], [0.125, '#5e5e5e'], [0.22, '#4e4e4e'], [0.4, '#474747'], [0.54, '#444'], [0.84, '#3d3d3d'], [1, '#3a3a3a']]} />
-      <Grad id="dm7-wall-l" h stops={[[0, '#000', 0.36], [0.35, '#000', 0.16], [1, '#000', 0]]} />
+      <Grad id="dm7-wall" y={[66, 498]} stops={[[0, '#919191'], [0.02, '#7d7d7d'], [0.045, '#6e6e6e'], [0.08, '#646464'], [0.125, '#5e5e5e'], [0.22, '#4e4e4e'], [0.4, '#474747'], [0.54, '#444'], [0.84, '#3d3d3d'], [1, '#3a3a3a']]} />
+      <linearGradient id="dm7-wall-l" gradientUnits="userSpaceOnUse" x1="97" y1="0" x2="250" y2="0"><stop offset="0" stopOpacity=".34" /><stop offset=".35" stopOpacity=".16" /><stop offset="1" stopOpacity="0" /></linearGradient>
       <Grad id="dm7-rail" y={[497.4, 511.4]} stops={[[0, '#4a4a4a'], [0.05, '#707070'], [0.12, '#4a4a4a'], [0.2, '#515151'], [0.35, '#707070'], [0.43, '#666'], [0.54, '#3f3f3f'], [0.65, '#333'], [0.78, '#3c3c3c'], [0.82, '#727272'], [0.88, '#2a2a2a'], [0.93, '#0a0a0a'], [1, '#161616']]} />
       <Grad id="dm7-deck" y={[511, 892]} stops={[[0, '#353535'], [0.3, '#393939'], [1, '#3b3b3b']]} />
       <Grad id="dm7-rest" y={[892, 1034]} stops={[[0, '#1f1f1f'], [0.02, '#212121'], [0.4, '#232323'], [0.415, '#363636'], [0.44, '#525252'], [0.47, '#5f5f5f'], [0.5, '#525252'], [0.535, '#323232'], [0.57, '#161616'], [0.62, '#050505'], [0.66, '#000'], [1, '#000']]} />
       <Grad id="dm7-side" y={[0, 1000]} stops={[[0, '#0e0e0e'], [0.07, '#121212'], [0.2, '#202020'], [0.3, '#2e2e2e'], [0.4, '#454545'], [0.5, '#5a5a5a'], [0.6, '#333'], [0.88, '#2c2c2c'], [1, '#000']]} />
       <Grad id="dm7-pillar" y={[60, 524]} stops={[[0, '#121212'], [0.3, '#1f1f1f'], [0.52, '#2f2f2f'], [0.73, '#454545'], [0.9, '#565656'], [1, '#606060']]} />
-      <Grad id="dm7-pillar-in" y={[74, 520]} stops={[[0, '#3a3a3a'], [0.3, '#333'], [0.5, '#2e2e2e'], [0.73, '#444'], [1, '#505050']]} />
-      <Grad id="dm7-cheek" y={[523, 975]} stops={[[0, '#262626'], [0.3, '#232323'], [0.62, '#2b2b2b'], [0.93, '#2e2e2e'], [0.955, '#686868'], [0.975, '#6c6c6c'], [1, '#262626']]} />
+      <Grad id="dm7-pillar-in" y={[74, 520]} stops={[[0, '#484848'], [0.3, '#3a3a3a'], [0.5, '#383838'], [0.73, '#444'], [1, '#505050']]} />
+      <Grad id="dm7-cheek" y={[523, 985]} stops={[[0, '#272727'], [0.3, '#242424'], [0.6, '#2b2b2b'], [0.909, '#2e2e2e'], [0.929, '#323232'], [0.935, '#4a4a4a'], [0.946, '#6e6e6e'], [0.952, '#6e6e6e'], [0.959, '#585858'], [0.967, '#303030'], [0.98, '#141414'], [1, '#000']]} />
       <Grad id="dm7-lcd" stops={[[0, '#e2eefc'], [1, '#dde9f9']]} />
       <Grad id="dm7-plate" h stops={[[0, '#a6a6a6'], [0.5, '#9a9a9a'], [1, '#b2b2b2']]} />
       <Grad id="dm7-bankfield" stops={[[0, '#7b7b7b'], [0.3, '#6c6c6c'], [1, '#626262']]} />
@@ -259,14 +269,14 @@ function Defs() {
       <Grad id="dm7-frame-r" stops={[[0, '#858585'], [0.12, '#676767'], [0.7, '#525252'], [1, '#6a6a6a']]} />
       <Grad id="dm7-frame-b" stops={[[0, '#6f6f6f'], [0.7, '#666'], [1, '#444']]} />
       <Grad id="dm7-metal" stops={[[0, '#6a6a6a'], [0.6, '#b9b9b9'], [1, '#efefef']]} />
-      <radialGradient id="dm7-contact"><stop offset="0" stopColor="#000" stopOpacity=".9" /><stop offset=".72" stopColor="#000" stopOpacity=".5" /><stop offset="1" stopColor="#000" stopOpacity="0" /></radialGradient>
+      <radialGradient id="dm7-contact"><stop offset="0" stopColor="#000" stopOpacity=".9" /><stop offset=".78" stopColor="#000" stopOpacity=".42" /><stop offset="1" stopColor="#000" stopOpacity="0" /></radialGradient>
       <Glow id="dm7-glow-white" c="#fff" a={0.42} />
       <Glow id="dm7-glow-red" c="#ff8a80" a={0.36} />
-      <pattern id="dm7-grain" width="61" height="47" patternUnits="userSpaceOnUse">
-        <path d={GRAIN_A} stroke="#fff" strokeOpacity=".07" strokeWidth=".7" /><path d={GRAIN_B} stroke="#000" strokeOpacity=".28" strokeWidth=".8" />
+      <pattern id="dm7-leather" width="97" height="61" patternUnits="userSpaceOnUse">
+        <path d={LEATHER[0]} fill="none" stroke="#fff" strokeOpacity=".1" strokeWidth=".6" /><path d={LEATHER[1]} fill="none" stroke="#000" strokeOpacity=".32" strokeWidth=".6" />
       </pattern>
       <pattern id="dm7-grain-fine" width="37" height="29" patternUnits="userSpaceOnUse" patternTransform="scale(.62)">
-        <path d={grain(150, 37, 29, 0.8)} stroke="#fff" strokeOpacity=".05" strokeWidth=".8" /><path d={grain(170, 36, 29, 0.9)} stroke="#000" strokeOpacity=".12" strokeWidth=".8" />
+        <path d={FINE[0]} stroke="#fff" strokeOpacity=".035" strokeWidth=".7" /><path d={FINE[1]} stroke="#000" strokeOpacity=".07" strokeWidth=".7" />
       </pattern>
     </defs>
   )
@@ -274,7 +284,7 @@ function Defs() {
 
 const WALL = 'M96.6 66H1571.4L1569 170L1564.6 380L1563 498H105L103.4 380L99 170Z'
 const DECK = `M104 510.5H1564L1577 602L1592 702L1626 892H42L76 702L91 602Z`
-const REST = 'M37 892H1631L1639.6 948Q1641.4 962 1641 984V1034.6H60Q30 1034.6 27 984Q26.6 962 28.4 948Z'
+const REST = 'M37 892H1631L1639.6 948Q1641.4 962 1641 984Q1638 1034.6 1608 1034.6H60Q30 1034.6 27 984Q26.6 962 28.4 948Z'
 
 export const Body = memo(function Body() {
   return (
@@ -286,8 +296,8 @@ export const Body = memo(function Body() {
       <path d="M111 0.8H1557L1583 17L1579.6 66H88.4L85 17Z" fill="url(#dm7-lid)" />
       <path d="M85.6 26H1582.4L1579.6 66H88.4Z" fill="url(#dm7-grain-fine)" />
       <path d={WALL} fill="url(#dm7-wall)" />
-      <rect x={97} y={66} width={150} height={432} fill="url(#dm7-wall-l)" />
-      <rect x={97} y={66} width={150} height={432} fill="url(#dm7-wall-l)" transform="matrix(-1 0 0 1 1668 0)" />
+      <path d={WALL} fill="url(#dm7-wall-l)" />
+      <path d={WALL} fill="url(#dm7-wall-l)" transform="matrix(-1 0 0 1 1668 0)" />
       <path d={WALL} fill="url(#dm7-grain-fine)" />
       <path d="M97 66.2H1571" stroke="#0c0c0c" strokeWidth={0.9} />
       <g transform="scale(0.5)">
@@ -319,11 +329,12 @@ export const Body = memo(function Body() {
 
       {/* the deck */}
       <path d={DECK} fill="url(#dm7-deck)" />
+      <path d={[LEFT, CENTRE, RIGHT].flatMap((xs) => xs.filter((_, i) => i % 2 === 0).map(field)).join('')} className="dm7-lane" />
+      <path d={DECK} fill="url(#dm7-grain-fine)" />
       {LEFT.map((x, i) => <Strip key={`l${i}`} x={x} n={`${i + 1}`} light={LIGHT.l[i]} pale={i % 2 === 0} />)}
       {CENTRE.map((x, i) => <Strip key={`c${i}`} x={x} n={`${i + 1}`} light={LIGHT.c[i]} pale={i % 2 === 0} />)}
       {RIGHT.map((x, i) => <Strip key={`r${i}`} x={x} n={'ABCD'[i]} light={LIGHT.r[i]} pale={i % 2 === 0} />)}
       <Lines e={EDGES.l} /><Lines e={EDGES.c} /><Lines e={EDGES.r} />
-      <path d={DECK} fill="url(#dm7-grain-fine)" />
       <rect x={105} y={497.4} width={1458} height={14} fill="url(#dm7-rail)" />
       <Section g={SEC_L} />
       <Section g={SEC_R} right />
@@ -332,7 +343,9 @@ export const Body = memo(function Body() {
       <path d="M1411.6 1030H1437.8V1041Q1434 1048.4 1427 1048.8H1417Q1412 1043 1411.6 1030Z" fill="#050505" />
       <path d="M1417.4 1048.4L1425.4 1042.4" stroke="#7d7d7d" strokeWidth={2.4} strokeLinecap="round" />
       <path d={REST} fill="url(#dm7-rest)" />
-      <path d="M37 892H1631L1639.6 948L1640 976H28L28.4 948Z" fill="url(#dm7-grain)" />
+      <path d="M37 892H1631L1639.6 948L1640 952H28L28.4 948Z" fill="url(#dm7-leather)" />
+      <path d="M28 952H1640V965H28Z" fill="url(#dm7-leather)" opacity={0.3} />
+      <path d="M28 965H1640V983H28Z" fill="url(#dm7-leather)" />
       <path d="M38 892.3H1630" stroke="#0d0d0d" strokeWidth={0.8} />
       <path d="M37 892L28.4 948Q26.6 962 27 984M1631 892L1639.6 948Q1641.4 962 1641 984" className="dm7-gap is-rest" />
     </g>

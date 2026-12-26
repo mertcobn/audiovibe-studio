@@ -26,8 +26,8 @@ export function fmtFreq(f: number): string {
 }
 
 /** Channel colours as set on the photo's console, by 4-channel group (CH 1-4 blue … CH 21-24 green). */
-const GROUP_COLORS = ['#1d8cff', '#e8d000', '#ff4fa8', '#e23ee0', '#24d6e8', '#26d07c']
-export const MIX_COLOR = '#ef8a2c'
+const GROUP_COLORS = ['#0070c8', '#b8b50c', '#d4568f', '#b42eac', '#0c9ab0', '#04a066']
+export const MIX_COLOR = '#e08a0c'
 export const DCA_COLOR = '#d8d8d8'
 
 export interface BayStrip {
