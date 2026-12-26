@@ -23,7 +23,7 @@ describe('Yamaha DM7', () => {
     expect(t.jacks).toHaveLength(52)
     expect(t.jacks.find((j) => j.id === 'OUT16')).toMatchObject({ label: 'OMNI OUT 16', direction: 'out', kind: 'analog' })
     expect(t.jacks.find((j) => j.id === 'AESIN12')).toMatchObject({ kind: 'aes', direction: 'in' })
-    expect(t.view).toEqual({ width: 1668, height: 1144 })
+    expect(t.view).toEqual({ width: 1668, height: 1050 })
     expect(t.rear).toEqual({ width: 1668, height: 686 })
     expect(deviceModel('dm7')?.type).toBe('dm7')
   })

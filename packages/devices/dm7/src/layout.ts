@@ -2,8 +2,7 @@
 // scale (ekipman/yamaha-dm7/foto-on.jpg 4000 px: product box x 333…3669, y 951…3051), the rear in the
 // rear photo's (foto-arka.jpg 2000 px: x 166…1833, y 657…1342). Jack ids are the catalog's.
 
-/** Deck heights stretched to the top view (ui/Body.tsx dy): the arm rest ends at y 1140. */
-export const DM7_CANVAS = { width: 1668, height: 1144 } as const
+export const DM7_CANVAS = { width: 1668, height: 1050 } as const
 export const DM7_REAR_CANVAS = { width: 1668, height: 686 } as const
 
 export interface Dm7Jack {

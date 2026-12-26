@@ -4,94 +4,85 @@
 .dm7-root, .dm7-rear { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; user-select: none; display: block; }
 .dm7-root text, .dm7-rear text { text-anchor: middle; }
 
-/* ---- front (Body.tsx, Front.tsx): the operator's view of the front photo ---- */
-.dm7-shell { stroke: #3c3c3e; stroke-width: 1.5; }
-.dm7-logo { fill: #f2f2f2; }
-.dm7-usb-sym { fill: none; stroke: #e6e6e6; stroke-width: .9; }
-.dm7-usb { fill: #0b0b0b; stroke: #8c8c8e; stroke-width: 1.2; }
-.dm7-usb-tongue { fill: #2c2c2e; }
-.dm7-bezel { fill: #0c0c0d; stroke: #2a2a2b; stroke-width: 1; }
-.dm7-numrow { fill: #444445; }
-.dm7-numbox { fill: #5d5d5e; stroke: #333; stroke-width: .6; }
-.dm7-num { fill: #e8e8e8; font-size: 6.6px; font-weight: 600; }
-.dm7-print { fill: #e6e6e6; font-size: 5.6px; font-weight: 600; letter-spacing: .15px; }
-.dm7-group { fill: #4b4b4c; stroke: #5b5b5c; stroke-width: .6; }
-.dm7-dot { fill: #d8d8d8; }
-.dm7-sof-line { fill: none; stroke: #bdbdbd; stroke-width: .7; }
-.dm7-rail { fill: #2b2b2b; }
-.dm7-rail-hi { stroke: #7a7a7a; stroke-width: 1; }
-.dm7-deck { fill: #444445; }
-.dm7-cheek { fill: #18181a; }
-.dm7-cheek-hi { stroke: #8a8a8c; stroke-width: 1; }
-.dm7-deck-edge { fill: #1e1e1f; }
-.dm7-side { fill: #262626; }
-.dm7-lane { fill: #656566; }
-.dm7-lane.is-dark { fill: #535354; }
-.dm7-lane-hi { stroke: #8c8c8d; stroke-width: .8; }
-.dm7-lane-line { stroke: #2d2d2e; stroke-width: 1; }
-/* no CSS filters on the deck: 40 rings and every ON key would be repainted through a blur on each change */
-.dm7-ring { stroke: rgba(255, 255, 255, .35); stroke-width: .8; }
-.dm7-knob-shadow { fill: rgba(0, 0, 0, .45); }
-.dm7-knob-skirt { fill: #0c0c0d; stroke: #3a3a3d; stroke-width: 1.2; stroke-dasharray: 1.2 1.1; }
-.dm7-knob-body { fill: #1a1a1b; stroke: #050505; stroke-width: .6; }
-.dm7-knob-sheen { fill: url(#dm7-knobg); }
-.dm7-knob-base { fill: #0c0c0d; }
-.dm7-knob-top { fill: #2c2c2e; stroke: #6a6a6d; stroke-width: .8; }
-.dm7-knob-line { fill: #d9d9d9; }
-.dm7-tick { stroke: #c9c9c9; stroke-width: .7; }
-.dm7-tick-minor { stroke: #8d8d8d; stroke-width: .5; }
-.dm7-scale { fill: #dcdcdc; font-size: 5px; font-weight: 600; }
-.dm7-slot { fill: #080808; }
-.dm7-tt-plate { fill: #b9b9bb; stroke: #d6d6d8; stroke-width: .8; }
-.dm7-rib { stroke: #2c2c2d; stroke-width: .5; opacity: .8; }
-.dm7-chrome, .dm7-chrome-base { fill: url(#dm7-chromeg); stroke: #555; stroke-width: .5; }
-.dm7-chrome-top { fill: #f6f6f8; stroke: #9a9a9c; stroke-width: .5; }
-.dm7-bankbox { fill: #575758; }
-.dm7-udk-frame { fill: #121213; }
-.dm7-udk { fill: #dfeaf8; }
-.dm7-udk.is-alt { fill: #4d55cc; }
-.dm7-udk-split { stroke: #3b46b0; stroke-width: 1.2; }
-.dm7-udk-t { fill: #6c76b9; font-size: 4.4px; font-weight: 600; }
-.dm7-udk-b { fill: #3b46b0; font-size: 6.8px; font-weight: 700; }
-.dm7-udk-t.is-alt, .dm7-udk-b.is-alt { fill: #fff; }
-.dm7-udk-head { fill: #3b46b0; }
-.dm7-udk-h { fill: #fff; font-size: 4.2px; font-weight: 700; font-family: 'Courier New', monospace; }
-.dm7-udk-s { fill: #3b46b0; font-size: 4.4px; font-weight: 600; font-family: 'Courier New', monospace; }
-.dm7-sep { stroke: #5c5c5d; stroke-width: .8; }
-.dm7-arm { stroke: #000; stroke-width: 1; }
-.dm7-arm-hi { stroke: #77777a; stroke-width: 1.4; stroke-linecap: round; }
-.dm7-arm-lo { stroke: #000; stroke-opacity: .6; stroke-width: 3; stroke-linecap: round; }
-.dm7-ring-glow { opacity: .28; filter: blur(3px); pointer-events: none; }
-.dm7-key-glow { fill: url(#dm7-onglow); opacity: 0; pointer-events: none; }
-.dm7-key-on.is-on .dm7-key-glow { opacity: 1; }
-/* keys: well, cap, cap side, printing / LED window; lit colours as on the photo */
-.dm7-key-well { fill: #0e0e0f; }
-.dm7-key-cap { fill: #a3a3a4; stroke: #d2d2d3; stroke-width: .7; }
-.dm7-key-side { fill: rgba(0, 0, 0, .25); }
-.dm7-key-text { fill: #fafafa; font-size: 7.4px; font-weight: 800; letter-spacing: .2px; }
-.dm7-key-led { fill: #303031; stroke: #8b8b8c; stroke-width: .5; }
-.dm7-key-sel.is-on .dm7-key-cap { fill: #1dc597; stroke: #7ef3d2; }
-.dm7-key-cue .dm7-key-cap { fill: #6a6a6b; stroke: #9c9c9d; }
-.dm7-key-cue .dm7-key-text { font-size: 4.8px; }
-.dm7-key-cue.is-on .dm7-key-cap { fill: #f2a63a; stroke: #ffd38b; }
-.dm7-key-on .dm7-key-cap { fill: #6e5d58; stroke: #9a817a; }
-.dm7-key-on .dm7-key-text { fill: #2a2220; }
-.dm7-key-on.is-on .dm7-key-cap { fill: #f4a888; stroke: #ffd9c8; stroke-width: 1.2; }
-.dm7-key-sq.is-on .dm7-key-cap, .dm7-key-dk.is-on .dm7-key-cap { fill: #1dc597; stroke: #84f6d6; }
-.dm7-key-sq.is-on .dm7-key-led, .dm7-key-dk.is-on .dm7-key-led { fill: #0b5442; stroke: #0b5442; }
-.dm7-cap-shadow { fill: rgba(0, 0, 0, .45); }
-.dm7-cap-top { fill: url(#dm7-capg); stroke: #8a8a8c; stroke-width: .5; }
-.dm7-cap-front { fill: url(#dm7-capf); stroke: #5a5a5c; stroke-width: .5; }
-.dm7-cap-line { fill: #2e2e30; }
-.dm7-cap-red { fill: #c8262b; }
-.dm7-cap-end { fill: #8c8c8f; opacity: .55; }
-.dm7-cap-hi { fill: #ffffff; opacity: .9; }
+/* ---- top panel (panel/Body.tsx, panel/controls.tsx): tones read off Yamaha's front photo ---- */
+.dm7-logo { fill: #f4f4f4; }
+.dm7-t { fill: #b2b2b2; font-weight: 700; }
+.dm7-t.is-num { fill: #aeaeae; font-weight: 500; stroke: #aeaeae; stroke-width: .22; }
+.dm7-t.is-scale { fill: #b0b0b0; font-weight: 500; stroke: #b0b0b0; stroke-width: .26; }
+.dm7-t.is-wall { fill: #b4b4b4; font-weight: 500; stroke: #b4b4b4; stroke-width: .24; }
+.dm7-t.is-bright { fill: #ededed; font-weight: 500; stroke: #ededed; stroke-width: .24; }
+.dm7-t.is-spaced { word-spacing: 1.6px; }
+.dm7-lane { fill: #656565; }
+.dm7-lane.is-wall { fill: #636363; }
+.dm7-line { fill: #a3a3a3; }
+.dm7-rib { stroke: #979797; stroke-width: .62; }
+.dm7-rib.is-dark { stroke: #888; }
+.dm7-tick { stroke: #a8a8a8; stroke-width: 1.05; }
+.dm7-tick.is-minor { stroke: #989898; stroke-width: .62; }
+.dm7-slot { stroke: #000; stroke-width: 5.9; stroke-linecap: round; }
+.dm7-slot-rim { stroke: #000; stroke-width: 5.4; stroke-linecap: square; opacity: .85; }
+.dm7-sofsign { fill: #a3a3a3; }
+.dm7-sofdot { fill: #474747; }
+.dm7-frame-top { fill: #232323; }
+.dm7-frame-hi { fill: none; stroke: #9a9a9a; stroke-width: .5; }
+.dm7-mitre { fill: none; stroke: #0c0c0c; stroke-width: 1; }
+.dm7-glass { fill: #0a0b0c; }
+.dm7-usbsign { fill: none; stroke: #ededed; stroke-width: 1; }
+.dm7-usbsign .is-fill { fill: #ededed; stroke: none; }
+.dm7-lcdframe { fill: #101010; }
+.dm7-lcdhead { fill: #5e66cb; }
+.dm7-lcdkey { fill: #6169cf; }
+.dm7-lcdbox { fill: none; stroke: #b9c3de; stroke-width: .4; }
+.dm7-lcdin { fill: #8e96c6; }
+.dm7-lcdnum { fill: #5a63c0; font-weight: 700; }
+.dm7-lcdnum.is-white { fill: #fff; }
+.dm7-lcdarrow { fill: none; stroke: #fff; stroke-width: 1; }
+.dm7-dot { fill: #6a72c4; font-weight: 700; font-family: 'Courier New', 'Liberation Mono', monospace; }
+.dm7-dot.is-head { fill: #fff; }
+.dm7-sep { fill: none; stroke: #6b6b6b; stroke-width: .9; }
+.dm7-platemark { fill: #3d3d3d; }
+.dm7-bankbox { fill: #626262; }
+.dm7-side-shine { fill: none; stroke: #5b5b5b; stroke-width: 3; stroke-linecap: round; opacity: .6; }
+.dm7-gap { fill: none; stroke: #040404; stroke-width: 1.6; }
+.dm7-gap.is-wide { stroke-width: 2.4; }
+.dm7-gap.is-rest { stroke-width: 1.8; }
+.dm7-seam { fill: none; stroke: #101010; stroke-width: 1; }
+/* keys: the dark well, the cap with its lit rim and front edge, the dark face with its lettering */
+.dm7-key-well { fill: #030303; }
+.dm7-key-lip { fill: none; stroke: #3a3a3a; stroke-width: .8; }
+.dm7-key-cap { fill: #d0d0d0; }
+.dm7-key-front { fill: url(#dm7-keyfront); }
+.dm7-key-face { fill: #464646; }
+.dm7-key-text { fill: #c9c9c9; font-weight: 700; }
+.dm7-key-led { fill: #cfcfcf; }
+.dm7-key-glow { fill: none; pointer-events: none; }
+.dm7-key.is-on .dm7-key-glow { fill: url(#dm7-greenglow); }
+.dm7-key.is-on .dm7-key-cap, .dm7-key.is-on .dm7-key-front, .dm7-key.is-on .dm7-key-led, .dm7-key.is-on .dm7-key-text { fill: #06fbaf; }
+.dm7-key-cue.is-on .dm7-key-glow { fill: none; }
+.dm7-key-cue.is-on .dm7-key-cap, .dm7-key-cue.is-on .dm7-key-front, .dm7-key-cue.is-on .dm7-key-text { fill: #ffc14a; }
+.dm7-key-on.is-on .dm7-key-glow { fill: url(#dm7-onglow); }
+.dm7-key-on.is-on .dm7-key-cap { fill: #ffd2bd; stroke: #ff6a48; stroke-width: .5; }
+.dm7-key-on.is-on .dm7-key-front { fill: url(#dm7-onfront); }
+.dm7-key-on.is-on .dm7-key-text { fill: #fff3ec; }
 .dm7-key[role='button'] { cursor: pointer; }
+.dm7-knob-body { fill: #030303; }
+.dm7-knob-flute { fill: none; stroke: #1c1c1c; stroke-width: 1; }
+.dm7-knob-teeth { fill: none; stroke: #6a6a6a; stroke-width: .8; }
+.dm7-knob-lip { fill: #3f3f40; stroke: #1a1a1a; stroke-width: .6; stroke-dasharray: 3.6 .8; }
+.dm7-knob-edge { fill: none; stroke: #6f6f72; stroke-width: .5; }
+.dm7-chrome-flute { fill: none; stroke: #c9cccb; stroke-width: .9; opacity: .75; }
+.dm7-chrome-flute.is-dark { stroke: #2c2e2d; opacity: .6; }
+.dm7-chrome-teeth { fill: none; stroke: #fff; stroke-width: 1.7; }
+.dm7-knob-hit { fill: transparent; cursor: ns-resize; touch-action: none; }
 .dm7-hitbox { fill: transparent; pointer-events: none; }
-.dm7-cap { pointer-events: none; }
 .dm7-cap-hit { fill: transparent; cursor: ns-resize; touch-action: none; }
-.dm7-knob-hit { cursor: ns-resize; touch-action: none; }
-.dm7-knob-hit { fill: transparent; }
+.dm7-cap-light { fill: url(#dm7-capglow); }
+.dm7-cap-cast { fill: #000; opacity: .4; }
+.dm7-cap-smudge { fill: #8d8d8d; opacity: .65; }
+.dm7-cap-side { fill: #3a3a3a; }
+.dm7-cap-line { fill: none; stroke: #050505; stroke-width: 1.5; stroke-linejoin: round; }
+.dm7-cap-line.is-red { stroke: #7d0a0d; }
+.dm7-cap-brow { fill: none; stroke: #4d4d4d; stroke-width: .6; }
 
 /* ---- rear ---- */
 .dm7-rear-body { fill: #3b3b3b; }
