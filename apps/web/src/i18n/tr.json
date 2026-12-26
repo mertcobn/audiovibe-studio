@@ -92,7 +92,7 @@
       "speaker": "Hoparlör ve monitör"
     },
     "removeOne": "Bir {{name}} çıkar",
-    "required": "X32 ile gerekli"
+    "required": "Gerekli"
   },
   "account": {
     "title": "Profil",
@@ -200,12 +200,14 @@
     "phones": "Kulaklık",
     "foh": "FOH",
     "mon": "Monitör",
+    "rec": "Kayıt",
     "stage": "Sahne"
   },
   "listen": {
     "on": "Dinle",
     "foh": "FOH",
     "mon": "MON",
+    "rec": "REC",
     "side": "Yer"
   },
   "setup": {
@@ -290,6 +292,7 @@
     "audience": "SEYİRCİ",
     "foh": "FOH",
     "mon": "MON",
+    "rec": "REC",
     "listen": "{{name}} dinle",
     "remove": "{{name}} çıkar",
     "signal": "SIGNAL"

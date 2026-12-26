@@ -15,21 +15,21 @@ export interface Listen {
   on: string[]
   /** PA / sub / side fill placed by hand. */
   side: Record<string, Side>
-  /** With two mixers: whose PHONES is heard (device id); missing: FOH's. */
+  /** With several mixers: whose PHONES is heard (device id); missing: FOH's. */
   phones?: string
 }
 
-/** Two mixers in a project (Mert, 9 Aralık 2026): the first one is FOH, the second the monitor console. */
-export type MixerRole = 'foh' | 'mon'
+/** The mixers of a project in tab order (Mert, 9 and 26 Aralık 2026): FOH, the monitor console, the recording console. */
+export type MixerRole = 'foh' | 'mon' | 'rec'
+const ROLES: readonly MixerRole[] = ['foh', 'mon', 'rec']
 
 const mixers = (ws: Workspace) => ws.devices.filter((d) => categoryOf(d) === 'mixer')
 
-/** FOH or monitor; null for a lone mixer and for any other device. */
+/** FOH, monitor or recording; null for a lone mixer and for any other device. */
 export function mixerRole(ws: Workspace, deviceId: string): MixerRole | null {
   const list = mixers(ws)
   if (list.length < 2) return null
-  const k = list.findIndex((d) => d.id === deviceId)
-  return k === 0 ? 'foh' : k === 1 ? 'mon' : null
+  return ROLES[list.findIndex((d) => d.id === deviceId)] ?? null
 }
 
 /** The mixer whose PHONES the computer plays: the one picked, else FOH (the first mixer). */
@@ -45,7 +45,7 @@ export function setPhones(ws: Workspace, deviceId: string): Workspace {
 }
 
 /**
- * Can the project's mixers sound at the same time: two CL5s can (the other one plays from its saved state,
+ * Can the project's mixers sound at the same time: CL5s can (the others play from their saved state,
  * cl5 `setOtherConsole`); a CL5 and an X32 cannot: only the one that plays sounds (AudioHost).
  */
 export function soundTogether(ws: Workspace): boolean {
@@ -69,8 +69,11 @@ export function followMixer(ws: Workspace, mixerId: string): Workspace {
  */
 export function mixerHearing(ws: Workspace, mixerId: string): { hear: Hear; listeners: Listener[] } {
   const hear = listenOf(ws).hear
-  // CL5 + X32: only the mixer that plays sounds, so its PHONES is the one heard
-  if (hear === 'phones' && soundTogether(ws) && phonesMixer(ws) !== mixerId) return { hear: 'stage', listeners: [] }
+  // CL5 + X32: only the mixer that plays sounds, so its PHONES is the one heard; a CL5 next to the CL5 that plays is silent
+  const typeOf = (id?: string) => ws.devices.find((d) => d.id === id)?.type
+  const phones = phonesMixer(ws)
+  const besides = soundTogether(ws) || (typeOf(mixerId) === 'cl5' && typeOf(phones) === 'cl5')
+  if (hear === 'phones' && besides && phones !== mixerId) return { hear: 'stage', listeners: [] }
   return { hear, listeners: listeners(ws, mixerId) }
 }
 
@@ -161,21 +164,19 @@ export function trackFeeds(ws: Workspace, mixerId?: string): Feed[] {
     return box !== undefined && n !== null ? `${box}.${n}` : null
   }
   const out: Feed[] = []
-  for (const [track, from] of outs.entries()) {
+  // through any splitters on the way; a jack takes one cable, so a path never comes back to where it was
+  const follow = (track: number, from: string) => {
     for (const c of cablesFrom(ws, from)) {
       const direct = portOf(c.to)
       if (direct) out.push({ track, port: direct })
       const dev = ws.devices.find((d) => d.id === devicePart(c.to))
       const n = inputNumber(jackPart(c.to))
       if (!dev || categoryOf(dev) !== 'splitter' || n === null) continue
-      for (const split of [`${dev.id}:A${n}`, `${dev.id}:B${n}`]) {
-        for (const c2 of cablesFrom(ws, split)) {
-          const p = portOf(c2.to)
-          if (p) out.push({ track, port: p })
-        }
-      }
+      follow(track, `${dev.id}:A${n}`)
+      follow(track, `${dev.id}:B${n}`)
     }
   }
+  for (const [track, from] of outs.entries()) follow(track, from)
   return out
 }
 

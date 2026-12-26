@@ -140,7 +140,7 @@ const JackPlate = memo(function JackPlate({ plate, used, picked, describe, onJac
 
 function Areas({ layout }: { layout: Layout }) {
   const { t } = useTranslation()
-  const { stage, audience, foh, mon } = layout.areas
+  const { stage, audience, foh, mon, rec } = layout.areas
   const planks = Array.from({ length: Math.floor(stage.w / 120) }, (_, i) => stage.x + (i + 1) * 120).filter((x) => x < stage.x + stage.w - 4)
   return (
     <g aria-hidden="true">
@@ -151,12 +151,12 @@ function Areas({ layout }: { layout: Layout }) {
       <text x={audience.x + 18} y={audience.y + 40} fontSize={30} fontWeight={700} letterSpacing={8} fill="var(--stage-area-label)">{t('stage.audience')}</text>
       <rect x={foh.x} y={foh.y} width={foh.w} height={foh.h} rx={10} fill="none" stroke="var(--stage-foh-line)" strokeWidth={2} strokeDasharray="8 6" />
       <text x={foh.x + 14} y={foh.y + 26} fontSize={18} fontWeight={700} letterSpacing={4} fill="var(--stage-area-label)">{t('stage.foh')}</text>
-      {mon && (
-        <>
-          <rect x={mon.x} y={mon.y} width={mon.w} height={mon.h} rx={10} fill="var(--stage-floor)" stroke="var(--stage-foh-line)" strokeWidth={2} strokeDasharray="8 6" />
-          <text x={mon.x + 14} y={mon.y + mon.h - 14} fontSize={18} fontWeight={700} letterSpacing={4} fill="var(--stage-area-label)">{t('stage.mon')}</text>
-        </>
-      )}
+      {([['mon', mon], ['rec', rec]] as const).map(([role, side]) => side && (
+        <g key={role}>
+          <rect x={side.x} y={side.y} width={side.w} height={side.h} rx={10} fill="var(--stage-floor)" stroke="var(--stage-foh-line)" strokeWidth={2} strokeDasharray="8 6" />
+          <text x={side.x + 14} y={side.y + side.h - 14} fontSize={18} fontWeight={700} letterSpacing={4} fill="var(--stage-area-label)">{t(`stage.${role}`)}</text>
+        </g>
+      ))}
     </g>
   )
 }

@@ -57,6 +57,18 @@ describe('layoutStage', () => {
     expect(l.plates.find((p) => p.deviceId === 'x32-1')!.at).toBe('foh')
     expect(l.plates.find((p) => p.deviceId === 'cl5-1')!.at).toBe('mon')
   })
+  it('the recording mixer (third mixer) sits at the other side of the stage, clear of everything', () => {
+    const l = layoutStage(add(full(), 'dm7'))
+    const plate = l.plates.find((p) => p.deviceId === 'dm7-1')!
+    const rec = l.areas.rec!
+    expect(plate.at).toBe('rec')
+    expect(overlap(plate, rec)).toBe(true)
+    expect(rec.x + rec.w).toBeLessThanOrEqual(l.cards.find((c) => c.deviceId === 'pa-1')!.x)
+    expect(l.cards.some((c) => overlap(c, rec))).toBe(false)
+    for (const p of l.plates) expect(inside(p, l.width, l.height)).toBe(true)
+    expect(l.plates.filter((p) => p.at === 'foh').map((p) => p.deviceId)).toEqual(['cl5-1'])
+    expect(layoutStage(full()).areas.rec).toBeNull()
+  })
   it('a mono card has one input, an in-ear two (L, R)', () => {
     const l = layoutStage(stage(base(), 'wedge', 'iem'))
     expect(l.cards.find((c) => c.deviceId === 'wedge-1')!.inputs.map((i) => [i.end, i.label])).toEqual([['wedge-1:IN', 'IN']])
@@ -84,6 +96,9 @@ describe('cablePath', () => {
   it('leaves the input downwards and enters a stage box jack from below, a FOH jack from above', () => {
     expect(cablePath({ x: 10, y: 20 }, { x: 100, y: 5 }, 'down')).toBe('M10 20 C10 130, 100 145, 100 5')
     expect(cablePath({ x: 10, y: 20 }, { x: 100, y: 500 }, 'up')).toBe('M10 20 C10 130, 100 360, 100 500')
+  })
+  it('enters a REC jack from the right', () => {
+    expect(cablePath({ x: 900, y: 20 }, { x: 100, y: 100 }, 'right')).toBe('M900 20 C900 130, 240 100, 100 100')
   })
   it('enters a side-stage (MON) jack from the left', () => {
     expect(cablePath({ x: 10, y: 20 }, { x: 900, y: 100 }, 'left')).toBe('M10 20 C10 130, 760 100, 900 100')

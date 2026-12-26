@@ -16,6 +16,7 @@ const fake = vi.hoisted(() => {
     setHa: 0,
     network: [] as { unit: number; model: string }[][],
     other: [] as unknown[],
+    extra: [] as unknown[],
     took: [] as unknown[],
     identify: null as ((unit: number) => void) | null,
     startup: [] as string[],
@@ -67,6 +68,7 @@ const fake = vi.hoisted(() => {
     },
     onHeadAmpChange: (cb: () => void) => { api.haSubs.add(cb); return () => api.haSubs.delete(cb) },
     setOtherConsole: (o: unknown) => { api.other.push(o) },
+    setExtraConsole: (o: unknown) => { api.extra.push(o) },
     takeHeadAmps: (state: unknown) => { api.took.push(state) },
     // the console's head amps in the other console's record: here one number
     shareHeadAmps: (state: unknown) => {
@@ -93,6 +95,7 @@ beforeEach(() => {
   fake.api.setHa = 0
   fake.api.network = []
   fake.api.other = []
+  fake.api.extra = []
   fake.api.took = []
   fake.api.startup = []
   fake.api.converted = []
@@ -390,4 +393,57 @@ it('two CL5s on one Rio: a gain set on one is the other one\'s too; the monitor 
   await waitFor(() => expect(stateOf(app, id, 'cl5-2')).toMatchObject({ gain: 33 }))
   await waitFor(() => expect(fake.api.took).toHaveLength(1))
   expect(fake.api.took[0]).toMatchObject({ value: 5 })
+})
+
+it('three CL5s: REC on the third tab; the picked PHONES sounds, on the stage all three do', async () => {
+  const app = await renderApp('/panel')
+  const id = idOf(app, FESTIVAL)
+  const { addDevice, connect } = await import('../../domain/workspace')
+  act(() => app.store.getState().update(id, (w) => {
+    const r = addDevice(toggleSource(w, 'builtin'), 'cl5')
+    if (!r.ok) throw new Error()
+    const at = (n: number) => ({ app: 'cl5-demo-learning', value: n, gain: 5 })
+    return { ...r.ws, deviceState: { ...r.ws.deviceState, 'cl5-1': at(1), 'cl5-2': at(2), 'cl5-3': at(3) } }
+  }))
+  await app.router.navigate(`/w/${id}?tab=cl5-1`)
+  await screen.findByTestId('cl5-console')
+  expect(screen.getByRole('tab', { name: 'CL5 3' })).toHaveTextContent('REC')
+  await waitFor(() => expect(fake.api.other.at(-1)).toMatchObject({ state: { value: 2 }, hear: 'stage', foh: false, seat: 2 }))
+  await app.user.click(within(screen.getByRole('region', { name: 'Sitenin sesleri' })).getByRole('button', { name: 'Kayıt' }))
+  await waitFor(() => expect(fake.api.other.at(-1)).toMatchObject({ state: { value: 3 }, hear: 'phones', foh: false, seat: 3 }))
+  expect(fake.api.extra.filter(Boolean)).toEqual([])
+  // on the stage: a wedge on a Rio output any of them may drive
+  act(() => app.store.getState().update(id, (w) => {
+    let x = w
+    for (const t of ['wedge']) { const r = addDevice(x, t); if (r.ok) x = r.ws }
+    const wedge = x.devices.filter((d) => d.type === 'wedge').at(-1)!
+    const c = connect(x, 'cl5-2:OMNIOUT1', `${wedge.id}:IN`)
+    if (!c.ok) throw new Error(c.error)
+    return { ...c.ws, listen: { hear: 'stage', on: [wedge.id], side: {} } }
+  }))
+  await waitFor(() => expect(fake.api.other.at(-1)).toMatchObject({ state: { value: 2 }, hear: 'stage', foh: false }))
+  expect(fake.api.extra.filter(Boolean)).toEqual([]) // the wedge hangs on the monitor console alone
+  await app.user.click(screen.getByRole('tab', { name: 'CL5 3' }))
+  await waitFor(() => expect(fake.api.other.at(-1)).toMatchObject({ state: { value: 1 }, foh: true }))
+  await waitFor(() => expect(fake.api.extra.at(-1)).toMatchObject({ state: { value: 2 }, hear: 'stage', foh: true }))
+})
+
+it('three CL5s on one Rio: a gain set on one is both others\' too', async () => {
+  const app = await renderApp('/panel')
+  const id = idOf(app, FESTIVAL)
+  const { addDevice } = await import('../../domain/workspace')
+  const foh = { app: 'cl5-demo-learning', value: 3, gain: 5 }
+  act(() => app.store.getState().update(id, (w) => {
+    const r = addDevice(w, 'cl5')
+    if (!r.ok) throw new Error()
+    return { ...r.ws, deviceState: { ...r.ws.deviceState, 'cl5-1': foh, 'cl5-2': foh, 'cl5-3': foh } }
+  }))
+  await app.router.navigate(`/w/${id}?tab=cl5-1`)
+  await screen.findByTestId('cl5-console')
+  await waitFor(() => expect(fake.api.started).toBe(1))
+  fake.api.ha = fake.api.ha.map((h, i) => (i === 0 ? { ...h, gain: 33 } : h))
+  act(() => fake.api.change(5))
+  await app.user.click(screen.getByRole('tab', { name: 'CL5 2' }))
+  await waitFor(() => expect(stateOf(app, id, 'cl5-3')).toMatchObject({ gain: 33 }))
+  expect(stateOf(app, id, 'cl5-2')).toMatchObject({ gain: 33 })
 })

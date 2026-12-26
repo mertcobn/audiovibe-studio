@@ -4,7 +4,7 @@ import { networkBoxes, networkRacks, networkRios } from '../../domain/units'
 import { haKey, rioHa, rioState, withMixerHa } from './rioSync'
 import { dm7ToRio, rioToDm7, type Dm7Ha } from './dm7Rio'
 import { gainsToSet } from '../../domain/uploads'
-import { cablesFrom, mixerStartup, setDeviceState, sourceOutputs, type Workspace } from '../../domain/workspace'
+import { mixerStartup, setDeviceState, type Workspace } from '../../domain/workspace'
 import { usePanelStore } from '../../state/PanelProvider'
 /** Like the CL5 (AudioHost CL5_SAVE_MS): a change is written at most this long after. */
 const SAVE_MS = 1500
@@ -56,8 +56,9 @@ export function RioMixerHost<S extends { channels: Dm7Ha[] }>({ ws, deviceId, mi
   }
   /** The RPio622 the source is cabled into, for the opening patch. */
   const sourceRack = (w: Workspace): number | null => {
-    const into = sourceOutputs(w).flatMap((o) => cablesFrom(w, o))[0]?.to.split(':')[0]
-    return networkRacks(w, (id) => deviceOn(w, id)).find((r) => r.device.id === into)?.unit ?? null
+    const feeds = trackFeeds(w, deviceId)
+    const port = feeds.find((f) => f.track === feeds[0].track && f.port.startsWith('M'))?.port
+    return port ? Number(port.slice(1).split('.')[0]) : null
   }
   const opening = (mix: RioMixer<S>, w: Workspace) => mix.startup(mixerStartup(w), mix.setRacks ? sourceRack(w) : null)
   /** A console opened from its opening list and not edited yet follows the source to another stage box. */

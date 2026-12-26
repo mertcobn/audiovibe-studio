@@ -8,10 +8,11 @@ function add(ws: Workspace, type: string) {
 
 const base = () => emptyWorkspace({ id: 'w1', kind: 'project', name: 'Test', now: '2026-12-08T00:00:00.000Z' })
 
-it('two mixers allowed, third hits limit', () => {
+it('three mixers allowed (FOH, MON, REC), the fourth hits the limit', () => {
   let ws = add(base(), 'cl5').ws
   ws = add(ws, 'cl5').ws
-  expect(addDevice(ws, 'cl5')).toEqual({ ok: false, error: 'limit', limit: { scope: 'category', max: 2 } })
+  ws = add(ws, 'x32').ws
+  expect(addDevice(ws, 'cl5')).toEqual({ ok: false, error: 'limit', limit: { scope: 'category', max: 3 } })
 })
 
 it('each Rio model max 3, all stage boxes max 8 (CL5 REMOTE HA)', () => {

@@ -130,13 +130,14 @@ it('delete asks for confirmation', async () => {
   expect(router.state.location.pathname).toBe('/panel')
 })
 
-it('third mixer add button disabled with reason', async () => {
-  const { store, router } = await renderApp('/panel')
+it('a third mixer can be added (REC), the fourth is disabled with the reason', async () => {
+  const { store, router, user } = await renderApp('/panel')
   router.navigate(`/p/${projectId(store, 'Festival B sahnesi')}/equipment`)
+  await user.click(await screen.findByRole('button', { name: 'Yamaha CL5 ekle' }))
   expect(await screen.findByRole('button', { name: 'Yamaha CL5 ekle' })).toBeDisabled()
   expect(screen.getByRole('button', { name: 'Behringer X32 ekle' })).toBeDisabled()
   expect(screen.getByRole('button', { name: 'Yamaha DM7 ekle' })).toBeDisabled()
-  expect(screen.getAllByText('En fazla 2 mikser')).toHaveLength(4)
+  expect(screen.getAllByText('En fazla 3 mikser')).toHaveLength(4)
   expect(screen.getByRole('button', { name: 'Yamaha Rio3224-D ekle' })).toBeEnabled()
 })
 

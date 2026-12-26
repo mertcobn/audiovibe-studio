@@ -159,13 +159,14 @@ export const SOURCE_TYPES: DeviceType[] = [
 ]
 
 /**
- * Sinyalin yolu (Mert, 10 Aralık 2026): kaynak → (splitter →) Rio girişi; Rio girişinden mixere
+ * Sinyalin yolu (Mert, 10 Aralık 2026): kaynak → (splitter'lar →) Rio girişi; Rio girişinden mixere
  * Dante gider (kablo değil); Rio çıkışı → sahne (hoparlör, wedge, IEM). Rio'dan Rio'ya kablo olmaz.
  * Mixer'ın arka panelindeki OMNI IN'e kaynak ya da splitter, OMNI OUT'tan sahneye kablo gider.
  */
 export const FEEDS: Record<Category, Category[]> = {
   source: ['splitter', 'stagebox', 'mixer'],
-  splitter: ['stagebox', 'mixer'],
+  // Arka arkaya iki splitter: kaynağı üç mikser arasında böler (Mert, 26 Aralık 2026: kayıt mikseri)
+  splitter: ['stagebox', 'mixer', 'splitter'],
   stagebox: ['iem', 'speaker'],
   mixer: ['iem', 'speaker'],
   iem: [],
