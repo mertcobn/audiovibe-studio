@@ -61,7 +61,7 @@ function Knobs({ t, at, side, u }: { t: Tools; at: number; side: number; u: Plug
 /** What encoders 3-10 turn, along the bottom. */
 function Cells({ t, u, side }: { t: Tools; u: PlugUnit | null; side: number }) {
   const names = u ? unitPages(u)[t.s.ui.rk.group] ?? [] : []
-  return <g>{t.rect(174, 560, 853, 601, '#0b0e0f')}{range(8).map((i) => { const x = 175 + i * 85; const n = names[i]; return <g key={i}>{i > 0 && t.line([[x, 561], [x, 600]], '#a9b7bd', 1.4)}{u && n && <>{t.rect(x + 6, 568, x + 20, 582, '#e6e9ea', 2)}{t.text(x + 13, 575.6, 10, String(i + 3), 'is-dark')}{t.text(x + 23, 575, n.length > 9 ? 9 : 11, n, color(n), 'start')}{t.text(x + 78, 589, 11, plugText(u, side, n), 'is-plain', 'end')}</>}</g> })}</g>
+  return <g>{t.rect(174, 560, 853, 601, '#0b0e0f')}{range(8).map((i) => { const x = 175 + i * 85; const n = names[i]; return <g key={i}>{i > 0 && t.line([[x, 561], [x, 600]], '#a9b7bd', 1.4)}{u && n && <>{t.rect(x + 6, 568, x + 20, 582, '#e6e9ea', 2)}{t.text(x + 13, 575.6, 10, String(i + 3), 'is-dark')}{t.text(x + 23, 575, n.length > 9 ? Math.min(9, 96 / n.length) : 11, n, color(n), 'start')}{t.text(x + 78, 589, plugText(u, side, n).length > 11 ? 8.6 : 11, plugText(u, side, n), 'is-plain', 'end')}</>}</g> })}</g>
 }
 
 function PlugFrame({ t, b, head }: { t: Tools; b: Block; head: ReactNode }) {

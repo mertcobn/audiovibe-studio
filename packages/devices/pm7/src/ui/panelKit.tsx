@@ -119,7 +119,7 @@ export function Rocker({ n, x, y, w = 13, h = 34, list, light = '#d7dadd', dark 
   const edge = -h / 2 + h * (0.36 + k * 0.28)
   return <Press n={n} to={list[(at + 1) % list.length]}><Up x={x} y={y} rot={flat ? -90 : 0}><rect x={-w / 2 - 2} y={-h / 2 - 2} width={w + 4} height={h + 4} rx={2} fill={body} /><rect x={-w / 2} y={-h / 2} width={w} height={h} rx={1} fill={light} /><rect x={-w / 2} y={k < 0.5 ? edge + h * 0.3 : -h / 2} width={w} height={h * 0.34} fill={dark} /><path d={`M${-w / 2} ${k < 0.5 ? edge + h * 0.3 : edge - h * 0.3 + h * 0.02}h${w}`} stroke="#000" strokeOpacity={0.45} strokeWidth={0.9} /></Up></Press>
 }
-export const Lamp = ({ x, y, r = 5, on, color = '#ff2a22', off, rim = '#2a2d30' }: { x: Num; y: Num; r?: number; on: boolean; color?: string; off?: string; rim?: string }) => <Up x={x} y={y}>{on && <circle r={r * 1.9} fill={color} fillOpacity={0.22} />}<circle r={r * 1.22} fill={rim} /><circle r={r} fill={on ? color : off ?? '#4a1210'} /><circle cx={-r * 0.25} cy={-r * 0.3} r={r * 0.36} fill="#fff" fillOpacity={on ? 0.75 : 0.18} /></Up>
+export const Lamp = ({ x, y, r = 5, on, color = '#ff2a22', off, rim = '#2a2d30' }: { x: Num; y: Num; r?: number; on: boolean; color?: string; off?: string; rim?: string }) => <Up x={x} y={y}>{on && <circle r={r * 1.6} fill={color} fillOpacity={0.16} />}<circle r={r * 1.22} fill={rim} /><circle r={r} fill={on ? color : off ?? '#4a1210'} /><circle cx={-r * 0.25} cy={-r * 0.3} r={r * 0.36} fill="#fff" fillOpacity={on ? 0.75 : 0.18} /></Up>
 /** A lamp that is a switch, too. */
 export const LampKey = ({ n, ...lamp }: { n: string; x: Num; y: Num; r?: number; color?: string; off?: string; rim?: string }) => { const { is } = usePlug(); return <Press n={n}><Lamp {...lamp} on={is(n)} /></Press> }
 
@@ -140,26 +140,28 @@ export const useBands = () => { const { meter: [id, k] } = usePlug(); const s = 
 const VU: [number, number][] = [[-20, -46], [-10, -30], [-7, -22], [-5, -14], [-3, -4], [-2, 2], [-1, 9], [0, 17], [1, 26], [2, 36], [3, 46]]
 const vuDeg = (v: number) => { if (v <= -20) return -48; for (let i = 1; i < VU.length; i++) if (v <= VU[i][0]) { const [[a, p], [b, q]] = [VU[i - 1], VU[i]]; return p + ((v - a) / (b - a)) * (q - p) } return 48 }
 /** A VU meter, 0 VU at −20 dBFS and `down` below it; `gr` shows the gain reduction from 0 downwards. `dark`: a black face with a scale of 0-20 dB of reduction. */
-export function Vu({ x, y, w, h, side, gr, down = 0, dark, off, face = '#e9c877' }: { x: Num; y: Num; w: number; h: number; side?: number; gr?: boolean; down?: number; dark?: boolean; off?: boolean; face?: string }) {
-  const out = useIo(!0, side)
+export function Vu({ x, y, w, h, side, gr, input, down = 0, dark, off, face = '#d49a3c' }: { x: Num; y: Num; w: number; h: number; side?: number; gr?: boolean; input?: boolean; down?: number; dark?: boolean; off?: boolean; face?: string }) {
+  const out = useIo(!input, side)
   const cut = useGr(side)
   const id = `${Math.round(x)}-${Math.round(y)}`
-  const R = h * 0.98
-  const [cx, cy] = [x + w / 2, y + h * 1.18]
+  // the needle turns below the face; the scale lies on the arc it draws
+  const [cx, cy, R] = [x + w / 2, y + h * 1.24, h]
+  const wide = (w / h) * 0.6
   const deg = dark ? -46 + Math.min(1, -cut / 20) ** 0.7 * 92 : off ? -48 : vuDeg(gr ? cut : out + 20 + down)
-  const tick = (d: number, a: number, b: number) => { const [p, q] = [polar(d * 0.98, R * a), polar(d * 0.98, R * b)]; return `M${cx + p[0] * (w / h) * 0.62} ${cy + p[1]}L${cx + q[0] * (w / h) * 0.62} ${cy + q[1]}` }
-  const ink = dark ? '#dfe3e6' : '#33240e'
-  const at = (d: number, r: number): [number, number] => { const [a, b] = polar(d * 0.98, R * r); return [cx + a * (w / h) * 0.62, cy + b] }
+  const at = (d: number, r: number): [number, number] => { const [a, b] = polar(d * 0.98, R * r); return [cx + a * wide, cy + b] }
+  const to = (d: number, a: number, b: number) => `M${at(d, a).map((v) => v.toFixed(1)).join(' ')}L${at(d, b).map((v) => v.toFixed(1)).join(' ')}`
   const arc = (a: number, b: number, r: number) => `M${Array.from({ length: 9 }, (_, i) => at(a + ((b - a) * i) / 8, r).map((v) => v.toFixed(1)).join(' ')).join('L')}`
-  const marks: [string, number][] = dark ? ['0', '4', '8', '12', '16', '20'].map((l, i) => [l, -46 + ((i * 4) / 20) ** 0.7 * 92]) : VU.map(([v, d]) => [String(Math.abs(v)), d])
+  const ink = dark ? '#dfe3e6' : '#2c1c08'
+  const marks: [string, number][] = dark ? ['0', '4', '8', '12', '16', '20'].map((l, i) => [l, -46 + ((i * 4) / 20) ** 0.7 * 92]) : VU.map(([v, d]) => [v > 0 ? `+${v}` : String(v), d])
+  const names = marks.filter(([l]) => dark || !(w / h < 2.2 ? ['-7', '-2', '-1', '+1'] : ['-2', '-1', '+1']).includes(l))
   return (
     <g pointerEvents="none">
       <clipPath id={`pm7-vu-${id}`}><rect x={x} y={y} width={w} height={h} /></clipPath>
       <rect x={x - 3} y={y - 3} width={w + 6} height={h + 6} rx={2} fill="#0b0c0e" stroke="#4a4f55" strokeWidth={1} /><rect x={x} y={y} width={w} height={h} fill={dark ? '#1b1e24' : face} />{!dark && <rect x={x} y={y} width={w} height={h} fill="url(#pm7-p-glow)" />}
-      <path d={arc(-46, dark ? 46 : 17, 0.86)} fill="none" stroke={ink} strokeWidth={0.8} />{!dark && <path d={arc(17, 46, 0.87)} fill="none" stroke="#c8321c" strokeWidth={h * 0.045} />}
-      <path d={marks.map(([, d]) => tick(d, 0.86, 0.93)).join('')} stroke={ink} strokeWidth={0.7} />{marks.map(([l, d]) => { const [a, b] = at(d, 1.0); return <F key={d} x={a} y={b} s={Math.max(4.6, h * 0.1)} fill={!dark && d > 17 ? '#c8321c' : ink}>{l}</F> })}
-      {dark ? <F x={cx} y={y + h * 0.62} s={h * 0.13} fill={ink} italic>dB</F> : <F x={cx} y={y + h * 0.68} s={h * 0.13} fill={ink}>VU</F>}
-      <g clipPath={`url(#pm7-vu-${id})`}><path d={(() => { const [a, b] = at(deg, 0.94); return `M${cx} ${cy}L${a.toFixed(1)} ${b.toFixed(1)}` })()} stroke={dark ? '#fff' : '#12100c'} strokeWidth={1.1} /></g>
+      <path d={arc(-46, dark ? 46 : 17, 0.86)} fill="none" stroke={ink} strokeWidth={0.9} />{!dark && <path d={arc(17, 46, 0.83)} fill="none" stroke="#c8321c" strokeWidth={h * 0.09} />}
+      <path d={marks.map(([, d]) => to(d, 0.86, 0.95)).join('')} stroke={ink} strokeWidth={0.9} />{names.map(([l, d]) => { const [a, b] = at(d, 1.05); return <F key={d} x={a} y={b} s={Math.max(5.6, h * 0.15)} fill={!dark && d > 17 ? '#c8321c' : ink}>{l}</F> })}
+      {dark ? <F x={cx} y={y + h * 0.66} s={h * 0.16} fill={ink} italic>dB</F> : ['VU', 'VU'].map((l, i) => <F key={i} x={x + (i ? w - h * 0.17 : h * 0.17)} y={y + h * 0.12} s={h * 0.14} fill={i ? '#c8321c' : ink}>{l}</F>)}
+      <g clipPath={`url(#pm7-vu-${id})`}><path d={`M${cx} ${cy}L${at(deg, 0.98).map((v) => v.toFixed(1)).join(' ')}`} stroke={dark ? '#fff' : '#1c140c'} strokeWidth={1.3} /></g>
     </g>
   )
 }
@@ -172,11 +174,11 @@ export const Screw = ({ x, y, r = 5, fill = '#8d9296' }: { x: Num; y: Num; r?: n
 
 export const PanelDefs = () => (
   <>
-    <radialGradient id="pm7-p-shine" cx=".35" cy=".25" r=".9"><stop offset="0" stopColor="#fff" stopOpacity=".2" /><stop offset=".5" stopColor="#fff" stopOpacity="0" /><stop offset="1" stopColor="#000" stopOpacity=".4" /></radialGradient>
+    <radialGradient id="pm7-p-shine" cx=".35" cy=".25" r=".9"><stop offset="0" stopColor="#fff" stopOpacity=".13" /><stop offset=".5" stopColor="#fff" stopOpacity="0" /><stop offset="1" stopColor="#000" stopOpacity=".42" /></radialGradient>
     <radialGradient id="pm7-p-gear" cx=".33" cy=".38" r=".5"><stop offset="0" stopColor="#fff" stopOpacity=".62" /><stop offset=".4" stopColor="#cfd4da" stopOpacity=".2" /><stop offset="1" stopColor="#cfd4da" stopOpacity="0" /></radialGradient>
     <linearGradient id="pm7-p-steel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f4f5f4" /><stop offset=".45" stopColor="#9a9e9e" /><stop offset=".6" stopColor="#d8dbda" /><stop offset="1" stopColor="#7c8080" /></linearGradient>
     <linearGradient id="pm7-p-bar" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#4a4e54" /><stop offset=".3" stopColor="#2a2d31" /><stop offset="1" stopColor="#121316" /></linearGradient>
     <linearGradient id="pm7-p-bat" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#8a8c86" /><stop offset=".4" stopColor="#f2f2ec" /><stop offset="1" stopColor="#6d6f6a" /></linearGradient>
-    <radialGradient id="pm7-p-glow" cx=".5" cy=".9" r=".9"><stop offset="0" stopColor="#fff6d8" stopOpacity=".85" /><stop offset="1" stopColor="#fff6d8" stopOpacity="0" /></radialGradient>
+    <radialGradient id="pm7-p-glow" cx=".5" cy=".9" r=".9"><stop offset="0" stopColor="#fff0c0" stopOpacity=".9" /><stop offset="1" stopColor="#fff6d8" stopOpacity="0" /></radialGradient>
   </>
 )
