@@ -233,5 +233,5 @@
 .x32-root.is-off .x32-led.is-on, .x32-root.is-off .x32-usbled.is-on { background: #232322; box-shadow: none; }
 .x32-root.is-off .x32-btn.is-lit::before { box-shadow: none; }
 .x32-root.is-off .x32-btn.is-lit { filter: brightness(.45) saturate(.3); }
-.x32-root.is-off .x32-scribble { filter: brightness(.18); }
+.x32-root.is-off .x32-lcd, .x32-root.is-off .x32-assign-lcd { filter: brightness(.18); }
 .x32d-bigfield.is-light { fill: #fff; }

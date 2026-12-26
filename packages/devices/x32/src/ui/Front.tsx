@@ -537,6 +537,8 @@ function useNameKeys(s: X32State) {
   const open = !!nameTarget(s)
   useEffect(() => {
     if (!open) return
+    // the encoder that opened it has the focus: the keyboard is the name's now
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return
       const t = e.target as HTMLElement | null

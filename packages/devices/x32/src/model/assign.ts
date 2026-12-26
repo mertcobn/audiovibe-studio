@@ -33,7 +33,7 @@ const NONE_KNOB: AssignKnob = { name: '', text: '', value: 0, min: 0, max: 1, st
 const NONE_BUTTON: AssignButton = { name: '', on: false, press: () => {} }
 
 /** The effect parameter a knob turns: reverbs' decay, otherwise the first. */
-const fxMain = (type: string) => (type === 'HALL' || type === 'PLAT' || type === 'ROOM' || type === 'AMBI' ? 1 : 0)
+const fxMain = (type: string) => (type === 'CHAM' || type === 'VREV' || type === 'VRM' || type === 'HALL' || type === 'PLAT' || type === 'ROOM' || type === 'AMBI' ? 1 : 0)
 
 type Fader = { fader: number; mute: boolean }
 /** The fader-and-mute thing a target names ('ch5', 'aux2', 'bus3', 'mtx1', 'dca4'), or null. */

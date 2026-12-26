@@ -5,6 +5,7 @@ import { biquadMag, designEq, type Biquad, type EqBandParams } from '@audiovibe/
 import { keyFilterBiquad, type DynSettings } from '@audiovibe/cl5/dsp/dynDsp'
 import { dbToGain, mixGains, outTap, TAP, type MixGains, type TapSource } from '../model/gains'
 import { oscFreq, oscGain, oscNode } from '../model/osc'
+import { isGeq } from '../model/fx'
 import { fxRun, type FxRun } from './fxParams'
 import { FX_RTN0 } from './protocol'
 import { FX_INSERT } from '../model/fx'
@@ -191,7 +192,7 @@ export function rtaTap(s: X32State): WorkletGains['rta'] {
 /** On a graphic EQ's page the RTA hears the channel it is inserted in, before or (GEQ: Post GEQ) after it;
  * with "GEQ: RTA Source" the RTA's own source. */
 function onGeq(s: X32State): WorkletGains['rta'] | null {
-  if (s.ui.page !== 'effects' || s.ui.tab === 0 || s.fx[s.ui.tab - 1]?.type !== 'GEQ2') return null
+  if (s.ui.page !== 'effects' || s.ui.tab === 0 || !isGeq(s.fx[s.ui.tab - 1].type)) return null
   const slot = s.ui.tab
   const k = [...s.strips, ...s.buses].findIndex((c) => c.insert === slot)
   if (k < 0) return null

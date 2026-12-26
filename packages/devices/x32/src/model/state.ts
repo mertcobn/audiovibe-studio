@@ -998,7 +998,7 @@ export function parseX32State(raw: unknown): X32State {
       snip: int(ui.snip, 0, 0, SCENE_SLOTS - 1),
       assignSet: int(ui.assignSet, 0, 0, 2),
       namePreset: int(ui.namePreset, 0, 0, 99),
-      layer: int(ui.layer, 0, 0, 5),
+      layer: int(ui.layer, 0, 0, 10),
       picks: f.ui.picks.map((v, i) => int(arr(ui.picks)[i], v, 0, 999)),
       confirm: null,
       power: 'on',

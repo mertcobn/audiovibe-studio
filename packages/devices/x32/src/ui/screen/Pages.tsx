@@ -6,7 +6,7 @@ import { useSyncExternalStore } from 'react'
 import { useStore } from 'zustand'
 import { midiPorts } from '../../audio/midi'
 import { x32Meters } from '../../audio/engine'
-import { FX_DEFS, FX_INSERT, FX_SEND_SLOTS, formatParam } from '../../model/fx'
+import { FX_DEFS, FX_INSERT, FX_SEND_SLOTS, formatParam, isGeq } from '../../model/fx'
 import { CHAN_SAFE_IDS, CUE_MIDI_TYPES, defaultName, LINK_PREFS, GAIN_MAX, GAIN_MIN, LIB_CH_SCOPE, MIDI_OPTIONS, OFF_DB, PARAM_SAFE, RATIOS, stripId, type X32State } from '../../model/state'
 import { CHARSETS, namedOf, targetName } from '../../model/names'
 import { oscDestName } from '../../model/osc'
@@ -293,8 +293,8 @@ export function EffectsPage({ s }: { s: X32State }) {
     return (
       <Panel>
         <text x={20} y={114} className="x32d-boxtitle">{`FX ${k + 1} · ${def.name}${pages > 1 ? ` · ${page + 1}/${pages}` : ''}`}</text>
-        {f.type === 'GEQ2' && <GraphicEq s={s} params={f.params} />}
-        {f.type !== 'GEQ2' && def.params.slice(page * 6, page * 6 + 6).map((p, i) => {
+        {isGeq(f.type) && <GraphicEq s={s} params={f.params} />}
+        {!isGeq(f.type) && def.params.slice(page * 6, page * 6 + 6).map((p, i) => {
           const v = f.params[page * 6 + i]
           const t = p.log ? Math.log(v / p.min) / Math.log(p.max / p.min) : (v - p.min) / (p.max - p.min || 1)
           return (
@@ -327,10 +327,13 @@ export function EffectsPage({ s }: { s: X32State }) {
 }
 
 /** The graphic EQ: 31 bands and the master, the six on the encoders lit; the RTA behind them (UM 7.3). */
-function GraphicEq({ s, params }: { s: X32State; params: number[] }) {
+function GraphicEq({ s, params: all }: { s: X32State; params: number[] }) {
   const X = 20, Y = 128, W = 700, H = 210
   const names = FX_DEFS.GEQ2.params
-  const from = s.ui.layer * 6
+  // a dual one shows the side its encoders are on (B begins at the 33rd)
+  const side = s.ui.layer > 5 ? 32 : 0
+  const params = all.slice(side, side + 32)
+  const from = s.ui.layer * 6 - side
   return (
     <g>
       <rect x={X} y={Y} width={W} height={H} className="x32d-graph" />
@@ -632,13 +635,8 @@ export function UsbPage({ s }: { s: X32State }) {
 function MidiPorts() {
   const p = useStore(midiPorts)
   if (p.status === 'off') return null
-  const line = (names: string[]) => names.join(', ').slice(0, 40) || '—'
-  return (
-    <g transform="translate(420 0)">
-      <text x={0} y={114} className="x32d-boxtitle">MIDI Ports</text>
-      {(p.status === 'none' ? ['—'] : [`In   ${line(p.ins)}`, `Out  ${line(p.outs)}`]).map((t, i) => <text key={i} x={0} y={146 + i * 26} className="x32d-rowtext">{t}</text>)}
-    </g>
-  )
+  const names = (list: string[]) => list.join(', ').slice(0, 40) || '—'
+  return <text x={20} y={364} className="x32d-rowtext">{p.status === 'none' ? 'MIDI Ports  —' : `MIDI Ports  In: ${names(p.ins)}  ·  Out: ${names(p.outs)}`}</text>
 }
 
 export function AssignPage({ s }: { s: X32State }) {
