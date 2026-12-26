@@ -18,6 +18,11 @@
   "exports": {
     ".": "./src/index.ts",
     "./ui": "./src/ui/rack.tsx",
+    "./rio": "./src/ui/rio.tsx",
+    "./rio-logos": "./src/ui/rioLogos.ts",
+    "./rio-marks": "./src/ui/rioMarks.ts",
+    "./rio-rear": "./src/ui/rioRear.tsx",
+    "./rio.css": "./src/ui/rio.css",
     "./testing": "./src/testing.ts"
   }
 }

@@ -6,9 +6,10 @@ import { cursorVisible, HA_MENUS, INFO_ITEMS, METER_PORTS, meterPieces, SETUP_IT
 import { deviceLabel, fmtFreq, fmtFreqHz, fmtGain, INPUTS, MAC, portNo, type Rio3224D2State } from '../model/state'
 
 export const SCREEN = { w: 680, h: 58 }
-const MAIN_X = 32
-const MAIN_W = 616
-const STATUS_X = 652
+// the grid of the GAIN screen on Yamaha's photo, in this size
+const MAIN_X = 29.5
+const MAIN_W = 628
+const STATUS_X = 657.5
 
 interface Props {
   dev: Rio3224D2State
@@ -47,25 +48,30 @@ export function Display({ dev, ui, now, level }: Props) {
 
 // ---------- menu column ----------
 
+const MENUS: Menu[] = ['METER', 'GAIN', '48V', 'HPF_ON', 'HPF_F', 'GC', 'SETUP', 'INFORMATION']
+
+/** The menu's mark on white; the dots over and under it are the other menus (photo: GAIN has 1 above, 6 below). */
 function MenuIcon({ menu }: { menu: Menu }) {
   const names: Partial<Record<Menu, string>> = { GAIN: 'GAIN', '48V': '48V', GC: 'GC' }
-  if (menu === 'METER') return <MeterIcon x={6} y={6} />
-  if (menu === 'HPF_ON' || menu === 'HPF_F') {
-    return (
-      <g>
-        <path d="M4 40 L9 30 H16" className="d2-line" />
-        <text x={14} y={43} className="d2-t7">{menu === 'HPF_ON' ? 'ON' : 'F'}</text>
+  const at = MENUS.indexOf(menu)
+  const top = 2.4 + 4.8 * at
+  return (
+    <g data-menu={menu}>
+      {MENUS.map((m, i) => i !== at && <rect key={m} x={14.4} y={i < at ? top - 3.6 - 4.8 * (at - 1 - i) : top + 22.2 + 4.8 * (i - at - 1)} width={1.6} height={1.6} className="d2-dot" />)}
+      <rect x={1.2} y={top} width={28.4} height={21} className="d2-fill-white" />
+      <g transform={`translate(0 ${top})`}>
+        {menu === 'METER' ? <MeterIcon x={8} y={4.5} />
+          : menu === 'HPF_ON' || menu === 'HPF_F' ? <g><path d="M3.4 17L8.4 5H16" className="d2-line-ink" /><text x={13} y={17} className="d2-t9 d2-b d2-ink">{menu === 'HPF_ON' ? 'ON' : 'F'}</text></g>
+            : menu === 'SETUP' ? <Wrench x={8} y={6} /> : menu === 'INFORMATION' ? <InfoIcon x={11.5} y={3} />
+              : <text x={15.4} y={15} textLength={menu === 'GAIN' ? 27 : undefined} lengthAdjust="spacingAndGlyphs" className="d2-t13 d2-b d2-mid d2-ink">{names[menu]}</text>}
       </g>
-    )
-  }
-  if (menu === 'SETUP') return <Wrench x={6} y={38} />
-  if (menu === 'INFORMATION') return <InfoIcon x={8} y={36} />
-  return <text x={2} y={41} className="d2-t9 d2-b">{names[menu]}</text>
+    </g>
+  )
 }
 
 function MeterIcon({ x, y }: { x: number; y: number }) {
   return (
-    <g className="d2-fill-white">
+    <g className="d2-fill-ink">
       <rect x={x} y={y + 5} width={2} height={7} />
       <rect x={x + 4} y={y + 2} width={2} height={10} />
       <rect x={x + 8} y={y} width={2} height={12} />
@@ -75,12 +81,12 @@ function MeterIcon({ x, y }: { x: number; y: number }) {
 }
 
 function Wrench({ x, y }: { x: number; y: number }) {
-  return <path d={`M${x} ${y + 10} L${x + 9} ${y + 1} M${x + 7} ${y - 2} a4 4 0 1 0 6 6`} className="d2-line d2-thick" />
+  return <path d={`M${x} ${y + 10} L${x + 9} ${y + 1} M${x + 7} ${y - 2} a4 4 0 1 0 6 6`} className="d2-line-ink d2-thick" />
 }
 
 function InfoIcon({ x, y }: { x: number; y: number }) {
   return (
-    <g className="d2-fill-white">
+    <g className="d2-fill-ink">
       <rect x={x + 2} y={y} width={3} height={3} />
       <rect x={x} y={y + 5} width={5} height={2} />
       <rect x={x + 2} y={y + 5} width={3} height={9} />
@@ -92,31 +98,24 @@ function InfoIcon({ x, y }: { x: number; y: number }) {
 // ---------- status bar (OM p.20) ----------
 
 function StatusBar({ dev, ui }: { dev: Rio3224D2State; ui: PanelState }) {
-  const x = STATUS_X + 6
   return (
     <g className="d2-status">
-      <path d={`M${STATUS_X} 0V${SCREEN.h}`} className="d2-line" />
+      <path d={`M${STATUS_X} 1.6V57.2`} className="d2-line" />
       {/* upper line: ERROR / INFORMATION: none occurs in the simulated unit */}
       {/* middle line: DAISY CHAIN while SECONDARY PORT is DAISY CHAIN (MUTE is not used, see CLAUDE.md) */}
       {dev.setup.secondaryPort === 0 && (
-        <g className="d2-fill-white" data-icon="daisy-chain">
-          <rect x={x} y={24} width={14} height={4} />
-          <rect x={x + 1} y={28} width={2} height={4} />
-          <rect x={x + 6} y={28} width={2} height={4} />
-          <rect x={x + 11} y={28} width={2} height={4} />
-          <rect x={x} y={32} width={14} height={2} />
-        </g>
+        <path data-icon="daisy-chain" d="M661.2 25.4H664.5V29.7H662.8V35H667.8V29.7H666.6V25.4H671V29.7H669.9V35H674.8V29.7H673.2V25.4H676" className="d2-line d2-mark" />
       )}
       {/* lower line: PANEL LOCK, else HA READ ONLY (PANEL LOCK wins when both are on, OM) */}
       {!dev.panelLock && ui.haReadOnly && (
         <g data-icon="ha-read-only" className="d2-fill-white">
-          <text x={x + 7} y={53} className="d2-icon-text">HA</text>
+          <text x={669} y={53} className="d2-t11 d2-b d2-mid">HA</text>
         </g>
       )}
       {dev.panelLock && (
         <g data-icon="panel-lock">
-          <path d={`M${x + 3} 46 v-3 a4 4 0 0 1 8 0 v3`} className="d2-line d2-thick" />
-          <rect x={x + 1} y={46} width={12} height={9} className="d2-fill-white" />
+          <path d="M665.4 47V43.6Q665.4 40.8 668.4 40.8Q671.4 40.8 671.4 43.6V47" className="d2-line d2-mark" />
+          <rect x={662.6} y={46.4} width={11.4} height={8.8} className="d2-fill-white" /><path d="M668.3 48.6V53M666.6 50H670" className="d2-line-ink" />
         </g>
       )}
     </g>
@@ -133,7 +132,7 @@ function Meter({ dev, ui, cursor, level }: { dev: Rio3224D2State; ui: PanelState
   // wider columns ran into the status bar line and its icons (Mert, 9 Aralık 2026: "üst üste binmiş").
   const gap = 10
   const inX = MAIN_X + 4
-  const colW = (MAIN_W - 8 - gap) / METER_PORTS
+  const colW = (616 - 8 - gap) / METER_PORTS
   const outX = inX + INPUTS * colW + gap
   const colX = (p: number) => (p < INPUTS ? inX + p * colW : outX + (p - INPUTS) * colW)
   const tag = (x: number, w: number, label: string, on: boolean) => (
@@ -210,7 +209,7 @@ function HaScreen({ dev, ui, cursor, blinkOn }: { dev: Rio3224D2State; ui: Panel
       {Array.from({ length: INPUTS }, (_, p) => {
         const { col, row } = cellPos(p)
         const x = MAIN_X + col * cellW
-        const y = row * 29
+        const y = 1.6 + row * 28.4
         const sel = cursor && ui.port === p
         const h = dev.ha[p]
         const pend = ui.pending && ui.port === p ? ui.pending : null
@@ -219,16 +218,16 @@ function HaScreen({ dev, ui, cursor, blinkOn }: { dev: Rio3224D2State; ui: Panel
         return (
           <g key={p} data-cell={p}>
             {sel && <rect x={x + 1} y={y + 1} width={cellW - 2} height={27} className="d2-fill-white" />}
-            <path d={`M${x} ${y}V${y + 28}`} className={col === 8 ? 'd2-line d2-thick' : 'd2-line'} />
-            <text x={x + 3} y={y + 8} className={`d2-t7 ${sel ? 'd2-ink' : ''}`}>{portNo(p + 1)}</text>
-            {mid && <text x={x + 3} y={y + 15} className={`d2-t5 ${sel ? 'd2-ink' : ''}`}>{mid}</text>}
+            <path d={`M${x} ${y}V${y + 27.6}`} className={col === 8 ? 'd2-line d2-thick' : 'd2-line'} />
+            <text x={x + 2.2} y={y + 8} textLength={12} className={`d2-t10 ${sel ? 'd2-ink' : ''}`}>{portNo(p + 1)}</text>
+            {mid && <text x={x + 3} y={y + 15.4} className={`d2-t7 ${sel ? 'd2-ink' : ''}`}>{mid}</text>}
             {big && !hideBig && (
-              <text x={x + cellW - 3} y={y + 26} className={`d2-t11 d2-b d2-end ${sel ? 'd2-ink' : ''}`}>{big}</text>
+              <text x={x + cellW - 1.2} y={y + 24.8} className={`d2-t12 d2-b d2-end ${sel ? 'd2-ink' : ''}`}>{big}</text>
             )}
           </g>
         )
       })}
-      <path d={`M${MAIN_X} 28.5H${MAIN_X + MAIN_W}`} className="d2-line" />
+      <path d={`M${MAIN_X} 29.2H${MAIN_X + MAIN_W}`} className="d2-line d2-mark" />
     </g>
   )
 }
@@ -262,15 +261,15 @@ function OutputsAndStatus({ dev, selected }: { dev: Rio3224D2State; selected: bo
         const col = i < 16 ? i % 8 : 8 + (i - 16)
         const row = i < 16 ? (i >= 8 ? 1 : 0) : 1
         const x = MAIN_X + col * cellW
-        const y = row * 29
+        const y = 1.6 + row * 28.4
         return (
           <g key={i}>
-            <path d={`M${x} ${y}V${y + 28}`} className={col === 8 ? 'd2-line d2-thick' : 'd2-line'} />
-            <text x={x + 3} y={y + 8} className="d2-t7">{portNo(i + 1)}</text>
+            <path d={`M${x} ${y}V${y + 27.6}`} className={col === 8 ? 'd2-line d2-thick' : 'd2-line'} />
+            <text x={x + 2.2} y={y + 8} textLength={12} className="d2-t10">{portNo(i + 1)}</text>
           </g>
         )
       })}
-      <path d={`M${MAIN_X} 28.5H${MAIN_X + MAIN_W}`} className="d2-line" />
+      <path d={`M${MAIN_X} 29.2H${MAIN_X + MAIN_W}`} className="d2-line d2-mark" />
       <rect x={MAIN_X + 8 * cellW + 1} y={0} width={8 * cellW - 2} height={27} className="d2-fill-black" />
       {selected && <rect x={MAIN_X + 8 * cellW + 1} y={1} width={8 * cellW - 4} height={26} rx={3} className="d2-stroke" />}
       <text x={MAIN_X + 8 * cellW + 6} y={13} className="d2-t10 d2-b">{deviceLabel(dev.setup)}</text>

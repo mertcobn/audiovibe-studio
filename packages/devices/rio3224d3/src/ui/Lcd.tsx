@@ -3,7 +3,7 @@
 // background: the photos show dark blue characters on a light blue screen.
 
 import type { JSX, ReactNode } from 'react'
-import { useUrl } from './parts'
+import { useUrl } from '@audiovibe/device-kit/ui'
 import {
   AES_BASE, CONTROL_ITEMS, controlPort, DANTE_PAGES, getOnOff, ICON_TEXT, MENU_TOP, METER_PAGES, METER_SCALE, meterFill,
   OUT_BASE, outIndex, paramsOf, setupChoices, SETUP_PAGES, statusIcons, SYSTEM_PAGES, type PanelState, type Screen, type StatusIcon,
@@ -37,13 +37,15 @@ interface TProps {
 
 function T({ x, y, size = 14, anchor = 'start', fit, lit, children }: TProps) {
   const s = String(children)
-  // the LCD font is condensed: about 0.5 em per character
-  const natural = s.length * size * 0.66
+  // the LCD's font is 8 dots wide for 16 high; VT323 with capitals as tall as before (0.716 × size)
+  const px = Math.round(size * 1.28 * 10) / 10
+  const natural = s.length * px * 0.4
   return (
     <text
       x={x}
       y={y}
-      fontSize={size}
+      fontSize={px}
+      strokeWidth={size > 30 ? 2.2 : 0.7}
       textAnchor={anchor}
       className={lit ? 'd3-lcd-lit' : 'd3-lcd-ink'}
       {...(fit && natural > fit ? { textLength: fit, lengthAdjust: 'spacingAndGlyphs' } : {})}
@@ -115,19 +117,22 @@ export function Lcd({ dev, ui, now, level }: Props): JSX.Element {
 
 // ---------- home (RM p.15) ----------
 
+/** Place of each status icon in the bottom row (photo: PANEL LOCK third, DAISY CHAIN fifth; TODO(verify) the others). */
+const ICON_SLOT: Record<StatusIcon, number> = { ERROR: 0, INFORMATION: 0, 'REMOTE ONLY': 1, 'PANEL LOCK': 2, MUTE: 3, 'DAISY CHAIN': 4 }
+
 function Home({ dev, ui }: { dev: Rio3224D3State; ui: PanelState }) {
   const icons = statusIcons(dev, ui)
   return (
     <g>
-      <T x={64} y={31} size={34} anchor="middle">
+      <T x={62} y={31} size={36} anchor="middle">
         {unitIdText(dev.setup.unitId)}
       </T>
-      <T x={1} y={56} size={21} fit={126}>
-        {/* the row holds about ten characters, as in the manual's picture (TODO(verify): longer labels) */}
+      <T x={2} y={57.4} size={24} fit={124}>
+        {/* the row holds ten characters (photo: "Yamaha-Rio") */}
         {homeLabel(dev.setup).slice(0, 10)}
       </T>
       {icons.map((icon, i) => (
-        <g key={icon} transform={`translate(${1 + i * 25} 64)`}>
+        <g key={icon} transform={`translate(${1 + ICON_SLOT[icon] * 24.8} 65)`}>
           {ui.homeIcon === i && <rect x={-1} y={-1} width={25} height={26} className="d3-lcd-inkfill" />}
           <Icon icon={icon} lit={ui.homeIcon === i} />
         </g>
@@ -158,10 +163,10 @@ export function Icon({ icon, lit }: { icon: StatusIcon; lit?: boolean }) {
       )
     case 'DAISY CHAIN':
       return (
-        <g className={st} strokeWidth={2.2} fill="none">
-          <path d="M3 1 V5 H9 V1 M14 1 V5 H20 V1 M6 5 V12 M17 5 V12 M6 8 H17" />
-          <rect x={2} y={13} width={8} height={9} />
-          <rect x={13} y={13} width={8} height={9} />
+        <g>
+          <path d="M0 1.6H4.4M18.6 1.6H23M8 1.6H15M4.4 1.6V11M8 1.6V11M15 1.6V11M18.6 1.6V11" className={st} strokeWidth={1.8} fill="none" />
+          <rect x={1.6} y={11} width={8.6} height={10.6} className={st} strokeWidth={1.8} fill="none" /><rect x={12.8} y={11} width={8.6} height={10.6} className={st} strokeWidth={1.8} fill="none" />
+          <rect x={4.4} y={14} width={3} height={4.6} className={c} /><rect x={15.6} y={14} width={3} height={4.6} className={c} />
         </g>
       )
     case 'ERROR':

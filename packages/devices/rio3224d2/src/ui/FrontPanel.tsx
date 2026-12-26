@@ -1,22 +1,25 @@
-// Rio3224-D2 front panel at its natural size (CANVAS). Coordinates are drawing pixels of the Owner's
-// Manual front view (p.9), mapped with fx / fy / fs (layout.ts).
+// Rio3224-D2 front panel at its natural size (CANVAS). Connectors, printing and lamps are the Rio family's
+// (@audiovibe/device-kit/rio); the control panel is this unit's own. Places: measured on Yamaha's photo.
 
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent, type WheelEvent } from 'react'
-import { AES_CELLS, CANVAS, DISPLAY, FRONT_JACKS, INPUT_CELLS, OUTPUT_CELLS, PEAK_DBFS, SIG_DBFS, XLR_R, fs, fx, fy, jackName, type JackPlace } from '../layout'
+import { DANTE, RIO3224D2, YAMAHA } from '@audiovibe/device-kit/rio-logos'
+import { KnobCap, L, P, PowerMark, PushMark, RedSlide, RioDefs, RioFrontPlate, RioJacks, RioLamps, Rocker, useUrl, wheelSteps } from '@audiovibe/device-kit/rio'
+import { Defs, Ids } from '@audiovibe/device-kit/ui'
+import { CANVAS, DISPLAY, FRONT_JACKS, PEAK_DBFS, PLACES, SIG_DBFS } from '../layout'
 import { Buttons } from '../model/buttons'
 import { apply, createPanelState, displayDark, holdPeaks, type Action, type PanelState } from '../model/panel'
 import { createRio3224D2State, INPUTS, type Rio3224D2State } from '../model/state'
 import type { Rio3224D2ViewProps } from '../device'
 import { Display, SCREEN } from './Display'
-import { Defs, Ids, Led, Plug, Screw, XlrFemale, XlrMale, useUrl } from './parts'
+import { LOOK } from './look'
 
-const rect = (x1: number, y1: number, x2: number, y2: number) => ({ x: fx(x1), y: fy(y1), width: fx(x2) - fx(x1), height: fy(y2) - fy(y1) })
 const portLevelKey = (p: number) => (p < INPUTS ? `IN${p + 1}` : `OUT${p - INPUTS + 1}`)
+/** Port number of a jack: inputs 0…31, outputs 32…55. */
+const portOf = (id: string) => (id.startsWith('IN') ? Number(id.slice(2)) - 1 : INPUTS + Number(id.slice(3)) - 1)
 
 export function FrontPanel(props: Rio3224D2ViewProps) {
   const { label, jacks, selected = null, onJack, levels = {} } = props
   const prefix = 'riod2' + useId().replace(/[^a-zA-Z0-9]/g, '')
-  const [hover, setHover] = useState<JackPlace | null>(null)
 
   // device state: controlled (props.state) or kept here
   const [inner, setInner] = useState<Rio3224D2State>(() => props.state ?? createRio3224D2State())
@@ -92,8 +95,12 @@ export function FrontPanel(props: Rio3224D2ViewProps) {
   const on = dev.power
   const blink = Math.floor(now / 400) % 2 === 0
   const flash = on && ui.flash && ui.flash.until > now ? ui.flash.port : -1
-  const sig = (id: string) => on && levels[id] !== undefined && levels[id] >= SIG_DBFS
-  const peak = (id: string) => on && levels[id] !== undefined && levels[id] >= PEAK_DBFS
+  const lamp = (id: string, which: 'SIG' | 'PEAK' | '48V') => {
+    if (flash === portOf(id)) return true
+    // +48V LED: on with phantom; flashes when the [+48V MASTER] switch is OFF (OM p.9)
+    if (which === '48V') return on && dev.ha[portOf(id)].phantom && (dev.master48v || blink)
+    return on && levels[id] !== undefined && levels[id] >= (which === 'SIG' ? SIG_DBFS : PEAK_DBFS)
+  }
   const dark = displayDark(dev, ui, now)
 
   return (
@@ -110,35 +117,28 @@ export function FrontPanel(props: Rio3224D2ViewProps) {
         onKeyUp={onKeyUp}
       >
         <Defs prefix={prefix} />
-        <Chassis />
-        <InputSection levels={levels} dev={dev} flash={flash} blink={blink} sig={sig} peak={peak} />
-        <OutputSection sig={sig} flash={flash} />
+        <RioDefs look={LOOK} />
+        <RioFrontPlate at={PLACES} look={LOOK}>
+          <ControlPrint />
+        </RioFrontPlate>
+        <RioLamps at={PLACES} on={lamp} />
 
-        {/* black control panel: display, ◄ ► (MENU), encoder, power indicators A / B */}
-        <rect {...rect(820, 100, 1440, 258)} rx={fs(4)} className="d2-ctrl-panel" />
-        <rect {...rect(DISPLAY.x1, DISPLAY.y1, DISPLAY.x2, DISPLAY.y2)} rx={3} className="d2-display-window" />
         <svg
-          x={fx(DISPLAY.x1 + 6)}
-          y={fy(DISPLAY.y1 + 3)}
-          width={fx(DISPLAY.x2 - 6) - fx(DISPLAY.x1 + 6)}
-          height={fy(DISPLAY.y2 - 3) - fy(DISPLAY.y1 + 3)}
+          {...{ x: DISPLAY.x, y: DISPLAY.y, width: DISPLAY.w, height: DISPLAY.h }}
           viewBox={`0 0 ${SCREEN.w} ${SCREEN.h}`}
           preserveAspectRatio="none"
           className="d2-screen"
           data-display=""
-          style={{ opacity: dark ? 0 : 0.35 + (0.65 * dev.setup.brightness) / 100 }}
+          style={{ opacity: dark ? 0 : 0.6 + (0.4 * dev.setup.brightness) / 100 }}
         >
           {!dark && <Display dev={dev} ui={ui} now={now} level={(p) => (on ? levels[portLevelKey(p)] : undefined)} />}
         </svg>
-        <DanteMark x={fx(848)} y={fy(236)} size={fs(15)} />
 
-        <text x={fx(1137)} y={fy(194)} className="rio-label d2-sm">◄</text>
-        <text x={fx(1204)} y={fy(194)} className="rio-label d2-sm">►</text>
-        <PanelButton id="dec" x={1137} y={212} onDown={() => press('dec')} onUp={() => release('dec')} />
-        <PanelButton id="inc" x={1204} y={212} onDown={() => press('inc')} onUp={() => release('inc')} />
+        <PanelButton id="dec" x={1620} y={217} onDown={() => press('dec')} onUp={() => release('dec')} />
+        <PanelButton id="inc" x={1720} y={217} onDown={() => press('inc')} onUp={() => release('inc')} />
         {/* MENU: printed under both buttons; clicking it presses both together (a mouse has one pointer) */}
         <g
-          className="d2-menu-label"
+          className="rio-control"
           data-control="menu"
           onPointerDown={(e) => {
             e.currentTarget.setPointerCapture?.(e.pointerId)
@@ -150,227 +150,55 @@ export function FrontPanel(props: Rio3224D2ViewProps) {
             release('inc')
           }}
         >
-          <rect {...rect(1120, 226, 1222, 244)} className="d2-hit" />
-          <path d={`M${fx(1123)} ${fy(229)}V${fy(235)}H${fx(1150)}M${fx(1191)} ${fy(235)}H${fx(1218)}V${fy(229)}`} className="rio-line" />
-          <text x={fx(1170)} y={fy(238)} className="rio-label d2-xs">MENU</text>
+          <rect x={1636} y={259} width={109} height={18} className="rio-area" />
+          <L d="M1640.6 260.6V266.6H1665M1715.4 266.6H1740.4V260.6" />
+          <P x={1690.4} y={266.6} h={9.6} w={40} b={0.6}>MENU</P>
         </g>
         <Encoder onDown={() => press('enc')} onUp={() => release('enc')} onTurn={turn} />
         <PowerIndicators on={on} />
 
-        <PowerSwitch on={on} onClick={() => dispatch([{ type: 'power', held: { dec: buttons.current.isDown('dec'), inc: buttons.current.isDown('inc') } }])} />
-        <Master48 on={dev.master48v} onClick={() => dispatch([{ type: 'master48v' }])} />
+        <Rocker x={2104.2} y={72} on={on} onClick={() => dispatch([{ type: 'power', held: { dec: buttons.current.isDown('dec'), inc: buttons.current.isDown('inc') } }])} />
+        <g className="rio-control" data-control="master48v" data-on={dev.master48v ? 'true' : 'false'} onClick={() => dispatch([{ type: 'master48v' }])}>
+          <rect x={2098} y={258} width={112} height={48} className="rio-area" />
+          <RedSlide x={2135.6} y={275.8} on={dev.master48v} />
+        </g>
 
-        <text x={fx(1305)} y={fy(338)} className="rio-label d2-iorack d2-end">I/O RACK</text>
-        <text x={fx(1308)} y={fy(341)} className="d2-model" textLength={fx(1522) - fx(1308)} lengthAdjust="spacingAndGlyphs">Rio3224-D2</text>
-
-        {FRONT_JACKS.filter((j) => j.kind !== 'aes' && jacks[j.ids[0]]?.plugged)
-          .reverse()
-          .map((j) => (
-            <Plug key={j.ids[0]} x={j.x} y={j.y} r={j.r} />
-          ))}
-
-        {FRONT_JACKS.map((j) => {
-          const sel = j.ids.includes(selected ?? '')
-          return (
-            <g key={j.ids[0]}>
-              {sel && <circle cx={j.x} cy={j.y} r={j.r + 9} className="rio-selected" />}
-              <circle
-                cx={j.x}
-                cy={j.y}
-                r={j.r}
-                className={`rio-hit${j.kind === 'aes' ? ' is-disabled' : ''}`}
-                data-jack={j.ids[0]}
-                data-jacks={j.ids.join(' ')}
-                data-selected={sel ? 'true' : 'false'}
-                aria-label={jackName(j.ids[0])}
-                onMouseEnter={() => setHover(j)}
-                onMouseLeave={() => setHover((h) => (h === j ? null : h))}
-                onClick={() => j.kind !== 'aes' && onJack?.(j.ids[0])}
-              />
-            </g>
-          )
-        })}
-        {hover && <HoverName j={hover} />}
+        <RioJacks places={FRONT_JACKS} jacks={jacks} selected={selected} onJack={onJack} />
       </svg>
     </Ids.Provider>
   )
 }
 
-function HoverName({ j }: { j: JackPlace }) {
-  const text = jackName(j.ids[0])
-  const w = 26 + text.length * 14
-  const y = j.y - j.r - 74
-  return (
-    <g className="rio-hover" pointerEvents="none">
-      <rect x={j.x - w / 2} y={y} width={w} height={40} rx={6} />
-      <text x={j.x} y={y + 28}>{text}</text>
-    </g>
-  )
-}
-
-/** Face plate, rack ears (separate black brackets), small hex screws, YAMAHA. */
-function Chassis() {
-  const holes = [175, 218, 425, 632, 675]
-  return (
-    <g>
-      <rect {...rect(103, 50, 1567, 800)} className="d2-face" />
-      <path d={`M${fx(108)} ${fy(52)}V${fy(798)}M${fx(1562)} ${fy(52)}V${fy(798)}`} className="d2-face-edge" />
-      {(['l', 'r'] as const).map((s) => (
-        <g key={s} className="d2-ear">
-          <rect {...(s === 'l' ? rect(15, 50, 103, 800) : rect(1567, 50, 1655, 800))} rx={fs(4)} className="d2-ear-plate" />
-          {holes.map((y) => (
-            <rect key={y} x={fx(s === 'l' ? 45 : 1625) - fs(19)} y={fy(y) - fs(12)} width={fs(38)} height={fs(24)} rx={fs(12)} className="rio-ear-hole" />
-          ))}
-        </g>
-      ))}
-      {[
-        [800, 88], [153, 263], [800, 355], [153, 422], [800, 515], [153, 581], [800, 672], [153, 740],
-        [845, 282], [1541, 88], [1541, 250], [1541, 440], [1520, 672],
-      ].map(([x, y]) => (
-        <HexScrew key={`${x}-${y}`} x={fx(x)} y={fy(y)} />
-      ))}
-      <g className="rio-yamaha">
-        <circle cx={fx(143)} cy={fy(80)} r={fs(10)} />
-        <path d={tuningForks(fx(143), fy(80), fs(10))} />
-        <text x={fx(158)} y={fy(90)} className="d2-yamaha">YAMAHA</text>
-      </g>
-    </g>
-  )
-}
-
-function HexScrew({ x, y }: { x: number; y: number }) {
-  const r = fs(6)
-  const pts = Array.from({ length: 6 }, (_, k) => `${x + r * Math.cos((k * Math.PI) / 3)},${y + r * Math.sin((k * Math.PI) / 3)}`).join(' ')
-  return (
-    <g className="d2-hexscrew">
-      <circle cx={x} cy={y} r={r * 1.3} />
-      <polygon points={pts} />
-    </g>
-  )
-}
-
-function tuningForks(cx: number, cy: number, r: number): string {
-  let d = ''
-  for (let k = 0; k < 3; k++) {
-    const a = (k * 2 * Math.PI) / 3 - Math.PI / 2
-    const ux = Math.cos(a), uy = Math.sin(a), px = -uy, py = ux
-    const t = r * 0.78, s = r * 0.18, m = t * 0.45
-    d += `M${cx} ${cy}L${cx + ux * m} ${cy + uy * m}`
-    d += `M${cx + ux * m + px * s} ${cy + uy * m + py * s}L${cx + ux * m - px * s} ${cy + uy * m - py * s}`
-    d += `M${cx + ux * m + px * s} ${cy + uy * m + py * s}L${cx + ux * t + px * s} ${cy + uy * t + py * s}`
-    d += `M${cx + ux * m - px * s} ${cy + uy * m - py * s}L${cx + ux * t - px * s} ${cy + uy * t - py * s}`
-  }
-  return d
-}
-
-interface InputProps {
-  levels: Record<string, number>
-  dev: Rio3224D2State
-  flash: number
-  blink: boolean
-  sig: (id: string) => boolean
-  peak: (id: string) => boolean
-}
-
-function InputSection({ dev, flash, blink, sig, peak }: InputProps) {
-  return (
-    <g>
-      <path d={`M${fx(137)} ${fy(100)}H${fx(280)}V${fy(75)}H${fx(812)}V${fy(765)}H${fx(137)}Z`} className="d2-input-area" />
-      <path d={`M${fx(148)} ${fy(770)}H${fx(812)}`} className="d2-frame-line" />
-      <rect {...rect(427, 86, 532, 100)} className="d2-tab-outline" />
-      <text x={fx(479.5)} y={fy(97)} className="rio-label d2-tab-text">INPUT</text>
-      {INPUT_CELLS.map(({ n, cx, dy }) => {
-        const id = `IN${n}`
-        const i = n - 1
-        const fl = flash === i
-        // +48V LED: on with phantom; flashes when the [+48V MASTER] switch is OFF (OM p.9)
-        const ph = dev.power && dev.ha[i].phantom && (dev.master48v || blink)
-        return (
-          <g key={n}>
-            {n <= 8 && <rect {...rect(cx - 30, 106, cx + 30, 112)} rx={fs(3)} className="rio-slot" />}
-            <path d={`M${fx(cx - 37)} ${fy(139 + dy)}V${fy(122 + dy)}H${fx(cx + 37)}V${fy(186 + dy)}`} className="d2-frame-line" />
-            <path d={`M${fx(cx - 37)} ${fy(139 + dy)}H${fx(cx + 37)}`} className="d2-frame-line" />
-            <text x={fx(cx)} y={fy(135 + dy)} className="rio-label d2-num">{n}</text>
-            <rect {...rect(cx - 36, 144 + dy, cx - 13, 154 + dy)} className="rio-white-box" />
-            <text x={fx(cx - 24.5)} y={fy(152.5 + dy)} className="rio-label d2-xs rio-dark">+48V</text>
-            <text x={fx(cx + 1)} y={fy(152.5 + dy)} className="rio-label d2-xs">SIG</text>
-            <text x={fx(cx + 20)} y={fy(152.5 + dy)} className="rio-label d2-xs">PEAK</text>
-            <Led id={`${id}-48V`} x={fx(cx - 22)} y={fy(160 + dy)} color="red" on={ph || fl} />
-            <Led id={`${id}-SIG`} x={fx(cx + 1)} y={fy(160 + dy)} color="green" on={sig(id) || fl} />
-            <Led id={`${id}-PEAK`} x={fx(cx + 19)} y={fy(160 + dy)} color="red" on={peak(id) || fl} />
-            <rect {...rect(cx - 26, 170 + dy, cx + 26, 174 + dy)} rx={2} className="rio-slot" />
-            <Screw x={fx(cx - 39)} y={fy(197 + dy)} />
-            <Screw x={fx(cx + 34)} y={fy(264 + dy)} />
-            <XlrFemale x={fx(cx)} y={fy(230 + dy)} r={XLR_R} />
-          </g>
-        )
-      })}
-    </g>
-  )
-}
-
-function OutputSection({ sig, flash }: { sig: (id: string) => boolean; flash: number }) {
+/** The black control panel and everything printed around it. */
+function ControlPrint() {
   const url = useUrl()
-  const lit = (id: string, port: number) => sig(id) || flash === port
+  const print = url('print')
   return (
     <g>
-      {/* AES/EBU OUT */}
-      <rect {...rect(823, 258, 1190, 425)} rx={fs(4)} className="d2-aes-area" />
-      <rect {...rect(830, 266, 1183, 418)} rx={fs(3)} className="d2-frame-line" />
-      <rect {...rect(952, 262, 1062, 275)} rx={2} className="d2-tab-light" />
-      <text x={fx(1007)} y={fy(272.5)} className="rio-label d2-xs rio-dark">AES/EBU OUT</text>
-      {AES_CELLS.map(({ n, cx, print }) => {
-        const a = `OUT${16 + 2 * n - 1}`, b = `OUT${16 + 2 * n}`
-        const pa = INPUTS + 16 + 2 * (n - 1)
-        return (
-          <g key={n}>
-            <rect {...rect(cx - 41, 280, cx + 41, 345)} fill={url('ribs')} />
-            <rect {...rect(cx - 41, 280, cx + 38, 297)} rx={2} className="d2-tab-light" />
-            <text x={fx(cx - 2)} y={fy(294)} className="rio-label d2-num rio-dark">{print}</text>
-            <text x={fx(cx - 16)} y={fy(310)} className="rio-label d2-xs">SIG</text>
-            <text x={fx(cx + 16)} y={fy(310)} className="rio-label d2-xs">SIG</text>
-            <Led id={`${a}-SIG`} x={fx(cx - 16)} y={fy(320)} color="green" on={lit(a, pa)} />
-            <Led id={`${b}-SIG`} x={fx(cx + 16)} y={fy(320)} color="green" on={lit(b, pa + 1)} />
-            <rect {...rect(cx - 27, 338, cx + 27, 343)} rx={2} className="rio-slot" />
-            <Screw x={fx(cx - 39)} y={fy(352)} />
-            <Screw x={fx(cx + 34)} y={fy(418)} />
-            <XlrMale x={fx(cx)} y={fy(385)} r={XLR_R} />
-          </g>
-        )
-      })}
-
-      {/* OUTPUT +4dBu */}
-      <path d={`M${fx(820)} ${fy(432)}H${fx(1272)}V${fy(408)}H${fx(1532)}V${fy(775)}H${fx(820)}Z`} className="d2-output-area" />
-      <rect {...rect(828, 438, 1524, 767)} rx={fs(3)} className="d2-frame-line" />
-      <rect {...rect(1300, 419, 1405, 432)} rx={2} className="d2-tab-light" />
-      <text x={fx(1352.5)} y={fy(429.5)} className="rio-label d2-xs rio-dark">OUTPUT +4dBu</text>
-      {OUTPUT_CELLS.map(({ n, cx, dy }) => {
-        const id = `OUT${n}`
-        return (
-          <g key={n}>
-            <rect {...rect(cx - 41, 441 + dy, cx + 41, 515 + dy)} className="d2-out-cell" />
-            <rect {...rect(cx - 41, 441 + dy, cx + 38, 456 + dy)} rx={2} className="d2-tab-light" />
-            <path d={`M${fx(cx + 38)} ${fy(452 + dy)}V${fy(500 + dy)}`} className="d2-frame-line" />
-            <text x={fx(cx - 2)} y={fy(453 + dy)} className="rio-label d2-num rio-dark">{n}</text>
-            <text x={fx(cx)} y={fy(468 + dy)} className="rio-label d2-xs">SIG</text>
-            <Led id={`${id}-SIG`} x={fx(cx)} y={fy(479 + dy)} color="green" on={lit(id, INPUTS + n - 1)} />
-            <rect {...rect(cx - 27, 497 + dy, cx + 27, 502 + dy)} rx={2} className="rio-slot" />
-            <Screw x={fx(cx - 39)} y={fy(515 + dy)} />
-            <Screw x={fx(cx + 34)} y={fy(581 + dy)} />
-            <XlrMale x={fx(cx)} y={fy(548 + dy)} r={XLR_R} />
-          </g>
-        )
-      })}
+      <path d={YAMAHA} transform="translate(173.8 23)" fillRule="evenodd" fill="#e6eaf2" />
+      <rect x={1177.6} y={72} width={914.4} height={234} rx={11} fill="#000" fillOpacity={0.4} />
+      <linearGradient id={url('ctrl').slice(5, -1)} x1="0" y1="0" x2=".3" y2="1"><stop offset="0" stopColor="#2e2e2e" /><stop offset=".5" stopColor="#262626" /><stop offset="1" stopColor="#202020" /></linearGradient>
+      <rect x={1180} y={74} width={909.5} height={229} rx={9} fill={url('ctrl')} className="rio-panel" /><rect x={1180} y={74} width={909.5} height={229} rx={9} fill={url('grain')} />
+      <rect x={1181} y={75} width={907.5} height={227} rx={8} fill="none" stroke="#fff" strokeOpacity={0.05} strokeWidth={1.6} />
+      <rect {...{ x: DISPLAY.x - 1, y: DISPLAY.y - 1, width: DISPLAY.w + 2, height: DISPLAY.h + 2 }} rx={1.6} fill="#121213" />
+      <path d={DANTE} transform="translate(1219.8 248.3)" fillRule="evenodd" fill="#bcc4d2" />
+      <path d="M1631 206.2L1648 201V211.4ZM1748.6 206.2L1731.6 201V211.4Z" fill={print} />
+      <P x={2012} y={226.4} h={13.6} b={0.9}>A</P><P x={2012} y={265.6} h={13.6} b={0.9}>B</P>
+      <L d="M2054 226.6H2060V265.6H2054M2060 236H2078" w={2.2} />
+      <PushMark x={1846} y={195.6} />
+      <path d="M2233 102.4H2236V121H2233Z" fill={print} /><PowerMark x={2234.5} y={206.5} />
+      <P x={2154} y={266.6} h={9.8} w={100} b={0.6}>+48V&#160; MASTER</P><P x={2117} y={291} h={9.6} w={28} b={0.6}>OFF</P><P x={2188} y={291} h={9.6} w={21} b={0.6}>ON</P>
+      <P x={1841} y={418.5} h={9.8} w={64} b={0.5}>I/O RACK</P>
+      <path d={RIO3224D2} transform="translate(1888.1 400.1)" fillRule="evenodd" fill="#abb3c6" />
     </g>
   )
 }
 
 function PanelButton({ id, x, y, onDown, onUp }: { id: string; x: number; y: number; onDown: () => void; onUp: () => void }) {
   const [down, setDown] = useState(false)
-  const s = fs(14)
   return (
     <g
-      className={`d2-button${down ? ' is-down' : ''}`}
+      className="rio-control"
       data-control={id}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture?.(e.pointerId)
@@ -387,30 +215,28 @@ function PanelButton({ id, x, y, onDown, onUp }: { id: string; x: number; y: num
         onUp()
       }}
     >
-      <rect x={fx(x) - s * 1.2} y={fy(y) - s * 1.2} width={s * 2.4} height={s * 2.4} rx={4} className="d2-button-bezel" />
-      <rect x={fx(x) - s} y={fy(y) - s} width={s * 2} height={s * 2} rx={4} className="d2-button-key" />
+      <rect x={x} y={y} width={41} height={41} rx={4.4} fill="#0b0b0b" />
+      <path d={`M${x + 3} ${y + 40.6}H${x + 38}`} stroke="#fff" strokeOpacity={0.1} strokeWidth={1.2} />
+      <rect x={x + 5} y={y + (down ? 6.4 : 5)} width={31} height={31} rx={1.6} fill={down ? '#272727' : '#313131'} />
+      <path d={`M${x + 6.6} ${y + (down ? 7.4 : 6)}H${x + 34.4}`} stroke="#fff" strokeOpacity={down ? 0.08 : 0.2} strokeWidth={1.6} />
+      {!down && <path d={`M${x + 6.4} ${y + 6.4}H${x + 22}Q${x + 16} ${y + 17} ${x + 6.4} ${y + 21}Z`} fill="#fff" fillOpacity={0.07} />}
+      <path d={`M${x + 6.6} ${y + (down ? 36.6 : 35.2)}H${x + 34.4}`} stroke="#000" strokeOpacity={0.4} strokeWidth={1.6} />
     </g>
   )
 }
 
 /** Encoder with switch: drag up/down or use the wheel to turn, click to press. */
 function Encoder({ onDown, onUp, onTurn }: { onDown: () => void; onUp: () => void; onTurn: (d: number) => void }) {
-  const drag = useRef<{ y: number; acc: number; moved: boolean } | null>(null)
-  const [angle, setAngle] = useState(0)
-  const cx = fx(1312), cy = fy(212), r = fs(33)
-  const turn = (d: number) => {
-    setAngle((a) => a + d * 15)
-    onTurn(d)
-  }
+  const drag = useRef<{ y: number; acc: number } | null>(null)
   return (
     <g
-      className="d2-encoder"
+      className="rio-turn"
       data-control="encoder"
       data-wheel=""
-      onWheel={(e: WheelEvent) => wheelSteps(e, (n) => turn(n))}
+      onWheel={(e: WheelEvent) => wheelSteps(e, onTurn)}
       onPointerDown={(e: RPointerEvent) => {
         e.currentTarget.setPointerCapture?.(e.pointerId)
-        drag.current = { y: e.clientY, acc: 0, moved: false }
+        drag.current = { y: e.clientY, acc: 0 }
         onDown()
       }}
       onPointerMove={(e: RPointerEvent) => {
@@ -422,8 +248,7 @@ function Encoder({ onDown, onUp, onTurn }: { onDown: () => void; onUp: () => voi
         while (Math.abs(d.acc) >= 10) {
           const step = Math.sign(d.acc)
           d.acc -= step * 10
-          d.moved = true
-          turn(step)
+          onTurn(step)
         }
       }}
       onPointerUp={() => {
@@ -431,17 +256,7 @@ function Encoder({ onDown, onUp, onTurn }: { onDown: () => void; onUp: () => voi
         onUp()
       }}
     >
-      {/* push mark above the knob */}
-      <path d={`M${fx(1278)} ${fy(178)}V${fy(186)}M${fx(1274)} ${fy(183)}L${fx(1278)} ${fy(187)}L${fx(1282)} ${fy(183)}M${fx(1273)} ${fy(190)}H${fx(1283)}`} className="rio-line" />
-      <circle cx={cx} cy={cy + 3} r={r} className="d2-knob-shadow" />
-      <circle cx={cx} cy={cy} r={r} className="d2-knob" />
-      <circle cx={cx} cy={cy} r={r * 0.86} className="d2-knob-top" />
-      <g transform={`rotate(${angle} ${cx} ${cy})`}>
-        {Array.from({ length: 24 }, (_, k) => {
-          const a = (k / 24) * 2 * Math.PI
-          return <path key={k} d={`M${cx + Math.cos(a) * r * 0.9} ${cy + Math.sin(a) * r * 0.9}L${cx + Math.cos(a) * r} ${cy + Math.sin(a) * r}`} className="d2-knob-knurl" />
-        })}
-      </g>
+      <KnobCap x={1900} y={238} r={47.6} />
     </g>
   )
 }
@@ -451,83 +266,13 @@ function PowerIndicators({ on }: { on: boolean }) {
   // TODO(verify): each indicator is drawn lit while the unit is on (both AC inlets assumed connected).
   return (
     <g>
-      <rect {...rect(1380, 193, 1440, 243)} className="d2-ab-box" />
-      <text x={fx(1392)} y={fy(210)} className="rio-label d2-sm">A</text>
-      <text x={fx(1392)} y={fy(237)} className="rio-label d2-sm">B</text>
-      <rect {...rect(1402, 205, 1416, 208)} className={on ? 'd2-bar-on' : 'd2-bar'} data-led="POWER-A" data-on={on ? 'true' : 'false'} />
-      <rect {...rect(1402, 232, 1416, 235)} className={on ? 'd2-bar-on' : 'd2-bar'} data-led="POWER-B" data-on={on ? 'true' : 'false'} />
-      <path d={`M${fx(1420)} ${fy(206)}H${fx(1428)}V${fy(233)}H${fx(1420)}M${fx(1428)} ${fy(219)}H${fx(1436)}`} className="rio-line" />
+      {[['A', 224], ['B', 263.2]].map(([n, y]) => (
+        <g key={n} data-led={`POWER-${n}`} data-on={on ? 'true' : 'false'}>
+          <rect x={2026} y={Number(y) - 1} width={24} height={7} rx={1} fill="#0c0c0c" />
+          <rect x={2027} y={y} width={22} height={5} rx={0.6} fill={on ? '#7fdc95' : '#5a5b58'} />
+          {on && <path d={`M2029 ${Number(y) + 1.6}H2047`} stroke="#d8ffe0" strokeOpacity={0.8} strokeWidth={1.2} />}
+        </g>
+      ))}
     </g>
   )
-}
-
-function PowerSwitch({ on, onClick }: { on: boolean; onClick: () => void }) {
-  return (
-    <g className="d2-power" data-control="power" onClick={onClick}>
-      <rect {...rect(1452, 100, 1522, 213)} rx={fs(4)} className="d2-power-bezel" />
-      <rect {...rect(1462, 108, 1512, 205)} rx={fs(3)} className="d2-power-well" />
-      {/* rocker: the pressed half sits lower */}
-      <path
-        d={on
-          ? `M${fx(1466)} ${fy(112)}H${fx(1508)}V${fy(150)}L${fx(1505)} ${fy(200)}H${fx(1469)}L${fx(1466)} ${fy(150)}Z`
-          : `M${fx(1469)} ${fy(112)}H${fx(1505)}L${fx(1508)} ${fy(162)}V${fy(200)}H${fx(1466)}V${fy(162)}Z`}
-        className="d2-rocker"
-      />
-      <path d={on ? `M${fx(1466)} ${fy(150)}H${fx(1508)}` : `M${fx(1466)} ${fy(162)}H${fx(1508)}`} className="d2-rocker-edge" />
-      <text x={fx(1541)} y={fy(133)} className="rio-label d2-sm">I</text>
-      <PowerSymbol x={fx(1541)} y={fy(190)} r={fs(6)} />
-    </g>
-  )
-}
-
-function PowerSymbol({ x, y, r }: { x: number; y: number; r: number }) {
-  const a = Math.PI / 4
-  return (
-    <path
-      d={`M${x - Math.sin(a) * r} ${y - Math.cos(a) * r}A${r} ${r} 0 1 0 ${x + Math.sin(a) * r} ${y - Math.cos(a) * r}M${x} ${y - r * 1.25}V${y - r * 0.1}`}
-      className="rio-power-symbol"
-    />
-  )
-}
-
-function Master48({ on, onClick }: { on: boolean; onClick: () => void }) {
-  return (
-    <g className="d2-master" data-control="master48v" onClick={onClick}>
-      <text x={fx(1487)} y={fy(234)} className="rio-label d2-xs">+48V MASTER</text>
-      <text x={fx(1462)} y={fy(252)} className="rio-label d2-xs">OFF</text>
-      <text x={fx(1512)} y={fy(252)} className="rio-label d2-xs">ON</text>
-      <rect {...rect(1474, 240, 1501, 257)} rx={2} className="rio-slide" />
-      {/* the slide uncovers a red mark on the side it leaves (photo); TODO(verify) */}
-      <rect {...(on ? rect(1476, 242, 1486, 255) : rect(1489, 242, 1499, 255))} className="d2-slide-red" />
-      <rect {...(on ? rect(1488, 242, 1499, 255) : rect(1476, 242, 1487, 255))} rx={1} className="rio-slide-knob" />
-    </g>
-  )
-}
-
-export function DanteMark({ x, y, size }: { x: number; y: number; size: number }) {
-  return (
-    <g className="rio-dante">
-      <path
-        d={`M${x} ${y}A${size * 0.62} ${size * 0.62} 0 0 1 ${x + size * 0.62} ${y - size * 0.62}M${x + size * 0.22} ${y}A${size * 0.4} ${size * 0.4} 0 0 1 ${x + size * 0.62} ${y - size * 0.4}M${x + size * 0.42} ${y}V${y - size * 0.2}H${x + size * 0.62}`}
-        className="rio-dante-arc"
-      />
-      <text x={x + size * 0.7} y={y} style={{ fontSize: size * 1.05 }}>Dante</text>
-      <text x={x + size * 3.55} y={y - size * 0.55} style={{ fontSize: size * 0.32 }}>™</text>
-    </g>
-  )
-}
-
-/**
- * Wheel to steps: a mouse notch is one step; a touchpad's many small two-finger events add up
- * (one step per 50 px) instead of each being a step.
- */
-let wheelAcc = 0
-function wheelSteps(e: WheelEvent, step: (n: number) => void): void {
-  const px = -(e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 800 : e.deltaY)
-  wheelAcc += Math.abs(px) >= 50 ? Math.sign(px) * 50 : px
-  const n = Math.trunc(wheelAcc / 50)
-  if (n !== 0) {
-    wheelAcc -= n * 50
-    step(n)
-  }
 }

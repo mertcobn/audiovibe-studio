@@ -6,7 +6,7 @@ Yalnız Rio3224-D3; Rio3224-D `packages/devices/rio3224d`, Rio3224-D2 `packages/
 ## Kurallar
 - Görünüm ve davranış gerçek cihazdır: gerçekte olmayan hiçbir şey eklenmez. Emin olunmayan her şey `TODO(verify)` ile işaretlenir.
 - Çizim SVG, stil düz CSS (`src/ui/rio.css`). Bütün kurallar `.rio-root` altında; `:root`, `html`, `body` kuralı yazılmaz.
-- Kılavuz PDF'i ve fotoğraflar depoya konmaz (telif). Dışarıdan resim, logo dosyası kullanılmaz; "YAMAHA" ve "Dante" düz metin.
+- Kılavuz PDF'i ve fotoğraflar depoya konmaz (telif). Dışarıdan resim, logo dosyası kullanılmaz; logolar fotoğraftan çıkarılmış SVG yoludur.
 - Kod ve cihaz üzerindeki yazılar İngilizce, belgeler Türkçe. Fişlere kanal adı yazılmaz (Mert, 8 Aralık 2026).
 
 ## Kaynak
@@ -16,12 +16,21 @@ Yalnız Rio3224-D3; Rio3224-D `packages/devices/rio3224d`, Rio3224-D2 `packages/
 - Durum/mesaj listesi: manual.yamaha.com/pa/dante/status/
 - Renkler ve arka etiket yazıları Yamaha'nın ürün fotoğraflarından.
 
+## Panelin çizimi
+Ölçüler Yamaha'nın ürün fotoğrafından (usa.yamaha.com, R Series AD/DA): fotoğraf tuvale oturtulur (0,2 mm = 1 birim), her parçanın yeri, boyu ve rengi ölçülür, sitenin görüntüsüyle bölge bölge karşılaştırılır. Fotoğraf depoda ve sitede yoktur.
+- Üç Rio'nun ortak parçaları kit'te: `@audiovibe/device-kit/rio` (gövde, konektörler, lambalar, anahtarlar), `/rio-rear` (arka gövde, etherCON, AC girişi, fanlar, yazılar), `/rio-logos` ve `/rio-marks` (potrace ile çıkarılmış yollar), `/rio.css`. Bu cihazın yerleri `src/layout.ts`, renkleri `src/ui/look.ts`, arkanın ölçüleri `src/ui/RearPanel.tsx`.
+- Arka panelin tuvali ön panelinkinden farklıdır: `REAR_CANVAS`.
+- Karşılaştırma görselleri proje dosyalarında: `ekipman/yamaha-rio/karsilastirma-rio3224-d3-on.png`, `-arka.png`.
+- Arka Dante lambaları temsilidir: PRIMARY yanar, SECONDARY söner. TODO(verify)
+- Ekran yazısı VT323; simge yerleri ana ekran fotoğrafından (kilit, papatya zinciri), ötekiler TODO(verify). Ana ekran etiketin `Y001-` sonrasını sığdığı kadar yazar (fotoğrafta: Yamaha-Rio).
+- SYNC ve A/B lambaları yanık çizilir. TODO(verify)
+
 ## Yapı
-- Ortak dil: `docs/device-contract.md` ve `@audiovibe/device-kit` (sözleşme tipleri, vida/LED/XLR/fiş çizimi, LED eşikleri, ortak testler). `src/model.ts` panelin okuduğu saf model, `src/ui/parts.tsx` kit parçalarını bu cihazın ölçeğiyle sarar.
+- Ortak dil: `docs/device-contract.md` ve `@audiovibe/device-kit` (sözleşme tipleri, vida/LED/XLR/fiş çizimi, LED eşikleri, ortak testler). `src/model.ts` panelin okuduğu saf model.
 - `src/layout.ts`: tuval 2400 × 1100 (480 × 220 mm, 5 px/mm), jakların yeri ve adı, LED eşikleri (SIG −40 dBFS, PEAK −3 dBFS), LCD ve renk çubuğu yeri.
 - `src/model/state.ts`: kaydedilen ayarlar (`Rio3224D3State`, sürüm 1): güç, +48V ACTIVE, PHONES seviyesi ve kaynakları, panel kilidi, 32 girişin GAIN / +48V / HPF / HPF F / GC değeri, 24 çıkışın GAIN / PHS / DLY / DELAY değeri, SETUP, CONTROL (NW PORT ve DANTE PORT adresleri), FUNCTION LIST. `parseRio3224D3State` bozuk veriyi onarır.
 - `src/model/panel.ts`: ekranlar ve menüler, saf `apply(durum, işlem, zaman)`. `src/model/keys.ts`: tuş süreleri (1 sn basılı tutma, MENU/HOME + Back 3 sn kilit).
-- `src/ui/Lcd.tsx` LCD (128 × 92 mantıksal nokta), `src/ui/FrontPanel.tsx` ön panel, `src/ui/RearPanel.tsx` arka panel, `src/ui/parts.tsx` vida, LED, XLR, fiş.
+- `src/ui/Lcd.tsx` LCD (128 × 92 mantıksal nokta), `src/ui/FrontPanel.tsx` ön panel, `src/ui/RearPanel.tsx` arka panel.
 - `src/device.ts`: `RIO3224D3_CANVAS`, `RioJack`, `Rio3224D3View`, `Rio3224D3RearView`, `createRio3224D3State`, `parseRio3224D3State`.
 - `Rio3224D3View`: `state` verilirse onu gösterir (kontrollü), verilmezse kendi tutar; her değişiklikte `onStateChange` çağrılır. Panel bu JSON'u projeyle saklar. `synced` (varsayılan true): mikser HA ayarlarını gönderdi; START UP "REFRESH with MUTE" iken bu gelene kadar cihaz susturulmuş kalır.
 - Jak kimlikleri kataloğunkiler: IN1-32, OUT1-16, OUT17-24 (AES/EBU, bir XLR iki kanal; kablo almaz, `onJack` çağrılmaz).

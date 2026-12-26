@@ -5,6 +5,8 @@
 
 import type { DeviceViewProps, DeviceViews, JackState } from '@audiovibe/device-kit'
 import { createElement, type JSX } from 'react'
+import '@fontsource/bitcount-single/latin-500.css'
+import '@fontsource/bitcount-single/latin-800.css'
 import { CANVAS } from './layout'
 import type { Rio3224D2State } from './model/state'
 import { FrontPanel } from './ui/FrontPanel'
