@@ -30,7 +30,7 @@ it('clicking a device opens a blank page with that device and no cables', async 
   const group = (name: string) => within(within(devices).getByRole('group', { name })).getAllByRole('button').map((b) => b.textContent)
   expect(within(devices).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Mikser', 'Stage box', 'Splitter'])
   expect(group('Mikser')).toEqual(['Yamaha CL5', 'Behringer X32', 'Yamaha DM7', 'Yamaha RIVAGE PM7'])
-  expect(group('Stage box')).toEqual(['Yamaha Rio3224-D', 'Yamaha Rio3224-D2', 'Yamaha Rio3224-D3'])
+  expect(group('Stage box')).toEqual(['Yamaha Rio3224-D', 'Yamaha Rio3224-D2', 'Yamaha Rio3224-D3', 'Yamaha RPio622'])
   expect(group('Splitter')).toEqual(['Analog splitter 32'])
   await app.user.click(within(devices).getByRole('button', { name: 'Behringer X32' }))
   await waitFor(() => expect(app.router.state.location.pathname).toBe('/blank'))
