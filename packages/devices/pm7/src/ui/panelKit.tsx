@@ -6,7 +6,8 @@ import { unitOf } from '../audio/rackParams'
 import { plugPos, plugText, plugValue } from '../model/rack'
 import { knobName } from '../model/rackMenu'
 import type { PlugUnit } from '../model/rackState'
-import { F, Up } from './flat'
+import { F as Text, Flat, Up, type TextLook } from './flat'
+import { MARKS } from './panels/marks'
 import { SIGNATURE, YAMAHA } from './logos'
 import { useMeter } from './parts'
 import type { Tools } from './windowParts'
@@ -22,6 +23,25 @@ export const usePlug = () => {
   }
 }
 type Num = number
+/** The manual's lettering is a little larger and wider than ours of that size. */
+export const F = (p: TextLook) => { const text = <Text {...p} s={(p.s ?? 8) * 1.05} wide={(p.wide ?? 1) * 1.05} />; return p.bold === false && p.font !== LCD ? <g stroke={p.fill ?? '#eef1f6'} strokeWidth={0.28}>{text}</g> : text }
+/** A traced name where it stands in the manual's picture. */
+export const Mark = ({ name, fill, x, y, k = 1 }: { name: string; fill: string; x?: number; y?: number; k?: number }) => { const [a, b, d] = MARKS[name]; return <path transform={`translate(${x ?? a} ${y ?? b})${k === 1 ? '' : ` scale(${k})`}`} d={d} fill={fill} pointerEvents="none" /> }
+/** Where a drawing pixel stands on the screen. */
+const Place = createContext((x: number, y: number): [number, number] => [x, y])
+/** The panel in the middle of its window: `w` by `h` pixels of the screen, drawn at `size`. */
+export function Sheet({ w, h, size: [W, H] = [w, h], children }: { w: number; h: number; size?: [number, number]; children: ReactNode }) {
+  const { t } = usePlug()
+  const [x, y] = [514 - w / 2, 303.5 - h / 2]
+  return <Place value={(a, b) => [x + (a * w) / W, y + (b * h) / H]}><Flat t={t} x={x} y={y} w={w} h={h} size={[W, H]}>{children}</Flat></Place>
+}
+/** Opens the list of a parameter's values under a field `w` wide that ends at (x, y). */
+export function Drop({ n, x, y, w, children }: { n: string; x: number; y: number; w: number; children: ReactNode }) {
+  const { t } = usePlug()
+  const at = useContext(Place)
+  const [[a, b], [c]] = [at(x, y), at(x + w, y)]
+  return <g data-btn={`list|plug|${n.replaceAll(' ', '_')}|${Math.round(a)}|${Math.round(b + 166)}|${Math.round(c - a)}|${'lc'[t.bay]}`} role="button" aria-label={n} className="pm7-btn">{children}</g>
+}
 /** Something that turns a parameter: dragged, or the wheel over it. */
 export function Turn({ n, x, y, r, w, h, children }: { n: string; x: Num; y: Num; r?: Num; w?: Num; h?: Num; children?: ReactNode }) {
   const { t, at, side } = usePlug()
@@ -52,18 +72,18 @@ export const Values = ({ x, y, r, list, s = 9, ink = '#e8ecee', bold = false, fr
   <>{list.map((l, i) => { const [label, deg] = typeof l === 'string' ? [l, spread(i, list.length, from, to)] : l; const [a, b] = polar(deg, r); return label && <F key={i} x={x + a * 0.927} y={y + b * 1.044} s={s} fill={ink} bold={bold} font={font}>{label}</F> })}</>
 )
 
-export type Look = 'cap' | 'steel' | 'flute' | 'tear' | 'bar' | 'gear' | 'chicken' | 'key'
+export type Look = 'cap' | 'steel' | 'flute' | 'tear' | 'bar' | 'gear' | 'cog' | 'chicken' | 'key'
 /** Twelve or so scallops round a circle. */
 const wavy = (r: number, n: number, deep: number) => { const p = Array.from({ length: n * 2 }, (_, i) => polar((i * 180) / n, i % 2 ? r * (1 - deep) : r)); return `M${p.map(([a, b]) => `${a.toFixed(2)} ${b.toFixed(2)}`).join('L')}Z` }
 interface KnobProps extends Dialing { n: string; x: Num; y: Num; r: number; look?: Look; fill?: string; rim?: string; ink?: string }
-/** A knob: `cap` a coloured top in a rim, `steel` spun metal, `flute` a grey one with a dot, `tear` and `chicken` point with their shape, `bar` has a grip, `gear` a scalloped edge, `key` a flat handle. */
+/** A knob: `cap` a coloured top in a rim, `steel` spun metal, `flute` a grey one with a dot, `tear` and `chicken` point with their shape, `bar` has a grip, `gear` an eight-sided dome, `cog` a scalloped edge and rings, `key` a flat handle. */
 export function Knob({ n, x, y, r, look = 'cap', fill = '#22252a', rim = '#c9cdd3', ink = '#fff', from = -140, to = 140 }: KnobProps) {
   const { pos } = usePlug()
   const deg = from + (to - from) * Math.min(1, Math.max(0, pos(n)))
   const line = (a: number, b: number, w: number, c = ink) => <path d={`M0 ${-a * r}V${-b * r}`} stroke={c} strokeWidth={w * r} strokeLinecap="round" />
   return (
     <Turn n={n} x={x} y={y} r={r}>
-      <ellipse cx={r * 0.18} cy={r * 0.26} rx={r * 1.04} ry={r * 1.02} fill="#000" fillOpacity={0.34} />
+      <ellipse cx={r * 0.18} cy={r * 0.26} rx={r * (look === 'key' ? 0.76 : 1.04)} ry={r * (look === 'key' ? 0.76 : 1.02)} fill="#000" fillOpacity={0.34} />
       {look === 'cap' && <><circle r={r} fill={rim} stroke="#111317" strokeWidth={r * 0.05} /><circle r={r * 0.86} fill="none" stroke="#000" strokeOpacity={0.22} strokeWidth={r * 0.14} strokeDasharray={`${r * 0.09} ${r * 0.09}`} /><circle r={r * 0.74} fill={fill} /><circle r={r * 0.74} fill="url(#pm7-p-shine)" /></>}
       {look === 'steel' && <><path d={wavy(r, 22, 0.05)} fill="#2a2d30" /><circle r={r * 0.82} fill="url(#pm7-p-steel)" /><path d={`M${polar(30, r * 0.8)}A${r * 0.8} ${r * 0.8} 0 0 1 ${polar(75, r * 0.8)}L0 0ZM${polar(210, r * 0.8)}A${r * 0.8} ${r * 0.8} 0 0 1 ${polar(255, r * 0.8)}L0 0Z`} fill="#fff" fillOpacity={0.35} /></>}
       {look === 'flute' && <><path d={wavy(r, 18, 0.1)} fill={fill} stroke="#15191b" strokeWidth={r * 0.05} /><circle r={r * 0.68} fill={rim} stroke="#fff" strokeOpacity={0.3} strokeWidth={r * 0.05} /><circle r={r * 0.68} fill="url(#pm7-p-shine)" /></>}
@@ -71,14 +91,15 @@ export function Knob({ n, x, y, r, look = 'cap', fill = '#22252a', rim = '#c9cdd
         {look === 'cap' && line(0.7, 0.1, 0.13)}
         {look === 'steel' && line(0.98, 0.42, 0.11, ink)}
         {look === 'flute' && line(0.95, 0.72, 0.13)}
-        {look === 'tear' && <><path d={`M0 ${-r * 1.18}Q${r * 0.22} ${-r * 0.92} ${r * 0.62} ${-r * 0.66}A${r * 0.9} ${r * 0.9} 0 0 1 ${r * 0.62} ${r * 0.66}Q${r * 0.22} ${r * 0.92} 0 ${r * 1.18}Q${-r * 0.22} ${r * 0.92} ${-r * 0.62} ${r * 0.66}A${r * 0.9} ${r * 0.9} 0 0 1 ${-r * 0.62} ${-r * 0.66}Q${-r * 0.22} ${-r * 0.92} 0 ${-r * 1.18}Z`} fill={fill} stroke="#15191b" strokeWidth={r * 0.05} /><circle r={r * 0.62} fill="url(#pm7-p-shine)" />{line(1.02, 0.62, 0.11)}</>}
+        {look === 'tear' && <><path d={`M0 ${-r * 1.32}Q${r * 0.2} ${-r * 0.94} ${r * 0.62} ${-r * 0.66}A${r * 0.9} ${r * 0.9} 0 0 1 ${r * 0.62} ${r * 0.66}Q${r * 0.22} ${r * 0.92} 0 ${r * 1.3}Q${-r * 0.22} ${r * 0.92} ${-r * 0.62} ${r * 0.66}A${r * 0.9} ${r * 0.9} 0 0 1 ${-r * 0.62} ${-r * 0.66}Q${-r * 0.2} ${-r * 0.94} 0 ${-r * 1.32}Z`} fill={fill} stroke="#15191b" strokeWidth={r * 0.05} /><circle r={r * 0.62} fill="url(#pm7-p-shine)" />{line(1.02, 0.62, 0.11)}</>}
         {look === 'chicken' && <><circle r={r * 0.86} fill="#101113" /><path d={`M${-r * 0.2} ${-r * 1.18}H${r * 0.2}L${r * 0.42} ${r * 0.66}Q0 ${r * 1.02} ${-r * 0.42} ${r * 0.66}Z`} fill={fill} stroke="#000" strokeWidth={r * 0.05} /><path d={`M${-r * 0.2} ${-r * 1.18}L${-r * 0.42} ${r * 0.66}`} stroke="#fff" strokeOpacity={0.25} strokeWidth={r * 0.07} />{line(1.1, 0.2, 0.12)}</>}
         {look === 'bar' && <><circle r={r} fill="#101114" stroke="#34373b" strokeWidth={r * 0.05} /><rect x={-r * 0.26} y={-r * 0.94} width={r * 0.52} height={r * 1.88} rx={r * 0.1} fill="url(#pm7-p-bar)" stroke="#000" strokeWidth={r * 0.04} />{line(0.86, 0.12, 0.09)}</>}
-        {look === 'gear' && <><path d={wavy(r, 9, 0.13)} fill="#17181a" stroke="#000" strokeWidth={r * 0.05} strokeLinejoin="round" /><circle r={r * 0.62} fill="#27292c" stroke="#3a3d41" strokeWidth={r * 0.05} /><circle r={r * 0.62} fill="url(#pm7-p-shine)" />{line(0.96, 0.6, 0.09)}</>}
-        {look === 'key' && <><rect x={-r * 0.34} y={-r} width={r * 0.68} height={r * 2} rx={r * 0.1} fill="url(#pm7-p-bar)" stroke="#000" strokeWidth={r * 0.05} />{line(0.94, 0.3, 0.14)}</>}
+        {look === 'gear' && <><path d={wavy(r, 8, 0.09)} fill="#1a1b1e" stroke="#08090a" strokeWidth={r * 0.05} strokeLinejoin="round" />{line(0.98, 0.36, 0.13)}</>}
+        {look === 'cog' && <><path d={wavy(r, 9, 0.12)} fill="#1b1d1f" stroke="#000" strokeWidth={r * 0.05} strokeLinejoin="round" />{[0.72, 0.52, 0.32, 0.14].map((k) => <circle key={k} r={r * k} fill="#24272a" stroke="#4a4f54" strokeWidth={r * 0.035} />)}{line(0.98, 0.72, 0.09)}</>}
+        {look === 'key' && <><circle r={r * 0.7} fill="#14171a" /><rect x={-r * 0.34} y={-r} width={r * 0.68} height={r * 2} rx={r * 0.1} fill="url(#pm7-p-bar)" stroke="#000" strokeWidth={r * 0.05} />{line(0.94, 0.3, 0.14)}</>}
       </g>
       {look === 'steel' && <circle r={r * 0.4} fill="url(#pm7-p-steel)" stroke="#5a5f63" strokeWidth={r * 0.04} />}
-      {look === 'gear' && <circle r={r * 0.2} fill="#0d0e0f" />}
+      {(look === 'gear' || look === 'cog') && <circle r={r * 0.9} fill="url(#pm7-p-gear)" fillOpacity={look === 'cog' ? 0.45 : 1} />}
     </Turn>
   )
 }
@@ -94,8 +115,9 @@ export function Rocker({ n, x, y, w = 13, h = 34, list, light = '#d7dadd', dark 
   const { val } = usePlug()
   const at = Math.max(0, list.indexOf(String(val(n))))
   const k = list.length > 1 ? at / (list.length - 1) : 0
-  const s = h * 0.46
-  return <Press n={n} to={list[(at + 1) % list.length]}><Up x={x} y={y} rot={flat ? -90 : 0}><rect x={-w / 2 - 2} y={-h / 2 - 2} width={w + 4} height={h + 4} rx={2} fill={body} /><rect x={-w / 2} y={-h / 2 + k * (h - s)} width={w} height={s} rx={1} fill={light} stroke="#1a1c1e" strokeWidth={0.6} /><rect x={-w / 2} y={-h / 2 + k * (h - s) + s * 0.42} width={w} height={s * 0.18} fill={dark} /></Up></Press>
+  // the end that is pressed lies in the shade
+  const edge = -h / 2 + h * (0.36 + k * 0.28)
+  return <Press n={n} to={list[(at + 1) % list.length]}><Up x={x} y={y} rot={flat ? -90 : 0}><rect x={-w / 2 - 2} y={-h / 2 - 2} width={w + 4} height={h + 4} rx={2} fill={body} /><rect x={-w / 2} y={-h / 2} width={w} height={h} rx={1} fill={light} /><rect x={-w / 2} y={k < 0.5 ? edge + h * 0.3 : -h / 2} width={w} height={h * 0.34} fill={dark} /><path d={`M${-w / 2} ${k < 0.5 ? edge + h * 0.3 : edge - h * 0.3 + h * 0.02}h${w}`} stroke="#000" strokeOpacity={0.45} strokeWidth={0.9} /></Up></Press>
 }
 export const Lamp = ({ x, y, r = 5, on, color = '#ff2a22', off, rim = '#2a2d30' }: { x: Num; y: Num; r?: number; on: boolean; color?: string; off?: string; rim?: string }) => <Up x={x} y={y}>{on && <circle r={r * 1.9} fill={color} fillOpacity={0.22} />}<circle r={r * 1.22} fill={rim} /><circle r={r} fill={on ? color : off ?? '#4a1210'} /><circle cx={-r * 0.25} cy={-r * 0.3} r={r * 0.36} fill="#fff" fillOpacity={on ? 0.75 : 0.18} /></Up>
 /** A lamp that is a switch, too. */
@@ -150,7 +172,8 @@ export const Screw = ({ x, y, r = 5, fill = '#8d9296' }: { x: Num; y: Num; r?: n
 
 export const PanelDefs = () => (
   <>
-    <radialGradient id="pm7-p-shine" cx=".35" cy=".25" r=".9"><stop offset="0" stopColor="#fff" stopOpacity=".34" /><stop offset=".5" stopColor="#fff" stopOpacity=".04" /><stop offset="1" stopColor="#000" stopOpacity=".34" /></radialGradient>
+    <radialGradient id="pm7-p-shine" cx=".35" cy=".25" r=".9"><stop offset="0" stopColor="#fff" stopOpacity=".2" /><stop offset=".5" stopColor="#fff" stopOpacity="0" /><stop offset="1" stopColor="#000" stopOpacity=".4" /></radialGradient>
+    <radialGradient id="pm7-p-gear" cx=".33" cy=".38" r=".5"><stop offset="0" stopColor="#fff" stopOpacity=".62" /><stop offset=".4" stopColor="#cfd4da" stopOpacity=".2" /><stop offset="1" stopColor="#cfd4da" stopOpacity="0" /></radialGradient>
     <linearGradient id="pm7-p-steel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f4f5f4" /><stop offset=".45" stopColor="#9a9e9e" /><stop offset=".6" stopColor="#d8dbda" /><stop offset="1" stopColor="#7c8080" /></linearGradient>
     <linearGradient id="pm7-p-bar" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#4a4e54" /><stop offset=".3" stopColor="#2a2d31" /><stop offset="1" stopColor="#121316" /></linearGradient>
     <linearGradient id="pm7-p-bat" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#8a8c86" /><stop offset=".4" stopColor="#f2f2ec" /><stop offset="1" stopColor="#6d6f6a" /></linearGradient>

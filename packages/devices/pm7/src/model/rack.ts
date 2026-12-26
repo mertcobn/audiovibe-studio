@@ -312,8 +312,8 @@ export function setPlug(d: D, at: number, side: number, name: string, v: ParamVa
   }
 }
 const BPM: ParamSpec = { kind: 'num', from: 20, to: 300, decimals: 0, unit: '', log: false, pre: [], post: [] }
-export const specOf = (u: PlugUnit | Draft<PlugUnit>, name: string): ParamSpec | undefined => (name === 'BPM' ? BPM : paramOf(u, name)?.spec)
-export const plugValue = (u: PlugUnit | Draft<PlugUnit>, side: number, name: string): ParamValue => (name === 'BPM' ? u.bpm : u.params[Math.min(side, u.params.length - 1)][name])
+export const specOf = (u: PlugUnit | Draft<PlugUnit>, name: string): ParamSpec | undefined => (name === 'BPM' ? BPM : paramOf(u, name.replace(/^LINK (?!$)/, 'LOW '))?.spec)
+export const plugValue = (u: PlugUnit | Draft<PlugUnit>, side: number, name: string): ParamValue => (name === 'BPM' ? u.bpm : u.params[Math.min(side, u.params.length - 1)][name.replace(/^LINK (?!$)/, 'LOW ')])
 /** Stages of the VINTAGE PHASER that its MODE offers. */
 const VINTAGE = ['6', '8', '12', '16']
 export function turnPlug(d: D, at: number, side: number, name: string, n: number, fine: boolean): void {
@@ -321,6 +321,12 @@ export function turnPlug(d: D, at: number, side: number, name: string, n: number
   const spec = u && specOf(u, name)
   if (!spec || !u.params[side]) return
   if (u.type === 'Vintage Phaser' && name === 'STAGE') { if (u.params[side].MODE === '2') setPlug(d, at, side, name, VINTAGE[Math.min(3, Math.max(0, VINTAGE.indexOf(String(u.params[side].STAGE)) + n))]); return }
+  if (/^LINK ./.test(name)) {
+    // a LINK dial of the MBC4 takes the four bands along, until one of them is at its end (OM p.294)
+    const next = ['LOW', 'LOW MID', 'HIGH MID', 'HIGH'].map((b) => { const k = name.replace('LINK', b); const v = plugValue(u, side, k); return [k, v, turnSpec(specOf(u, k)!, v, n, fine)] as const })
+    if (next.every(([, v, to]) => v !== to)) for (const [k, , to] of next) setPlug(d, at, side, k, to)
+    return
+  }
   setPlug(d, at, side, name, turnSpec(spec, plugValue(u, side, name), n, fine))
 }
 /** A button: the next value of a list, or `to`. */

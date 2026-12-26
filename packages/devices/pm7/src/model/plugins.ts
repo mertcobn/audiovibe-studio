@@ -103,7 +103,7 @@ export const PLUGINS: PlugType[] = [
     q('SYNC 1', 'OFF/ON'), q('NOTE 1', NOTE, '1/4'), q('SYNC 2', 'OFF/ON'), q('NOTE 2', NOTE, '1/4'),
   ], { tempo: true, short: 'Dual Ph' }),
   type('Vintage Phaser', 'DELAY / MOD', 2, 2, 'own', [
-    q('SPEED', '0.10-10.00 Hz', 0.5), q('MANUAL', num(0, 10, 1), 5), q('DEPTH', num(0, 10, 1), 5), q('FEEDBACK', num(0, 10, 1), 3), q('COLOR', num(0, 10, 1), 5), q('MODE', '1, 2'), q('STAGE', '6, 8, 10, 12, 16', '10'), q('FOOT', ONOFF, 'ON'), q('SYNC', 'OFF/ON'), q('NOTE', NOTE, '1/4'),
+    q('SPEED', '0.10-10.00 Hz', 0.5), q('MANUAL', num(0, 10, 1), 5), q('DEPTH', num(0, 10, 1), 5), q('FEEDBACK', num(0, 10, 1), 3), q('COLOR', num(0, 10, 1), 5), q('MODE', '1, 2'), q('STAGE', '4, 6, 8, 10, 12, 16', '10'), q('FOOT', ONOFF, 'ON'), q('SYNC', 'OFF/ON'), q('NOTE', NOTE, '1/4'),
   ], { short: 'Vintage' }),
   type('HQ.Pitch', 'DELAY / MOD', 4, 1, 'fx', fx('HQ.PITCH')),
   type('Dual Pitch', 'DELAY / MOD', 4, 1, 'fx', fx('DUAL PITCH'), { short: 'Dual Pit' }),
@@ -129,7 +129,7 @@ export const PLUGINS: PlugType[] = [
   ], V),
   type('Portico5033', 'EQ', 2, 2, 'premium', prem('Portico5033'), V),
   type('EQ-1A', 'EQ', 3, 2, 'premium', prem('EQ-1A'), V),
-  type('Equalizer601', 'EQ', 2, 2, 'fx', fx('EQUALIZER601', {}, NONE), { short: 'EQ601' }),
+  type('Equalizer601', 'EQ', 2, 2, 'fx', fx('EQUALIZER601', { 'LO F': 80, 'MID1 F': 400, 'MID2 F': 800, 'MID3 F': 2500, 'MID4 F': 6300, 'HI F': 12500, ...Object.fromEntries([1, 2, 3, 4].map((k) => [`MID${k} Q`, 1])), ...Object.fromEntries(['LO', 'MID1', 'MID2', 'MID3', 'MID4', 'HI'].map((b) => [`${b} SW`, 'ON'])) }, NONE).map((p) => (p.name === 'LO TYPE' ? q(p.name, 'HPF-2, HPF-1, LSH-1, LSH-2', 'LSH-2') : p.name === 'HI TYPE' ? q(p.name, 'LPF-2, LPF-1, HSH-1, HSH-2', 'HSH-2') : p)), { short: 'EQ601' }),
   type('DynamicEQ', 'EQ', 2, 2, 'premium', prem('Dynamic EQ'), V),
   type('DynamicEQ4', 'EQ', 3, 2, 'own', [
     ...dynBand('A', 160, 3, -34, '4.50:1', 'FAST', true), ...dynBand('B', 500, 5, -36, '2.90:1', 'AUTO', false), ...dynBand('C', 4870, 10, -42, '10.0:1', 'FAST', false), ...dynBand('D', 20000, 5, -30, '1.70:1', 'FAST', true),
@@ -160,7 +160,11 @@ export const PLUGINS: PlugType[] = [
 
   type('Distortion', 'SATURATION', 2, 1, 'fx', fx('DISTORTION'), { short: 'Dist.' }),
   type('Amp Simulate', 'SATURATION', 3, 1, 'fx', fx('AMP SIMULATE', {}, NONE), { short: 'Amp Sim' }),
-  type('OpenDeck', 'SATURATION', 4, 2, 'fx', fx('OPENDECK', { 'REC LVL': 0, 'REPR LVL': 0 })),
+  type('OpenDeck', 'SATURATION', 4, 2, 'fx', [
+    ...fx('OPENDECK', { 'REC LVL': 0, 'REPR LVL': 0 }),
+    // what its meters show; the range of the VU ADJUST knob, the dBFS of 0 VU: TODO(verify)
+    q('MONITOR', 'RECORD, REPRO', 'REPRO'), q('VU ADJUST', ONOFF, 'OFF'), q('0VU', '-30.0 to 0.0 dB', -20),
+  ]),
 ]
 const byName = new Map(PLUGINS.map((p) => [p.name, p]))
 export const plugType = (name: string): PlugType | undefined => byName.get(name)

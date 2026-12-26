@@ -4,7 +4,7 @@ import { gridCols } from './patchGrid'
 import { turnTouch, moveFader, pressButton, pressKey, shownFader } from './panel'
 import { param } from './params'
 import { openPorts, playsText } from './ports'
-import { stripBlock } from './rack'
+import { mountPlug, plugValue, stripBlock, turnPlug } from './rack'
 import { activeKnob } from './screen'
 import { createPm7State, type Pm7State } from './state'
 
@@ -88,5 +88,24 @@ describe('libraries', () => {
     expect(s.libs.plug[0].type).toBe('REV-X')
     s = produce(s, (d) => { d.rack.units[at].params[0]['REV TIME'] = 9 })
     expect(run(s, 'lib-recall|').rack.units[at].params[0]['REV TIME']).not.toBe(9)
+  })
+})
+
+describe('panels', () => {
+  it('a LINK dial of the MBC4 takes the four bands along until one is at its end', () => {
+    const s = produce(createPm7State(), (d) => { mountPlug(d, 0, 'MBC4', 'STEREO') })
+    const gains = (x: typeof s) => ['LOW', 'LOW MID', 'HIGH MID', 'HIGH'].map((b) => plugValue(x.rack.units[0], 0, `${b} GAIN`) as number)
+    const up = produce(s, (d) => turnPlug(d, 0, 0, 'LINK GAIN', 1, false))
+    gains(up).forEach((v, i) => expect(v).toBeGreaterThan(gains(s)[i]))
+    const top = produce(s, (d) => { for (let i = 0; i < 500; i++) turnPlug(d, 0, 0, 'LINK GAIN', 1, false) })
+    expect(gains(top)[3]).toBe(12)
+    expect(gains(top)[0]).toBeLessThan(12)
+  })
+  it('the pad of the H3000 types a value for the chosen parameter', () => {
+    let s = run(inserted('H3000 Live'), 'rk-h3|2', 'rk-pad|minus', 'rk-pad|7', 'rk-pad|0', 'rk-pad|0', 'rk-pad|ENT')
+    const at = Object.keys(s.rack.units).map(Number)[0]
+    expect(plugValue(s.rack.units[at], 0, 'L SHIFT')).toBe(-700)
+    s = run(s, 'rk-pad|up', 'rk-pad|5', 'rk-pad|CXL', 'rk-pad|ENT')
+    expect(plugValue(s.rack.units[at], 0, 'L SHIFT')).toBe(-699)
   })
 })

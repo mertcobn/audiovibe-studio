@@ -11,7 +11,7 @@ import { lin, log, type Param } from './params'
 import { PLUG_TABS, plugParams, plugType } from './plugins'
 import {
   blockOf, clearBlock, clearUnused, copyGeq, copyPlug, defaultGeq, defaultPlug, editPeq, fits, flatGeq, followTempo, geqAt, geqFits, geqPair, geqs, hasTempo, linkGeq, mountAuto, mounted, mountGeq,
-  mountPlug, nextGeq, nextPlace, pasteGeq, pastePlug, pasteUnit, plugPos, plugValue, pressPlug, rackList, setBand, setGeqOn, setLimit, sidesOf, stripBlock, toggleBlock, turnPlug, unitAt, unmount, type Block,
+  mountPlug, nextGeq, nextPlace, pasteGeq, pastePlug, pasteUnit, plugPos, plugValue, pressPlug, rackList, setBand, setGeqOn, setLimit, setPlug, sidesOf, specOf, stripBlock, toggleBlock, turnPlug, unitAt, unmount, type Block,
 } from './rack'
 import { AUTO_GROUPS, GEQ_HALVES, geqSize, PLUG_UNITS, TEMPOS, type GeqType, type PlugUnit } from './rackState'
 import type { Pm7State } from './state'
@@ -47,10 +47,31 @@ export function unitPages(u: PlugUnit): string[][] {
   const names = plugParams(plugType(u.type)!, u.version).map((p) => p.name).filter((n) => !(u.type === 'H3000 Live' && n === 'PROGRAM'))
   const bal = names.at(-1) === 'MIX BAL' ? names.pop() : undefined
   const pages: string[][] = []
+  // a LINK dial and the four bands it takes along are on five knobs (OM p.294)
+  if (u.type === 'MBC4') return [...['GAIN', 'THRESH', 'RATIO', 'ATTACK', 'RELEASE'].map((p) => ['LINK', 'LOW', 'LOW MID', 'HIGH MID', 'HIGH'].map((b) => `${b} ${p}`)), ['XOVER LOW', 'XOVER MID', 'XOVER HIGH', 'MASTER', 'KNEE']]
   for (let i = 0; i < names.length; i += CELLS) pages.push(names.slice(i, i + CELLS))
   const last = [...(hasTempo(u) ? ['BPM'] : []), ...(bal ? [bal] : [])]
   if (last.length) pages.push([...Array<string>(CELLS - last.length).fill(''), ...last])
   return pages
+}
+/** The REV-X graph is this many seconds long. TODO(verify) all but 4, the picture's. */
+export const ZOOMS = [0.5, 1, 2, 4, 10, 20, 50]
+/** The EQUALIZER601 graph goes this far up and down, dB. TODO(verify) all but 16. */
+export const EQ_ZOOMS = [32, 16, 8, 4]
+export const H3_KNOBS = ['MIX', 'MOD', 'L SHIFT', 'L DELAY', 'L FEEDBACK', 'R SHIFT', 'R DELAY', 'R FEEDBACK']
+/** A key of the H3000's pad: a value is typed and entered, CXL drops it, the arrows go by one. */
+function pad(d: D, at: number, side: number, key: string): void {
+  const rk = d.ui.rk
+  const name = H3_KNOBS[rk.h3]
+  const u = d.rack.units[at]
+  const spec = specOf(u, name)
+  if (spec?.kind !== 'num') return
+  const put = (v: number) => setPlug(d, at, side, name, Math.min(spec.to, Math.max(spec.from, v)))
+  if (key === 'CXL') rk.typed = ''
+  else if (key === 'up' || key === 'down') { rk.typed = ''; put(Number(plugValue(u, side, name)) + (key === 'up' ? 1 : -1)) }
+  else if (key === 'ENT') { if (/\d/.test(rk.typed)) put(Number(rk.typed)); rk.typed = '' }
+  else if (key === 'plus' || key === 'minus') rk.typed = (key === 'minus' ? '-' : '') + rk.typed.replace('-', '')
+  else if (rk.typed.replace('-', '').length < 4) rk.typed += key
 }
 export const knobName = (at: number, side: number, name: string) => `%${at}.${side}.${name}`
 
@@ -200,6 +221,12 @@ export function pressRack(d: D, btn: string): boolean {
     case 'rk-group': rk.group = n; break
     case 'rk-assist': rk.assist = !rk.assist; break
     case 'rk-press': { const u = openUnit(d); if (u) pressPlug(d, u[0], shownSide(d, u[1]), a, b); break }
+    // the REV-X graph's time and the EQUALIZER601 graph's gain, and the pad of the H3000 (OM p.275)
+    case 'rk-zoom': rk.zoom = Math.min(ZOOMS.length - 1, Math.max(0, rk.zoom + n)); break
+    case 'rk-eqzoom': rk.eqZoom = Math.min(EQ_ZOOMS.length - 1, Math.max(0, rk.eqZoom + n)); break
+    case 'rk-flat': { const u = openUnit(d); if (u) for (const b of ['LO', 'MID1', 'MID2', 'MID3', 'MID4', 'HI']) setPlug(d, u[0], shownSide(d, u[1]), `${b} G`, 0); break }
+    case 'rk-h3': rk.h3 = n; rk.typed = ''; break
+    case 'rk-pad': { const u = openUnit(d); if (u?.[1].type === 'H3000 Live') pad(d, u[0], shownSide(d, u[1]), a); break }
     case 'rk-tempo': { const u = openUnit(d); if (u) followTempo(d, u[0], a); d.ui.sub = ''; break }
     case 'rk-edit': {
       const o = openBlock(d)
@@ -238,6 +265,12 @@ const flip = (list: boolean[], i: number) => { if (i in list) list[i] = !list[i]
 
 /** A drop-down of the windows: TEMPO and the EQ type (`LISTS` of model/screen.ts). */
 export const RACK_LISTS = {
+  // a value of the open plug-in, by its name with _ for the spaces
+  plug: {
+    options: (s: S, id: string) => { const u = openUnit(s); const spec = u && specOf(u[1], id.replaceAll('_', ' ')); return spec?.kind === 'list' ? spec.values : [] },
+    get: (s: S, id: string) => { const u = openUnit(s); return u ? String(plugValue(u[1], shownSide(s, u[1]), id.replaceAll('_', ' '))) : '' },
+    set: (d: D, id: string, v: string) => { const u = openUnit(d); if (u) setPlug(d, u[0], shownSide(d, u[1]), id.replaceAll('_', ' '), v) },
+  },
   tempo: { options: () => TEMPOS, get: (s: S) => openUnit(s)?.[1].tempo ?? 'OFF', set: (d: D, _: string, v: string) => { const u = openUnit(d); if (u) followTempo(d, u[0], v) } },
   'peq-type': { options: () => ['PRECISE', 'AGGRESSIVE', 'SMOOTH', 'LEGACY'], get: (s: S) => { const b = openBlock(s); return b?.kind === 'geq' ? s.rack.geq[b.at].peq?.type ?? '' : '' }, set: (d: D, _: string, v: string) => { const b = openBlock(d); if (b) editPeq(d, b.at, (p) => { p.type = v }) } },
 }

@@ -34,6 +34,9 @@ export interface RackWires {
 }
 export const NO_WIRES: RackWires = { inserts: [], sends: [], returns: [], cues: [], keys: [] }
 /** Peaks into and out of L and R (linear), gain reduction of every compressor (dB ≤ 0), and what the graph of a multiband one moves. */
+/** Of the DYNAMIC EQ: what its bands hear, over their thresholds. The proc does not report it, so it is read from its bands. */
+const keyLevels = (x: unknown): number[] => ((x as { type?: string; b?: { env?: number; thr: number }[] } | null)?.b ?? []).flatMap((b) => (typeof b.env === 'number' ? [b.env > 1e-9 ? 20 * Math.log10(b.env) - b.thr : -100] : []))
+
 export interface UnitMeter { io: [number, number, number, number]; gr: number[]; x: number[][] }
 
 const zero = new Float32Array(Q)
@@ -199,7 +202,7 @@ class Unit {
     if (p?.kind !== 'plug') return { io, gr: [], x: [] }
     if (this.fx) return { io, gr: this.fx.takeGr(), x: [] }
     const q = this.proc
-    return { io, gr: q.map((x) => x?.takeGr() ?? 0), x: q.map((x) => (x instanceof DynEq4 ? [...x.gains(), ...x.overs()] : x instanceof Mbc4 ? x.takeBands() : x?.bandGains() ?? [])) }
+    return { io, gr: q.map((x) => x?.takeGr() ?? 0), x: q.map((x) => (x instanceof DynEq4 ? [...x.gains(), ...x.overs()] : x instanceof Mbc4 ? x.takeBands() : [...(x?.bandGains() ?? []), ...keyLevels(x)])) }
   }
 }
 

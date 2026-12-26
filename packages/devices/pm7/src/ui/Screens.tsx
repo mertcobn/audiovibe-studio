@@ -2,6 +2,9 @@
 // SELECTED CHANNEL VIEW (OM p.99) on bay C. Positions are photo pixels; `du` moves a view to the other bay.
 // What a touch does: model/screen.ts; what opens over them: Popups.tsx, Windows.tsx, MeterScreen.tsx.
 
+import { PanelDefs } from './panelKit'
+import { EqDefs } from './panels/Eq'
+import { ModDefs } from './panels/Mod'
 import { IconDefs } from './PlugIcons'
 import { memo, useEffect, useState, type ReactNode } from 'react'
 import { eventText } from '../model/events'
@@ -748,6 +751,7 @@ export const ScreenDefs = memo(function ScreenDefs() {
       {g('pm7-r-cap', '#dfe3e4', '#6d7578', '#59626a', '#b9bfc1')}
       {g('pm7-a-steel', '#8f9a9f', '#6b767b', '#525c61', '#3e474b')}
       {g('pm7-a-dark', '#4a5357', '#343c40', '#262c2f', '#2f363a')}
+      <PanelDefs /><ModDefs /><EqDefs />
       <pattern id="pm7-r-stripes" width="8" height="2.42" patternUnits="userSpaceOnUse"><rect width="8" height="2.42" fill="#28323a" /><rect y="1.5" width="8" height="0.8" fill="#161c20" /></pattern>
       <linearGradient id="pm7-r-silver" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#a9bbbf" /><stop offset="1" stopColor="#6d848a" /></linearGradient>
       {g('pm7-s-dark', '#39414e', '#2f3642', '#262d38', '#222832')}

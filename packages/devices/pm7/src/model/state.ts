@@ -359,7 +359,7 @@ export interface Pm7Ui {
    * version chosen in the mount window, where it will go, and what for (model/rack.ts Target); group of knobs on the encoders, ASSIST; the page a window closes back
    * to; FADER ASSIGN of the GEQ window (−1 none); what CUE A and B hear of the rack ('plug 0 1', '' nothing); clipboards; taps of TAP TEMPO, ms.
    */
-  rk: { top: number; insTop: number; geqTop: number; at: number; gat: number; side: number; tab: string; pick: string; ver: string; place: number; to: string; group: number; assist: boolean; back: string; faders: number; cue: string[]; clip: string; geqClip: string; auTop: number; auSel: number; taps: number[]; links: number }
+  rk: { top: number; insTop: number; geqTop: number; at: number; gat: number; side: number; tab: string; pick: string; ver: string; place: number; to: string; group: number; assist: boolean; back: string; faders: number; cue: string[]; clip: string; geqClip: string; auTop: number; auSel: number; taps: number[]; links: number; h3: number; typed: string; zoom: number; eqZoom: number }
   /** Faders under way to a recalled scene (OM p.326): strip, from, to; when it began and how long it takes, ms. */
   fading: { list: [string, number, number][]; at: number; ms: number }
 }
@@ -577,7 +577,7 @@ export function createPm7State(): Pm7State {
       kbd: { caret: 0, shift: false, clip: '' }, hideIcons: false, temp: '', job: { picks: '', from: '', step: 'from', page: 0, out: false, bySel: true, mtx: false }, over: '', edit: '', lib: 1, port: 0, oscTab: 0, cueTop: [0, 0], templates: {}, alt: false, marks: times(48, () => ''), locked: false,
       setup: { udkTab: 0, pick: '', fbay: 0, flayer: 0, ffader: 0, fclip: '', spTop: [0, 0], spTo: ['mix 1', 'mtx 1'], busTab: 0, date: clock(), dev: 'CS1', init: times(4, () => true), calib: [true, true], test: times(8, () => false), pass: ['', ''], passAt: 0 },
       sc: { tab: 'comment', sort: 'no', down: false, multi: false, from: 0, at: -1, open: '', row: 0, col: 0, rackTab: 0, cell: 'fader|ch 1', does: 'store', title: '', comment: '', field: 'title', overlay: false, back: '', draft: '', fadePage: 0, bySel: true, paste: filters(), to: '', many: 'SINGLE', pick: 0 },
-      rk: { top: 0, insTop: 0, geqTop: 0, at: 0, gat: 0, side: 0, tab: 'REVERB', pick: '', ver: 'STEREO', place: 0, to: '', group: 0, assist: false, back: 'rack/send', faders: -1, cue: ['', ''], clip: '', geqClip: '', auTop: 0, auSel: 0, taps: [], links: 0 },
+      rk: { top: 0, insTop: 0, geqTop: 0, at: 0, gat: 0, side: 0, tab: 'REVERB', pick: '', ver: 'STEREO', place: 0, to: '', group: 0, assist: false, back: 'rack/send', faders: -1, cue: ['', ''], clip: '', geqClip: '', auTop: 0, auSel: 0, taps: [], links: 0, h3: 0, typed: '', zoom: 3, eqZoom: 1 },
       ev: { at: 0, last: -1, lastAt: 0, follow: false, capture: false, undo: '', play: false, tc: 0, since: 0, seen: -1, draft: '', field: 0 },
       fading: { list: [], at: 0, ms: 0 },
     },
