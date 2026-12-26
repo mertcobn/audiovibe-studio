@@ -283,7 +283,7 @@ export function Toolbar({ du, state, bay }: { du: number; state: Pm7State; bay: 
       <Clock p={p} state={state} />
       {edited && <g data-status="E">{pill(1470.6, 1479, 283.6, 290.6, '#dbe04c')}<S p={p} x={1474.8} y={287.2} s={6.6} c="is-dark">E</S></g>}
       <Hit p={p} x0={1277.4} x1={1483} y0={281} y1={312} btn={`open|${'lc'[bay]}|scene/list`} />
-      <path d={`M${p(1278, 308)} 308H${p(1483, 308)}`} className="pm7-s-line is-soft" />
+      <path d={`M${p(1278, 308.4)} 308.4H${p(1483, 308.4)}`} stroke={opened === 'scene' ? '#ffe9c0' : '#6d7583'} strokeWidth={1.4} />
       <path d={quad(p, 1484, 1526, 280.6, 312.4)} className="pm7-s-black" />
       {/* the TWINLANe ring is open (one engine, no RPio), the console network and the engine run, no I/O rack */}
       {([['M', 1485.6, '#dbe04c'], ['C', 1501.6, '#12a06a'], ['D', 1509.8, '#12a06a'], ['R', 1518, '#7b8494']] as [string, number, string][]).map(([c, x, fill]) => <g key={c}>{pill(x, x + 7, 282.4, 288, fill)}<S p={p} x={x + 3.5} y={285.4} s={5.6} c={c === 'M' || c === 'R' ? 'is-dark' : ''}>{c}</S></g>)}
@@ -778,15 +778,15 @@ export const ScreenDefs = memo(function ScreenDefs() {
   return (
     <defs>
       <IconDefs />
-      {g('pm7-r-bar', '#414f56', '#37474c', '#37444b', '#333f45')}
-      {g('pm7-r-btn', '#333e43', '#2a3338', '#232b2f', '#1e2629')}
-      {g('pm7-r-green', '#5fe85a', '#3fd63a', '#24b51e', '#35d02c')}
-      {g('pm7-r-cap', '#dfe3e4', '#6d7578', '#59626a', '#b9bfc1')}
-      {g('pm7-a-steel', '#8f9a9f', '#6b767b', '#525c61', '#3e474b')}
-      {g('pm7-a-dark', '#4a5357', '#343c40', '#262c2f', '#2f363a')}
+      {g('pm7-r-bar', '#545456', '#4d4d4f', '#4b4b4d', '#474749')}
+      {g('pm7-r-btn', '#464648', '#3d3d3f', '#363638', '#313133')}
+      {g('pm7-r-green', '#5db97b', '#3f9e5f', '#37904c', '#3da052')}
+      {g('pm7-r-cap', '#dbdbdd', '#737375', '#656567', '#b3b3b5')}
+      {g('pm7-a-steel', '#9d9ea1', '#77787b', '#5d5e61', '#47484b')}
+      {g('pm7-a-dark', '#55565a', '#464649', '#2c2d2f', '#363739')}
       <PanelDefs /><ModDefs /><EqDefs /><DynDefs />
-      <pattern id="pm7-r-stripes" width="8" height="2.42" patternUnits="userSpaceOnUse"><rect width="8" height="2.42" fill="#28323a" /><rect y="1.5" width="8" height="0.8" fill="#161c20" /></pattern>
-      <linearGradient id="pm7-r-silver" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#a9bbbf" /><stop offset="1" stopColor="#6d848a" /></linearGradient>
+      <pattern id="pm7-r-stripes" width="8" height="2.42" patternUnits="userSpaceOnUse"><rect width="8" height="2.42" fill="#3d3d3f" /><rect y="1.5" width="8" height="0.8" fill="#28282a" /></pattern>
+      <linearGradient id="pm7-r-silver" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#aaaaac" /><stop offset="1" stopColor="#7a7a7c" /></linearGradient>
       {g('pm7-s-dark', '#39414e', '#2f3642', '#262d38', '#222832')}
       {g('pm7-s-light', '#f4f2ec', '#e6e3dc', '#dedbd3', '#cfccc4')}
       {g('pm7-s-red', '#ec7f78', '#e25a52', '#d6281a', '#c9200f')}
@@ -804,7 +804,7 @@ export const ScreenDefs = memo(function ScreenDefs() {
       {g('pm7-w-bg', '#1c1d1f', '#202123', '#202123', '#1a1b1d')}
       {g('pm7-w-dark', '#2a2b2e', '#26272a', '#26272a', '#222326')}
       {g('pm7-w-blue', '#3a536d', '#34495f', '#34495f', '#2c3f53')}
-      <linearGradient id="pm7-w-steel" x1="0" y1="0" x2="1" y2="0.25"><stop offset="0" stopColor="#a9bcc8" /><stop offset=".14" stopColor="#c3d3da" /><stop offset=".3" stopColor="#98abb7" /><stop offset=".5" stopColor="#8a9ba7" /><stop offset=".68" stopColor="#a7b8c2" /><stop offset=".86" stopColor="#c0ced5" /><stop offset="1" stopColor="#93a5b0" /></linearGradient>
+      <linearGradient id="pm7-w-steel" x1="0" y1="0" x2="1" y2="0.25"><stop offset="0" stopColor="#a2a2a5" /><stop offset=".14" stopColor="#b6b6b9" /><stop offset=".3" stopColor="#939396" /><stop offset=".5" stopColor="#858588" /><stop offset=".68" stopColor="#9e9ea1" /><stop offset=".86" stopColor="#b3b3b6" /><stop offset="1" stopColor="#8e8e91" /></linearGradient>
       <linearGradient id="pm7-w-silver" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#c6c8cb" /><stop offset=".35" stopColor="#a5a8ad" /><stop offset=".6" stopColor="#b8bbbf" /><stop offset="1" stopColor="#8f9298" /></linearGradient>
       {g('pm7-s-yellow', '#eef07a', '#e6e95a', '#dcdf30', '#cfd222')}
       {g('pm7-s-bar', '#323946', '#1d232d', '#12161e', '#1a1f29')}

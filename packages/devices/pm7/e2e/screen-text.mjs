@@ -9,6 +9,8 @@ mkdirSync(OUT, { recursive: true })
 const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 3700, height: 900 }, deviceScaleFactor: Number(process.env.DPR ?? 1.5) })
 const errs = []; p.on('pageerror', (e) => errs.push(String(e)))
 await p.goto('http://localhost:5310/'); await p.waitForSelector('.pm7-screen')
+// only the centre screen is drawn: many times faster
+await p.evaluate(() => { for (let e = document.querySelector('[data-bay-screen="c"]'); e?.tagName !== 'svg'; e = e.parentElement) for (const x of e.parentElement.children) if (x !== e && !/^(defs|style)$/i.test(x.tagName) && !x.querySelector?.('defs')) x.style.display = 'none' })
 const PAGES = { gain: [''], eq: ['1ch', 'in1', 'in2', 'mix', 'mtx'], dyn: ['1ch', 'in1', 'in2', 'mix', 'mtx'], ins: ['1ch', 'i1', 'i2', 'do'], delay: ['12ch', 'in1', 'in2', 'mix', 'mtx', 'point'], to: [''], from: [''], st: [''], dca: ['1ch', 'dca', 'mute'], flow: [''] }
 const states = [['selected', {}], ['selected-mix', { selected: 'mix 3' }], ['selected-st', { selected: 'st a' }], ['overview', { view: 'overview' }], ['overview-mix', { view: 'overview', bank: 'mix' }],
   ['meters-out', { ui: { meters: 'OUTPUT' } }], ['meters-inout', { ui: { meters: 'IN/OUT' } }], ['list-meters', { ui: { sub: 'list|meters|c|905|166|118|c' } }], ['list-hpf', { ui: { sub: 'list|hpf|ch 1|670|280|100|c' } }]]
