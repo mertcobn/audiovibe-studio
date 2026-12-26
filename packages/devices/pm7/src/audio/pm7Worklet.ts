@@ -164,6 +164,8 @@ class Node {
     this.early?.set(this.buf)
     if (this.delayAt === 5) this.late()
   }
+  /** After the inserts at POST ON: a DIRECT OUT from there. */
+  postOn() { if (this.directAt === 5) this.direct?.set(this.buf) }
   ringing(): boolean {
     return this.filter.ringing || this.eq.ringing || this.delay.ringing
   }
@@ -519,6 +521,7 @@ class Pm7Processor extends AudioWorkletProcessor {
     for (let k = 0; k < N_STRIPS; k++) {
       const n = nodes[k]
       if (!n.live) continue
+      n.postOn()
       this.meterDyn(k)
       const o = k * STRIP_STRIDE
       for (let j = 0; j < 4; j++) this.feed(STA_L + j, n, a.strips[o + j], b.strips[o + j])

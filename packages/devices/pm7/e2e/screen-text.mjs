@@ -46,6 +46,7 @@ for (const tab of ['REVERB', 'DELAY / MOD', 'EQ', 'DYNAMICS', 'SATURATION', 'GEQ
 racked('mount', 'rack/send', { ui: { sub: 'mount' }, rk: { tab: 'REVERB', to: 'rack' } })
 racked('assign', 'rack/send', { ui: { sub: 'assign' }, rk: { pick: 'Reverb', place: 24, to: 'rack' } }); racked('assign-geq', 'rack/geq', { ui: { sub: 'assign' }, rk: { pick: '31BandGEQ', place: 0, to: 'geq 0' } })
 racked('ins', 'ins/0/0'); for (const [type, half] of [['31BandGEQ', 0], ['Flex15GEQ', 0], ['8BandPEQ', 0]]) racked(`g-${type}`, 'rack/gunit', { geq: [[type, half], [type, type[0] === '3' ? 2 : 1]], rk: { faders: 0 } })
+racked('board', 'ins/0/2', { board: 'ch 1' }); racked('board-st', 'ins/0/2', { board: 'st a', selected: 'st a' }); racked('board-in', 'ins/0/2', { board: 'ch 1', ui: { sub: 'port|in|board 0 0' } }); racked('board-out', 'ins/0/2', { board: 'ch 1', ui: { sub: 'port|out|iout 0 2 ch 1' } })
 racked('glink', 'rack/gunit', { geq: [['Flex15GEQ', 0], ['Flex15GEQ', 1]], ui: { sub: 'glink|0' } })
 for (const [name, ver] of await p.evaluate(() => window.__pm7Rack.pluginNames())) racked(`p-${name.replace(/ /g, '')}${ver[0] ?? ''}`, 'rack/unit', { mount: [[name, ver, 0]] })
 // the blocks of the INSERTs as the other screens show them
@@ -66,7 +67,7 @@ const report = []
 for (const [name, set] of todo) {
   await p.evaluate((usb) => window.__pm7Usb.setState(usb ?? { items: [], cur: -1, now: -1, pos: 0, mode: 'stop' }), set.usb)
   await p.evaluate((set) => window.__pm7((s) => {
-    const { ui, sc, selected, view, bank, stereo, lcr, dyn, osc, mount, geq, auto, rk, filled, usb, rec } = { ui: {}, selected: 'ch 1', view: 'selected', bank: 'in1', ...set }
+    const { ui, sc, selected, view, bank, stereo, lcr, dyn, osc, mount, geq, auto, rk, filled, usb, rec, board } = { ui: {}, selected: 'ch 1', view: 'selected', bank: 'in1', ...set }
     s.selected = selected
     Object.assign(s.ui.bays[1], { view, bank, layer: 0, sendKind: stereo || bank === 'in1' ? 'mix' : 'mtx', sendBank: 0 })
     Object.assign(s.ui, { popup: '', sub: '', popupBay: 1, meters: 'INPUT', sendTo: 'mix 1', assign: { dca: 0, mute: 0, bySel: false }, ...ui })
@@ -87,6 +88,7 @@ for (const [name, set] of todo) {
     for (const [type, ver, at] of mount ?? []) R.mountPlug(s, at, type, ver, 'rack')
     for (const [type, at, to] of filled ?? []) R.mountPlug(s, at, type, 'STEREO', to)
     if (s.rack.units[0] && !filled) { s.rack.units[0].src = ['mix 1', 'mix 2']; s.rack.units[0].safe = [true, true]; s.patch.inputs[0] = 'PLUG 1 L'; s.patch.inputsB[0] = 'PLUG 1 R' }
+    s.rack.boards = {}; if (board) { R.mountBoard(s, 0, 2, board); s.rack.boards[0].in[0] = 'OMNI 7'; s.patch.outputs[4] = 'iout 0 2 ch 1' }
     s.rack.units = { ...s.rack.units } // a fresh object: the rack keeps its sources by it
     Object.assign(s.ui.rk, { at: 0, gat: 0, side: 0, group: 0, faders: -1, links: 0, top: 0, insTop: 0, geqTop: 0, auSel: 0, auTop: 0, pick: '', ver: '', ...rk })
     const c = s.channels[0]

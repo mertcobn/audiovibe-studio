@@ -635,6 +635,15 @@ describe('PM7 signal flow (one running mixer)', () => {
     m.edit((d) => { d.monitor.insert[0] = true })
     expect(db(m.run(80).meters.taps[1] / mon)).toBeCloseTo(6, 0)
   })
+  it('DIRECT OUT from POST ON has the inserts at POST ON, one from PRE FADER does not (OM p.29)', () => {
+    const m = mixer(open((d) => { amp(d, 0, 6, 'ins 0 0 ch 1'); Object.assign(d.channels[0], { insert: [true, false], insertPoint: ['POST ON', 'PRE EQ'] }); Object.assign(d.channels[0].direct, { on: true, level: 0, point: 'POST ON' }); d.patch.outputs[0] = 'dout 1' }))
+    m.feed(0, 0.1)
+    m.sine(1000)
+    m.jack(0)
+    expect(db(m.run(80).l / 0.1)).toBeCloseTo(6, 0)
+    m.edit((d) => { d.channels[0].direct.point = 'PRE FADER' })
+    expect(db(m.run(80).l / 0.1)).toBeCloseTo(0, 0)
+  })
   it('OUTBOARD: the insert goes out on its port and the channel plays what comes back (OM p.206-208)', () => {
     const m = mixer(open((d) => { d.channels[1].fader = -138; mountBoard(d, 0, 0, 'ch 1'); d.patch.outputs[0] = 'iout 0 0 ch 1'; d.rack.boards[0].in[0] = 'OMNI 2' }))
     m.feed(0, 0.5)

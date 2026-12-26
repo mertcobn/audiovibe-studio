@@ -293,7 +293,7 @@ export function InsertHead({ t, fresh, children }: { t: Tools; fresh?: boolean; 
   const titles = insertTitles(s, who, n)
   return (
     <g>
-      {t.rect(0, 2, 1027, 43, fresh || !titles[k].b ? '#4561b4' : BAR)}
+      {t.rect(0, 2, 1027, 43, fresh || !titles[k].b || titles[k].b.kind === 'board' ? '#4561b4' : BAR)}
       <g data-btn={`rk-ins|${1 - n}|${k}||${who}`} role="button" className="pm7-btn">{t.rect(6, 6, 87, 41, 'url(#pm7-r-btn)', 1.4, '#19191b', 1)}{[0, 1].map((i) => <g key={i}>{t.text(46, i ? 32 : 16, i === n ? 12.5 : 10, `INSERT ${i + 1}`, i === n ? 'is-btn' : 'is-grey')}</g>)}{t.line([[9, 23], [84, 23]], '#8e8e90', 0.8)}</g>
       {titles.map(({ b, title, icon }, i) => (
         <g key={i} data-btn={`rk-ins|${n}|${i}||${who}`} role="button" className="pm7-btn">

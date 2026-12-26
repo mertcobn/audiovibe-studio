@@ -158,7 +158,7 @@ function BusSetup({ t }: { t: Tools }) {
         const x = k * 510
         return (
           <g key={k}>
-            {t.text(132 + x, 157, 11.5, 'SIGNAL TYPE', 'is-grey')}{t.text(293 + x, 157, 11.5, 'BUS TYPE', 'is-grey')}{t.text(484 + x, 157, 11.5, 'PAN LINK', 'is-grey')}{t.line([[202 + x, 139], [280 + x, 139]], '#7b808a', 0.7)}{t.line([[431 + x, 139], [511 + x, 139]], '#7b808a', 0.7)}{t.text(355 + x, 139, 13, 'FOR INPUT CHANNELS', 'is-grey')}
+            {t.text(132 + x, 157, 11.5, 'SIGNAL TYPE', 'is-grey')}{t.text(293 + x, 157, 11.5, 'BUS TYPE', 'is-grey')}{t.text(420 + x, 157, 11.5, 'N-1 OWNER', 'is-grey')}{t.text(484 + x, 157, 11.5, 'PAN LINK', 'is-grey')}{t.line([[202 + x, 139], [280 + x, 139]], '#7b808a', 0.7)}{t.line([[431 + x, 139], [511 + x, 139]], '#7b808a', 0.7)}{t.text(355 + x, 139, 13, 'FOR INPUT CHANNELS', 'is-grey')}
             {range(6).map((r) => {
               const p = (from + k * 12) / 2 + r
               if (p * 2 >= to) return null

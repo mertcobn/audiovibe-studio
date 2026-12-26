@@ -49,7 +49,7 @@ export interface NodeProc {
   /** Samples, and where: 0 PRE HPF … 4 PRE FADER, 5 POST FADER (model/state.ts DELAY_POINTS). */
   delay: number
   delayAt: number
-  /** DIRECT OUT taken at: 0 PRE FILTER … 4 PRE FADER, -1 none. After the fader it is PRE FADER with the fader in its gain. */
+  /** DIRECT OUT taken at: 0 PRE FILTER … 4 PRE FADER, 5 after the inserts at POST ON, -1 none. After the fader it is one of those two with the fader in its gain. */
   direct: number
   /** Which of PRE FILTER, EQ, DYN1, DYN2 (of a bus: DELAY) a send takes. */
   points: boolean[]

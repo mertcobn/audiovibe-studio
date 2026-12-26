@@ -37,7 +37,7 @@ function nodeProc(x: Strip, silk: boolean, keep: boolean, fs: number): NodeProc 
     keep,
     delay: x.delay.on ? Math.round((x.delay.ms * fs) / 1000) : 0,
     delayAt: ch ? (DELAY_POINTS as readonly string[]).indexOf(ch.delay.point) : 4,
-    direct: ch?.direct.on ? Math.min(4, (DIRECT_POINTS as readonly string[]).indexOf(ch.direct.point)) : -1,
+    direct: ch?.direct.on ? [0, 1, 2, 3, 4, 4, 5][(DIRECT_POINTS as readonly string[]).indexOf(ch.direct.point)] : -1,
     points: [0, 1, 2, 3].map((p) => hasSends(x) && x.sends.prePoint.some((v, i) => v === p && x.sends.pre[i])),
   }
 }
