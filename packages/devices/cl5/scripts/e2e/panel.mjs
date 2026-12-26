@@ -22,7 +22,7 @@ check('1 Block C DCA 1 … DCA 8', c[0] === 'DCA 1' && c[7] === 'DCA 8', c.join(
 const m = await names(master, 2)
 check('1 master ST L / MONO', m[0] === 'ST L' && m[1] === 'MONO', m.join(','))
 const after = (sel) => pg.evaluate((s) => { const e = document.querySelector(s); return e ? getComputedStyle(e, '::after').content : 'none' }, sel)
-check('1 hinge shadow strip (.row-top::after)', (await after('.row-top')) !== 'none')
+check('1 the body is drawn under the controls', (await pg.locator('.cl5-body path').count()) > 100)
 check('1 glass layer (.display-frame::after), no pointer events', (await after('.display-frame')) !== 'none' &&
   (await pg.evaluate(() => getComputedStyle(document.querySelector('.display-frame'), '::after').pointerEvents)) === 'none')
 

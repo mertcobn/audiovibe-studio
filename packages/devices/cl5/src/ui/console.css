@@ -1,32 +1,27 @@
-/* CL5 top panel look, after Mert's photos of a real CL5 (Plan 4): a black panel, the touch
-   screen in a light grey frame with YAMAHA on top, coloured SELECTED CHANNEL knob caps, blue
-   channel name displays, orange ON keys, metal fader caps, the armrest and the front edge. */
+/* CL5 top panel look, after Yamaha's front and overhead photos (project files cl5-aci/): places and sizes are in
+   panel/geo.ts and beside each control, colours are here. Everything is drawn (SVG), no photograph. */
 
 .cl5-root {
   width: 100%;
   height: 100%;
   font-family: 'Helvetica Neue', Arial, sans-serif;
   user-select: none;
-  --panel: #222326;
-  --panel-dark: #17181a;
-  --section-line: #6a6e74;
-  --print: #d9dde2;
-  --key: #3a3d42;
-  --key-edge: #17181a;
-  --led-sel: #ff9a2e;
-  --led-cue: #ffd23a;
-  --led-on: #ff8a1c;
-  --led-bank: #ff9a2e;
-  --led-off: #4a3a2a;
-  --lcd: #1d4fd0;
-  --cc-blue: #2f55d4;
-  --cc-orange: #f26a21;
-  --cc-yellow: #c8c42a;
-  --cc-purple: #6a2fa0;
-  --cc-lightblue: #4aa0e8;
-  --cc-pink: #ee2c9e;
-  --cc-red: #e0282c;
-  --cc-green: #3fb07a;
+  --print: #d2d2d2;
+  /* key lights: [SEL] and the bank keys green, [CUE], [ON] and the others orange */
+  --lit-green: #43dcb8;
+  --lit-green-hi: #d8fff4;
+  --lit-green-deep: #0b4a40;
+  --lit-orange: #ff8a68;
+  --lit-orange-hi: #fff0d8;
+  --lit-orange-deep: #5a2418;
+  --cc-blue: #1656ff;
+  --cc-orange: #ff9c14;
+  --cc-yellow: #f2ee1c;
+  --cc-purple: #a35cf0;
+  --cc-lightblue: #14b8ff;
+  --cc-pink: #ff62c4;
+  --cc-red: #ff2418;
+  --cc-green: #22e022;
 }
 
 .viewport {
@@ -35,818 +30,362 @@
   display: flex;
   justify-content: center;
 }
-
-.console {
-  transform-origin: top center;
-  color: var(--print);
-  position: relative;
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
+.canvas-stack {
   flex-shrink: 0;
+  transform-origin: top center;
 }
-
-/* ---------- body: the operator's view from in front (like the DM7) ---------- */
-
-/*
- * Seen from the operator's seat the CL5 is a body, not a flat plate: the black end cheeks run along
- * both sides (lit on their front edge, dark at the outside), the rear top edge shows over the raised
- * panel, the cheeks step in where the raised panel meets the fader section, and the arm rest and the
- * front face close it at the bottom. The padding is SHELL_SIDE (Console.tsx): the panel inside keeps
- * its size, so every control stays where it was.
- */
 .console {
-  padding: 0 80px;
+  position: relative;
+  color: var(--print);
   isolation: isolate;
 }
-/* ConsoleBody (Console.tsx): drawn under the panel, never takes a click */
-.cl5-body {
+/* every drawing lets the pointer through to its control */
+.cl5-body,
+.fe-plate {
   position: absolute;
   inset: 0;
-  z-index: -1;
   pointer-events: none;
 }
-.cl5b-edge { stroke: #8d8f93; stroke-width: 2.5; }
-
-/* Room for the housing's top edge over the raised panel */
-.rear-top {
-  flex-shrink: 0;
-  height: 46px;
-}
-
-.section {
-  border: 3px solid var(--section-line);
-  border-radius: 10px;
-  box-sizing: border-box;
-}
-
-/* ---------- rows ---------- */
-
-/*
- * The upper panel of the real CL5 (screen, meters, SELECTED CHANNEL) is raised and angled
- * toward the operator, the fader section lies flat (OM p10 drawing). The panel stays flat on
- * screen (Mert's choice); light and shadow only hint at depth: a highlight on the top edge,
- * the panel's front lip at the hinge, and its shadow on the fader section.
- * Paddings add up to the old 10 + 14 + 10 px, so the layout is unchanged.
- */
-.row-top {
-  position: relative;
-  display: flex;
-  gap: 10px;
-  height: 664px;
-  padding: 10px 10px 7px;
-  border-radius: 14px 14px 0 0;
-  background: linear-gradient(#34363a, var(--panel) 18%, var(--panel) 85%, #1c1d20);
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.1);
-}
-/* Front lip of the raised panel */
-.row-top::after {
-  content: '';
+.cl5-body { z-index: -1; }
+.control-defs,
+.print-box {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -6px;
-  height: 6px;
-  background: linear-gradient(#5a5c60, #2a2c30 40%, #111214);
-  box-shadow: 0 2px 0 #050506, 0 6px 10px rgba(0, 0, 0, 0.6);
-  z-index: 1;
+  overflow: visible;
   pointer-events: none;
 }
 
-.row-top > *,
-.row-bottom > * {
-  flex-shrink: 0;
-}
+/* ---------- the body (Body.tsx) ---------- */
 
-.row-bottom {
-  display: flex;
-  gap: 10px;
-  flex: 1;
-  min-height: 0;
-  padding: 7px 10px 10px;
-  background: var(--panel);
-  /* Shadow of the raised upper panel falling on the flat fader section */
-  border-top: 1px solid #44484e;
-  box-shadow: inset 0 18px 18px -8px rgba(0, 0, 0, 0.8), inset 10px 0 12px -8px rgba(0, 0, 0, 0.8),
-    inset -10px 0 12px -8px rgba(0, 0, 0, 0.8);
+.console .print {
+  fill: var(--print);
+  font-family: 'Helvetica Neue', Arial, sans-serif;
+  font-weight: 500;
 }
-
-.grille {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 533px;
-  border-radius: 8px;
-  background: repeating-linear-gradient(0deg, #121314 0 3px, #222326 3px 6px);
-  box-shadow: inset 0 0 0 2px #0c0d0e, inset 0 3px 8px rgba(0, 0, 0, 0.7);
-  height: 300px;
-  margin-top: 20px;
-}
-.grille.tall {
-  height: 610px;
-  margin-top: 8px;
-}
-/* The book holder: a metal lip along the bottom of the grille that holds a script (OM p10 drawing) */
-.book-holder {
-  position: absolute;
-  left: 14px;
-  right: 14px;
-  bottom: 10px;
-  height: 16px;
-  border-radius: 3px;
-  background: linear-gradient(#d6d9dd, #9da2a8 45%, #6f747a 55%, #a7abb0);
-  box-shadow: 0 3px 5px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.6);
-}
-
-.display-frame {
-  position: relative;
-  width: 852px;
-  height: 664px;
-  /* the light grey frame around the screen, YAMAHA on its top band */
-  background: linear-gradient(#d3d6da, #b8bcc1 8%, #aeb2b7 92%, #979ba0);
-  border-radius: 8px;
-  padding: 30px 6px 6px;
-  box-sizing: border-box;
-  border: 1px solid #5d6167;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.7);
-}
-.display-frame > .maker-logo {
-  position: absolute;
-  top: 5px;
-  right: 16px;
-}
-.display-frame .maker-emblem {
-  width: 18px;
-  height: 18px;
-  stroke: #1d1e20;
-}
-.display-frame .maker-word {
-  font-size: 16px;
-  color: #1d1e20;
-}
-.display-frame .touch-screen {
-  box-shadow: 0 0 0 2px #111214, 0 0 0 3px #6d7177;
-}
-/*
- * Glass over the touch screen: a faint diagonal reflection, a lit top edge and soft
- * shading at the borders. It lets every click through to the screen underneath.
- */
-.display-frame::after {
-  content: '';
-  position: absolute;
-  inset: 30px 6px 6px;
-  z-index: 30;
-  pointer-events: none;
-  border-radius: 2px;
-  background:
-    linear-gradient(118deg, rgba(255, 255, 255, 0.075) 0%, rgba(255, 255, 255, 0.03) 38%, rgba(255, 255, 255, 0) 38.5%),
-    linear-gradient(rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0) 12%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    inset 0 0 14px rgba(0, 0, 0, 0.45);
-}
-
-.top-right {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  align-items: flex-end;
-}
+.console .print.dark { fill: #303030; }
+.console .print.bold { font-weight: 600; }
+.b-div { fill: none; stroke: #aaa; stroke-width: 1.8; }
+.b-frame { fill: none; stroke: #d2d2d2; }
+.b-hair { fill: none; stroke: #a3a3a3; stroke-width: 1.2; }
+.b-line { fill: none; stroke: #c2c2c2; stroke-width: 1.9; }
+.b-thin { fill: none; stroke: #adadad; stroke-width: 1.2; }
+.b-bell { fill: none; stroke: #b9b9b9; stroke-width: 1; }
+.b-plate { fill: #b3b4b6; }
+.b-logo { fill: #d3d3d3; }
+.b-silver { fill: #c6c9cc; }
+.b-pressed { fill: #2f2f2f; }
+.b-centre { fill: #59595a; }
+.b-cl { fill: #656565; }
+.b-major { fill: none; stroke: #dadada; stroke-width: 2; }
+.b-minor { fill: none; stroke: #9a9a9a; stroke-width: 1.5; }
+.b-slot { fill: none; stroke: #0b0b0b; stroke-width: 6.4; stroke-linecap: round; }
+.b-slot-edge { fill: none; stroke: #8a8a8a; stroke-opacity: 0.35; stroke-width: 7.6; stroke-linecap: round; }
+.b-cover { fill: #3a3a3a; fill-opacity: 0.38; stroke: #161616; stroke-width: 2; }
+.b-cover-hi { fill: none; stroke: #8c8c8c; stroke-opacity: 0.75; stroke-width: 1.4; }
+.b-cover-lo { fill: none; stroke: #707070; stroke-opacity: 0.4; stroke-width: 1.6; }
+.b-shade { fill: #000; fill-opacity: 0.22; }
+.b-incdec { fill: url(#cl5-incdec); }
+.b-incdec-mid { stroke: #2b2b2b; stroke-width: 2; }
+.b-arrow { fill: #2b2b2b; }
+.b-mark { fill: none; stroke: #c9c9c9; stroke-width: 1.4; }
+.b-mark .is-full { fill: #dadada; stroke: none; }
+.b-bar { fill: none; stroke: #d8d4ce; stroke-width: 6.4; stroke-linecap: round; }
+.b-bar.is-low { stroke: #6d655d; stroke-width: 8; }
 
 /* ---------- keys ---------- */
 
-.key {
-  background: var(--key);
-  border: 2px solid var(--key-edge);
-  border-radius: 4px;
-  color: var(--print);
-  font: bold 10px Arial, sans-serif;
+.console .key {
+  position: absolute;
   padding: 0;
+  border: 0;
+  background: none;
   cursor: pointer;
-  position: relative;
-  box-shadow: inset 0 -2px 0 #26282b;
-  min-width: 20px;
-  min-height: 16px;
+  --frame: #585858;
+  --face: #7e7e7e;
+  --window: #2c2c2c;
+  --label: #747474;
 }
-.key:active {
-  transform: translateY(1px);
+.console .key svg {
+  display: block;
+  pointer-events: none;
+  overflow: visible;
 }
-.key-plain::after,
-.key-bank::after {
+.k-well { fill: #0a0a0a; stroke: #6f6f6f; stroke-opacity: 0.3; stroke-width: 0.8; }
+.k-frame { fill: var(--frame); }
+.k-window { fill: var(--window); }
+.k-face { fill: var(--face); }
+.k-led { fill: var(--label); }
+.k-label { fill: var(--label); font-family: 'Helvetica Neue', Arial, sans-serif; font-weight: 700; }
+.console .key:active svg { transform: translateY(1px); }
+.console .key.lit {
+  --frame: var(--lit-orange);
+  --face: #ffa68a;
+  --window: var(--lit-orange-deep);
+  --label: var(--lit-orange-hi);
+}
+.console .key-sel.lit,
+.console .key-bank.lit {
+  --frame: var(--lit-green);
+  --face: #7ff2d6;
+  --window: var(--lit-green-deep);
+  --label: var(--lit-green-hi);
+}
+.console .key.lit::after {
   content: '';
   position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 10px;
-  height: 6px;
-  transform: translate(-50%, -50%);
-  border-radius: 1px;
-  background: var(--led-off);
+  inset: 1px;
+  border-radius: 4px;
+  box-shadow: 0 0 9px var(--lit-orange);
+  opacity: 0.55;
+  pointer-events: none;
 }
-.key-bank.lit::after {
-  background: var(--led-bank);
-  box-shadow: 0 0 6px var(--led-bank);
-}
-.key.blink::after {
-  animation: blink 0.6s steps(2, start) infinite;
-}
-@keyframes blink {
-  to {
-    visibility: hidden;
+.console .key-sel.lit::after,
+.console .key-bank.lit::after { box-shadow: 0 0 9px var(--lit-green); }
+.console .key.blink.lit,
+.console .key.blink.lit::after { animation: cl5-blink 0.6s steps(1, end) infinite; }
+@keyframes cl5-blink {
+  50% {
+    --frame: #585858;
+    --face: #7e7e7e;
+    --window: #2c2c2c;
+    --label: #747474;
+    box-shadow: none;
   }
 }
 
-.key-sel,
-.key-cue,
-.key-on {
-  width: 100%;
-  height: 24px;
-}
-.key-sel.lit {
-  background: var(--led-sel);
-  color: #1b1b1b;
-  box-shadow: 0 0 8px var(--led-sel);
-}
-.key-cue {
-  height: 20px;
-  font-size: 9px;
-}
-.key-cue.lit {
-  background: var(--led-cue);
-  color: #1b1b1b;
-  box-shadow: 0 0 8px var(--led-cue);
-}
-.key-on.lit {
-  background: var(--led-on);
-  color: #0f2a14;
-  box-shadow: 0 0 8px var(--led-on);
-}
+/* ---------- knobs ---------- */
 
-/* ---------- encoder ---------- */
-
-.encoder-wrap {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-}
 .encoder {
-  --cap: #3a3c40;
-  --cap-hi: #6a6d72;
-  border-radius: 50%;
+  position: absolute;
   cursor: ns-resize;
   touch-action: none;
-  position: relative;
-  box-shadow: 0 3px 4px rgba(0, 0, 0, 0.7);
+  --cap: #5b5b5b;
+  --foot: #2a2a2a;
 }
-/* Knurled black skirt */
-.encoder-skirt {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background:
-    radial-gradient(circle, transparent 58%, rgba(0, 0, 0, 0.55) 100%),
-    repeating-conic-gradient(#25272a 0 6deg, #0d0e0f 6deg 12deg);
-  border: 1px solid #050505;
-  box-sizing: border-box;
-}
-.encoder-cap {
-  position: absolute;
-  inset: 4px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 45% 30%, var(--cap-hi), var(--cap) 70%);
-  box-shadow: inset 0 -1px 2px rgba(0, 0, 0, 0.6), inset 0 1px 1px rgba(255, 255, 255, 0.25);
-}
-.encoder-mark {
-  position: absolute;
-  left: 50%;
-  top: 1px;
-  width: 2px;
-  height: 38%;
-  margin-left: -1px;
-  border-radius: 1px;
-  background: #f4f4f4;
-}
-/* SELECTED CHANNEL caps: the four MIX send groups and the EQ */
-.encoder.cap-pink { --cap: #d2338f; --cap-hi: #f27ac0; }
-.encoder.cap-blue { --cap: #2b55c9; --cap-hi: #6f92ee; }
-.encoder.cap-cyan { --cap: #1ea2c4; --cap-hi: #6fd4ec; }
-.encoder.cap-purple { --cap: #6b3aa8; --cap-hi: #a37ad8; }
-.encoder.cap-green { --cap: #2d9a52; --cap-hi: #6fd48f; }
-/* A pot: smooth black cap and a printed scale around it */
-.is-pot .encoder-skirt {
-  background: radial-gradient(circle at 45% 30%, #4a4c50, #141517 75%);
-}
-.is-pot .encoder-cap {
-  inset: 3px;
-  background: radial-gradient(circle at 45% 30%, #3c3e42, #1a1b1d 75%);
-}
-.encoder-wrap.is-pot {
-  padding-top: 9px;
-}
-.is-pot .encoder-label {
-  margin-top: 11px;
-}
-.pot-scale {
-  position: absolute;
-  pointer-events: none;
+.encoder svg {
+  display: block;
   overflow: visible;
-  stroke: var(--print);
-  stroke-width: 1.2;
-}
-.pot-scale text {
-  stroke: none;
-  fill: var(--print);
-  font-size: 7px;
-  text-anchor: middle;
-}
-.encoder-label {
-  font-size: 8px;
-  letter-spacing: 0.3px;
-}
-
-/* ---------- fader ---------- */
-
-.fader {
-  position: relative;
-  width: 100%;
-  display: flex;
-  justify-content: center;
-}
-.fader-scale {
-  position: absolute;
-  inset: 0;
   pointer-events: none;
 }
-.fader-mark {
-  position: absolute;
-  left: 50%;
-  width: 22px;
-  border-top: 1px solid #aeb3ba;
-}
-.fader-mark span {
-  position: absolute;
-  left: 24px;
-  top: -6px;
-  font-size: 8px;
-}
+.encoder.cap-pink { --cap: #d8386f; --foot: #a52a55; }
+.encoder.cap-blue { --cap: #2355a8; --foot: #1c2f5e; }
+.encoder.cap-cyan { --cap: #1295c8; --foot: #127a98; }
+.encoder.cap-purple { --cap: #5d4a9c; --foot: #3b3358; }
+.encoder.cap-green { --cap: #43a09a; --foot: #2f8a80; }
+.encoder.cap-white { --cap: #cfcfcb; --foot: #d0d0cc; }
+.encoder.cap-red { --cap: #c23a3e; --foot: #8c2a30; }
+.encoder.cap-grey { --cap: #858585; --foot: #9c9c9c; }
+.encoder.cap-ice { --cap: #a5cdd2; --foot: #a8cfd4; }
+.encoder.cap-dark { --cap: #626262; --foot: #2a2a2a; }
+.encoder.cap-light { --cap: #989898; --foot: #888; }
+.k-cap { fill: var(--cap); }
+.k-ring { fill: var(--foot); }
+.k-grip { fill: #141414; stroke: #2c2c2c; stroke-width: 0.7; }
+.k-grip-top { fill: #1d1d1d; stroke: #333; stroke-width: 0.6; }
+.k-crown { fill: #131313; }
+.k-shine { fill: none; stroke: #fff; stroke-opacity: 0.12; stroke-width: 1; stroke-linecap: round; }
+.k-lip { fill: none; stroke: #fff; stroke-opacity: 0.16; stroke-width: 1; }
+.k-rib { fill: none; stroke: #4a4a4a; stroke-opacity: 0.6; stroke-width: 1.6; }
+.k-rib-dark { fill: none; stroke: #000; stroke-opacity: 0.6; stroke-width: 3; }
+.k-dial { fill: #161616; stroke: #000; stroke-width: 0.8; }
+.k-pointer { fill: none; stroke: #b9b9b9; stroke-width: 2.8; stroke-linecap: round; }
+
+/* ---------- faders ---------- */
+
+.fader { position: absolute; }
 .fader-track {
   position: relative;
-  width: 28px;
+  width: 100%;
   height: 100%;
-}
-.fader-slot {
-  position: absolute;
-  left: 50%;
-  top: 10px;
-  bottom: 10px;
-  width: 4px;
-  margin-left: -2px;
-  background: #050505;
-  border-radius: 2px;
 }
 .fader-cap {
   position: absolute;
   left: 0;
-  width: 28px;
-  border-radius: 4px;
-  /* brushed metal cap with its centre line */
-  background:
-    linear-gradient(180deg, transparent 47%, #1b1c1e 47%, #1b1c1e 53%, transparent 53%),
-    linear-gradient(180deg, #f1f2f4 0%, #c3c7cc 18%, #8e9399 48%, #8e9399 52%, #b9bdc2 82%, #e6e8eb 100%);
-  border: 1px solid #0c0c0c;
-  box-shadow: 0 4px 5px rgba(0, 0, 0, 0.7);
-  box-sizing: border-box;
+  width: 100%;
   cursor: ns-resize;
 }
-
-/* ---------- strip ---------- */
-
-.block {
-  display: flex;
-  padding: 6px;
-  gap: 4px;
+.fader-cap svg {
+  display: block;
+  overflow: visible;
+  pointer-events: none;
 }
-.strips {
-  display: flex;
-}
+
+/* ---------- strips ---------- */
+
+/* drawn flat, set on the deck by its transform (geo.ts stripTransform) */
 .strip {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 0 3px;
-  box-sizing: border-box;
-  border-right: 1px solid #44484e;
-}
-.strip:last-child {
-  border-right: none;
-}
-.strip-num {
-  font-size: 9px;
-  height: 12px;
-}
-.strip-num-bottom {
-  margin-top: 2px;
-}
-.strip-knob {
-  height: 34px;
-  display: flex;
-  align-items: center;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 794px;
+  transform-origin: 0 0;
 }
 .strip-meter {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  width: 100%;
-  padding-left: 4px;
+  position: absolute;
+  left: -13.9px;
+  top: 189.1px;
 }
-.strip-meter-row {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  font-size: 7px;
-  height: 9px;
+.strip-meter .led {
+  position: absolute;
+  left: 0;
+  width: 7.7px;
+  height: 10.6px;
+  border-radius: 1px;
+  background: #4a4543;
 }
-.led {
-  width: 11px;
-  height: 7px;
-  background: #222;
-  border: 1px solid #555;
-}
-.led-green {
-  background: #5cff7c;
-  box-shadow: 0 0 5px #5cff7c;
-}
-.led-red {
-  background: #ff3b3b;
-  box-shadow: 0 0 5px #ff3b3b;
-}
+.strip-meter .led:nth-child(1) { top: 0; }
+.strip-meter .led:nth-child(2) { top: 12.15px; }
+.strip-meter .led:nth-child(3) { top: 24.3px; }
+.strip-meter .led:nth-child(4) { top: 36.45px; }
+.strip-meter .led:nth-child(5) { top: 48.6px; }
+.strip-meter .led:nth-child(6) { top: 60.75px; }
+.strip-meter .led.led-green { background: #eef05c; box-shadow: 0 0 5px #d8dc2c; }
+.strip-meter .led.led-green:nth-child(-n + 4) { background: #ff937c; box-shadow: 0 0 4px #ff5f44; }
+.strip-meter .led.led-red { background: #ff7264; box-shadow: 0 0 5px #ff2c20; }
+
 .name-display {
-  width: 100%;
-  height: 48px;
-  background: radial-gradient(ellipse at 50% 30%, #3a6ff0, var(--lcd) 75%);
-  border: 2px solid #0c0d0f;
-  border-radius: 3px;
-  box-sizing: border-box;
+  position: absolute;
+  left: -21.3px;
+  width: 42.6px;
+  height: 37.6px;
+  border-radius: 1px;
+  background: linear-gradient(160deg, #a9cdfa, #cfe5ff 45%, #b3d4fc);
+  box-shadow: 0 0 4px rgba(150, 195, 255, 0.45);
+  color: #2c4494;
   font-family: 'Courier New', monospace;
-  font-size: 9px;
-  color: #ffffff;
-  overflow: hidden;
-  padding: 2px;
-  line-height: 13px;
   white-space: nowrap;
+  overflow: hidden;
+}
+.nd-top,
+.nd-knob {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  top: 1.2px;
+  font: 700 7.4px/8.6px Arial, sans-serif;
+  letter-spacing: -0.1px;
+}
+.nd-knob {
+  top: 8.4px;
+  font-size: 6.6px;
+  text-align: right;
 }
 .nd-name {
-  font-weight: bold;
-  font-size: 10px;
-  letter-spacing: -1.4px; /* eight characters fit the 50 px strip */
-  margin-left: -1px;
+  position: absolute;
+  left: 50%;
+  top: 14.4px;
+  transform: translateX(-50%);
+  font: 700 13.5px/15px 'Courier New', monospace;
+  color: #22388a;
 }
-.name-display.nd-inverse {
-  /* SENDS ON FADER, send on: inverted display (RM p40) */
-  background: #e9f0ff;
-  color: #0b0d10;
+.nd-foot {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: 1px;
+  display: flex;
+  justify-content: space-between;
+  font: 600 6.6px/9px Arial, sans-serif;
+  letter-spacing: -0.2px;
 }
-.nd-inverse .nd-value {
-  color: #1a3a7a;
+.nd-gr {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  top: 2px;
 }
-.nd-sof-level {
-  font-size: 8px;
+.nd-gr > div {
+  height: 3px;
+  margin-bottom: 1px;
+  background: rgba(44, 68, 148, 0.18);
+  text-align: right;
 }
-.nd-value {
-  color: #d3defb;
+.nd-gr i {
+  display: block;
+  height: 100%;
+  margin-left: auto;
+  background: #2c4494;
 }
+/* SENDS ON FADER, send off: inverted display (RM p40) */
+.name-display.nd-inverse { background: linear-gradient(160deg, #24398a, #2c479f); color: #cfe3ff; }
+.nd-inverse .nd-name { color: #e6f1ff; }
+
 .color-indicator {
-  width: 100%;
-  height: 6px;
-  border-radius: 2px;
-  background: #222;
+  position: absolute;
+  left: -21px;
+  width: 42px;
+  height: 8.6px;
+  border-radius: 1px;
+  background: #1d1d1d;
 }
-.cc-blue { background: var(--cc-blue); box-shadow: 0 0 4px var(--cc-blue); }
-.cc-orange { background: var(--cc-orange); box-shadow: 0 0 4px var(--cc-orange); }
-.cc-yellow { background: var(--cc-yellow); box-shadow: 0 0 4px var(--cc-yellow); }
-.cc-purple { background: var(--cc-purple); box-shadow: 0 0 4px var(--cc-purple); }
-.cc-lightblue { background: var(--cc-lightblue); box-shadow: 0 0 4px var(--cc-lightblue); }
-.cc-pink { background: var(--cc-pink); box-shadow: 0 0 4px var(--cc-pink); }
-.cc-red { background: var(--cc-red); box-shadow: 0 0 4px var(--cc-red); }
-.cc-green { background: var(--cc-green); box-shadow: 0 0 4px var(--cc-green); }
+.cc-blue, .cc-orange, .cc-yellow, .cc-purple, .cc-lightblue, .cc-pink, .cc-red, .cc-green {
+  background: linear-gradient(rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.3) 45%, rgba(0, 0, 0, 0.22)), var(--cc);
+  box-shadow: 0 0 5px var(--cc);
+}
+.cc-blue { --cc: var(--cc-blue); }
+.cc-orange { --cc: var(--cc-orange); }
+.cc-yellow { --cc: var(--cc-yellow); }
+.cc-purple { --cc: var(--cc-purple); }
+.cc-lightblue { --cc: var(--cc-lightblue); }
+.cc-pink { --cc: var(--cc-pink); }
+.cc-red { --cc: var(--cc-red); }
+.cc-green { --cc: var(--cc-green); }
 .cc-off { background: #111; }
 
-/* ---------- bank columns ---------- */
-
-.bank-col {
-  width: 80px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  border-left: 1px solid #44484e;
-  padding-left: 4px;
-}
-.gpa {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  border: 1px solid #55595f;
-  border-radius: 4px;
-  padding: 4px;
-  font-size: 10px;
-}
-.gpa-row {
-  display: flex;
-  gap: 4px;
-  align-items: center;
-  width: 66px;
-}
+/* lamps of the [GAIN/PAN/ASSIGN] keys */
 .led-rect {
-  width: 16px;
-  height: 9px;
-  border: 1px solid #777;
-  background: #222;
+  position: absolute;
+  width: 16.6px;
+  height: 8px;
+  transform: translate(-50%, -50%);
+  background: #6b6b6b;
 }
-.led-rect.lit {
-  background: #ffb347;
-  border-color: #ffd08a;
-  box-shadow: 0 0 7px #ff9a2e;
-}
-.bank-keys {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 70px;
-}
-.bank-key {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  font-size: 8px;
-  gap: 2px;
-}
-.bank-label {
-  text-decoration: underline;
-}
+.led-rect.lit { background: #eef07c; box-shadow: 0 0 6px #d8dc2c; }
 
-/* ---------- Centralogic ---------- */
+/* ---------- output meter ---------- */
 
-.center-col {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  width: 262px;
+.mb-col {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
 }
-.center-lower {
-  display: flex;
-  gap: 8px;
-  flex: 1;
-}
-.cl-banks {
-  width: 150px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  border: 3px solid var(--section-line);
-  border-radius: 10px;
-  padding-top: 8px;
-}
-.cl-io {
-  display: flex;
-  gap: 4px;
-  font-size: 8px;
-}
-.cl-io-key {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-}
-.cl-bank-row {
-  display: grid;
-  grid-template-columns: 44px 34px 52px;
-  align-items: center;
-  font-size: 9px;
-}
-.cl-l {
-  text-align: right;
-  padding-right: 4px;
-  opacity: 0.55;
-}
-.cl-r {
-  padding-left: 4px;
-  opacity: 0.55;
-}
-.cl-l.on,
-.cl-r.on {
-  opacity: 1;
-}
+.mb-led { fill: #453f3d; }
+.mb-led.mb-green { fill: #d3dc2e; }
+.mb-led.mb-green:nth-child(-n + 7) { fill: #ff5a45; }
+.mb-led.mb-red { fill: #f8283c; }
 
-/* ---------- SELECTED CHANNEL ---------- */
+/* ---------- front edge ---------- */
 
-.sel-ch {
-  width: 364px;
-  height: 610px;
-  padding: 8px;
-}
-.sel-title {
-  text-align: right;
-  font-size: 12px;
-  letter-spacing: 1px;
-  margin-bottom: 4px;
-}
-.sel-body {
-  display: flex;
-  gap: 6px;
-}
-.sel-sends {
-  width: 120px;
-}
-.sel-send-keys {
-  display: flex;
-  gap: 4px;
-  margin-bottom: 6px;
-}
-.sel-send-key {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  font-size: 7px;
-  gap: 2px;
-}
-.sel-send-key span {
-  background: #111;
-  padding: 1px 2px;
-}
-.sel-send-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px 6px;
-  border-left: 1px solid #777;
-  padding-left: 6px;
-}
-.sel-send-cell.group-end {
-  margin-bottom: 6px;
-}
-.sel-proc {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.sel-row2 {
-  display: flex;
-  gap: 6px;
-}
-.sel-box {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-}
-.sel-box-title {
-  align-self: stretch;
-  background: #0f1012;
-  font-size: 9px;
-  font-weight: bold;
-  padding: 2px 4px;
-}
-.eq-band {
-  width: 100%;
-  border-bottom: 1px solid #777;
-  padding-bottom: 3px;
-}
-.eq-band-name {
-  text-align: center;
-  font-size: 8px;
-}
-.eq-band-knobs {
-  display: flex;
-  justify-content: space-around;
-}
+.fe-line { fill: none; stroke: #6f6f6f; stroke-width: 1.4; }
+.console .fe-print { fill: #8d8d8d; }
 
-/* ---------- other sections ---------- */
+/* ---------- the touch screen in the panel ---------- */
 
-.user-knobs {
-  width: 70px;
-  height: 330px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  padding-top: 8px;
-  margin-top: 20px;
+.display-frame {
+  position: absolute;
+  overflow: hidden;
+  background: #0b0b0c;
 }
-.ud-title {
-  font-size: 8px;
-  background: #0f1012;
-  padding: 2px 3px;
-  text-align: center;
+.screen-fit {
+  width: 840px;
+  height: 628px;
+  transform-origin: 0 0;
 }
-.scene-mem {
-  height: 150px;
-  padding: 6px;
+/* Glass: a faint diagonal reflection and soft shading at the edges; clicks go through */
+.display-frame::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  background: linear-gradient(118deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.02) 38%, transparent 38.5%);
+  box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.45);
 }
-.sm-title {
-  font-size: 9px;
-}
-.sm-grid {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  font-size: 8px;
-  margin-top: 4px;
-}
-.sm-store,
-.sm-incdec,
-.sm-recall,
-.sm-right {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-}
-.user-keys {
-  flex: 1;
-  padding: 6px;
-}
-.uk-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px;
-  margin-top: 8px;
-}
-.uk {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  font-size: 8px;
-}
-.uk.group-end {
-  margin-bottom: 8px;
-}
-
-.meter-section {
-  padding: 6px 8px;
-}
-.mb-row {
-  display: flex;
-  gap: 2px;
-}
-.mb-col,
-.mb-scale {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  align-items: center;
-}
-.mb-num {
-  font-size: 8px;
-  height: 10px;
-}
-.mb-led {
-  width: 8px;
-  height: 9px;
-  border: 1px solid #777;
-  background: #1a1a1a;
-}
-.mb-scale-pt {
-  font-size: 7px;
-  height: 11px;
-  line-height: 11px;
-  width: 22px;
-  text-align: center;
-}
-.mb-gap {
-  width: 6px;
-}
-.mb-captions {
-  display: flex;
-  font-size: 8px;
-  text-align: center;
-  margin-top: 4px;
-  border-top: 1px solid #777;
-  padding-top: 2px;
-}
-.usb {
-  border: 3px solid var(--section-line);
-  border-radius: 10px;
-  width: 90px;
-  height: 60px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  font-size: 8px;
-  gap: 4px;
-}
-.usb-port {
-  width: 34px;
-  height: 14px;
-  border: 2px solid #999;
-  border-radius: 2px;
+/* the source player of the CL5's own page stands on the book rest */
+.left-col {
+  position: absolute;
+  left: 215px;
+  top: 110px;
 }
 
 /* ---------- touch screen ---------- */
@@ -859,155 +398,16 @@
   position: relative;
 }
 
-.model-logo {
-  width: 380px;
-  fill: #45484e;
-  opacity: 0.55;
-}
-/* Under the output meters: maker logo, DIGITAL MIXING CONSOLE and the model (OM p9 drawing) */
-.model-name {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  color: #c9ccd1;
-}
-.model-name .model-logo {
-  width: 120px;
-  fill: #d4d6da;
-  opacity: 0.9;
-}
-.model-name-text {
-  font-size: 9px;
-  letter-spacing: 0.08em;
-  margin-left: 60px;
-}
-.maker-logo {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-.maker-emblem {
-  width: 22px;
-  height: 22px;
-  stroke: #d4d6da;
-}
-.maker-word {
-  font: 900 19px/1 'Arial Black', 'Helvetica Neue', Arial, sans-serif;
-  letter-spacing: 0.04em;
-  color: #d4d6da;
-}
-
-/* CONSOLE LOCK (RM p210) */
+/* CONSOLE LOCK (RM p210): a cover over every control; the screen, MONITOR LEVEL, the front edge and the
+   source player stay above it */
 .lock-cover {
   position: absolute;
   inset: 0;
   z-index: 900;
 }
 .console.locked .display-frame,
-.console.locked .monitor-level,
-.console.locked .source-player,
-.console.locked .front-edge {
-  position: relative;
+.console.locked .monitor-level .encoder,
+.console.locked .left-col,
+.console.locked .front-edge .encoder {
   z-index: 901;
-}
-/* Meter section LEDs (OM p10): lit up to the level, OVER red */
-.mb-led.mb-green {
-  background: #3bd14a;
-  border-color: #6be07a;
-  box-shadow: 0 0 4px #3bd14a;
-}
-.mb-led.mb-red {
-  background: #ff3b30;
-}
-
-/* ---------- armrest and front edge ---------- */
-
-/* The padded armrest along the front of the fader section */
-.armrest {
-  flex-shrink: 0;
-  height: 110px;
-}
-/* The console's front face under the armrest; the front panel plate on its left (OM p16) */
-.front-edge {
-  flex-shrink: 0;
-  height: 70px;
-  margin: 0 40px;
-  display: flex;
-  align-items: center;
-  padding-left: 70px;
-}
-.fe-plate {
-  display: flex;
-  gap: 44px;
-  height: 64px;
-  padding: 0 30px;
-  border-radius: 4px;
-  background: linear-gradient(#2c2e32, #24262a);
-  border: 1px solid #45484e;
-  box-sizing: border-box;
-  color: var(--print);
-  font-size: 8px;
-}
-.fe-group {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 30px;
-  padding-bottom: 10px;
-}
-.fe-item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1px;
-}
-.fe-item > span {
-  font-size: 7px;
-  letter-spacing: 0.08em;
-  margin-bottom: 9px;
-}
-/* the small front plate prints ticks only */
-.fe-item .pot-scale text {
-  display: none;
-}
-.fe-item .encoder-wrap.is-pot {
-  padding-top: 0;
-}
-.fe-name {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 1px;
-  text-align: center;
-  border-top: 1px solid #6a6e74;
-  line-height: 9px;
-  letter-spacing: 0.1em;
-}
-.fe-jack {
-  width: 30px;
-  height: 30px;
-}
-.fe-xlr {
-  width: 38px;
-  height: 38px;
-}
-.fe-nut { fill: #9a9ea4; stroke: #2b2d30; }
-.fe-ring { fill: #2a2c2f; stroke: #6d7177; }
-.fe-hole { fill: #050505; }
-.fe-pin { fill: #0f0f10; stroke: #5d6167; }
-.fe-latch { fill: #c8cbd0; }
-
-/*
- * Paint isolation (audiovibe studio roadmap B5): every meter change used to repaint the whole
- * console (~30 times a second while playing). Each of these is its own stacking context, so the
- * browser repaints only the strip or panel whose LED moved and reuses the rest. Measured pixel for
- * pixel the same; not on .section, .display-frame or .main-area, whose overflow or z-index (the
- * glass, CONSOLE LOCK) reaches past them.
- */
-.console .strips,
-.console .strip,
-.console .mb-row,
-.console .faa,
-.console .sel-body {
-  isolation: isolate;
 }

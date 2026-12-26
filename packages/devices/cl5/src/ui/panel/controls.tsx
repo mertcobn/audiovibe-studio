@@ -1,8 +1,11 @@
-// Basic top-panel controls: backlit keys, encoders, motor faders, LED meters.
+// Basic top-panel controls: backlit keys, encoders, motor faders, LED meters. Each is placed by its middle
+// (x, y) and drawn after Yamaha's photos (project files cl5-aci/); colours in console.css.
 
-import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { FADER_SCALE, FADER_TOP_STEP } from '../../model/fader'
+import { memo, useRef, useState, type CSSProperties } from 'react'
+import { FADER_TOP_STEP } from '../../model/fader'
+import { FADER_CAP_H, FADER_CAP_W } from './geo'
 import { anyKeyHeld, keyHold, selKeyHeld } from './holdState'
+import { T } from './Print'
 import { DRAG_PX_PER_DETENT, takeDetents, wheelPixels, WHEEL_PX_PER_DETENT } from './turn'
 
 // ---------- Key ----------
@@ -13,8 +16,29 @@ export type LedColor = 'sel' | 'cue' | 'on' | 'bank' | 'plain'
 const KEY_REPEAT_DELAY = 500
 const KEY_REPEAT_RATE = 80
 
+const box = (x = 0, y = 0, w: number, h: number): CSSProperties => ({ left: x - w / 2, top: y - h / 2, width: w, height: h })
+
+/** Black well, the frame that lights, the dark window with its lettering or LED, the lit front edge. */
+const KeyArt = memo(function KeyArt({ w, h, label, size = 12 }: { w: number; h: number; label?: string; size?: number }) {
+  const face = h * 0.2
+  const mid = (4.6 + h - 3 - face) / 2
+  return (
+    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
+      <rect x={0.4} y={0.4} width={w - 0.8} height={h - 0.8} rx={2.6} className="k-well" />
+      <rect x={3} y={2.4} width={w - 6} height={h - 5} rx={1} className="k-frame" />
+      <rect x={5.4} y={4.6} width={w - 10.8} height={h - 7.6 - face} className="k-window" />
+      <rect x={3} y={h - 2.8 - face} width={w - 6} height={face} rx={0.8} className="k-face" />
+      {label ? <T x={w / 2} y={mid} s={size} c="k-label">{label}</T> : <rect x={w / 2 - 2.6} y={mid - 2.5} width={5.2} height={5} rx={0.5} className="k-led" />}
+    </svg>
+  )
+})
+
 export function Key(props: {
-  label?: ReactNode
+  x?: number
+  y?: number
+  label?: string
+  /** Letter size of the label. */
+  size?: number
   lit?: boolean
   blink?: boolean
   led?: LedColor
@@ -38,7 +62,7 @@ export function Key(props: {
   const owns = useRef(false)
   // The mouse button went down on this key (cleared wherever it goes up)
   const pressed = useRef(false)
-  const style: CSSProperties = { width: props.width, height: props.height }
+  const [w, h] = [props.width ?? 34, props.height ?? 23]
 
   // A key that acts while held is released wherever the mouse button goes up: pressing it and
   // releasing the button over another key (a [SEL] key) presses that key while this one is held,
@@ -105,13 +129,13 @@ export function Key(props: {
     <button
       type="button"
       className={`key key-${props.led ?? 'plain'} ${props.lit ? 'lit' : ''} ${props.blink ? 'blink' : ''} ${props.className ?? ''}`}
-      style={style}
+      style={box(props.x, props.y, w, h)}
       title={props.title}
       onPointerDown={down}
       onPointerUp={up}
       onPointerLeave={cancel}
     >
-      {props.label}
+      <KeyArt w={w} h={h} label={props.label} size={props.size} />
     </button>
   )
 }
@@ -120,8 +144,21 @@ export function Key(props: {
 
 const DEGREES_PER_DETENT = 12
 
-/** Cap colours of the SELECTED CHANNEL knobs (the MIX send groups and the EQ). */
-export type KnobCap = 'pink' | 'blue' | 'cyan' | 'purple' | 'green'
+/** Cap colours: the MIX send groups, GAIN, PAN, DYNAMICS, HPF, the EQ; dark and light ones on the deck. */
+export type KnobCap = 'pink' | 'blue' | 'cyan' | 'purple' | 'green' | 'white' | 'red' | 'grey' | 'ice' | 'dark' | 'light'
+
+/**
+ * How a knob is seen. `deck`: from above. `panel`: from the front, standing out of the raised panel.
+ * `dial`: the MONITOR LEVEL pot on the deck. `edge`: the pots under the arm rest.
+ */
+export type KnobLook = 'deck' | 'panel' | 'dial' | 'edge'
+/** Box of each look round its (x, y): left, top, width, height. */
+const KNOB_BOX: Record<KnobLook, [number, number, number, number]> = {
+  deck: [-17, -17, 34, 34],
+  panel: [-17, -12, 34, 41],
+  dial: [-17, -17, 34, 34],
+  edge: [-20, -38, 40, 54],
+}
 
 /** A limited pot turns 300° between its stops. */
 const POT_SWEEP = 300
@@ -135,17 +172,21 @@ const POT_SWEEP = 300
  * Shift while turning gives fine steps (OM p18: press and turn for finer steps).
  */
 export function Encoder(props: {
-  size?: number
+  x?: number
+  y?: number
+  look?: KnobLook
   onTurn?: (detents: number, fine: boolean) => void
   onPress?: () => void
-  label?: ReactNode
   className?: string
   cap?: KnobCap
   pot?: number
+  /** Deck knobs lean away from the middle of the picture: px the cap stands beside the foot. */
+  lean?: number
   /** A held [SEL] key released over it presses it (MIX MINUS, RM p84). */
   takesSel?: boolean
 }) {
-  const size = props.size ?? 30
+  const look = props.look ?? 'deck'
+  const [bx, by, bw, bh] = KNOB_BOX[look]
   const drag = useRef<{ y: number; acc: number; moved: boolean } | null>(null)
   const wheel = useRef(0)
   const [spin, setSpin] = useState(0)
@@ -157,10 +198,9 @@ export function Encoder(props: {
   const angle = pot === undefined ? spin : -POT_SWEEP / 2 + pot * POT_SWEEP
 
   return (
-    <div className={`encoder-wrap ${pot !== undefined ? 'is-pot' : ''} ${props.className ?? ''}`}>
       <div
-        className={`encoder ${props.cap ? `cap-${props.cap}` : ''}`}
-        style={{ width: size, height: size }}
+        className={`encoder look-${look} ${props.cap ? `cap-${props.cap}` : ''} ${props.className ?? ''}`}
+        style={{ left: (props.x ?? 0) + bx, top: (props.y ?? 0) + by, width: bw, height: bh }}
         data-wheel
         onPointerDown={(e) => {
           ;(e.target as HTMLElement).setPointerCapture(e.pointerId)
@@ -190,80 +230,159 @@ export function Encoder(props: {
           if (detents !== 0) turn(detents, e.shiftKey)
         }}
       >
-        {pot !== undefined && <PotScale size={size} />}
-        <div className="encoder-skirt" />
-        <div className="encoder-cap" style={{ transform: `rotate(${angle}deg)` }}>
-          <div className="encoder-mark" />
-        </div>
+        <svg width={bw} height={bh} viewBox={`${bx} ${by} ${bw} ${bh}`} aria-hidden="true">
+          {look === 'deck' ? <DeckKnob turn={angle} lean={props.lean ?? 0} /> : look === 'panel' ? <PanelKnob turn={angle} /> : <Pot turn={angle} edge={look === 'edge'} />}
+        </svg>
       </div>
-      {props.label !== undefined && <div className="encoder-label">{props.label}</div>}
-    </div>
   )
 }
 
-/** The printed scale around a pot: 11 ticks from 0 to 10 over its 300° sweep. */
-function PotScale({ size }: { size: number }) {
-  const r = size / 2
-  const R = r + 7
-  const box = R * 2 + 16
-  const c = box / 2
+/** Outline of the grip seen from above: twelve soft teeth. */
+const GRIP = (() => {
+  const n = 12
+  const p = (deg: number, rad: number) => `${(Math.sin((deg * Math.PI) / 180) * rad).toFixed(2)} ${(-Math.cos((deg * Math.PI) / 180) * rad).toFixed(2)}`
+  let path = `M${p(-8, 15.4)}`
+  for (let i = 0; i < n; i++) {
+    const a = (i * 360) / n
+    path += `Q${p(a, 16.4)} ${p(a + 8, 15.4)}Q${p(a + 15, 13.4)} ${p(a + 22, 15.4)}`
+  }
+  return `${path}Z`
+})()
+
+/** A knob seen from above: the grip turns, the cap over it stands a little beside its foot. */
+function DeckKnob({ turn, lean }: { turn: number; lean: number }) {
   return (
-    <svg className="pot-scale" width={box} height={box} style={{ left: r - c, top: r - c }} aria-hidden>
-      {Array.from({ length: 11 }, (_, i) => {
-        const a = ((-POT_SWEEP / 2 + (i * POT_SWEEP) / 10 - 90) * Math.PI) / 180
-        const r1 = R - (i % 5 === 0 ? 3 : 1.5)
-        return <line key={i} x1={c + Math.cos(a) * r1} y1={c + Math.sin(a) * r1} x2={c + Math.cos(a) * (R + 2)} y2={c + Math.sin(a) * (R + 2)} />
-      })}
-      {[0, 10].map((n) => {
-        const a = ((-POT_SWEEP / 2 + (n / 10) * POT_SWEEP - 90) * Math.PI) / 180
-        return (
-          <text key={n} x={c + Math.cos(a) * (R + 8)} y={c + Math.sin(a) * (R + 8) + 3}>
-            {n}
-          </text>
-        )
-      })}
-    </svg>
+    <>
+      <ellipse cx={lean < 0 ? 8 : -8} cy={1} rx={19} ry={17} fill="url(#cl5k-shade)" />
+      <g className="encoder-cap" style={{ transform: `rotate(${turn}deg)` }}>
+        <path d={GRIP} className="k-grip" />
+      </g>
+      <circle cx={lean * 0.5} r={13.4} fill="url(#cl5k-cone)" />
+      <g transform={`translate(${lean * 0.86} -0.6)`}>
+        <g className="encoder-cap" style={{ transform: `rotate(${turn}deg)` }}>
+          <path d={GRIP} transform="scale(.755)" className="k-grip-top" />
+        </g>
+      </g>
+      <circle cx={lean} cy={-0.8} r={10} className="k-cap" />
+      <circle cx={lean} cy={-0.8} r={10} fill="url(#cl5k-dish)" />
+      <path d={`M${lean - 8.6} -4.4A9.4 9.4 0 0 1 ${lean + 6.4} -7.6`} className="k-shine" />
+    </>
   )
 }
+
+/** Ribs of a knob seen from the front, `turn` degrees round. */
+function ribs(turn: number): string {
+  let path = ''
+  for (let i = 0; i < 11; i++) {
+    const t = (((turn % 360) + (i * 360) / 11) * Math.PI) / 180
+    const [sx, c] = [Math.sin(t), Math.cos(t)]
+    if (c < 0.05) continue
+    path += `M${(sx * 10.6).toFixed(1)} ${(2.4 + c * 7.4).toFixed(1)}L${(sx * 11.6).toFixed(1)} ${(8.6 + c * 7).toFixed(1)}L${(sx * 13.6).toFixed(1)} ${(15.4 + c * 7).toFixed(1)}`
+  }
+  return path
+}
+
+/** Outline round the lower part of a panel knob, `drop` below its cap: the flutes show as waves that turn. */
+function skirt(turn: number, drop: number): string {
+  let path = `M-10.4 -1C-11.6 4 -14.4 ${8 + drop * 0.3} -14.8 ${15 + drop}`
+  for (let i = 0; i <= 36; i++) {
+    const t = Math.PI - (i * Math.PI) / 36
+    const wave = 1 + (drop ? 0 : 0.02 * Math.cos(11 * (t - (turn * Math.PI) / 180)))
+    path += `L${(Math.cos(t) * 14.9 * wave).toFixed(1)} ${(16 + drop + Math.sin(t) * 9.6 * wave).toFixed(1)}`
+  }
+  return `${path}L14.8 ${15 + drop}C14.4 ${8 + drop * 0.3} 11.6 4 10.4 -1Z`
+}
+
+/** A knob on the raised panel: (0, 0) is its coloured cap, the ribbed black grip widens to its coloured foot. */
+function PanelKnob({ turn }: { turn: number }) {
+  return (
+    <>
+      <ellipse cx={2.4} cy={19} rx={20} ry={15} fill="url(#cl5k-shade)" />
+      <path d={skirt(0, 2)} className="k-ring" />
+      <path d={skirt(turn, 0)} fill="url(#cl5k-body)" />
+      <g className="encoder-cap" style={{ '--turn': `${turn}deg` } as CSSProperties}>
+        <path d={ribs(turn + 9)} className="k-rib-dark" />
+        <path d={ribs(turn)} className="k-rib" />
+        <path d={GRIP} transform={`rotate(${turn}) scale(.735)`} className="k-crown" />
+      </g>
+      <path d={skirt(turn, 0)} fill="url(#cl5k-fall)" />
+      <circle r={9.6} className="k-cap" />
+      <circle r={9.6} fill="url(#cl5k-dish)" />
+      <circle cy={0.5} r={7.4} fill="url(#cl5k-hollow)" />
+      <path d="M-7.6 5.4A9.3 9.3 0 0 0 7.6 5.4" className="k-lip" />
+    </>
+  )
+}
+
+/** A pot: smooth black, its line at the value. On the front edge it stands out toward the operator. */
+function Pot({ turn, edge }: { turn: number; edge: boolean }) {
+  return (
+    <>
+      {edge ? <path d="M-16.4 -38H16.4V0H-16.4Z" fill="url(#cl5k-body)" /> : <ellipse cx={3} cy={3} rx={18} ry={17} fill="url(#cl5k-shade)" />}
+      <circle r={edge ? 15.4 : 14.4} className="k-dial" />
+      <circle r={edge ? 13 : 11.6} fill="url(#cl5k-dial-top)" />
+      <g className="encoder-cap" style={{ transform: `rotate(${turn}deg)` }}>
+        <path d={edge ? 'M0 -13.6V-1' : 'M0 -15.6V-1'} className="k-pointer" />
+      </g>
+    </>
+  )
+}
+
+/** Shading shared by every knob, key and fader cap; drawn once with the console. */
+export const ControlDefs = memo(function ControlDefs() {
+  const stops = (list: [number, string, number?][]) => list.map(([o, c, op]) => <stop key={o} offset={o} stopColor={c} stopOpacity={op ?? 1} />)
+  return (
+    <svg className="control-defs" width={0} height={0} aria-hidden="true">
+      <defs>
+        <radialGradient id="cl5k-shade">{stops([[0.45, '#000', 0.55], [1, '#000', 0]])}</radialGradient>
+        <radialGradient id="cl5k-cone" cx="0.5" cy="0.4">{stops([[0.6, '#0b0b0b'], [1, '#0b0b0b', 0]])}</radialGradient>
+        <radialGradient id="cl5k-dish" cx="0.6" cy="0.62" r="0.7">{stops([[0, '#fff', 0.24], [0.4, '#fff', 0.1], [0.7, '#000', 0.08], [1, '#000', 0.42]])}</radialGradient>
+        <linearGradient id="cl5k-hollow" x1="0.3" y1="0" x2="0.6" y2="1">{stops([[0, '#000', 0.2], [0.45, '#000', 0], [0.7, '#fff', 0.05], [1, '#fff', 0.24]])}</linearGradient>
+        <linearGradient id="cl5k-fall" x1="0" y1="0" x2="0" y2="1">{stops([[0, '#000', 0.55], [0.45, '#000', 0.05], [0.8, '#fff', 0.03], [1, '#000', 0.4]])}</linearGradient>
+        <radialGradient id="cl5k-dial-top" cx="0.4" cy="0.3">{stops([[0, '#454545'], [0.7, '#2a2a2a'], [1, '#1b1b1b']])}</radialGradient>
+        <linearGradient id="cl5k-body">{stops([[0, '#2c2c2c'], [0.08, '#0c0c0c'], [0.22, '#1a1a1a'], [0.34, '#080808'], [0.52, '#1d1d1d'], [0.66, '#080808'], [0.86, '#191919'], [0.95, '#0a0a0a'], [1, '#323232']])}</linearGradient>
+        <linearGradient id="cl5k-fader" x1="0" y1="0" x2="0" y2="1">
+          {stops([[0, '#8a8a8a'], [0.03, '#e6e6e6'], [0.1, '#d2d2d2'], [0.18, '#a8a8a8'], [0.3, '#bdbdbd'], [0.42, '#b0b0b0'], [0.5, '#a2a2a2'], [0.54, '#e2e2e2'], [0.66, '#f4f4f4'], [0.78, '#dcdcdc'], [0.86, '#c4c4c4'], [0.93, '#dadada'], [1, '#777']])}
+        </linearGradient>
+        <clipPath id="cl5k-fader-clip"><rect x={1.6} y={1} width={FADER_CAP_W - 3.2} height={FADER_CAP_H - 2} /></clipPath>
+        <radialGradient id="cl5k-chrome-dark">{stops([[0, '#3a3a3a', 0.62], [0.5, '#444', 0.4], [1, '#555', 0]])}</radialGradient>
+        <radialGradient id="cl5k-chrome-light">{stops([[0, '#fff', 0.75], [1, '#fff', 0]])}</radialGradient>
+        <linearGradient id="cl5k-fader-side">{stops([[0, '#000', 0.42], [0.1, '#000', 0.06], [0.3, '#fff', 0.14], [0.62, '#000', 0.04], [0.9, '#fff', 0.1], [1, '#000', 0.36]])}</linearGradient>
+        <linearGradient id="cl5k-fader-shade">{stops([[0, '#000', 0.75], [1, '#000', 0]])}</linearGradient>
+      </defs>
+    </svg>
+  )
+})
 
 // ---------- Fader ----------
 
 /** Fader steps per wheel pixel: a two-finger swipe of ~700 px runs the whole travel. */
 const FADER_WHEEL_STEPS_PER_PX = 1.5
 
-const FADER_MARKS = ['10', '5', '0', '5', '10', '20', '30', '40', '50', '60', '∞']
-
 /** 100 mm motor fader (OM p56), 1024 steps (RM p299). */
 export function Fader(props: {
   step: number
   onChange: (step: number) => void
   height: number
-  label?: string
+  x?: number
+  y?: number
+  /** The master faders carry a red line. */
+  red?: boolean
   /** The cap is touched: pressed, wheeled, or reached with a held [SEL] (RM p96: stops a fade). */
   onTouch?: () => void
 }) {
   const track = useRef<HTMLDivElement>(null)
-  const capH = 34
+  const capH = FADER_CAP_H
   const travel = props.height - capH
   const pos = props.step / FADER_TOP_STEP
   const top = (1 - pos) * travel
   const drag = useRef<{ y: number; step: number } | null>(null)
 
   return (
-    <div className="fader" style={{ height: props.height }}>
-      <div className="fader-scale">
-        {FADER_SCALE.slice(0, -1)
-          .concat([{ db: -Infinity, pos: 0 }])
-          .map((m, i) => (
-            <div key={i} className="fader-mark" style={{ top: (1 - m.pos) * travel + capH / 2 }}>
-              <span>{FADER_MARKS[i]}</span>
-            </div>
-          ))}
-      </div>
+    <div className="fader" style={{ left: (props.x ?? 0) - FADER_CAP_W / 2, top: props.y ?? 0, width: FADER_CAP_W, height: props.height }}>
       {/* Only the cap is held (Mert, 10 Dec 2026): the rail takes no press, click or wheel, so a
           zoomed view scrolls and pans over it. */}
       <div ref={track} className="fader-track">
-        <div className="fader-slot" />
         <div
           className="fader-cap"
           style={{ top, height: capH, touchAction: 'none' }}
@@ -298,15 +417,41 @@ export function Fader(props: {
           }}
           onPointerUp={() => (drag.current = null)}
           onPointerCancel={() => (drag.current = null)}
-        />
+        >
+          <FaderCap red={props.red} />
+        </div>
       </div>
     </div>
   )
 }
 
+/** Polished cap: a lip at each end cut round the slot, a hollow upper half, the bright lower half, the line. */
+const FaderCap = memo(function FaderCap({ red }: { red?: boolean }) {
+  const [w, h] = [FADER_CAP_W, FADER_CAP_H]
+  const shape = `M.4 1Q1.4 0 2.6 .8L7.4 3.6Q${w / 2} 9.4 ${w - 7.4} 3.6L${w - 2.6} .8Q${w - 1.2} 0 ${w - 0.4} 1Q${w - 2} ${h / 2} ${w - 0.4} ${h - 1}Q${w - 1.2} ${h} ${w - 2.6} ${h - 0.8}L${w - 7.4} ${h - 4}Q${w / 2} ${h - 10} 7.4 ${h - 4}L2.6 ${h - 0.8}Q1.4 ${h} .4 ${h - 1}Q2 ${h / 2} .4 1Z`
+  return (
+    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
+      <path d={`M${w - 1.6} 3L${w + 9} 9V${h + 2}L${w - 1.6} ${h - 1}Z`} fill="url(#cl5k-fader-shade)" />
+      <path d={`M3 3Q${w / 2} -3 ${w - 3} 3V9H3ZM3 ${h - 9}H${w - 3}V${h - 3}Q${w / 2} ${h + 4} 3 ${h - 3}Z`} fill="#151515" fillOpacity={0.85} />
+      <path d={shape} fill="url(#cl5k-fader)" stroke="#3a3a3a" strokeWidth={0.6} />
+      <path d={shape} fill="url(#cl5k-fader-side)" />
+      <g clipPath="url(#cl5k-fader-clip)">
+        <ellipse cx={11} cy={19.6} rx={14} ry={4.4} fill="url(#cl5k-chrome-dark)" />
+        <ellipse cx={25} cy={13.6} rx={11} ry={3.8} fill="url(#cl5k-chrome-dark)" />
+        <ellipse cx={17} cy={24} rx={15} ry={3.4} fill="url(#cl5k-chrome-light)" />
+        <ellipse cx={5.6} cy={28} rx={8} ry={3.4} fill="url(#cl5k-chrome-dark)" />
+        <ellipse cx={27} cy={35} rx={9} ry={5} fill="url(#cl5k-chrome-dark)" opacity={0.35} />
+        <ellipse cx={13} cy={40} rx={13} ry={7} fill="url(#cl5k-chrome-light)" />
+        <ellipse cx={w / 2} cy={h - 10.4} rx={16} ry={1.7} fill="url(#cl5k-chrome-dark)" />
+      </g>
+      <path d={`M1.8 ${h / 2 + 0.5}H${w - 1.8}`} stroke={red ? '#c2514b' : '#3f3f3f'} strokeWidth={red ? 1.8 : 1.5} />
+    </svg>
+  )
+})
+
 // ---------- LED meter ----------
 
-/** Channel strip meter LEDs: OVER, -6, -12, -18, -30, -60 (OM p10, p11). */
+/** Channel strip meter LEDs (their scale is printed on the strip): OVER, -6, -12, -18, -30, -60 (OM p10, p11). */
 const STRIP_METER_POINTS = ['OVER', '-6', '-12', '-18', '-30', '-60']
 
 export function StripMeter(props: { levelDb?: number }) {
@@ -315,10 +460,7 @@ export function StripMeter(props: { levelDb?: number }) {
   return (
     <div className="strip-meter">
       {STRIP_METER_POINTS.map((p, i) => (
-        <div key={p} className="strip-meter-row">
-          <div className={`led ${lvl >= thresholds[i] ? (i === 0 ? 'led-red' : 'led-green') : ''}`} />
-          <span>{p}</span>
-        </div>
+        <div key={p} className={`led ${lvl >= thresholds[i] ? (i === 0 ? 'led-red' : 'led-green') : ''}`} />
       ))}
     </div>
   )

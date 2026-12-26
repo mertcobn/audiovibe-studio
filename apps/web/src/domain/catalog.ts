@@ -83,7 +83,7 @@ export const DANTE_MIXERS: ReadonlySet<string> = new Set(['cl5', 'dm7', 'pm7'])
 export const CATALOG: DeviceType[] = [
   {
     type: 'cl5', idPrefix: 'cl5', brand: 'Yamaha', model: 'CL5', name: 'Yamaha CL5', category: 'mixer',
-    view: { width: 2706, height: 1550 }, // cl5 Console.tsx CANVAS_W × CANVAS_H
+    view: { width: 2706, height: 1590 }, // cl5 Console.tsx CANVAS_W × CANVAS_H
     rear: { width: 2546, height: 760 }, // cl5 RearPanel.tsx REAR_W × REAR_H
     // Arka paneldeki OMNI IN 1-8 ve OMNI OUT 1-8 (OM s.16): kaynak/splitter OMNI IN'e, OMNI OUT sahneye.
     jacks: [...jacks('OMNI IN', range(1, 8), 'in', 'omni'), ...jacks('OMNI OUT', range(1, 8), 'out', 'omni')]

@@ -94,7 +94,7 @@ it('held for a while, then released over a send knob: that knob is pressed; anot
   const slide = (to: string) => {
     fireEvent.pointerDown(key, { pointerId: 1 })
     vi.advanceTimersByTime(400)
-    fireEvent.pointerUp(container.querySelector(`.${to} .encoder`)!, { pointerId: 1 })
+    fireEvent.pointerUp(container.querySelector(`.${to}.encoder`)!, { pointerId: 1 })
     fireEvent.pointerUp(window, { pointerId: 1 })
   }
   slide('gain')
