@@ -7,7 +7,7 @@ import { activeUser } from '../../model/userSetup'
 import { createGlobalPaste } from '../../model/globalPaste'
 import { MATRIX_IDS, MIX_IDS, MONO_INPUT_IDS } from '../../model/ids'
 import { FADE_DCAS } from '../../model/scene'
-import { canStoreUndo, extrasOf, focusIndicators, nextGpi, type SceneExtras, type SceneSlot, listUndo, sceneListRows, SCENE_COMMENT_MAX, SCENE_TITLE_MAX, storeUndo, toggleProtect, type Scene, type SceneSort } from '../../model/scene'
+import { canStoreUndo, extrasOf, focusIndicators, nextGpi, type SceneExtras, type SceneSlot, listUndo, sceneListRows, SCENE_COMMENT_MAX, SCENE_TITLE_MAX, shownTimeStamp, storeUndo, toggleProtect, type Scene, type SceneSort } from '../../model/scene'
 import { sceneTargets, type Popup, type SceneTab } from '../../model/surface'
 import { applyKey, type TextEdit } from '../textEdit'
 import { Keyboard } from './popups/Keyboard'
@@ -136,6 +136,7 @@ function ExtrasField({ tab, rows }: { tab: SceneTab; rows: (number | null)[] }) 
 }
 
 export function SceneListScreen() {
+  const dateFormat = useStore((s) => s.console.system.clock.dateFormat)
   const c = useStore((s) => s.console)
   const sc = useStore((s) => s.surface.scene)
   const surface = useStore((s) => s.surface)
@@ -252,7 +253,7 @@ export function SceneListScreen() {
               {shown.map((n, i) => {
                 const s = n === null ? undefined : m.scenes[n]
                 if (!s) return <div key={`ce${i}`} className="scl-row empty" />
-                const [date, time] = s.time.split(' ')
+                const [date, time] = shownTimeStamp(s.time, dateFormat)
                 return (
                   <div key={`c${n}`} className="scl-row">
                     <span
@@ -433,7 +434,7 @@ export function SceneConfirm() {
       message={confirmText(p.action, p.numbers)}
       onOk={() => {
         closePopup()
-        runScene(p.action, p.numbers)
+        runScene(p.action, p.numbers, p.held)
       }}
       onCancel={closePopup}
     />

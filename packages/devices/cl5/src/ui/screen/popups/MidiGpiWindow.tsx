@@ -13,7 +13,7 @@ import { ScreenKnob } from '../widgets'
 import { LEVEL_BLOCKS } from './channelBlocks'
 import { CC_FUNCTIONS, ccFixed, CC_ROWS, PC_NUMBERS, PC_TYPES, SCENE_MAX, type PcEvent, type PcType } from '../../../model/midiTables'
 import { ccEvent, pcBanked, pcEvent, pcRowCount, resetList, setCc, setPc } from '../../../model/midi'
-import { LIB_RANGE } from '../../../model/library'
+import { PREMIUM_LIB_RANGE, premiumLib } from '../../../model/library'
 import { MIDI_CH_COUNT, MIDI_TERMINALS, pcTxDisabled, portLabel, SLOT_PORT_COUNT, type MidiSetup, type MidiTxRx } from '../../../model/midi'
 
 type MP = Extract<Popup, { kind: 'MIDI_GPI' }>
@@ -425,17 +425,23 @@ function TxRxEcho({ k }: { k: 'programChange' | 'controlChange' }) {
 const pad3 = (n: number) => String(n).padStart(3, '0')
 
 /** Text of a program change event. TODO(verify) the layout of EFFECT and PREMIUM RACK rows */
-function pcText(e: PcEvent, sceneTitle: (n: number) => string, libTitle: (t: PcType, n: number) => string): [string, string, string] {
+function pcText(e: PcEvent, sceneTitle: (n: number) => string, libTitle: (t: PcType, n: number, rack: number) => string): [string, string, string] {
   if (e.type === 'NO ASSIGN') return ['', '', '']
   if (e.type === 'SCENE') return ['[SCENE]', pad3(e.lib), sceneTitle(e.lib)]
-  return [`[${e.type === 'EFFECT' ? 'EFFECT' : 'PREMIUM'}] RACK${e.dest}`, pad3(e.lib), libTitle(e.type, e.lib)]
+  return [`[${e.type === 'EFFECT' ? 'EFFECT' : 'PREMIUM'}] RACK${e.dest}`, pad3(e.lib), libTitle(e.type, e.lib, e.dest)]
 }
 
 function useTitles() {
   const scenes = useStore((s) => s.console.scenes.scenes)
   const libs = useStore((s) => s.console.libraries)
   const sceneTitle = (n: number) => scenes[n]?.title ?? ''
-  const libTitle = (t: PcType, n: number) => (t === 'EFFECT' ? libs.effect[n]?.title : libs.premium[n]?.title) ?? ''
+  const racks = useStore((s) => s.console.racks.premium)
+  // a Premium Rack item: from the library of the processor mounted in that rack
+  const libTitle = (t: PcType, n: number, rack: number) => {
+    if (t === 'EFFECT') return libs.effect[n]?.title ?? ''
+    const m = racks[rack - 1]?.module
+    return m && m !== 'BLANK' ? (libs[premiumLib(m)][n]?.title ?? '') : ''
+  }
   return { scenes, sceneTitle, libTitle }
 }
 
@@ -516,9 +522,9 @@ function PcEditWindow({ edit }: { edit: NonNullable<MP['pcEdit']> }) {
     e.type === 'SCENE'
       ? Array.from({ length: SCENE_MAX + 1 }, (_, n) => [n, `${pad3(n)} ${scenes[n]?.title ?? ''}`.trim()] as [number, string])
       : e.type === 'EFFECT'
-        ? Object.keys(libs.effect).map((k) => [Number(k), `${pad3(Number(k))} ${libTitle('EFFECT', Number(k))}`] as [number, string])
+        ? Object.keys(libs.effect).map((k) => [Number(k), `${pad3(Number(k))} ${libTitle('EFFECT', Number(k), e.dest)}`] as [number, string])
         : e.type === 'PREMIUM RACK'
-          ? Array.from({ length: LIB_RANGE.premium[1] + 1 }, (_, n) => [n, pad3(n)] as [number, string])
+          ? Array.from({ length: PREMIUM_LIB_RANGE[1] + 1 }, (_, n) => [n, pad3(n)] as [number, string])
           : []
   const cur = items.find(([n]) => n === e.lib)?.[1] ?? ''
   const pickType = (t: string) =>

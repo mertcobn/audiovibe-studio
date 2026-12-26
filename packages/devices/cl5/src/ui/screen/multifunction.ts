@@ -20,7 +20,7 @@ import { knobTurner } from './knobFocus'
 import { knobWithHeldKey } from '../userKeys'
 import { libOf, moveLibSel } from './popups/libraryActions'
 import { turnFadeTime, turnOffset } from '../../model/scene'
-import { KEY_FUNCTIONS, KNOB_FUNCTIONS, stepAssign } from '../../model/userSetup'
+import { columns, KEY_FUNCTIONS, KNOB_FUNCTIONS, stepAssign } from '../../model/userSetup'
 import { ENCODER_FUNCTIONS } from '../../model/userSetupData'
 
 /**
@@ -32,6 +32,13 @@ export function resolveFocus(focus: string, channelId: string): ParamKey | undef
   if (!m) return focus as ParamKey
   // Level, or the pair's pan on the left knob of a STEREO pair; FIXED buses have no level (RM p37-38)
   return sendKnobKey(useStore.getState().console.buses, channelId, Number(m[1])) ?? undefined
+}
+
+/** The Centralogic knobs drive a list or a scene number now: one row per wheel notch. */
+export function listDriven(): boolean {
+  const { surface } = useStore.getState()
+  const p = surface.popup
+  return !!libOf(p, surface.selected) || (surface.screen === 'SCENE' && !p) || (p?.kind === 'USER_SETUP' && !!p.assign) || p?.kind === 'GLOBAL_PASTE'
 }
 
 /** Turning knob i edits the on-screen knob row selected in column i of the OVERVIEW screen. */
@@ -188,6 +195,16 @@ function turnRegistered(i: number, detents: number, fine: boolean): void {
  */
 export function pressMultifunction(i: number): void {
   const { surface, showMix } = useStore.getState()
+  // several lists on the screen: a press moves the frame to the next one (OM p19)
+  if (surface.popup?.kind === 'USER_SETUP' && surface.popup.assign) {
+    return useStore.getState().editPopup((p) => {
+      const a = p.kind === 'USER_SETUP' ? p.assign : null
+      if (!a || a.what === 'encoder') return
+      const cols = columns(a.what === 'key' ? KEY_FUNCTIONS : KNOB_FUNCTIONS, a.x)
+      const open = ([0, 1, 2] as const).filter((i) => cols[i].length)
+      a.col = open[(open.indexOf(a.col) + 1) % open.length]
+    })
+  }
   if (surface.screen === 'OVERVIEW' && !surface.popup && surface.overviewFocus) {
     const ids = stripChannels(centralogicStrips(surface.centralogic.overviewBank)[i] ?? '')
     const key = ids.length ? resolveFocus(surface.overviewFocus, ids[0]) : undefined

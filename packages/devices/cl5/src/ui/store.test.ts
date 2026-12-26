@@ -54,3 +54,22 @@ describe('ALTERNATE FUNCTION LATCH (RM p197)', () => {
     s().editSurface((x) => void ((x.popup = null), (x.userKeys.alt = false), (x.userKeys.held = null)))
   })
 })
+
+describe('two controls together (OM p12, p14)', () => {
+  it('EQ [Q] and [GAIN]: the band goes back to 0 dB', async () => {
+    const { resetEqGain } = await import('./panel/eqReset')
+    const s = () => useStore.getState()
+    s().editSurface((x) => void (x.selected = 'STIN1L'))
+    s().editChannels(['STIN1L', 'STIN1R'], (ch) => void ((ch.eq.bands[1].gain = 6), (ch.eq.bands[2].gain = 3)))
+    resetEqGain(1)
+    for (const id of ['STIN1L', 'STIN1R']) expect(s().console.channels[id].eq.bands.map((b) => b.gain).slice(1, 3)).toEqual([0, 3])
+  })
+  it('[INC] and [DEC]: the number goes back to the current scene', async () => {
+    const { backToCurrentScene } = await import('./screen/sceneUi')
+    const s = () => useStore.getState()
+    s().sceneSelect(7)
+    expect(s().surface.scene.selectNumber).not.toBe(s().console.scenes.current)
+    backToCurrentScene()
+    expect(s().surface.scene.selectNumber).toBe(s().console.scenes.current)
+  })
+})

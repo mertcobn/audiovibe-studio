@@ -1,9 +1,10 @@
 // SELECTED CHANNEL, SCENE MEMORY/MONITOR, USER DEFINED KEYS/KNOBS and Meter sections (OM p12, p14, p15).
 
+import { resetEqGain, selectedIds } from './eqReset'
 import { gainParam, turnUserKnob } from '../userKnobs'
 import { keyLamp, userKeyDown, userKeyLong, userKeyPress, userKeyUp } from '../userKeys'
 import { activeUser } from '../../model/userSetup'
-import { pressIncDec, pressRecallKey, pressStoreKey, pressUndoKey } from '../screen/sceneUi'
+import { backToCurrentScene, pressIncDec, pressRecallKey, pressStoreKey, pressUndoKey } from '../screen/sceneUi'
 import { sendKnobIndices } from '../../model/surface'
 import { stereoPartner } from '../../model/ids'
 import { panTargets } from '../../model/stereo'
@@ -22,12 +23,6 @@ import { dx, dy, ux } from './geo'
 import { Print } from './Print'
 import { sendKnobKey } from '../../model/buses'
 import { openDynWindow, openEqWindow } from '../screen/popups/procChannels'
-
-/** Channels edited by the SELECTED CHANNEL knobs: both sides of a stereo channel are linked (RM p6). */
-function selectedIds(selected: string): string[] {
-  const partner = stereoPartner(selected)
-  return partner ? [selected, partner] : [selected]
-}
 
 /** Alternate mode (RM p198): send knobs switch PRE/POST when turned and ON when pressed; HPF/DYNAMICS knobs switch on/off. */
 function altTurn(ids: string[], param: ParamKey, d: number): void {
@@ -79,7 +74,7 @@ function sofKnobPress(dest: number): void {
   if (!again) st.openPopup({ kind: 'SEND', dest })
 }
 
-function SelKnob(props: { param: ParamKey; x: number; y: number; cap: KnobCap; dest?: number }) {
+function SelKnob(props: { param: ParamKey; x: number; y: number; cap: KnobCap; dest?: number; chord?: string; onChord?: () => void }) {
   const selected = useStore((s) => s.surface.selected)
   useStore((s) => s.surface.userKeys.alt)
   return (
@@ -89,6 +84,8 @@ function SelKnob(props: { param: ParamKey; x: number; y: number; cap: KnobCap; d
       y={props.y}
       cap={props.cap}
       takesSel={props.dest !== undefined}
+      chord={props.chord}
+      onChord={props.onChord}
       onTurn={(d, fine) => {
         const st = useStore.getState()
         const ids = selectedIds(selected)
@@ -175,7 +172,7 @@ export function SelectedChannelSection() {
         <Print x={977.1} y={263.9} s={8.4} w={46} a="start" c="print dark">EQUALIZER</Print>
         {EQ_AT.map((at, i) => (
           <div key={i} className="eq-band">
-            {EQ_PARAMS.map((p, k) => <SelKnob key={p} cap="green" param={`eq:${i}:${p}`} x={at[k][0]} y={at[k][1]} />)}
+            {EQ_PARAMS.map((p, k) => <SelKnob key={p} cap="green" param={`eq:${i}:${p}`} x={at[k][0]} y={at[k][1]} {...(p === 'freq' ? {} : { chord: `eq${i}`, onChord: () => resetEqGain(i) })} />)}
           </div>
         ))}
       </div>
@@ -194,7 +191,7 @@ export function UserDefinedKnobs() {
       {['A', 'B', 'C', 'D'].map((k, i) => (
         <div key={k} className="ud-knob">
           <Print x={1757.4 + i * 1.4} y={232.6 + i * 62.2} s={10}>{k}</Print>
-          <Encoder look="panel" x={1760 + i * 1.3} y={198 + i * 62.2} cap="black" onTurn={(d, fine) => turnUserKnob(i, d, fine)} />
+          <Encoder look="panel" x={1760 + i * 1.3} y={198 + i * 62.2} cap="black" steps={() => activeUser(useStore.getState().console.users).knobs[i].fn === 'SCENE'} onTurn={(d, fine) => turnUserKnob(i, d, fine)} />
         </div>
       ))}
     </div>
@@ -254,15 +251,15 @@ export function SceneMemorySection() {
       <div className="sm-incdec">
         <Print x={dx(1244.2, 589.6)} y={dy(589.6)} s={9.6} w={15}>INC</Print>
         {/* held down: the number changes continuously (RM p87 NOTE) */}
-        <Key {...SM_KEY} {...on(1244.6, 605.9)} repeat onPress={() => pressIncDec(1)} />
-        <Key {...SM_KEY} {...on(1244.6, 643.3)} repeat onPress={() => pressIncDec(-1)} />
+        <Key {...SM_KEY} {...on(1244.6, 605.9)} repeat onPress={() => pressIncDec(1)} chord="scene" onChord={backToCurrentScene} />
+        <Key {...SM_KEY} {...on(1244.6, 643.3)} repeat onPress={() => pressIncDec(-1)} chord="scene" onChord={backToCurrentScene} />
         <Print x={dx(1244.2, 660.8)} y={dy(660.8)} s={9.6} w={17}>DEC</Print>
       </div>
       <div className="sm-recall">
         <Print x={dx(1283.4, 578)} y={dy(578)} s={9.6} w={25}>UNDO</Print>
         <Key {...on(1283.4, 590.5)} width={33} height={23.4} lit={canUndo} onPress={pressUndoKey} />
         <Print x={dx(1283.2, 608.4)} y={dy(608.4)} s={9.6} w={33}>RECALL</Print>
-        <Key {...SM_KEY} {...on(1284, 624)} onPress={pressRecallKey} />
+        <Key {...SM_KEY} {...on(1284, 624)} takesSel onPress={pressRecallKey} />
       </div>
       <div className="sm-right">
         <Print x={dx(1348.8, 573.8)} y={dy(573.8)} s={9.6} w={39}>PREVIEW</Print>
