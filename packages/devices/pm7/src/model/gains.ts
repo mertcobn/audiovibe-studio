@@ -11,7 +11,7 @@ import { keyFilterBiquad } from '@audiovibe/cl5/dsp/dynDsp'
 import { cued, soloMuted } from './cue'
 import { eqFilters, passFilter } from './eq'
 import { rackKeyCue } from './rack'
-import { outputSources, usesSilk } from './patch'
+import { activeInputs, outputSources, usesSilk } from './patch'
 import { FOLLOW, MATRICES, MIXES, OFF_DB, type Lcr, type Pm7State, type Sends, type Strip } from './state'
 import { groupMuted, isMuted, kindOf, numOf, SELECTABLE, stripOf } from './strips'
 import { BUSES, DIRECT0, JACKS, MATRIX0, MIX0, MIX_STRIDE, N_NODES, N_STRIPS, STA_L, ST_STRIDE, STRIP_STRIDE, TAPS, VIRTUAL, AUX_RTA, type RtaSource, type WorkletGains } from '../audio/protocol'
@@ -251,6 +251,11 @@ export function stateGains(s: Pm7State): WorkletGains {
   const on = (list: Record<string, boolean>) => Object.keys(list).filter((id) => list[id])
   const side = (id: string) => VIRTUAL.indexOf(id)
   return {
+    usb: {
+      from: s.patch.rec.map((x) => (power ? jackNode(x) : -1)), gain: [dbToGain(s.recorder.gain[0]), dbToGain(s.recorder.gain[1])],
+      into: activeInputs(s.patch).flatMap((p, ch): [number, 0 | 1][] => (p === 'USB 1' ? [[ch, 0]] : p === 'USB 2' ? [[ch, 1]] : [])),
+      cue: s.ui.rk.cue.map((c) => (c === 'usb in' ? 'in' : c === 'usb out' ? 'out' : '')),
+    },
     power, direct, before, beforeOut, rta: power ? rtaSources(s) : [],
     keyCue: kd ? { node: nodeOf(keyStrip), dyn: Number(keyDyn), gain: 1, filter: kf ? [kf] : [] } : null,
     strips, mixes, stereo, out, taps, virtual, raw, aux, monitors,

@@ -12,7 +12,8 @@
 import { DelayLine } from '@audiovibe/cl5/dsp/delayDsp'
 import { Dynamics } from '@audiovibe/cl5/dsp/dynDsp'
 import { FilterStage } from '@audiovibe/cl5/dsp/eqDsp'
-import { AUX, AUX_TALK, BUSES, DIRECT0, JACKS, KEY_PORT, KEY_POST, KEY_PRE, MATRIX0, MIX0, MIX_STRIDE, N_MATRICES, N_MIXES, N_NODES, N_STRIPS, PHONES0, POINTS, RTA_SIZE, STA_L, ST_STRIDE, STRIP_STRIDE, TAPS, VIRTUAL, type NodeProc, type OscProc, type Pm7Peaks, type RtaSource, type ToPm7Worklet, type WorkletGains } from './protocol'
+import { AUX, AUX_TALK, BUSES, DIRECT0, JACKS, KEY_PORT, KEY_POST, KEY_PRE, MATRIX0, MIX0, MIX_STRIDE, N_MATRICES, N_MIXES, N_NODES, N_STRIPS, PHONES0, POINTS, RTA_SIZE, STA_L, ST_STRIDE, STRIP_STRIDE, TAPS, VIRTUAL, type NodeProc, type OscProc, type Pm7Peaks, type Pm7Piece, type RtaSource, type ToPm7Worklet, type WorkletGains } from './protocol'
+import { Tape } from './tape'
 import { RackEngine, type Host } from './rackEngine'
 import { Silk } from './silk'
 
@@ -190,7 +191,7 @@ const SILENT: WorkletGains = {
   out: new Float32Array(N_NODES), taps: new Float32Array(TAPS * N_NODES), virtual: new Float32Array(VIRTUAL.length), mono: false,
   links: Array<boolean>(BUSES / 2).fill(false), jacks: Array<number>(JACKS).fill(-1), raw: [], aux: [],
   monitors: [0, 1].map(() => ({ delay: 0, dimCue: 1, cue: false, mode: 'LCR' as const, center: true, eq: [], dim: 1 })), cues: [0, 1].map(() => ({ mono: false, eq: [] })),
-  phones: { gain: 0, cue: false, monPost: false, cuePost: false, center: true }, osc: null,
+  phones: { gain: 0, cue: false, monPost: false, cuePost: false, center: true }, osc: null, usb: { from: [-1, -1], gain: [1, 1], into: [], cue: ['', ''] },
   talk: { on: false, jack: 0, input: 0, jackHpf: [], inputHpf: [], silk: null, nodes: [], dim: 1, taps: [] },
 }
 
@@ -295,6 +296,10 @@ class Pm7Processor extends AudioWorkletProcessor {
   private rowsPh = this.phones.map((buf): Host => ({ buf, live: true }))
   private cueBuf = [buffer(), buffer()]
   private osc = new Osc()
+  private tape = new Tape(Q, (l, r) => this.port.postMessage({ t: 'piece', l, r, end: false } satisfies Pm7Piece))
+  private tapeIn = [buffer(), buffer()]
+  private tapeEnded = false
+  private pUsb = new Float32Array(4)
   private talkHpf = [new FilterStage(1), new FilterStage(1)]
   private talkSilk = new Silk(sampleRate)
   private pExtra = new Float32Array(4)
@@ -325,6 +330,14 @@ class Pm7Processor extends AudioWorkletProcessor {
           this.rack.wire(m.wires)
           this.nodes.forEach((n, k) => n.inserts(this.rack.has(k, 0), this.rack.has(k, 5)))
         }
+      }
+      else if (m.t === 'tape') {
+        const { tape } = this
+        if (m.song !== undefined) { tape.load(m.song); this.tapeEnded = false }
+        if (m.pos !== undefined) tape.pos = Math.max(0, Math.round(m.pos))
+        if (m.play !== undefined) tape.playing = m.play
+        if (m.record === false && tape.recording) { tape.flush(); this.port.postMessage({ t: 'piece', l: new Float32Array(0), r: new Float32Array(0), end: true } satisfies Pm7Piece) }
+        if (m.record !== undefined) tape.recording = m.record
       }
       else if (m.t === 'proc') for (const [k, p] of m.list) this.nodes[k].set(p)
       else if (m.t === 'gains') {
@@ -438,6 +451,14 @@ class Pm7Processor extends AudioWorkletProcessor {
 
     const back = this.back
     back.clear()
+    // the USB recorder's playback, after its GAIN
+    if (b.power && this.tape.play()) this.tapeEnded = true
+    if (!b.power) for (const x of this.tape.out) x.fill(0)
+    this.tape.out.forEach((x, k) => {
+      for (let i = 0; i < Q; i++) x[i] *= a.usb.gain[1] + ((b.usb.gain[1] - a.usb.gain[1]) * i) / Q
+      this.pUsb[2 + k] = Math.max(this.pUsb[2 + k], peak(x))
+    })
+    if (this.tape.playing) for (const [ch, k] of b.usb.into) back.set(ch, [...(back.get(ch) ?? []), this.tape.out[k]])
     if (b.power) this.rack.returns((ch, x) => back.set(ch, [...(back.get(ch) ?? []), x]))
     for (let k = 0; k < N_STRIPS; k++) {
       const n = nodes[k]
@@ -537,6 +558,19 @@ class Pm7Processor extends AudioWorkletProcessor {
     this.buses(MATRIX0, N_MATRICES, N_MIXES / 2)
 
     this.rack.sends(this.host, (k) => [a.out[k], b.out[k]])
+    for (const k of [0, 1]) {
+      const x = this.tapeIn[k]
+      x.fill(0)
+      const s = b.usb.from[k]
+      if (s >= 0) {
+        const d = s - DIRECT0
+        const from = nodes[d >= 0 ? d : s]
+        const level = (w: WorkletGains) => (w.usb.from[k] === s ? (d >= 0 ? w.direct[d] : w.out[s]) * w.usb.gain[0] : 0)
+        if (from.live) addTo(x, d >= 0 ? from.direct ?? this.silent : from.buf, level(a), level(b))
+      }
+      this.pUsb[k] = Math.max(this.pUsb[k], peak(x))
+    }
+    this.tape.record(this.tapeIn[0], this.tapeIn[1])
     this.monitors(a, b)
 
     const [o0, o1] = outputs
@@ -631,6 +665,7 @@ class Pm7Processor extends AudioWorkletProcessor {
       for (const r of [4, 5]) addTo(taps[r], this.tmp, kc.gain, kc.gain)
     }
     this.rack.cues((r, x) => addTo(taps[r], x, 1, 1), [4, 5])
+    b.usb.cue.forEach((c, k) => { if (c) for (const r of [0, 1]) addTo(taps[4 + 2 * k + r], c === 'in' ? this.tapeIn[r] : this.tape.out[r], 1, 1) })
     b.monitors.forEach((m, k) => {
       const lrc = [taps[2 * k], taps[2 * k + 1], taps[8 + k]]
       const cue = [taps[4 + 2 * k], taps[5 + 2 * k]]
@@ -702,11 +737,13 @@ class Pm7Processor extends AudioWorkletProcessor {
       wave.set(this.waves[k].subarray(0, this.wavePos), RTA_SIZE - this.wavePos)
       return wave
     })
-    this.port.postMessage({ t: 'meters', nodes, dyn1: this.pDyn[0].slice(), dyn2: this.pDyn[1].slice(), jacks: this.pJack.slice(), taps: this.pTaps.slice(), extra: this.pExtra.slice(), waves, rack: this.rack.meters() } satisfies Pm7Peaks)
+    this.port.postMessage({ t: 'meters', nodes, dyn1: this.pDyn[0].slice(), dyn2: this.pDyn[1].slice(), jacks: this.pJack.slice(), taps: this.pTaps.slice(), extra: this.pExtra.slice(), usb: this.pUsb.slice(), tape: { pos: this.tape.pos, ended: this.tapeEnded }, waves, rack: this.rack.meters() } satisfies Pm7Peaks)
     for (const p of this.pDyn) p.fill(1)
     this.pJack.fill(0)
     this.pTaps.fill(0)
     this.pExtra.fill(0)
+    this.pUsb.fill(0)
+    this.tapeEnded = false
     this.since = 0
   }
 }

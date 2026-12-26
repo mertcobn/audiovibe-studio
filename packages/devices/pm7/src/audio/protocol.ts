@@ -3,6 +3,7 @@
 
 import type { DynSettings } from '@audiovibe/cl5/dsp/dynDsp'
 import type { Biquad } from '@audiovibe/cl5/dsp/eqDsp'
+import type { Pcm } from './tape'
 import type { RackWires, UnitMeter, UnitProc } from './rackEngine'
 
 export const N_STRIPS = 120
@@ -112,6 +113,8 @@ export interface WorkletGains {
   phones: { gain: number; cue: boolean; monPost: boolean; cuePost: boolean; center: boolean }
   /** TALKBACK: gains of the jack and of INPUT TO TALKBACK (0 off, negative with Ø), whether it is on, its nodes, what DIM LEVEL leaves of theirs, the rows it is a source of. */
   talk: { on: boolean; jack: number; input: number; jackHpf: Biquad[]; inputHpf: Biquad[]; silk: NodeProc['silk']; nodes: number[]; dim: number; taps: number[] }
+  /** USB recorder: what its L and R record, the two GAINs, the channels its L and R play into, whether CUE A and B hear its input or its playback. */
+  usb: { from: number[]; gain: [number, number]; into: [number, 0 | 1][]; cue: ('' | 'in' | 'out')[] }
   /** null while it is off. */
   osc: OscProc | null
 }
@@ -124,8 +127,13 @@ export type ToPm7Worklet =
   | { t: 'gains'; gains: WorkletGains }
   /** The racks: units that changed (null: gone), and all of their patching when any of it did. */
   | { t: 'rack'; units: [string, UnitProc | null][]; wires: RackWires | null }
+  /** USB recorder: a song to play (null: none), a place in it (samples), whether it runs, whether it records. */
+  | { t: 'tape'; song?: Pcm | null; pos?: number; play?: boolean; record?: boolean }
   /** What the computer plays: 'phones' PHONES A; 'stage' rows over the jacks (main L, main R, sub L, sub R). */
   | { t: 'listen'; hear: 'phones' | 'stage'; rows: [number[], number[], number[], number[]] }
+
+/** A piece of what the USB recorder records; `end`: the last one. */
+export interface Pm7Piece { t: 'piece'; l: Float32Array; r: Float32Array; end: boolean }
 
 /** Peaks (linear) since the last report. */
 export interface Pm7Peaks {
@@ -140,6 +148,9 @@ export interface Pm7Peaks {
   taps: Float32Array
   /** TALKBACK jack, INPUT TO TALKBACK, OSCILLATOR odd and even. */
   extra: Float32Array
+  /** USB recorder: input L, R and playback L, R after their GAINs; the place in the song, and whether it came to its end. */
+  usb: Float32Array
+  tape: { pos: number; ended: boolean }
   /** The last RTA_SIZE samples of what the RTA reads. */
   waves: Float32Array[]
   /** Of every running unit of the racks (rackParams.ts names them). */

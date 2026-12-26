@@ -2,7 +2,7 @@
 // processor, cue, monitor and output jack that the panel's keys and knobs change is heard here.
 import { beforeAll, describe, expect, it } from 'vitest'
 import { produce, type Draft } from 'immer'
-import { POINTS, type Pm7Peaks, type ToPm7Worklet } from './protocol'
+import { POINTS, type Pm7Peaks, type Pm7Piece, type ToPm7Worklet } from './protocol'
 import { RTA_BANDS, rtaLevels } from './rta'
 import { auxFeeds, inputMap, jackFeeds, keyMap, portGains, procs, stateGains } from './params'
 import { rackUnits, rackWires } from './rackParams'
@@ -35,7 +35,8 @@ beforeAll(async () => {
 function mixer(start: Pm7State) {
   const p = new Ctor()
   const meters: Pm7Peaks[] = []
-  p.port.postMessage = (m) => meters.push(m)
+  const got: { t: string }[] = []
+  p.port.postMessage = (m) => { got.push(m); if (m.t === 'meters') meters.push(m) }
   const send = (m: ToPm7Worklet) => p.port.onmessage!({ data: m })
   let s = start
   let hz = 0
@@ -59,6 +60,8 @@ function mixer(start: Pm7State) {
     key(k: string, shift = false) { apply(produce(s, (d) => pressKey(d, k, { shift }))) },
     jack(k: number) { send({ t: 'listen', hear: 'stage', rows: [Array.from({ length: 76 }, (_, i) => (i === k ? 1 : 0)), [], [], []] }) },
     phones() { send({ t: 'listen', hear: 'phones', rows: [[], [], [], []] }) },
+    send,
+    pieces: () => got.filter((x) => x.t === 'piece') as unknown as Pm7Piece[],
     feed(k: number, v: number) { amp[k] = v },
     sine(f: number) { hz = f },
     /** Runs and gives the peaks of the last `Q` × 24 samples. */
@@ -701,5 +704,47 @@ describe('PM7 signal flow (one running mixer)', () => {
     m.feed(0, 0.1)
     m.edit((d) => { d.ui.rk.cue[0] = 'plug 0 0' })
     expect(db(m.run(80).l / 0.1)).toBeCloseTo(6, 0)
+  })
+})
+
+describe('USB recorder', () => {
+  const song = (l: number, r: number, n = FS): [Float32Array, Float32Array] => [new Float32Array(n).fill(l), new Float32Array(n).fill(r)]
+  it('records what its inputs are patched to, after the GAIN, and hears it on CUE', () => {
+    const m = mixer(open((d) => {
+      d.channels[0].fader = -138
+      d.patch.rec = ['dout 1', 'st a l']
+      Object.assign(d.channels[0].direct, { on: true, point: 'PRE FADER' })
+      d.recorder.gain[0] = -6
+      d.ui.rk.cue[0] = 'usb in'
+    }))
+    m.run(40)
+    m.send({ t: 'tape', record: true })
+    const heard = m.run(100)
+    m.send({ t: 'tape', record: false })
+    const all = m.pieces()
+    expect(all.at(-1)!.end).toBe(true)
+    expect(all.reduce((n, x) => n + x.l.length, 0)).toBe(100 * Q)
+    expect(all[0].l.at(-1)).toBeCloseTo(0.25, 2)
+    expect(heard.l).toBeCloseTo(0.25, 2)
+    expect(heard.meters.usb[0]).toBeCloseTo(0.25, 2)
+  })
+  it('plays a song into the channels it is patched to, pauses and says when it ended', () => {
+    const m = mixer(open((d) => {
+      d.patch.inputs[0] = 'USB 1'
+      d.patch.inputs[1] = 'USB 2'
+      d.channels[0].pan = -63
+      d.channels[1].pan = 63
+      d.recorder.gain[1] = -6
+    }))
+    m.send({ t: 'tape', song: song(0.4, 0.2, 200 * Q), play: true })
+    const o = m.run(100)
+    expect(o.r / o.l).toBeCloseTo(0.5, 2)
+    expect(o.meters.usb[2]).toBeCloseTo(0.2, 2)
+    m.send({ t: 'tape', play: false })
+    expect(m.run(60).l).toBeCloseTo(0, 3)
+    expect(m.run(40).meters.tape).toEqual({ pos: 100 * Q, ended: false })
+    m.send({ t: 'tape', play: true })
+    m.run(130)
+    expect(m.run(40).meters.tape.pos).toBe(200 * Q)
   })
 })

@@ -364,6 +364,9 @@ export interface Pm7Ui {
   fading: { list: [string, number, number][]; at: number; ms: number }
 }
 
+/** USB RECORDER (OM p.299-306); its songs and its transport are in recorder.ts. `gain`: RECORDER INPUT and PLAYBACK OUT. `titles`: the list shows SONG TITLE, not FILE NAME. `follow`: NOW PLAYING. `cmd`: '<number> <what>', the last thing asked of the transport or the list. */
+export interface RecorderSet { gain: [number, number]; single: boolean; repeat: boolean; titles: boolean; follow: boolean; format: string; rate: string; cmd: string }
+
 export interface Pm7State {
   version: number
   channels: Channel[]
@@ -456,6 +459,7 @@ export interface Pm7State {
   links: { of: number[]; params: string[]; buses: string[] }
   /** Plug-ins, GEQs and the Automixer (model/rackState.ts). */
   rack: RackState
+  recorder: RecorderSet
   /** The libraries, by kind (LIBRARY_KINDS), each in the order of its numbers. */
   libs: Record<string, LibItem[]>
   /** [COPY] buffer: the kind of strip and its parameters ('' empty). */
@@ -559,6 +563,7 @@ export function createPm7State(): Pm7State {
     portToPort: {},
     links: { of: times(CHANNELS + MIXES + MATRICES + 2, () => -1), params: times(104, () => ''), buses: times(104, () => '') },
     rack: createRack(),
+    recorder: { gain: [0, 0], single: false, repeat: false, titles: true, follow: true, format: 'WAV 16bit', rate: '48kHz', cmd: '' },
     libs: Object.fromEntries(LIBRARY_KINDS.map((k) => [k, []])),
     selected: 'ch 1',
     ui: {
