@@ -95,6 +95,12 @@ jobs:
           E2E_OPUS: /tmp/e2e/opus
         run: node e2e/x32.mjs
 
+      - name: X32 + DAW turu
+        working-directory: apps/web
+        env:
+          NODE_PATH: /tmp/pw/node_modules
+        run: node e2e/x32daw.mjs
+
       - name: Üç mikser (REC) turu
         working-directory: apps/web
         env:

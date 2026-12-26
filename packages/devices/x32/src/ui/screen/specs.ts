@@ -2,15 +2,15 @@
 // (PAGE ◀ ▶), the rows of its list (LAYER ▲ ▼), and per encoder a label, a value, a turn and a push.
 // Pure: the front panel turns the physical encoders through it, the display draws the same boxes.
 
-import type { Draft } from 'immer'
+import { current, type Draft } from 'immer'
 import { draftChannel } from '../../model/banks'
-import { defaultParams, formatParam, FX_DEFS, FX_SEND_SLOTS, FX_TYPES, stepParam, type FxSlot } from '../../model/fx'
-import { loadFxPreset, loadPreset, loadRoutePreset, recallScene, saveFxPreset, saveRoutePreset, saveScene, savePreset, sceneName, undoRecall } from '../../model/scenes'
+import { defaultParams, formatParam, FX_DEFS, FX_INSERT, FX_SEND_SLOTS, fxTypesOf, stepParam, type FxSlot } from '../../model/fx'
+import { loadFxPreset, loadPreset, loadRoutePreset, recallScene, saveFxPreset, saveRoutePreset, saveScene, savePreset, recallSnippet, saveSnippet, sceneName, snippetName, undoRecall } from '../../model/scenes'
 import { backspace, CHARSETS, insertChar, namedOf, PRESET_NAMES, scribbleTargets, targetName } from '../../model/names'
 import { BUTTON_TARGETS, KNOB_TARGETS, assignKnobs, targetLabel } from '../../model/assign'
 import { oscDestName } from '../../model/osc'
 import { usbJump, usbPick, usbPlay, usbPlayPicked, usbRecord, usbStop, usbDownload, usbDelete, usbStore, clock } from '../../audio/usb'
-import { CARD_CONFIGS, CONFIG_PREFS, LINK_PREFS, RTA_OPTIONS, RTA_SOURCES, CHAN_SAFE_IDS, COLORS, createStrip, createX32State, defaultName, EQ_TYPES, GATE_MODES, ICONS, KEY_TYPES, LIB_CH_SCOPE, LIB_ROUTE_SCOPE, MIDI_OPTIONS, MON_SOURCES, OSC_DESTS, OSC_TYPES, OUT_BLOCKS, OUT_TAPS, PARAM_SAFE, REMOTE_PROTOCOLS, TALK_DESTS, GAIN_MAX, GAIN_MIN, IN_SOURCES, LIBRARY_SLOTS, OFF_DB, RATIOS, SCENE_SLOTS, stripId, stripIndex, xlrBlocks, type Bus, type Dyn, type Eq, type Key, type Master, type Page, type Strip, type X32State } from '../../model/state'
+import { KEY_SRCS, OUT_SOURCES, SEND_TAPS, SEND_TAP_NAMES, CARD_CONFIGS, CONFIG_PREFS, LINK_PREFS, RTA_OPTIONS, RTA_SOURCES, CHAN_SAFE_IDS, COLORS, createStrip, createX32State, defaultName, EQ_TYPES, GATE_MODES, ICONS, KEY_TYPES, LIB_CH_SCOPE, LIB_ROUTE_SCOPE, MIDI_OPTIONS, MON_SOURCES, OSC_DESTS, OSC_TYPES, OUT_BLOCKS, OUT_TAPS, PARAM_SAFE, REMOTE_PROTOCOLS, TALK_DESTS, GAIN_MAX, GAIN_MIN, IN_SOURCES, LIBRARY_SLOTS, OFF_DB, RATIOS, SCENE_SLOTS, stripId, stripIndex, xlrBlocks, type Bus, type Dyn, type Eq, type Key, type Master, type Page, type Strip, type X32State } from '../../model/state'
 import { selection } from '../selection'
 
 export interface Enc {
@@ -57,6 +57,7 @@ export function layers(s: X32State): number {
   const { page, tab } = s.ui
   if (page === 'home' && (tab === 0 || tab === 2 || tab === 3 || tab === 5)) return selection(s).kind === 'strip' || tab === 0 || tab === 3 || tab === 5 ? 2 : 1
   if (page === 'setup' && tab === SETUP_TAB.preamps) return 2
+  if (page === 'effects' && tab > 0) return Math.max(1, Math.ceil(FX_DEFS[s.fx[tab - 1].type].params.length / 6))
   return 1
 }
 
@@ -72,7 +73,7 @@ export function rows(s: X32State): number {
   if (page === 'usb' && tab === 1) return USB_ACTIONS.length
   if (page === 'assign' && tab > 0) return 12
   if (page === 'effects' && tab === 0) return 8
-  if (page === 'scenes' && tab <= 1) return SCENE_SLOTS
+  if (page === 'scenes' && tab <= 2) return SCENE_SLOTS
   if (page === 'utility') return SCENE_SLOTS
   return 0
 }
@@ -109,6 +110,9 @@ export function sourceName(v: string): string {
   if (v === 'USBR') return 'USB R'
   if (/^bus\d+$/.test(v)) return `MixBus ${v.slice(3).padStart(2, '0')}`
   if (/^mtx\d+$/.test(v)) return `Matrix ${v.slice(3)}`
+  if (/^ch\d+$/.test(v)) return `Ch ${v.slice(2).padStart(2, '0')}`
+  if (/^aux\d+$/.test(v)) return `Aux ${v.slice(3)}`
+  if (/^fx\d+$/.test(v)) return defaultName(v)
   return { mainL: 'Main L', mainR: 'Main R', mainC: 'M/C', monL: 'Mon L', monR: 'Mon R' }[v] ?? v
 }
 
@@ -177,16 +181,17 @@ function configTab(s: X32State): Enc[] {
   const insert: Enc[] = hasIns
     ? [
         insertPosEnc(c),
-        { label: 'Insert', text: `FX${c.insertSlot}`, t: (c.insertSlot - 5) / 3, on: c.insert > 0, pushLabel: 'Connect',
+        { label: 'Insert', text: `FX${c.insertSlot}`, t: (c.insertSlot - 1) / 7, on: c.insert > 0, pushLabel: 'Connect',
           turn: (d, n) => {
             const x = selDraft(d)
-            x.insertSlot = clamp(c.insertSlot + n, 5, 8)
+            x.insertSlot = clamp(c.insertSlot + n, 1, 8)
             if (x.insert) x.insert = x.insertSlot
           },
           push: (d) => void (selDraft(d).insert = c.insert ? 0 : c.insertSlot) },
       ]
     : [blank, blank]
-  if (sel.kind !== 'strip') return [blank, blank, blank, blank, ...insert]
+  // buses link in pairs (UM 5.2); a linked pair's sends have a pan
+  if (sel.kind !== 'strip') return [sel.kind === 'bus' ? { label: 'Link', text: onOff(c.link), on: c.link, pushLabel: 'Link', push: (d) => void (selDraft(d).link = !c.link) } : blank, blank, blank, blank, ...insert]
   const k = sel.c
   const fxRet = sel.k >= 40
   return [
@@ -205,7 +210,6 @@ function sourceEnc(s: X32State, k: Strip): Enc {
   return { label: 'Source', text: sourceName(v), t: i / (IN_SOURCES.length - 1), on: k.source === v, pushLabel: 'Connect', turn: (d, n) => setPick(d, 2, clamp(i + n, 0, IN_SOURCES.length - 1)), push: (d) => void (selStrip(d)!.source = v) }
 }
 
-const KEY_SRCS = ['self', ...Array.from({ length: 48 }, (_, k) => stripId(k))]
 /** Layer 2 of gate and dyn: the side chain (key filter, key solo, key source). */
 function keyEncs(s: X32State, key: Key, draft: (d: Draft<X32State>) => Draft<Key>): Enc[] {
   const ki = clamp(pk(s, 5), 0, KEY_SRCS.length - 1)
@@ -273,8 +277,8 @@ function eqTab(s: X32State): Enc[] {
     strip
       ? { label: 'Lo Cut', text: `${hz(strip.lowCut.freq)} Hz`, t: logT(strip.lowCut.freq, 20, 400), on: strip.lowCut.on, pushLabel: 'Lo Cut', turn: (d, n) => void (selStrip(d)!.lowCut.freq = Math.round(logStep(strip.lowCut.freq, n, 20, 400))), push: (d) => void (selStrip(d)!.lowCut.on = !strip.lowCut.on) }
       : blank,
-    { label: 'Freq', text: hz(b.freq), t: logT(b.freq, 20, 20000), on: s.rta.spectro, pushLabel: 'Spectro', turn: (d, n) => void (band(d).freq = Math.round(logStep(b.freq, n * 0.5, 20, 20000))), push: (d) => void (d.rta.spectro = !s.rta.spectro) },
-    { label: 'Gain', text: `${b.gain > 0 ? '+' : ''}${b.gain.toFixed(1)}`, t: (b.gain + 15) / 30, on: s.rta.post, pushLabel: s.rta.post ? 'RTA Post' : 'RTA Pre', turn: (d, n) => void (band(d).gain = clamp(b.gain + n * 0.25, -15, 15)), push: (d) => void (d.rta.post = !s.rta.post) },
+    { label: 'Freq', text: hz(b.freq), t: logT(b.freq, 20, 20000), on: s.rta.options[4], pushLabel: 'Spectro', turn: (d, n) => void (band(d).freq = Math.round(logStep(b.freq, n * 0.5, 20, 20000))), push: (d) => void (d.rta.options[4] = !s.rta.options[4]) },
+    { label: 'Gain', text: `${b.gain > 0 ? '+' : ''}${b.gain.toFixed(1)}`, t: (b.gain + 15) / 30, on: !s.rta.options[3], pushLabel: s.rta.options[3] ? 'RTA Pre' : 'RTA Post', turn: (d, n) => void (band(d).gain = clamp(b.gain + n * 0.25, -15, 15)), push: (d) => void (d.rta.options[3] = !s.rta.options[3]) },
     { label: 'Q', text: b.q.toFixed(1), t: logT(b.q, 0.3, 10), pushLabel: 'Reset', turn: (d, n) => void (band(d).q = logStep(b.q, n, 0.3, 10)), push: (d) => void (eq(d).bands[k] = { ...fresh[k] }) },
     { label: 'Type', text: b.type, t: EQ_TYPES.indexOf(b.type) / (EQ_TYPES.length - 1), pushLabel: 'Reset All', turn: (d, n) => void (band(d).type = cycle(EQ_TYPES, b.type, n)), push: (d) => void (eq(d).bands = fresh.map((x) => ({ ...x }))) },
     { label: 'Band', text: `${k + 1}`, t: k / (c.eq.bands.length - 1), on: c.eq.on, pushLabel: 'EQ', turn: (d, n) => void (d.ui.eqBand = clamp(k + n, 0, c.eq.bands.length - 1)), push: (d) => void (eq(d).on = !c.eq.on) },
@@ -293,6 +297,16 @@ function sendsTab(s: X32State): Enc[] {
     const x = list[n0]
     if (!x) return blank
     const draft = (d: Draft<X32State>) => (strip ? selStrip(d)!.sends[n0] : selDraft(d).matrix[n0])
+    // into a linked bus pair: the odd encoder is the pair's level, the even one its pan (UM 5.2)
+    if (strip && s.buses[n0 & ~1].link) {
+      const odd = n0 & ~1
+      const y = list[odd]
+      const to = (d: Draft<X32State>) => selStrip(d)!.sends[odd]
+      const pan = y.pan ?? (sel.c as Strip).pan
+      return n0 === odd
+        ? { label: `Bus ${odd + 1}-${odd + 2}`, text: db(y.level), t: lvlT(y.level), on: y.on, pushLabel: 'On', turn: (d, n) => void (to(d).level = stepLevel(y.level, n)), push: (d) => void (to(d).on = !y.on) }
+        : { label: `Pan ${odd + 1}-${odd + 2}`, text: panText(pan), t: (pan + 100) / 200, on: y.pan === undefined, pushLabel: 'Pan Follow', turn: (d, n) => void (to(d).pan = clamp(pan + n * 2, -100, 100)), push: (d) => void (y.pan === undefined ? (to(d).pan = pan) : delete to(d).pan) }
+    }
     return { label: strip ? `Bus ${n0 + 1}` : `Mtx ${n0 + 1}`, text: db(x.level), t: lvlT(x.level), on: x.on, pushLabel: 'On', turn: (d, n) => void (draft(d).level = stepLevel(x.level, n)), push: (d) => void (draft(d).on = !x.on) }
   }
   const bank: Enc = {
@@ -301,9 +315,10 @@ function sendsTab(s: X32State): Enc[] {
   }
   if (strip && s.ui.layer === 1) {
     const tap = (i: number): Enc => {
-      const b = s.buses[first + i]
-      const pair = [first + i, first + i + 1]
-      return { label: `Tap ${first + i + 1}-${first + i + 2}`, text: b.tap === 'pre' ? 'Pre Fader' : 'Post Fader', turn: (d) => pair.forEach((j) => void (d.buses[j].tap = b.tap === 'pre' ? 'post' : 'pre')) }
+      // a channel has one tap per bus pair (X32 /ch/xx/mix/01/type: odd buses only)
+      const odd = (first + i) & ~1
+      const own = (sel.c as Strip).sends[odd].tap ?? s.buses[odd].tap
+      return { label: `Tap ${odd + 1}-${odd + 2}`, text: SEND_TAP_NAMES[own], t: SEND_TAPS.indexOf(own) / (SEND_TAPS.length - 1), turn: (d, n) => [odd, odd + 1].forEach((j) => void (selStrip(d)!.sends[j].tap = SEND_TAPS[clamp(SEND_TAPS.indexOf(own) + n, 0, SEND_TAPS.length - 1)])) }
     }
     return [tap(0), blank, tap(2), blank, blank, bank]
   }
@@ -338,6 +353,7 @@ export const OUT_CATS: [string, string[]][] = [
   ['Main', ['mainL', 'mainR', 'mainC']],
   ['MixBus', Array.from({ length: 16 }, (_, i) => `bus${i + 1}`)],
   ['Matrix', Array.from({ length: 6 }, (_, i) => `mtx${i + 1}`)],
+  ['Direct Out', OUT_SOURCES.filter((v) => /^(ch|aux|fx)\d+$/.test(v))],
   ['Monitor', ['monL', 'monR']],
 ]
 const catOf = (v: string) => Math.max(0, OUT_CATS.findIndex(([, l]) => l.includes(v)))
@@ -441,7 +457,11 @@ function setup(s: X32State): Enc[] {
       blank,
       blank,
       { label: 'Link', text: LINK_PREFS[lk], t: lk / (LINK_PREFS.length - 1), on: s.setup.linkPrefs[lk], pushLabel: onOff(s.setup.linkPrefs[lk]), turn: (d, n) => setPick(d, 3, clamp(lk + n, 0, LINK_PREFS.length - 1)), push: (d) => void (d.setup.linkPrefs[lk] = !s.setup.linkPrefs[lk]) },
-      { label: 'Bus Config', text: ['All Post', 'All Pre'][scheme], t: scheme, pushLabel: 'Set', turn: (d, n) => setPick(d, 4, clamp(scheme + n, 0, 1)), push: (d) => d.buses.forEach((x) => void (x.tap = scheme ? 'pre' : 'post')) },
+      { label: 'Bus Config', text: ['All Post', 'All Pre'][scheme], t: scheme, pushLabel: 'Set', turn: (d, n) => setPick(d, 4, clamp(scheme + n, 0, 1)), push: (d) => {
+        d.buses.forEach((x) => void (x.tap = scheme ? 'pre' : 'post'))
+        // every channel's own tap goes back to its bus
+        d.strips.forEach((c) => c.sends.forEach((x) => void delete x.tap))
+      } },
       blank,
     ]
   }
@@ -768,10 +788,14 @@ function effects(s: X32State): Enc[] {
   if (tab > 0) {
     const k = tab - 1
     const f: FxSlot = s.fx[k]
-    const params = FX_DEFS[f.type].params.concat(Array(6).fill(null)).slice(0, 6).map((p, i): Enc => {
+    const all = FX_DEFS[f.type].params
+    const params = Array.from({ length: 6 }, (_, e): Enc => {
+      // LAYER ▲▼ turns the pages of a type with more than six
+      const i = Math.min(s.ui.layer, layers(s) - 1) * 6 + e
+      const p = all[i]
       if (!p) return blank
       const v = f.params[i]
-      return { label: p.name, text: formatParam(p, v), t: p.log ? logT(v, p.min, p.max) : (v - p.min) / (p.max - p.min), turn: (d, n) => void (d.fx[k].params[i] = stepParam(p, v, n)) }
+      return { label: p.name, text: formatParam(p, v), t: p.log ? logT(v, p.min, p.max) : (v - p.min) / (p.max - p.min || 1), turn: (d, n) => void (d.fx[k].params[i] = stepParam(p, v, n)) }
     })
     // the 6th encoder's push goes back to the effects home tab (UM 7.7.2)
     const back = (d: Draft<X32State>) => {
@@ -784,20 +808,23 @@ function effects(s: X32State): Enc[] {
   }
   const k = s.ui.fxSlot
   const f: FxSlot = s.fx[k]
-  const ty = clamp(pk(s, 4), 0, FX_TYPES.length - 1)
-  const src = clamp(pk(s, 0), 0, 15)
+  const types = fxTypesOf(k)
+  const ty = clamp(pk(s, 4), 0, types.length - 1)
+  // UM 7.7.1: FX 1-4 play a mix bus, or work as an insert (0 here, the buses after it)
+  const srcAt = clamp(pk(s, 0), 0, 16)
+  const src = srcAt === 0 ? FX_INSERT : srcAt - 1
   const srcR = clamp(pk(s, 1), 0, 15)
   return [
     k < FX_SEND_SLOTS
-      ? { label: 'Source L', text: `MixBus ${String(src + 1).padStart(2, '0')}`, t: src / 15, on: src === f.source, pushLabel: 'Connect', turn: (d, n) => setPick(d, 0, clamp(src + n, 0, 15)), push: (d) => void (d.fx[k].source = src) }
+      ? { label: 'Source L', text: src === FX_INSERT ? 'Insert' : `MixBus ${String(src + 1).padStart(2, '0')}`, t: srcAt / 16, on: src === f.source, pushLabel: 'Connect', turn: (d, n) => setPick(d, 0, clamp(srcAt + n, 0, 16)), push: (d) => void (d.fx[k].source = src) }
       : { label: 'Source L', text: 'Insert' },
-    k < FX_SEND_SLOTS
+    k < FX_SEND_SLOTS && f.source !== FX_INSERT
       ? { label: 'Source R', text: `MixBus ${String(srcR + 1).padStart(2, '0')}`, t: srcR / 15, on: srcR === f.sourceR, pushLabel: 'Connect', turn: (d, n) => setPick(d, 1, clamp(srcR + n, 0, 15)), push: (d) => void (d.fx[k].sourceR = srcR) }
       : { label: 'Source R', text: 'Insert' },
     blank,
     blank,
-    { label: 'Type', text: FX_DEFS[FX_TYPES[ty]].name, t: ty / (FX_TYPES.length - 1), on: FX_TYPES[ty] === f.type, pushLabel: 'Assign', turn: (d, n) => setPick(d, 4, clamp(ty + n, 0, FX_TYPES.length - 1)), push: (d) => {
-      const t = FX_TYPES[ty]
+    { label: 'Type', text: FX_DEFS[types[ty]].name, t: ty / (types.length - 1), on: types[ty] === f.type, pushLabel: 'Assign', turn: (d, n) => setPick(d, 4, clamp(ty + n, 0, types.length - 1)), push: (d) => {
+      const t = types[ty]
       if (d.fx[k].type === t) return
       d.fx[k].type = t
       d.fx[k].params = defaultParams(t)
@@ -855,7 +882,7 @@ function utility(s: X32State): Enc[] {
     { label: 'Scene', text: `${String(r).padStart(2, '0')}: ${sc?.name ?? '—'}`, t: r / (SCENE_SLOTS - 1), turn: (d, n) => void (d.ui.scene = d.ui.row = clamp(r + n, 0, SCENE_SLOTS - 1)) },
     sc ? { label: 'Copy', text: '', pushLabel: 'Copy', push: () => void (sceneClip = JSON.parse(JSON.stringify(sc))) } : blank,
     sceneClip ? { label: 'Paste', text: sceneClip.name, pushLabel: 'Paste', push: (d) => void (d.scenes[r] = JSON.parse(JSON.stringify(sceneClip))) } : blank,
-    sc ? { label: 'Load', text: 'GO', pushLabel: 'Load', act: (x) => recallScene(x, r) } : blank,
+    sc ? { label: 'Load', text: 'GO', pushLabel: 'Load', act: (x) => loadScene(x, r) } : blank,
     { label: 'Save', text: sc ? 'overwrite' : 'new', pushLabel: 'Save', act: (x) => saveScene(x, r, sc?.name ?? sceneName(r)) },
     blank,
   ]
@@ -877,6 +904,38 @@ function safeCols(s: X32State, cols: [number, number][], names: (i: number) => s
   return [...encs, blank, blank, blank, blank, blank, blank].slice(0, 6)
 }
 
+const ask = (s: X32State, what: string): X32State => ({ ...s, ui: { ...s.ui, confirm: what } })
+/** Loads a scene, after a question with SETUP › config › Confirm Scene Load. */
+export const loadScene = (s: X32State, slot: number): X32State => (s.scenes[slot] && s.setup.prefs[2] ? ask(s, `load:${slot}`) : recallScene(s, slot))
+
+/** SCENES › bits, encoders 3-6 (UM 7.13.3): parameters of inputs, of buses and the console, then the
+ * inputs and the outputs a snippet holds. */
+export const SNIP_COLS: { title: string; key: 'params' | 'chans'; range: [number, number] }[] = [
+  { title: 'Param In', key: 'params', range: [0, 8] },
+  { title: 'Param Out', key: 'params', range: [8, 19] },
+  { title: 'Inputs', key: 'chans', range: [0, 48] },
+  { title: 'Outputs', key: 'chans', range: [48, 88] },
+]
+export const snipItem = (c: number, i: number): string => {
+  const { key, range } = SNIP_COLS[c]
+  return key === 'params' ? PARAM_SAFE[range[0] + i].replace(/^In: /, '') : chanSafeName(CHAN_SAFE_IDS[range[0] + i])
+}
+
+function snippets(s: X32State): Enc[] {
+  const r = s.ui.row
+  const sn = s.snippets[r]
+  const sv = clamp(pk(s, 1), 0, SCENE_SLOTS - 1)
+  return [
+    { ...rowEnc(s, 'Load', (k) => `${String(k).padStart(2, '0')}: ${s.snippets[k]?.name ?? '—'}`), pushLabel: sn ? 'Load' : undefined, act: sn ? (x) => recallSnippet(x, r) : undefined },
+    { label: 'Save', text: s.snippets[sv]?.name ?? snippetName(sv), t: sv / (SCENE_SLOTS - 1), pushLabel: 'Save', turn: (d, n) => setPick(d, 1, clamp(sv + n, 0, SCENE_SLOTS - 1)), act: (x) => (x.snippets[sv] && x.setup.prefs[1] ? ask(x, `savebit:${sv}`) : saveSnippet(x, sv)) },
+    ...SNIP_COLS.map(({ title, key, range: [a, b] }, c): Enc => {
+      const i = clamp(pk(s, 2 + c), 0, b - a - 1)
+      const on = s.snipFilter[key][a + i]
+      return { label: title, text: snipItem(c, i), t: i / (b - a - 1), on, pushLabel: onOff(on), turn: (d, n) => setPick(d, 2 + c, clamp(i + n, 0, b - a - 1)), push: (d) => void (d.snipFilter[key][a + i] = !on) }
+    }),
+  ]
+}
+
 function scenes(s: X32State): Enc[] {
   const tab = s.ui.tab
   const r = s.ui.scene
@@ -886,15 +945,15 @@ function scenes(s: X32State): Enc[] {
     const sv = clamp(pk(s, 1), 0, SCENE_SLOTS - 1)
     const there = s.scenes[sv]
     return [
-      { ...pickScene, label: 'Load', pushLabel: sc ? 'Load' : undefined, act: sc ? (x) => recallScene(x, r) : undefined },
-      { label: 'Save', text: `${String(sv).padStart(2, '0')}: ${there ? 'overwrite' : 'new'}`, t: sv / (SCENE_SLOTS - 1), pushLabel: 'Save', turn: (d, n) => setPick(d, 1, clamp(sv + n, 0, SCENE_SLOTS - 1)), act: (x) => saveScene(x, sv, there?.name ?? sceneName(sv)) },
+      { ...pickScene, label: 'Load', pushLabel: sc ? 'Load' : undefined, act: sc ? (x) => loadScene(x, r) : undefined },
+      { label: 'Save', text: `${String(sv).padStart(2, '0')}: ${there ? 'overwrite' : 'new'}`, t: sv / (SCENE_SLOTS - 1), pushLabel: 'Save', turn: (d, n) => setPick(d, 1, clamp(sv + n, 0, SCENE_SLOTS - 1)), act: (x) => (there && x.setup.prefs[1] ? ask(x, `save:${sv}`) : saveScene(x, sv, there?.name ?? sceneName(sv))) },
       sc ? { label: 'Delete', text: `${String(r).padStart(2, '0')}`, pushLabel: 'Delete', push: (d) => void (d.ui.confirm = `scene:${r}`) } : blank,
       blank,
       blank,
       blank,
     ]
   }
-  if (tab === 2) return [blank, blank, blank, blank, blank, blank]
+  if (tab === 2) return snippets(s)
   if (tab === 3) return safeCols(s, PARAM_COLS, (i) => PARAM_SAFE[i], s.paramSafe, 'paramSafe')
   if (tab === 4) return safeCols(s, CHAN_COLS, (i) => chanSafeName(CHAN_SAFE_IDS[i]), s.chanSafe, 'chanSafe')
   if (tab === 5) {
@@ -908,7 +967,7 @@ function scenes(s: X32State): Enc[] {
   }
   const skip = clamp(pk(s, 1), 0, SCENE_SLOTS - 1)
   return [
-    { ...pickScene, pushLabel: sc ? 'GO' : undefined, act: sc ? (x) => recallScene(x, r) : undefined },
+    { ...pickScene, pushLabel: sc ? 'GO' : undefined, act: sc ? (x) => loadScene(x, r) : undefined },
     { label: 'Skip', text: `${String(skip).padStart(2, '0')}`, t: skip / (SCENE_SLOTS - 1), on: s.sceneSkip[skip], pushLabel: 'Skip', turn: (d, n) => setPick(d, 1, clamp(skip + n, 0, SCENE_SLOTS - 1)), push: (d) => void (d.sceneSkip[skip] = !s.sceneSkip[skip]) },
     blank,
     blank,
@@ -985,9 +1044,9 @@ export function initPicks(d: Draft<X32State>): void {
     p[2] = Math.max(0, catOf(s.usb.src[0]) - 1)
     p[3] = Math.max(0, OUT_CATS[catOf(s.usb.src[0])][1].indexOf(s.usb.src[0]))
   } else if (page === 'effects' && tab === 0) {
-    p[0] = s.fx[s.ui.fxSlot].source
+    p[0] = s.fx[s.ui.fxSlot].source + 1
     p[1] = s.fx[s.ui.fxSlot].sourceR
-    p[4] = FX_TYPES.indexOf(s.fx[s.ui.fxSlot].type)
+    p[4] = Math.max(0, fxTypesOf(s.ui.fxSlot).indexOf(s.fx[s.ui.fxSlot].type))
   } else if (page === 'assign' && tab > 0) {
     const isKnob = row < 4
     const ts = tab - 1
@@ -1019,17 +1078,23 @@ function runConfirm(d: Draft<X32State>, what: string): void {
     if (d.ui.sceneLoaded === n) d.ui.sceneLoaded = -1
     return
   }
+  // a loaded or saved scene is a new whole state
+  const whole = (x: X32State) => void Object.assign(d, x)
+  if (kind === 'load') return whole(recallScene(current(d) as X32State, n))
+  if (kind === 'save') return whole(saveScene(current(d) as X32State, n, d.scenes[n]?.name ?? sceneName(n)))
+  if (kind === 'savebit') return whole(saveSnippet(current(d) as X32State, n))
   if (kind !== 'init') return
   const f = createX32State()
   if (n === 1) {
     d.scenes = f.scenes
+    d.snippets = f.snippets
     d.ui.sceneLoaded = -1
   } else if (n === 2) {
     d.library = f.library
     d.libFx = f.libFx
     d.libRoute = f.libRoute
   } else {
-    const keep = { ui: d.ui, scenes: d.scenes, library: d.library, libFx: d.libFx, libRoute: d.libRoute, sceneSkip: d.sceneSkip }
+    const keep = { ui: d.ui, scenes: d.scenes, snippets: d.snippets, library: d.library, libFx: d.libFx, libRoute: d.libRoute, sceneSkip: d.sceneSkip }
     Object.assign(d, f, JSON.parse(JSON.stringify(keep)))
   }
 }

@@ -11,10 +11,11 @@ const RATE = 44100
 const FRAMES = 220 // 5 ms
 const AMP = Math.round(32767 * 10 ** (-18 / 20))
 
-// 1 kHz repeats exactly every 441 samples: one period table, looked up (the hub must not be the slow part)
-const SINE = Int16Array.from({ length: 441 }, (_, i) => Math.round(AMP * Math.sin((2 * Math.PI * 1000 * i) / RATE)))
+// Multiples of 100 Hz repeat exactly every 441 samples: one period table, looked up (the hub must not be the slow part)
+/** One period of the tones (Hz, multiples of 100), each at −18 dBFS. */
+const period = (tones) => Int16Array.from({ length: 441 }, (_, i) => Math.round(AMP * tones.reduce((v, f) => v + Math.sin((2 * Math.PI * f * i) / RATE), 0)))
 
-function frame(channels, pos, seq) {
+function frame(channels, pos, seq, table) {
   const count = channels.length
   const at = 20 + count + (count & 1)
   const buf = Buffer.alloc(at + count * FRAMES * 2)
@@ -27,14 +28,15 @@ function frame(channels, pos, seq) {
   buf.writeUInt16LE(seq & 0xffff, 18)
   channels.forEach((c, i) => buf.writeUInt8(c, 20 + i))
   const one = new Int16Array(FRAMES)
-  for (let i = 0; i < FRAMES; i++) one[i] = SINE[(pos + i) % 441]
+  for (let i = 0; i < FRAMES; i++) one[i] = table[(pos + i) % 441]
   const bytes = Buffer.from(one.buffer)
   for (let k = 0; k < count; k++) bytes.copy(buf, at + k * FRAMES * 2)
   return buf
 }
 
-/** Starts a hub on 127.0.0.1:port sending `channels` channels (wire 0..n-1). Resolves to { stop, stats }. */
-export function startFakeHub({ channels = 8, port = 47410 } = {}) {
+/** Starts a hub on 127.0.0.1:port sending `channels` channels (wire 0..n-1), every one the `tones`. Resolves to { stop, stats }. */
+export function startFakeHub({ channels = 8, port = 47410, tones = [1000] } = {}) {
+  const table = period(tones)
   const list = Array.from({ length: channels }, (_, i) => i)
   const meta = JSON.stringify({ t: 'meta', channels: list.map((ch) => ({ ch, name: `Fake ${ch + 1}`, color: '#808080' })) })
   const cors = (req) => ({ 'Access-Control-Allow-Origin': req.headers.origin ?? '*', 'Access-Control-Allow-Private-Network': 'true', Vary: 'Origin' })
@@ -60,7 +62,7 @@ export function startFakeHub({ channels = 8, port = 47410 } = {}) {
     last = now
     const due = Math.floor(((performance.now() - t0) / 1000) * RATE / FRAMES)
     for (; sent < due; sent++) {
-      const buf = frame(list, sent * FRAMES, sent)
+      const buf = frame(list, sent * FRAMES, sent, table)
       for (const c of wss.clients) if (c.readyState === 1) c.send(buf)
       stats.frames++
     }

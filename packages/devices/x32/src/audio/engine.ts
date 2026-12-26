@@ -5,7 +5,7 @@
 import { createStore } from 'zustand/vanilla'
 import { engineGraph, feeds, listening, listenRows, MAX_FEEDS, MeterPoint, routing, SAMPLE_RATE, setPortGains, setSoundHold, startEngine } from '@audiovibe/engine'
 import workletUrl from './x32Worklet.ts?worker&url'
-import { fxRuns, inputMap, nodeProcs, portGains, stateGains } from './params'
+import { fxRuns, inputMap, nodeProcs, portGains, portUnity, stateGains } from './params'
 import { N_JACKS, N_NODES, type FromX32Worklet, type NodeProc, type ToX32Worklet, type X32Peaks } from './protocol'
 import { OUTPUT_JACKS } from '../layout'
 import { x32Live } from '../live'
@@ -75,8 +75,8 @@ export async function startX32Audio(): Promise<void> {
     await ctx.audioWorklet.addModule(workletUrl)
     node = new AudioWorkletNode(ctx, 'x32-mix', {
       numberOfInputs: MAX_FEEDS,
-      numberOfOutputs: 2,
-      outputChannelCount: [2, 2],
+      numberOfOutputs: 3,
+      outputChannelCount: [2, 2, 1],
       channelCount: 1,
       channelCountMode: 'explicit',
       processorOptions: { inputs: MAX_FEEDS },
@@ -145,7 +145,7 @@ function pushState() {
     pushInputs()
   }
   if (!state || !deviceId) return
-  if (active) setPortGains('x32', portGains(deviceId, state))
+  if (active) setPortGains('x32', portGains(deviceId, state), portUnity(deviceId, state))
   setSoundHold('x32-osc', active && state.osc.on)
   if (!node) return
   const procs = nodeProcs(state, SAMPLE_RATE)
@@ -156,14 +156,14 @@ function pushState() {
     return p
   })
   if (changed.some((p) => p)) post({ t: 'proc', nodes: changed })
-  const runs = fxRuns(state).map((r, k) => {
+  const runs = fxRuns(state, SAMPLE_RATE).map((r, k) => {
     const key = JSON.stringify(r)
     if (sentFx[k] === key) return null
     sentFx[k] = key
     return r
   })
   if (runs.some((r) => r)) post({ t: 'fx', slots: runs })
-  post({ t: 'gains', gains: stateGains(state) })
+  post({ t: 'gains', gains: stateGains(state, SAMPLE_RATE) })
 }
 
 /** The listened stage: each listener hears the X32 jack its cable is plugged into (OUT 15, AUX OUT 2…). */
@@ -206,25 +206,38 @@ function updateMeters(m: X32Peaks) {
 
 export { N_NODES }
 
-/** RTA bands (METERS › rta, UM 7.3): 31 third-octave levels in dB of what the console plays (the monitor).
- * TODO: the RTA source encoder is stored only; the selected or a fixed channel is not analysed yet. */
-export const RTA_FREQS = Array.from({ length: 31 }, (_, i) => 20 * Math.pow(2, i / 3))
+/** The RTA's bands (UM 5.19: 100, from 20 Hz to 20 kHz) and their centres. */
+export const RTA_BANDS = 100
+export const RTA_FREQS = Array.from({ length: RTA_BANDS }, (_, i) => 20 * Math.pow(1000, i / (RTA_BANDS - 1)))
+/** A full scale sine reads 0 dB: half of it is in the negative frequencies (6 dB) and the analyser's
+ * Blackman window takes 7.5 dB. */
+const RTA_CAL = 13.6
+
+/** Band levels, dBFS, from the analyser's bins (dB). Low bands are narrower than a bin: read between two. */
+export function bandsOf(bins: ArrayLike<number>, binHz: number): number[] {
+  const half = Math.pow(1000, 0.5 / (RTA_BANDS - 1))
+  return RTA_FREQS.map((f) => {
+    const lo = f / half / binHz
+    const hi = (f * half) / binHz
+    const at = f / binHz
+    const k = Math.min(bins.length - 2, Math.floor(at))
+    let m = bins[k] + (bins[k + 1] - bins[k]) * (at - k)
+    if (!Number.isFinite(m)) m = -Infinity
+    for (let b = Math.ceil(lo); b <= hi && b < bins.length; b++) m = Math.max(m, bins[b])
+    return m + RTA_CAL
+  })
+}
+
+/** The RTA's levels now: what the worklet sends to output 2 (params.ts rtaTap). */
 export function rtaBands(): number[] | null {
   if (!ctx || !node || !active) return null
   if (!analyser) {
     analyser = ctx.createAnalyser()
-    analyser.fftSize = 4096
-    analyser.smoothingTimeConstant = 0.7
-    node.connect(analyser, 0)
+    analyser.fftSize = 8192
+    analyser.smoothingTimeConstant = 0.6
+    node.connect(analyser, 2)
     fftBuf = new Float32Array(analyser.frequencyBinCount)
   }
   analyser.getFloatFrequencyData(fftBuf!)
-  const binHz = ctx.sampleRate / analyser.fftSize
-  return RTA_FREQS.map((f) => {
-    const lo = Math.max(1, Math.floor((f / 1.122) / binHz))
-    const hi = Math.max(lo, Math.ceil((f * 1.122) / binHz))
-    let m = -Infinity
-    for (let b = lo; b <= hi && b < fftBuf!.length; b++) m = Math.max(m, fftBuf![b])
-    return m
-  })
+  return bandsOf(fftBuf!, ctx.sampleRate / analyser.fftSize)
 }

@@ -4,6 +4,7 @@
 
 import { produce, type Draft } from 'immer'
 import { createStore } from 'zustand/vanilla'
+import { applyLinks } from './model/link'
 import type { X32State } from './model/state'
 
 export interface X32Live {
@@ -18,11 +19,12 @@ export function loadX32(deviceId: string | null, state: X32State | null): void {
   x32Live.setState({ deviceId, state: deviceId ? state : null })
 }
 
-/** One edit of the console on screen. */
+/** One edit of the console on screen; a linked neighbour follows (model/link.ts). */
 export function editX32(fn: (d: Draft<X32State>) => void): void {
   const s = x32Live.getState().state
   if (!s) return
-  x32Live.setState({ state: produce(s, fn) })
+  const next = produce(s, fn)
+  x32Live.setState({ state: next === s ? s : produce(next, (d) => applyLinks(d, s, next)) })
 }
 
 /** A whole-state change of the console on screen (scenes, library). */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BLOCK, formatTime, headAmpFactor, meterBallistics, sampleAt, seekPosition, toBlocks } from './source'
+import { BLOCK, feedFactor, formatTime, headAmpFactor, meterBallistics, sampleAt, seekPosition, toBlocks } from './source'
 
 describe('source blocks', () => {
   it('stores silent blocks as null and keeps the rest', () => {
@@ -52,6 +52,20 @@ describe('transport helpers', () => {
     expect(formatTime(0)).toBe('0:00')
     expect(formatTime(65.9)).toBe('1:05')
     expect(formatTime(224.47)).toBe('3:44')
+  })
+})
+
+describe('feedFactor (what a feed is multiplied with)', () => {
+  it('a file plays as recorded at its refGain, whatever the port says about live sound', () => {
+    expect(feedFactor(25, 25, false, 7)).toBeCloseTo(1)
+  })
+  it('the DAW passes unchanged at the port’s own unity gain, 10 dB lower 10 dB softer', () => {
+    expect(feedFactor(7, -6, true, 7)).toBeCloseTo(1)
+    expect(20 * Math.log10(feedFactor(-3, -6, true, 7))).toBeCloseTo(-10)
+  })
+  it('a port without a unity (a Rio’s) keeps the source’s refGain; without a gain it is silent', () => {
+    expect(feedFactor(-6, -6, true, undefined)).toBeCloseTo(1)
+    expect(feedFactor(undefined, -6, true, 7)).toBe(0)
   })
 })
 

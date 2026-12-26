@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { produce, type Draft } from 'immer'
-import { createX32State, CHAN_SAFE_IDS, PARAM_SAFE, type X32State } from './model/state'
+import { createX32State, CHAN_SAFE_IDS, PARAM_SAFE, parseX32State, type X32State } from './model/state'
 import { encoders, openPage, openUtility, pageStep, rowStep, TABS, type Enc } from './ui/screen/specs'
 import { saveScene, recallScene, savePreset, loadPreset } from './model/scenes'
 import { nodeProcs } from './audio/params'
@@ -116,7 +116,9 @@ describe('HOME', () => {
     const x = edit(s, (d) => rowStep(d, 1))
     expect(labels(x)).toEqual(['Tap 1-2', '', 'Tap 3-4', '', '', 'Sends'])
     const y = turn(x, 1)
-    expect([y.buses[0].tap, y.buses[1].tap]).toEqual(['pre', 'pre'])
+    expect(y.strips[0].sends.slice(0, 3).map((v) => v.tap)).toEqual(['grp', 'grp', undefined])
+    expect(enc(turn(y, 1, -2), 1).text).toBe('Pre Fader')
+    expect(y.strips[1].sends[0].tap).toBeUndefined()
   })
 
   it('main: pan/LR, M/C level/mono, solo, fader/mute', () => {
@@ -225,12 +227,11 @@ describe('second check against the manual (19 Dec 2026)', () => {
     }
   })
 
-  it('EQ: the 2nd push switches the RTA bar/spectrograph, the 3rd RTA pre/post (UM 7.2.5)', () => {
+  it('EQ: the 2nd push lays the spectrograph under the curve, the 3rd the RTA before / after the EQ (UM 7.2.5, 7.3)', () => {
     const s = on(createX32State(), 'home', 4)
-    expect(encoders(s).map((e) => e.pushLabel)).toEqual(['Lo Cut', 'Spectro', 'RTA Post', 'Reset', 'Reset All', 'EQ'])
-    const x = push(push(s, 2), 3)
-    expect(x.rta.spectro).toBe(true)
-    expect(x.rta.post).toBe(false)
+    expect(enc(push(s, 2), 2).on).toBe(true)
+    expect(push(s, 2).rta.options[4]).toBe(true)
+    expect(push(s, 3).rta.options[3]).toBe(true)
   })
 
   it('METERS has the RTA tab and its six encoders (UM 7.3)', () => {
@@ -286,5 +287,72 @@ describe('second check against the manual (19 Dec 2026)', () => {
     const x = push(turn(s, 6), 6)
     expect(x.osc.dest).not.toBe(s.osc.dest)
     expect(turn(s, 6).osc.dest).toBe(s.osc.dest)
+  })
+})
+
+describe('third check (26 Dec 2026): what the menus change is heard', () => {
+  it('sends into a linked bus pair: one level and a pan; the pan push follows the channel again', () => {
+    let s = on(edit(createX32State(), (d) => { d.buses[0].link = d.buses[1].link = true }), 'home', 5)
+    expect(labels(s).slice(0, 3)).toEqual(['Bus 1-2', 'Pan 1-2', 'Bus 3'])
+    s = turn(s, 2, -10)
+    expect(s.strips[0].sends[0].pan).toBe(-20)
+    s = push(s, 2)
+    expect('pan' in s.strips[0].sends[0]).toBe(false)
+    expect('pan' in push(s, 2).strips[0].sends[0]).toBe(true)
+  })
+
+  it('a bus preset scheme clears the channels\' own taps', () => {
+    let s = on(edit(createX32State(), (d) => { d.strips[3].sends[0].tap = 'preEq' }), 'setup', 1)
+    s = push(turn(s, 5), 5)
+    expect(s.buses.every((b) => b.tap === 'pre')).toBe(true)
+    expect(s.strips[3].sends[0].tap).toBeUndefined()
+  })
+
+  it('routing: a direct out as an output source', () => {
+    let s = on(createX32State(), 'routing', 1)
+    for (let i = 0; i < 8 && enc(s, 3).text !== 'Direct Out'; i++) s = turn(s, 3)
+    s = push(turn(s, 4, 2), 4)
+    expect(s.routing.out[0]).toBe('ch3')
+    expect(enc(s, 4).text).toBe('Ch 03')
+  })
+
+  it('effects: LAYER turns the pages of the graphic EQ; FX 5-8 take no reverb; FX 1-4 can be inserts', () => {
+    let s = on(edit(createX32State(), (d) => { d.fx[4] = { ...d.fx[4], type: 'GEQ2', params: Array(32).fill(0) } }), 'effects', 5)
+    expect(labels(s)[0]).toBe('20')
+    s = edit(s, (d) => rowStep(d, 1))
+    expect(labels(s)[0]).toBe('80')
+    s = turn(s, 1, 4)
+    expect(s.fx[4].params[6]).toBe(2)
+    s = edit(s, (d) => rowStep(d, 9))
+    expect(labels(s)).toEqual(['20k', 'Master', '', '', '', 'Home'])
+    let h = on(edit(createX32State(), (d) => { d.ui.fxSlot = 4 }), 'effects')
+    const names = new Set<string>()
+    for (let i = 0; i < 40; i++) { h = turn(h, 5); names.add(enc(h, 5).text) }
+    expect([...names].some((n) => /Reverb|Hall/.test(n))).toBe(false)
+    let f = on(createX32State(), 'effects')
+    f = push(turn(f, 1, -20), 1)
+    expect(f.fx[0].source).toBe(-1)
+  })
+
+  it('snippets: only the ticked parameters of the ticked channels come back', () => {
+    let s = on(edit(createX32State(), (d) => { d.strips[0].fader = -5; d.strips[0].gain = 20; d.strips[1].fader = -7 }), 'scenes', 2)
+    s = push(turn(s, 3, 6), 3) // In: Fader/Pan/Mute
+    s = push(s, 5) // CH 1
+    s = push(s, 2)
+    expect(s.snippets[0]?.name).toBe('Snippet 00')
+    s = edit(s, (d) => { d.strips[0].fader = 0; d.strips[0].gain = 0; d.strips[1].fader = 0 })
+    s = push(s, 1)
+    expect([s.strips[0].fader, s.strips[0].gain, s.strips[1].fader]).toEqual([-5, 0, 0])
+    expect(parseX32State(JSON.parse(JSON.stringify(s))).snippets[0]?.chans[0]).toBe(true)
+  })
+
+  it('preferences: scene load asks, Scene Advance picks the next scene, Safe Main Levels keeps the main fader', () => {
+    let s = edit(createX32State(), (d) => { d.main.fader = -3 })
+    s = saveScene(saveScene(s, 0, 'A'), 4, 'B')
+    s = edit(s, (d) => { d.main.fader = -9; d.setup.prefs = d.setup.prefs.map(() => true); d.ui.scene = 0 })
+    s = push(on(s, 'scenes'), 1)
+    expect(s.ui.confirm).toBe('load:0')
+    s = edit(s, (d) => pageStep(d, 1))
+    expect([s.ui.confirm, s.ui.sceneLoaded, s.ui.scene, s.main.fader]).toEqual([null, 0, 4, -9])
   })
 })

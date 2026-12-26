@@ -56,6 +56,15 @@ export function headAmpFactor(gainDb: number, refGainDb: number): number {
   return Math.pow(10, (gainDb - refGainDb) / 20)
 }
 
+/**
+ * The head amp factor of a feed. A live source (the DAW) arrives at line level, not from a microphone:
+ * a mixer whose own inputs name the gain that passes it unchanged (`liveUnity`, setPortGains) decides
+ * there; a port without one (a Rio's) keeps the source's refGain. Files always use their refGain.
+ */
+export function feedFactor(gainDb: number | undefined, refGainDb: number, live: boolean, liveUnityDb: number | undefined): number {
+  return headAmpFactor(gainDb ?? -Infinity, live ? (liveUnityDb ?? refGainDb) : refGainDb)
+}
+
 /** Position after a jump (skip back/forward), kept inside the song. */
 export function seekPosition(position: number, delta: number, duration: number): number {
   return Math.max(0, Math.min(duration, position + delta))

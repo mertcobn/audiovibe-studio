@@ -9,7 +9,7 @@ import { createStore } from 'zustand/vanilla'
 import workletUrl from './rioWorklet.ts?worker&url'
 import type { FromWorklet, ToWorklet } from './rioWorklet'
 import { MeterPoint } from './meters'
-import { headAmpFactor, seekPosition, toBlocks, type SourceChannel, type SourceList } from './source'
+import { feedFactor, seekPosition, toBlocks, type SourceChannel, type SourceList } from './source'
 import { fetchCached, pruneSoundCaches, soundCacheName } from './soundCache'
 import { idleGate } from './idle'
 import { OwnedValues } from './ports'
@@ -510,13 +510,18 @@ export function setHeadAmpGains(gains: Record<Port, number>): void {
 }
 
 const owners = new OwnedValues()
+const unityOwners = new OwnedValues()
+/** Gain (dB, Rio scale) at which a port passes a live source unchanged (feedFactor). */
+let liveUnity: Record<Port, number> = {}
 
 /**
  * Head amp gain (dB, Rio scale) of the ports one device sets itself (an X32's own inputs, "x32-1:IN5"),
  * besides the CL5's (setHeadAmpGains): one never drops the other's. An empty record removes the owner's.
+ * `unity`: per port, the gain at which the DAW's sound passes unchanged (none: the source's refGain).
  */
-export function setPortGains(owner: string, gains: Record<Port, number>): void {
+export function setPortGains(owner: string, gains: Record<Port, number>, unity: Record<Port, number> = {}): void {
   gainDb = owners.set(owner, gains)
+  liveUnity = unityOwners.set(owner, unity)
   pushGains()
 }
 
@@ -545,7 +550,7 @@ function pushGains() {
     factors: Array.from({ length: MAX_FEEDS }, (_, k) => {
       const f = list[k]
       const c = f && channels[f.track]
-      return c ? headAmpFactor(gainDb[f.port] ?? -Infinity, c.refGain) : 0
+      return c ? feedFactor(gainDb[f.port], c.refGain, !!custom?.live, liveUnity[f.port]) : 0
     }),
   })
   send({ t: 'hpf', freqs: Array.from({ length: MAX_FEEDS }, (_, k) => (list[k] ? (hpfHz[list[k].port] ?? 0) : 0)) })

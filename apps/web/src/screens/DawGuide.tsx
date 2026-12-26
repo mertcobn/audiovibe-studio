@@ -60,7 +60,7 @@ export function DawGuide({ ua }: { ua?: string }) {
         ))}
       </ol>
       <ul className="flex flex-col gap-0.5 border-t border-border pt-2 text-xs text-muted">
-        {(['noteSame', 'noteMono', 'noteFader'] as const).map((k) => <li key={k}>· {t(`dawGuide.${k}`)}</li>)}
+        {(['noteMaster', 'noteSame', 'noteMono', 'noteFader'] as const).map((k) => <li key={k}>· {t(`dawGuide.${k}`)}</li>)}
       </ul>
     </section>
   )

@@ -3,6 +3,7 @@
 // pairs panned), otherwise factory names and gains. Either way the channels and MAIN are at 0 dB so the
 // source is heard at once.
 
+import type { Draft } from 'immer'
 import { CHANNELS, createX32State, type X32State } from './state'
 
 export type X32Startup = 'lineCheck' | 'plain'
@@ -30,4 +31,23 @@ export function startupState(mode: X32Startup): X32State {
     })
   }
   return s
+}
+
+/**
+ * The source changed on a console that is open or saved: away from the site's sounds, a channel still
+ * named, gained or panned as the line check left it goes back to the factory's (its microphone gain
+ * would drive a DAW or an upload far too hot); to the site's sounds, an untouched channel takes the line
+ * check. What the user changed stays.
+ */
+export function convertStartup(d: Draft<X32State>, mode: X32Startup): void {
+  const [from, to] = mode === 'plain' ? [startupState('lineCheck'), startupState('plain')] : [startupState('plain'), startupState('lineCheck')]
+  LINE_CHECK.forEach((_, k) => {
+    const c = d.strips[k]
+    const a = from.strips[k]
+    const b = to.strips[k]
+    if (mode === 'lineCheck' && (c.name !== a.name || c.gain !== a.gain)) return
+    if (c.name === a.name) c.name = b.name
+    if (c.gain === a.gain) c.gain = b.gain
+    if (a.pan !== b.pan && c.pan === a.pan) c.pan = b.pan
+  })
 }
