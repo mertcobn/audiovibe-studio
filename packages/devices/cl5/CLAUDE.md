@@ -68,3 +68,6 @@ Her adımın bitti ölçütü `docs/plan.md` Bölüm 9 ve 13.2 madde 11'de. Bir 
 4. Kılavuzda bulunmayan bir değer gerekirse (ör. Scene 000 fader konumları) tahmini değeri tek bir yerde topla, `TODO(verify)` ile işaretle ve Mert'e bildir.
 5. Kılavuz PDF'lerini ve telifli ses dosyalarını herkese açık bir yere kopyalama.
 6. Mert kod yazmayı yeni öğreniyor. Her oturumun sonunda ne yaptığını ve nasıl test edeceğini sade Türkçe ile özetle.
+
+## Renkler (26 Ara 2026)
+Knob kapakları, tuş ışıkları, LED'ler, isim ekranı, kanal renkleri ve gövde tonları Yamaha fotoğraflarından ölçüldü (`console.css`, `Body.tsx`). `--cap` değerleri ölçülen rengin kendisi değildir: üstlerine kapak ışığı (`cl5k-dish`, `cl5k-hollow`) biner, ekrandaki ortalama fotoğrafınkine eşit olsun diye ayarlandılar. Işığı değiştirirsen kapakları yeniden ayarla.
