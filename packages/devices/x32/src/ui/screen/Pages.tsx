@@ -3,6 +3,8 @@
 // utility, meters, and HOME's detail tabs. What they show is the state; the encoders (specs.ts) edit it.
 
 import { useSyncExternalStore } from 'react'
+import { useStore } from 'zustand'
+import { midiPorts } from '../../audio/midi'
 import { x32Meters } from '../../audio/engine'
 import { FX_DEFS, FX_INSERT, FX_SEND_SLOTS, formatParam } from '../../model/fx'
 import { CHAN_SAFE_IDS, CUE_MIDI_TYPES, defaultName, LINK_PREFS, GAIN_MAX, GAIN_MIN, LIB_CH_SCOPE, MIDI_OPTIONS, OFF_DB, PARAM_SAFE, RATIOS, stripId, type X32State } from '../../model/state'
@@ -160,7 +162,7 @@ export function SetupPage({ s, clock }: { s: X32State; clock: string }) {
   const on = (v: boolean) => (v ? 'ON' : 'OFF')
   if (tab === SETUP_TAB.remote) {
     const r = s.setup.remote
-    return <Panel><text x={20} y={114} className="x32d-boxtitle">Remote</text><Fields items={[['Remote', on(r.on)], ['Protocol', r.protocol], ['Port', r.port], ...MIDI_OPTIONS.slice(0, 3).map((m, i): [string, string] => [m, on(r.midi[i])])]} /></Panel>
+    return <Panel><text x={20} y={114} className="x32d-boxtitle">Remote</text><Fields items={[['Remote', on(r.on)], ['Protocol', r.protocol], ['Port', r.port], ...MIDI_OPTIONS.slice(0, 3).map((m, i): [string, string] => [m, on(r.midi[i])])]} /><MidiPorts /></Panel>
   }
   if (tab === SETUP_TAB.network) {
     const n = s.setup.net
@@ -625,6 +627,19 @@ export function UsbPage({ s }: { s: X32State }) {
 }
 
 // ---- ASSIGN (UM 7.12) ----
+
+/** SETUP › remote: the computer's MIDI ports the console plays through. */
+function MidiPorts() {
+  const p = useStore(midiPorts)
+  if (p.status === 'off') return null
+  const line = (names: string[]) => names.join(', ').slice(0, 40) || '—'
+  return (
+    <g transform="translate(420 0)">
+      <text x={0} y={114} className="x32d-boxtitle">MIDI Ports</text>
+      {(p.status === 'none' ? ['—'] : [`In   ${line(p.ins)}`, `Out  ${line(p.outs)}`]).map((t, i) => <text key={i} x={0} y={146 + i * 26} className="x32d-rowtext">{t}</text>)}
+    </g>
+  )
+}
 
 export function AssignPage({ s }: { s: X32State }) {
   const { tab, row } = s.ui

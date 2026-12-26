@@ -476,3 +476,20 @@ describe('ROUTING › user (firmware 4)', () => {
     expect([s.strips[0].gain, s.strips[8].gain]).toEqual([0, 2])
   })
 })
+
+describe('ASSIGN MIDI and DAW REMOTE (UM p72-73)', () => {
+  it('the MIDI category: kind, channel, number, then Assign', () => {
+    let s = edit(createX32State(), (d) => {
+      openPage(d, 'assign')
+      pageStep(d, 1)
+    })
+    const cat = encoders(s)[2]
+    s = produce(s, (d) => cat.turn!(d, 9))
+    expect(encoders(s)[2].text).toBe('MIDI')
+    s = produce(s, (d) => encoders(s)[4].turn!(d, 2))
+    s = produce(s, (d) => encoders(s)[5].turn!(d, 20))
+    expect(encoders(s).slice(3).map((e) => e.text)).toEqual(['CC', '3', '20'])
+    s = produce(s, (d) => encoders(s)[3].push!(d))
+    expect(s.assign.knobs[0]).toBe('mcc:3:20')
+  })
+})

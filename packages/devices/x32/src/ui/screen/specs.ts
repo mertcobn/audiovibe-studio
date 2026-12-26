@@ -8,6 +8,8 @@ import { defaultParams, formatParam, FX_DEFS, FX_INSERT, FX_SEND_SLOTS, fxTypesO
 import { loadFxPreset, loadPreset, loadRoutePreset, recallScene, saveFxPreset, saveRoutePreset, saveScene, savePreset, recallSnippet, saveSnippet, sceneName, snippetName, undoRecall } from '../../model/scenes'
 import { backspace, CHARSETS, insertChar, namedOf, PRESET_NAMES, scribbleTargets, targetName } from '../../model/names'
 import { BUTTON_TARGETS, KNOB_TARGETS, assignKnobs, targetLabel } from '../../model/assign'
+import { midiTargets } from '../../model/midi'
+import { isMidiTarget } from '../../model/targets'
 import { oscDestName } from '../../model/osc'
 import { usbJump, usbPick, usbPlay, usbPlayPicked, usbRecord, usbStop, usbDownload, usbDelete, usbStore, clock } from '../../audio/usb'
 import { KEY_SRCS, OUT_SOURCES, SEND_TAPS, SEND_TAP_NAMES, CARD_CONFIGS, CONFIG_PREFS, CUE_MIDI_TYPES, SHOW_CONTROLS, USER_IN_CATS, USER_OUT_CATS, LINK_PREFS, RTA_OPTIONS, RTA_SOURCES, CHAN_SAFE_IDS, COLORS, createStrip, createX32State, defaultName, EQ_TYPES, GATE_MODES, ICONS, KEY_TYPES, LIB_CH_SCOPE, LIB_ROUTE_SCOPE, MIDI_OPTIONS, MON_SOURCES, OSC_DESTS, OSC_TYPES, OUT_BLOCKS, OUT_TAPS, PARAM_SAFE, REMOTE_PROTOCOLS, TALK_DESTS, GAIN_MAX, GAIN_MIN, IN_SOURCES, LIBRARY_SLOTS, OFF_DB, RATIOS, SCENE_SLOTS, stripId, stripIndex, xlrBlocks, type Bus, type Dyn, type Eq, type Key, type Master, type Page, type Strip, type X32State } from '../../model/state'
@@ -751,8 +753,10 @@ export function assignCats(isKnob: boolean): [string, string[]][] {
   const groups: [string, RegExp][] = isKnob
     ? [['Not Assigned', /^none$/], ['FX Parameters', /^fx\dp$/], ['Fader', /^(ch|aux|bus|mtx|dca|main)\d*lvl$/], ['Monitor', /^(mon|phones|talk|osc)lvl$/]]
     : [['Not Assigned', /^none$/], ['Mute Channel', /mute$/], ['Mute Group', /^mg\d$/], ['Talkback', /^talk[AB]$|^dim$|^osc$/], ['USB', /^usb/]]
-  return groups.map(([n, re]) => [n, list.filter((t) => re.test(t))])
+  return [...groups.map(([n, re]): [string, string[]] => [n, list.filter((t) => re.test(t))]), ['MIDI', midiTargets(isKnob, 1, 0)]]
 }
+
+const MIDI_KINDS: Record<string, string> = { mcc: 'CC', mpc: 'Program', mnote: 'Note', 'mcc:push': 'CC Push', 'mpc:push': 'Prog Push', 'mnote:push': 'Note Push', 'mcc:toggle': 'CC Toggle', 'mnote:toggle': 'Note Toggle' }
 
 function assign(s: X32State): Enc[] {
   const set = s.ui.assignSet
@@ -775,7 +779,10 @@ function assign(s: X32State): Enc[] {
   const cur = isKnob ? s.assign.knobs[idx] : s.assign.buttons[idx]
   const cats = assignCats(isKnob)
   const c = clamp(pk(s, 2), 0, cats.length - 1)
-  const list = cats[c][1]
+  const midi = cats[c][0] === 'MIDI'
+  const ch = clamp(pk(s, 4), 0, 15)
+  const num = clamp(pk(s, 5), 0, 127)
+  const list = midi ? midiTargets(isKnob, ch + 1, num) : cats[c][1]
   const i = clamp(pk(s, 3), 0, list.length - 1)
   const pick = list[i]
   const setT = (d: Draft<X32State>, v: string) => {
@@ -792,9 +799,9 @@ function assign(s: X32State): Enc[] {
       setPick(d, 2, clamp(c + n, 0, cats.length - 1))
       setPick(d, 3, 0)
     } },
-    { label: 'Parameter', text: targetLabel(s, pick, isKnob), t: list.length > 1 ? i / (list.length - 1) : 0, on: pick === cur, pushLabel: 'Assign', turn: (d, n) => setPick(d, 3, clamp(i + n, 0, list.length - 1)), push: (d) => setT(d, pick) },
-    blank,
-    blank,
+    { label: 'Parameter', text: midi ? MIDI_KINDS[pick.replace(/:\d+/g, '')] : targetLabel(s, pick, isKnob), t: list.length > 1 ? i / (list.length - 1) : 0, on: pick === cur, pushLabel: 'Assign', turn: (d, n) => setPick(d, 3, clamp(i + n, 0, list.length - 1)), push: (d) => setT(d, pick) },
+    midi ? { label: 'Channel', text: `${ch + 1}`, t: ch / 15, turn: (d, n) => setPick(d, 4, clamp(ch + n, 0, 15)) } : blank,
+    midi && !(isKnob && pick.startsWith('mpc')) ? { label: 'Value', text: `${num}`, t: num / 127, turn: (d, n) => setPick(d, 5, clamp(num + n, 0, 127)) } : blank,
   ]
 }
 
@@ -1201,8 +1208,18 @@ export function initPicks(d: Draft<X32State>): void {
     const ts = tab - 1
     const cur = isKnob ? s.assign.knobs[ts * 4 + row] : s.assign.buttons[ts * 8 + row - 4]
     const cats = assignCats(isKnob)
-    p[2] = Math.max(0, cats.findIndex(([, l]) => l.includes(cur)))
-    p[3] = Math.max(0, cats[p[2]][1].indexOf(cur))
+    if (isMidiTarget(cur, isKnob)) {
+      const [, ch, n] = cur.split(':')
+      p[2] = cats.length - 1
+      p[4] = Number(ch) - 1
+      p[5] = Number(n ?? 0)
+      p[3] = midiTargets(isKnob, p[4] + 1, p[5]).indexOf(cur)
+    } else {
+      p[2] = Math.max(0, cats.findIndex(([, l]) => l.includes(cur)))
+      p[3] = Math.max(0, cats[p[2]][1].indexOf(cur))
+      p[4] = 0
+      p[5] = 0
+    }
   } else if (page === 'scenes' && tab === 0) {
     const c = s.cues[s.ui.cue]
     p[3] = (c?.scene ?? -1) + 1

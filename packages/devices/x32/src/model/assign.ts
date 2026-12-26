@@ -4,6 +4,8 @@
 
 import type { Draft } from 'immer'
 import { formatParam, FX_DEFS } from './fx'
+import { commandKey } from './midi'
+import { isMidiTarget } from './targets'
 import { FADER_MAX, OFF_DB, type X32State } from './state'
 export { BUTTON_TARGETS, factoryAssign, KNOB_TARGETS } from './targets'
 
@@ -21,6 +23,8 @@ export interface AssignButton {
   name: string
   on: boolean
   press: (d: Draft<X32State>) => void
+  /** Let go (a MIDI push button). */
+  release?: (d: Draft<X32State>) => void
 }
 
 const lvl = (v: number) => (v <= OFF_DB ? '-oo' : `${v > 0 ? '+' : ''}${v.toFixed(1)}`)
@@ -46,8 +50,18 @@ function channel(d: X32State | Draft<X32State>, kind: string, n: number): Fader 
 const LABELS: Record<string, string> = { ch: 'Ch', aux: 'Aux', bus: 'Bus', mtx: 'Mtx', dca: 'DCA' }
 const label = (kind: string, n: number) => `${LABELS[kind] ?? kind}${n}`
 
+/** 'CC20 Ch3', 'PC Ch2', 'Note61 Ch1': a MIDI command's name. */
+export function midiName(target: string): string {
+  const [kind, ch, n] = target.split(':')
+  return `${{ mcc: 'CC', mpc: 'PC', mnote: 'Note' }[kind]}${n ?? ''} Ch${ch}`
+}
+
 /** What one knob target does. */
 export function knob(s: X32State, target: string): AssignKnob {
+  if (isMidiTarget(target, true)) {
+    const v = s.ui.midi[target] ?? 0
+    return { name: midiName(target), text: `${v + (target.startsWith('mpc') ? 1 : 0)}`, value: v, min: 0, max: 127, step: 1, set: (d, x) => void (d.ui.midi[target] = Math.round(x)) }
+  }
   const fx = /^fx(\d)p$/.exec(target)
   if (fx) {
     const i = Number(fx[1]) - 1
@@ -75,6 +89,12 @@ export function knob(s: X32State, target: string): AssignKnob {
 
 /** What one button target does. */
 export function button(s: X32State, target: string): AssignButton {
+  if (isMidiTarget(target, false)) {
+    const key = commandKey(target)
+    const on = (s.ui.midi[key] ?? 0) > 0
+    const put = (v: number) => (d: Draft<X32State>) => void (d.ui.midi[key] = v)
+    return target.endsWith(':toggle') ? { name: midiName(key), on, press: put(on ? 0 : 127) } : { name: midiName(key), on, press: put(127), release: put(0) }
+  }
   const fx = /^fx(\d)mute$/.exec(target)
   if (fx) {
     const i = Number(fx[1]) - 1

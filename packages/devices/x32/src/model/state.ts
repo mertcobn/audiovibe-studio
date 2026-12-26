@@ -12,7 +12,7 @@ export const GAIN_MIN = -12
 export const GAIN_MAX = 60
 
 import { createFx, defaultParams, FX_DEFS, FX_INSERT, FX_SLOTS, FX_TYPES, type FxSlot } from './fx'
-import { BUTTON_TARGETS, factoryAssign, KNOB_TARGETS } from './targets'
+import { factoryAssign, knownTarget } from './targets'
 
 export type ScribbleColor = 'OFF' | 'RD' | 'GN' | 'YE' | 'BL' | 'MG' | 'CY' | 'WH'
 export const COLORS: ScribbleColor[] = ['OFF', 'RD', 'GN', 'YE', 'BL', 'MG', 'CY', 'WH']
@@ -491,8 +491,14 @@ export interface X32State {
     /** SETUP › global System: off after a shutdown, boot while it starts; locked: only HOME (held) works. */
     power: 'on' | 'off' | 'boot'
     locked: boolean
+    /** What each ASSIGN MIDI command stands at, by its target ('mcc:1:7'), 0-127. */
+    midi: Record<string, number>
+    /** DAW REMOTE on the group section (UM p73): the MUTE row's layer, lamps and faders (0-1) the DAW sets. */
+    daw: { on: boolean; layer: number; sof: boolean; select: boolean[]; solo: boolean[]; mute: boolean[]; rec: boolean[]; transport: boolean[]; fader: number[] }
   }
 }
+
+const dawSection = (): X32State['ui']['daw'] => ({ on: false, layer: 2, sof: false, select: flags(8), solo: flags(8), mute: flags(8), rec: flags(8), transport: flags(8), fader: Array<number>(8).fill(0) })
 
 export const CHANNELS = 32
 export const AUXES = 8
@@ -656,7 +662,7 @@ export function createX32State(): X32State {
     chanSafe: flags(CHAN_SAFE_IDS.length),
     libScope: { ch: LIB_CH_SCOPE.map(() => true), route: LIB_ROUTE_SCOPE.map(() => true) },
     library: Array<Preset | null>(LIBRARY_SLOTS).fill(null),
-    ui: { inputLayer: 0, groupLayer: 0, selected: 'ch1', sendsOnFader: -1, sendBank: 0, eqBand: 0, page: 'home', tab: 0, row: 0, fxSlot: 0, scene: 0, sceneLoaded: -1, cue: 0, cueLoaded: -1, snip: 0, assignSet: 0, nameEdit: null, namePreset: 0, layer: 0, picks: [0, 0, 0, 0, 0, 0], confirm: null, power: 'on', locked: false },
+    ui: { inputLayer: 0, groupLayer: 0, selected: 'ch1', sendsOnFader: -1, sendBank: 0, eqBand: 0, page: 'home', tab: 0, row: 0, fxSlot: 0, scene: 0, sceneLoaded: -1, cue: 0, cueLoaded: -1, snip: 0, assignSet: 0, nameEdit: null, namePreset: 0, layer: 0, picks: [0, 0, 0, 0, 0, 0], confirm: null, power: 'on', locked: false, midi: {}, daw: dawSection() },
   }
 }
 
@@ -958,8 +964,8 @@ export function parseX32State(raw: unknown): X32State {
       tap: f.usb.tap.map((v, i) => pick(arr(us.tap)[i], OUT_TAPS as readonly string[], v)),
     },
     assign: {
-      knobs: f.assign.knobs.map((v, i) => (typeof arr(as.knobs)[i] === 'string' ? pick(arr(as.knobs)[i], KNOB_TARGETS, 'none') : v)),
-      buttons: f.assign.buttons.map((v, i) => (typeof arr(as.buttons)[i] === 'string' ? pick(arr(as.buttons)[i], BUTTON_TARGETS, 'none') : v)),
+      knobs: f.assign.knobs.map((v, i) => (typeof arr(as.knobs)[i] === 'string' ? knownTarget(arr(as.knobs)[i] as string, true) : v)),
+      buttons: f.assign.buttons.map((v, i) => (typeof arr(as.buttons)[i] === 'string' ? knownTarget(arr(as.buttons)[i] as string, false) : v)),
       color: f.assign.color.map((v, i) => color(arr(as.color)[i], v)),
       invert: flagsOf(as.invert, f.assign.invert),
     },
@@ -997,6 +1003,8 @@ export function parseX32State(raw: unknown): X32State {
       confirm: null,
       power: 'on',
       locked: false,
+      midi: {},
+      daw: f.ui.daw,
       nameEdit: ne ? { cursor: int(ne.cursor, 0, 0, NAME_LEN), set: int(ne.set, 0, 0, 2), pick: int(ne.pick, 0, 0, 99) } : null,
     },
   }
