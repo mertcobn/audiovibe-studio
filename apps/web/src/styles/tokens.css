@@ -85,3 +85,21 @@
   --stage-cable-iem: #5b9bf0;
   --stage-cable-tonmeister: #4fc3a1;
 }
+
+/* Cihaz çizimleri (ui/DeviceIcon.tsx): cihazların kendi renkleri, açık ve koyu modda aynı. */
+:root {
+  --art-body: #454a52;
+  --art-warm: #4c4844;
+  --art-steel: #55617c;
+  --art-zone: rgba(255, 255, 255, 0.17);
+  --art-part: #e2e6eb;
+  --art-screen: #12161c;
+  --art-pink: #ee5d8f;
+  --art-blue: #5aa2f2;
+  --art-teal: #35c6b4;
+  --art-violet: #8f7be8;
+  --art-amber: #f39a3d;
+  --art-yellow: #f2d24b;
+  --art-green: #45d483;
+  --art-red: #ec5a55;
+}
