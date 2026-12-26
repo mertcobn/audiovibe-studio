@@ -47,10 +47,11 @@ const BUSES = [...some('MIX', 'mix', MIXES), ...some('MATRIX', 'mtx', MATRICES),
 const INSERTS = [0, 1].flatMap((n) => [...some('CH', 'ch', CHANNELS), ...BUSES].map((g): PortGroup => ({ ...g, label: `INS${n + 1} ${g.label}`, names: g.names ?? g.ports.map((_, i) => String(numOf(g.ports[i]) + 1)), ports: g.ports.map((p) => `ins ${n} ? ${p}`) })))
 /** What a rack block, the recorder and an EXT key can hear. */
 const SOURCES: Record<string, PortGroup[]> = {
-  src: [...BUSES, ...INSERTS], rec: [...BUSES, ...some('CH DIRECT OUT', 'ch', CHANNELS).map((g) => ({ ...g, ports: g.ports.map((p) => `dout ${p.slice(3)}`) }))],
+  src: [...BUSES, ...INSERTS], rec: [...some('DSP:CH', 'ch', CHANNELS).map((g) => ({ ...g, ports: g.ports.map((p) => `dout ${p.slice(3)}`) })), ...BUSES],
   key: [...some('CH', 'ch', CHANNELS), ...BUSES],
 }
-const CHANNEL_INPUTS = [0, 1].flatMap((k) => some(`CH INPUT ${'AB'[k]}`, 'AB'[k], CHANNELS))
+/** Channel inputs, A and B side by side. */
+const CHANNEL_INPUTS = Array.from({ length: CHANNELS / 12 }, (_, i): PortGroup => { const ch = Array.from({ length: 12 }, (_, k) => i * 12 + k + 1); return { label: `DSP:CH ${ch[0]}A-${ch[11]}B`, ports: ch.flatMap((n) => [`A ${n}`, `B ${n}`]), names: ch.flatMap((n) => [`${n}A`, `${n}B`]) } })
 function groupsOf(s: S, side: string): PortGroup[] {
   return side === 'in' ? [...IN_GROUPS, ...rackGroups(s)] : side === 'dst' || side === 'usb' ? CHANNEL_INPUTS : SOURCES[side] ?? OUT_GROUPS
 }
@@ -120,8 +121,8 @@ export function playsText(s: S, port: string): string {
   const n = [...s.patch.inputs, ...s.patch.inputsB].filter((p) => p === port).length
   return n ? outputOf(s, port) + (n > 1 ? ' +' : '') : '----'
 }
-/** What the button of an input of the recorder says: 'MX 1', 'STA L', 'CH5 D.OUT'. */
-export const recText = (v: string) => (v.startsWith('dout ') ? `CH${v.slice(5)} D.OUT` : sourceText(v))
+/** What the button of an input of the recorder says: 'MX 1', 'STA L', 'CH 5 DIR OUT'. */
+export const recText = (v: string) => (v.startsWith('dout ') ? `CH ${v.slice(5)} DIR OUT` : sourceText(v))
 function outList(s: S, p: string): [string[], number] {
   const i = Number(p.slice(4))
   return i < s.patch.outputs.length ? [s.patch.outputs, i] : [s.patch.dante, i - s.patch.outputs.length]

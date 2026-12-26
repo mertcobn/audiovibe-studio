@@ -428,7 +428,7 @@ function Utility() {
       <UsbMark x={3420.5} y={298.5} s={0.8} />
       <path d={outline([[3396.6, 292.5], [3443.5, 292.5], [3442, 326], [3394.8, 326]], 5)} className="pm7-line is-thin" />
       {[263, 312].map((y, i) => (
-        <g key={y} transform={at(3421.8 - i * 3, y)}>
+        <g key={y} transform={at(3421.8 - i * 3, y)} {...(i ? { 'data-btn': 'rec-do|load', role: 'button', 'aria-label': 'RECORDING USB', className: 'pm7-btn' } : {})}>
           <rect x={-18.5} y={-8} width={37} height={16} rx={3} className="pm7-well" />
           <path d="M-14 -5.6H14L16.4 -3V4.4L13.5 6.6H-13.5L-16.4 4.4V-3Z" className="pm7-usb" />
           <rect x={-12.4} y={-4} width={24.8} height={4.6} className="pm7-usb-tongue" />

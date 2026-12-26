@@ -155,6 +155,12 @@ function assignOk(d: D): void {
   if (d.ui.popup === 'rack/alloc') d.ui.rk.at = place
 }
 
+/** GEQ FREQ BANK of a USER DEFINED key: the faders of the bay go to the next bands of the open GEQ (OM p.368). */
+export function stepBands(d: D, bay: number, n: number): void {
+  const b = openBlock(d)
+  if (d.ui.popupBay !== bay || b?.kind !== 'geq' || d.rack.geq[b.at].peq) return
+  d.ui.rk.faders = Math.min(FADER_BANDS.length - 1, Math.max(0, d.ui.rk.faders < 0 ? 0 : d.ui.rk.faders + n))
+}
 /** Opens a window over a page or a channel's window, where × goes back to. */
 function windowOf(d: D, page: string, bay = d.ui.popupBay): void {
   if (!/^(ins\/|rack\/(unit|gunit|auto)$)/.test(d.ui.popup)) d.ui.rk.back = d.ui.popup === 'plugins' ? '' : d.ui.popup
@@ -286,6 +292,7 @@ const PEQ_AT = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
 /** Over each of the twelve encoders of the open page or window. */
 export function rackKnobs(s: S): Record<number, string[]> {
   const page = s.ui.popup.split('/')[1]
+  if (s.ui.edit || s.ui.over || s.ui.sub === 'recfmt') return {}
   if (s.ui.sub === 'assign') return purple('rk-place')
   if (s.ui.sub.startsWith('port|')) return { 1: ['port-group'] }
   if (s.ui.sub.startsWith('lib|')) return { 3: ['lib-no'] }

@@ -12,6 +12,7 @@ import { clearPatch, continuous, jumpGrid, pressCell, type PatchTab } from './pa
 import { openPort, pressPort } from './ports'
 import { pressSetup } from './setup'
 import { pressJob } from './links'
+import { pressRecorder } from './recorderMenu'
 import { pressRack, rackKnobs } from './rackMenu'
 import { pressScene, sceneKnobs, sceneParent } from './sceneMenu'
 import { pressSystem } from './system'
@@ -99,7 +100,7 @@ export function pressMenu(d: D, btn: string, _shift = false): boolean {
     case 'lib-pick': case 'lib-store': case 'lib-update': case 'lib-recall': case 'lib-delete': pressLibrary(d, verb, a, a === 'sure'); return true
     case 'hide-icons': d.ui.hideIcons = !d.ui.hideIcons; return true
   }
-  return pressRack(d, btn) || pressEvent(d, verb, a, b) || pressScene(d, verb, a, b) || pressJob(d, verb, a) || pressSystem(d, verb, a) || pressSetup(d, verb, a, b, c)
+  return pressRack(d, btn) || pressRecorder(d, btn) || pressEvent(d, verb, a, b) || pressScene(d, verb, a, b) || pressJob(d, verb, a) || pressSystem(d, verb, a) || pressSetup(d, verb, a, b, c)
 }
 
 /** The knobs of a menu over each of the twelve screen encoders, by parameter name (model/menuParams.ts). */

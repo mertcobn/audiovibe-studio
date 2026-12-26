@@ -2,7 +2,7 @@
 // (INPUT PATCH p.167, OUTPUT PATCH p.174). What they choose for: model/chooser.ts, model/ports.ts.
 
 import { openChooser } from '../model/chooser'
-import { openPorts, outPortText, portText } from '../model/ports'
+import { playsText, recText, openPorts, outPortText, portText } from '../model/ports'
 import type { Pm7State } from '../model/state'
 import { kindOf, numOf } from '../model/strips'
 import { range, subTabs } from './menuParts'
@@ -47,15 +47,17 @@ export function PortsWindow({ t }: { t: Tools }) {
   const { s } = t
   const o = openPorts(s)
   if (!o) return null
-  const [title, label] = patchName(s, o.what)
+  const ends = o.side === 'rec' || o.side === 'usb' ? [0, 1] : []
+  const [title, label] = ends.length ? ['', ''] : patchName(s, o.what)
   const group = o.groups[o.at]
   const sides = o.side === 'out' && /^(mon|cue) /.test(o.what) ? (o.what.startsWith('mon') ? ['l', 'r', 'c'] : ['l', 'r']).map((c) => o.what.slice(0, 6) + c) : []
   const step = Math.min(106, 212 / Math.max(2, sides.length))
   return (
     <g data-sub={title}>
-      <Frame t={t} title={`${o.side === 'in' ? 'INPUT' : 'OUTPUT'} PATCH  [ ${title} ]`} y1={602}>
+      <Frame t={t} title={ends.length ? `PATCH  [ ${o.side === 'rec' ? 'RECORDER INPUT' : 'PLAYBACK OUT'} ]` : `${o.side === 'in' ? 'INPUT' : 'OUTPUT'} PATCH  [ ${title} ]`} y1={602}>
         {t.rect(78, 92, 292, 552, '#343437', 2)}{t.rect(307, 92, 1012, 552, '#343437', 2)}
         {sides.map((id, i) => t.btn(83 + i * step, 109, 80 + (i + 1) * step - 6, 152, [`${id.startsWith('mon') ? 'MON' : 'CUE'} ${id.slice(4).replace(' ', '').toUpperCase()}`, outPortText(s, id)], id === o.what ? 'white' : 'dark', `port-out|${id}`, sides.length > 2 ? 11 : 13))}
+        {ends.map((k) => t.btn(83 + k * 106, 109, 183 + k * 106, 152, [`CS1:${o.side === 'rec' ? 'REC' : 'PB'} ${'LR'[k]}`, o.side === 'rec' ? recText(s.patch.rec[k]) : playsText(s, `USB ${k + 1}`)], String(k) === o.what ? 'white' : 'dark', `port-${o.side}|${k}`, 13))}
         {range(10).map((i) => {
           const at = o.at + i - 5
           const g = o.groups[at]

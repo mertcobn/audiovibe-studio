@@ -11,7 +11,7 @@ import { ChooserWindow, PortsWindow } from './Choosers'
 import { Ask, Keyboard, range, textBox, trash } from './menuParts'
 import { Frame, kit, type Tools } from './windowParts'
 
-const EDIT_TITLES: Record<string, string> = { lib: 'TITLE EDIT', bank: 'BANK NAME EDIT', scset: 'COMMENT EDIT' }
+const EDIT_TITLES: Record<string, string> = { lib: 'TITLE EDIT', bank: 'BANK NAME EDIT', scset: 'COMMENT EDIT', 'rec|title': 'SONG TITLE EDIT', 'rec|file': 'FILE NAME EDIT', 'rec|artist': 'ARTIST EDIT', 'rec|mkdir': 'MAKE DIR' }
 const [X, Y] = [70, 78]
 
 function LibraryWindow({ t }: { t: Tools }) {
@@ -66,7 +66,7 @@ export function OnTop({ s, bay }: { s: Pm7State; bay: 0 | 1 }) {
       <UdkWindow t={t} />
       <PasswordWindow t={t} />
       <PasteScenes t={t} />
-      {edit && <Frame t={t} title={EDIT_TITLES[s.ui.edit.split('|')[0]] ?? 'TITLE EDIT'} y1={602}>
+      {edit && <Frame t={t} title={EDIT_TITLES[s.ui.edit] ?? EDIT_TITLES[s.ui.edit.split('|')[0]] ?? 'TITLE EDIT'} y1={602}>
         {t.rect(3, 45, 1024, 117, '#1f2022')}{textBox(t, 171, 62, 782, 98, edit.get(), { live: true })}
         <Keyboard t={t} />
       </Frame>}

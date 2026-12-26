@@ -1,3 +1,4 @@
+import { mountAuto } from './rack'
 import { produce } from 'immer'
 import { describe, expect, it } from 'vitest'
 import { stateGains } from './gains'
@@ -45,7 +46,7 @@ describe('USER DEFINED', () => {
     expect(dead).toEqual([])
   })
   it('every function of a knob turns a parameter', () => {
-    const s = start((d) => { d.channels[0].dyn[0].type = 'EXPANDER'; d.channels[0].lcr.on = true; d.buses.stereo.fill(true) })
+    const s = start((d) => { d.channels[0].dyn[0].type = 'EXPANDER'; d.channels[0].lcr.on = true; d.buses.stereo.fill(true); mountAuto(d, 32) })
     const of = (words: string[]): string[] => { const list = words.length < 4 ? udkColumn(KNOB_TREE, words) : []; return list.length ? of([...words, list[0]]) : words }
     for (const fn of udkColumn(KNOB_TREE, []).slice(1)) for (const p of udkColumn(KNOB_TREE, [fn]).slice(0, 60)) {
       const a = of([fn, p]).join('|')

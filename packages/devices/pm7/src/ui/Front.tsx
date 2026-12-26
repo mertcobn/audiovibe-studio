@@ -1,6 +1,8 @@
 // The PM7's front (OM p.63-72): the fixed drawing (Body.tsx) with everything that lights, turns, slides or
 // shows a value on top, read from the state. Two touch screens: Screens.tsx.
 
+import { useStore } from 'zustand'
+import { pm7Usb } from '../recorder'
 import { memo, useRef, useState, type CSSProperties } from 'react'
 import { PM7_CANVAS as C } from '../layout'
 import { ledsLit, type Pm7Meters } from '../meters'
@@ -378,6 +380,7 @@ const CentreParts = memo(function CentreParts({ state }: { state: Pm7State }) {
   const { scene, overlay } = state
   const keys = state.udk.keys[state.ui.udkBank]
   const cells = [...state.udk.knobs[state.ui.udkBank], ...keys]
+  useStore(pm7Usb, (u) => u.mode) // the lamps of RECORDER keys
   const lit = keys.map((k) => udkLit(state, k))
   return (
     <g>

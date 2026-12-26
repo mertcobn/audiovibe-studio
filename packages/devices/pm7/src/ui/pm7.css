@@ -163,6 +163,8 @@
 .pm7-s.is-red { fill: #e62f2f; }
 .pm7-s.is-orange { fill: #f28a2c; }
 .pm7-s.is-dim { fill: #525b6a; }
+.pm7-s.is-run { fill: #35c920; }
+.pm7-s.is-now { fill: #a9f3ea; }
 .pm7-s.is-dark { fill: #1b202a; }
 .pm7-s.is-plain { font-weight: 400; stroke: currentColor; color: #eef1f6; stroke-width: .25px; }
 .pm7-s-bg { fill: #1a1f29; }

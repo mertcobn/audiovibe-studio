@@ -13,6 +13,8 @@ import { canHold, holdKey, isMomentary, laneStrip, moveFader, pressButton, press
 import { eventsRun, stepEvents } from '../model/events'
 import { settle } from '../model/links'
 import { stepLevel } from '../model/params'
+import { askedOf, askRecorder } from '../model/recorderMenu'
+import { ask, recorderSettings } from '../recorder'
 import { stepFades } from '../model/scenes'
 import type { Pm7State } from '../model/state'
 import { FADER_BOTTOM, FADER_TOP, faderDb, faderY } from './geo'
@@ -55,8 +57,11 @@ export function usePanel(svg: RefObject<SVGSVGElement | null>, state: Pm7State, 
 
     const put = (next: Pm7State) => {
       if (next === latest.current) return
+      const was = latest.current.recorder
       latest.current = next
       change.current?.(next)
+      if (next.recorder !== was) recorderSettings(next.recorder)
+      if (next.recorder.cmd !== was.cmd) ask(askedOf(next.recorder.cmd), next.recorder)
     }
     /** What the console does by itself: nothing linked follows it. */
     const run = (fn: (d: Draft<Pm7State>) => void) => put(produce(latest.current, (d) => { fn(d) }))
@@ -100,7 +105,7 @@ export function usePanel(svg: RefObject<SVGSVGElement | null>, state: Pm7State, 
       const h = holds.get(pointer)
       if (h?.timer) clearTimeout(h.timer)
       holds.delete(pointer)
-      if (h?.again) edit((d) => pressKey(d, h.id))
+      if (h?.again) edit((d) => (h.kind === 'btn' ? askRecorder(d, 'wind 0') : pressKey(d, h.id)))
       if (!holds.size) unbind()
       return h
     }
@@ -166,6 +171,9 @@ export function usePanel(svg: RefObject<SVGSVGElement | null>, state: Pm7State, 
         else if (isMomentary(latest.current, part.id)) { h.done = h.again = true; edit((d) => pressKey(d, part.id)) }
         else if (/^scene-(dec|inc)$/.test(part.id)) h.timer = setTimeout(() => repeat(h), 600)
       }
+      // REW and FF of the recorder run after two seconds, until they are let go (OM p.301)
+      const run = /^rec-do\|(rew|ff)$/.exec(part.id)
+      if (run) h.timer = setTimeout(() => { h.done = h.again = true; edit((d) => askRecorder(d, `wind ${run[1] === 'ff' ? 1 : -1}`)) }, HOLD_MS)
       drop(e.pointerId)
       if (!holds.size) {
         window.addEventListener('pointermove', move)

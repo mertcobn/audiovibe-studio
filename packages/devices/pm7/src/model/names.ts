@@ -2,13 +2,14 @@
 
 import type { Draft } from 'immer'
 import { COLOR_NAMES, DCAS, MATRICES, MIXES, MUTE_GROUPS, CHANNELS, type Pm7State } from './state'
+import { askRecorder } from './recorderMenu'
 import { storeText } from './sceneMenu'
 import { libTitle } from './library'
 import { kindOf, numOf, stripOf } from './strips'
 
 type S = Pm7State | Draft<Pm7State>
 type D = Draft<Pm7State>
-interface Text { get: () => string; set: (v: string) => void; max: number }
+interface Text { get: () => string; set: (v: string) => void; max: number; /** ENTER, where nothing is written before it. */ done?: () => void }
 
 /** Name, colour and icon of anything the NAME window edits ('ch 1', 'dca 4', 'mute 2'). */
 export const named = (s: S, id: string) => (kindOf(id) === 'dca' ? s.dcas[numOf(id)] : stripOf(s, id))
@@ -24,6 +25,7 @@ const NAME_MAX = 8
 const EDITS: Record<string, (s: S, ...a: string[]) => Text | null> = {
   lib: (s, no) => { const x = libTitle(s, no); return x ? { get: () => x.title, set: (v) => { x.title = v }, max: 16 } : null },
   scset: (s) => ({ get: () => s.scene.set.comment, set: (v) => { s.scene.set.comment = v }, max: 128 }),
+  rec: (s, what) => ({ get: () => s.ui.rk.typed, set: (v) => { s.ui.rk.typed = v }, max: what === 'artist' || what === 'title' ? 128 : 64, done: () => askRecorder(s as D, `${what} ${s.ui.rk.typed}`) }),
   bank: (s, n) => ({ get: () => s.customNames[Number(n)] ?? '', set: (v) => { if (Number(n) in s.customNames) s.customNames[Number(n)] = v }, max: 8 }),
 }
 
@@ -78,7 +80,7 @@ export function typeKey(d: D, key: string): void {
     case 'SHIFT': k.shift = !k.shift; return
     case 'SPACE': return put(' ')
     case 'TAB': return nextText(d)
-    case 'ENTER': if (d.ui.edit) d.ui.edit = ''; else if (d.ui.sub.startsWith('name|')) d.ui.sub = ''; return
+    case 'ENTER': t.done?.(); if (d.ui.edit) d.ui.edit = ''; else if (d.ui.sub.startsWith('name|')) d.ui.sub = ''; return
     default: if (key.length === 1) put(key)
   }
 }

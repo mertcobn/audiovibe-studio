@@ -20,6 +20,8 @@ export interface Pm7Meters {
   monC?: [number, number]
   /** TALKBACK jack, INPUT TO TALKBACK, OSCILLATOR odd and even. */
   extra?: readonly number[]
+  /** USB recorder: input L, R and playback L, R. */
+  usb?: readonly number[]
   points?: Record<string, readonly number[]>
   /** PEAK HOLD: the highest level of each strip since it was turned on. */
   held?: Record<string, number>

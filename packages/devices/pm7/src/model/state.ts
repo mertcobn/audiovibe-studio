@@ -563,7 +563,7 @@ export function createPm7State(): Pm7State {
     portToPort: {},
     links: { of: times(CHANNELS + MIXES + MATRICES + 2, () => -1), params: times(104, () => ''), buses: times(104, () => '') },
     rack: createRack(),
-    recorder: { gain: [0, 0], single: false, repeat: false, titles: true, follow: true, format: 'WAV 16bit', rate: '48kHz', cmd: '' },
+    recorder: { gain: [0, 0], single: false, repeat: false, titles: true, follow: false, format: 'WAV 16bit', rate: '48kHz', cmd: '' },
     libs: Object.fromEntries(LIBRARY_KINDS.map((k) => [k, []])),
     selected: 'ch 1',
     ui: {

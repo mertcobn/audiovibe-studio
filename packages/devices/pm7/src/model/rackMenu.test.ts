@@ -69,7 +69,7 @@ describe('patches of the rack', () => {
   it('takes a MIX as its input and gives a channel its output', () => {
     let s = run(sent(), 'port-src|plug 0 0')
     expect(openPorts(s)!.groups[0].label).toBe('MIX 1-24')
-    s = run(s, 'port-pick|2', 'close', 'port-dst|plug 0 1', 'port-group|1', 'port-pick|0')
+    s = run(s, 'port-pick|2', 'close', 'port-dst|plug 0 1', 'port-group|2', 'port-pick|0')
     expect(s.rack.units[0].src[0]).toBe('mix 3')
     expect(s.patch.inputs[24]).toBe('PLUG 1 R')
     expect(playsText(s, 'PLUG 1 R')).toBe('CH25A')

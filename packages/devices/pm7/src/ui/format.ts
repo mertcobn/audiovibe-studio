@@ -22,7 +22,7 @@ export function valueText(s: Pm7State, id: string, name: string): string {
   const last = name.split('-').at(-1)!
   if (name === 'pan') return pan(v)
   if (name === 'gain' || name === 'csr') return `${name === 'gain' && v > 0 ? '+' : ''}${Math.round(v)}`
-  if (name === 'dgain' || name === 'texture') return v.toFixed(1)
+  if (name === 'dgain' || name.startsWith('rec-') || name === 'texture') return v.toFixed(1)
   if (name === 'delay') return v.toFixed(2)
   if (name.startsWith('send-') && param(s, id, name)?.ring === 'bar') return pan(v)
   if (/^(hpf|lpf|eq-f|dyn.-(freq|keyFreq))/.test(name)) return fmtFreq(v)

@@ -49,13 +49,21 @@ for (const [name, ver] of await p.evaluate(() => window.__pm7Rack.pluginNames())
 // the blocks of the INSERTs as the other screens show them
 const BLOCKS = [['REV-X', 0, 'ins 0 0 ch 1'], ['RupertEQ773', 8, 'ins 0 1 ch 1'], ['U76', 16, 'ins 1 2 ch 1'], ['Stereo Delay', 24, 'ins 0 0 mon a l'], ['MBC4', 32, 'ins 0 0 cue a l'], ['Opt-2A', 40, 'ins 0 0 ph a l']]
 for (const x of ['', 'ch/ins/i1', 'ch/ins/1ch', 'monitor/settings', 'monitor/cueset', 'monitor/phones', 'ins/0/0/mon a']) states.push([`filled-${x.split('/')[1] ?? ''}${x.split('/')[2] ?? ''}`, { filled: BLOCKS, ui: { popup: x } }])
+// the USB recorder with the songs of the manual's picture
+const SONGS = [['44.1kHz.wav', 11, 44.1], ['48kHz.wav', 10, 48], ['88.2kHz.wav', 10, 88.2], ['96kHz.wav', 10, 96]].map(([file, secs, k], i) => ({ id: i + 1, dir: false, path: '/YPE/SONGS/', file, title: file.slice(0, -4), artist: '', secs, format: `WAV 16bit ${k}kHz`, bytes: 1.95e9 / 4, check: true }))
+const USB = { items: SONGS, cur: 1, now: 1, pos: 4.2, mode: 'play' }
+const LONG = { items: [{ id: 9, dir: true, path: '/YPE/SONGS/', file: 'REHEARSAL', title: 'REHEARSAL', artist: '', secs: 0, format: '', bytes: 0, check: false }, ...SONGS.map((x) => ({ ...x, title: 'A very long title of a song that does not fit into its cell', artist: 'An artist with a rather long name' }))], cur: 2, now: -1, pos: 75, mode: 'rec' }
+for (const [name, usb, sub, edit, set] of [['play', USB, '', '', { titles: false, repeat: true, gain: [0, -6], rate: '96kHz' }], ['rec', LONG], ['format', USB, 'recfmt'], ['in', USB, 'port|rec|0'], ['out', USB, 'port|usb|0'], ['edit', USB, '', 'rec|title'], ['mkdir', USB, '', 'rec|mkdir']])
+  states.push([`usb-${name}`, { usb, rec: set, ui: { popup: 'rack/rec', sub: sub ?? '', edit: edit ?? '' } }])
 const report = []
 for (const [name, set] of states.filter(([n]) => new RegExp(ONLY).test(n))) {
+  await p.evaluate((usb) => window.__pm7Usb.setState(usb ?? { items: [], cur: -1, now: -1, pos: 0, mode: 'stop' }), set.usb)
   await p.evaluate((set) => window.__pm7((s) => {
-    const { ui, sc, selected, view, bank, stereo, lcr, dyn, osc, mount, geq, auto, rk, filled } = { ui: {}, selected: 'ch 1', view: 'selected', bank: 'in1', ...set }
+    const { ui, sc, selected, view, bank, stereo, lcr, dyn, osc, mount, geq, auto, rk, filled, usb, rec } = { ui: {}, selected: 'ch 1', view: 'selected', bank: 'in1', ...set }
     s.selected = selected
     Object.assign(s.ui.bays[1], { view, bank, layer: 0, sendKind: stereo || bank === 'in1' ? 'mix' : 'mtx', sendBank: 0 })
     Object.assign(s.ui, { popup: '', sub: '', popupBay: 1, meters: 'INPUT', sendTo: 'mix 1', assign: { dca: 0, mute: 0, bySel: false }, ...ui })
+    Object.assign(s.recorder, { titles: true, repeat: false, gain: [0, 0], rate: '48kHz', format: 'WAV 16bit', ...rec }); s.patch.rec = usb ? ['dout 1', 'dout 2'] : ['', '']; s.patch.inputs[72] = usb ? 'USB 1' : ''; s.patch.inputs[73] = usb ? 'USB 2' : ''; s.ui.edit = ui.edit ?? ''; s.ui.rk.typed = 'Song'
     s.buses.stereo.fill(!!stereo); s.ui.over = ui.over ?? ''
     const time = Date.UTC(2015, 7, 7, 10, 38, 2)
     s.scenes = [[100, 'SCENE1'], [105, 'SCENE1_5'], [110, 'SCENE1_10'], [115, 'SCENE1_15'], [200, 'SCENE2'], [210, 'SCENE2_10'], [220, 'SCENE2_20'], [300, 'SCENE3'], [500, 'SCENE5']].map(([num, title], i) => ({ ...structuredClone(s.scene.set), num, title, comment: `comment ${String(i + 1).padStart(2, '0')}`, protect: i !== 4, data: '{}', time, focusOn: i < 5, gpiOn: i > 1 && i < 7, fadeOn: i > 3, fade: i, gpi: i ? 'TTTTTTTTTTTTTTTT' : 'TTYY----TTYY----' }))
