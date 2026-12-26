@@ -317,6 +317,8 @@ export class RackEngine {
       for (const i of feeds.get(`${id} ${k}`) ?? []) { const x = input(i); if (x) for (let j = 0; j < Q; j++) u.back[k][j] += x[j] }
     }
   }
+  /** What a unit plays, for a place that is no channel. */
+  side(id: string, side: number): Float32Array | undefined { const u = this.units.get(id); return u?.live ? u.out[side] : undefined }
   /** What an OUTBOARD sends to its output port. */
   outboard(id: string, side: number): Float32Array | undefined { return this.units.get(id)?.sent[side] }
   /** At the start of a quantum: the plug-ins that play into channels. */

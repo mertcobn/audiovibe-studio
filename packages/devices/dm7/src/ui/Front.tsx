@@ -2,18 +2,20 @@
 // front photo shows it, panel/controls.tsx the parts that move (keys, fader caps, knobs); here they get their
 // places and jobs, with the three live touch screens (Screens.tsx).
 
-import { useRef, useState, useSyncExternalStore } from 'react'
+import { useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { produce, type Draft } from 'immer'
 import { dm7Live } from '../live'
 import { syncChPairs, selTempLink, syncLinks, syncTempLink, togglePair } from '../model/chjob'
 import { syncPairs } from '../model/pairs'
-import { cuedOut, toggleCueChannel, toggleCueOut } from '../model/cue'
+import { cuedCh, cuedOut, faderReleasesCue, toggleCueChannel, toggleCueOut } from '../model/cue'
+import { autoSelect, bankSelect, onLit, pressOn, settle, touchSelect } from '../model/pref'
+import { afterEdit } from './recall'
 import { dawOf, pressDcaDaw } from '../model/dawRemote'
 import { bankOf, pressBank, pressEncoderMode, pressHome, pressSendsOnFader, stepScene, turnBayEncoder, viewOf, type Bay } from '../model/panel'
 import { EncoderModeScreen, SendsOnFaderScreen } from './screen/PanelPages'
 import { DM7_CANVAS as C } from '../layout'
 import { createDm7State, type Dm7State } from '../model/state'
-import { OverviewScreen, SCREEN_H, SCREEN_W, SelectedScreen, UTIL_H, UTIL_W, UtilityScreen } from './Screens'
+import { LockScreen, OverviewScreen, TopLayer, SCREEN_H, SCREEN_W, SelectedScreen, UTIL_H, UTIL_W, UtilityScreen } from './Screens'
 import { assignAssist } from '../model/assist'
 import { turnTt } from './screen/touch'
 import { Body } from './panel/Body'
@@ -28,7 +30,10 @@ export interface Dm7FrontProps {
   onStateChange?: (state: Dm7State) => void
 }
 
-interface StripModel { selected: boolean; on: boolean; db: number; cued: boolean; select?: () => void; ch?: number; toggleOn: () => void; cue?: () => void; setDb: (db: number) => void; turn?: (n: number) => void }
+interface StripModel { selected: boolean; on: boolean; db: number; cued: boolean; select?: () => void; ch?: number; toggleOn: () => void; touch?: () => void; cue?: () => void; setDb: (db: number) => void; turn?: (n: number) => void }
+
+/** GENERAL › Brightness and Contrast of the panel (RM p.94), read by dm7.css. */
+const lightVars = ({ setup: { lights: l } }: Dm7State) => ({ '--dm7-panel': `${Math.round((l.panel / 15) * 100)}%`, '--dm7-lcd': 1 - (l.lcd / 15) * (0.55 + 0.45 * Math.min(1, l.contrast / 10)), '--dm7-bar': (l.bar / 15) * (l.lcd / 15) }) as CSSProperties
 
 export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) {
   const [own, setOwn] = useState(createDm7State)
@@ -40,10 +45,15 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
   const latest = useRef(state)
   latest.current = state
   const set = (edited: Dm7State) => {
-    const next = syncPairs(latest.current, syncChPairs(latest.current, syncTempLink(latest.current, syncLinks(latest.current, edited))))
+    const linked = syncPairs(latest.current, syncChPairs(latest.current, syncTempLink(latest.current, syncLinks(latest.current, edited))))
+    const next = produce(linked, (d) => {
+      settle(latest.current, d)
+      faderReleasesCue(latest.current, d)
+    })
     latest.current = next
     if (!given) setOwn(next)
     onStateChange?.(next)
+    afterEdit(next, edit)
   }
   const edit = (fn: (d: Draft<Dm7State>) => void) => set(produce(latest.current, fn))
   // Rio UNIT IDs on the Dante network, for what the PATCH screen names (DANTE n or OMNI n)
@@ -71,19 +81,20 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
       const b = state[list][n]
       const cueId = `${bank === 1 ? 'mix' : 'dca'} ${n + 1}`
       return {
-        selected: ui.selOut === cueId, select: () => edit((d) => { d.ui.selOut = cueId }),
+        selected: ui.selOut === cueId, select: () => edit((d) => { d.ui.selOut = cueId; d.ui.selTap++ }),
         on: !b.mute, db: b.fader, cued: cuedOut(state, cueId),
         cue: () => edit((d) => toggleCueOut(d, cueId)),
-        toggleOn: () => edit((d) => { d[list][n].mute = !d[list][n].mute }),
-        setDb: (db) => edit((d) => { d[list][n].fader = db }),
+        toggleOn: () => edit((d) => { d[list][n].mute = !d[list][n].mute; autoSelect(d, cueId) }),
+        setDb: (db) => edit((d) => { d[list][n].fader = db; autoSelect(d, cueId) }),
+        touch: () => edit((d) => touchSelect(d, cueId)),
       }
     }
     const ch = Math.min(119, 12 * (bay ? ui.layerC : ui.layerL) + i)
     const c = state.channels[ch]
     const sof = ui.sof >= 0 ? c.sends[ui.sof] : null
     return {
-      selected: !ui.selOut && ui.selected === ch, cued: ui.cue === ch,
-      on: sof ? sof.on : !c.mute, db: sof ? sof.level : c.fader,
+      selected: !ui.selOut && ui.selected === ch, cued: cuedCh(state, ch),
+      on: onLit(state, ch), db: sof ? sof.level : c.fader,
       ch,
       select: () => {
         // [SEL] held on a channel, [SEL] of its neighbour pressed: CHANNEL PAIR (made or undone)
@@ -94,23 +105,32 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
           selTempLink(d, ch, shift)
           d.ui.selected = ch
           d.ui.selOut = ''
+          d.ui.selTap++
           // ASSIST › HA with Set by SEL on: [SEL] assigns or releases the channel (RM ASSIST screen)
           if (d.assist.bySel && d.ui.util === 'assist') assignAssist(d, ch)
         })
       },
       cue: () => edit((d) => toggleCueChannel(d, ch)),
-      toggleOn: () => edit((d) => { if (sof) d.channels[ch].sends[ui.sof].on = !sof.on; else d.channels[ch].mute = !c.mute }),
-      setDb: (db) => edit((d) => { if (sof) d.channels[ch].sends[ui.sof].level = db; else d.channels[ch].fader = db }),
+      toggleOn: () => edit((d) => { pressOn(d, ch); autoSelect(d, `ch ${ch + 1}`) }),
+      setDb: (db) => edit((d) => { if (sof) d.channels[ch].sends[ui.sof].level = db; else d.channels[ch].fader = db; autoSelect(d, `ch ${ch + 1}`) }),
+      touch: () => edit((d) => touchSelect(d, `ch ${ch + 1}`)),
       turn: (n) => edit((d) => turnBayEncoder(d, ch, n, turnTt)),
     }
   }
   // Main section A-D. RM Part Names (Main Section): "By default, STEREO A and STEREO B are assigned to channel C and D";
   // Yamaha does not publish A and B's factory assignment (RM, OM, Special Key Commands List V1.6), so A = MIX 1, B = MONITOR stay.
+  const main = (id: 'mix 1' | 'st' | 'mono'): StripModel => {
+    const of = (x: Dm7State | Draft<Dm7State>) => (id === 'mix 1' ? x.mixes[0] : id === 'st' ? x.stereo : x.mono)
+    return {
+      selected: ui.selOut === id, select: () => edit((d) => { d.ui.selOut = id; d.ui.selTap++ }), cued: cuedOut(state, id), cue: () => edit((d) => toggleCueOut(d, id)), on: !of(state).mute, db: of(state).fader,
+      toggleOn: () => edit((d) => { of(d).mute = !of(d).mute; autoSelect(d, id) }), setDb: (db) => edit((d) => { of(d).fader = db; autoSelect(d, id) }), touch: () => edit((d) => touchSelect(d, id)),
+    }
+  }
   const right: StripModel[] = [
-    { selected: ui.selOut === 'mix 1', select: () => edit((d) => { d.ui.selOut = 'mix 1' }), cued: cuedOut(state, 'mix 1'), cue: () => edit((d) => toggleCueOut(d, 'mix 1')), on: !state.mixes[0].mute, db: state.mixes[0].fader, toggleOn: () => edit((d) => { d.mixes[0].mute = !d.mixes[0].mute }), setDb: (db) => edit((d) => { d.mixes[0].fader = db }) },
+    main('mix 1'),
     { selected: false, cued: cuedOut(state, 'mon'), cue: () => edit((d) => toggleCueOut(d, 'mon')), on: state.monitor.out, db: state.monitor.level, toggleOn: () => edit((d) => { d.monitor.out = !d.monitor.out }), setDb: (db) => edit((d) => { d.monitor.level = Math.min(10, db) }) },
-    { selected: ui.selOut === 'st', select: () => edit((d) => { d.ui.selOut = 'st' }), cued: cuedOut(state, 'st'), cue: () => edit((d) => toggleCueOut(d, 'st')), on: !state.stereo.mute, db: state.stereo.fader, toggleOn: () => edit((d) => { d.stereo.mute = !d.stereo.mute }), setDb: (db) => edit((d) => { d.stereo.fader = db }) },
-    { selected: ui.selOut === 'mono', select: () => edit((d) => { d.ui.selOut = 'mono' }), cued: cuedOut(state, 'mono'), cue: () => edit((d) => toggleCueOut(d, 'mono')), on: !state.mono.mute, db: state.mono.fader, toggleOn: () => edit((d) => { d.mono.mute = !d.mono.mute }), setDb: (db) => edit((d) => { d.mono.fader = db }) },
+    main('st'),
+    main('mono'),
   ]
 
   const drawStrip = (id: string, xb: number, m: StripModel) => (
@@ -121,7 +141,7 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
         onUp={m.ch === undefined ? undefined : () => { if (selHeld.current === m.ch) selHeld.current = null }} />
       <Key id={`cue-${id}`} x={px(xb, ROW.cue)} y={ROW.cue} m={leanAt(xb)} kind="cue" on={m.cued} onClick={m.cue} />
       <Key id={`on-${id}`} x={px(xb, ROW.on)} y={ROW.on} m={leanAt(xb)} kind="on" on={m.on} onClick={m.toggleOn} />
-      <Fader id={id} xb={xb} db={m.db} onChange={m.setDb} red={id.startsWith('r-')} />
+      <Fader id={id} xb={xb} db={m.db} onChange={m.setDb} onTouch={m.touch} red={id.startsWith('r-')} />
     </g>
   )
 
@@ -153,6 +173,7 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
     if (k === 5) d.ui.layerC = ui.layerC >= 5 && ui.layerC < 9 ? ui.layerC + 1 : 5
     else if (k % 2) d.ui.layerC = k
     else d.ui.layerL = k
+    bankSelect(d, 0, k % 2 || k === 5 ? d.ui.layerC : d.ui.layerL)
   })
   const layerOn = (k: number) => bankOf(state, k % 2 || k === 5 ? 1 : 0) === 0 && (k === 5 ? ui.layerC >= 5 : (k % 2 ? ui.layerC : ui.layerL) === k)
   /** TOUCH AND TURN turns the screen field touched last (ui.tt; gain by default). */
@@ -170,7 +191,7 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
   const tt = (id: string, g: SectionGeo) => <Knob id={id} x={g.tt} y={528} chrome onTurn={ttTurn} />
 
   return (
-    <svg className="dm7-root" width={C.width} height={C.height} viewBox={`0 0 ${C.width} ${C.height}`} role="img" aria-label={`${label} · DM7`}>
+    <svg className={`dm7-root${state.pref.assist && state.setup.lights.panel < 8 ? ' is-assist' : ''}`} style={lightVars(state)} width={C.width} height={C.height} viewBox={`0 0 ${C.width} ${C.height}`} role="img" aria-label={`${label} · DM7`}>
       <ControlDefs />
       <Body />
       {LEFT.map((xb, i) => drawStrip(`l-${i + 1}`, xb, strip(0, i)))}
@@ -207,6 +228,9 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
         {overlay(1)}
       </g>
       <g transform={onGlass(GLASS.r, UTIL_W, UTIL_H)}><UtilityScreen x={0} y={0} state={state} edit={edit} shift={shift} /></g>
+      {state.setup.locked && <rect width={C.width} height={C.height} className="dm7-s-hitbox" data-wheel="" data-locked />}
+      {state.setup.locked && ([[GLASS.l, SCREEN_W, SCREEN_H], [GLASS.c, SCREEN_W, SCREEN_H], [GLASS.r, UTIL_W, UTIL_H]] as const).map(([g, w, h], k) => <g key={k} transform={onGlass(g, w, h)}><LockScreen w={w} h={h} edit={edit} /></g>)}
+      <g transform={onGlass(GLASS.c, SCREEN_W, SCREEN_H)}><TopLayer s={state} edit={edit} /></g>
     </svg>
   )
 }

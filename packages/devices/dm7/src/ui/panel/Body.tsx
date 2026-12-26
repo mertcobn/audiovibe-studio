@@ -163,8 +163,9 @@ function Display({ d, text, bars, n, dots }: { d: SectionGeo['disp'][number]; te
           </g>
         )
       })}
-      <rect x={0.4} y={h + 4.5} width={mid - 4.6} height={4.7} rx={0.9} fill={bars[0]} />
-      <rect x={mid + 4.4} y={h + 4.5} width={w - mid - 4.8} height={4.7} rx={0.9} fill={bars[1]} />
+      <rect x={0.4} y={h + 4.5} width={mid - 4.6} height={4.7} rx={0.9} fill={bars[0]} className="dm7-lcdbar" />
+      <rect x={mid + 4.4} y={h + 4.5} width={w - mid - 4.8} height={4.7} rx={0.9} fill={bars[1]} className="dm7-lcdbar" />
+      <rect width={w} height={h} rx={0.8} className="dm7-lcddim" />
       <T x={r2(d.keys[0] - d.x0 - m * (ky - 4.4))} y={r2(ky - 4.6)} s={6.4} k={1.3}>{n}</T>
       <T x={r2(d.keys[1] - d.x0 - m * (ky - 4.4))} y={r2(ky - 4.6)} s={6.4} k={1.3}>{n + 1}</T>
       <path d={`M${r2(mid - 0.2)} ${r2(ky - 7)}V${r2(ky + 21)}`} className="dm7-sep" />

@@ -6,10 +6,10 @@ import { activeInputs } from '../model/patch'
 import { engineGraph, feeds, listening, listenRows, MAX_FEEDS, MeterPoint, rioOutMeters, routing, SAMPLE_RATE, setPortGains, setSoundHold, startEngine } from '@audiovibe/engine'
 import workletUrl from './dm7Worklet.ts?worker&url'
 import { rackMessage } from './rackParams'
-import { recEnded, setRecorderBackend, type RecorderBackend } from '../recorder'
+import { recorderSettings, setRecorderBackend, takePiece, tapeAt } from '../recorder'
 import { inputMap, listenJacks, portGains, stateGains, stripProcs } from './params'
 import { rioOutJacks } from '../model/patch'
-import { N_JACKS, type Dm7Peaks, type StripProc, type ToDm7Worklet } from './protocol'
+import { N_JACKS, type Dm7Peaks, type Dm7Piece, type StripProc, type ToDm7Worklet } from './protocol'
 import { dm7Live } from '../live'
 import { dm7Meters, type Dm7Meters } from '../meters'
 
@@ -53,9 +53,7 @@ export async function startDm7Audio(): Promise<void> {
       channelCountMode: 'explicit',
       processorOptions: { inputs: MAX_FEEDS },
     })
-    node.port.onmessage = (e: MessageEvent<Dm7Peaks>) => {
-      if (e.data.t === 'meters') updateMeters(e.data)
-    }
+    node.port.onmessage = (e: MessageEvent<Dm7Peaks | Dm7Piece>) => (e.data.t === 'piece' ? takePiece(e.data.l, e.data.r, e.data.end) : updateMeters(e.data))
     for (let i = 0; i < MAX_FEEDS; i++) g.tracks.connect(node, i, i)
     outs = [ctx.createGain(), ctx.createGain()]
     outs.forEach((gain, k) => {
@@ -65,12 +63,13 @@ export async function startDm7Audio(): Promise<void> {
     })
     sentProc = []
     sentRack = ''
-    setRecorderBackend(recorderBackend(ctx, outs[0]))
+    const c = ctx
+    setRecorderBackend({ rate: c.sampleRate, tape: (m) => post({ t: 'tape', ...m }), decode: (data) => c.decodeAudioData(data) })
     pushAll()
     routing.subscribe(pushInputs)
     listening.subscribe(pushListen)
     dm7Live.subscribe((s, old) => {
-      if ((s.state?.patch.inputs !== old.state?.patch.inputs || s.state?.monitor.talkback.src !== old.state?.monitor.talkback.src) && s.deviceId === old.deviceId) pushInputs()
+      if ((s.state?.patch !== old.state?.patch || s.state?.monitor.talkback.src !== old.state?.monitor.talkback.src || s.state?.monitor.comm.src !== old.state?.monitor.comm.src) && s.deviceId === old.deviceId) pushInputs()
       if (s.state !== old.state || s.deviceId !== old.deviceId) pushState()
       if (s.units !== old.units) {
         pushInputs()
@@ -105,7 +104,7 @@ function pushAll() {
 function pushInputs() {
   const { deviceId: id, units, state } = dm7Live.getState()
   if (!node || !id) return
-  post({ t: 'inputs', map: inputMap(id, feeds().map((f) => f.port), units, state ? activeInputs(state.patch) : [], state?.monitor.talkback.src) })
+  post({ t: 'inputs', map: inputMap(id, feeds().map((f) => f.port), units, state ? activeInputs(state.patch) : [], state ?? undefined) })
 }
 
 function pushState() {
@@ -115,6 +114,7 @@ function pushState() {
     pushInputs()
   }
   if (!state || !deviceId) return
+  recorderSettings(state.recorder)
   if (active) setPortGains('dm7', portGains(deviceId, state, units))
   if (!node) return
   const changed: (StripProc | null)[] = stripProcs(state, SAMPLE_RATE).map((p, k) => {
@@ -125,7 +125,7 @@ function pushState() {
   })
   if (changed.some((p) => p)) post({ t: 'proc', strips: changed })
   post({ t: 'gains', gains: stateGains(state) })
-  const rack = JSON.stringify(state.rack) + state.patch.inputs.join()
+  const rack = JSON.stringify(state.rack) + activeInputs(state.patch).join()
   if (rack !== sentRack) {
     sentRack = rack
     post(rackMessage(state, SAMPLE_RATE))
@@ -140,10 +140,11 @@ function pushListen() {
   post({ t: 'listen', hear, rows: [rows.main[0], rows.main[1], rows.sub[0], rows.sub[1]] })
 }
 
-const points = { in: new MeterPoint(), nodes: new MeterPoint(), jacks: new MeterPoint(), st: new MeterPoint(), cue: new MeterPoint(), mon: new MeterPoint(), gate: new MeterPoint(), comp: new MeterPoint() }
+const points = { in: new MeterPoint(), nodes: new MeterPoint(), jacks: new MeterPoint(), st: new MeterPoint(), cue: new MeterPoint(), cueB: new MeterPoint(), talk: new MeterPoint(), osc: new MeterPoint(), rec: new MeterPoint(), mon: new MeterPoint(), gate: new MeterPoint(), comp: new MeterPoint() }
 
 function updateMeters(m: Dm7Peaks) {
   if (!active) return
+  tapeAt(m.tape.pos / SAMPLE_RATE, m.tape.ended)
   const now = performance.now()
   const prev = dm7Meters.getState()
   const level = (p: MeterPoint, peaks: number[], old: number[]) => {
@@ -162,6 +163,10 @@ function updateMeters(m: Dm7Peaks) {
     jacks: level(points.jacks, m.jacks, prev.jacks),
     stereo: level(points.st, m.stereo, prev.stereo) as [number, number],
     cue: level(points.cue, m.cue, prev.cue) as [number, number],
+    cueB: level(points.cueB, m.cueB, prev.cueB) as [number, number],
+    talk: level(points.talk, m.talk, prev.talk),
+    osc: level(points.osc, m.osc, prev.osc),
+    rec: level(points.rec, m.rec, prev.rec),
     mon: level(points.mon, m.mon, prev.mon) as [number, number],
     loud: m.loud,
     loudMax: [Math.max(prev.loudMax[0], m.loud[0]), Math.max(prev.loudMax[1], m.loud[1])],
@@ -174,46 +179,4 @@ function updateMeters(m: Dm7Peaks) {
   if (Object.keys(rio).length || Object.keys(rioOutMeters.getState().jacks).length) rioOutMeters.setState({ jacks: rio })
   const lit = (v: number) => v > -Infinity
   setSoundHold('dm7-meters', next.nodes.some(lit) || next.jacks.some(lit))
-}
-
-/** RECORDER (recorder.ts): records the DM7's main output with a MediaRecorder; a take plays on the computer. */
-function recorderBackend(c: AudioContext, src: AudioNode): RecorderBackend {
-  let rec: MediaRecorder | null = null
-  let dest: MediaStreamAudioDestinationNode | null = null
-  let chunks: Blob[] = []
-  let t0 = 0
-  const audio = new Audio()
-  audio.onended = recEnded
-  return {
-    start() {
-      dest = c.createMediaStreamDestination()
-      src.connect(dest)
-      rec = new MediaRecorder(dest.stream)
-      chunks = []
-      rec.ondataavailable = (e) => chunks.push(e.data)
-      rec.start()
-      t0 = performance.now()
-    },
-    stop() {
-      const r = rec
-      const d = dest
-      rec = null
-      dest = null
-      if (!r) return Promise.resolve(null)
-      return new Promise((done) => {
-        r.onstop = () => {
-          if (d) src.disconnect(d)
-          done({ url: URL.createObjectURL(new Blob(chunks, { type: r.mimeType })), seconds: (performance.now() - t0) / 1000 })
-        }
-        r.stop()
-      })
-    },
-    play(url) {
-      audio.src = url
-      void audio.play()
-    },
-    pause() {
-      audio.pause()
-    },
-  }
 }

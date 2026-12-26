@@ -264,7 +264,7 @@ const Knobs = ({ t }: { t: Tools }) => {
 /** The window that gives a key, a knob or a strip encoder its function. */
 export function UdkWindow({ t }: { t: Tools }) {
   const o = openUdk(t.s)
-  if (!o) return null
+  if (!o || o.kind === 'cc') return null
   const k = 1027 / 898
   const p = (v: number) => v * k
   const title = o.kind === 'gpi' ? 'GPI SETUP' : o.kind === 'gpo' ? 'GPI OUT SETUP' : o.kind === 'enc' ? 'CH STRIP ENCODERS' : `USER DEFINED ${o.kind === 'key' ? 'KEYS' : 'KNOBS'}`

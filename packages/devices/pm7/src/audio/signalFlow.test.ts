@@ -4,9 +4,10 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { produce, type Draft } from 'immer'
 import { JACKS, POINTS, type Pm7Peaks, type Pm7Piece, type ToPm7Worklet } from './protocol'
 import { RTA_BANDS, rtaLevels } from './rta'
-import { auxFeeds, boardFeeds, inputMap, jackFeeds, keyMap, portGains, procs, stateGains } from './params'
+import { auxFeeds, boardFeeds, inputMap, jackFeeds, keyMap, portDsp, portGains, procs, stateGains } from './params'
 import { rackUnits, rackWires } from './rackParams'
 import { insertUnit, mountAuto, mountBoard, mountGeq, mountPlug, setBand, setPlug, setSource } from '../model/rack'
+import { portIn, portOut } from '../model/ioState'
 import { createPm7State, DELAY_POINTS, DIRECT_POINTS, INSERT_POINTS, type Pm7State } from '../model/state'
 import { pressKey } from '../model/panel'
 import { toggleGc } from '../model/params'
@@ -47,7 +48,7 @@ function mixer(start: Pm7State, ports = PORTS) {
   const apply = (next: Pm7State) => {
     s = next
     const play = sounding(s)
-    send({ t: 'inputs', map: inputMap('pm7-1', ports, [], play), keys: keyMap('pm7-1', ports, [], play), jacks: jackFeeds('pm7-1', ports, [], play), aux: auxFeeds('pm7-1', ports, [], play), boards: boardFeeds('pm7-1', ports, [], play) })
+    send({ t: 'inputs', map: inputMap('pm7-1', ports, [], play), keys: keyMap('pm7-1', ports, [], play), jacks: jackFeeds('pm7-1', ports, [], play), aux: auxFeeds('pm7-1', ports, [], play), boards: boardFeeds('pm7-1', ports, [], play), ...portDsp('pm7-1', ports, [], play, FS) })
     send({ t: 'proc', list: procs(play, FS, sent) })
     send({ t: 'rack', units: rackUnits(play, FS, sentRack), wires: rackWires(play) })
     send({ t: 'gains', gains: stateGains(play) })
@@ -806,5 +807,65 @@ it('an RPio622 on TWINLANe: its INPUT 1 plays a channel, its OUTPUT 1 what is pa
   expect(m.run().l).toBeLessThan(0.001)
   m.edit((d) => { d.channels[0].on = true; d.racks = [] })
   expect(m.run().l).toBeLessThan(0.001)
-  expect(portGains('pm7-1', start, [])).toEqual({ 'M1.1': start.channels[0].gain })
+  m.edit((d) => { d.racks = structuredClone(start.racks); d.io.twin['M1:RY1'] = false })
+  expect(m.run().l).toBeLessThan(0.001)
+  m.edit((d) => { d.io.twin['M1:RY1'] = true })
+  expect(m.run().l).toBeGreaterThan(0.1)
+  // the other ports have head amps too: their windows show their meters
+  expect(portGains('pm7-1', start, [])).toMatchObject({ 'M1.2': -6, 'pm7-1:IN1': -6, 'M1.1': start.channels[0].gain })
+})
+
+describe('I/O rack and CS1 port settings', () => {
+  const two = (fn: (d: Draft<Pm7State>) => void = () => {}) => produce(createPm7State(), (d) => { d.patch.inputs[0] = 'OMNI 1'; d.patch.inputs[1] = 'OMNI 2'; for (const c of [0, 1]) { d.channels[c].fader = 0; d.channels[c].pan = c ? 63 : -63; d.channels[c].eq.on = false } d.patch.outputs[0] = 'st a l'; d.patch.outputs[1] = 'st a r'; fn(d) })
+  const level = (m: ReturnType<typeof mixer>, jack: number) => { m.jack(jack); return m.run() }
+  it('Ø of a port turns its signal round; its HPF takes the lows', () => {
+    const m = mixer(two())
+    m.sine(40)
+    m.jack(0)
+    const flat = m.run(200)
+    m.edit((d) => { d.io.in['OMNI 1'] = { ...portIn(), hpf: { on: true, freq: 400 } } })
+    const cut = m.run(200)
+    const pk = (r: typeof flat) => Math.max(...r.tail.map(Math.abs))
+    expect(pk(cut)).toBeLessThan(pk(flat) * 0.05)
+  })
+  it('M/S makes L = M + S and R = M − S', () => {
+    const m = mixer(two((d) => { d.io.in['OMNI 1'] = { ...portIn(), ms: true, sGain: 0 } }))
+    m.feed(1, 0.25)
+    const dc = (r: { tail: number[] }) => r.tail.at(-1)!
+    const l = dc(level(m, 0))
+    const r = dc(level(m, 1))
+    expect(l / r).toBeCloseTo(3, 1)
+    m.edit((d) => { d.io.in['OMNI 1']!.sGain = -96 })
+    expect(dc(level(m, 0)) / dc(level(m, 1))).toBeCloseTo(1, 2)
+  })
+  it('an output jack has its own delay, Ø and gain', () => {
+    const m = mixer(two())
+    m.jack(0)
+    const was = m.run().tail.at(-1)!
+    m.edit((d) => { d.io.out[0] = { ...portOut(), invert: true, trim: -6 } })
+    expect(m.run().tail.at(-1)! / was).toBeCloseTo(-0.501, 2)
+    m.edit((d) => { d.io.out[0] = { ...portOut(), delay: { on: true, ms: 100 } } })
+    m.run(100)
+    m.feed(0, 0)
+    // 100 ms = 37.5 blocks: the sound still stands after 20, not after 60
+    expect(Math.abs(m.run(20).tail.at(-1)!)).toBeGreaterThan(0.01)
+    expect(Math.abs(m.run(40).tail.at(-1)!)).toBeLessThan(0.001)
+  })
+})
+
+describe('USB and rack ports outside the channels', () => {
+  const song = (): [Float32Array, Float32Array] => [new Float32Array(FS * 2).fill(0.5), new Float32Array(FS * 2).fill(0.5)]
+  it('DIRECT IN and the RTA hear the USB recorder', () => {
+    const m = mixer(produce(createPm7State(), (d) => { d.monitor.directIn[0] = { port: 'USB 1', side: 'L' }; d.monitor.defines[0][0] = 'din 1'; d.monitor.defines[0][1] = ''; d.rta.src = ['USB 1', '']; d.rta.cue = 'OFF'; d.ui.graph.rta = true; d.patch.outputs[0] = 'mon a l' }))
+    m.jack(0)
+    m.send({ t: 'tape', song: song(), play: true })
+    expect(Math.abs(m.run().tail.at(-1)!)).toBeGreaterThan(0.1)
+  })
+  it('KEY IN SOURCE hears the USB recorder', () => {
+    const m = mixer(produce(createPm7State(), (d) => { d.patch.inputs[0] = 'OMNI 1'; d.channels[0].fader = 0; d.channels[0].dyn[0].on = true; d.channels[0].dyn[0].keySrc = 'USB 1'; d.channels[0].dyn[0].range = -138; d.patch.outputs[0] = 'st a l' }))
+    m.jack(0)
+    const shut = Math.abs(m.run(400).tail.at(-1)!)
+    m.send({ t: 'tape', song: song(), play: true })
+    expect(Math.abs(m.run(100).tail.at(-1)!)).toBeGreaterThan(shut * 20)
+  })
 })

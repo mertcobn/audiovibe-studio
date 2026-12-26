@@ -61,7 +61,7 @@ const Rocker = ({ id, y, on }: { id: 'A' | 'B'; y: number; on: boolean }) => (
   </g>
 )
 
-const Lamps = memo(function Lamps({ phantom, on, master, blink, sig, peak }: { phantom: string; on: boolean; master: boolean; blink: boolean; sig: string; peak: string }) {
+const Lamps = memo(function Lamps({ phantom, on, master, blink, sig, peak, src }: { phantom: string; src: string; on: boolean; master: boolean; blink: boolean; sig: string; peak: string }) {
   const lit = (mask: string, id: string) => on && mask.includes(`,${id},`)
   return (
     <g>
@@ -71,7 +71,7 @@ const Lamps = memo(function Lamps({ phantom, on, master, blink, sig, peak }: { p
         if (kind === 'aes') {
           const a = i - (i % 2) + 1
           const id = `AES${i % 2 ? 'OUT' : 'IN'}${a}${a + 1}`
-          return <g key={`${n} ${i}`}><Lamp id={`${id}-SRC`} x={x + 260.6} y={y + 44} c="yellow" on={false} /><Lamp id={`${id}-SIG2`} x={x + 260.6} y={y + 83.2} c="green" on={lit(sig, id)} /><Lamp id={`${id}-SIG1`} x={x + 260.6} y={y + 121.8} c="green" on={lit(sig, id)} /></g>
+          return <g key={`${n} ${i}`}><Lamp id={`${id}-SRC`} x={x + 260.6} y={y + 44} c="yellow" on={on && src[(a - 1) / 2 + (i % 2) * 8] === '1'} /><Lamp id={`${id}-SIG2`} x={x + 260.6} y={y + 83.2} c="green" on={lit(sig, id)} /><Lamp id={`${id}-SIG1`} x={x + 260.6} y={y + 121.8} c="green" on={lit(sig, id)} /></g>
         }
         const k = n * JACKS_PER_CARD + i
         return <g key={`${n} ${i}`}><Lamp id={`IN${k + 1}-PEAK`} x={x + 262} y={y + 43.6} c="red" on={lit(peak, `IN${k + 1}`)} /><Lamp id={`IN${k + 1}-SIG`} x={x + 262} y={y + 82.6} c="green" on={lit(sig, `IN${k + 1}`)} /><Lamp id={`IN${k + 1}-48V`} x={x + 262} y={y + 121} c="red" on={on && phantom[k] === '1' && (master || blink)} /></g>
@@ -172,7 +172,7 @@ export function Front({ label, jacks, selected = null, onJack, levels = {}, stat
         {(['A', 'B'] as const).map((id, i) => (
           <g key={id}><Lamp id={`POWER-${id}`} x={3132.6} y={800 + i * 1621} r={12} c="green" on={id === 'A' ? s.powerA : s.powerB} /><Rocker id={id} y={874.6 + i * 1621} on={id === 'A' ? s.powerA : s.powerB} /></g>
         ))}
-        <Lamps phantom={s.ha.map((h) => (h.phantom ? '1' : '0')).join('')} on={s.power} master={s.master48v} blink={blink} sig={over(SIG_DBFS)} peak={over(PEAK_DBFS)} />
+        <Lamps src={s.src.map((x) => (x ? '1' : '0')).join('')} phantom={s.ha.map((h) => (h.phantom ? '1' : '0')).join('')} on={s.power} master={s.master48v} blink={blink} sig={over(SIG_DBFS)} peak={over(PEAK_DBFS)} />
         {/* lower plugs first: a cable hangs over what is under it */}
         {RPIO622_JACKS.filter((j) => jacks[j.id]?.plugged).map((j) => ({ id: j.id, ...jackPlace(j.id) })).sort((a, b) => b.y - a.y).map((j) => <Plug key={j.id} x={j.x} y={j.y} r={76} />)}
         {RPIO622_JACKS.map((j) => {

@@ -3,6 +3,7 @@
 
 import type { Draft } from 'immer'
 import { customFlip, customHas, ownerFlip, ownerHas } from './setup'
+import { flipStart } from './midiMenu'
 import { MATRICES, MIXES, type Pm7State } from './state'
 import { stripOf } from './strips'
 
@@ -30,6 +31,7 @@ export const CHOOSERS: Record<string, Chooser> = {
   talk: { title: 'TALKBACK ASSIGN', pages: ['out'], sides: true, has: (s, id, n) => !!s.talk.groups[n][id], flip: (d, id, n) => toggle(d.talk.groups[n], id), clear: (d, n) => { d.talk.groups[n] = {} } },
   safe: safe('soloSafe', 'SOLO SAFE'),
   custom: { title: 'CH SELECT', pages: ['in', 'out', 'dca'], has: customHas, flip: customFlip },
+  start: { title: 'FADER START', pages: ['in', 'out', 'dca'], has: (s, id, n) => !!s.setup.fstart.on[n][id], flip: flipStart, clear: (d, n) => { d.setup.fstart.on[n] = {} } },
   owner: { title: 'MIX MINUS OWNER', pages: ['in'], has: ownerHas, flip: ownerFlip },
   osc: { title: 'OSCILLATOR', pages: [], sides: true, has: (s, id) => !!s.osc.to[id], flip: (d, id) => toggle(d.osc.to, id), clear: (d) => { d.osc.to = {} } },
 }

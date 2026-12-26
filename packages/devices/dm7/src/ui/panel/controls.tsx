@@ -174,7 +174,7 @@ const FADER_WHEEL = 0.0015
  * jump), the cap follows the pointer from where it was taken (SHIFT: fine, 1/5), the wheel moves it only
  * over the cap, and the slot lets touch gestures through so a zoomed view pans over it.
  */
-export function Fader({ id, xb, db, onChange, red = false }: { id: string; xb: number; db: number; onChange?: (db: number) => void; red?: boolean }) {
+export function Fader({ id, xb, db, onChange, onTouch, red = false }: { id: string; xb: number; db: number; onChange?: (db: number) => void; onTouch?: () => void; red?: boolean }) {
   const drag = useRef<{ y: number; from: number } | null>(null)
   const end = () => { drag.current = null }
   const y = faderY(db)
@@ -194,6 +194,7 @@ export function Fader({ id, xb, db, onChange, red = false }: { id: string; xb: n
             e.stopPropagation()
             ;(e.target as Element).setPointerCapture?.(e.pointerId)
             drag.current = { y: e.clientY, from: y }
+            onTouch?.()
           }}
           onPointerMove={(e) => {
             const d = drag.current

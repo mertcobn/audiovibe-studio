@@ -9,6 +9,7 @@ import type { PremiumSettingsParams } from '@audiovibe/cl5/dsp/premiumDsp'
 /** An FX rack as the CL5's sound code runs it (audio/rackParams.ts). */
 export type FxRun = { kind: 'rev'; settings: ReverbSettings } | { kind: 'fx'; settings: FxSettings }
 import type { DynSettings } from '@audiovibe/cl5/dsp/dynDsp'
+import type { Pcm } from './tape'
 
 export const N_STRIPS = 120
 export const N_MIXES = 48
@@ -38,6 +39,9 @@ export const MONB_ML = N_NODES + 10
 export const MONB_MR = N_NODES + 11
 /** OMNI OUT 1-16, AES/EBU OUT 1/2, 3/4, then DANTE OUT 1-64 (model/patch.ts DANTE_OUTS, the Rio OUTPUTs). */
 export const N_JACKS = 18 + 64
+/** What a CUE bus can take besides the nodes (`mon.cueA` / `cueB`): a channel before its filters, the recorder's input and playback L/R. */
+export const CUE_RAW = 1000
+export const CUE_REC = 2000
 
 /** Processing of one channel (params.ts): null keeps a channel's. */
 export interface StripProc {
@@ -48,11 +52,18 @@ export interface StripProc {
   gate: DynSettings | null
   eq: { gain: number; bands: Biquad[] }
   dyn: DynSettings | null
+  /** The channel whose signal triggers each, -1 its own. */
+  key1: number
+  key2: number
+  /** Delay, samples. */
+  delay: number
+  /** Its Premium inserts are on. */
+  ins: boolean
 }
 
 /** The levels (model/gains.ts) as flat arrays. */
 export interface WorkletGains {
-  /** Per channel: L, R, then 48 MIX sends. */
+  /** Per channel: L, R, then 48 MIX sends, STEREO B L, R, 12 MATRIX sends. */
   strips: number[]
   /** Per MIX: L, R, out, then 12 matrix sends. */
   mixes: number[]
@@ -62,35 +73,47 @@ export interface WorkletGains {
   matrices: number[]
   /** STEREO B L out, R out, and 1 when it is set to MONO (both sides carry L + R). */
   stereoB: number[]
+  /** Per channel its Direct Out. */
+  direct: number[]
   /** Source node of each jack (a MIX, STEREO L/R or MATRIX node), or -1 off. */
   jacks: number[]
   phones: number
-  /** MONITOR (RM p.225): PHONES source (-1 STEREO, else a MIX node), cued channel (-1 none), CUE gain, AFL, mono, dimmer gain. */
+  /** MONITOR (RM p.225): PHONES source (-1 STEREO, else a MIX node), CUE A and B, mono, dimmer gain. */
   mon: {
     /** MONITOR A's and B's DEFINE: output nodes (MIX, MATRIX, ST_L/ST_R, STB_L/STB_R), post fader; L nodes left, R right, others both.
      * `sel`: the monitor the PHONES hear (0 A, 1 B); `outA`/`outB`: each MONITOR OUT's level (0 with Output off). */
-    srcsA: number[]; srcsB: number[]; sel: number; outA: number; outB: number; cue: number; cueGain: number; cuePost: boolean; cueA: number; cueB: number; mono: boolean; dim: number
-    /** A cued DCA: its member channels (PFL), else []. */
-    cueStrips: number[]
-    /** A cued output: a MIX node, ST_L (STEREO A L/R), STB_L (STEREO B L/R), else -1. Pre fader (PFL). */
-    cueNode: number
+    srcsA: number[]; srcsB: number[]; sel: number; outA: number; outB: number; mono: boolean; dim: number
+    /** PHONES: CUE Interrupt of the monitor heard, COMM Interrupt of A and B (1 or 0). */
+    cueInt: boolean; comm: [number, number]
+    /** CUE A and CUE B: triples of a source (a node, CUE_RAW + channel or CUE_REC + 0…3), its gain left and right; `level`: the
+     * bus's level at CUE OUT and the phones (0 with Output off), `mono`: Out Mode MONO. */
+    cueA: CueBus; cueB: CueBus
   }
-  /** OSCILLATOR (RM p.235): 0 off, sine (type 0) or pink noise (1), into the MIX buses / STEREO it is assigned to. */
-  osc: { gain: number; type: number; freq: number; mixes: number[]; st: number }
+  /** OSCILLATOR (RM p.239-241): `gain` / `gain2` of the odd and even side (0 off), `type` 0 sine, 1 pink, 2 burst; `nodes` and
+   * `chs` it plays into, `mon` 1: MONITOR; HPF and LPF in Hz (0 off), burst width and interval in s. */
+  osc: { gain: number; gain2: number; type: number; freq: number; freq2: number; nodes: number[]; chs: number[]; mon: number; hpf: number; lpf: number; width: number; interval: number }
   /** TALKBACK (RM p.243): 0 while off; source 0 the TALKBACK jack (a test voice: no microphone here), n INPUT n (the `inputs` map's last row). */
   /** TALKBACK: `jacks` 1 where the Talkback Output field sends it (OMNI OUT 1-16, AES/EBU OUT, in N_JACKS order). */
-  tb: { gain: number; src: number; mixes: number[]; st: number; jacks: number[] }
+  tb: { gain: number; src: number; nodes: number[]; jacks: number[]; hpf: number; dim: number }
+  /** COMM Input over the monitor; its feeds are the map's row after the talkback's. */
+  comm: { gain: number; hpf: number }
+  /** Sub In: per output bus (N_NODES - N_STRIPS) its ATT, 0 without a port; their feeds are the map's last rows. */
+  sub: number[]
+  /** RECORDER: the nodes its input takes (-1 none), its Gains, the channels its playback goes to (-1 none). */
+  rec: { inputs: [number, number]; inGain: number; outs: [number, number]; outGain: number }
   /** RTA (audio/rta.ts): the channel it analyses, -1 off. */
   rta: number
 }
 
-/** Per channel: L, R, 48 MIX sends, STEREO B L, R. */
-export const STRIP_STRIDE = 4 + N_MIXES
+/** Per channel: L, R, 48 MIX sends, STEREO B L, R, 12 MATRIX sends. */
+export const STRIP_STRIDE = 4 + N_MIXES + N_MATRICES
 /** Per MIX: L, R, out, 12 matrix sends, STEREO B L, R. */
 export const MIX_STRIDE = 5 + N_MATRICES
 
+export interface CueBus { src: number[]; level: number; mono: boolean }
+
 export type ToDm7Worklet =
-  /** Per channel: the worklet inputs (feeds) it sums; one more row: the talkback INPUT's feeds. */
+  /** Per channel: the worklet inputs (feeds) it sums; then the talkback INPUT's feeds, the COMM input's and one row per Sub In bus. */
   | { t: 'inputs'; map: number[][] }
   | { t: 'proc'; strips: (StripProc | null)[] }
   | { t: 'gains'; gains: WorkletGains }
@@ -99,8 +122,13 @@ export type ToDm7Worklet =
    * it takes or -1, Premium inserts on channels, GEQ/PEQ on nodes (`gain`: PEQ ATT).
    */
   | { t: 'rack'; fx: ({ run: FxRun; src: number; ret: number } | null)[]; returns: number[]; premium: ({ type: string; params: PremiumSettingsParams; ch: number } | null)[]; geq: { node: number; biquads: Biquad[]; gain: number }[] }
+  /** The RECORDER's tape (audio/tape.ts): a song to play (null: none), its place in samples, play and record. */
+  | { t: 'tape'; song?: Pcm | null; pos?: number; play?: boolean; record?: boolean }
   /** What the computer plays: 'phones' the DM7's phones; 'stage' rows over the jacks (main L, main R, sub L, sub R). */
   | { t: 'listen'; hear: 'phones' | 'stage'; rows: [number[], number[], number[], number[]] }
+
+/** A piece of what the RECORDER records; `end`: the last one. */
+export interface Dm7Piece { t: 'piece'; l: Float32Array; r: Float32Array; end: boolean }
 
 /** Peaks (linear) since the last report. */
 export interface Dm7Peaks {
@@ -117,9 +145,16 @@ export interface Dm7Peaks {
   stereo: [number, number]
   /** CUE A L/R (the cue bus, 0 while nothing is cued) and the selected MONITOR L/R. */
   cue: [number, number]
+  cueB: [number, number]
   mon: [number, number]
   /** LOUDNESS METER of STEREO A: Momentary and Short-Term, LUFS. */
   loud: [number, number]
+  /** TALKBACK and COMM after their gain, the oscillator, the RECORDER's input and playback L/R. */
+  talk: number[]
+  osc: [number, number]
+  rec: number[]
+  /** The RECORDER's place in the song, samples, and whether it reached the end since the last report. */
+  tape: { pos: number; ended: boolean }
   /** RTA bands, dBFS (audio/rta.ts RTA_FREQS); empty while off. */
   rta: number[]
 }

@@ -28,3 +28,14 @@ Kaynak: Mert'in proje dosyalarındaki `ekipman/yamaha-dm7/` (OM `kilavuz.pdf`, R
 - Üç ana ekran (`ui/Screens.tsx`) fotoğraftaki renklerle: `dm7.css`'te `.dm7-home` altı ve `.dm7-h-*`. Menü pencereleri aynı `.dm7-s-*` sınıflarını kılavuzdaki renklerle kullanır; ana ekran rengini `.dm7-home` altında değiştir.
 - Arka: `ui/Rear.tsx`, arka fotoğrafın 1:1 pikselleri (x 166…1833, y 657…1342).
 - Karşılaştırma: proje dosyaları `ekipman/yamaha-dm7/karsilastirma-pm7-yontemi-on.png`, `-arka.png`. Görünüm değişirse fotoğraf kırpıntısı ve site aynı ölçekte yan yana konup bölge bölge bakılır.
+
+## Kapanan eksikler (26 Aralık 2026; Mert: "hariç hepsini yap")
+Yukarıdaki eski satırlarla çelişirse bu bölüm geçerlidir.
+- RECORDER kaydı tarayıcıda kalıcı (IndexedDB): sayfa kapanınca silinmez, başka bilgisayara geçmez. Sample rate yalnız etiket.
+- SETUP: PREFERENCE (`ui/screen/PrefPage.tsx`, kurallar `model/pref.ts`), DELAY COMPENSATION, PAN LINK, Console Lock, +48V Active, parlaklık. Onay soruları `model/confirm.ts` (`ask-ok`): Store ve Update fabrikada sorar.
+- SCENE: FOCUS ve RECALL SAFE kanal kanal (`FocusGrid.tsx`), PLAYBACK LINK recorder'ı çalar.
+- TALKBACK ve COMM girişi: +48V, GC, HPF. MONITOR'da CUE ayarları.
+- Premium Rack: 64 yuva (`PREMIUM_SLOTS`), kanal başına 4 insert (`INSERTS`), PM7'nin plug-in'leri `@audiovibe/pm7` üzerinden (`PM_TYPES`; ses `audio/insert.ts`). PM7'de `plugDsp` ya da `model/plugins` değişirse DM7 testlerini de çalıştır.
+- SELECTED CHANNEL VIEW pencereleri `ui/screen/ChannelPages.tsx` (`ui.chWin`), kanal kütüphanesi `model/chlib.ts`. PATCH'te Direct Out, Insert, Recording ve Sub In.
+- Katman (`TopLayer`) `.dm7-screen` dışında çizilir: içindeki yazılar için sınıfı kendisi taşımalı, yoksa siyah kalır.
+- Açık: AUTOMIXER, Send Point seçimi, MONITOR delay / Center CH / plug-in insert, yüzey bağlantısı, DCA Roll-out, GPI ve MIDI sahne olayları, SURROUND, DM7 Control donanımı, User Key ve yetki düzeyleri, plug-in içinde Tap ve Key In, Direct Out / insert / delay noktası seçimi, bazı FX tipleri (Space Simulator, Gate Reverb, Reverse Gate, Cross Delay, Tempo Delay, Echo, Symphonic, Analog Delay, Rotary; RM s.350-352), delay compensation'ın taban gecikmesi TODO(verify), gerçek `.dm7f`.

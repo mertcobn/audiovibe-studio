@@ -31,7 +31,7 @@ function run(s: Dm7State, opts: { port?: string; hear?: 'phones' | 'stage'; rows
   const meters: Dm7Peaks[] = []
   p.port.postMessage = (m) => meters.push(m)
   const send = (m: ToDm7Worklet) => p.port.onmessage!({ data: m })
-  send({ t: 'inputs', map: inputMap('dm7-1', [opts.port ?? 'dm7-1:IN1'], [], activeInputs(s.patch), s.monitor.talkback.src) })
+  send({ t: 'inputs', map: inputMap('dm7-1', [opts.port ?? 'dm7-1:IN1'], [], activeInputs(s.patch), s) })
   send({ t: 'proc', strips: stripProcs(s, FS) })
   send({ t: 'gains', gains: stateGains(s) })
   if (opts.hear) send({ t: 'listen', hear: opts.hear, rows: (opts.rows ?? [[], [], [], []]) as [number[], number[], number[], number[]] })
@@ -86,7 +86,7 @@ describe('DM7 mixer worklet', () => {
 
   it('the HPF removes DC', () => {
     const s = open()
-    s.channels[0].hpf = { on: true, freq: 100 }
+    s.channels[0].hpf = { on: true, freq: 100, slope: -12 }
     const { outs } = run(s, { blocks: 2000 })
     expect(Math.abs(outs[0][0][Q - 1])).toBeLessThan(0.01)
   })
@@ -362,10 +362,10 @@ describe('DM7 CUE B and talkback outputs (RM CUE Settings, TALKBACK Talkback Out
     s.monitor.cueDest[4] = 'B'
     s.monitor.talkback.outs[2] = true
     const g = stateGains(s)
-    expect([g.mon.cueA, g.mon.cueB]).toEqual([0, 1])
+    expect([g.mon.cueA.src, g.mon.cueB.src]).toEqual([[], [4, 1, 1]].map((l) => l.map((v) => expect.closeTo(v, 6))))
     expect(g.tb.jacks[2]).toBe(1)
     expect(g.tb.jacks[3]).toBe(0)
     s.monitor.cueDest[4] = 'AB'
-    expect([stateGains(s).mon.cueA, stateGains(s).mon.cueB]).toEqual([1, 1])
+    expect([stateGains(s).mon.cueA.src[0], stateGains(s).mon.cueB.src[0]]).toEqual([4, 4])
   })
 })

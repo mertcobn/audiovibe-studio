@@ -3,6 +3,7 @@
 
 import { libUsage, openLibrary } from '../model/library'
 import { textOf } from '../model/names'
+import { MidiWindows } from './MidiPages'
 import { UdkWindow } from './Setup'
 import { PasswordWindow } from './System'
 import { PasteScenes } from './Scene'
@@ -64,6 +65,7 @@ export function OnTop({ s, bay }: { s: Pm7State; bay: 0 | 1 }) {
       <PortsWindow t={t} />
       <LibraryWindow t={t} />
       <UdkWindow t={t} />
+      <MidiWindows t={t} />
       <PasswordWindow t={t} />
       <PasteScenes t={t} />
       {edit && <Frame t={t} title={EDIT_TITLES[s.ui.edit] ?? EDIT_TITLES[s.ui.edit.split('|')[0]] ?? 'TITLE EDIT'} y1={602}>

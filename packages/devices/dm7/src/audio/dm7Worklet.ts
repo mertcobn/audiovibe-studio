@@ -4,20 +4,20 @@
 // from the main thread as linear gains (model/gains.ts), so this file only sums, filters and multiplies.
 //
 // Nodes: channels 0-119, MIX 120-167, STEREO L 168 / R 169, MATRIX 170-181. Channel: invert → HPF →
-// Dynamics 1 → 4-band EQ → Dynamics 2. A channel with no signal and nothing ringing costs nothing.
+// LPF → Dynamics 1 → 4-band EQ → Dynamics 2 → Premium inserts → Delay. A channel with no signal and nothing ringing costs nothing.
 // Outputs: 0 = what the computer's speakers play (L, R), 1 = the stage subs (L, R).
 //
 // Runs in the AudioWorkletGlobalScope, so it may not import anything with side effects.
 
-import { FilterStage } from '@audiovibe/cl5/dsp/eqDsp'
+import { FilterStage, pass2 } from '@audiovibe/cl5/dsp/eqDsp'
 import { Dynamics } from '@audiovibe/cl5/dsp/dynDsp'
 import { Reverb } from '@audiovibe/cl5/dsp/reverbDsp'
 import { makeFx, type FxBase } from '@audiovibe/cl5/dsp/fxTypes'
-import { makePremium, type PremiumSettingsParams } from '@audiovibe/cl5/dsp/premiumDsp'
-import { Danse } from './danse'
+import { makeInsert, type Insert } from './insert'
+import { Tape } from './tape'
 import { RtaBank } from './rta'
 import { Loudness } from './loudness'
-import { MONA_ML, MONA_MR, MONB_ML, MONB_MR, CUE_BL, CUE_BR, CUE_L, CUE_R, MATRIX0, MIX0, MIX_STRIDE, MONA_L, MONA_R, MONB_L, MONB_R, N_JACKS, N_MATRICES, N_MIXES, N_NODES, N_STRIPS, ST_L, ST_R, STB_L, STB_R, STRIP_STRIDE, type Dm7Peaks, type FxRun, type StripProc, type ToDm7Worklet, type WorkletGains } from './protocol'
+import { MONA_ML, MONA_MR, MONB_ML, MONB_MR, CUE_BL, CUE_BR, CUE_L, CUE_R, MATRIX0, MIX0, MIX_STRIDE, MONA_L, MONA_R, MONB_L, MONB_R, N_JACKS, N_MATRICES, N_MIXES, N_NODES, N_STRIPS, ST_L, ST_R, STB_L, STB_R, STRIP_STRIDE, CUE_RAW, CUE_REC, type CueBus, type Dm7Peaks, type Dm7Piece, type FxRun, type StripProc, type ToDm7Worklet, type WorkletGains } from './protocol'
 
 declare class AudioWorkletProcessor {
   readonly port: MessagePort
@@ -27,23 +27,29 @@ declare const sampleRate: number
 
 const Q = 128
 
-interface Insert {
-  configure(p: PremiumSettingsParams): void
-  process(x: Float32Array, out: Float32Array, frames: number): void
-}
 const METER_RATE = 30
+
+/** The longest channel delay, ms (state.ts `ms`). */
+const MAX_DELAY = 1000
 
 class Strip {
   buf = new Float32Array(Q)
-  hpf = new FilterStage(1)
+  hpf = new FilterStage(4)
   eq = new FilterStage(4)
   gate: Dynamics
   dyn: Dynamics
   invert = false
   live = false
-  /** A Premium rack (or DaNSe) inserted after the dynamics. */
-  prem: Insert | null = null
-  premType = ''
+  key1 = -1
+  key2 = -1
+  /** The Premium racks (or DaNSe) on the channel, in rack order. */
+  prems: Insert[] = []
+  private ins = true
+  private delay = 0
+  private line: Float32Array | null = null
+  private at = 0
+  /** Quanta the delay line still has to play out. */
+  private left = 0
   private tmp = new Float32Array(Q)
   constructor(fs: number) {
     this.gate = new Dynamics(fs)
@@ -55,21 +61,34 @@ class Strip {
     this.eq.set(p.eq.bands, p.eq.gain)
     this.gate.set(p.gate)
     this.dyn.set(p.dyn)
+    this.key1 = p.key1
+    this.key2 = p.key2
+    this.ins = p.ins
+    this.delay = p.delay
+    if (p.delay && !this.line) this.line = new Float32Array(Math.ceil((sampleRate * MAX_DELAY) / 1000 / Q + 1) * Q)
+    if (!p.delay) this.line = null
   }
-  run() {
+  run(k1: Float32Array | null, k2: Float32Array | null) {
     const b = this.buf
     if (this.invert) for (let i = 0; i < Q; i++) b[i] = -b[i]
     if (!this.hpf.passThrough) this.hpf.process(b, b, Q)
-    if (this.gate.active) this.gate.process(b, b, b, Q)
+    if (this.gate.active) this.gate.process(b, k1 ?? b, b, Q)
     if (!this.eq.passThrough) this.eq.process(b, b, Q)
-    if (this.dyn.active) this.dyn.process(b, b, b, Q)
-    if (this.prem) {
-      this.prem.process(b, this.tmp, Q)
+    if (this.dyn.active) this.dyn.process(b, k2 ?? b, b, Q)
+    if (this.ins) for (const p of this.prems) {
+      p.process(b, this.tmp, Q)
       b.set(this.tmp)
     }
+    const l = this.line
+    if (!l) return
+    if (peak(b) > 1e-7) this.left = Math.ceil(this.delay / Q) + 1
+    else if (this.left) this.left--
+    l.set(b, this.at)
+    for (let i = 0; i < Q; i++) b[i] = l[(this.at + i - this.delay + l.length) % l.length]
+    this.at = (this.at + Q) % l.length
   }
   ringing(): boolean {
-    return this.hpf.ringing || this.eq.ringing
+    return this.hpf.ringing || this.eq.ringing || (!!this.line && this.left > 0)
   }
 }
 
@@ -101,9 +120,13 @@ const EMPTY_GAINS = (): WorkletGains => ({
   matrices: Array<number>(N_MATRICES).fill(0),
   jacks: Array<number>(N_JACKS).fill(-1),
   phones: 0,
-  mon: { srcsA: [ST_L, ST_R], srcsB: [], sel: 0, outA: 1, outB: 1, cue: -1, cueGain: 1, cuePost: false, cueA: 1, cueB: 0, mono: false, dim: 1, cueStrips: [], cueNode: -1 },
-  osc: { gain: 0, type: 0, freq: 1000, mixes: Array<number>(N_MIXES).fill(0), st: 0 },
-  tb: { gain: 0, src: 0, mixes: Array<number>(N_MIXES).fill(0), st: 0, jacks: Array<number>(N_JACKS).fill(0) },
+  mon: { srcsA: [ST_L, ST_R], srcsB: [], sel: 0, outA: 1, outB: 1, mono: false, dim: 1, cueInt: true, comm: [1, 1], cueA: { src: [], level: 1, mono: false }, cueB: { src: [], level: 0, mono: false } },
+  direct: Array<number>(N_STRIPS).fill(0),
+  osc: { gain: 0, gain2: 0, type: 0, freq: 1000, freq2: 1000, nodes: [], chs: [], mon: 0, hpf: 0, lpf: 0, width: 0.1, interval: 1 },
+  tb: { gain: 0, src: 0, nodes: [], jacks: Array<number>(N_JACKS).fill(0), hpf: 0, dim: 1 },
+  comm: { gain: 0, hpf: 0 },
+  sub: Array<number>(N_NODES - N_STRIPS).fill(0),
+  rec: { inputs: [ST_L, ST_R], inGain: 1, outs: [-1, -1], outGain: 1 },
   rta: -1,
 })
 
@@ -159,34 +182,80 @@ class Fx {
   }
 }
 
-/** OSCILLATOR: a sine or pink noise (Paul Kellet's filter) into one quantum. */
+/** OSCILLATOR (RM p.239-241): a sine for the odd (`buf`) and the even (`buf2`) side, or pink noise (Paul Kellet's filter) with its HPF
+ * and LPF, all the time or in bursts. */
 class Osc {
   buf = new Float32Array(Q)
-  private ph = 0
+  buf2 = new Float32Array(Q)
+  private ph = [0, 0]
   private b = [0, 0, 0, 0, 0, 0, 0]
-  run(type: number, freq: number) {
-    const o = this.buf
-    if (type === 0) {
-      const d = (2 * Math.PI * freq) / sampleRate
-      for (let i = 0; i < Q; i++) {
-        o[i] = Math.sin(this.ph)
-        this.ph += d
-      }
-      this.ph %= 2 * Math.PI
-      return
-    }
-    const b = this.b
+  private cut = new FilterStage(2)
+  private cutKey = ''
+  /** Samples into the burst and its silence. */
+  private t = 0
+  private sine(o: Float32Array, k: number, freq: number, gain: number) {
+    const d = (2 * Math.PI * freq) / sampleRate
     for (let i = 0; i < Q; i++) {
-      const w = Math.random() * 2 - 1
-      b[0] = 0.99886 * b[0] + w * 0.0555179
-      b[1] = 0.99332 * b[1] + w * 0.0750759
-      b[2] = 0.969 * b[2] + w * 0.153852
-      b[3] = 0.8665 * b[3] + w * 0.3104856
-      b[4] = 0.55 * b[4] + w * 0.5329522
-      b[5] = -0.7616 * b[5] - w * 0.016898
-      o[i] = (b[0] + b[1] + b[2] + b[3] + b[4] + b[5] + b[6] + w * 0.5362) * 0.11
-      b[6] = w * 0.115926
+      o[i] = Math.sin(this.ph[k]) * gain
+      this.ph[k] += d
     }
+    this.ph[k] %= 2 * Math.PI
+  }
+  run(p: WorkletGains['osc'], old: WorkletGains['osc']) {
+    const o = this.buf
+    if (p.type === 0) {
+      this.t = 0
+      this.sine(o, 0, p.freq, 1)
+      this.sine(this.buf2, 1, p.freq2, 1)
+    } else {
+      const b = this.b
+      for (let i = 0; i < Q; i++) {
+        const w = Math.random() * 2 - 1
+        b[0] = 0.99886 * b[0] + w * 0.0555179
+        b[1] = 0.99332 * b[1] + w * 0.0750759
+        b[2] = 0.969 * b[2] + w * 0.153852
+        b[3] = 0.8665 * b[3] + w * 0.3104856
+        b[4] = 0.55 * b[4] + w * 0.5329522
+        b[5] = -0.7616 * b[5] - w * 0.016898
+        o[i] = (b[0] + b[1] + b[2] + b[3] + b[4] + b[5] + b[6] + w * 0.5362) * 0.11
+        b[6] = w * 0.115926
+      }
+      const key = `${p.hpf} ${p.lpf}`
+      if (key !== this.cutKey) {
+        this.cutKey = key
+        this.cut.set([...(p.hpf ? [pass2(sampleRate, p.hpf, true)] : []), ...(p.lpf ? [pass2(sampleRate, p.lpf, false)] : [])], 1)
+      }
+      if (!this.cut.passThrough) this.cut.process(o, o, Q)
+      if (p.type === 2) {
+        const on = p.width * sampleRate
+        const all = on + p.interval * sampleRate
+        for (let i = 0; i < Q; i++) {
+          if (this.t >= on) o[i] = 0
+          this.t = (this.t + 1) % all
+        }
+      }
+      this.buf2.set(o)
+    }
+    for (let i = 0; i < Q; i++) {
+      o[i] *= old.gain + ((p.gain - old.gain) * i) / Q
+      this.buf2[i] *= old.gain2 + ((p.gain2 - old.gain2) * i) / Q
+    }
+  }
+}
+
+/** An input to TALKBACK or COMM: its feeds or the test voice, through its HPF, at its gain. */
+class Talk {
+  buf = new Float32Array(Q)
+  private cut = new FilterStage(1)
+  private hz = 0
+  run(src: Float32Array, g0: number, g1: number, hpf: number) {
+    if (hpf !== this.hz) this.cut.set(hpf ? [pass2(sampleRate, hpf, true)] : [], 1)
+    this.hz = hpf
+    this.buf.fill(0)
+    if (!this.cut.passThrough) this.cut.process(src, src, Q)
+    addTo(this.buf, src, g0, g1)
+    // a microphone turned far up clips
+    for (let i = 0; i < Q; i++) this.buf[i] = Math.max(-1, Math.min(1, this.buf[i]))
   }
 }
 
@@ -210,7 +279,16 @@ class Dm7Processor extends AudioWorkletProcessor {
   /** Per channel, the FX output it takes (L = 2r), -1 none. */
   private returns: number[] = []
   private tbVoice = new TbVoice()
-  private tbBuf = new Float32Array(Q)
+  private tb = new Talk()
+  private comm = new Talk()
+  private tmp = new Float32Array(Q)
+  /** Channels a CUE hears before their filters. */
+  private raw = new Map<number, Float32Array>()
+  private tape = new Tape(Q, (l, r) => this.port.postMessage({ t: 'piece', l, r, end: false } satisfies Dm7Piece))
+  private tapeIn = [new Float32Array(Q), new Float32Array(Q)]
+  private tapeEnded = false
+  /** The Premium racks by number, kept while their type stays. */
+  private prems = new Map<number, { type: string; run: Insert }>()
   /** GEQ per node (STEREO: ST_L, run on both sides). */
   private geq = new Map<number, FilterStage[]>()
   private phL = new Float32Array(Q)
@@ -221,7 +299,12 @@ class Dm7Processor extends AudioWorkletProcessor {
   private monBR = new Float32Array(Q)
   private cueL = new Float32Array(Q)
   private cueR = new Float32Array(Q)
-  private pCue = [0, 0]
+  private cueBL = new Float32Array(Q)
+  private cueBR = new Float32Array(Q)
+  private pCue = [0, 0, 0, 0]
+  private pTalk = [0, 0]
+  private pOsc = [0, 0]
+  private pRec = [0, 0, 0, 0]
   private pMon = [0, 0]
   private loud = new Loudness(sampleRate)
   private jackBufs = Array.from({ length: N_JACKS }, () => new Float32Array(Q))
@@ -254,6 +337,10 @@ class Dm7Processor extends AudioWorkletProcessor {
         break
       case 'gains':
         this.next = m.gains
+        {
+          const raw = [...m.gains.mon.cueA.src, ...m.gains.mon.cueB.src].flatMap((k, i) => (i % 3 === 0 && k >= CUE_RAW && k < CUE_REC ? [k - CUE_RAW] : []))
+          this.raw = new Map(raw.map((k) => [k, this.raw.get(k) ?? new Float32Array(Q)]))
+        }
         break
       case 'rack':
         this.fx = m.fx.map((f, k) => {
@@ -265,16 +352,16 @@ class Dm7Processor extends AudioWorkletProcessor {
           return x
         })
         this.returns = m.returns.slice()
-        this.strips.forEach((st, k) => {
-          const p = m.premium.find((x) => x && x.ch === k)
+        for (const st of this.strips) st.prems = []
+        m.premium.forEach((p, k) => {
           if (!p) {
-            st.prem = null
-            st.premType = ''
+            this.prems.delete(k)
             return
           }
-          if (!st.prem || st.premType !== p.type) st.prem = p.type === 'DaNSe' ? (new Danse(sampleRate) as unknown as Insert) : makePremium(p.type, sampleRate)
-          st.premType = p.type
-          st.prem?.configure(p.params)
+          let x = this.prems.get(k)
+          if (!x || x.type !== p.type) this.prems.set(k, (x = { type: p.type, run: makeInsert(p.type, sampleRate) }))
+          x.run.configure(p.params)
+          this.strips[p.ch]?.prems.push(x.run)
         })
         {
           const next = new Map<number, FilterStage[]>()
@@ -287,6 +374,18 @@ class Dm7Processor extends AudioWorkletProcessor {
           this.geq = next
         }
         break
+      case 'tape': {
+        const { tape } = this
+        if (m.song !== undefined) { tape.load(m.song); this.tapeEnded = false }
+        if (m.pos !== undefined) tape.pos = Math.max(0, Math.round(m.pos))
+        if (m.play !== undefined) tape.playing = m.play
+        if (m.record === false && tape.recording) {
+          tape.flush()
+          this.port.postMessage({ t: 'piece', l: new Float32Array(0), r: new Float32Array(0), end: true } satisfies Dm7Piece)
+        }
+        if (m.record !== undefined) tape.recording = m.record
+        break
+      }
       case 'listen':
         this.hear = m.hear
         m.rows.forEach((r, k) => {
@@ -318,12 +417,26 @@ class Dm7Processor extends AudioWorkletProcessor {
       this.rtaCh = b.rta
       this.rta.reset()
     }
+    if (this.tape.play()) this.tapeEnded = true
+    const back = this.tape.out
+    for (const k of [0, 1]) {
+      if (b.rec.outGain !== 1) for (let i = 0; i < Q; i++) back[k][i] *= b.rec.outGain
+      this.pRec[2 + k] = Math.max(this.pRec[2 + k], peak(back[k]))
+    }
+    const osc = b.osc.gain > 0 || a.osc.gain > 0 || b.osc.gain2 > 0 || a.osc.gain2 > 0
+    if (osc) {
+      this.osc.run(b.osc, a.osc)
+      this.pOsc = [Math.max(this.pOsc[0], peak(this.osc.buf)), Math.max(this.pOsc[1], peak(this.osc.buf2))]
+    }
     for (let s = 0; s < N_STRIPS; s++) {
       const n = this.strips[s]
       const src = this.map[s]
       let has = false
       n.buf.fill(0)
-      if (src) for (const i of src) {
+      // the RECORDER's playback plays in place of the channel's Input A
+      const tape = this.tape.playing ? b.rec.outs.indexOf(s) : -1
+      if (tape >= 0) { has = true; n.buf.set(back[tape]) }
+      else if (src) for (const i of src) {
         const x = inputs[i]?.[0]
         if (!x) continue
         has = true
@@ -337,10 +450,15 @@ class Dm7Processor extends AudioWorkletProcessor {
         const o = r & 1 ? fx.outR : fx.outL
         for (let j = 0; j < Q; j++) n.buf[j] += o[j] * fx.ret
       }
+      if (osc && b.osc.chs.includes(s)) {
+        has = true
+        addTo(n.buf, s & 1 ? this.osc.buf2 : this.osc.buf, 1, 1)
+      }
       if (!has && !n.live) continue
+      this.raw.get(s)?.set(n.buf)
       const pin = peak(n.buf)
       if (pin > this.pIn[s]) this.pIn[s] = pin
-      n.run()
+      n.run(this.keyOf(n.key1), this.keyOf(n.key2))
       if (s === this.rtaCh) this.rta.process(n.buf, Q)
       n.live = has || n.ringing()
       this.meter(s, n.buf)
@@ -354,32 +472,36 @@ class Dm7Processor extends AudioWorkletProcessor {
         addTo(BL, n.buf, a.strips[o + 2 + N_MIXES], b.strips[o + 2 + N_MIXES])
         addTo(BR, n.buf, a.strips[o + 3 + N_MIXES], b.strips[o + 3 + N_MIXES])
       }
+      for (let x = 0; x < N_MATRICES; x++) addTo(this.node(MATRIX0 + x), n.buf, a.strips[o + 4 + N_MIXES + x], b.strips[o + 4 + N_MIXES + x])
     }
-    if (b.osc.gain > 0 || a.osc.gain > 0) {
-      this.osc.run(b.osc.type, b.osc.freq)
-      for (let k = 0; k < N_MIXES; k++) if (b.osc.mixes[k]) addTo(this.node(MIX0 + k), this.osc.buf, a.osc.gain, b.osc.gain)
-      if (b.osc.st) {
-        addTo(L, this.osc.buf, a.osc.gain, b.osc.gain)
-        addTo(R, this.osc.buf, a.osc.gain, b.osc.gain)
-      }
+    for (const [k] of b.sub.entries()) {
+      // Sub In: a port that joins the bus
+      if (!b.sub[k] && !a.sub[k]) continue
+      for (const i of this.map[N_STRIPS + 2 + k] ?? []) { const x = inputs[i]?.[0]; if (x) addTo(this.bufs[k], x, a.sub[k], b.sub[k]) }
     }
-    if (b.tb.gain > 0 || a.tb.gain > 0) {
-      const t = this.tbBuf
-      if (b.tb.src > 0) {
-        t.fill(0)
-        for (const i of this.map[N_STRIPS] ?? []) {
-          const x = inputs[i]?.[0]
-          if (x) for (let j = 0; j < Q; j++) t[j] += x[j]
-        }
-      } else {
+    // odd buses and left sides take the odd signal, even ones and right sides the even
+    if (osc) for (const k of b.osc.nodes) addTo(this.node(k), k & 1 ? this.osc.buf2 : this.osc.buf, 1, 1)
+    const talk = b.tb.gain > 0 || a.tb.gain > 0
+    if (talk) {
+      if (b.tb.src > 0) this.feed(inputs, N_STRIPS)
+      else {
         this.tbVoice.run()
-        t.set(this.tbVoice.buf)
+        this.tmp.set(this.tbVoice.buf)
       }
-      for (let k = 0; k < N_MIXES; k++) if (b.tb.mixes[k]) addTo(this.node(MIX0 + k), t, a.tb.gain, b.tb.gain)
-      if (b.tb.st) {
-        addTo(L, t, a.tb.gain, b.tb.gain)
-        addTo(R, t, a.tb.gain, b.tb.gain)
+      this.tb.run(this.tmp, a.tb.gain, b.tb.gain, b.tb.hpf)
+      this.pTalk[0] = Math.max(this.pTalk[0], peak(this.tb.buf))
+      for (const k of b.tb.nodes) {
+        const n = this.node(k)
+        // Dimmer For Buses: what the bus already carries
+        if (a.tb.dim !== 1 || b.tb.dim !== 1) for (let i = 0; i < Q; i++) n[i] *= a.tb.dim + ((b.tb.dim - a.tb.dim) * i) / Q
+        addTo(n, this.tb.buf, 1, 1)
       }
+    }
+    const comm = b.comm.gain > 0 || a.comm.gain > 0
+    if (comm) {
+      this.feed(inputs, N_STRIPS + 1)
+      this.comm.run(this.tmp, a.comm.gain, b.comm.gain, b.comm.hpf)
+      this.pTalk[1] = Math.max(this.pTalk[1], peak(this.comm.buf))
     }
     for (let k = 0; k < N_MIXES; k++) {
       const m = this.node(MIX0 + k)
@@ -440,54 +562,41 @@ class Dm7Processor extends AudioWorkletProcessor {
     const o1 = outputs[1]
     this.loud.process(this.outL, this.outR)
     {
-      // CUE A (the cued channel, DCA or output) and the selected MONITOR (its DEFINE's sources, post fader);
-      // the PHONES hear the cue while something is cued, else the monitor
+      // the RECORDER's input: its two nodes after their faders
+      const { inputs: recIn, inGain } = b.rec
+      this.tapeIn.forEach((x, k) => {
+        x.fill(0)
+        const [g, src] = this.tapOf(b, recIn[k])
+        if (src) addTo(x, src, g * inGain, g * inGain)
+        this.pRec[k] = Math.max(this.pRec[k], peak(x))
+      })
+      this.tape.record(this.tapeIn[0], this.tapeIn[1])
+      // CUE A, CUE B and the selected MONITOR (its DEFINE's sources, post fader); the PHONES hear the selected monitor's cue
+      // while something is cued (else the other's), else the monitor
       const m = b.mon
-      const pl = this.cueL
-      const pr = this.cueR
-      pl.fill(0)
-      pr.fill(0)
-      // MONITOR A and B, each from its DEFINE; the PHONES hear the selected one
+      // MONITOR A and B, each from its DEFINE
       this.sumMonitor(b, m.srcsA, this.monL, this.monR)
       this.sumMonitor(b, m.srcsB, this.monBL, this.monBR)
+      if (osc && b.osc.mon) for (const [l, r] of [[this.monL, this.monR], [this.monBL, this.monBR]]) { addTo(l, this.osc.buf, 1, 1); addTo(r, this.osc.buf2, 1, 1) }
+      if (comm) [this.monL, this.monR, this.monBL, this.monBR].forEach((x, k) => { if (m.comm[k >> 1]) addTo(x, this.comm.buf, 1, 1) })
       const ml = m.sel ? this.monBL : this.monL
       const mr = m.sel ? this.monBR : this.monR
-      let cued = true
-      const cue = m.cue >= 0 ? this.strips[m.cue] : null
-      if (cue) {
-        const o = m.cue * STRIP_STRIDE
-        const gl = m.cuePost ? b.strips[o] * Math.SQRT2 : 1
-        const gr = m.cuePost ? b.strips[o + 1] * Math.SQRT2 : 1
-        if (cue.live) {
-          addTo(pl, cue.buf, gl * m.cueGain, gl * m.cueGain)
-          addTo(pr, cue.buf, gr * m.cueGain, gr * m.cueGain)
-        }
-      } else if (m.cueStrips.length) {
-        // a cued DCA: its member channels, before their faders (PFL)
-        for (const k of m.cueStrips) {
-          const st = this.strips[k]
-          if (!st?.live) continue
-          addTo(pl, st.buf, m.cueGain, m.cueGain)
-          addTo(pr, st.buf, m.cueGain, m.cueGain)
-        }
-      } else if (m.cueNode >= MIX0 && m.cueNode < ST_L) {
-        // a cued MIX: the bus before its fader (PFL)
-        addTo(pl, this.node(m.cueNode), m.cueGain, m.cueGain)
-        addTo(pr, this.node(m.cueNode), m.cueGain, m.cueGain)
-      } else if (m.cueNode === ST_L || m.cueNode === STB_L) {
-        // cued STEREO A or STEREO B, before its master fader (STEREO B set to MONO is already summed)
-        const g = m.cueGain
-        addTo(pl, m.cueNode === ST_L ? L : this.node(STB_L), g, g)
-        addTo(pr, m.cueNode === ST_L ? R : this.node(STB_R), g, g)
-      } else cued = false
+      this.sumCue(m.cueA, this.cueL, this.cueR, 0)
+      this.sumCue(m.cueB, this.cueBL, this.cueBR, 2)
+      const first = m.sel ? m.cueB : m.cueA
+      const useB = (first.src.length > 0) === (m.sel === 1)
+      const bus = useB ? m.cueB : m.cueA
+      const cued = m.cueInt && bus.src.length > 0
+      this.phL.set(ml)
+      this.phR.set(mr)
       if (cued) {
-        const cl = peak(pl)
-        const cr = peak(pr)
-        if (cl > this.pCue[0]) this.pCue[0] = cl
-        if (cr > this.pCue[1]) this.pCue[1] = cr
+        this.phL.fill(0)
+        this.phR.fill(0)
+        addTo(this.phL, useB ? this.cueBL : this.cueL, bus.level, bus.level)
+        addTo(this.phR, useB ? this.cueBR : this.cueR, bus.level, bus.level)
+        // COMM Interrupt also over a cue
+        if (comm && m.comm[m.sel]) for (const x of [this.phL, this.phR]) addTo(x, this.comm.buf, 1, 1)
       }
-      this.phL.set(cued ? pl : ml)
-      this.phR.set(cued ? pr : mr)
       const nl = peak(ml)
       const nr = peak(mr)
       if (nl > this.pMon[0]) this.pMon[0] = nl
@@ -505,7 +614,7 @@ class Dm7Processor extends AudioWorkletProcessor {
         const g0 = a.jacks[j] === s1 ? this.tapOf(a, s1)[0] : g1
         if (src) addTo(buf, src, g0, g1)
       }
-      if (b.tb.jacks[j] && (b.tb.gain > 0 || a.tb.gain > 0)) addTo(buf, this.tbBuf, a.tb.gain, b.tb.gain)
+      if (talk && b.tb.jacks[j]) addTo(buf, this.tb.buf, 1, 1)
       const p = peak(buf)
       if (p > this.pJack[j]) this.pJack[j] = p
     }
@@ -527,6 +636,36 @@ class Dm7Processor extends AudioWorkletProcessor {
     return true
   }
 
+  /** The signal that triggers a channel's dynamics: another channel's (of the last quantum when it comes later), null its own. */
+  private keyOf(ch: number): Float32Array | null {
+    return ch >= 0 ? this.strips[ch].buf : null
+  }
+
+  /** The feeds of row `row` of the inputs map, summed into `tmp`. */
+  private feed(inputs: Float32Array[][], row: number): void {
+    this.tmp.fill(0)
+    for (const i of this.map[row] ?? []) {
+      const x = inputs[i]?.[0]
+      if (x) addTo(this.tmp, x, 1, 1)
+    }
+  }
+
+  /** A CUE bus before its level; its peaks go to `pCue[at]` and the next. */
+  private sumCue(c: CueBus, l: Float32Array, r: Float32Array, at: number): void {
+    l.fill(0)
+    r.fill(0)
+    for (let i = 0; i < c.src.length; i += 3) {
+      const k = c.src[i]
+      const x = k >= CUE_REC ? (k < CUE_REC + 2 ? this.tapeIn[k - CUE_REC] : this.tape.out[k - CUE_REC - 2]) : k >= CUE_RAW ? this.raw.get(k - CUE_RAW) : k < N_STRIPS ? this.strips[k].buf : this.node(k)
+      if (!x) continue
+      addTo(l, x, c.src[i + 1], c.src[i + 1])
+      addTo(r, x, c.src[i + 2], c.src[i + 2])
+    }
+    if (c.mono) for (let i = 0; i < Q; i++) l[i] = r[i] = (l[i] + r[i]) / 2
+    this.pCue[at] = Math.max(this.pCue[at], peak(l) * c.level)
+    this.pCue[at + 1] = Math.max(this.pCue[at + 1], peak(r) * c.level)
+  }
+
   /** A MONITOR bus: its DEFINE's outputs, post fader; L nodes left, R nodes right, the others both. */
   private sumMonitor(b: WorkletGains, srcs: number[], ml: Float32Array, mr: Float32Array): void {
     ml.fill(0)
@@ -541,6 +680,7 @@ class Dm7Processor extends AudioWorkletProcessor {
 
   /** The gain and signal of a jack's source: a MIX, STEREO or MATRIX output, MONITOR A/B or CUE A. */
   private tapOf(g: WorkletGains, k: number): [number, Float32Array | null] {
+    if (k >= 0 && k < N_STRIPS) return [g.direct[k], this.strips[k].buf]
     if (k >= MIX0 && k < ST_L) return [g.mixes[(k - MIX0) * MIX_STRIDE + 2], this.node(k)]
     if (k === ST_L) return [1, this.outL]
     if (k === ST_R) return [1, this.outR]
@@ -551,14 +691,14 @@ class Dm7Processor extends AudioWorkletProcessor {
     if (k === MONA_R) return [g.mon.outA, this.monR]
     if (k === MONB_L) return [g.mon.outB, this.monBL]
     if (k === MONB_R) return [g.mon.outB, this.monBR]
-    if (k === CUE_L) return [g.mon.cueA, this.cueL]
-    if (k === CUE_R) return [g.mon.cueA, this.cueR]
+    if (k === CUE_L) return [g.mon.cueA.level, this.cueL]
+    if (k === CUE_R) return [g.mon.cueA.level, this.cueR]
     if (k === MONA_ML) return [1, this.monL]
     if (k === MONA_MR) return [1, this.monR]
     if (k === MONB_ML) return [1, this.monBL]
     if (k === MONB_MR) return [1, this.monBR]
-    if (k === CUE_BL) return [g.mon.cueB, this.cueL]
-    if (k === CUE_BR) return [g.mon.cueB, this.cueR]
+    if (k === CUE_BL) return [g.mon.cueB.level, this.cueBL]
+    if (k === CUE_BR) return [g.mon.cueB.level, this.cueBR]
     return [0, null]
   }
 
@@ -572,6 +712,11 @@ class Dm7Processor extends AudioWorkletProcessor {
       jacks: Array.from(this.pJack),
       stereo: [this.pSt[0], this.pSt[1]],
       cue: [this.pCue[0], this.pCue[1]],
+      cueB: [this.pCue[2], this.pCue[3]],
+      talk: this.pTalk.slice(),
+      osc: [this.pOsc[0], this.pOsc[1]],
+      rec: this.pRec.slice(),
+      tape: { pos: this.tape.pos, ended: this.tapeEnded },
       mon: [this.pMon[0], this.pMon[1]],
       loud: [this.loud.momentary(), this.loud.shortTerm()],
       rta: this.rtaCh >= 0 ? this.rta.read(this.rtaOut) : [],
@@ -582,7 +727,11 @@ class Dm7Processor extends AudioWorkletProcessor {
     this.pComp.fill(1)
     this.pJack.fill(0)
     this.pSt = [0, 0]
-    this.pCue = [0, 0]
+    this.pCue.fill(0)
+    this.pTalk.fill(0)
+    this.pOsc.fill(0)
+    this.pRec.fill(0)
+    this.tapeEnded = false
     this.pMon = [0, 0]
     this.since = 0
   }

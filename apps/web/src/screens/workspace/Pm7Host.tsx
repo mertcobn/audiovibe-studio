@@ -1,12 +1,25 @@
 import { parseRpio622State } from '@audiovibe/rpio622/model'
 import type { Workspace } from '../../domain/workspace'
+import type { RioState } from './rioSync'
 import { RioMixerHost, type RioMixer } from './RioMixerHost'
+
+/** RPio622'nin kaydına PM7'nin kanalsız head amp'larını ve SRC ayarlarını yazar; fark yoksa aynı nesne. */
+export function withRackOwn(own: RioState, put: { ha: { input: number; gain: number; phantom: boolean }[]; src: boolean[] }): RioState {
+  const was = own as RioState & { src?: boolean[] }
+  const ha = put.ha.filter((h) => { const x = own.ha[h.input]; return x && (x.gain !== h.gain || x.phantom !== h.phantom) })
+  const src = put.src.some((v, i) => v !== (was.src?.[i] ?? false))
+  if (!ha.length && !src) return own
+  const next = own.ha.map((h) => ({ ...h }))
+  for (const { input, gain, phantom } of ha) Object.assign(next[input], { gain, phantom })
+  return { ...own, ha: next, ...(src ? { src: put.src } : {}) }
+}
 
 const mixer = () => import('@audiovibe/pm7/host').then((m): RioMixer<ReturnType<typeof m.parsePm7State>> => ({
   state: () => m.pm7Live.getState().state,
   load: m.loadPm7,
   setNetwork: m.setPm7Network,
   setRacks: (racks) => m.setPm7Racks(racks.map((r) => { const s = parseRpio622State(r.state); return { unit: r.unit, psuA: s.powerA, psuB: s.powerB, v48: s.master48v } })),
+  toBox: (s, box, own) => (box[0] === 'M' ? withRackOwn(own, m.rackOwn(s, Number(box.slice(1)))) : own),
   edit: m.editPm7,
   onEdit: m.onPm7Edit,
   ports: (id, units, s) => m.channelPorts(id, units, s ? m.activeInputs(s.patch) : [], s ? s.racks.map((r) => r.unit) : []),

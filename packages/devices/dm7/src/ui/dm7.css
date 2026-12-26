@@ -56,13 +56,16 @@
 .dm7-key-face { fill: #464646; }
 .dm7-key-text { fill: #c9c9c9; font-weight: 700; }
 .dm7-key-led { fill: #cfcfcf; }
-.dm7-key-glow { fill: none; pointer-events: none; }
+.dm7-key-glow { fill: none; pointer-events: none; opacity: var(--dm7-panel, 1); }
+.dm7-root.is-assist .dm7-key-led { fill: #55605b; }
+.dm7-lcddim { fill: #000; opacity: var(--dm7-lcd, 0); }
+.dm7-lcdbar { opacity: var(--dm7-bar, 1); }
 .dm7-key.is-on .dm7-key-glow { fill: url(#dm7-greenglow); }
-.dm7-key.is-on .dm7-key-cap, .dm7-key.is-on .dm7-key-front, .dm7-key.is-on .dm7-key-led, .dm7-key.is-on .dm7-key-text { fill: #06fbaf; }
+.dm7-key.is-on .dm7-key-cap, .dm7-key.is-on .dm7-key-front, .dm7-key.is-on .dm7-key-led, .dm7-key.is-on .dm7-key-text { fill: color-mix(in srgb, #06fbaf var(--dm7-panel, 100%), #57615d); }
 .dm7-key-cue.is-on .dm7-key-glow { fill: none; }
-.dm7-key-cue.is-on .dm7-key-cap, .dm7-key-cue.is-on .dm7-key-front, .dm7-key-cue.is-on .dm7-key-text { fill: #ffc14a; }
+.dm7-key-cue.is-on .dm7-key-cap, .dm7-key-cue.is-on .dm7-key-front, .dm7-key-cue.is-on .dm7-key-text { fill: color-mix(in srgb, #ffc14a var(--dm7-panel, 100%), #625b4d); }
 .dm7-key-on.is-on .dm7-key-glow { fill: url(#dm7-onglow); }
-.dm7-key-on.is-on .dm7-key-cap { fill: #ffd2bd; stroke: #ff6a48; stroke-width: .5; }
+.dm7-key-on.is-on .dm7-key-cap { fill: color-mix(in srgb, #ffd2bd var(--dm7-panel, 100%), #6d6560); stroke: #ff6a48; stroke-width: .5; }
 .dm7-key-on.is-on .dm7-key-front { fill: url(#dm7-onfront); }
 .dm7-key-on.is-on .dm7-key-text { fill: #fff3ec; }
 .dm7-key[role='button'] { cursor: pointer; }
@@ -291,6 +294,7 @@
 .dm7-home .dm7-s-btn { fill: #575b61; stroke: none; }
 .dm7-home .dm7-s-empty { fill: #33373b; }
 .dm7-h-link { fill: #85898f; }
+.dm7-h-link.is-on { fill: #88b6c3; }
 .dm7-h-linkmark { fill: none; stroke: #1b1d1f; stroke-width: 1; }
 .dm7-h-tick { stroke: #a5a7aa; stroke-width: .5; }
 .dm7-h-flat { fill: #434a50; stroke: #33383d; stroke-width: .6; }
@@ -304,6 +308,7 @@
 .dm7-h-chframe { fill: #8d9197; }
 .dm7-h-slot { fill: #262c31; stroke: #1a1e22; stroke-width: .5; }
 .dm7-h-slotled { fill: #17191b; stroke: #4c5157; stroke-width: .4; }
+.dm7-h-slotled.is-on { fill: #88b6c3; }
 .dm7-h-thumbgrid { fill: none; stroke: #50545a; stroke-width: .5; }
 .dm7-home .dm7-s-gain { fill: #0e0f10; stroke: #b9c8cf; stroke-width: 1.4; }
 .dm7-home .dm7-s-field, .dm7-home .dm7-s-pan { fill: #0e0f10; stroke: none; }
@@ -352,3 +357,7 @@
 .dm7-h-hpfbar { fill: #0fae5a; }
 .dm7-h-panbar { fill: none; stroke: #9aa0a6; stroke-width: 1; }
 .dm7-home .dm7-s-clock { font-weight: 700; }
+
+/* windows over a screen: the question's veil, words written upwards */
+.dm7-s-veil { fill: #000; opacity: .55; }
+.dm7-s-cyan { fill: #2f9ecf; }

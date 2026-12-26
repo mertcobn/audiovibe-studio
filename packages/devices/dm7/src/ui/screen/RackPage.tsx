@@ -3,11 +3,11 @@
 
 import { useState } from 'react'
 import {
-  FX_TYPE_NAMES, FX_TYPES, GEQ_HZ, GEQ_TARGETS, geqTargetName, PREMIUM_NAMES, premiumKnobs, premiumText, setEqKind, setFxType, setPremiumType,
+  FX_TYPE_NAMES, FX_TYPES, GEQ_HZ, GEQ_TARGETS, geqTargetName, PREMIUM_NAMES, PREMIUM_SLOTS, premiumKnobs, premiumText, setEqKind, setFxType, setPremiumType, stepPremiumCh,
 } from '../../model/rack'
 import { cascadeDb, peqDesign } from '@audiovibe/cl5/dsp/rackDsp'
 import { activeInputs, fxReturns } from '../../model/patch'
-import { CHANNELS, type Dm7State } from '../../model/state'
+import type { Dm7State } from '../../model/state'
 import { Btn, Check, W, type Edit } from './parts'
 
 const cycle = (v: number, n: number, lo: number, hi: number) => (v + n > hi ? lo : v + n < lo ? hi : v + n)
@@ -37,11 +37,11 @@ function Param({ id, x, y, w, name, value, tt, onTap }: { id: string; x: number;
   )
 }
 
-function RackList({ prefix, n, sel, label, onSel }: { prefix: string; n: number; sel: number; label: (k: number) => string; onSel: (k: number) => void }) {
+function RackList({ prefix, n, from = 0, sel, label, onSel }: { prefix: string; n: number; from?: number; sel: number; label: (k: number) => string; onSel: (k: number) => void }) {
   return (
     <g>
       {Array.from({ length: n }, (_, k) => (
-        <Check key={k} id={`rack-${prefix}-${k + 1}`} x={6 + (k % 2) * 50} y={48 + Math.floor(k / 2) * 23.5} w={48} h={21.5} text={label(k)} on={sel === k} cls="t3" onClick={() => onSel(k)} />
+        <Check key={k} id={`rack-${prefix}-${from + k + 1}`} x={6 + (k % 2) * 50} y={48 + Math.floor(k / 2) * 23.5 * (from || prefix === 'pr' ? 0.94 : 1)} w={48} h={prefix === 'pr' ? 20 : 21.5} text={label(from + k)} on={sel === from + k} cls="t3" onClick={() => onSel(from + k)} />
       ))}
     </g>
   )
@@ -76,18 +76,25 @@ function FxTab({ s, edit }: { s: Dm7State; edit: Edit }) {
 }
 
 function PremiumTab({ s, edit }: { s: Dm7State; edit: Edit }) {
-  const [r, setR] = useState(0)
+  const [r, setR] = useState(Math.min(PREMIUM_SLOTS - 1, s.ui.top))
   const p = s.rack.premium[r]
+  const [at, setAt] = useState(r >> 4)
+  const [knobs, setKnobs] = useState(0)
+  const names = p.type ? premiumKnobs(p.type) : []
+  const pages = Math.ceil(names.length / 20)
+  const page = Math.min(knobs, Math.max(0, pages - 1))
   return (
     <g>
-      <RackList prefix="pr" n={8} sel={r} label={(k) => `${k + 1} ${s.rack.premium[k].type || '----'}`} onSel={setR} />
+      {[0, 1, 2, 3].map((k) => <Check key={k} id={`pr-bank-${k + 1}`} x={6 + k * 25} y={48} w={23} h={12} text={`${k * 16 + 1}-${k * 16 + 16}`} on={at === k} cls="t3" onClick={() => { setAt(k); setR(k * 16 + (r % 16)) }} />)}
+      <g transform="translate(0 15)"><RackList prefix="pr" n={16} from={at * 16} sel={r} label={(k) => `${k + 1} ${s.rack.premium[k].type || '----'}`} onSel={setR} /></g>
       {['', ...PREMIUM_NAMES].map((t, k) => (
-        <Check key={t || 'blank'} id={`pr-type-${t || 'BLANK'}`} x={110 + (k % 5) * 84} y={48 + Math.floor(k / 5) * 14} w={82} h={12} text={t || 'BLANK'} on={p.type === t} cls="t4" onClick={() => edit((d) => setPremiumType(d, r, t))} />
+        <Check key={t || 'blank'} id={`pr-type-${t || 'BLANK'}`} x={110 + (k % 6) * 70.6} y={48 + Math.floor(k / 6) * 13} w={69} h={11.4} text={t || 'BLANK'} on={p.type === t} cls="t4" onClick={() => edit((d) => setPremiumType(d, r, t))} />
       ))}
-      <Pick id="pr-ch" arrows x={110} y={80} label="Insert" value={p.ch < 0 ? '----' : `CH ${p.ch + 1}`} onStep={(n) => edit((d) => { d.rack.premium[r].ch = cycle(p.ch, n, -1, CHANNELS - 1) })} />
-      <Check id="pr-on" x={230} y={80} w={40} h={12} text="ON" on={p.on} cls="t5" onClick={() => edit((d) => { d.rack.premium[r].on = !p.on })} />
-      {p.type && premiumKnobs(p.type).map((name, k) => (
-        <Param key={name} id={`pr-p-${k + 1}`} x={110 + (k % 4) * 105} y={100 + Math.floor(k / 4) * 28} w={100} name={name} value={premiumText(p, name)} tt={s.ui.tt === `pr${r}:${name}`}
+      <Pick id="pr-ch" arrows x={110} y={89} label="Insert" value={p.ch < 0 ? '----' : `CH ${p.ch + 1}`} onStep={(n) => edit((d) => stepPremiumCh(d, r, n > 0 ? 1 : -1))} />
+      <Check id="pr-on" x={230} y={89} w={40} h={12} text="ON" on={p.on} cls="t5" onClick={() => edit((d) => { d.rack.premium[r].on = !p.on })} />
+      {pages > 1 && Array.from({ length: pages }, (_, k) => <Check key={k} id={`pr-page-${k + 1}`} x={W - 6 - (pages - k) * 24} y={89} w={22} h={12} text={`${k + 1}`} on={page === k} cls="t5" onClick={() => setKnobs(k)} />)}
+      {names.slice(page * 20, page * 20 + 20).map((name, k) => (
+        <Param key={name} id={`pr-p-${page * 20 + k + 1}`} x={110 + (k % 4) * 105} y={105 + Math.floor(k / 4) * 27} w={100} name={name} value={premiumText(p, name)} tt={s.ui.tt === `pr${r}:${name}`}
           onTap={() => edit((d) => { d.ui.tt = `pr${r}:${name}` })} />
       ))}
     </g>

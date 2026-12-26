@@ -12,7 +12,7 @@
 import { DelayLine } from '@audiovibe/cl5/dsp/delayDsp'
 import { Dynamics } from '@audiovibe/cl5/dsp/dynDsp'
 import { FilterStage } from '@audiovibe/cl5/dsp/eqDsp'
-import { AUX, AUX_TALK, BUSES, DIRECT0, JACKS, KEY_PORT, KEY_POST, KEY_PRE, MATRIX0, MIX0, MIX_STRIDE, N_MATRICES, N_MIXES, N_NODES, N_STRIPS, PHONES0, POINTS, RTA_SIZE, STA_L, ST_STRIDE, STRIP_STRIDE, TAPS, VIRTUAL, type NodeProc, type OscProc, type Pm7Peaks, type Pm7Piece, type RtaSource, type ToPm7Worklet, type WorkletGains } from './protocol'
+import { AUX, AUX_TALK, BUSES, DIRECT0, JACKS, KEY_PORT, KEY_POST, KEY_PRE, MATRIX0, MIX0, MIX_STRIDE, N_MATRICES, N_MIXES, N_NODES, N_STRIPS, PHONES0, POINTS, RTA_SIZE, STA_L, ST_STRIDE, STRIP_STRIDE, TAPS, V_PORT, V_RACK, V_TAPE, VIRTUAL, type NodeProc, type OscProc, type Pm7Peaks, type Pm7Piece, type PortStage, type RtaSource, type ToPm7Worklet, type WorkletGains } from './protocol'
 import { Tape } from './tape'
 import { RackEngine, type Host } from './rackEngine'
 import { Silk } from './silk'
@@ -197,6 +197,31 @@ const SILENT: WorkletGains = {
   talk: { on: false, jack: 0, input: 0, jackHpf: [], inputHpf: [], silk: null, nodes: [], dim: 1, taps: [] },
 }
 
+/** The settings of an input port itself (OM p.117-123), or a side of the M/S decoder. */
+class Port {
+  buf = buffer()
+  live = false
+  sum: PortStage['sum'] = []
+  private silk = new Silk(sampleRate)
+  private filter = new FilterStage(1)
+  set(p: PortStage) { this.sum = p.sum; this.silk.set(p.silk); this.filter.set(p.filter, 1) }
+  run(input: (i: number) => Float32Array | undefined) {
+    let has = false
+    for (const [i, g] of this.sum) {
+      const x = input(i)
+      if (!x) continue
+      if (!has) this.buf.fill(0)
+      has = true
+      addTo(this.buf, x, g, g)
+    }
+    if (!has && this.live) this.buf.fill(0)
+    this.live = has || this.filter.ringing
+    if (!this.live) return
+    if (this.silk.active) this.silk.process(this.buf, Q)
+    if (!this.filter.passThrough) this.filter.process(this.buf, this.buf, Q)
+  }
+}
+
 /** The TALKBACK jack with no microphone: a test voice, noise in syllables, about four a second (as in the DM7). */
 class Voice {
   buf = buffer()
@@ -284,6 +309,19 @@ class Pm7Processor extends AudioWorkletProcessor {
   private boards = new Map<number, [string, number]>()
   private portBoards = new Map<string, number[]>()
   private portJacks = new Map<number, number[]>()
+  private ports: Port[] = []
+  private sides: [string, number][] = []
+  /** Outputs with a delay or gain of their own. */
+  private outs = new Map<number, { line: DelayLine; gain: number; now: number }>()
+  private inputs: Float32Array[][] = []
+  /** What stands at an input: a feed, or one of protocol.ts V_PORT, V_TAPE, V_RACK. */
+  private in = (i: number): Float32Array | undefined => {
+    if (i < V_PORT) return this.inputs[i]?.[0]
+    if (i < V_TAPE) { const p = this.ports[i - V_PORT]; return p?.live ? p.buf : undefined }
+    if (i < V_RACK) return this.tape.playing ? this.tape.out[i - V_TAPE] : undefined
+    const side = this.sides[i - V_RACK]
+    return side && this.rack.side(side[0], side[1])
+  }
   private auxFeeds: number[][] = Array.from({ length: AUX }, () => [])
   private aux = Array.from({ length: AUX }, buffer)
   private cur = SILENT
@@ -329,6 +367,16 @@ class Pm7Processor extends AudioWorkletProcessor {
         this.portJacks = new Map(m.jacks)
         this.portBoards = new Map(m.boards)
         this.auxFeeds = m.aux
+        this.ports = m.ports.map((p, k) => { const x = this.ports[k] ?? new Port(); x.set(p); return x })
+        this.sides = m.sides
+        const own = new Set(m.outs.map((x) => x[0]))
+        for (const [j, o] of this.outs) if (!own.has(j)) { o.line.set(0); o.gain = 1 }
+        for (const [j, delay, gain] of m.outs) {
+          let o = this.outs.get(j)
+          if (!o) this.outs.set(j, (o = { line: new DelayLine(sampleRate), gain, now: 1 }))
+          o.line.set(delay)
+          o.gain = gain
+        }
       }
       else if (m.t === 'rack') {
         this.rack.setUnits(m.units)
@@ -450,11 +498,6 @@ class Pm7Processor extends AudioWorkletProcessor {
     const osc = b.osc
     if (osc) this.osc.run(osc)
     const played = new Set(osc?.nodes)
-    for (let k = 0; k < AUX; k++) {
-      const x = this.aux[k]
-      x.fill(0)
-      for (const i of this.auxFeeds[k] ?? []) if (inputs[i]?.[0] && b.power) addTo(x, inputs[i][0], 1, 1)
-    }
 
     const back = this.back
     back.clear()
@@ -466,6 +509,13 @@ class Pm7Processor extends AudioWorkletProcessor {
       this.pUsb[2 + k] = Math.max(this.pUsb[2 + k], peak(x))
     })
     if (this.tape.playing) for (const [ch, k] of b.usb.into) back.set(ch, [...(back.get(ch) ?? []), this.tape.out[k]])
+    this.inputs = inputs
+    for (const p of this.ports) p.run(this.in)
+    for (let k = 0; k < AUX; k++) {
+      const x = this.aux[k]
+      x.fill(0)
+      for (const i of this.auxFeeds[k] ?? []) { const v = this.in(i); if (v && b.power) addTo(x, v, 1, 1) }
+    }
     if (b.power) this.rack.returns((ch, x) => back.set(ch, [...(back.get(ch) ?? []), x]))
     for (let k = 0; k < N_STRIPS; k++) {
       const n = nodes[k]
@@ -475,7 +525,7 @@ class Pm7Processor extends AudioWorkletProcessor {
         has = true
       }
       if (b.power) for (const i of this.map[k] ?? []) {
-        const x = inputs[i]?.[0]
+        const x = this.in(i)
         if (!x) continue
         if (!has) n.buf.fill(0)
         has = true
@@ -494,7 +544,7 @@ class Pm7Processor extends AudioWorkletProcessor {
       n.live = true
     }
     const all = this.all
-    this.rack.outboards(this.portBoards, (i) => inputs[i]?.[0])
+    this.rack.outboards(this.portBoards, this.in)
     if (b.power) this.rack.wake(this.host, 0)
     this.stage(all, (n) => n.start(), 0)
     this.stage(all, (n) => n.toFilter(), 1)
@@ -502,7 +552,7 @@ class Pm7Processor extends AudioWorkletProcessor {
     for (const k of all) if (nodes[k].live) nodes[k].toDyn()
     for (const { buf, feeds } of this.portKeys.values()) {
       buf.fill(0)
-      for (const i of feeds) if (inputs[i]?.[0]) addTo(buf, inputs[i][0], 1, 1)
+      for (const i of feeds) { const x = this.in(i); if (x) addTo(buf, x, 1, 1) }
     }
     // a channel may be keyed by any other: all are through their EQ now
     for (let k = 0; k < N_STRIPS; k++) {
@@ -588,7 +638,7 @@ class Pm7Processor extends AudioWorkletProcessor {
       const ports = this.portJacks.get(j)
       if (ports && b.power) {
         this.jack.fill(0)
-        for (const i of ports) if (inputs[i]?.[0]) addTo(this.jack, inputs[i][0], 1, 1)
+        for (const i of ports) { const x = this.in(i); if (x) addTo(this.jack, x, 1, 1) }
         this.play(j, stage)
         continue
       }
@@ -619,6 +669,13 @@ class Pm7Processor extends AudioWorkletProcessor {
   }
 
   private play(j: number, stage: (Float32Array | undefined)[] | null) {
+    const own = this.outs.get(j)
+    if (own) {
+      if (own.line.samples || own.line.ringing) own.line.process(this.jack, Q)
+      const d = (own.gain - own.now) / Q
+      for (let i = 0; i < Q; i++) this.jack[i] *= own.now + d * i
+      own.now = own.gain
+    }
     const p = peak(this.jack)
     if (p > this.pJack[j]) this.pJack[j] = p
     stage?.forEach((t, r) => { if (t && this.rows[r][j]) addTo(t, this.jack, this.rows[r][j], this.rows[r][j]) })

@@ -2,11 +2,14 @@
 // '<menu>/<page>'; on top of it `ui.sub`. Called by model/screen.ts for the verbs it does not know.
 
 import type { Draft } from 'immer'
+import { midiKnobs, pressMidi } from './midiMenu'
 import { pressEvent } from './events'
 import { CHOOSERS, openChooser } from './chooser'
 import { clearCue } from './cue'
 import { pressLibrary } from './library'
+import { askLeave, handOver, ioKnobs, LEAVE, pressIo } from './io'
 import { setPath, togglePath } from './menuPath'
+import { activeInputs } from './patch'
 import { editText, openKeyboard, pressName, typeKey } from './names'
 import { clearPatch, continuous, jumpGrid, pressCell, type PatchTab } from './patchGrid'
 import { openPort, pressPort } from './ports'
@@ -23,7 +26,7 @@ type D = Draft<Pm7State>
 /** First page of each menu. */
 export const MENUS: Record<string, string> = { monitor: 'monitor/main', patch: 'patch/in', setup: 'setup/main', job: 'job/menu', scene: 'scene/list', rack: 'rack/send', ins: 'ins/0/0' }
 /** The page a window of a menu closes back to. */
-export const parentOf = (popup: string) => (/^(monitor|setup)\/(?!main$)/.test(popup) ? `${popup.split('/')[0]}/main` : popup === 'job/linkch' ? 'job/link' : sceneParent(popup))
+export const parentOf = (popup: string) => (/^setup\/card\//.test(popup) ? `setup/io/${popup.split('/')[2].split(':')[0]}` : /^setup\/io\//.test(popup) ? 'setup/config' : /^(monitor|setup)\/(?!main$)/.test(popup) ? `${popup.split('/')[0]}/main` : popup === 'job/linkch' ? 'job/link' : sceneParent(popup))
 export const isMenu = (popup: string) => popup.split('/')[0] in MENUS
 
 function show(d: D, bay: number, page: string): void {
@@ -36,7 +39,13 @@ function show(d: D, bay: number, page: string): void {
 const tabOf = (s: S) => s.ui.popup.split('/')[1] as PatchTab
 
 /** True when the touch was one of the menus'. */
-export function pressMenu(d: D, btn: string, _shift = false): boolean {
+export function pressMenu(d: D, btn: string, shift = false): boolean {
+  const before = [...activeInputs(d.patch as Pm7State['patch'])]
+  const done = touch(d, btn, shift)
+  handOver(d, before)
+  return done
+}
+function touch(d: D, btn: string, _shift: boolean): boolean {
   const [verb, a = '', b = '', c = ''] = btn.split('|')
   switch (verb) {
     // a button of the menu bar; touched again it closes its screen
@@ -47,7 +56,9 @@ export function pressMenu(d: D, btn: string, _shift = false): boolean {
       else show(d, bay, b.includes('/') ? b : MENUS[menu])
       return true
     }
-    case 'page': show(d, d.ui.popupBay, a); return true
+    case 'page': if (askLeave(d) && !a.startsWith('setup/card')) { d.ui.over = LEAVE; return true } show(d, d.ui.popupBay, a); return true
+    // the I/O racks and CS1 (io.ts)
+    case 'io': if (a === 'leave') { d.ui.ioDraft = ''; show(d, d.ui.popupBay, 'setup/config') } else pressIo(d, a, b, c); return true
     case 'cell': pressCell(d, a as PatchTab, Number(b), Number(c)); return true
     case 'cell-ok': pressCell(d, a as PatchTab, Number(b), Number(c), true); return true
     case 'port-ok': pressPort(d, a, b, true); return true
@@ -100,7 +111,7 @@ export function pressMenu(d: D, btn: string, _shift = false): boolean {
     case 'lib-pick': case 'lib-store': case 'lib-update': case 'lib-recall': case 'lib-delete': pressLibrary(d, verb, a, a === 'sure'); return true
     case 'hide-icons': d.ui.hideIcons = !d.ui.hideIcons; return true
   }
-  return pressRack(d, btn) || pressRecorder(d, btn) || pressEvent(d, verb, a, b) || pressScene(d, verb, a, b) || pressJob(d, verb, a) || pressSystem(d, verb, a) || pressSetup(d, verb, a, b, c)
+  return pressRack(d, btn) || pressRecorder(d, btn) || pressEvent(d, verb, a, b) || pressScene(d, verb, a, b) || pressJob(d, verb, a) || pressSystem(d, verb, a) || pressMidi(d, verb, a) || pressSetup(d, verb, a, b, c)
 }
 
 /** The knobs of a menu over each of the twelve screen encoders, by parameter name (model/menuParams.ts). */
@@ -109,8 +120,11 @@ export function menuKnobs(s: S): string[][] {
   const at = (o: Record<number, string[]>) => Array.from({ length: 12 }, (_, i) => o[i] ?? [])
   if (menu === 'scene') return at(sceneKnobs(s, page))
   if (menu === 'rack' || menu === 'ins') return at(rackKnobs(s))
+  const midi = menu === 'setup' ? midiKnobs(s, page) : null
+  if (midi) return at(midi)
   if (s.ui.sub) return at(s.ui.sub.startsWith('lib|') ? { 3: ['lib-no'] } : s.ui.sub.startsWith('port|') ? { 1: ['port-group'] } : s.ui.sub.startsWith('udk|') ? { 1: ['udkcol-0'], 4: ['udkcol-1'], 7: ['udkcol-2'], 10: ['udkcol-3'] } : {})
   if (menu === 'patch') return page === 'name' ? at({ 1: ['top-0'], 4: ['top-1'], 6: ['top-2'], 9: ['top-3'] }) : at({ 0: ['grid-row'], 10: ['grid-col'] })
+  if (page === 'card') return at(ioKnobs(s))
   if (menu === 'setup') return at(page === 'main' ? { 4: ['bright-contrast'], 5: ['bright-name'], 6: ['bright-color'], 7: ['bright-panel'], 8: ['bright-screen'], 9: ['bright-lamp'] } : page === 'spin' ? { 0: ['sptop-0'] } : page === 'spout' ? { 0: ['sptop-1'] } : page === 'date' ? Object.fromEntries([1, 2, 3, 4, 5, 6].map((e, i) => [e, [`date-${i}`]])) : page === 'net' || page === 'hynet' ? Object.fromEntries(['ip', 'mask', 'gw'].flatMap((k, i) => [0, 1, 2, 3].map((j) => [i * 4 + j, [`@setup.${page === 'net' ? 'net' : 'dnet'}.${k}.${j}`]]))) : {})
   if (menu === 'monitor') return at(monitorKnobs(s, page))
   return at({})

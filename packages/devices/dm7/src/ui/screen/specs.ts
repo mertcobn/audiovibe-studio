@@ -4,8 +4,9 @@
 // check it against the manual. Differences from the manual: project files ekipman/yamaha-dm7/kilavuz-farklari.md.
 
 import type { Draft } from 'immer'
-import { CHANNELS, type Dm7State } from '../../model/state'
-import { DANTE_OUTS, INPUT_CATEGORIES, OUTPUT_SOURCES, outputLabel, patchInputs, patchLabel, patchLabelB } from '../../model/patch'
+import { CHANNELS, SUB_BUSES, type Dm7State } from '../../model/state'
+import { patchTo, request } from '../../model/confirm'
+import { DANTE_OUTS, INPUT_CATEGORIES, OUTPUT_SOURCES, outputLabel, patchLabel, patchLabelB } from '../../model/patch'
 
 export type ScreenId = 'scene' | 'meter' | 'patch' | 'rack' | 'setup' | 'iodevice' | 'recorder' | 'liverec' | 'monitor' | 'chjob'
 
@@ -80,7 +81,7 @@ export function screenOf(s: Dm7State): ScreenId | null {
 }
 
 export function openScreen(d: Draft<Dm7State>, id: ScreenId): void {
-  Object.assign(d.ui, { screen: id, tab: 0, menu: false, top: 0, pick: -1 })
+  Object.assign(d.ui, { screen: id, tab: 0, menu: false, top: 0, pick: -1, chWin: '' })
 }
 
 /** × of a screen: back to SELECTED CHANNEL VIEW. */
@@ -98,7 +99,7 @@ export function setTab(d: Draft<Dm7State>, tab: number): void {
   Object.assign(d.ui, { tab, top: 0, pick: -1 })
 }
 
-const listLength = (s: Dm7State) => (s.ui.tab === PATCH_TAB.outputPort ? OUTPUT_PORTS.length : CHANNELS)
+const listLength = (s: Dm7State) => (s.ui.tab === PATCH_TAB.outputPort ? OUTPUT_PORTS.length : s.ui.tab === PATCH_TAB.subIn ? SUB_BUSES.length : CHANNELS)
 
 /** Scrolls the list by `n` rows. */
 export function scrollPatch(d: Draft<Dm7State>, n: number): void {
@@ -138,13 +139,6 @@ export function toggleInputB(d: Draft<Dm7State>, ch: number): void {
   if (ch >= 0 && ch < d.patch.useB.length) d.patch.useB[ch] = !d.patch.useB[ch]
 }
 
-/** Patches `src` to Input A or B of CH `ch` (Sequential Patch `seq`); on B, 'NONE' leaves it blank. */
-function patchTo(d: Draft<Dm7State>, b: boolean, ch: number, src: string, seq: number): void {
-  if (!b) return patchInputs(d.patch.inputs, ch, src, seq)
-  patchInputs(d.patch.inputsB, ch, src, seq)
-  for (let k = 0; k < seq && ch + k < d.patch.inputsB.length; k++) if (d.patch.inputsB[ch + k] === 'NONE') d.patch.inputsB[ch + k] = ''
-}
-
 /** Input ports of the Grid screen, in category order (OMNI, DANTE, FX). */
 export const GRID_PORTS: readonly string[] = INPUT_CATEGORIES.flatMap((c) => Array.from({ length: c.count }, (_, k) => `${c.name} ${k + 1}`))
 /** Port columns the Grid screen shows at once. */
@@ -179,7 +173,7 @@ export function gridTouch(d: Draft<Dm7State>, ch: number, port: string, units: r
   if (!d.ui.cont.on) Object.assign(d.ui.cont, { ch, port })
   const cur = gridPortOf(d as Dm7State, ch, b, units)
   if (cur === port) return patchTo(d, b, ch, 'NONE', 1)
-  if (cur) {
+  if (cur && d.pref.stealAsk) {
     d.ui.steal = `${ch}|${port}`
     return
   }
@@ -220,18 +214,21 @@ export function answerSteal(d: Draft<Dm7State>, ok: boolean): void {
 }
 
 export function pickCategory(d: Draft<Dm7State>, cat: string): void {
-  if (INPUT_CATEGORIES.some((c) => c.name === cat)) d.ui.pickCat = cat
+  if (cat === 'CH' || cat === 'BUS' || INPUT_CATEGORIES.some((c) => c.name === cat)) d.ui.pickCat = cat
 }
 
 export function setSeq(d: Draft<Dm7State>, n: number): void {
   d.ui.seq = Math.max(1, Math.min(CHANNELS, Math.round(n)))
 }
 
+/** The Recording tab's selection window for Recording Out. */
+export const recordingOut = (s: Dm7State) => s.ui.tab === PATCH_TAB.recording && s.ui.pickB
 const outputTab = (s: Dm7State) => s.ui.tab === PATCH_TAB.outputPort
 
 /** The ports the open selection window offers: 'OMNI 1'… of its category, or the output sources. */
 export function PICK_PORTS(s: Dm7State): string[] {
-  if (outputTab(s)) return [...OUTPUT_SOURCES]
+  if (outputTab(s)) return OUTPUT_SOURCES.filter((o) => (s.ui.pickCat === 'CH') === /^ch\d/.test(o) || o === 'off')
+  if (recordingOut(s)) return OUTPUT_PORTS.map((_, k) => `${k}`)
   const cat = INPUT_CATEGORIES.find((c) => c.name === s.ui.pickCat) ?? INPUT_CATEGORIES[0]
   return Array.from({ length: cat.count }, (_, k) => `${cat.name} ${k + 1}`)
 }
@@ -241,9 +238,13 @@ export function pickPort(d: Draft<Dm7State>, src: string): void {
   const row = d.ui.pick
   if (row < 0) return
   if (outputTab(d as Dm7State)) {
-    if (row < d.patch.outputs.length && OUTPUT_SOURCES.includes(src)) d.patch.outputs[row] = src
+    if (row < d.patch.outputs.length && OUTPUT_SOURCES.includes(src)) request(d, 'patch', { to: 'out', b: false, row, src, seq: 1 })
+  } else if (d.ui.tab === PATCH_TAB.recording) {
+    request(d, 'patch', { to: d.ui.pickB ? 'rec' : 'play', b: false, row, src, seq: d.ui.pickB ? 1 : d.ui.seq })
+  } else if (d.ui.tab === PATCH_TAB.subIn) {
+    request(d, 'patch', { to: 'sub', b: false, row, src, seq: 1 })
   } else {
-    patchTo(d, d.ui.pickB, row, src, d.ui.seq)
+    request(d, 'patch', { b: d.ui.pickB, row, src, seq: d.ui.seq })
   }
   d.ui.pick = -1
 }

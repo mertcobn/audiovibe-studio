@@ -40,3 +40,10 @@ test('the rear lamps follow the power', () => {
   act(() => root.render(<Rpio622RearView label="A" jacks={{}} state={{ ...s, power: false }} />))
   expect(box.querySelectorAll('[data-on="true"]')).toHaveLength(0)
 })
+
+test('SRC lamps follow what the PM7 sets for a pair', () => {
+  const state = createRpio622State()
+  state.src[1] = state.src[8] = true
+  show(state)
+  expect(['AESIN12', 'AESIN34', 'AESOUT12', 'AESOUT34'].map((id) => lit(`${id}-SRC`))).toEqual([false, true, true, false])
+})

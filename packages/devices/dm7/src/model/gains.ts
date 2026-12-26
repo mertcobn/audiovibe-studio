@@ -10,8 +10,10 @@
 // sends; the send follows the channel's pan (equal power, centre −3 dB a side, as a CL's stereo MIX with
 // PAN LINK). The odd bus is the left side, the even one the right.
 
+import { digitalDb } from './eq'
 import { DCAS, FACTORY_OUTPUT_PATCH, MIXES, OFF_DB, type Dm7State, type MatrixSend } from './state'
 import { OUTPUT_SOURCES } from './patch'
+import { soloed } from './cue'
 
 export function dbToGain(db: number): number {
   return db <= OFF_DB ? 0 : Math.pow(10, db / 20)
@@ -33,6 +35,10 @@ export interface StripGains {
   /** Into STEREO B L/R (same fader and TO ST PAN as STEREO A, its own on/off). */
   bl: number
   br: number
+  /** Per MATRIX 1-12. */
+  matrix: number[]
+  /** Direct Out, after its point. */
+  direct: number
 }
 
 export interface BusGains {
@@ -49,7 +55,7 @@ export interface BusGains {
 }
 
 /** What an output jack plays: a MIX, STEREO L/R, a MATRIX or nothing. */
-export type TapSource = `mix${number}` | 'stL' | 'stR' | 'stbL' | 'stbR' | `mtx${number}` | 'monAL' | 'monAR' | 'monBL' | 'monBR' | 'cueL' | 'cueR' | 'cueBL' | 'cueBR' | 'monAML' | 'monAMR' | 'monBML' | 'monBMR' | 'off'
+export type TapSource = `ch${number}` | `mix${number}` | 'stL' | 'stR' | 'stbL' | 'stbR' | `mtx${number}` | 'monAL' | 'monAR' | 'monBL' | 'monBR' | 'cueL' | 'cueR' | 'cueBL' | 'cueBR' | 'monAML' | 'monAMR' | 'monBML' | 'monBMR' | 'off'
 
 export interface MixGains {
   strips: StripGains[]
@@ -98,10 +104,12 @@ export function pairSide(s: Dm7State, b: number): 'L' | 'R' | null {
 }
 
 export function mixGains(s: Dm7State): MixGains {
-  const strips = s.channels.map((c): StripGains => {
+  const solo = soloed(s)
+  const strips = s.channels.map((c, ch): StripGains => {
     const dca = dcaOf(s, c.dca)
-    const silent = c.mute || dca.mute || c.muteGroups.some((on, i) => on && s.muteGroups[i])
-    const on = silent ? 0 : dbToGain(c.dgain)
+    const silent = c.mute || dca.mute || (!c.over && !c.muteSafe && c.muteGroups.some((on, i) => on && s.muteGroups[i]))
+    const dig = dbToGain(digitalDb(c))
+    const on = silent || (solo && !solo[ch]) ? 0 : dig
     const f = c.fader <= OFF_DB ? 0 : dbToGain(c.fader + dca.db)
     const [pl, pr] = panGains(c.pan)
     const send = (b: number) => {
@@ -109,7 +117,7 @@ export function mixGains(s: Dm7State): MixGains {
       const x = c.sends[side === 'R' ? b - 1 : b]
       if (!x?.on || b >= MIXES) return 0
       const g = on * (s.setup.fixed[side === 'R' ? b - 1 : b] ? 1 : dbToGain(x.level)) * (x.pre ? 1 : f)
-      return side === null ? g : g * (side === 'L' ? pl : pr)
+      return side === null || !s.setup.panLink[b >> 1] ? g : g * (side === 'L' ? pl : pr)
     }
     return {
       l: c.toStereo ? on * f * pl : 0,
@@ -117,6 +125,8 @@ export function mixGains(s: Dm7State): MixGains {
       sends: c.sends.map((_, b) => send(b)),
       bl: c.toStereoB ? on * f * pl : 0,
       br: c.toStereoB ? on * f * pr : 0,
+      matrix: sendGains(c.mtx, on).map((g, k) => (c.mtx[k].pre ? g : g * f)),
+      direct: c.direct.on ? dbToGain(c.direct.level) * (c.direct.point === 'POST ON' ? on * f : dig) : 0,
     }
   })
   const mixes = s.mixes.map((own, k): BusGains => {

@@ -1,6 +1,6 @@
 // What USER DEFINED keys and knobs can be given (OM p.361-363, p.367-371), as the four columns of their windows: FUNCTION and
 // PARAMETER1-3. An assignment is those words with | between. Left out are the functions of parts this console does not have here:
-// MIDI, GPI OUT, surround and DSP MIRRORING.
+// surround and DSP MIRRORING.
 
 import { songTitles } from '../recorder'
 import { AUTO_CH } from './rackState'
@@ -39,6 +39,23 @@ export const GPO_TREE: Tree = {
   'CUE ACTIVE': each(['CUE ON', 'DCA ONLY', 'INPUT ONLY', 'OUTPUT ONLY'], ['A', 'B']),
   'USER DEF. KEY ACTIVE IND.': { 'SPECIFIC NUMBER': run('USER DEFINED KEY', 12) },
 }
+const run8 = (n: number) => Array.from({ length: n }, (_, i) => String(i + 1))
+const NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
+/** The control numbers that can be given (OM p.379); 0 and 32 are Bank Select. */
+export const CC_LAST = 119
+export const CC_NUMBERS = Array.from({ length: CC_LAST + 1 }, (_, i) => i).filter((n) => (n >= 1 && n <= 31) || (n >= 33 && n <= 95) || n >= 102)
+/**
+ * What a Control Change can move, MODE and PARAMETER1-3 (OM p.379-380). The whole list is in a data list that was not found: here are
+ * those of the window's picture. TODO(verify) the parameters of buses, DCAs and MUTE MASTER.
+ */
+const KEYS_ON = (list: string[]) => each(list, ['ON'])
+const IN_CC: Tree = { 'FADER H': null, 'FADER L': null, ...KEYS_ON(['CH ON', 'PHASE', 'INSERT1', 'INSERT2', 'DIRECT OUT']), 'PAN/BALANCE': null, ...KEYS_ON(['TO ST A', 'TO ST B']) }
+const OUT_CC: Tree = { 'FADER H': null, 'FADER L': null, ...KEYS_ON(['CH ON', 'INSERT1', 'INSERT2']) }
+const closed = (word: string, n: number) => Array.from({ length: n }, (_, i) => `${word}${i + 1}`)
+export const CC_TREE: Tree = {
+  'NO ASSIGN': null, ...each(closed('CH', CHANNELS), IN_CC), ...each(closed('MIX', MIXES), { ...OUT_CC, 'PAN/BALANCE': null, ...KEYS_ON(['TO ST A', 'TO ST B']) }), ...each(MTX, OUT_CC), ...each(ST, { ...OUT_CC, 'PAN/BALANCE': null }),
+  ...each(closed('DCA', DCAS), { 'FADER H': null, 'FADER L': null, ...KEYS_ON(['CH ON']) }), 'MUTE MASTER': KEYS_ON(run('MASTER', MUTE_GROUPS)),
+}
 const STRIPS = [...CH, ...MIX, ...MTX, ...ST]
 const DEFINES = run('DEFINE', 8)
 const GROUPS = ['CURRENT GROUP', ...run('GROUP', 8)]
@@ -58,8 +75,11 @@ export const KEY_TREE: Tree = {
   'FADER BANK SNAPSHOT': [...ALLBAYS, 'BAY ALL'],
   'GAIN KNOB FUNCTION': { LATCH: ALLBAYS, UNLATCH: ALLBAYS },
   'GEQ FREQ BANK': { INC: ALLBAYS.slice(0, 2), DEC: ALLBAYS.slice(0, 2) },
+  'EVENT LIST': { NEXT: null, PREV: null, 'DIRECT RECALL': Array.from({ length: 9999 }, (_, i) => String(i)), 'ENABLE (MANUAL)': null, ENABLE: null },
+  'GPI OUT': { LATCH: run8(8), UNLATCH: run8(8) },
   HOME: { 'SELECTED CH VIEW': ['L', 'C'], OVERVIEW: ['L', 'C'], TOGGLE: ['L', 'C'] },
   METER: ['PEAK HOLD'],
+  'MIDI[CS]': { 'PROGRAM CHANGE': run('PGM', 128), 'CONTROL CHANGE': CC_NUMBERS.map((n) => `CC ${n}`), 'NOTE ON': Array.from({ length: 128 }, (_, i) => `${NOTES[i % 12]}${Math.floor(i / 12) - 2}(${i})`) },
   MONITOR: { COMMON: ['DIMMER ON'], 'MONITOR A': ['OUTPUT', ...DEFINES], 'MONITOR B': ['OUTPUT', ...DEFINES] },
   'MUTE MASTER': [...run('MASTER', MUTE_GROUPS), 'ALL MUTE'],
   OSCILLATOR: { ON: null, 'SEL CH ASSIGN': null, 'SPECIFIC CH': [...STRIPS, 'MONITOR AL', 'MONITOR AR', 'MONITOR AC', 'MONITOR BL', 'MONITOR BR', 'MONITOR BC'] },
