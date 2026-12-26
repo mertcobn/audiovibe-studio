@@ -275,7 +275,7 @@ function Tile({ t, i, pick }: { t: BayStrip; i: number; pick?: (m: Dm7Meters) =>
       <text x={2} y={291.6} className="dm7-s-t3 is-left is-bold">{t.id.replace('CH ', 'CH')}</text>
       <text x={17.6} y={313.6} className="dm7-s-t7 is-bold">{t.name}</text>
       <rect y={316.4} width={39} height={6} fill={t.color} />
-      <text x={38} y={321.3} className="dm7-s-t3 is-end is-bold">{fmtDb(t.fader)}</text>
+      <text x={38} y={320.7} className={t.kind === 'dca' || t.kind === 'daw' ? 'dm7-s-t3 is-end is-bold is-dark' : 'dm7-s-t3 is-end is-bold'}>{fmtDb(t.fader)}</text>
       {pick && <><rect x={34.8} y={282.6} width={3.2} height={2.4} className="dm7-s-empty" /><Meter x={34.8} y={285.8} w={3.2} h={30} pick={pick} /></>}
       {!t.on && <rect y={281} width={39} height={35.4} className="dm7-s-muted" />}
     </g>
@@ -435,7 +435,7 @@ export function SelectedScreen({ x, y, bay = 1, menus = false, state: s, units =
       </Touch>
       <rect x={321} y={28.4} width={37.6} height={22.6} className="dm7-s-col" />
       {['DaNSe Dual', 'DynamicEQ Dual', 'EQ-1A Dual', 'Portico 5043 Dual'].map((t, k) => (
-        <text key={t} x={323} y={33 + k * 5.6} className="dm7-s-t3 is-left is-bold">{t}</text>
+        <text key={t} x={322.2} y={33 + k * 5.6} className="dm7-s-t3 is-left is-bold">{t}</text>
       ))}
       <Field id="sc-delay" x={365} y={31} w={29} h={17} title="Delay" value="0.0" bar={0} />
       <Field id="sc-pan" x={400} y={31} w={29} h={17} title="Pan" value={fmtPan(c.pan)} tt={tt('pan')} cls="dm7-s-pan" bar={(c.pan + 63) / 126} from={0.5} color="#9aa0a6" onTap={take('pan')} />
@@ -1134,8 +1134,8 @@ export function UtilityScreen({ x, y, state: s, edit, shift = false }: { x: numb
       })}
       <UtilMeter />
       <rect x={148.75} y={209} width={23.75} height={13} rx={1} className="dm7-s-udk" />
-      <path d="M167.6 211L169 212.4L170.4 211" className="dm7-s-line" />
-      <text x={160.6} y={213.8} className="dm7-s-t4 is-bold is-gray">Knob</text>
+      <path d="M168.6 211L170 212.4L171.4 211" className="dm7-s-line" />
+      <text x={159} y={213.8} className="dm7-s-t3 is-bold is-gray">Knob</text>
       <text x={160.6} y={220} className="dm7-s-t45 is-bold is-gray">Bank 2</text>
       </> : page === 'home' ? <UtilHome s={s} edit={edit} />
         : page === 'monitor' ? <UtilMonitor s={s} edit={edit} />
