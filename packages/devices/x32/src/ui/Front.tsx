@@ -11,12 +11,12 @@ import { useStore } from 'zustand'
 import { editX32, replaceX32, x32Live } from '../live'
 import { x32Meters, type X32Meters } from '../audio/engine'
 import { channelOf, draftChannel, groupBank, inputBank, meterNode, stripNumber } from '../model/banks'
-import { BUSES, defaultName, EQ_TYPES, GAIN_MAX, GAIN_MIN, isSelectable, OFF_DB, SCENE_SLOTS, stripIndex, type Bus, type Dyn, type Eq, type Master, type Page, type Strip, type X32State } from '../model/state'
+import { BUSES, CONFIG_PREFS, defaultName, EQ_TYPES, GAIN_MAX, GAIN_MIN, isSelectable, OFF_DB, SCENE_SLOTS, stripIndex, type Bus, type Dyn, type Eq, type Master, type Page, type Strip, type X32State } from '../model/state'
 import { Button, ControlDefs, Encoder, Fader, Knob, Led, Scribble } from './controls'
 import { Body, EQ_LAMPS, eqLampX } from './panel/Body'
 import { grpX, inX, LAYER_X, MAIN_X, METER_Y, MID_X, px, r2, ROW } from './panel/geo'
-import { encoders, onUsbAddFile, openPage, openUtility, pageStep, rowStep, SETUP_TAB } from './screen/specs'
-import { recallScene, undoRecall } from '../model/scenes'
+import { encoders, loadScene, onUsbAddFile, openPage, openUtility, pageStep, rowStep, SETUP_TAB } from './screen/specs'
+import { undoRecall } from '../model/scenes'
 import { assignButtons, assignKnobs } from '../model/assign'
 import { usbAddFiles, usbInit, usbPlay, usbRecord, usbStop, usbStore } from '../audio/usb'
 import { namedOf, insertChar, backspace } from '../model/names'
@@ -93,6 +93,9 @@ function StripMeter({ x, id }: { x: number; id: string }) {
   return METER_Y.map((y, i) => <Led key={i} x={px(x - 4.1, y)} y={y} color={i === 0 ? 'amber' : i === 1 ? 'red' : i < 5 ? 'amber' : 'green'} on={lit(i)} />)
 }
 
+const AUTO_SELECT = CONFIG_PREFS.indexOf('Auto Select')
+const FOLLOW_BANK = CONFIG_PREFS.indexOf('Select Follows Bank')
+
 /** One fader strip of either bank. */
 function FaderStrip({ s, x, id, held, onSelect }: { s: X32State; x: number; id: string | null; held: (id: string) => boolean; onSelect: (id: string) => void }) {
   if (!id) return <Scribble x={px(x, ROW.lcd)} y={ROW.lcd} number="" name="" color="OFF" />
@@ -101,7 +104,9 @@ function FaderStrip({ s, x, id, held, onSelect }: { s: X32State; x: number; id: 
   const sof = s.ui.sendsOnFader
   const k = stripIndex(id)
   const sends = sof >= 0 && k >= 0
-  const db = sends ? s.strips[k].sends[sof].level : c.fader
+  // a linked bus pair is one send: the odd bus's
+  const to = sends && s.buses[sof & ~1].link ? sof & ~1 : sof
+  const db = sends ? s.strips[k].sends[to].level : c.fader
   const lit = s.ui.selected === id || held(id)
   return (
     <>
@@ -113,8 +118,9 @@ function FaderStrip({ s, x, id, held, onSelect }: { s: X32State; x: number; id: 
       <Button x={px(x, ROW.mute)} y={ROW.mute} color="red" lit={c.mute} aria={`MUTE ${stripNumber(id)}`} onClick={() => editX32((d) => void (draftChannel(d, id)!.mute = !c.mute))} />
       <Fader x={x} db={db} aria={`${sends ? `SEND ${sof + 1} ` : ''}${stripNumber(id)}`}
         onChange={(v) => editX32((d) => {
-          if (sends) d.strips[k].sends[sof].level = v
+          if (sends) d.strips[k].sends[to].level = v
           else draftChannel(d, id)!.fader = v
+          if (d.setup.prefs[AUTO_SELECT] && isSelectable(id)) d.ui.selected = id
         })} />
     </>
   )
@@ -156,9 +162,23 @@ export function Front({ label }: { label: string }) {
     })
   }
 
+  /** A layer key; Select Follows Bank (SETUP › config) selects the same place of the new bank. */
+  const setLayer = (bank: 'inputLayer' | 'groupLayer', i: 0 | 1 | 2 | 3) => setUi((u) => {
+    const of = bank === 'inputLayer' ? inputBank : groupBank
+    const id = of(i)[Math.max(0, of(u[bank]).indexOf(u.selected))]
+    u[bank] = i
+    if (s.setup.prefs[FOLLOW_BANK] && id && isSelectable(id)) u.selected = id
+  })
+
   // BUS SENDS: an input's sends to the bank's buses; a bus's or main LR's sends to the matrices
-  const sendKnob = (i: number) => {
+  const sendKnob = (i: number): { v: number; pan?: boolean; set: (v: number) => void } | null => {
     const n = ui.sendBank * 4 + i
+    if (strip && n < BUSES && s.buses[n & ~1].link) {
+      // into a linked pair the odd knob is the level, the even one the pan (UM 5.2)
+      const to = (d: Draft<X32State>) => d.strips[stk].sends[n & ~1]
+      const x = strip.sends[n & ~1]
+      return n & 1 ? { v: x.pan ?? strip.pan, pan: true, set: (v: number) => editX32((d) => void (to(d).pan = Math.round(v))) } : { v: x.level, set: (v: number) => editX32((d) => void (to(d).level = v)) }
+    }
     if (strip && n < BUSES) return { v: strip.sends[n].level, set: (v: number) => editX32((d) => void (d.strips[sel.kind === 'strip' ? sel.k : 0].sends[n].level = v)) }
     if ((sel.kind === 'bus' || sel.kind === 'main') && n < 6) {
       const c = sel.c as Bus | Master
@@ -236,7 +256,7 @@ export function Front({ label }: { label: string }) {
         const by = [156.4, 194.4, 232.2, 270.4][i]
         return (
           <div key={i}>
-            <Knob x={[788.7, 787.3, 785.7, 784][i]} y={cy} value={k?.v ?? OFF_DB} min={OFF_DB} max={10} step={0.5} aria={`BUS SEND ${ui.sendBank * 4 + i + 1}`} onChange={k?.set} />
+            <Knob x={[788.7, 787.3, 785.7, 784][i]} y={cy} value={k?.v ?? OFF_DB} min={k?.pan ? -100 : OFF_DB} max={k?.pan ? 100 : 10} step={k?.pan ? 2 : 0.5} aria={`BUS SEND ${ui.sendBank * 4 + i + 1}`} onChange={k?.set} />
             <Button x={853 - i} y={by} color="amber" lit={ui.sendBank === i} aria={['1-4', '5-8', '9-12', '13-16'][i]} onClick={() => setUi((u) => void (u.sendBank = i))} />
           </div>
         )
@@ -294,7 +314,7 @@ export function Front({ label }: { label: string }) {
       {/* ---- strip area ---- */}
       <Button x={LAYER_X} y={368} color="white" aria="DAW REMOTE" />
       {LAYERS.map((l, i) => (
-        <Button key={l} x={156.5 - i * 6} y={[549.7, 597.5, 646.5, 696.5][i]} color="green" aria={l.replace('\n', ' ')} lit={ui.inputLayer === i} onClick={() => setUi((u) => void (u.inputLayer = i as 0 | 1 | 2 | 3))} />
+        <Button key={l} x={156.5 - i * 6} y={[549.7, 597.5, 646.5, 696.5][i]} color="green" aria={l.replace('\n', ' ')} lit={ui.inputLayer === i} onClick={() => setLayer('inputLayer', i as 0 | 1 | 2 | 3)} />
       ))}
       {inputIds.map((id, i) => <FaderStrip key={i} s={s} x={inX(i)} id={id} held={held} onSelect={onSelect} />)}
 
@@ -302,7 +322,7 @@ export function Front({ label }: { label: string }) {
       <Button x={MID_X} y={368} color="green" lit={ui.sendsOnFader >= 0} aria="SENDS ON FADER"
         onClick={() => setUi((u) => void (u.sendsOnFader = u.sendsOnFader >= 0 ? -1 : /^bus(\d+)$/.test(u.selected) ? Number(u.selected.slice(3)) - 1 : -1))} />
       {GROUP_LAYERS.map((l, i) => (
-        <Button key={l} x={1063.4 + i * 0.55} y={[549.7, 597.5, 646.5, 696.5][i]} color="green" aria={l.replace('\n', ' ')} lit={ui.groupLayer === i} onClick={() => setUi((u) => void (u.groupLayer = i as 0 | 1 | 2 | 3))} />
+        <Button key={l} x={1063.4 + i * 0.55} y={[549.7, 597.5, 646.5, 696.5][i]} color="green" aria={l.replace('\n', ' ')} lit={ui.groupLayer === i} onClick={() => setLayer('groupLayer', i as 0 | 1 | 2 | 3)} />
       ))}
 
       {/* ---- group bank ---- */}
@@ -335,7 +355,7 @@ export function Front({ label }: { label: string }) {
       {['PREV', 'NEXT'].map((t, i) => <Button key={t} x={1616.4 + i * 48.8} y={369.4} w={16.4} h={11.4} color="white" aria={t}
         onClick={() => editX32((d) => void (d.ui.scene = Math.max(0, Math.min(SCENE_SLOTS - 1, d.ui.scene + (i ? 1 : -1)))))} />)}
       <Button x={1718.5} y={370} color="white" aria="UNDO" onClick={() => replaceX32(undoRecall)} />
-      <Button x={1786.5} y={370} color="white" aria="GO" onClick={() => replaceX32((x) => recallScene(x, x.ui.scene))} />
+      <Button x={1786.5} y={370} color="white" aria="GO" onClick={() => replaceX32((x) => loadScene(x, x.ui.scene))} />
       <View x={1844} y={386.4} page="scenes" aria="SCENES VIEW" />
 
       {/* ---- ASSIGN: three sets of 4 knobs and 8 buttons (assign.ts) ---- */}

@@ -4,12 +4,14 @@
 
 import type { Draft } from 'immer'
 import { FX_DEFS } from './fx'
-import { CHAN_SAFE_IDS, PARAM_SAFE, parseX32State, SCENE_SLOTS, stripIndex, type Preset, type Scene, type Strip, type X32State } from './state'
+import { CHAN_SAFE_IDS, CONFIG_PREFS, PARAM_SAFE, parseX32State, SCENE_SLOTS, stripId, stripIndex, type Preset, type Scene, type Snippet, type Strip, type X32State } from './state'
 
 /** The mix part of a state, as a scene stores it. */
 export function snapOf(s: X32State): unknown {
-  const { ui: _ui, scenes: _scenes, library: _library, libFx: _lf, libRoute: _lr, sceneSkip: _sk, paramSafe: _ps, chanSafe: _cs, libScope: _ls, ...mix } = s
+  const { ui: _ui, scenes: _scenes, library: _library, libFx: _lf, libRoute: _lr, sceneSkip: _sk, snippets: _sn, snipFilter: _sf, paramSafe: _ps, chanSafe: _cs, libScope: _ls, ...mix } = s
   void _sk
+  void _sn
+  void _sf
   void _ps
   void _cs
   void _ls
@@ -24,7 +26,7 @@ export function snapOf(s: X32State): unknown {
 /** A state with the mix of `snap` and everything else of `s` (a broken snap repairs like a save). */
 export function withSnap(s: X32State, snap: unknown): X32State {
   const mix = parseX32State({ ...(snap && typeof snap === 'object' ? snap : {}), version: 1 })
-  return { ...mix, ui: s.ui, scenes: s.scenes, library: s.library, libFx: s.libFx, libRoute: s.libRoute, sceneSkip: s.sceneSkip, paramSafe: s.paramSafe, chanSafe: s.chanSafe, libScope: s.libScope }
+  return { ...mix, ui: s.ui, scenes: s.scenes, library: s.library, libFx: s.libFx, libRoute: s.libRoute, sceneSkip: s.sceneSkip, snippets: s.snippets, snipFilter: s.snipFilter, paramSafe: s.paramSafe, chanSafe: s.chanSafe, libScope: s.libScope }
 }
 
 export function saveScene(s: X32State, slot: number, name: string): X32State {
@@ -84,13 +86,66 @@ function withSafes(now: X32State, next: X32State): X32State {
   return out
 }
 
+const SAFE_MAIN = CONFIG_PREFS.indexOf('Safe Main Levels')
+const ADVANCE = CONFIG_PREFS.indexOf('Scene Advance')
+/** The next saved scene that is not skipped (UM 7.13.1), or the same. */
+function nextScene(s: X32State, slot: number): number {
+  for (let k = slot + 1; k < SCENE_SLOTS; k++) if (s.scenes[k] && !s.sceneSkip[k]) return k
+  return slot
+}
+
 /** Recalls a scene (GO), but not what the safes protect. Keeps what UNDO brings back. */
 export function recallScene(s: X32State, slot: number): X32State {
   const sc = s.scenes[slot]
   if (!sc) return s
   undo = snapOf(s)
   const next = withSafes(s, withSnap(s, sc.snap))
-  return { ...next, ui: { ...next.ui, scene: slot, sceneLoaded: slot } }
+  // SETUP › config: Safe Main Levels keeps the main faders, Scene Advance picks the next scene
+  const main = s.setup.prefs[SAFE_MAIN] ? { main: { ...next.main, fader: s.main.fader }, mainC: { ...next.mainC, fader: s.mainC.fader } } : {}
+  return { ...next, ...main, ui: { ...next.ui, scene: s.setup.prefs[ADVANCE] ? nextScene(s, slot) : slot, sceneLoaded: slot } }
+}
+
+// ---- snippets (UM 7.13.3) ----
+
+export const snippetName = (slot: number): string => `Snippet ${String(slot).padStart(2, '0')}`
+
+/** Saves the mix with the ticked parameters and channels (snipFilter) as snippet `slot`. */
+export function saveSnippet(s: X32State, slot: number): X32State {
+  if (slot < 0 || slot >= SCENE_SLOTS) return s
+  const snippets = s.snippets.slice()
+  snippets[slot] = { name: s.snippets[slot]?.name ?? snippetName(slot), params: [...s.snipFilter.params], chans: [...s.snipFilter.chans], snap: snapOf(s) } satisfies Snippet
+  return { ...s, snippets }
+}
+
+/** Loads a snippet: only its parameters, only on its channels (console items need no channel). */
+export function recallSnippet(s: X32State, slot: number): X32State {
+  const sn = s.snippets[slot]
+  if (!sn) return s
+  undo = snapOf(s)
+  const from = withSnap(s, sn.snap)
+  const has = (id: string) => sn.chans[CHAN_SAFE_IDS.indexOf(id)]
+  const fieldsOf = (area: string) => PARAM_SAFE.flatMap((p, i) => (sn.params[i] && p.startsWith(`${area}: `) ? SAFE_FIELDS[p.split(': ')[1]] ?? [] : []))
+  const take = <T extends object>(cur: T, src: T, fields: string[]): T =>
+    ({ ...cur, ...Object.fromEntries(fields.filter((f) => f in src).map((f) => [f, (src as Record<string, unknown>)[f]])) })
+  const item = (name: string) => sn.params[(PARAM_SAFE as readonly string[]).indexOf(`Console: ${name}`)]
+  const input = fieldsOf('In')
+  const output = fieldsOf('Bus')
+  const solo = item('Solo') ? ['solo'] : []
+  return {
+    ...s,
+    strips: s.strips.map((c, k) => {
+      const x = has(stripId(k)) ? take(c, from.strips[k], [...input, ...solo]) : c
+      return item('Routing') ? { ...x, source: from.strips[k].source } : x
+    }),
+    buses: s.buses.map((c, k) => (has(`bus${k + 1}`) ? take(c, from.buses[k], [...output, ...solo]) : c)),
+    matrices: s.matrices.map((c, k) => (has(`mtx${k + 1}`) ? take(c, from.matrices[k], [...output, ...solo]) : c)),
+    main: has('main') ? take(s.main, from.main, [...output, ...solo]) : s.main,
+    mainC: has('mainc') ? take(s.mainC, from.mainC, [...output, ...solo]) : s.mainC,
+    dcas: s.dcas.map((c, k) => (has(`dca${k + 1}`) ? from.dcas[k] : c)),
+    fx: s.fx.map((c, k) => (has(`slot${k + 1}`) ? from.fx[k] : c)),
+    ...(item('Config') ? { setup: from.setup, monitor: from.monitor } : {}),
+    ...(item('Out Patch') ? { routing: from.routing } : {}),
+  }
 }
 
 export const canUndo = (): boolean => undo !== null

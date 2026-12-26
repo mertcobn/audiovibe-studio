@@ -11,7 +11,7 @@ export const FADER_MAX = 10
 export const GAIN_MIN = -12
 export const GAIN_MAX = 60
 
-import { createFx, defaultParams, FX_DEFS, FX_SLOTS, FX_TYPES, type FxSlot } from './fx'
+import { createFx, defaultParams, FX_DEFS, FX_INSERT, FX_SLOTS, FX_TYPES, type FxSlot } from './fx'
 import { BUTTON_TARGETS, factoryAssign, KNOB_TARGETS } from './targets'
 
 export type ScribbleColor = 'OFF' | 'RD' | 'GN' | 'YE' | 'BL' | 'MG' | 'CY' | 'WH'
@@ -46,7 +46,7 @@ export interface Key {
   /** Hz, 20-20000. */
   freq: number
   type: KeyType
-  /** Key source: 'self' or a strip id (TODO(verify) only 'self' is heard). */
+  /** Key source: 'self', a strip id or a bus id (KEY_SRCS). */
   src: string
   /** The key goes to the solo bus. */
   solo: boolean
@@ -88,7 +88,7 @@ export interface Dyn {
   makeup: number
   /** Parallel mix %, 0-100 (layer 2). */
   mix: number
-  /** Level detection and envelope (pushes of encoders 3/4); AUTO times. TODO(verify) not heard yet. */
+  /** Level detection and envelope (pushes of encoders 3/4); AUTO times. */
   det: 'PEAK' | 'RMS'
   env: 'LIN' | 'LOG'
   auto: boolean
@@ -104,10 +104,20 @@ export interface Delay {
   ms: number
 }
 
+/** Where a bus send is taken (X32 /ch/xx/mix/xx/type): IN/LC, before or after the EQ, before or after
+ * the fader, or the bus as a subgroup (after the fader, at 0 dB). */
+export const SEND_TAPS = ['in', 'preEq', 'postEq', 'pre', 'post', 'grp'] as const
+export type SendTap = (typeof SEND_TAPS)[number]
+export const SEND_TAP_NAMES: Record<SendTap, string> = { in: 'IN/LC', preEq: '<-EQ', postEq: 'EQ->', pre: 'Pre Fader', post: 'Post Fader', grp: 'Subgroup' }
+
 export interface Send {
   /** dB, OFF_DB (−∞) … +10. */
   level: number
   on: boolean
+  /** This channel's own tap (HOME › sends, layer 2); none: the bus's. */
+  tap?: SendTap
+  /** Into a linked bus pair: −100…+100 (kept on the pair's odd bus). */
+  pan?: number
 }
 
 /** An input-side strip: channel 1-32, aux 1-8, FX return 1L-4R. */
@@ -116,13 +126,13 @@ export interface Strip {
   color: ScribbleColor
   /** Input it plays (CONFIG / ROUTING): 'IN1'…'IN32', 'AUXIN1'…'AUXIN6' or 'OFF'. */
   source: string
-  /** FX 5-8 inserted (5-8), or 0 (off). */
+  /** The effect inserted (FX 1-8; 1-4 only with source Insert), or 0 (off). */
   insert: number
-  /** The insert the config tab's 6th encoder points at (5-8), connected when the insert turns on. */
+  /** The insert the config tab's 6th encoder points at, connected when the insert turns on. */
   insertSlot: number
   /** Insert before the EQ ('pre') or after the compressor ('post'). */
   insertPos: 'pre' | 'post'
-  /** Linked with the neighbouring channel (odd + even). TODO(verify) the link copies nothing yet. */
+  /** Linked with the neighbouring channel (odd + even; model/link.ts). */
   link: boolean
   /** Channel delay (not an echo). */
   delay: Delay
@@ -156,10 +166,12 @@ export interface Bus {
   insert: number
   insertSlot: number
   insertPos: 'pre' | 'post'
+  /** Linked with the neighbouring bus: a stereo bus, its sends have a pan. */
+  link: boolean
   eq: Eq
   dyn: Dyn
-  /** Where its channel sends are taken: before or after the channel fader. */
-  tap: 'pre' | 'post'
+  /** Where its channel sends are taken. */
+  tap: SendTap
   lr: boolean
   pan: number
   mono: boolean
@@ -208,6 +220,8 @@ export const OUT_SOURCES = [
   ...Array.from({ length: 16 }, (_, i) => `bus${i + 1}`),
   'mainL', 'mainR', 'mainC',
   ...Array.from({ length: 6 }, (_, i) => `mtx${i + 1}`),
+  // direct outs (UM 7.4.2): channels, aux and FX returns
+  ...Array.from({ length: 32 }, (_, i) => `ch${i + 1}`), ...Array.from({ length: 8 }, (_, i) => `aux${i + 1}`), ...Array.from({ length: 8 }, (_, i) => `fx${i + 1}`),
   'monL', 'monR',
 ] as const
 /** A channel's input (CONFIG / ROUTING); USBL/USBR: the USB recorder's player (aux 7/8, UM 5.17). */
@@ -228,8 +242,9 @@ export const LIBRARY_SLOTS = 16
 
 /** Monitor sources (UM 7.10.1, 6th encoder). */
 export const MON_SOURCES = ['OFF', 'LR', 'LR+C/M', 'LR PFL', 'LR AFL', 'AUX 5/6', 'AUX 7/8'] as const
-/** Output tap points (UM 7.4.2, 5th encoder). */
-export const OUT_TAPS = ['Input', 'Pre EQ', 'Post EQ', 'Pre Fader', 'Post Fader'] as const
+/** Output tap points (UM 7.4.2, 5th encoder; the console's IN/LC, <-EQ, EQ->, PRE and POST). +M: the
+ * channel's mute mutes it too. */
+export const OUT_TAPS = ['Input', 'Input+M', 'Pre EQ', 'Pre EQ+M', 'Post EQ', 'Post EQ+M', 'Pre Fader', 'Pre Fader+M', 'Post Fader'] as const
 /** 8-channel blocks that feed the card and AES50 outputs (UM 7.4.5/7.4.6). */
 export const OUT_BLOCKS = [
   'Local 1-8', 'Local 9-16', 'Local 17-24', 'Local 25-32',
@@ -278,6 +293,14 @@ export interface Scene {
   snap: unknown
 }
 
+/** A saved snippet (UM 7.13.3): the mix, and which parameters (PARAM_SAFE) of which channels (CHAN_SAFE_IDS) it recalls. */
+export interface Snippet {
+  name: string
+  params: boolean[]
+  chans: boolean[]
+  snap: unknown
+}
+
 export interface Preset {
   name: string
   /** A strip's settings without its fader, mute, solo, source. */
@@ -306,7 +329,9 @@ export interface X32State {
   dcas: Dca[]
   /** Mute groups 1-6 on. */
   muteGroups: boolean[]
-  /** MONITOR (UM 7.10.1): source, trim dB, speaker delay. TODO(verify) the source and delay are not heard yet. */
+  /** Saves before 2 kept a monitor source nobody heard ('LR PFL'): it opens as LR AFL. */
+  rev: number
+  /** MONITOR (UM 7.10.1): source, trim dB, speaker delay. */
   monitor: { phones: number; level: number; mono: boolean; dim: boolean; source: string; trim: number; delay: Delay }
   /** ROUTING: OUT 1-16 and AUX OUT 1-6 sources (OUT_SOURCES), their tap points and OUT delays; P16, card,
    * AES50 and XLR out patches (the site has no such outputs: kept, not heard). */
@@ -370,6 +395,10 @@ export interface X32State {
   scenes: (Scene | null)[]
   /** SCENES › home: scenes skipped by PREV/NEXT; param safe and chan safe (kept on a recall); MIDI. */
   sceneSkip: boolean[]
+  /** SCENES › bits (UM 7.13.3). */
+  snippets: (Snippet | null)[]
+  /** What the next saved snippet holds (PARAM_SAFE, CHAN_SAFE_IDS flags). */
+  snipFilter: { params: boolean[]; chans: boolean[] }
   paramSafe: boolean[]
   chanSafe: boolean[]
   midi: { rx: boolean; tx: boolean; channel: number }
@@ -431,8 +460,10 @@ export function stripId(k: number): string {
   return `fx${k - CHANNELS - AUXES + 1}`
 }
 
-/** METERS › rta sources: the selected channel, the monitor, or a fixed input channel. */
-export const RTA_SOURCES = ['Sel', 'Mon', ...Array.from({ length: 48 }, (_, k) => stripId(k))]
+/** METERS › rta sources: the selected channel, the monitor, or a fixed channel, bus or main. */
+export const RTA_SOURCES = ['Sel', 'Mon', ...Array.from({ length: 48 }, (_, k) => stripId(k)), ...Array.from({ length: BUSES }, (_, i) => `bus${i + 1}`), 'main', 'mainc', ...Array.from({ length: MATRICES }, (_, i) => `mtx${i + 1}`)]
+/** Key sources of a gate or compressor: the channel itself, any channel, any bus. */
+export const KEY_SRCS = ['self', ...Array.from({ length: 48 }, (_, k) => stripId(k)), ...Array.from({ length: BUSES }, (_, i) => `bus${i + 1}`)]
 
 /** Index of a strip id, or -1. */
 export function stripIndex(id: string): number {
@@ -505,7 +536,7 @@ export function createStrip(k: number): Strip {
 }
 
 function createBus(): Bus {
-  return { name: '', color: 'BL', insert: 0, insertSlot: 5, insertPos: 'pre', eq: busEq(), dyn: dyn(), tap: 'post', lr: false, pan: 0, mono: false, monoLevel: 0, matrix: sends(MATRICES), fader: OFF_DB, mute: false, solo: false, dca: flags(DCAS), muteGroups: flags(MUTE_GROUPS) }
+  return { name: '', color: 'BL', insert: 0, insertSlot: 5, insertPos: 'pre', link: false, eq: busEq(), dyn: dyn(), tap: 'post', lr: false, pan: 0, mono: false, monoLevel: 0, matrix: sends(MATRICES), fader: OFF_DB, mute: false, solo: false, dca: flags(DCAS), muteGroups: flags(MUTE_GROUPS) }
 }
 
 function createMaster(fader: number): Master {
@@ -519,6 +550,7 @@ export const factoryAux = (): string[] => Array.from({ length: 6 }, (_, i) => `b
 export function createX32State(): X32State {
   return {
     version: 1,
+    rev: 2,
     strips: Array.from({ length: STRIPS }, (_, k) => createStrip(k)),
     buses: Array.from({ length: BUSES }, createBus),
     main: createMaster(OFF_DB),
@@ -526,7 +558,7 @@ export function createX32State(): X32State {
     matrices: Array.from({ length: MATRICES }, () => createMaster(OFF_DB)),
     dcas: Array.from({ length: DCAS }, () => ({ name: '', color: 'WH' as ScribbleColor, fader: 0, mute: false, solo: false })),
     muteGroups: flags(MUTE_GROUPS),
-    monitor: { phones: 0, level: -20, mono: false, dim: false, source: 'LR PFL', trim: 0, delay: { on: false, ms: 0.3 } },
+    monitor: { phones: 0, level: -20, mono: false, dim: false, source: 'LR AFL', trim: 0, delay: { on: false, ms: 0.3 } },
     routing: {
       out: factoryOut(),
       aux: factoryAux(),
@@ -549,7 +581,7 @@ export function createX32State(): X32State {
       card: { port: 'USB', config: '32/32' },
       preamp: { lock: false, split: false, remote: false },
       icons: {},
-      prefs: [true, true, true, false, false, false, false],
+      prefs: [true, false, false, false, false, false, false],
       linkPrefs: [false, true, true, true, false, false],
       clockOffset: 0,
     },
@@ -562,6 +594,8 @@ export function createX32State(): X32State {
     libRoute: Array<RoutePreset | null>(LIBRARY_SLOTS).fill(null),
     scenes: Array<Scene | null>(SCENE_SLOTS).fill(null),
     sceneSkip: flags(SCENE_SLOTS),
+    snippets: Array.from({ length: SCENE_SLOTS }, () => null),
+    snipFilter: { params: flags(PARAM_SAFE.length), chans: flags(CHAN_SAFE_IDS.length) },
     paramSafe: flags(PARAM_SAFE.length),
     chanSafe: flags(CHAN_SAFE_IDS.length),
     midi: { rx: false, tx: false, channel: 1 },
@@ -601,7 +635,7 @@ export function fill<T>(d: T, x: unknown): T {
 
 function parseKey(x: unknown, d: Key): Key {
   const r = obj(x)
-  return { on: bool(r.on, d.on), freq: num(r.freq, d.freq, 20, 20000), type: pick(r.type, KEY_TYPES, d.type), src: typeof r.src === 'string' && (r.src === 'self' || stripIndex(r.src) >= 0) ? r.src : d.src, solo: bool(r.solo, d.solo) }
+  return { on: bool(r.on, d.on), freq: num(r.freq, d.freq, 20, 20000), type: pick(r.type, KEY_TYPES, d.type), src: typeof r.src === 'string' && KEY_SRCS.includes(r.src) ? r.src : d.src, solo: bool(r.solo, d.solo) }
 }
 
 const parseDelay = (x: unknown, d: Delay): Delay => ({ on: bool(obj(x).on, d.on), ms: num(obj(x).ms, d.ms, 0.3, 500) })
@@ -655,13 +689,16 @@ function parseDyn(x: unknown, d: Dyn): Dyn {
 
 const parseSends = (x: unknown, d: Send[]): Send[] => d.map((s, i) => {
   const r = obj(arr(x)[i])
-  return { level: num(r.level, s.level, OFF_DB, FADER_MAX), on: bool(r.on, s.on) }
+  const out: Send = { level: num(r.level, s.level, OFF_DB, FADER_MAX), on: bool(r.on, s.on) }
+  if (SEND_TAPS.includes(r.tap as SendTap)) out.tap = r.tap as SendTap
+  if (typeof r.pan === 'number') out.pan = num(r.pan, 0, -100, 100)
+  return out
 })
 
 const level = (x: unknown, d: number) => num(x, d, OFF_DB, FADER_MAX)
 const color = (x: unknown, d: ScribbleColor) => pick(x, COLORS, d)
 
-const insertOf = (x: unknown) => (typeof x === 'number' && x >= 5 && x <= 8 ? Math.round(x) : 0)
+const insertOf = (x: unknown) => (typeof x === 'number' && x >= 1 && x <= 8 ? Math.round(x) : 0)
 
 function parseFx(x: unknown, d: FxSlot[]): FxSlot[] {
   return d.map((f, i) => {
@@ -674,7 +711,7 @@ function parseFx(x: unknown, d: FxSlot[]): FxSlot[] {
         const p = FX_DEFS[type].params[k]
         return p ? num(arr(r.params)[k], v, p.min, p.max) : 0
       }),
-      source: int(r.source, f.source, 0, BUSES - 1),
+      source: int(r.source, f.source, i < 4 ? FX_INSERT : 0, BUSES - 1),
       sourceR: int(r.sourceR, f.sourceR, 0, BUSES - 1),
     }
   })
@@ -726,9 +763,10 @@ function parseBus(x: unknown, d: Bus): Bus {
     insert: insertOf(r.insert),
     insertSlot: insertOf(r.insertSlot) || insertOf(r.insert) || d.insertSlot,
     insertPos: pick(r.insertPos, ['pre', 'post'] as const, d.insertPos),
+    link: bool(r.link, d.link),
     eq: parseEq(r.eq, d.eq),
     dyn: parseDyn(r.dyn, d.dyn),
-    tap: pick(r.tap, ['pre', 'post'] as const, d.tap),
+    tap: pick(r.tap, SEND_TAPS, d.tap),
     lr: bool(r.lr, d.lr),
     pan: num(r.pan, d.pan, -100, 100),
     mono: bool(r.mono, d.mono),
@@ -788,6 +826,7 @@ export function parseX32State(raw: unknown): X32State {
   const sel = typeof ui.selected === 'string' && isSelectable(ui.selected) ? ui.selected : f.ui.selected
   return {
     version: 1,
+    rev: 2,
     strips,
     buses: f.buses.map((d, k) => parseBus(arr(r.buses)[k], d)),
     main: parseMaster(r.main, f.main),
@@ -800,7 +839,7 @@ export function parseX32State(raw: unknown): X32State {
     muteGroups: flagsOf(r.muteGroups, f.muteGroups),
     monitor: {
       phones: level(mon.phones, f.monitor.phones), level: level(mon.level, f.monitor.level), mono: bool(mon.mono, f.monitor.mono), dim: bool(mon.dim, f.monitor.dim),
-      source: pick(mon.source, MON_SOURCES, 'LR PFL'), trim: num(mon.trim, 0, -20, 20), delay: parseDelay(mon.delay, f.monitor.delay),
+      source: r.rev !== 2 && mon.source === 'LR PFL' ? 'LR AFL' : pick(mon.source, MON_SOURCES, 'LR AFL'), trim: num(mon.trim, 0, -20, 20), delay: parseDelay(mon.delay, f.monitor.delay),
     },
     routing: {
       out: f.routing.out.map((v, i) => pick(arr(rt.out)[i], OUT_SOURCES as readonly string[], v)),
@@ -818,6 +857,8 @@ export function parseX32State(raw: unknown): X32State {
     fx: parseFx(r.fx, f.fx),
     setup: {
       ...fill(f.setup, su),
+      // saves from before the preferences worked start at the factory's
+      prefs: r.rev === 2 ? flagsOf(su.prefs, f.setup.prefs) : f.setup.prefs,
       rate: pick(su.rate, ['48K', '44.1K'] as const, '48K'),
       lcd: num(su.lcd, f.setup.lcd, 0, 100),
       led: num(su.led, f.setup.led, 0, 100),
@@ -855,6 +896,8 @@ export function parseX32State(raw: unknown): X32State {
     libRoute: listOf(r.libRoute, LIBRARY_SLOTS, (x) => ('routing' in x ? { name: str(x.name, '', 32), routing: x.routing } : null)),
     scenes: listOf(r.scenes, SCENE_SLOTS, (x) => ('snap' in x ? { name: str(x.name, '', 32), snap: x.snap } : null)),
     sceneSkip: flagsOf(r.sceneSkip, f.sceneSkip),
+    snippets: listOf(r.snippets, SCENE_SLOTS, (x) => ('snap' in x ? { name: str(x.name, '', 32), params: flagsOf(x.params, f.snipFilter.params), chans: flagsOf(x.chans, f.snipFilter.chans), snap: x.snap } : null)),
+    snipFilter: { params: flagsOf(obj(r.snipFilter).params, f.snipFilter.params), chans: flagsOf(obj(r.snipFilter).chans, f.snipFilter.chans) },
     paramSafe: flagsOf(r.paramSafe, f.paramSafe),
     chanSafe: flagsOf(r.chanSafe, f.chanSafe),
     midi: { rx: bool(obj(r.midi).rx, false), tx: bool(obj(r.midi).tx, false), channel: int(obj(r.midi).channel, 1, 1, 16) },
@@ -875,7 +918,7 @@ export function parseX32State(raw: unknown): X32State {
       sceneLoaded: int(ui.sceneLoaded, -1, -1, SCENE_SLOTS - 1),
       assignSet: int(ui.assignSet, 0, 0, 2),
       namePreset: int(ui.namePreset, 0, 0, 99),
-      layer: int(ui.layer, 0, 0, 1),
+      layer: int(ui.layer, 0, 0, 5),
       picks: f.ui.picks.map((v, i) => int(arr(ui.picks)[i], v, 0, 999)),
       confirm: null,
       nameEdit: ne ? { cursor: int(ne.cursor, 0, 0, NAME_LEN), set: int(ne.set, 0, 0, 2), pick: int(ne.pick, 0, 0, 99) } : null,

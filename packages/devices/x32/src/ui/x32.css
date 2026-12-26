@@ -193,6 +193,7 @@
 .x32d-boxtitle { fill: #e8f1fb; font-size: 14px; font-weight: 700; }
 .x32d-bar { fill: #59e88c; } .x32d-bar.is-off { fill: #4b5870; }
 .x32d-meter { fill: #46f08a; } .x32d-meter-hot { fill: #ffc040; }
+.x32d-rta { color: #ffc040; }
 .x32d-tiny { fill: #b8c6e0; font-size: 10px; text-anchor: middle; }
 
 /* rear */

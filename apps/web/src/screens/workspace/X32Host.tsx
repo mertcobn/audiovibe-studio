@@ -19,6 +19,8 @@ export function X32Host({ ws, deviceId }: { ws: Workspace; deviceId: string }) {
   const latest = useRef(ws)
   latest.current = ws
   const mod = useRef<typeof import('@audiovibe/x32') | null>(null)
+  /** The startup (line check / plain) the open console follows. */
+  const startup = useRef(mixerStartup(ws))
   const wsId = ws.id
 
   const stored = () => {
@@ -56,6 +58,7 @@ export function X32Host({ ws, deviceId }: { ws: Workspace; deviceId: string }) {
       if (!alive) return
       const saved = latest.current.deviceState?.[deviceId]
       x32.loadX32(deviceId, saved === undefined ? x32.startupState(mixerStartup(latest.current)) : x32.parseX32State(saved))
+      startup.current = mixerStartup(latest.current)
       if (canPlay) void x32.startX32Audio()
       mod.current = x32
       let timer: ReturnType<typeof setTimeout> | null = null
@@ -72,6 +75,8 @@ export function X32Host({ ws, deviceId }: { ws: Workspace; deviceId: string }) {
       const off = x32.onX32Edit(() => {
         if (!timer) timer = setTimeout(save, SAVE_MS)
       })
+      // saved with the site's sounds, opened with the DAW: the line check's microphone gains go
+      if (startup.current === 'plain') x32.editX32((d) => x32.convertStartup(d, 'plain'))
       applyUploadGains()
       stop = () => {
         off()
@@ -89,6 +94,11 @@ export function X32Host({ ws, deviceId }: { ws: Workspace; deviceId: string }) {
   }, [store, wsId, deviceId])
 
   useEffect(() => {
+    const mode = mixerStartup(ws)
+    if (mod.current && mode !== startup.current) {
+      startup.current = mode
+      mod.current.editX32((d) => mod.current!.convertStartup(d, mode))
+    }
     applyUploadGains()
     // oxlint-disable-next-line exhaustive-deps
   }, [ws])

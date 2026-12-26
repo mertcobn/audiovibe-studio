@@ -331,6 +331,7 @@
     "safari": "Safari: Open bridge in the player bar; keep the small window open",
     "firefox": "Firefox: no permission needed",
     "play": "Play in the DAW; the player bar shows Connected · N channels",
+    "noteMaster": "Mute the DAW's master channel, or you hear the sound twice",
     "noteSame": "DAW and browser on the same computer",
     "noteMono": "Each channel is mono; a stereo track sends its left side only",
     "noteFader": "The DAW's fader and pan don't change what is sent"

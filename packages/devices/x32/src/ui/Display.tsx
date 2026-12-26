@@ -5,12 +5,14 @@
 import { useEffect, useState } from 'react'
 import { dynCurve } from '@audiovibe/cl5/dsp/dynDsp'
 import { dynSettings, eqResponse, gateSettings } from '../audio/params'
-import { defaultName, OFF_DB, type X32State } from '../model/state'
+import { defaultName, OFF_DB, stripIndex, type X32State } from '../model/state'
+import { x32Meters } from '../audio/engine'
 import { faderPos } from '../model/fader'
 import { stripNumber } from '../model/banks'
 import { selection } from './selection'
 import { encoders, INIT_ITEMS, SETUP_TAB, TABS } from './screen/specs'
 import { AssignPage, EffectsPage, HomeDetail, LibraryPage, LibraryTabs, MetersPage, MonitorPage, MuteGroupPage, PreampsPage, RoutingPage, ScenesPage, ScribblePage, SetupPage, UsbPage, UtilityPage } from './screen/Pages'
+import { Rta } from './screen/Rta'
 import { useStore } from 'zustand'
 import { clock, usbStore } from '../audio/usb'
 
@@ -54,7 +56,7 @@ function Field({ x, w, y = 164, value }: { x: number; w: number; y?: number; val
   return (
     <g>
       <rect x={x} y={y} width={w} height={15} className="x32d-field" />
-      <text x={x + w / 2} y={y + 12} className="x32d-fieldtext">{value}</text>
+      <text x={x + w / 2} y={y + 12} className="x32d-fieldtext" {...(value.length * 6.4 > w ? { textLength: w - 4, lengthAdjust: 'spacingAndGlyphs' as const } : {})}>{value}</text>
     </g>
   )
 }
@@ -95,6 +97,7 @@ function EqGraph({ x, y, w, h, s }: { x: number; y: number; w: number; h: number
   return (
     <g>
       <rect x={x} y={y} width={w} height={h} className="x32d-graph" />
+      {s.rta.overlay > 0 && <Rta x={x} y={y} w={w} h={h} s={s} spectro={s.rta.options[4]} opacity={s.rta.overlay / 100} />}
       {[100, 1000, 10000].map((f) => {
         const gx = x + (Math.log10(f / 20) / 3) * w
         return <line key={f} x1={gx} x2={gx} y1={y} y2={y + h} className="x32d-grid" />
@@ -103,6 +106,13 @@ function EqGraph({ x, y, w, h, s }: { x: number; y: number; w: number; h: number
       <polyline points={pts.join(' ')} className={sel.c.eq.on ? 'x32d-curve' : 'x32d-curve is-off'} />
     </g>
   )
+}
+
+/** The In column's level (after the preamp). */
+function InLevel({ k }: { k: number }) {
+  const v = useStore(x32Meters, (m) => Math.round(Math.max(-99, m.stripIn[k] ?? -99)))
+  const t = Math.max(0, Math.min(1, (v + 60) / 60))
+  return <rect x={10} y={34 + 88 * (1 - t)} width={14} height={88 * t} className={v > -6 ? 'x32d-meter-hot' : 'x32d-meter'} />
 }
 
 const panText = (p: number) => (p === 0 ? 'C' : p < 0 ? `L${-p}` : `R${p}`)
@@ -119,9 +129,10 @@ function Home({ s }: { s: X32State }) {
       <rect x={22} y={88} width={772} height={290} rx={8} className="x32d-panel" />
       <Col x={30} w={98} title="In">
         <rect x={8} y={32} width={18} height={92} className="x32d-graph" />
+        {strip && <InLevel k={stripIndex(s.ui.selected)} />}
         {strip && (
           <>
-            {[['48V', strip.phantom], ['Ø', strip.invert], ['Delay', false], ['Lo Cut', strip.lowCut.on]].map(([t, on], i) => (
+            {[['48V', strip.phantom], ['Ø', strip.invert], ['Delay', strip.delay.on], ['Lo Cut', strip.lowCut.on]].map(([t, on], i) => (
               <g key={String(t)}>
                 <rect x={32} y={34 + i * 22} width={11} height={11} rx={i < 2 ? 6 : 1} className={on ? 'x32d-check is-on' : 'x32d-check'} />
                 <text x={47} y={44 + i * 22} className="x32d-small">{String(t)}</text>
@@ -129,7 +140,7 @@ function Home({ s }: { s: X32State }) {
             ))}
           </>
         )}
-        <Tag x={22} w={54} on={false} label="Link" />
+        <Tag x={22} w={54} on={'link' in c && !!c.link} label="Link" />
         <Field x={22} w={54} value={strip ? `${strip.gain >= 0 ? '+' : ''}${strip.gain.toFixed(1)}` : ''} />
         <Dial cx={49} cy={206} t={strip ? (strip.gain + 12) / 72 : 0} />
         <text x={49} y={236} className="x32d-label">Gain</text>
@@ -145,7 +156,7 @@ function Home({ s }: { s: X32State }) {
         <line x1={23} y1={40} x2={23} y2={124} className="x32d-wire" />
         <circle cx={15} cy={78} r={4} className="x32d-port" />
         <circle cx={31} cy={78} r={4} className="x32d-port" />
-        <Tag x={4} w={38} on={false} label="Ins" />
+        <Tag x={4} w={38} on={'insert' in c && c.insert > 0} label="Ins" />
       </Col>
       <Col x={287} w={162} title="EQ">
         <EqGraph x={7} y={32} w={148} h={92} s={s} />
@@ -186,7 +197,7 @@ function Home({ s }: { s: X32State }) {
         <text x={10} y={23} className="x32d-safe">SAFE</text>
         <text x={92} y={20} className="x32d-small">DCA</text>
         {Array.from({ length: 8 }, (_, i) => {
-          const on = sel.kind === 'strip' && sel.c.dca[i]
+          const on = 'dca' in c && (c as { dca: boolean[] }).dca[i]
           return <g key={i}><rect x={124 + i * 22} y={7} width={17} height={17} rx={2} className={on ? 'x32d-num is-on' : 'x32d-num'} /><text x={132.5 + i * 22} y={20} className="x32d-numtext">{i + 1}</text></g>
         })}
         <text x={330} y={20} className="x32d-small">Mute Groups</text>
@@ -224,7 +235,7 @@ export function Display({ s, x, y, w, h }: { s: X32State; x: number; y: number; 
       <rect x={320} y={8} width={176} height={44} rx={4} className="x32d-status" />
       <UsbStatus />
       <rect x={502} y={8} width={154} height={44} rx={4} className="x32d-status" />
-      <text x={512} y={26} className="x32d-statustext">A: 48K   B: —</text>
+      <text x={512} y={26} className="x32d-statustext">{`A: ${s.setup.rate}   B: —`}</text>
       <text x={664} y={44} className="x32d-clock">{clock.slice(0, 5)}</text>
       <text x={758} y={44} className="x32d-clocksec">{clock.slice(6, 8)}</text>
       {/* the page's tabs (PAGE ◀ ▶) */}
@@ -280,6 +291,9 @@ function UsbStatus() {
 /** The question a YES/NO box asks. */
 function confirmText(what: string): string {
   const [kind, arg] = what.split(':')
+  if (kind === 'load') return `Load scene ${String(Number(arg)).padStart(2, '0')}?`
+  if (kind === 'save') return `Overwrite scene ${String(Number(arg)).padStart(2, '0')}?`
+  if (kind === 'savebit') return `Overwrite snippet ${String(Number(arg)).padStart(2, '0')}?`
   if (kind === 'scene') return `Delete scene ${String(Number(arg)).padStart(2, '0')}?`
   return `Initialize ${INIT_ITEMS[Number(arg)] ?? ''}?`
 }

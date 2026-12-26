@@ -42,7 +42,21 @@ export interface DynSettings extends DynCurveParams {
   release: number
   /** KEY IN FILTER (GATE/DUCKING) or the DE-ESSER band filter; null: none. */
   filter: Biquad | null
+  /** Behringer X32's compressor/expander modes (the Yamahas have none of them): */
+  /** RMS level detection instead of peak. */
+  rms?: boolean
+  /** The gain moves at a constant rate, LIN_DB per attack / release time, instead of exponentially. */
+  linear?: boolean
+  /** HOLD before the release of a compressor or expander. */
+  holds?: boolean
+  /** Times follow the programme: short peaks let go fast, long passages slowly. */
+  auto?: boolean
 }
+
+/** RMS averaging time, s; dB a linear envelope moves in one attack / release time; AUTO's times, s. */
+const RMS_TIME = 0.02
+const LIN_DB = 10
+const AUTO = { attack: 0.005, fast: 0.06, slowAttack: 0.3, slow: 0.9 }
 
 /** The model fields dynSettings reads (model/dynamics.ts DynamicsState). */
 export interface DynSource {
@@ -176,6 +190,9 @@ export class Dynamics {
   private band = new Float32Array(128)
   /** Lowest gain since takeGr(). */
   private minGain = 1
+  /** RMS detector (mean square) and AUTO's slow follower, dB. */
+  private ms = 0
+  private slow = 0
 
   constructor(fs: number) {
     this.fs = fs
@@ -201,6 +218,8 @@ export class Dynamics {
 
   reset(): void {
     this.env = 0
+    this.ms = 0
+    this.slow = 0
     this.gDb = 0
     this.gLin = 1
     this.holdLeft = 0
@@ -249,7 +268,12 @@ export class Dynamics {
           const a = k[i] < 0 ? -k[i] : k[i]
           if (a > pk) pk = a
         }
-      this.env = pk > this.env * this.fall ? pk : this.env * this.fall
+      if (s.rms) {
+        let sum = 0
+        if (k) for (let i = i0; i < i0 + n; i++) sum += k[i] * k[i]
+        this.ms = sum / n + (this.ms - sum / n) * coef(this.fs, RMS_TIME)
+        this.env = Math.sqrt(this.ms)
+      } else this.env = pk > this.env * this.fall ? pk : this.env * this.fall
       const level = this.env > 1e-9 ? 20 * Math.log10(this.env) : -180
       let target = dynCurve(s, level) - level - s.outGain
       if (!(target > FLOOR_DB)) target = FLOOR_DB
@@ -270,7 +294,23 @@ export class Dynamics {
           g = target + (g - target) * this.aC
         } else if (this.holdLeft > 0) this.holdLeft -= n
         else g = target + (g - target) * this.dC
-      } else g = target + (g - target) * (target < g ? this.aC : this.rC)
+      } else if (s.auto) {
+        const f = target < g ? AUTO.attack : AUTO.fast
+        g = target + (g - target) * coef(this.fs, f)
+        // the slow follower holds the gain down after a long passage
+        this.slow = target + (this.slow - target) * coef(this.fs, target < this.slow ? AUTO.slowAttack : AUTO.slow)
+        if (this.slow < g) g = this.slow
+      } else {
+        const down = target < g
+        // a compressor's gain falls on attack; an expander opens (rises) on attack
+        const attack = s.type === 'EXPANDER' && s.holds ? !down : down
+        if (attack || Math.abs(target - g) < 0.05) this.holdLeft = s.holds ? s.hold * this.fs : 0
+        if (!attack && s.holds && this.holdLeft > 0) this.holdLeft -= n
+        else if (s.linear) {
+          const step = (LIN_DB * n) / (this.fs * Math.max(attack ? s.attack : s.release, 1e-4))
+          g = down ? Math.max(target, g - step) : Math.min(target, g + step)
+        } else g = target + (g - target) * (attack ? this.aC : this.rC)
+      }
       if (g < FLOOR_DB) g = FLOOR_DB
       this.gDb = g
       const g0 = this.gLin

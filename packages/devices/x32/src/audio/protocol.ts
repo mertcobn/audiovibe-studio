@@ -40,12 +40,26 @@ export interface NodeProc {
   mix?: number
   /** Channel delay in samples (0: off). */
   delay?: number
+  /** What keys the gate and the compressor: a node (its IN/LC signal), or -1 the channel itself. */
+  gateKey?: number
+  dynKey?: number
+  /** Key Solo: the gate's (1) or the compressor's (2) key plays on the solo bus, through its filter. */
+  keySolo?: 0 | 1 | 2
+  keyFilter?: Biquad | null
 }
+
+/** Tap points of a node (model/gains.ts TAP): after the low cut, before and after the EQ, before the fader. */
+export const N_TAPS = 4
 
 /** The levels (model/gains.ts) as flat arrays. */
 export interface WorkletGains {
   /** Per strip: L, R, mono, solo, then 16 sends: 20 numbers a strip. */
   strips: number[]
+  /** Per strip and mix bus (48 × 16): the tap its send leaves the strip at. */
+  sendTaps: number[]
+  /** Per strip: its direct out (after the fader). Per node: 0 while muted (taps with +M). */
+  direct: number[]
+  nodeOn: number[]
   /** Per bus: L, R, mono, out, solo, then 6 matrix sends: 11 a bus. */
   buses: number[]
   /** Main L out, main R out, main solo, then 6 matrix sends. */
@@ -58,10 +72,17 @@ export interface WorkletGains {
   matSolo: number[]
   /** Source node of each jack: a node index for a bus/main/matrix out, -1 monitor L, -2 monitor R, -3 off. */
   jacks: number[]
-  /** Per FX 1-4: the bus (0-15) that feeds it and that bus's output gain into it. */
+  /** Per jack: its tap point (4: after the fader), whether the source's mute mutes it, its delay in samples. */
+  jackTaps: number[]
+  jackMute: boolean[]
+  jackDelay: number[]
+  /** Per FX 1-4: the bus (0-15) that feeds its left and right side (-1: it is an insert) and that bus's
+   * output gain into it. */
   fxSrc: number[]
   fxIn: number[]
-  /** Per strip and bus (64): the insert FX slot 4-7, or -1. */
+  fxSrcR: number[]
+  fxInR: number[]
+  /** Per strip and bus (64): the insert FX slot 0-7, or -1. */
   inserts: number[]
   soloActive: boolean
   /** Per strip: plays the USB player's left (0) or right (1) side, or -1 (aux 7/8 source USBL/USBR). */
@@ -69,10 +90,18 @@ export interface WorkletGains {
   /** Oscillator (UM 7.10.3): level (linear, 0 off), nodes it plays into, type 0 sine 1 pink 2 white, Hz. */
   osc: { gain: number; nodes: number[]; type: number; freq: number }
   /** USB recorder: the two taps it records (jack source encoding) and its input trim (linear). */
-  rec: { src: [number, number]; trim: number }
+  rec: { src: [number, number]; tap: [number, number]; mute: [boolean, boolean]; trim: number }
   monitor: number
   phones: number
   monitorMono: boolean
+  /** What the monitor plays while nothing is soloed: MON_SOURCES index (0 off, 1 LR, 2 LR+C, 3 LR before
+   * the fader, 4 LR after it, 5 aux 5/6, 6 aux 7/8), its trim (linear) and the monitor's delay (samples). */
+  monSource: number
+  monTrim: number
+  monDelay: number
+  /** RTA (output 2): the nodes it hears (one, or main L and R) and their tap; [-1] the monitor, [-2] the
+   * solo bus while anything is soloed, else the monitor. */
+  rta: { nodes: number[]; tap: number }
 }
 
 export const STRIP_STRIDE = 20
