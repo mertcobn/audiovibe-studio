@@ -23,6 +23,7 @@ function DeviceHeader({ ws, device, children }: { ws: Workspace; device: Device;
   const [removing, setRemoving] = useState(false)
   const [, setParams] = useSearchParams()
   const cables = ws.cables.filter((c) => c.from.startsWith(`${device.id}:`) || c.to.startsWith(`${device.id}:`)).length
+  const required = isRequiredSplitter(ws, device.id)
   useEffect(() => setLabel(device.label), [device.label])
   const commit = () => {
     if (label.trim() && label.trim() !== device.label) update(ws.id, (w) => renameDevice(w, device.id, label))
@@ -32,18 +33,22 @@ function DeviceHeader({ ws, device, children }: { ws: Workspace; device: Device;
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
       <input aria-label={t('workspace.deviceName')} value={label} maxLength={40} onChange={(e) => setLabel(e.target.value)} onBlur={commit}
         onKeyDown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()}
-        className="-ml-1 w-72 rounded bg-transparent px-1 text-lg font-semibold outline-none hover:bg-hover focus:bg-card focus:ring-1 focus:ring-border" />
+        size={label.length + 1}
+        className="-ml-1 min-w-16 max-w-full rounded [field-sizing:content] bg-transparent px-1 text-lg font-semibold outline-none hover:bg-hover focus:bg-card focus:ring-1 focus:ring-border" />
       <span className="text-sm text-muted">{deviceType(device.type).name}</span>
+      <Button size="compact" className="-my-1 hover:border-danger hover:text-danger" aria-label={t('equipment.remove', { name: device.label })} disabled={required} onClick={() => setRemoving(true)}>
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" /></svg>
+        {t('common.remove')}
+      </Button>
+      {required && <span className="text-xs text-muted">{t('equipment.required')}</span>}
       <div className="ml-auto flex items-center gap-3">
         {children}
-        {isRequiredSplitter(ws, device.id) && <span className="text-xs text-muted">{t('equipment.required')}</span>}
-        <Button variant="ghost" size="sm" aria-label={t('equipment.remove', { name: device.label })} disabled={isRequiredSplitter(ws, device.id)} onClick={() => setRemoving(true)}>{t('common.remove')}</Button>
       </div>
       {removing && (
         <Dialog title={t('equipment.removeTitle', { name: device.label })} onClose={() => setRemoving(false)}
           actions={<>
             <Button onClick={() => setRemoving(false)}>{t('common.cancel')}</Button>
-            <Button variant="primary" onClick={() => { setRemoving(false); update(ws.id, (w) => removeDevice(w, device.id)); setParams((p) => { p.delete('tab'); return p }, { replace: true }) }}>{t('common.remove')}</Button>
+            <Button variant="danger" onClick={() => { setRemoving(false); update(ws.id, (w) => removeDevice(w, device.id)); setParams((p) => { p.delete('tab'); return p }, { replace: true }) }}>{t('common.remove')}</Button>
           </>}>
           {cables > 0 && t('equipment.removeCables', { count: cables })}
         </Dialog>

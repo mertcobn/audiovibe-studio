@@ -6,8 +6,7 @@
     "label": "Theme",
     "system": "System",
     "light": "Light",
-    "dark": "Dark",
-    "switchTo": "Switch to {{mode}} theme"
+    "dark": "Dark"
   },
   "common": {
     "cancel": "Cancel",
@@ -26,7 +25,7 @@
     "projects": "Projects",
     "works": "My work",
     "emptyProjects": "No projects yet",
-    "emptyWorks": "No saved work",
+    "emptyWorks": "No saved blank pages",
     "storageWarning": "Can't save: browser storage is off.",
     "accountWarning": "Can't save: can't reach your account.",
     "storageFull": "Can't save: browser storage is full."
@@ -43,8 +42,10 @@
     "helloAnon": "Hello",
     "projectCount": "Projects: {{count}}",
     "recent": "Recent projects",
-    "devices": "Devices",
-    "source": "Source"
+    "devices": "Start with a device",
+    "source": "Source",
+    "newProjectNote": "Saves by itself",
+    "blankNote": "Kept only if you save it"
   },
   "newProject": {
     "title": "New project",
@@ -125,7 +126,7 @@
     "addTab": "+ Device",
     "addTitle": "Add device",
     "deviceName": "Device name",
-    "leaveTitle": "Leave without saving?",
+    "leaveTitle": "Save changes?",
     "leave": "Leave without saving",
     "deleteTitle": "Delete work?",
     "tabMenu": "Tab menu",
@@ -142,7 +143,8 @@
     "deviceBroken": "This device's saved state could not be read",
     "deviceFactory": "Back to factory settings",
     "saving": "Saving…",
-    "saved": "Saved"
+    "saved": "Saved",
+    "saveAndLeave": "Save and leave"
   },
   "source": {
     "title": "Sound source",
@@ -153,8 +155,8 @@
     "soon": "Soon"
   },
   "login": {
-    "title": "Sign in to the panel",
-    "google": "Sign in with Google",
+    "title": "Sign in or sign up",
+    "google": "Continue with Google",
     "storageBlocked": "This browser does not save site data; sign-in ends on reload.",
     "googleLater": "Soon",
     "preview": "Open preview",
@@ -267,11 +269,10 @@
   },
   "landing": {
     "signIn": "Sign in",
-    "start": "Get started",
+    "start": "Start with Google",
     "title": "Live sound mixer simulator",
     "desktop": "Runs in a desktop browser.",
     "privacy": "Privacy Notice",
-    "demoTabs": "Sample workspace",
     "plugins": "Plugins",
     "openPanel": "Open panel"
   },
@@ -304,7 +305,7 @@
     "formant": "Vocal formant shifter",
     "saturate": "Harmonic saturation",
     "compress": "Transparent compressor",
-    "send": "Sends DAW channels to audiovibe studio",
+    "send": "Sends DAW channels to audiovibe",
     "downloadMac": "Download for macOS",
     "downloadWin": "Download for Windows",
     "unsignedMac": "Unsigned: System Settings → Privacy & Security → Open Anyway",

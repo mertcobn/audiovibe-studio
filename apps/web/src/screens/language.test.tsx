@@ -10,10 +10,10 @@ afterEach(async () => {
 it('the login page switches to English and back', async () => {
   const app = await renderApp('/login', undefined, { signedIn: false })
   await app.user.click(screen.getByRole('button', { name: 'English' }))
-  expect(await screen.findByRole('heading', { name: 'Sign in to the panel' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Sign in or sign up' })).toBeInTheDocument()
   expect(localStorage.getItem('av.lang')).toBe('en')
   await app.user.click(screen.getByRole('button', { name: 'Türkçe' }))
-  expect(await screen.findByRole('heading', { name: 'Panele giriş yap' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Giriş yap ya da kaydol' })).toBeInTheDocument()
 })
 
 it('the profile page picks the language', async () => {

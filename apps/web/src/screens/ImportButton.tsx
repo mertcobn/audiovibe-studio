@@ -6,6 +6,9 @@ import { usePanel } from '../state/PanelProvider'
 import { Led } from '../ui/Led'
 import { MenuButton } from '../ui/Menu'
 
+/** Kenar çubuğundaki düğmeler. Hepsi sade: parlak düğme sayfanın kendisinde (Yeni proje, Kaydet). */
+export const SIDE_ACTION = 'block w-full rounded-md border border-border-strong bg-card px-3 py-2 text-left text-sm text-ink hover:bg-hover'
+
 /** Dışa aktarılmış bir projeyi/çalışmayı dosyadan alır; her zaman yeni kopya olur. */
 export function ImportButton() {
   const { t } = useTranslation()
@@ -79,7 +82,7 @@ export function ImportButton() {
   return (
     <div>
       <MenuButton label={t('files.import')}
-        className="w-full rounded-md px-3 py-1.5 text-left text-sm text-ink-soft hover:bg-hover"
+        className={SIDE_ACTION}
         items={[
           { label: t('files.importProject'), onSelect: () => input.current?.click() },
           { label: t('files.importMixer'), onSelect: () => mixerInput.current?.click() },

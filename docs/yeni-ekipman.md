@@ -83,7 +83,7 @@ Her aşamanın sonunda Mert'e kısa rapor (aşağıda "Aşama raporu"). Her şey
 
 ### 6. Panel bağlantısı
 - `apps/web/src/domain/catalog.ts` satırı (tür, marka, model, kategori, `view`/`rear` modelden, jaklar), `domain/deviceModels.ts`, `screens/workspace/deviceViews.ts`, `apps/web/package.json` bağımlılığı.
-- Simge `ui/DeviceIcon.tsx`; yeni kategori varsa `Home.tsx` `DEVICE_GROUPS` ve `equipment.category.*` metinleri.
+- Çizim `ui/DeviceIcon.tsx` `DRAWINGS`: cihazın kendi yerleşimi, ön görünümünün ekran görüntüsünden ölçülerek (genel çizimle bırakma); yeni kategori varsa `Home.tsx` `DEVICE_GROUPS` ve `equipment.category.*` metinleri.
 - Mikserse: `domain/workspace.ts` (`wireSource`, `plugInOrder`, `inputDevices`, splitter kuralları `needsSplitter`/`shareSource`), `domain/listen.ts` (`trackFeeds`, `listeners`, `mixerRole`), `screens/workspace/<Ad>Host.tsx` + `<Ad>Tab.tsx`, `AudioHost.tsx` (çalan mikser), `DeviceTab.tsx`, Sahne'de MON yerleşimi (`stageLayout.ts`).
 - Panel metinleri i18n anahtarlarıyla, `tr.json` ve `en.json` birebir.
 - Testler: katalogda jak sayısı, kaynak doğru jaklara takılıyor, Rio'lu projede eski davranış değişmiyor, eski kayıt açılınca çökme yok.

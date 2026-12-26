@@ -9,7 +9,7 @@ import { Led } from '../ui/Led'
 import { ThemeToggle } from '../ui/ThemeToggle'
 import { UserMenu } from '../ui/UserMenu'
 import { useTitle } from '../ui/useTitle'
-import { ImportButton } from './ImportButton'
+import { ImportButton, SIDE_ACTION } from './ImportButton'
 
 function Row({ ws, to }: { ws: Workspace; to: string }) {
   return (
@@ -95,8 +95,8 @@ export function Shell() {
             <button type="button" aria-label={t('sidebar.closeMenu')} onClick={() => setMenu(false)} className="grid size-9 place-items-center rounded-md text-lg text-ink-soft hover:bg-hover desk:hidden">×</button>
           </div>
         </div>
-        <Link to="/new" className="rounded-md bg-accent px-3 py-2.5 text-sm font-semibold text-accent-ink hover:opacity-90">{t('sidebar.newProject')}</Link>
-        <Link to="/blank" className="rounded-md border border-border-strong bg-card px-3 py-2 text-sm hover:bg-hover">{t('sidebar.openBlank')}</Link>
+        <Link to="/new" className={SIDE_ACTION}>{t('sidebar.newProject')}</Link>
+        <Link to="/blank" className={SIDE_ACTION}>{t('sidebar.openBlank')}</Link>
         <ImportButton />
 
         <nav aria-label={t('sidebar.projects')} className="flex flex-col gap-0.5">

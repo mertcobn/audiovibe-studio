@@ -5,10 +5,10 @@ import { LANGS, setLanguage, type Lang } from '../i18n'
 export function LanguageToggle() {
   const { t, i18n } = useTranslation()
   return (
-    <div role="group" aria-label={t('language.label')} className="flex overflow-hidden rounded-full border border-border-strong bg-card text-xs">
+    <div role="group" aria-label={t('language.label')} className="flex h-8 overflow-hidden rounded-md border border-border-strong bg-card text-xs">
       {LANGS.map((l: Lang) => (
         <button key={l} type="button" aria-label={t(`language.${l}`)} aria-pressed={i18n.language === l} onClick={() => void setLanguage(l)}
-          className={`px-2.5 py-0.5 ${i18n.language === l ? 'bg-accent text-accent-ink' : 'text-ink hover:bg-hover'}`}>
+          className={`px-2.5 ${i18n.language === l ? 'bg-accent text-accent-ink' : 'text-ink hover:bg-hover'}`}>
           {l.toUpperCase()}
         </button>
       ))}

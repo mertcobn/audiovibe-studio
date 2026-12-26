@@ -2,15 +2,15 @@ import type { Lang } from '../i18n'
 
 /**
  * KVKK aydınlatma metni / Privacy Notice. Hukuki taslaktır (10 Aralık 2026): yayından önce bir hukukçuya okutulmalı.
- * Veri sorumlusu "Audio Vibe" (Mert, 10 Aralık 2026). Adres verilmedi; `address` dolunca sayfada görünür.
+ * Veri sorumlusu "audiovibe": projenin tek adı (Mert, 26 Aralık 2026). Adres verilmedi; `address` dolunca sayfada görünür.
  */
 export const CONTROLLER = {
-  name: 'Audio Vibe',
+  name: 'audiovibe',
   email: 'audio.vibe@outlook.com',
   address: null as string | null,
 }
 
-export const PRIVACY_UPDATED = '2026-12-10'
+export const PRIVACY_UPDATED = '2026-12-26'
 
 export interface Section { title: string; body: string[] }
 
@@ -20,11 +20,11 @@ export const PRIVACY: Record<Lang, { title: string; updated: string; intro: stri
   tr: {
     title: 'KVKK Aydınlatma Metni',
     updated: 'Son güncelleme',
-    intro: `Bu metin, 6698 sayılı Kişisel Verilerin Korunması Kanunu'nun ("KVKK") 10. maddesi uyarınca, audiovibe studio'yu ("site") kullanırken kişisel verilerinizin nasıl işlendiğini açıklar.`,
+    intro: `Bu metin, 6698 sayılı Kişisel Verilerin Korunması Kanunu'nun ("KVKK") 10. maddesi uyarınca, audiovibe'ı ("site") kullanırken kişisel verilerinizin nasıl işlendiğini açıklar.`,
     sections: [
       {
         title: '1. Veri sorumlusu',
-        body: [`Veri sorumlusu ${name}'dir. İletişim: ${email}`],
+        body: [`Veri sorumlusu: ${name}. İletişim: ${email}`],
       },
       {
         title: '2. İşlenen kişisel veriler',
@@ -78,7 +78,7 @@ export const PRIVACY: Record<Lang, { title: string; updated: string; intro: stri
   en: {
     title: 'Privacy Notice',
     updated: 'Last updated',
-    intro: 'This notice explains how your personal data is processed when you use audiovibe studio (the "site"), under Turkish Personal Data Protection Law No. 6698 ("KVKK"), Article 10.',
+    intro: 'This notice explains how your personal data is processed when you use audiovibe (the "site"), under Turkish Personal Data Protection Law No. 6698 ("KVKK"), Article 10.',
     sections: [
       {
         title: '1. Data controller',

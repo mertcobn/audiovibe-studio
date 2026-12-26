@@ -9,7 +9,7 @@ const projectId = (store: ReturnType<typeof createPanelStore>, name: string) =>
 it('signed out: panel redirects to the login page, Google button waits for Plan 2', async () => {
   const { router } = await renderApp('/account', memoryStorage(), { signedIn: false })
   await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
-  expect(await screen.findByRole('button', { name: /Google ile giriş yap/ })).toBeDisabled()
+  expect(await screen.findByRole('button', { name: /Google ile devam et/ })).toBeDisabled()
   expect(screen.queryByRole('navigation', { name: 'Projeler' })).toBeNull()
 })
 

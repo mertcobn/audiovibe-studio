@@ -21,15 +21,15 @@ it('home shows the 3 latest projects as cards with a wiring sketch, newest first
 
 it('clicking a device opens a blank page with that device and no cables', async () => {
   const app = await renderApp('/panel')
-  const devices = screen.getByRole('region', { name: 'Cihazlar' })
+  const devices = screen.getByRole('region', { name: 'Bir cihazla başla' })
   // sahne içi ekipman (PA, sub, wedge, IEM…) burada değil, Sahne sekmesinden eklenir (Mert, 13 Aralık 2026)
   expect(within(devices).getAllByRole('button').map((b) => b.textContent)).toEqual([
-    'Yamaha CL5', 'Behringer X32', 'Yamaha DM7', 'Yamaha RIVAGE PM7', 'Yamaha Rio3224-D', 'Yamaha Rio3224-D2', 'Yamaha Rio3224-D3', 'Yamaha RPio622', 'Analog splitter 32',
+    'Behringer X32', 'Yamaha CL5', 'Yamaha DM7', 'Yamaha RIVAGE PM7', 'Yamaha Rio3224-D', 'Yamaha Rio3224-D2', 'Yamaha Rio3224-D3', 'Yamaha RPio622', 'Analog splitter 32',
   ])
   // türüne göre gruplu (Mert, 14 Aralık 2026)
   const group = (name: string) => within(within(devices).getByRole('group', { name })).getAllByRole('button').map((b) => b.textContent)
   expect(within(devices).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Mikser', 'Stage box', 'Splitter'])
-  expect(group('Mikser')).toEqual(['Yamaha CL5', 'Behringer X32', 'Yamaha DM7', 'Yamaha RIVAGE PM7'])
+  expect(group('Mikser')).toEqual(['Behringer X32', 'Yamaha CL5', 'Yamaha DM7', 'Yamaha RIVAGE PM7'])
   expect(group('Stage box')).toEqual(['Yamaha Rio3224-D', 'Yamaha Rio3224-D2', 'Yamaha Rio3224-D3', 'Yamaha RPio622'])
   expect(group('Splitter')).toEqual(['Analog splitter 32'])
   await app.user.click(within(devices).getByRole('button', { name: 'Behringer X32' }))
@@ -45,7 +45,7 @@ it('no projects yet: the start buttons stay, no recent cards', async () => {
   const main = screen.getByRole('main')
   expect(within(main).getByRole('link', { name: '+ Yeni proje' })).toBeInTheDocument()
   expect(within(main).getByRole('link', { name: 'Boş sayfa aç' })).toBeInTheDocument()
-  expect(within(main).getByRole('region', { name: 'Cihazlar' })).toBeInTheDocument()
+  expect(within(main).getByRole('region', { name: 'Bir cihazla başla' })).toBeInTheDocument()
 })
 
 it('project cards list only mixers, stage boxes and splitters, not the stage gear', async () => {
@@ -58,4 +58,18 @@ it('project cards list only mixers, stage boxes and splitters, not the stage gea
   // ekipman çipleri (kablolama çizimi ayrı: sahneye takılanları da çizer)
   const chips = within(card).getAllByText(/ ×\d+$/).filter((el) => !el.closest('[role="img"]')).map((el) => el.textContent)
   expect(chips).toEqual(['CL5 ×1', 'Rio3224-D3 ×2'])
+})
+
+it('with projects too, the page offers a new project and a blank page, each saying how it is saved', async () => {
+  await renderApp('/panel')
+  const main = screen.getByRole('main')
+  expect(within(main).getByRole('link', { name: '+ Yeni proje' })).toHaveAccessibleDescription('Kendiliğinden kaydedilir')
+  expect(within(main).getByRole('link', { name: 'Boş sayfa aç' })).toHaveAccessibleDescription('Sen kaydedersen kalır')
+})
+
+it('every device has its own drawing', async () => {
+  await renderApp('/panel')
+  const devices = screen.getByRole('region', { name: 'Bir cihazla başla' })
+  const drawings = within(devices).getAllByRole('button').map((b) => b.querySelector('svg')!.innerHTML)
+  expect(new Set(drawings).size).toBe(drawings.length)
 })

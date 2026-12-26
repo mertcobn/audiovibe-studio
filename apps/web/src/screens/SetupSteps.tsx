@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { CATALOG, findDeviceType, type Category } from '../domain/catalog'
+import { catalogByName, findDeviceType, type Category } from '../domain/catalog'
 import { addDevice, isRequiredSplitter, limitFor, removeDevice, SOON_SOURCES, SOURCE_KINDS, toggleSource, type Device, type Workspace } from '../domain/workspace'
 import { rioLines } from '../domain/status'
 import { usePanel } from '../state/PanelProvider'
@@ -100,7 +100,7 @@ export function SetupSteps({ ws, warn = false }: { ws: Workspace; warn?: boolean
                 <div key={cat}>
                   {categories.length > 1 && <h3 className="mb-1 text-xs text-muted">{t(`equipment.category.${cat}`)}</h3>}
                   <ul className="grid grid-cols-[max-content_max-content_max-content] items-center gap-x-2 gap-y-1">
-                    {CATALOG.filter((d) => d.category === cat).map((d) => {
+                    {catalogByName(cat).map((d) => {
                       const limit = limitFor(ws, d.type)
                       const count = ws.devices.filter((x) => x.type === d.type).length
                       // CL5 (Rio) + X32: the last splitter stays (workspace.ts needsSplitter)
@@ -141,7 +141,7 @@ export function SetupSteps({ ws, warn = false }: { ws: Workspace; warn?: boolean
           actions={
             <>
               <Button onClick={() => setRemoving(null)}>{t('common.cancel')}</Button>
-              <Button variant="primary" onClick={() => { update(ws.id, (w) => removeDevice(w, removing.id)); setRemoving(null) }}>{t('common.remove')}</Button>
+              <Button variant="danger" onClick={() => { update(ws.id, (w) => removeDevice(w, removing.id)); setRemoving(null) }}>{t('common.remove')}</Button>
             </>
           }
         >

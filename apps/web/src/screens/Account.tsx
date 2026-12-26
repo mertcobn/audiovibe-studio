@@ -112,7 +112,7 @@ export function Account() {
         <Dialog title={t('account.deleteTitle')} onClose={() => setAsk(false)}
           actions={<>
             <Button onClick={() => setAsk(false)}>{t('common.cancel')}</Button>
-            <Button variant="primary" disabled={busy} onClick={() => void remove()}>{t('account.deleteAccount')}</Button>
+            <Button variant="danger" disabled={busy} onClick={() => void remove()}>{t('account.deleteAccount')}</Button>
           </>}>
           <p className="text-sm">{t(profile ? 'account.deleteBody' : 'account.deletePreviewBody')}</p>
         </Dialog>

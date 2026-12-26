@@ -10,7 +10,9 @@ import { Dialog } from '../../ui/Dialog'
 import { FullscreenHost } from '../../ui/fullscreen'
 import { Led } from '../../ui/Led'
 import { ExportMenu } from '../ExportMenu'
+import { LeaveDialog } from '../LeaveDialog'
 import { SetupSteps } from '../SetupSteps'
+import { WorkNameField } from '../WorkNameField'
 import { AudioHost } from './AudioHost'
 import { DeviceErrorBoundary } from './DeviceErrorBoundary'
 import { DeviceTab } from './DeviceTab'
@@ -184,24 +186,21 @@ export function WorkspaceScreen({ blank = false }: { blank?: boolean }) {
       {askName && (
         <Dialog title={t('workspace.saveTitle')} onClose={() => setAskName(false)}
           actions={<><Button onClick={() => setAskName(false)}>{t('common.cancel')}</Button><Button variant="primary" onClick={confirmSave}>{t('workspace.save')}</Button></>}>
-          <label htmlFor="save-name" className="mb-1 block font-medium text-ink">{t('workspace.saveName')}</label>
-          <input id="save-name" autoFocus value={name} maxLength={120} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void confirmSave()} className="w-full rounded-md border border-border-strong bg-card px-3 py-2 text-sm text-ink outline-none focus:border-ink" />
+          <WorkNameField value={name} onChange={setName} onEnter={() => void confirmSave()} />
         </Dialog>
       )}
 
       {askDelete && (
         <Dialog title={t('workspace.deleteTitle')} onClose={() => setAskDelete(false)}
-          actions={<><Button onClick={() => setAskDelete(false)}>{t('common.cancel')}</Button><Button variant="primary" onClick={deleteWork}>{t('common.delete')}</Button></>}>
+          actions={<><Button onClick={() => setAskDelete(false)}>{t('common.cancel')}</Button><Button variant="danger" onClick={deleteWork}>{t('common.delete')}</Button></>}>
           {t('project.deleteBody', { name: ws.name })}
         </Dialog>
       )}
 
       {blocker.state === 'blocked' && (
-        <Dialog title={t('workspace.leaveTitle')} onClose={() => blocker.reset()}
-          actions={<>
-            <Button onClick={() => blocker.reset()}>{t('common.cancel')}</Button>
-            <Button variant="primary" onClick={() => { leaving.current = true; blocker.proceed(); discardDraft() }}>{t('workspace.leave')}</Button>
-          </>} />
+        <LeaveDialog isNew={!savedBefore} onCancel={() => blocker.reset()}
+          onDiscard={() => { leaving.current = true; blocker.proceed(); discardDraft() }}
+          onSave={async (name) => { leaving.current = true; await saveDraft(name); blocker.proceed() }} />
       )}
     </div>
   )
