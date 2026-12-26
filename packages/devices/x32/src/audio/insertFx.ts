@@ -8,6 +8,7 @@
 import { FilterStage, type Biquad } from '@audiovibe/cl5/dsp/eqDsp'
 import { Dynamics, keyFilterBiquad } from '@audiovibe/cl5/dsp/dynDsp'
 import { Compressor } from '@audiovibe/cl5/dsp/fxBlocks'
+import { isMore, makeMore, type MoreSettings } from './moreFx'
 import { makePremium, type PremiumProc } from '@audiovibe/cl5/dsp/premiumDsp'
 
 export type InsertSettings =
@@ -16,6 +17,7 @@ export type InsertSettings =
   | { type: 'deess'; low: number; high: number; male: boolean }
   | { type: 'wave'; attack: number; sustain: number; gain: number }
   | { type: 'limit'; input: number; output: number; squeeze: number; knee: number; attack: number; release: number }
+  | MoreSettings
 
 const lin = (db: number) => Math.pow(10, db / 20)
 
@@ -174,11 +176,12 @@ class Limiter implements InsertFx {
 }
 
 export function makeInsert(s: InsertSettings, fs: number): InsertFx {
+  if (isMore(s.type)) return makeMore(s.type, fs)
   switch (s.type) {
     case 'eq': return new GraphicEq()
     case 'premium': return new Premium(fs, s.name)
     case 'deess': return new DeEsser(fs)
     case 'wave': return new WaveDesigner(fs)
-    case 'limit': return new Limiter(fs)
+    default: return new Limiter(fs)
   }
 }

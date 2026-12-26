@@ -11,16 +11,20 @@ import { useStore } from 'zustand'
 import { editX32, replaceX32, x32Live } from '../live'
 import { x32Meters, type X32Meters } from '../audio/engine'
 import { channelOf, draftChannel, groupBank, inputBank, meterNode, stripNumber } from '../model/banks'
-import { BUSES, CONFIG_PREFS, defaultName, EQ_TYPES, GAIN_MAX, GAIN_MIN, isSelectable, OFF_DB, SCENE_SLOTS, stripIndex, type Bus, type Dyn, type Eq, type Master, type Page, type Strip, type X32State } from '../model/state'
+import { BUSES, CONFIG_PREFS, defaultName, EQ_TYPES, GAIN_MAX, GAIN_MIN, isSelectable, OFF_DB, stripIndex, type Bus, type Dyn, type Eq, type Master, type Page, type Strip, type X32State } from '../model/state'
 import { Button, ControlDefs, Encoder, Fader, Knob, Led, Scribble } from './controls'
 import { Body, EQ_LAMPS, eqLampX } from './panel/Body'
 import { grpX, inX, LAYER_X, MAIN_X, METER_Y, MID_X, px, r2, ROW } from './panel/geo'
-import { encoders, loadScene, onUsbAddFile, openPage, openUtility, pageStep, rowStep, SETUP_TAB } from './screen/specs'
+import { encoders, goShow, nameTarget, onUsbAddFile, openPage, openUtility, pageStep, rowStep } from './screen/specs'
 import { undoRecall } from '../model/scenes'
 import { assignButtons, assignKnobs } from '../model/assign'
 import { usbAddFiles, usbInit, usbPlay, usbRecord, usbStop, usbStore } from '../audio/usb'
-import { namedOf, insertChar, backspace } from '../model/names'
-import { SCRIBBLE } from './screen/specs'
+import { insertChar, backspace } from '../model/names'
+import { headAmp } from '../model/patch'
+import { stepShow } from '../model/cues'
+import { DAW_ROWS, dawActive } from '../model/midi'
+import { faderDb, faderPos } from '../model/fader'
+import { moveDaw, pressDaw, toggleDaw } from '../audio/midi'
 import { Display } from './Display'
 import { selection } from './selection'
 
@@ -97,6 +101,23 @@ const AUTO_SELECT = CONFIG_PREFS.indexOf('Auto Select')
 const FOLLOW_BANK = CONFIG_PREFS.indexOf('Select Follows Bank')
 
 /** One fader strip of either bank. */
+/** A group strip while the group section drives a DAW (UM p73). */
+function DawStrip({ s, x, i }: { s: X32State; x: number; i: number }) {
+  const daw = s.ui.daw
+  const row = DAW_ROWS[s.setup.remote.protocol === 'Generic CC' ? 2 : daw.layer]
+  const key = (kind: 'select' | 'solo' | 'mute') => ({ onHold: (down: boolean) => pressDaw(kind, i, down) })
+  const lit = row.lamps ? daw[row.lamps][i] : false
+  return (
+    <>
+      <Button x={px(x, ROW.select)} y={ROW.select} color="green" lit={daw.select[i]} aria={`DAW SELECT ${i + 1}`} {...key('select')} />
+      <Button x={px(x, ROW.solo)} y={ROW.solo} color="amber" lit={daw.solo[i]} aria={`DAW SOLO ${i + 1}`} {...key('solo')} />
+      <Scribble x={px(x, ROW.lcd)} y={ROW.lcd} number={`${i + 1}`} name={row.names[i] ?? ''} color="WH" icon="fader" />
+      <Button x={px(x, ROW.mute)} y={ROW.mute} color="red" lit={lit} aria={`DAW MUTE ${i + 1}`} {...key('mute')} />
+      <Fader x={x} db={faderDb(daw.fader[i])} aria={`DAW ${i + 1}`} onChange={(v) => moveDaw(i, faderPos(v))} />
+    </>
+  )
+}
+
 function FaderStrip({ s, x, id, held, onSelect }: { s: X32State; x: number; id: string | null; held: (id: string) => boolean; onSelect: (id: string) => void }) {
   if (!id) return <Scribble x={px(x, ROW.lcd)} y={ROW.lcd} number="" name="" color="OFF" />
   const c = channelOf(s, id)!
@@ -128,6 +149,7 @@ function FaderStrip({ s, x, id, held, onSelect }: { s: X32State; x: number; id: 
 
 export function Front({ label }: { label: string }) {
   const s = useStore(x32Live, (l) => l.state)
+  const home = useHomeHold()
   /** DCA whose SELECT is held (assigning channels to it), mute group being edited (MUTE GRP on). */
   const [dcaHeld, setDcaHeld] = useState<number | null>(null)
   const [groupPicked, setGroupPicked] = useState<number | null>(null)
@@ -147,6 +169,7 @@ export function Front({ label }: { label: string }) {
   const held = (id: string) => (dcaHeld !== null && stripIndex(id) >= 0 && s.strips[stripIndex(id)].dca[dcaHeld]) ||
     (muteEdit && groupPicked !== null && ((stripIndex(id) >= 0 && s.strips[stripIndex(id)].muteGroups[groupPicked]) || (/^bus\d+$/.test(id) && s.buses[Number(id.slice(3)) - 1].muteGroups[groupPicked])))
 
+  const daw = dawActive(s)
   const onSelect = (id: string) => {
     if (id.startsWith('dca')) return
     const k = stripIndex(id)
@@ -189,20 +212,24 @@ export function Front({ label }: { label: string }) {
   const panTarget = sel.kind === 'strip' || sel.kind === 'bus' || sel.kind === 'main'
 
   const stk = sel.kind === 'strip' ? sel.k : 0
+  // the gain knob and 48V are the head amp of the input the channel plays
+  const haK = headAmp(s, stk)
+  const ha = strip && s.strips[haK]
   const monoTarget = sel.kind === 'strip' || sel.kind === 'bus'
   return (
-    <div className="x32-root" aria-label={`${label} · X32`}>
+    <div className={`x32-root${ui.power === 'on' ? '' : ' is-off'}`} aria-label={`${label} · X32`}>
+      <div style={{ display: 'contents' }} inert={ui.power !== 'on' || ui.locked}>
       <Body />
       <ControlDefs />
 
       {/* ---- CONFIG / PREAMP ---- */}
-      <Knob x={248.7} y={137.5} value={strip?.gain ?? 0} min={GAIN_MIN} max={GAIN_MAX} step={0.25} aria="GAIN"
-        onChange={strip ? (v) => editX32((d) => void (d.strips[stk].gain = v)) : undefined} />
+      <Knob x={248.7} y={137.5} value={ha?.gain ?? 0} min={GAIN_MIN} max={GAIN_MAX} step={0.25} aria="GAIN"
+        onChange={strip ? (v) => editX32((d) => void (d.strips[haK].gain = v)) : undefined} />
       <PreMeter s={s} />
       <Knob x={382.3} y={137.5} value={strip?.lowCut.freq ?? 20} min={20} max={400} step={1} aria="LOW CUT FREQUENCY"
         onChange={strip ? (v) => editX32((d) => void (d.strips[stk].lowCut.freq = v)) : undefined} />
-      <Button x={216.5} y={185.5} color="amber" aria="48V" lit={!!strip?.phantom} disabled={!strip}
-        onClick={() => strip && editX32((d) => void (d.strips[stk].phantom = !strip.phantom))} />
+      <Button x={216.5} y={185.5} color="amber" aria="48V" lit={!!ha?.phantom} disabled={!strip}
+        onClick={() => strip && editX32((d) => void (d.strips[haK].phantom = !ha!.phantom))} />
       <Button x={267.4} y={185.5} color="amber" lit={!!strip?.invert} aria="PHASE" disabled={!strip}
         onClick={() => strip && editX32((d) => void (d.strips[stk].invert = !strip.invert))} />
       <Button x={377} y={185.5} color="amber" aria="LOW CUT" lit={!!strip?.lowCut.on} disabled={!strip}
@@ -285,6 +312,7 @@ export function Front({ label }: { label: string }) {
       <DisplayEncoders s={s} />
       {CATEGORIES.map(([c, page], i) => (
         <Button key={c} x={1543.3 + i * 1.4} y={21 + i * 24.85} w={53} h={19} color="cat" label={c} lit={ui.page === page}
+          onPress={page === 'home' ? home : undefined}
           onClick={() => {
             if (page === 'mutegrp') setGroupPicked(null)
             // MUTE GRP pressed again leaves the mute group page
@@ -312,22 +340,24 @@ export function Front({ label }: { label: string }) {
       <View x={1833.8} y={307.6} page="monitor" tab={1} aria="TALKBACK VIEW" />
 
       {/* ---- strip area ---- */}
-      <Button x={LAYER_X} y={368} color="white" aria="DAW REMOTE" />
+      <Button x={LAYER_X} y={368} color="white" lit={dawActive(s)} aria="DAW REMOTE" onClick={toggleDaw} />
       {LAYERS.map((l, i) => (
         <Button key={l} x={156.5 - i * 6} y={[549.7, 597.5, 646.5, 696.5][i]} color="green" aria={l.replace('\n', ' ')} lit={ui.inputLayer === i} onClick={() => setLayer('inputLayer', i as 0 | 1 | 2 | 3)} />
       ))}
       {inputIds.map((id, i) => <FaderStrip key={i} s={s} x={inX(i)} id={id} held={held} onSelect={onSelect} />)}
 
       {/* ---- centre: SENDS ON FADER, group layers ---- */}
-      <Button x={MID_X} y={368} color="green" lit={ui.sendsOnFader >= 0} aria="SENDS ON FADER"
-        onClick={() => setUi((u) => void (u.sendsOnFader = u.sendsOnFader >= 0 ? -1 : /^bus(\d+)$/.test(u.selected) ? Number(u.selected.slice(3)) - 1 : -1))} />
+      <Button x={MID_X} y={368} color="green" lit={daw ? ui.daw.sof : ui.sendsOnFader >= 0} aria="SENDS ON FADER"
+        onClick={() => daw ? pressDaw('sof', 0, true) : setUi((u) => void (u.sendsOnFader = u.sendsOnFader >= 0 ? -1 : /^bus(\d+)$/.test(u.selected) ? Number(u.selected.slice(3)) - 1 : -1))} />
       {GROUP_LAYERS.map((l, i) => (
-        <Button key={l} x={1063.4 + i * 0.55} y={[549.7, 597.5, 646.5, 696.5][i]} color="green" aria={l.replace('\n', ' ')} lit={ui.groupLayer === i} onClick={() => setLayer('groupLayer', i as 0 | 1 | 2 | 3)} />
+        <Button key={l} x={1063.4 + i * 0.55} y={[549.7, 597.5, 646.5, 696.5][i]} color="green" aria={l.replace('\n', ' ')} lit={daw ? ui.daw.layer === i : ui.groupLayer === i}
+          onPress={daw ? (down) => pressDaw('layer', i, down) : undefined} onClick={daw ? undefined : () => setLayer('groupLayer', i as 0 | 1 | 2 | 3)} />
       ))}
 
       {/* ---- group bank ---- */}
       {groupIds.map((id, i) => {
         const x = grpX(i)
+        if (daw) return <DawStrip key={`daw${i}`} s={s} x={x} i={i} />
         if (id?.startsWith('dca')) {
           const n = Number(id.slice(3)) - 1
           return (
@@ -353,9 +383,9 @@ export function Front({ label }: { label: string }) {
 
       {/* ---- SCENES ---- */}
       {['PREV', 'NEXT'].map((t, i) => <Button key={t} x={1616.4 + i * 48.8} y={369.4} w={16.4} h={11.4} color="white" aria={t}
-        onClick={() => editX32((d) => void (d.ui.scene = Math.max(0, Math.min(SCENE_SLOTS - 1, d.ui.scene + (i ? 1 : -1)))))} />)}
+        onClick={() => replaceX32((x) => stepShow(x, i ? 1 : -1))} />)}
       <Button x={1718.5} y={370} color="white" aria="UNDO" onClick={() => replaceX32(undoRecall)} />
-      <Button x={1786.5} y={370} color="white" aria="GO" onClick={() => replaceX32((x) => loadScene(x, x.ui.scene))} />
+      <Button x={1786.5} y={370} color="white" aria="GO" onClick={() => replaceX32(goShow)} />
       <View x={1844} y={386.4} page="scenes" aria="SCENES VIEW" />
 
       {/* ---- ASSIGN: three sets of 4 knobs and 8 buttons (assign.ts) ---- */}
@@ -370,7 +400,7 @@ export function Front({ label }: { label: string }) {
       {assignButtons(s, ui.assignSet).map((b, i) => {
         const target = s.assign.buttons[ui.assignSet * 8 + i]
         const usb = usbButton(target)
-        return <AssignBtn key={i} i={i} lit={usb ? usb.lit : b.on} onClick={usb ? usb.press : () => editX32(b.press)} />
+        return <AssignBtn key={i} i={i} lit={usb ? usb.lit : b.on} onClick={usb ? usb.press : b.release ? undefined : () => editX32(b.press)} onHold={b.release && ((down) => editX32(down ? b.press : b.release!))} />
       })}
       {['A', 'B', 'C'].map((t, i) => <Button key={t} x={1675 + i * 70.7} y={628.4} w={18} h={12.6} color="red" lit={ui.assignSet === i} aria={`SET ${t}`} onClick={() => setUi((u) => void (u.assignSet = i))} />)}
       <View x={1877.2} y={654.6} page="assign" aria="ASSIGN VIEW" />
@@ -380,6 +410,37 @@ export function Front({ label }: { label: string }) {
         <Button key={i} x={1642.5 + (i % 2) * 52.8 + (i >> 1) * 3.5} y={712.6 + (i >> 1) * 40.4} color="red" lit={muteEdit ? groupPicked === i : on} aria={`MUTE GROUP ${i + 1}`}
           onClick={() => (muteEdit ? setGroupPicked(groupPicked === i ? null : i) : editX32((d) => void (d.muteGroups[i] = !d.muteGroups[i])))} />
       ))}
+      </div>
+      {(ui.power !== 'on' || ui.locked) && <Blocked power={ui.power} home={home} />}
+    </div>
+  )
+}
+
+/** HOME held three seconds locks the console, and unlocks it (UM p29). */
+function useHomeHold(): (down: boolean) => void {
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const stop = () => {
+    if (timer.current) clearTimeout(timer.current)
+    timer.current = null
+  }
+  useEffect(() => stop, [])
+  return (down) => {
+    stop()
+    if (down) timer.current = setTimeout(() => editX32((d) => void (d.ui.locked = !d.ui.locked)), 3000)
+  }
+}
+
+/** Over the panel while the console is off, starting or locked: only POWER ON and HOME work. */
+function Blocked({ power, home }: { power: X32State['ui']['power']; home: (down: boolean) => void }) {
+  useEffect(() => {
+    if (power !== 'boot') return
+    const t = setTimeout(() => editX32((d) => void (d.ui.power = 'on')), 2500)
+    return () => clearTimeout(t)
+  }, [power])
+  return (
+    <div className="x32-blocked">
+      {power === 'off' && <button type="button" className="x32-poweron" aria-label="POWER ON" style={{ left: 1086, top: 33.4, width: 300, height: 158 }} onClick={() => editX32((d) => void (d.ui.power = 'boot'))} />}
+      {power === 'on' && <Button x={1543.3} y={21} w={53} h={19} color="cat" label="HOME" aria="HOME" onPress={home} />}
     </div>
   )
 }
@@ -438,8 +499,8 @@ function MainStripMeter() {
 }
 
 /** An ASSIGN button (5-12). */
-function AssignBtn({ i, lit, onClick }: { i: number; lit: boolean; onClick: () => void }) {
-  return <Button x={r2(i < 4 ? 1632 + i * 69.7 : 1635.5 + (i - 4) * 70.2)} y={i < 4 ? 537.7 : 579.7} color="amber" lit={lit} aria={`ASSIGN ${i + 5}`} onClick={onClick} />
+function AssignBtn({ i, lit, onClick, onHold }: { i: number; lit: boolean; onClick?: () => void; onHold?: (down: boolean) => void }) {
+  return <Button x={r2(i < 4 ? 1632 + i * 69.7 : 1635.5 + (i - 4) * 70.2)} y={i < 4 ? 537.7 : 579.7} color="amber" lit={lit} aria={`ASSIGN ${i + 5}`} onClick={onClick} onHold={onHold} />
 }
 
 /** ASSIGN targets that drive the USB recorder (outside the console's state). */
@@ -473,9 +534,11 @@ function UsbFilePicker() {
 
 /** While the scribble strip name pop-up is open the computer keyboard types into it too. */
 function useNameKeys(s: X32State) {
-  const open = !!s.ui.nameEdit && s.ui.page === 'setup' && s.ui.tab === SETUP_TAB.scribble
+  const open = !!nameTarget(s)
   useEffect(() => {
     if (!open) return
+    // the encoder that opened it has the focus: the keyboard is the name's now
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return
       const t = e.target as HTMLElement | null
@@ -486,7 +549,7 @@ function useNameKeys(s: X32State) {
       e.preventDefault()
       editX32((d) => {
         const ne = d.ui.nameEdit
-        const x = ne && namedOf(d as X32State, SCRIBBLE[d.ui.row] ?? 'ch1')
+        const x = nameTarget(d as X32State)?.of
         if (!ne || !x) return
         if (e.key === 'Enter' || e.key === 'Escape') d.ui.nameEdit = null
         else if (e.key === 'ArrowLeft') ne.cursor = Math.max(0, ne.cursor - 1)

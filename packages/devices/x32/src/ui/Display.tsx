@@ -10,7 +10,9 @@ import { x32Meters } from '../audio/engine'
 import { faderPos } from '../model/fader'
 import { stripNumber } from '../model/banks'
 import { selection } from './selection'
-import { encoders, INIT_ITEMS, SETUP_TAB, TABS } from './screen/specs'
+import { headAmp } from '../model/patch'
+import { cueNumber } from '../model/cues'
+import { encoders, INIT_ITEMS, SYSTEM, SETUP_TAB, TABS } from './screen/specs'
 import { AssignPage, EffectsPage, HomeDetail, LibraryPage, LibraryTabs, MetersPage, MonitorPage, MuteGroupPage, PreampsPage, RoutingPage, ScenesPage, ScribblePage, SetupPage, UsbPage, UtilityPage } from './screen/Pages'
 import { Rta } from './screen/Rta'
 import { useStore } from 'zustand'
@@ -121,6 +123,8 @@ const lvlT = (db: number) => (db <= OFF_DB ? 0 : (db + 60) / 70)
 function Home({ s }: { s: X32State }) {
   const sel = selection(s)
   const strip = sel.kind === 'strip' ? sel.c : null
+  // the head amp of the input the channel plays
+  const ha = sel.kind === 'strip' ? s.strips[headAmp(s, sel.k)] : null
   const c = sel.c
   const pan = 'pan' in c ? c.pan : 0
   const sends = strip ? strip.sends : 'matrix' in c ? c.matrix : []
@@ -132,7 +136,7 @@ function Home({ s }: { s: X32State }) {
         {strip && <InLevel k={stripIndex(s.ui.selected)} />}
         {strip && (
           <>
-            {[['48V', strip.phantom], ['Ø', strip.invert], ['Delay', strip.delay.on], ['Lo Cut', strip.lowCut.on]].map(([t, on], i) => (
+            {[['48V', ha!.phantom], ['Ø', strip.invert], ['Delay', strip.delay.on], ['Lo Cut', strip.lowCut.on]].map(([t, on], i) => (
               <g key={String(t)}>
                 <rect x={32} y={34 + i * 22} width={11} height={11} rx={i < 2 ? 6 : 1} className={on ? 'x32d-check is-on' : 'x32d-check'} />
                 <text x={47} y={44 + i * 22} className="x32d-small">{String(t)}</text>
@@ -141,8 +145,8 @@ function Home({ s }: { s: X32State }) {
           </>
         )}
         <Tag x={22} w={54} on={'link' in c && !!c.link} label="Link" />
-        <Field x={22} w={54} value={strip ? `${strip.gain >= 0 ? '+' : ''}${strip.gain.toFixed(1)}` : ''} />
-        <Dial cx={49} cy={206} t={strip ? (strip.gain + 12) / 72 : 0} />
+        <Field x={22} w={54} value={ha ? `${ha.gain >= 0 ? '+' : ''}${ha.gain.toFixed(1)}` : ''} />
+        <Dial cx={49} cy={206} t={ha ? (ha.gain + 12) / 72 : 0} />
         <text x={49} y={236} className="x32d-label">Gain</text>
       </Col>
       <Col x={131} w={104} title="Gate">
@@ -216,10 +220,20 @@ export function Display({ s, x, y, w, h }: { s: X32State; x: number; y: number; 
   const id = s.ui.selected
   const { page, tab } = s.ui
   const c = sel.c
+  if (s.ui.power !== 'on' || s.ui.locked) {
+    // off: "safe to switch off"; starting; locked: an X (SETUP › global System)
+    return (
+      <svg className="x32-screen" style={{ left: x, top: y, width: w, height: h }} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label="X32 display">
+        <rect width={W} height={H} fill="#000" />
+        {s.ui.power === 'on'
+          ? <path d={`M${W / 2 - 90} ${H / 2 - 90}l180 180m0 -180l-180 180`} className="x32d-curve" strokeWidth={14} />
+          : <text x={W / 2} y={H / 2} className="x32d-bigfield is-light">{s.ui.power === 'boot' ? 'X32' : 'POWER ON'}</text>}
+      </svg>
+    )
+  }
   const encs = encoders(s)
   const tabs = TABS[page]
-  const loaded = s.ui.sceneLoaded
-  const next = Math.min(s.scenes.length - 1, s.ui.scene)
+  const [loaded, next] = showLines(s)
   return (
     <svg className="x32-screen" style={{ left: x, top: y, width: w, height: h, filter: s.setup.lcd === 70 ? undefined : `brightness(${Math.min(1.15, 0.5 + s.setup.lcd / 140)})` }} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label="X32 display">
       <rect width={W} height={H} className="x32d-bg" />
@@ -229,9 +243,9 @@ export function Display({ s, x, y, w, h }: { s: X32State; x: number; y: number; 
       <circle cx={52} cy={38} r={9} className="x32d-micicon" />
       <rect x={104} y={4} width={5} height={60} className={`x32d-c-${c.color}`} />
       <text x={122} y={44} className="x32d-chnum">{stripNumber(id) || id}</text>
-      <text x={180} y={30} className="x32d-scene">{loaded >= 0 ? `${String(loaded).padStart(2, '0')}: ${s.scenes[loaded]?.name ?? ''}` : '00: Default'}</text>
+      <text x={180} y={30} className="x32d-scene">{loaded}</text>
       <rect x={178} y={36} width={136} height={16} rx={3} className="x32d-status" />
-      <text x={184} y={48} className="x32d-statustext">{`next: ${String(next).padStart(2, '0')} ${s.scenes[next]?.name ?? ''}`}</text>
+      <text x={184} y={48} className="x32d-statustext">{`next: ${next}`}</text>
       <rect x={320} y={8} width={176} height={44} rx={4} className="x32d-status" />
       <UsbStatus />
       <rect x={502} y={8} width={154} height={44} rx={4} className="x32d-status" />
@@ -252,8 +266,8 @@ export function Display({ s, x, y, w, h }: { s: X32State; x: number; y: number; 
       {s.ui.confirm && (
         <g>
           <rect x={200} y={180} width={400} height={110} rx={8} className="x32d-col is-on" />
-          <text x={400} y={224} className="x32d-coltitle">{confirmText(s.ui.confirm)}</text>
-          <text x={400} y={262} className="x32d-coltitle">◀ NO · YES ▶</text>
+          <text x={400} y={224} className="x32d-coltitle">{confirmText(s, s.ui.confirm)}</text>
+          <text x={400} y={262} className="x32d-coltitle">{s.ui.confirm.startsWith('info') ? 'OK ▶' : '◀ NO · YES ▶'}</text>
         </g>
       )}
       {/* encoder fields: what the six encoders under the screen do on this page */}
@@ -288,9 +302,23 @@ function UsbStatus() {
   )
 }
 
+/** The status bar's two scene lines: what is loaded and what GO loads next, in the list Show Control names. */
+function showLines(s: X32State): [string, string] {
+  const at = (list: ({ name: string } | null)[], k: number) => `${String(k).padStart(2, '0')}: ${list[k]?.name ?? ''}`
+  const cue = (k: number) => (s.cues[k] ? `${cueNumber(s.cues[k].num)} ${s.cues[k].name}` : '')
+  const mode = s.setup.showControl
+  if (mode === 'Cues') return [s.ui.cueLoaded >= 0 ? cue(s.ui.cueLoaded) : '00: Default', cue(s.ui.cue)]
+  return [s.ui.sceneLoaded >= 0 ? at(s.scenes, s.ui.sceneLoaded) : '00: Default', mode === 'Scenes' ? at(s.scenes, s.ui.scene).replace(':', '') : at(s.snippets, s.ui.snip).replace(':', '')]
+}
+
 /** The question a YES/NO box asks. */
-function confirmText(what: string): string {
+function confirmText(s: X32State, what: string): string {
   const [kind, arg] = what.split(':')
+  const cue = s.cues[Number(arg)]
+  const name = cue ? cueNumber(cue.num) : ''
+  if (kind === 'cue' || kind === 'delcue') return `${kind === 'cue' ? 'Load' : 'Delete'} cue ${name}?`
+  if (kind === 'sys') return `${SYSTEM[Number(arg)]}?`
+  if (kind === 'info') return 'No update file on USB'
   if (kind === 'load') return `Load scene ${String(Number(arg)).padStart(2, '0')}?`
   if (kind === 'save') return `Overwrite scene ${String(Number(arg)).padStart(2, '0')}?`
   if (kind === 'savebit') return `Overwrite snippet ${String(Number(arg)).padStart(2, '0')}?`

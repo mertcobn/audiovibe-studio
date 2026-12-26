@@ -30,7 +30,7 @@ function run(s: X32State, opts: { blocks?: number; input?: number; hear?: 'phone
   const meters: X32Peaks[] = []
   p.port.postMessage = (m) => meters.push(m)
   const send = (m: ToX32Worklet) => p.port.onmessage!({ data: m })
-  send({ t: 'inputs', map: inputMap('x32-1', ['x32-1:IN1'], s.strips.map((c) => c.source)) })
+  send({ t: 'inputs', map: inputMap('x32-1', ['x32-1:IN1'], s.strips.map((c) => c.source)), jacks: [] })
   send({ t: 'proc', nodes: nodeProcs(s, FS) })
   send({ t: 'fx', slots: fxRuns(s) })
   send({ t: 'gains', gains: stateGains(s) })
@@ -152,7 +152,7 @@ describe('X32 worklet: oscillator and USB recorder', () => {
     const got: unknown[] = []
     p.port.postMessage = ((m: unknown) => got.push(m)) as Proc['port']['postMessage']
     const send = (m: ToX32Worklet) => p.port.onmessage!({ data: m })
-    send({ t: 'inputs', map: inputMap('x32-1', ['x32-1:IN1'], s.strips.map((c) => c.source)) })
+    send({ t: 'inputs', map: inputMap('x32-1', ['x32-1:IN1'], s.strips.map((c) => c.source)), jacks: [] })
     send({ t: 'proc', nodes: nodeProcs(s, FS) })
     send({ t: 'fx', slots: fxRuns(s) })
     send({ t: 'gains', gains: stateGains(s) })

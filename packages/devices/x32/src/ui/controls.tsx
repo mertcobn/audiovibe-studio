@@ -92,17 +92,27 @@ const PodKeyArt = memo(function PodKeyArt({ w, h, label }: { w: number; h: numbe
 })
 
 /** A key by the middle of its cap (w × h); the ones of the pod carry their label. */
-export function Button({ x, y, w = 26, h = 16.4, lit = false, color = 'amber', label, onClick, onHold, disabled, aria }: {
+export function Button({ x, y, w = 26, h = 16.4, lit = false, color = 'amber', label, onClick, onHold, onPress, disabled, aria }: {
   x: number; y: number; w?: number; h?: number; lit?: boolean; color?: BtnColor; label?: string; onClick?: () => void; disabled?: boolean; aria?: string
   /** A non-latching button: on while held (instead of onClick). */
   onHold?: (down: boolean) => void
+  /** Told when it goes down and up, besides onClick. */
+  onPress?: (down: boolean) => void
 }) {
   const pod = color === 'cat' || color === 'arrow'
+  const down = useRef(false)
+  /** Told once down and once up; leaving the key lets it go. */
+  const press = (on: boolean) => {
+    if (on === down.current) return
+    down.current = on
+    const tell = onHold ?? onPress
+    tell?.(on)
+  }
   return (
     <button type="button" className={`x32-btn x32-btn-${color}${lit ? ' is-lit' : ''}${color === 'cat' && label ? ` x32-cat-${label.replace(' ', '')}` : ''}`}
       style={{ ...at(r2(x - w / 2), r2(y - h / 2), w, pod ? h : h * 1.25), transform: pod ? undefined : `skewX(${r2(Math.atan(leanAt(x)) * (180 / Math.PI))}deg)` }} disabled={disabled}
       aria-label={aria ?? label} aria-pressed={onClick || onHold ? lit : undefined} onClick={onHold ? undefined : onClick}
-      onPointerDown={onHold ? () => onHold(true) : undefined} onPointerUp={onHold ? () => onHold(false) : undefined} onPointerLeave={onHold && lit ? () => onHold(false) : undefined}>
+      onPointerDown={() => press(true)} onPointerUp={() => press(false)} onPointerLeave={() => press(false)}>
       {pod ? <PodKeyArt w={w} h={h} label={label} /> : <KeyArt w={w} h={h} />}
     </button>
   )

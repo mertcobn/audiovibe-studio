@@ -32,7 +32,7 @@ if (!(await serverUp())) {
   for (let i = 0; i < 80 && !(await serverUp()); i++) await new Promise((r) => setTimeout(r, 250))
 }
 const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {})
-const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'tr-TR' })
+const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: Number(process.env.E2E_SCALE ?? 1), locale: 'tr-TR' })
 const sp = await ctx.newPage()
 const errors = []
 sp.on('pageerror', (e) => errors.push(String(e)))
@@ -44,6 +44,15 @@ await sp.addInitScript(() => {
     if (dest instanceof AudioDestinationNode && !window.__a) { window.__a = this.context.createAnalyser(); window.__a.fftSize = 4096; orig.call(this, window.__a) }
     return orig.call(this, dest, ...rest)
   }
+})
+await sp.addInitScript(() => {
+  // bir MIDI kapısı: gidenler __midi'de, gelen __midiIn(bytes) ile
+  window.__midi = []
+  const input = { name: 'Test In', onmidimessage: null }
+  const access = { inputs: new Map([['i', input]]), outputs: new Map([['o', { name: 'Test Out', send: (b) => window.__midi.push([...b]) }]]), onstatechange: null }
+  window.__midiAsked = 0
+  navigator.requestMIDIAccess = async () => { window.__midiAsked++; return access }
+  window.__midiIn = (b) => input.onmidimessage?.({ data: new Uint8Array(b) })
 })
 const peak = (ms = 1500) => sp.evaluate(async (ms) => {
   let p = 0
@@ -148,6 +157,95 @@ await step('a change on the console is kept after a reload', async () => {
   await sp.reload()
   await sp.getByRole('button', { name: 'MUTE 05' }).waitFor({ timeout: 20000 })
   expect((await sp.getByRole('button', { name: 'MUTE 05' }).getAttribute('aria-pressed')) === 'true', 'MUTE 05 not kept')
+})
+
+const key = (name) => sp.getByRole('button', { name, exact: true })
+const encoder = (n) => key(`ENCODER ${n}`)
+const turnEnc = async (n, d) => { await encoder(n).focus(); for (let i = 0; i < Math.abs(d); i++) await sp.keyboard.press(d > 0 ? 'ArrowUp' : 'ArrowDown') }
+const pushEnc = async (n) => { await encoder(n).focus(); await sp.keyboard.press('Enter') }
+const screenText = () => sp.locator('.x32-screen').evaluate((e) => e.textContent)
+const shot = (name) => sp.locator('.x32-screen').screenshot({ path: `${OUT}x32-${name}.png` })
+const sent = () => sp.evaluate(() => window.__midi.splice(0))
+const hold = async (name, ms) => { const b = await key(name).first().boundingBox(); await sp.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await sp.mouse.down(); await sp.waitForTimeout(ms); await sp.mouse.up() }
+
+await step('a cue is added and named; GO sends its MIDI program', async () => {
+  expect(await sp.evaluate(() => window.__midiAsked) === 0, 'MIDI asked for without use')
+  await key('SCENES VIEW').click()
+  await encoder(3).click()
+  await sp.keyboard.type('Intro')
+  await shot('cue-name')
+  await sp.keyboard.press('Enter')
+  expect(/1\.0\.0/.test(await screenText()) && /Intro/.test(await screenText()), `cue list: ${await screenText()}`)
+  await shot('cues')
+  for (let i = 0; i < 5; i++) await key('PAGE RIGHT').click()
+  await turnEnc(3, 1)
+  await turnEnc(5, 4)
+  await shot('cue-midi')
+  await sp.waitForTimeout(200)
+  await sent()
+  await key('GO').click()
+  if (/\?/.test(await screenText())) await key('PAGE RIGHT').click()
+  await sp.waitForTimeout(100)
+  const out = await sent()
+  expect(JSON.stringify(out) === '[[192,4]]', `sent ${JSON.stringify(out)}`)
+})
+await step('SETUP remote on, DAW REMOTE: the group section sends and follows the DAW', async () => {
+  await key('SETUP').click()
+  for (let i = 0; i < 2; i++) await key('PAGE RIGHT').click()
+  await pushEnc(1)
+  await sp.waitForTimeout(200)
+  await shot('remote')
+  await key('DAW REMOTE').click()
+  await sent()
+  await key('DAW SELECT 1').click()
+  expect(JSON.stringify(await sent()) === '[[144,24,127],[144,24,0]]', 'SELECT 1 bytes')
+  await sp.evaluate(() => window.__midiIn([0x90, 24, 127]))
+  expect(await key('DAW SELECT 1').getAttribute('aria-pressed') === 'true', 'SELECT 1 lamp')
+  await sp.screenshot({ path: OUT + 'x32-daw-remote.png' })
+  await key('DAW REMOTE').click()
+  await key('SELECT 1').waitFor()
+})
+await step('HOME held locks the console and unlocks it', async () => {
+  await key('HOME').click()
+  await hold('HOME', 3300)
+  await shot('locked')
+  await sp.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'MUTE 01').click())
+  const b = await key('MUTE 02').boundingBox()
+  const before = await key('MUTE 02').getAttribute('aria-pressed')
+  await sp.mouse.click(b.x + b.width / 2, b.y + b.height / 2)
+  expect(await key('MUTE 02').getAttribute('aria-pressed') === before, 'a locked key worked')
+  await hold('HOME', 3300)
+  await key('MUTE 02').click()
+  expect(await key('MUTE 02').getAttribute('aria-pressed') !== before, 'still locked')
+  await key('MUTE 02').click()
+})
+await step('SETUP system: shutdown silences the console, POWER ON starts it', async () => {
+  if (await key('MUTE 01').getAttribute('aria-pressed') === 'true') await key('MUTE 01').click()
+  await key('SETUP').click()
+  await shot('setup')
+  await pushEnc(1)
+  await shot('shutdown')
+  await key('PAGE RIGHT').click()
+  await key('POWER ON').waitFor({ timeout: 3000 })
+  await sp.waitForTimeout(400)
+  await sp.screenshot({ path: OUT + 'x32-off.png' })
+  expect((await peak()) < -90, 'plays while off')
+  await key('POWER ON').click()
+  await sp.waitForTimeout(3500)
+  expect((await peak(3000)) > -60, 'silent after power on')
+})
+await step('EFFECTS: new types load on FX 5 and draw', async () => {
+  await key('EFFECTS').click()
+  await turnEnc(6, 8); await turnEnc(6, -3)
+  for (const [n, name] of [[1, 'dual-geq'], [12, 'fair']]) {
+    await turnEnc(5, n)
+    await pushEnc(5)
+    await shot(`fx-${name}-home`)
+    for (let i = 0; i < 5; i++) await key('PAGE RIGHT').click()
+    await shot(`fx-${name}`)
+    results[name] = (await screenText()).slice(0, 120)
+    await key('EFFECTS').click()
+  }
 })
 
 console.log(JSON.stringify(results))

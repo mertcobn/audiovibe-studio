@@ -5,11 +5,13 @@ import { biquadMag, designEq, type Biquad, type EqBandParams } from '@audiovibe/
 import { keyFilterBiquad, type DynSettings } from '@audiovibe/cl5/dsp/dynDsp'
 import { dbToGain, mixGains, outTap, TAP, type MixGains, type TapSource } from '../model/gains'
 import { oscFreq, oscGain, oscNode } from '../model/osc'
+import { isGeq } from '../model/fx'
 import { fxRun, type FxRun } from './fxParams'
 import { FX_RTN0 } from './protocol'
 import { FX_INSERT } from '../model/fx'
+import { inputOf, jackPatch } from '../model/patch'
 import { AUXES, CHANNELS, factorySource, OSC_TYPES, RATIOS, stripIndex, type Delay, type Dyn, type Eq, type EqType, type Gate, type Key, type X32State } from '../model/state'
-import { BUS_STRIDE, MAIN_C, MAIN_L, MAIN_R, MATRIX0, N_NODES, N_STRIPS, STRIP_STRIDE, type NodeProc, type WorkletGains } from './protocol'
+import { BUS_STRIDE, MAIN_C, MAIN_L, MAIN_R, MATRIX0, N_JACKS, N_NODES, N_STRIPS, STRIP_STRIDE, type NodeProc, type WorkletGains } from './protocol'
 
 const TYPE: Record<EqType, EqBandParams['type']> = { LCut: 'hpf', LShv: 'lshelf', PEQ: 'peak', VEQ: 'peak', HShv: 'hshelf', HCut: 'lpf' }
 
@@ -190,7 +192,7 @@ export function rtaTap(s: X32State): WorkletGains['rta'] {
 /** On a graphic EQ's page the RTA hears the channel it is inserted in, before or (GEQ: Post GEQ) after it;
  * with "GEQ: RTA Source" the RTA's own source. */
 function onGeq(s: X32State): WorkletGains['rta'] | null {
-  if (s.ui.page !== 'effects' || s.ui.tab === 0 || s.fx[s.ui.tab - 1]?.type !== 'GEQ2') return null
+  if (s.ui.page !== 'effects' || s.ui.tab === 0 || !isGeq(s.fx[s.ui.tab - 1].type)) return null
   const slot = s.ui.tab
   const k = [...s.strips, ...s.buses].findIndex((c) => c.insert === slot)
   if (k < 0) return null
@@ -208,7 +210,15 @@ export function stateGains(s: X32State, fs = 44100): WorkletGains {
   w.fxInR = w.fxSrcR.map((b) => g.buses[b]?.out ?? 0)
   // FX 1-4 are inserts only with their source on Insert (UM 7.7.1)
   w.inserts = [...s.strips.map((c) => c.insert - 1), ...s.buses.map((b) => b.insert - 1)].map((v) => (v >= 4 || (v >= 0 && s.fx[v].source === FX_INSERT) ? v : -1))
-  w.jackDelay = w.jacks.map((_, j) => (s.routing.outDelay[j] ? samples(s.routing.outDelay[j], fs) : 0))
+  const [src, tap, mute] = [w.jacks, w.jackTaps, w.jackMute]
+  const patches = src.map((_, j) => (s.ui.power === 'on' ? jackPatch(s, j) : null))
+  const from = patches.map((p) => (p && 'out' in p ? p.out : -1))
+  const p16 = patches.map((p) => (p && 'src' in p ? { node: tapNode(p.src as TapSource), ...outTap(p.tap) } : null))
+  w.jacks = from.map((o, j) => (o < 0 ? p16[j]?.node ?? -3 : src[o]))
+  w.jackTaps = from.map((o, j) => p16[j]?.tap ?? tap[Math.max(0, o)])
+  w.jackMute = from.map((o, j) => p16[j]?.mute ?? mute[Math.max(0, o)])
+  w.jackDelay = from.map((o) => (s.routing.outDelay[o] ? samples(s.routing.outDelay[o], fs) : 0))
+  if (s.ui.power !== 'on') w.phones = 0
   w.monDelay = samples(s.monitor.delay, fs)
   w.rta = rtaTap(s)
   w.usb = s.strips.map((c) => (c.source === 'USBL' ? 0 : c.source === 'USBR' ? 1 : -1))
@@ -233,6 +243,15 @@ export function inputMap(deviceId: string, ports: (string | undefined)[], source
     byJack.set(jack, [...(byJack.get(jack) ?? []), k])
   })
   return Array.from({ length: N_STRIPS }, (_, s) => (s < FX_RTN0 ? (byJack.get(sources[s]) ?? []).slice() : []))
+}
+
+/** The feeds each strip sums, and the feeds a rear jack carries straight through (User Out). */
+export function inputsOf(deviceId: string, ports: (string | undefined)[], s: X32State): { map: number[][]; jacks: number[][] } {
+  const direct = Array.from({ length: N_JACKS }, (_, j) => {
+    const p = s.ui.power === 'on' ? jackPatch(s, j) : null
+    return p && 'input' in p ? ports.flatMap((x, k) => (x === `${deviceId}:${p.input}` ? [k] : [])) : []
+  })
+  return { map: inputMap(deviceId, ports, s.strips.map((_, k) => inputOf(s, k))), jacks: direct }
 }
 
 const s0 = () => Array.from({ length: N_STRIPS }, (_, k) => factorySource(k))
