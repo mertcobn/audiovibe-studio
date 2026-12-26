@@ -4,7 +4,8 @@
 import type { Pm7Meters } from '../meters'
 import { formatText, REC_FORMATS, REC_RATES, rateFits } from '../model/recorderMenu'
 import { playsText, recText } from '../model/ports'
-import { freeText, listChanged, listed, pm7Usb, SONGS, timeText, type UsbItem } from '../recorder'
+import { freeText, listChanged, listed, openStick, pm7Usb, SONGS, timeText, type UsbItem } from '../recorder'
+import { useEffect } from 'react'
 import { useStore } from 'zustand'
 import { range } from './menuParts'
 import { rackBtn } from './rackParts'
@@ -65,6 +66,7 @@ const Up = ({ t, x, y, k = 1 }: { t: Tools; x: number; y: number; k?: number }) 
 
 export function Recorder({ t }: { t: Tools }) {
   const u = useStore(pm7Usb)
+  useEffect(() => void openStick(), [])
   const set = t.s.recorder
   const list = [null, ...listed(u)]
   const cur = Math.max(0, list.findIndex((x) => x?.id === u.cur))

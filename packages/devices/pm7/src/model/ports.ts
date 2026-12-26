@@ -3,7 +3,7 @@
 
 import type { Draft } from 'immer'
 import { select } from './layers'
-import { blockFrom, geqName, geqs, mounted, outputOf, portOf, setSource, sourceOf, sourceText, unitName } from './rack'
+import { blockFrom, geqName, geqs, sources, mounted, outputOf, portOf, setSource, sourceOf, sourceText, unitName } from './rack'
 import { AUTO_CH, RACK_LETTERS } from './rackState'
 import { CHANNELS, MATRICES, MIXES, type Pm7State } from './state'
 import { kindOf, numOf, stripOf } from './strips'
@@ -52,8 +52,8 @@ const SOURCES: Record<string, PortGroup[]> = {
 }
 /** Channel inputs, A and B side by side. */
 const CHANNEL_INPUTS = Array.from({ length: CHANNELS / 12 }, (_, i): PortGroup => { const ch = Array.from({ length: 12 }, (_, k) => i * 12 + k + 1); return { label: `DSP:CH ${ch[0]}A-${ch[11]}B`, ports: ch.flatMap((n) => [`A ${n}`, `B ${n}`]), names: ch.flatMap((n) => [`${n}A`, `${n}B`]) } })
-function groupsOf(s: S, side: string): PortGroup[] {
-  return side === 'in' ? [...IN_GROUPS, ...rackGroups(s)] : side === 'dst' || side === 'usb' ? CHANNEL_INPUTS : SOURCES[side] ?? OUT_GROUPS
+function groupsOf(s: S, side: string, what: string): PortGroup[] {
+  return side === 'in' && what.startsWith('board') ? IN_GROUPS : side === 'in' ? [...IN_GROUPS, ...rackGroups(s)] : side === 'dst' || side === 'usb' ? CHANNEL_INPUTS : SOURCES[side] ?? OUT_GROUPS
 }
 
 /** 'OMNI 3' → 'CS1:OMNI3', as the buttons write a port. */
@@ -78,6 +78,8 @@ function inPlace(s: S, what: string): { get: () => string; set: (v: string) => v
     case 'din': { const x = s.monitor.directIn[n]; return x ? { get: () => x.port, set: (v) => { x.port = v } } : null }
     case 'tb': return { get: () => s.talk.input.port, set: (v) => { s.talk.input.port = v } }
     case 'rta': return { get: () => s.rta.src[n], set: (v) => { s.rta.src[n] = v } }
+    // the way back of an OUTBOARD: 'board 0 1'
+    case 'board': { const b = blockFrom(what); const x = b && s.rack.boards[b.at]; return x ? { get: () => x.in[b.side], set: (v) => { x.in[b.side] = v } } : null }
     case 'key': { const m = /^key (.+) (\d)$/.exec(what); const x = m && stripOf(s, m[1])?.dyn[Number(m[2])]; return x ? { get: () => x.keySrc, set: (v) => { x.keySrc = v || 'SELF POST EQ' } } : null }
   }
   return null
@@ -86,7 +88,7 @@ function inPlace(s: S, what: string): { get: () => string; set: (v: string) => v
 export function openPorts(s: S) {
   const [verb, side, what = ''] = s.ui.sub.split('|')
   if (verb !== 'port') return null
-  const groups = groupsOf(s, side)
+  const groups = groupsOf(s, side, what)
   const at = Math.min(groups.length - 1, s.ui.port)
   const one = ONE.test(side)
   const now = side === 'in' ? inPlace(s, what)?.get() ?? '' : one ? heard(s, side, what) : ''
@@ -109,7 +111,7 @@ function hear(d: D, side: string, what: string, v: string): void {
   if (!b) return
   const m = /^ins (\d) \? (.+)$/.exec(v)
   if (!m) return setSource(d, b, v)
-  const taken = (k: number) => Object.values(d.rack.units).some((u) => u.src.includes(`ins ${m[1]} ${k} ${m[2]}`)) || Object.values(d.rack.geq).some((g) => g.src === `ins ${m[1]} ${k} ${m[2]}`) || d.rack.auto.ch.some((c) => c.src === `ins ${m[1]} ${k} ${m[2]}`)
+  const taken = (k: number) => sources(d.rack).has(`ins ${m[1]} ${k} ${m[2]}`)
   setSource(d, b, `ins ${m[1]} ${Math.max(0, [0, 1, 2, 3].findIndex((k) => !taken(k)))} ${m[2]}`)
 }
 /** The port of a rack block or a side of the recorder, as a channel's input names it. */
@@ -142,7 +144,7 @@ export const inputUsed = (s: S, p: string) => s.patch.inputs.includes(p) || s.pa
 
 export function openPort(d: D, side: string, what: string): void {
   d.ui.sub = `port|${side}|${what}`
-  const groups = groupsOf(d, side)
+  const groups = groupsOf(d, side, what)
   const o = openPorts(d)!
   d.ui.port = Math.max(0, groups.findIndex((g) => g.ports.some(o.lit)))
 }

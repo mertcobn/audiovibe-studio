@@ -42,7 +42,7 @@ export function insertCell(t: Tools, id: string, n: number, k: number, x0: numbe
 export function insertTitles(s: Pm7State, id: string, n: number): { b?: Block; title: string; icon: string }[] {
   return [0, 1, 2, 3].map((k) => {
     const b = stripBlock(s, id, n, k)
-    const icon = !b ? '' : b.kind === 'plug' ? s.rack.units[b.at].type : b.kind === 'geq' ? s.rack.geq[b.at].type : 'Automixer'
+    const icon = !b ? '' : b.kind === 'plug' ? s.rack.units[b.at].type : b.kind === 'geq' ? s.rack.geq[b.at].type : b.kind === 'board' ? 'OUTBOARD' : 'Automixer'
     return { b, title: b ? icon : 'BLANK', icon }
   })
 }

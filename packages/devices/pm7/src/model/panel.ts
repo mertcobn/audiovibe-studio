@@ -147,6 +147,7 @@ export function pressKey(d: D, key: string, { shift = false, with: held = () => 
     case 'scene-recall': if (d.prefs.recall) popup(d, 'recall?'); else { recallScene(d, d.scene.sel); captureScene(d) } return
     // UTILITY (OM p.67)
     case 'system': return popup(d, d.ui.popup === 'setup/config' ? '' : 'setup/config')
+    case 'phones-jack-1': case 'phones-jack-2': d.monitor.plug = key === 'phones-jack-1' ? 0 : 1; return
     case 'talkback-on': d.monitor.talkback = !d.monitor.talkback; return
     // Selected Channel (OM p.64-66)
     case 'sc-dec': return stepSelected(d, -1)
@@ -343,6 +344,8 @@ export function turnKnob(d: D, knob: string, n: number, fine = false): void {
   const clamp = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 1000) / 1000
   if (knob === 'talkback-level') { d.monitor.talkbackLevel = clamp(d.monitor.talkbackLevel + n * 0.02); return }
   if (knob === 'monitor-a' || knob === 'monitor-b') { const i = knob === 'monitor-a' ? 0 : 1; d.monitor.knob[i] = clamp(d.monitor.knob[i] + n * (fine ? 0.005 : 0.02)); return }
+  if (knob === 'phones-1' || knob === 'phones-2') { const i = knob === 'phones-1' ? 0 : 1; d.monitor.phones[i] = clamp(d.monitor.phones[i] + n * (fine ? 0.005 : 0.02)); return }
+  if (knob === 'light') { d.monitor.light = clamp(d.monitor.light + n * 0.02); return }
   if (knob.startsWith('udk-knob-')) return turnUdk(d, d.udk.knobs[d.ui.udkBank][Number(knob.slice(9)) - 1], n, fine)
   const [part, tag, at] = knob.split('-')
   if (part === 'screen' && d.ui.popupBay === bayOf(tag) && d.ui.popup && !/^(ch|meter)\//.test(d.ui.popup) && !isMenu(d.ui.popup)) {

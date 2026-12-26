@@ -234,6 +234,7 @@ export function stateGains(s: Pm7State): WorkletGains {
     mode: m.outMode[b] as WorkletGains['monitors'][number]['mode'], center: m.center[b], eq: eqFilters(48000, m.eq[b]),
     dim: (m.dimmer ? dbToGain(m.dimLevel) : 1) * (talking ? dbToGain(m.dimTalk) : 1),
   }))
+  const ear = m.plug ? 1 : 0
   const virtual = new Float32Array(VIRTUAL.length)
   const knob = [0, 1].map((b) => knobGain(m.knob[b]))
   for (const b of [0, 1]) {
@@ -263,8 +264,8 @@ export function stateGains(s: Pm7State): WorkletGains {
     mono: s.stereos[1].mono,
     links: pairs.slice(),
     jacks: Array.from({ length: JACKS }, (_, j) => (power ? jackNode(sources[j]) : -1)),
-    // PHONES LEVEL LINK: the monitor fader turns the phones too; [ON] does not (OM p.166)
-    phones: { gain: power ? knob[0] * (m.link[0] ? dbToGain(m.fader[0]) : 1) : 0, cue: active[0], monPost: s.phones[0].mon === 'POST DELAY', cuePost: s.phones[0].cue === 'POST DELAY', center: s.phones[0].center },
+    // PHONES LEVEL LINK: the monitor's knob and fader turn the phones, too; [ON] does not (OM p.36, p.167)
+    phones: { from: ear, gain: power ? knobGain(m.phones[ear]) * (m.link[ear] ? knob[ear] * dbToGain(m.fader[ear]) : 1) : 0, cue: active[ear], monPost: s.phones[ear].mon === 'POST DELAY', cuePost: s.phones[ear].cue === 'POST DELAY', center: s.phones[ear].center },
     talk: {
       on: talking, jack: (talk.invert ? -1 : 1) * knobGain(m.talkbackLevel) * dbToGain(talk.gain), input: talk.input.on ? (talk.input.invert ? -1 : 1) : 0,
       jackHpf: hpf(talk.hpf), inputHpf: hpf(talk.input.hpf), silk: talk.input.silk.on && usesSilk(talk.input.port) ? { red: talk.input.silk.color === 'RED', texture: talk.input.silk.texture } : null,

@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest'
 import { gridCols } from './patchGrid'
 import { turnTouch, moveFader, pressButton, pressKey, shownFader } from './panel'
 import { param } from './params'
-import { openPorts, playsText } from './ports'
+import { openPorts, outPortText, playsText } from './ports'
 import { mountPlug, plugValue, stripBlock, turnPlug } from './rack'
 import { activeKnob } from './screen'
-import { createPm7State, type Pm7State } from './state'
+import { createPm7State, parsePm7State, type Pm7State } from './state'
 
 const run = (s: Pm7State, ...btns: string[]) => btns.reduce((v, b) => produce(v, (d) => { pressButton(d, b) }), s)
 const start = () => produce(createPm7State(), (d) => { d.selected = 'ch 1' })
@@ -65,6 +65,14 @@ describe('a GEQ on the faders', () => {
 })
 
 describe('patches of the rack', () => {
+  it('OUTBOARD goes into a block without DSP; its ports are chosen in its window (OM p.206-208)', () => {
+    let s = run(start(), 'rk-ins|0|2|l', 'rk-mount|ins 0 2 ch 1', 'rk-tab|OUTBOARD', 'rk-pick|OUTBOARD|', 'rk-mount-ok|')
+    expect(stripBlock(s, 'ch 1', 0, 2)).toEqual({ kind: 'board', at: 0, side: 0 })
+    s = run(s, 'port-out|iout 0 2 ch 1', 'port-group|0', 'port-pick|4', 'close', 'port-in|board 0 0', 'port-group|0', 'port-pick|6', 'close')
+    expect([s.patch.outputs[4], s.rack.boards[0].in[0], outPortText(s, 'iout 0 2 ch 1'), s.ui.popup]).toEqual(['iout 0 2 ch 1', 'OMNI 7', 'CS1:OMNI5', 'ins/0/2'])
+    expect(parsePm7State(JSON.parse(JSON.stringify(s))).rack.boards).toEqual(s.rack.boards)
+    expect(run(s, 'rk-mount|ins 0 2 ch 1', 'rk-pick||', 'rk-mount-ok|').rack.boards).toEqual({})
+  })
   const sent = () => run(createPm7State(), 'open|l|rack', 'rk-mount|rack', 'rk-pick|REV-X|', 'rk-mount-ok|', 'rk-assign-ok|')
   it('takes a MIX as its input and gives a channel its output', () => {
     let s = run(sent(), 'port-src|plug 0 0')

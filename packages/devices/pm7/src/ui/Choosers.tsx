@@ -3,6 +3,7 @@
 
 import { openChooser } from '../model/chooser'
 import { playsText, recText, openPorts, outPortText, portText } from '../model/ports'
+import { blockFrom, sourceOf, sourceText } from '../model/rack'
 import type { Pm7State } from '../model/state'
 import { kindOf, numOf } from '../model/strips'
 import { range } from './menuParts'
@@ -34,6 +35,8 @@ function patchName(s: Pm7State, what: string): [string, string] {
   switch (kindOf(what)) {
     case 'din': return ['DIRECT INPUT', `DIRECT IN ${n + 1}`]
     case 'dout': return ['DIRECT OUT', `CH ${n + 1}`]
+    case 'iout': return ['INSERT OUT', sourceText(what).replace('\n', '')]
+    case 'board': { const b = blockFrom(what); return ['INSERT IN', b ? sourceText(sourceOf(s.rack, b)).replace('\n', '') : ''] }
     case 'tb': return ['TALKBACK', 'TALKBACK']
     case 'rta': return ['RTA', `RTA ${'AB'[n]}`]
     case 'key': return ['KEY IN', longName(what.slice(4).replace(/ \d$/, ''))]

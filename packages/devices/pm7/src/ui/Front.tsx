@@ -5,6 +5,7 @@ import { useStore } from 'zustand'
 import { pm7Usb } from '../recorder'
 import { memo, useRef, useState, type CSSProperties } from 'react'
 import { PM7_CANVAS as C } from '../layout'
+import { FrontEdge } from './FrontEdge'
 import { ledsLit, type Pm7Meters } from '../meters'
 import { cueLamp } from '../model/cue'
 import { editable, faderKey, offsetOf, sendKey } from '../model/overlay'
@@ -516,6 +517,7 @@ export function Front({ label, state: given, onStateChange }: Pm7FrontProps) {
       <SelectedParts strip={stripOf(state, sel) ?? state.channels[0]} id={sel} state={state} />
       <CentreParts state={state} />
       <UtilityParts monitor={state.monitor} off={off} />
+      <FrontEdge phones={state.monitor.phones} plug={state.monitor.plug} light={off ? 0 : state.monitor.light} />
     </svg>
   )
 }

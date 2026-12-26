@@ -3,12 +3,15 @@
 
 import type { ReactNode } from 'react'
 import { plugType, plugParams, typeLine } from '../model/plugins'
-import { blockId, geqPair, hasTempo, plugText, sourceText, unitName, geqName, type Block } from '../model/rack'
+import { blockId, boardOut, geqPair, hasTempo, plugText, sourceText, unitName, geqName, type Block } from '../model/rack'
 import { insertOf, knobName, openBlock, shownSide, unitPages } from '../model/rackMenu'
 import { geqSize, type PlugUnit } from '../model/rackState'
+import { outPortText, portText } from '../model/ports'
 import { AutoWindow } from './AutoWindow'
 import { GeqWindow } from './GeqWindow'
 import { range } from './menuParts'
+import { F, Flat } from './flat'
+import { Xlrs } from './PlugIcons'
 import { Panel, PANELS } from './PlugPanels'
 import { copyMark, endField, InsertHead, ioOf, pasteMark } from './Rack'
 import { BAR, BG, insertPlace, rackBtn } from './rackParts'
@@ -104,6 +107,29 @@ function sourceOfPlace(t: Tools): string {
   return insertPlace(t.s, insertOf(t.s), Number(n), Number(k))
 }
 
+/** OUTBOARD (OM p.207): the ports an external device is on. TODO(verify) the second pair of a stereo strip; the OM shows a channel's. */
+function BoardWindow({ t, at: n }: { t: Tools; at: number }) {
+  const { s } = t
+  const u = s.rack.boards[n]
+  const sides = u.src[1] ? [0, 1] : [0]
+  const b = (side: number): Block => ({ kind: 'board', at: n, side })
+  return (
+    <g data-plug="OUTBOARD">
+      {t.rect(0, 0, 1027, 602, BG)}<InsertHead t={t} />
+      {t.field(10, 53, 165, 112, 'MOUNT', { id: `rk-mount|${sourceOfPlace(t)}`, size: 13.5 })}
+      {t.rect(173, 47, 852, 561, '#19191b')}{t.rect(177, 49, 850, 559, STRIPES)}
+      <Flat t={t} x={426} y={223} w={180} h={136} size={[180, 136]}><Xlrs x={36} y={58} fill="#5c5f69" /><F x={90} y={118} s={30} fill="#5c5f69">OUTBOARD</F></Flat>
+      <Cells t={t} u={null} side={0} />
+      {t.text(98, 142, 11, 'OUTPUT', 'is-grey is-plain')}{t.text(948, 142, 11, 'INPUT', 'is-grey is-plain')}
+      {sides.map((k) => <g key={k}>{sides.length > 1 && [23, 873].map((x) => <g key={x}>{t.text(x, 170 + k * 44, 11, 'LR'[k], 'is-grey')}</g>)}{t.field(33, 151 + k * 44, 165, 190 + k * 44, outPortText(s, boardOut(s.rack, b(k))), { id: `port-out|${boardOut(s.rack, b(k))}` })}{t.field(883, 151 + k * 44, 1015, 190 + k * 44, portText(u.in[k]), { id: `port-in|${blockId(b(k))}` })}</g>)}
+      {t.text(897, 262, 12.5, 'OUT', 'is-grey')}{t.text(977, 262, 12.5, 'IN', 'is-grey')}
+      {[false, true].map((back) => sides.map((k) => <g key={`${back}${k}`}><Seg t={t} x={(back ? 963 : 903) + (sides.length > 1 ? k * 16 - 8 : 0)} y={271} h={206} w={12} steps={STEPS} read={ioOf(s, b(k), back)} /></g>))}
+      {LEVELS.map(([l, y]) => <g key={l}>{t.text(938, y - 40, 10.5, l, 'is-grey is-plain')}{t.line([[919, y - 40], [923, y - 40]], '#8e8e90', 0.8)}{t.line([[955, y - 40], [960, y - 40]], '#8e8e90', 0.8)}</g>)}
+      {t.rect(1, 1, 1026, 601, 'none', 0, '#4561b4', 2)}
+    </g>
+  )
+}
+
 export function UnitWindow({ t }: { t: Tools }) {
   const { s } = t
   const b = openBlock(s)
@@ -122,6 +148,7 @@ export function UnitWindow({ t }: { t: Tools }) {
   const clip = !!s.ui.rk.geqClip
   if (b.kind === 'plug') return <PlugFrame t={t} b={b} head={ins ? <InsertHead t={t} /> : <Unit t={t} name={`${unitName(b.at)}${u.version === 'DUAL' ? ` ${'AB'[b.side]}` : ''}`} />} />
   if (b.kind === 'auto') return <AutoWindow t={t} head={ins ? <InsertHead t={t} /> : <Unit t={t} name="GEQ 1" />} />
+  if (b.kind === 'board') return <BoardWindow t={t} at={b.at} />
   const g = s.rack.geq[b.at]
   return <GeqWindow t={t} half={b.at} pair={geqPair(s.rack, b.at)} mount={ins ? sourceOfPlace(t) : `geq ${b.at}`} head={<>{ins ? <InsertHead t={t} /> : <Unit t={t} name={geqSize(g.type) === 2 ? `GEQ ${(b.at >> 1) + 1}` : geqName(b.at)} />}<Edit t={t} lib={`lib|${g.peq ? 'peq' : 'geq'}|${b.at}`} clip={clip} /></>} />
 }

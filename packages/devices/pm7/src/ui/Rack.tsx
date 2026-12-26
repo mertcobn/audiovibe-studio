@@ -22,8 +22,8 @@ export const PLATE_STEPS = [0, -3, -6, -12, -18, -24, -30, -40, -50, -60]
 /** The number of the peaks of a side: units of one set of parameters have both sides in one meter. */
 export function ioOf(s: Pm7State, b: Block, out: boolean): (m: Pm7Meters) => number {
   const dual = b.kind === 'plug' && s.rack.units[b.at]?.version === 'DUAL'
-  const id = b.kind === 'plug' ? `p${b.at}.${dual ? b.side : 0}` : `${b.kind === 'geq' ? 'g' : 'a'}${b.at}`
-  const i = (out ? 2 : 0) + (b.kind === 'plug' && !dual ? b.side : 0)
+  const id = b.kind === 'plug' ? `p${b.at}.${dual ? b.side : 0}` : `${b.kind === 'geq' ? 'g' : b.kind === 'board' ? 'o' : 'a'}${b.at}`
+  const i = (out ? 2 : 0) + (b.kind === 'board' || (b.kind === 'plug' && !dual) ? b.side : 0)
   return (m) => m.rack[id]?.io[i] ?? -120
 }
 
@@ -230,8 +230,8 @@ function MountWindow({ t }: { t: Tools }) {
       {t.line([[2, 84], [1025, 84]], '#434345', 1)}
       {tabs.map((l, i) => t.btn(13 + i * 111, 48, 110 + i * 111, 83, l, l === tab ? 'tab' : 'dark', `rk-tab|${l}`, 13))}
       {t.btn(18, 104, 171, 147, 'BLANK', pick ? 'dark' : 'light', 'rk-pick||', 13)}
-      {usage(t, 825, 97, geq ? 'GEQ/PEQ DSP USAGE' : 'PLUG-IN DSP USAGE', geq ? `${usedGeq(rack)} / 48 Used` : `${usedUnits(rack)} / 384 Used`, geq ? 48 - usedGeq(rack) : maxSize(rack))}
-      {geq
+      {tab !== 'OUTBOARD' && usage(t, 825, 97, geq ? 'GEQ/PEQ DSP USAGE' : 'PLUG-IN DSP USAGE', geq ? `${usedGeq(rack)} / 48 Used` : `${usedUnits(rack)} / 384 Used`, geq ? 48 - usedGeq(rack) : maxSize(rack))}
+      {tab === 'OUTBOARD' ? button(435, 315, 'OUTBOARD', 'OUTBOARD', '', '', false, pick === 'OUTBOARD') : geq
         ? PEQ_ROWS.map((row, r) => row.map(([name, label], i) => button(267 + i * 168, 312 + r * 58, name, label, '', '', /Auto/.test(name) ? ins : nextGeq(rack, 0, geqSize(name)) < 0, pick === name)))
         : mountRows(tab).map((row, r) => row.map(([name, v], i) => { const p = plugType(name)!; return button(18 + i * 168, 199 + r * 58, name, typeLine(p, v), String(p.size), v, !!p.off || p.size > maxSize(rack), pick === name && ver === v) }))}
       {t.btn(366, 552, 480, 590, 'CANCEL', 'dark', 'rk-cancel|', 13)}{t.btn(550, 552, 664, 590, 'OK', 'dark', 'rk-mount-ok|', 13)}

@@ -12,7 +12,7 @@ import type { Pm7State } from '../model/state'
 import { rioOutJacks } from '../model/patch'
 import { sounding } from '../model/scenes'
 import { SELECTABLE, stripOf } from '../model/strips'
-import { auxFeeds, inputMap, jackFeeds, keyMap, listenJacks, portGains, procs, stateGains } from './params'
+import { auxFeeds, boardFeeds, inputMap, jackFeeds, keyMap, listenJacks, portGains, procs, stateGains } from './params'
 import { recorderSettings, setRecorderBackend, takePiece, tapeAt } from '../recorder'
 import { rtaLevels } from './rta'
 import { JACKS, POINTS, STA_L, type Pm7Peaks, type Pm7Piece, type ToPm7Worklet } from './protocol'
@@ -109,10 +109,11 @@ function push() {
   const keys = keyMap(deviceId, ports, units, s)
   const jacks = jackFeeds(deviceId, ports, units, s)
   const aux = auxFeeds(deviceId, ports, units, s)
-  const key = JSON.stringify([map, keys, jacks, aux])
+  const boards = boardFeeds(deviceId, ports, units, s)
+  const key = JSON.stringify([map, keys, jacks, aux, boards])
   if (key !== sentMap) {
     sentMap = key
-    post({ t: 'inputs', map, keys, jacks, aux })
+    post({ t: 'inputs', map, keys, jacks, aux, boards })
   }
   const rack = rackUnits(s, SAMPLE_RATE, sentRack)
   const wires = rackWires(s)

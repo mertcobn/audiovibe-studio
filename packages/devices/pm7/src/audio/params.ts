@@ -85,6 +85,14 @@ export function jackFeeds(deviceId: string, ports: (string | undefined)[], units
   })
 }
 
+/** OUTBOARDs in the INSERTs and the feeds of the ports they come back on. */
+export function boardFeeds(deviceId: string, ports: (string | undefined)[], units: readonly number[], s: Pm7State): [string, number[]][] {
+  return Object.entries(s.rack.boards).flatMap(([at, b]) => b.in.flatMap((src, side): [string, number[]][] => {
+    const p = src && channelPorts(deviceId, units, [src])[0]
+    return p ? [[`o${at} ${side}`, ports.flatMap((q, k) => (q === p ? [k] : []))]] : []
+  }))
+}
+
 /** Ports of the aux inputs (protocol.ts AUX). */
 const auxPorts = (s: Pm7State) => [...s.monitor.directIn.map((d) => d.port), s.talk.input.port, ...s.rta.src]
 export function auxFeeds(deviceId: string, ports: (string | undefined)[], units: readonly number[], s: Pm7State): number[][] {
@@ -113,7 +121,7 @@ export function portGains(deviceId: string, s: Pm7State, units: readonly number[
   const talk = channelPorts(deviceId, units, [s.talk.input.port])[0]
   if (talk) out[talk] ??= s.talk.input.gain
   // a port that only keys a processor or plays straight into an output: its head amp as from the factory
-  for (const src of [...portKeys(s).map((k) => k[2]), ...Object.values(portSources(s)), ...auxPorts(s)]) { const p = channelPorts(deviceId, units, [src])[0]; if (p) out[p] ??= GAIN_MIN }
+  for (const src of [...portKeys(s).map((k) => k[2]), ...Object.values(portSources(s)), ...auxPorts(s), ...Object.values(s.rack.boards).flatMap((b) => b.in)]) { const p = channelPorts(deviceId, units, [src])[0]; if (p) out[p] ??= GAIN_MIN }
   return out
 }
 

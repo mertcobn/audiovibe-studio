@@ -18,7 +18,7 @@ function play(type: string, version: string, set: Params = {}, hz = 1000, amp = 
   const e = new RackEngine(FS, 120)
   e.setUnits(rackUnits(s, FS, new Map()))
   const dual = version === 'DUAL'
-  e.wire({ inserts: [[0, 1, 0, 'p0.0', 0], [1, 1, 0, dual ? 'p0.1' : 'p0.0', dual ? 0 : 1]], sends: [], returns: [], cues: [], keys: [] })
+  e.wire({ inserts: [[0, 1, 0, 'p0.0', 0], [1, 1, 0, dual ? 'p0.1' : 'p0.0', dual ? 0 : 1]], sends: [], returns: [], cues: [], keys: [], outs: [] })
   const nodes: Host[] = [0, 1].map(() => ({ buf: new Float32Array(Q), live: true }))
   let peak = 0
   let sum = 0

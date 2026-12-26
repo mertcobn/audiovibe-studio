@@ -6,13 +6,13 @@ import type { ReverbSettings, ReverbTone } from '@audiovibe/cl5/dsp/reverbDsp'
 import { modeNow } from '../model/automix'
 import { eqFilters } from '../model/eq'
 import { nodeOf } from '../model/gains'
-import { activeInputs } from '../model/patch'
+import { activeInputs, outputSources } from '../model/patch'
 import { effectOf, MIX_BAL, plugType, PREMIUM_OF, type Params } from '../model/plugins'
-import { blockFrom, geqs, mounted, rackPort, type Block } from '../model/rack'
+import { blockFrom, geqs, mounted, rackPort, sources, type Block } from '../model/rack'
 import type { GeqUnit, PlugUnit } from '../model/rackState'
 import { INSERT_POINTS, OUT_INSERT_POINTS, type Pm7State } from '../model/state'
 import { stripOf } from '../model/strips'
-import { N_NODES, PHONES0, VIRTUAL } from './protocol'
+import { JACKS, N_NODES, PHONES0, VIRTUAL } from './protocol'
 import type { RackWires, UnitProc } from './rackEngine'
 
 const TONES: Record<string, ReverbTone> = { HALL: 'hall', ROOM: 'room', STAGE: 'hall', PLATE: 'plate' }
@@ -48,11 +48,11 @@ function geqProc(u: GeqUnit, fs: number): UnitProc {
   return { kind: 'eq', on: u.on, biquads }
 }
 
-export const unitId = (b: Block, dual = false) => (b.kind === 'plug' ? `p${b.at}.${dual ? b.side : 0}` : b.kind === 'geq' ? `g${b.at}` : `a${b.at}`)
+export const unitId = (b: Block, dual = false) => (b.kind === 'plug' ? `p${b.at}.${dual ? b.side : 0}` : b.kind === 'geq' ? `g${b.at}` : b.kind === 'board' ? `o${b.at}` : `a${b.at}`)
 /** The unit of the worklet a block is, and which of its sides. */
 export function unitOf(s: Pm7State, b: Block): [string, number] {
   const dual = b.kind === 'plug' && s.rack.units[b.at]?.version === 'DUAL'
-  return [unitId(b, dual), b.kind === 'plug' && !dual ? b.side : 0]
+  return [unitId(b, dual), b.kind === 'board' || (b.kind === 'plug' && !dual) ? b.side : 0]
 }
 
 const seen = new WeakMap<object, Map<string, { proc: UnitProc; key: string }>>()
@@ -72,27 +72,28 @@ export function rackUnits(s: Pm7State, fs: number, sent: Map<string, string>): [
   }
   for (const [at, u] of mounted(s.rack)) u.params.forEach((_, k) => { if (u.version === 'DUAL' ? u.src[k] : u.src.some(Boolean)) add(`p${at}.${k}`, u, () => plugProc(u, k)) })
   for (const [at, u] of geqs(s.rack)) if (u.src) add(`g${at}`, u, () => geqProc(u, fs))
+  for (const [at, u] of Object.entries(s.rack.boards)) add(`o${at}`, u, () => ({ kind: 'board' }))
   const { auto } = s.rack
   auto.ch.forEach((c, i) => { if (c.src) add(`a${i}`, { c, m: auto.mute }, () => ({ kind: 'auto', group: c.group, mode: modeNow(auto, c), weight: c.weight, mute: auto.mute[c.group] })) })
   for (const id of [...sent.keys()]) if (!here.has(id)) { sent.delete(id); list.push([id, null]) }
   return list
 }
 
-/** Where an insert sits: a node, a row of VIRTUAL (MONITOR, CUE) or PHONES A. PHONES B has no jack on this site, so its inserts are not heard. */
-const hostOf = (strip: string) => { if (strip.startsWith('ph a')) return PHONES0 + (strip.endsWith('r') ? 1 : 0); const row = VIRTUAL.indexOf(strip); return row >= 0 ? N_NODES + row : nodeOf(strip) }
+/** Where an insert sits: a node, a row of VIRTUAL (MONITOR, CUE) or the PHONES the headphones are in. */
+const hostOf = (strip: string) => { if (strip.startsWith('ph ')) return PHONES0 + (strip.endsWith('r') ? 1 : 0); const row = VIRTUAL.indexOf(strip); return row >= 0 ? N_NODES + row : nodeOf(strip) }
 /** Whether an INSERT is switched on, and its point in the order of the signal. */
 function insertAt(s: Pm7State, n: number, strip: string): number {
   const [kind, bus] = strip.split(' ')
   const b = bus === 'b' ? 1 : 0
   if (kind === 'mon') return s.monitor.insert[b] ? 0 : -1
   if (kind === 'cue') return s.cue.insert[b] ? 0 : -1
-  if (kind === 'ph') return b || !s.phones[0].insert ? -1 : 0
+  if (kind === 'ph') return b === (s.monitor.plug ? 1 : 0) && s.phones[b].insert ? 0 : -1
   const x = stripOf(s, kind === 'st' ? `${kind} ${bus}` : strip)
   if (!x?.insert[n]) return -1
   return Math.max((INSERT_POINTS as readonly string[]).indexOf(x.insertPoint[n]), (OUT_INSERT_POINTS as readonly string[]).indexOf(x.insertPoint[n]), 0)
 }
 export function rackWires(s: Pm7State): RackWires {
-  const w: RackWires = { inserts: [], sends: [], returns: [], cues: [], keys: [] }
+  const w: RackWires = { inserts: [], sends: [], returns: [], cues: [], keys: [], outs: [] }
   const add = (b: Block, src: string) => {
     if (!src) return
     const [id, side] = unitOf(s, b)
@@ -107,6 +108,8 @@ export function rackWires(s: Pm7State): RackWires {
     if (u.key && nodeOf(u.key) >= 0) u.params.forEach((_, k) => w.keys.push([`p${at}.${k}`, nodeOf(u.key)]))
   }
   for (const [at, u] of geqs(s.rack)) add({ kind: 'geq', at, side: 0 }, u.src)
+  for (const [at, u] of Object.entries(s.rack.boards)) u.src.forEach((x, side) => add({ kind: 'board', at: Number(at), side }, x))
+  outputSources(s).forEach((x, j) => { const b = x.startsWith('iout ') ? sources(s.rack).get(x.replace(/^iout/, 'ins')) : undefined; if (b?.kind === 'board' && j < JACKS) w.outs.push([j, ...unitOf(s, b)]) })
   s.rack.auto.ch.forEach((c, at) => add({ kind: 'auto', at, side: 0 }, c.src))
   activeInputs(s.patch).forEach((p, ch) => { const b = /^(PLUG|GEQ) /.test(p) ? rackPort(s.rack, p) : null; if (b) w.returns.push([ch, ...unitOf(s, b)]) })
   s.ui.rk.cue.forEach((c, k) => {

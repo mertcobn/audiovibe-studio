@@ -61,24 +61,25 @@ export const geqAt = (r: R, half: number) => geqs(r).find(([k, u]) => half >= k 
 
 // ---- the INSERT blocks
 
-/** What sits in a block: a side of a plug-in, a GEQ or a channel of the Automixer. */
-export interface Block { kind: 'plug' | 'geq' | 'auto'; at: number; side: number }
+/** What sits in a block: a side of a plug-in, a GEQ, a channel of the Automixer or a side of an OUTBOARD. */
+export interface Block { kind: 'plug' | 'geq' | 'auto' | 'board'; at: number; side: number }
 const src = (n: number, k: number, strip: string) => `ins ${n} ${k} ${strip}`
 function scan(r: R): Map<string, Block> {
   const out = new Map<string, Block>()
   for (const [at, u] of mounted(r)) u.src.forEach((x, side) => { if (x) out.set(x, { kind: 'plug', at, side }) })
   for (const [at, u] of geqs(r)) if (u.src) out.set(u.src, { kind: 'geq', at, side: 0 })
   r.auto.ch.forEach((c, at) => { if (c.src) out.set(c.src, { kind: 'auto', at, side: 0 }) })
+  for (const [at, b] of Object.entries(r.boards)) b.src.forEach((x, side) => { if (x) out.set(x, { kind: 'board', at: Number(at), side }) })
   return out
 }
-const known = new WeakMap<object, { geq: object; auto: object; map: Map<string, Block> }>()
+const known = new WeakMap<object, { geq: object; auto: object; boards: object; map: Map<string, Block> }>()
 /** Every source that is taken, and by what. */
 export function sources(r: R): Map<string, Block> {
   if (isDraft(r)) return scan(r)
   const hit = known.get(r.units)
-  if (hit?.geq === r.geq && hit.auto === r.auto) return hit.map
+  if (hit?.geq === r.geq && hit.auto === r.auto && hit.boards === r.boards) return hit.map
   const map = scan(r)
-  known.set(r.units, { geq: r.geq, auto: r.auto, map })
+  known.set(r.units, { geq: r.geq, auto: r.auto, boards: r.boards, map })
   return map
 }
 export const blockOf = (r: R, n: number, k: number, strip: string) => sources(r).get(src(n, k, strip))
@@ -99,7 +100,7 @@ export const stripBlock = (s: S, id: string, n: number, k: number) => blockOf(s.
 export function blockTitle(r: R, b: Block | undefined): string {
   if (!b) return 'BLANK'
   if (b.kind === 'plug') { const u = r.units[b.at]; return u.title[Math.min(b.side, u.title.length - 1)] }
-  return b.kind === 'geq' ? r.geq[b.at].type : 'Automixer'
+  return b.kind === 'geq' ? r.geq[b.at].type : b.kind === 'board' ? 'OUTBOARD' : 'Automixer'
 }
 export const blockBypassed = (r: R, b: Block) => (b.kind === 'plug' ? r.units[b.at].bypass[Math.min(b.side, r.units[b.at].bypass.length - 1)] : b.kind === 'geq' ? !r.geq[b.at].on : false)
 export function toggleBlock(d: D, b: Block): void {
@@ -112,6 +113,7 @@ export function freeSource(d: D, x: string): void {
   for (const [, u] of mounted(d.rack)) u.src.forEach((v, i) => { if (v === x) u.src[i] = '' })
   for (const [, u] of geqs(d.rack)) if (u.src === x) u.src = ''
   for (const c of d.rack.auto.ch) if (c.src === x) c.src = ''
+  for (const b of Object.values(d.rack.boards)) b.src.forEach((v, i) => { if (v === x) b.src[i] = '' })
 }
 
 // ---- mounting
@@ -149,6 +151,15 @@ export function insertUnit(d: D, at: number, n: number, k: number, strip: string
 function dropEmpty(d: D, b: Block): void {
   if (b.kind === 'plug' && d.rack.units[b.at]?.src.every((x) => !x)) delete d.rack.units[b.at]
   if (b.kind === 'geq' && d.rack.geq[b.at]?.src === '') delete d.rack.geq[b.at]
+  if (b.kind === 'board' && d.rack.boards[b.at]?.src.every((x) => !x)) delete d.rack.boards[b.at]
+}
+/** OUTBOARD into a block of an INSERT; it has no DSP and no place in a rack. */
+export function mountBoard(d: D, n: number, k: number, strip: string): void {
+  clearBlock(d, n, k, strip)
+  const sides = sidesOf(d, strip)
+  let at = 0
+  while (d.rack.boards[at]) at++
+  d.rack.boards[at] = { src: [src(n, k, sides[0]), sides[1] ? src(n, k, sides[1]) : ''], in: ['', ''] }
 }
 export function clearBlock(d: D, n: number, k: number, strip: string): void {
   for (const id of sidesOf(d, strip)) {
@@ -219,12 +230,14 @@ const SHORT: Record<string, string> = { ch: 'CH', mix: 'MX ', mtx: 'MT ', st: 'S
 /** 'MX 1', 'STA L', 'INS1A CH 1': what a side processes, as the rack writes it. */
 export function sourceText(x: string): string {
   if (!x) return '----'
-  const m = /^ins (\d) (\d) (.+)$/.exec(x)
+  const m = /^i(?:ns|out) (\d) (\d) (.+)$/.exec(x)
   const [kind, a, b = ''] = (m ? m[3] : x).split(' ')
   const name = b ? `${SHORT[kind].trim()}${a.toUpperCase()} ${b.toUpperCase()}` : `${SHORT[kind]}${a}`
   return m ? `${name}\n INS${Number(m[1]) + 1}${'ABCD'[Number(m[2])]}` : name
 }
-export const sourceOf = (r: R, b: Block): string => (b.kind === 'plug' ? r.units[b.at]?.src[b.side] : b.kind === 'geq' ? r.geq[b.at]?.src : r.auto.ch[b.at]?.src) ?? ''
+export const sourceOf = (r: R, b: Block): string => (b.kind === 'plug' ? r.units[b.at]?.src[b.side] : b.kind === 'geq' ? r.geq[b.at]?.src : b.kind === 'board' ? r.boards[b.at]?.src[b.side] : r.auto.ch[b.at]?.src) ?? ''
+/** The output ports' name for what an OUTBOARD sends. */
+export const boardOut = (r: R, b: Block) => sourceOf(r, b).replace(/^ins/, 'iout')
 /** Gives a side its input; a source that something else had goes over. An insert is the output, too. */
 export function setSource(d: D, b: Block, x: string): void {
   if (isInsert(x)) freeSource(d, x)
@@ -234,7 +247,7 @@ export function setSource(d: D, b: Block, x: string): void {
 }
 /** A name for `ui.sub` and the cue: 'plug 0 1', 'geq 4 0', 'auto 3 0'. */
 export const blockId = (b: Block) => `${b.kind} ${b.at} ${b.side}`
-export const blockFrom = (id: string): Block | null => { const m = /^(plug|geq|auto) (\d+) ([01])$/.exec(id); return m && { kind: m[1] as Block['kind'], at: Number(m[2]), side: Number(m[3]) } }
+export const blockFrom = (id: string): Block | null => { const m = /^(plug|geq|auto|board) (\d+) ([01])$/.exec(id); return m && { kind: m[1] as Block['kind'], at: Number(m[2]), side: Number(m[3]) } }
 
 // ---- parameters
 

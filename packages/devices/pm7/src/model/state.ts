@@ -410,6 +410,8 @@ export interface Pm7State {
     solo: boolean }
   /** MONITOR A, B: fader and output (strips of the MATRIX bank), and the UTILITY knobs, 0…1 of their travel. */
   monitor: { fader: number[]; on: boolean[]; knob: number[]; talkback: boolean; talkbackLevel: number; talkback48: boolean; dimmer: boolean
+    /** On the front edge (OM p.72): PHONES A, B [LEVEL] and BRIGHTNESS, 0…1 of their travel, and the jack the headphones are in. */
+    phones: number[]; plug: number; light: number
     /** DIMMER LEVEL, DIMMER ON CUE, DIMMER ON TALKBACK (OM p.164), dB. */
     dimLevel: number; dimCue: number; dimTalk: number
     delay: { on: boolean; ms: number }[]; interrupt: boolean[]; outMode: string[]; center: boolean[]; eq: Eq[]; insert: boolean[]; link: boolean[]
@@ -600,7 +602,7 @@ export function createPm7State(): Pm7State {
       inPoint: ['PFL PRE FADER', 'PFL PRE FADER'], followPan: [false, false], inTrim: [0, 0], dcaPoint: ['PRE PAN', 'PRE PAN'], dcaTrim: [0, 0], unity: [false, false], outPoint: ['AFL', 'AFL'], outTrim: [0, 0],
       outMode: ['STEREO', 'STEREO'], eq: times(2, flatEq), insert: [false, false], solo: false },
     // the pictures of p.162-164 stand at these levels. TODO(verify) MONITOR OUT MODE from the factory
-    monitor: { fader: [0, 0], on: [true, true], knob: [0.7, 0.7], talkback: false, talkbackLevel: 0, talkback48: false, dimmer: false,
+    monitor: { fader: [0, 0], on: [true, true], knob: [0.7, 0.7], phones: [0.754, 0.754], plug: 0, light: 0, talkback: false, talkbackLevel: 0, talkback48: false, dimmer: false,
       dimLevel: -20, dimCue: -20, dimTalk: -20, delay: times(2, () => ({ on: false, ms: 0 })), interrupt: [true, true], outMode: ['LCR', 'LCR'], center: [true, true],
       eq: times(2, flatEq), insert: [false, false], link: [true, true],
       // TODO(verify) the factory DEFINEs: the OM prints none; as on the DM7, DEFINE 1 = STEREO A
@@ -676,7 +678,7 @@ const RANGES: Record<string, [number, number]> = {
   'sends.pan': [-63, 63],
   layer: [0, 5], sendBank: [0, 4], enc: [0, 4], last: [0, 11], udkBank: [0, 3], dynPage: [0, 1],
   dca: [-1, DCAS - 1], bay: [0, 2], popupBay: [0, 1], first: [0, 200], popupNum: [0, 99999],
-  dest: [1, 3], level: [OFF_DB, FADER_MAX], knob: [0, 1], talkbackLevel: [0, 1], source: [0, 7],
+  dest: [1, 3], level: [OFF_DB, FADER_MAX], knob: [0, 1], phones: [0, 1], plug: [0, 1], light: [0, 1], talkbackLevel: [0, 1], source: [0, 7],
   cur: [0, 99999], sel: [0, 99999], num: [0, 99999],
   row: [0, 400], col: [0, 400], top: [0, 400], left: [0, 400], nameTop: [0, 120], lib: [1, 200], port: [0, 10], oscTab: [0, 4], cueTop: [0, 9], caret: [0, 64],
   contrast: [0, 1], color: [0, 1], bank: [0, 3], udkTab: [0, 3], fbay: [0, 6], flayer: [0, 5], ffader: [0, 11], spTop: [0, 9], busTab: [0, 3], 'sends.prePoint': [0, 4], 'sends.postPoint': [0, 1],

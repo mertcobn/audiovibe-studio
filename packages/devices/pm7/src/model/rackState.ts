@@ -28,8 +28,11 @@ export interface GeqUnit { type: GeqType; on: boolean; safe: boolean; src: strin
 export type AutoMode = 'man' | 'auto' | 'mute'
 export interface AutoCh { src: string; safe: boolean; group: number; override: boolean; mode: AutoMode; preset: AutoMode; weight: number }
 export interface Automix { size: 0 | 32 | 64; meter: string; ch: AutoCh[]; override: boolean[]; mute: boolean[] }
+/** OUTBOARD in a block of an INSERT (OM p.206-210): the blocks of L and R (or of a channel) and the input ports they come back on. Out they go as
+ * 'iout <0|1> <0-3> <strip>', a source of the output ports. */
+export interface Board { src: string[]; in: string[] }
 /** `units` by the unit they start at (0 = a1, 16 = b1), `geq` by half (0 = GEQ 1A). `safeAlloc`: SAFE PLUG-IN/GEQ ALLOCATION. `range`: first rack the inserts are put in. */
-export interface RackState { units: Record<string, PlugUnit>; geq: Record<string, GeqUnit>; auto: Automix; safeAlloc: boolean; range: number; tempo: number[] }
+export interface RackState { units: Record<string, PlugUnit>; geq: Record<string, GeqUnit>; auto: Automix; boards: Record<string, Board>; safeAlloc: boolean; range: number; tempo: number[] }
 
 export const GEQ_TYPES: GeqType[] = ['31BandGEQ', 'Flex15GEQ', '8BandPEQ']
 /** Halves a GEQ takes (OM p.249: a whole of the 48, or one of its two). */
@@ -51,7 +54,7 @@ export function createPlug(type: string, version: string): PlugUnit {
   const sides = version === 'DUAL' ? 2 : 1
   return { type, version, title: times(sides, () => type), params: times(sides, () => plugDefaults(t, version)), bypass: times(sides, () => false), safe: [false, false], src: ['', ''], tempo: 'OFF', bpm: 120, key: '' }
 }
-export const createRack = (): RackState => ({ units: {}, geq: {}, auto: createAuto(), safeAlloc: false, range: 12, tempo: [120, 120, 120, 120] })
+export const createRack = (): RackState => ({ units: {}, geq: {}, auto: createAuto(), boards: {}, safeAlloc: false, range: 12, tempo: [120, 120, 120, 120] })
 
 // ---- repair
 
@@ -132,6 +135,12 @@ export function repairRack(raw: unknown): RackState {
     if (!u || !Number.isInteger(at) || at < free || at % geqSize(u.type) || at + geqSize(u.type) > GEQ_HALVES) continue
     out.geq[at] = { ...u, src: own(u.src) }
     free = at + geqSize(u.type)
+  }
+  for (const [k, v] of Object.entries(obj(r.boards))) {
+    const x = obj(v)
+    const at = (list: unknown, i: number) => (Array.isArray(list) ? (list as unknown[])[i] : undefined)
+    const src = [0, 1].map((i) => own(source(at(x.src, i)))).map((y) => (y.startsWith('ins ') ? y : ''))
+    if (/^\d+$/.test(k) && src[0]) out.boards[k] = { src, in: [0, 1].map((i) => { const p = at(x.in, i); return typeof p === 'string' && /^(OMNI|AES|DANTE) \d+$/.test(p) ? p : '' }) }
   }
   out.safeAlloc = bool(r.safeAlloc)
   out.range = Math.round(num(r.range, 0, RACK_LETTERS.length - 1, 12))

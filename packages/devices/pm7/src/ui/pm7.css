@@ -159,6 +159,8 @@
 .pm7-xlr-mould { stroke: #12161c; stroke-width: 1.4; stroke-dasharray: 2 1; }
 .pm7-xlr-key { fill: #1a1f27; }
 .pm7-xlr-gap { fill: #090b0f; }
+.pm7-edge-frame { fill: none; stroke: #cfd5df; stroke-width: 1.2; }
+.pm7-cord { fill: none; stroke: #08090b; stroke-width: 6; stroke-linecap: round; }
 .pm7-xlr-core { fill: #20262f; }
 .pm7-hole { fill: #050608; }
 .pm7-xlr-latch { fill: #dcdad6; stroke: #5a5853; stroke-width: 1; }

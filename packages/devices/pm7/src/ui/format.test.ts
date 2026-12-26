@@ -20,11 +20,11 @@ describe('values and knobs as the screens draw them', () => {
     expect(dialPos(0)).toBeCloseTo(0.8, 3)
     expect([dialPos(-200), dialPos(10)]).toEqual([0, 1])
   })
-  it('rings all twelve knobs white only where they turn alike (OM p.198, 203, 212)', () => {
+  it('rings the touched knob purple and the others on the encoders white (OM p.105, 198, 203, 212)', () => {
     const s = createPm7State()
     Object.assign(s.ui, { popup: 'ch/dyn/1ch', popupBay: 1 })
     touchKnob(s, 'c|ch 1|dyn1-threshold', false)
-    expect([rings(s, 1)('ch 1', 'dyn1-threshold'), rings(s, 1)('ch 1', 'dyn1-range')]).toEqual(['#b414c0', undefined])
+    expect([rings(s, 1)('ch 1', 'dyn1-threshold'), rings(s, 1)('ch 1', 'dyn1-range')]).toEqual(['#b414c0', '#f0f2f6'])
     s.ui.popup = 'ch/st'
     touchKnob(s, 'c|ch 13|pan', false)
     expect([rings(s, 1)('ch 13', 'pan'), rings(s, 1)('ch 14', 'pan')]).toEqual(['#b414c0', '#f0f2f6'])

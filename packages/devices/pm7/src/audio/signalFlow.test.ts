@@ -4,9 +4,9 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { produce, type Draft } from 'immer'
 import { POINTS, type Pm7Peaks, type Pm7Piece, type ToPm7Worklet } from './protocol'
 import { RTA_BANDS, rtaLevels } from './rta'
-import { auxFeeds, inputMap, jackFeeds, keyMap, portGains, procs, stateGains } from './params'
+import { auxFeeds, boardFeeds, inputMap, jackFeeds, keyMap, portGains, procs, stateGains } from './params'
 import { rackUnits, rackWires } from './rackParams'
-import { insertUnit, mountAuto, mountGeq, mountPlug, setBand, setPlug, setSource } from '../model/rack'
+import { insertUnit, mountAuto, mountBoard, mountGeq, mountPlug, setBand, setPlug, setSource } from '../model/rack'
 import { createPm7State, DELAY_POINTS, DIRECT_POINTS, INSERT_POINTS, type Pm7State } from '../model/state'
 import { pressKey } from '../model/panel'
 import { toggleGc } from '../model/params'
@@ -47,7 +47,7 @@ function mixer(start: Pm7State) {
   const apply = (next: Pm7State) => {
     s = next
     const play = sounding(s)
-    send({ t: 'inputs', map: inputMap('pm7-1', PORTS, [], play), keys: keyMap('pm7-1', PORTS, [], play), jacks: jackFeeds('pm7-1', PORTS, [], play), aux: auxFeeds('pm7-1', PORTS, [], play) })
+    send({ t: 'inputs', map: inputMap('pm7-1', PORTS, [], play), keys: keyMap('pm7-1', PORTS, [], play), jacks: jackFeeds('pm7-1', PORTS, [], play), aux: auxFeeds('pm7-1', PORTS, [], play), boards: boardFeeds('pm7-1', PORTS, [], play) })
     send({ t: 'proc', list: procs(play, FS, sent) })
     send({ t: 'rack', units: rackUnits(play, FS, sentRack), wires: rackWires(play) })
     send({ t: 'gains', gains: stateGains(play) })
@@ -97,6 +97,7 @@ const open = (fn: (d: Draft<Pm7State>) => void = () => {}) => produce(createPm7S
   d.patch.inputs[1] = 'OMNI 2'
   d.channels[0].fader = d.channels[1].fader = 0
   d.monitor.knob = [150 / 199, 150 / 199]
+  d.monitor.phones = [150 / 199, 150 / 199]
   for (const c of d.channels) c.eq.on = false
   fn(d)
 })
@@ -331,6 +332,18 @@ describe('PM7 signal flow (one running mixer)', () => {
       m.jack(j)
       expect(m.run().l).toBeCloseTo(0.5, 3)
     }
+  })
+  it('the headphones in PHONES B hear MONITOR B and CUE B at its own LEVEL; LEVEL LINK adds the monitor knob and fader (OM p.36, p.72, p.167)', () => {
+    const m = mixer(open((d) => { d.channels[0].fader = -138; d.cue.on[0] = true; d.cue.dest[0] = 2 }))
+    expect(m.run().l).toBe(0)
+    m.key('phones-jack-2')
+    expect(m.run().l).toBeCloseTo(0.5, 3)
+    m.edit((d) => { d.monitor.fader[1] = -10 })
+    expect(db(m.run().l / 0.5)).toBeCloseTo(-10, 1)
+    m.edit((d) => { d.monitor.link[1] = false; d.monitor.knob[1] = 0 })
+    expect(m.run().l).toBeCloseTo(0.5, 3)
+    m.edit((d) => { d.monitor.phones[1] = 0 })
+    expect(m.run().l).toBe(0)
   })
   it('MONITOR: knob and fader set the phones, DIMMER and [ON] only the MONITOR OUT (OM p.36, p.166)', () => {
     const m = mixer(open((d) => { d.patch.outputs[0] = 'mon a l' }))
@@ -613,9 +626,29 @@ describe('PM7 signal flow (one running mixer)', () => {
     expect(db(o.r / dry)).toBeCloseTo(24, 0)
     m.edit((d) => { d.phones[0].insert = true })
     expect(db(m.run(80).r / dry)).toBeCloseTo(30, 0)
+    m.edit((d) => { d.monitor.plug = 1 })
+    expect(db(m.run(80).r / dry)).toBeCloseTo(24, 0)
+    m.edit((d) => { d.phones[1].insert = true; setSource(d, { kind: 'plug', at: 12, side: 0 }, 'ins 0 0 ph b l'); setSource(d, { kind: 'plug', at: 12, side: 1 }, 'ins 0 0 ph b r') })
+    expect(db(m.run(80).r / dry)).toBeCloseTo(30, 0)
+    m.edit((d) => { d.monitor.plug = 0 })
     const mon = m.run(80).meters.taps[1]
     m.edit((d) => { d.monitor.insert[0] = true })
     expect(db(m.run(80).meters.taps[1] / mon)).toBeCloseTo(6, 0)
+  })
+  it('OUTBOARD: the insert goes out on its port and the channel plays what comes back (OM p.206-208)', () => {
+    const m = mixer(open((d) => { d.channels[1].fader = -138; mountBoard(d, 0, 0, 'ch 1'); d.patch.outputs[0] = 'iout 0 0 ch 1'; d.rack.boards[0].in[0] = 'OMNI 2' }))
+    m.feed(0, 0.5)
+    m.feed(1, 0.1)
+    expect(m.run().l).toBeCloseTo(0.5, 3)
+    m.edit((d) => { d.channels[0].insert[0] = true })
+    expect(m.run().l).toBeCloseTo(0.1, 3)
+    const io = m.run().meters.rack.o0.io
+    expect([io[0], io[2]].map((x) => Number(x.toFixed(2)))).toEqual([0.5, 0.1])
+    m.jack(0)
+    expect(m.run().l).toBeCloseTo(0.5, 3)
+    m.phones()
+    m.edit((d) => { d.rack.boards[0].in[0] = '' })
+    expect(m.run().l).toBe(0)
   })
   it('a STEREO plug-in on two channels turns both down alike, a DUAL one each its own', () => {
     for (const ver of ['STEREO', 'DUAL']) {

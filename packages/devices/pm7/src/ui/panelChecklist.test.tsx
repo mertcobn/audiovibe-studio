@@ -62,10 +62,11 @@ describe('nothing on the panel is dead', () => {
     s.ui.udkBank = 1
     s.channels.forEach((c) => { c.dyn[1].threshold = -20; c.fader = -20; c.silk.on = true; c.sends.level.fill(-20) })
     s.monitor.talkbackLevel = 0.5
+    s.monitor.plug = 1
   }
   /** Keys that already are what they choose in `busy`, or need another key or a bus the strip does not feed. */
   const setting = new Set(['layer-f-l', 'layer-f-c', 'layer-f-r',
-    'range-mix-l', 'range-mix-c', 'range-mix-sc', 'range-2-l', 'range-2-c', 'range-2-sc', 'sc-input-b', 'udk-bank-b', 'dyn1-next', 'dyn2-prev',
+    'range-mix-l', 'range-mix-c', 'range-mix-sc', 'range-2-l', 'range-2-c', 'range-2-sc', 'sc-input-b', 'udk-bank-b', 'dyn1-next', 'dyn2-prev', 'phones-jack-2',
     'sc-eq-1-4', 'sc-eq-5-8', 'shift-l', 'shift-c', 'shift-r'])
 
   it('every key changes something', () => {

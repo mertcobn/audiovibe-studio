@@ -63,11 +63,21 @@ const spxOf = (type: string) => KIND.find(([r]) => r.test(type))?.[1] ?? 'mod'
 export const AutoLogo = ({ x, y, k = 1 }: { x: number; y: number; k?: number }) => (
   <Up x={x} y={y} k={k}><path d="M-1.4 -8.2A8.4 8.4 0 0 0 -1.4 8.2ZM1.4 -8.2A8.4 8.4 0 0 1 1.4 8.2Z" fill="none" stroke="#5088ca" strokeWidth={2.1} /><path d="M-4.4 0H4.4" stroke="#5088ca" strokeWidth={2.1} /></Up>
 )
+/** The two XLRs of an OUTBOARD (OM p.207); (x, y): the middle of the left one, 36 its radius at `k` 1. */
+export const Xlrs = ({ x, y, k = 1, fill }: { x: number; y: number; k?: number; fill: string }) => (
+  <g transform={`translate(${x} ${y}) scale(${k})`} fill={fill}>
+    <circle r={34} fill="none" stroke={fill} strokeWidth={5} />{[[-14, 0], [14, 0], [0, 14]].map(([a, b]) => <circle key={a} cx={a} cy={b} r={5.4} />)}
+    <circle cx={97} cy={-4} r={39} fill="none" stroke={fill} strokeWidth={2.6} />
+    <path fillRule="evenodd" d="M97 -33A29.6 29.6 0 1 1 96.9 -33ZM83 -9A5.4 5.4 0 1 0 83.1 -9ZM111 -9A5.4 5.4 0 1 0 111.1 -9ZM97 5A5.4 5.4 0 1 0 97.1 5Z" />
+    <path d="M84 -57H110Q116 -57 116 -51.5Q116 -48 112 -45.5L108 -41H86L82 -45.5Q78 -48 78 -51.5Q78 -57 84 -57Z" />
+  </g>
+)
 function Drawn({ type }: { type: string }) {
   if (type === '31BandGEQ' || type === 'Flex15GEQ' || type === '8BandPEQ') {
     const peq = type === '8BandPEQ'
     return <><rect width={58} height={34} fill="#3a9668" stroke="#1c1c1e" strokeWidth={0.8} />{square(peq ? PEQ : GEQ, 5, 5, 2.2)}{type === 'Flex15GEQ' ? <><F x={18} y={24.4} s={11}>Flex</F>{square(DIGIT['15'], 32, 19, 2)}</> : square(DIGIT[peq ? '8' : '31'], peq ? 23 : 20, 19, 2.2)}</>
   }
+  if (type === 'OUTBOARD') return <><rect width={58} height={34} fill="#2b2c30" /><Xlrs x={15.6} y={18.4} k={0.27} fill="#676b76" /></>
   if (type === 'Automixer') {
     return <><rect width={58} height={34} fill="#333335" /><AutoLogo x={13} y={13} k={0.95} />{[27, 38, 49].map((x) => <g key={x}><rect x={x - 1} y={0} width={3.4} height={11} fill="#63b83c" /><path d={`M${x + 4} 1H${x + 7}M${x + 5.5} 1V8`} stroke="#6a79af" strokeWidth={1.4} /><rect x={x - 2} y={14} width={9} height={6} fill="#969698" /><path d={`M${x} 17H${x + 5}`} stroke="#4a9d4b" strokeWidth={1.6} /></g>)}<F x={29} y={28.4} s={9.6}>Automixer</F></>
   }
