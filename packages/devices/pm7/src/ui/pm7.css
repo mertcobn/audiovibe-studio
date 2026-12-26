@@ -158,6 +158,10 @@
 /* touch screens */
 .pm7-s { font-family: Arial, 'Helvetica Neue', Helvetica, sans-serif; font-weight: 700; fill: #eef1f6; }
 .pm7-s.is-grey { fill: #8d95a4; }
+.pm7-s.is-yellow { fill: #e9e53a; }
+.pm7-s.is-green { fill: #46e63c; }
+.pm7-s.is-red { fill: #e62f2f; }
+.pm7-s.is-orange { fill: #f28a2c; }
 .pm7-s.is-dim { fill: #525b6a; }
 .pm7-s.is-dark { fill: #1b202a; }
 .pm7-s.is-plain { font-weight: 400; stroke: currentColor; color: #eef1f6; stroke-width: .25px; }

@@ -309,7 +309,7 @@ function Grid({ t, page, height, cell, win }: { t: Tools; page: string; height: 
 const spread = (n: number, lo: number, hi: number) => Array.from({ length: n }, (_, i) => lo + ((hi - lo) * i) / (n - 1))
 const FREQS = Array.from({ length: 129 }, (_, i) => 20 * 1000 ** (i / 128))
 const FEW = Array.from({ length: 33 }, (_, i) => 20 * 1000 ** (i / 32))
-const freqPos = (f: number) => Math.log(f / 20) / Math.log(1000)
+export const freqPos = (f: number) => Math.log(f / 20) / Math.log(1000)
 const EqCell = memo(function EqCell({ t, x, x0, y0 }: { t: Tools; x: Strip; x0: number; y0: number }) {
   const pts = eqCurve(x, FEW).map((db, i): [number, number] => [x0 + 2 + (i / 32) * 78, y0 + 16 - Math.max(-15, Math.min(15, (db * 15) / 18))])
   return <g>{t.line([...pts, [x0 + 80, y0 + 16], [x0 + 2, y0 + 16]], 'none', 0, '#1f7a5e')}{t.line([[x0 + 2, y0 + 16], [x0 + 80, y0 + 16]], '#e8ebf1', 0.6)}{t.line(pts, x.eq.on ? '#5fe0b4' : '#7d8390', 0.8)}</g>

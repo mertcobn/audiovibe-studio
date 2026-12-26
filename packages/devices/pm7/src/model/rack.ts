@@ -6,7 +6,7 @@
 import { isDraft, type Draft } from 'immer'
 import { noteTarget, NOTE_VALUES, syncValue, turnParam as turnSpec, formatParam } from '@audiovibe/cl5/model/effect'
 import { formatPremium } from '@audiovibe/cl5/model/premium'
-import { effectOf, H3000_PROGRAMS, plugDefaults, plugParams, plugType, PREMIUM_OF, type ParamSpec, type ParamValue, type PlugParam } from './plugins'
+import { effectOf, H3000_PROGRAMS, PLUGINS, plugDefaults, plugParams, plugType, PREMIUM_OF, type ParamSpec, type ParamValue, type PlugParam } from './plugins'
 import {
   createAuto, createAutoCh, createGeq, createPeq, createPlug, FLEX_BANDS, geqSize, GEQ_HALVES, GEQ_TYPES, PLUG_UNITS, RACK_COLS, RACK_LETTERS, repairGeq, repairPlug,
   type Automix, type GeqType, type GeqUnit, type PlugUnit, type RackState,
@@ -431,6 +431,8 @@ export function pasteGeq(d: D, half: number, swap = false, raw = d.ui.rk.geqClip
   return true
 }
 export { createPeq, GEQ_TYPES }
+/** Every type that can be mounted, by its versions. */
+export const pluginNames = (): [string, string][] => PLUGINS.filter((p) => !p.off).flatMap((p): [string, string][] => (p.versions ? [[p.name, 'STEREO'], [p.name, 'DUAL']] : [[p.name, '']]))
 /** The strip a source belongs to: 'ins 0 2 st a l' → 'st a l'. */
 export const stripOfSource = (x: string) => x.replace(/^ins \d \d /, '')
 /** Whether a key or a band of a plug-in is on CUE (SIDECHAIN CUE, KEY IN CUE, CUE of the MBC4): it takes CUE A. */

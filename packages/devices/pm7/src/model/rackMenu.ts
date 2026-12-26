@@ -28,7 +28,11 @@ export const CELLS = 8
 /** What the open window shows: a block of an INSERT, or the unit chosen in the rack. */
 export function openBlock(s: S): Block | null {
   const [a, n, k] = s.ui.popup.split('/')
-  if (a === 'ins') return stripBlock(s, s.selected, Number(n), Number(k)) ?? null
+  if (a === 'ins') {
+    const b = stripBlock(s, s.selected, Number(n), Number(k)) ?? null
+    // both sides of a stereo strip in a DUAL: A or B as chosen
+    return b?.kind === 'plug' && s.rack.units[b.at].src.every((x) => x.startsWith(`ins ${n} ${k} ${s.selected}`)) ? { ...b, side: Math.min(1, s.ui.rk.side) } : b
+  }
   if (n === 'unit') return s.rack.units[s.ui.rk.at] ? { kind: 'plug', at: s.ui.rk.at, side: s.ui.rk.side } : null
   if (n === 'gunit') { const g = geqAt(s.rack, s.ui.rk.gat); return g ? { kind: 'geq', at: g[0], side: 0 } : null }
   if (n === 'auto' && s.rack.auto.size) return { kind: 'auto', at: s.ui.rk.auSel, side: 0 }
@@ -36,7 +40,7 @@ export function openBlock(s: S): Block | null {
 }
 export const openUnit = (s: S): [number, PlugUnit] | null => { const b = openBlock(s); return b?.kind === 'plug' ? [b.at, s.rack.units[b.at] as PlugUnit] : null }
 /** Side whose knobs the window shows: of a DUAL one A or B. */
-export const shownSide = (s: S, u: PlugUnit) => (u.version === 'DUAL' ? Math.min(1, s.ui.rk.side) : 0)
+export const shownSide = (s: S, u: PlugUnit) => (u.version === 'DUAL' ? openBlock(s)?.side ?? 0 : 0)
 
 /** Parameters as the encoders reach them, eight at a time, BPM after them. */
 export function unitPages(u: PlugUnit): string[][] {
@@ -148,8 +152,8 @@ export function closeUnit(d: D): void {
 }
 
 /** The window of what a source names, from anywhere. */
-function openAny(d: D, kind: string, at: number): void {
-  if (kind === 'plug') { d.ui.rk.at = at; windowOf(d, 'rack/unit') }
+function openAny(d: D, kind: string, at: number, side = 0): void {
+  if (kind === 'plug') { d.ui.rk.at = at; d.ui.rk.side = side; windowOf(d, 'rack/unit') }
   if (kind === 'geq') { d.ui.rk.gat = at; windowOf(d, 'rack/gunit') }
   if (kind === 'auto') { d.ui.rk.auSel = at; d.ui.rk.auTop = Math.floor(at / 12); windowOf(d, 'rack/auto') }
 }
@@ -163,13 +167,17 @@ export function pressRack(d: D, btn: string): boolean {
   const n = Number(a)
   switch (verb) {
     case 'rk-ins': openInsert(d, n, Number(b), c === 'l' ? 0 : c === 'c' ? 1 : undefined); break
-    case 'rk-open': openAny(d, a, Number(b)); break
+    case 'rk-open': openAny(d, a, Number(b), Number(c)); break
     // − and + of a window's title
     case 'rk-go': {
       const auto = d.ui.popup === 'rack/auto'
-      const list = d.ui.popup === 'rack/unit' ? mounted(r).map(([k]) => k) : geqs(r).map(([k]) => k)
-      const key = d.ui.popup === 'rack/unit' ? 'at' : 'gat'
-      if (!auto) { rk[key] = list[Math.min(list.length - 1, Math.max(0, list.indexOf(rk[key]) + n))] ?? 0; rk.group = 0 }
+      if (auto) break
+      if (d.ui.popup === 'rack/gunit') { const list = geqs(r).map(([k]) => k); rk.gat = list[Math.min(list.length - 1, Math.max(0, list.indexOf(rk.gat) + n))] ?? 0; break }
+      // through A and B of a DUAL. TODO(verify)
+      const list = mounted(r).flatMap(([at, u]) => (u.version === 'DUAL' ? [[at, 0], [at, 1]] : [[at, 0]]))
+      const now = list.findIndex(([at, side]) => at === rk.at && (side === rk.side || r.units[at].version !== 'DUAL'))
+      const [at, side] = list[Math.min(list.length - 1, Math.max(0, now + n))] ?? [0, 0]
+      Object.assign(rk, { at, side, group: 0 })
       break
     }
     case 'rk-mount': openMount(d, a); break
@@ -270,6 +278,14 @@ export function rackKnobs(s: S): Record<number, string[]> {
   return b?.kind === 'auto' ? purple(`&auto.weight.${s.ui.rk.auSel}`) : {}
 }
 
+/** A knob touched in a window: its eight go to the encoders, a band or a channel is the chosen one. */
+export function touched(d: D, name: string): void {
+  const u = name[0] === '%' ? openUnit(d)?.[1] : null
+  const page = u ? unitPages(u).findIndex((p) => p.includes(name.replace(/^%\d+\.\d\./, ''))) : -1
+  if (page >= 0) d.ui.rk.group = page
+  const m = /^&(\d+|auto)\.(gain|weight)\.(\d+)$/.exec(name)
+  if (m) d.ui.rk[m[2] === 'gain' ? 'links' : 'auSel'] = Number(m[3])
+}
 const count = (get: () => number, set: (v: number) => void, max: number) => lin(get, (v) => set(Math.round(v)), 0, Math.max(0, max), 1, 0, 'fill', 1)
 /** Rows a page can start at, a column of six at a time. */
 export const pagesOf = (s: S, insert: boolean) => Math.max(1, Math.ceil(rackList(s.rack, insert).length / ROWS))

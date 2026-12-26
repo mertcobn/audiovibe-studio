@@ -10,7 +10,7 @@ import { exists, select, setLayer } from './layers'
 import { isMenu, menuKnobs, pressMenu } from './menus'
 import { tempLink } from './links'
 import { openPort } from './ports'
-import { RACK_LISTS } from './rackMenu'
+import { RACK_LISTS, touched } from './rackMenu'
 import { getPath, optionsOf, setPath } from './menuPath'
 import { dynKnobs, pairOf, param, toggleGc, toggleSend } from './params'
 import {
@@ -125,6 +125,7 @@ export function touchKnob(d: D, turn: string, shift: boolean): void {
   const again = d.ui.touch === name && (!id || d.selected === id)
   if (id) select(d, id)
   d.ui.touch = name
+  if (/^[%&]/.test(name)) touched(d, name)
   if (windowOn(d, bay)) {
     windowKnobs(d).forEach((list, c) => {
       const at = list.findIndex(([l, n]) => l === id && n === name)

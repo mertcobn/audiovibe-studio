@@ -16,7 +16,7 @@ import { BTN, Icon, onColor, longName, nameOf, S } from './Screens'
 
 export type Tools = ReturnType<typeof kit>
 export type Kind = keyof typeof BTN
-type Lines = string | string[]
+export type Lines = string | string[]
 const INK: Partial<Record<Kind, string>> = { tab: 'is-dark is-btn', light: 'is-dark is-btn', white: 'is-dark is-btn', yellow: 'is-dark is-btn', orange: 'is-btn', dark: 'is-grey is-btn', off: 'is-off is-btn' }
 export const onOff = (on: boolean): Kind => (on ? 'light' : 'off')
 
@@ -36,7 +36,7 @@ function Dial({ x, y, r, mid, flat, pos, arc }: { x: number; y: number; r: numbe
   )
 }
 /** Middle of a knob by what it turns: grey for the gains, as on the pictures. */
-const MID = (name: string) => (/texture$/.test(name) ? '' : /^@.*hpf|^@.*lpf|^@.*bands/.test(name) ? '#129484' : /delay.*ms$/.test(name) ? '#2c86cf' : /^(pan|csr)$/.test(name) ? '#7a2436' : name === 'delay' ? '#2c86cf' : /^(eq|hpf|lpf)/.test(name) ? '#129484' : name.startsWith('dyn') ? '#59616f' : '')
+const MID = (name: string) => (/^&\d/.test(name) ? '#2ba56b' : /^%/.test(name) ? '#4d666f' : /texture$/.test(name) ? '' : /^@.*hpf|^@.*lpf|^@.*bands/.test(name) ? '#129484' : /delay.*ms$/.test(name) ? '#2c86cf' : /^(pan|csr)$/.test(name) ? '#7a2436' : name === 'delay' ? '#2c86cf' : /^(eq|hpf|lpf)/.test(name) ? '#129484' : name.startsWith('dyn') ? '#59616f' : '')
 /** `ky`: a picture whose height was not kept is drawn at that scale. */
 export function kit(oy: number, s: Pm7State, bay: number, ky = 1) {
   const { sx, sy, k } = SCREEN
