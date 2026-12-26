@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
-import { usePanel } from '../state/PanelProvider'
+import { usePanel, usePanelStore } from '../state/PanelProvider'
 import { useSession } from '../state/session'
-import { Button } from './Button'
-import { Dialog } from './Dialog'
+import { LeaveDialog } from '../screens/LeaveDialog'
 import { useTheme, type ThemeChoice } from '../state/theme'
 import { Avatar } from './Avatar'
 
@@ -19,12 +18,22 @@ export function UserMenu() {
   const [open, setOpen] = useState(false)
   const [confirmOut, setConfirmOut] = useState(false)
   const dirty = usePanel((s) => s.draft !== null && s.draftDirty)
+  const isNew = usePanel((s) => !s.workspaces.some((w) => w.id === s.draft?.id))
   const discardDraft = usePanel((s) => s.discardDraft)
+  const saveDraft = usePanel((s) => s.saveDraft)
+  const store = usePanelStore()
   const leave = async () => {
     setConfirmOut(false)
     discardDraft()
     await signOut()
     navigate('/login', { replace: true })
+  }
+  const saveAndLeave = async (name: string) => {
+    const saved = await saveDraft(name)
+    // Yazılamadıysa (depo dolu, bağlantı yok) çıkış çalışmayı silerdi: çalışmanın sayfasında uyarıyla kalır.
+    if (store.getState().storageOk) return leave()
+    setConfirmOut(false)
+    navigate(`/w/${saved.id}`, { replace: true })
   }
   const ref = useRef<HTMLDivElement>(null)
 
@@ -89,8 +98,7 @@ export function UserMenu() {
         </div>
       )}
       {confirmOut && (
-        <Dialog title={t('workspace.leaveTitle')} onClose={() => setConfirmOut(false)}
-          actions={<><Button onClick={() => setConfirmOut(false)}>{t('common.cancel')}</Button><Button variant="primary" onClick={() => void leave()}>{t('workspace.leave')}</Button></>} />
+        <LeaveDialog isNew={isNew} onCancel={() => setConfirmOut(false)} onDiscard={() => void leave()} onSave={saveAndLeave} />
       )}
     </div>
   )

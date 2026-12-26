@@ -110,7 +110,7 @@ export function ProjectPage() {
           actions={
             <>
               <Button onClick={() => setConfirmDelete(false)}>{t('common.cancel')}</Button>
-              <Button variant="primary" onClick={async () => { await remove(ws.id); navigate('/panel') }}>{t('common.delete')}</Button>
+              <Button variant="danger" onClick={async () => { await remove(ws.id); navigate('/panel') }}>{t('common.delete')}</Button>
             </>
           }
         >

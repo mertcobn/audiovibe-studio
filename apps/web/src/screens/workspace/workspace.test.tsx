@@ -108,7 +108,7 @@ it('leave unsaved work asks', async () => {
   await app.user.click(await screen.findByRole('button', { name: 'Yamaha CL5 ekle' }))
   await app.user.click(within(screen.getByRole('group', { name: 'Ses kaynağı' })).getByRole('button', { name: 'Sessiz' }))
   await app.user.click(screen.getByRole('link', { name: new RegExp(CONCERT) }))
-  const dialog = screen.getByRole('dialog', { name: 'Kaydetmeden çıkılsın mı?' })
+  const dialog = screen.getByRole('dialog', { name: 'Değişiklikler kaydedilsin mi?' })
   await app.user.click(within(dialog).getByRole('button', { name: 'Vazgeç' }))
   expect(app.router.state.location.pathname).toBe('/blank')
   expect(screen.getByRole('tab', { name: 'CL5 1' })).toBeInTheDocument()
@@ -116,6 +116,35 @@ it('leave unsaved work asks', async () => {
   await app.user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Kaydetmeden çık' }))
   await waitFor(() => expect(app.router.state.location.pathname).toMatch(/^\/p\//))
   expect(app.store.getState().draft).toBeNull()
+})
+
+it('leave unsaved work: Kaydet ve çık asks the name of a new page, saves it and goes on', async () => {
+  const app = await renderApp('/blank')
+  await app.user.click(await screen.findByRole('button', { name: 'Yamaha CL5 ekle' }))
+  await app.user.click(screen.getByRole('link', { name: new RegExp(CONCERT) }))
+  const dialog = screen.getByRole('dialog')
+  await app.user.type(within(dialog).getByLabelText('Çalışma adı'), 'Gain çalışması')
+  await app.user.click(within(dialog).getByRole('button', { name: 'Kaydet ve çık' }))
+  await waitFor(() => expect(app.router.state.location.pathname).toMatch(/^\/p\//))
+  const works = screen.getByRole('navigation', { name: 'Kendi çalışmalarım' })
+  expect(within(works).getByRole('link', { name: /Gain çalışması/ })).toBeInTheDocument()
+  expect(app.store.getState().draft).toBeNull()
+})
+
+it('leave a saved work with changes: Kaydet ve çık keeps its name and the changes', async () => {
+  const app = await renderApp('/panel')
+  const id = idOf(app, 'Matrix denemesi')
+  const before = app.store.getState().workspaces.find((w) => w.id === id)!.devices.length
+  await act(() => app.router.navigate(`/w/${id}?tab=add`))
+  await app.user.click(await screen.findByRole('button', { name: 'Yamaha Rio3224-D ekle' }))
+  await app.user.click(screen.getByRole('link', { name: new RegExp(CONCERT) }))
+  const dialog = screen.getByRole('dialog')
+  expect(within(dialog).queryByRole('textbox')).toBeNull()
+  await app.user.click(within(dialog).getByRole('button', { name: 'Kaydet ve çık' }))
+  await waitFor(() => expect(app.router.state.location.pathname).toMatch(/^\/p\//))
+  const ws = app.store.getState().workspaces.find((w) => w.id === id)!
+  expect(ws.name).toBe('Matrix denemesi')
+  expect(ws.devices).toHaveLength(before + 1)
 })
 
 it('save blank page moves it to Kendi çalışmalarım', async () => {

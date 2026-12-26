@@ -17,10 +17,24 @@ it('signed out: the home address shows the landing page, not the panel', async (
   expect(screen.queryByRole('navigation', { name: 'Projeler' })).toBeNull()
 })
 
-it('landing: Başla opens the login page', async () => {
+it('landing without a sign-in provider: Google ile başla opens the login page', async () => {
   const app = await renderApp('/', undefined, { signedIn: false })
-  await app.user.click(screen.getAllByRole('link', { name: 'Başla' })[0])
+  await app.user.click(screen.getAllByRole('link', { name: 'Google ile başla' })[0])
   expect(app.router.state.location.pathname).toBe('/login')
+})
+
+it('landing: Google ile başla goes straight to Google and returns to the panel', async () => {
+  const { adapter } = fakeAuth(null)
+  const app = await renderApp('/', undefined, { auth: adapter, fixtures: false })
+  await app.user.click(await screen.findByRole('button', { name: 'Google ile başla' }))
+  expect(adapter.signInWithGoogle).toHaveBeenCalledWith('/panel')
+})
+
+it('landing shows the console itself, and one name everywhere', async () => {
+  await renderApp('/', undefined, { signedIn: false })
+  expect(screen.getByRole('img', { name: 'Yamaha CL5' })).toBeInTheDocument()
+  expect(screen.getByRole('contentinfo')).toHaveTextContent('© 2026 audiovibe')
+  expect(document.body).not.toHaveTextContent(/Audio Vibe|audiovibe studio/)
 })
 
 it('landing: the privacy notice is linked at the bottom', async () => {
@@ -41,7 +55,7 @@ it('signed in: the home address still shows the landing page; Panele gir opens t
   const app = await renderApp('/', undefined, { auth: adapter, fixtures: false })
   expect(await screen.findByRole('heading', { level: 1, name: 'Canlı ses mikseri simülatörü' })).toBeInTheDocument()
   expect(screen.queryByRole('navigation', { name: 'Projeler' })).toBeNull()
-  expect(screen.queryByRole('link', { name: 'Başla' })).toBeNull()
+  expect(screen.queryByRole('link', { name: 'Google ile başla' })).toBeNull()
   expect(screen.queryByRole('link', { name: 'Giriş yap' })).toBeNull()
   await app.user.click(screen.getAllByRole('link', { name: 'Panele gir' })[0])
   expect(app.router.state.location.pathname).toBe('/panel')
@@ -52,7 +66,7 @@ it('the privacy page opens without signing in, in both languages, with the conta
   const app = await renderApp('/privacy', undefined, { signedIn: false })
   expect(screen.getByRole('heading', { level: 1, name: 'KVKK Aydınlatma Metni' })).toBeInTheDocument()
   expect(screen.getAllByText(/audio\.vibe@outlook\.com/).length).toBeGreaterThan(0)
-  expect(screen.getByText(/Audio Vibe/, { selector: 'p' })).toBeInTheDocument()
+  expect(screen.getByText(/Veri sorumlusu: audiovibe/, { selector: 'p' })).toBeInTheDocument()
   await app.user.click(screen.getByRole('button', { name: 'English' }))
   expect(await screen.findByRole('heading', { level: 1, name: 'Privacy Notice' })).toBeInTheDocument()
 })
@@ -66,7 +80,7 @@ it('landing: only the hero, no feature or step lists', async () => {
   await renderApp('/', undefined, { signedIn: false })
   expect(screen.queryByRole('heading', { name: 'Neler var' })).toBeNull()
   expect(screen.queryByRole('heading', { name: 'Nasıl' })).toBeNull()
-  expect(screen.getAllByRole('link', { name: 'Başla' })).toHaveLength(1)
+  expect(screen.getAllByRole('link', { name: 'Google ile başla' })).toHaveLength(1)
 })
 
 it('signed in: the logo in the panel goes back to the landing page', async () => {
@@ -89,7 +103,7 @@ it('returning visitor: while the saved sign-in is still being checked, the landi
   await renderApp('/', undefined, { auth: adapter, fixtures: false })
   expect(screen.getByRole('heading', { level: 1, name: 'Canlı ses mikseri simülatörü' })).toBeInTheDocument()
   expect(screen.queryByRole('link', { name: 'Giriş yap' })).toBeNull()
-  expect(screen.queryByRole('link', { name: 'Başla' })).toBeNull()
+  expect(screen.queryByRole('link', { name: 'Google ile başla' })).toBeNull()
   expect(screen.getAllByRole('link', { name: 'Panele gir' }).length).toBe(2)
   release()
   expect(await screen.findAllByRole('link', { name: 'Panele gir' })).toHaveLength(2)

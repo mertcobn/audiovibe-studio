@@ -157,6 +157,10 @@ export const CATALOG: DeviceType[] = [
   { type: 'tonmeister', idPrefix: 'tonmeister', brand: '', model: 'Tonmeister IEM', name: 'Tonmeister IEM', category: 'iem', jacks: stereoIn },
 ]
 
+/** Bir türün cihazları, ekranda gösterildiği gibi ada göre (Mert, 26 Aralık 2026). */
+export const catalogByName = (category: Category): DeviceType[] =>
+  CATALOG.filter((d) => d.category === category).sort((a, b) => a.name.localeCompare(b.name, 'en'))
+
 /**
  * Ses kaynakları ekipman değil (ekipman sayfasında seçilir, Mert 9 Aralık 2026), ama kabloları var:
  * "Sitenin sesleri"nin 26 çıkışı. Katalogda (+ Cihaz) görünmez.

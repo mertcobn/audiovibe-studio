@@ -6,8 +6,7 @@
     "label": "Tema",
     "system": "Sistem",
     "light": "Açık",
-    "dark": "Koyu",
-    "switchTo": "{{mode}} temaya geç"
+    "dark": "Koyu"
   },
   "common": {
     "cancel": "Vazgeç",
@@ -26,7 +25,7 @@
     "projects": "Projeler",
     "works": "Kendi çalışmalarım",
     "emptyProjects": "Henüz proje yok",
-    "emptyWorks": "Kaydedilmiş çalışma yok",
+    "emptyWorks": "Kaydedilmiş boş sayfa yok",
     "storageWarning": "Kayıt yapılamıyor: tarayıcı depolaması kapalı.",
     "accountWarning": "Kayıt yapılamıyor: hesaba bağlanılamadı.",
     "storageFull": "Kayıt yapılamıyor: tarayıcı depolaması dolu."
@@ -43,8 +42,10 @@
     "helloAnon": "Merhaba",
     "projectCount": "{{count}} proje",
     "recent": "Son projeler",
-    "devices": "Cihazlar",
-    "source": "Kaynak"
+    "devices": "Bir cihazla başla",
+    "source": "Kaynak",
+    "newProjectNote": "Kendiliğinden kaydedilir",
+    "blankNote": "Sen kaydedersen kalır"
   },
   "newProject": {
     "title": "Yeni proje",
@@ -125,7 +126,7 @@
     "addTab": "+ Cihaz",
     "addTitle": "Cihaz ekle",
     "deviceName": "Cihaz adı",
-    "leaveTitle": "Kaydetmeden çıkılsın mı?",
+    "leaveTitle": "Değişiklikler kaydedilsin mi?",
     "leave": "Kaydetmeden çık",
     "deleteTitle": "Çalışma silinsin mi?",
     "tabMenu": "Sekme menüsü",
@@ -142,7 +143,8 @@
     "deviceBroken": "Bu cihazın kaydı okunamadı",
     "deviceFactory": "Fabrika ayarına dön",
     "saving": "Kaydediliyor…",
-    "saved": "Kaydedildi"
+    "saved": "Kaydedildi",
+    "saveAndLeave": "Kaydet ve çık"
   },
   "source": {
     "title": "Ses kaynağı",
@@ -153,8 +155,8 @@
     "soon": "Yakında"
   },
   "login": {
-    "title": "Panele giriş yap",
-    "google": "Google ile giriş yap",
+    "title": "Giriş yap ya da kaydol",
+    "google": "Google ile devam et",
     "storageBlocked": "Bu tarayıcı site verisini saklamıyor; giriş yenileyince kapanır.",
     "googleLater": "Yakında",
     "preview": "Önizlemeyi aç",
@@ -267,11 +269,10 @@
   },
   "landing": {
     "signIn": "Giriş yap",
-    "start": "Başla",
+    "start": "Google ile başla",
     "title": "Canlı ses mikseri simülatörü",
     "desktop": "Masaüstü tarayıcıda çalışır.",
     "privacy": "KVKK Aydınlatma Metni",
-    "demoTabs": "Örnek çalışma alanı",
     "plugins": "Plugins",
     "openPanel": "Panele gir"
   },
@@ -304,7 +305,7 @@
     "formant": "Vokal formant kaydırıcı",
     "saturate": "Harmonik saturasyon",
     "compress": "Şeffaf kompresör",
-    "send": "DAW kanallarını audiovibe studio'ya gönderir",
+    "send": "DAW kanallarını audiovibe'a gönderir",
     "downloadMac": "macOS için indir",
     "downloadWin": "Windows için indir",
     "unsignedMac": "İmzasız: Sistem Ayarları → Gizlilik ve Güvenlik → Yine de Aç",
@@ -313,7 +314,7 @@
   "daw": {
     "status": {
       "off": "Kapalı",
-      "searching": "Eklenti aranıyor",
+      "searching": "Plugin aranıyor",
       "connected": "Bağlı · {{n}} kanal",
       "denied": "İzin gerekiyor",
       "needBridge": "Köprü kapalı"
@@ -326,7 +327,7 @@
     "setup": "Kurulum",
     "install": "audiovibe Send'i indir ve kur, sonra DAW'ı yeniden başlat",
     "insert": "Her kanala insert olarak audiovibe Send ekle (Reaper: FX · Logic: Audio FX · Cubase: Inserts · Ableton: Audio Effects)",
-    "channel": "Eklentide Channel = mikser girişi: 1, 2, 3…",
+    "channel": "Plugin'de Channel = mikser girişi: 1, 2, 3…",
     "chrome": "Chrome ve Edge yerel ağ izni sorar: İzin ver. Sorulmazsa çalar çubuğunda Bağlan",
     "safari": "Safari: çalar çubuğunda Köprüyü aç; küçük pencere açık kalsın",
     "firefox": "Firefox: izin gerekmez",

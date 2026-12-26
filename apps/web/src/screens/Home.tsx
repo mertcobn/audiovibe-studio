@@ -1,6 +1,7 @@
+import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
-import { CATALOG, type Category } from '../domain/catalog'
+import { catalogByName, type Category } from '../domain/catalog'
 import { isStageType } from '../domain/stage'
 import { setupStatus } from '../domain/status'
 import { usePanel } from '../state/PanelProvider'
@@ -38,12 +39,17 @@ export function Home() {
         {projects.length > 0 && <span className="text-sm text-muted">{t('home.projectCount', { count: projects.length })}</span>}
       </div>
 
-      {recent.length > 0 ? (
+      <div className="mt-5 flex flex-wrap gap-2.5">
+        <StartLink to="/new" primary label={t('sidebar.newProject')} note={t('home.newProjectNote')} />
+        <StartLink to="/blank" label={t('sidebar.openBlank')} note={t('home.blankNote')} />
+      </div>
+
+      {recent.length > 0 && (
         <section aria-labelledby="home-recent">
           <h2 id="home-recent" className={section}>{t('home.recent')}</h2>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-3.5">
             {recent.map((ws) => (
-              <Link key={ws.id} to={`/p/${ws.id}`} className="overflow-hidden rounded-lg border border-border bg-card hover:border-border-strong">
+              <Link key={ws.id} to={`/p/${ws.id}`} className="overflow-hidden rounded-lg border border-border bg-card hover:border-muted">
                 <div className="flex h-[112px] items-center justify-center border-b border-border bg-chip px-3">
                   <WiringSketch ws={ws} />
                 </div>
@@ -56,11 +62,6 @@ export function Home() {
             ))}
           </div>
         </section>
-      ) : (
-        <div className="mt-6 flex gap-2">
-          <Link to="/new" className="rounded-md bg-accent px-4 py-2.5 text-sm font-semibold text-accent-ink">{t('sidebar.newProject')}</Link>
-          <Link to="/blank" className="rounded-md border border-border-strong bg-card px-4 py-2.5 text-sm">{t('sidebar.openBlank')}</Link>
-        </div>
       )}
 
       <section aria-labelledby="home-devices">
@@ -68,13 +69,13 @@ export function Home() {
         {DEVICE_GROUPS.map((cat) => (
           <div key={cat} role="group" aria-labelledby={`home-devices-${cat}`} className="mb-4">
             <h3 id={`home-devices-${cat}`} className="mb-1.5 text-xs text-muted">{t(`equipment.category.${cat}`)}</h3>
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-2.5">
-              {CATALOG.filter((d) => d.category === cat && !isStageType(d.type)).map((d) => (
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-2.5">
+              {catalogByName(cat).filter((d) => !isStageType(d.type)).map((d) => (
                 <button
                   key={d.type}
                   type="button"
                   onClick={() => { openBlankWith(d.type); navigate('/blank') }}
-                  className="flex flex-col items-center gap-1.5 rounded-lg border border-border bg-card px-2 py-3 text-xs hover:border-border-strong"
+                  className="flex flex-col items-center gap-2.5 rounded-lg border border-border bg-card px-3 pb-3 pt-4 text-[13px] hover:border-muted hover:bg-hover"
                 >
                   <DeviceIcon category={d.category} type={d.type} />
                   <span>{d.name}</span>
@@ -85,5 +86,16 @@ export function Home() {
         ))}
       </section>
     </div>
+  )
+}
+
+function StartLink({ to, label, note, primary = false }: { to: string; label: string; note: string; primary?: boolean }) {
+  const id = useId()
+  return (
+    <Link to={to} aria-label={label} aria-describedby={id}
+      className={`flex min-w-52 flex-col gap-0.5 rounded-md border px-4 py-2.5 phone:min-w-0 phone:flex-1 ${primary ? 'border-accent bg-accent text-accent-ink hover:opacity-90' : 'border-border-strong bg-card text-ink hover:bg-hover'}`}>
+      <span className="text-sm font-semibold">{label}</span>
+      <span id={id} className={`text-xs ${primary ? 'opacity-75' : 'text-muted'}`}>{note}</span>
+    </Link>
   )
 }

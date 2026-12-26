@@ -1,6 +1,6 @@
 # Google girişi kurulumu (Supabase + Google + Vercel)
 
-Kod hazır. Bu adımlar bir kez yapılır; bitince sitede "Google ile giriş yap" çalışır, projeler hesabında saklanır.
+Kod hazır. Bu adımlar bir kez yapılır; bitince sitede "Google ile devam et" çalışır, projeler hesabında saklanır.
 Adımlar bitene kadar site eskisi gibi "Önizlemeyi aç" ile açılır, hiçbir şey bozulmaz.
 
 Aşağıda `<site>` = Vercel'in verdiği adres, ör. `https://audiovibe-studio.vercel.app` (Vercel → projen → üstteki "Domains").
@@ -22,7 +22,7 @@ Aşağıda `<site>` = Vercel'in verdiği adres, ör. `https://audiovibe-studio.v
 ## 4. Google giriş istemcisi
 1. console.cloud.google.com → üstte proje seçici → **New project** → ad `audiovibe-studio` → **Create**, sonra bu projeyi seç.
 2. Arama çubuğuna **Google Auth Platform** yaz → **Get started**:
-   - App name: `audiovibe studio`, User support email: kendi e-postan → **Next**
+   - App name: `audiovibe`, User support email: kendi e-postan → **Next**
    - Audience: **External** → **Next**
    - Contact information: kendi e-postan → **Next** → kutuyu işaretle → **Create**
 3. Sol menüde **Audience** → **Publish app** → **Confirm**. (Yapmazsan yalnızca "Test users" listesine eklediğin kişiler girebilir.)
@@ -50,7 +50,7 @@ Aşağıda `<site>` = Vercel'in verdiği adres, ör. `https://audiovibe-studio.v
 3. **Deployments** → en üstteki → sağdaki **⋯** → **Redeploy**. (Değerler ancak yeniden yayınla siteye girer.)
 
 ## 8. Dene
-Siteyi aç → **Google ile giriş yap** → hesabını seç → panel açılır, sağ üstte fotoğrafın görünür.
+Siteyi aç → **Google ile devam et** → hesabını seç → panel açılır, sağ üstte fotoğrafın görünür.
 Bu tarayıcıda önizlemeyle yaptığın projeler ilk girişte hesabına taşınır.
 
 ## 9. Hesabı sil (bir kez)

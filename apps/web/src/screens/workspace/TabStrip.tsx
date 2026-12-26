@@ -84,7 +84,7 @@ export function TabStrip({ ws, tab, onSelect }: { ws: Workspace; tab: string; on
           ),
         )}
         <button type="button" role="tab" aria-selected={tab === ADD} onClick={() => onSelect(ADD)}
-          className={`-mb-px flex-none rounded-t-md border px-3 py-2 text-[13px] ${tab === ADD ? 'border-border border-b-bg bg-bg font-semibold' : 'border-transparent text-muted hover:bg-hover'}`}>
+          className={`mb-1.5 ml-1 flex-none rounded-md border px-3 py-1.5 text-[13px] ${tab === ADD ? 'border-accent bg-accent font-semibold text-accent-ink' : 'border-dashed border-muted text-ink hover:bg-hover'}`}>
           {t('workspace.addTab')}
         </button>
       </div>

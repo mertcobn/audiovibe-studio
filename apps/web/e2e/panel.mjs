@@ -44,9 +44,9 @@ const NAME = 'E2E konseri'
 await step('signed out → landing page → login page', async () => {
   await page.goto(BASE + '/')
   await page.getByRole('heading', { level: 1, name: 'Canlı ses mikseri simülatörü' }).waitFor()
-  await page.getByRole('link', { name: 'Başla' }).first().click()
+  await page.getByRole('link', { name: 'Google ile başla' }).first().click()
   await page.waitForURL('**/login')
-  expect(await page.getByRole('button', { name: /Google ile giriş yap/ }).isDisabled(), 'Google button should wait for Plan 2')
+  expect(await page.getByRole('button', { name: /Google ile devam et/ }).isDisabled(), 'Google button should wait for Plan 2')
 })
 await step('preview opens an empty panel', async () => {
   await page.getByRole('button', { name: /Önizlemeyi aç/ }).click()
@@ -284,7 +284,7 @@ await step('blank page warns before leaving unsaved work', async () => {
   await page.getByRole('link', { name: 'Boş sayfa aç' }).first().click()
   await page.getByRole('button', { name: 'Yamaha CL5 ekle', exact: true }).click()
   await page.getByRole('navigation', { name: 'Projeler' }).getByRole('link').first().click()
-  await page.getByRole('dialog', { name: 'Kaydetmeden çıkılsın mı?' }).waitFor()
+  await page.getByRole('dialog', { name: 'Değişiklikler kaydedilsin mi?' }).waitFor()
   await page.getByRole('button', { name: 'Kaydetmeden çık' }).click()
   await page.waitForURL(/\/p\//)
   await page.screenshot({ path: OUT + 'project-dark.png' })
@@ -456,9 +456,9 @@ if (OPUS && existsSync(OPUS)) {
     await dp.screenshot({ path: OUT + 'daw.png' })
     await dp.getByRole('tab', { name: '+ Cihaz' }).click()
   })
-  await step('DAW: the plugin closes → Eklenti aranıyor; it comes back → Bağlı', async () => {
+  await step('DAW: the plugin closes → Plugin aranıyor; it comes back → Bağlı', async () => {
     await hub.stop()
-    await dbar.getByText('Eklenti aranıyor').waitFor({ timeout: 10000 })
+    await dbar.getByText('Plugin aranıyor').waitFor({ timeout: 10000 })
     hub = await startFakeHub({ channels: 8, port: 47411 })
     await dbar.getByText('Bağlı · 8 kanal').waitFor({ timeout: 10000 })
   })

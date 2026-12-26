@@ -7,7 +7,7 @@
   --sidebar: #f1efe9;
   --card: #ffffff;
   --border: #dedad1;
-  --border-strong: #cfcac0;
+  --border-strong: #bfb9ad;
   --chip: #f1efe9;
   --hover: #ebe8e1;
   --ink: #1d1e20;
@@ -22,6 +22,7 @@
   --led-warn: #f0a01e;
   --led-err: #e5484d;
   --led-off: #c9c4ba;
+  --danger: #b42328;
   --shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
 }
 
@@ -32,7 +33,7 @@
   --sidebar: #0d0f12;
   --card: #1b1e22;
   --border: #2a2e34;
-  --border-strong: #2c3137;
+  --border-strong: #434a54;
   --chip: #262a30;
   --hover: #23272c;
   --ink: #e9ecef;
@@ -47,6 +48,7 @@
   --led-warn: #ffb02e;
   --led-err: #ff5c5c;
   --led-off: #3a4047;
+  --danger: #ff8080;
   --shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
 }
 
