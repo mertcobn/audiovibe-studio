@@ -156,7 +156,7 @@ describe('premium rack units, library and tool buttons', () => {
     const snap = snapshotPremium(c, { n: 1, u: 0 })
     expect(canRecallPremium(c, { n: 5, u: 0 }, snap)).toBe(true)
     expect(canRecallPremium(c, { n: 3, u: 0 }, snap)).toBe(false)
-    const lib = createLibraries().premium
+    const lib = createLibraries().u76
     expect(lib[0].readOnly).toBe(true)
     expect(canRecallPremium(c, { n: 3, u: 0 }, lib[0].data)).toBe(true)
     const d = produce(c, (x) => {

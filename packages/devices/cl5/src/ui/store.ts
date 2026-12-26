@@ -20,7 +20,7 @@ import {
   type SurfaceState,
   centralogicStrips,
 } from '../model/surface'
-import { centralogicBanks, isDca, setCustomBanks, stripChannels, type StripTarget } from '../model/banks'
+import { centralogicBanks, isDca, isMonitor, setCustomBanks, stripChannels, type StripTarget } from '../model/banks'
 import { clamp, FADER_TOP_STEP } from '../model/fader'
 import { patchEditPlan, portName, type PatchState } from '../model/patch'
 import { channelLabel as chLabel, ALL_CHANNEL_IDS } from '../model/ids'
@@ -48,7 +48,7 @@ interface Store {
    * PREVIEW mode (RM p100-101): the console that keeps processing the sound while `console`
    * shows and edits a previewed scene; null when PREVIEW is off.
    */
-  preview: { console: ConsoleState; edited: boolean } | null
+  preview: { console: ConsoleState; edited: boolean; banks: FaderBanks } | null
   togglePreview: () => void
   surface: SurfaceState
   /** Edit channels. Marks the current scene as edited ("E", OM p20). */
@@ -72,7 +72,7 @@ interface Store {
   /** Edit the scene memory (console memory): the scene does not become edited. */
   editScenes: (fn: (c: ConsoleState) => void) => void
   /** Scene recall (RM p89): the mix comes back, the E symbol goes away. */
-  recallScene: (n: number) => void
+  recallScene: (n: number, held?: string[]) => void
   /** Scene store (RM p86-87). */
   storeScene: (numbers: number[], title: string, comment: string) => void
   recallUndo: () => void
@@ -132,6 +132,9 @@ export function holdSel(target: StripTarget): void {
 export function releaseSel(target?: StripTarget): void {
   if (target === undefined || target === heldSel) heldSel = null
 }
+
+/** The held strip as a Recall Safe unit (RM p73 NOTE: held during a recall). */
+export const heldUnits = (): string[] => [...new Set(heldChannels().map(safeUnitOf))]
 
 const heldChannels = (): string[] => (heldSel ? stripChannels(heldSel) : [])
 
@@ -246,14 +249,17 @@ export const useStore = create<Store>((set, get) => ({
     const { preview, console: shown, surface } = get()
     if (!preview) {
       finishFade(set)
-      set({ preview: { console: shown, edited: surface.scene.edited } })
+      set({ preview: { console: shown, edited: surface.scene.edited, banks: sceneBanks(surface) } })
       return
     }
     // Leaving PREVIEW: the current scene comes back; scenes stored meanwhile stay (RM p100 step 6)
     // Only the scene parameters, patching and head amps go back (RM p100 NOTE); libraries, Recall Safe and the scene list stay
     set((st) => ({
       console: liveConsole(st),
-      surface: produce(st.surface, (s) => void (s.scene.edited = preview.edited)),
+      surface: produce(st.surface, (s) => {
+        s.scene.edited = preview.edited
+        applyBanks(s, preview.banks)
+      }),
       preview: null,
     }))
   },
@@ -290,6 +296,8 @@ export const useStore = create<Store>((set, get) => ({
   setStripFader: (target, step) => {
     autoSelect(target)
     const v = clamp(Math.round(step), 0, FADER_TOP_STEP)
+    // the MONITOR fader: MONITOR FADER LEVEL (RM p106)
+    if (isMonitor(target)) return get().editMonitor((c) => void (c.monitor.monitor.fader = v))
     // SENDS ON FADER: the fader sets the send to the selected bus (OM p30)
     const { sof } = get().surface
     const slot = sofSlot(sof, target)
@@ -305,6 +313,8 @@ export const useStore = create<Store>((set, get) => ({
   },
   toggleStripOn: (target) => {
     autoSelect(target)
+    // TODO(verify): [ON] of the MONITOR fader is the MONITOR OUTPUT button
+    if (isMonitor(target)) return get().editMonitor((c) => void (c.monitor.monitor.output = !c.monitor.monitor.output))
     // SENDS ON FADER: [ON] switches the send to the selected bus (OM p11)
     const slot = sofSlot(get().surface.sof, target)
     if (slot !== undefined) {
@@ -487,28 +497,20 @@ export const useStore = create<Store>((set, get) => ({
     }))
   },
   editUsers: (fn) => set((st) => ({ console: produce(st.console, (c) => void fn(c.users)) })),
-  recallScene: (n) => {
+  recallScene: (n, held = heldUnits()) => {
     const scene = get().console.scenes.scenes[n]
     if (!scene || !get().permit((l) => l.sceneList.recall)) return
     // Recalling while faders are still fading: they go straight to their targets (RM p96 NOTE)
     finishFade(set)
     const before = get().console
     set((st) => ({
-      console: produce(st.console, (c) => void recallScene(c, c.scenes, n)),
+      console: produce(st.console, (c) => void recallScene(c, c.scenes, n, held, sceneBanks(st.surface))),
       surface: produce(st.surface, (s) => {
         s.scene.edited = false
         s.scene.selectNumber = n
         s.scene.anchor = null
         // FADER BANK SELECT (RM p74): the scene's banks on the blocks that are not Recall Safe
-        const b = recalledBanks(st.console.recallSafe, scene.data)
-        if (b.a !== undefined) s.blockABank = b.a
-        if (b.c !== undefined) s.blockCBank = b.c
-        if (b.centralogic) {
-          s.centralogic.mode = b.centralogic.mode
-          s.centralogic.faderBank = { ...b.centralogic }
-          s.centralogic.overviewBank = { ...b.centralogic }
-          s.centralogic.retained = false
-        }
+        applyBanks(s, recalledBanks(st.console.recallSafe, scene.data))
       }),
     }))
     // FADE TIME does not work in PREVIEW mode (RM p101)
@@ -526,7 +528,10 @@ export const useStore = create<Store>((set, get) => ({
     cancelFade()
     set((st) => ({
       console: produce(st.console, (c) => void recallUndo(c, c.scenes)),
-      surface: produce(st.surface, (s) => void (s.scene.edited = true)),
+      surface: produce(st.surface, (s) => {
+        s.scene.edited = true
+        applyBanks(s, st.console.scenes.recallUndo?.banks ?? {})
+      }),
     }))
   },
   // Cue and monitor changes do not work in PREVIEW mode (RM p101)
@@ -605,11 +610,13 @@ export function stripChannel(c: ConsoleState, target: StripTarget): ChannelState
 
 export function stripFader(c: ConsoleState, target: StripTarget): number {
   if (isDca(target)) return c.dcas[dcaIndex(target)].fader
+  if (isMonitor(target)) return c.monitor.monitor.fader
   return stripChannel(c, target)?.fader ?? 0
 }
 
 export function stripOn(c: ConsoleState, target: StripTarget): boolean {
   if (isDca(target)) return c.dcas[dcaIndex(target)].on
+  if (isMonitor(target)) return c.monitor.monitor.output
   return stripChannel(c, target)?.on ?? false
 }
 
@@ -620,6 +627,7 @@ export function stripCue(c: ConsoleState, target: StripTarget): boolean {
 
 export function stripName(c: ConsoleState, target: StripTarget): string {
   if (isDca(target)) return c.dcas[dcaIndex(target)].name
+  if (isMonitor(target)) return target
   return stripChannel(c, target)?.name ?? ''
 }
 
@@ -638,6 +646,8 @@ export function liveConsole(st: { console: ConsoleState; preview: { console: Con
     patch: p.patch,
     dante: { ...st.console.dante, ha: p.dante.ha },
     omniHa: p.omniHa,
+    exHa: p.exHa,
+    users: ownBanks(st.console.users, p.users),
     buses: p.buses,
     links: p.links,
     racks: p.racks,
@@ -660,6 +670,27 @@ syncCustomBanks()
 useStore.subscribe((s, prev) => {
   if (s.console.users !== prev.console.users) syncCustomBanks()
 })
+
+/** Fader banks to the panel; missing ones stay. */
+function applyBanks(s: SurfaceState, b: Partial<FaderBanks>): void {
+  if (b.a !== undefined) s.blockABank = b.a
+  if (b.c !== undefined) s.blockCBank = b.c
+  if (!b.centralogic) return
+  s.centralogic.mode = b.centralogic.mode
+  s.centralogic.faderBank = { ...b.centralogic }
+  s.centralogic.overviewBank = { ...b.centralogic }
+  s.centralogic.retained = false
+}
+
+/** The logged-in user's custom fader banks and MASTER faders, scene data too (RM p210), from `from`. */
+function ownBanks(users: Users, from: Users): Users {
+  const old = activeUser(from)
+  return produce(users, (u) => {
+    const now = activeUser(u)
+    now.custom = old.custom
+    now.master = old.master
+  })
+}
 
 /** The fader banks on the panel, stored with a scene (RM p74 FADER BANK SELECT). */
 function sceneBanks(s: SurfaceState): FaderBanks {

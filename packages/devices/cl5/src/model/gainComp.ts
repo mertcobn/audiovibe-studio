@@ -4,7 +4,8 @@
 // GC on: the level the device sends to the network stays where it was when GC was turned on; the
 // analog gain moves on the device but the digital side compensates. TODO(verify): the AD still
 // clips at the new analog gain on the real device; here the whole gain stays.
-// HPF: 80 Hz, -12 dB/oct. TODO(verify) the HPF frequency of the Rio3224-D head amp.
+// HPF: -12 dB/oct at the frequency set on the Rio's own panel (Rio3224-D2 OM p.16); 80 Hz where nothing sets it.
+// TODO(verify) the HPF frequency of the Rio3224-D head amp.
 
 import type { ConsoleState } from './console'
 import { DIGITAL_GAIN_MAX, DIGITAL_GAIN_MIN, headAmpOf } from './headamp'
@@ -14,7 +15,7 @@ import { omniInKey, portKey } from './sourceBasis'
 export const HA_HPF_HZ = 80
 
 /** The engine's port behind an input channel ("Y1.5", "OMNI3"), or null. */
-function channelPort(c: ConsoleState, id: string): string | null {
+export function channelPort(c: ConsoleState, id: string): string | null {
   const port = c.patch.input[id] ?? ''
   const o = /^OMNI(\d+)$/.exec(port)
   if (o) return omniInKey(Number(o[1]))
@@ -47,7 +48,7 @@ export function syncAgDg(prev: ConsoleState, out: ConsoleState): void {
 }
 
 /** A Rio input's head amp settings and GC belong to the Rio: what a console sets, every console on the network sees. */
-function deviceGc(c: ConsoleState): Map<string, { gc: boolean; gcGain?: number }> {
+export function deviceGc(c: ConsoleState): Map<string, { gc: boolean; gcGain?: number }> {
   const out = new Map<string, { gc: boolean; gcGain?: number }>()
   for (const id of INPUT_IDS) {
     const port = channelPort(c, id)
@@ -98,10 +99,22 @@ export function compensatedGains(c: ConsoleState, gains: Record<string, number>)
   return out
 }
 
-/** Head amp HPF cutoff of every port with HPF on: the devices' inputs (`devices`: their ids) and OMNI IN. */
-export function headAmpHpf(c: ConsoleState, devices: number[]): Record<string, number> {
+/** GC set on Rio `unit`'s own panel (index 0 = input 1), for the channels patched to it (`c`: a draft). Entries without `gc` are left. */
+export function setDeviceGc(c: ConsoleState, unit: number, ha: { gc?: boolean; gcGain?: number }[]): void {
+  for (const id of INPUT_IDS) {
+    const m = /^Y(\d+)\.(\d+)$/.exec(channelPort(c, id) ?? '')
+    const h = m && Number(m[1]) === unit ? ha[Number(m[2]) - 1] : undefined
+    const ch = c.channels[id]
+    if (!h || h.gc === undefined || (ch.gc === h.gc && (!h.gc || ch.gcGain === h.gcGain))) continue
+    ch.gc = h.gc
+    ch.gcGain = h.gc ? h.gcGain : undefined
+  }
+}
+
+/** Head amp HPF cutoff of every port with HPF on: the devices' inputs (`devices`: their ids; `hz`: the cutoffs set on them) and OMNI IN. */
+export function headAmpHpf(c: ConsoleState, devices: number[], hz: Record<string, number> = {}): Record<string, number> {
   const out: Record<string, number> = {}
-  for (const d of devices) (c.dante.ha[d] ?? []).forEach((h, i) => h.hpf && (out[portKey(d, i + 1)] = HA_HPF_HZ))
+  for (const d of devices) (c.dante.ha[d] ?? []).forEach((h, i) => h.hpf && (out[portKey(d, i + 1)] = hz[portKey(d, i + 1)] ?? HA_HPF_HZ))
   c.omniHa.forEach((h, i) => h.hpf && (out[omniInKey(i + 1)] = HA_HPF_HZ))
   return out
 }

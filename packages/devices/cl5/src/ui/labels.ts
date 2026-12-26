@@ -1,6 +1,6 @@
 // Text shown on the panel and screen: strip labels, send values, patch names.
 
-import { isDca, isPair, type StripTarget } from '../model/banks'
+import { isDca, isMonitor, isPair, type StripTarget } from '../model/banks'
 import { channelLabel, isInput } from '../model/ids'
 import type { ConsoleState } from '../model/console'
 import { portName, portsOfSource } from '../model/patch'
@@ -13,6 +13,7 @@ export const SEND_GROUP_COLORS: KnobColor[] = ['pink', 'blue', 'cyan', 'purple']
 export function stripLabel(target: StripTarget): string {
   if (target === '') return ''
   if (isDca(target)) return target
+  if (isMonitor(target)) return 'MONI' // as the output ports name it (RM p20)
   if (target === 'ST') return 'STEREO'
   if (isPair(target)) return `ST IN${target.slice(4)}`
   return channelLabel(target)

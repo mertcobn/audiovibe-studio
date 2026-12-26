@@ -7,6 +7,7 @@ import { produce, type Draft } from 'immer'
 import type { FromMixWorklet, MixOptions, SparseRow, ToMixWorklet } from './audio/mixWorklet'
 import { newSent, processingMessages, type MixArgs } from './audio/engine'
 import { mixArgs } from './ui/audioBridge'
+import { setDeviceOutput } from './model/dante'
 import { createInitialConsole, type ConsoleState } from './model/console'
 import { createFrontPanel } from './model/frontPanel'
 import { dbToStep, UNITY_STEP } from './model/fader'
@@ -124,6 +125,28 @@ describe('CL5 signal flow (one running mixer)', () => {
     m.level('Y1.1', 0.5)
     m.listen('OMNIOUT1', null)
     expect(m.run().l).toBeCloseTo(0.5, 5)
+  })
+
+  // OM p16, p21: DIGITAL OUT carries STEREO L and R from the factory; one AES/EBU cable has both channels.
+  it('DIGITAL OUT and a Rio AES/EBU OUT carry both their channels on one cable: a speaker plays L+R', () => {
+    const m = mixer(produce(open(), (d) => {
+      d.patch.output.DANTE9 = 'STL'
+      d.patch.output.DANTE10 = 'STR'
+      setDeviceOutput(d.dante, 1, 17, 9)
+      setDeviceOutput(d.dante, 1, 18, 10)
+    }))
+    m.level('Y1.1', 0.5)
+    m.listen('OMNIOUT7', 'DIGOUT')
+    const a = m.run(200)
+    expect(a.r).toBeCloseTo(a.l, 4)
+    m.edit((d) => { d.channels.CH1.pan = 63 }) // only R
+    m.listen('OMNIOUT8', 'DIGOUT')
+    const b = m.run(200)
+    expect(b.r).toBeCloseTo(b.l / 2, 4)
+    m.listen('OMNIOUT8', 'Y1.OUT17')
+    expect(m.run(200).r).toBeCloseTo(b.l / 2, 4)
+    m.edit((d) => { d.patch.outPort.DANTE10 = { ...(d.patch.outPort.DANTE10 ?? { gain: 0, phase: false }), phase: true } as never })
+    expect(m.run(200).r).toBeCloseTo(-b.l / 2, 4)
   })
 
   it('[ON] off is silence and on again brings the same level back', () => {

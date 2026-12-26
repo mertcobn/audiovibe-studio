@@ -13,7 +13,7 @@ import { knobInfo } from './knobInfo'
 import { Print } from './Print'
 import { GeqStrips } from './GeqStrips'
 import { Encoder, Key } from './controls'
-import { turnMultifunction, pressMultifunction } from '../screen/multifunction'
+import { listDriven, turnMultifunction, pressMultifunction } from '../screen/multifunction'
 
 /** Heights of the bank keys beside blocks A and C, in the overhead photo. */
 const bankY = (i: number) => 741.4 + i * 33.42
@@ -154,7 +154,7 @@ export function CentralogicStrips() {
             key={i}
             target={t}
             x={CENTRALOGIC_X[i]}
-            knob={<Encoder y={STRIP.knob} cap="light" lean={knobLean(CENTRALOGIC_X[i])} onTurn={(d, fine) => turnMultifunction(i, d, fine)} onPress={() => pressMultifunction(i)} />}
+            knob={<Encoder y={STRIP.knob} cap="light" steps={listDriven} lean={knobLean(CENTRALOGIC_X[i])} onTurn={(d, fine) => turnMultifunction(i, d, fine)} onPress={() => pressMultifunction(i)} />}
           />
         ))}
       </div>

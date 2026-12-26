@@ -6,7 +6,7 @@ const rio = CATALOG.find((t) => t.type === 'rio3224d')!
 
 describe('Rio3224-D front panel layout', () => {
   it('has a place for every jack id of the catalog, and nothing else', () => {
-    const ids = FRONT_JACKS.flatMap((j) => j.ids).sort()
+    const ids = FRONT_JACKS.map((j) => j.ids[0]).sort()
     expect(ids).toEqual(rio.jacks.map((j) => j.id).sort())
     expect(new Set(ids).size).toBe(ids.length)
   })

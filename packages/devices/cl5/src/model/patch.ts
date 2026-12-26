@@ -108,12 +108,20 @@ export function portName(port: string | null): string {
 
 export const MONITOR_SOURCES = ['MONIL', 'MONIR', 'MONIC', 'CUEL', 'CUER']
 
+const insOut = (ids: string[]) => [...ids.map((id) => `INS1:${id}`), ...ids.map((id) => `INS2:${id}`)]
+
 export const SOURCE_CATEGORIES: PortCategory[] = [
   { label: 'MIX/MATRIX', ports: [...seq(MIX_COUNT, (n) => `MIX${n}`), ...seq(MATRIX_COUNT, (n) => `MTRX${n}`)] },
   { label: 'ST/MONO MONI/CUE', ports: ['STL', 'STR', 'MONO', ...MONITOR_SOURCES] },
   { label: 'DIRECT OUT CH1-32', ports: seq(32, (n) => `DO:CH${n}`) },
   { label: 'DIRECT OUT CH33-64', ports: seq(32, (n) => `DO:CH${n + 32}`) },
   { label: 'DIRECT OUT CH65-72', ports: seq(MONO_INPUT_COUNT - 64, (n) => `DO:CH${n + 64}`) },
+  // INSERT OUT (RM p20): insert 1 and 2 of each channel. TODO(verify) their order. CASCADE: no cascaded console here
+  { label: 'INSERT OUT CH1-32', ports: insOut(seq(32, (n) => `CH${n}`)) },
+  { label: 'INSERT OUT CH33-64', ports: insOut(seq(32, (n) => `CH${n + 32}`)) },
+  { label: 'INSERT OUT CH65-72', ports: insOut(seq(MONO_INPUT_COUNT - 64, (n) => `CH${n + 64}`)) },
+  { label: 'INSERT OUT MIX/MATRIX', ports: insOut([...seq(MIX_COUNT, (n) => `MIX${n}`), ...seq(MATRIX_COUNT, (n) => `MTRX${n}`)]) },
+  { label: 'INSERT OUT ST/MONO', ports: insOut(['STL', 'STR', 'MONO']) },
 ]
 
 /** Two-line button text for a source ("MIX" / "1", "MTRX" / "3", "DIRECT" / "CH5"). */

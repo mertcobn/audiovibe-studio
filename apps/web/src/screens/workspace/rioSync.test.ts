@@ -1,6 +1,6 @@
 import { createRio3224D2State } from '@audiovibe/rio3224d2'
 import { createRio3224D3State } from '@audiovibe/rio3224d3'
-import { rioHa, rioLevels, rioState, withMixerHa } from './rioSync'
+import { rioHa, rioHpfHz, rioLevels, rioState, withMixerHa } from './rioSync'
 
 it('the mixer\'s head amps go to the Rio; equal settings give the same object', () => {
   const s = createRio3224D2State()
@@ -27,4 +27,19 @@ it('reads the settings of the Rios (D, D2, D3); other devices have none', () => 
   expect(rioState('rio3224d', { unitId: 2 })?.ha).toHaveLength(32)
   expect(rioState('iem', {})).toBeUndefined()
   expect(rioState('ghost', {})).toBeUndefined()
+})
+
+it('GC goes both ways; a mixer that says nothing of GC leaves the Rio\'s', () => {
+  const s = createRio3224D2State()
+  const on = withMixerHa(s, rioHa(s).map((h, i) => (i === 0 ? { ...h, gc: true, gcGain: 14 } : h)))
+  expect(on.ha[0]).toMatchObject({ gc: true, gcGain: 14 })
+  expect(rioHa(on)[0]).toMatchObject({ gc: true, gcGain: 14 })
+  expect(withMixerHa(on, rioHa(on).map(({ gain, phantom, hpf }) => ({ gain, phantom, hpf })))).toBe(on)
+})
+
+it('the HPF frequencies set on a D2 or D3, in Hz', () => {
+  const s = createRio3224D2State()
+  s.ha[1].hpfFreq = 0
+  expect(rioHpfHz('rio3224d2', s).slice(0, 2)).toEqual([80, 20])
+  expect(rioHpfHz('rio3224d3', createRio3224D3State())[0]).toBe(80)
 })

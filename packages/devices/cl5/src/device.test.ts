@@ -69,7 +69,7 @@ it('head amps: read, write only what differs, and report console changes', async
   setHeadAmps(ha)
   expect(cb).not.toHaveBeenCalled()
   setHeadAmps(ha.map((h, i) => (i === 2 ? { gain: 40, phantom: true, hpf: true } : h)))
-  expect(getHeadAmps()[2]).toEqual({ gain: 40, phantom: true, hpf: true })
+  expect(getHeadAmps()[2]).toMatchObject({ gain: 40, phantom: true, hpf: true })
   expect(cb).toHaveBeenCalledTimes(1)
   off()
 })

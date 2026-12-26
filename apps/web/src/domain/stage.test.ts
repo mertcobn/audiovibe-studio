@@ -82,8 +82,8 @@ describe('cables', () => {
     const ws = unplugJack(plugCable(rig(), 'wedge-1:IN', 'rio3224d3-1:OUT5'), 'rio3224d3-1:OUT5')
     expect(ws.cables).toEqual([])
   })
-  it('a disabled jack (Rio AES OUT 17) takes nothing', () => {
+  it('one AES/EBU connector is one jack: its second channel (OUT 18) takes nothing', () => {
     const ws = rig()
-    expect(plugCable(ws, 'wedge-1:IN', 'rio3224d3-1:OUT17')).toBe(ws)
+    expect(plugCable(ws, 'wedge-1:IN', 'rio3224d3-1:OUT18')).toBe(ws)
   })
 })

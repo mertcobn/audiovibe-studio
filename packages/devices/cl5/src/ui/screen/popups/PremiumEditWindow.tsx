@@ -4,6 +4,7 @@
 // multifunction knob whose number ASSIST shows; pressing a knob assigns its group (RM p146 4).
 // The processors do not process the sound (plan §4.2): meters rest and graphs show settings.
 
+import { premiumLib } from '../../../model/library'
 import type { ReactNode } from 'react'
 import { useStore } from '../../store'
 import { channelLabel } from '../../../model/ids'
@@ -658,7 +659,7 @@ export function PremiumEditWindow() {
           <span className="proc-tool-icon">①</span>ASSIST
         </button>
         <span className="geq-title-gap" />
-        <button type="button" className="win-tool gray proc-tool" onClick={() => openProcLibrary('premium')}>
+        <button type="button" className="win-tool gray proc-tool" onClick={() => openProcLibrary(premiumLib(type))}>
           <span className="proc-tool-icon">▭</span>LIBRARY
         </button>
         <button type="button" className="win-tool gray proc-tool" onClick={() => set((x) => void (x.confirm = true))}>
@@ -715,7 +716,7 @@ export function PremiumEditWindow() {
       {rackSelect && <RackChSelect />}
       {p.lib && (
         <LibraryWindow
-          kind="premium"
+          kind={premiumLib(type)}
           ui={p.lib}
           id=""
           targets={[]}

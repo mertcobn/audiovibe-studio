@@ -4,6 +4,7 @@ import { useStore } from './store'
 import { useEffect, useState } from 'react'
 import { BlockA, BlockC, CentralogicBankKeys, CentralogicStrips, MasterSection } from './panel/Blocks'
 import { Body } from './panel/Body'
+import { brightnessVars } from './panel/brightness'
 import { ControlDefs } from './panel/controls'
 import { CANVAS_H, CANVAS_W, DECK_END, HINGE_Y, SCREEN, SLANT } from './panel/geo'
 import { MeterSection, SceneMemorySection, SelectedChannelSection, UserDefinedKeys, UserDefinedKnobs } from './panel/Sections'
@@ -36,6 +37,8 @@ export function Console(props: { scale?: number; player?: boolean }) {
   const fitted = useFitScale()
   const scale = props.scale ?? fitted
   const locked = useStore((s) => s.surface.locked)
+  // BRIGHTNESS bank A or B (RM p224)
+  const bright = useStore((s) => s.console.system.brightness[s.surface.userKeys.brightnessB ? 1 : 0])
   return (
     <div className="cl5-root">
     <div className="viewport">
@@ -52,6 +55,7 @@ export function Console(props: { scale?: number; player?: boolean }) {
           style={{
             width: CANVAS_W,
             height: CANVAS_H,
+            ...brightnessVars(bright),
           }}
         >
           {/* CONSOLE LOCK (RM p210): a cover over every control; the touch screen, MONITOR LEVEL and the source player stay above it */}

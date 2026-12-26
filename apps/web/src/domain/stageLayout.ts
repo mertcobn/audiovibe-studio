@@ -52,6 +52,10 @@ export function shortJack(label: string): string {
   if (/^MONITOR [LR]$/.test(label)) return `M${label.slice(-1)}`
   const aux = /^AUX OUT (\d+)$/.exec(label)
   if (aux) return `A${aux[1]}`
+  // an AES/EBU connector by its first channel ('AES/EBU 17-18', 'AES/EBU OUT 1/2'), the CL5's DIGITAL OUT
+  const aes = /^AES\/EBU (?:OUT )?(\d+)/.exec(label) ?? /^.*AES\/EBU OUT (\d+)/.exec(label)
+  if (aes) return `D${aes[1]}`
+  if (label === 'DIGITAL OUT') return 'D'
   return /(\d+)$/.exec(label)?.[1] ?? label
 }
 
@@ -110,7 +114,7 @@ function sidePlate(ws: Workspace, d: Device, x: number, y: number, at: 'mon' | '
 export function layoutStage(ws: Workspace): Layout {
   const cat = (d: Device) => findDeviceType(d.type)?.category
   const of = (type: string) => ws.devices.filter((d) => d.type === type)
-  const boxes = ws.devices.filter((d) => cat(d) === 'stagebox')
+  const boxes = ws.devices.filter((d) => cat(d) === 'stagebox' && outJacks(ws, d).length > 0)
   const mon = ws.devices.find((d) => mixerRole(ws, d.id) === 'mon')
   const rec = ws.devices.find((d) => mixerRole(ws, d.id) === 'rec')
   const mixers = ws.devices.filter((d) => cat(d) === 'mixer' && d !== mon && d !== rec)

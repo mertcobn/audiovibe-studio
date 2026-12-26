@@ -19,6 +19,7 @@ import { dynSettings, keyFilterBiquad, type DynSource } from './dynDsp'
 import { rackSideSettings, type RackSideProc } from './rackDsp'
 import type { ToOscWorklet } from './oscWorklet'
 import type { OscParams } from './oscillatorDsp'
+import { jackLevels, type ConsoleJacks } from './jackLevels'
 import { BUS_IDS, CONSOLE_SOURCES, FX_WET_SOURCES, NODE_IDS, RACK_OUT_SOURCES } from '../model/consoleSources'
 
 // The source player and the Rio input meters are the engine's; the screens read them from here.
@@ -74,6 +75,9 @@ let ctx: AudioContext | null = null
 let mix: AudioWorkletNode | null = null
 let osc: AudioWorkletNode | null = null
 let oscParams: OscParams | null = null
+let oscLoaded = false
+/** The computer's microphone after the AD, on the TALKBACK jack of every console. */
+let micOut: AudioNode | null = null
 let micWanted = false
 let micAsked = false
 let started = false
@@ -84,7 +88,7 @@ let outGains: GainNode[] = []
 let active = true
 export function setAudioActive(on: boolean): void {
   active = on
-  if (ctx) for (const g of [...outGains, ...otherGains, ...extraGains]) g.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, 0.01)
+  if (ctx) for (const g of [...outGains, ...(other?.gains ?? []), ...(extra?.gains ?? [])]) g.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, 0.01)
 }
 
 /** Start the shared engine and build the console's mixer in its context. Safe to call more than once. */
@@ -112,7 +116,9 @@ export async function initAudio(): Promise<void> {
       updateRackMeters(m.racks, m.dynEq, m.fxGr)
     }
     for (let i = 0; i < tracks; i++) g.tracks.connect(mix, i, i)
-    await startOscillator(ctx, mix)
+    await loadOscillator(ctx)
+    osc = oscillatorInto(ctx, mix)
+    pushOsc()
     if (micWanted) void connectMic()
     // Output 0 full range into the speakers, output 1 into the subs' low-pass path (the engine's)
     outGains = [ctx.createGain(), ctx.createGain()]
@@ -127,8 +133,8 @@ export async function initAudio(): Promise<void> {
     // The panel's cables move a track to another Rio input
     routing.subscribe(() => {
       pushMix()
-      if (other && otherMix) postMix(other, otherMix, otherSent)
-      if (extra && extraMix) postMix(extra, extraMix, extraSent)
+      if (other && otherMix) postMix(other.node, otherMix, other.sent)
+      if (extra && extraMix) postMix(extra.node, extraMix, extra.sent)
     })
   } catch (err) {
     console.error('Console mixer failed to start', err)
@@ -155,17 +161,22 @@ function mixNode(c: AudioContext): AudioWorkletNode {
  * The oscillator is not needed for the source to play: if its worklet fails to load (an older
  * browser), the console still sounds and only the oscillator stays silent.
  */
-async function startOscillator(c: AudioContext, m: AudioWorkletNode): Promise<void> {
+async function loadOscillator(c: AudioContext): Promise<void> {
   try {
     await c.audioWorklet.addModule(oscWorkletUrl)
-    osc = new AudioWorkletNode(c, 'console-oscillator', { numberOfInputs: 0, numberOfOutputs: 2, outputChannelCount: [1, 1] })
-    osc.connect(m, 0, mixInput('OSC L'))
-    osc.connect(m, 1, mixInput('OSC R'))
-    pushOsc()
+    oscLoaded = true
   } catch (err) {
     console.error('Oscillator failed to load', err)
-    osc = null
   }
+}
+
+/** A console's oscillator, plugged into its mixer. */
+function oscillatorInto(c: AudioContext, m: AudioWorkletNode): AudioWorkletNode | null {
+  if (!oscLoaded) return null
+  const node = new AudioWorkletNode(c, 'console-oscillator', { numberOfInputs: 0, numberOfOutputs: 2, outputChannelCount: [1, 1] })
+  node.connect(m, 0, mixInput('OSC L'))
+  node.connect(m, 1, mixInput('OSC R'))
+  return node
 }
 
 // ---- console mix ----
@@ -298,6 +309,10 @@ function pushMix() {
 
 /** Everything a mixer worklet runs (setMix's arguments). */
 export interface MixArgs {
+  /** The console's name in the project (another CL5 than the one on screen), for its rear jacks' levels. */
+  id?: string
+  /** Its oscillator's waveform; the console on screen sends its own with setOscillator. */
+  osc?: OscParams
   /** The master word clock: its source, and whether it is locked (RM p219); not: the outputs crackle. */
   clock?: { source: string; ok: boolean }
   basis: string[]
@@ -385,18 +400,29 @@ function postMix(node: AudioWorkletNode, m: MixArgs, sent: SentState) {
 export function padClick(ports: string[]): void {
   const inputs = feeds().flatMap((f, k) => (ports.includes(f.port) ? [k] : []))
   if (!inputs.length) return
-  for (const node of [mix, other, extra]) node?.port.postMessage({ t: 'click', inputs } satisfies ToMixWorklet)
+  for (const node of [mix, other?.node, extra?.node]) node?.port.postMessage({ t: 'click', inputs } satisfies ToMixWorklet)
 }
 
 // ---- the other console ----
 // A project with two CL5s (FOH and monitor, audiovibe studio): the console on screen is the one
-// above; the other one runs here, from its saved state, in a second mixer of its own. It has no
-// meters, oscillator or talkback mic; the computer's speakers add its PHONES or its stage jacks.
+// above; the other one runs here, from its saved state, in a second mixer of its own, with its own
+// oscillator and the talkback mic; the computer's speakers add its PHONES or its stage jacks. Of its
+// meters only the output jacks are seen while it is off screen (the Rios' lamps, the stage's cables).
 
-let other: AudioWorkletNode | null = null
-let otherGains: GainNode[] = []
+interface Beside {
+  /** 'other' or 'extra', for its sound holds. */
+  key: string
+  node: AudioWorkletNode
+  gains: GainNode[]
+  osc: AudioWorkletNode | null
+  oscSent: string
+  sent: SentState
+  meter: MeterPoint
+  levels: number[]
+  jacks: ConsoleJacks | null
+}
+let other: Beside | null = null
 let otherMix: MixArgs | null = null
-let otherSent = newSent()
 
 /** The other console's model (null: there is none). Its mixer is built the first time, removed with null. */
 export function setOtherMix(m: MixArgs | null): void {
@@ -406,7 +432,7 @@ export function setOtherMix(m: MixArgs | null): void {
     return
   }
   if (other) {
-    postMix(other, m, otherSent)
+    postBeside(other, m)
     wireLinks()
   } else buildOther()
 }
@@ -419,8 +445,8 @@ export function setOtherMix(m: MixArgs | null): void {
 let linkNodes: { toOther: DelayNode | null; toMine: DelayNode | null } = { toOther: null, toMine: null }
 function wireLinks() {
   if (!mix || !other) return
-  if (!linkNodes.toOther && mixTaps.links?.length) linkNodes.toOther = linkLine(mix, other)
-  if (!linkNodes.toMine && otherMix?.taps.links?.length) linkNodes.toMine = linkLine(other, mix)
+  if (!linkNodes.toOther && mixTaps.links?.length) linkNodes.toOther = linkLine(mix, other.node)
+  if (!linkNodes.toMine && otherMix?.taps.links?.length) linkNodes.toMine = linkLine(other.node, mix)
 }
 
 function linkLine(from: AudioWorkletNode, to: AudioWorkletNode): DelayNode {
@@ -448,16 +474,14 @@ function unwireLinks() {
 function buildOther() {
   const g = engineGraph()
   if (!ctx || !g || !mix || other || !otherMix) return
-  ;[other, otherGains] = besideNode(ctx, g)
-  otherSent = newSent()
-  postMix(other, otherMix, otherSent)
+  other = besideNode(ctx, g, 'other', () => otherMix)
+  postBeside(other, otherMix)
   wireLinks()
 }
 
 /** A mixer that plays besides the console on screen: every feed in, its speaker outputs into the computer's. */
-function besideNode(ac: AudioContext, g: NonNullable<ReturnType<typeof engineGraph>>): [AudioWorkletNode, GainNode[]] {
+function besideNode(ac: AudioContext, g: NonNullable<ReturnType<typeof engineGraph>>, key: string, args: () => MixArgs | null): Beside {
   const node = mixNode(ac)
-  node.port.onmessage = null
   for (let i = 0; i < MAX_FEEDS; i++) g.tracks.connect(node, i, i)
   const gains = [ac.createGain(), ac.createGain()]
   gains.forEach((gain, k) => {
@@ -465,11 +489,43 @@ function besideNode(ac: AudioContext, g: NonNullable<ReturnType<typeof engineGra
     node.connect(gain, k)
     gain.connect(k === 0 ? g.main : g.sub)
   })
-  return [node, gains]
+  micOut?.connect(node, 0, mixInput('TB IN'))
+  const b: Beside = { key, node, gains, osc: oscillatorInto(ac, node), oscSent: '', sent: newSent(), meter: new MeterPoint(), levels: [], jacks: null }
+  node.port.onmessage = (e: MessageEvent<FromMixWorklet>) => {
+    const m = args()
+    if (e.data.t === 'peak' && m) updateBesideMeters(b, m, e.data.taps)
+  }
+  return b
 }
 
-function dropNode(node: AudioWorkletNode, gains: GainNode[]) {
+function postBeside(b: Beside, m: MixArgs) {
+  postMix(b.node, m, b.sent)
+  const params = JSON.stringify(m.osc)
+  if (!b.osc || !m.osc || params === b.oscSent) return
+  b.oscSent = params
+  b.osc.port.postMessage({ t: 'params', params: m.osc } satisfies ToOscWorklet)
+  setSoundHold(`cl5-${b.key}-osc`, m.osc.running)
+}
+
+function updateBesideMeters(b: Beside, m: MixArgs, peaks: number[]) {
+  const now = performance.now()
+  const fall = b.meter.fall(now)
+  const { rioJacks, omniOut } = m.taps
+  const n = rioJacks.length + omniOut.length
+  b.levels = peaks.slice(0, n).map((p, k) => b.meter.level(k, p, b.levels[k] ?? -Infinity, now, fall))
+  b.jacks = { id: m.id, rio: Object.fromEntries(rioJacks.map((j, k) => [j, b.levels[k] ?? -Infinity])), rear: b.levels.slice(rioJacks.length) }
+  publishJacks()
+  // what it plays besides the jacks (its PHONES, a reverb's tail) keeps the audio awake too
+  setSoundHold(`cl5-${b.key}-taps`, peaks.some((p) => p > 0 && lit(20 * Math.log10(p))))
+}
+
+function dropBeside({ key, node, gains, osc: own }: Beside) {
   node.disconnect()
+  own?.disconnect()
+  own?.port.close()
+  micOut?.disconnect(node)
+  setSoundHold(`cl5-${key}-osc`, false)
+  setSoundHold(`cl5-${key}-taps`, false)
   gains.forEach((gain) => gain.disconnect())
   try {
     engineGraph()?.tracks.disconnect(node)
@@ -482,34 +538,31 @@ function dropNode(node: AudioWorkletNode, gains: GainNode[]) {
 function dropOther() {
   if (!other) return
   unwireLinks()
-  dropNode(other, otherGains)
+  dropBeside(other)
   other = null
-  otherGains = []
+  publishJacks()
 }
 
 // The third CL5 of a project (device.ts setExtraConsole): like the other console, without Dante lines.
-let extra: AudioWorkletNode | null = null
-let extraGains: GainNode[] = []
+let extra: Beside | null = null
 let extraMix: MixArgs | null = null
-let extraSent = newSent()
 
 export function setExtraMix(m: MixArgs | null): void {
   extraMix = m
-  if (m && extra) postMix(extra, m, extraSent)
+  if (m && extra) postBeside(extra, m)
   else if (m) buildExtra()
   else if (extra) {
-    dropNode(extra, extraGains)
+    dropBeside(extra)
     extra = null
-    extraGains = []
+    publishJacks()
   }
 }
 
 function buildExtra() {
   const g = engineGraph()
   if (!ctx || !g || !mix || extra || !extraMix) return
-  ;[extra, extraGains] = besideNode(ctx, g)
-  extraSent = newSent()
-  postMix(extra, extraMix, extraSent)
+  extra = besideNode(ctx, g, 'extra', () => extraMix)
+  postBeside(extra, extraMix)
 }
 
 // ---- real time analyzer ----
@@ -594,7 +647,9 @@ export async function connectMic(): Promise<void> {
     // AD: hard clip at 0 dBFS (a WaveShaper clamps its input to -1…1)
     const ad = ctx.createWaveShaper()
     ad.curve = new Float32Array([-1, 1])
-    src.connect(micGain).connect(ad).connect(mix, 0, mixInput('TB IN'))
+    src.connect(micGain).connect(ad)
+    for (const node of [mix, other?.node, extra?.node]) if (node) ad.connect(node, 0, mixInput('TB IN'))
+    micOut = ad
     talkbackMic.setState({ status: 'on' })
     setSoundHold('cl5-mic', true)
   } catch (err) {
@@ -671,6 +726,12 @@ function updateRackMeters(racks: number[] | undefined, dynEq: number[] = [], fxG
 
 const tapMeter = new MeterPoint()
 let tapLevels: number[] = []
+let myJacks: ConsoleJacks | null = null
+
+/** The output jacks of every console that plays. */
+function publishJacks() {
+  rioOutMeters.setState({ jacks: jackLevels([myJacks, other?.jacks, extra?.jacks].filter((j) => !!j)) })
+}
 
 /** Tap peaks in the order of pushMix(): Rio jacks, OMNI OUT jacks, CUE L/R, MONITOR L/R/C, speakers, subs, rack ports. */
 function updateTapMeters(peaks: number[]) {
@@ -680,10 +741,8 @@ function updateTapMeters(peaks: number[]) {
   const a = mixTaps.rioOut.length
   const o = a + mixTaps.omniOut.length
   const b = o + mixTaps.cue.length
-  const jacks: Record<string, number> = {}
-  mixTaps.rioJacks.forEach((j, k) => (jacks[j] = tapLevels[k] ?? -Infinity))
-  for (let k = 0; k < o - a; k++) jacks[`OMNIOUT${k + 1}`] = tapLevels[a + k] ?? -Infinity
-  rioOutMeters.setState({ jacks })
+  myJacks = { rio: Object.fromEntries(mixTaps.rioJacks.map((j, k) => [j, tapLevels[k] ?? -Infinity])), rear: tapLevels.slice(a, o) }
+  publishJacks()
   omniOutMeters.setState({ levels: tapLevels.slice(a, o) })
   monitorMeters.setState({ cue: tapLevels.slice(o, b), monitor: tapLevels.slice(b, b + mixTaps.monitor.length) })
   const r = b + mixTaps.monitor.length + 4 // speakers and subs

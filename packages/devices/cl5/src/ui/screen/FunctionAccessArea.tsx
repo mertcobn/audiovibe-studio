@@ -95,6 +95,7 @@ export function FunctionAccessArea() {
   const selected = useStore((s) => s.surface.selected)
   const ch = useStore((s) => s.console.channels[selected])
   const scene = useStore((s) => s.surface.scene)
+  const preview = useStore((s) => s.preview !== null) // red in PREVIEW mode (OM p20)
   const status = useStore((s) => statusText(s.console, s.surface.userKeys.alt))
   const mem = useStore((s) => s.console.scenes)
   const shown = mem.scenes[scene.selectNumber]
@@ -215,7 +216,7 @@ export function FunctionAccessArea() {
         </>
       )}
       {/* 13 SCENE: number, title, R for read-only, E when edited (OM p20) */}
-      <button type="button" className={`fa-scene ${screen === 'SCENE' ? 'fa-lit' : ''}`} onClick={() => useStore.getState().functionButton('SCENE')}>
+      <button type="button" className={`fa-scene ${preview ? 'fa-preview' : ''} ${screen === 'SCENE' ? 'fa-lit' : ''}`} onClick={() => useStore.getState().functionButton('SCENE')}>
         <div className="fa-scene-top">
           <span className="fa-scene-word">SCENE</span>
           <span className={`fa-scene-num ${scene.selectNumber !== mem.current ? 'blink-text' : ''}`}>{pad3(scene.selectNumber)}</span>

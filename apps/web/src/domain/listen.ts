@@ -205,7 +205,7 @@ export function listeners(ws: Workspace, mixerId?: string): Listener[] {
     const jack = jackPart(from)
     const box = boxes.get(dev)
     if (/^(AES)?OUT\d+$/.test(jack) && box !== undefined) return `${box}.${jack}`
-    if (mixerId && dev === mixerId && /^(OMNIOUT|OUT|AUXOUT|AESOUT)\d+$|^MON[LR]$/.test(jack)) return jack
+    if (mixerId && dev === mixerId && /^(OMNIOUT|OUT|AUXOUT|AESOUT)\d+$|^MON[LR]$|^DIGOUT$/.test(jack)) return jack
     return null
   }
   return ws.devices

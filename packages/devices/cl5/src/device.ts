@@ -11,7 +11,8 @@ import { setAudioActive, setAudioBase, setOtherMix, setExtraMix } from './audio/
 import { linkChannels, mixArgs, setExtraClaim, setOtherClaim, silentLoad, startAudio as bridge } from './ui/audioBridge'
 import { yieldedJacks } from './model/jacks'
 import { mountOnline, type ConsoleId } from './model/danteSetup'
-import { copyHeadAmps } from './model/gainComp'
+import { copyHeadAmps, deviceGc, setDeviceGc } from './model/gainComp'
+import { portKey } from './model/sourceBasis'
 import type { Hear, Listener } from '@audiovibe/engine'
 import { Console, CANVAS_H, CANVAS_W } from './ui/Console'
 import { RearPanel, REAR_H, REAR_W, type RearPanelProps } from './ui/RearPanel'
@@ -133,6 +134,9 @@ export interface HeadAmpSetting {
   gain: number
   phantom: boolean
   hpf: boolean
+  /** GC of the port (RM p31); left out where no channel takes it (get) or nothing is said of it (set). */
+  gc?: boolean
+  gcGain?: number
 }
 
 /**
@@ -150,7 +154,9 @@ export { onIdentify } from './ui/network'
 
 /** The head amps of Rio `unit` as the console sets them (index 0 = input 1); empty when it has none. */
 export function getHeadAmps(unit = 1): HeadAmpSetting[] {
-  return (processing(useStore.getState()).dante.ha[unit] ?? []).map(({ gain, phantom, hpf }) => ({ gain, phantom, hpf }))
+  const c = processing(useStore.getState())
+  const gcs = deviceGc(c)
+  return (c.dante.ha[unit] ?? []).map(({ gain, phantom, hpf }, i) => ({ gain, phantom, hpf, ...gcs.get(portKey(unit, i + 1)) }))
 }
 
 /**
@@ -161,7 +167,12 @@ export function getHeadAmps(unit = 1): HeadAmpSetting[] {
 export function setHeadAmps(ha: HeadAmpSetting[], unit = 1, silent = false): void {
   const cur = useStore.getState().console.dante.ha[unit] ?? []
   const differs = (i: number) => ha[i] && cur[i] && (cur[i].gain !== ha[i].gain || cur[i].phantom !== ha[i].phantom || cur[i].hpf !== ha[i].hpf)
-  if (!cur.some((_, i) => differs(i))) return
+  const gcs = deviceGc(useStore.getState().console)
+  const gcDiffers = (i: number) => {
+    const g = gcs.get(portKey(unit, i + 1))
+    return !!g && !!ha[i] && ha[i].gc !== undefined && (g.gc !== ha[i].gc || (g.gc && g.gcGain !== ha[i].gcGain))
+  }
+  if (!cur.some((_, i) => differs(i) || gcDiffers(i))) return
   const write = () => useStore.getState().editConsole((c) => {
     c.dante.ha[unit].forEach((h, i) => {
       if (!ha[i]) return
@@ -169,14 +180,18 @@ export function setHeadAmps(ha: HeadAmpSetting[], unit = 1, silent = false): voi
       h.phantom = ha[i].phantom
       h.hpf = ha[i].hpf
     })
+    setDeviceGc(c, unit, ha)
   })
   if (silent) silentLoad(write)
   else write()
 }
 
-/** Called when the console changes the head amps of any Rio. */
+/** The HPF cutoffs set on Rio `unit`'s own panel, in Hz (index 0 = input 1): heard, and shown by HA HPF (RM p59 O). */
+export { setHpfHz as setHeadAmpHpfHz } from './ui/network'
+
+/** Called when the console changes the head amps of any Rio, or their GC. */
 export function onHeadAmpChange(cb: () => void): () => void {
-  return useStore.subscribe((s, old) => s.console.dante.ha !== old.console.dante.ha && cb())
+  return useStore.subscribe((s, old) => (s.console.dante.ha !== old.console.dante.ha || (s.console.channels !== old.console.channels && gcKey(s.console) !== gcKey(old.console))) && cb())
 }
 
 /**
@@ -219,6 +234,8 @@ export interface OtherConsole {
   /** Its place among the project's mixers (3: the recording console) and the loaded console's: the CONSOLE ID it takes when both have the same. */
   seat?: number
   mySeat?: number
+  /** Its id in the project: its rear jacks' levels are named with it (audio/jackLevels.ts). */
+  id?: string
 }
 
 /** The GC settings of a console, to see a change (channels change at every fader move). */
@@ -306,7 +323,7 @@ function pushOther() {
   const mine = net ? (ids.mine as number) : null
   setPeer(his)
   setOtherClaim({ console: c, foh, link: { from: his, send: linkChannels(c, mine) } })
-  setOtherMix(mixArgs(c, p.panel, o.hear, o.listeners, yieldedJacks(c, live, foh), { from: mine, send: linkChannels(live, his) }))
+  setOtherMix({ ...mixArgs(c, p.panel, o.hear, o.listeners, yieldedJacks(c, live, foh), { from: mine, send: linkChannels(live, his) }), id: o.id })
 }
 
 /** After pushOther: the extra console gives way to the other one. */
@@ -327,7 +344,7 @@ function pushExtra() {
   })
   setExtraClaim(o.foh ? c : null)
   const yielded = [...(otherParsed ? yieldedJacks(c, otherParsed.console, false) : []), ...yieldedJacks(c, live, !!o.foh)]
-  setExtraMix(mixArgs(c, p.panel, o.hear, o.listeners, yielded))
+  setExtraMix({ ...mixArgs(c, p.panel, o.hear, o.listeners, yielded), id: o.id })
 }
 
 /** CONSOLE IDs of the two consoles: factory consoles are both #1 (RM p227), so the later one takes the first free ID, the recording one #3. */
