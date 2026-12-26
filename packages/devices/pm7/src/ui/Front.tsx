@@ -19,7 +19,7 @@ import { udkLit } from '../model/udk'
 import { Body, COLUMN_DU, EQ_ROWS, RANGE_Y, SEND_U, SEND_Y, UDK } from './Body'
 import { colorOf } from './colors'
 import { at, BAYS, faderY, MASTERS, U, X } from './geo'
-import { DARK, DeckKnob, Defs, GreyKey, Key, L, Lcd, litOf, MeterLeds, METER_CLASS, PanelKnob, Pointer, Ring, type Cap, type Lit } from './parts'
+import { DARK, DeckKnob, Defs, GreyKey, Key, L, Lcd, LcdName, litOf, MeterLeds, METER_CLASS, PanelKnob, Pointer, Ring, type Cap, type Lit } from './parts'
 import { Popup } from './Popups'
 import { DropList } from './windowParts'
 import { LockScreen } from './System'
@@ -62,7 +62,7 @@ const LaneParts = memo(function LaneParts({ id, u, strip, name, color, tag, num,
       <MeterLeds x={x(14.6, 1032)} y={1032.4} colors={DYN_CLASS} read={(m) => dynLit(m.dyn2[strip])} />
       <Key id={`on-${id}`} x={x(0, 1068)} y={1068} w={40} h={24} face={6} on={on !== ''} flash={on === 'flash'} label="ON" size={10.4} />
       <Lcd x={x(2.6, 1128)} y={1128} w={49} h={31} b={0} up>
-        {strip && <L x={0} y={num ? -0.6 : 0} s={12.6} c="pm7-lcd-text is-name">{name}</L>}
+        {strip && <LcdName x={0} y={num ? -0.6 : 0} s={12.6} max={45}>{name}</LcdName>}
         {num && <L x={-22.4} y={9.8} s={6.8} a="start" c="pm7-lcd-text is-small">{tag}</L>}
         {num && <L x={-3.4} y={9.8} s={6.8} a="end" c="pm7-lcd-text is-small">{num}</L>}
         {num && <L x={16.6} y={9.8} s={6.8} a="end" c="pm7-lcd-text is-small">{fmtDb(db)}</L>}
@@ -251,7 +251,7 @@ const SelectedParts = memo(function SelectedParts({ strip, id, state }: { strip:
             return (
               <g key={s}>
                 <L x={cx} y={-10.6} s={6} c="pm7-lcd-text is-small">{`${short} ${n}`}</L>
-                <L x={cx} y={-2.4} s={6.4} c="pm7-lcd-text is-small">{b.name.replace(' ', '') === `${short}${n}` ? `${tag} ${n}` : b.name}</L>
+                <LcdName small x={cx} y={-2.4} s={6.4} max={38}>{b.name.replace(' ', '') === `${short}${n}` ? `${tag} ${n}` : b.name}</LcdName>
                 <L x={cx} y={5.7} s={6} c="pm7-lcd-text is-small is-inv">{b.v}</L>
                 <L x={cx} y={11.3} s={6} c="pm7-lcd-text is-small">{b.v}</L>
               </g>
@@ -283,7 +283,7 @@ const SelectedParts = memo(function SelectedParts({ strip, id, state }: { strip:
       <g transform={at(2168.7, 625.5)}><rect x={-47.5} y={-25} width={95} height={51} rx={2.5} className="pm7-lcd-bezel" /></g>
       <Lcd x={2168.7} y={620} w={85} h={31} b={0}>
         <path d="M-39 -9.6H39" className="pm7-lcd-line" />
-        <L x={1.5} y={-2} s={12} c="pm7-lcd-text is-name">{strip.name}</L>
+        <LcdName x={1.5} y={-2} s={12} max={78}>{strip.name}</LcdName>
         <L x={-28} y={7.6} s={6} a="start" c="pm7-lcd-text is-small">{lcdId(id)}</L>
         <L x={29} y={7.6} s={6} a="end" c="pm7-lcd-text is-small">{fmtDb(fader)}</L>
       </Lcd>

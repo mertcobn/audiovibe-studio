@@ -517,7 +517,7 @@ function DelayPoints({ t }: { t: Tools }) {
         const [x0, y0] = [6 + (i % 12) * 85, 136 + Math.floor(i / 12) * 43]
         const id = `ch ${i + 1}`
         const x = t.s.channels[i]
-        return <g key={id}>{t.text(x0 + 3, y0 + 6, 10, `${screenName(t.s, id)} ${x.name}`, '', 'start')}{t.field(x0, y0 + 13, x0 + 82, y0 + 37, x.delay.point, { list: `delay-point|${id}`, size: 9.6 })}</g>
+        return <g key={id}>{t.text(x0 + 3, y0 + 6, 10, `${screenName(t.s, id)} ${x.name}`, '', 'start', 79)}{t.field(x0, y0 + 13, x0 + 82, y0 + 37, x.delay.point, { list: `delay-point|${id}`, size: 9.6 })}</g>
       })}
     </g>
   )
@@ -550,7 +550,7 @@ const group = (t: Tools, x0: number, y0: number, w: number, dca: boolean, n: num
   const tint = dca ? LIME : RED
   const names = dca ? [`DCA ${n + 1}`, t.s.dcas[n].name] : [`MUTE ${n + 1}`, t.s.muteNames[n]]
   const c = on && dca ? 'is-dark' : ''
-  return <g key={id} data-btn={id} role="button" className="pm7-btn">{t.rect(x0, y0, x0 + w, y0 + h, on ? tint : '#141518', 0, '#3a404b', 0.5)}{t.rect(x0, y0 + h - 3, x0 + w, y0 + h, tint)}{t.text(x0 + 3, y0 + h * 0.26, 11.8, names[0], c, 'start')}{t.text(x0 + 3, y0 + h * 0.6, 12.5, names[1], c, 'start')}</g>
+  return <g key={id} data-btn={id} role="button" className="pm7-btn">{t.rect(x0, y0, x0 + w, y0 + h, on ? tint : '#141518', 0, '#3a404b', 0.5)}{t.rect(x0, y0 + h - 3, x0 + w, y0 + h, tint)}{t.text(x0 + 3, y0 + h * 0.26, 11.8, names[0], c, 'start')}{t.text(x0 + 3, y0 + h * 0.6, 12.5, names[1], c, 'start', w - 6)}</g>
 }
 function DcaOne({ t, x, id }: { t: Tools; x: Strip; id: string }) {
   const title = (y: number, w: number, text: string) => <>{t.line([[14, y], [514 - w, y]], '#7b808a', 0.7)}{t.text(514, y, 13, text, 'is-grey')}{t.line([[514 + w, y], [1013, y]], '#7b808a', 0.7)}</>
@@ -593,7 +593,7 @@ function GroupAll({ t, dca }: { t: Tools; dca: boolean }) {
           {t.btn(944, 133, 1010, 170, ['MUTE', 'SAFE'], safe ? 'green' : 'off', `group|mute|${MUTE_GROUPS}`, 12.5)}</>}
       {t.rect(13, 244 + (dca ? 0 : -68), 1004 + (dca ? 0 : 9), 536 + (dca ? 0 : -98), '#303236', 2.4, '#b9bcc2', 1)}
       <g transform={dca ? undefined : `translate(1.4 ${(t.y(0) - t.y(83)).toFixed(1)})`}>
-        {!safe && <g data-btn={`name|${what} ${now + 1}`} role="button" className="pm7-btn">{t.rect(29, 263, 182, 302, '#141518', 0, '#3a404b', 0.5)}{t.rect(29, 299, 182, 302, tint)}{t.text(32, 270, 11.8, `${dca ? 'DCA' : 'MUTE'} ${now + 1}`, '', 'start')}{t.text(32, 283, 13, label, '', 'start')}{t.popupMark(176, 267)}</g>}
+        {!safe && <g data-btn={`name|${what} ${now + 1}`} role="button" className="pm7-btn">{t.rect(29, 263, 182, 302, '#141518', 0, '#3a404b', 0.5)}{t.rect(29, 299, 182, 302, tint)}{t.text(32, 270, 11.8, `${dca ? 'DCA' : 'MUTE'} ${now + 1}`, '', 'start')}{t.text(32, 283, 13, label, '', 'start', 144)}{t.popupMark(176, 267)}</g>}
       </g>
       <g transform={dca ? undefined : `translate(1.4 ${(t.y(0) - t.y(89)).toFixed(1)})`}>
         {t.rect(29, 313, 892, 522, '#232427', 2)}

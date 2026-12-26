@@ -8,6 +8,8 @@ const OUT = process.argv[2] || '/tmp/pm7-text'; const SHOTS = process.argv[3] ==
 mkdirSync(OUT, { recursive: true })
 const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 3700, height: 900 }, deviceScaleFactor: Number(process.env.DPR ?? 1.5) })
 const errs = []; p.on('pageerror', (e) => errs.push(String(e)))
+// two siblings with one key: React may leave the old one on the screen
+let at = ''; p.on('console', async (m) => { if (/same key/.test(m.text())) { const screen = at; const key = await m.args()[1]?.jsonValue().catch(() => ''); errs.push(`${screen}: SAME KEY ${key}`) } })
 await p.goto('http://localhost:5310/'); await p.waitForSelector('.pm7-screen')
 // only the centre screen is drawn: many times faster
 await p.evaluate(() => { for (let e = document.querySelector('[data-bay-screen="c"]'); e?.tagName !== 'svg'; e = e.parentElement) for (const x of e.parentElement.children) if (x !== e && !/^(defs|style)$/i.test(x.tagName) && !x.querySelector?.('defs')) x.style.display = 'none' })
@@ -60,11 +62,14 @@ const LINKED = { items: SONGS.slice(0, 3).map((x, i) => ({ ...x, title: `Song0${
 states.push(['usb-link', { usb: LINKED, ui: { popup: 'scene/play' } }], ['usb-links', { usb: LINKED, sc: { tab: 'play' }, ui: { popup: 'scene/list' } }])
 for (const [name, usb, sub, edit, set] of [['play', USB, '', '', { titles: false, repeat: true, gain: [0, -6], rate: '96kHz' }], ['rec', LONG], ['format', USB, 'recfmt'], ['in', USB, 'port|rec|0'], ['out', USB, 'port|usb|0'], ['edit', USB, '', 'rec|title'], ['mkdir', USB, '', 'rec|mkdir']])
   states.push([`usb-${name}`, { usb, rec: set, ui: { popup: 'rack/rec', sub: sub ?? '', edit: edit ?? '' } }])
+// NAMES=SnareUp2: every channel, bus, DCA and mute group has this name (names hold 8 characters)
+const NAMES = process.env.NAMES ?? ''
 // SHARD=0/3 … 2/3: run three at once, each its part
 const [PART, PARTS] = (process.env.SHARD ?? '0/1').split('/').map(Number)
 const todo = states.filter(([n]) => new RegExp(ONLY).test(n)).filter((_, i) => i % PARTS === PART)
 const report = []
 for (const [name, set] of todo) {
+  at = name
   await p.evaluate((usb) => window.__pm7Usb.setState(usb ?? { items: [], cur: -1, now: -1, pos: 0, mode: 'stop' }), set.usb)
   await p.evaluate((set) => window.__pm7((s) => {
     const { ui, sc, selected, view, bank, stereo, lcr, dyn, osc, mount, geq, auto, rk, filled, usb, rec, board } = { ui: {}, selected: 'ch 1', view: 'selected', bank: 'in1', ...set }
@@ -99,6 +104,7 @@ for (const [name, set] of todo) {
     s.osc.mode = osc ?? 'SINE WAVE'; s.talk.input.port = 'OMNI 1'; s.talk.groups[0] = { 'mix 1': true, 'mtx 3': true }; s.monitor.defines[0] = ['ch 1', 'ch 2', 'mix 3', 'st a l', 'st a r', '', '', '']
     s.scene.title = 'Scene'; s.links.of[0] = s.links.of[1] = 0; s.links.of[2] = s.links.of[4] = 1; if (ui.popup?.startsWith('job')) Object.assign(s.ui.job, { picks: 'ch 4|ch 5', from: 'ch 1', step: ui.popup === 'job/copy' ? 'to' : 'from', page: 0, out: false }); s.ui.setup.pick = 'MUTE MASTER|MASTER 1|ON'; s.ui.setup.pass = ['1234', '1234']; s.udk.keys[0][0] = 'MUTE MASTER|MASTER 1|ON'; s.buses.minus[2] = true; s.buses.stereo[1] = true; for (let i = 0; i < 24; i++) s.custom[0][0][i] = i < 20 ? `ch ${i + 1}` : ['dca 1', 'mon a', 'cue b', 'st a'][i - 20]
   }), set)
+  if (NAMES) await p.evaluate((n) => window.__pm7((s) => { for (const x of [...s.channels, ...s.mixes, ...s.matrices, ...s.stereos, ...s.dcas]) x.name = n; s.muteNames.fill(n) }), NAMES)
   await p.waitForTimeout(60)
   const issues = await p.evaluate((n) => {
     const out = []
@@ -133,4 +139,4 @@ for (const [name, set] of todo) {
 await b.close()
 writeFileSync(`${OUT}/report${ONLY.replace(/\W/g, '')}${PARTS > 1 ? `-${PART}` : ''}.txt`, report.join('\n'))
 console.log(`${todo.length} screens, ${report.length} issues, ${errs.length} errors`)
-if (errs.length) console.log(errs.slice(0, 3).join('\n'))
+if (errs.length) console.log([...new Set(errs)].slice(0, 40).join('\n'))

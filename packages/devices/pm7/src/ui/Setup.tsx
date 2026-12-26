@@ -305,7 +305,7 @@ function CustomFader({ t }: { t: Tools }) {
   const { fbay, flayer, ffader, fclip } = s.ui.setup
   const master = fbay === 6
   const label = (id: string) => (kindOf(id) === 'mon' || kindOf(id) === 'cue' ? longName(id).replace(' ', '') : longName(id))
-  const cell = (x: number, y: number, n: number, id: string) => <g key={n}>{t.text(x, y, 10, String(n + 1), 'is-grey', 'end')}{t.rect(x + 4, y - 9, x + 107, y + 8, '#101112', 1.4, '#3a3c40', 0.6)}{id && <>{/^(cue|mon)/.test(id) ? null : t.rect(x + 8, y - 6, x + 11.5, y + 5, tintOf(s, id))}{t.text(x + 14, y, 10.5, label(id), 'is-plain', 'start')}{t.text(x + 55, y, 10.5, nameOf(s, id)?.name ?? '', 'is-plain', 'start')}</>}</g>
+  const cell = (x: number, y: number, n: number, id: string) => <g key={n}>{t.text(x, y, 10, String(n + 1), 'is-grey', 'end')}{t.rect(x + 4, y - 9, x + 107, y + 8, '#101112', 1.4, '#3a3c40', 0.6)}{id && <>{/^(cue|mon)/.test(id) ? null : t.rect(x + 8, y - 6, x + 11.5, y + 5, tintOf(s, id))}{t.text(x + 14, y, 10.5, label(id), 'is-plain', 'start')}{t.text(x + 55, y, 10.5, nameOf(s, id)?.name ?? '', 'is-plain', 'start', 49)}</>}</g>
   const ids = bankIds(s, fbay, flayer)
   const name = (l: number) => s.customNames[fbay * 6 + l]
   return (
@@ -333,7 +333,7 @@ function CustomFader({ t }: { t: Tools }) {
         return (
           <g key={i}>
             {i > 0 && t.line([[x - 3, 503], [x - 3, 588]], '#8d8f94', 1)}{t.btn(x + 1, 504, x + 78, 536, String(i + 1), onOff(i === ffader), `fb-fader|${i}`, 13)}
-            <g data-btn={`fb-open|${i}`} role="button" className="pm7-btn">{t.rect(x + 1, 548, x + 79, 588, '#141517', 0, '#3a3c40', 0.5)}{id && (stripOf(s, id) ? t.name(x + 1, 548, id, { w: 78, h: 39, id: '', on: false }) : <>{t.rect(x + 1, 584, x + 79, 587, tintOf(s, id))}{t.text(x + 4, 557, 12.5, label(id), '', 'start')}{t.text(x + 4, 571, 12.5, nameOf(s, id)?.name ?? '', '', 'start')}</>)}</g>
+            <g data-btn={`fb-open|${i}`} role="button" className="pm7-btn">{t.rect(x + 1, 548, x + 79, 588, '#141517', 0, '#3a3c40', 0.5)}{id && (stripOf(s, id) ? t.name(x + 1, 548, id, { w: 78, h: 39, id: '', on: false }) : <>{t.rect(x + 1, 584, x + 79, 587, tintOf(s, id))}{t.text(x + 4, 557, 12.5, label(id), '', 'start')}{t.text(x + 4, 571, 12.5, nameOf(s, id)?.name ?? '', '', 'start', 72)}</>)}</g>
           </g>
         )
       })}
