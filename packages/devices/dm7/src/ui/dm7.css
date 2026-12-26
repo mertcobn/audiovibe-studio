@@ -88,45 +88,64 @@
 .dm7-cap-line.is-red { stroke: #7d0a0d; }
 .dm7-cap-brow { fill: none; stroke: #555; stroke-width: .5; }
 
-/* ---- rear ---- */
-.dm7-rear-body { fill: #3b3b3b; }
-.dm7-rear-face { fill: #3e3e3e; }
-.dm7-rear-deck { fill: #2e2e2e; }
-.dm7-rear .rio-xlr-num { fill: #3a3a3d; font-size: 5px; }
-.dm7-rear .rio-push { fill: #2a2a2c; font-size: 4.6px; font-weight: 700; }
-.dm7-rear-edge { stroke: #5a5a5a; stroke-width: 1; }
-.dm7-foot { fill: #111; }
-.dm7-logo { fill: #f4f4f4; }
-.dm7-frame { fill: none; stroke: #c9c9c9; stroke-width: 1.2; }
-.dm7-sec { fill: #e6e6e6; font-size: 7.5px; font-weight: 700; }
-.dm7-xs { fill: #d0d0d0; font-size: 5px; font-weight: 700; }
-.dm7-dante { fill: #e6e6e6; font-size: 9px; font-weight: 700; font-style: italic; }
-.dm7-flange { fill: #121213; stroke: #262628; stroke-width: 1; }
-.dm7-flange-screw { fill: #3a3a3c; stroke: #0b0b0c; stroke-width: .8; }
-.dm7-tab { fill: #f2f2f2; }
-.dm7-tab-num { fill: #111; font-size: 7.5px; font-weight: 800; }
-.dm7-bnc { fill: #b9babd; stroke: #5d5e62; stroke-width: 1; }
-.dm7-bnc-in { fill: #1a1a1b; }
-.dm7-pin { fill: #c9c9cb; }
-.dm7-ethercon { fill: #161617; stroke: #9a9b9e; stroke-width: 1.5; }
-.dm7-rj { fill: #0c0c0d; stroke: #4a4a4c; stroke-width: 1; }
-.dm7-rj-clip { fill: #3a3a3c; }
-.dm7-latch { fill: #8d8e91; }
-.dm7-usbc { fill: #0c0c0d; stroke: #8d8e91; stroke-width: 1; }
-.dm7-dsub { fill: #1c1c1d; stroke: #b4b5b8; stroke-width: 1.5; }
-.dm7-rear-led { fill: #2fd46a; }
-.dm7-pyslot { fill: #2e2e2e; stroke: #4a4a4c; stroke-width: 1; }
-.dm7-fan { fill: #1b1b1c; }
-.dm7-fan-ring { fill: none; stroke: #d8d8da; stroke-width: 2.6; }
-.dm7-fan-boss { fill: #d0d0d2; stroke: #8a8a8c; stroke-width: 1; }
-.dm7-inlet-plate { fill: #1d1d1e; stroke: #3a3a3c; stroke-width: 1; }
-.dm7-iec { fill: #0b0b0c; stroke: #4a4a4c; stroke-width: 1; }
-.dm7-switch { fill: #141415; stroke: #4a4a4c; stroke-width: 1.2; }
-.dm7-rocker { fill: #0a0a0b; stroke: #3a3a3c; stroke-width: 1.5; }
-.dm7-ground { fill: #1a1a1b; stroke: #7a7a7d; stroke-width: 2; }
-.dm7-ground-cross { stroke: #7a7a7d; stroke-width: 1.6; }
-.dm7-tag-box { fill: none; stroke: #e8e8ea; stroke-width: 0.9; }
-.dm7-tag-text { fill: #e8e8ea; font-size: 7px; font-weight: 700; }
+/* ---- rear (Rear.tsx): tones read off Yamaha's rear photo ---- */
+.dm7-r-t { fill: #e9e9e9; font-weight: 600; }
+.dm7-r-line { fill: none; stroke: #e2e2e2; stroke-width: 1.3; }
+.dm7-r-thin { fill: none; stroke: #cfcfcf; stroke-width: .7; }
+.dm7-r-tab { fill: #f6f6f6; }
+.dm7-r-taboutline { fill: none; stroke: #e6e6e6; stroke-width: 1.3; }
+.dm7-rear .dm7-r-num { fill: #ececec; font-size: 8.4px; font-weight: 500; text-anchor: end; }
+.dm7-rear .dm7-r-num.is-dark { fill: #161616; }
+.dm7-rear .dm7-r-num.is-mid { text-anchor: middle; }
+.dm7-r-black { fill: #050505; }
+.dm7-r-shade { fill: #000; opacity: .45; }
+.dm7-r-slot { fill: none; stroke: #0c0c0c; stroke-linecap: round; }
+.dm7-r-ring { fill: #1b1b1b; stroke: #0a0a0a; stroke-width: 1.2; }
+.dm7-r-metalring { fill: #b9b8aa; stroke: #7c7a6c; stroke-width: .6; }
+.dm7-r-faceedge { fill: none; stroke: #565656; stroke-width: .8; }
+.dm7-r-hole { fill: #040404; }
+.dm7-r-latchedge { fill: none; stroke: #e8e4d4; stroke-width: 1.7; }
+.dm7-r-push { fill: #9d9883; font-size: 6.4px; font-weight: 600; }
+.dm7-r-malebed { fill: #171615; }
+.dm7-r-malelip { fill: none; stroke: #2f2f2f; stroke-width: 1; }
+.dm7-r-seal { fill: #0b0b0b; stroke: #262524; stroke-width: .5; }
+.dm7-r-neutrik { fill: #060606; font-size: 4.8px; font-weight: 700; }
+.dm7-r-pinside { fill: #4b452f; }
+.dm7-r-pin { fill: #f3efdc; }
+.dm7-r-pinno { fill: #060606; font-size: 6px; font-weight: 700; }
+.dm7-r-ethface { fill: #1c1c1c; }
+.dm7-r-ethlip { fill: none; stroke: #343434; stroke-width: .7; }
+.dm7-r-bncline { fill: none; stroke: #6f6c5b; stroke-width: .7; }
+.dm7-r-bncwhite { fill: #e9e8e2; }
+.dm7-r-bncpin { fill: #55523f; }
+.dm7-r-inlet { fill: #171717; stroke: #050505; stroke-width: 1.4; }
+.dm7-r-inlethi { fill: none; stroke: #4a4a4a; stroke-width: .8; }
+.dm7-r-inletbox { fill: #1c1c1c; stroke: #0a0a0a; stroke-width: 1; }
+.dm7-r-iec { fill: #0b0b0b; stroke: #2e2e2e; stroke-width: 1; }
+.dm7-r-iechi { fill: none; stroke: #505050; stroke-width: .9; }
+.dm7-r-swtop { fill: #2a2a2a; }
+.dm7-r-swfoot { fill: #161616; stroke: #2a2a2a; stroke-width: .6; }
+.dm7-r-fanplate { fill: #1d1d1d; }
+.dm7-r-blade { fill: #161616; }
+.dm7-r-hub { fill: #1a1a1a; }
+.dm7-r-wireshade { fill: none; stroke: #000; stroke-width: 3.6; opacity: .5; }
+.dm7-r-wire { fill: none; stroke: #b4b4b4; stroke-width: 3; stroke-linecap: round; }
+.dm7-r-wirehi { fill: none; stroke: #f6f6f6; stroke-width: 1.3; stroke-linecap: round; }
+.dm7-r-bossslot { stroke: #6e6e6e; stroke-width: 2; stroke-linecap: round; }
+.dm7-r-cheekhi { fill: none; stroke: #8f8f8f; stroke-width: 1.8; opacity: .75; }
+.dm7-r-cheekhi.is-dim { stroke: #6b6b6b; opacity: .7; stroke-width: 1.2; }
+.dm7-r-cheekhi.is-grip { stroke: #6e6e6e; stroke-width: 1.9; }
+.dm7-r-grip { fill: #080808; }
+.dm7-r-gap { fill: none; stroke: #000; stroke-width: 2.2; }
+.dm7-r-dsub { fill: #0d0b0c; stroke: #6e6957; stroke-width: .6; }
+.dm7-r-dante { fill: none; stroke: #ececec; stroke-width: 1.2; }
+.dm7-r-led { fill: #1bd183; }
+.dm7-r-usbc { fill: #060606; stroke: #8b8a80; stroke-width: 1; }
+.dm7-r-rjtop { fill: none; stroke: #060606; stroke-width: 2.4; }
+.dm7-r-py { fill: none; stroke: #262626; stroke-width: .8; }
+.dm7-r-mark { fill: none; stroke: #ececec; stroke-width: 1.3; }
+.dm7-r-earth { fill: #141414; stroke: #dedede; stroke-width: 1.3; }
+.dm7-r-sign { fill: none; stroke: #e6e6e6; stroke-width: 1; stroke-linejoin: round; }
 .dm7-jack { cursor: pointer; }
 .dm7-hit { fill: transparent; }
 .dm7-jack-ring { fill: none; stroke: var(--accent, #2fd4a6); stroke-width: 3; }
