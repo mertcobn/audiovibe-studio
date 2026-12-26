@@ -6,7 +6,7 @@ Yalnız Rio3224-D3; Rio3224-D `packages/devices/rio3224d`, Rio3224-D2 `packages/
 ## Kurallar
 - Görünüm ve davranış gerçek cihazdır: gerçekte olmayan hiçbir şey eklenmez. Emin olunmayan her şey `TODO(verify)` ile işaretlenir.
 - Çizim SVG, stil düz CSS (`src/ui/rio.css`). Bütün kurallar `.rio-root` altında; `:root`, `html`, `body` kuralı yazılmaz.
-- Kılavuz PDF'i ve fotoğraflar depoya konmaz (telif). Dışarıdan resim, logo dosyası kullanılmaz; "YAMAHA" ve "Dante" düz metin.
+- Kılavuz PDF'i ve fotoğraflar depoya konmaz (telif). Dışarıdan resim, logo dosyası kullanılmaz; logolar fotoğraftan çıkarılmış SVG yoludur.
 - Kod ve cihaz üzerindeki yazılar İngilizce, belgeler Türkçe. Fişlere kanal adı yazılmaz (Mert, 8 Aralık 2026).
 
 ## Kaynak
