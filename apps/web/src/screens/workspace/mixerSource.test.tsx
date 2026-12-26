@@ -90,17 +90,17 @@ describe('pm7: the opening patch', () => {
     return { app, id, inputs: () => pm7Live.getState().state!.patch.inputs }
   }
 
-  it('a new console with the DAW opens patched', async () => {
-    expect((await open('daw')).inputs()[0]).toBe('DANTE 1')
+  it.each(['daw', 'upload'] as const)('a new console opens patched: %s', async (kind) => {
+    expect((await open(kind)).inputs()[0]).toBe('DANTE 1')
   })
-  it('with uploads it opens as from the factory; the DAW chosen before any edit patches it', async () => {
-    const t = await open('upload')
+  it('with no sound it opens as from the factory; a source chosen before any edit patches it', async () => {
+    const t = await open('silent')
     expect(t.inputs()[0]).toBe('')
-    source(t.app, t.id, 'daw')
+    source(t.app, t.id, 'upload')
     await waitFor(() => expect(t.inputs()[0]).toBe('DANTE 1'))
   })
-  it('a saved console keeps its own patch', async () => {
-    const t = await open('daw', (s) => ({ ...s, patch: { ...s.patch, inputs: s.patch.inputs.map((_, i) => (i === 3 ? 'DANTE 9' : '')) } }))
+  it.each(['daw', 'upload'] as const)('a saved console keeps its own patch: %s', async (kind) => {
+    const t = await open(kind, (s) => ({ ...s, patch: { ...s.patch, inputs: s.patch.inputs.map((_, i) => (i === 3 ? 'DANTE 9' : '')) } }))
     expect(t.inputs().slice(0, 4)).toEqual(['', '', '', 'DANTE 9'])
   })
 })

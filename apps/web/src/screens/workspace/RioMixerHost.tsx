@@ -4,7 +4,7 @@ import { networkBoxes, networkRacks, networkRios } from '../../domain/units'
 import { haKey, rioHa, rioState, withMixerHa } from './rioSync'
 import { dm7ToRio, rioToDm7, type Dm7Ha } from './dm7Rio'
 import { gainsToSet } from '../../domain/uploads'
-import { markStartup, mixerStartup, savedStartup, setDeviceState, type Workspace } from '../../domain/workspace'
+import { markStartup, mixerStartup, savedStartup, setDeviceState, sourceDevices, type Workspace } from '../../domain/workspace'
 import { usePanelStore } from '../../state/PanelProvider'
 /** Like the CL5 (AudioHost CL5_SAVE_MS): a change is written at most this long after. */
 const SAVE_MS = 1500
@@ -62,11 +62,11 @@ export function RioMixerHost<S extends { channels: Dm7Ha[] }>({ ws, deviceId, mi
     const port = feeds.find((f) => f.track === feeds[0].track && f.port.startsWith('M'))?.port
     return port ? Number(port.slice(1).split('.')[0]) : null
   }
-  /** The site's sounds and the DAW are heard at once; uploads open a PM7 unpatched, as from the factory. */
-  const wantsPatch = (w: Workspace) => w.sources.includes('builtin') || w.sources.includes('daw')
+  /** Every source is heard at once; with none (Sessiz) a PM7 opens unpatched, as from the factory. */
+  const wantsPatch = (w: Workspace) => sourceDevices(w).length > 0
   const freshNow = (w: Workspace) => ({ rack: sourceRack(w), patched: wantsPatch(w) })
   const opening = (mix: RioMixer<S>, w: Workspace) => mix.startup(mixerStartup(w), mix.setRacks ? sourceRack(w) : null, wantsPatch(w))
-  /** A console opened from its opening list and not edited yet follows the source to another stage box, and is patched when the DAW is chosen. */
+  /** A console opened from its opening list and not edited yet follows the source to another stage box, and is patched when a source is chosen. */
   const untouched = useRef<{ rack: number | null; patched: boolean } | null>(null)
   /** The startup (line check / plain) the open console follows. */
   const startup = useRef(mixerStartup(ws))
