@@ -29,6 +29,7 @@ import { ICONS } from './icons'
 import { fmtDb, fmtFreq, valueText } from './format'
 import { at, BAYS, CX, dialPos, HALF, levelPos, outline, SCREEN, U, X } from './geo'
 import { SIGNATURE } from './logos'
+import { squeeze, textWidth } from './fit'
 import { useMeter } from './parts'
 
 /** `lanes`: the strips on the bay's faders ('' none). */
@@ -57,8 +58,9 @@ function asChannel(x: Strip): Channel {
   return { ...blank, ...x, dyn: [x.dyn[0], x.dyn[0]], toStereo: 'toStereo' in x ? (x.toStereo as boolean[]) : [false, false], sends: { level: col('level', OFF_DB), on: col('on', false), pre: col('pre', false), pan: [], follow: [], prePoint: [], postPoint: [] } }
 }
 
-export function S({ x, y, s = 7, a, c = '', p, rot, children }: { x: number; y: number; s?: number; a?: 'start' | 'end'; c?: string; p?: Px; rot?: number; children: ReactNode }) {
-  return <text transform={at(p ? p(x, y) : x, y) + (rot ? ` rotate(${rot})` : '')} y={s * 0.36} fontSize={s} textAnchor={a} className={`pm7-s ${c}`}>{children}</text>
+/** `max`: a wider text (a string) is squeezed to it. */
+export function S({ x, y, s = 7, a, c = '', p, rot, max, children }: { max?: number; x: number; y: number; s?: number; a?: 'start' | 'end'; c?: string; p?: Px; rot?: number; children: ReactNode }) {
+  return <text transform={at(p ? p(x, y) : x, y) + (rot ? ` rotate(${rot})` : '')} y={s * 0.36} fontSize={s} textAnchor={a} className={`pm7-s ${c}`} {...(typeof children === 'string' ? squeeze(textWidth('screen', children, s), max) : {})}>{children}</text>
 }
 /** A box between two x at its top edge; its sides lean with the panel. */
 export const quad = (p: Px, x0: number, x1: number, y0: number, y1: number, r = 0) => {
@@ -326,7 +328,7 @@ const Names = memo(function Names({ state, bay, lanes, mark }: { state: Pm7State
             <path d={quad((v) => v, x(1.6, 654.6), x(57.2, 654.6), 654.6, 672)} className={sel ? 'pm7-s-sel' : 'pm7-s-black'} />
             <path d={`M${x(1.6, 671)} 671H${x(57, 671)}`} stroke={colorOf(c?.color ?? 'OFF').screen} strokeWidth={2} />
             <S x={x(4, 658.6)} y={658.6} s={7.2} a="start">{id && longName(id) + (id.startsWith('ch') ? (state.patch.useB[numOf(id)] ? 'B' : 'A') : '')}</S>
-            <S x={x(4, 666)} y={666.4} s={9.4} a="start">{c?.name ?? ''}</S>
+            <S x={x(4, 666)} y={666.4} s={9.4} a="start" max={51}>{c?.name ?? ''}</S>
             {id && !state.ui.hideIcons && <Icon name={(c as Strip | undefined)?.icon} x={x(37, 669.6)} y={669.6} k={0.96} off={!sel} />}
             {id && state.ui.temp.split('|').includes(id) && <path d={quad((v) => v, x(1.6, 654.6), x(57.2, 654.6), 631.4, 672)} fill="none" stroke="#f2e23a" strokeWidth={1.6} pointerEvents="none" />}
             {stripOf(state, id) && <Hit p={(v) => v} x0={x(1.6, 654.6)} x1={x(57.2, 654.6)} y0={654.6} y1={672} btn={`sel|${id}`} />}
@@ -349,7 +351,7 @@ const OverviewStrip = memo(function OverviewStrip({ strip, id: strId, u, selecte
   const input = isChannel(strip)
   const x = (d: number, y: number) => X(u - HALF, y) + d
   const id: Px = (v) => v
-  const t = (d: number, y: number, s: number, text: string, c = '', a?: 'start' | 'end') => <S key={`${text}${d}${y}`} x={x(d, y)} y={y} s={s} c={c} a={a}>{text}</S>
+  const t = (d: number, y: number, s: number, text: string, c = '', a?: 'start' | 'end', max?: number) => <S key={`${text}${d}${y}`} max={max} x={x(d, y)} y={y} s={s} c={c} a={a}>{text}</S>
   const q = (d0: number, d1: number, y0: number, y1: number, r = 0) => quad(id, x(d0, y0), x(d1, y0), y0, y1, r)
   const names = mixNames.split('\n')
   const arc = (name: string) => (touch !== name ? undefined : selected ? '#b414c0' : '#f0f2f6')
@@ -373,7 +375,7 @@ const OverviewStrip = memo(function OverviewStrip({ strip, id: strId, u, selecte
     <g data-overview={strId}>
       <path d={q(1.6, 57.2, 311, 329.6)} className={selected ? 'pm7-s-sel' : 'pm7-s-name'} />
       <path d={`M${x(1.6, 328.8)} 328.8H${x(57, 328.8)}`} stroke={colorOf(ch.color).screen} strokeWidth={2} />
-      {t(4, 316.2, 9.4, ch.name, '', 'start')}
+      {t(4, 316.2, 9.4, ch.name, '', 'start', 51)}
       {t(4, 324.2, 9, 'CUE A', '', 'start')}
       <Icon name={hide ? undefined : ch.icon} x={x(36.6, 327.6)} y={327.6} k={0.96} off={!selected} />
       <path d={q(1.6, 57.2, 330, 378)} className="pm7-s-bg2" />
@@ -431,7 +433,7 @@ const OverviewStrip = memo(function OverviewStrip({ strip, id: strId, u, selecte
               ? <g data-btn={`flip|${strId}|send-on-${own}`} role="button" className="pm7-btn"><path d={q(cx + 8.6, cx + 26, y + 3, y + 14, 1.4)} fill={BTN[on ? 'light' : 'dark']} />{t(cx + 17.3, y + 8.8, 6.6, 'ON', on ? 'is-dark' : 'is-dim')}</g>
               : turn(name, cx + 16.8, y + 8.2, <K p={id} x={x(cx + 16.8, y + 8.2)} y={y + 8.2} r={6.6} flat={pan ? '#a1436d' : on ? '#a3acbc' : '#565e6c'} ink={ch.sends.pre[bus] || pan ? '#f3f5f9' : '#0c0e12'} pos={pos} arc={arc(name)} />)}
             <rect x={x(cx + 3, y + 18)} y={y + 15.6} width={3} height={4.6} fill={on && ch.sends.level[bus] > OFF_DB ? '#e8891e' : '#343c49'} />
-            {t(cx + 17.4, y + 18.2, 6.8, names[i])}
+            {t(cx + 17.4, y + 18.2, 6.8, names[i], '', undefined, 21)}
           </g>
         )
       })}

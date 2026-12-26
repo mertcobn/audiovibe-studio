@@ -5,6 +5,7 @@ import { memo, useSyncExternalStore, type ReactNode } from 'react'
 import { pm7Meters, type Pm7Meters } from '../meters'
 import type { Param } from '../model/params'
 import { OFF_DB } from '../model/state'
+import { squeeze, textWidth } from './fit'
 import { at, CX } from './geo'
 
 /** The panel is printed in an extended Helvetica: Arial set lower and stretched has its proportions. */
@@ -152,8 +153,14 @@ export function Lcd({ x, y, w, h, b = 5, up, children }: { x: number; y: number;
 /** The displays write wide and open, like their dot matrix. */
 const LCD_WIDE = 1.14
 /** LCD lettering inside an `Lcd` (origin: middle of the glass). */
-export function L({ x, y, s, a, c = 'pm7-lcd-text', children }: { x: number; y: number; s: number; a?: 'start' | 'end'; c?: string; children: ReactNode }) {
-  return <text transform={`translate(${x} ${y}) scale(${LCD_WIDE} 1)`} y={s * 0.3} fontSize={s * 0.92} textAnchor={a} className={c}>{children}</text>
+export function L({ x, y, s, a, c = 'pm7-lcd-text', fit, children }: { x: number; y: number; s: number; a?: 'start' | 'end'; c?: string; fit?: object; children: ReactNode }) {
+  return <text transform={`translate(${x} ${y}) scale(${LCD_WIDE} 1)`} y={s * 0.3} fontSize={s * 0.92} textAnchor={a} className={c} {...fit}>{children}</text>
+}
+/** A name on an LCD: a long one is written narrower, so that all of it (8 characters) stays within `max` of the glass. */
+export function LcdName({ x, y, s, max, small, children }: { x: number; y: number; s: number; max: number; small?: boolean; children: string }) {
+  // the spacing of .pm7-lcd-text.is-small and .is-name
+  const [gap, word] = small ? [0.5, 0] : [0.9, 2.4]
+  return <L x={x} y={y} s={s} c={`pm7-lcd-text ${small ? 'is-small' : 'is-name'}`} fit={squeeze(textWidth('lcd', children, s * 0.92, gap, word), max / LCD_WIDE)}>{children}</L>
 }
 
 export const METER_CLASS = ['r', 'r', 'y', 'y', 'y', 'y', 'y', 'g', 'g', 'g', 'g', 'g']

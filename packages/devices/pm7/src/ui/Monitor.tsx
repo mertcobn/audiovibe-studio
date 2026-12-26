@@ -222,7 +222,7 @@ function Defines({ t, title, tabs, now, lists, press, more }: { t: Tools; title:
                 const id = more && k === 7 && all.length > 8 ? '' : all[k] ?? ''
                 const [x0, y0] = [108 + x + (k % 4) * 96, y + 4 + Math.floor(k / 4) * 46]
                 if (more && k === 7 && all.length > 8) return t.text(x0 + 43, y0 + 32, 13, '.........')
-                return <g key={k}>{t.rect(x0, y0, x0 + 90, y0 + 42, '#0e0f10', 1.4)}{id && t.lines(x0 + 45, y0 + 21, 13.5, sourceText(s, id))}</g>
+                return <g key={k}>{t.rect(x0, y0, x0 + 90, y0 + 42, '#0e0f10', 1.4)}{id && t.lines(x0 + 45, y0 + 21, 13.5, sourceText(s, id), '', 84)}</g>
               })}
             </g>
           </g>
@@ -241,7 +241,7 @@ const nameBox = (t: Tools, id: string, x: number, y: number, on: boolean, press:
   const side = /^st . [lr]$/.test(id)
   const ink = on ? onColor(c?.color ?? '') : ''
   return side || id.startsWith('mon')
-    ? <g key={id} data-btn={press} role="button" className="pm7-btn">{t.rect(x, y, x + w, y + h, on ? (side ? tint : SEL) : '#16181c', 0, '#3a404b', 0.5)}{t.rect(x, y + h - 3, x + w, y + h, side ? tint : '#eaeae1')}{t.text(x + 3, y + 8, 12.5, side ? `ST${id.slice(3).toUpperCase()}` : `MON ${id.slice(4).toUpperCase()}`, ink, 'start')}{side && t.text(x + 3, y + 21, 12.5, c?.name ?? '', ink, 'start')}</g>
+    ? <g key={id} data-btn={press} role="button" className="pm7-btn">{t.rect(x, y, x + w, y + h, on ? (side ? tint : SEL) : '#16181c', 0, '#3a404b', 0.5)}{t.rect(x, y + h - 3, x + w, y + h, side ? tint : '#eaeae1')}{t.text(x + 3, y + 8, 12.5, side ? `ST${id.slice(3).toUpperCase()}` : `MON ${id.slice(4).toUpperCase()}`, ink, 'start')}{side && t.text(x + 3, y + 21, 12.5, c?.name ?? '', ink, 'start', w - 6)}</g>
     : t.name(x, y, id, { w, h, id: press, on, tint: icons ? undefined : tint })
 }
 /** Channels or buses in rows of twelve, as every one of these windows shows them. */

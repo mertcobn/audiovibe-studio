@@ -53,12 +53,12 @@ export function kit(oy: number, s: Pm7State, bay: number, ky = 1) {
   const rect = (x0: number, y0: number, x1: number, y1: number, fill: string, r = 0, stroke?: string, w = 1) => <path key={`r${x0},${y0},${x1},${y1}`} d={path(x0, y0, x1, y1, r)} fill={fill} stroke={stroke} strokeWidth={stroke && w} />
   const line = (points: [number, number][], stroke = '#8d95a4', w = 0.9, fill = 'none') => <path key={`l${points[0]},${points.at(-1)},${points.length}${fill}`} d={`M${points.map(([a, b]) => `${x(a, b).toFixed(1)} ${y(b).toFixed(1)}`).join('L')}`} stroke={stroke} strokeWidth={w} fill={fill} />
   /** `size` in screen pixels, `b` its middle. */
-  const text = (a: number, b: number, size: number, str: string, c = '', anchor?: 'start' | 'end') => <S key={`${str}${a},${b}`} x={x(a, b)} y={y(b)} s={size * k} c={c} a={anchor}>{str}</S>
-  const lines = (a: number, b: number, size: number, list: Lines, c = '') => (typeof list === 'string' ? [list] : list).map((t, i, all) => <S key={i} x={x(a, b)} y={y(b + (i - (all.length - 1) / 2) * size * 1.12)} s={size * k} c={c}>{t}</S>)
+  const text = (a: number, b: number, size: number, str: string, c = '', anchor?: 'start' | 'end', max?: number) => <S max={max && max * k} key={`${str}${a},${b}`} x={x(a, b)} y={y(b)} s={size * k} c={c} a={anchor}>{str}</S>
+  const lines = (a: number, b: number, size: number, list: Lines, c = '', max?: number) => (typeof list === 'string' ? [list] : list).map((t, i, all) => <S key={i} x={x(a, b)} y={y(b + (i - (all.length - 1) / 2) * size * 1.12)} s={size * k} c={c} max={max && max * k}>{t}</S>)
   const btn = (x0: number, y0: number, x1: number, y1: number, label: Lines, kind: Kind, id?: string, size = 14) => (
     <g key={`${id ?? label}${x0},${y0}`} data-btn={id} role={id && 'button'} className={id && 'pm7-btn'}>
       <path d={path(x0, y0, x1, y1, 1.6)} fill={kind === 'dark' ? 'url(#pm7-w-btn)' : kind === 'light' ? 'url(#pm7-w-light)' : BTN[kind]} className="pm7-s-btn" />
-      {lines((x0 + x1) / 2, (y0 + y1) / 2, size, label, INK[kind] ?? 'is-btn')}
+      {lines((x0 + x1) / 2, (y0 + y1) / 2, size, label, INK[kind] ?? 'is-btn', x1 - x0 - 4)}
     </g>
   )
   const popupMark = (a: number, b: number) => <g transform={at(x(a, b), y(b))}><path d="M0 -2h3.7v2.2H0Z" fill="#eef1f6" /><path d="M-1.1 -1.5V1.3H2.9" fill="none" stroke="#eef1f6" strokeWidth={0.8} /></g>
@@ -68,7 +68,7 @@ export function kit(oy: number, s: Pm7State, bay: number, ky = 1) {
     return (
       <g key={`${list ?? id}${x0},${y0}`} data-btn={press} role={press && 'button'} className={press && 'pm7-btn'}>
         <path d={path(x0, y0, x1, y1, 1.4)} fill="#08090b" stroke="#3a404b" strokeWidth={0.6} />
-        {lines((x0 + x1) / 2, (y0 + y1) / 2, size, label)}
+        {lines((x0 + x1) / 2, (y0 + y1) / 2, size, label, '', x1 - x0 - 4)}
         {list && <path d={`M${x(x1 - 12, y0)} ${y(y0 + 4)}h5l-2.5 3Z`} fill="#eef1f6" />}
         {!list && id && popupMark(x1 - 9, y0 + 7)}
       </g>
@@ -86,7 +86,7 @@ export function kit(oy: number, s: Pm7State, bay: number, ky = 1) {
         <path d={path(x0, y0 + h - 3, x0 + w, y0 + h)} fill={color} />
         {icons && !s.ui.hideIcons && <Icon name={c?.icon} x={x(x0 + w - 31, y0 + h - 5)} y={y(y0 + h - 5)} k={0.9} off={!on} />}
         {text(x0 + 3, y0 + h * 0.23, size, screenName(s, strip), ink, 'start')}
-        {text(x0 + 3, y0 + h * 0.65, size, c?.name ?? '', ink, 'start')}
+        {text(x0 + 3, y0 + h * 0.65, size, c?.name ?? '', ink, 'start', w - 6)}
       </g>
     )
   }
