@@ -12,7 +12,8 @@ export const SEND_GROUP_COLORS: KnobColor[] = ['pink', 'blue', 'cyan', 'purple']
 
 export function stripLabel(target: StripTarget): string {
   if (target === '') return ''
-  if (isDca(target) || isMonitor(target)) return target
+  if (isDca(target)) return target
+  if (isMonitor(target)) return 'MONI' // as the output ports name it (RM p20)
   if (target === 'ST') return 'STEREO'
   if (isPair(target)) return `ST IN${target.slice(4)}`
   return channelLabel(target)

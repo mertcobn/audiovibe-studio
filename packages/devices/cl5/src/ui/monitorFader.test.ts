@@ -16,7 +16,7 @@ describe('MONITOR fader (RM p106)', () => {
   })
   it('has a name; [CUE] and [SEL] leave everything as it is', () => {
     expect(stripName(s().console, 'MONITOR')).toBe('MONITOR')
-    expect(stripLabel('MONITOR')).toBe('MONITOR')
+    expect(stripLabel('MONITOR')).toBe('MONI')
     const { console: c, surface } = s()
     s().toggleStripCue('MONITOR')
     s().sel('MONITOR')
