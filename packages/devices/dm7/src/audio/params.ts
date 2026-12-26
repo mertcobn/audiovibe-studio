@@ -2,35 +2,22 @@
 // which feeds each channel sums and the head amp of each input port.
 
 import { monitorLevel, monitorOut, monitorSel, monitorSources } from '../model/monitor'
-import type { DynSettings } from '@audiovibe/cl5/dsp/dynDsp'
-import { dbToGain, mixGains, type TapSource } from '../model/gains'
-import type { Dm7State, Dynamics } from '../model/state'
-import { activeInputs, channelPorts, rioOutJacks } from '../model/patch'
-import { designChannelEq } from '../model/eq'
+import { cueKind, cuedIds } from '../model/cue'
+import { dynSettings } from '../model/dynamics'
+import { dbToGain, mixGains, panGains, type TapSource } from '../model/gains'
+import { SUB_BUSES, type Dm7State, type TalkInput } from '../model/state'
+import { activeInputs, channelPort, channelPorts, rioOutJacks } from '../model/patch'
+import { designChannelEq, digitalDb } from '../model/eq'
 import { OUTPUT_JACKS } from '../layout'
-import { MONA_ML, MONA_MR, MONB_ML, MONB_MR, CUE_BL, CUE_BR, CUE_L, CUE_R, MATRIX0, MIX0, MONA_L, MONA_R, MONB_L, MONB_R, N_JACKS, ST_L, ST_R, STB_L, STB_R, type StripProc, type WorkletGains } from './protocol'
+import { CUE_RAW, CUE_REC, MONA_ML, MONA_MR, MONB_ML, MONB_MR, CUE_BL, CUE_BR, CUE_L, CUE_R, MATRIX0, MIX0, MONA_L, MONA_R, MONB_L, MONB_R, N_JACKS, ST_L, ST_R, STB_L, STB_R, type CueBus, type StripProc, type WorkletGains } from './protocol'
 
 export { LOCAL_INPUTS } from '../model/patch'
 
-const sec = (ms: number) => ms / 1000
-
-/** Dynamics 1: a gate (TODO(verify) the DM7's factory type and range). */
-export function gateSettings(d: Dynamics): DynSettings | null {
-  if (!d.on) return null
-  return { type: 'GATE', threshold: d.threshold, range: -60, ratio: 1, knee: 0, width: 0, outGain: 0, attack: sec(d.attack), hold: 0.02, decay: sec(d.release), release: sec(d.release), filter: null }
-}
-
-/** Dynamics 2: a compressor. */
-export function compSettings(d: Dynamics): DynSettings | null {
-  if (!d.on) return null
-  return { type: 'COMPRESSOR', threshold: d.threshold, range: 0, ratio: d.ratio, knee: 2, width: 0, outGain: 0, attack: sec(d.attack), hold: 0, decay: sec(d.release), release: sec(d.release), filter: null }
-}
-
-/** Every channel's processing: invert → HPF → Dynamics 1 → 4-band PEQ (its TYPE, model/eq.ts) → Dynamics 2. */
+/** Every channel's processing: invert → HPF, LPF → Dynamics 1 → 4-band PEQ (its TYPE, model/eq.ts) → Dynamics 2 → inserts → Delay. */
 export function stripProcs(s: Dm7State, fs: number): StripProc[] {
   return s.channels.map((c) => {
     const d = designChannelEq(fs, c)
-    return { invert: c.invert, pre: d.hpf, gate: gateSettings(c.dyn1), eq: { gain: d.gain, bands: d.bands }, dyn: compSettings(c.dyn2) }
+    return { invert: c.invert, pre: d.hpf, gate: dynSettings(c.dyn1, fs), eq: { gain: d.gain, bands: d.bands }, dyn: dynSettings(c.dyn2, fs), key1: c.dyn1.key, key2: c.dyn2.key, delay: c.delay.on ? Math.round((c.delay.ms * fs) / 1000) : 0, ins: c.insOn }
   })
 }
 
@@ -45,85 +32,127 @@ function tapNode(t: TapSource): number {
   if (mix) return MIX0 + Number(mix[1]) - 1
   const mtx = /^mtx(\d+)$/.exec(t)
   if (mtx) return MATRIX0 + Number(mtx[1]) - 1
+  const ch = /^ch(\d+)$/.exec(t)
+  if (ch) return Number(ch[1]) - 1
   return -1
 }
 
-/** CUE A / CUE B (RM CUE Settings): a cued channel feeds the bus(es) its cue destination names; outputs and DCAs feed CUE A. */
-export function cueDestGains(s: Dm7State): { cueA: number; cueB: number } {
-  const d = s.ui.cue >= 0 ? s.monitor.cueDest[s.ui.cue] ?? 'A' : 'A'
-  const c = s.monitor.cues
-  const a = c?.[0]?.out === false ? 0 : 1
-  // CUE B rides on CUE A's signal (already at CUE A's level): its own Level is applied on top
-  const b = c?.[1]?.out === false ? 0 : dbToGain((c?.[1]?.level ?? 0) - s.monitor.cueLevel)
-  return { cueA: d.includes('A') ? a : 0, cueB: d.includes('B') ? b : 0 }
+/**
+ * What CUE A (0) or CUE B (1) plays (RM p.232-234): each cued channel at the bus's Input point with its trim, a cued DCA's member
+ * channels, a cued output or the recorder. A channel goes to the bus(es) its cue destination names; the rest go to CUE A.
+ */
+export function cueBus(s: Dm7State, bus: 0 | 1, g = mixGains(s)): CueBus {
+  const m = s.monitor
+  const c = m.cues[bus]
+  const level = c.out ? dbToGain(bus ? c.level : m.cueLevel) : 0
+  const kind = cueKind(s)
+  // Last CUE on this bus alone hears only the last of what the other mixes
+  const ids = c.mode === 'last' && bus ? cuedIds(s).slice(-1) : cuedIds(s)
+  const src: number[] = []
+  const channel = (i: number, point: string, trim: number, lift = 1) => {
+    const ch = s.channels[i]
+    const pre = point.startsWith('PFL')
+    const f = pre ? dbToGain(trim) * dbToGain(digitalDb(ch)) : (g.strips[i].l || g.strips[i].r || g.strips[i].bl || g.strips[i].br ? dbToGain(digitalDb(ch)) * dbToGain(ch.fader) : 0) * lift
+    const [l, r] = point === 'POST PAN' || c.followPan ? panGains(ch.pan) : [Math.SQRT1_2, Math.SQRT1_2]
+    src.push(point === 'PFL PRE FILTER' ? CUE_RAW + i : i, f * l * Math.SQRT2, f * r * Math.SQRT2)
+  }
+  if (kind === 'Input') {
+    const point = c.inPt === 'PFL' && !bus && m.cuePost ? 'AFL' : c.inPt
+    for (const id of ids) { const i = Number(id.slice(3)) - 1; if ((m.cueDest[i] ?? 'A').includes(bus ? 'B' : 'A')) channel(i, point, c.inTrim) }
+  } else if (!bus && kind === 'DCA') {
+    // a member is heard before its pan (Pre Pan) or after it, at its fader under the DCA; Unity takes the DCA as at 0 dB
+    // TODO(verify) without Unity the members' faders count
+    const members = new Map<number, number>()
+    for (const id of ids) { const k = Number(id.slice(4)) - 1; s.channels.forEach((ch, i) => { if (ch.dca[k]) members.set(i, c.unity ? 1 : dbToGain(s.dcas[k].fader)) }) }
+    for (const [i, lift] of members) channel(i, c.dcaPt === 'POST PAN' ? 'POST PAN' : 'PFL', c.dcaTrim + 20 * Math.log10(Math.max(1e-7, lift)), lift)
+  } else if (!bus && kind === 'Output') {
+    const pfl = c.outPt === 'PFL' ? dbToGain(c.outTrim) : 0
+    for (const id of ids) {
+      const mix = /^mix (\d+)$/.exec(id)
+      if (mix) { const k = Number(mix[1]) - 1; const x = pfl || g.mixes[k].out; src.push(MIX0 + k, x, x) }
+      else if (id === 'st') src.push(ST_L, pfl || g.stereo.l, 0, ST_R, 0, pfl || g.stereo.r)
+      else if (id === 'mono') src.push(STB_L, pfl || g.stereoB.l, 0, STB_R, 0, pfl || g.stereoB.r)
+    }
+  } else if (!bus && kind === 'Recorder') src.push(CUE_REC + (ids[0] === 'rec in' ? 0 : 2), 1, 0, CUE_REC + (ids[0] === 'rec in' ? 1 : 3), 0, 1)
+  return { src, level, mono: c.mono }
 }
 
-/** The cued output or DCA strip (ui.cueOut) as the worklet takes it. */
-export function cueOutOf(s: Dm7State): { cueStrips: number[]; cueNode: number } {
-  const o = s.ui.cueOut
-  if (s.ui.cue >= 0 || !o) return { cueStrips: [], cueNode: -1 }
-  const mix = /^mix (\d+)$/.exec(o)
-  if (mix) return { cueStrips: [], cueNode: MIX0 + Number(mix[1]) - 1 }
-  const dca = /^dca (\d+)$/.exec(o)
-  if (dca) return { cueStrips: s.channels.flatMap((c, k) => (c.dca[Number(dca[1]) - 1] ? [k] : [])), cueNode: -1 }
-  if (o === 'st') return { cueStrips: [], cueNode: ST_L }
-  if (o === 'mono') return { cueStrips: [], cueNode: STB_L }
-  return { cueStrips: [], cueNode: -1 }
-}
+/** The level TALKBACK or COMM adds after the head amp: gain compensation, and for the TALKBACK jack (no head amp here) its A.Gain. */
+const talkGain = (t: TalkInput, voice: boolean) => dbToGain((t.gc ? t.gcRef - t.gain : 0) + (voice ? t.gain + 6 : 0))
+/** Output nodes an assign lights: MIX and MATRIX buttons, STEREO A and B. */
+const nodesOf = (a: { mixes: boolean[]; mtx: boolean[]; st: boolean; stb: boolean }): number[] => [
+  ...a.mixes.flatMap((on, k) => (on ? [MIX0 + k] : [])), ...a.mtx.flatMap((on, k) => (on ? [MATRIX0 + k] : [])), ...(a.st ? [ST_L, ST_R] : []), ...(a.stb ? [STB_L, STB_R] : []),
+]
 
 export function stateGains(s: Dm7State): WorkletGains {
   const g = mixGains(s)
+  const { osc, talkback: tb, comm } = s.monitor
+  const recNode = (id: string) => tapNode(id as TapSource)
   return {
-    strips: g.strips.flatMap((c) => [c.l, c.r, ...c.sends, c.bl, c.br]),
+    strips: g.strips.flatMap((c) => [c.l, c.r, ...c.sends, c.bl, c.br, ...c.matrix]),
     mixes: g.mixes.flatMap((b) => [b.l, b.r, b.out, ...b.matrix, b.bl, b.br]),
     stereo: [g.stereo.l, g.stereo.r, ...g.stereo.matrix],
     stereoB: [g.stereoB.l, g.stereoB.r, g.stereoB.mono ? 1 : 0],
     matrices: g.matrices,
+    direct: g.strips.map((c) => c.direct),
     jacks: g.outputs.map(tapNode),
-    phones: g.phones,
+    phones: g.phones * (s.monitor.ph[monitorSel(s) === 'B' ? 1 : 0].link ? dbToGain(monitorLevel(s)) : 1),
     mon: {
       srcsA: monitorSources(s, 'A').map((id) => tapNode(id as TapSource)).filter((n) => n >= 0),
       srcsB: monitorSources(s, 'B').map((id) => tapNode(id as TapSource)).filter((n) => n >= 0),
       sel: monitorSel(s) === 'B' ? 1 : 0,
       outA: monitorOut(s, 'A') ? dbToGain(monitorLevel(s, 'A')) : 0,
       outB: monitorOut(s, 'B') ? dbToGain(monitorLevel(s, 'B')) : 0,
-      cue: s.ui.cue,
-      ...cueOutOf(s),
-      cueGain: dbToGain(s.monitor.cueLevel),
-      cuePost: s.monitor.cuePost,
-      ...cueDestGains(s),
+      cueA: cueBus(s, 0, g),
+      cueB: cueBus(s, 1, g),
       mono: s.monitor.mono,
+      cueInt: s.monitor.ph[monitorSel(s) === 'B' ? 1 : 0].cue,
+      comm: [s.monitor.ph[0].comm ? 1 : 0, s.monitor.ph[1].comm ? 1 : 0],
       dim: s.monitor.dim ? dbToGain(s.monitor.dimLevel) : 1,
     },
     osc: {
-      gain: s.monitor.osc.on ? dbToGain(s.monitor.osc.level) : 0,
-      type: s.monitor.osc.type === 'pink' ? 1 : 0,
-      freq: s.monitor.osc.freq,
-      mixes: s.monitor.osc.mixes.map((on) => (on ? 1 : 0)),
-      st: s.monitor.osc.st ? 1 : 0,
+      gain: osc.on ? dbToGain(osc.level) : 0,
+      gain2: osc.on ? dbToGain(osc.type === 'sine2' ? osc.level2 : osc.level) : 0,
+      type: osc.type === 'pink' ? 1 : osc.type === 'burst' ? 2 : 0,
+      freq: osc.freq,
+      freq2: osc.type === 'sine2' ? osc.freq2 : osc.freq,
+      nodes: nodesOf(osc),
+      chs: osc.chs.flatMap((on, i) => (on ? [i] : [])),
+      mon: osc.mon ? 1 : 0,
+      hpf: osc.hpfOn ? osc.hpf : 0, lpf: osc.lpfOn ? osc.lpf : 0, width: osc.width, interval: osc.interval,
     },
     tb: {
-      gain: s.ui.talkback ? dbToGain(s.monitor.talkback.level) : 0,
-      src: s.monitor.talkback.src,
-      mixes: s.monitor.talkback.mixes.map((on) => (on ? 1 : 0)),
-      st: s.monitor.talkback.st ? 1 : 0,
-      jacks: Array.from({ length: N_JACKS }, (_, j) => (s.monitor.talkback.outs[j] ? 1 : 0)),
+      gain: s.ui.talkback ? dbToGain(tb.level) * talkGain(tb, tb.src === 0) : 0,
+      src: tb.src,
+      nodes: nodesOf(tb),
+      jacks: Array.from({ length: N_JACKS }, (_, j) => (tb.outOn && tb.outs[j] ? 1 : 0)),
+      hpf: tb.hpfOn ? tb.hpf : 0,
+      dim: s.ui.talkback ? dbToGain(tb.dim) : 1,
+    },
+    comm: { gain: comm.on && comm.src > 0 ? dbToGain(comm.level) * talkGain(comm, false) : 0, hpf: comm.hpfOn ? comm.hpf : 0 },
+    sub: SUB_BUSES.map((b) => (s.patch.sub[b].src ? dbToGain(s.patch.sub[b].att) : 0)),
+    rec: {
+      inputs: [recNode(s.recorder.inputs[0]), recNode(s.recorder.inputs[1])], inGain: dbToGain(s.recorder.inGain),
+      outs: [s.recorder.outs[0], s.recorder.outs[1]], outGain: dbToGain(s.recorder.outGain),
     },
     rta: s.ui.rta ? s.ui.selected : -1,
   }
 }
 
 /**
- * Which feeds each channel sums: the feeds playing into its port (model/patch.ts), a Rio input over Dante
+ * Which feeds each channel, then TALKBACK, COMM and each Sub In bus (`s`) sums: the feeds playing into its port (model/patch.ts), a Rio input over Dante
  * ('Y1.5', `units`: the Rios on the network) or the rear INPUT ('dm7-1:IN5', the cable end).
  */
-export function inputMap(deviceId: string, ports: (string | undefined)[], units: readonly number[] = [], patch: readonly string[] = [], talkback = 0): number[][] {
+export function inputMap(deviceId: string, ports: (string | undefined)[], units: readonly number[] = [], patch: readonly string[] = [], s?: Dm7State): number[][] {
   const byPort = new Map<string, number[]>()
   ports.forEach((p, k) => {
     if (p) byPort.set(p, [...(byPort.get(p) ?? []), k])
   })
-  const tb = talkback > 0 ? (byPort.get(`${deviceId}:IN${talkback}`) ?? []).slice() : []
-  return [...channelPorts(deviceId, units, patch).map((p) => (p ? (byPort.get(p) ?? []).slice() : [])), tb]
+  const of = (p: string | null) => (p ? (byPort.get(p) ?? []).slice() : [])
+  const rear = (n: number) => of(n > 0 ? `${deviceId}:IN${n}` : null)
+  const rows = channelPorts(deviceId, units, patch).map(of)
+  if (!s) return [...rows, []]
+  return [...rows, rear(s.monitor.talkback.src), rear(s.monitor.comm.src), ...SUB_BUSES.map((b) => (s.patch.sub[b].src ? of(channelPort(deviceId, 0, units, s.patch.sub[b].src)) : []))]
 }
 
 /**
@@ -132,6 +161,8 @@ export function inputMap(deviceId: string, ports: (string | undefined)[], units:
  */
 export function portGains(deviceId: string, s: Dm7State, units: readonly number[] = []): Record<string, number> {
   const out: Record<string, number> = {}
+  // TALKBACK's and COMM's A.Gain; a channel on the same port shares its head amp and comes after
+  for (const t of [s.monitor.talkback, s.monitor.comm]) if (t.src > 0) out[`${deviceId}:IN${t.src}`] = t.gain
   channelPorts(deviceId, units, activeInputs(s.patch)).forEach((p, k) => {
     if (p) out[p] = s.channels[k].gain
   })

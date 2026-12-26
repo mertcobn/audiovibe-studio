@@ -35,7 +35,7 @@ function mixer(start: Dm7State, ports = ['dm7-1:IN1', 'dm7-1:IN2']) {
   let s = start
   const apply = (next: Dm7State) => {
     s = next
-    send({ t: 'inputs', map: inputMap('dm7-1', ports, [], s.patch.inputs, s.monitor.talkback.src) })
+    send({ t: 'inputs', map: inputMap('dm7-1', ports, [], s.patch.inputs, s) })
     send({ t: 'proc', strips: stripProcs(s, FS) })
     send({ t: 'gains', gains: stateGains(s) })
     send(rackMessage(s, FS))
@@ -135,7 +135,7 @@ describe('DM7 signal flow (one running mixer)', () => {
     m.phones()
     const base = 0.5 * Math.SQRT1_2
     expect(m.run().l).toBeCloseTo(base, 4)
-    m.edit((d) => { d.ui.cueOut = 'mix 1' })
+    m.edit((d) => { d.ui.cueOut = 'mix 1'; d.monitor.cues[0].outPt = 'PFL' })
     let o = m.run()
     expect(o.l).toBeCloseTo(0.5, 4) // MIX 1 is mono: CH 1 at 0 dB, both sides
     expect(o.r).toBeCloseTo(0.5, 4)

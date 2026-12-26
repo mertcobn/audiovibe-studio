@@ -1,15 +1,14 @@
 // SETUP (RM p.93-158), I/O DEVICE (p.169-200), RECORDER (p.201) and LIVE REC (p.207) inside the centre
 // screen's window, and the PATCH Output Ch / Recording / Sub In tabs. 540 × 244 layout (parts.tsx).
 
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useState } from 'react'
 import { useDm7Daw } from '../../daw'
 import { outputLabel, rioOutJacks } from '../../model/patch'
 import { DAW_AUTO_MODES, dawAll, dawKey, dawTime, shiftDaw, type DawAll, type DawKey } from '../../model/dawRemote'
-import { MIXES, type Dm7State } from '../../model/state'
-import { dm7Recorder, recPlay, recRecord, recStop } from '../../recorder'
-import { Btn, Check, W, type Edit } from './parts'
-import { Meter } from './Meter'
-import { ST_L, ST_R } from '../../audio/protocol'
+import { MIXES, type Dm7State, type Lights } from '../../model/state'
+import { Btn, Check, Num, Sheet, W, type Edit } from './parts'
+import { DelayCompensation, Preference } from './PrefPage'
+import { kbdOpen } from './touch'
 import { OUTPUT_PORTS } from './specs'
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
@@ -26,19 +25,6 @@ function Step({ id, x, y, label, value, arrows = false, onStep }: { id: string; 
   )
 }
 
-function Switches({ prefix, labels, values, onTap, y = 70 }: { prefix: string; labels: string[]; values: boolean[]; onTap: (k: number) => void; y?: number }) {
-  return (
-    <g>
-      {labels.map((l, k) => (
-        <Check key={l} id={`${prefix}-${k + 1}`} x={8 + (k % 2) * 264} y={y + Math.floor(k / 2) * 18} w={258} h={15} text={l} on={values[k]} cls="t5" onClick={() => onTap(k)} />
-      ))}
-    </g>
-  )
-}
-
-const GENERAL = ['Popup Appears When Pressing Knobs', 'Auto Channel Select', 'Confirmation for Store', 'Confirmation for Recall', 'Mute Safe Indicator', 'Fader Touch Sense', 'Name Display Large', 'Mix On Fader Follow']
-const USER = ['Input Ch Operation', 'Output Ch Operation', 'Scene Store', 'Scene Recall', 'Patch Edit', 'Rack Edit', 'Setup Edit', 'Library Load']
-const CONTROL = ['Fader Bank Link', 'Sends On Fader Follow', 'Touch And Turn Follows SEL', 'Cue Clear On Bank Change', 'Meter Peak Hold', 'Screen Saver']
 const CLOCKS = ['INT 48k', 'INT 96k', 'DANTE']
 
 function Now({ fmt, h24 }: { fmt: string; h24: boolean }) {
@@ -55,14 +41,19 @@ function Now({ fmt, h24 }: { fmt: string; h24: boolean }) {
 
 export function SetupPage({ s, edit }: { s: Dm7State; edit: Edit }) {
   const u = s.setup
+  const [win, setWin] = useState<'' | 'pref' | 'comp' | 'license'>('')
+  const close = () => setWin('')
   switch (s.ui.tab) {
     case 1:
-      // USER SETUP: user level, then Preferences (the switches the GENERAL screen does not have, RM p.93)
-      return (
+      // USER SETUP (RM p.98): one user, the Administrator; user keys need a USB key of a real console
+      return win === 'pref' ? <Preference s={s} edit={edit} onClose={close} /> : (
         <g>
-          <Switches prefix="setup-user" labels={USER} values={u.user} onTap={(k) => edit((d) => { d.setup.user[k] = !u.user[k] })} y={52} />
-          <text x={8} y={134} className="dm7-s-t5 is-left is-bold">Preferences</text>
-          <Switches prefix="setup-gen" labels={GENERAL} values={u.general} onTap={(k) => edit((d) => { d.setup.general[k] = !u.general[k] })} y={138} />
+          <rect x={90} y={70} width={360} height={110} rx={1.5} className="dm7-s-group" />
+          <text x={270} y={83} className="dm7-s-t5 is-bold">Current User</text>
+          <rect x={180} y={90} width={180} height={16} rx={1} className="dm7-s-black" />
+          <text x={270} y={101} className="dm7-s-t5 is-bold">Administrator</text>
+          <Btn id="user-password" x={372} y={90} w={64} h={18} text="Change Password" cls="t3" onClick={() => edit((d) => kbdOpen(d, 'pass'))} />
+          <Btn id="user-pref" x={104} y={124} w={86} h={40} text="Preference" cls="t5" onClick={() => setWin('pref')} />
         </g>
       )
     case 2:
@@ -77,6 +68,12 @@ export function SetupPage({ s, edit }: { s: Dm7State; edit: Edit }) {
           {u.pair.map((p, k) => (
             <Check key={k} id={`bus-pair-${k + 1}`} x={8 + k * 21.8} y={122} w={20.8} h={14} text={`${2 * k + 1}/${2 * k + 2}`} on={p} cls="t2"
               onClick={() => edit((d) => { d.setup.pair[k] = !p })} />
+          ))}
+          {/* Pan Link (RM p.116): the sends to a stereo pair of VARI buses follow the TO STEREO pan */}
+          <text x={8} y={184} className="dm7-s-t4 is-left is-bold">PAN LINK</text>
+          {u.pair.map((on, k) => on && !u.fixed[2 * k] && (
+            <Check key={k} id={`bus-panlink-${k + 1}`} x={8 + k * 21.8} y={188} w={20.8} h={14} text={`${2 * k + 1}/${2 * k + 2}`} on={u.panLink[k]} cls="t2"
+              onClick={() => edit((d) => { d.setup.panLink[k] = !u.panLink[k] })} />
           ))}
           {/* STEREO B L/R PATH (Reference Manual, ST Mode and LCR Mode: STEREO B can be set to MONO) */}
           <text x={8} y={150} className="dm7-s-t4 is-left is-bold">STEREO B L/R PATH</text>
@@ -127,54 +124,55 @@ export function SetupPage({ s, edit }: { s: Dm7State; edit: Edit }) {
     case 7:
       return <text x={W / 2} y={110} className="dm7-s-t7">PY SLOT: Empty</text>
     case 8:
-      return <Switches prefix="setup-ctl" labels={CONTROL} values={u.control} onTap={(k) => edit((d) => { d.setup.control[k] = !u.control[k] })} y={52} />
+      return <text x={W / 2} y={110} className="dm7-s-t7">DM7 Control: Not Connected</text>
     default: {
       // GENERAL (RM p.93): versions and License, Delay Compensation, +48V Active, Name Language, Console Lock, Fan,
       // Contrast / Brightness / Color. Screen brightness here is the one the site models (1-4).
       const box = (x: number, y: number, w: number, h: number) => <rect x={x} y={y} width={w} height={h} rx={1.5} className="dm7-s-group" />
-      const val = (x: number, t: string, v: string, id?: string) => (
-        <g key={t}>
-          <rect x={x} y={211} width={30} height={17} rx={0.8} className="dm7-s-black" />
-          <text x={x + 15} y={216.5} className="dm7-s-t4 is-bold">{t}</text>
-          <text x={x + 15} y={224} className="dm7-s-t6 is-bold">{v}</text>
-          <rect x={x + 2} y={226} width={26 * (id ? u.brightness / 4 : 1)} height={1} className="dm7-s-white" />
-        </g>
+      const L = u.lights
+      const val = (x: number, t: string, key: keyof Lights, max = 15) => (
+        <Num key={key} s={s} edit={edit} id={`setup-${key}`} tt={key === 'screen' ? 'f:setup.brightness' : `f:setup.lights.${key}`} x={x} y={211} w={30} title={t} value={`${key === 'screen' ? u.brightness : L[key]}`} bar={(key === 'screen' ? u.brightness : L[key]) / max} />
       )
+      /** Bank A / B: the panel's lights as set in each (RM p.95). */
+      const bank = (to: string) => edit((d) => {
+        if (d.setup.bank === to) return
+        const now = { ...d.setup.lights, screen: d.setup.brightness }
+        Object.assign(d.setup, { bank: to, lights: { ...d.setup.lightsB }, brightness: d.setup.lightsB.screen, lightsB: now })
+      })
+      if (win === 'comp') return <DelayCompensation s={s} edit={edit} onClose={close} />
+      if (win === 'license') return <Sheet id="license" title="LICENSE" onClose={close}><text x={W / 2} y={110} className="dm7-s-t5 is-bold">YAMAHA DM7  Software License</text></Sheet>
       return (
         <g>
-          {box(41, 47, 50, 42)}
-          <Btn id="setup-actor" x={44} y={50} w={44} h={36} text="Actor" cls="t5" />
           <rect x={150} y={51} width={178} height={32} rx={1} className="dm7-s-black" />
           {['Main:', 'Dante:', 'PY:'].map((t, k) => <text key={t} x={198} y={60 + k * 9} className="dm7-s-t5 is-bold is-end">{t}</text>)}
-          <Btn id="setup-license" x={418} y={54} w={36} h={14} text="License" cls="t4" />
+          <Btn id="setup-license" x={418} y={54} w={36} h={14} text="License" cls="t4" onClick={() => setWin('license')} />
           {box(41, 92, 50, 42)}
-          <Btn id="setup-delaycomp" x={44} y={95} w={44} h={36} text="Delay Compensation" cls="t3" />
+          <Btn id="setup-delaycomp" x={44} y={95} w={44} h={36} text="Delay Compensation" cls="t3" onClick={() => setWin('comp')} />
           {box(150, 92, 178, 34)}
           <text x={239} y={101} className="dm7-s-t5 is-bold">+48V Active</text>
-          <Btn id="setup-48-off" x={162} y={106} w={60} h={15} text="OFF" cls="t5" />
-          <Check id="setup-48-on" x={224} y={106} w={60} h={15} text="ON" cls="t5" on onClick={() => {}} />
+          <Check id="setup-48-off" x={162} y={106} w={60} h={15} text="OFF" cls="t5" on={!u.active48} onClick={() => edit((d) => { d.setup.active48 = false })} />
+          <Check id="setup-48-on" x={224} y={106} w={60} h={15} text="ON" cls="t5" on={u.active48} onClick={() => edit((d) => { d.setup.active48 = true })} />
           {box(413, 92, 50, 40)}
           <text x={438} y={101} className="dm7-s-t5 is-bold">Name</text>
           <text x={438} y={107} className="dm7-s-t5 is-bold">Language</text>
-          <Btn id="setup-lang" x={418} y={112} w={40} h={14} text="English" cls="t4" />
+          <rect x={418} y={112} width={40} height={14} rx={1} className="dm7-s-field" />
+          <text x={438} y={121} className="dm7-s-t4 is-bold">English</text>
           {box(41, 137, 50, 42)}
-          <Btn id="setup-lock" x={44} y={140} w={44} h={36} text="Console Lock" cls="t4" />
+          <Btn id="setup-lock" x={44} y={140} w={44} h={36} text="Console Lock" cls="t4" onClick={() => edit((d) => { if (d.setup.password) kbdOpen(d, 'unlock'); else d.setup.locked = true })} />
           {box(413, 137, 50, 34)}
           <text x={438} y={146} className="dm7-s-t5 is-bold">Fan</text>
-          <Btn id="setup-fan" x={418} y={151} w={40} h={14} text="LOW" cls="t4" />
+          <Btn id="setup-fan" x={418} y={151} w={40} h={14} text={u.fan} cls="t4" onClick={() => edit((d) => { d.setup.fan = u.fan === 'LOW' ? 'HIGH' : 'LOW' })} />
           {box(41, 186, 452, 46)}
           <text x={66} y={195} className="dm7-s-t5 is-bold">Contrast</text>
           <text x={258} y={195} className="dm7-s-t5 is-bold">Brightness</text>
-          <text x={443} y={195} className="dm7-s-t5 is-bold">Color</text>
-          {val(51, 'Mini LCD', '10')}
-          {[['Mini LCD', '15'], ['Color Bar', '15'], ['Panel', '15']].map(([t, v], k) => val(103 + k * 40, t, v))}
-          {val(223, 'Screen', `${u.brightness}`, 'screen')}
-          {val(263, 'Light', '15')}
-          {val(331, 'Light', '10')}
+          {val(51, 'Mini LCD', 'contrast')}
+          {val(103, 'Mini LCD', 'lcd')}
+          {val(143, 'Color Bar', 'bar')}
+          {val(183, 'Panel', 'panel')}
+          {val(223, 'Screen', 'screen', 4)}
           <Btn id="setup-bright-down" x={223} y={199} w={14} h={10} text="-" cls="t5" onClick={() => edit((d) => { d.setup.brightness = clamp(u.brightness - 1, 1, 4) })} />
           <Btn id="setup-bright-up" x={239} y={199} w={14} h={10} text="+" cls="t5" onClick={() => edit((d) => { d.setup.brightness = clamp(u.brightness + 1, 1, 4) })} />
-          <Check id="setup-bank-a" x={423} y={200} w={30} h={13} text="Bank A" cls="t4" on onClick={() => {}} />
-          <Btn id="setup-bank-b" x={423} y={215} w={30} h={13} text="Bank B" cls="t4" />
+          {['A', 'B'].map((k, j) => <Check key={k} id={`setup-bank-${k.toLowerCase()}`} x={423} y={200 + j * 15} w={30} h={13} text={`Bank ${k}`} cls="t4" on={u.bank === k} onClick={() => bank(k)} />)}
         </g>
       )
     }
@@ -192,7 +190,7 @@ export function IoDevicePage({ s, units, edit }: { s: Dm7State; units: readonly 
         <rect x={8 + (k % 16) * 32.5} y={y + Math.floor(k / 16) * 26} width={31} height={24} rx={1} className={s.ui.selected === ch && s.ui.tt === 'gain' ? 'dm7-s-field is-tt' : 'dm7-s-field'} />
         <text x={23.5 + (k % 16) * 32.5} y={y + 7 + Math.floor(k / 16) * 26} className="dm7-s-t3">{`${k + 1}`}</text>
         <text x={23.5 + (k % 16) * 32.5} y={y + 15 + Math.floor(k / 16) * 26} className="dm7-s-t5 is-bold">{c.gain}</text>
-        <rect x={10 + (k % 16) * 32.5} y={y + 18 + Math.floor(k / 16) * 26} width={27} height={4} className={c.phantom ? 'dm7-s-lit48' : 'dm7-s-empty'} />
+        <rect x={10 + (k % 16) * 32.5} y={y + 18 + Math.floor(k / 16) * 26} width={27} height={4} className={c.phantom && (prefix !== 'io-ha' || s.setup.active48) ? 'dm7-s-lit48' : 'dm7-s-empty'} />
       </g>
     )
   })
@@ -284,8 +282,8 @@ export function IoDevicePage({ s, units, edit }: { s: Dm7State; units: readonly 
           {grp(80, 157, 381, 84)}
           {grp(90, 160, 128, 34)}
           <text x={154} y={168} className="dm7-s-t5 is-bold">DANTE Patch By</text>
-          <Check id="dante-by-console" x={93} y={172} w={61} h={18} text="This Console" cls="t4" on onClick={() => {}} />
-          <Btn x={155} y={172} w={61} h={18} text="DANTE Controller" cls="t3" />
+          <Check id="dante-by-console" x={93} y={172} w={61} h={18} text="This Console" cls="t4" on={dn.patchBy === 'This Console'} onClick={() => edit((d) => { d.dante.patchBy = 'This Console' })} />
+          <Check id="dante-by-controller" x={155} y={172} w={61} h={18} text="DANTE Controller" cls="t3" on={dn.patchBy !== 'This Console'} onClick={() => edit((d) => { d.dante.patchBy = 'DANTE Controller' })} />
           {grp(222, 160, 70, 34)}
           <text x={257} y={168} className="dm7-s-t5 is-bold">Bit</text>
           {[24, 32].map((b, k) => (
@@ -302,11 +300,11 @@ export function IoDevicePage({ s, units, edit }: { s: Dm7State; units: readonly 
           {grp(90, 197, 102, 20)}
           <text x={94} y={205} className="dm7-s-t4 is-bold is-left">Preferred</text>
           <text x={94} y={211} className="dm7-s-t4 is-bold is-left">Leader</text>
-          <Check id="dante-leader" x={150} y={199} w={38} h={16} text="ON" cls="t5" on onClick={() => {}} />
+          <Check id="dante-leader" x={150} y={199} w={38} h={16} text="ON" cls="t5" on={dn.leader} onClick={() => edit((d) => { d.dante.leader = !dn.leader })} />
           {grp(90, 219, 102, 20)}
           <text x={94} y={227} className="dm7-s-t4 is-bold is-left">Sync to</text>
           <text x={94} y={233} className="dm7-s-t4 is-bold is-left">External</text>
-          <Btn x={150} y={221} w={38} h={16} text="ON" cls="t5" />
+          <Check id="dante-external" x={150} y={221} w={38} h={16} text="ON" cls="t5" on={dn.external} onClick={() => edit((d) => { d.dante.external = !dn.external })} />
           {[['Latency', 199, 32], ['Maximum Network Size', 232, 120], ['Daisy Chain w/o Switches', 353, 75]].map(([t, x, w]) => blk(x as number, 198, w as number, t as string))}
           {table.map(([l, n, dc], k) => (
             <g key={l}>
@@ -320,87 +318,6 @@ export function IoDevicePage({ s, units, edit }: { s: Dm7State; units: readonly 
       )
     }
   }
-}
-
-/** RECORDER (RM p.201): Recorder Input L/R with meter and Gain on the left, the USB song list and transport in the
- * middle, Playback Out on the right. Takes live in the browser's memory (site rule), listed as songs. */
-export function RecorderPage() {
-  const r = useSyncExternalStore(dm7Recorder.subscribe, dm7Recorder.getState)
-  const fmt = (t: number) => `${String(Math.floor(t / 3600)).padStart(2, '0')}:${String(Math.floor(t / 60) % 60).padStart(2, '0')}:${String(Math.floor(t % 60)).padStart(2, '0')}`
-  const cur = r.playing >= 0 ? r.takes[r.playing] : undefined
-  const side = (x: number, title: string, l: string, rr: string, pick: boolean) => (
-    <g>
-      <text x={x + 30} y={40} className="dm7-s-t5 is-bold">{title.split('|')[0]}</text>
-      <text x={x + 30} y={46.5} className="dm7-s-t5 is-bold">{title.split('|')[1]}</text>
-      {[l, rr].map((t, k) => (
-        <g key={k}>
-          <text x={x + 4} y={58 + k * 14} className="dm7-s-t4 is-bold">{k ? 'R' : 'L'}</text>
-          <Btn x={x + 8} y={50 + k * 14} w={46} h={12} text={t} cls="t4" />
-        </g>
-      ))}
-      <rect x={x + 14} y={80} width={34} height={80} rx={1} className="dm7-s-black" />
-      <Meter x={x + 21} y={84} w={6} h={72} pick={(m) => (pick ? m.nodes[ST_L] : undefined)} />
-      <Meter x={x + 35} y={84} w={6} h={72} pick={(m) => (pick ? m.nodes[ST_R] : undefined)} />
-      <rect x={x + 12} y={164} width={38} height={17} rx={0.8} className="dm7-s-black" />
-      <text x={x + 31} y={169.5} className="dm7-s-t4 is-bold">Gain</text>
-      <text x={x + 31} y={177} className="dm7-s-t6 is-bold">0.0</text>
-      <Btn x={x + 16} y={190} w={30} h={13} text="CUE A" cls="t4" />
-    </g>
-  )
-  const cols: [string, number, number][] = [['⧗', 86, 16], ['No.', 103, 22], ['Song Title', 126, 170], ['Artist', 297, 90], ['Time', 388, 66]]
-  return (
-    <g>
-      {side(14, 'Recorder|Input', 'ST A', 'ST A', true)}
-      {side(462, 'Playback|Out', 'ch 1', 'ch 2', false)}
-      <Check id="rec-usb1" x={86} y={34} w={22} h={12} text="USB 1" cls="t4" on onClick={() => {}} />
-      <Btn x={110} y={34} w={22} h={12} text="USB 2" cls="t4" />
-      <Btn x={135} y={34} w={20} h={12} text="↑" cls="t5" />
-      <rect x={159} y={33} width={120} height={14} rx={0.8} className="dm7-s-black" />
-      <text x={162} y={38.5} className="dm7-s-t3 is-bold is-left">Path</text>
-      <text x={162} y={45} className="dm7-s-t4 is-bold is-left">/YPE/SONGS</text>
-      <text x={330} y={39} className="dm7-s-t3 is-bold is-end">Volume Name</text>
-      <text x={330} y={45.5} className="dm7-s-t3 is-bold is-end">Free Size</text>
-      <text x={334} y={39} className="dm7-s-t3 is-bold is-left">Browser</text>
-      {cols.map(([t, x, w]) => (
-        <g key={t}>
-          <rect x={x} y={50} width={w} height={11} className="dm7-s-head" />
-          <text x={x + w / 2} y={57} className="dm7-s-t4 is-bold">{t}</text>
-        </g>
-      ))}
-      {Array.from({ length: 7 }, (_, k) => {
-        const t = r.takes[k]
-        const on = r.playing === k
-        return (
-          <g key={k} data-screen-btn={t ? `rec-take-${k + 1}` : undefined} role={t ? 'button' : undefined} className="dm7-s-hit" onClick={t ? () => recPlay(k) : undefined}>
-            {cols.map(([c, x, w]) => <rect key={c} x={x} y={62 + k * 12.5} width={w} height={12.5} className={on ? 'dm7-s-rowon' : 'dm7-s-lcell'} />)}
-            {t && <text x={114} y={70.5 + k * 12.5} className="dm7-s-t5 is-bold">{k + 1}</text>}
-            {t && <text x={130} y={70.5 + k * 12.5} className="dm7-s-t5 is-bold is-left">{t.name}</text>}
-            {t && <text x={450} y={70.5 + k * 12.5} className="dm7-s-t5 is-bold is-end">{fmt(t.seconds)}</text>}
-          </g>
-        )
-      })}
-      <rect x={456} y={62} width={2.5} height={87.5} rx={1} className="dm7-s-scroll" />
-      <Check id="rec-songtitle" x={86} y={153} w={28} h={12} text="Song Title" cls="t3" on onClick={() => {}} />
-      <Btn x={116} y={153} w={28} h={12} text="File Name" cls="t3" />
-      {['Make Dir', 'Move ▲', 'Move ▼', 'Delete'].map((t, k) => <Btn key={t} x={170 + k * 26} y={153} w={24} h={12} text={t} cls="t3" />)}
-      <Btn x={380} y={153} w={34} h={12} text="Save List" cls="t3" />
-      <Btn x={418} y={153} w={34} h={12} text="Reload" cls="t3" />
-      <rect x={86} y={169} width={300} height={24} rx={0.8} className="dm7-s-black" />
-      <text x={90} y={190} className="dm7-s-t4 is-bold is-left">00:00:00</text>
-      <text x={382} y={190} className="dm7-s-t4 is-bold is-end">{cur ? fmt(cur.seconds) : '00:00:00'}</text>
-      <text x={236} y={180} className="dm7-s-t5 is-bold">{r.mode === 'rec' ? 'RECORDING' : r.mode === 'play' ? (cur?.name ?? '') : ''}</text>
-      <rect x={88} y={184} width={296} height={1} className="dm7-s-empty" />
-      <Btn x={88} y={198} w={34} h={20} text="⏮" cls="t7" onClick={() => { if (r.playing > 0) recPlay(r.playing - 1) }} />
-      <Btn id="rec-stop" x={124} y={198} w={34} h={20} text="■" cls="t7" onClick={() => void recStop()} />
-      <Btn id="rec-play" x={160} y={198} w={34} h={20} text="▶❙❙" cls="t6" on={r.mode === 'play'} onClick={() => recPlay(r.playing >= 0 ? r.playing : r.takes.length - 1)} />
-      <Btn x={196} y={198} w={34} h={20} text="⏭" cls="t7" onClick={() => { if (r.playing + 1 < r.takes.length) recPlay(r.playing + 1) }} />
-      <Btn id="rec-rec" x={246} y={198} w={34} h={20} text="●" cls="t7" on={r.mode === 'rec'} onClick={recRecord} />
-      <text x={325} y={202} className="dm7-s-t4 is-bold">Rec Format</text>
-      <Btn x={300} y={205} w={50} h={14} text="WAV 48kHz" cls="t4" />
-      <Check id="rec-single" x={392} y={176} w={26} h={14} text="Single" cls="t4" on onClick={() => {}} />
-      <Btn x={392} y={198} w={26} h={14} text="⟲" cls="t6" />
-    </g>
-  )
 }
 
 export function LiveRecPage({ s, edit }: { s: Dm7State; edit: Edit }) {

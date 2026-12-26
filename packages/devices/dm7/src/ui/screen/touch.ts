@@ -8,7 +8,9 @@ import type { Draft } from 'immer'
 import { eqCurve } from '../../model/eq'
 import { turnRack } from '../../model/rack'
 import { turnCont } from './specs'
-import { storeScene } from '../../model/scenes'
+import { request } from '../../model/confirm'
+import { storePreset } from '../../model/chlib'
+import { turnField } from '../../model/pref'
 import { CHANNELS, GAIN_MAX, GAIN_MIN, MIXES, OFF_DB, type Channel, type Dm7State } from '../../model/state'
 
 export function fmtDb(db: number): string {
@@ -90,7 +92,8 @@ export function setTt(d: Draft<Dm7State>, ch: number, id: string): void {
 export function turnTt(d: Draft<Dm7State>, n: number): void {
   const id = d.ui.tt
   if (id === 'cont') return turnCont(d, n)
-  if (turnRack(d, id, n)) return
+  if (id === 'cueA') { d.monitor.cueLevel = d.monitor.cues[0].level = clamp(d.monitor.cueLevel + n, -30, 10); return }
+  if (turnRack(d, id, n) || turnField(d, id, n)) return
   const c = d.channels[d.ui.selected]
   if (!c) return
   const eq = /^eq(\d)([fgq])$/.exec(id)
@@ -152,23 +155,41 @@ export function udkLit(s: Dm7State, bank: number, k: number): boolean {
   return k > 3 && s.ui.bank === 0 && s.ui.layerL === k - 4
 }
 
-/** The name keyboard over the centre screen: the selected channel's name, or the title of the scene to store (SCENE Store). */
-export function kbdOpen(d: Draft<Dm7State>, target: 'ch' | 'scene' = 'ch'): void {
+/** What the name keyboard writes: the selected channel's name, the title of the scene to store, a scene's comment, or a text of the
+ * recorder, which leaves the state through `ui.kbdOut` ('rec title …', ui/recall.ts). */
+export type KbdTarget = 'ch' | 'scene' | 'comment' | 'pass' | 'unlock' | 'lib' | 'rec title' | 'rec file' | 'rec mkdir'
+const KBD_TITLE: Record<KbdTarget, string> = {
+  ch: 'Name', scene: 'SCENE Store', comment: 'Comment', pass: 'Change Password', unlock: 'PASSWORD', lib: 'CH LIBRARY Store', 'rec title': 'Song Title', 'rec file': 'File Name', 'rec mkdir': 'Make Dir',
+}
+export function kbdTitle(s: Dm7State): string {
+  const t = s.ui.kbdFor as KbdTarget
+  const text = KBD_TITLE[t] ?? ''
+  return t === 'ch' ? `CH ${s.ui.selected + 1} ${text}` : t === 'scene' ? `${text}  ${Math.max(1, s.ui.scene)}.00` : text
+}
+export function kbdOpen(d: Draft<Dm7State>, target: KbdTarget = 'ch', text?: string): void {
   d.ui.kbdFor = target
-  d.ui.kbd = target === 'scene' ? (d.scenes.find((x) => x.no === d.ui.scene)?.title ?? 'No Title') : d.channels[d.ui.selected].name
+  const e = d.scenes.find((x) => x.no === d.ui.scene)
+  d.ui.kbd = text ?? (target === 'scene' ? (e?.title ?? 'No Title') : target === 'comment' ? (e?.comment ?? '') : target === 'ch' ? d.channels[d.ui.selected].name : '')
   d.ui.kbdOn = true
 }
 
 export const NAME_MAX = 16
+/** Characters each one takes (a comment 32, RM p.75). */
+const maxOf = (target: string) => (target === 'comment' || target.startsWith('rec ') ? 32 : NAME_MAX)
 
 /** A key of the name keyboard: a character, 'SPACE', 'BS', 'OK' or 'CANCEL'. */
 export function kbdType(d: Draft<Dm7State>, key: string): void {
-  if (key === 'OK' && d.ui.kbdFor === 'scene') storeScene(d, Math.max(1, d.ui.scene), d.ui.kbd)
-  else if (key === 'OK') d.channels[d.ui.selected].name = d.ui.kbd
+  if (key === 'OK') {
+    const [target, text] = [d.ui.kbdFor, d.ui.kbd]
+    if (target === 'scene') { d.ui.scene = Math.max(1, d.ui.scene); request(d, 'store', text) } else if (target === 'comment') { const e = d.scenes.find((x) => x.no === d.ui.scene); if (e) e.comment = text } else if (target === 'pass') d.setup.password = text
+    else if (target === 'unlock') { if (text === d.setup.password) d.setup.locked = !d.setup.locked } else if (target === 'lib') storePreset(d, d.ui.selected, text)
+    else if (target.startsWith('rec ')) d.ui.kbdOut = `${target.slice(4)} ${text}`
+    else d.channels[d.ui.selected].name = text
+  }
   if (key === 'OK' || key === 'CANCEL') {
     d.ui.kbdOn = false
     return
   }
   if (key === 'BS') d.ui.kbd = d.ui.kbd.slice(0, -1)
-  else if (d.ui.kbd.length < NAME_MAX) d.ui.kbd += key === 'SPACE' ? ' ' : key
+  else if (d.ui.kbd.length < maxOf(d.ui.kbdFor)) d.ui.kbd += key === 'SPACE' ? ' ' : key
 }

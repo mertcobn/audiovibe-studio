@@ -30,8 +30,8 @@ describe('DM7 EQ TYPE', () => {
   it('PRECISE hits each set gain when bands overlap; LEGACY lets them add up', () => {
     const two = (type: string) => produce(createDm7State(), (d) => {
       d.channels[0].eq.type = type
-      d.channels[0].eq.bands[1] = { freq: 500, gain: 6, q: 0.7 }
-      d.channels[0].eq.bands[2] = { freq: 1000, gain: 6, q: 0.7 }
+      d.channels[0].eq.bands[1] = { freq: 500, gain: 6, q: 0.7, bypass: false }
+      d.channels[0].eq.bands[2] = { freq: 1000, gain: 6, q: 0.7, bypass: false }
     }).channels[0]
     const [p5, p1] = eqCurve(two('PRECISE'), [500, 1000])
     expect(p5).toBeCloseTo(6, 0)

@@ -55,3 +55,29 @@ export function stepMonitorLevel(d: Draft<Dm7State>, n: number, m: MonitorId = m
   if (m === 'B') d.monitor.levelB = clamp(d.monitor.levelB)
   else d.monitor.level = clamp(d.monitor.level)
 }
+
+/** Talk Groups (RM p.243): group `g` becomes the one whose assign the screen shows and TALKBACK plays into; the old one keeps its own. */
+export function selectTalkGroup(d: Draft<Dm7State>, g: number): void {
+  const t = d.monitor.talkback
+  if (g < 0 || g >= t.groups.length || g === t.group) return
+  t.groups[t.group] = { mixes: [...t.mixes], mtx: [...t.mtx], st: t.st, stb: t.stb }
+  const next = t.groups[g]
+  Object.assign(t, { group: g, mixes: [...next.mixes], mtx: [...next.mtx], st: next.st, stb: next.stb })
+}
+export function clearTalkAssign(d: Draft<Dm7State>): void {
+  const t = d.monitor.talkback
+  t.mixes.fill(false)
+  t.mtx.fill(false)
+  Object.assign(t, { st: false, stb: false })
+}
+/** GC on remembers the A.Gain it keeps the level of. */
+export function toggleTalkGc(d: Draft<Dm7State>, which: 'talkback' | 'comm'): void {
+  const t = d.monitor[which]
+  t.gc = !t.gc
+  t.gcRef = t.gain
+}
+export function clearOsc(d: Draft<Dm7State>): void {
+  const o = d.monitor.osc
+  for (const l of [o.mixes, o.mtx, o.chs]) l.fill(false)
+  Object.assign(o, { st: false, stb: false, mon: false })
+}

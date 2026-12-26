@@ -13,6 +13,11 @@ export interface Dm7Meters {
   stereo: [number, number]
   /** CUE A and the selected MONITOR, L/R. */
   cue: [number, number]
+  cueB: [number, number]
+  /** TALKBACK, COMM; oscillator odd / even; RECORDER input L/R, playback L/R. */
+  talk: number[]
+  osc: number[]
+  rec: number[]
   mon: [number, number]
   /** LOUDNESS METER of STEREO A: Momentary, Short-Term (LUFS, no ballistics). */
   loud: [number, number]
@@ -22,7 +27,7 @@ export interface Dm7Meters {
   rta: number[]
 }
 
-export const dm7Meters = createStore<Dm7Meters>(() => ({ stripIn: [], nodes: [], gate: [], comp: [], jacks: [], stereo: [-Infinity, -Infinity], cue: [-Infinity, -Infinity], mon: [-Infinity, -Infinity], loud: [-Infinity, -Infinity], loudMax: [-Infinity, -Infinity], rta: [] }))
+export const dm7Meters = createStore<Dm7Meters>(() => ({ stripIn: [], nodes: [], gate: [], comp: [], jacks: [], stereo: [-Infinity, -Infinity], cue: [-Infinity, -Infinity], cueB: [-Infinity, -Infinity], talk: [], osc: [], rec: [], mon: [-Infinity, -Infinity], loud: [-Infinity, -Infinity], loudMax: [-Infinity, -Infinity], rta: [] }))
 
 /** LOUDNESS METER Reset: the maxima start again. */
 export const resetLoudness = () => dm7Meters.setState({ loudMax: [-Infinity, -Infinity] })
