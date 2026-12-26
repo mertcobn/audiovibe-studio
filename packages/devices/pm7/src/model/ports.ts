@@ -3,7 +3,9 @@
 
 import type { Draft } from 'immer'
 import { select } from './layers'
-import type { Pm7State } from './state'
+import { blockFrom, geqName, geqs, mounted, outputOf, portOf, setSource, sourceOf, sourceText, unitName } from './rack'
+import { AUTO_CH, RACK_LETTERS } from './rackState'
+import { CHANNELS, MATRICES, MIXES, type Pm7State } from './state'
 import { kindOf, numOf, stripOf } from './strips'
 
 type S = Pm7State | Draft<Pm7State>
@@ -21,8 +23,45 @@ export const OUT_GROUPS: PortGroup[] = [
   ...slots.map((a) => ({ label: `DSP:HY SLOT2 ${a + 1}-${a + 24}`, ports: run('OUT', 12 + a, 24) })),
 ]
 
+/** What else a channel can play: the mounted plug-ins by half racks, the GEQs and the Automixer, the recorder (OM p.248, p.264, p.299). */
+export function rackGroups(s: S): PortGroup[] {
+  const out: PortGroup[] = []
+  const add = (label: string, port: string, name: string) => {
+    let g = out.find((x) => x.label === label)
+    if (!g) out.push((g = { label, ports: [], names: [] }))
+    g.ports.push(port)
+    g.names!.push(name)
+  }
+  for (const [at, u] of mounted(s.rack)) {
+    const half = Math.floor((at % 16) / 8) * 8
+    for (const side of [0, 1]) add(`PLUG-IN ${RACK_LETTERS[at >> 4]}${half + 1}-${RACK_LETTERS[at >> 4]}${half + 8}`, portOf({ kind: 'plug', at, side }), `${unitName(at)} ${(u.version === 'DUAL' ? 'AB' : 'LR')[side]}`)
+  }
+  s.rack.auto.ch.forEach((_, i) => { const a = i - (i % 24); add(`AUTOMIXER ${a + 1}-${Math.min(AUTO_CH, a + 24)}`, `GEQ ${i + 1}`, String(i + 1)) })
+  for (const [half] of geqs(s.rack)) { const a = half - (half % 24); add(`GEQ ${a / 2 + 1}-${a / 2 + 12}`, `GEQ ${half + 1}`, geqName(half).slice(3)) }
+  return [...out, { label: 'USB RECORDER', ports: ['USB 1', 'USB 2'], names: ['L', 'R'] }]
+}
+const some = (label: string, kind: string, n: number, step = 24): PortGroup[] => Array.from({ length: Math.ceil(n / step) }, (_, i) => ({ label: `${label} ${i * step + 1}-${Math.min(n, (i + 1) * step)}`, ports: run(kind, i * step + 1, Math.min(step, n - i * step)) }))
+const STEREO: PortGroup = { label: 'STEREO', ports: ['st a l', 'st a r', 'st b l', 'st b r'], names: ['AL', 'AR', 'BL', 'BR'] }
+const BUSES = [...some('MIX', 'mix', MIXES), ...some('MATRIX', 'mtx', MATRICES), STEREO]
+/** An INSERT as a source of the rack names no block yet: 'ins 0 ? ch 5' goes to its first free one. */
+const INSERTS = [0, 1].flatMap((n) => [...some('CH', 'ch', CHANNELS), ...BUSES].map((g): PortGroup => ({ ...g, label: `INS${n + 1} ${g.label}`, names: g.names ?? g.ports.map((_, i) => String(numOf(g.ports[i]) + 1)), ports: g.ports.map((p) => `ins ${n} ? ${p}`) })))
+/** What a rack block, the recorder and an EXT key can hear. */
+const SOURCES: Record<string, PortGroup[]> = {
+  src: [...BUSES, ...INSERTS], rec: [...BUSES, ...some('CH DIRECT OUT', 'ch', CHANNELS).map((g) => ({ ...g, ports: g.ports.map((p) => `dout ${p.slice(3)}`) }))],
+  key: [...some('CH', 'ch', CHANNELS), ...BUSES],
+}
+const CHANNEL_INPUTS = [0, 1].flatMap((k) => some(`CH INPUT ${'AB'[k]}`, 'AB'[k], CHANNELS))
+function groupsOf(s: S, side: string): PortGroup[] {
+  return side === 'in' ? [...IN_GROUPS, ...rackGroups(s)] : side === 'dst' || side === 'usb' ? CHANNEL_INPUTS : SOURCES[side] ?? OUT_GROUPS
+}
+
 /** 'OMNI 3' → 'CS1:OMNI3', as the buttons write a port. */
-export const portText = (p: string) => (!p ? '----' : p.startsWith('DANTE') ? `DSP:HY2-${p.slice(6)}` : `CS1:${p.replace(' ', '')}`)
+export const portText = (p: string) => (!p ? '----' : /^(PLUG|GEQ|USB)/.test(p) ? rackText(p) : p.startsWith('DANTE') ? `DSP:HY2-${p.slice(6)}` : `CS1:${p.replace(' ', '')}`)
+/** 'PLUG 1 L' → 'PLUG:a1 L', 'GEQ 3' → 'GEQ2A', 'USB 1' → 'USB:L'. */
+function rackText(p: string): string {
+  const n = Number(p.split(' ')[1]) - 1
+  return p.startsWith('PLUG') ? `PLUG:${unitName(n)} ${p.split(' ')[2]}` : p.startsWith('GEQ') ? geqName(n) : `USB:${'LR'[n]}`
+}
 const outText = (i: number) => (i < 8 ? `CS1:OMNI${i + 1}` : i < 12 ? `CS1:AES${(i - 8) * 2 + 1}/${(i - 8) * 2 + 2}` : `DSP:HY2-${i - 11}`)
 /** Where a source goes: its first port, and + when there are more. */
 export function outPortText(s: S, src: string): string {
@@ -46,12 +85,43 @@ function inPlace(s: S, what: string): { get: () => string; set: (v: string) => v
 export function openPorts(s: S) {
   const [verb, side, what = ''] = s.ui.sub.split('|')
   if (verb !== 'port') return null
-  const groups = side === 'in' ? IN_GROUPS : OUT_GROUPS
+  const groups = groupsOf(s, side)
   const at = Math.min(groups.length - 1, s.ui.port)
-  const now = side === 'in' ? inPlace(s, what)?.get() ?? '' : ''
-  const lit = (p: string) => (side === 'in' ? p === now : outList(s, p)[0][outList(s, p)[1]] === what)
+  const one = ONE.test(side)
+  const now = side === 'in' ? inPlace(s, what)?.get() ?? '' : one ? heard(s, side, what) : ''
+  const lit = (p: string) => (one ? p === now.replace(/^(ins \d) \d/, '$1 ?') : side === 'dst' || side === 'usb' ? inputOf(s, p) === playsInto(side, what) : outList(s, p)[0][outList(s, p)[1]] === what)
   return { side, what, groups, at, now, lit }
 }
+const ONE = /^(in|src|rec|key)$/
+/** What a rack block, input `what` of the recorder or the EXT of a plug-in hears. */
+function heard(s: S, side: string, what: string): string {
+  if (side === 'rec') return s.patch.rec[Number(what)] ?? ''
+  if (side === 'key') return s.rack.units[what]?.key ?? ''
+  const b = blockFrom(what)
+  return b ? sourceOf(s.rack, b) : ''
+}
+/** Gives it another. An INSERT is taken whole: the first free block of it, else its last. */
+function hear(d: D, side: string, what: string, v: string): void {
+  if (side === 'rec') { d.patch.rec[Number(what)] = v; return }
+  if (side === 'key') { if (d.rack.units[what]) d.rack.units[what].key = v; return }
+  const b = blockFrom(what)
+  if (!b) return
+  const m = /^ins (\d) \? (.+)$/.exec(v)
+  if (!m) return setSource(d, b, v)
+  const taken = (k: number) => Object.values(d.rack.units).some((u) => u.src.includes(`ins ${m[1]} ${k} ${m[2]}`)) || Object.values(d.rack.geq).some((g) => g.src === `ins ${m[1]} ${k} ${m[2]}`) || d.rack.auto.ch.some((c) => c.src === `ins ${m[1]} ${k} ${m[2]}`)
+  setSource(d, b, `ins ${m[1]} ${Math.max(0, [0, 1, 2, 3].findIndex((k) => !taken(k)))} ${m[2]}`)
+}
+/** The port of a rack block or a side of the recorder, as a channel's input names it. */
+const playsInto = (side: string, what: string) => { const b = side === 'usb' ? null : blockFrom(what); return b ? portOf(b) : `USB ${Number(what) + 1}` }
+/** The port channel input 'A 5' or 'B 5' plays. */
+const inputOf = (s: S, p: string) => (p[0] === 'A' ? s.patch.inputs : s.patch.inputsB)[Number(p.slice(2)) - 1]
+/** What the button of an output of the rack or the recorder says. */
+export function playsText(s: S, port: string): string {
+  const n = [...s.patch.inputs, ...s.patch.inputsB].filter((p) => p === port).length
+  return n ? outputOf(s, port) + (n > 1 ? ' +' : '') : '----'
+}
+/** What the button of an input of the recorder says: 'MX 1', 'STA L', 'CH5 D.OUT'. */
+export const recText = (v: string) => (v.startsWith('dout ') ? `CH${v.slice(5)} D.OUT` : sourceText(v))
 function outList(s: S, p: string): [string[], number] {
   const i = Number(p.slice(4))
   return i < s.patch.outputs.length ? [s.patch.outputs, i] : [s.patch.dante, i - s.patch.outputs.length]
@@ -71,7 +141,7 @@ export const inputUsed = (s: S, p: string) => s.patch.inputs.includes(p) || s.pa
 
 export function openPort(d: D, side: string, what: string): void {
   d.ui.sub = `port|${side}|${what}`
-  const groups = side === 'in' ? IN_GROUPS : OUT_GROUPS
+  const groups = groupsOf(d, side)
   const o = openPorts(d)!
   d.ui.port = Math.max(0, groups.findIndex((g) => g.ports.some(o.lit)))
 }
@@ -82,7 +152,7 @@ export function pressPort(d: D, verb: string, a: string, sure = false): void {
   const p = o.groups[o.at].ports[Number(a)]
   switch (verb) {
     case 'port-group': d.ui.port = Math.min(o.groups.length - 1, Math.max(0, Number(a) || 0)); return
-    case 'port-none': if (o.now && !sure && askPatch(d, false, 'port-ok|port-none|')) return; inPlace(d, o.what)?.set(''); return
+    case 'port-none': if (o.now && !sure && askPatch(d, false, 'port-ok|port-none|')) return; if (o.side === 'in') inPlace(d, o.what)?.set(''); else hear(d, o.side, o.what, ''); return
     case 'port-step': {
       const list = steps(o.what)
       const next = list[Math.min(list.length - 1, Math.max(0, list.indexOf(o.what) + Number(a)))]
@@ -92,6 +162,19 @@ export function pressPort(d: D, verb: string, a: string, sure = false): void {
     }
     case 'port-pick': {
       if (!p || (o.side === 'in' && p === o.now)) return
+      if (o.side === 'dst' || o.side === 'usb') {
+        const list = p[0] === 'A' ? d.patch.inputs : d.patch.inputsB
+        const i = Number(p.slice(2)) - 1
+        const port = playsInto(o.side, o.what)
+        if (!sure && askPatch(d, !!list[i] && list[i] !== port, `port-ok|port-pick|${a}`)) return
+        list[i] = list[i] === port ? '' : port
+        return
+      }
+      if (o.side !== 'in' && o.side !== 'out') {
+        if (o.lit(p)) return
+        if (!sure && askPatch(d, !!o.now, `port-ok|port-pick|${a}`)) return
+        return hear(d, o.side, o.what, p)
+      }
       const [to, k] = outList(d, p)
       const steals = o.side === 'in' ? !!o.now || inputUsed(d, p) : !!to[k] && to[k] !== o.what
       if (!sure && askPatch(d, steals, `port-ok|port-pick|${a}`)) return

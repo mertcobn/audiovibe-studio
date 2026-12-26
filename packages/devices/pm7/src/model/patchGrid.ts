@@ -2,8 +2,9 @@
 // the continuous patch. A PM7 has its OMNI and AES/EBU jacks (CONSOLE, System Setup Guide p.40) and the HY144-D in HY slot 2.
 
 import type { Draft } from 'immer'
-import { askPatch, inputUsed } from './ports'
+import { askPatch, inputUsed, rackGroups } from './ports'
 import { LOCAL_OUTS } from './patch'
+import { RACK_LETTERS } from './rackState'
 import { CHANNELS, MATRICES, MIXES, PATCH_TABS, type Pm7State } from './state'
 
 type S = Pm7State | Draft<Pm7State>
@@ -30,7 +31,21 @@ const OUTS = {
 }
 const SLOTS = ['HY1', 'HY2', 'HY3', 'LOCAL']
 const bridge = (io: 'BI' | 'BO', slot: string) => cols(io === 'BI' ? 'BRIDGE IN' : 'BRIDGE OUT', slot, 36, (n) => `${io} ${slot} ${n}`)
-const IN_COLS = [...INS.OMNI, ...INS.AES, ...INS.DANTE]
+const JACKS = [...INS.OMNI, ...INS.AES, ...INS.DANTE]
+/** The input ports: the jacks, then what is mounted in the racks and the recorder. Kept for as long as the rack stands. */
+const kept = new WeakMap<object, [object, object, GridCol[]]>()
+function inCols(s: S): GridCol[] {
+  const { units, geq, auto } = s.rack
+  const old = kept.get(units)
+  if (old && old[0] === geq && old[1] === auto) return old[2]
+  const list = [...JACKS, ...rackGroups(s).flatMap((g) => g.ports.map((id): GridCol => {
+    const n = Number(id.split(' ')[1]) - 1
+    const [comp, slot] = id.startsWith('PLUG') ? ['PLUG-IN', `RACK ${RACK_LETTERS[n >> 4]}`] : id.startsWith('GEQ') ? ['RACK', n < auto.size ? 'AUTOMIXER' : 'GEQ'] : ['USB', 'RECORDER']
+    return { id, comp, slot, no: id.startsWith('PLUG') ? (n % 16) + 1 : n + 1 }
+  }))]
+  kept.set(units, [geq, auto, list])
+  return list
+}
 const OUT_COLS = [...OUTS.OMNI, ...OUTS.AES, ...OUTS.DANTE]
 const PORT_COLS: Record<string, GridCol[]> = {
   HY1: bridge('BI', 'HY1'), HY2: [...OUTS.DANTE, ...bridge('BI', 'HY2')], HY3: bridge('BI', 'HY3'), LOCAL: [...OUTS.OMNI, ...OUTS.AES, ...bridge('BI', 'LOCAL')],
@@ -52,7 +67,7 @@ const OUT_ROWS: GridRow[] = [
   ...['mon a l', 'mon a r', 'mon a c', 'mon b l', 'mon b r', 'mon b c', 'cue a l', 'cue a r', 'cue b l', 'cue b r', 'tb'].map((id) => ({ id, group: 'MON/CUE/TB' })),
 ]
 export const gridRows = (s: S, tab: PatchTab): GridRow[] => (tab === 'in' ? (s.ui.patch.show === 'A+B' ? CH_BOTH : CH_ROWS) : tab === 'direct' ? CH_ROWS : tab === 'port' ? PORT_ROWS[s.ui.patch.mode] : OUT_ROWS)
-export const gridCols = (s: S, tab: PatchTab): GridCol[] => (tab === 'in' ? IN_COLS : tab === 'port' ? PORT_COLS[s.ui.patch.mode] : tab === 'rec' ? REC_COLS : OUT_COLS)
+export const gridCols = (s: S, tab: PatchTab): GridCol[] => (tab === 'in' ? inCols(s) : tab === 'port' ? PORT_COLS[s.ui.patch.mode] : tab === 'rec' ? REC_COLS : OUT_COLS)
 /** 'A' or 'B' of an INPUT row. */
 export const rowSide = (s: S, id: string) => (id.endsWith(' B') || s.ui.patch.show === 'B' ? 'B' : 'A')
 
@@ -75,7 +90,7 @@ export const isPatched = (s: S, tab: PatchTab, row: number, col: number) => { co
 export function patchCount(s: S, tab: PatchTab, axis: 'row' | 'col', i: number): number {
   if (axis === 'row') { const n = gridCols(s, tab).length; let k = 0; for (let c = 0; c < n; c++) if (isPatched(s, tab, i, c)) k++; return k }
   if (tab !== 'in') { const c = gridCols(s, tab)[i]; const a = access(s, tab, 0, i); return c && a?.get() ? 1 : 0 }
-  const port = IN_COLS[i]?.id
+  const port = inCols(s)[i]?.id
   return s.patch.inputs.filter((p) => p === port).length + s.patch.inputsB.filter((p) => p === port).length
 }
 /** The port plays a PORT-PORT patch instead of its OUTPUT or DIRECT OUT one: its count is red (OM p.161 NOTE). */

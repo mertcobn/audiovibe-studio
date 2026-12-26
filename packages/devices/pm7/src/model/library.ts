@@ -4,6 +4,8 @@
 import type { Draft } from 'immer'
 import { clearOffsets, setOffset } from './overlay'
 import { createPm7State, repairPart, type LibItem, type Pm7State, type Strip } from './state'
+import { applyTempo, pasteGeq } from './rack'
+import { repairPlug } from './rackState'
 import { isChannel, SELECTABLE, stripOf } from './strips'
 
 type S = Pm7State | Draft<Pm7State>
@@ -56,6 +58,30 @@ const LIBRARIES: Record<string, Library> = {
     set: (d, raw) => { d.muteNames = repairPart(factory().muteNames, field(raw, 'names')); setGroups(d, 'muteGroups', field(raw, 'to')) },
   },
 }
+// a plug-in's own presets: only for the same type (OM p.261); `which`: '<unit>.<side>'
+const plugAt = (s: S, which: string) => { const [at, side] = which.split('.').map(Number); return { at, side, u: s.rack.units[at] } }
+LIBRARIES.plug = {
+  title: 'PLUG-IN LIBRARY', type: (s, n) => plugAt(s, n).u?.type ?? '',
+  get: (s, n) => { const { u, side } = plugAt(s, n); return u && { version: u.version, params: u.params[side], title: u.title[side] } },
+  set: (d, raw, n) => {
+    const { at, side, u } = plugAt(d, n)
+    const made = u && repairPlug({ type: u.type, version: u.version, params: [field(raw, 'params')], title: [field(raw, 'title')] })
+    if (!made) return
+    u.params[side] = made.params[0]
+    u.title[side] = made.title[0]
+    applyTempo(d.rack.units[at])
+  },
+}
+LIBRARIES.geq = {
+  title: 'GEQ LIBRARY',
+  get: (s, n) => { const u = s.rack.geq[n]; return u && { type: u.type, gain: u.gain, limit: u.limit } },
+  set: (d, raw, n) => { pasteGeq(d, Number(n), false, JSON.stringify(raw)) },
+}
+LIBRARIES.peq = {
+  title: 'EQ LIBRARY', type: () => '8BandPEQ',
+  get: (s, n) => { const u = s.rack.geq[n]; return u && { type: u.type, limit: u.limit, gain: u.gain, peq: u.peq } },
+  set: (d, raw, n) => { pasteGeq(d, Number(n), false, JSON.stringify(raw)) },
+}
 LIBRARIES.setup = {
   title: 'USER SETUP LIBRARY',
   get: (s) => userSetup(s),
@@ -91,7 +117,7 @@ export function openLibrary(s: S) {
   if (verb !== 'lib' || !lib) return null
   const type = lib.type?.(s, which) ?? ''
   const at: LibItem | undefined = s.libs[kind].find((x) => x.no === s.ui.lib)
-  return { kind, which, title: lib.title, type, list: s.libs[kind], at, conflict: (x: LibItem) => kind === 'eq' && x.type !== type }
+  return { kind, which, title: lib.title, type, list: s.libs[kind], at, conflict: (x: LibItem) => /^(eq|plug)$/.test(kind) && x.type !== type }
 }
 export const libUsage = (s: S) => LIB_KINDS.reduce((n, k) => n + s.libs[k].length, 0)
 
@@ -108,7 +134,7 @@ export function pressLibrary(d: D, verb: string, a: string, sure = false): void 
       if (libUsage(d) >= LIB_MAX && !o.at) return
       if (!sure) return ask(verb === 'lib-store' ? 'STORE' : 'UPDATE', `${verb === 'lib-store' ? 'Store' : 'Update'} preset ${no}?`)
       d.libs[o.kind] = [...d.libs[o.kind].filter((x) => x.no !== no), {
-        no, title: o.at?.title ?? (/^(eq|dyn)$/.test(o.kind) ? selected(d).name : `Preset ${no}`), type: o.type, data: JSON.stringify(lib.get(d, o.which)),
+        no, title: o.at?.title ?? (/^(eq|dyn)$/.test(o.kind) ? selected(d).name : o.kind === 'plug' ? o.type : `Preset ${no}`), type: o.type, data: JSON.stringify(lib.get(d, o.which)),
       }].sort((x, y) => x.no - y.no)
       return
     case 'lib-recall': if (o.at && !o.conflict(o.at)) { try { lib.set(d, JSON.parse(o.at.data), o.which) } catch { /* a damaged preset sets nothing */ } } return

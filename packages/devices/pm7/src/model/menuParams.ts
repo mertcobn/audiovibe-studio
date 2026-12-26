@@ -8,6 +8,7 @@ import { NAME_COLUMNS } from './names'
 import { lin, type Param } from './params'
 import { gridCols, gridRows, turnGrid, type PatchTab } from './patchGrid'
 import { openPorts } from './ports'
+import { rackParam } from './rackMenu'
 import { udkColParam } from './setup'
 import { sceneParam } from './sceneMenu'
 import { dateParam } from './system'
@@ -17,6 +18,7 @@ type S = Pm7State | Draft<Pm7State>
 
 export function menuParam(s: S, name: string): Param | undefined {
   if (name[0] === '@') return pathParam(s, name.slice(1))
+  if (/^([%&]|rk-)/.test(name)) return rackParam(s, name)
   const d = s as Draft<Pm7State>
   const [kind, a] = name.split('-')
   const count = (get: () => number, set: (v: number) => void, max: number) => lin(get, set, 0, max, 1, 0, 'fill', 1)

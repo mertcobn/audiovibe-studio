@@ -7,6 +7,7 @@ import { ledsLit, type Pm7Meters } from '../meters'
 import { cueLamp } from '../model/cue'
 import { editable, faderKey, offsetOf, sendKey } from '../model/overlay'
 import { dynPages, DYN_PARAMS, encoderParam, param, sendParam } from '../model/params'
+import { geqLane } from '../model/rackMenu'
 import { BAY_TAGS, knobTarget, laneEncoder, laneSend, laneStrip, scBus, scSend, shownFader } from '../model/panel'
 import { sceneNo, sceneTitle } from '../model/scenes'
 import { createPm7State, type Bank, type Pm7State, type Strip } from '../model/state'
@@ -454,6 +455,7 @@ function lane(s: Pm7State, key: string) {
   const on = !id ? false : edit ? offsetOf(s, faderKey(id)) !== 0 : send >= 0 && hasSends(x) ? x.sends.on[send] : levelOf(s, id).on
   const flash = edit ? editable(s, faderKey(id)) && !!id : on && send < 0 && isMuted(s, id)
   const fn = encoderParam(s, id, laneEncoder(s, key))
+  const geq = geqLane(s, key)
   const ring = id && !(fn === 'texture' && isChannel(x) && !x.silk.on) ? litOf(param(s, id, fn)) : DARK
   return {
     strip: id,
@@ -461,7 +463,7 @@ function lane(s: Pm7State, key: string) {
     color: x?.color ?? dca?.color ?? 'OFF',
     tag: TAG[kind] ?? '', num: TAG[kind] ? id.split(' ')[1] : '',
     db: shownFader(s, key),
-    on: (flash ? 'flash' : on ? 'on' : '') as Lamp,
+    on: (geq ? (s.rack.geq[geq.half].gain[geq.band] ? 'on' : '') : flash ? 'flash' : on ? 'on' : '') as Lamp,
     selected: dca ? s.ui.rollout.dca === numOf(id) : id !== '' && s.selected === id,
     temp: id !== '' && s.ui.temp.split('|').includes(id),
     cue: cueLamp(s, id) as Lamp,
