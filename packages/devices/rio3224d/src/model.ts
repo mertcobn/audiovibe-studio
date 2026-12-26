@@ -12,7 +12,7 @@ export const rio3224dModel: DeviceModel<Rio3224DState> = {
   type: 'rio3224d',
   canvas: { front: canvas, rear: { width: REAR_CANVAS.width, height: REAR_CANVAS.height } },
   jackName,
-  settings: { create: () => createRio3224DState(), parse: (raw) => parseRio3224DState(raw) },
+  settings: { create: createRio3224DState, parse: parseRio3224DState },
   unitId: {
     get: (raw) => obj(raw).unitId,
     set: (raw, unit) => ({ ...obj(raw), unitId: unit }),

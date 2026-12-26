@@ -26,9 +26,6 @@
   },
   "exports": {
     ".": "./src/device.ts",
-    "./model": "./src/model.ts",
-    "./state": "./src/state.ts",
-    "./parts": "./src/ui/FrontPanel.tsx",
-    "./look": "./src/ui/look.ts"
+    "./model": "./src/model.ts"
   }
 }
