@@ -22,7 +22,8 @@ it('import of an exported project adds a copy and opens it', async () => {
   const ws = app.store.getState().workspaces.find((w) => w.id === idOf(app, 'Cumartesi provası'))!
   await app.user.upload(screen.getByLabelText('Projeyi içe aktar'), file(exportWorkspace(ws)))
   const projects = screen.getByRole('navigation', { name: 'Projeler' })
-  expect(await within(projects).findAllByRole('link', { name: /Cumartesi provası/ })).toHaveLength(2)
+  // findAll… would settle for the original alone: wait for the copy
+  await waitFor(() => expect(within(projects).getAllByRole('link', { name: /Cumartesi provası/ })).toHaveLength(2))
   await waitFor(() => expect(app.router.state.location.pathname).toMatch(/^\/p\//))
   expect(app.router.state.location.pathname).not.toBe(`/p/${ws.id}`)
 })
