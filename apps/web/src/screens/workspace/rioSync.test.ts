@@ -15,8 +15,8 @@ it('the mixer\'s head amps go to the Rio; equal settings give the same object', 
 it('LED levels: only this Rio\'s inputs and jacks, silent ones left out', () => {
   const inputs = { 'Y1.1': -20, 'Y1.2': -Infinity, 'Y2.1': -6, 'Y12.4': -1 }
   const jacks = { 'Y1.OUT1': -Infinity, 'Y1.OUT2': -3, 'Y2.OUT2': -9, OMNIOUT1: -2 }
-  expect(rioLevels(inputs, jacks, 1)).toEqual({ IN1: -20, OUT2: -3 })
-  expect(rioLevels(inputs, jacks, 2)).toEqual({ IN1: -6, OUT2: -9 })
+  expect(rioLevels(inputs, jacks, 'Y1')).toEqual({ IN1: -20, OUT2: -3 })
+  expect(rioLevels(inputs, jacks, 'Y2')).toEqual({ IN1: -6, OUT2: -9 })
 })
 
 it('reads the settings of the Rios (D, D2, D3); other devices have none', () => {

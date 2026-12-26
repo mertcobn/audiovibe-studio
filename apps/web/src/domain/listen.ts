@@ -2,7 +2,7 @@
 // panel listens either to the mixer's PHONES or to the speakers and in-ears on stage.
 import type { Feed, Listener, Place } from '@audiovibe/engine'
 import { findDeviceType } from './catalog'
-import { networkRios, rioPort } from './units'
+import { networkBoxes } from './units'
 import { cableInto, cablesFrom, sourceOutputs, type Device, type Workspace } from './workspace'
 
 export type Hear = 'phones' | 'stage'
@@ -133,26 +133,32 @@ const devicePart = (end: string) => end.slice(0, end.indexOf(':'))
 const jackPart = (end: string) => end.slice(end.indexOf(':') + 1)
 const inputNumber = (jack: string) => (/^IN(\d+)$/.exec(jack) ? Number(jack.slice(2)) : null)
 
+/** AES/EBU IN of an RPio622 after its 64 inputs: 'AESIN12' (1/2) is 65, 'AESIN1516' 79 (@audiovibe/pm7 model/patch.ts). */
+export function aesNumber(jack: string): number | null {
+  const pair = /^AESIN(\d+)$/.exec(jack)?.[1]
+  return pair ? 64 + Number(pair.slice(0, Math.floor(pair.length / 2))) : null
+}
+
 /**
  * Where the site's tracks play in (Mert, 9 Aralık 2026: every Rio of the project is the mixer's): each
  * track plugged into a Rio input, directly or through a splitter (A and B both), is a feed "Y<unit>.<input>".
  * A track plugged into the playing mixer's OMNI IN n (`mixerId`) is a feed "OMNI<n>" (OM p16); into the
  * playing X32's IN n / AUX IN n, a feed named by the cable end ('x32-1:IN5').
- * A switched-off Rio, a Rio off the network (its UNIT ID taken) and an unplugged track give none.
+ * On a PM7's RPio622 the feed is "M<unit>.<input>". A switched-off Rio, a Rio off the network (its UNIT ID taken) and an unplugged track give none.
  */
 export function trackFeeds(ws: Workspace, mixerId?: string): Feed[] {
   const outs = sourceOutputs(ws)
   if (!outs.length) return []
-  const units = new Map(networkRios(ws, (id) => deviceOn(ws, id)).map((r) => [r.device.id, r.unit]))
+  const boxes = networkBoxes(ws, (id) => deviceOn(ws, id))
   const portOf = (end: string): string | null => {
     // the playing mixer's own OMNI IN n (OM p16)
     const omni = /^OMNIIN(\d+)$/.exec(jackPart(end))
     if (omni) return mixerId && devicePart(end) === mixerId ? `OMNI${omni[1]}` : null
     // an input on the back of the playing mixer itself (X32): the port is the cable end
-    if (mixerId && devicePart(end) === mixerId) return /^(AUX)?IN\d+$/.test(jackPart(end)) ? end : null
-    const unit = units.get(devicePart(end))
-    const n = inputNumber(jackPart(end))
-    return unit !== undefined && n !== null ? rioPort(unit, n) : null
+    if (mixerId && devicePart(end) === mixerId) return /^(AUX|AES)?IN\d+$/.test(jackPart(end)) ? end : null
+    const box = boxes.get(devicePart(end))
+    const n = inputNumber(jackPart(end)) ?? aesNumber(jackPart(end))
+    return box !== undefined && n !== null ? `${box}.${n}` : null
   }
   const out: Feed[] = []
   for (const [track, from] of outs.entries()) {
@@ -186,19 +192,19 @@ export function listenerPlace(ws: Workspace, deviceId: string): Place {
 
 /**
  * The listened speakers and in-ears, with the mixer jack each input hears: OUT n of the Rio with UNIT
- * ID u is the mixer's 'Y<u>.OUT<n>', a mixer's OMNI OUT n its 'OMNIOUTn' (`mixerId`: the mixer that plays).
+ * ID u is the mixer's 'Y<u>.OUT<n>' (an RPio622's 'M<u>.OUT<n>'), a mixer's OMNI OUT n its 'OMNIOUTn' (`mixerId`: the mixer that plays).
  */
 export function listeners(ws: Workspace, mixerId?: string): Listener[] {
-  const units = new Map(networkRios(ws, (id) => deviceOn(ws, id)).map((r) => [r.device.id, r.unit]))
+  const boxes = networkBoxes(ws, (id) => deviceOn(ws, id))
   const on = listenOf(ws).on
   const source = (end: string): string | null => {
     const from = cableInto(ws, end)?.from
     if (!from) return null
     const dev = devicePart(from)
     const jack = jackPart(from)
-    const unit = units.get(dev)
-    if (/^OUT\d+$/.test(jack) && unit !== undefined) return `Y${unit}.${jack}`
-    if (mixerId && dev === mixerId && /^(OMNIOUT|OUT|AUXOUT)\d+$|^MON[LR]$/.test(jack)) return jack
+    const box = boxes.get(dev)
+    if (/^(AES)?OUT\d+$/.test(jack) && box !== undefined) return `${box}.${jack}`
+    if (mixerId && dev === mixerId && /^(OMNIOUT|OUT|AUXOUT|AESOUT)\d+$|^MON[LR]$/.test(jack)) return jack
     return null
   }
   return ws.devices

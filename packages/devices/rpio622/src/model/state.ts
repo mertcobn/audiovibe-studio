@@ -10,13 +10,12 @@ export const UNIT_MAX = 16
 /** Highest Brightns and Contrast. TODO(verify): the manual gives no range. */
 export const LEVEL_MAX = 10
 
+/** Gain and +48V as the PM7 sets them; GC and SILK have nothing on this panel and stay in the PM7's channels. */
 export interface RpioHa {
   gain: number
   phantom: boolean
   /** Part of the panel's head amp contract; the RY16-ML-SILK itself has no HPF, so it stays off. */
   hpf: boolean
-  gc: boolean
-  silk: { on: boolean; red: boolean; texture: number }
 }
 
 export interface Rpio622State {
@@ -48,7 +47,7 @@ export function createRpio622State(): Rpio622State {
     brightness: 5,
     contrast: 5,
     faultYellow: false,
-    ha: Array.from({ length: INPUTS }, () => ({ gain: GAIN_MIN, phantom: false, hpf: false, gc: false, silk: { on: false, red: false, texture: 0 } })),
+    ha: Array.from({ length: INPUTS }, () => ({ gain: GAIN_MIN, phantom: false, hpf: false })),
   }
 }
 
@@ -77,13 +76,10 @@ export function parseRpio622State(raw: unknown): Rpio622State {
     faultYellow: bool(r.faultYellow, f.faultYellow),
     ha: f.ha.map((d, i) => {
       const h = obj(list[i])
-      const s = obj(h.silk)
       return {
         gain: num(h.gain, GAIN_MIN, GAIN_MAX, d.gain),
         phantom: bool(h.phantom, d.phantom),
         hpf: false,
-        gc: bool(h.gc, d.gc),
-        silk: { on: bool(s.on, false), red: bool(s.red, false), texture: num(s.texture, 0, 10, 0) },
       }
     }),
   }

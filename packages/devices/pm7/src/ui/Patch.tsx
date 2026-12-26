@@ -1,6 +1,7 @@
 // The PATCH screen (OM p.156-161; the PM7's own ports: System Setup Guide p.40-41) and the NAME window (OM p.158-160).
 
 import { NAME_COLUMNS, named, nameText, template } from '../model/names'
+import { portText } from '../model/ports'
 import { GRID_COLS, GRID_ROWS, gridCols, gridRows, isPatched, patchCount, PORT_MODES, portTaken, rowSide, type PatchTab } from '../model/patchGrid'
 import { COLOR_NAMES, PATCH_TABS, type Pm7State } from '../model/state'
 import { kindOf, numOf } from '../model/strips'
@@ -18,7 +19,7 @@ const DIAGONAL = 'M-6 -6h2.6v2.6h-2.6ZM-2.6 -2.6h2.6v2.6h-2.6ZM.8 .8h2.6v2.6h-2.
 const VIRTUAL: Record<string, string> = { 'mon a': 'MONITOR A', 'mon b': 'MONITOR B', 'cue a': 'CUE A', 'cue b': 'CUE B', tb: 'TALKBACK 1' }
 /** Lettering and colour of a row's name box. */
 function rowName(s: Pm7State, tab: PatchTab, id: string): [string, string, string, string] {
-  if (tab === 'port') { const [k, a, b] = id.split(' '); const no = b ?? a; return [k === 'DANTE' ? `HY SLOT2-${no}` : b ? `BRIDGE ${k === 'BI' ? 'IN' : 'OUT'} ${a}-${no}` : `CONSOLE: ${k === 'AES' ? 'AES/EBU' : 'OMNI IN'}-${no}`, '', '', '#5b5f66'] }
+  if (tab === 'port') { const [k, a, b] = id.split(' '); const no = b ?? a; return [k === 'DANTE' ? `HY SLOT2-${no}` : k === 'RPIO' ? portText(id) : b ? `BRIDGE ${k === 'BI' ? 'IN' : 'OUT'} ${a}-${no}` : `CONSOLE: ${k === 'AES' ? 'AES/EBU' : 'OMNI IN'}-${no}`, '', '', '#5b5f66'] }
   const m = /^(st|mon|cue) ([ab])( [lrc])?$/.exec(id)
   if (id === 'tb' || (m && m[1] !== 'st')) return [`${VIRTUAL[id.slice(0, 5).trim()]}${m ? `-${m[3].trim().toUpperCase()}` : ''}`, '', '', '#eaeae1']
   if (m) { const x = s.stereos[m[2] === 'b' ? 1 : 0]; return [`ST${m[2].toUpperCase()}${m[3].toUpperCase()} [ST]`, x.name, x.icon, colorOf(x.color).screen] }
@@ -86,7 +87,7 @@ function Grid({ t, tab }: { t: Tools; tab: PatchTab }) {
       {shownCols.map((c, i) => {
         const now = left + i === col
         const count = patchCount(s, tab, 'col', left + i)
-        const no = tab === 'rec' ? 'LR'[c.no - 1] : c.slot === 'AES/EBU' && cols !== undefined && c.id.startsWith('OUT') ? `${c.no * 2 - 1}/${c.no * 2}` : String(c.no)
+        const no = tab === 'rec' ? 'LR'[c.no - 1] : (c.slot === 'AES/EBU' || c.slot === 'RY6') && cols !== undefined && c.id.startsWith('OUT') ? `${c.no * 2 - 1}/${c.no * 2}` : String(c.no)
         return (
           <g key={c.id}>
             {t.rect(cx(i), 167, cx(i + 1) - 2, 190, now ? HEAD : '#3a3b40')}{t.text(cx(i) + 15, 179, 12.5, no, now ? 'is-dark' : '')}
@@ -191,7 +192,7 @@ export function NameWindow({ t, id, kbd }: { t: Tools; id: string; kbd: boolean 
   return (
     <Frame t={t} title="NAME" y1={602}>
       {t.rect(3, 45, 1024, 117, '#1f2022')}{t.line([[3, 118], [1024, 118]], '#0d0e10', 1.4)}
-      {t.text(72, 85, 13, port ? (port.startsWith('DANTE') ? port.replace('DANTE ', 'HY2-') : `CS1:${port.replace(' ', '')}`) : '----')}
+      {t.text(72, 85, 13, port ? (port.startsWith('DANTE') ? port.replace('DANTE ', 'HY2-') : port.startsWith('RPIO') ? portText(port) : `CS1:${port.replace(' ', '')}`) : '----')}
       {t.rect(166, 57, 691, 105, '#2f3033', 2)}
       {t.rect(171, 61, 270, 100, fill, 0, '#9aa2b0', 0.6)}
       <Icon name={plain || s.ui.hideIcons ? undefined : x?.icon} x={t.x(230, 97)} y={t.y(97)} k={1.1} />

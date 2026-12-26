@@ -20,6 +20,7 @@
     "@audiovibe/splitter32": "workspace:*",
     "@audiovibe/dm7": "workspace:*",
     "@audiovibe/pm7": "workspace:*",
+    "@audiovibe/rpio622": "workspace:*",
     "@audiovibe/x32": "workspace:*",
     "@supabase/supabase-js": "^2.120.0",
     "i18next": "^27.2.11",

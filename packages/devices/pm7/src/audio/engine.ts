@@ -9,10 +9,10 @@ import { pm7Live } from '../live'
 import { pm7Meters, type Pm7Meters } from '../meters'
 import { stripLevel } from '../model/gains'
 import type { Pm7State } from '../model/state'
-import { rioOutJacks } from '../model/patch'
+import { rackOutJacks, rioOutJacks } from '../model/patch'
 import { sounding } from '../model/scenes'
 import { SELECTABLE, stripOf } from '../model/strips'
-import { auxFeeds, boardFeeds, inputMap, jackFeeds, keyMap, listenJacks, portGains, procs, stateGains } from './params'
+import { auxFeeds, boardFeeds, inputMap, jackFeeds, keyMap, listenJacks, portGains, procs, racksOf, stateGains } from './params'
 import { recorderSettings, setRecorderBackend, takePiece, tapeAt } from '../recorder'
 import { rtaLevels } from './rta'
 import { JACKS, POINTS, STA_L, type Pm7Peaks, type Pm7Piece, type ToPm7Worklet } from './protocol'
@@ -28,6 +28,7 @@ let sentMap = ''
 const sentRack = new Map<string, string>()
 let sentWires = ''
 
+const racks = () => { const { state } = pm7Live.getState(); return state ? racksOf(state) : [] }
 function post(m: ToPm7Worklet) {
   node?.port.postMessage(m)
 }
@@ -66,7 +67,7 @@ export async function startPm7Audio(): Promise<void> {
     listening.subscribe(pushListen)
     pm7Live.subscribe((s, old) => {
       push()
-      if (s.units !== old.units) pushListen()
+      if (s.units !== old.units || s.state?.racks !== old.state?.racks) pushListen()
     })
   } catch (err) {
     console.error('PM7 mixer failed to start', err)
@@ -81,7 +82,7 @@ export function stopPm7Audio(): void {
   setPortGains('pm7', {})
   setSoundHold('pm7-meters', false)
   pm7Meters.setState(pm7Meters.getInitialState(), true)
-  if (pm7Live.getState().units.length) rioOutMeters.setState({ jacks: {} })
+  if (pm7Live.getState().units.length || racks().length) rioOutMeters.setState({ jacks: {} })
 }
 
 /** The USB recorder plays and records while this mixer does. */
@@ -128,7 +129,7 @@ function push() {
 /** The listened stage: each listener hears the jack its cable is plugged into (OMNI OUT 3…, a Rio's OUTPUT 3). */
 function pushListen() {
   const { hear, listeners } = listening.getState()
-  const rows = listenRows(listeners, listenJacks(pm7Live.getState().units), JACKS)
+  const rows = listenRows(listeners, listenJacks(pm7Live.getState().units, racks()), JACKS)
   post({ t: 'listen', hear, rows: [rows.main[0], rows.main[1], rows.sub[0], rows.sub[1]] })
 }
 
@@ -191,8 +192,8 @@ function updateMeters(m: Pm7Peaks) {
     cue: [t[4] + cueDb(0), t[5] + cueDb(0)], cueB: [t[6] + cueDb(1), t[7] + cueDb(1)], monC: [t[8] + hears(0), t[9] + hears(1)], extra: Array.from(m.extra, toDb), usb: last.usb,
     ...rta(m.waves, state.ui.graph, old),
   })
-  // the Rio OUTPUT LEDs read the jacks the PM7 drives over Dante
-  const rio = Object.fromEntries(rioOutJacks(pm7Live.getState().units).map((r) => [r.jack, last.jacks[r.port]]))
+  // the OUTPUT lamps of the Rios and RPio622s read the jacks the PM7 drives
+  const rio = Object.fromEntries([...rioOutJacks(pm7Live.getState().units), ...rackOutJacks(racksOf(state))].map((r) => [r.jack, last.jacks[r.port]]))
   if (Object.keys(rio).length || Object.keys(rioOutMeters.getState().jacks).length) rioOutMeters.setState({ jacks: rio })
   const lit = (v: number) => v > -Infinity
   setSoundHold('pm7-meters', last.nodes.some(lit) || last.jacks.some(lit) || last.usb.some(lit) || Object.values(rack).some((u) => u.io.some(lit)))

@@ -1,10 +1,10 @@
 import { useEffect, useRef } from 'react'
 import { deviceOn, trackFeeds } from '../../domain/listen'
-import { networkRios } from '../../domain/units'
+import { networkBoxes, networkRacks, networkRios } from '../../domain/units'
 import { haKey, rioHa, rioState, withMixerHa } from './rioSync'
 import { dm7ToRio, rioToDm7, type Dm7Ha } from './dm7Rio'
 import { gainsToSet } from '../../domain/uploads'
-import { mixerStartup, setDeviceState, type Workspace } from '../../domain/workspace'
+import { cablesFrom, mixerStartup, setDeviceState, sourceOutputs, type Workspace } from '../../domain/workspace'
 import { usePanelStore } from '../../state/PanelProvider'
 /** Like the CL5 (AudioHost CL5_SAVE_MS): a change is written at most this long after. */
 const SAVE_MS = 1500
@@ -17,11 +17,14 @@ export interface RioMixer<S extends { channels: Dm7Ha[] }> {
   state: () => S | null
   load: (deviceId: string | null, state: S | null) => void
   setNetwork: (units: number[]) => void
+  /** RPio622'ler (yalnız PM7): TWINLANe'deki birim numarası ve kayıtlı ayarları. */
+  setRacks?: (racks: { unit: number; state: unknown }[]) => void
   edit: (fn: (d: { channels: Dm7Ha[] }) => void) => void
   onEdit: (cb: () => void) => () => void
   /** Her kanalın aldığı giriş ('Y1.5', 'dm7-1:IN5'). */
   ports: (deviceId: string, units: number[], state: S | null) => (string | null)[]
-  startup: (mode: ReturnType<typeof mixerStartup>) => S
+  /** `rack`: kaynağın takılı olduğu RPio622'nin birim numarası, yoksa null. */
+  startup: (mode: ReturnType<typeof mixerStartup>, rack: number | null) => S
   parse: (raw: unknown) => S
   start: () => Promise<void>
   stop: () => void
@@ -46,6 +49,19 @@ export function RioMixerHost<S extends { channels: Dm7Ha[] }>({ ws, deviceId, mi
   const rioSeen = useRef(new Map<string, string>())
 
   const unitsOf = (w: Workspace) => networkRios(w, (id) => deviceOn(w, id)).map((r) => r.unit)
+  /** Stage boxes this mixer sets the head amps of: its Rios, a PM7's RPio622s too. */
+  const boxesOf = (w: Workspace) => {
+    const racks = !!mod.current?.setRacks
+    return [...networkBoxes(w, (id) => deviceOn(w, id))].filter(([, box]) => racks || box[0] !== 'M').map(([id, box]) => ({ device: w.devices.find((d) => d.id === id)!, box }))
+  }
+  /** The RPio622 the source is cabled into, for the opening patch. */
+  const sourceRack = (w: Workspace): number | null => {
+    const into = sourceOutputs(w).flatMap((o) => cablesFrom(w, o))[0]?.to.split(':')[0]
+    return networkRacks(w, (id) => deviceOn(w, id)).find((r) => r.device.id === into)?.unit ?? null
+  }
+  const opening = (mix: RioMixer<S>, w: Workspace) => mix.startup(mixerStartup(w), mix.setRacks ? sourceRack(w) : null)
+  /** A console opened from its opening list and not edited yet follows the source to another stage box. */
+  const untouched = useRef<{ rack: number | null } | null>(null)
   /** Each mixer channel's port on this project's network. */
   const portsOf = (w: Workspace) => mod.current?.ports(deviceId, unitsOf(w), mod.current.state()) ?? []
 
@@ -56,11 +72,11 @@ export function RioMixerHost<S extends { channels: Dm7Ha[] }>({ ws, deviceId, mi
     const state = mix?.state()
     if (!mix || !w || !state) return
     const ports = portsOf(w)
-    for (const { device: rio, unit } of networkRios(w, (id) => deviceOn(w, id))) {
+    for (const { device: rio, box } of boxesOf(w)) {
       if (only && rio.id !== only) continue
       const cur = rioState(rio.type, w.deviceState?.[rio.id])
       if (!cur) continue
-      const ha = dm7ToRio(state.channels, ports, unit, rioHa(cur))
+      const ha = dm7ToRio(state.channels, ports, box, rioHa(cur))
       rioSeen.current.set(rio.id, haKey(ha))
       const next = withMixerHa(cur, ha)
       if (next !== cur) store.getState().update(wsId, (x) => setDeviceState(x, rio.id, next))
@@ -72,11 +88,17 @@ export function RioMixerHost<S extends { channels: Dm7Ha[] }>({ ws, deviceId, mi
     const mix = mod.current
     const w = stored()
     if (!mix || !w) return
-    const rios = networkRios(w, (id) => deviceOn(w, id))
-    mix.setNetwork(rios.map((r) => r.unit))
+    const rios = boxesOf(w)
+    mix.setNetwork(unitsOf(w))
+    mix.setRacks?.(networkRacks(w, (id) => deviceOn(w, id)).map((r) => ({ unit: r.unit, state: w.deviceState?.[r.device.id] })))
+    const fresh = untouched.current
+    if (fresh && mix.setRacks && sourceRack(w) !== fresh.rack) {
+      mix.load(deviceId, opening(mix, w))
+      untouched.current = { rack: sourceRack(w) }
+    }
     for (const id of rioSeen.current.keys()) if (!rios.some((r) => r.device.id === id)) rioSeen.current.delete(id)
     const ports = portsOf(w)
-    for (const { device: rio, unit } of rios) {
+    for (const { device: rio, box } of rios) {
       const cur = rioState(rio.type, w.deviceState?.[rio.id])
       if (!cur) continue
       if (!rioSeen.current.has(rio.id)) {
@@ -87,7 +109,7 @@ export function RioMixerHost<S extends { channels: Dm7Ha[] }>({ ws, deviceId, mi
       const key = haKey(ha)
       if (key === rioSeen.current.get(rio.id)) continue
       rioSeen.current.set(rio.id, key)
-      const edits = rioToDm7(ports, unit, ha)
+      const edits = rioToDm7(ports, box, ha)
       const state = mix.state()
       if (!state || edits.every((e) => state.channels[e.ch].gain === e.gain && state.channels[e.ch].phantom === e.phantom)) continue
       mix.edit((d) => {
@@ -134,7 +156,7 @@ export function RioMixerHost<S extends { channels: Dm7Ha[] }>({ ws, deviceId, mi
     void mixer().then((mix) => {
       if (!alive) return
       const saved = latest.current.deviceState?.[deviceId]
-      mix.load(deviceId, saved === undefined ? mix.startup(mixerStartup(latest.current)) : mix.parse(saved))
+      mix.load(deviceId, saved === undefined ? opening(mix, latest.current) : mix.parse(saved))
       if (canPlay) void mix.start()
       mod.current = mix
       let timer: ReturnType<typeof setTimeout> | null = null
@@ -148,7 +170,9 @@ export function RioMixerHost<S extends { channels: Dm7Ha[] }>({ ws, deviceId, mi
         const state = mix.state()
         if (state) s.update(wsId, (w) => setDeviceState(w, deviceId, state))
       }
+      untouched.current = saved === undefined ? { rack: sourceRack(latest.current) } : null
       const off = mix.onEdit(() => {
+        untouched.current = null
         if (!timer) timer = setTimeout(save, SAVE_MS)
         pushToRio()
       })

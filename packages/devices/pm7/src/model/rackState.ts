@@ -140,7 +140,7 @@ export function repairRack(raw: unknown): RackState {
     const x = obj(v)
     const at = (list: unknown, i: number) => (Array.isArray(list) ? (list as unknown[])[i] : undefined)
     const src = [0, 1].map((i) => own(source(at(x.src, i)))).map((y) => (y.startsWith('ins ') ? y : ''))
-    if (/^\d+$/.test(k) && src[0]) out.boards[k] = { src, in: [0, 1].map((i) => { const p = at(x.in, i); return typeof p === 'string' && /^(OMNI|AES|DANTE) \d+$/.test(p) ? p : '' }) }
+    if (/^\d+$/.test(k) && src[0]) out.boards[k] = { src, in: [0, 1].map((i) => { const p = at(x.in, i); return typeof p === 'string' && /^(OMNI|AES|DANTE|RPIO) \d+$/.test(p) ? p : '' }) }
   }
   out.safeAlloc = bool(r.safeAlloc)
   out.range = Math.round(num(r.range, 0, RACK_LETTERS.length - 1, 12))

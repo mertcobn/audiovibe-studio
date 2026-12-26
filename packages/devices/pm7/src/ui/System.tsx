@@ -4,7 +4,8 @@
 
 import { useEffect, useState, type ReactNode } from 'react'
 import { getPath } from '../model/menuPath'
-import type { Pm7State } from '../model/state'
+import { RACK_INS } from '../model/patch'
+import type { IoRack, Pm7State } from '../model/state'
 import { clockText, datePart, gpoActive, wallNow } from '../model/system'
 import { opt, put, range, subTabs, tog, trash } from './menuParts'
 import { opens, words } from './Setup'
@@ -20,14 +21,27 @@ function Surface({ t, x, y, w, h }: { t: Tools; x: number; y: number; w: number;
 }
 const psu = (t: Tools, x: number, y: number) => <g>{t.rect(x, y, x + 80, y + 18, '#0f1011', 1.4)}{t.text(x + 26, y + 10, 10.5, 'PSU A', 'is-plain is-grey')}{t.text(x + 56, y + 10, 10.5, 'B', 'is-plain is-grey')}{[43, 65].map((a) => <circle key={a} cx={t.x(x + a, y + 10)} cy={t.y(y + 10)} r={1.6} fill="#53c288" />)}</g>
 
+/** An RPio622 on TWINLANe in its place of SYSTEM CONFIG: the unit, its supplies (green on, red off) and +48V MASTER (red on). */
+function Rack({ t, x, r }: { t: Tools; x: number; r: IoRack }) {
+  const dot = (cx: number, cy: number, on: boolean, c: [string, string]) => <circle cx={t.x(cx, cy)} cy={t.y(cy)} r={1.8} fill={on ? c[0] : c[1]} />
+  const ok = r.psuA && r.psuB
+  return (
+    <g data-rack={`M${r.unit}`}>
+      {t.text(x + 38, 122, 12, 'RPio622')}
+      {t.rect(x + 11, 132, x + 65, 180, '#6d788b', 1)}{t.rect(x + 14, 139, x + 21, 145, '#1b202a')}{range(6).map((c) => <g key={c}>{range(8).map((k) => <circle key={k} cx={t.x(x + 26 + c * 5.6, 137 + k * 5.4)} cy={t.y(137 + k * 5.4)} r={0.9} fill={c === 4 ? '#c9c4b8' : '#15181f'} />)}</g>)}{t.rect(x + 14, 148, x + 21, 151, ok ? '#53c288' : '#e6c12d')}
+      {t.text(x + 14, 190, 10, 'PSU', 'is-plain is-grey')}{t.text(x + 36, 190, 10, 'A', 'is-plain is-grey')}{dot(x + 44, 190, r.psuA, ['#53c288', '#e0302a'])}{t.text(x + 56, 190, 10, 'B', 'is-plain is-grey')}{dot(x + 64, 190, r.psuB, ['#53c288', '#e0302a'])}
+      {t.text(x + 32, 206, 9, '+48V MASTER', 'is-plain is-grey')}{dot(x + 68, 206, r.v48, ['#e0302a', '#5b5e64'])}
+    </g>
+  )
+}
 function Config({ t, hy }: { t: Tools; hy: boolean }) {
   return (
     <Frame t={t} title="SYSTEM CONFIG" y1={602}>
       {tabBar(t)}{subTabs(t, [['setup/config', 'TWINLANe'], ['setup/hy', 'HY SLOT2']], hy ? 'setup/hy' : 'setup/config', 49, 104, 115)}
       {hy ? <Dante t={t} /> : (
         <g>
-          {range(8).map((i) => <g key={i}>{t.rect(157 + i * 85, 92, 239 + i * 85, 219, PLATE, 2)}{t.text(198 + i * 85, 102, 13, `M${i + 1}`, 'is-grey')}{t.field(160 + i * 85, 112, 236 + i * 85, 217, '')}</g>)}
-          {t.rect(848, 173, 1015, 219, '#17181a', 1.4)}{t.text(931, 187, 13, 'TWINLANe', 'is-grey')}{t.text(931, 206, 13, '0/400 channels used', 'is-grey')}
+          {range(8).map((i) => <g key={i}>{t.rect(157 + i * 85, 92, 239 + i * 85, 219, PLATE, 2)}{t.text(198 + i * 85, 102, 13, `M${i + 1}`, 'is-grey')}{t.field(160 + i * 85, 112, 236 + i * 85, 217, '')}{t.s.racks.filter((r) => r.unit === i + 1).map((r) => <g key={r.unit}><Rack t={t} x={160 + i * 85} r={r} />{t.line([[198 + i * 85, 219], [198 + i * 85, 235]], '#3f9f6e', 2)}</g>)}</g>)}
+          {t.rect(848, 173, 1015, 219, '#17181a', 1.4)}{t.text(931, 187, 13, 'TWINLANe', 'is-grey')}{t.text(931, 206, 13, `${t.s.racks.length * (RACK_INS + 32)}/400 channels used`, 'is-grey')}
           {t.line([[157, 235], [1014, 235]], '#3f9f6e', 2)}
           {t.rect(9, 250, 262, 436, PLATE, 2)}{t.text(61, 259, 13, 'CSD-R7', 'is-grey')}{psu(t, 22, 268)}
           {t.line([[231, 248], [231, 240]], '#3f9f6e', 3)}{t.rect(209, 256, 256, 280, '#0f1011', 1.4)}{t.text(232, 269, 14, '0')}
@@ -79,7 +93,7 @@ function Sync({ t }: { t: Tools }) {
       {t.line([[104, 92], [142, 92], [142, 567]], WIRE, 2.4)}{t.rect(8, 50, 103, 124, PLATE, 2)}{t.text(55, 64, 13.5, 'CS', 'is-grey')}<Surface t={t} x={14} y={74} w={82} h={44} />
       {t.btn(8, 205, 103, 299, 'SYNC', 'off')}
       {pair(134, 0)}{t.rect(297, 113, 559, 186, PLATE, 2)}{t.text(433, 124, 13.5, 'DSP', 'is-grey')}{t.rect(304, 137, 386, 180, '#75797f', 1)}{range(9).map((i) => t.line([[334 + i * 4, 142], [334 + i * 4, 175]], '#3a3c41', 1))}<circle cx={t.x(352, 158)} cy={t.y(158)} r={2.4} fill="#b9bcc2" stroke="#333" strokeWidth={0.8} />{t.rect(392, 140, 554, 176, '#0f1011', 1.4)}{t.text(398, 149, 13.5, 'DSP', '', 'start')}
-      {range(8).map((i) => { const y = 206 + i * 48; return <g key={i}>{pair(y, i + 1)}{t.rect(297, y + 2, 559, y + 47, PLATE, 2)}{t.text(349, y + 25, 13.5, `M${i + 1}`, 'is-grey')}{t.rect(392, y + 6, 554, y + 42, '#0f1011', 1.4)}{t.rect(462, y + 7, 551, y + 19, '#1b1c1e')}{t.text(398, y + 14, 13.5, '----', '', 'start')}</g> })}
+      {range(8).map((i) => { const y = 206 + i * 48; return <g key={i}>{pair(y, i + 1)}{t.rect(297, y + 2, 559, y + 47, PLATE, 2)}{t.text(349, y + 25, 13.5, `M${i + 1}`, 'is-grey')}{t.rect(392, y + 6, 554, y + 42, '#0f1011', 1.4)}{t.rect(462, y + 7, 551, y + 19, '#1b1c1e')}{t.text(398, y + 14, 13.5, t.s.racks.some((r) => r.unit === i + 1) ? 'RPio622' : '----', '', 'start')}</g> })}
     </Frame>
   )
 }

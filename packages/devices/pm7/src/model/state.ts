@@ -15,6 +15,10 @@ export const DCAS = 24
 export const MUTE_GROUPS = 12
 /** Outputs of the HY144-D in HY slot 2; those of the Rio OUTPUTs are the first 16 for each of UNIT ID 1-4. */
 export const DANTE_OUTS = 144
+/** Outputs of eight RPio622s on TWINLANe (model/patch.ts RACK_OUTS). */
+export const RACK_OUT_PORTS = 8 * 24
+/** An I/O rack on the TWINLANe network as SYSTEM CONFIG shows it: its power switches and +48V MASTER. */
+export interface IoRack { unit: number; psuA: boolean; psuB: boolean; v48: boolean }
 /** Channel colours (OM p.159), in the order of the NAME window. */
 export const COLOR_NAMES = ['BLUE', 'ORANGE', 'YELLOW', 'PURPLE', 'CYAN', 'MAGENTA', 'RED', 'GREEN', 'LTGREEN', 'WHITE', 'OFF'] as const
 /** The kinds of library (OM p.93). */
@@ -386,9 +390,11 @@ export interface Pm7State {
   /**
    * PATCH. `inputs` and `inputsB`: port of each channel's INPUT A and B ('' = none, as from the factory:
    * System Setup Guide p.37). `useB`: the channel plays INPUT B. `outputs`: what OUTPUT_JACKS play ('' = nothing).
-   * `dante`: what the Dante outputs play. `rec`: the USB recorder's L and R. Names: model/patch.ts.
+   * `dante`: what the Dante outputs play, `twin`: those of the racks M1-M8. `rec`: the USB recorder's L and R. Names: model/patch.ts.
    */
-  patch: { inputs: string[]; inputsB: string[]; useB: boolean[]; outputs: string[]; dante: string[]; rec: string[] }
+  patch: { inputs: string[]; inputsB: string[]; useB: boolean[]; outputs: string[]; dante: string[]; twin: string[]; rec: string[] }
+  /** The RPio622s found on TWINLANe (the panel's switched-on ones). Not in scenes. */
+  racks: IoRack[]
   /** PORT-PORT (OM p.160): destination → the input port or bridge channel it plays. Not in scenes. */
   portToPort: Record<string, string>
   /** The selected strip: 'ch n', 'mix n', 'mtx n', 'st a', 'st b' (1-based). */
@@ -568,8 +574,10 @@ export function createPm7State(): Pm7State {
       // OMNI OUT 1-8 and AES/EBU OUT 1/2 … 7/8 (layout.ts OUTPUT_JACKS)
       outputs: times(12, () => ''),
       dante: times(DANTE_OUTS, () => ''),
+      twin: times(RACK_OUT_PORTS, () => ''),
       rec: ['', ''],
     },
+    racks: [],
     portToPort: {},
     links: { of: times(CHANNELS + MIXES + MATRICES + 2, () => -1), params: times(104, () => ''), buses: times(104, () => '') },
     rack: createRack(),
@@ -680,7 +688,7 @@ const RANGES: Record<string, [number, number]> = {
   dca: [-1, DCAS - 1], bay: [0, 2], popupBay: [0, 1], first: [0, 200], popupNum: [0, 99999],
   dest: [1, 3], level: [OFF_DB, FADER_MAX], knob: [0, 1], phones: [0, 1], plug: [0, 1], light: [0, 1], talkbackLevel: [0, 1], source: [0, 7],
   cur: [0, 99999], sel: [0, 99999], num: [0, 99999],
-  row: [0, 400], col: [0, 400], top: [0, 400], left: [0, 400], nameTop: [0, 120], lib: [1, 200], port: [0, 10], oscTab: [0, 4], cueTop: [0, 9], caret: [0, 64],
+  row: [0, 1200], col: [0, 1200], top: [0, 1200], left: [0, 1200], nameTop: [0, 120], lib: [1, 200], port: [0, 60], oscTab: [0, 4], cueTop: [0, 9], caret: [0, 64],
   contrast: [0, 1], color: [0, 1], bank: [0, 3], udkTab: [0, 3], fbay: [0, 6], flayer: [0, 5], ffader: [0, 11], spTop: [0, 9], busTab: [0, 3], 'sends.prePoint': [0, 4], 'sends.postPoint': [0, 1],
   of: [-1, 103], page: [0, 4], fade: [0, 60], at: [-1, 99999], from: [0, 99999], fadePage: [0, 4], rackTab: [0, 4], pick: [0, 1000],
   order: [0, 2], ip: [0, 255], mask: [0, 255], gw: [0, 255], passAt: [0, 1],

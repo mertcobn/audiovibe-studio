@@ -1,6 +1,6 @@
 /** Cihaz kataloğu. Cihaz ve jak adları gerçek dünyadaki gibi her zaman İngilizce (spec §5). */
 
-import { DM7, PM7, RIO_MODELS, SPLITTER32, X32 } from './deviceModels'
+import { DM7, PM7, RIO_MODELS, RPIO622, SPLITTER32, X32 } from './deviceModels'
 
 export type Category = 'mixer' | 'stagebox' | 'splitter' | 'iem' | 'speaker' | 'source'
 export type JackKind = 'analog' | 'aes' | 'omni' | 'dante' | 'line'
@@ -80,6 +80,9 @@ const stereoIn: JackSpec[] = [
  */
 export const DANTE_MIXERS: ReadonlySet<string> = new Set(['cl5', 'dm7', 'pm7'])
 
+/** PM7'nin TWINLANe'ine bağlanan I/O rack. Dante'li mikserler onu görmez, o da onları. */
+export const RACK_TYPE = 'rpio622'
+
 export const CATALOG: DeviceType[] = [
   {
     type: 'cl5', idPrefix: 'cl5', brand: 'Yamaha', model: 'CL5', name: 'Yamaha CL5', category: 'mixer',
@@ -111,6 +114,13 @@ export const CATALOG: DeviceType[] = [
     jacks: PM7.jacks.map((j) => ({ ...j, enabled: true })),
   },
   ...(['', '2', '3'] as const).map(rio),
+  {
+    // Yamaha RPio622: PM7'nin I/O rack'i (TWINLANe, Dante değil). Kartları fotoğraftaki gibi: 64 mic/line giriş, 16 çıkış, AES/EBU.
+    type: RACK_TYPE, idPrefix: 'rpio622', brand: 'Yamaha', model: 'RPio622', name: 'Yamaha RPio622', category: 'stagebox',
+    view: RPIO622.model.canvas.front,
+    rear: RPIO622.model.canvas.rear,
+    jacks: RPIO622.jacks.map((j) => ({ ...j, enabled: true })),
+  },
   {
     type: 'splitter32', idPrefix: 'splitter', brand: '', model: 'Analog splitter 32', name: 'Analog splitter 32', category: 'splitter',
     view: SPLITTER32.canvas.front,
