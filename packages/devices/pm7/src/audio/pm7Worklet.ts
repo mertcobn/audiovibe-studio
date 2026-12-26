@@ -12,7 +12,9 @@
 import { DelayLine } from '@audiovibe/cl5/dsp/delayDsp'
 import { Dynamics } from '@audiovibe/cl5/dsp/dynDsp'
 import { FilterStage } from '@audiovibe/cl5/dsp/eqDsp'
-import { AUX, AUX_TALK, BUSES, DIRECT0, JACKS, KEY_PORT, KEY_POST, KEY_PRE, MATRIX0, MIX0, MIX_STRIDE, N_MATRICES, N_MIXES, N_NODES, N_STRIPS, POINTS, RTA_SIZE, STA_L, ST_STRIDE, STRIP_STRIDE, TAPS, VIRTUAL, type NodeProc, type OscProc, type Pm7Peaks, type RtaSource, type ToPm7Worklet, type WorkletGains } from './protocol'
+import { AUX, AUX_TALK, BUSES, DIRECT0, JACKS, KEY_PORT, KEY_POST, KEY_PRE, MATRIX0, MIX0, MIX_STRIDE, N_MATRICES, N_MIXES, N_NODES, N_STRIPS, PHONES0, POINTS, RTA_SIZE, STA_L, ST_STRIDE, STRIP_STRIDE, TAPS, VIRTUAL, type NodeProc, type OscProc, type Pm7Peaks, type Pm7Piece, type RtaSource, type ToPm7Worklet, type WorkletGains } from './protocol'
+import { Tape } from './tape'
+import { RackEngine, type Host } from './rackEngine'
 import { Silk } from './silk'
 
 declare class AudioWorkletProcessor {
@@ -49,6 +51,9 @@ class Node {
   private gain = 1
   private sign = 1
   private filter = new FilterStage(3)
+  private filters: NodeProc['filter'] = []
+  /** An INSERT at PRE FILTER: the digital gain comes before it, so not in the filter. */
+  private early0 = false
   private eq: FilterStage
   private delay = new DelayLine(sampleRate)
   private delayAt = 4
@@ -75,7 +80,8 @@ class Node {
     this.silk.set(p.silk)
     this.gain = Math.abs(p.gain)
     this.sign = Math.sign(p.gain) || 1
-    this.filter.set(p.filter, p.gain)
+    this.filters = p.filter
+    this.filter.set(p.filter, this.early0 ? 1 : p.gain)
     this.eq.set(p.eq, 1)
     this.dyn.forEach((d, i) => d.set(p.dyn[i]?.set ?? null))
     this.useRms = [0, 1].map((i) => p.dyn[i]?.rms ?? false)
@@ -88,8 +94,18 @@ class Node {
     this.post = p.keep || p.keys.length > 1 ? this.post ?? buffer() : null
     this.direct = p.direct >= 0 ? this.direct ?? buffer() : null
     this.points = this.points.map((b, i) => (p.points[i] ? b ?? buffer() : null))
-    this.early = p.delay && p.delayAt === 5 ? this.early ?? buffer() : null
+    this.lateDelay = p.delay > 0 && p.delayAt === 5
+    this.keepEarly()
   }
+  /** Where the inserts of this strip are: at PRE FILTER, at POST ON (a send from PRE FADER does not hear those). */
+  inserts(first: boolean, last: boolean) {
+    if (first !== this.early0) { this.early0 = first; this.filter.set(this.filters, first ? 1 : this.gain * this.sign, true) }
+    this.lateInsert = last
+    this.keepEarly()
+  }
+  private lateDelay = false
+  private lateInsert = false
+  private keepEarly() { this.early = this.lateDelay || this.lateInsert ? this.early ?? buffer() : null }
   private meter(i: number, gain = 1) {
     const v = peak(this.buf) * gain
     if (v > this.peaks[i]) this.peaks[i] = v
@@ -104,21 +120,29 @@ class Node {
   private late() {
     if (this.delay.samples || this.delay.ringing) this.delay.process(this.buf, Q)
   }
-  /** From the input to the EQ. */
-  filters() {
+  /** From the input to its first point, PRE FILTER; then to PRE EQ, to PRE DYN1. An insert goes between a step and its point (`at`). */
+  start() {
     const b = this.buf
     this.meter(0)
     if (this.silk.active) this.silk.process(b, Q)
     this.meter(1, this.gain)
     if (this.raw) for (let i = 0; i < Q; i++) this.raw[i] = b[i] * this.sign * this.gain
-    this.at(0, this.sign * this.gain)
-    if (!this.filter.passThrough) this.filter.process(b, b, Q)
+    if (this.early0) for (let i = 0; i < Q; i++) b[i] *= this.sign * this.gain
+  }
+  toFilter() {
+    this.at(0, this.early0 ? 1 : this.sign * this.gain)
+    if (!this.filter.passThrough) this.filter.process(this.buf, this.buf, Q)
     this.meter(2)
+  }
+  toEq() {
+    const b = this.buf
     this.pre?.set(b)
     this.at(1)
     if (!this.eq.passThrough) this.eq.process(b, b, Q)
     this.meter(3)
-    if (this.post && (this.keep || this.dyn[1].active)) this.post.set(b)
+  }
+  toDyn() {
+    if (this.post && (this.keep || this.dyn[1].active)) this.post.set(this.buf)
     this.at(2)
   }
   /** Its own signal as a key; what other keys need comes from the processor (Pm7Processor.key). */
@@ -131,10 +155,11 @@ class Node {
       this.dyn[i].process(this.buf, this.useRms[i] ? tmp : key, this.buf, Q)
     }
     this.meter(4 + i)
-    if (!i) this.at(3)
   }
+  toDyn2() { this.at(3) }
+  /** To the fader; an output's delay is before its last insert, a channel's may be after. */
+  last() { this.at(4) }
   finish() {
-    this.at(4)
     this.meter(6)
     this.early?.set(this.buf)
     if (this.delayAt === 5) this.late()
@@ -166,7 +191,7 @@ const SILENT: WorkletGains = {
   out: new Float32Array(N_NODES), taps: new Float32Array(TAPS * N_NODES), virtual: new Float32Array(VIRTUAL.length), mono: false,
   links: Array<boolean>(BUSES / 2).fill(false), jacks: Array<number>(JACKS).fill(-1), raw: [], aux: [],
   monitors: [0, 1].map(() => ({ delay: 0, dimCue: 1, cue: false, mode: 'LCR' as const, center: true, eq: [], dim: 1 })), cues: [0, 1].map(() => ({ mono: false, eq: [] })),
-  phones: { gain: 0, cue: false, monPost: false, cuePost: false, center: true }, osc: null,
+  phones: { gain: 0, cue: false, monPost: false, cuePost: false, center: true }, osc: null, usb: { from: [-1, -1], gain: [1, 1], into: [], cue: ['', ''] },
   talk: { on: false, jack: 0, input: 0, jackHpf: [], inputHpf: [], silk: null, nodes: [], dim: 1, taps: [] },
 }
 
@@ -244,6 +269,11 @@ class Pm7Processor extends AudioWorkletProcessor {
   /** KEY IN from input ports: node × 2 + processor → its signal, and the feeds it sums. */
   private portKeys = new Map<number, { buf: Float32Array; feeds: number[] }>()
   private cueFilter = new FilterStage(1)
+  private rack = new RackEngine(sampleRate, N_STRIPS)
+  /** A node, or after them a row of monitor and cue. */
+  private host = (i: number): Host => (i < N_NODES ? this.nodes[i] : i >= PHONES0 ? this.rowsPh[i - PHONES0] : this.rows4[i - N_NODES])
+  /** Level after the fader. */
+  private level = (i: number) => this.next.out[i]
   private silent = buffer()
   private waves = [new Float32Array(RTA_SIZE), new Float32Array(RTA_SIZE)]
   private wavePos = 0
@@ -257,16 +287,24 @@ class Pm7Processor extends AudioWorkletProcessor {
   private rows = Array.from({ length: 4 }, () => new Float32Array(JACKS))
   /** What each of VIRTUAL plays, before its level. */
   private taps = Array.from({ length: VIRTUAL.length }, buffer)
+  private rows4 = Array.from({ length: TAPS }, (_, r): Host => ({ buf: this.taps[r], live: true }))
   /** Of MONITOR A, B: delays of L, R, C and of the cue heard in their place; EQs of L, R, C; the same for CUE OUT. */
   private late = Array.from({ length: 10 }, () => new DelayLine(sampleRate))
   private monEq = Array.from({ length: 6 }, () => new FilterStage(8))
   private cueEq = Array.from({ length: 4 }, () => new FilterStage(8))
   private phones = [buffer(), buffer()]
+  private rowsPh = this.phones.map((buf): Host => ({ buf, live: true }))
   private cueBuf = [buffer(), buffer()]
   private osc = new Osc()
+  private tape = new Tape(Q, (l, r) => this.port.postMessage({ t: 'piece', l, r, end: false } satisfies Pm7Piece))
+  private tapeIn = [buffer(), buffer()]
+  private tapeEnded = false
+  private pUsb = new Float32Array(4)
   private talkHpf = [new FilterStage(1), new FilterStage(1)]
   private talkSilk = new Silk(sampleRate)
   private pExtra = new Float32Array(4)
+  private back = new Map<number, Float32Array[]>()
+  private all = Array.from({ length: N_STRIPS }, (_, k) => k)
   private jack = buffer()
   private key = buffer()
   private tmp = buffer()
@@ -285,6 +323,21 @@ class Pm7Processor extends AudioWorkletProcessor {
         this.portKeys = new Map(m.keys.map(([n, i, feeds]) => [n * 2 + i, { buf: buffer(), feeds }]))
         this.portJacks = new Map(m.jacks)
         this.auxFeeds = m.aux
+      }
+      else if (m.t === 'rack') {
+        this.rack.setUnits(m.units)
+        if (m.wires) {
+          this.rack.wire(m.wires)
+          this.nodes.forEach((n, k) => n.inserts(this.rack.has(k, 0), this.rack.has(k, 5)))
+        }
+      }
+      else if (m.t === 'tape') {
+        const { tape } = this
+        if (m.song !== undefined) { tape.load(m.song); this.tapeEnded = false }
+        if (m.pos !== undefined) tape.pos = Math.max(0, Math.round(m.pos))
+        if (m.play !== undefined) tape.playing = m.play
+        if (m.record === false && tape.recording) { tape.flush(); this.port.postMessage({ t: 'piece', l: new Float32Array(0), r: new Float32Array(0), end: true } satisfies Pm7Piece) }
+        if (m.record !== undefined) tape.recording = m.record
       }
       else if (m.t === 'proc') for (const [k, p] of m.list) this.nodes[k].set(p)
       else if (m.t === 'gains') {
@@ -323,7 +376,7 @@ class Pm7Processor extends AudioWorkletProcessor {
 
   /** A bus into a matrix, `at`: from which of its PRE points (0: after its fader). */
   private toMatrix(j: number, from: Node, at: number, g0: number, g1: number) {
-    const point = at ? from.points[at - 1] : null
+    const point = at ? from.points[at - 1] ?? from.early : null
     if (!point) return this.feed(MATRIX0 + j, from, g0, g1)
     if (!g0 && !g1) return
     addTo(this.nodes[MATRIX0 + j].buf, point, g0, g1)
@@ -344,29 +397,38 @@ class Pm7Processor extends AudioWorkletProcessor {
     n.dyn.forEach((d, i) => { if (d.active) this.pDyn[i][k] = Math.min(this.pDyn[i][k], d.takeGr()) })
   }
 
-  /** The processing of a bus, or of both sides of a stereo one: their dynamics read the louder side. */
+  /** One stage of some nodes, then their inserts at the point it ends at. */
+  private stage(list: number[], run: (n: Node) => void, point: number) {
+    for (const k of list) if (this.nodes[k].live) run(this.nodes[k])
+    this.rack.insert(this.host, list[0], point)
+  }
+
+  /** The processing of two buses side by side; a stereo pair's dynamics read the louder side. */
   private bus(k: number, two: boolean) {
-    const n = this.nodes[k]
-    const r = two ? this.nodes[k + 1] : null
-    const go = n.live || n.ringing() || (r !== null && (r.live || r.ringing()))
-    if (!go) return
-    for (const x of r ? [n, r] : [n]) {
-      x.live = true
-      x.filters()
-    }
+    const [n, r] = [this.nodes[k], this.nodes[k + 1]]
+    const pair = [k, k + 1]
+    this.rack.wake(this.host, k)
+    for (const x of [n, r]) x.live ||= x.ringing()
+    if (two) n.live = r.live = n.live || r.live
+    if (!n.live && !r.live) return
+    this.stage(pair, (x) => x.start(), 0)
+    this.stage(pair, (x) => x.toFilter(), 1)
+    this.stage(pair, (x) => x.toEq(), 2)
+    for (const i of pair) if (this.nodes[i].live) this.nodes[i].toDyn()
     let key = this.keyOf(k, 0)
-    if (r && n.dyn[0].active) {
-      const l = key
-      const o = this.keyOf(k + 1, 0)
-      key = this.key
+    let keyR = this.keyOf(k + 1, 0)
+    if (two && n.dyn[0].active) {
+      const [l, o] = [key, keyR]
+      key = keyR = this.key
       for (let i = 0; i < Q; i++) key[i] = Math.max(Math.abs(l[i]), Math.abs(o[i]))
     }
-    n.dynamics(0, key, this.tmp)
-    r?.dynamics(0, key, this.tmp)
-    n.finish()
-    r?.finish()
-    this.meterDyn(k)
-    if (r) this.meterDyn(k + 1)
+    if (n.live) n.dynamics(0, key, this.tmp)
+    if (r.live) r.dynamics(0, keyR, this.tmp)
+    this.rack.insert(this.host, k, 3)
+    this.stage(pair, (x) => { x.toDyn2(); x.last() }, 4)
+    for (const i of pair) if (this.nodes[i].live) this.nodes[i].finish()
+    this.rack.insert(this.host, k, 5, this.level)
+    for (const i of pair) if (this.nodes[i].live) this.meterDyn(i)
   }
 
   process(inputs: Float32Array[][], outputs: Float32Array[][]): boolean {
@@ -387,6 +449,17 @@ class Pm7Processor extends AudioWorkletProcessor {
       for (const i of this.auxFeeds[k] ?? []) if (inputs[i]?.[0] && b.power) addTo(x, inputs[i][0], 1, 1)
     }
 
+    const back = this.back
+    back.clear()
+    // the USB recorder's playback, after its GAIN
+    if (b.power && this.tape.play()) this.tapeEnded = true
+    if (!b.power) for (const x of this.tape.out) x.fill(0)
+    this.tape.out.forEach((x, k) => {
+      for (let i = 0; i < Q; i++) x[i] *= a.usb.gain[1] + ((b.usb.gain[1] - a.usb.gain[1]) * i) / Q
+      this.pUsb[2 + k] = Math.max(this.pUsb[2 + k], peak(x))
+    })
+    if (this.tape.playing) for (const [ch, k] of b.usb.into) back.set(ch, [...(back.get(ch) ?? []), this.tape.out[k]])
+    if (b.power) this.rack.returns((ch, x) => back.set(ch, [...(back.get(ch) ?? []), x]))
     for (let k = 0; k < N_STRIPS; k++) {
       const n = nodes[k]
       let has = false
@@ -401,14 +474,24 @@ class Pm7Processor extends AudioWorkletProcessor {
         has = true
         for (let j = 0; j < Q; j++) n.buf[j] += x[j]
       }
+      for (const x of back.get(k) ?? []) {
+        if (!has) n.buf.fill(0)
+        has = true
+        for (let j = 0; j < Q; j++) n.buf[j] += x[j]
+      }
       if (!has) {
         n.live = b.power && n.ringing()
         if (!n.live) continue
         n.buf.fill(0)
       }
       n.live = true
-      n.filters()
     }
+    const all = this.all
+    if (b.power) this.rack.wake(this.host, 0)
+    this.stage(all, (n) => n.start(), 0)
+    this.stage(all, (n) => n.toFilter(), 1)
+    this.stage(all, (n) => n.toEq(), 2)
+    for (const k of all) if (nodes[k].live) nodes[k].toDyn()
     for (const { buf, feeds } of this.portKeys.values()) {
       buf.fill(0)
       for (const i of feeds) if (inputs[i]?.[0]) addTo(buf, inputs[i][0], 1, 1)
@@ -418,8 +501,18 @@ class Pm7Processor extends AudioWorkletProcessor {
       const n = nodes[k]
       if (!n.live) continue
       n.dynamics(0, this.keyOf(k, 0), this.tmp)
-      n.dynamics(1, this.keyOf(k, 1), this.tmp)
-      n.finish()
+    }
+    this.rack.insert(this.host, 0, 3)
+    for (let k = 0; k < N_STRIPS; k++) if (nodes[k].live) {
+      nodes[k].toDyn2()
+      nodes[k].dynamics(1, this.keyOf(k, 1), this.tmp)
+    }
+    this.rack.insert(this.host, 0, 4)
+    for (const k of all) if (nodes[k].live) { nodes[k].last(); nodes[k].finish() }
+    this.rack.insert(this.host, 0, 5, this.level)
+    for (let k = 0; k < N_STRIPS; k++) {
+      const n = nodes[k]
+      if (!n.live) continue
       this.meterDyn(k)
       const o = k * STRIP_STRIDE
       for (let j = 0; j < 4; j++) this.feed(STA_L + j, n, a.strips[o + j], b.strips[o + j])
@@ -464,6 +557,20 @@ class Pm7Processor extends AudioWorkletProcessor {
     }
     this.buses(MATRIX0, N_MATRICES, N_MIXES / 2)
 
+    this.rack.sends(this.host, (k) => [a.out[k], b.out[k]])
+    for (const k of [0, 1]) {
+      const x = this.tapeIn[k]
+      x.fill(0)
+      const s = b.usb.from[k]
+      if (s >= 0) {
+        const d = s - DIRECT0
+        const from = nodes[d >= 0 ? d : s]
+        const level = (w: WorkletGains) => (w.usb.from[k] === s ? (d >= 0 ? w.direct[d] : w.out[s]) * w.usb.gain[0] : 0)
+        if (from.live) addTo(x, d >= 0 ? from.direct ?? this.silent : from.buf, level(a), level(b))
+      }
+      this.pUsb[k] = Math.max(this.pUsb[k], peak(x))
+    }
+    this.tape.record(this.tapeIn[0], this.tapeIn[1])
     this.monitors(a, b)
 
     const [o0, o1] = outputs
@@ -557,6 +664,8 @@ class Pm7Processor extends AudioWorkletProcessor {
       if (!this.cueFilter.passThrough) this.cueFilter.process(this.tmp, this.tmp, Q)
       for (const r of [4, 5]) addTo(taps[r], this.tmp, kc.gain, kc.gain)
     }
+    this.rack.cues((r, x) => addTo(taps[r], x, 1, 1), [4, 5])
+    b.usb.cue.forEach((c, k) => { if (c) for (const r of [0, 1]) addTo(taps[4 + 2 * k + r], c === 'in' ? this.tapeIn[r] : this.tape.out[r], 1, 1) })
     b.monitors.forEach((m, k) => {
       const lrc = [taps[2 * k], taps[2 * k + 1], taps[8 + k]]
       const cue = [taps[4 + 2 * k], taps[5 + 2 * k]]
@@ -588,11 +697,14 @@ class Pm7Processor extends AudioWorkletProcessor {
         c[i] = m.mode === 'LCR' ? cc * g : 0
       }
       lrc.forEach((x, i) => { const e = this.monEq[3 * k + i]; if (!e.passThrough) e.process(x, x, Q) })
+      this.rack.insert(this.host, N_NODES + 2 * k, 0)
       // CUE OUT
       const mode = b.cues[k]
       if (mode.mono) for (let i = 0; i < Q; i++) cue[0][i] = cue[1][i] = (cue[0][i] + cue[1][i]) / 2
       cue.forEach((x, i) => { const e = this.cueEq[2 * k + i]; if (!e.passThrough) e.process(x, x, Q) })
+      this.rack.insert(this.host, N_NODES + 4 + 2 * k, 0)
     })
+    this.rack.insert(this.host, PHONES0, 0)
     taps.forEach((t, r) => { this.pTaps[r] = Math.max(this.pTaps[r], peak(t)) })
     if (b.rta.length) {
       b.rta.forEach((s, k) => this.waves[k].set(this.look(s), this.wavePos))
@@ -609,11 +721,7 @@ class Pm7Processor extends AudioWorkletProcessor {
 
   private buses(first: number, count: number, pair0: number) {
     for (let k = 0; k < count; k += 2) {
-      if (this.next.links[pair0 + k / 2]) this.bus(first + k, true)
-      else {
-        this.bus(first + k, false)
-        this.bus(first + k + 1, false)
-      }
+      this.bus(first + k, this.next.links[pair0 + k / 2])
     }
   }
 
@@ -629,11 +737,13 @@ class Pm7Processor extends AudioWorkletProcessor {
       wave.set(this.waves[k].subarray(0, this.wavePos), RTA_SIZE - this.wavePos)
       return wave
     })
-    this.port.postMessage({ t: 'meters', nodes, dyn1: this.pDyn[0].slice(), dyn2: this.pDyn[1].slice(), jacks: this.pJack.slice(), taps: this.pTaps.slice(), extra: this.pExtra.slice(), waves } satisfies Pm7Peaks)
+    this.port.postMessage({ t: 'meters', nodes, dyn1: this.pDyn[0].slice(), dyn2: this.pDyn[1].slice(), jacks: this.pJack.slice(), taps: this.pTaps.slice(), extra: this.pExtra.slice(), usb: this.pUsb.slice(), tape: { pos: this.tape.pos, ended: this.tapeEnded }, waves, rack: this.rack.meters() } satisfies Pm7Peaks)
     for (const p of this.pDyn) p.fill(1)
     this.pJack.fill(0)
     this.pTaps.fill(0)
     this.pExtra.fill(0)
+    this.pUsb.fill(0)
+    this.tapeEnded = false
     this.since = 0
   }
 }

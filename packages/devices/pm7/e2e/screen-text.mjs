@@ -30,26 +30,60 @@ over('port-in', 'monitor/source', 'port|in|din 1'); over('port-out', 'monitor/cu
 for (const x of ['main', 'config', 'hy', 'hynet', 'net', 'sync', 'clock', 'comp', 'gpi', 'gpi2', 'date', 'maint', 'fcal', 'tcal', 'init', 'pref1', 'pref2', 'pref3', 'pref4', 'bus', 'spin', 'spout', 'keys', 'knobs', 'custom']) states.push([`setup-${x}`, { ui: { popup: `setup/${x}` } }])
 over('udk-key', 'setup/keys', 'udk|key|0|0'); over('udk-enc', 'setup/knobs', 'udk|enc|0|1'); over('pass', 'setup/main', 'pass|set'); over('fader-in', 'setup/custom', 'grid|custom|0|in'); over('fader-dca', 'setup/custom', 'grid|custom|0|dca'); over('owner', 'setup/bus', 'grid|owner|2|in')
 for (const x of ['menu', 'link', 'linkch', 'copy', 'move', 'default']) states.push([`job-${x}`, { ui: { popup: `job/${x}` } }])
-for (const x of ['list', 'safe', 'overlay', 'events', 'focus', 'fade', 'gpi', 'paste', 'focus/bus', 'focus/rack', 'safe/bus']) states.push([`scene-${x.replace('/', '-')}`, { ui: { popup: `scene/${x}` } }])
+for (const x of ['list', 'safe', 'overlay', 'events', 'focus', 'fade', 'gpi', 'paste', 'focus/bus', 'focus/rack', 'safe/bus', 'safe/rack']) states.push([`scene-${x.replace('/', '-')}`, { ui: { popup: `scene/${x}` } }])
 for (const x of ['focus', 'fade', 'gpi', 'play']) states.push([`scenes-${x}`, { sc: { tab: x }, ui: { popup: 'scene/list' } }])
 states.push(['scene-store', { ui: { popup: 'store', popupNum: 300 } }], ['scene-open', { sc: { open: 'ch|ha|mix0' }, ui: { popup: 'scene/focus' } }], ['scene-shut', { sc: { open: '!ch|!omix' }, ui: { popup: 'scene/overlay' } }])
 over('scene-to', 'scene/paste', 'scenes'); over('event', 'scene/events', 'event'); over('trig', 'scene/events', 'trig|event')
 states.push(['over-overlay', { ui: { popup: 'store', over: 'OVERLAY OPTION|You are about to enable "WITH OVERLAY APPLIED" option.\\n\\nIMPORTANT NOTICE:\\nWhen this option is enabled, scene data will be stored with\\nall OVERLAY offset levels that are currently applied.|x' } }])
+// the racks: `mount` [type, version, unit], `geq` [type, half], `auto` its size
+const PLUGS = [['REV-X', '', 0], ['RupertEQ810', 'DUAL', 6], ['Reverb', '', 9], ['Chorus', '', 16], ['Portico5043', 'DUAL', 20], ['OpenDeck', '', 22]]
+const racked = (name, popup, set = {}) => states.push([`rack-${name}`, { mount: PLUGS, ...set, ui: { popup, ...set.ui } }])
+for (const x of ['send', 'insert', 'alloc', 'geq', 'rec']) racked(x, `rack/${x}`, { geq: [['31BandGEQ', 0], ['Flex15GEQ', 2], ['8BandPEQ', 5]] })
+racked('geq-auto', 'rack/geq', { auto: 32 }); racked('auto', 'rack/auto', { auto: 32 })
+for (const tab of ['REVERB', 'DELAY / MOD', 'EQ', 'DYNAMICS', 'SATURATION', 'GEQ / PEQ', 'OUTBOARD']) racked(`mount-${tab.replace(/\W+/g, '')}`, 'ins/0/0', { ui: { sub: 'mount' }, rk: { tab, to: 'ins 0 0 ch 1' } })
+racked('mount', 'rack/send', { ui: { sub: 'mount' }, rk: { tab: 'REVERB', to: 'rack' } })
+racked('assign', 'rack/send', { ui: { sub: 'assign' }, rk: { pick: 'Reverb', place: 24, to: 'rack' } }); racked('assign-geq', 'rack/geq', { ui: { sub: 'assign' }, rk: { pick: '31BandGEQ', place: 0, to: 'geq 0' } })
+racked('ins', 'ins/0/0'); for (const [type, half] of [['31BandGEQ', 0], ['Flex15GEQ', 0], ['8BandPEQ', 0]]) racked(`g-${type}`, 'rack/gunit', { geq: [[type, half], [type, type[0] === '3' ? 2 : 1]], rk: { faders: 0 } })
+racked('glink', 'rack/gunit', { geq: [['Flex15GEQ', 0], ['Flex15GEQ', 1]], ui: { sub: 'glink|0' } })
+for (const [name, ver] of await p.evaluate(() => window.__pm7Rack.pluginNames())) racked(`p-${name.replace(/ /g, '')}${ver[0] ?? ''}`, 'rack/unit', { mount: [[name, ver, 0]] })
+// the blocks of the INSERTs as the other screens show them
+const BLOCKS = [['REV-X', 0, 'ins 0 0 ch 1'], ['RupertEQ773', 8, 'ins 0 1 ch 1'], ['U76', 16, 'ins 1 2 ch 1'], ['Stereo Delay', 24, 'ins 0 0 mon a l'], ['MBC4', 32, 'ins 0 0 cue a l'], ['Opt-2A', 40, 'ins 0 0 ph a l']]
+for (const x of ['', 'ch/ins/i1', 'ch/ins/1ch', 'monitor/settings', 'monitor/cueset', 'monitor/phones', 'ins/0/0/mon a']) states.push([`filled-${x.split('/')[1] ?? ''}${x.split('/')[2] ?? ''}`, { filled: BLOCKS, ui: { popup: x } }])
+// the USB recorder with the songs of the manual's picture
+const SONGS = [['44.1kHz.wav', 11, 44.1], ['48kHz.wav', 10, 48], ['88.2kHz.wav', 10, 88.2], ['96kHz.wav', 10, 96]].map(([file, secs, k], i) => ({ id: i + 1, dir: false, path: '/YPE/SONGS/', file, title: file.slice(0, -4), artist: '', secs, format: `WAV 16bit ${k}kHz`, bytes: 1.95e9 / 4, check: true }))
+const USB = { items: SONGS, cur: 1, now: 1, pos: 4.2, mode: 'play' }
+const LONG = { items: [{ id: 9, dir: true, path: '/YPE/SONGS/', file: 'REHEARSAL', title: 'REHEARSAL', artist: '', secs: 0, format: '', bytes: 0, check: false }, ...SONGS.map((x) => ({ ...x, title: 'A very long title of a song that does not fit into its cell', artist: 'An artist with a rather long name' }))], cur: 2, now: -1, pos: 75, mode: 'rec' }
+const LINKED = { items: SONGS.slice(0, 3).map((x, i) => ({ ...x, title: `Song0${i + 1}`, artist: `Artist0${i + 1}` })), cur: 1, now: -1, pos: 0, mode: 'stop' }
+states.push(['usb-link', { usb: LINKED, ui: { popup: 'scene/play' } }], ['usb-links', { usb: LINKED, sc: { tab: 'play' }, ui: { popup: 'scene/list' } }])
+for (const [name, usb, sub, edit, set] of [['play', USB, '', '', { titles: false, repeat: true, gain: [0, -6], rate: '96kHz' }], ['rec', LONG], ['format', USB, 'recfmt'], ['in', USB, 'port|rec|0'], ['out', USB, 'port|usb|0'], ['edit', USB, '', 'rec|title'], ['mkdir', USB, '', 'rec|mkdir']])
+  states.push([`usb-${name}`, { usb, rec: set, ui: { popup: 'rack/rec', sub: sub ?? '', edit: edit ?? '' } }])
 const report = []
 for (const [name, set] of states.filter(([n]) => new RegExp(ONLY).test(n))) {
+  await p.evaluate((usb) => window.__pm7Usb.setState(usb ?? { items: [], cur: -1, now: -1, pos: 0, mode: 'stop' }), set.usb)
   await p.evaluate((set) => window.__pm7((s) => {
-    const { ui, sc, selected, view, bank, stereo, lcr, dyn, osc } = { ui: {}, selected: 'ch 1', view: 'selected', bank: 'in1', ...set }
+    const { ui, sc, selected, view, bank, stereo, lcr, dyn, osc, mount, geq, auto, rk, filled, usb, rec } = { ui: {}, selected: 'ch 1', view: 'selected', bank: 'in1', ...set }
     s.selected = selected
     Object.assign(s.ui.bays[1], { view, bank, layer: 0, sendKind: stereo || bank === 'in1' ? 'mix' : 'mtx', sendBank: 0 })
     Object.assign(s.ui, { popup: '', sub: '', popupBay: 1, meters: 'INPUT', sendTo: 'mix 1', assign: { dca: 0, mute: 0, bySel: false }, ...ui })
+    Object.assign(s.recorder, { titles: true, repeat: false, gain: [0, 0], rate: '48kHz', format: 'WAV 16bit', ...rec }); s.patch.rec = usb ? ['dout 1', 'dout 2'] : ['', '']; s.patch.inputs[72] = usb ? 'USB 1' : ''; s.patch.inputs[73] = usb ? 'USB 2' : ''; s.ui.edit = ui.edit ?? ''; s.ui.rk.typed = 'Song'
     s.buses.stereo.fill(!!stereo); s.ui.over = ui.over ?? ''
     const time = Date.UTC(2015, 7, 7, 10, 38, 2)
-    s.scenes = [[100, 'SCENE1'], [105, 'SCENE1_5'], [110, 'SCENE1_10'], [115, 'SCENE1_15'], [200, 'SCENE2'], [210, 'SCENE2_10'], [220, 'SCENE2_20'], [300, 'SCENE3'], [500, 'SCENE5']].map(([num, title], i) => ({ ...structuredClone(s.scene.set), num, title, comment: `comment ${String(i + 1).padStart(2, '0')}`, protect: i !== 4, data: '{}', time, focusOn: i < 5, gpiOn: i > 1 && i < 7, fadeOn: i > 3, fade: i, gpi: i ? 'TTTTTTTTTTTTTTTT' : 'TTYY----TTYY----' }))
+    s.scenes = [[100, 'SCENE1'], [105, 'SCENE1_5'], [110, 'SCENE1_10'], [115, 'SCENE1_15'], [200, 'SCENE2'], [210, 'SCENE2_10'], [220, 'SCENE2_20'], [300, 'SCENE3'], [500, 'SCENE5']].map(([num, title], i) => ({ ...structuredClone(s.scene.set), num, title, comment: `comment ${String(i + 1).padStart(2, '0')}`, protect: i !== 4, data: '{}', time, focusOn: i < 5, gpiOn: i > 1 && i < 7, fadeOn: i > 3, fade: i, playOn: true, song: i < 2 ? '44.1kHz.wav' : '', offset: i / 2, gpi: i ? 'TTTTTTTTTTTTTTTT' : 'TTYY----TTYY----' }))
     Object.assign(s.scene, { cur: 100, sel: 200, title: 'SCENE1' }); s.scene.set.comment = 'comment 01'; s.setup.date.offset = 0
     s.events.list = [{ trig: 'M', what: '' }, { trig: 'I600', what: '' }, { trig: 'T5', what: 'SCENE|100' }]
     s.overlay.on = true; s.overlay.offsets = { 'fader|ch 1': 1, 'send|ch 2|0': -3 }; s.overlay.exclude = { 'ch 1': true }
     Object.assign(s.ui.ev, { draft: ui.sub === 'event' ? 'SCENE' : 'T,0,0,0,0', field: 3 })
-    Object.assign(s.ui.sc, { tab: 'comment', sort: 'no', down: false, multi: false, at: 100, open: '', row: 0, col: 0, cell: 'mix 1|ch 2', draft: ui.popup === 'scene/gpi' ? 'TTYY----TTYY----' : JSON.stringify({ fade: 0, to: '1'.repeat(230) }), title: 'SCENE1', comment: 'OPENING', to: '100', many: 'SINGLE', pick: 0, ...sc })
+    Object.assign(s.ui.sc, { tab: 'comment', sort: 'no', down: false, multi: false, at: 100, open: '', row: 0, col: 0, cell: 'mix 1|ch 2', draft: ui.popup === 'scene/play' ? '{"song":"","offset":0}' : ui.popup === 'scene/gpi' ? 'TTYY----TTYY----' : JSON.stringify({ fade: 0, to: '1'.repeat(230) }), title: 'SCENE1', comment: 'OPENING', to: '100', many: 'SINGLE', pick: 0, ...sc })
+    const R = window.__pm7Rack
+    s.rack.units = {}; s.rack.geq = {}; s.rack.auto = { ...s.rack.auto, size: 0, ch: [] }
+    if (auto) { R.mountAuto(s, auto); s.rack.auto.ch.forEach((x, i) => { x.group = Math.floor((i % 12) / 2) % 5 }); s.rack.auto.ch[0].weight = -17; s.rack.auto.ch[0].src = 'ins 0 0 ch 1' }
+    for (const [type, half] of geq ?? []) R.mountGeq(s, half, type, 'geq')
+    for (const u of Object.values(s.rack.geq)) if (u.gain.length) [-5, 0, 4.5, 8.5, -6.5, -1].forEach((g, i) => { u.gain[i] = g })
+    for (const [type, ver, at] of mount ?? []) R.mountPlug(s, at, type, ver, 'rack')
+    for (const [type, at, to] of filled ?? []) R.mountPlug(s, at, type, 'STEREO', to)
+    if (s.rack.units[0] && !filled) { s.rack.units[0].src = ['mix 1', 'mix 2']; s.rack.units[0].safe = [true, true]; s.patch.inputs[0] = 'PLUG 1 L'; s.patch.inputsB[0] = 'PLUG 1 R' }
+    s.rack.units = { ...s.rack.units } // a fresh object: the rack keeps its sources by it
+    Object.assign(s.ui.rk, { at: 0, gat: 0, side: 0, group: 0, faders: -1, links: 0, top: 0, insTop: 0, geqTop: 0, auSel: 0, auTop: 0, pick: '', ver: '', ...rk })
     const c = s.channels[0]
     Object.assign(c, { gain: 24, phantom: true, invert: true, gc: true, gcGain: 12 }); c.silk.on = true; c.silk.texture = 5; c.eq.bands[0].bypass = true; c.eq.bands[1].gain = 5; c.eq.bands[2].gain = -8; c.hpf.on = true; c.sends.pre[0] = true; c.sends.level[0] = -10
     for (const x of s.channels) { x.lcr.on = !!lcr; x.delay.ms = 999.98 }

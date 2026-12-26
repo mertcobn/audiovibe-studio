@@ -10,6 +10,7 @@ import { exists, select, setLayer } from './layers'
 import { isMenu, menuKnobs, pressMenu } from './menus'
 import { tempLink } from './links'
 import { openPort } from './ports'
+import { RACK_LISTS, touched } from './rackMenu'
 import { getPath, optionsOf, setPath } from './menuPath'
 import { dynKnobs, pairOf, param, toggleGc, toggleSend } from './params'
 import {
@@ -124,6 +125,7 @@ export function touchKnob(d: D, turn: string, shift: boolean): void {
   const again = d.ui.touch === name && (!id || d.selected === id)
   if (id) select(d, id)
   d.ui.touch = name
+  if (/^[%&]/.test(name)) touched(d, name)
   if (windowOn(d, bay)) {
     windowKnobs(d).forEach((list, c) => {
       const at = list.findIndex(([l, n]) => l === id && n === name)
@@ -183,6 +185,7 @@ const slope = (key: 'hpf' | 'lpf', slopes: readonly number[]): List => ({
 })
 const ui = <K extends 'meters' | 'meterIn' | 'meterOut' | 'frameRate'>(key: K, options: readonly string[]): List => ({ options: () => options, get: (s) => s.ui[key], set: (d, _, v) => { d.ui[key] = v } })
 export const LISTS: Record<string, List> = {
+  ...RACK_LISTS,
   // settings of the menus by their path (menuPath.ts)
   opt: { options: (_, path) => optionsOf(path), get: (s, path) => String(getPath(s, path) ?? ''), set: (d, path, v) => setPath(d, path, v) },
   'ev-source': { options: () => TC_SOURCES, get: (s) => s.events.source, set: (d, _, v) => { d.events.source = v; d.ui.ev.play = false } },

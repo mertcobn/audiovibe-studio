@@ -2,6 +2,14 @@
 // SELECTED CHANNEL VIEW (OM p.99) on bay C. Positions are photo pixels; `du` moves a view to the other bay.
 // What a touch does: model/screen.ts; what opens over them: Popups.tsx, Windows.tsx, MeterScreen.tsx.
 
+import { PlugIcon } from './PlugIcons'
+import { insertTitles } from './rackParts'
+import type { Tools } from './windowParts'
+import { PanelDefs } from './panelKit'
+import { DynDefs } from './panels/Dyn'
+import { EqDefs } from './panels/Eq'
+import { ModDefs } from './panels/Mod'
+import { IconDefs } from './PlugIcons'
 import { memo, useEffect, useState, type ReactNode } from 'react'
 import { eventText } from '../model/events'
 import { useTimeCode } from './timeCode'
@@ -308,7 +316,7 @@ const eqLine = ({ ch, x0, x1, y, h }: { ch: Strip; x0: number; x1: number; y: nu
   eqCurve(ch, EQ_FREQS).map((db, i) => [x0 + ((x1 - x0) * i) / 40, y - Math.max(-20, Math.min(20, db)) * (h / 20)] as [number, number])
 
 /** One channel of the OVERVIEW: fields top to bottom as on the photo. */
-const OverviewStrip = memo(function OverviewStrip({ strip, id: strId, u, selected, mixNames, first, touch, pairs, hide, digital }: { hide: boolean; digital: boolean; strip: Strip; id: string; u: number; selected: boolean; mixNames: string; first: number; touch: string; pairs: string }) {
+const OverviewStrip = memo(function OverviewStrip({ strip, id: strId, u, selected, mixNames, first, touch, pairs, hide, digital, blocks }: { blocks: string; hide: boolean; digital: boolean; strip: Strip; id: string; u: number; selected: boolean; mixNames: string; first: number; touch: string; pairs: string }) {
   const ch = asChannel(strip)
   const input = isChannel(strip)
   const x = (d: number, y: number) => X(u - HALF, y) + d
@@ -367,6 +375,7 @@ const OverviewStrip = memo(function OverviewStrip({ strip, id: strId, u, selecte
         <g key={k}>
           <path d={q(6.6, 29, 409.2 + k * 8, 416 + k * 8, 1)} fill={ch.insert[k] ? '#dfe4ec' : '#1c222c'} />
           {t(17.8, 412.8 + k * 8, 7, `INS ${k + 1}`, ch.insert[k] ? 'is-dark' : 'is-dim')}
+          {[0, 1, 2, 3].map((i) => blocks[k * 4 + i] === 'x' && <path key={i} d={q(32 + i * 6.2, 36.8 + i * 6.2, 409.6 + k * 8, 415.4 + k * 8)} fill="#a9bfe4" />)}
           <path d={`M${x(33, 416)} 416.2h22`} className="pm7-s-grid" strokeDasharray=".8 5.4" />
         </g>
       ))}
@@ -442,7 +451,7 @@ export function OverviewScreen({ state, bay, lanes }: ScreenProps) {
       {BAYS[0].map((u, i) => {
         const id = lanes[i]
         const strip = stripOf(state, id)
-        return strip && <OverviewStrip key={i} digital={state.prefs[bay ? 'gainC' : 'gainL'] === 'DIGITAL GAIN'} hide={state.ui.hideIcons} u={u} id={id} strip={strip} selected={state.selected === id} mixNames={names} first={(sendKind === 'mtx' ? MIXES : 0) + sendBank * 12} touch={state.ui.touch} pairs={pairs} />
+        return strip && <OverviewStrip key={i} blocks={[0, 1].flatMap((n) => insertTitles(state, id, n).map(({ b }) => (b ? 'x' : '-'))).join('')} digital={state.prefs[bay ? 'gainC' : 'gainL'] === 'DIGITAL GAIN'} hide={state.ui.hideIcons} u={u} id={id} strip={strip} selected={state.selected === id} mixNames={names} first={(sendKind === 'mtx' ? MIXES : 0) + sendBank * 12} touch={state.ui.touch} pairs={pairs} />
       })}
       <Names state={state} bay={0} lanes={lanes} mark />
       <path d={`M${X(BAYS[0][11] + HALF, 311)} 311L${X(BAYS[0][11] + HALF, 672)} 672`} className="pm7-s-line is-strip" />
@@ -451,6 +460,8 @@ export function OverviewScreen({ state, bay, lanes }: ScreenProps) {
 }
 
 const TEAL = '#129484'
+/** The tools of an icon that stands on the canvas itself. */
+const FLAT = { x: (a: number, b: number) => X(a, b), y: (b: number) => b } as Tools
 /** SELECTED CHANNEL VIEW (OM p.99-104). */
 export function SelectedScreen({ state, bay, lanes }: ScreenProps) {
   const p = shift(0)
@@ -539,9 +550,7 @@ export function SelectedScreen({ state, bay, lanes }: ScreenProps) {
     const y = 427.5 + i * 33.2
     return (
       <g key={`i${i}`}>
-        {black(1562.4, 1601.8, y, y + 27.4)}
-        {[1605.8, 1648.8, 1691.8].map((x) => <g key={x}>{black(x, x + 39.8, y, y + 27.4)}{t(x + 19.6, y + 13.6, 8.6, 'BLANK')}</g>)}
-        {t(1582, y + 13.6, 8.6, 'BLANK')}
+        {insertTitles(state, id, i).map(({ b, icon }, k) => { const x = [1562.4, 1605.8, 1648.8, 1691.8][k]; return <g key={k}>{black(x, x + 39.7, y, y + 27.4)}{b ? <PlugIcon t={FLAT} type={icon} x={x + 1.4} y={y + 2.4} w={36.8} h={22.6} /> : t(x + 19.7, y + 13.6, 8.6, 'BLANK')}</g> })}
         <B p={p} x0={1739.8} x1={1777} y0={y} y1={y + 19} kind={onOff(ch.insert[i])} btn={flip(`ins-${i + 1}`)}>ON</B>
         {hit(1562.4, 1731.6, y, y + 27.4, win('ins'))}
       </g>
@@ -644,8 +653,8 @@ export function SelectedScreen({ state, bay, lanes }: ScreenProps) {
       <path d={`M${1257.8} 315L${1264.2} 650${inputs ? 'M1431.6 316L1432 340' : ''}M1546.8 316L1547.2 338`} className="pm7-s-line is-strip" />
 
       {inputs && <>
-      {black(1263, 1342, 316.4, 338.6)}{t(1300, 322.4, 8.6, port(input))}{popup(1334.6, 318.8)}
-      {black(1348.6, 1427.4, 316.4, 338.6)}{t(1367.6, 323, 7.6, port(state.patch.inputsB[n - 1]))}{popup(1420, 318.8)}
+      {black(1263, 1342, 316.4, 338.6)}{t(1300, 322.4, Math.min(8.6, 78 / (port(input).length || 1)), port(input))}{popup(1334.6, 318.8)}
+      {black(1348.6, 1427.4, 316.4, 338.6)}{t(state.patch.inputsB[n - 1] ? 1381 : 1367.6, 323, Math.min(7.6, 68 / (port(state.patch.inputsB[n - 1]).length || 1)), port(state.patch.inputsB[n - 1]))}{popup(1420, 318.8)}
       <path d="M1311 338.6V343M1356.4 338.6V343" className="pm7-s-line" />
       {t(1437, 318.8, 7.6, 'D.OUT', 'is-grey is-plain', 'start')}
       {black(1437, 1468.6, 330.2, 338.4)}{t(1452, 334.4, 6.4, fmtDb(ch.direct.level))}
@@ -740,6 +749,16 @@ export const ScreenDefs = memo(function ScreenDefs() {
   )
   return (
     <defs>
+      <IconDefs />
+      {g('pm7-r-bar', '#414f56', '#37474c', '#37444b', '#333f45')}
+      {g('pm7-r-btn', '#333e43', '#2a3338', '#232b2f', '#1e2629')}
+      {g('pm7-r-green', '#5fe85a', '#3fd63a', '#24b51e', '#35d02c')}
+      {g('pm7-r-cap', '#dfe3e4', '#6d7578', '#59626a', '#b9bfc1')}
+      {g('pm7-a-steel', '#8f9a9f', '#6b767b', '#525c61', '#3e474b')}
+      {g('pm7-a-dark', '#4a5357', '#343c40', '#262c2f', '#2f363a')}
+      <PanelDefs /><ModDefs /><EqDefs /><DynDefs />
+      <pattern id="pm7-r-stripes" width="8" height="2.42" patternUnits="userSpaceOnUse"><rect width="8" height="2.42" fill="#28323a" /><rect y="1.5" width="8" height="0.8" fill="#161c20" /></pattern>
+      <linearGradient id="pm7-r-silver" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#a9bbbf" /><stop offset="1" stopColor="#6d848a" /></linearGradient>
       {g('pm7-s-dark', '#39414e', '#2f3642', '#262d38', '#222832')}
       {g('pm7-s-light', '#f4f2ec', '#e6e3dc', '#dedbd3', '#cfccc4')}
       {g('pm7-s-red', '#ec7f78', '#e25a52', '#d6281a', '#c9200f')}
@@ -756,6 +775,7 @@ export const ScreenDefs = memo(function ScreenDefs() {
       {g('pm7-w-bg', '#1c1d1f', '#202123', '#202123', '#1a1b1d')}
       {g('pm7-w-dark', '#2a2b2e', '#26272a', '#26272a', '#222326')}
       {g('pm7-w-blue', '#3a536d', '#34495f', '#34495f', '#2c3f53')}
+      <linearGradient id="pm7-w-steel" x1="0" y1="0" x2="1" y2="0.25"><stop offset="0" stopColor="#a9bcc8" /><stop offset=".14" stopColor="#c3d3da" /><stop offset=".3" stopColor="#98abb7" /><stop offset=".5" stopColor="#8a9ba7" /><stop offset=".68" stopColor="#a7b8c2" /><stop offset=".86" stopColor="#c0ced5" /><stop offset="1" stopColor="#93a5b0" /></linearGradient>
       <linearGradient id="pm7-w-silver" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#c6c8cb" /><stop offset=".35" stopColor="#a5a8ad" /><stop offset=".6" stopColor="#b8bbbf" /><stop offset="1" stopColor="#8f9298" /></linearGradient>
       {g('pm7-s-yellow', '#eef07a', '#e6e95a', '#dcdf30', '#cfd222')}
       {g('pm7-s-bar', '#323946', '#1d232d', '#12161e', '#1a1f29')}

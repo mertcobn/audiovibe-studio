@@ -93,8 +93,24 @@ export function setParams(f: Draft<Filters>, ids: string[], params: string[], v:
 }
 export const otherOn = (kind: FilterKind, f: Filters, i: number) => bit(f.bus, i, starts(kind))
 export const setOther = (kind: FilterKind, f: Draft<Filters>, i: number, v: boolean) => { f.bus = setBits(f.bus, OTHER_COUNT, starts(kind), [i], v) }
-export const rackOn = (kind: FilterKind, f: Filters, i: number) => bit(f.racks, i, starts(kind))
-export const setRack = (kind: FilterKind, f: Draft<Filters>, i: number, v: boolean) => { f.racks = setBits(f.racks, RACK_COUNT, starts(kind), [i], v) }
+/** The switch of PLUG-IN / GEQ ALLOCATION; before it the sides of the plug-ins, then the GEQs. */
+export const RACK_ALL = RACK_COUNT - 1
+/** What stands behind a switch on the racks: the PARAM SAFE of a side of a plug-in, of the halves of a GEQ or of channels of the Automixer. */
+function safesAt(s: S, i: number): { get: boolean; set: (v: boolean) => void }[] {
+  const g = i - RACK_ROWS * 32
+  if (g < 0) { const u = s.rack.units[i >> 1]; return u ? [{ get: u.safe[i & 1], set: (v) => { u.safe[i & 1] = v; if (u.params.length === 1) u.safe[1 - (i & 1)] = v } }] : [] }
+  return [2 * g, 2 * g + 1].flatMap((h) => { const u = s.rack.geq[h] ?? s.rack.auto.ch[h]; return u ? [{ get: u.safe, set: (v: boolean) => { u.safe = v } }] : [] })
+}
+/** For Recall Safe the switches are those of the racks: PARAM SAFE and SAFE PLUG-IN/GEQ ALLOCATION. */
+export function rackOn(s: S, kind: FilterKind, f: Filters, i: number): boolean {
+  if (kind !== 'safe') return bit(f.racks, i, starts(kind))
+  return i === RACK_ALL ? s.rack.safeAlloc : safesAt(s, i).some((x) => x.get)
+}
+export function setRack(d: Draft<Pm7State>, kind: FilterKind, i: number, v: boolean): void {
+  if (kind !== 'safe') { const f = filterOf(d, kind); f.racks = setBits(f.racks, RACK_COUNT, starts(kind), [i], v); return }
+  if (i === RACK_ALL) d.rack.safeAlloc = v
+  else for (const x of safesAt(d, i)) x.set(v)
+}
 
 /** The boxes of the FOCUS tab: 2 everything, 1 some, 0 nothing. */
 export function focusMarks(f: Filters): [string, number][] {

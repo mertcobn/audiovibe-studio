@@ -1,13 +1,14 @@
 // The SCENE screens (OM p.312-343): SCENE LIST with its five views, SCENE STORE, FOCUS, FADE TIME and GPI of a scene, RECALL SAFE,
 // GLOBAL PASTE, OVERLAY, in the places of the manual's pictures. What they do: model/sceneMenu.ts.
 
+import { useStore } from 'zustand'
+import { linkable, pm7Usb, SONGS, timeText } from '../recorder'
 import type { ReactNode } from 'react'
 import { filterOf, focusMarks, GEQ_COUNT, hasParam, OTHER, otherOn, paramLabel, RACK_ROWS, rackOn } from '../model/filters'
 import { offsetOf } from '../model/overlay'
 import { chosenScenes, findScene, sceneNo, scenesShown, sceneTitle } from '../model/scenes'
 import {
-  cellState, fadeDraft, fadeHas, GRID_COLS, GRID_ROWS, gridColumns, gridKind, gridLines, LIST_VIEWS, numberState, OVER_COLS, OVER_ROWS, overCell, overColumns, overHas, overKey, overLines, overValue, pasteList, setOfScene, stripsState,
-} from '../model/sceneMenu'
+  cellState, fadeDraft, fadeHas, GRID_COLS, GRID_ROWS, gridColumns, gridKind, gridLines, LIST_VIEWS, numberState, OVER_COLS, OVER_ROWS, overCell, overColumns, overHas, overKey, overLines, overValue, pasteList, setOfScene, stripsState, linkDraft } from '../model/sceneMenu'
 import { CHANNELS, DCAS, MATRICES, MIXES, type Pm7State, type SceneSet } from '../model/state'
 import { clockText } from '../model/system'
 import { EventList, EventWindows } from './Events'
@@ -40,21 +41,22 @@ function SceneList({ t }: { t: Tools }) {
   const at = list.findIndex((x) => x.num === s.scene.sel)
   const chosen = chosenScenes(s)
   const undo = s.scene.undo.kind
+  const songs = linkable(useStore(pm7Usb))
   const right: [string, number, number][] = view === 'comment' ? [['COMMENT', 497, 719], ['STATUS', 721, 823], ['TIME|STAMP', 825, 924]] : view === 'play' ? [['LINK', 497, 560], ['SONG TITLE', 562, 850], ['OFFSET', 852, 924]] : [[{ focus: 'FOCUS', fade: 'FADE', gpi: 'GPI OUT' }[view]!, 497, 924]]
   const sorter = (x: number, key: string) => <g key={key}>{t.btn(x, 98, x + 32, 130, '', c.sort === key ? 'white' : 'off', `scn-sort|${key}`)}{c.sort === key && down(t, x + 16, 114, c.down)}</g>
-  const status = (x: SceneSet, y: number) => <>{x.focusOn && tag(t, 724, y + 5, 45, 'FOCUS', BLUE)}{x.gpiOn && tag(t, 774, y + 5, 45, 'GPI', '#8d3f9e')}{x.fadeOn && tag(t, 724, y + 22, 45, 'FADE', '#cfd23a', 'is-dark')}</>
+  const status = (x: SceneSet, y: number) => <>{x.focusOn && tag(t, 724, y + 5, 45, 'FOCUS', BLUE)}{x.gpiOn && tag(t, 774, y + 5, 45, 'GPI', '#8d3f9e')}{x.fadeOn && tag(t, 724, y + 22, 45, 'FADE', '#cfd23a', 'is-dark')}{x.playOn && tag(t, 774, y + 22, 45, 'PLAY', GREEN)}</>
   /** What a view shows of a scene, or of CURRENT SETTING (-1), its top at y. */
   const cells = (x: SceneSet, num: number, y: number, lit: boolean): ReactNode => {
     const ink = lit ? 'is-dark' : ''
     const comment = <g key="c" data-btn={num < 0 ? 'scn-comment|' : `scn-open|title|${num}`} role="button" className="pm7-btn">{t.rect(499, y + 2, 717, y + 37, lit ? PICKED : '#0f1011', 1.4, lit ? '#f4f4f6' : EDGE, 1)}{t.text(505, y + 20, 13.4, x.comment.slice(0, 27), ink, 'start')}{t.popupMark(707, y + 7)}</g>
-    const on = (label: string, key: 'focusOn' | 'fadeOn' | 'gpiOn') => t.btn(499, y + 3, 558, y + 36, label, onOff(x[key]), `scn-on|${key}|${num}`, 13)
+    const on = (label: string, key: 'focusOn' | 'fadeOn' | 'gpiOn' | 'playOn') => t.btn(499, y + 3, 558, y + 36, label, onOff(x[key]), `scn-on|${key}|${num}`, 13)
     const set = (what: string) => <g key="set">{t.btn(567, y + 3, 626, y + 36, 'SET', 'dark', `scn-set|${what}|${num}`, 13.5)}{t.popupMark(617, y + 9)}</g>
     switch (view) {
       case 'comment': return comment
       case 'focus': return <>{on('FOCUS', 'focusOn')}{set('focus')}{focusMarks(x.focus).map(([l, n], i) => tag(t, 631 + (i % 4) * 74.4, y + 4 + Math.floor(i / 4) * 16.6, 70, l, n === 2 ? GREEN : n ? BLUE : '#4b4c50', n ? '' : 'is-grey', 14))}</>
       case 'fade': return <>{on('FADE', 'fadeOn')}{set('fade')}{t.text(893, y + 20, 14, `${x.fade.toFixed(1)}s`, `is-btn ${ink}`, 'end')}</>
       case 'gpi': return <>{on('GPI', 'gpiOn')}{set('gpi')}{range(8).map((i) => { const v = x.gpi[i]; return <g key={i}>{t.text(646 + i * 37, y + 10, 9.4, `PORT${i + 1}`, lit ? 'is-dark' : 'is-grey')}{tag(t, 629.5 + i * 37, y + 20, 33, v === 'T' ? 'TRIG' : v === 'Y' ? 'TALLY' : '----', v === 'T' ? '#c84f72' : v === 'Y' ? BLUE : '#141517')}</g> })}</>
-      default: return <>{t.btn(499, y + 3, 558, y + 36, 'PLAY', 'off', undefined, 13)}{t.rect(564, y + 2, 848, y + 37, lit ? PICKED : '#0f1011', 1.4, lit ? '#f4f4f6' : EDGE, 1)}{t.text(904, y + 20, 14, '0.0s', `is-btn ${ink}`, 'end')}</>
+      default: return <>{on('PLAY', 'playOn')}<g data-btn={`scn-set|play|${num}`} role="button" className="pm7-btn">{t.rect(564, y + 2, 848, y + 37, lit ? PICKED : '#0f1011', 1.4, lit ? '#f4f4f6' : EDGE, 1)}{t.text(572, y + 20, 13.4, (songs.find((o) => o.file === x.song)?.title ?? x.song).slice(0, 34), ink, 'start')}{t.popupMark(838, y + 7)}</g>{t.text(904, y + 20, 14, `${x.offset.toFixed(1)}s`, `is-btn ${ink}`, 'end')}</>
     }
   }
   const lines: [number, number][] = [[6, 84], [87, 444], [446, 494], ...right.map(([, a, b]): [number, number] => [a, b])]
@@ -216,12 +218,12 @@ function Racks({ t }: { t: Tools }) {
   const kind = gridKind(s)
   const f = filterOf(s, kind)
   const tab = s.ui.sc.rackTab
-  const ab = (x: number, y: number, i: number, l: string) => <g key={i} data-btn={`f-rack|${i}`} role="button" className="pm7-btn">{t.rect(x, y, x + 24, y + 24, rackOn(kind, f, i) ? GREEN : '#26272a', 1.6, '#0d0e10', 0.8)}{t.text(x + 12, y + 12.4, 13, l, rackOn(kind, f, i) ? '' : 'is-grey')}</g>
+  const ab = (x: number, y: number, i: number, l: string) => <g key={i} data-btn={`f-rack|${i}`} role="button" className="pm7-btn">{t.rect(x, y, x + 24, y + 24, rackOn(s, kind, f, i) ? GREEN : '#26272a', 1.6, '#0d0e10', 0.8)}{t.text(x + 12, y + 12.4, 13, l, rackOn(s, kind, f, i) ? '' : 'is-grey')}</g>
   const all = RACK_ROWS * 32 + GEQ_COUNT
   return (
     <Frame t={t} title={`${WINDOW[kind]} [PLUG-IN/GEQ]`} y1={602}>
       {subTabs(t, ['PLUG-IN a-f', 'PLUG-IN g-l', 'PLUG-IN m-r', 'PLUG-IN s-x', 'GEQ'].map((l, i): [string, string] => [String(i), l]), String(tab), 51, 114, 126, (id) => `f-tab|${id}`)}
-      {t.line([[2, 90], [1025, 90]], EDGE, 1.6)}{t.btn(27, 110, 142, 160, ['PLUG-IN / GEQ', 'ALLOCATION'], rackOn(kind, f, all) ? 'green' : 'off', `f-rack|${all}`, 13.6)}
+      {t.line([[2, 90], [1025, 90]], EDGE, 1.6)}{t.btn(27, 110, 142, 160, ['PLUG-IN / GEQ', 'ALLOCATION'], rackOn(s, kind, f, all) ? 'green' : 'off', `f-rack|${all}`, 13.6)}
       {tab < 4 ? <>
         {range(16).map((i) => <g key={i}>{t.rect(27 + i * 62, 183, 87.6 + i * 62, 200, HEAD)}{t.text(57 + i * 62, 192, 12, String(i + 1), 'is-grey')}</g>)}
         {range(6).map((r) => <g key={r}>{t.rect(9, 202 + r * 58, 25, 258.6 + r * 58, HEAD)}{t.text(17, 230 + r * 58, 13, String.fromCharCode(97 + tab * 6 + r), 'is-grey')}{range(16).map((i) => <g key={i}>{t.rect(27 + i * 62, 202 + r * 58, 87.6 + i * 62, 258.6 + r * 58, CELL)}{[0, 1].map((k) => ab(29.6 + i * 62 + k * 30, 230 + r * 58, (tab * 6 + r) * 32 + i * 2 + k, 'AB'[k]))}</g>)}</g>)}
@@ -268,6 +270,38 @@ function GpiWindow({ t }: { t: Tools }) {
       {range(8).map((i) => <g key={i}>{t.text(207 + i * 101.8, 140, 14.6, String(i + 1), 'is-grey')}</g>)}
       {['CS', 'DSP'].map((l, r) => <g key={l}>{t.rect(55, 155.4 + r * 53, 154, 207 + r * 53, HEAD)}{t.text(104, 182 + r * 53, 14.6, l, 'is-grey')}{range(8).map((i) => { const v = draft[r * 8 + i]; return <g key={i}>{t.rect(156 + i * 101.8, 155.4 + r * 53, 256.6 + i * 101.8, 207 + r * 53, CELL)}{t.btn(163 + i * 101.8, 161 + r * 53, 250 + i * 101.8, 200 + r * 53, v === 'T' ? 'TRIGGER' : v === 'Y' ? 'TALLY' : 'OFF', v === 'T' ? 'red' : v === 'Y' ? 'blue' : 'off', `gpi-port|${r * 8 + i}`, 14.6)}</g> })}</g>)}
       {t.btn(249, 313, 387, 358, 'CANCEL', 'dark', 'close|', 14.6)}{t.btn(639, 313, 777, 358, 'OK', 'dark', 'gpi-ok|', 14.6)}
+    </Frame>
+  )
+}
+
+/** PLAYBACK LINK (OM p.329): the song a scene plays and the seconds until it starts. */
+function PlayWindow({ t }: { t: Tools }) {
+  const { titles } = t.s.recorder
+  const { song } = linkDraft(t.s)
+  const songs = [null, ...linkable(useStore(pm7Usb))]
+  const at = Math.max(0, songs.findIndex((x) => x?.file === song))
+  const cols: [string, number, number][] = [['NO.', 180, 230], [titles ? 'SONG TITLE' : 'FILE NAME', 232, 584], ['ARTIST', 586, 766], ['TIME', 768, 848]]
+  return (
+    <Frame t={t} title="PLAYBACK LINK" y1={602}>
+      {t.text(227, 58, 10.6, 'PATH', 'is-grey', 'start')}{t.rect(227, 68, 623, 98, '#0b0c0d', 1.4)}{t.text(237, 84, 13.6, SONGS, '', 'start')}
+      {t.rect(174, 108, 854, 540, '#1f2022', 2.4)}
+      {cols.map(([l, a, b]) => <g key={l}>{t.rect(a, 113, b, 144, HEAD)}{t.text((a + b) / 2, 129, 13.6, l, 'is-grey')}</g>)}
+      {range(10).map((i) => {
+        const x = songs[at + i - 5]
+        const y = 145.6 + i * 32
+        const lit = i === 5
+        const word = (a: number, v: string) => t.text(a, y + 16, 11.8, v, lit && x ? 'is-dark is-btn' : 'is-btn')
+        return (
+          <g key={i} data-btn={x !== undefined ? `play-song|${x?.file ?? ''}` : undefined} role={x !== undefined ? 'button' : undefined} className={x !== undefined ? 'pm7-btn' : undefined}>
+            {cols.map(([l, a, b]) => <g key={l}>{t.rect(a, y, b, y + 30.6, lit ? '#a9a9ac' : CELL)}</g>)}
+            {x === null && word(407, '--- NO ASSIGN ---')}
+            {x && <>{word(205, String(at + i - 5))}{word(408, (titles ? x.title : x.file).slice(0, 48))}{word(676, x.artist.slice(0, 24))}{word(808, timeText(x.secs).slice(1))}</>}
+          </g>
+        )
+      })}
+      {t.knob(214, 504, '', 'scn-song', { r: 18, value: 0 })}{t.btn(445, 484, 513, 521, ['SONG', 'TITLE'], titles ? 'white' : 'dark', 'rec-show|title', 13.6)}{t.btn(515, 484, 583, 521, ['FILE', 'NAME'], titles ? 'dark' : 'white', 'rec-show|file', 13.6)}
+      {t.text(811, 475, 10.6, 'OFFSET', 'is-grey')}{t.knob(811, 504, '', 'scn-offset', { r: 17, value: 0 })}{t.text(810, 531, 10.6, `${linkDraft(t.s).offset.toFixed(1)}s`)}
+      {t.btn(365, 547, 479, 586, 'CANCEL', 'dark', 'close|', 14)}{t.btn(549, 547, 663, 586, 'OK', 'dark', 'play-ok|', 14)}
     </Frame>
   )
 }
@@ -412,6 +446,7 @@ export function SceneScreen({ s, bay }: { s: Pm7State; bay: 0 | 1 }) {
     case 'focus': return <Frame t={t} title={`SCENE SETUP (FOCUS) ${titleOf(s)}`} y1={602}><Grid t={t} /></Frame>
     case 'fade': return setOfScene(s, s.ui.sc.at) && <FadeWindow t={t} />
     case 'gpi': return <GpiWindow t={t} />
+    case 'play': return <PlayWindow t={t} />
     case 'paste': return <Paste t={t} />
     case 'overlay': return <Overlay t={t} />
     case 'events': return <><EventList t={t} /><EventWindows t={t} /></>

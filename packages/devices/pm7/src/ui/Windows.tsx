@@ -1,6 +1,8 @@
 // The CH PARAMETER window (OM p.193-237): ten tabs and what opens on top of them, laid out in the pixels of the
 // manual's pictures. What a touch does is in model/screen.ts.
 
+import { blockBypassed } from '../model/rack'
+import { insertCell as insertBlock, insertTitles } from './rackParts'
 import { memo, type ReactNode } from 'react'
 import { levelAt, type MeterPointName, type Pm7Meters } from '../meters'
 import { dynLine } from '../model/dyn'
@@ -178,7 +180,7 @@ const insertCell = (n: 0 | 1): Cell => (t, id, x, x0) => (
     {t.btn(x0 + 3, 171, x0 + 78, 203, 'ON', onOff(x.insert[n]), `flip|${id}|ins-${n + 1}`)}
     {t.text(x0 + 41, 228, 10.5, 'INS POINT', 'is-grey')}
     {t.field(x0 + 2, 235, x0 + 79, 270, split(shownPoint(x, x.insertPoint[n])), { list: `ins${n + 1}-point|${id}` })}
-    {['A', 'B', 'C', 'D'].map((k, i) => <g key={k}>{t.text(x0 + 41, 279 + i * 72, 10.5, k, 'is-grey')}{t.field(x0 + 2, 285 + i * 72, x0 + 79, 340 + i * 72, 'BLANK')}</g>)}
+    {['A', 'B', 'C', 'D'].map((k, i) => <g key={k}>{t.text(x0 + 41, 279 + i * 72, 10.5, k, 'is-grey')}{insertBlock(t, id, n, i, x0 + 2, 285 + i * 72, x0 + 79, 340 + i * 72, 12)}</g>)}
   </g>
 )
 const delayCell: Cell = (t, id, x, x0) => (
@@ -309,7 +311,7 @@ function Grid({ t, page, height, cell, win }: { t: Tools; page: string; height: 
 const spread = (n: number, lo: number, hi: number) => Array.from({ length: n }, (_, i) => lo + ((hi - lo) * i) / (n - 1))
 const FREQS = Array.from({ length: 129 }, (_, i) => 20 * 1000 ** (i / 128))
 const FEW = Array.from({ length: 33 }, (_, i) => 20 * 1000 ** (i / 32))
-const freqPos = (f: number) => Math.log(f / 20) / Math.log(1000)
+export const freqPos = (f: number) => Math.log(f / 20) / Math.log(1000)
 const EqCell = memo(function EqCell({ t, x, x0, y0 }: { t: Tools; x: Strip; x0: number; y0: number }) {
   const pts = eqCurve(x, FEW).map((db, i): [number, number] => [x0 + 2 + (i / 32) * 78, y0 + 16 - Math.max(-15, Math.min(15, (db * 15) / 18))])
   return <g>{t.line([...pts, [x0 + 80, y0 + 16], [x0 + 2, y0 + 16]], 'none', 0, '#1f7a5e')}{t.line([[x0 + 2, y0 + 16], [x0 + 80, y0 + 16]], '#e8ebf1', 0.6)}{t.line(pts, x.eq.on ? '#5fe0b4' : '#7d8390', 0.8)}</g>
@@ -484,8 +486,8 @@ function InsertPage({ t, x, id }: { t: Tools; x: Strip; id: string }) {
                 <g key={k}>
                   {t.line([[x0 - 19, y + 95], [x0 - 8, y + 95]], '#aeb5c0', 2)}{t.line([[x0 - 10, y + 91], [x0 - 5, y + 95], [x0 - 10, y + 99]], 'none', 0, '#aeb5c0')}
                   {t.rect(x0, y + 20, x0 + 176, y + 166, '#38393c', 2)}
-                  {t.text(x0 + 87, y + 32, 13, k, 'is-grey')}{t.btn(x0 + 107, y + 26, x0 + 171, y + 59, 'BYPASS', 'off', undefined, 13)}
-                  {t.field(x0 + 5, y + 73, x0 + 170, y + 115, 'BLANK', { size: 14 })}
+                  {t.text(x0 + 87, y + 32, 13, k, 'is-grey')}{(() => { const b = insertTitles(t.s, id, n)[i].b; const on = !!b && blockBypassed(t.s.rack, b); return t.btn(x0 + 107, y + 26, x0 + 171, y + 59, 'BYPASS', on ? 'orange' : 'off', b && `rk-byp|${b.kind}|${b.at}|${b.side}`, 13) })()}
+                  {insertBlock(t, id, n, i, x0 + 5, y + 66, x0 + 170, y + 122, 14)}
                 </g>
               )
             })}

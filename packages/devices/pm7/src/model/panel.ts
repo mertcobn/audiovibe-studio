@@ -6,6 +6,9 @@ import type { Draft } from 'immer'
 import { pressCue } from './cue'
 import { exists, select, setLayer } from './layers'
 import { isMenu, parentOf } from './menus'
+import { setBand } from './rack'
+import { closeUnit, geqLane, openInsert } from './rackMenu'
+import { faderDb, faderY, FADER_BOTTOM, FADER_TOP } from '../ui/geo'
 import { faderKey, offsetOf, sendKey, setOffset, toggleOverlay } from './overlay'
 import { dynPages, DYN_PARAMS, encoderParam, pairOf, param, toggleParam, toggleSend, turnParam } from './params'
 import { activeKnob, onSelKey, pressScreen, touchKnob } from './screen'
@@ -180,7 +183,7 @@ export function pressKey(d: D, key: string, { shift = false, with: held = () => 
     case 'sc-delay-on': strip.delay.on = !strip.delay.on; return
     case 'sc-ins1': strip.insert[0] = !strip.insert[0]; return
     case 'sc-ins2': strip.insert[1] = !strip.insert[1]; return
-    case 'sc-plugins': return popup(d, d.ui.popup === 'plugins' ? '' : 'plugins')
+    case 'sc-plugins': if (d.ui.popup.startsWith('ins/')) d.ui.popup = ''; else openInsert(d, 0, 0); return
   }
   if (!ch) return
   switch (key) {
@@ -209,6 +212,8 @@ const heldSel = (d: D, held: (key: string) => boolean): string => {
   return lane ? laneStrip(d, lane) : ''
 }
 function pressLane(d: D, what: string, lane: string, shift: boolean, heldStrip = ''): void {
+  const g = what === 'on' && geqLane(d, lane)
+  if (g) return setBand(d, g.half, g.band, 0)
   const id = laneStrip(d, lane)
   if (!id) return
   switch (what) {
@@ -375,8 +380,14 @@ export function pushKnob(d: D, knob: string, held: (knob: string) => boolean, he
 
 /** The send column whose level a fader sets for send `i`: a stereo bus has it on the right knob of the pair. */
 const levelColumn = (s: S, id: string, i: number) => (s.buses.stereo[pairOf(s, id, i)] ? i | 1 : i)
+// a fader on a GEQ band stands flat in the middle of its slot (OM p.253)
+const GEQ_FLAT = (FADER_TOP + FADER_BOTTOM) / 2
+const GEQ_THROW = (FADER_BOTTOM - FADER_TOP) / 2
+const geqReach = (s: S, half: number) => Math.abs(s.rack.geq[half].limit)
 /** Where a fader stands: its level, its send in SENDS ON FADER mode, its offset while OVERLAY is edited. */
 export function shownFader(s: S, lane: string): number {
+  const g = geqLane(s, lane)
+  if (g) return faderDb(GEQ_FLAT - (s.rack.geq[g.half].gain[g.band] / geqReach(s, g.half)) * GEQ_THROW)
   const id = laneStrip(s, lane)
   if (!id) return OFF_DB
   if (s.overlay.edit) return offsetOf(s, faderKey(id))
@@ -387,6 +398,8 @@ export function shownFader(s: S, lane: string): number {
 
 /** A fader moved to `db`. */
 export function moveFader(d: D, lane: string, db: number): void {
+  const g = geqLane(d, lane)
+  if (g) return setBand(d, g.half, g.band, Math.round(((GEQ_FLAT - faderY(db)) / GEQ_THROW) * geqReach(d, g.half) * 2) / 2)
   const id = laneStrip(d, lane)
   if (!id || dead(d)) return
   if (d.overlay.edit) return setOffset(d, faderKey(id), db)
@@ -444,6 +457,7 @@ export function pressButton(d: D, button: string, shift = false): void {
       else if (d.ui.edit) d.ui.edit = ''
       else if (d.ui.sub) d.ui.sub = d.ui.entry = ''
       else if (p === 'store' || p === 'store?') leaveStore(d)
+      else if (/^(ins\/|rack\/(unit|gunit|auto)$)/.test(d.ui.popup)) closeUnit(d)
       else if (parentOf(d.ui.popup)) popup(d, parentOf(d.ui.popup), d.ui.popupBay)
       else d.ui.popup = d.cue.key = ''
   }

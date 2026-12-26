@@ -7,6 +7,10 @@ import { clearCue, cueIndex, cueLamp, pressCue } from './cue'
 import { setLayer } from './layers'
 import { param, type Param } from './params'
 import { recallScene, selectScene } from './scenes'
+import { pressAuto } from './automix'
+import { stepBands } from './rackMenu'
+import { tapTempo } from './rack'
+import { recorderKey, recorderLit } from './recorderMenu'
 import { setBank } from './setup'
 import { BANKS, DCA_CUE_POINTS, IN_CUE_POINTS, MIXES, OUT_CUE_POINTS, type Bank, type Pm7State } from './state'
 import { hasSends, isChannel, levelOf, SELECTABLE, sendIndex, setLevel, stripOf, toggleOn } from './strips'
@@ -47,6 +51,10 @@ export function pressUdk(d: D, assign: string, key = 0): void {
   const [fn, a = '', b = '', c = ''] = assign.split('|')
   switch (fn) {
     case 'ALTERNATE FUNCTION': d.ui.alt = !d.ui.alt; return
+    case 'AUTOMIXER': return pressAuto(d, a.includes('OVERRIDE') ? 'OVERRIDE' : 'PRESET', 'ABCDE'.indexOf(a[6]))
+    case 'GEQ FREQ BANK': return stepBands(d, BAY[b.at(-1)!], a === 'INC' ? 1 : -1)
+    case 'RECORDER': return recorderKey(d, a, b)
+    case 'TAP TEMPO': return tapTempo(d, Number(a.at(-1)) - 1)
     case 'BRIGHTNESS': return setBank(d, 'ABCD'.indexOf(b))
     case 'CH ON': return toggleOn(d, stripWord(b))
     case 'CH SELECT':
@@ -136,7 +144,7 @@ export function holdUdk(d: D, assign: string, key: number): void {
   }
 }
 /** UNLATCH: works while the key is down. */
-export const udkMomentary = (assign: string) => assign.split('|').slice(0, 2).includes('UNLATCH')
+export const udkMomentary = (assign: string) => /^RECORDER\|TRANSPORT\|(FF|REW)$/.test(assign) || assign.split('|').slice(0, 2).includes('UNLATCH')
 
 const SET_BY_SEL: Record<string, (d: D, id: string) => void> = {
   'SET [+48V]': (d, id) => { const x = stripOf(d, id); if (isChannel(x)) x.phantom = !x.phantom },
@@ -169,6 +177,8 @@ export function udkLit(s: S, assign: string): boolean {
   const id = stripWord(b)
   switch (fn) {
     case 'ALTERNATE FUNCTION': return s.ui.alt
+    case 'AUTOMIXER': { const g = 'ABCDE'.indexOf(a[6]); return a.includes('OVERRIDE') ? s.rack.auto.override[g] : false }
+    case 'RECORDER': return recorderLit(a, b)
     case 'BRIGHTNESS': return s.setup.bank === 'ABCD'.indexOf(b)
     case 'CH ON': return levelOf(s, id).on
     case 'CH SELECT': return a === 'SPECIFIC CH' && s.selected === id
@@ -213,6 +223,7 @@ export function udkTarget(s: S, assign: string): [string, string] {
     case 'BRIGHTNESS': return ['', `bright-${BRIGHT[a as keyof typeof BRIGHT]}`]
     case 'CUE': return ['', `@cue.${{ 'INPUT PFL TRIM': 'inTrim', 'DCA TRIM': 'dcaTrim', 'OUTPUT PFL TRIM': 'outTrim' }[b] ?? 'level'}.${ab(a)}`]
     case 'MONITOR': return ['', a === 'COMMON' ? `@monitor.${b === 'DIMMER LEVEL' ? 'dimLevel' : 'dimTalk'}` : b === 'FADER' ? `@monitor.fader.${ab(a)}` : `@monitor.delay.${ab(a)}.ms`]
+    case 'AUTOMIXER': return ['', `&auto.weight.${Number(b.split(' ').at(-1)) - 1}`]
     case 'OSCILLATOR': return ['', `@osc.${a.endsWith('LEVEL') ? 'level' : 'freq'}.${a.startsWith('SINE2') ? 1 : 0}`]
   }
   return ['', '']

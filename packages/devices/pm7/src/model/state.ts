@@ -3,6 +3,8 @@
 // `parsePm7State` repairs broken or partial saves and clamps numbers, so a damaged project always opens.
 // Later stages add their own parts (scenes, plug-ins, monitor, screens); a new field needs no new version.
 
+import { createRack, repairRack, type RackState } from './rackState'
+
 export const VERSION = 1
 /** OM p.312. */
 export const SCENES_MAX = 1000
@@ -16,7 +18,7 @@ export const DANTE_OUTS = 144
 /** Channel colours (OM p.159), in the order of the NAME window. */
 export const COLOR_NAMES = ['BLUE', 'ORANGE', 'YELLOW', 'PURPLE', 'CYAN', 'MAGENTA', 'RED', 'GREEN', 'LTGREEN', 'WHITE', 'OFF'] as const
 /** The kinds of library (OM p.93). */
-export const LIBRARY_KINDS = ['eq', 'dyn', 'name-ch', 'name-mix', 'name-mtx', 'dca', 'mute', 'setup', 'overlay'] as const
+export const LIBRARY_KINDS = ['eq', 'dyn', 'name-ch', 'name-mix', 'name-mtx', 'dca', 'mute', 'setup', 'overlay', 'plug', 'geq', 'peq'] as const
 /** Tabs of the PATCH screen with a grid. */
 export const PATCH_TABS = ['in', 'out', 'direct', 'port', 'rec'] as const
 
@@ -256,10 +258,10 @@ export interface ShowEvent { trig: string; what: string }
 
 /** Switches of FOCUS, RECALL SAFE or GLOBAL PASTE as text (model/filters.ts): strips, their parameters, BUS / OTHERS, PLUG-IN / GEQ; '' as they start. */
 export interface Filters { on: string; rows: string; bus: string; racks: string }
-/** What a scene carries beside the mix (CURRENT SETTING, OM p.321-328): comment, Focus, Fade with its strips (0 and 1, '' none), GPI OUT of CS 1-8 and DSP 1-8 ('-', 'T' trigger, 'Y' tally). */
-export interface SceneSet { comment: string; focusOn: boolean; focus: Filters; fadeOn: boolean; fade: number; fadeTo: string; gpiOn: boolean; gpi: string }
+/** What a scene carries beside the mix (CURRENT SETTING, OM p.321-328): comment, Focus, Fade with its strips (0 and 1, '' none), GPI OUT of CS 1-8 and DSP 1-8 ('-', 'T' trigger, 'Y' tally), PLAYBACK LINK with the file and the seconds until it starts. */
+export interface SceneSet { comment: string; focusOn: boolean; focus: Filters; fadeOn: boolean; fade: number; fadeTo: string; gpiOn: boolean; gpi: string; playOn: boolean; song: string; offset: number }
 const filters = (): Filters => ({ on: '', rows: '', bus: '', racks: '' })
-export const sceneSet = (): SceneSet => ({ comment: '', focusOn: false, focus: filters(), fadeOn: false, fade: 0, fadeTo: '', gpiOn: false, gpi: '----------------' })
+export const sceneSet = (): SceneSet => ({ comment: '', focusOn: false, focus: filters(), fadeOn: false, fade: 0, fadeTo: '', gpiOn: false, gpi: '----------------', playOn: false, song: '', offset: 0 })
 
 /** A preset of a library (model/library.ts). */
 export interface LibItem { no: number; title: string; type: string; data: string }
@@ -352,9 +354,18 @@ export interface Pm7Ui {
     paste: Filters; to: string; many: string; pick: number }
   /** EVENT LIST: the chosen event, the one recalled last and when, UNDO; the time code where it was started (`since`, ms), the last frame looked at; what its windows hold. */
   ev: { at: number; last: number; lastAt: number; follow: boolean; capture: boolean; undo: string; play: boolean; tc: number; since: number; seen: number; draft: string; field: number }
+  /**
+   * RACK&REC and the INSERT windows: first of the plug-ins and of the GEQs shown; the unit and the GEQ half chosen, the side of a DUAL one; tab, type and
+   * version chosen in the mount window, where it will go, and what for (model/rack.ts Target); group of knobs on the encoders, ASSIST; the page a window closes back
+   * to; FADER ASSIGN of the GEQ window (−1 none); what CUE A and B hear of the rack ('plug 0 1', '' nothing); clipboards; taps of TAP TEMPO, ms.
+   */
+  rk: { top: number; insTop: number; geqTop: number; at: number; gat: number; side: number; tab: string; pick: string; ver: string; place: number; to: string; group: number; assist: boolean; back: string; faders: number; cue: string[]; clip: string; geqClip: string; auTop: number; auSel: number; taps: number[]; links: number; h3: number; typed: string; zoom: number; eqZoom: number }
   /** Faders under way to a recalled scene (OM p.326): strip, from, to; when it began and how long it takes, ms. */
   fading: { list: [string, number, number][]; at: number; ms: number }
 }
+
+/** USB RECORDER (OM p.299-306); its songs and its transport are in recorder.ts. `gain`: RECORDER INPUT and PLAYBACK OUT. `titles`: the list shows SONG TITLE, not FILE NAME. `follow`: NOW PLAYING. `cmd`: '<number> <what>', the last thing asked of the transport or the list. */
+export interface RecorderSet { gain: [number, number]; single: boolean; repeat: boolean; titles: boolean; follow: boolean; format: string; rate: string; cmd: string }
 
 export interface Pm7State {
   version: number
@@ -446,6 +457,9 @@ export interface Pm7State {
   customNames: string[]
   /** CH LINK (model/links.ts): the group of each strip in the order of SELECTABLE (-1 none), and by group the parameters and buses that go along, as rows of 0 and 1 ('' all). */
   links: { of: number[]; params: string[]; buses: string[] }
+  /** Plug-ins, GEQs and the Automixer (model/rackState.ts). */
+  rack: RackState
+  recorder: RecorderSet
   /** The libraries, by kind (LIBRARY_KINDS), each in the order of its numbers. */
   libs: Record<string, LibItem[]>
   /** [COPY] buffer: the kind of strip and its parameters ('' empty). */
@@ -548,6 +562,8 @@ export function createPm7State(): Pm7State {
     },
     portToPort: {},
     links: { of: times(CHANNELS + MIXES + MATRICES + 2, () => -1), params: times(104, () => ''), buses: times(104, () => '') },
+    rack: createRack(),
+    recorder: { gain: [0, 0], single: false, repeat: false, titles: true, follow: false, format: 'WAV 16bit', rate: '48kHz', cmd: '' },
     libs: Object.fromEntries(LIBRARY_KINDS.map((k) => [k, []])),
     selected: 'ch 1',
     ui: {
@@ -566,6 +582,7 @@ export function createPm7State(): Pm7State {
       kbd: { caret: 0, shift: false, clip: '' }, hideIcons: false, temp: '', job: { picks: '', from: '', step: 'from', page: 0, out: false, bySel: true, mtx: false }, over: '', edit: '', lib: 1, port: 0, oscTab: 0, cueTop: [0, 0], templates: {}, alt: false, marks: times(48, () => ''), locked: false,
       setup: { udkTab: 0, pick: '', fbay: 0, flayer: 0, ffader: 0, fclip: '', spTop: [0, 0], spTo: ['mix 1', 'mtx 1'], busTab: 0, date: clock(), dev: 'CS1', init: times(4, () => true), calib: [true, true], test: times(8, () => false), pass: ['', ''], passAt: 0 },
       sc: { tab: 'comment', sort: 'no', down: false, multi: false, from: 0, at: -1, open: '', row: 0, col: 0, rackTab: 0, cell: 'fader|ch 1', does: 'store', title: '', comment: '', field: 'title', overlay: false, back: '', draft: '', fadePage: 0, bySel: true, paste: filters(), to: '', many: 'SINGLE', pick: 0 },
+      rk: { top: 0, insTop: 0, geqTop: 0, at: 0, gat: 0, side: 0, tab: 'REVERB', pick: '', ver: 'STEREO', place: 0, to: '', group: 0, assist: false, back: 'rack/send', faders: -1, cue: ['', ''], clip: '', geqClip: '', auTop: 0, auSel: 0, taps: [], links: 0, h3: 0, typed: '', zoom: 3, eqZoom: 1 },
       ev: { at: 0, last: -1, lastAt: 0, follow: false, capture: false, undo: '', play: false, tc: 0, since: 0, seen: -1, draft: '', field: 0 },
       fading: { list: [], at: 0, ms: 0 },
     },
@@ -699,13 +716,14 @@ export function parsePm7State(raw: unknown): Pm7State {
   const scenes = (Array.isArray(r.scenes) ? r.scenes : []).filter((x) => x && typeof x === 'object' && typeof x.data === 'string' && x.num > 0)
     .map((x) => repair(newScene(0, '', ''), x))
   const s = repair(factory, raw)
+  s.rack = repairRack(r.rack)
   s.talk.groups = s.talk.groups.map((_, i) => record(r.talk?.groups?.[i], (v) => v === true))
   s.osc.to = record(r.osc?.to, (v) => v === true)
   return {
     ...s,
     version: VERSION,
     // a question or list left open is not asked again
-    ui: { ...s.ui, ev: { ...s.ui.ev, at: 0, last: -1, play: false }, sub: '', entry: '', over: '', edit: '', popup: /^(ch|meter)/.test(s.ui.popup) ? '' : s.ui.popup, patch: { ...s.ui.patch, cont: '' }, templates: record(r.ui?.templates, (v) => typeof v === 'string'), assign: { ...s.ui.assign, dca: Math.max(0, s.ui.assign.dca) } },
+    ui: { ...s.ui, rk: { ...s.ui.rk, at: 0, gat: 0, faders: -1, cue: ['', ''], taps: [] }, ev: { ...s.ui.ev, at: 0, last: -1, play: false }, sub: '', entry: '', over: '', edit: '', popup: /^(ch|meter)/.test(s.ui.popup) ? '' : s.ui.popup, patch: { ...s.ui.patch, cont: '' }, templates: record(r.ui?.templates, (v) => typeof v === 'string'), assign: { ...s.ui.assign, dca: Math.max(0, s.ui.assign.dca) } },
     scenes: scenes.slice(0, SCENES_MAX),
     libs: Object.fromEntries(LIBRARY_KINDS.map((k) => [k, libItems(r.libs?.[k])])),
     events: { ...s.events, list: (Array.isArray(r.events?.list) ? r.events.list : []).filter((x) => x && /^(M|[IT][\d.]+)$/.test(x.trig) && typeof x.what === 'string').map((x) => ({ trig: x.trig, what: x.what })) },

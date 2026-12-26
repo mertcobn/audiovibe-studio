@@ -1,5 +1,6 @@
 import { pathText } from '../model/menuPath'
 import { param } from '../model/params'
+import { plugText } from '../model/rack'
 import { OFF_DB, type Pm7State } from '../model/state'
 
 /** 0.00, −12.5, −∞ as the displays write levels. */
@@ -15,11 +16,13 @@ const pan = (v: number) => (v === 0 ? 'C' : `${v < 0 ? 'L' : 'R'}${Math.abs(v)}`
 /** A parameter's value as the screens write it. */
 export function valueText(s: Pm7State, id: string, name: string): string {
   if (name[0] === '@') return pathText(s, name.slice(1))
+  if (name[0] === '%') { const m = /^%(\d+)\.([01])\.(.+)$/.exec(name); const u = m && s.rack.units[m[1]]; return u ? plugText(u, Number(m[2]), m[3]) : '' }
   const v = param(s, id, name)?.value ?? 0
+  if (name[0] === '&') { const what = name.split('.')[1]; return /freq/.test(what) ? fmtFreq(v) : /q$/.test(what) ? (v < 1 ? v.toFixed(2) : v.toFixed(1)) : what === 'weight' && v <= -100 ? '-∞' : v.toFixed(1) }
   const last = name.split('-').at(-1)!
   if (name === 'pan') return pan(v)
   if (name === 'gain' || name === 'csr') return `${name === 'gain' && v > 0 ? '+' : ''}${Math.round(v)}`
-  if (name === 'dgain' || name === 'texture') return v.toFixed(1)
+  if (name === 'dgain' || name.startsWith('rec-') || name === 'texture') return v.toFixed(1)
   if (name === 'delay') return v.toFixed(2)
   if (name.startsWith('send-') && param(s, id, name)?.ring === 'bar') return pan(v)
   if (/^(hpf|lpf|eq-f|dyn.-(freq|keyFreq))/.test(name)) return fmtFreq(v)

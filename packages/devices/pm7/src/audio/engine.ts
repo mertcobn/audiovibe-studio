@@ -2,6 +2,7 @@
 // (head amp per port, "pm7-1:IN5", "Y1.5"), the mixer worklet mixes them (pm7Worklet.ts) and plays the phones or the
 // listened stage on the computer's speakers. Built like the DM7's (dm7 audio/engine.ts).
 
+import { rackUnits, rackWires } from './rackParams'
 import { engineGraph, feeds, listening, listenRows, MAX_FEEDS, MeterPoint, rioOutMeters, routing, SAMPLE_RATE, setPortGains, setSoundHold, startEngine } from '@audiovibe/engine'
 import workletUrl from './pm7Worklet.ts?worker&url'
 import { pm7Live } from '../live'
@@ -12,8 +13,9 @@ import { rioOutJacks } from '../model/patch'
 import { sounding } from '../model/scenes'
 import { SELECTABLE, stripOf } from '../model/strips'
 import { auxFeeds, inputMap, jackFeeds, keyMap, listenJacks, portGains, procs, stateGains } from './params'
+import { recorderSettings, setRecorderBackend, takePiece, tapeAt } from '../recorder'
 import { rtaLevels } from './rta'
-import { JACKS, POINTS, STA_L, type Pm7Peaks, type ToPm7Worklet } from './protocol'
+import { JACKS, POINTS, STA_L, type Pm7Peaks, type Pm7Piece, type ToPm7Worklet } from './protocol'
 
 let node: AudioWorkletNode | null = null
 let ctx: AudioContext | null = null
@@ -23,6 +25,8 @@ let active = false
 /** The processing the worklet already has, per node. */
 const sent = new Map<number, string>()
 let sentMap = ''
+const sentRack = new Map<string, string>()
+let sentWires = ''
 
 function post(m: ToPm7Worklet) {
   node?.port.postMessage(m)
@@ -32,6 +36,7 @@ function post(m: ToPm7Worklet) {
 export async function startPm7Audio(): Promise<void> {
   active = true
   if (started) {
+    connectRecorder()
     setOutputs()
     push()
     pushListen()
@@ -45,7 +50,7 @@ export async function startPm7Audio(): Promise<void> {
     ctx = g.ctx
     await ctx.audioWorklet.addModule(workletUrl)
     node = new AudioWorkletNode(ctx, 'pm7-mix', { numberOfInputs: MAX_FEEDS, numberOfOutputs: 2, outputChannelCount: [2, 2], channelCount: 1, channelCountMode: 'explicit' })
-    node.port.onmessage = (e: MessageEvent<Pm7Peaks>) => updateMeters(e.data)
+    node.port.onmessage = (e: MessageEvent<Pm7Peaks | Pm7Piece>) => (e.data.t === 'piece' ? takePiece(e.data.l, e.data.r, e.data.end) : updateMeters(e.data))
     for (let i = 0; i < MAX_FEEDS; i++) g.tracks.connect(node, i, i)
     outs = [g.main, g.sub].map((to, k) => {
       const gain = g.ctx.createGain()
@@ -56,6 +61,7 @@ export async function startPm7Audio(): Promise<void> {
     })
     push()
     pushListen()
+    connectRecorder()
     routing.subscribe(push)
     listening.subscribe(pushListen)
     pm7Live.subscribe((s, old) => {
@@ -70,11 +76,21 @@ export async function startPm7Audio(): Promise<void> {
 /** Silences the PM7 (another mixer plays, or the workspace closed); its ports lose their gains. */
 export function stopPm7Audio(): void {
   active = false
+  setRecorderBackend(null)
   setOutputs()
   setPortGains('pm7', {})
   setSoundHold('pm7-meters', false)
   pm7Meters.setState(pm7Meters.getInitialState(), true)
   if (pm7Live.getState().units.length) rioOutMeters.setState({ jacks: {} })
+}
+
+/** The USB recorder plays and records while this mixer does. */
+function connectRecorder() {
+  const c = ctx
+  if (!c || !node || !active) return
+  setRecorderBackend({ rate: c.sampleRate, tape: (m) => post({ t: 'tape', ...m }), decode: (data) => c.decodeAudioData(data) })
+  const set = pm7Live.getState().state?.recorder
+  if (set) recorderSettings(set)
 }
 
 function setOutputs() {
@@ -98,6 +114,11 @@ function push() {
     sentMap = key
     post({ t: 'inputs', map, keys, jacks, aux })
   }
+  const rack = rackUnits(s, SAMPLE_RATE, sentRack)
+  const wires = rackWires(s)
+  const wired = JSON.stringify(wires)
+  if (rack.length || wired !== sentWires) post({ t: 'rack', units: rack, wires: wired !== sentWires ? wires : null })
+  sentWires = wired
   const list = procs(s, SAMPLE_RATE, sent)
   if (list.length) post({ t: 'proc', list })
   post({ t: 'gains', gains: stateGains(s) })
@@ -110,10 +131,11 @@ function pushListen() {
   post({ t: 'listen', hear, rows: [rows.main[0], rows.main[1], rows.sub[0], rows.sub[1]] })
 }
 
-const points = { nodes: new MeterPoint(), dyn1: new MeterPoint(), dyn2: new MeterPoint(), jacks: new MeterPoint(), taps: new MeterPoint() }
-const last = { nodes: [] as number[], dyn1: [] as number[], dyn2: [] as number[], jacks: [] as number[], taps: [] as number[] }
+const points = { nodes: new MeterPoint(), dyn1: new MeterPoint(), dyn2: new MeterPoint(), jacks: new MeterPoint(), taps: new MeterPoint(), usb: new MeterPoint() }
+const last = { nodes: [] as number[], dyn1: [] as number[], dyn2: [] as number[], jacks: [] as number[], taps: [] as number[], usb: [] as number[] }
 /** Place in METER_POINTS of the METERING POINT names (OM p.192). */
 const POINT_OF: Record<string, number> = { 'PRE HPF': 1, 'PRE EQ': 2, 'PRE FADER': 6, 'POST ON': 8 }
+let rackAt = 0
 const toDb = (g: number) => (g > 0 ? 20 * Math.log10(g) : -Infinity)
 
 function updateMeters(m: Pm7Peaks) {
@@ -133,6 +155,14 @@ function updateMeters(m: Pm7Peaks) {
   last.dyn2 = gr(points.dyn2, m.dyn2, last.dyn2)
   last.jacks = level(points.jacks, m.jacks, last.jacks)
   last.taps = level(points.taps, m.taps, last.taps)
+  last.usb = level(points.usb, m.usb, last.usb)
+  tapeAt(m.tape.pos / SAMPLE_RATE, m.tape.ended)
+  // the racks: levels fall as the others do, gain reductions are as they are
+  const drop = Math.min(100, ((now - rackAt) / 1000) * 26)
+  rackAt = now
+  const oldRack = pm7Meters.getState().rack
+  const rack: Pm7Meters['rack'] = Object.fromEntries(Object.entries(m.rack).map(([id, u]) => [id, { io: u.io.map((v, k) => Math.max(toDb(v), (oldRack[id]?.io[k] ?? -Infinity) - drop)), gr: u.gr, x: u.x }]))
+  for (const u of Object.values(rack)) u.io = u.io.map((v) => (v < -90 ? -Infinity : v))
   // nodes and SELECTABLE run alike up to STEREO, whose two sides show as one: the louder, the more reduced
   const byStrip = (v: number[], pick: (...x: number[]) => number) =>
     Object.fromEntries(SELECTABLE.map((id, i) => [id, i < STA_L ? v[i] : pick(v[STA_L + 2 * (i - STA_L)], v[STA_L + 2 * (i - STA_L) + 1])]))
@@ -153,18 +183,18 @@ function updateMeters(m: Pm7Peaks) {
   const hears = (k: number) => toDb(state.monitor.on[k] ? 1 : 0) + state.monitor.fader[k]
   const cueDb = (k: number) => state.cue.level[k]
   pm7Meters.setState({
-    strips, held, points: pts,
+    strips, held, points: pts, rack,
     dyn1: byStrip(last.dyn1, Math.min),
     dyn2: byStrip(last.dyn2, Math.min),
     mon: [t[0] + hears(0), t[1] + hears(0), t[2] + hears(1), t[3] + hears(1)],
-    cue: [t[4] + cueDb(0), t[5] + cueDb(0)], cueB: [t[6] + cueDb(1), t[7] + cueDb(1)], monC: [t[8] + hears(0), t[9] + hears(1)], extra: Array.from(m.extra, toDb),
+    cue: [t[4] + cueDb(0), t[5] + cueDb(0)], cueB: [t[6] + cueDb(1), t[7] + cueDb(1)], monC: [t[8] + hears(0), t[9] + hears(1)], extra: Array.from(m.extra, toDb), usb: last.usb,
     ...rta(m.waves, state.ui.graph, old),
   })
   // the Rio OUTPUT LEDs read the jacks the PM7 drives over Dante
   const rio = Object.fromEntries(rioOutJacks(pm7Live.getState().units).map((r) => [r.jack, last.jacks[r.port]]))
   if (Object.keys(rio).length || Object.keys(rioOutMeters.getState().jacks).length) rioOutMeters.setState({ jacks: rio })
   const lit = (v: number) => v > -Infinity
-  setSoundHold('pm7-meters', last.nodes.some(lit) || last.jacks.some(lit))
+  setSoundHold('pm7-meters', last.nodes.some(lit) || last.jacks.some(lit) || last.usb.some(lit) || Object.values(rack).some((u) => u.io.some(lit)))
 }
 
 /** BALLISTICS: how far a bar may fall with each report, dB. TODO(verify) Yamaha prints no rates for FAST and SLOW. */

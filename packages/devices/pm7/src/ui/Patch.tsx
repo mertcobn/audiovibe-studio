@@ -73,7 +73,7 @@ function Grid({ t, tab }: { t: Tools; tab: PatchTab }) {
       </g>}
       {t.rect(350, 53, 852, 110, '#1a1b1c', 1)}
       {comps.map((c) => { const a = bar[c.at]; const z = bar[c.at + c.n - 1]; return <g key={c.at}>{t.rect(a.x, 58, z.x + z.w - 1, 81, BOX)}{t.text((a.x + z.x + z.w) / 2, 70, 13.5, c.label, 'is-grey')}</g> })}
-      {bar.map((b) => <g key={b.at} data-btn={`grid|col|${b.at}`} role="button" className="pm7-btn">{t.rect(b.x, 83, b.x + b.w - 1, 107, BOX)}{t.text(b.x + b.w / 2, 95, Math.min(13.5, (b.w * 1.45) / b.label.length), b.label, 'is-grey')}</g>)}
+      {bar.map((b) => <g key={b.at} data-btn={`grid|col|${b.at}`} role="button" className="pm7-btn">{t.rect(b.x, 83, b.x + b.w - 1, 107, BOX)}{t.text(b.x + b.w / 2, 95, Math.min(13.5, (b.w * 1.3) / b.label.length), b.label, 'is-grey')}</g>)}
       <path d={t.path(barX(left), 57, barX(Math.min(cols.length, left + GRID_COLS)), 108)} fill="#8b93a4" fillOpacity={0.24} stroke={RIM} strokeWidth={0.9} pointerEvents="none" />
       {t.line([[857, 83], [870, 83]], '#a9a9ac', 1)}{t.knob(896, 82, '', 'grid-col', { r: 18, value: 0 })}
 

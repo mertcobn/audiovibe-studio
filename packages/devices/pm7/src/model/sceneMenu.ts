@@ -1,6 +1,7 @@
 // What the touches of the SCENE LIST screens do (OM p.316-343): the list with its windows, RECALL SAFE, GLOBAL PASTE, OVERLAY.
 // `ui.popup` 'scene/<page>'; the store window is 'store', as the [STORE] key opens it.
 
+import { linkable } from '../recorder'
 import type { Draft } from 'immer'
 import { captureScene, eventKnobs } from './events'
 import {
@@ -113,6 +114,10 @@ export function sceneSel(d: D, id: string): boolean {
   return true
 }
 
+/** What the PLAYBACK LINK window holds until its OK. */
+export const linkDraft = (s: S): { song: string; offset: number } => { try { return JSON.parse(s.ui.sc.draft || '') } catch { return { song: '', offset: 0 } } }
+const setLink = (d: D, v: Partial<ReturnType<typeof linkDraft>>) => { d.ui.sc.draft = JSON.stringify({ ...linkDraft(d), ...v }) }
+
 /** The scenes chosen in the dialog of GLOBAL PASTE. */
 export function pasteList(s: S): number[] {
   const list = s.scenes.map((x) => x.num)
@@ -123,7 +128,7 @@ export function pasteList(s: S): number[] {
 }
 
 const ask = (d: D, title: string, text: string, cmd: string) => { d.ui.over = [title, text, `${cmd}~sure`].join('|') }
-const SETS = { focusOn: 1, fadeOn: 1, gpiOn: 1 }
+const SETS = { focusOn: 1, fadeOn: 1, gpiOn: 1, playOn: 1 }
 
 export function pressScene(d: D, verb: string, a: string, b: string): boolean {
   const c = d.ui.sc
@@ -162,7 +167,7 @@ export function pressScene(d: D, verb: string, a: string, b: string): boolean {
       const num = Number(b)
       if (num >= 0 && findScene(d, num)?.protect !== false) return true
       const x = setOfScene(d, num)
-      Object.assign(c, { at: num, row: 0, col: 0, open: '', draft: a === 'fade' ? JSON.stringify({ fade: x.fade, to: x.fadeTo }) : a === 'gpi' ? x.gpi : '' })
+      Object.assign(c, { at: num, row: 0, col: 0, open: '', draft: a === 'fade' ? JSON.stringify({ fade: x.fade, to: x.fadeTo }) : a === 'gpi' ? x.gpi : a === 'play' ? JSON.stringify({ song: x.song, offset: x.offset }) : '' })
       d.ui.popup = `scene/${a}`
       return true
     }
@@ -172,7 +177,7 @@ export function pressScene(d: D, verb: string, a: string, b: string): boolean {
     case 'f-on': { const ids = rowIds(a); setStrips(d, gridKind(d), ids, stripsState(d, ids) !== 2); return true }
     case 'f-par': { const [ids, ps] = [rowIds(a), colParams(b)]; setParams(filterOf(d, gridKind(d)), ids, ps, cellState(d, ids, ps) !== 2); return true }
     case 'f-bus': { const [k, i] = [gridKind(d), Number(a)]; const f = filterOf(d, k); setOther(k, f, i, !otherOn(k, f, i)); return true }
-    case 'f-rack': { const [k, i] = [gridKind(d), Number(a)]; const f = filterOf(d, k); setRack(k, f, i, !rackOn(k, f, i)); return true }
+    case 'f-rack': { const [k, i] = [gridKind(d), Number(a)]; setRack(d, k, i, !rackOn(d, k, filterOf(d, k), i)); return true }
     case 'f-tab': c.rackTab = Number(a); return true
     case 'fade-pick': fadePick(d, a); return true
     case 'fade-page': c.fadePage = Number(a); return true
@@ -181,6 +186,8 @@ export function pressScene(d: D, verb: string, a: string, b: string): boolean {
     case 'fade-ok': { const { fade, to } = fadeDraft(d); Object.assign(setOfScene(d, c.at), { fade, fadeTo: to.includes('1') ? to : '' }); d.ui.popup = 'scene/list'; return true }
     case 'gpi-port': { const i = Number(a); c.draft = [...c.draft].map((v, k) => (k === i ? { '-': 'T', T: 'Y' }[v] ?? '-' : v)).join(''); return true }
     case 'gpi-ok': setOfScene(d, c.at).gpi = c.draft; d.ui.popup = 'scene/list'; return true
+    case 'play-song': setLink(d, { song: a }); return true
+    case 'play-ok': Object.assign(setOfScene(d, c.at), linkDraft(d)); d.ui.popup = 'scene/list'; return true
     case 'scn-paste': Object.assign(c, { row: 0, col: 0, open: '', overlay: false }); d.ui.popup = 'scene/paste'; return true
     case 'scn-scenes': d.ui.sub = 'scenes'; Object.assign(c, { draft: c.many === 'MULTI' ? c.to : '', from: c.pick }); return true
     case 'scn-many': Object.assign(c, { many: a, from: c.pick, draft: '' }); return true
@@ -239,6 +246,8 @@ export function sceneParam(s: S, name: string): Param | undefined {
     case 'row': return run(c.row, (v) => { d.ui.sc.row = v; clampGrid(d) }, (over ? overLines(s) : gridLines(s)).length - GRID_ROWS)
     case 'col': return run(c.col, (v) => { d.ui.sc.col = v; clampGrid(d) }, over ? overColumns(s).length - OVER_COLS : gridColumns(s).length - GRID_COLS)
     case 'fade': return lin(() => fadeDraft(s).fade, (v) => setFade(d, { fade: v }), 0, 60, 0.5, 0, 'fill', 0.1)
+    case 'song': { const list = ['', ...linkable().map((x) => x.file)]; return run(Math.max(0, list.indexOf(linkDraft(s).song)), (v) => setLink(d, { song: list[v] }), list.length - 1) }
+    case 'offset': return lin(() => linkDraft(s).offset, (v) => setLink(d, { offset: v }), 0, 99, 0.1, 0, 'fill', 0.1)
     case 'pick': return run(c.pick, (v) => { d.ui.sc.pick = v }, s.scenes.length - 1)
     case 'int': return lin(() => Math.floor(s.ui.popupNum / 100), (v) => { d.ui.popupNum = Math.max(1, Math.round(v) * 100 + (s.ui.popupNum % 100)) }, 0, 999, 1, 0, 'fill', 1)
     case 'dec': return lin(() => s.ui.popupNum % 100, (v) => { d.ui.popupNum = Math.max(1, s.ui.popupNum - (s.ui.popupNum % 100) + Math.round(v)) }, 0, 99, 1, 0, 'fill', 1)
@@ -246,4 +255,4 @@ export function sceneParam(s: S, name: string): Param | undefined {
   }
 }
 export const sceneKnobs = (s: S, page: string): Record<number, string[]> =>
-  s.ui.sub === 'scenes' ? { 3: ['scn-pick'] } : page === 'list' ? { 0: ['scn-sel'] } : page === 'overlay' ? { 0: ['scn-row'], 2: ['scn-over'], 9: ['scn-col'] } : page === 'fade' ? { 11: ['scn-fade'] } : page === 'events' ? eventKnobs(s) : page === 'gpi' ? {} : { 0: ['scn-row'], 11: ['scn-col'] }
+  s.ui.sub === 'scenes' ? { 3: ['scn-pick'] } : page === 'list' ? { 0: ['scn-sel'] } : page === 'overlay' ? { 0: ['scn-row'], 2: ['scn-over'], 9: ['scn-col'] } : page === 'fade' ? { 11: ['scn-fade'] } : page === 'events' ? eventKnobs(s) : page === 'gpi' ? {} : page === 'play' ? { 2: ['scn-song'], 9: ['scn-offset'] } : { 0: ['scn-row'], 11: ['scn-col'] }
