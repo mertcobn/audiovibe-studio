@@ -218,12 +218,12 @@ function Racks({ t }: { t: Tools }) {
   const kind = gridKind(s)
   const f = filterOf(s, kind)
   const tab = s.ui.sc.rackTab
-  const ab = (x: number, y: number, i: number, l: string) => <g key={i} data-btn={`f-rack|${i}`} role="button" className="pm7-btn">{t.rect(x, y, x + 24, y + 24, rackOn(kind, f, i) ? GREEN : '#26272a', 1.6, '#0d0e10', 0.8)}{t.text(x + 12, y + 12.4, 13, l, rackOn(kind, f, i) ? '' : 'is-grey')}</g>
+  const ab = (x: number, y: number, i: number, l: string) => <g key={i} data-btn={`f-rack|${i}`} role="button" className="pm7-btn">{t.rect(x, y, x + 24, y + 24, rackOn(s, kind, f, i) ? GREEN : '#26272a', 1.6, '#0d0e10', 0.8)}{t.text(x + 12, y + 12.4, 13, l, rackOn(s, kind, f, i) ? '' : 'is-grey')}</g>
   const all = RACK_ROWS * 32 + GEQ_COUNT
   return (
     <Frame t={t} title={`${WINDOW[kind]} [PLUG-IN/GEQ]`} y1={602}>
       {subTabs(t, ['PLUG-IN a-f', 'PLUG-IN g-l', 'PLUG-IN m-r', 'PLUG-IN s-x', 'GEQ'].map((l, i): [string, string] => [String(i), l]), String(tab), 51, 114, 126, (id) => `f-tab|${id}`)}
-      {t.line([[2, 90], [1025, 90]], EDGE, 1.6)}{t.btn(27, 110, 142, 160, ['PLUG-IN / GEQ', 'ALLOCATION'], rackOn(kind, f, all) ? 'green' : 'off', `f-rack|${all}`, 13.6)}
+      {t.line([[2, 90], [1025, 90]], EDGE, 1.6)}{t.btn(27, 110, 142, 160, ['PLUG-IN / GEQ', 'ALLOCATION'], rackOn(s, kind, f, all) ? 'green' : 'off', `f-rack|${all}`, 13.6)}
       {tab < 4 ? <>
         {range(16).map((i) => <g key={i}>{t.rect(27 + i * 62, 183, 87.6 + i * 62, 200, HEAD)}{t.text(57 + i * 62, 192, 12, String(i + 1), 'is-grey')}</g>)}
         {range(6).map((r) => <g key={r}>{t.rect(9, 202 + r * 58, 25, 258.6 + r * 58, HEAD)}{t.text(17, 230 + r * 58, 13, String.fromCharCode(97 + tab * 6 + r), 'is-grey')}{range(16).map((i) => <g key={i}>{t.rect(27 + i * 62, 202 + r * 58, 87.6 + i * 62, 258.6 + r * 58, CELL)}{[0, 1].map((k) => ab(29.6 + i * 62 + k * 30, 230 + r * 58, (tab * 6 + r) * 32 + i * 2 + k, 'AB'[k]))}</g>)}</g>)}

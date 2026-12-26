@@ -177,7 +177,7 @@ export function pressScene(d: D, verb: string, a: string, b: string): boolean {
     case 'f-on': { const ids = rowIds(a); setStrips(d, gridKind(d), ids, stripsState(d, ids) !== 2); return true }
     case 'f-par': { const [ids, ps] = [rowIds(a), colParams(b)]; setParams(filterOf(d, gridKind(d)), ids, ps, cellState(d, ids, ps) !== 2); return true }
     case 'f-bus': { const [k, i] = [gridKind(d), Number(a)]; const f = filterOf(d, k); setOther(k, f, i, !otherOn(k, f, i)); return true }
-    case 'f-rack': { const [k, i] = [gridKind(d), Number(a)]; const f = filterOf(d, k); setRack(k, f, i, !rackOn(k, f, i)); return true }
+    case 'f-rack': { const [k, i] = [gridKind(d), Number(a)]; setRack(d, k, i, !rackOn(d, k, filterOf(d, k), i)); return true }
     case 'f-tab': c.rackTab = Number(a); return true
     case 'fade-pick': fadePick(d, a); return true
     case 'fade-page': c.fadePage = Number(a); return true

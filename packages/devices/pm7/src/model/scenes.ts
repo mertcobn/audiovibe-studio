@@ -3,8 +3,9 @@
 
 import { current, isDraft, produce, type Draft } from 'immer'
 import { faderDb, faderY } from '../ui/geo'
-import { copyParam, FILTER_PARAMS, FILTER_STRIPS, hasParam, OTHER, otherOn, paramOn, stripOn } from './filters'
+import { copyParam, FILTER_PARAMS, FILTER_STRIPS, hasParam, OTHER, otherOn, paramOn, RACK_ALL, RACK_ROWS, rackOn, stripOn } from './filters'
 import { askRecorder } from './recorderMenu'
+import { repairRack, type RackState } from './rackState'
 import { applyOffsets } from './overlay'
 import { createPm7State, newScene, repairPart, SCENES_MAX, sceneSet, type Filters, type Pm7State, type Scene, type SceneSet } from './state'
 import { levelOf, setLevel } from './strips'
@@ -12,7 +13,7 @@ import { levelOf, setLevel } from './strips'
 export const TITLE_MAX = 16
 export const COMMENT_MAX = 128
 
-const MIX = ['channels', 'mixes', 'matrices', 'stereos', 'dcas', 'muteGroups', 'muteNames', 'muteDimmer', 'buses', 'patch', 'links'] as const
+const MIX = ['channels', 'mixes', 'matrices', 'stereos', 'dcas', 'muteGroups', 'muteNames', 'muteDimmer', 'buses', 'patch', 'links', 'rack'] as const
 /** With it the fader bank of each bay (FADER BANK SELECT, OM p.325). */
 type Mix = Pick<Pm7State, (typeof MIX)[number]> & { bays: { bank: string; layer: number }[] }
 const STRIPS = [['channels', 'ch'], ['mixes', 'mix'], ['matrices', 'mtx'], ['stereos', 'st'], ['dcas', 'dca']] as const
@@ -40,11 +41,13 @@ function patch<T>(base: T, by: unknown): T {
   return Object.fromEntries(Object.entries(base).map(([k, b]) => [k, patch(b, d[k])])) as T
 }
 
+/** The racks go in whole: what is mounted has no place in the factory mix. */
+const dataOf = ({ rack, ...m }: Mix): string => { const { rack: none, ...base } = factory(); return JSON.stringify({ ...(diff(base, m) as object | undefined), ...(JSON.stringify(rack) === JSON.stringify(none) ? {} : { rack }) }) }
 /** The mix as scene data; OVERLAY offsets are left out unless `offsets` (OM p.313-314). */
 export function packMix(d: Draft<Pm7State>, offsets = false): string {
   const without = d.overlay.on && !offsets
   if (without) applyOffsets(d, -1)
-  const out = JSON.stringify(diff(factory(), mixOf(plain(d) as Pm7State)) ?? {})
+  const out = dataOf(mixOf(plain(d) as Pm7State))
   if (without) applyOffsets(d, 1)
   return out
 }
@@ -52,15 +55,53 @@ export function packMix(d: Draft<Pm7State>, offsets = false): string {
 export function unpackMix(data: string): Mix {
   let raw: unknown
   try { raw = JSON.parse(data || '{}') } catch { raw = {} }
-  return repairPart(factory(), patch(factory(), raw))
+  const { rack: _none, ...base } = factory()
+  return { ...repairPart(base, patch(base, raw)), rack: repairRack((raw as { rack?: unknown } | null)?.rack) }
 }
 /** Whether a parameter of a strip comes from the scene. */
 type Pass = (id: string, param: string) => boolean
 const idOf = (kind: string, i: number) => (kind === 'st' ? `st ${'ab'[i]}` : `${kind} ${i + 1}`)
 const OWN = ['recallSafe', 'isolate', 'muteSafe', 'soloSafe'] as const
 
+/**
+ * The racks after a recall. With PLUG-IN / GEQ ALLOCATION what is mounted, and what it processes, comes from the scene; without it
+ * only the parameters do, where the same type is mounted in the same place (OM p.324). A side that does not pass keeps its own.
+ */
+function mergeRack(scene: RackState, now: RackState, pass: (i: number) => boolean): RackState {
+  const all = pass(RACK_ALL)
+  const out = structuredClone(all ? scene : now)
+  const other = structuredClone(all ? now : scene)
+  // the side of `other` goes over that of `out`: the console's where the scene is kept out, the scene's where it passes
+  const takes = (i: number) => pass(i) !== all
+  out.safeAlloc = now.safeAlloc
+  out.range = now.range
+  for (const [at, u] of Object.entries(out.units)) {
+    const x = other.units[at]
+    const same = x?.type === u.type && x.version === u.version
+    u.safe = same ? [...now.units[at].safe] : [false, false]
+    if (!same) continue
+    u.params.forEach((_, k) => { if (takes(Number(at) * 2 + k)) { u.params[k] = x.params[k]; u.title[k] = x.title[k]; u.bypass[k] = x.bypass[k] } })
+    if (takes(Number(at) * 2)) Object.assign(u, { tempo: x.tempo, bpm: x.bpm, key: x.key })
+  }
+  const geq = (half: number) => RACK_ROWS * 32 + (half >> 1)
+  for (const [at, u] of Object.entries(out.geq)) {
+    const x = other.geq[at]
+    const same = x?.type === u.type
+    u.safe = same && now.geq[at].safe
+    if (same && takes(geq(Number(at)))) Object.assign(u, { ...x, src: u.src, safe: u.safe })
+  }
+  const same = out.auto.size === other.auto.size
+  out.auto.ch.forEach((c, i) => {
+    const x = other.auto.ch[i]
+    c.safe = same && now.auto.ch[i].safe
+    if (same && takes(geq(i))) Object.assign(c, { ...x, src: c.src, safe: c.safe })
+  })
+  if (same && out.auto.ch.length > 0 && takes(geq(0))) Object.assign(out.auto, { override: other.auto.override, mute: other.auto.mute })
+  return out
+}
+
 /** Puts on `m` what stays as it is in `now`. */
-function keep(m: Mix, now: Mix, pass: Pass, other: (i: number) => boolean): void {
+function keep(m: Mix, now: Mix, pass: Pass, other: (i: number) => boolean, racks: (i: number) => boolean): void {
   for (const [k, kind] of STRIPS) m[k].forEach((x, i) => {
     const id = idOf(kind, i)
     const stay = FILTER_PARAMS.filter((p) => hasParam(id, p) && !pass(id, p))
@@ -75,6 +116,7 @@ function keep(m: Mix, now: Mix, pass: Pass, other: (i: number) => boolean): void
     for (const j of [2 * i, 2 * i + 1]) m.buses.owner[j] = now.buses.owner[j]
   }
   if (!other(OTHER.link)) m.links = structuredClone(now.links)
+  m.rack = mergeRack(m.rack, now.rack, racks)
   m.bays.forEach((_, i) => { if (!other(OTHER.bay + i)) m.bays[i] = now.bays[i] })
 }
 const plain = <T,>(v: T): T => (isDraft(v) ? (current(v as Draft<object>) as T) : v)
@@ -87,7 +129,7 @@ function loadMix(d: Draft<Pm7State>, data: string, focus?: Filters | null): void
     keep(m, mixOf(s), (id, p) => {
       const x = kept.get(id)!
       return !x.isolate && !(x.recallSafe && paramOn(s.safe, id, p)) && (!focus || (stripOn(s, 'focus', focus, id) && paramOn(focus, id, p)))
-    }, (i) => !otherOn('safe', s.safe, i) && (!focus || otherOn('focus', focus, i)))
+    }, (i) => !otherOn('safe', s.safe, i) && (!focus || otherOn('focus', focus, i)), (i) => !rackOn(s, 'safe', s.safe, i) && (!focus || rackOn(s, 'focus', focus, i)))
     for (const [k] of STRIPS) m[k].forEach((x, i) => {
       const now = s[k][i]
       for (const o of OWN) if (o in now) (x as unknown as Record<string, unknown>)[o] = (now as unknown as Record<string, unknown>)[o]
@@ -295,10 +337,10 @@ export function globalPaste(d: Draft<Pm7State>, nums: number[], offsets = false)
     // the scene stays as it is but for what is chosen
     const m = structuredClone(mix)
     const was = unpackMix(x.data)
-    keep(m, was, (id, p) => stripOn(s, 'paste', f, id) && paramOn(f, id, p), (i) => otherOn('paste', f, i))
+    keep(m, was, (id, p) => stripOn(s, 'paste', f, id) && paramOn(f, id, p), (i) => otherOn('paste', f, i), (i) => rackOn(s, 'paste', f, i))
     for (const [k] of STRIPS) m[k].forEach((y, i) => { for (const o of OWN) if (o in y) (y as unknown as Record<string, unknown>)[o] = (was[k][i] as unknown as Record<string, unknown>)[o] })
     for (const k of ['muteGroups', 'muteNames', 'muteDimmer'] as const) (m[k] as unknown[]) = was[k]
-    x.data = JSON.stringify(diff(factory(), m) ?? {})
+    x.data = dataOf(m)
     return false
   })
 }
