@@ -110,6 +110,21 @@ await step('every menu of the menu bar opens and closes, SCENE STORE too', async
   await c.locator('[data-btn="open|c|scene/list"]').first().click()
   expect(errors.length === 0, `console errors: ${errors[0]}`)
 })
+await step('RACK&REC: a REV-X mounted from its window stands in rack a', async () => {
+  const c = sp.locator('[data-bay-screen="c"]')
+  await c.locator('[data-btn^="open|c|rack"]').first().click()
+  await c.locator('[data-btn^="rk-mount|"]').first().click()
+  await c.locator('[data-btn^="rk-pick|REV-X"]').first().click()
+  await c.locator('[data-btn^="rk-mount-ok"]').first().click()
+  await c.locator('[data-btn^="rk-assign-ok"]').first().click()
+  await sp.waitForTimeout(300)
+  expect((await c.textContent()).includes('REV-X'), 'no REV-X in the rack')
+  await sp.screenshot({ path: OUT + 'pm7-rack.png' })
+  for (const tab of ['insert', 'alloc', 'geq', 'rec']) { await c.locator(`[data-btn$="rack/${tab}"], [data-btn$="|${tab}"]`).first().click(); await sp.waitForTimeout(150) }
+  expect(await c.getByText('TITLE LIST').count() + await c.getByText('REC').count() > 0, 'USB RECORDER did not open')
+  await c.locator('[data-btn^="close"], [data-btn^="open|c|rack"]').first().click()
+  expect(errors.length === 0, `console errors: ${errors[0]}`)
+})
 if (withSound) {
   await step('sound: source → Rio → Dante → PM7 → PHONES (the PM7 opens the Rio head amps)', async () => {
     await sp.getByRole('button', { name: 'Ön panel' }).click().catch(() => {})

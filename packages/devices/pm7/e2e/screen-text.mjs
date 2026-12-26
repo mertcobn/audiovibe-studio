@@ -30,7 +30,7 @@ over('port-in', 'monitor/source', 'port|in|din 1'); over('port-out', 'monitor/cu
 for (const x of ['main', 'config', 'hy', 'hynet', 'net', 'sync', 'clock', 'comp', 'gpi', 'gpi2', 'date', 'maint', 'fcal', 'tcal', 'init', 'pref1', 'pref2', 'pref3', 'pref4', 'bus', 'spin', 'spout', 'keys', 'knobs', 'custom']) states.push([`setup-${x}`, { ui: { popup: `setup/${x}` } }])
 over('udk-key', 'setup/keys', 'udk|key|0|0'); over('udk-enc', 'setup/knobs', 'udk|enc|0|1'); over('pass', 'setup/main', 'pass|set'); over('fader-in', 'setup/custom', 'grid|custom|0|in'); over('fader-dca', 'setup/custom', 'grid|custom|0|dca'); over('owner', 'setup/bus', 'grid|owner|2|in')
 for (const x of ['menu', 'link', 'linkch', 'copy', 'move', 'default']) states.push([`job-${x}`, { ui: { popup: `job/${x}` } }])
-for (const x of ['list', 'safe', 'overlay', 'events', 'focus', 'fade', 'gpi', 'paste', 'focus/bus', 'focus/rack', 'safe/bus']) states.push([`scene-${x.replace('/', '-')}`, { ui: { popup: `scene/${x}` } }])
+for (const x of ['list', 'safe', 'overlay', 'events', 'focus', 'fade', 'gpi', 'paste', 'focus/bus', 'focus/rack', 'safe/bus', 'safe/rack']) states.push([`scene-${x.replace('/', '-')}`, { ui: { popup: `scene/${x}` } }])
 for (const x of ['focus', 'fade', 'gpi', 'play']) states.push([`scenes-${x}`, { sc: { tab: x }, ui: { popup: 'scene/list' } }])
 states.push(['scene-store', { ui: { popup: 'store', popupNum: 300 } }], ['scene-open', { sc: { open: 'ch|ha|mix0' }, ui: { popup: 'scene/focus' } }], ['scene-shut', { sc: { open: '!ch|!omix' }, ui: { popup: 'scene/overlay' } }])
 over('scene-to', 'scene/paste', 'scenes'); over('event', 'scene/events', 'event'); over('trig', 'scene/events', 'trig|event')

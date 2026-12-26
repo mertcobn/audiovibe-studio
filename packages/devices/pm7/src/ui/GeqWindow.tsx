@@ -138,7 +138,7 @@ function Peq({ t, half, pair, mount, u }: GeqProps & { u: GeqUnit }) {
   const io = (out: boolean) => ioOf(t.s, { kind: 'geq', at: half, side: 0 }, out)
   return (
     <g>
-      {t.rect(6, 69, 1021, 580, 'url(#pm7-w-silver)', 2)}
+      {t.rect(6, 69, 1021, 580, 'url(#pm7-w-steel)', 2)}
       {t.field(10, 82, 173, 124, '', { id: `rk-mount|${mount}` })}<g pointerEvents="none">{t.text(18, 98, 12.5, u.type, 'is-plain', 'start')}{t.text(160, 112, 12.5, unitTitle(half, false), 'is-plain', 'end')}</g>
       {t.rect(179, 67, 924, 259, '#14181a', 3)}{t.rect(900, 121, 1019, 259, '#14181a', 3)}
       {t.field(187, 74, 345, 108, q.type, { list: 'peq-type|' })}

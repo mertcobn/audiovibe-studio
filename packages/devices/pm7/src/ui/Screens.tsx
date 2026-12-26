@@ -653,8 +653,8 @@ export function SelectedScreen({ state, bay, lanes }: ScreenProps) {
       <path d={`M${1257.8} 315L${1264.2} 650${inputs ? 'M1431.6 316L1432 340' : ''}M1546.8 316L1547.2 338`} className="pm7-s-line is-strip" />
 
       {inputs && <>
-      {black(1263, 1342, 316.4, 338.6)}{t(1300, 322.4, 8.6, port(input))}{popup(1334.6, 318.8)}
-      {black(1348.6, 1427.4, 316.4, 338.6)}{t(1367.6, 323, 7.6, port(state.patch.inputsB[n - 1]))}{popup(1420, 318.8)}
+      {black(1263, 1342, 316.4, 338.6)}{t(1300, 322.4, Math.min(8.6, 78 / (port(input).length || 1)), port(input))}{popup(1334.6, 318.8)}
+      {black(1348.6, 1427.4, 316.4, 338.6)}{t(state.patch.inputsB[n - 1] ? 1381 : 1367.6, 323, Math.min(7.6, 68 / (port(state.patch.inputsB[n - 1]).length || 1)), port(state.patch.inputsB[n - 1]))}{popup(1420, 318.8)}
       <path d="M1311 338.6V343M1356.4 338.6V343" className="pm7-s-line" />
       {t(1437, 318.8, 7.6, 'D.OUT', 'is-grey is-plain', 'start')}
       {black(1437, 1468.6, 330.2, 338.4)}{t(1452, 334.4, 6.4, fmtDb(ch.direct.level))}
@@ -775,6 +775,7 @@ export const ScreenDefs = memo(function ScreenDefs() {
       {g('pm7-w-bg', '#1c1d1f', '#202123', '#202123', '#1a1b1d')}
       {g('pm7-w-dark', '#2a2b2e', '#26272a', '#26272a', '#222326')}
       {g('pm7-w-blue', '#3a536d', '#34495f', '#34495f', '#2c3f53')}
+      <linearGradient id="pm7-w-steel" x1="0" y1="0" x2="1" y2="0.25"><stop offset="0" stopColor="#a9bcc8" /><stop offset=".14" stopColor="#c3d3da" /><stop offset=".3" stopColor="#98abb7" /><stop offset=".5" stopColor="#8a9ba7" /><stop offset=".68" stopColor="#a7b8c2" /><stop offset=".86" stopColor="#c0ced5" /><stop offset="1" stopColor="#93a5b0" /></linearGradient>
       <linearGradient id="pm7-w-silver" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#c6c8cb" /><stop offset=".35" stopColor="#a5a8ad" /><stop offset=".6" stopColor="#b8bbbf" /><stop offset="1" stopColor="#8f9298" /></linearGradient>
       {g('pm7-s-yellow', '#eef07a', '#e6e95a', '#dcdf30', '#cfd222')}
       {g('pm7-s-bar', '#323946', '#1d232d', '#12161e', '#1a1f29')}
