@@ -4,6 +4,7 @@
 
 import { createStore } from 'zustand/vanilla'
 import type { Pcm } from './audio/tape'
+import { id3Of, mp3Of } from './audio/songFile'
 import type { RecorderSet } from './model/state'
 import { dropSongs, readList, readSong, writeList, writeSong } from './recorderStore'
 
@@ -32,19 +33,23 @@ export interface UsbState {
   /** Playlists by folder: the order and what was marked. */
   saved: Record<string, [number, boolean][]>
 }
+export interface SongWriter { add(l: Float32Array, r: Float32Array): void; end(): Promise<ArrayBuffer | null> }
 export interface RecorderBackend {
   rate: number
   tape(m: { song?: Pcm | null; pos?: number; play?: boolean; record?: boolean }): void
   decode(data: ArrayBuffer): Promise<AudioBuffer>
+  /** A new file in one of REC_FORMATS at this sample rate, written while it is recorded. */
+  file(format: string, rate: number): SongWriter
 }
 export const pm7Usb = createStore<UsbState>(() => ({ mode: 'stop', items: [], path: SONGS, cur: -1, now: -1, pos: 0, saved: {} }))
 
-/** Those recorded, loaded or played since the page was opened. */
+/** Songs played last, ready to play again, and files on their way to the stick. */
 const songs = new Map<number, Pcm>()
+const READY = 2
+const writing = new Map<number, Promise<ArrayBuffer | null>>()
 let backend: RecorderBackend | null = null
 let ids = 0
-let pieces: Pcm[] = []
-let taking: { format: string; path: string } | null = null
+let taking: { file: SongWriter; rate: number; n: number; format: string; path: string } | null = null
 /** AUTO REC while recording: what is taken goes on in a new file. */
 let again = false
 let set: RecorderSet = { gain: [0, 0], single: false, repeat: false, titles: true, follow: true, format: 'WAV 16bit', rate: '48kHz', cmd: '' }
@@ -90,13 +95,18 @@ export function listChanged(s: UsbState): boolean {
   const now = listed(s).filter((x) => !x.dir)
   return !was || was.length !== now.length || now.some((x, i) => was[i][0] !== x.id || was[i][1] !== x.check)
 }
-const bytesOf = (format: string, secs: number) => { const n = parseFloat(/[\d.]+(?=kHz)/.exec(format)?.[0] ?? '48') * 1000; const mp3 = /(\d+)kbps/.exec(format); return Math.round(secs * (mp3 ? Number(mp3[1]) * 125 : (n * 2 * (format.includes('24') ? 24 : 16)) / 8)) }
 
-function add(x: Omit<UsbItem, 'id' | 'check' | 'bytes'>, pcm?: Pcm): number {
+function add(x: Omit<UsbItem, 'id' | 'check' | 'bytes'>, file?: Promise<ArrayBuffer | null>): number {
   // by the clock, so that a second tab never gives the same one
   const id = (ids = Math.max(ids + 1, Date.now()))
-  if (pcm) { songs.set(id, pcm); void writeSong(id, pcm) }
-  put((s) => ({ items: [...s.items, { ...x, id, check: !x.dir, bytes: x.dir ? 0 : bytesOf(x.format, x.secs) }] }))
+  put((s) => ({ items: [...s.items, { ...x, id, check: !x.dir, bytes: 0 }] }))
+  if (!file) return id
+  writing.set(id, file)
+  void file.then(async (data) => {
+    if (data && itemOf(id)) { change(id, { bytes: data.byteLength }); await writeSong(id, data) }
+    // a browser that keeps nothing: the song stays as long as the page
+    if (await readSong(id)) writing.delete(id)
+  })
   return id
 }
 /** The songs that play one after another: the marked ones of the folder the song is in. */
@@ -109,16 +119,26 @@ function neighbour(id: number, step: number, round: boolean): number {
 /** Counts what is asked of the player: a song that comes late from the stick does not go over a later key. */
 let asked = 0
 function load(id: number, play: boolean): void {
-  const pcm = songs.get(id)
-  if (!backend) return
+  const b = backend
+  if (!b || !itemOf(id)) return
   const turn = ++asked
-  if (!pcm) {
-    void readSong(id).then((x) => { if (x && itemOf(id)) { songs.set(id, x); if (turn === asked) load(id, play) } })
-    return
-  }
-  backend.tape({ song: pcm, pos: 0, play })
   put((s) => ({ mode: play ? 'play' : s.mode === 'play' ? 'pause' : s.mode, now: id, pos: 0, cur: set.follow || s.cur < 0 ? id : s.cur }))
+  const go = (song: Pcm) => { if (turn === asked && backend === b) b.tape({ song, pos: get().pos * b.rate, play: get().mode === 'play' && !winding }) }
+  const pcm = songs.get(id)
+  if (pcm) return go(pcm)
+  b.tape({ song: null, play: false })
+  void read(id, b).then((song) => {
+    songs.set(id, song)
+    for (const k of [...songs.keys()].slice(0, -READY)) songs.delete(k)
+    go(song)
+  }).catch((err: unknown) => { console.error('PM7 recorder: the song could not be read', err); if (turn === asked) stop() })
 }
+async function read(id: number, b: RecorderBackend): Promise<Pcm> {
+  const file = (await writing.get(id)) ?? (await readSong(id))
+  if (!file) throw new Error('not on the stick')
+  return Array.isArray(file) ? file : pcmOf(await b.decode(file.slice(0)), /24bit/.test(itemOf(id)?.format ?? ''))
+}
+const pcmOf = (buf: AudioBuffer, fine: boolean): Pcm => [0, Math.min(1, buf.numberOfChannels - 1)].map((k) => { const x = buf.getChannelData(k); return fine ? x : Int16Array.from(x, (v) => Math.max(-32768, Math.min(32767, Math.round(v * 32768)))) }) as Pcm
 function stop(): void {
   clearTimeout(waiting)
   once = false
@@ -130,36 +150,32 @@ function stop(): void {
 }
 function record(): void {
   if (!backend || freeBytes(get()) <= 0 || get().items.filter((x) => x.path === get().path).length >= MAX_SONGS) return
-  if (get().mode !== 'recpause') { pieces = []; taking = { format: `${set.format} ${set.rate}`, path: get().path } }
+  if (get().mode !== 'recpause') {
+    const rate = parseFloat(set.rate) * 1000
+    taking = { file: backend.file(set.format, rate), rate: backend.rate, n: 0, format: `${set.format} ${set.rate}`, path: get().path }
+  }
   asked++
   backend.tape({ record: true })
   put((s) => ({ mode: 'rec', now: -1, pos: s.mode === 'recpause' ? s.pos : 0 }))
 }
 /** A piece from the worklet; the last one closes the file. A pause also ends with one, and the recording goes on after it. */
 export function takePiece(l: Float32Array, r: Float32Array, end: boolean): void {
-  if (l.length) {
-    const keep = (x: Float32Array): Pcm[0] => (taking?.format.includes('24') ? x : Int16Array.from(x, (v) => Math.max(-32768, Math.min(32767, Math.round(v * 32768)))))
-    pieces.push([keep(l), keep(r)])
-    const secs = pieces.reduce((n, x) => n + x[0].length, 0) / (backend?.rate ?? 48000)
+  if (l.length && taking) {
+    taking.n += l.length
+    taking.file.add(l, r)
+    const secs = taking.n / taking.rate
     if (get().mode === 'rec') { put({ pos: secs }); if (secs >= REC_MAX) stop() }
   }
   if (!end || get().mode === 'recpause') return
-  const done = pieces
-  const n = done.reduce((m, x) => m + x[0].length, 0)
-  pieces = []
-  if (n && taking) {
-    const join = (k: 0 | 1) => {
-      const out = done[0][k] instanceof Int16Array ? new Int16Array(n) : new Float32Array(n)
-      let at = 0
-      for (const x of done) { out.set(x[k], at); at += x[k].length }
-      return out
-    }
+  const done = taking
+  taking = null
+  if (done?.n) {
     // TODO(verify) the default title and file name, which the OM does not print
     const all = get().items.map((x) => Number(/^REC_(\d+)/.exec(x.file)?.[1] ?? 0))
     const title = `REC_${String(Math.max(0, ...all) + 1).padStart(4, '0')}`
-    const id = add({ dir: false, path: taking.path, file: `${title}.${taking.format.startsWith('MP3') ? 'mp3' : 'wav'}`, title, artist: '', secs: n / (backend?.rate ?? 48000), format: taking.format }, [join(0), join(1)])
+    const id = add({ dir: false, path: done.path, file: `${title}.${done.format.startsWith('MP3') ? 'mp3' : 'wav'}`, title, artist: '', secs: done.n / done.rate, format: done.format }, done.file.end())
     put({ cur: id })
-  }
+  } else void done?.file.end()
   if (again) { again = false; record() }
 }
 /** What the engine tells of the song it plays. */
@@ -266,7 +282,7 @@ export function ask(cmd: string, settings: RecorderSet): void {
       if (!cur) return
       const gone = under(cur).map((x) => x.id)
       if (gone.includes(s.now)) stop()
-      gone.forEach((id) => songs.delete(id))
+      gone.forEach((id) => { songs.delete(id); writing.delete(id) })
       void dropSongs(gone)
       const l = listed(s)
       const i = l.findIndex((x) => x.id === cur.id)
@@ -299,10 +315,10 @@ export async function addFile(f: File): Promise<void> {
     const head = new DataView(data)
     const wav = /\.wav$/i.test(f.name) && data.byteLength > 36
     const buf = backend ? await backend.decode(data.slice(0)) : await new OfflineAudioContext(2, 1, 48000).decodeAudioData(data.slice(0))
-    const pcm = [0, Math.min(1, buf.numberOfChannels - 1)].map((k) => Int16Array.from(buf.getChannelData(k), (v) => Math.max(-32768, Math.min(32767, Math.round(v * 32768))))) as Pcm
-    const title = f.name.replace(/\.\w+$/, '')
-    const format = wav ? `WAV ${head.getUint16(34, true)}bit ${head.getUint32(24, true) / 1000}kHz` : `MP3 ${Math.round((data.byteLength * 8) / buf.duration / 1000)}kbps ${buf.sampleRate / 1000}kHz`
-    const id = add({ dir: false, path: SONGS, file: f.name, title, artist: '', secs: buf.duration, format }, pcm)
+    const mp3 = wav ? null : mp3Of(data)
+    const tag = wav ? { title: '', artist: '' } : id3Of(data)
+    const format = wav ? `WAV ${head.getUint16(34, true)}bit ${head.getUint32(24, true) / 1000}kHz` : `MP3 ${mp3?.kbps ?? Math.round((data.byteLength * 8) / buf.duration / 1000)}kbps ${(mp3?.rate ?? buf.sampleRate) / 1000}kHz`
+    const id = add({ dir: false, path: SONGS, file: f.name, title: tag.title || f.name.replace(/\.\w+$/, ''), artist: tag.artist, secs: buf.duration, format }, Promise.resolve(data))
     if (get().cur < 0 && get().path === SONGS) put({ cur: id })
   } catch (err) {
     console.error('PM7 recorder: the file could not be read', err)

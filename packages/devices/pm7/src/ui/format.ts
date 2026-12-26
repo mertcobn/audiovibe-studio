@@ -1,3 +1,4 @@
+import { ioText } from '../model/io'
 import { pathText } from '../model/menuPath'
 import { param } from '../model/params'
 import { plugText } from '../model/rack'
@@ -18,6 +19,7 @@ const pan = (v: number) => (v === 0 ? 'C' : `${v < 0 ? 'L' : 'R'}${Math.abs(v)}`
 /** A parameter's value as the screens write it. */
 export function valueText(s: Pm7State, id: string, name: string): string {
   if (name[0] === '@') return pathText(s, name.slice(1))
+  if (name.startsWith('io:')) return ioText(s, name)
   if (name[0] === '%') { const m = /^%(\d+)\.([01])\.(.+)$/.exec(name); const u = m && s.rack.units[m[1]]; return u ? plugText(u, Number(m[2]), m[3]) : '' }
   const v = param(s, id, name)?.value ?? 0
   if (name[0] === '&') { const what = name.split('.')[1]; return /freq/.test(what) ? fmtFreq(v) : /q$/.test(what) ? fmtQ(v) : what === 'weight' && v <= -100 ? '-∞' : v.toFixed(1) }

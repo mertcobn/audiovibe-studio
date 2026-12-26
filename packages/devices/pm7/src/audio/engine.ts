@@ -3,17 +3,20 @@
 // listened stage on the computer's speakers. Built like the DM7's (dm7 audio/engine.ts).
 
 import { rackUnits, rackWires } from './rackParams'
-import { engineGraph, feeds, listening, listenRows, MAX_FEEDS, MeterPoint, rioOutMeters, routing, SAMPLE_RATE, setPortGains, setSoundHold, startEngine } from '@audiovibe/engine'
+import { engineGraph, feeds, listening, listenRows, MAX_FEEDS, MeterPoint, rioMeters, rioOutMeters, routing, SAMPLE_RATE, setPortGains, setSoundHold, startEngine } from '@audiovibe/engine'
 import workletUrl from './pm7Worklet.ts?worker&url'
 import { pm7Live } from '../live'
+import { startPm7Midi, stopPm7Midi } from '../midi'
 import { pm7Meters, type Pm7Meters } from '../meters'
 import { stripLevel } from '../model/gains'
 import type { Pm7State } from '../model/state'
-import { rackOutJacks, rioOutJacks } from '../model/patch'
+import { openCard } from '../model/io'
+import { channelPort, rackOutJacks, rioOutJacks } from '../model/patch'
 import { sounding } from '../model/scenes'
 import { SELECTABLE, stripOf } from '../model/strips'
-import { auxFeeds, boardFeeds, inputMap, jackFeeds, keyMap, listenJacks, portGains, procs, racksOf, stateGains } from './params'
-import { recorderSettings, setRecorderBackend, takePiece, tapeAt } from '../recorder'
+import { auxFeeds, boardFeeds, inputMap, jackFeeds, keyMap, listenJacks, portDsp, portGains, procs, racksOf, stateGains } from './params'
+import { recorderSettings, setRecorderBackend, takePiece, tapeAt, type SongWriter } from '../recorder'
+import type { ToSongWorker } from './songWorker'
 import { rtaLevels } from './rta'
 import { JACKS, POINTS, STA_L, type Pm7Peaks, type Pm7Piece, type ToPm7Worklet } from './protocol'
 
@@ -36,6 +39,7 @@ function post(m: ToPm7Worklet) {
 /** Start the shared engine and build the PM7's mixer in its context. Safe to call more than once. */
 export async function startPm7Audio(): Promise<void> {
   active = true
+  startPm7Midi()
   if (started) {
     connectRecorder()
     setOutputs()
@@ -77,6 +81,7 @@ export async function startPm7Audio(): Promise<void> {
 /** Silences the PM7 (another mixer plays, or the workspace closed); its ports lose their gains. */
 export function stopPm7Audio(): void {
   active = false
+  stopPm7Midi()
   setRecorderBackend(null)
   setOutputs()
   setPortGains('pm7', {})
@@ -85,11 +90,26 @@ export function stopPm7Audio(): void {
   if (pm7Live.getState().units.length || racks().length) rioOutMeters.setState({ jacks: {} })
 }
 
+/** A file of the USB recorder, written in a worker of its own. */
+function songWriter(format: string, from: number, rate: number): SongWriter {
+  const w = new Worker(new URL('./songWorker.ts', import.meta.url), { type: 'module' })
+  const tell = (m: ToSongWorker, move: Transferable[] = []) => w.postMessage(m, move)
+  tell({ t: 'open', format, from, rate })
+  return {
+    add: (l, r) => tell({ t: 'add', l, r }, [l.buffer, r.buffer]),
+    end: () => new Promise((done) => {
+      const close = (data: ArrayBuffer | null) => { w.terminate(); done(data) }
+      w.onmessage = (e: MessageEvent<ArrayBuffer | null>) => close(e.data)
+      w.onerror = () => close(null)
+      tell({ t: 'end' })
+    }),
+  }
+}
 /** The USB recorder plays and records while this mixer does. */
 function connectRecorder() {
   const c = ctx
   if (!c || !node || !active) return
-  setRecorderBackend({ rate: c.sampleRate, tape: (m) => post({ t: 'tape', ...m }), decode: (data) => c.decodeAudioData(data) })
+  setRecorderBackend({ rate: c.sampleRate, tape: (m) => post({ t: 'tape', ...m }), decode: (data) => c.decodeAudioData(data), file: (format, rate) => songWriter(format, c.sampleRate, rate) })
   const set = pm7Live.getState().state?.recorder
   if (set) recorderSettings(set)
 }
@@ -111,10 +131,11 @@ function push() {
   const jacks = jackFeeds(deviceId, ports, units, s)
   const aux = auxFeeds(deviceId, ports, units, s)
   const boards = boardFeeds(deviceId, ports, units, s)
-  const key = JSON.stringify([map, keys, jacks, aux, boards])
+  const dsp = portDsp(deviceId, ports, units, s, SAMPLE_RATE)
+  const key = JSON.stringify([map, keys, jacks, aux, boards, dsp])
   if (key !== sentMap) {
     sentMap = key
-    post({ t: 'inputs', map, keys, jacks, aux, boards })
+    post({ t: 'inputs', map, keys, jacks, aux, boards, ...dsp })
   }
   const rack = rackUnits(s, SAMPLE_RATE, sentRack)
   const wires = rackWires(s)
@@ -189,7 +210,7 @@ function updateMeters(m: Pm7Peaks) {
     dyn1: byStrip(last.dyn1, Math.min),
     dyn2: byStrip(last.dyn2, Math.min),
     mon: [t[0] + hears(0), t[1] + hears(0), t[2] + hears(1), t[3] + hears(1)],
-    cue: [t[4] + cueDb(0), t[5] + cueDb(0)], cueB: [t[6] + cueDb(1), t[7] + cueDb(1)], monC: [t[8] + hears(0), t[9] + hears(1)], extra: Array.from(m.extra, toDb), usb: last.usb,
+    cue: [t[4] + cueDb(0), t[5] + cueDb(0)], cueB: [t[6] + cueDb(1), t[7] + cueDb(1)], monC: [t[8] + hears(0), t[9] + hears(1)], extra: Array.from(m.extra, toDb), usb: last.usb, jacks: last.jacks, ...portLevels(state),
     ...rta(m.waves, state.ui.graph, old),
   })
   // the OUTPUT lamps of the Rios and RPio622s read the jacks the PM7 drives
@@ -197,6 +218,17 @@ function updateMeters(m: Pm7Peaks) {
   if (Object.keys(rio).length || Object.keys(rioOutMeters.getState().jacks).length) rioOutMeters.setState({ jacks: rio })
   const lit = (v: number) => v > -Infinity
   setSoundHold('pm7-meters', last.nodes.some(lit) || last.jacks.some(lit) || last.usb.some(lit) || Object.values(rack).some((u) => u.io.some(lit)))
+}
+
+/** The input ports of the open card window (io.ts). */
+function portLevels(s: Pm7State): Pick<Pm7Meters, 'ins' | 'locked'> {
+  const ports = openCard(s)?.card.ins
+  if (!ports?.length) return { ins: undefined, locked: undefined }
+  const { deviceId, units } = pm7Live.getState()
+  const { inputs } = rioMeters.getState()
+  const at = ports.map((p): [string, string | null] => [p, channelPort(deviceId ?? '', units, p, racksOf(s))])
+  const cables = new Set(feeds().map((f) => f.port))
+  return { ins: Object.fromEntries(at.map(([p, q]) => [p, (q && inputs[q]) ?? -Infinity])) as Record<string, number>, locked: at.flatMap(([p, q]) => (q && cables.has(q) ? [p] : [])) }
 }
 
 /** BALLISTICS: how far a bar may fall with each report, dB. TODO(verify) Yamaha prints no rates for FAST and SLOW. */

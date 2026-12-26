@@ -19,7 +19,7 @@ import {
 import { hasSends, isChannel, numOf, sendIndex, stripOf } from '../model/strips'
 import { fmtDb, valueText } from './format'
 import { at } from './geo'
-import { SIGNATURE } from './logos'
+import { Signed } from './panelKit'
 import { NameWindow } from './Patch'
 import { useMeter } from './parts'
 import { GateDots } from './Screens'
@@ -140,7 +140,7 @@ const gainCell: Cell = (t, id, strip, x0) => {
       {t.btn(x0 + 5, 319, x0 + 38, 350, 'ON', onOff(strip.silk.on), flip('silk'))}
       {t.btn(x0 + 43, 319, x0 + 76, 350, '', strip.silk.color === 'RED' ? 'red' : 'blue', flip('silkcolor'))}
       {t.knob(c, 377, id, 'texture', { r: 17, value: 28, boxed: true })}
-      <path d={SIGNATURE} transform={`translate(${t.x(x0 - 6, 400) - 545} ${t.y(400) - 209}) scale(0.42)`} fill="#2f5a9c" />
+      <Signed x={t.x(x0 + 12, 397)} y={t.y(397)} k={0.5} fill="#2f5a9c" />
       {t.btn(x0 + 4, 421, x0 + 43, 452, 'GC', strip.gc ? 'blue' : 'off', flip('gc'))}
       {t.rect(x0 + 47, 439, x0 + 79, 454, strip.hpf.on ? '#dfe1e6' : '#202226', 1)}{t.text(x0 + 63, 447, 10.5, 'HPF', strip.hpf.on ? 'is-dark is-plain' : 'is-dim')}
       {t.line([[x0 + 2, 459], [x0 + 79, 459]], '#5a5e66')}

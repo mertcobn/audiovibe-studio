@@ -7,8 +7,12 @@ import { getPath } from '../model/menuPath'
 import { RACK_INS } from '../model/patch'
 import type { IoRack, Pm7State } from '../model/state'
 import { clockText, datePart, gpoActive, wallNow } from '../model/system'
+import { CardWindow, UnitWindow } from './IoRack'
 import { opt, put, range, subTabs, tog, trash } from './menuParts'
 import { opens, words } from './Setup'
+import { ControlPage, ProgramPage, StartPage } from './MidiPages'
+import { midiLamps } from '../midiLamps'
+import { useStore } from 'zustand'
 import { Dialog, Frame, kit, onOff, type Tools } from './windowParts'
 
 const PLATE = '#343538'
@@ -40,12 +44,12 @@ function Config({ t, hy }: { t: Tools; hy: boolean }) {
       {tabBar(t)}{subTabs(t, [['setup/config', 'TWINLANe'], ['setup/hy', 'HY SLOT2']], hy ? 'setup/hy' : 'setup/config', 49, 104, 115)}
       {hy ? <Dante t={t} /> : (
         <g>
-          {range(8).map((i) => <g key={i}>{t.rect(157 + i * 85, 92, 239 + i * 85, 219, PLATE, 2)}{t.text(198 + i * 85, 102, 13, `M${i + 1}`, 'is-grey')}{t.field(160 + i * 85, 112, 236 + i * 85, 217, '')}{t.s.racks.filter((r) => r.unit === i + 1).map((r) => <g key={r.unit}><Rack t={t} x={160 + i * 85} r={r} />{t.line([[198 + i * 85, 219], [198 + i * 85, 235]], '#3f9f6e', 2)}</g>)}</g>)}
+          {range(8).map((i) => <g key={i}>{t.rect(157 + i * 85, 92, 239 + i * 85, 219, PLATE, 2)}{t.text(198 + i * 85, 102, 13, `M${i + 1}`, 'is-grey')}{t.field(160 + i * 85, 112, 236 + i * 85, 217, '', { id: t.s.racks.some((r) => r.unit === i + 1) ? `page|setup/io/M${i + 1}` : undefined })}{t.s.racks.filter((r) => r.unit === i + 1).map((r) => <g key={r.unit}><Rack t={t} x={160 + i * 85} r={r} />{t.line([[198 + i * 85, 219], [198 + i * 85, 235]], '#3f9f6e', 2)}</g>)}</g>)}
           {t.rect(848, 173, 1015, 219, '#17181a', 1.4)}{t.text(931, 187, 13, 'TWINLANe', 'is-grey')}{t.text(931, 206, 13, `${t.s.racks.length * (RACK_INS + 32)}/400 channels used`, 'is-grey')}
           {t.line([[157, 235], [1014, 235]], '#3f9f6e', 2)}
           {t.rect(9, 250, 262, 436, PLATE, 2)}{t.text(61, 259, 13, 'CSD-R7', 'is-grey')}{psu(t, 22, 268)}
           {t.line([[231, 248], [231, 240]], '#3f9f6e', 3)}{t.rect(209, 256, 256, 280, '#0f1011', 1.4)}{t.text(232, 269, 14, '0')}
-          {t.text(61, 310, 13, 'CS1', 'is-grey')}{t.field(15, 320, 109, 385, '')}<Surface t={t} x={21} y={336} w={82} h={42} />
+          {t.text(61, 310, 13, 'CS1', 'is-grey')}{t.field(15, 320, 109, 385, '', { id: 'page|setup/io/CS1' })}<Surface t={t} x={21} y={336} w={82} h={42} />
           {t.line([[110, 358], [162, 358]], '#3f9f6e', 2)}
           {t.text(213, 330, 13, 'DSP', 'is-grey')}{t.field(163, 337, 256, 403, '')}{t.rect(169, 353, 250, 397, '#2c5a3c')}{t.rect(195, 366, 232, 388, '#8b8f94')}{t.rect(170, 354, 193, 376, '#0f1011', 1.4)}{t.text(181, 366, 13, '1')}
           {t.rect(200, 356, 244, 371, '#35a35c', 1.4)}<path d={`M${t.x(208, 367)} ${t.y(367)}v-3.6h3v3.6h3v-3.6h3v3.6h3v-3.6h3.4`} stroke="#fff" fill="none" strokeWidth={0.8} />
@@ -133,11 +137,12 @@ function Compensation({ t }: { t: Tools }) {
   )
 }
 
-const GPI_TABS: [string, string | string[]][] = [['setup/gpi', ['MIDI', 'SETUP']], ['', ['PROGRAM', 'CHANGE']], ['', ['CONTROL', 'CHANGE']], ['setup/gpi2', 'GPI'], ['', ['FADER', 'START']]]
+const GPI_TABS: [string, string | string[]][] = [['setup/gpi', ['MIDI', 'SETUP']], ['setup/pc', ['PROGRAM', 'CHANGE']], ['setup/cc', ['CONTROL', 'CHANGE']], ['setup/gpi2', 'GPI'], ['setup/fstart', ['FADER', 'START']]]
 /** Tabs whose pages belong to external gear are drawn only. */
 const tabs = (t: Tools, list: [string, string | string[]][], now: string, w: number, step: number) => <>{tabBar(t)}{list.map(([id, l], i) => t.btn(11 + i * step, 49, 11 + w + i * step, 82, l, id === now ? 'tab' : 'dark', id ? `page|${id}` : undefined, 13))}</>
 function Midi({ t }: { t: Tools }) {
   const m = 'setup.midi.'
+  const lamps = useStore(midiLamps)
   const rows: [string[], number, number][] = [[['CH'], 115, 227], [['PROGRAM', 'CHANGE'], 243, 361], [['CONTROL', 'CHANGE'], 377, 464], [['OTHER COMMANDS', '( MTC / MMC )'], 480, 567]]
   const b = (x: number, y: number, l: string, k: string) => tog(t, x, y, x + 88, y + 40, l, m + k)
   return (
@@ -145,7 +150,7 @@ function Midi({ t }: { t: Tools }) {
       {tabs(t, GPI_TABS, 'setup/gpi', 93, 110)}{t.rect(176, 92, 854, 590, '#323335', 2)}
       {rows.map(([l, y0, y1]) => <g key={y0}>{t.rect(180, y0, 654, y1, '#46474a', 2)}{l.map((w, i) => t.text(186, (y0 + y1) / 2 + (i - (l.length - 1) / 2) * 16, 13.5, w, 'is-grey', 'start'))}</g>)}
       {[['Tx', 381], ['Rx', 489], ['ECHO', 598]].map(([l, x]) => t.text(x as number, 105, 13.5, l as string, 'is-grey'))}{[327, 436, 545].map((x) => <path key={x} d={`M${t.x(x, 92)} ${t.y(92)}L${t.x(x, 566)} ${t.y(566)}`} stroke="#8d8f94" strokeWidth={0.6} strokeDasharray="1.2 1.2" />)}
-      {[342, 451].map((x) => <g key={x}><circle cx={t.x(x, 136)} cy={t.y(136)} r={2} fill="#17181a" stroke="#0d0e10" />{t.text(x + 12, 136, 10.5, 'SIGNAL', 'is-grey', 'start')}</g>)}{opt(t, 337, 151, 425, 191, `${m}txCh`)}{opt(t, 446, 151, 534, 191, `${m}rxCh`)}
+      {[342, 451].map((x) => <g key={x}><circle cx={t.x(x, 136)} cy={t.y(136)} r={2} fill={lamps[x === 342 ? 'tx' : 'rx'] ? '#53c288' : '#17181a'} stroke="#0d0e10" />{t.text(x + 12, 136, 10.5, 'SIGNAL', 'is-grey', 'start')}</g>)}{opt(t, 337, 151, 425, 191, `${m}txCh`)}{opt(t, 446, 151, 534, 191, `${m}rxCh`)}
       {b(337, 281, 'Tx', 'pcTx')}{b(446, 281, 'Rx', 'pcRx')}{b(555, 281, 'ECHO', 'pcEcho')}{b(337, 399, 'Tx', 'ccTx')}{b(446, 399, 'Rx', 'ccRx')}{b(555, 399, 'ECHO', 'ccEcho')}{b(555, 504, 'ECHO', 'echo')}
       {t.rect(662, 243, 850, 361, '#46474a', 2)}{t.text(756, 253, 13.5, 'MODE', 'is-grey')}{put(t, 686, 269, 755, 303, 'SINGLE', `${m}pcMode`, 'SINGLE', 13)}{put(t, 756, 269, 826, 303, 'MULTI', `${m}pcMode`, 'MULTI', 13)}{t.line([[688, 305], [688, 329], [700, 329]], '#7b7d82', 1)}{t.rect(701, 308, 826, 351, '#58595d', 2)}{tog(t, 706, 311, 760, 347, 'OMNI', `${m}omni`, 13)}{tog(t, 766, 311, 820, 347, 'BANK', `${m}bankSel`, 13)}
     </Frame>
@@ -223,6 +228,8 @@ function DateTime({ t }: { t: Tools }) {
 
 export function SystemWindow({ t, page }: { t: Tools; page: string }): ReactNode {
   switch (page) {
+    case 'io': return <UnitWindow t={t} />
+    case 'card': return <CardWindow t={t} />
     case 'config': case 'hy': return <Config t={t} hy={page === 'hy'} />
     case 'hynet': return <Network t={t} at="dnet" title="NETWORK" tag="HY SLOT 2" />
     case 'net': return <Network t={t} at="net" title="NETWORK" />
@@ -231,6 +238,7 @@ export function SystemWindow({ t, page }: { t: Tools; page: string }): ReactNode
     case 'comp': return <Compensation t={t} />
     case 'gpi': return <Midi t={t} />
     case 'gpi2': return <Gpi t={t} />
+    case 'pc': case 'cc': case 'fstart': return <Frame t={t} title="MIDI / GPI" y1={602}>{tabs(t, GPI_TABS, `setup/${page}`, 97, 111)}{page === 'pc' ? <ProgramPage t={t} /> : page === 'cc' ? <ControlPage t={t} /> : <StartPage t={t} />}</Frame>
     case 'date': return <DateTime t={t} />
     case 'maint': case 'fcal': case 'tcal': case 'init': return <Maintenance t={t} page={page} />
   }

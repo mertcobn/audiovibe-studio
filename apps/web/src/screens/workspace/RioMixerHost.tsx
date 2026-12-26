@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { deviceOn, trackFeeds } from '../../domain/listen'
 import { networkBoxes, networkRacks, networkRios } from '../../domain/units'
-import { haKey, rioHa, rioState, withMixerHa } from './rioSync'
+import { haKey, rioHa, rioState, withMixerHa, type RioState } from './rioSync'
 import { dm7ToRio, rioToDm7, type Dm7Ha } from './dm7Rio'
 import { gainsToSet } from '../../domain/uploads'
 import { markStartup, mixerStartup, savedStartup, setDeviceState, sourceDevices, type Workspace } from '../../domain/workspace'
@@ -19,6 +19,8 @@ export interface RioMixer<S extends { channels: Dm7Ha[] }> {
   setNetwork: (units: number[]) => void
   /** RPio622'ler (yalnız PM7): TWINLANe'deki birim numarası ve kayıtlı ayarları. */
   setRacks?: (racks: { unit: number; state: unknown }[]) => void
+  /** Mikserin bir kutuya head amp dışında yazdığı (yalnız PM7: RPio622). */
+  toBox?: (state: S, box: string, own: RioState) => RioState
   edit: (fn: (d: { channels: Dm7Ha[] }) => void) => void
   onEdit: (cb: () => void) => () => void
   /** Her kanalın aldığı giriş ('Y1.5', 'dm7-1:IN5'). */
@@ -93,13 +95,13 @@ export function RioMixerHost<S extends { channels: Dm7Ha[] }>({ ws, deviceId, mi
     const state = mix?.state()
     if (!mix || !w || !state) return
     const ports = portsOf(w)
+    const mixed = (cur: RioState, box: string) => withMixerHa(cur, dm7ToRio(state.channels, ports, box, rioHa(cur)))
     for (const { device: rio, box } of boxesOf(w)) {
       if (only && rio.id !== only) continue
       const cur = rioState(rio.type, w.deviceState?.[rio.id])
       if (!cur) continue
-      const ha = dm7ToRio(state.channels, ports, box, rioHa(cur))
-      rioSeen.current.set(rio.id, haKey(ha))
-      const next = withMixerHa(cur, ha)
+      const next = mix.toBox?.(state, box, mixed(cur, box)) ?? mixed(cur, box)
+      rioSeen.current.set(rio.id, haKey(rioHa(next)))
       if (next !== cur) store.getState().update(wsId, (x) => setDeviceState(x, rio.id, next))
     }
   }

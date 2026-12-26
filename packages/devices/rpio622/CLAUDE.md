@@ -18,7 +18,7 @@ PM7'nin I/O rack'i. Tasarım ve plan PM7 ile ortak: `docs/superpowers/specs/2026
 - Fan Spd seçeneklerinin yazılışı (High/Low), Brightns ve Contrast aralığı (1-10), menünün fabrika değerleri, F/W sürümü (`----`), ▲+▼ kilidinin süresi.
 - Fotoğraftaki mavi durum ışığının anlamı (kılavuz: yeşil, sarı, kırmızı).
 - PM7 SYSTEM CONFIG'te bir rack'in kaç TWINLANe kanalı saydığı (burada 80 giriş + 32 çıkış = 112).
-- AES/EBU jakının iki kanalı sitede tek sinyal; SRC lambası hep sönük (SRC ayarı yok).
-- PM7'nin I/O RACK penceresi (rack kartlarının kendi HPF, Ø, SILK ayarları, OM s.117-) yok.
+- AES/EBU jakının iki kanalı sitede tek sinyal. SRC, PM7'nin I/O RACK penceresinden açılır ve lambası yanar.
+- Kart ayarları (HPF, Ø, SILK, DELAY, SRC) PM7'nin I/O RACK penceresindedir (OM s. 112-119).
 
 - Kontrol: `npx vitest run && npx tsc -b && npx oxlint src`; tur `apps/web/e2e/rpio622.mjs`.
