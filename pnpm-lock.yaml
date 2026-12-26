@@ -339,6 +339,9 @@ importers:
       '@audiovibe/device-kit':
         specifier: workspace:*
         version: link:../../device-kit
+      '@fontsource/bitcount-single':
+        specifier: ^6.0.0
+        version: 6.0.0
       react:
         specifier: ^19.3.0
         version: 19.3.1
@@ -379,6 +382,9 @@ importers:
       '@audiovibe/device-kit':
         specifier: workspace:*
         version: link:../../device-kit
+      '@fontsource/vt323':
+        specifier: ^6.0.0
+        version: 6.0.0
       react:
         specifier: ^19.3.0
         version: 19.3.1
@@ -600,8 +606,14 @@ packages:
       '@noble/hashes':
         optional: true
 
+  '@fontsource/bitcount-single@6.0.0':
+    resolution: {integrity: sha512-mYUpPgcwStm8IS4tJ53MudXH+QwsxzBUfM9MUf4Jf27g9eVxIqdjdZkpPRGMayIH7BUgpRciyszeyBbjirSZtA==}
+
   '@fontsource/source-sans-3@5.3.2':
     resolution: {integrity: sha512-outzgu8IAX3zQ/YI5IxjDQ1Ibg7ksY/2lsqF2IoLWcy7awDHm6SuPVJCoqpLak8RIQbWvzqJqcx0b9tY8PSQKg==}
+
+  '@fontsource/vt323@6.0.0':
+    resolution: {integrity: sha512-PXx7lCjBSjVHvZcPi8UbTrfTVDRLbpR9g+lvx0BgxWl+ilU4/lgQj+MB7vwK68Gdn21WE5ZDOFjY8zjAhXRgdw==}
 
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
@@ -1738,7 +1750,11 @@ snapshots:
 
   '@exodus/bytes@1.16.0': {}
 
+  '@fontsource/bitcount-single@6.0.0': {}
+
   '@fontsource/source-sans-3@5.3.2': {}
+
+  '@fontsource/vt323@6.0.0': {}
 
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:

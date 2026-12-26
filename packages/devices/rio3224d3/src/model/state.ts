@@ -248,4 +248,4 @@ export const unitIdText = (id: number) => `Y${id.toString(16).toUpperCase().padS
 export const MAC = 'AC-44-F2-0D-3C-71'
 export const deviceLabel = (s: SetupParams) => `${unitIdText(s.unitId)}-Yamaha-Rio3224-D3-${MAC.replace(/-/g, '').slice(-6).toLowerCase()}`
 /** The home screen's middle row: the label without "Y0##-" and "Yamaha-" (RM p.15). */
-export const homeLabel = (s: SetupParams) => deviceLabel(s).slice(5).replace(/^Yamaha-/, '')
+export const homeLabel = (s: SetupParams) => deviceLabel(s).slice(5)

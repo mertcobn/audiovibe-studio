@@ -1,77 +1,44 @@
-// Where everything sits on the Rio3224-D3 front panel. Pure data, no React.
+// Where everything sits on the Rio3224-D3 panels. Pure data, no React.
 //
-// Size: 480 × 220 mm, 5U (Reference Manual p.39, p.42). Canvas 2400 × 1100 px = 5 px/mm.
-// Positions were measured on the front panel drawing of the Reference Manual (p.9, rendered at
-// 400 dpi: rack ears x 6…1925, panel y 12…893) and checked against Yamaha's product photos. They are
-// written here in those drawing pixels and mapped onto the canvas with fx / fy / fs.
+// Size: 480 × 220 mm, 5U. Canvas 2400 × 1100, one unit = 0.2 mm. Every place was measured on Yamaha's front photo
+// laid on this canvas (CLAUDE.md, "Panelin çizimi").
+
+import { rioJackName, rioJacks, type RioJackKind, type RioJackPlace, type RioPlaces } from '@audiovibe/device-kit/rio'
 
 export const CANVAS = { width: 2400, height: 1100 } as const
+/** The rear photo shows the unit a little deeper in its frame (and the D on its feet): its own height. */
+export const REAR_CANVAS = { width: 2400, height: 1125 } as const
 
-const SX = 2400 / 1919
-const SY = 1100 / 881
-const r1 = (v: number) => Math.round(v * 10) / 10
-export const fx = (dx: number) => r1((dx - 6) * SX)
-export const fy = (dy: number) => r1((dy - 12) * SY)
-export const fs = (len: number) => r1(len * ((SX + SY) / 2))
+const torx = [[890, 191], [879, 284], [879, 433], [879, 581], [879, 730], [279, 345], [279, 493], [279, 642], [279, 791], [925, 347], [933, 493], [933, 642], [933, 791], [1556, 191], [1556, 347], [1532, 433], [1532, 581], [1532, 730]]
 
-export type JackKind = 'in' | 'out' | 'aes'
-
-export interface JackPlace {
-  ids: string[]
-  kind: JackKind
-  print: string
-  x: number
-  y: number
-  r: number
+export const PLACES: RioPlaces = {
+  in: { x: 269, y: 254, dx: 117.6, dy: 236 },
+  out: { x: 1304, y: 725.5, dx: 117.4, dy: 235.5 },
+  aes: { x: 1304, y: 490, dx: 117.5 },
+  up: 2.4,
+  inputBox: [194.5, 61, 1165, 1058],
+  inputTab: [600, 40, 760, 51.5],
+  aesBox: [1241.5, 319.5, 1719, 553],
+  outBox: [1241.5, 553, 2189, 1058],
+  field: [1221, 308.5, 1738, 494, 2208, 1076],
+  tabs: [[1413, 298.5, 319.8], [1857, 533, 553.4]],
+  slot: 44.7,
+  inSlotsY: 75,
+  torx: torx.map(([x, y]): [number, number] => [Math.round((x * 1.1 - 167) * 14.406) / 10, Math.round((y * 1.1 - 170) * 14.406) / 10]),
+  holes: { y: [181, 245, 547, 849, 912], x: [42, 2357], w: 55, h: 37 },
+  plate: [133, 2268, 0, 1100],
+  ears: [0, 1100, 128, 2274],
 }
 
-export const XLR_R = fs(44.5)
-
-/** INPUT 1-32: 8 columns 93.85 px apart, 4 rows 188.2 px apart; XLR centre of row 1 at y 220.5. */
-export const INPUT_CELLS = Array.from({ length: 32 }, (_, n) => ({
-  n: n + 1,
-  cx: 221.5 + 93.85 * (n % 8),
-  dy: 188.2 * Math.floor(n / 8),
-}))
-/** OUTPUT +4dBu 1-16: 8 columns 93.7 px apart, 2 rows 188 px apart; XLR centre of row 1 at y 597. */
-export const OUTPUT_CELLS = Array.from({ length: 16 }, (_, n) => ({
-  n: n + 1,
-  cx: 1048.5 + 93.7 * (n % 8),
-  dy: 188 * Math.floor(n / 8),
-}))
-/** AES/EBU OUT 1/2…7/8, XLR centres at y 407. */
-export const AES_CELLS = Array.from({ length: 4 }, (_, n) => ({ n: n + 1, cx: 1047 + 94 * n, print: `${2 * n + 1}/${2 * n + 2}` }))
-
-export const FRONT_JACKS: JackPlace[] = [
-  ...INPUT_CELLS.map((c) => ({ ids: [`IN${c.n}`], kind: 'in' as const, print: String(c.n), x: fx(c.cx), y: fy(220.5 + c.dy), r: XLR_R })),
-  ...OUTPUT_CELLS.map((c) => ({ ids: [`OUT${c.n}`], kind: 'out' as const, print: String(c.n), x: fx(c.cx), y: fy(597 + c.dy), r: XLR_R })),
-  ...AES_CELLS.map((c) => ({
-    ids: [`OUT${16 + 2 * c.n - 1}`, `OUT${16 + 2 * c.n}`],
-    kind: 'aes' as const,
-    print: c.print,
-    x: fx(c.cx),
-    y: fy(407),
-    r: XLR_R,
-  })),
-]
-
-const byId = new Map(FRONT_JACKS.flatMap((j) => j.ids.map((id) => [id, j] as const)))
-
-export function jackPlace(id: string): JackPlace | undefined {
-  return byId.get(id)
-}
-
-export function jackName(id: string): string {
-  const j = byId.get(id)
-  if (!j) return id
-  if (j.kind === 'in') return `INPUT ${j.print}`
-  if (j.kind === 'out') return `OUTPUT ${j.print}`
-  return `AES/EBU ${j.ids.map((i) => i.slice(3)).join('-')}`
-}
+export type JackKind = RioJackKind
+export type JackPlace = RioJackPlace
+export const FRONT_JACKS = rioJacks(PLACES)
+export const jackName = (id: string) => rioJackName(FRONT_JACKS, id)
 
 /** SIG lights at –40 dBFS, PEAK at –3 dBFS (Reference Manual p.9). */
 export { PEAK_DBFS, SIG_DBFS } from '@audiovibe/device-kit'
 
-/** The LCD window and the colour bar indicator under it (drawing px). */
-export const LCD = { x1: 1353, y1: 108, x2: 1438, y2: 170 } as const
-export const COLOR_BAR = { x1: 1362, y1: 185, x2: 1429, y2: 196 } as const
+/** The LCD's lit frame and its dots inside, and the colour bar indicator under it: x, y, width, height. */
+export const LCD_FRAME = { x: 1684.6, y: 116.8, w: 108, h: 78.4 } as const
+export const LCD = { x: 1690, y: 122, w: 97.4, h: 67.4 } as const
+export const COLOR_BAR = { x: 1696.4, y: 213, w: 84.6, h: 14.2 } as const

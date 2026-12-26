@@ -1,201 +1,128 @@
-// Rio3224-D2 rear panel. Measured on the rear panel drawing of the Owner's Manual (p.11, shown
-// 1740 px wide: brackets x 18…1722, chassis y 25…805) and Yamaha's rear photo, mapped onto the canvas.
+// Rio3224-D2 rear panel, measured on Yamaha's rear photo (0.2 mm per unit). The parts are the Rio family's
+// (@audiovibe/device-kit/rio-rear).
 
 import { useId } from 'react'
-import { CANVAS } from '../layout'
-import { DanteMark } from './FrontPanel'
-import { Defs, Ids, Led, Screw, useUrl } from './parts'
+import { DANTE, YAMAHA } from '@audiovibe/device-kit/rio-logos'
+import * as M from '@audiovibe/device-kit/rio-marks'
+import { P, RioDefs } from '@audiovibe/device-kit/rio'
+import { Corners, Fan, Frames, Ground, Inlet, Lines, Marks, NetPanel, RearCase, rearLook, Screws, Tab, type NetPlace, type RearLine, type RioCase } from '@audiovibe/device-kit/rio-rear'
+import { Defs, Ids } from '@audiovibe/device-kit/ui'
+import { REAR_CANVAS } from '../layout'
+import { LOOK } from './look'
 
-const SX = CANVAS.width / 1704
-const SY = CANVAS.height / 780
-const rx = (x: number) => (x - 18) * SX
-const ry = (y: number) => (y - 25) * SY
-const rs = (l: number) => (l * (SX + SY)) / 2
-const box = (x1: number, y1: number, x2: number, y2: number) => ({ x: rx(x1), y: ry(y1), width: rx(x2) - rx(x1), height: ry(y2) - ry(y1) })
+const REAR = rearLook(LOOK, { face: ['#2e2e2e', '#2b2b2b', '#282828'], screw: ['#6a6a69', '#363636', '#1f1f1f'], lamps: { ...LOOK.lamps, green: ['#4be35f', '#25a93c'], orange: ['#f7b455', '#c98526'] } })
+const CASE: RioCase = {
+  h: 1180, box: [40, 2358], sides: [95, 2302], top: 52, ears: [45, 1138],
+  holes: { y: [225, 289, 591, 891, 956], x: [42, 2356], w: 54, h: 36 },
+  panel: ['#2e2e2e', '#282828'], fold: '#2f2f2f', ear: '#161616',
+}
+const SCREWS: [number, number][] = [[162.4, 30.5], [853.5, 30.5], [1544.6, 30.5], [2236.9, 30.5], [74.5, 122.1], [74.5, 597.1], [74.5, 1070.8], [2324.8, 122.1], [2324.8, 597.1], [2324.8, 1070.8], [162.4, 1141.6], [853.5, 1141.6], [1544.6, 1141.6], [2236.9, 1141.6], [639.8, 234.4], [197.8, 326.0], [498.2, 326.0], [797.3, 326.0], [150.2, 612.9], [401.7, 719.2], [853.5, 688.6], [1544.6, 688.6]]
+const NET: Omit<NetPlace, 'children'> = {
+  box: [120, 66, 617, 282.4], style: 'line', x: [204.7, 350], y: 191.6, r: 59.7, latch: [-88, -55],
+  names: [88.4, 15, 93.7, 127], screws: [-59.6, -54.6, 56.4, 57.4], leds: [440, 180, 1],
+}
+const FRAMES: [number, number, number, number][] = [[828.1, 260.5, 1064.5, 470.2], [828.1, 476.8, 1064.5, 569.8], [1071.1, 260.5, 1470.2, 569.8], [1476.8, 260.5, 1815.4, 355.0], [1476.8, 361.6, 1815.4, 447.9]]
+const TEXT: RearLine[] = [
+    [1037.1, 105.1, 187.1, 'AUDIO INTERFACE', 14.2],
+    [1037.1, 126.9, 198.8, 'MODEL Rio3224-D2', 14.2],
+    [827.1, 186.3, 257.2, '100-240V～ 50/60Hz  120W'],
+    [827.6, 209.2, 248.6, 'YAMAHA CORPORATION', 16.6, 0.1],
+    [827.6, 231.5, 140.3, 'MADE IN CHINA'],
+    [837.3, 275.7, 160.1, 'USA AND CANADA'],
+    [837.3, 297.6, 193.2, '100-240V～ 50/60Hz'],
+    [837.3, 318.4, 45.8, '120W'],
+    [861.2, 418.9, 161.7, 'AUDIO EQUIPMENT'],
+    [920.2, 439.3, 43.2, '30VT'],
+    [837.3, 513.4, 138.8, 'CAN ICES-3(B)/'],
+    [837.3, 534.2, 82.9, 'NMB-3(B)'],
+    [1079.3, 275.7, 54.9, 'CHINA'],
+    [1079.3, 299.6, 52.9, '制造商', 12.4, 0.8],
+    [1160.6, 299.6, 3.1, ':', 12.4],
+    [1173.8, 299.6, 123.5, '雅马哈株式会社', 12.4, 0.8],
+    [1079.3, 323.5, 71.2, '产品名称', 12.4, 0.8],
+    [1160.6, 323.5, 3.1, ':', 12.4],
+    [1173.8, 323.5, 72.7, '音频接口', 12.4, 0.8],
+    [1079.3, 347.8, 34.1, '型号', 12.4, 0.8],
+    [1160.6, 347.8, 3.1, ':', 12.4],
+    [1173.8, 347.8, 106.3, 'Rio3224-D2', 12.4],
+    [1079.3, 371.7, 34.1, '电源', 12.4, 0.8],
+    [1160.6, 371.7, 3.1, ':', 12.4],
+    [1173.8, 371.7, 202.3, '100-240V～ 50/60Hz', 12.4],
+    [1079.3, 396.1, 34.1, '功率', 12.4, 0.8],
+    [1160.6, 396.1, 3.1, ':', 12.4],
+    [1173.8, 396.1, 48.3, '120W', 12.4],
+    [1079.3, 421.0, 52.9, '原产地', 12.4, 0.8],
+    [1160.6, 421.0, 3.1, ':', 12.4],
+    [1173.8, 421.0, 67.6, '中国制造', 12.4, 0.8],
+    [1079.3, 444.3, 34.1, '厂名', 12.4, 0.8],
+    [1160.6, 444.3, 3.1, ':', 12.4],
+    [1173.8, 444.3, 221.7, '雅马哈电子（苏州）有限公司', 12.4, 0.8],
+    [1485.5, 275.7, 54.9, 'JAPAN'],
+    [1552.1, 308.7, 212.5, 'YAMAHA CORPORATION'],
+    [1552.1, 331.1, 255.7, '100-240V～ 50/60Hz  120W'],
+    [1485.5, 376.8, 63.5, 'RUSSIA'],
+    [1485.5, 395.1, 162.7, 'АУДИОИНТЕРФЕЙС'],
+    [1485.5, 413.9, 256.7, '100-240V～ 50/60Hz  120W'],
+    [1485.5, 432.1, 158.1, 'СДЕЛАНО В КИТАЕ'],
+    [829.5, 721.5, 457.8, 'THIS DEVICE COMPLIES WITH PART 15 OF THE FCC RULES.'],
+    [827.4, 742.0, 498.3, 'OPERATION IS SUBJECT TO THE FOLLOWING TWO CONDITIONS:'],
+    [827.4, 762.0, 513.7, '(1) THIS DEVICE MAY NOT CAUSE HARMFUL INTERFERENCE, AND'],
+    [827.4, 782.5, 500.4, '(2) THIS DEVICE MUST ACCEPT ANY INTERFERENCE RECEIVED,'],
+    [827.4, 802.5, 558.3, 'INCLUDING INTERFERENCE THAT MAY CAUSE UNDESIRED OPERATION.'],
+    [828.0, 985.5, 238.4, '[FOR EUROPEAN COUNTRIES]'],
+    [828.0, 1006.0, 344.5, 'MANUFACTURER : YAMAHA CORPORATION'],
+    [828.0, 1026.5, 510.6, '10-1 NAKAZAWA-CHO, NAKA-KU, HAMAMATSU, 430-8650, JAPAN'],
+    [828.0, 1047.0, 353.2, 'IMPORTER : YAMAHA MUSIC EUROPE GmbH'],
+    [828.0, 1067.0, 429.6, 'SIEMENSSTRASSE 22-34, 25462 RELLINGEN, GERMANY'],
+    [1383.2, 1063.9, 113.8, 'ATTENTION', 18, 1.4],
+    [1507.3, 1066.0, 308.6, 'RISQUE DE CHOC ÉLECTRIQUE-NE PAS OUVRIR.', 13],
+    [1512.4, 1022.4, 173.8, 'RISK OF ELECTRIC SHOCK', 12.6],
+    [1554.4, 1036.8, 91.8, 'DO NOT OPEN', 12.6],
+]
+
+/** The grounding notes, set wider. */
+const NOTES: RearLine[] = [
+    [822.8, 844.0, 683.4, '“Laite on liitettävä suojamaadoituskoskettimilla varustettuun pistorasiaan”', 14, 0.9],
+    [822.8, 868.1, 396.8, '“Apparatet må tilkoples jordet stikkontakt”', 14, 0.9],
+    [822.8, 892.7, 395.3, '“Apparaten skall anslutas till jordat uttag”', 14, 0.9],
+    [822.8, 917.3, 561.4, '“Apparatets stikprop skal tilsluttes en stikkontakt med jord,', 14, 0.9],
+    [830.5, 941.9, 421.4, 'som giver forbindelse til stikproppens jord. ”', 14, 0.9],
+]
 
 export function RearPanel({ label }: { label: string }) {
   const prefix = 'riod2r' + useId().replace(/[^a-zA-Z0-9]/g, '')
   return (
     <Ids.Provider value={prefix}>
-      <svg
-        className="rio-root riod2-root riod2-rear"
-        width={CANVAS.width}
-        height={CANVAS.height}
-        viewBox={`0 0 ${CANVAS.width} ${CANVAS.height}`}
-        role="img"
-        aria-label={`${label} · Rio3224-D2 rear`}
-      >
+      <svg className="rio-root riod2-root riod2-rear" width={REAR_CANVAS.width} height={REAR_CANVAS.height} viewBox={`0 0 ${REAR_CANVAS.width} ${REAR_CANVAS.height}`} role="img" aria-label={`${label} · Rio3224-D2 rear`}>
         <Defs prefix={prefix} />
-        {/* rear rack brackets */}
-        {(['l', 'r'] as const).map((s) => (
-          <g key={s}>
-            <rect {...(s === 'l' ? box(18, 25, 108, 805) : box(1632, 25, 1722, 805))} rx={rs(4)} className="d2-ear-plate" />
-            {[156, 200, 415, 630, 675].map((y) => (
-              <rect key={y} x={rx(s === 'l' ? 47 : 1693) - rs(17)} y={ry(y) - rs(11)} width={rs(34)} height={rs(22)} rx={rs(11)} className="rio-ear-hole" />
-            ))}
-          </g>
-        ))}
-        {/* chassis with its bevelled frame */}
-        <rect {...box(108, 25, 1632, 805)} className="d2-rear-face" />
-        <path
-          d={`M${rx(108)} ${ry(25)}L${rx(145)} ${ry(62)}H${rx(1597)}L${rx(1632)} ${ry(25)}M${rx(145)} ${ry(62)}V${ry(768)}L${rx(108)} ${ry(805)}M${rx(145)} ${ry(768)}H${rx(1597)}L${rx(1632)} ${ry(805)}M${rx(1597)} ${ry(768)}V${ry(62)}`}
-          className="rio-bevel"
-        />
-        {[
-          [188, 48], [643, 48], [1097, 48], [1552, 48], [188, 780], [643, 780], [1097, 780], [1552, 780],
-          [129, 108], [129, 420], [129, 735], [1611, 108], [1611, 420], [1611, 735],
-          [211, 243], [408, 243], [605, 243], [643, 482], [1097, 482], [505, 182],
-        ].map(([x, y]) => (
-          <Screw key={`${x}-${y}`} x={rx(x)} y={ry(y)} r={rs(9)} />
-        ))}
+        <RioDefs look={REAR} />
+        <RearCase c={CASE} />
+        <Tab x={96} y={1112} w={46} /><Tab x={2257} y={1112} w={46} />
+        <Screws at={SCREWS} />
+        <NetPanel n={{ ...NET, children: <path d={DANTE} transform="translate(442 79.6) scale(1.495 1.54)" fillRule="evenodd" fill="#f0f0f0" /> }} />
 
-        <DantePanel />
-        <Dip />
+        {/* DIP switches (OM p.11: for future use / service; all up, as in the photo) */}
+        <rect x={708} y={211} width={72} height={49} rx={1.4} fill="#0b0b0b" stroke="#000" strokeWidth={1} />
+        {[0, 1, 2, 3].map((k) => <g key={k}><rect x={724.6 + 13.4 * k} y={224} width={9.4} height={17} fill="#262626" /><rect x={724.6 + 13.4 * k} y={224} width={9.4} height={5.6} fill="#f0f0f0" /><P x={729.4 + 13.4 * k} y={250} h={7.6} b={0.2}>{k + 1}</P></g>)}
+        <g transform="rotate(-90 715.6 249)"><P x={715.6} y={249} h={6} b={0.1}>ON</P></g><path d="M715.6 226V239M712.8 235.6L715.6 239L718.4 235.6" fill="none" stroke="#f0f0f0" strokeWidth={1.4} />
 
-        <g className="rio-yamaha">
-          <text x={rx(625)} y={ry(110)} className="d2-yamaha" style={{ fontSize: rs(24) }}>YAMAHA</text>
-        </g>
-        <text x={rx(760)} y={ry(104)} className="d2-rear-text" style={{ fontSize: rs(9) }}>AUDIO INTERFACE</text>
-        <text x={rx(760)} y={ry(116)} className="d2-rear-text" style={{ fontSize: rs(9) }}>MODEL Rio3224-D2</text>
+        <path d={YAMAHA} transform="translate(826.6 95) scale(1.075 1.066)" fillRule="evenodd" fill="#f0f0f0" />
+        <Frames at={FRAMES} />
+        <Lines rows={TEXT} /><Lines rows={NOTES} ws={0.22} />
+        <Corners at={[[1265.9, 98.0], [1357.9, 269.6], [1301.4, 466.2], [1519.5, 461.1], [828, 612]]} dash={[[1680.7, 462.1], [990, 612]]} />
+        <Marks of={[M.D2_WEEE, M.D2_CE, M.D2_RCM, M.D2_FC, M.D2_EAC, M.D2_INTERTEK, M.D2_UL, M.D2_PSE, M.D2_E10, M.D2_WARNCN, M.D2_SHOCK, M.D2_PLUGS]} />
+        <P x={497} y={789.6} h={13} w={106} b={0.7}>INPUT : 120W</P>
 
-        <Labels />
+        {/* CAUTION */}
+        <rect x={1507} y={989} width={184} height={58} fill="none" stroke="#f0f0f0" strokeWidth={2.4} /><rect x={1507} y={989} width={184} height={24.4} fill="#f0f0f0" /><P x={1599} y={1002} h={18} w={94} b={0.2} c="#262626">CAUTION</P>
+        <Marks of={[M.D2_SHOCK]} t="translate(1083.6 385) scale(.846)" />
+        <path transform="translate(-34.4 0)" d="M1762.4 990L1794.6 1046.4H1730.2Z" fill="none" stroke="#f0f0f0" strokeWidth={2.6} /><path transform="translate(-34.4 0)" d="M1759.6 1006H1765.2L1763.8 1031H1761ZM1759.4 1036H1765.4V1041H1759.4Z" fill="#f0f0f0" />
 
-        {/* functional ground screw */}
-        <circle cx={rx(188)} cy={ry(611)} r={rs(18)} className="rio-gnd-ring" />
-        <Screw x={rx(188)} y={ry(611)} r={rs(12)} />
-
-        {/* two AC inlets: the internal power supplies A and B (OM p.11) */}
-        <AcInlet x1={228} x2={403} name="AC IN A" />
-        <AcInlet x1={413} x2={588} name="AC IN B" />
-
-        <Fan cx={1441} cy={275} />
-        <Fan cx={1441} cy={590} />
+        <P x={358} y={806} h={23} b={1.6}>A</P><P x={639} y={806} h={23} b={1.6}>B</P>
+        <Ground x={163.6} y={885.6} r={27.4} />
+        <Inlet x={357.4} y={886} tone={['#292929', '#424242']} pin="#c79c80" /><Inlet x={638.8} y={886} tone={['#292929', '#424242']} pin="#c79c80" />
+        <Fan x={2067.4} y={375.4} /><Fan x={2067.4} y={851} />
       </svg>
     </Ids.Provider>
-  )
-}
-
-function DantePanel() {
-  return (
-    <g>
-      <rect {...box(160, 70, 485, 213)} rx={rs(5)} className="rio-frame" />
-      <text x={rx(214)} y={ry(96)} className="d2-rear-label">PRIMARY</text>
-      <text x={rx(310)} y={ry(96)} className="d2-rear-label">SECONDARY</text>
-      <EtherCon x={rx(214)} y={ry(155)} />
-      <EtherCon x={rx(310)} y={ry(155)} />
-      <DanteMark x={rx(372)} y={ry(108)} size={rs(18)} />
-      <text x={rx(397)} y={ry(170)} className="d2-rear-label" style={{ fontSize: rs(5.5) }}>PRIMARY</text>
-      <text x={rx(433)} y={ry(170)} className="d2-rear-label" style={{ fontSize: rs(5.5) }}>SECONDARY</text>
-      {[388, 406, 424, 442].map((x, k) => (
-        <text key={x} x={rx(x)} y={ry(181)} className="d2-rear-label" style={{ fontSize: rs(4) }}>
-          {k % 2 === 0 ? 'LINK/ACT' : '1G'}
-        </text>
-      ))}
-      {/* PRIMARY linked at 1 Gbps, SECONDARY unused (TODO(verify): no Dante model in the panel yet) */}
-      <Led id="PRIMARY-LINK" x={rx(388)} y={ry(192)} r={rs(4)} color="green" on />
-      <Led id="PRIMARY-1G" x={rx(406)} y={ry(192)} r={rs(4)} color="orange" on />
-      <Led id="SECONDARY-LINK" x={rx(424)} y={ry(192)} r={rs(4)} color="green" on={false} />
-      <Led id="SECONDARY-1G" x={rx(442)} y={ry(192)} r={rs(4)} color="orange" on={false} />
-    </g>
-  )
-}
-
-/** Four-way DIP switch (OM p.11: for future use / service; all drawn OFF, TODO(verify)). */
-function Dip() {
-  return (
-    <g>
-      <rect {...box(547, 168, 593, 196)} rx={2} className="d2-dip-body" />
-      {[0, 1, 2, 3].map((k) => (
-        <rect key={k} {...box(551 + k * 10.5, 180, 558 + k * 10.5, 192)} className="d2-dip-lever" />
-      ))}
-      <text x={rx(570)} y={ry(163)} className="d2-rear-label" style={{ fontSize: rs(7) }}>1 2 3 4</text>
-    </g>
-  )
-}
-
-function AcInlet({ x1, x2, name }: { x1: number; x2: number; name: string }) {
-  const cx = (x1 + x2) / 2
-  return (
-    <g>
-      <text x={rx(cx)} y={ry(558)} className="d2-rear-label">{name}</text>
-      <path
-        d={`M${rx(x1 + 30)} ${ry(572)}H${rx(x2 - 30)}L${rx(x2)} ${ry(600)}V${ry(622)}L${rx(x2 - 30)} ${ry(650)}H${rx(x1 + 30)}L${rx(x1)} ${ry(622)}V${ry(600)}Z`}
-        className="rio-ac-flange"
-      />
-      <Screw x={rx(x1 + 14)} y={ry(611)} r={rs(7)} />
-      <Screw x={rx(x2 - 14)} y={ry(611)} r={rs(7)} />
-      <rect {...box(cx - 48, 578, cx + 48, 644)} rx={rs(6)} className="rio-ac-body" />
-      <path d={`M${rx(cx - 38)} ${ry(585)}H${rx(cx + 38)}V${ry(624)}L${rx(cx + 27)} ${ry(637)}H${rx(cx - 27)}L${rx(cx - 38)} ${ry(624)}Z`} className="rio-ac-socket" />
-      {[[cx - 18, 592, 604], [cx + 18, 592, 604], [cx, 612, 626]].map(([x, y1, y2]) => (
-        <rect key={x} {...box(x - 2.5, y1, x + 2.5, y2)} className="rio-ac-pin" />
-      ))}
-    </g>
-  )
-}
-
-/** Regulatory and rating text blocks, shortened to what can be read at this size. */
-function Labels() {
-  const lines = (x: number, y: number, ls: string[], size = 7.5) =>
-    ls.map((t, k) => (
-      <text key={k} x={rx(x)} y={ry(y + k * size * 1.35)} className="d2-rear-text" style={{ fontSize: rs(size) }}>
-        {t}
-      </text>
-    ))
-  return (
-    <g>
-      {lines(640, 160, ['CAUTION', 'RISK OF ELECTRIC SHOCK', 'DO NOT OPEN'], 8)}
-      {lines(760, 160, ['ATTENTION', "RISQUE DE CHOC ÉLECTRIQUE", 'NE PAS OUVRIR'], 8)}
-      {lines(640, 230, ['This device complies with part 15 of the FCC Rules.', 'CAN ICES-3(B)/NMB-3(B)'], 7)}
-      {lines(640, 290, ['INPUT: 120W'], 9)}
-    </g>
-  )
-}
-
-/** etherCON (RJ45 in an XLR-size shell) with its PUSH latch. */
-function EtherCon({ x, y }: { x: number; y: number }) {
-  const url = useUrl()
-  const r = rs(38)
-  return (
-    <g className="rio-ethercon">
-      <path
-        d={`M${x - r * 0.42} ${y - r * 0.9}V${y - r * 1.22}Q${x - r * 0.42} ${y - r * 1.4} ${x - r * 0.24} ${y - r * 1.4}H${x + r * 0.24}Q${x + r * 0.42} ${y - r * 1.4} ${x + r * 0.42} ${y - r * 1.22}V${y - r * 0.9}Z`}
-        fill={url('latch')}
-        stroke="#5d5e62"
-      />
-      <text x={x} y={y - r * 1.02} className="rio-push">PUSH</text>
-      <circle cx={x} cy={y} r={r} fill={url('ring')} />
-      <circle cx={x} cy={y} r={r * 0.86} fill="#111113" />
-      <rect x={x - r * 0.5} y={y - r * 0.42} width={r} height={r * 0.72} rx={3} fill="#060607" />
-      <rect x={x - r * 0.38} y={y - r * 0.3} width={r * 0.76} height={r * 0.12} fill="#1c1c1f" />
-      <rect x={x - r * 0.16} y={y + r * 0.3} width={r * 0.32} height={r * 0.16} fill="#060607" />
-    </g>
-  )
-}
-
-/** Cooling fan behind a wire guard. */
-function Fan({ cx, cy }: { cx: number; cy: number }) {
-  const url = useUrl()
-  const x = rx(cx), y = ry(cy), R = rs(148)
-  const blades = Array.from({ length: 7 }, (_, k) => {
-    const a = (k / 7) * 2 * Math.PI
-    const r1 = R * 0.3
-    const p = (r: number, t: number) => `${x + Math.cos(t) * r} ${y + Math.sin(t) * r}`
-    return `M${p(r1, a)}Q${p(R * 0.75, a + 0.2)} ${p(R, a + 0.55)}L${p(R, a + 0.95)}Q${p(R * 0.6, a + 0.7)} ${p(r1, a + 0.6)}Z`
-  })
-  return (
-    <g className="rio-fan">
-      <rect x={x - R * 1.04} y={y - R * 1.04} width={R * 2.08} height={R * 2.08} rx={rs(12)} fill="#0d0d0e" />
-      <circle cx={x} cy={y} r={R} fill={url('fan')} />
-      {blades.map((d, k) => (
-        <path key={k} d={d} className="rio-fan-blade" />
-      ))}
-      <circle cx={x} cy={y} r={R * 0.3} className="rio-fan-hub" />
-      <g className="rio-fan-guard">
-        {[1, 0.82, 0.64, 0.46, 0.3].map((k) => (
-          <circle key={k} cx={x} cy={y} r={R * k} />
-        ))}
-        <path d={`M${x - R * 0.95} ${y - R * 0.95}L${x + R * 0.95} ${y + R * 0.95}M${x + R * 0.95} ${y - R * 0.95}L${x - R * 0.95} ${y + R * 0.95}`} />
-      </g>
-    </g>
   )
 }

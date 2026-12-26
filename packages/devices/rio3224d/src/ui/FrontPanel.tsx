@@ -1,23 +1,22 @@
-// Rio3224-D front panel, drawn at its natural size (CANVAS). Coordinates are photo pixels mapped with
-// fx / fy / fs (see layout.ts).
+// Rio3224-D front panel, drawn at its natural size (CANVAS). Connectors, printing and lamps are the Rio family's
+// (@audiovibe/device-kit/rio); the switches at the upper right are this unit's own. Places: measured on Yamaha's photo.
 
-import { useId, useState } from 'react'
-import { AES_CELLS, CANVAS, FRONT_JACKS, INPUT_CELLS, OUTPUT_CELLS, PEAK_DBFS, SIG_DBFS, XLR_R, fs, fx, fy, jackName, type JackPlace } from '../layout'
-import { Defs, Ids, useUrl, Led, Plug, Screw, XlrFemale, XlrMale } from './parts'
-import { Ear, Foot, rect, SwitchIcon } from './shared'
+import { useId, useState, type ReactNode } from 'react'
+import { DANTE, RIO3224D, YAMAHA } from '@audiovibe/device-kit/rio-logos'
+import { L, Lamp, P, PowerMark, RioDefs, RioFrontPlate, RioJacks, RioLamps, useUrl } from '@audiovibe/device-kit/rio'
+import { Defs, Ids } from '@audiovibe/device-kit/ui'
+import { CANVAS, FRONT_JACKS, PEAK_DBFS, PLACES, SIG_DBFS } from '../layout'
 import type { RioViewProps } from '../device'
 import { createRio3224DState, highRange, phantomOn, switchPower, unitWithRange, type Rio3224DState } from '../state'
+import { LOOK } from './look'
 
-const sigOn = (db: number | undefined) => db !== undefined && db >= SIG_DBFS
-const peakOn = (db: number | undefined) => db !== undefined && db >= PEAK_DBFS
+const range = (n: number) => Array.from({ length: n }, (_, i) => i)
 
-/** UNIT ID switch: one click turns it one step, 1…F (0 is not a UNIT ID on the panel's network). */
 /** One click of the UNIT ID rotary switch: 1…F in the low range, 10…1F (0 included) in the high one (DIP 1). */
 export const nextUnitId = (unit: number, high = false) => (high ? 16 + ((unit % 16) + 1) % 16 : unit % 16 >= 15 ? 1 : (unit % 16) + 1)
 
 export function FrontPanel({ label, jacks, selected = null, onJack, levels: rawLevels = {}, state, onStateChange }: RioViewProps) {
   const prefix = 'rio' + useId().replace(/[^a-zA-Z0-9]/g, '')
-  const [hover, setHover] = useState<JackPlace | null>(null)
   // device state: controlled (props.state) or kept here
   const [inner, setInner] = useState<Rio3224DState>(() => state ?? createRio3224DState())
   const dev = state ?? inner
@@ -27,6 +26,7 @@ export function FrontPanel({ label, jacks, selected = null, onJack, levels: rawL
   }
   const phantom = phantomOn(dev)
   const levels = dev.power ? rawLevels : {}
+  const lamp = (id: string, which: 'SIG' | 'PEAK' | '48V') => (which === '48V' ? !!phantom[id] : (levels[id] ?? -Infinity) >= (which === 'SIG' ? SIG_DBFS : PEAK_DBFS))
 
   return (
     <Ids.Provider value={prefix}>
@@ -39,117 +39,43 @@ export function FrontPanel({ label, jacks, selected = null, onJack, levels: rawL
         aria-label={`${label} · Rio3224-D`}
       >
         <Defs prefix={prefix} />
-        {/* feet, under the chassis (TODO(verify) size: ≈ 15 mm high in the photo) */}
-        <Foot x={fx(315)} w={fs(96)} />
-        <Foot x={fx(1575)} w={fs(96)} />
-        {/* face plate between the rack ears */}
-        <rect x={fx(205)} y={0} width={fx(1795) - fx(205)} height={CANVAS.panelHeight} className="rio-face" />
-        <Ear side="left" />
-        <Ear side="right" />
-
-        {/* YAMAHA: own drawing of the emblem (TODO(verify) shape) and plain text, no logo file */}
-        <g className="rio-yamaha">
-          <circle cx={fx(259)} cy={fy(150)} r={fs(11)} />
-          <path d={tuningForks(fx(259), fy(150), fs(11))} />
-          <text x={fx(278)} y={fy(161)}>YAMAHA</text>
-        </g>
-
-        <InputSection levels={levels} phantom={phantom} />
-        <TopRight dev={dev} change={change} />
-        <OutputSection levels={levels} />
-
-        {/* plugs (cables) above the connectors */}
-        {/* drawn right to left: each plug's cable runs behind its left neighbour's plug */}
-        {FRONT_JACKS.filter((j) => j.kind !== 'aes' && jacks[j.ids[0]]?.plugged).reverse().map((j) => (
-          <Plug key={j.ids[0]} x={j.x} y={j.y} r={j.r} />
-        ))}
-
-        {/* hit areas, selection, hover name */}
-        {FRONT_JACKS.map((j) => {
-          const sel = j.ids.includes(selected ?? '')
-          return (
-            <g key={j.ids[0]}>
-              {sel && <circle cx={j.x} cy={j.y} r={j.r + 9} className="rio-selected" />}
-              <circle
-                cx={j.x}
-                cy={j.y}
-                r={j.r}
-                className={`rio-hit${j.kind === 'aes' ? ' is-disabled' : ''}`}
-                data-jack={j.ids[0]}
-                data-jacks={j.ids.join(' ')}
-                data-selected={sel ? 'true' : 'false'}
-                aria-label={jackName(j.ids[0])}
-                onMouseEnter={() => setHover(j)}
-                onMouseLeave={() => setHover((h) => (h === j ? null : h))}
-                onClick={() => j.kind !== 'aes' && onJack?.(j.ids[0])}
-              />
-            </g>
-          )
-        })}
-        {hover && <HoverName j={hover} />}
+        <RioDefs look={LOOK} />
+        <Feet />
+        <RioFrontPlate at={PLACES} look={LOOK}>
+          <ControlPrint />
+        </RioFrontPlate>
+        <RioLamps at={PLACES} on={lamp} />
+        <Controls dev={dev} change={change} />
+        <RioJacks places={FRONT_JACKS} jacks={jacks} selected={selected} onJack={onJack} />
       </svg>
     </Ids.Provider>
   )
 }
 
-function HoverName({ j }: { j: JackPlace }) {
-  const text = jackName(j.ids[0])
-  const w = 26 + text.length * 14
-  const y = j.y - j.r - 74
+/** Rubber feet, under the unit. */
+export function Feet({ xs = [[260, 396], [1987, 2122]], top = 1090, bottom = 1153 }: { xs?: [number, number][]; top?: number; bottom?: number }) {
+  const url = useUrl()
   return (
-    <g className="rio-hover" pointerEvents="none">
-      <rect x={j.x - w / 2} y={y} width={w} height={40} rx={6} />
-      <text x={j.x} y={y + 28}>{text}</text>
+    <g>
+      <linearGradient id={url('foot').slice(5, -1)} x1="0" y1="0" x2="0" y2="1"><stop offset=".15" stopColor="#1c1b1a" /><stop offset=".3" stopColor="#535250" /><stop offset="1" stopColor="#3b3a38" /></linearGradient>
+      {xs.map(([a, b]) => <path key={a} d={`M${a} ${top}H${b}L${b - 6} ${bottom - 4}Q${b - 6.4} ${bottom} ${b - 11} ${bottom}H${a + 11}Q${a + 6.4} ${bottom} ${a + 6} ${bottom - 4}Z`} fill={url('foot')} />)}
     </g>
   )
 }
 
-/** The Yamaha emblem (three crossed tuning forks), drawn as simple strokes. */
-function tuningForks(cx: number, cy: number, r: number): string {
-  let d = ''
-  for (let k = 0; k < 3; k++) {
-    const a = (k * 2 * Math.PI) / 3 - Math.PI / 2
-    const ux = Math.cos(a), uy = Math.sin(a)
-    const px = -uy, py = ux
-    const t = r * 0.78, s = r * 0.18
-    d += `M${cx} ${cy}L${cx + ux * t * 0.45} ${cy + uy * t * 0.45}`
-    d += `M${cx + ux * t * 0.45 + px * s} ${cy + uy * t * 0.45 + py * s}L${cx + ux * t * 0.45 - px * s} ${cy + uy * t * 0.45 - py * s}`
-    d += `M${cx + ux * t * 0.45 + px * s} ${cy + uy * t * 0.45 + py * s}L${cx + ux * t + px * s} ${cy + uy * t + py * s}`
-    d += `M${cx + ux * t * 0.45 - px * s} ${cy + uy * t * 0.45 - py * s}L${cx + ux * t - px * s} ${cy + uy * t - py * s}`
-  }
-  return d
-}
-
-function InputSection({ levels, phantom }: { levels: Record<string, number>; phantom: Record<string, boolean> }) {
+/** Legend beside the DIP switches: its title, two lines with their levers, and the rules above and below. */
+function Legend({ x, w, wt, title, rows, levers }: { x: number; w: number; wt: number; title: string; rows: [string, number][]; levers: [number[], number[]] }) {
+  const iw = levers[0].length === 1 ? 13 : 18
   return (
-    <g className="rio-input">
-      <rect {...rect(262, 179, 975, 896)} rx={4} className="rio-input-area" />
-      {/* INPUT tab */}
-      <rect {...rect(563, 162, 681, 179)} className="rio-tab-outline" />
-      <text x={fx(622)} y={fy(175)} className="rio-label rio-label-md">INPUT</text>
-      {INPUT_CELLS.map(({ n, cx, dy }) => {
-        const id = `IN${n}`
-        const db = levels[id]
+    <g>
+      <P x={x} y={136} h={9.2} w={wt} a="start" b={0.5}>{title}</P>
+      <L d={`M${x} 143.2H${x + w}M${x} 171.6H${x + w}`} w={1.8} />
+      {rows.map(([t, tw], i) => {
+        const y = 151 + 12 * i
         return (
-          <g key={n}>
-            {/* number frame: box on top, right edge running down beside the latch */}
-            <path d={`M${fx(cx - 38)} ${fy(201 + dy)}V${fy(186 + dy)}H${fx(cx + 38)}V${fy(248 + dy)}`} className="rio-frame" />
-            <text x={fx(cx)} y={fy(199 + dy)} className="rio-label rio-num">{n}</text>
-            <path d={`M${fx(cx - 38)} ${fy(201 + dy)}H${fx(cx + 38)}`} className="rio-frame" />
-            {/* +48V box (white, its lower left corner running down beside the LED), SIG, PEAK, LEDs on a dark strip */}
-            <rect {...rect(cx - 37, 220 + dy, cx + 33, 235 + dy)} className="rio-led-strip" />
-            <path d={`M${fx(cx - 37)} ${fy(206 + dy)}H${fx(cx - 9)}V${fy(219.5 + dy)}H${fx(cx - 26)}V${fy(233 + dy)}H${fx(cx - 37)}Z`} className="rio-white-box" />
-            <text x={fx(cx - 23)} y={fy(216.5 + dy)} className="rio-label rio-sm rio-dark">+48V</text>
-            <text x={fx(cx + 1)} y={fy(216.5 + dy)} className="rio-label rio-sm">SIG</text>
-            <text x={fx(cx + 21)} y={fy(216.5 + dy)} className="rio-label rio-sm">PEAK</text>
-            {/* TODO(verify) +48V LED colour (drawn red) */}
-            <Led id={`${id}-48V`} x={fx(cx - 17.5)} y={fy(227 + dy)} color="red" on={!!phantom[id]} />
-            <Led id={`${id}-SIG`} x={fx(cx + 1)} y={fy(227 + dy)} color="green" on={sigOn(db)} />
-            <Led id={`${id}-PEAK`} x={fx(cx + 20)} y={fy(227 + dy)} color="red" on={peakOn(db)} />
-            <Screw x={fx(cx - 41)} y={fy(266 + dy)} />
-            <Screw x={fx(cx + 41)} y={fy(331 + dy)} />
-            <XlrFemale x={fx(cx)} y={fy(297 + dy)} r={XLR_R} />
-            {n > 24 && <rect {...rect(cx - 21, 874, cx + 21, 880)} rx={2} className="rio-slot" />}
+          <g key={t}>
+            <L d={`M${x + 1.4} ${y - 4.8}V${y + 4.8}M${x + iw} ${y - 4.8}V${y + 4.8}`} w={2.2} /><L d={levers[i].map((up, k) => `M${x + 4 + 5.2 * k} ${up ? y - 2.6 : y + 2.6}h${levers[i].length > 1 ? 4.8 : 5.4}`).join('')} w={4} />
+            <P x={x + iw + 5} y={y} h={9} w={tw} a="start" b={0.5}>{t}</P>
           </g>
         )
       })}
@@ -157,202 +83,103 @@ function InputSection({ levels, phantom }: { levels: Record<string, number>; pha
   )
 }
 
-function TopRight({ dev, change }: { dev: Rio3224DState; change: (next: Rio3224DState) => void }) {
+/** Everything around the switches that never changes. */
+function ControlPrint() {
+  const url = useUrl()
+  const vent = (x: number, y: number, dark: boolean): ReactNode => (
+    <g key={`${x} ${y}`}>
+      <rect x={x} y={y - 5.4} width={90} height={10.8} rx={5.4} fill={dark ? '#080808' : '#1f1d1c'} /><rect x={x} y={y - 5.4} width={90} height={10.8} rx={5.4} fill="none" stroke="#fff" strokeOpacity={dark ? 0.12 : 0.22} strokeWidth={1.1} />
+    </g>
+  )
   return (
-    <g className="rio-top-right">
-      {/* vents: 2 rows of 5 */}
-      {[0, 1].map((row) =>
-        [0, 1, 2, 3, 4].map((k) => <rect key={`${row}${k}`} {...rect(1082 + k * 61, 163 + row * 14, 1135 + k * 61, 169 + row * 14)} rx={3} className="rio-slot" />),
-      )}
+    <g>
+      {/* the bent edges beside the ears catch the light */}
+      <linearGradient id={url('bend').slice(5, -1)} x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#4c4b4a" /><stop offset=".5" stopColor="#a3a3a1" /><stop offset="1" stopColor="#5a5958" /></linearGradient>
+      <path d="M115.6 0H121V1100H115.6ZM2279 0H2284.4V1100H2279Z" fill={url('bend')} />
+      <path d={YAMAHA} transform="translate(176.6 20.9) scale(1.008)" fillRule="evenodd" fill="#f2f2f2" />
+      {[1205, 1315, 1424.6, 1534, 1643.6].map((x, i) => [68.4, 88.2].map((y) => vent(x, y, i > 0 && i < 4)))}
 
-      {/* SECONDARY PORT legend */}
-      <text x={fx(1003)} y={fy(222)} className="rio-label rio-xs rio-left">SECONDARY PORT</text>
-      <path d={`M${fx(1003)} ${fy(225)}H${fx(1083)}`} className="rio-line" />
-      <SwitchIcon x={fx(1004)} y={fy(228)} up />
-      <text x={fx(1018)} y={fy(234)} className="rio-label rio-xs rio-left">DAISY CHAIN</text>
-      <SwitchIcon x={fx(1004)} y={fy(237)} />
-      <text x={fx(1018)} y={fy(243)} className="rio-label rio-xs rio-left">REDUNDANT</text>
-      <path d={`M${fx(1003)} ${fy(246)}H${fx(1083)}`} className="rio-line" />
-      <path d={`M${fx(1075)} ${fy(246)}V${fy(270)}H${fx(1193)}V${fy(255)}`} className="rio-line" />
+      <Legend x={1207} w={108} wt={108} title="SECONDARY PORT" rows={[['DAISY CHAIN', 75.4], ['REDUNDANT', 71]]} levers={[[1], [0]]} />
+      <Legend x={1543} w={77.6} wt={47.4} title="REMOTE" rows={[['NATIVE', 40.6], ['AD8HR', 40]]} levers={[[1, 1], [0, 1]]} />
+      <Legend x={1629} w={94} wt={94} title="START UP MODE" rows={[['REFRESH', 53.4], ['RESUME', 48.6]]} levers={[[1, 1], [0, 1]]} />
+      <L d="M1305 175V205.4H1467.4V184M1480 139.6V132H1493.4V139.6M1486.6 132V119.6H1546.6V129.4M1505.4 184V190.4H1518.6V184M1512 190.4V205.8H1640.4V175.4" w={1.8} />
+      <rect x={1332.4} y={111} width={73} height={14.4} rx={3} fill="none" stroke="#f0f0f0" strokeWidth={1.9} /><P x={1368.8} y={118.4} h={9} w={44} b={0.5}>UNIT ID</P><L d="M1369 125.4V131" w={1.8} />
+      <rect x={1331.8} y={131} width={74} height={64.4} rx={2.4} fill="#e6e6e8" /><path d="M1333 194.6H1405" stroke="#8a8a8c" strokeWidth={1.4} />
+      <rect x={1339.6} y={135.4} width={59} height={56.6} fill="#0b0b0b" /><path d="M1341 190.4H1397.4V137" fill="none" stroke="#fff" strokeOpacity={0.16} strokeWidth={1.4} />
+      <circle cx={1370} cy={163} r={26.6} fill="#201f1e" stroke="#3b3a39" strokeWidth={1} />
+      {'0123456789ABCDEF'.split('').map((c, k) => (
+        <g key={c} transform={`rotate(${k * 22.5} 1370 163)`}><P x={1370} y={141.6} h={6.6} b={0.2} c="#a7a6a4">{c}</P></g>
+      ))}
 
-      {/* UNIT ID: label box and hex rotary switch, pointing at the unit's id (its last hex digit); a click turns it */}
-      <rect {...rect(1094, 201, 1149, 211)} rx={2} className="rio-frame" />
-      <text x={fx(1121)} y={fy(209.5)} className="rio-label rio-xs">UNIT ID</text>
-      <path d={`M${fx(1121)} ${fy(211)}V${fy(214)}`} className="rio-line" />
-      <rect {...rect(1094, 214, 1149, 263)} rx={2} className="rio-unitid-frame" />
-      <rect {...rect(1098, 218, 1145, 259)} className="rio-unitid-well" />
-      <circle cx={fx(1121)} cy={fy(238)} r={fs(17)} className="rio-unitid-dial" />
-      {'0123456789ABCDEF'.split('').map((c, k) => {
-        const a = (k / 16) * 2 * Math.PI - Math.PI / 2
-        return (
-          <text key={c} x={fx(1121) + Math.cos(a) * fs(12.5)} y={fy(238) + Math.sin(a) * fs(12.5) + 4} className="rio-unitid-digit">
-            {c}
-          </text>
-        )
-      })}
-      <g
-        className="rio-control"
-        data-control="unitId"
-        data-value={dev.unitId}
-        transform={`rotate(${((dev.unitId % 16) / 16) * 360} ${fx(1121)} ${fy(238)})`}
-        onClick={() => change({ ...dev, unitId: nextUnitId(dev.unitId, highRange(dev)) })}
-      >
-        <circle cx={fx(1121)} cy={fy(238)} r={fs(9)} className="rio-unitid-hit" />
-        <circle cx={fx(1121)} cy={fy(238)} r={fs(6.5)} className="rio-unitid-knob" />
-        <path d={`M${fx(1121)} ${fy(238) + fs(5)}V${fy(238) - fs(6)}`} className="rio-unitid-arrow" />
+      <rect x={1412.6} y={139.6} width={117.6} height={44} rx={1.4} fill="#0d0d0d" stroke="#2c2b2a" strokeWidth={1.2} /><path d="M1414 141.4H1529" stroke="#fff" strokeOpacity={0.14} strokeWidth={1.2} />
+      <g transform="rotate(-90 1421 170)"><P x={1421} y={170} h={7} w={14} b={0.1}>ON</P></g><L d="M1421 160.4V153.6M1418.8 156L1421 153L1423.2 156" w={1.2} />
+      {range(8).map((k) => <P key={k} x={1429.6 + 12.6 * k} y={174} h={8.4} b={0.3}>{k + 1}</P>)}
+      <path d={range(8).map((k) => `M${1427.4 + 12.6 * k} 183.6v-3h1.4v3M${1431 + 12.6 * k} 183.6v-3h1.4v3`).join('')} fill="none" stroke="#6f6e6c" strokeWidth={0.8} />
+
+      <P x={1812.4} y={137} h={10} w={56} b={0.6}>SYSTEM</P><P x={1874.4} y={137} h={10} w={38} b={0.6}>SYNC</P>
+      <L d="M1802.4 164V149.4H1827.2V164M1862.4 164V149.4H1887.2V164" w={2} />
+      <path d={DANTE} transform="translate(1795.6 200.2) scale(.942 1.02)" fillRule="evenodd" fill="#f2f2f2" />
+      <P x={1962.8} y={137} h={10} w={99} b={0.6}>+48V&#160;MASTER</P><P x={1937.4} y={193} h={10} w={28} b={0.6}>OFF</P><P x={1974} y={193} h={10} w={22} b={0.6}>ON</P>
+      <L d="M2061 178.2H2079" w={2.2} /><PowerMark x={2138.4} y={133.4} r={8.2} />
+      <P x={1878.4} y={380} h={9.6} w={65} b={0.5}>I/O RACK</P>
+      <path d={RIO3224D} transform="translate(1925.1 362.6)" fillRule="evenodd" fill="#dcdcdc" />
+    </g>
+  )
+}
+
+function Controls({ dev, change }: { dev: Rio3224DState; change: (next: Rio3224DState) => void }) {
+  const url = useUrl()
+  const key = dev.power ? 0 : -3
+  return (
+    <g>
+      {/* UNIT ID: hex rotary switch, pointing at the unit's id (its last hex digit); a click turns it */}
+      <g className="rio-control" data-control="unitId" data-value={dev.unitId} onClick={() => change({ ...dev, unitId: nextUnitId(dev.unitId, highRange(dev)) })}>
+        <rect x={1339.6} y={135.4} width={59} height={56.6} className="rio-area" />
+        <g transform={`rotate(${((dev.unitId % 16) / 16) * 360} 1370 163)`}>
+          <circle cx={1370} cy={163} r={16.4} fill="#2b2a29" stroke="#4b4a48" strokeWidth={1} /><circle cx={1370} cy={163} r={4.6} fill="#171615" stroke="#565452" strokeWidth={1} />
+          <path d="M1366.8 177.6V167.6M1373.2 177.6V167.6M1366.8 159V151H1363.6L1370 144.6L1376.4 151H1373.2V159" fill="none" stroke="#8f8d8a" strokeWidth={1.4} />
+        </g>
       </g>
 
       {/* DIP switches 1-8 (state.ts): up at the factory, a click flips one */}
-      <rect {...rect(1153, 221, 1232, 255)} rx={2} className="rio-dip-body" />
-      {Array.from({ length: 8 }, (_, k) => (
-        <g key={k} className="rio-control" data-control={`dip${k + 1}`} data-on={dev.dip[k] ? 'true' : 'false'} onClick={() => {
-          const dip = dev.dip.map((d, i) => (i === k ? !d : d))
-          change({ ...dev, dip, unitId: k === 0 ? unitWithRange(dev.unitId, dip[0]) : dev.unitId })
-        }}>
-          <rect {...rect(1166 + k * 8.4, 225, 1172 + k * 8.4, 240)} className="rio-dip-slot" />
-          <rect {...(dev.dip[k] ? rect(1166 + k * 8.4, 234, 1172 + k * 8.4, 240) : rect(1166 + k * 8.4, 225, 1172 + k * 8.4, 231))} className="rio-dip-lever" />
-          <text x={fx(1169 + k * 8.4)} y={fy(252)} className="rio-label rio-xs">{k + 1}</text>
-        </g>
-      ))}
-      <text x={fx(1158)} y={fy(247)} className="rio-label rio-xxs" transform={`rotate(-90 ${fx(1158)} ${fy(247)})`}>ON⇠</text>
-      <path d={`M${fx(1206)} ${fy(221)}V${fy(213)}M${fx(1206)} ${fy(216)}V${fy(206)}H${fx(1251)}V${fy(220)}`} className="rio-line" />
-      <path d={`M${fx(1202)} ${fy(216)}H${fx(1210)}`} className="rio-line" />
-      <path d={`M${fx(1221)} ${fy(255)}V${fy(260)}H${fx(1229)}V${fy(255)}M${fx(1225)} ${fy(260)}V${fy(270)}H${fx(1318)}V${fy(246)}`} className="rio-line" />
-
-      {/* REMOTE legend */}
-      <text x={fx(1250)} y={fy(222)} className="rio-label rio-xs rio-left">REMOTE</text>
-      <path d={`M${fx(1250)} ${fy(225)}H${fx(1305)}`} className="rio-line" />
-      <SwitchIcon x={fx(1251)} y={fy(228)} up />
-      <text x={fx(1265)} y={fy(234)} className="rio-label rio-xs rio-left">NATIVE</text>
-      <SwitchIcon x={fx(1251)} y={fy(237)} />
-      <text x={fx(1265)} y={fy(243)} className="rio-label rio-xs rio-left">AD8HR</text>
-      <path d={`M${fx(1250)} ${fy(246)}H${fx(1305)}`} className="rio-line" />
-
-      {/* START UP MODE legend */}
-      <text x={fx(1312)} y={fy(222)} className="rio-label rio-xs rio-left">START UP MODE</text>
-      <path d={`M${fx(1312)} ${fy(225)}H${fx(1381)}`} className="rio-line" />
-      <SwitchIcon x={fx(1313)} y={fy(228)} up />
-      <text x={fx(1327)} y={fy(234)} className="rio-label rio-xs rio-left">REFRESH</text>
-      <SwitchIcon x={fx(1313)} y={fy(237)} />
-      <text x={fx(1327)} y={fy(243)} className="rio-label rio-xs rio-left">RESUME</text>
-      <path d={`M${fx(1312)} ${fy(246)}H${fx(1381)}`} className="rio-line" />
+      {range(8).map((k) => {
+        const x = 1430 + 12.6 * k
+        const y = dev.dip[k] ? 158.4 : 150.6
+        return (
+          <g key={k} className="rio-control" data-control={`dip${k + 1}`} data-on={dev.dip[k] ? 'true' : 'false'} onClick={() => {
+            const dip = dev.dip.map((d, i) => (i === k ? !d : d))
+            change({ ...dev, dip, unitId: k === 0 ? unitWithRange(dev.unitId, dip[0]) : dev.unitId })
+          }}>
+            <rect x={x - 6.2} y={142} width={12.4} height={40} className="rio-area" />
+            <rect x={x - 4} y={150} width={8} height={17} fill="#1d1c1b" />
+            <rect x={x - 4} y={y} width={8} height={5.4} fill="#f4f3f0" /><path d={dev.dip[k] ? `M${x - 4} ${y}h8l-1 -5h-6Z` : `M${x - 4} ${y + 5.4}h8l-1 7h-6Z`} fill="#6c6a67" />
+          </g>
+        )
+      })}
 
       {/* SYSTEM / SYNC. Device on and synced to the Dante network (TODO(verify): the panel does not
           model the Dante network yet, spec §16, so the unit is drawn powered and synced). */}
-      <text x={fx(1446)} y={fy(223)} className="rio-label rio-sm">SYSTEM</text>
-      <path d={`M${fx(1438)} ${fy(235)}V${fy(228)}H${fx(1457)}V${fy(235)}`} className="rio-line" />
-      <Led id="SYSTEM-GREEN" x={fx(1438)} y={fy(250)} color="green" on={dev.power} />
-      <Led id="SYSTEM-RED" x={fx(1457)} y={fy(250)} color="red" on={false} />
-      <text x={fx(1491)} y={fy(223)} className="rio-label rio-sm">SYNC</text>
-      <path d={`M${fx(1481)} ${fy(235)}V${fy(228)}H${fx(1500)}V${fy(235)}`} className="rio-line" />
-      <Led id="SYNC-GREEN" x={fx(1481)} y={fy(250)} color="green" on={dev.power} />
-      <Led id="SYNC-ORANGE" x={fx(1500)} y={fy(250)} color="orange" on={false} />
-      <DanteMark x={fx(1433)} y={fy(283)} size={fs(19)} />
+      <Lamp id="SYSTEM-GREEN" x={1802.8} y={178.2} r={7.4} c="green" lens="#5f7f75" on={dev.power} /><Lamp id="SYSTEM-RED" x={1827.6} y={178.2} r={7.4} c="red" lens="#7d2b2d" on={false} />
+      <Lamp id="SYNC-GREEN" x={1863} y={178.2} r={7.4} c="green" lens="#5f7f75" on={dev.power} /><Lamp id="SYNC-ORANGE" x={1887.6} y={178.2} r={7.4} c="orange" lens="#96705b" on={false} />
 
       {/* +48V MASTER slide switch: off, no input gets the console's +48V */}
-      <text x={fx(1548)} y={fy(223)} className="rio-label rio-sm">+48V MASTER</text>
       <g className="rio-control" data-control="master48v" data-on={dev.master48v ? 'true' : 'false'} onClick={() => change({ ...dev, master48v: !dev.master48v })}>
-        <rect {...rect(1536, 234, 1561, 249)} rx={2} className="rio-slide" />
-        <rect {...(dev.master48v ? rect(1549, 236, 1559, 247) : rect(1538, 236, 1548, 247))} rx={1} className="rio-slide-knob" />
+        <rect x={1934} y={148} width={48} height={34} className="rio-area" />
+        <rect x={1941.6} y={154.4} width={32} height={21} rx={1.4} fill="#090909" />
+        <g transform={`translate(${dev.master48v ? 1957.6 : 1943.6} 156)`}>
+          <rect width={14.4} height={18} fill="#3b3a39" /><path d="M1.6 0V18M4.8 0V18M8 0V18M11.2 0V18" stroke="#b9b8b5" strokeWidth={1.3} /><path d="M0 17.4H14.4" stroke="#000" strokeOpacity={0.5} strokeWidth={1.2} />
+        </g>
       </g>
-      <text x={fx(1535)} y={fy(264)} className="rio-label rio-sm">OFF</text>
-      <text x={fx(1556)} y={fy(264)} className="rio-label rio-sm">ON</text>
 
-      {/* power indicator and switch */}
-      <Led id="POWER" x={fx(1617)} y={fy(248)} color="green" on={dev.power} />
-      <path d={`M${fx(1625)} ${fy(248)}H${fx(1637)}`} className="rio-line" />
-      <PowerSymbol x={fx(1683)} y={fy(216)} r={fs(7)} />
+      <Lamp id="POWER" x={2047} y={178.4} r={7.8} c="green" lens="#5f7f75" on={dev.power} />
       <g className="rio-control" data-control="power" data-on={dev.power ? 'true' : 'false'} onClick={() => change(switchPower(dev))}>
-        <rect {...rect(1648, 236, 1720, 320)} rx={5} className="rio-power-bezel" />
-        <rect {...rect(1653, 242, 1715, 314)} rx={3} className="rio-power-well" />
-        <rect {...(dev.power ? rect(1661, 262, 1708, 304) : rect(1661, 256, 1708, 298))} rx={3} className="rio-power-key" />
+        <linearGradient id={url('pw').slice(5, -1)} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#161615" /><stop offset=".2" stopColor="#2d2c2b" /><stop offset=".85" stopColor="#333231" /><stop offset="1" stopColor="#1c1b1a" /></linearGradient>
+        <linearGradient id={url('pk').slice(5, -1)} x1="0" y1="0" x2=".5" y2="1"><stop offset="0" stopColor="#3a3a39" /><stop offset="1" stopColor="#2b2b2a" /></linearGradient>
+        <path d="M2089.6 158H2187.4V166L2185.6 172V292L2188 298V307H2089.4V298L2091.4 292V172L2089.6 166Z" fill="#111110" stroke="#4a4948" strokeWidth={1.2} />
+        <path d="M2091 160H2186L2181 172H2096Z" fill="#3c3b3a" /><rect x={2095} y={171} width={87} height={122} fill={url('pw')} /><path d="M2091 305.4H2186L2181 293H2096Z" fill="#454442" />
+        <rect x={2101} y={190.6} width={74} height={78} rx={4} fill="#0c0c0b" />
+        <g transform={`translate(0 ${key})`}><rect x={2103.6} y={195} width={69} height={68.6} rx={3.4} fill={url('pk')} stroke="#6b6a68" strokeWidth={1.5} /><path d="M2106 261H2170" stroke="#8b8a88" strokeWidth={1.3} /></g>
       </g>
-
-      {/* model name */}
-      <text x={fx(1515)} y={fy(402)} className="rio-label rio-iorack rio-end">I/O RACK</text>
-      <text x={fx(1527)} y={fy(405)} className="rio-model" textLength={fx(1735) - fx(1527)} lengthAdjust="spacingAndGlyphs">Rio3224-D</text>
     </g>
-  )
-}
-
-function OutputSection({ levels }: { levels: Record<string, number> }) {
-  const url = useUrl()
-  const sig = (id: string) => sigOn(levels[id])
-  return (
-    <g className="rio-output">
-      <path
-        d={`M${fx(985)} ${fy(306)}H${fx(1380)}V${fy(476)}H${fx(1748)}V${fy(896)}H${fx(985)}Z`}
-        className="rio-output-area"
-      />
-      {/* AES/EBU OUT */}
-      <rect {...rect(996, 345, 1367, 492)} rx={4} className="rio-frame-light" />
-      <rect {...rect(1081, 333, 1244, 352)} rx={3} className="rio-tab-light" />
-      <text x={fx(1162)} y={fy(347)} className="rio-label rio-label-md rio-dark">AES/EBU OUT</text>
-      {AES_CELLS.map(({ n, cx, print }) => {
-        const a = `OUT${16 + 2 * n - 1}`, b = `OUT${16 + 2 * n}`
-        return (
-          <g key={n}>
-            <rect {...rect(cx - 38, 362, cx + 38, 434)} fill={url('ribs')} className="rio-ribs" />
-            <path d={`M${fx(cx - 40)} ${fy(375)}V${fy(366)}Q${fx(cx - 40)} ${fy(360)} ${fx(cx - 34)} ${fy(360)}H${fx(cx + 31)}Q${fx(cx + 37)} ${fy(360)} ${fx(cx + 37)} ${fy(366)}V${fy(432)}`} className="rio-frame-light" />
-            <rect {...rect(cx - 40, 361, cx + 36, 375)} rx={2} className="rio-num-box-light" />
-            <text x={fx(cx - 2)} y={fy(373)} className="rio-label rio-num rio-dark">{print}</text>
-            <text x={fx(cx - 15)} y={fy(390)} className="rio-label rio-sm">SIG</text>
-            <text x={fx(cx + 15)} y={fy(390)} className="rio-label rio-sm">SIG</text>
-            <Led id={`${a}-SIG`} x={fx(cx - 15)} y={fy(400)} color="green" on={sig(a)} />
-            <Led id={`${b}-SIG`} x={fx(cx + 15)} y={fy(400)} color="green" on={sig(b)} />
-            <rect {...rect(cx - 25, 418, cx + 25, 424)} rx={3} className="rio-slot" />
-            <Screw x={fx(cx - 41)} y={fy(437)} />
-            <Screw x={fx(cx + 41)} y={fy(505)} />
-            <XlrMale x={fx(cx)} y={fy(470)} r={XLR_R} />
-          </g>
-        )
-      })}
-
-      {/* OUTPUT +4dBu */}
-      <rect {...rect(996, 513, 1735, 884)} rx={4} className="rio-frame-light" />
-      <rect {...rect(1490, 504, 1610, 519)} rx={3} className="rio-tab-light" />
-      <text x={fx(1550)} y={fy(516)} className="rio-label rio-sm rio-dark">OUTPUT +4dBu</text>
-      {OUTPUT_CELLS.map(({ n, cx, dy }) => {
-        const id = `OUT${n}`
-        return (
-          <g key={n}>
-            <rect {...rect(cx - 41, 525 + dy, cx + 41, 600 + dy)} className="rio-out-cell" />
-            <path d={`M${fx(cx + 37)} ${fy(540 + dy)}V${fy(598 + dy)}`} className="rio-frame-light" />
-            <rect {...rect(cx - 40, 526 + dy, cx + 37, 541 + dy)} rx={2} className="rio-num-box-light" />
-            <text x={fx(cx - 2)} y={fy(538 + dy)} className="rio-label rio-num rio-dark">{n}</text>
-            <text x={fx(cx)} y={fy(557 + dy)} className="rio-label rio-sm">SIG</text>
-            <Led id={`${id}-SIG`} x={fx(cx)} y={fy(568 + dy)} color="green" on={sig(id)} />
-            <rect {...rect(cx - 25, 589 + dy, cx + 25, 595 + dy)} rx={3} className="rio-slot" />
-            <Screw x={fx(cx - 41)} y={fy(609 + dy)} />
-            <Screw x={fx(cx + 41)} y={fy(677 + dy)} />
-            <XlrMale x={fx(cx)} y={fy(642 + dy)} r={XLR_R} />
-            {n > 8 && <rect {...rect(cx - 25, 869, cx + 25, 875)} rx={3} className="rio-slot" />}
-          </g>
-        )
-      })}
-    </g>
-  )
-}
-
-export function DanteMark({ x, y, size }: { x: number; y: number; size: number }) {
-  return (
-    <g className="rio-dante">
-      <path
-        d={`M${x} ${y}A${size * 0.62} ${size * 0.62} 0 0 1 ${x + size * 0.62} ${y - size * 0.62}M${x + size * 0.22} ${y}A${size * 0.4} ${size * 0.4} 0 0 1 ${x + size * 0.62} ${y - size * 0.4}M${x + size * 0.42} ${y}V${y - size * 0.2}H${x + size * 0.62}`}
-        className="rio-dante-arc"
-      />
-      <text x={x + size * 0.7} y={y} style={{ fontSize: size * 1.05 }}>Dante</text>
-      <text x={x + size * 3.55} y={y - size * 0.55} style={{ fontSize: size * 0.32 }}>™</text>
-    </g>
-  )
-}
-
-function PowerSymbol({ x, y, r }: { x: number; y: number; r: number }) {
-  const a = Math.PI / 4
-  return (
-    <path
-      d={`M${x - Math.sin(a) * r} ${y - Math.cos(a) * r}A${r} ${r} 0 1 0 ${x + Math.sin(a) * r} ${y - Math.cos(a) * r}M${x} ${y - r * 1.25}V${y - r * 0.1}`}
-      className="rio-power-symbol"
-    />
   )
 }
