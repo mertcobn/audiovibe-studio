@@ -15,7 +15,6 @@
     "@audiovibe/device-kit": "workspace:*",
     "@audiovibe/engine": "workspace:*",
     "@audiovibe/rio3224d": "workspace:*",
-    "@audiovibe/riod": "workspace:*",
     "@audiovibe/rio3224d2": "workspace:*",
     "@audiovibe/rio3224d3": "workspace:*",
     "@audiovibe/splitter32": "workspace:*",

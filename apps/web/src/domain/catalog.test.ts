@@ -34,10 +34,9 @@ it('deviceType throws on unknown type', () => {
   expect(() => deviceType('dm3')).toThrow()
 })
 
-it('the stage boxes on the site: three Rio3224 models, the smaller racks of the first generation and the RPio622', () => {
-  expect(CATALOG.filter((t) => t.category === 'stagebox').map((t) => t.type)).toEqual(['rio3224d', 'rio3224d2', 'rio3224d3', 'rio1608d', 'ri8d', 'ro8d', 'rpio622'])
-  const count = (type: string, dir: string) => deviceType(type).jacks.filter((j) => j.direction === dir).length
-  expect(['rio1608d', 'ri8d', 'ro8d'].map((t) => [count(t, 'in'), count(t, 'out')])).toEqual([[16, 8], [8, 0], [0, 8]])
+it('the stage boxes on the site: three Rio3224 models and the RPio622 (no Rio1608)', () => {
+  expect(CATALOG.filter((t) => t.category === 'stagebox').map((t) => t.type)).toEqual(['rio3224d', 'rio3224d2', 'rio3224d3', 'rpio622'])
+  expect(findDeviceType('rio1608d2')).toBeUndefined()
 })
 
 it('Rio model names', () => {

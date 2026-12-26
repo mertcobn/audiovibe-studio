@@ -1,6 +1,6 @@
 /** Cihaz kataloğu. Cihaz ve jak adları gerçek dünyadaki gibi her zaman İngilizce (spec §5). */
 
-import { DM7, PM7, RIO_MODELS, RIOD_MODELS, RPIO622, SPLITTER32, X32 } from './deviceModels'
+import { DM7, PM7, RIO_MODELS, RPIO622, SPLITTER32, X32 } from './deviceModels'
 
 export type Category = 'mixer' | 'stagebox' | 'splitter' | 'iem' | 'speaker' | 'source'
 export type JackKind = 'analog' | 'aes' | 'omni' | 'dante' | 'line'
@@ -49,7 +49,7 @@ export const BAND_CHANNELS = [
 ]
 
 /**
- * Yamaha Rio3224 I/O rack: D, D2, D3 ; küçükleri `rioD`.
+ * Yamaha Rio3224 I/O rack: D, D2, D3 (Mert, 9 Aralık 2026: sitede yalnız bu üçü; Rio1608'ler kalktı).
  * Her modelden en fazla 3 (Mert).
  */
 function rio(gen: '' | '2' | '3'): DeviceType {
@@ -61,16 +61,6 @@ function rio(gen: '' | '2' | '3'): DeviceType {
     view: RIO_MODELS[gen].canvas.front,
     rear: RIO_MODELS[gen].canvas.rear,
     jacks: [...jacks('IN', range(1, 32), 'in', 'analog'), ...jacks('OUT', range(1, 16), 'out', 'analog'), ...jacks('OUT', [17, 19, 21, 23], 'out', 'aes', true, ['AES/EBU 17-18', 'AES/EBU 19-20', 'AES/EBU 21-22', 'AES/EBU 23-24'])],
-  }
-}
-
-/** Rio3224-D ile aynı kuşağın küçük rack'leri (Mert, 26 Aralık 2026): Rio1608-D 16 giriş 8 çıkış, Ri8-D 8 giriş, Ro8-D 8 çıkış. */
-function rioD(type: keyof typeof RIOD_MODELS, model: string, ins: number, outs: number): DeviceType {
-  return {
-    type, idPrefix: type, brand: 'Yamaha', model, name: `Yamaha ${model}`, category: 'stagebox', maxPerWorkspace: 3,
-    view: RIOD_MODELS[type].canvas.front,
-    rear: RIOD_MODELS[type].canvas.rear,
-    jacks: [...jacks('IN', range(1, ins), 'in', 'analog'), ...jacks('OUT', range(1, outs), 'out', 'analog')],
   }
 }
 
@@ -125,9 +115,6 @@ export const CATALOG: DeviceType[] = [
     jacks: PM7.jacks.map((j) => ({ ...j, enabled: true })),
   },
   ...(['', '2', '3'] as const).map(rio),
-  rioD('rio1608d', 'Rio1608-D', 16, 8),
-  rioD('ri8d', 'Ri8-D', 8, 0),
-  rioD('ro8d', 'Ro8-D', 0, 8),
   {
     // Yamaha RPio622: PM7'nin I/O rack'i (TWINLANe, Dante değil). Kartları fotoğraftaki gibi: 64 mic/line giriş, 16 çıkış, AES/EBU.
     type: RACK_TYPE, idPrefix: 'rpio622', brand: 'Yamaha', model: 'RPio622', name: 'Yamaha RPio622', category: 'stagebox',

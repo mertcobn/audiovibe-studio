@@ -108,30 +108,15 @@ export interface NetPlace {
   children: ReactNode
 }
 
-/** The network lamps under their printing; `at`: left edge, middle of the first line, size. */
-export function NetLegend({ at: [lx, ly, k], back = 0, lens, r = 7 }: { at: [number, number, number]; back?: number; lens?: [string, string]; r?: number }) {
-  const X = (v: number) => lx + v * k
-  const Y = (v: number) => ly + v * k
-  const lamp = (id: string, v: number, c: 'green' | 'orange', on: boolean) => <Lamp id={id} x={X(v)} y={Y(66.5)} r={r * k} c={c} on={on} lens={lens?.[c === 'green' ? 0 : 1]} />
-  return (
-    <g>
-      <P x={X(32) - back} y={Y(0)} h={10.4 * k} w={64 * k} b={1.1}>PRIMARY</P><P x={X(117.6) - back} y={Y(0)} h={10.4 * k} w={87 * k} b={1.1}>SECONDARY</P>
-      {[0, 53.6].map((d, i) => (
-        <g key={d}>
-          <L d={`M${X(29 + d)} ${Y(25)}V${Y(11.6)}H${X(55.4 + d)}V${Y(38)}`} w={2.6} />
-          <P x={X(30.6 + d)} y={Y(32.8)} h={10.6 * k} w={36.6 * k} b={1.1}>LINK/</P><P x={X(28 + d)} y={Y(48)} h={10.6 * k} w={25.4 * k} b={1.1}>ACT</P><P x={X(55.4 + d)} y={Y(48)} h={10.6 * k} w={16.4 * k} b={1.1}>1G</P>
-          {lamp(i ? 'SECONDARY-LINK' : 'PRIMARY-LINK', 27.6 + d, 'green', !i)}{lamp(i ? 'SECONDARY-1G' : 'PRIMARY-1G', 54.4 + d, 'orange', !i)}
-        </g>
-      ))}
-    </g>
-  )
-}
-
 /** The Dante sockets with their lamps. PRIMARY linked at 1 Gbps, SECONDARY unused (TODO(verify): no Dante model in the panel yet). */
 export function NetPanel({ n }: { n: NetPlace }) {
   const [x1, y1, x2, y2] = n.box
   const [ny, nh, w1, w2] = n.names
+  const [lx, ly, k] = n.leds
   const [top, bottom] = n.latch
+  const X = (v: number) => lx + v * k
+  const Y = (v: number) => ly + v * k
+  const lamp = (id: string, v: number, c: 'green' | 'orange', on: boolean) => <Lamp id={id} x={X(v)} y={Y(66.5)} r={(n.style === 'bright' ? 5.6 : 7) * k} c={c} on={on} lens={n.lens?.[c === 'green' ? 0 : 1]} />
   return (
     <g>
       <rect x={x1} y={y1} width={x2 - x1} height={y2 - y1} rx={9} fill="none" stroke="#f0f0f0" strokeWidth={3} />
@@ -144,7 +129,14 @@ export function NetPanel({ n }: { n: NetPlace }) {
         </g>
       ))}
       {n.children}
-      <NetLegend at={n.leds} back={n.back} lens={n.lens} r={n.style === 'bright' ? 5.6 : 7} />
+      <P x={X(32) - (n.back ?? 0)} y={Y(0)} h={10.4 * k} w={64 * k} b={1.1}>PRIMARY</P><P x={X(117.6) - (n.back ?? 0)} y={Y(0)} h={10.4 * k} w={87 * k} b={1.1}>SECONDARY</P>
+      {[0, 53.6].map((d, i) => (
+        <g key={d}>
+          <L d={`M${X(29 + d)} ${Y(25)}V${Y(11.6)}H${X(55.4 + d)}V${Y(38)}`} w={2.6} />
+          <P x={X(30.6 + d)} y={Y(32.8)} h={10.6 * k} w={36.6 * k} b={1.1}>LINK/</P><P x={X(28 + d)} y={Y(48)} h={10.6 * k} w={25.4 * k} b={1.1}>ACT</P><P x={X(55.4 + d)} y={Y(48)} h={10.6 * k} w={16.4 * k} b={1.1}>1G</P>
+          {lamp(i ? 'SECONDARY-LINK' : 'PRIMARY-LINK', 27.6 + d, 'green', !i)}{lamp(i ? 'SECONDARY-1G' : 'PRIMARY-1G', 54.4 + d, 'orange', !i)}
+        </g>
+      ))}
     </g>
   )
 }

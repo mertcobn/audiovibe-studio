@@ -168,8 +168,7 @@ const isSourceEnd = (e: string) => e.startsWith(`${SOURCE_DEVICE_ID}:`) || e.sta
  * Rio'lar önce gelir: kaynağı ikisi de Rio'dan duyar.
  */
 function stageboxes(ws: Workspace): Device[] {
-  // girişi olmayan (Ro8-D) kaynağa yer değildir
-  const all = ws.devices.filter((d) => findDeviceType(d.type)?.category === 'stagebox' && jacksOf(ws, d).some((j) => j.direction === 'in'))
+  const all = ws.devices.filter((d) => findDeviceType(d.type)?.category === 'stagebox')
   const racks = all.filter((d) => d.type === RACK_TYPE)
   if (!racks.length) return all
   const rios = all.filter((d) => d.type !== RACK_TYPE)
@@ -366,7 +365,7 @@ function plugInOrder(ws: Workspace, outs: string[]): Workspace {
 
 /**
  * Seçili kaynağın hiç kablosu yoksa kanalları ilk Rio'nun (Rio yoksa X32'nin) girişlerine sırayla takılır. Sitenin
- * sesleri: CH k → IN k; küçük rack'e (Rio1608-D, Ri8-D) sığmayanlar sonraki Rio'ya. Yüklediğim sesler: boş girişlere sırayla, ilk Rio
+ * sesleri: CH k → IN k (Rio1608'de ilk 16). Yüklediğim sesler: boş girişlere sırayla, ilk Rio
  * dolunca sonraki Rio'ya. Kullanıcının taşıdığı kablolara dokunulmaz.
  */
 export function wireSource(ws: Workspace): Workspace {
@@ -380,7 +379,7 @@ export function wireSource(ws: Workspace): Workspace {
     const r = connect(out, `${SOURCE_DEVICE_ID}:${j.id}`, `${rio.id}:IN${j.id.slice(2)}`)
     if (r.ok) out = r.ws
   }
-  return plugInOrder(out, sourceOutputs(out).filter((from) => !cablesFrom(out, from).length))
+  return out
 }
 
 /** Yüklenen kanallar listenin sonuna eklenir; kaynak seçiliyse boş Rio girişlerine sırayla takılır. */
@@ -423,8 +422,8 @@ export function moveDevice(ws: Workspace, deviceId: string, toIndex: number): Wo
 
 export const LEGACY_BAND = 'band-multitrack'
 
-/** Sitede artık olmayan cihazlar (Mert, 9 Aralık 2026: Rio1608'ler kalktı). */
-export const RETIRED = ['rio1608d', 'rio1608d2', 'rio1608d3']
+/** Sitede artık olmayan cihazlar (Mert, 9 Aralık 2026: Rio1608'ler kalktı; 26 Aralık 2026: Ri8-D ve Ro8-D de). */
+export const RETIRED = ['rio1608d', 'rio1608d2', 'rio1608d3', 'ri8d', 'ro8d']
 
 /** Kalkan cihazlar, kabloları ve kayıtları düşer. */
 function dropRetired(ws: Workspace): Workspace {

@@ -48,7 +48,7 @@ export function rioLines(ws: Workspace): StatusLine[] {
   if (!mixer || !outs.length) return []
   const open = outs.filter((o) => cablesFrom(ws, o).length === 0).length
   if (!open) return []
-  const rios = ws.devices.some((d) => findDeviceType(d.type)?.category === 'stagebox' && findDeviceType(d.type)!.jacks.some((j) => j.direction === 'in') && (d.type !== RACK_TYPE || mixer.type === 'pm7'))
+  const rios = ws.devices.some((d) => findDeviceType(d.type)?.category === 'stagebox' && (d.type !== RACK_TYPE || mixer.type === 'pm7'))
   if (!rios) return open === outs.length ? [{ led: 'warn', msg: { key: 'status.noRio', params: { name: mixer.label } }, deviceId: mixer.id }] : []
   return [{ led: 'warn', msg: { key: 'status.rioShort', params: { name: mixer.label, n: open } }, deviceId: mixer.id }]
 }

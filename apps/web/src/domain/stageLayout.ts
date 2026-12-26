@@ -114,7 +114,7 @@ function sidePlate(ws: Workspace, d: Device, x: number, y: number, at: 'mon' | '
 export function layoutStage(ws: Workspace): Layout {
   const cat = (d: Device) => findDeviceType(d.type)?.category
   const of = (type: string) => ws.devices.filter((d) => d.type === type)
-  const boxes = ws.devices.filter((d) => cat(d) === 'stagebox' && outJacks(ws, d).length > 0)
+  const boxes = ws.devices.filter((d) => cat(d) === 'stagebox')
   const mon = ws.devices.find((d) => mixerRole(ws, d.id) === 'mon')
   const rec = ws.devices.find((d) => mixerRole(ws, d.id) === 'rec')
   const mixers = ws.devices.filter((d) => cat(d) === 'mixer' && d !== mon && d !== rec)
