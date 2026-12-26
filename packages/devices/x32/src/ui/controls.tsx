@@ -112,11 +112,11 @@ export function Button({ x, y, w = 26, h = 16.4, lit = false, color = 'amber', l
 type KnobLook = 'collar' | 'pot' | 'encoder'
 const LOOK = {
   collar: { top: 11.7, topY: 9.2, foot: 16, footY: 13.4, rise: 20.4, sink: 1 },
-  pot: { top: 10.6, topY: 8, foot: 15, footY: 11.6, rise: 26, sink: 0.6 },
-  encoder: { top: 13, topY: 9.8, foot: 16.8, footY: 11.4, rise: 17.4, sink: 0 },
+  pot: { top: 11.4, topY: 8.8, foot: 14.8, footY: 11.8, rise: 26, sink: 0.6 },
+  encoder: { top: 13.4, topY: 10.6, foot: 16.8, footY: 11.4, rise: 17.4, sink: 0 },
 } as const
 /** Slots of the collar's light and the pointer, seen as the knob turns. */
-const SLOTS = [0, 45, 90, 135, 180, 225, 270, 315]
+const SLOTS = [0, 52, 104, 156, 208, 260, 312]
 
 /** The knob itself, a black cone that leans away from the middle of the console; `turn` in degrees. */
 function KnobArt({ x, look, turn, dark }: { x: number; look: KnobLook; turn: number; dark: boolean }) {
@@ -132,12 +132,12 @@ function KnobArt({ x, look, turn, dark }: { x: number; look: KnobLook; turn: num
   const cone = `M${lean - top} ${-rise}L${-foot} ${sink}A${foot} ${footY} 0 0 0 ${foot} ${sink}L${lean + top} ${-rise}A${top} ${topY} 0 0 1 ${lean - top} ${-rise}Z`
   return (
     <g>
-      <ellipse cx={0.6} cy={sink + 4.4} rx={foot * 1.1} ry={footY * 1.02} className="x32-knob-cast" />
+      <ellipse cx={0.6} cy={sink + 4.4} rx={foot * (look === 'encoder' ? 1.02 : 1.08)} ry={footY} className="x32-knob-cast" />
       <path d={cone} className="x32-knob-side" />
       <path d={cone} fill="url(#x32-knob-round)" />
       {look === 'collar' && SLOTS.map((a) => {
-        const l = side(a + turn, 0.12, 0.8)
-        return l.front > 0.12 ? <path key={a} d={l.d} className="x32-knob-light" opacity={r2((dark ? 0.16 : 0.95) * Math.min(1, l.front * 1.25))} /> : null
+        const l = side(a + turn, 0.2, 0.84)
+        return l.front > 0.3 ? <path key={a} d={l.d} className="x32-knob-light" opacity={r2((dark ? 0.16 : 1) * Math.min(1, l.front ** 2 * 1.1))} /> : null
       })}
       {look === 'encoder' && [-60, -20, 20, 60].map((a) => <path key={a} d={side(a + (turn % 40), 0.3, 1).d} className="x32-knob-flute" />)}
       <ellipse cx={lean} cy={-rise + 1.2} rx={top + 0.5} ry={topY + 0.4} className="x32-knob-lip" />
@@ -251,10 +251,10 @@ const CapArt = memo(function CapArt() {
       <path d={`M0.1 4Q${w / 2} 1.2 ${w - 0.1} 4L${w - 0.1} 11.4Q${w / 2} 14 0.1 11.4Z`} fill="url(#x32-cap-roll)" />
       <path d={`M0.4 3.2Q5 1 9 2.6Q${w / 2} 4 ${w - 9} 2.6Q${w - 5} 1 ${w - 0.4} 3.2`} className="cap-glint" />
       {/* light and dark bands down the hollow */}
-      <path d={`M0.2 22.6Q${w / 2} 26.4 ${w - 0.2} 20.4L${w - 0.3} 25Q${w / 2} 28.4 0.2 25Z`} fill="#a09d98" />
+      <path d={`M0.2 22.6Q${w / 2} 26.4 ${w - 0.2} 20.4L${w - 0.3} 25Q${w / 2} 28.4 0.2 25Z`} fill="#b4b1aa" />
       <path d={`M0.2 24.4Q${w / 2} 27.6 ${w - 0.2} 23.4L${w - 0.3} 31Q${w / 2} 33 0.2 30.4Z`} fill="url(#x32-cap-band)" />
       <path d={`M0.2 31.4Q${w / 2} 34.4 ${w - 0.4} 31.2`} className="cap-line" />
-      <path d={`M0.3 33.4Q${w / 2} 36.4 ${w - 0.5} 33.2L${w - 0.6} 37.4Q${w / 2} 41 0.2 37.4Z`} fill="#7e7b77" />
+      <path d={`M0.3 33.4Q${w / 2} 36.4 ${w - 0.5} 33.2L${w - 0.6} 37.4Q${w / 2} 41 0.2 37.4Z`} fill="#928f89" />
       {/* the front edge catches the light, its skirt falls into the dark */}
       <path d={`M-0.9 38Q-0.6 36 1.4 36.6Q${w / 2} 41.6 ${w - 2} 36.6Q${w - 0.4} 36 ${w - 0.6} 38L${w - 0.6} ${FADER_CAP_H - 1.6}Q${w - 0.8} ${FADER_CAP_H - 0.4} ${w - 2} ${FADER_CAP_H - 0.4}H0.4Q-0.8 ${FADER_CAP_H - 0.4} -0.9 ${FADER_CAP_H - 1.6}Z`} fill="url(#x32-cap-skirt)" />
       <path d={`M-0.9 38Q-0.6 36 1.4 36.6Q${w / 2} 41.6 ${w - 2} 36.6Q${w - 0.4} 36 ${w - 0.6} 38L${w - 0.6} ${FADER_CAP_H - 1.6}Q${w - 0.8} ${FADER_CAP_H - 0.4} ${w - 2} ${FADER_CAP_H - 0.4}H0.4Q-0.8 ${FADER_CAP_H - 0.4} -0.9 ${FADER_CAP_H - 1.6}Z`} fill="url(#x32-cap-mid)" />
@@ -275,8 +275,8 @@ export const ControlDefs = memo(function ControlDefs() {
         <linearGradient id="x32-cap-top" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#d9d6d0" /><stop offset=".3" stopColor="#f0eee9" /><stop offset=".36" stopColor="#fdfdfd" /><stop offset=".6" stopColor="#fbfbfa" /><stop offset=".74" stopColor="#c0bcb5" /><stop offset=".82" stopColor="#8d8a85" /><stop offset="1" stopColor="#8a8782" /></linearGradient>
         <linearGradient id="x32-cap-roll" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#c4c0b8" /><stop offset=".3" stopColor="#98948d" /><stop offset=".6" stopColor="#85817a" /><stop offset="1" stopColor="#bdb9b1" /></linearGradient>
         <linearGradient id="x32-cap-band" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#8f8c87" /><stop offset=".25" stopColor="#c9c6bf" /><stop offset=".55" stopColor="#8b8883" /><stop offset=".85" stopColor="#b3afa8" /><stop offset="1" stopColor="#807d79" /></linearGradient>
-        <linearGradient id="x32-cap-skirt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#d8d5ce" /><stop offset=".12" stopColor="#c0bdb6" /><stop offset=".3" stopColor="#8b8883" /><stop offset=".62" stopColor="#5a5856" /><stop offset="1" stopColor="#3f3e3d" /></linearGradient>
-        <radialGradient id="x32-cap-mid" cx=".5" cy="1" r=".62" gradientTransform="matrix(.62,0,0,1,.19,0)"><stop offset="0" stopColor="#141413" stopOpacity=".95" /><stop offset=".45" stopColor="#1f1e1e" stopOpacity=".6" /><stop offset="1" stopColor="#2a2a29" stopOpacity="0" /></radialGradient>
+        <linearGradient id="x32-cap-skirt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#d8d5ce" /><stop offset=".2" stopColor="#bfbbb4" /><stop offset=".38" stopColor="#918e89" /><stop offset=".66" stopColor="#63605e" /><stop offset="1" stopColor="#444241" /></linearGradient>
+        <radialGradient id="x32-cap-mid" cx=".5" cy="1.02" r=".5" gradientTransform="matrix(.8,0,0,1,.1,0)"><stop offset="0" stopColor="#1b1b1a" stopOpacity=".8" /><stop offset=".4" stopColor="#262525" stopOpacity=".4" /><stop offset="1" stopColor="#2a2a29" stopOpacity="0" /></radialGradient>
       </defs>
     </svg>
   )
@@ -342,7 +342,7 @@ export function Scribble({ x, y, w = 45, h = 28, number, name, color, selected, 
       <div className="x32-lcd-name">{name}</div>
       {number && (
         <svg className="x32-lcd-icon" width={12} height={20} viewBox="0 0 12 20" aria-hidden="true">
-          {icon === 'list' ? <path d="M2 7H10M2 9.6H10M2 12.2H10M2 14.8H10" strokeWidth={1.3} /> : icon === 'fader' ? <path d="M7 2V18M5.4 5H8.6V9.4H5.4Z" strokeWidth={1.1} /> : <path d="M1.4 9.4L6 7.4L8 12.4L3.4 14.4ZM6.6 8L10.6 9.6L9 14.4L5.4 13" strokeWidth={1.2} />}
+          {icon === 'list' ? <path d="M2 7H10M2 9.6H10M2 12.2H10M2 14.8H10" strokeWidth={1.3} /> : icon === 'fader' ? <path d="M7 2V18M5.4 5H8.6V9.4H5.4Z" strokeWidth={1.1} /> : <path d="M-6.4 8L-1.2 5.8L2 13.4L-3.2 15.6ZM10.6 7.4L5.6 5.6L3.6 13.2L8.6 15.4ZM-3.6 10.4L-1.4 9.4M7 9L9.2 9.8" strokeWidth={1.3} />}
         </svg>
       )}
     </div>

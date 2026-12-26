@@ -15,7 +15,7 @@ export interface TProps {
 }
 
 /** (x, y): the middle of the capitals, or their start / end by `a`. */
-export function T({ x, y, s = 7, a, k = 1.16, c = 'x32-t', children }: TProps) {
+export function T({ x, y, s = 7, a, k = 1.2, c = 'x32-t', children }: TProps) {
   return (
     <text transform={`matrix(${k},0,0,1,${x},${Math.round((y + s * 0.33) * 100) / 100})`} fontSize={s} textAnchor={a ?? 'middle'} className={c}>{children}</text>
   )

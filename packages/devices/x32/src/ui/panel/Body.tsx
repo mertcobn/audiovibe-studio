@@ -12,7 +12,9 @@ import { T } from './T'
 /** The housing's outline, cheeks included. */
 const OUTLINE = 'M175 19.6H1825C1846 20 1858 25 1866 37C1874 50 1880 62 1885 80C1905 135 1922 195 1934.5 240C1955 330 1969 420 1981 510C1989 575 1994.5 645 1997 735C1998.5 830 1995.5 900 1991 960C1988 985 1985 997 1980 1008C1975 1017 1962 1019.5 1944 1022L1932 1024H68L56 1022C37 1019.5 24 1017 19 1008C14 997 11 985 8 960C3.5 900 0.5 830 2 735C4.5 645 10 575 18 510C30 420 44 330 64.5 240C77 195 94 135 114 80C119 62 125 50 133 37C141 25 154 20 175 19.6Z'
 /** The painted top between the cheeks. */
-const DECK = `M168 19.6H1832L${px(1888, 60)} 60L${px(1888, 919)} 919H${px(112, 919)}L${px(112, 60)} 60Z`
+const EDGE: [number, number][] = [[166, 19.6], [158.6, 32], [152, 62], [143, 112], [128, 205], [110, 316], [98.6, 395], [74, 585], [56, 740], [45.6, 850], [40.6, 919]]
+const EDGE_L = EDGE.map((p) => p.join(' ')).join('L')
+const DECK = `M${EDGE_L}H${2000 - 40.6}L${EDGE.toReversed().map(([x, y]) => `${2000 - x} ${y}`).join('L')}Z`
 /** Arm rest: its ends curl in over the cheeks. */
 const REST = 'M40.5 920H1959.5C1959 948 1955 962 1949 976C1941 992 1933 1003 1932.5 1016C1932.5 1021 1935 1023 1938 1024H62C65 1023 67.5 1021 67.5 1016C67 1003 59 992 51 976C45 962 41 948 40.5 920Z'
 const CURL = 'M40.5 912C40.5 948 45 962 51 976C59 992 67 1003 67.5 1016C67.5 1021 65 1023 62 1024'
@@ -33,7 +35,7 @@ function FaderScale({ x }: { x: number }) {
     <g>
       <path d={SHORT.map((y) => line(y, -14.8, -6.8) + line(y, 6, 14.8)).join('') + FADER_Y.map((y) => line(y, -13.2, -4.4) + line(y, 5, 14.8)).join('')} className="x32-scale" />
       <path d={box(629.4, 648) + box(653.6, 672.2)} className="x32-scale" />
-      {FADER_Y.map((y, i) => <T key={i} x={at(y, -15.4)} y={y} s={i === 10 ? 6.6 : 5.1} a="end" k={1.1} c="x32-t is-scale">{FADER_LABEL[i]}</T>)}
+      {FADER_Y.map((y, i) => <T key={i} x={at(y, -15.4)} y={y} s={i === 10 ? 7 : 5.3} a="end" k={1.22} c="x32-t is-scale">{FADER_LABEL[i]}</T>)}
       <path d={`M${px(x, 596.6)} 596.6L${px(x, 806)} 806`} className="x32-slot-rim" />
       <path d={`M${px(x, 596.6)} 596.6L${px(x, 806)} 806`} className="x32-slot" />
     </g>
@@ -73,7 +75,7 @@ const SCREWS: [number, number][] = [
 function Screw({ x, y }: { x: number; y: number }) {
   return (
     <g transform={`translate(${x} ${y})`}>
-      <ellipse rx={5.8} ry={5.2} className="x32-screw-seat" />
+      <ellipse rx={5.4} ry={4.9} className="x32-screw-seat" />
       <ellipse rx={4.5} ry={4} cy={0.3} fill="url(#x32-screw)" />
       <path d="M-2.3 -1.5L2.3 1.7M-2 1.8L2.2 -1.4" className="x32-screw-slot" />
     </g>
@@ -162,8 +164,8 @@ function Defs() {
       <linearGradient id="x32-lipped" x1="0" y1="925" x2="0" y2="992" gradientUnits="userSpaceOnUse"><stop offset="0" stopColor="#1a1a19" /><stop offset=".5" stopColor="#2f2f2e" /><stop offset=".62" stopColor="#232322" /><stop offset="1" stopColor="#1b1b1a" /></linearGradient>
       <linearGradient id="x32-scoop" x1="0" y1="932" x2="0" y2="962" gradientUnits="userSpaceOnUse"><stop offset="0" stopColor="#3c3c3b" /><stop offset=".7" stopColor="#424241" /><stop offset="1" stopColor="#50504f" /></linearGradient>
       {/* fine grain of the paint */}
-      <pattern id="x32-grain" width="41" height="37" patternUnits="userSpaceOnUse">
-        {Array.from({ length: 150 }, (_, i) => <rect key={i} x={r2((i * 17.31) % 41)} y={r2((i * 23.77 + i * i * 0.113) % 37)} width={1.1} height={0.9} fill={i % 2 ? '#fff' : '#000'} opacity={0.035 + ((i * 7) % 5) * 0.012} />)}
+      <pattern id="x32-grain" width="53" height="47" patternUnits="userSpaceOnUse">
+        {Array.from({ length: 420 }, (_, i) => <rect key={i} x={r2((i * 17.31 + ((i * i) % 97) * 0.31) % 52)} y={r2((i * 23.77 + i * i * 0.113) % 46)} width={1} height={0.8} fill={i % 3 ? '#000' : '#fff'} opacity={r2(0.02 + ((i * 7) % 5) * 0.008)} />)}
       </pattern>
       <filter id="x32-soft" x="-10%" y="-10%" width="120%" height="130%"><feGaussianBlur stdDeviation="5" /></filter>
       <filter id="x32-soft2" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.2" /></filter>
@@ -175,10 +177,10 @@ function Defs() {
 function Cheek({ right }: { right?: boolean }) {
   return (
     <g transform={right ? 'matrix(-1,0,0,1,2000,0)' : undefined}>
-      <path d={`M175 19.6C154 20 141 25 133 37C125 50 119 62 114 80C94 135 77 195 64.5 240C44 330 30 420 18 510C10 575 4.5 645 2 735C0.5 830 3.5 900 8 960C11 985 14 997 19 1008C24 1017 37 1019.5 56 1022L68 1024L40 920L${px(112, 60)} 60L168 19.6Z`} fill="url(#x32-cheek-l)" />
+      <path d={`M175 19.6C154 20 141 25 133 37C125 50 119 62 114 80C94 135 77 195 64.5 240C44 330 30 420 18 510C10 575 4.5 645 2 735C0.5 830 3.5 900 8 960C11 985 14 997 19 1008C24 1017 37 1019.5 56 1022L68 1024L${EDGE.toReversed().map((p) => p.join(' ')).join('L')}Z`} fill="url(#x32-cheek-l)" />
       {/* the light on the round edge */}
       <path d="M150 27C134 40 126 66 119 86C99 141 82 200 69.5 245C49 335 35 424 23 513C15 578 9.5 648 7 737C5.6 832 8.4 900 13 958" fill="none" stroke="#4a4a49" strokeWidth={5} opacity={0.75} filter="url(#x32-soft2)" />
-      <path d={`M${px(112, 60) - 3} 62L37.5 918`} stroke="#0f0f0f" strokeWidth={2.2} />
+      <path d={`M${EDGE_L}`} fill="none" stroke="#0f0f0f" strokeWidth={2.4} />
       <path d="M22 905H37" stroke="#4a4a49" strokeWidth={9} opacity={0.35} filter="url(#x32-soft2)" />
       <path d="M21 961C28 957 40 957 47 962L58 990C50 1000 36 1010 24 1007C17 995 14 975 21 961Z" fill="#383837" opacity={0.55} filter="url(#x32-soft2)" />
     </g>
@@ -230,10 +232,10 @@ function PalmRest() {
       <path d="M1794 933C1804 935 1809 946 1813 952.6C1819 960.6 1830 962.4 1852 962.4C1877 962.4 1889 958.4 1895 949.4C1899 941 1903 934 1911 932" fill="none" stroke="#575655" strokeWidth={1.2} opacity={0.8} />
       <path d="M1759 684.4H1880Q1891.6 684.4 1893 696L1921.6 920Q1922.4 929.6 1912 932.6H1782Q1770.6 929.6 1769.4 919L1747 696Q1747 684.4 1759 684.4Z" fill="url(#x32-pad)" />
       <path d="M1759 688H1880Q1888 688 1889.4 697L1917.6 918Q1918 926 1911 928.6H1783Q1773.8 926 1773 917L1751 697Q1751 688 1759 688Z" fill="url(#x32-dots)" />
-      <path d="M1747 700V696Q1747 684.4 1759 684.4H1880Q1891.6 684.4 1893 696L1893.6 700" fill="none" stroke="#050505" strokeWidth={4} opacity={0.75} />
+      <path d="M1768.6 917L1747.6 698Q1747 685 1759 685H1880Q1891.6 685 1893 698L1921 917" fill="none" stroke="#070707" strokeWidth={3} opacity={0.8} />
       {/* no dots under the logo */}
       <path d="M1826 760L1786 832L1772 838L1775 856L1900 853L1895 832L1880 826L1832 760Z" fill="#3a3a39" />
-      <g transform="matrix(1.44,0,.17,1.78,1448.6,684.8)">
+      <g transform="matrix(1.44,0,.21,1.63,1449,694)">
         <path d={BEHRINGER_TOP} className="x32-emboss-light" transform="translate(.4 .5)" />
         <path d={BEHRINGER_TOP} className="x32-emboss" />
       </g>
@@ -254,7 +256,7 @@ function Printing() {
       {t(245.3, 168, 'GAIN')}{t(312, 174.7, 'LEVEL / dB')}{t(380, 168, 'FREQUENCY')}{t(215.7, 203, '48V')}{t(376.3, 203, 'LOW CUT')}
       <circle cx={267} cy={203.8} r={2.7} className="x32-print-line" /><path d="M264.4 207.6L269.8 200" className="x32-print-line" />
       {['CLIP', '-3', '-6', '-9', '-12', '-18', '-30', 'SIG'].map((l, i) => <T key={l} x={r2((i ? 327.6 : 328.4) - i * 0.5)} y={[120, 128.3, 133.3, 138.7, 144, 149.2, 154.5, 163][i]} s={5.9} k={1.1} a="start">{l}</T>)}
-      <path d={panelPath(294, 307.6, 114.6, 167.6, 2.4)} className="x32-well" />
+      <path d={panelPath(286, 299.2, 114.6, 167.6, 2.4)} className="x32-well" />
       {t(349.3, 141.8, '35', 5.6, 'x32-t is-dim')}{t(360.7, 123.4, '55', 5.6, 'x32-t is-dim')}{t(409, 123.4, '140', 5.6, 'x32-t is-dim')}{t(417.7, 141.8, '230', 5.6, 'x32-t is-dim')}
 
       {t(232.3, 281, 'THRESHOLD')}{t(369.3, 281, 'THRESHOLD')}{t(300, 287.7, 'GR / dB')}{t(228.3, 317.2, 'GATE / DUCKER')}{t(366, 317.2, 'COMP / EXP')}{t(283, 276, 'GATE')}
@@ -301,7 +303,7 @@ function Printing() {
       <path d="M1811.4 66H1816.6M1811.4 67.8H1812.8M1813.4 67.8H1814.8M1815.4 67.8H1816.6" className="x32-print-line is-thin" />
       {t(1781.2, 152.6, 'EXT MIC')}{t(1789.2, 218, 'TALK LEVEL')}{t(1795, 267.6, 'TALK A')}{t(1799.7, 306.3, 'TALK B')}
       <rect x={1760} y={36.8} width={21} height={9} rx={4.4} fill="#d9d6cf" /><rect x={1766.4} y={44.6} width={8.6} height={9} fill="#d9d6cf" />
-      <T x={1770.5} y={41.4} s={6.2} k={1.1} c="x32-t is-dark">PUSH</T>
+      <T x={1770.5} y={41.4} s={6.2} k={1.1} c="x32-t is-push">PUSH</T>
       <Xlr x={1771} y={67.4} r={22.4} pins={[[-8.6, -1.6], [10.2, 0.4], [-2.8, 4.8], [6.8, 6.6]]} />
       <path d="M1759.4 52.6Q1764 49.8 1770.6 49.4M1776 49.6Q1780 50.6 1782 52.6" fill="none" stroke="#d9d6cf" strokeWidth={1} />
       <Xlr x={1779.2} y={126} r={25} pins={[[-7.4, -1], [9.8, -1], [1.8, 5.8]]} />
@@ -350,8 +352,8 @@ export const Body = memo(function Body() {
       <path d={DECK} fill="url(#x32-deck)" />
       <path d={DECK} fill="url(#x32-warm)" />
       {/* the vents along the back edge */}
-      <path d="M264 23.4H892M1602 23.4H1738" stroke="#0e0e0e" strokeWidth={2.7} strokeLinecap="round" strokeDasharray=".1 7.85" />
-      <path d="M268 20.7H892M1606 20.7H1738" stroke="#1a1a1a" strokeWidth={1.4} strokeLinecap="round" strokeDasharray=".1 7.85" />
+      <path d="M264 23.3H892M1604 23.3H1738" stroke="#0e0e0e" strokeWidth={3.4} strokeLinecap="round" strokeDasharray="2 13.7" />
+      <path d="M272 20.6H892M1612 20.6H1738" stroke="#1a1a1a" strokeWidth={1.8} strokeLinecap="round" strokeDasharray="2 13.7" />
       <path d={REST} fill="url(#x32-rest)" />
       <path d={CURL} fill="none" stroke="#0a0a0a" strokeWidth={1.6} />
       <path d={CURL} fill="none" stroke="#0a0a0a" strokeWidth={1.6} transform="matrix(-1,0,0,1,2000,0)" />
@@ -383,8 +385,8 @@ export const Body = memo(function Body() {
 
       <path d={BEHRINGER_TOP} className="x32-logo-fill" />
       <path d={X32_TOP} className="x32-logo-fill" />
-      <T x={641.6} y={73} s={6.2} k={1.62} c="x32-t is-powered">POWERED BY</T>
-      <circle cx={675.4} cy={72.2} r={2.7} fill="none" stroke="#8b8883" strokeWidth={1.3} />
+      <T x={641.6} y={73} s={6.2} k={1.36} c="x32-t is-powered">POWERED BY</T>
+      <circle cx={675.2} cy={72.3} r={2.5} fill="none" stroke="#8b8883" strokeWidth={1.9} />
       <path d="M681.4 75V71Q681.4 69.6 683 69.6H686.6V75M686.6 69.6H690Q691.6 69.6 691.6 71V75M694.6 69.6V75M697.8 69.6H703.6Q705.2 69.6 705.2 71.2V73.4Q705.2 75 703.6 75H697.8ZM708 75V71Q708 69.6 709.6 69.6H711.6Q713 69.6 713 71V75M708 72.8H713M719.6 69.6H716.4Q715.4 69.6 715.4 71Q715.4 72.2 716.4 72.2H718.6Q719.6 72.2 719.6 73.6Q719.6 75 718.6 75H715.4" fill="none" stroke="#8b8883" strokeWidth={1.25} />
 
       <Printing />
