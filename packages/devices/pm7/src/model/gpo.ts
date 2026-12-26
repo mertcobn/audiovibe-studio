@@ -46,4 +46,3 @@ export function thresholdParam(s: S, which: string): Param {
   // the lowest is −∞
   return lin(() => f.down, (v) => { f.down = v }, OFF_DB, 9.95, 1, OFF_DB, 'fill', 0.05)
 }
-}

@@ -1,0 +1,3 @@
+This site uses LAME (https://lame.sourceforge.net) to write MP3 files, through the
+unmodified package @breezystack/lamejs (https://github.com/shijinyu/lamejs), under
+the GNU Lesser General Public License (LGPL). It is loaded as a file of its own.

@@ -15,7 +15,8 @@ import { channelPort, rackOutJacks, rioOutJacks } from '../model/patch'
 import { sounding } from '../model/scenes'
 import { SELECTABLE, stripOf } from '../model/strips'
 import { auxFeeds, boardFeeds, inputMap, jackFeeds, keyMap, listenJacks, portDsp, portGains, procs, racksOf, stateGains } from './params'
-import { recorderSettings, setRecorderBackend, takePiece, tapeAt } from '../recorder'
+import { recorderSettings, setRecorderBackend, takePiece, tapeAt, type SongWriter } from '../recorder'
+import type { ToSongWorker } from './songWorker'
 import { rtaLevels } from './rta'
 import { JACKS, POINTS, STA_L, type Pm7Peaks, type Pm7Piece, type ToPm7Worklet } from './protocol'
 
@@ -89,11 +90,26 @@ export function stopPm7Audio(): void {
   if (pm7Live.getState().units.length || racks().length) rioOutMeters.setState({ jacks: {} })
 }
 
+/** A file of the USB recorder, written in a worker of its own. */
+function songWriter(format: string, from: number, rate: number): SongWriter {
+  const w = new Worker(new URL('./songWorker.ts', import.meta.url), { type: 'module' })
+  const tell = (m: ToSongWorker, move: Transferable[] = []) => w.postMessage(m, move)
+  tell({ t: 'open', format, from, rate })
+  return {
+    add: (l, r) => tell({ t: 'add', l, r }, [l.buffer, r.buffer]),
+    end: () => new Promise((done) => {
+      const close = (data: ArrayBuffer | null) => { w.terminate(); done(data) }
+      w.onmessage = (e: MessageEvent<ArrayBuffer | null>) => close(e.data)
+      w.onerror = () => close(null)
+      tell({ t: 'end' })
+    }),
+  }
+}
 /** The USB recorder plays and records while this mixer does. */
 function connectRecorder() {
   const c = ctx
   if (!c || !node || !active) return
-  setRecorderBackend({ rate: c.sampleRate, tape: (m) => post({ t: 'tape', ...m }), decode: (data) => c.decodeAudioData(data) })
+  setRecorderBackend({ rate: c.sampleRate, tape: (m) => post({ t: 'tape', ...m }), decode: (data) => c.decodeAudioData(data), file: (format, rate) => songWriter(format, c.sampleRate, rate) })
   const set = pm7Live.getState().state?.recorder
   if (set) recorderSettings(set)
 }
