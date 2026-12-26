@@ -35,6 +35,8 @@
   "exports": {
     ".": "./src/device.ts",
     "./model": "./src/model.ts",
+    "./model/plugins": "./src/model/plugins.ts",
+    "./dsp/plugDsp": "./src/audio/plugDsp.ts",
     "./host": "./src/host.ts"
   }
 }

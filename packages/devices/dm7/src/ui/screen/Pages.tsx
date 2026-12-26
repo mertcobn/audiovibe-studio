@@ -2,19 +2,22 @@
 // down from the menu button, a screen window with its title, × and tabs, the PATCH lists (Input Ch,
 // Output Port) and the patch selection window (RM p.159-168). Local coordinates of the 540×244 screen.
 
-import type { Dm7State } from '../../model/state'
-import { fxOutLabel, INPUT_CATEGORIES, outputLabel } from '../../model/patch'
+import { SUB_BUSES, type Dm7State } from '../../model/state'
+import { insertsOf } from '../../model/rack'
+import { fxOutLabel, INPUT_CATEGORIES, outputLabel, patchLabelB } from '../../model/patch'
 import {
   answerSteal, clearPatch, endCont, startCont, turnCont, closeScreen, GRID_COLS, GRID_PORTS, gridPortOf, gridTouch, MENU_BAR, OUTPUT_PORTS, openGrid, openPick, openScreen,
-  outputRows, PATCH_TAB, patchRows, pickCategory, pickPort, PICK_PORTS, ROWS, SCREENS, screenOf, scrollGrid, scrollPatch, setSeq, setTab,
+  outputRows, PATCH_TAB, patchRows, pickCategory, pickPort, PICK_PORTS, recordingOut, ROWS, SCREENS, screenOf, scrollGrid, scrollPatch, setSeq, setTab,
   toggleInputB, type ScreenId,
 } from './specs'
 
-import { Tabs, Btn, H, W, type Edit } from './parts'
+import { Tabs, Btn, Check, H, Num, W, type Edit } from './parts'
 import { MeterPage, ScenePage } from './ScenePages'
-import { ChJobPage, MonitorPage } from './JobPages'
+import { ChJobPage } from './JobPages'
+import { MonitorPage } from './MonitorPages'
 import { RackPage } from './RackPage'
-import { IoDevicePage, LiveRecPage, OutputChList, RecorderPage, SetupPage } from './SetupPages'
+import { IoDevicePage, LiveRecPage, OutputChList, SetupPage } from './SetupPages'
+import { RecorderPage } from './RecorderPage'
 
 export type { Edit } from './parts'
 
@@ -53,7 +56,8 @@ function InputList({ s, units, edit }: { s: Dm7State; units: readonly number[]; 
             <Btn id={`inA-${r.ch + 1}`} x={66} y={y} w={56} h={13} text={r.inputA} cls="t5" on={pick && !s.ui.pickB} onClick={() => edit((d) => openPick(d, r.ch))} />
             <Btn id={`inB-${r.ch + 1}`} x={126} y={y} w={56} h={13} text={r.inputB} cls="t5" on={pick && s.ui.pickB} onClick={() => edit((d) => openPick(d, r.ch, true))} />
             <rect x={r.useB ? 128 : 68} y={y + 11.4} width={52} height={1} className="dm7-s-on" />
-            {[186, 246].map((x) => <Btn key={x} x={x} y={y} w={56} h={13} text="----" cls="t5" />)}
+            <Btn id={`direct-${r.ch + 1}`} x={186} y={y} w={56} h={13} text={directPort(s, r.ch)} cls="t4" onClick={() => edit((d) => { closeScreen(d); d.ui.selected = r.ch; d.ui.chWin = 'dout' })} />
+            <Btn id={`insert-${r.ch + 1}`} x={246} y={y} w={56} h={13} text={insertsOf(s, r.ch).map((k) => s.rack.premium[k].type).join(', ').slice(0, 18) || '----'} cls="t3" onClick={() => edit((d) => { closeScreen(d); d.ui.selected = r.ch; d.ui.chWin = 'insert' })} />
             <Btn id={`insel-${r.ch + 1}`} x={306} y={y} w={30} h={13} text={r.useB ? 'B' : 'A'} cls="t5" on={r.useB} onClick={() => edit((d) => toggleInputB(d, r.ch))} />
           </g>
         )
@@ -114,6 +118,58 @@ function InputGrid({ s, units, edit }: { s: Dm7State; units: readonly number[]; 
   )
 }
 
+/** The output port a channel's Direct Out plays at. */
+const directPort = (s: Dm7State, ch: number) => OUTPUT_PORTS[s.patch.outputs.indexOf(`ch${ch + 1}`)]?.replace('OMNI OUT ', 'OMNI ') ?? '----'
+
+/** PATCH › Recording (RM p.167): the channels of the Virtual Sound Check, their Playback In and Recording Out. */
+function RecordingList({ s, units, edit }: { s: Dm7State; units: readonly number[]; edit: Edit }) {
+  const { rec } = s.patch
+  const all = rec.check.every(Boolean)
+  return (
+    <g>
+      {['Input Ch', '', 'Playback In', 'Recording Out'].map((t, k) => <text key={k} x={[8, 0, 98, 298][k]} y={53} className="dm7-s-t4 is-left is-bold">{t}</text>)}
+      <Check id="rec-all" x={66} y={46.5} w={26} h={8.5} text="ALL" cls="t3" on={all} onClick={() => edit((d) => { d.patch.rec.check.fill(!all) })} />
+      <Check id="rec-vsc" x={W - 100} y={33} w={78} h={12} text="Virtual Sound Check" cls="t4" on={rec.vsc} onClick={() => edit((d) => { d.patch.rec.vsc = !rec.vsc })} />
+      {patchRows(s, units).map((r, k) => {
+        const y = 56 + k * 15
+        const at = s.ui.pick === r.ch
+        return (
+          <g key={r.ch}>
+            <rect x={4} y={y} width={58} height={13} className="dm7-s-field" />
+            <text x={7} y={y + 5} className="dm7-s-t3 is-left">{r.id}</text>
+            <text x={59} y={y + 11} className="dm7-s-t5" style={{ textAnchor: 'end' }}>{r.name}</text>
+            <Check id={`rec-on-${r.ch + 1}`} x={66} y={y} w={26} h={13} text="ON" cls="t5" on={rec.check[r.ch]} onClick={() => edit((d) => { d.patch.rec.check[r.ch] = !rec.check[r.ch] })} />
+            <Btn id={`rec-in-${r.ch + 1}`} x={96} y={y} w={196} h={13} text={patchLabelB(rec.playIn[r.ch])} cls="t5" on={at && !s.ui.pickB} onClick={() => edit((d) => openPick(d, r.ch))} />
+            <Btn id={`rec-out-${r.ch + 1}`} x={296} y={y} w={196} h={13} text={directPort(s, r.ch)} cls="t5" on={at && s.ui.pickB} onClick={() => edit((d) => openPick(d, r.ch, true))} />
+          </g>
+        )
+      })}
+    </g>
+  )
+}
+
+/** PATCH › Sub In (RM p.168): an input port that joins an output bus. */
+function SubInList({ s, edit }: { s: Dm7State; edit: Edit }) {
+  return (
+    <g>
+      {['Output Ch', 'Sub In', 'ATT'].map((t, k) => <text key={t} x={[8, 72, 298][k]} y={53} className="dm7-s-t4 is-left is-bold">{t}</text>)}
+      {SUB_BUSES.slice(s.ui.top, s.ui.top + ROWS).map((bus, k) => {
+        const y = 56 + k * 15
+        const row = s.ui.top + k
+        const { src, att } = s.patch.sub[bus]
+        return (
+          <g key={bus}>
+            <rect x={4} y={y} width={62} height={13} className="dm7-s-field" />
+            <text x={8} y={y + 9} className="dm7-s-t5 is-left is-bold">{outputLabel(bus)}</text>
+            <Btn id={`sub-in-${row + 1}`} x={70} y={y} w={222} h={13} text={patchLabelB(src)} cls="t5" on={s.ui.pick === row} onClick={() => edit((d) => openPick(d, row))} />
+            <Num s={s} edit={edit} id={`sub-att-${row + 1}`} tt={`f:patch.sub.${bus}.att`} x={296} y={y} w={196} h={13} value={att.toFixed(1)} />
+          </g>
+        )
+      })}
+    </g>
+  )
+}
+
 function OutputList({ s, edit }: { s: Dm7State; edit: Edit }) {
   return (
     <g>
@@ -137,10 +193,11 @@ function OutputList({ s, edit }: { s: Dm7State; edit: Edit }) {
 function PickWindow({ s, edit }: { s: Dm7State; edit: Edit }) {
   const output = s.ui.tab === PATCH_TAB.outputPort
   const row = s.ui.pick
-  const title = output ? `Patch to ${OUTPUT_PORTS[row]}` : `Patch to CH ${row + 1}: ${s.channels[row].name} (Input ${s.ui.pickB ? 'B' : 'A'})`
+  const [rec, sub, recOut] = [s.ui.tab === PATCH_TAB.recording, s.ui.tab === PATCH_TAB.subIn, recordingOut(s)]
+  const title = output ? `Patch to ${OUTPUT_PORTS[row]}` : sub ? `Patch to ${outputLabel(SUB_BUSES[row])}: Sub In` : rec ? `Patch to CH ${row + 1}: ${s.channels[row].name} (${recOut ? 'Recording Out' : 'Playback In'})` : `Patch to CH ${row + 1}: ${s.channels[row].name} (Input ${s.ui.pickB ? 'B' : 'A'})`
   const ports = PICK_PORTS(s)
   const per = 12
-  const x0 = output ? 24 : 82
+  const x0 = recOut ? 24 : 82
   const bw = (W - 24 - x0) / per
   const bh = Math.min(13, 150 / Math.ceil(ports.length / per))
   return (
@@ -148,17 +205,18 @@ function PickWindow({ s, edit }: { s: Dm7State; edit: Edit }) {
       <rect x={10} y={36} width={W - 20} height={H - 40} className="dm7-s-win" />
       <text x={W / 2} y={46} className="dm7-s-t6 is-bold">{title}</text>
       <Btn id="pick-close" x={W - 26} y={38} w={12} h={10} text="×" cls="t6" onClick={() => edit((d) => openPick(d, -1))} />
-      {!output && INPUT_CATEGORIES.map((c, k) => (
+      {output && ['BUS', 'CH'].map((c, k) => <Btn key={c} id={`cat-${c}`} x={16} y={54 + k * 16} w={60} h={14} text={c === 'CH' ? 'Direct Out' : 'Output Ch'} cls="t5" on={(s.ui.pickCat === 'CH') === (c === 'CH')} onClick={() => edit((d) => pickCategory(d, c))} />)}
+      {!output && !recOut && INPUT_CATEGORIES.filter((c) => !(rec || sub) || c.name !== 'FX').map((c, k) => (
         <Btn key={c.name} id={`cat-${c.name}`} x={16} y={54 + k * 16} w={60} h={14} text={c.name} cls="t5" on={s.ui.pickCat === c.name} onClick={() => edit((d) => pickCategory(d, c.name))} />
       ))}
       {ports.map((p, k) => {
-        const label = output ? outputLabel(p) : p.startsWith('FX ') ? fxOutLabel(+p.slice(3)) : p
+        const label = output ? outputLabel(p) : recOut ? OUTPUT_PORTS[+p].replace('OUT ', '') : p.startsWith('FX ') ? fxOutLabel(+p.slice(3)) : p
         return (
           <Btn key={p} id={`port-${p}`} x={x0 + (k % per) * bw} y={54 + Math.floor(k / per) * (bh + 1)} w={bw - 1} h={bh} text={label === '----' ? 'OFF' : label} cls="t3" onClick={() => edit((d) => pickPort(d, p))} />
         )
       })}
       <Btn id="pick-clear" x={16} y={H - 22} w={40} h={14} text="Clear Patch" cls="t4" onClick={() => edit(clearPatch)} />
-      {!output && (
+      {!output && !sub && !recOut && (
         <g>
           <text x={90} y={H - 13} className="dm7-s-t4">Sequential Patch</text>
           <Btn id="seq-down" x={114} y={H - 22} w={12} h={14} text="-" cls="t6" onClick={() => edit((d) => setSeq(d, d.ui.seq - 1))} />
@@ -200,7 +258,7 @@ export function ScreenWindow({ s, units, edit }: { s: Dm7State; units: readonly 
   const spec = SCREENS[id]
   const patch = id === 'patch'
   const rec = id === 'recorder' || id === 'liverec'
-  const listed = patch && (s.ui.tab === PATCH_TAB.inputCh || s.ui.tab === PATCH_TAB.outputPort)
+  const listed = patch && s.ui.tab !== PATCH_TAB.outputCh
   return (
     <g data-screen={id}>
       <rect y={19} width={W} height={H - 19} className="dm7-s-bg" />
@@ -211,6 +269,8 @@ export function ScreenWindow({ s, units, edit }: { s: Dm7State; units: readonly 
       {!rec && id !== 'monitor' && <Tabs tabs={spec.tabs} at={spec.tabAt} tab={s.ui.tab} onTab={(k) => edit((d) => setTab(d, k))} />}
       {patch && s.ui.tab === PATCH_TAB.inputCh && (s.ui.grid ? <InputGrid s={s} units={units} edit={edit} /> : <InputList s={s} units={units} edit={edit} />)}
       {patch && s.ui.tab === PATCH_TAB.outputPort && <OutputList s={s} edit={edit} />}
+      {patch && s.ui.tab === PATCH_TAB.recording && <RecordingList s={s} units={units} edit={edit} />}
+      {patch && s.ui.tab === PATCH_TAB.subIn && <SubInList s={s} edit={edit} />}
       {listed && (
         <g>
           <Btn id="rows-up" x={W - 20} y={56} w={14} h={20} text="▲" cls="t5" onClick={() => edit((d) => scrollPatch(d, -ROWS))} />
@@ -230,11 +290,10 @@ export function ScreenWindow({ s, units, edit }: { s: Dm7State; units: readonly 
           {id === 'liverec' && spec.tabs.map((t, k) => (
             <Btn key={t} id={`tab-${k}`} x={6 + k * 60} y={33} w={58} h={11} text={t} cls="t4" on={s.ui.tab === k} onClick={() => edit((d) => setTab(d, k))} />
           ))}
-          {id === 'recorder' ? <RecorderPage /> : <LiveRecPage s={s} edit={edit} />}
+          {id === 'recorder' ? <RecorderPage s={s} edit={edit} /> : <LiveRecPage s={s} edit={edit} />}
         </g>
       )}
       {patch && s.ui.tab === PATCH_TAB.outputCh && <OutputChList s={s} />}
-      {patch && (s.ui.tab === PATCH_TAB.recording || s.ui.tab === PATCH_TAB.subIn) && <text x={W / 2} y={120} className="dm7-s-t7">----</text>}
       {!listed && !DRAWN.includes(id) && <rect x={6} y={48} width={W - 12} height={H - 52} className="dm7-s-field" />}
       {patch && s.ui.pick >= 0 && listed && <PickWindow s={s} edit={edit} />}
     </g>

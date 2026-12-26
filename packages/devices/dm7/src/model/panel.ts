@@ -8,7 +8,8 @@
 import type { Draft } from 'immer'
 import type { Dm7State } from './state'
 import { GAIN_MAX, GAIN_MIN } from './state'
-import { toggleCueOut } from './cue'
+import { cuedOut, toggleCueOut } from './cue'
+import { bankSelect } from './pref'
 import { SCENE_MAX } from './scenes'
 
 export type Bay = 0 | 1
@@ -20,7 +21,9 @@ export const viewOf = (s: Dm7State, bay: Bay) => (bay ? s.ui.viewC : s.ui.viewL)
 
 export function pressHome(d: Draft<Dm7State>, bay: Bay): void {
   const key = bay ? 'viewC' : 'viewL'
-  d.ui[key] = d.ui[key] === 'overview' ? 'selected' : 'overview'
+  // Home Key Behavior (RM p.102): the views that are on take turns
+  const { homeSel, homeOver } = d.pref
+  d.ui[key] = homeSel === homeOver ? (d.ui[key] === 'overview' ? 'selected' : 'overview') : homeSel ? 'selected' : 'overview'
   // the menus and the panel screens close: the bay is back on its main screen
   d.ui.menu = false
   d.ui.screen = 'home'
@@ -31,6 +34,8 @@ export function pressHome(d: Draft<Dm7State>, bay: Bay): void {
 export function pressBank(d: Draft<Dm7State>, bay: Bay, bank: number): void {
   if (bay) d.ui.bankC = bank
   else d.ui.bank = bank
+  bankSelect(d, bank, bay ? d.ui.layerC : d.ui.layerL)
+  if (d.pref.bankMeter && d.ui.screen === 'meter' && bank < 3) d.ui.tab = bank
 }
 
 export function pressSendsOnFader(d: Draft<Dm7State>, bay: Bay): void {
@@ -47,8 +52,12 @@ export function closeSendsOnFader(d: Draft<Dm7State>): void {
 /** A MIX bus select button on the SENDS ON FADER screen: picks the bus; the selected one again cues it. */
 export function pickSendsBus(d: Draft<Dm7State>, mix: number): void {
   if (d.ui.sof === mix) return toggleCueOut(d, `mix ${mix + 1}`)
+  // [SEND SEL] > [CUE] Link (RM p.101): the bus's CUE goes along
+  const follow = d.pref.sofCue && d.ui.sof >= 0 && cuedOut(d as Dm7State, `mix ${d.ui.sof + 1}`)
+  if (follow) toggleCueOut(d, `mix ${d.ui.sof + 1}`)
   d.ui.sof = mix
   d.ui.sofLast = mix
+  if (follow) toggleCueOut(d, `mix ${mix + 1}`)
 }
 
 export function pressEncoderMode(d: Draft<Dm7State>, bay: Bay): void {

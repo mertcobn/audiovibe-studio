@@ -1,43 +1,84 @@
 // The SCENE (RM p.73-90) and METER (p.382) screens inside the centre screen's window: Scene List with
-// Store / Update / Recall / Undo / Duplicate / Delete / Clear Mix Data, FOCUS, FADE TIME, PLAYBACK LINK,
-// Recall Safe and Global Paste; METER Input / Output / DCA. 540 × 244 layout (parts.tsx).
+// Store / Update / Recall / Undo / Duplicate / Delete / Clear Mix Data and, on the right of the list, Comment, Focus, Fade Time or
+// Playback Link; Recall Safe and Global Paste; METER Input / Output / DCA. 540 × 244 layout (parts.tsx).
 
-import { useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import { MATRIX0, MIX0, ST_L, ST_R, STB_L, STB_R } from '../../audio/protocol'
 import type { Dm7Meters } from '../../meters'
-import {
-  clearMix, deleteScene, duplicateScene, undoDelete, undoUpdate, fadeFaders, FOCUS_CATS, globalPaste, recallScene, SCENE_MAX, sceneAt, setFocusCat, undoRecall, updateScene,
-} from '../../model/scenes'
-import type { Dm7State } from '../../model/state'
+import { request } from '../../model/confirm'
+import { clearMix, deleteScene, duplicateScene, FOCUS_PARAMS, SCENE_MAX, sceneAt, undoDelete, undoRecall, undoUpdate } from '../../model/scenes'
+import { ALL_BITS, type Dm7State, type SceneEntry, type SceneFocus } from '../../model/state'
+import { dm7Usb, linkable, timeText } from '../../recorder'
+import { FocusGrid } from './FocusGrid'
 import { Meter } from './Meter'
-import { Btn, Check, W, type Edit } from './parts'
+import { Btn, Check, Dialog, Num, Sheet, useSelTap, W, type Edit } from './parts'
 import { kbdOpen } from './touch'
 
 const ROWS = 12
-
-function SceneList({ s, edit }: { s: Dm7State; edit: Edit }) {
+type View = 'list' | 'comment' | 'focus' | 'fade' | 'play'
+type Cols = [string, number, number][]
+const LEFT: Cols = [['⧗', 15, 20], ['No.', 36, 31], ['Title', 68, 113], ['', 183, 17]]
+/** RM p.73: columns ⧗ / No. / Title / lock, then what the view shows (p.75, 76, 79, 83). */
+const RIGHT: Record<View, Cols> = {
+  list: [['Comment', 202, 147], ['Status', 350, 50], ['Time Stamp', 402, 51]],
+  comment: [['Comment', 202, 147], ['Status', 350, 50], ['Time Stamp', 402, 51]],
+  focus: [['Focus', 202, 40], ['Set', 243, 30], ['Focus Parameter', 274, 179]],
+  fade: [['Fade', 202, 40], ['Individual', 243, 44], ['Set', 288, 30], ['Fade Time', 319, 134]],
+  play: [['Play', 202, 40], ['Song', 243, 150], ['Offset', 394, 59]],
+}
+function SceneList({ s, edit, view, open }: { s: Dm7State; edit: Edit; view: View; open: (w: 'focus' | 'fade' | 'play', no: number) => void }) {
   const top = s.ui.sceneTop
   const sel = s.ui.scene
-  const recall = () => {
-    const e = sceneAt(s, sel)
-    if (!e) return
-    const from = s.channels.map((c) => c.fader)
-    edit((d) => recallScene(d, sel))
-    const faderCat = FOCUS_CATS.indexOf('Fader/ON')
-    if (!e.fadeOn || e.fade <= 0 || (e.focus && !e.focusCats[faderCat])) return
-    const to = e.data.channels.map((c, i) => (s.safe.ch[i] ? from[i] : c.fader))
-    edit((d) => fadeFaders(d, from, to, 0))
-    const start = performance.now()
-    const t = setInterval(() => {
-      const f = Math.min(1, (performance.now() - start) / (e.fade * 1000))
-      edit((d) => fadeFaders(d, from, to, f))
-      if (f >= 1) clearInterval(t)
-    }, 50)
-  }
-  // RM p.73: columns ⧗ / No. / Title / lock / Comment / Status / Time Stamp; empty rows stay blank
-  const cols: [string, number, number][] = [['⧗', 15, 20], ['No.', 36, 31], ['Title', 68, 113], ['', 183, 17], ['Comment', 202, 147], ['Status', 350, 50], ['Time Stamp', 402, 51]]
+  const cols = [...LEFT, ...RIGHT[view]]
   const rowH = 13.4
   const cur = s.ui.sceneCur
+  const change = (no: number, fn: (e: SceneEntry) => void) => edit((d) => { const e = d.scenes.find((x) => x.no === no); if (e) fn(e as SceneEntry) })
+  const cells = (e: SceneEntry, y: number, g: boolean) => {
+    const { no } = e
+    const txt = `dm7-s-t5 is-bold is-left${g ? ' is-green' : ''}`
+    const b = { y: y + 1.2, h: rowH - 2.4, cls: 't4' }
+    if (view === 'focus') {
+      const bits = e.sel.ch.reduce((x, v, i) => (e.sel.chOn[i] ? x | v : x), 0)
+      const same = e.sel.ch.reduce((x, v, i) => (e.sel.chOn[i] ? x & v : 0), ALL_BITS)
+      return (
+        <g>
+          <Check id={`focus-on-${no}`} x={204} w={36} {...b} text="Focus" on={e.focus} onClick={() => change(no, (x) => { x.focus = !x.focus })} />
+          <Btn id={`focus-set-${no}`} x={245} w={26} {...b} text="Set" onClick={() => open('focus', no)} />
+          {FOCUS_PARAMS.map((p, k) => <rect key={p} x={277 + k * 8.7} y={y + 3} width={7.4} height={rowH - 6} rx={0.8} className={!(bits & (1 << k)) ? 'dm7-s-empty' : same & (1 << k) ? 'dm7-s-onbtn' : 'dm7-s-cyan'} />)}
+        </g>
+      )
+    }
+    if (view === 'fade') return (
+      <g>
+        <Check id={`fade-on-${no}`} x={204} w={36} {...b} text="Fade" on={e.fadeOn} onClick={() => change(no, (x) => { x.fadeOn = !x.fadeOn })} />
+        <Check id={`fade-ind-${no}`} x={245} w={40} {...b} text="Individual" on={e.fader.ind} onClick={() => change(no, (x) => { x.fader.ind = !x.fader.ind })} />
+        <Btn id={`fade-set-${no}`} x={290} w={26} {...b} text="Set" onClick={() => open('fade', no)} />
+        <text x={386} y={y + 9} className={`dm7-s-t5 is-bold${g ? ' is-green' : ''}`}>{e.fader.ind ? '----' : `${e.fade.toFixed(1)} sec`}</text>
+      </g>
+    )
+    if (view === 'play') return (
+      <g>
+        <Check id={`play-on-${no}`} x={204} w={36} {...b} text="Play" on={e.play} onClick={() => change(no, (x) => { x.play = !x.play })} />
+        <Btn id={`play-song-${no}`} x={245} w={146} {...b} text={e.songTitle || e.song || '--- NO ASSIGN ---'} onClick={() => open('play', no)} />
+        <text x={423} y={y + 9} className={`dm7-s-t5 is-bold${g ? ' is-green' : ''}`}>{`${e.offset.toFixed(1)} sec`}</text>
+      </g>
+    )
+    return (
+      <g>
+        {view === 'comment'
+          ? <Btn id={`comment-${no}`} x={204} w={143} {...b} text={e.comment || '----'} onClick={() => edit((d) => { d.ui.scene = no; kbdOpen(d, 'comment') })} />
+          : <text x={205} y={y + 8.6} className={txt}>{e.comment}</text>}
+        {([['Focus', e.focus, 'dm7-s-sta'], ['Fade', e.fadeOn, 'dm7-s-yellow'], ['Play', e.play, 'dm7-s-onbtn']] as const).filter((x) => x[1]).map(([t, , cls], k) => (
+          <g key={t}>
+            <rect x={354 + (k % 2) * 22} y={y + 1.6 + Math.floor(k / 2) * 5.4} width={20} height={4.6} rx={0.6} className={cls} />
+            <text x={364 + (k % 2) * 22} y={y + 5.2 + Math.floor(k / 2) * 5.4} className="dm7-s-t3 is-dark is-bold">{t}</text>
+          </g>
+        ))}
+        <text x={405} y={y + 5.8} className={`dm7-s-t4 is-bold is-left${g ? ' is-green' : ''}`}>{e.stamp.split(' ')[0]}</text>
+        <text x={405} y={y + 11.4} className={`dm7-s-t4 is-bold is-left${g ? ' is-green' : ''}`}>{e.stamp.split(' ')[1] ?? ''}</text>
+      </g>
+    )
+  }
   return (
     <g>
       {cols.map(([t, x, w], k) => (
@@ -53,22 +94,16 @@ function SceneList({ s, edit }: { s: Dm7State; edit: Edit }) {
         if (no > SCENE_MAX) return null
         const e = sceneAt(s, no)
         const y = 62.5 + k * rowH
-        const isSel = sel === no
-        const txt = (green: boolean) => `dm7-s-t5 is-bold${green ? ' is-green' : ''}`
         const g = cur === no
         return (
-          <g key={no} data-screen-btn={`scene-row-${no}`} role="button" className="dm7-s-hit" onClick={() => edit((d) => { d.ui.scene = no })}>
-            {cols.map(([, x, w], c) => <rect key={c} x={x} y={y} width={w} height={rowH} className={isSel ? 'dm7-s-rowsel' : 'dm7-s-lcell'} />)}
-            {g && <text x={25} y={y + 9} className="dm7-s-t6 is-bold is-green">{'>'}</text>}
-            {e && <text x={51.5} y={y + 8.6} className={txt(g)}>{`${no}.00`}</text>}
-            {e && <text x={71} y={y + 8.6} className={`${txt(g)} is-left`}>{e.title}</text>}
-            {e && e.comment && <text x={205} y={y + 8.6} className={`${txt(g)} is-left`}>{e.comment}</text>}
-            {e?.focus && <rect x={356} y={y + 1.6} width={18} height={4.6} rx={0.6} className="dm7-s-sta" />}
-            {e?.focus && <text x={365} y={y + 5.2} className="dm7-s-t3 is-dark is-bold">Focus</text>}
-            {e?.fadeOn && <rect x={356} y={y + 7} width={18} height={4.6} rx={0.6} className="dm7-s-yellow" />}
-            {e?.fadeOn && <text x={365} y={y + 10.6} className="dm7-s-t3 is-dark is-bold">Fade</text>}
-            {e && <text x={405} y={y + 5.8} className={`dm7-s-t4 is-bold is-left${g ? ' is-green' : ''}`}>{e.stamp.split(' ')[0]}</text>}
-            {e && <text x={405} y={y + 11.4} className={`dm7-s-t4 is-bold is-left${g ? ' is-green' : ''}`}>{e.stamp.split(' ')[1] ?? ''}</text>}
+          <g key={no}>
+            <g data-screen-btn={`scene-row-${no}`} role="button" className="dm7-s-hit" onClick={() => edit((d) => { d.ui.scene = no })}>
+              {cols.map(([, x, w], c) => <rect key={c} x={x} y={y} width={w} height={rowH} className={sel === no ? 'dm7-s-rowsel' : 'dm7-s-lcell'} />)}
+              {g && <text x={25} y={y + 9} className="dm7-s-t6 is-bold is-green">{'>'}</text>}
+              {e && <text x={51.5} y={y + 8.6} className={`dm7-s-t5 is-bold${g ? ' is-green' : ''}`}>{`${no}.00`}</text>}
+              {e && <text x={71} y={y + 8.6} className={`dm7-s-t5 is-bold is-left${g ? ' is-green' : ''}`}>{e.title}</text>}
+            </g>
+            {e && cells(e, y, g)}
           </g>
         )
       })}
@@ -95,10 +130,10 @@ function SceneList({ s, edit }: { s: Dm7State; edit: Edit }) {
       <Btn id="scene-store" x={497} y={163} w={35} h={14} text="Store" cls="t5" onClick={() => edit((d) => { if (d.ui.scene < 1) d.ui.scene = 1; kbdOpen(d, 'scene') })} />
       <Btn id="scene-update-undo" x={469} y={182} w={23} h={13} text="Undo" cls="t4" onClick={() => edit(undoUpdate)} />
       <text x={494.5} y={190} className="dm7-s-t4 is-gray">-</text>
-      <Btn id="scene-update" x={497} y={182} w={35} h={14} text="Update" cls="t5" onClick={() => edit(updateScene)} />
+      <Btn id="scene-update" x={497} y={182} w={35} h={14} text="Update" cls="t5" onClick={() => edit((d) => request(d, 'update'))} />
       <Btn id="scene-undo" x={469} y={201} w={23} h={13} text="Undo" cls="t4" onClick={() => edit(undoRecall)} />
       <text x={494.5} y={209} className="dm7-s-t4 is-gray">-</text>
-      <Btn id="scene-recall" x={497} y={201} w={35} h={14} text="Recall" cls="t5" onClick={recall} />
+      <Btn id="scene-recall" x={497} y={201} w={35} h={14} text="Recall" cls="t5" onClick={() => edit((d) => request(d, 'recall'))} />
       <rect x={465} y={220} width={70} height={18} rx={1.5} className="dm7-s-group" />
       <text x={468} y={227} className="dm7-s-t4 is-bold is-left">Total Scene Usage</text>
       <text x={532} y={235} className="dm7-s-t4 is-bold is-end"><tspan className="dm7-s-t6">{s.scenes.length}</tspan>{` / ${SCENE_MAX} Used`}</text>
@@ -106,104 +141,180 @@ function SceneList({ s, edit }: { s: Dm7State; edit: Edit }) {
   )
 }
 
-function noData(no: number) {
-  return <text x={W / 2} y={120} className="dm7-s-t7">{`Scene ${no}: No Data`}</text>
-}
+/** The scene a window belongs to, top left (RM p.77). */
+const SceneTag = ({ e }: { e: SceneEntry }) => (
+  <g>
+    <rect x={18} y={20.5} width={120} height={9} rx={1} className="dm7-s-black" />
+    <text x={24} y={27.4} className="dm7-s-t5 is-left is-bold">{`${e.no}.00  ${e.title}`}</text>
+  </g>
+)
+const same = (a: SceneFocus, b: SceneFocus) => JSON.stringify(a) === JSON.stringify(b)
 
-function Focus({ s, edit }: { s: Dm7State; edit: Edit }) {
-  const no = s.ui.scene
-  const e = sceneAt(s, no)
-  if (!e) return noData(no)
+/** FOCUS window (RM p.77-78): the changes wait for Apply; Revert drops them. */
+function FocusWindow({ s, e, edit, onClose }: { s: Dm7State; e: SceneEntry; edit: Edit; onClose: () => void }) {
+  const [f, setF] = useState<SceneFocus>(e.sel)
+  const [sure, setSure] = useState(false)
+  const dirty = !same(f, e.sel)
   return (
-    <g>
-      <text x={10} y={58} className="dm7-s-t6 is-left is-bold">{`${String(no).padStart(3, '0')}  ${e.title}`}</text>
-      <Check id="focus-on" x={10} y={64} w={60} h={16} text="Focus" on={e.focus} cls="t6" onClick={() => edit((d) => { const x = d.scenes.find((y) => y.no === no); if (x) x.focus = !x.focus })} />
-      {FOCUS_CATS.map((c, k) => (
-        <Check key={c} id={`focus-cat-${k + 1}`} x={10 + (k % 4) * 128} y={92 + Math.floor(k / 4) * 26} w={122} h={22} text={c} on={e.focusCats[k]} cls="t6"
-          onClick={() => edit((d) => setFocusCat(d, no, k, !e.focusCats[k]))} />
-      ))}
-      <Btn id="focus-all" x={10} y={150} w={80} h={18} text="All On" cls="t5" onClick={() => edit((d) => FOCUS_CATS.forEach((_, k) => setFocusCat(d, no, k, true)))} />
-    </g>
+    <Sheet id="focus" title="FOCUS" onClose={onClose}>
+      <SceneTag e={e} />
+      <FocusGrid s={s} value={f} prefix="focus" onChange={setF} />
+      <Btn id="focus-revert" x={18} y={46} w={40} h={13} text="Revert" on={dirty} cls="t4" onClick={() => setF(e.sel)} />
+      <Btn id="focus-apply" x={18} y={62} w={40} h={13} text="Apply" on={dirty} cls="t4" onClick={() => { if (dirty) setSure(true) }} />
+      {sure && <Dialog id="focus-ask" text="Apply Focus?" onAnswer={(ok) => { setSure(false); if (ok) edit((d) => { const x = d.scenes.find((y) => y.no === e.no); if (x) x.sel = f }) }} />}
+    </Sheet>
   )
 }
 
-function FadeTime({ s, edit }: { s: Dm7State; edit: Edit }) {
-  const no = s.ui.scene
-  const e = sceneAt(s, no)
-  if (!e) return noData(no)
-  const set = (fn: (x: { fade: number; fadeOn: boolean }) => void) => edit((d) => { const x = d.scenes.find((y) => y.no === no); if (x) fn(x) })
+const FADE_TABS = ['CH1-60', 'CH61-120', 'DCA']
+/** FADE TIME and INDIVIDUAL FADE TIME windows (RM p.80-81). */
+function FadeWindow({ s, e, edit, onClose }: { s: Dm7State; e: SceneEntry; edit: Edit; onClose: () => void }) {
+  const [tab, setTab] = useState(0)
+  const [bySel, setBySel] = useState(false)
+  const [at, setAt] = useState(-1)
+  const n = s.scenes.indexOf(e)
+  const f = e.fader
+  const dca = tab === 2
+  const from = tab * 60
+  const change = (fn: (x: SceneEntry['fader']) => void) => edit((d) => { fn(d.scenes[n].fader) })
+  const flip = (i: number, isDca: boolean) => change((x) => { const l = isDca ? x.dca : x.ch; l[i] = !l[i] })
+  useSelTap(s, bySel, (id) => { const m = /^(ch|dca) (\d+)$/.exec(id); if (m) flip(Number(m[2]) - 1, m[1] === 'dca') })
+  const all = (on: boolean) => change((x) => { x.ch = x.ch.map(() => on); x.dca = x.dca.map(() => on) })
+  const base = `f:scenes.${n}.fader.`
   return (
-    <g>
-      <text x={10} y={58} className="dm7-s-t6 is-left is-bold">{`${String(no).padStart(3, '0')}  ${e.title}`}</text>
-      <Check id="fade-on" x={10} y={66} w={60} h={18} text="Fade" on={e.fadeOn} cls="t6" onClick={() => set((x) => { x.fadeOn = !x.fadeOn })} />
-      <Btn id="fade-down" x={90} y={66} w={20} h={18} text="-" cls="t7" onClick={() => set((x) => { x.fade = Math.max(0, x.fade - 0.5) })} />
-      <rect x={112} y={66} width={50} height={18} className="dm7-s-field" />
-      <text x={137} y={78} className="dm7-s-t6 is-bold">{`${e.fade.toFixed(1)} s`}</text>
-      <Btn id="fade-up" x={164} y={66} w={20} h={18} text="+" cls="t7" onClick={() => set((x) => { x.fade = Math.min(60, x.fade + 0.5) })} />
-    </g>
+    <Sheet id="fade" title={f.ind ? 'INDIVIDUAL FADE TIME' : 'FADE TIME'} onClose={onClose}>
+      <SceneTag e={e} />
+      {FADE_TABS.map((t, k) => <Check key={t} id={`fade-tab-${k + 1}`} x={18 + k * 52} y={34} w={50} h={12} text={t} on={tab === k} cls="t4" onClick={() => { setTab(k); setAt(-1) }} />)}
+      <Check id="fade-bysel" x={318} y={34} w={50} h={12} text="Set by SEL" on={bySel} cls="t4" onClick={() => setBySel(!bySel)} />
+      <Btn id="fade-allon" x={430} y={34} w={48} h={12} text={f.ind ? 'Select All' : 'All On'} cls="t4" onClick={() => all(true)} />
+      <Btn id="fade-alloff" x={482} y={34} w={48} h={12} text={f.ind ? 'Unselect' : 'All Off'} cls="t4" onClick={() => all(false)} />
+      {Array.from({ length: dca ? 24 : 60 }, (_, k) => {
+        const i = from * (dca ? 0 : 1) + k
+        const on = dca ? f.dca[i] : f.ch[i]
+        const x = 18 + (k % 12) * 43
+        const y = 50 + Math.floor(k / 12) * 28
+        const [secs, off] = dca ? [f.dcaTime[i], f.dcaOffset[i]] : [f.chTime[i], f.chOffset[i]]
+        return (
+          <g key={i} data-screen-btn={`fade-${dca ? 'dca' : 'ch'}-${i + 1}`} role="button" className="dm7-s-hit" onClick={() => (f.ind && on ? setAt(at === i ? -1 : i) : flip(i, dca))}>
+            <rect x={x} y={y} width={41} height={26} rx={1} className={at === i ? 'dm7-s-field is-tt' : on ? 'dm7-s-btnon' : 'dm7-s-btn'} />
+            <text x={x + 20.5} y={y + (f.ind ? 7 : 11)} className={`dm7-s-t4 is-bold${on && at !== i ? ' is-dark' : ''}`}>{dca ? `DCA ${i + 1}` : `CH ${i + 1}`}</text>
+            {f.ind
+              ? <text x={x + 20.5} y={y + 15} className={`dm7-s-t4 is-bold${on && at !== i ? ' is-dark' : ''}`}>{`${secs.toFixed(1)}s`}</text>
+              : <text x={x + 20.5} y={y + 20} className={`dm7-s-t4 is-bold${on ? ' is-dark' : ''}`}>{dca ? s.dcas[i].name : s.channels[i].name}</text>}
+            {f.ind && <text x={x + 20.5} y={y + 22.5} className={`dm7-s-t3 is-bold${on && at !== i ? ' is-dark' : ''}`}>{`${off.toFixed(1)}s`}</text>}
+          </g>
+        )
+      })}
+      {!f.ind && <Num s={s} edit={edit} id="fade-time" tt={`f:scenes.${n}.fade`} x={240} y={208} w={60} h={24} title="Fade Time" value={`${e.fade.toFixed(1)}`} bar={e.fade / 60} />}
+      {f.ind && at >= 0 && (
+        <g>
+          <rect x={150} y={194} width={240} height={46} rx={2} className="dm7-s-win" />
+          <text x={176} y={220} className="dm7-s-t6 is-bold">{dca ? `DCA ${at + 1}` : `CH ${at + 1}`}</text>
+          {!dca && <Check id="fade-fader" x={206} y={200} w={34} h={15} text="Fader" on={f.fader[at]} cls="t5" onClick={() => change((x) => { x.fader[at] = !x.fader[at] })} />}
+          {!dca && <Check id="fade-pan" x={206} y={219} w={34} h={15} text="Pan" on={f.pan[at]} cls="t5" onClick={() => change((x) => { x.pan[at] = !x.pan[at] })} />}
+          <Num s={s} edit={edit} id="fade-ind-time" tt={`${base}${dca ? 'dcaTime' : 'chTime'}.${at}`} x={250} y={204} w={56} h={26} title="Fade Time" value={(dca ? f.dcaTime : f.chTime)[at].toFixed(1)} />
+          <Num s={s} edit={edit} id="fade-ind-offset" tt={`${base}${dca ? 'dcaOffset' : 'chOffset'}.${at}`} x={312} y={204} w={56} h={26} title="Start Offset" value={(dca ? f.dcaOffset : f.chOffset)[at].toFixed(1)} />
+          <Btn id="fade-ind-off" x={373} y={196} w={14} h={10} text="×" cls="t5" onClick={() => { flip(at, dca); setAt(-1) }} />
+        </g>
+      )}
+    </Sheet>
   )
 }
 
-function PlaybackLink({ s }: { s: Dm7State }) {
-  const e = sceneAt(s, s.ui.scene)
+/** PLAYBACK LINK window (RM p.84): the songs of /YPE/SONGS on USB 1, --- NO ASSIGN --- first; OK keeps the choice. */
+function LinkWindow({ s, e, edit, onClose }: { s: Dm7State; e: SceneEntry; edit: Edit; onClose: () => void }) {
+  const usb = useSyncExternalStore(dm7Usb.subscribe, dm7Usb.getState)
+  const [song, setSong] = useState(e.song)
+  const [top, setTop] = useState(0)
+  const [titles, setTitles] = useState(true)
+  const was = useState(e.offset)[0]
+  const n = s.scenes.indexOf(e)
+  const songs = linkable(usb)
+  const list = [null, ...songs]
+  const cols: Cols = [['No.', 30, 34], [titles ? 'Song Title' : 'File Name', 65, 250], ['Artist', 316, 120], ['Time', 437, 60]]
+  const done = (ok: boolean) => {
+    edit((d) => {
+      const x = d.scenes[n]
+      if (ok) Object.assign(x, { song, songTitle: songs.find((y) => y.file === song)?.title ?? (song === e.song ? e.songTitle : '') })
+      else x.offset = was
+    })
+    onClose()
+  }
   return (
-    <g>
-      <text x={10} y={58} className="dm7-s-t6 is-left is-bold">{e ? `${String(e.no).padStart(3, '0')}  ${e.title}` : `Scene ${s.ui.scene}: No Data`}</text>
-      <rect x={10} y={66} width={300} height={18} className="dm7-s-field" />
-      <text x={14} y={78} className="dm7-s-t6 is-left">Song: ----  (USB)</text>
-      <rect x={320} y={66} width={80} height={18} className="dm7-s-field" />
-      <text x={360} y={78} className="dm7-s-t6">Offset 0.0 s</text>
-    </g>
+    <Sheet id="link" title="PLAYBACK LINK" onClose={() => done(false)}>
+      <SceneTag e={e} />
+      <rect x={30} y={35} width={200} height={14} rx={0.8} className="dm7-s-black" />
+      <text x={34} y={44.5} className="dm7-s-t5 is-bold is-left">Path  /YPE/SONGS</text>
+      <Check id="link-titles" x={390} y={35} w={52} h={14} text="Song Title" on={titles} cls="t4" onClick={() => setTitles(true)} />
+      <Check id="link-files" x={445} y={35} w={52} h={14} text="File Name" on={!titles} cls="t4" onClick={() => setTitles(false)} />
+      {cols.map(([t, x, w]) => <g key={t}><rect x={x} y={53} width={w} height={11} className="dm7-s-head" /><text x={x + w / 2} y={60.4} className="dm7-s-t4 is-bold">{t}</text></g>)}
+      {list.slice(top, top + 9).map((x, k) => {
+        const y = 65 + k * 14
+        return (
+          <g key={x?.id ?? 0} data-screen-btn={`link-row-${top + k}`} role="button" className="dm7-s-hit" onClick={() => setSong(x?.file ?? '')}>
+            {cols.map(([t, cx, w]) => <rect key={t} x={cx} y={y} width={w} height={13.4} className={song === (x?.file ?? '') ? 'dm7-s-rowon' : 'dm7-s-lcell'} />)}
+            {x && <text x={47} y={y + 9.4} className="dm7-s-t5 is-bold">{top + k}</text>}
+            <text x={70} y={y + 9.4} className="dm7-s-t5 is-bold is-left">{x ? (titles ? x.title : x.file) : '--- NO ASSIGN ---'}</text>
+            {x && <text x={320} y={y + 9.4} className="dm7-s-t5 is-bold is-left">{x.artist}</text>}
+            {x && <text x={492} y={y + 9.4} className="dm7-s-t5 is-bold is-end">{timeText(x.secs)}</text>}
+          </g>
+        )
+      })}
+      <Btn id="link-up" x={502} y={65} w={18} h={20} text="▲" cls="t5" onClick={() => setTop(Math.max(0, top - 9))} />
+      <Btn id="link-down" x={502} y={171} w={18} h={20} text="▼" cls="t5" onClick={() => setTop(Math.max(0, Math.min(list.length - 9, top + 9)))} />
+      <Num s={s} edit={edit} id="link-offset" tt={`f:scenes.${n}.offset`} x={30} y={204} w={70} h={26} title="Offset" value={`${e.offset.toFixed(1)} sec`} bar={e.offset / 99} />
+      <Btn id="link-cancel" x={360} y={208} w={66} h={18} text="Cancel" cls="t6" onClick={() => done(false)} />
+      <Btn id="link-ok" x={431} y={208} w={66} h={18} text="OK" cls="t6" onClick={() => done(true)} />
+    </Sheet>
   )
 }
 
 function RecallSafe({ s, edit }: { s: Dm7State; edit: Edit }) {
-  const all = s.safe.ch.every(Boolean)
-  return (
-    <g>
-      <Check id="safe-all" x={8} y={48} w={60} h={11} text="ALL CH" on={all} cls="t4" onClick={() => edit((d) => { d.safe.ch = d.safe.ch.map(() => !all) })} />
-      {s.safe.ch.map((on, i) => (
-        <Check key={i} id={`safe-ch-${i + 1}`} x={8 + (i % 20) * 26.2} y={62 + Math.floor(i / 20) * 11.5} w={25} h={10.5} text={`CH${i + 1}`} on={on}
-          onClick={() => edit((d) => { d.safe.ch[i] = !on })} />
-      ))}
-      <text x={8} y={137} className="dm7-s-t4 is-left is-bold">MIX</text>
-      {s.safe.mix.map((on, i) => (
-        <Check key={i} id={`safe-mix-${i + 1}`} x={8 + (i % 24) * 21.8} y={140 + Math.floor(i / 24) * 11.5} w={20.8} h={10.5} text={`MX${i + 1}`} on={on}
-          onClick={() => edit((d) => { d.safe.mix[i] = !on })} />
-      ))}
-    </g>
-  )
+  return <FocusGrid s={s} value={s.safe} prefix="safe" onChange={(f) => edit((d) => { d.safe = f })} />
 }
 
 function GlobalPaste({ s, edit }: { s: Dm7State; edit: Edit }) {
-  const [cat, setCat] = useState(0)
+  const [params, setParams] = useState<number[]>([])
   const [to, setTo] = useState<number[]>([])
+  const [top, setTop] = useState(0)
   const ch = s.ui.selected
+  const flip = (l: number[], v: number) => (l.includes(v) ? l.filter((n) => n !== v) : [...l, v])
   return (
     <g>
-      <text x={10} y={58} className="dm7-s-t6 is-left is-bold">{`Source: CH${ch + 1} ${s.channels[ch].name}`}</text>
-      {FOCUS_CATS.map((c, k) => (
-        <Check key={c} id={`gp-cat-${k + 1}`} x={10 + k * 65} y={64} w={62} h={15} text={c} on={cat === k} cls="t4" onClick={() => setCat(k)} />
+      <text x={10} y={58} className="dm7-s-t6 is-left is-bold">{`CH${ch + 1} ${s.channels[ch].name}`}</text>
+      <text x={150} y={58} className="dm7-s-t5 is-left is-bold" data-gp-status>{`${params.length} parameters  ›  ${to.length} scenes`}</text>
+      {FOCUS_PARAMS.map((c, k) => (
+        <Check key={c} id={`gp-param-${k + 1}`} x={10 + (k % 10) * 52.4} y={64 + Math.floor(k / 10) * 17} w={50.4} h={15} text={c} on={params.includes(k)} cls="t3" onClick={() => setParams(flip(params, k))} />
       ))}
-      <text x={10} y={92} className="dm7-s-t5 is-left is-bold">Paste to</text>
-      {s.scenes.slice(0, 32).map((e, k) => (
-        <Check key={e.no} id={`gp-scene-${e.no}`} x={10 + (k % 8) * 65} y={96 + Math.floor(k / 8) * 17} w={62} h={15} text={`${e.no} ${e.title}`} on={to.includes(e.no)} cls="t4"
-          onClick={() => setTo(to.includes(e.no) ? to.filter((n) => n !== e.no) : [...to, e.no])} />
+      <Btn id="gp-clear" x={430} y={48} w={50} h={13} text="Clear" cls="t4" onClick={() => setParams([])} />
+      <text x={10} y={112} className="dm7-s-t5 is-left is-bold">Destination Scene</text>
+      {s.scenes.slice(top, top + 40).map((e, k) => (
+        <Check key={e.no} id={`gp-scene-${e.no}`} x={10 + (k % 8) * 65} y={117 + Math.floor(k / 8) * 17} w={62} h={15} text={`${e.no} ${e.title}`} on={to.includes(e.no)} cls="t4" onClick={() => setTo(flip(to, e.no))} />
       ))}
-      <Btn id="gp-paste" x={W - 100} y={210} w={90} h={20} text="Paste" cls="t6" on onClick={() => edit((d) => globalPaste(d, ch, cat, to))} />
+      <Btn id="gp-up" x={186} y={210} w={20} h={18} text="▲" cls="t5" onClick={() => setTop(Math.max(0, top - 40))} />
+      <Btn id="gp-down" x={210} y={210} w={20} h={18} text="▼" cls="t5" onClick={() => { if (top + 40 < s.scenes.length) setTop(top + 40) }} />
+      <Btn id="gp-all" x={10} y={210} w={60} h={18} text="All" cls="t5" onClick={() => setTo(s.scenes.map((e) => e.no))} />
+      <Btn id="gp-none" x={74} y={210} w={60} h={18} text="Clear" cls="t5" onClick={() => setTo([])} />
+      <Btn id="gp-paste" x={W - 100} y={208} w={90} h={20} text="Paste" cls="t6" on={params.length > 0 && to.length > 0} onClick={() => { if (params.length && to.length) edit((d) => request(d, 'paste', { ch, params, nos: to })) }} />
     </g>
   )
 }
 
+const VIEWS: Record<number, View> = { 1: 'focus', 2: 'fade', 3: 'play', 6: 'comment' }
 export function ScenePage({ s, edit }: { s: Dm7State; edit: Edit }) {
-  switch (s.ui.tab) {
-    case 1: return <Focus s={s} edit={edit} />
-    case 2: return <FadeTime s={s} edit={edit} />
-    case 3: return <PlaybackLink s={s} />
-    case 4: return <RecallSafe s={s} edit={edit} />
-    case 5: return <GlobalPaste s={s} edit={edit} />
-    default: return <SceneList s={s} edit={edit} />
-  }
+  const [win, setWin] = useState<{ w: 'focus' | 'fade' | 'play'; no: number } | null>(null)
+  const e = win && sceneAt(s, win.no)
+  const close = () => setWin(null)
+  if (s.ui.tab === 4) return <RecallSafe s={s} edit={edit} />
+  if (s.ui.tab === 5) return <GlobalPaste s={s} edit={edit} />
+  return (
+    <g>
+      <SceneList s={s} edit={edit} view={VIEWS[s.ui.tab] ?? 'list'} open={(w, no) => setWin({ w, no })} />
+      {e && win.w === 'focus' && <FocusWindow s={s} e={e} edit={edit} onClose={close} />}
+      {e && win.w === 'fade' && <FadeWindow s={s} e={e} edit={edit} onClose={close} />}
+      {e && win.w === 'play' && <LinkWindow s={s} e={e} edit={edit} onClose={close} />}
+    </g>
+  )
 }
 
 type Pick = (m: Dm7Meters) => number | undefined

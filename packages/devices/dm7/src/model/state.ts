@@ -4,7 +4,7 @@
 
 import { DANTE_OUTS, RIO_OUTS } from './patch'
 import { createDaw, type DawRemote } from './dawRemote'
-import { FACTORY_FX, fxDefaults, PEQ_FACTORY } from './rack'
+import { FACTORY_FX, fxDefaults, PEQ_FACTORY, PREMIUM_SLOTS } from './rack'
 
 export const VERSION = 1
 export const CHANNELS = 120
@@ -32,10 +32,34 @@ export interface EqBand {
   freq: number
   gain: number
   q: number
+  /** Bypass of the band (RM p.63). */
+  bypass: boolean
+}
+
+/** What a bank of the EQ holds (RM p.62-65). */
+export interface EqBank {
+  /** `type`: PRECISE, AGGRESSIVE, SMOOTH or LEGACY (model/eq.ts). */
+  type: string
+  bands: EqBand[]
+  /** EQ ATT, dB. */
+  att: number
+  /** Bands 1 and 4 as shelves (the photo's SELECTED CHANNEL VIEW has both lit) or bells. */
+  loShelf: boolean
+  hiShelf: boolean
 }
 
 export interface Dynamics {
   on: boolean
+  /** RM p.68: one of model/dynamics.ts DYN_TYPES. */
+  type: string
+  /** Gate, Ducking: how far down, dB; Hold and Knee (0 Hard, 1-5 Soft); make-up gain, dB; De-Esser frequency, Hz. */
+  range: number
+  hold: number
+  knee: number
+  gain: number
+  freq: number
+  /** Key In Source: -1 Self, else the channel that triggers it. */
+  key: number
   threshold: number
   ratio: number
   attack: number
@@ -55,9 +79,11 @@ export interface Channel {
   dgain: number
   phantom: boolean
   invert: boolean
-  hpf: { on: boolean; freq: number }
-  /** `type`: PRECISE, AGGRESSIVE, SMOOTH or LEGACY (model/eq.ts). */
-  eq: { on: boolean; type: string; bands: EqBand[] }
+  /** Slopes in dB/oct: HPF -6 … -24, LPF -6 or -12 (RM p.63). */
+  hpf: { on: boolean; freq: number; slope: number }
+  lpf: { on: boolean; freq: number; slope: number }
+  /** The bank in use; `alt` is the other one (`bank` 'A' or 'B' names the one in use). */
+  eq: EqBank & { on: boolean; bank: string; alt: EqBank }
   dyn1: Dynamics
   dyn2: Dynamics
   fader: number
@@ -67,11 +93,29 @@ export interface Channel {
   /** ST mode (Reference Manual, ST Mode and LCR Mode): STEREO A and STEREO B are switched on/off on their own, one TO ST PAN for both. */
   toStereoB: boolean
   sends: Send[]
+  /** Sends to MATRIX 1-12. */
+  mtx: Send[]
+  delay: { on: boolean; ms: number }
+  /** The channel's inserts (the Premium racks on it, A-D) on or passed by. */
+  insOn: boolean
+  /** [ON] Keys › During MUTE › Override (RM p.101): passes although its mute group is on. */
+  over: boolean
+  /** GC (RM p.254): D.Gain makes up for A.Gain turned since it was switched on at `gcRef`. */
+  gc: boolean
+  gcRef: number
+  /** Mute Safe (RM p.57): no mute group silences the channel. */
+  muteSafe: boolean
+  /** Direct Out (RM p.255): on, level, and its point 'PRE FADER' or 'POST ON'; the port is an output port playing 'ch n'. */
+  direct: { on: boolean; level: number; point: string }
   dca: boolean[]
   muteGroups: boolean[]
   /** CH LINK group (RM p.218): 0 none, 1-8 = A-H. */
   link: number
 }
+
+/** An input to TALKBACK or COMM (RM p.243): INPUT n with +48V, A.Gain, gain compensation (`gcRef`: A.Gain when it was turned on) and HPF. */
+export interface TalkInput { src: number; phantom: boolean; gain: number; gc: boolean; gcRef: number; hpfOn: boolean; hpf: number }
+export interface TalkAssign { mixes: boolean[]; mtx: boolean[]; st: boolean; stb: boolean }
 
 /** MONITOR screen (RM p.225-244): what PHONES plays, CUE, OSCILLATOR, TALKBACK. */
 /** A settings file in INTERNAL storage: the console's settings as JSON (without the files themselves). */
@@ -104,14 +148,28 @@ export interface Monitor {
   cuePost: boolean
   /** CUE Settings (RM MONITOR › CUE): each channel's cue destination, 'A', 'B' or 'AB' (CUE A, CUE B, A+B). */
   cueDest: string[]
-  /** CUE screen (RM p.232-233), per CUE A (0) and B (1): Input point 'PFL' | 'AFL' | 'POST PAN' (A's AFL/POST PAN = cuePost),
+  /** CUE screen (RM p.232-233), per CUE A (0) and B (1): Input point 'PFL PRE FILTER' | 'PFL' | 'AFL' | 'POST PAN' (A's AFL/POST PAN = cuePost),
    * DCA point 'PRE PAN' | 'POST PAN', Output point 'PFL' | 'AFL', Mode 'mix' | 'last' (A's = cueMode), Level (A's = cueLevel), Output on. */
-  cues: { inPt: string; dcaPt: string; outPt: string; mode: string; level: number; out: boolean }[]
+  cues: { inPt: string; dcaPt: string; outPt: string; mode: string; level: number; out: boolean
+    /** PFL Trim (input), DCA Trim, PFL Trim (output), Follow Pan, Unity, Out Mode MONO. */
+    inTrim: number; dcaTrim: number; outTrim: number; followPan: boolean; unity: boolean; mono: boolean }[]
+  /** PHONES screen (RM p.235) for MONITOR A and B: Phones Level Link, CUE Interrupt, COMM Interrupt. */
+  ph: { link: boolean; cue: boolean; comm: boolean }[]
+  /** SOLO Safe per input channel. */
+  soloSafe: boolean[]
   /** Fader CUE Release (on, threshold dB), Backstop PFL, SOLO ON. */
   cueRelease: boolean; cueThreshold: number; backstop: boolean; solo: boolean
-  osc: { on: boolean; type: string; freq: number; level: number; mixes: boolean[]; st: boolean }
+  /** `type` 'sine', 'sine2' (odd / even: `freq2`, `level2` are the even side's), 'pink' or 'burst' (`width`, `interval` in s); into
+   * MIX, MATRIX, STEREO A / B, input channels and MONITOR. */
+  osc: { on: boolean; type: string; freq: number; level: number; mixes: boolean[]; st: boolean
+    freq2: number; level2: number; hpfOn: boolean; hpf: number; lpfOn: boolean; lpf: number; width: number; interval: number
+    mtx: boolean[]; stb: boolean; chs: boolean[]; mon: boolean }
   /** `src`: 0 the TALKBACK jack, n INPUT n (RM p.243). `outs`: the Talkback Output field's jacks (OMNI OUT 1-16, AES/EBU OUT 1/2, 3/4). */
-  talkback: { level: number; mixes: boolean[]; st: boolean; src: number; outs: boolean[] }
+  talkback: TalkInput & { level: number; mixes: boolean[]; st: boolean; outs: boolean[]; outOn: boolean; mtx: boolean[]; stb: boolean
+    /** Dimmer For Buses, dB; the Talk Group in use (its assign is `mixes`, `mtx`, `st`, `stb`) and what the eight hold. */
+    dim: number; group: number; groups: TalkAssign[]; bySel: boolean }
+  /** COMM Input: `src` 0 none, n INPUT n; heard over the monitor. */
+  comm: TalkInput & { level: number; on: boolean }
   /** MONITOR Output on/off (UTILITY › MONITOR, main strip B's [ON]). */
   out: boolean
 }
@@ -153,6 +211,41 @@ export interface SceneData {
   mono: Dm7State['mono']
   dcas: Dm7State['dcas']
   muteGroups: boolean[]
+  /** Patch, racks, bus setup and fader layers; a scene stored before 26 Dec 2026 has none of them and leaves them as they are. */
+  patch?: { inputs: string[]; inputsB: string[]; useB: boolean[]; outputs: string[] }
+  rack?: Dm7State['rack']
+  bus?: { fixed: boolean[]; pair: boolean[] }
+  layer?: { bank: number; bankC: number; layerL: number; layerC: number }
+}
+
+/** FOCUS and Recall Safe screens (RM p.77-78, 86-87): what a recall brings back, or leaves alone. `ch` / `out` / `dca`: a bit
+ * per parameter column (FOCUS_PARAMS …), counted for the rows that are on in `chOn` / `outOn` / `dcaOn`. */
+export interface SceneFocus {
+  chOn: boolean[]
+  outOn: boolean[]
+  dcaOn: boolean[]
+  ch: number[]
+  out: number[]
+  dca: number[]
+  fx: boolean[]
+  premium: boolean[]
+  geq: boolean[]
+  busType: boolean
+  link: boolean
+  layer: boolean
+}
+
+/** FADE TIME (RM p.80-81): the channels and DCAs that fade; Individual: each one's own time, start offset, Fader and Pan. */
+export interface SceneFade {
+  ch: boolean[]
+  dca: boolean[]
+  ind: boolean
+  chTime: number[]
+  chOffset: number[]
+  fader: boolean[]
+  pan: boolean[]
+  dcaTime: number[]
+  dcaOffset: number[]
 }
 
 /** A stored scene (RM p.73): number 1-500, title, comment, FOCUS, FADE TIME, time stamp, its mix data. */
@@ -161,13 +254,22 @@ export interface SceneEntry {
   title: string
   comment: string
   focus: boolean
-  /** Per FOCUS category (scenes.ts FOCUS_CATS): recalled when FOCUS is on. */
-  focusCats: boolean[]
+  /** What is recalled when FOCUS is on. */
+  sel: SceneFocus
   fade: number
   fadeOn: boolean
+  fader: SceneFade
+  /** PLAYBACK LINK (RM p.83-84): the file on the USB drive that plays `offset` seconds after the recall. */
+  play: boolean
+  song: string
+  songTitle: string
+  offset: number
   stamp: string
   data: SceneData
 }
+
+/** A CH LIBRARY preset (model/chlib.ts); `data`: the channel's EQ, filters and dynamics as JSON. */
+export interface ChPreset { title: string; focus: string; data: string }
 
 export interface Dm7State {
   version: number
@@ -186,24 +288,33 @@ export interface Dm7State {
    * is set by default, with input B blank"). `useB`: the channel plays Input B (RM SELECTED CHANNEL VIEW: Input
    * Select, "switch between Input A/B"). `outputs`: what OMNI OUT 1-16 and AES/EBU OUT 1/2, 3/4 play.
    */
-  patch: { inputs: string[]; inputsB: string[]; useB: boolean[]; outputs: string[] }
+  patch: { inputs: string[]; inputsB: string[]; useB: boolean[]; outputs: string[]
+    /** Sub In (RM p.168): a port that joins an output bus, with its ATT. */
+    sub: Record<string, { src: string; att: number }>
+    /** Recording (RM p.167): the checked channels play their Playback In while Virtual Sound Check is on. */
+    rec: { check: boolean[]; playIn: string[]; vsc: boolean } }
   rack: { fx: FxRack[]; premium: PremiumRack[]; geq: GeqRack[] }
   /**
    * SETUP (RM p.93-158): screen brightness 1-4, GENERAL / USER SETUP / DM7 CONTROL switches, BUS SETUP
    * (MIX FIXED, stereo pairs), WORD CLOCK master, MIDI, date format, network.
    */
   setup: {
-    brightness: number; general: boolean[]; user: boolean[]; control: boolean[]; fixed: boolean[]; pair: boolean[]
+    brightness: number; fixed: boolean[]; pair: boolean[]
     clock: string; midiCh: number; midiPc: boolean; midiCc: boolean; dateFmt: string; h24: boolean; dhcp: boolean; ip: string
     /** UTILITY › SYSTEM › UNIT MODE (RM p.302): 'Default' or 'Split', and Split's MIX buses for side A (12, 24, 36; B has the rest). */
     unitMode: string; splitA: number
+    /** `panLink`: per stereo pair (RM p.116). GENERAL (RM p.93-97): +48V Active, fan, the console password and lock, DELAY COMPENSATION (Input Inserts, Output Buses, Output Inserts), panel lights. */
+    panLink: boolean[]; active48: boolean; fan: string; password: string; locked: boolean; comp: boolean[]; bank: string; lights: Lights; lightsB: Lights
   }
+  pref: Pref
   /** I/O DEVICE > DANTE SETUP (RM p.169-174). */
-  dante: { consoleId: number; secondary: string; latency: number; bits: number }
+  dante: { consoleId: number; secondary: string; latency: number; bits: number; patchBy: string; leader: boolean; external: boolean }
   /** Stored scenes, sorted by number. */
   scenes: SceneEntry[]
   /** SAVE/LOAD › INTERNAL storage: settings files saved on the console (USB1/USB2 have no drive here). */
   files: Dm7File[]
+  /** CH LIBRARY (RM p.268). */
+  chLib: ChPreset[]
   /** ASSIST (RM ASSIST screen; DM7 training video #8): HA Assist's assigned channels, Target Level, Max Gain, Enable. */
   /** `tab` (Assist Type) 'HA', 'Comp', 'Fader'. Comp Assist: `comp` channels, `compOn`. Fader Assist: each channel's group
    * (`fader`, 0 none, 1-4), Enable `fOn`, Auto mode `fAuto` (RM p.405-408). */
@@ -211,8 +322,11 @@ export interface Dm7State {
     comp: boolean[]; compOn: boolean; fader: number[]; fOn: boolean; fAuto: boolean }
   /** DAW REMOTE (model/dawRemote.ts). */
   daw: DawRemote
-  /** Recall Safe (RM p.86) per channel and per MIX. */
-  safe: { ch: boolean[]; mix: boolean[] }
+  /** RECORDER (RM p.201-206): Recorder Input L/R (an output source, patch.ts) with its Gain and CUE, Playback Out L/R (the channel
+   * whose Input A plays it, -1 none), Song Title (or File Name) in the list, Single, Repeat and Rec Format. Its CUEs are `ui.cueOut` 'rec in' / 'rec out'. */
+  recorder: { inputs: string[]; inGain: number; outs: number[]; outGain: number; titles: boolean; single: boolean; repeat: boolean; format: string }
+  /** Recall Safe (RM p.86-87). */
+  safe: SceneFocus
   /** Input channel stereo pairs (CH 2k+1 / 2k+2), made and undone by holding one [SEL] and pressing the neighbour's (the console's Shortcuts: CHANNEL PAIR). */
   chPair: boolean[]
   /**
@@ -228,6 +342,8 @@ export interface Dm7State {
      * toggles that bay's screen between OVERVIEW and SELECTED CHANNEL VIEW (`viewL`, `viewC`: 'overview' | 'selected').
      * `sofScreen` / `encScreen`: the SENDS ON FADER and ENCODER MODE screen shown on bay L (0) or C (1), -1 none.
      * `encoder`: the bay encoders' function: 'screen' (Screen Encoder) or a Channel Encoder parameter ('gain', 'dgain', 'pan'). */
+    /** Everything cued, oldest first: 'ch n' and the ids of `cueOut` (`cue` / `cueOut` hold the last one); Mix CUE hears them all. */
+    cueSet: string[]
     /** `selOut`: an output or DCA strip selected with its [SEL] ('mix n', 'dca n', 'st', 'mono'; '' a channel is selected). */
     selOut: string
     bankC: number; viewL: string; viewC: string; sofScreen: number; encScreen: number; sofLast: number
@@ -236,6 +352,16 @@ export interface Dm7State {
     tt: string; udkBank: number; kbd: string; kbdOn: boolean
     /** Scene last recalled or stored (0 none); the SCENE list's first row; what the keyboard names ('ch' or 'scene'). */
     sceneCur: number; sceneTop: number; kbdFor: string
+    /** A question waiting for OK or Cancel (model/confirm.ts); '' none. */
+    ask: string
+    /** Counts the panel's [SEL] presses, for the screens' Set by SEL. */
+    selTap: number
+    /** A text typed for the recorder, taken by ui/recall.ts. */
+    kbdOut: string
+    /** The window opened from the SELECTED CHANNEL VIEW or OVERVIEW (ui/screen/ChannelPages.tsx), '' none. */
+    chWin: string
+    /** [FADER BANK] > [SEL] Link: the output and, per 12 channels, the channel selected last (-1 none yet). */
+    lastOut: string; lastIn: number[]
     /** The 7" UTILITY screen's page (RM UTILITY Screen): 'home' (status, menu), 'udk', 'monitor', 'scenes' (SCENE LIST). */
     util: string
     /** PATCH: the selection window patches Input B (`pickB`); the Input Ch Grid screen (`grid`, its first port `gridCol`, A or B
@@ -248,6 +374,32 @@ export interface Dm7State {
     /** Temporary link (RM p.342: [SHIFT] + [SEL]); a plain [SEL] ends it. Not saved across power-off: `repair` keeps it, a load clears it. */
     tempLink: boolean[] }
 }
+
+/** PREFERENCE (RM p.100-102) with the switches as the manual's figure shows them. */
+export interface Pref {
+  storeAsk: boolean; updateAsk: boolean; recallAsk: boolean; patchAsk: boolean; stealAsk: boolean; pasteAsk: boolean
+  autoIn: boolean; autoOut: boolean; autoTouch: boolean; touchSense: number
+  bankSelIn: boolean; bankSelOut: boolean; bankSelCustom: boolean
+  assist: boolean
+  /** [ON] keys: 'Send' or 'Channel' during SENDS ON FADER, 'Override' or 'Channel Off' while muted. */
+  sofOn: string; muteOn: string
+  sofCue: boolean; cueSel: boolean; cueSelOut: boolean
+  errDigital: boolean; errMidi: boolean; errDante: boolean
+  homeSel: boolean; homeOver: boolean; bankMeter: boolean; view: string
+}
+export const createPref = (): Pref => ({
+  storeAsk: true, updateAsk: true, recallAsk: false, patchAsk: false, stealAsk: true, pasteAsk: true,
+  autoIn: false, autoOut: false, autoTouch: false, touchSense: 2, bankSelIn: true, bankSelOut: true, bankSelCustom: true, assist: false,
+  sofOn: 'Send', muteOn: 'Override', sofCue: true, cueSel: true, cueSelOut: true, errDigital: true, errMidi: true, errDante: true,
+  homeSel: true, homeOver: true, bankMeter: true, view: 'Module',
+})
+
+/** GENERAL › Contrast, Brightness (0-15) of the top panel (RM p.94), one set per bank A / B. The touch screen's is `setup.brightness`. */
+export interface Lights { contrast: number; lcd: number; bar: number; panel: number; screen: number }
+const lights = (): Lights => ({ contrast: 10, lcd: 15, bar: 15, panel: 15, screen: 4 })
+
+/** The output buses a Sub In port can join, in `audio/protocol.ts` node order. */
+export const SUB_BUSES: readonly string[] = [...Array.from({ length: 48 }, (_, k) => `mix${k + 1}`), 'stL', 'stR', ...Array.from({ length: 12 }, (_, k) => `mtx${k + 1}`), 'stbL', 'stbR']
 
 /** Factory output patch (Yamaha DM7 training video #4, 2:18 and 11:53: "Mix 1 to 14 and Stereo A left and right are patched to the
  * Omni outputs", Stereo A at OMNI OUT 15 and 16), AES/EBU OUT off. DANTE OUT n (model/patch.ts) plays what OMNI OUT
@@ -262,7 +414,11 @@ export const FACTORY_FX_UNITS = 12
 const times = <T>(n: number, f: (i: number) => T): T[] => Array.from({ length: n }, (_, i) => f(i))
 /** Factory EQ as the photo's SELECTED CHANNEL VIEW shows it: [Q, Freq] of bands 1-4. */
 const EQ_FACTORY = [[4, 125], [1.4, 355], [1.4, 3550], [4, 6300]]
-const dyn = (): Dynamics => ({ on: false, threshold: -20, ratio: 4, attack: 30, release: 250 })
+const dyn = (type: string): Dynamics => ({ on: false, type, threshold: -20, ratio: 4, attack: 30, release: 250, range: type === 'Gate' ? -60 : -40, hold: 20, knee: 2, gain: 0, freq: 5000, key: -1 })
+const eqBank = (): EqBank => ({ type: 'PRECISE', bands: EQ_FACTORY.map(([q, freq]) => ({ freq, gain: 0, q, bypass: false })), att: 0, loShelf: true, hiShelf: true })
+const talkInput = (src: number): TalkInput => ({ src, phantom: false, gain: -6, gc: false, gcRef: -6, hpfOn: true, hpf: 80 }) // A.Gain and HPF as the RM's figure (p.243)
+const talkAssign = (): TalkAssign => ({ mixes: times(MIXES, () => false), mtx: times(MATRICES, () => false), st: false, stb: false })
+const send = (): Send => ({ level: OFF_DB, on: true, pre: false })
 
 function channel(i: number): Channel {
   return {
@@ -271,16 +427,25 @@ function channel(i: number): Channel {
     dgain: 0,
     phantom: false,
     invert: false,
-    hpf: { on: false, freq: 80 },
-    eq: { on: true, type: 'PRECISE', bands: EQ_FACTORY.map(([q, freq]) => ({ freq, gain: 0, q })) },
-    dyn1: dyn(),
-    dyn2: dyn(),
+    hpf: { on: false, freq: 80, slope: -12 },
+    lpf: { on: false, freq: 16000, slope: -12 },
+    eq: { on: true, bank: 'A', ...eqBank(), alt: eqBank() },
+    dyn1: dyn('Gate'),
+    dyn2: dyn('Legacy Comp'),
     fader: OFF_DB,
     mute: false,
     pan: 0,
     toStereo: true,
     toStereoB: false,
-    sends: times(MIXES, () => ({ level: OFF_DB, on: true, pre: false })),
+    sends: times(MIXES, send),
+    mtx: times(MATRICES, send),
+    delay: { on: false, ms: 0 },
+    insOn: true,
+    over: false,
+    gc: false,
+    gcRef: GAIN_MIN,
+    muteSafe: false,
+    direct: { on: false, level: 0, point: 'PRE FADER' },
     dca: times(DCAS, () => false),
     muteGroups: times(MUTE_GROUPS, () => false),
     link: 0,
@@ -301,9 +466,11 @@ export function createDm7State(): Dm7State {
     dcas: times(DCAS, (i) => ({ name: `DCA ${i + 1}`, fader: 0, mute: false })),
     muteGroups: times(MUTE_GROUPS, () => false),
     monitor: {
-      phones: -20, level: -20, sel: 'A', srcA: 0, srcB: 0, defines: times(8, (n) => MONITOR_SOURCE_IDS.map((id) => n === 0 && (id === 'stL' || id === 'stR'))), outB: true, levelB: -20, dim: false, dimLevel: -20, mono: false, cueMode: 'last', cueLevel: 0, cuePost: false, cueDest: times(CHANNELS, () => 'A'), cues: times(2, () => ({ inPt: 'PFL', dcaPt: 'PRE PAN', outPt: 'AFL', mode: 'mix', level: 0, out: true })), cueRelease: false, cueThreshold: -60, backstop: true, solo: false,
-      osc: { on: false, type: 'sine', freq: 1000, level: -20, mixes: times(MIXES, () => false), st: false },
-      talkback: { level: -10, mixes: times(MIXES, () => false), st: false, src: 0, outs: times(18, () => false) },
+      phones: -20, level: -20, sel: 'A', srcA: 0, srcB: 0, defines: times(8, (n) => MONITOR_SOURCE_IDS.map((id) => n === 0 && (id === 'stL' || id === 'stR'))), outB: true, levelB: -20, dim: false, dimLevel: -20, mono: false, cueMode: 'last', cueLevel: 0, cuePost: false, cueDest: times(CHANNELS, () => 'A'), cues: times(2, () => ({ inPt: 'PFL', dcaPt: 'PRE PAN', outPt: 'AFL', mode: 'last', level: 0, out: true, inTrim: 0, dcaTrim: 0, outTrim: 0, followPan: false, unity: false, mono: false })), ph: times(2, () => ({ link: false, cue: true, comm: true })), soloSafe: times(CHANNELS, () => false), cueRelease: false, cueThreshold: -60, backstop: true, solo: false,
+      osc: { on: false, type: 'sine', freq: 1000, level: -20, mixes: times(MIXES, () => false), st: false,
+        freq2: 1000, level2: -20, hpfOn: false, hpf: 80, lpfOn: false, lpf: 16000, width: 0.1, interval: 1, mtx: times(MATRICES, () => false), stb: false, chs: times(CHANNELS, () => false), mon: false },
+      talkback: { ...talkInput(0), level: -10, ...talkAssign(), outs: times(18, () => false), outOn: true, dim: 0, group: 0, groups: times(8, talkAssign), bySel: false },
+      comm: { ...talkInput(0), level: 0, on: true },
       out: true,
     },
     patch: {
@@ -311,24 +478,29 @@ export function createDm7State(): Dm7State {
       inputsB: times(CHANNELS, () => ''),
       useB: times(CHANNELS, () => false),
       outputs: [...FACTORY_OUTPUT_PATCH],
+      sub: Object.fromEntries(SUB_BUSES.map((b) => [b, { src: '', att: 0 }])),
+      rec: { check: times(CHANNELS, () => false), playIn: times(CHANNELS, (k) => `DANTE ${k + 1}`), vsc: false },
     },
     rack: {
       fx: times(16, (i) => ({ type: FACTORY_FX[i] ?? '', on: true, src: i < FACTORY_FX_UNITS ? 36 + i : -1, ret: 0, params: FACTORY_FX[i] ? fxDefaults(FACTORY_FX[i]) : [0, 0, 0, 0, 0, 0] })),
-      premium: times(8, () => ({ type: '', on: true, ch: -1, params: '{}' })),
+      premium: times(PREMIUM_SLOTS, () => ({ type: '', on: true, ch: -1, params: '{}' })),
       geq: times(16, () => ({ node: -1, on: true, bands: times(31, () => 0), kind: 'GEQ', peq: PEQ_FACTORY.map((b) => ({ ...b })), att: 0 })),
     },
     setup: {
-      brightness: 4, general: times(8, (i) => i < 4), user: times(8, () => true), control: times(6, () => false), fixed: times(MIXES, () => false),
+      brightness: 4, fixed: times(MIXES, () => false),
       pair: times(MIXES / 2, () => false), clock: 'INT 48k', midiCh: 1, midiPc: true, midiCc: false, dateFmt: 'YYYY/MM/DD', h24: true, dhcp: false, ip: '192.168.0.128', unitMode: 'Default', splitA: 24,
+      panLink: times(MIXES / 2, () => true), active48: true, fan: 'LOW', password: '', locked: false, comp: [true, false, false], bank: 'A', lights: lights(), lightsB: lights(),
     },
-    dante: { consoleId: 1, secondary: 'DAISY CHAIN', latency: 1, bits: 24 },
+    pref: createPref(),
+    dante: { consoleId: 1, secondary: 'DAISY CHAIN', latency: 1, bits: 24, patchBy: 'This Console', leader: true, external: false },
     scenes: [],
-    files: [],
+    files: [], chLib: [],
     assist: { tab: 'HA', ha: times(CHANNELS, () => false), target: -18, maxGain: 40, on: false, bySel: false, comp: times(CHANNELS, () => false), compOn: false, fader: times(CHANNELS, () => 0), fOn: false, fAuto: false },
     daw: createDaw(),
-    safe: { ch: times(CHANNELS, () => false), mix: times(MIXES, () => false) },
+    recorder: { inputs: ['stL', 'stR'], inGain: 0, outs: [0, 1], outGain: 0, titles: true, single: true, repeat: false, format: 'WAV 96kHz 24bit' }, // as the RM's figure (p.201)
+    safe: noSafe(),
     chPair: times(CHANNELS / 2, () => false),
-    ui: { selected: 0, rta: true, bank: 0, screen: 'home', tab: 0, menu: false, top: 0, pick: -1, pickCat: 'OMNI', seq: 1, layerL: 0, layerC: 1, cue: -1, cueOut: '', selOut: '', bankC: 0, viewL: 'overview', viewC: 'selected', sofScreen: -1, encScreen: -1, sofLast: 0, sof: -1, encoder: 'gain', talkback: false, scene: 0, tt: 'gain', udkBank: 1, kbd: '', kbdOn: false, sceneCur: 0, sceneTop: 0, kbdFor: 'ch', util: 'udk', pickB: false, grid: false, gridCol: 0, gridB: false, steal: '', cont: { on: false, ch: 0, port: 'OMNI 1', n: 1, back: [] }, dawL: -1, dawC: -1, tempLink: times(CHANNELS, () => false) },
+    ui: { selected: 0, rta: true, bank: 0, screen: 'home', tab: 0, menu: false, top: 0, pick: -1, pickCat: 'OMNI', seq: 1, layerL: 0, layerC: 1, cue: -1, cueOut: '', cueSet: [], selOut: '', bankC: 0, viewL: 'overview', viewC: 'selected', sofScreen: -1, encScreen: -1, sofLast: 0, sof: -1, encoder: 'gain', talkback: false, scene: 0, tt: 'gain', udkBank: 1, kbd: '', kbdOn: false, sceneCur: 0, sceneTop: 0, kbdFor: 'ch', ask: '', selTap: 0, kbdOut: '', chWin: '', lastOut: '', lastIn: times(CHANNELS / 12, () => -1), util: 'udk', pickB: false, grid: false, gridCol: 0, gridB: false, steal: '', cont: { on: false, ch: 0, port: 'OMNI 1', n: 1, back: [] }, dawL: -1, dawC: -1, tempLink: times(CHANNELS, () => false) },
   }
 }
 
@@ -339,6 +511,8 @@ const RANGES: Record<string, Range> = {
   gain: [GAIN_MIN, GAIN_MAX],
   dgain: [-96, 24],
   udkBank: [0, 3],
+  'dyn1.gain': [-18, 18],
+  'dyn2.gain': [-18, 18],
   'bands.gain': [-18, 18],
   'peq.gain': [-18, 18],
   'peq.freq': [20, 20000],
@@ -347,6 +521,9 @@ const RANGES: Record<string, Range> = {
   fader: [OFF_DB, FADER_MAX],
   level: [OFF_DB, FADER_MAX],
   pan: [-63, 63],
+  // FOCUS and Recall Safe rows are bit sets, not channel numbers
+  'safe.ch': [0, 2 ** 20 - 1],
+  'sel.ch': [0, 2 ** 20 - 1],
   freq: [20, 20000],
   q: [0.1, 16],
   threshold: [-54, 0],
@@ -391,6 +568,30 @@ const RANGES: Record<string, Range> = {
   target: [-40, 0],
   maxGain: [GAIN_MIN, GAIN_MAX],
   gridCol: [0, 207],
+  slope: [-24, -6],
+  ms: [0, 1000],
+  range: [-60, 0],
+  hold: [0, 2000],
+  knee: [0, 5],
+  key: [-1, CHANNELS - 1],
+  dim: [-96, 0],
+  group: [0, 7],
+  gcRef: [GAIN_MIN, GAIN_MAX],
+  hpf: [20, 20000],
+  lpf: [20, 20000],
+  freq2: [20, 20000],
+  level2: [-96, 0],
+  width: [0.1, 10],
+  interval: [1, 30],
+  inTrim: [-20, 20],
+  dcaTrim: [-20, 20],
+  outTrim: [-20, 20],
+  inGain: [-96, 24],
+  outGain: [-96, 24],
+  outs: [-1, CHANNELS - 1],
+  touchSense: [1, 5],
+  contrast: [0, 15], lcd: [0, 15], bar: [0, 15], panel: [0, 15], screen: [1, 4],
+  chTime: [0, 60], chOffset: [0, 60], dcaTime: [0, 60], dcaOffset: [0, 60], offset: [0, 99],
 }
 
 function repair<T>(factory: T, raw: unknown, key = ''): T {
@@ -401,12 +602,12 @@ function repair<T>(factory: T, raw: unknown, key = ''): T {
   if (factory !== null && typeof factory === 'object') {
     const obj = raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {}
     const out: Record<string, unknown> = {}
-    for (const [k, f] of Object.entries(factory)) out[k] = repair(f, obj[k], key === 'bands' || key === 'peq' ? `${key}.${k}` : k)
+    for (const [k, f] of Object.entries(factory)) out[k] = repair(f, obj[k], key === 'bands' || key === 'peq' || key === 'dyn1' || key === 'dyn2' || key === 'safe' || key === 'sel' ? `${key}.${k}` : k)
     return out as T
   }
   if (typeof factory === 'number') {
     if (typeof raw !== 'number' || !Number.isFinite(raw)) return factory
-    const r = RANGES[key]
+    const r = RANGES[key] ?? RANGES[key.slice(key.indexOf('.') + 1)]
     return (r ? Math.min(r[1], Math.max(r[0], raw)) : raw) as T
   }
   return (typeof raw === typeof factory ? raw : factory) as T
@@ -417,8 +618,29 @@ export function parseDm7State(raw: unknown): Dm7State {
   if (raw === null || typeof raw !== 'object' || (raw as { version?: unknown }).version !== VERSION) return factory
   const out = { ...repair(factory, raw), version: VERSION }
   out.scenes = repairScenes((raw as { scenes?: unknown }).scenes, factory)
+  // Recall Safe before 26 Dec 2026: a switch per channel and per MIX
+  const safe = (raw as { safe?: { ch?: unknown[]; mix?: unknown[] } }).safe
+  if (Array.isArray(safe?.mix)) {
+    out.safe.chOn = out.safe.chOn.map((_, i) => safe.ch?.[i] === true)
+    out.safe.outOn = out.safe.outOn.map((_, i) => safe.mix?.[i] === true)
+  }
   out.files = repairFiles((raw as { files?: unknown }).files)
+  out.chLib = repairLib((raw as { chLib?: unknown }).chLib, factory.channels[0])
   return out
+}
+
+/** CH LIBRARY presets: a list of any length, each one's settings repaired against a new channel's. */
+function repairLib(raw: unknown, blank: Channel): ChPreset[] {
+  if (!Array.isArray(raw)) return []
+  return raw.flatMap((p: Partial<ChPreset> | null) => {
+    if (typeof p?.title !== 'string' || typeof p.data !== 'string') return []
+    try {
+      const { eq, hpf, lpf, dyn1, dyn2 } = repair(blank, JSON.parse(p.data))
+      return [{ title: p.title, focus: typeof p.focus === 'string' ? p.focus : 'All', data: JSON.stringify({ eq, hpf, lpf, dyn1, dyn2 }) }]
+    } catch {
+      return []
+    }
+  })
 }
 
 /** INTERNAL files are a list of any length: name, comment, stamp and data must be strings. */
@@ -432,17 +654,75 @@ function repairFiles(raw: unknown): Dm7File[] {
 /** Scenes are a list of any length: each one repaired against the factory mix, broken ones dropped. */
 function repairScenes(raw: unknown, factory: Dm7State): SceneEntry[] {
   if (!Array.isArray(raw)) return []
-  const blank: SceneEntry = { no: 1, title: '', comment: '', focus: false, focusCats: times(8, () => true), fade: 0, fadeOn: false, stamp: '', data: sceneData(factory) }
+  const blank: SceneEntry = { ...sceneEntry(1, ''), data: sceneData(factory) }
   const seen = new Set<number>()
   return raw
     .filter((e): e is Record<string, unknown> => e !== null && typeof e === 'object' && typeof (e as { no?: unknown }).no === 'number')
-    .map((e) => repair(blank, e))
+    .map((e) => {
+      const out = repair(blank, e)
+      const had = (e.data ?? {}) as Record<string, unknown>
+      for (const k of ['patch', 'rack', 'bus', 'layer'] as const) if (!had[k]) delete out.data[k]
+      if (!e.sel && Array.isArray(e.focusCats)) out.sel = oldFocus(e.focusCats as boolean[])
+      return out
+    })
     .filter((e) => !seen.has(e.no) && seen.add(e.no))
     .sort((a, b) => a.no - b.no)
 }
 
+/** FOCUS as the scenes stored before 26 Dec 2026 had it: eight categories for all channels. */
+function oldFocus(cats: boolean[]): SceneFocus {
+  const f = allFocus(true)
+  const CATS = [['HA', 'D.Gain'], ['EQ'], ['DYN1', 'DYN2'], ['CH ON', 'Fader', 'Pan/To ST'], ['To MX1-12', 'To MX13-24', 'To MX25-36', 'To MX37-48', 'To MT1-12'], ['Name'], ['DCA Assign', 'Mute Assign']]
+  const bits = CATS.flatMap((ids, k) => (cats[k] === false ? ids : [])).reduce((b, id) => b & ~(1 << FOCUS_PARAMS.indexOf(id)), ALL_BITS)
+  f.ch = f.ch.map(() => bits)
+  if (cats[7] === false) f.outOn = f.outOn.map(() => false)
+  if (cats[6] === false) f.dcaOn = f.dcaOn.map(() => false)
+  return f
+}
+
+/** The FOCUS screen's columns for an input channel (RM p.77; SURR is not here: no surround bus), an output and a DCA. */
+export const FOCUS_PARAMS: readonly string[] = ['Patch', 'Name', 'HA', 'D.Gain', 'EQ', 'DYN1', 'DYN2', 'Delay', 'D.Out', 'Insert', 'DCA Assign', 'Mute Assign',
+  'To MX1-12', 'To MX13-24', 'To MX25-36', 'To MX37-48', 'To MT1-12', 'CH ON', 'Fader', 'Pan/To ST']
+export const OUT_PARAMS: readonly string[] = ['Patch', 'Name', 'CH ON', 'Fader', 'Pan/To ST', 'To MT1-12']
+export const DCA_PARAMS: readonly string[] = ['Name', 'DCA ON', 'Fader']
+export const ALL_BITS = (1 << 20) - 1
+/** Rows of the FOCUS Output tab: MIX 1-48, MATRIX 1-12, STEREO A, STEREO B. */
+export const OUT_ROWS = MIXES + MATRICES + 2
+
+/** Recall Safe as delivered: no row on; a row turned on is safe with all its parameters. */
+export function noSafe(): SceneFocus {
+  const f = allFocus(true)
+  const off = (l: boolean[]) => l.map(() => false)
+  return { ...f, chOn: off(f.chOn), outOn: off(f.outOn), dcaOn: off(f.dcaOn), fx: off(f.fx), premium: off(f.premium), geq: off(f.geq), busType: false, link: false, layer: false }
+}
+
+export function allFocus(on: boolean): SceneFocus {
+  const b = on ? ALL_BITS : 0
+  return {
+    chOn: times(CHANNELS, () => true), outOn: times(OUT_ROWS, () => true), dcaOn: times(DCAS, () => true), ch: times(CHANNELS, () => b), out: times(OUT_ROWS, () => b), dca: times(DCAS, () => b),
+    fx: times(16, () => on), premium: times(PREMIUM_SLOTS, () => on), geq: times(16, () => on), busType: on, link: on, layer: false,
+  }
+}
+
+/** An empty scene: everything in FOCUS, every fader in the fade. */
+export function sceneEntry(no: number, title: string): Omit<SceneEntry, 'data'> {
+  return {
+    no, title, comment: '', focus: false, sel: allFocus(true), fade: 0, fadeOn: false,
+    fader: {
+      ch: times(CHANNELS, () => true), dca: times(DCAS, () => true), ind: false, chTime: times(CHANNELS, () => 0), chOffset: times(CHANNELS, () => 0),
+      fader: times(CHANNELS, () => true), pan: times(CHANNELS, () => false), dcaTime: times(DCAS, () => 0), dcaOffset: times(DCAS, () => 0),
+    },
+    play: false, song: '', songTitle: '', offset: 0, stamp: '',
+  }
+}
+
 /** The mix data a scene stores (a deep copy). */
 export function sceneData(s: Dm7State): SceneData {
-  const { channels, mixes, matrices, stereo, mono, dcas, muteGroups } = s
-  return JSON.parse(JSON.stringify({ channels, mixes, matrices, stereo, mono, dcas, muteGroups })) as SceneData
+  const { channels, mixes, matrices, stereo, mono, dcas, muteGroups, rack } = s
+  const { inputs, inputsB, useB, outputs } = s.patch
+  const { bank, bankC, layerL, layerC } = s.ui
+  return JSON.parse(JSON.stringify({
+    channels, mixes, matrices, stereo, mono, dcas, muteGroups, rack,
+    patch: { inputs, inputsB, useB, outputs }, bus: { fixed: s.setup.fixed, pair: s.setup.pair }, layer: { bank, bankC, layerL, layerC },
+  })) as SceneData
 }

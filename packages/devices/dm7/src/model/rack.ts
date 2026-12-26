@@ -3,7 +3,9 @@
 // STEREO or MATRIX). Parameters turn with TOUCH AND TURN (`turnRack`, ids fx{r}p{k}, geq{r}b{k}, pr{r}:{name}).
 
 import type { Draft } from 'immer'
-import { createPremiumUnit, PREMIUM_PARAMS, turnPremium, formatPremium, PREMIUM_KNOBS, type PremiumParams } from '@audiovibe/cl5/model/premium'
+import { createPremiumUnit, PREMIUM_PARAMS, turnPremium, formatPremium, type PremiumParams } from '@audiovibe/cl5/model/premium'
+import { formatParam, turnParam } from '@audiovibe/cl5/model/effect'
+import { plugParams, plugType, type PlugParam } from '@audiovibe/pm7/model/plugins'
 import type { PremiumType } from '@audiovibe/cl5/model/rack'
 import type { Dm7State, PremiumRack } from './state'
 import { DANSE_PARAMS, danseDefaults, formatDanse, turnDanse } from './danse'
@@ -37,9 +39,18 @@ export const FX_RACKS = 16
 export const GEQ_RACKS = 16
 export const GEQ_BANDS = 31
 export const GEQ_HZ = [20, 25, 31.5, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000, 20000]
-export const PREMIUM_SLOTS = 8
-/** CL5's Premium processors, then the DM7's own DaNSe (RM p.456). */
-export const PREMIUM_NAMES: string[] = [...(Object.keys(PREMIUM_PARAMS) as PremiumType[]), 'DaNSe']
+export const PREMIUM_SLOTS = 64
+/** Inserts a channel takes, A-D (RM p.259). */
+export const INSERTS = 4
+/** Processors the RIVAGE PM has too (packages/devices/pm7): the DM7's name and the PM's. */
+const PM_TYPES: Record<string, string> = {
+  'Vintage Phaser': 'Vintage Phaser', 'HQ. Pitch': 'HQ.Pitch', Equalizer601: 'Equalizer601', 'Dynamic EQ4': 'DynamicEQ4', 'Portico 5045': 'Portico5045', Comp276: 'Comp276', MBC4: 'MBC4',
+}
+/** Without tap tempo, KEY IN and a CUE inside a plug-in, their knobs have nothing to turn. */
+const LEFT_OUT = /KEY IN|CUE$|^METER|^SYNC|^NOTE/
+const PM_PARAMS: Record<string, PlugParam[]> = Object.fromEntries(Object.entries(PM_TYPES).map(([name, pm]) => [name, plugParams(plugType(pm)!, 'DUAL').filter((p) => !LEFT_OUT.test(p.name))]))
+/** The CL5's Premium processors, the RIVAGE PM's and the DM7's own DaNSe (RM p.350, 456). */
+export const PREMIUM_NAMES: string[] = [...(Object.keys(PREMIUM_PARAMS) as PremiumType[]), ...Object.keys(PM_TYPES), 'DaNSe']
 export const PEQ_BANDS = 8
 /** An 8-band PEQ's factory bands (TODO(verify) the DM7's PEQ defaults). */
 export const PEQ_FACTORY = [63, 125, 250, 500, 1000, 2000, 4000, 8000].map((freq) => ({ freq, gain: 0, q: 1 }))
@@ -69,14 +80,32 @@ export function setPremiumType(d: Draft<Dm7State>, r: number, type: string): voi
   if (!p) return
   const known = PREMIUM_NAMES.includes(type)
   p.type = known ? type : ''
-  p.params = !known ? '{}' : type === 'DaNSe' ? JSON.stringify(danseDefaults()) : JSON.stringify(createPremiumUnit(type as PremiumType))
+  p.params = !known ? '{}' : JSON.stringify(type === 'DaNSe' ? danseDefaults() : PM_PARAMS[type] ? Object.fromEntries(PM_PARAMS[type].map((x) => [x.name, x.def])) : createPremiumUnit(type as PremiumType))
 }
 
-/** The knobs a Premium processor shows (its first knob group, as on the CL5). */
-export const premiumKnobs = (type: string): string[] => type === 'DaNSe' ? DANSE_PARAMS.map((p) => p.name) : ((PREMIUM_KNOBS as Record<string, (string | null)[][]>)[type]?.flat().filter((k): k is string => !!k) ?? []).slice(0, 8)
+/** The knobs and switches a Premium processor shows. */
+export const premiumKnobs = (type: string): string[] =>
+  type === 'DaNSe' ? DANSE_PARAMS.map((p) => p.name) : (PM_PARAMS[type] ?? PREMIUM_PARAMS[type as PremiumType]?.filter((p) => p.mount !== 'STEREO' && !LEFT_OUT.test(p.name)) ?? []).map((p) => p.name)
+
+/** The processors on a channel, in its insert chain's order (A-D). */
+export const insertsOf = (s: Dm7State, ch: number): number[] => s.rack.premium.flatMap((p, r) => (p.type && p.ch === ch ? [r] : []))
+
+/** The Insert field of rack r: the next channel along (-1 none) with a free insert. */
+export function stepPremiumCh(d: Draft<Dm7State>, r: number, n: 1 | -1): void {
+  const p = d.rack.premium[r]
+  const used = (ch: number) => d.rack.premium.filter((x, k) => k !== r && x.type && x.ch === ch).length
+  const count = d.channels.length + 1
+  do p.ch = ((p.ch + 1 + n + count) % count) - 1
+  while (p.ch >= 0 && used(p.ch) >= INSERTS)
+}
 
 export function premiumText(p: PremiumRack, name: string): string {
   if (p.type === 'DaNSe') return formatDanse(premiumParams(p) as Record<string, number>, name)
+  const own = PM_PARAMS[p.type]?.find((x) => x.name === name)
+  if (own) {
+    const v = premiumParams(p)[name] ?? own.def
+    return typeof v === 'number' && own.spec.kind === 'num' && own.spec.unit === ':1' ? `${v.toFixed(1)}:1` : formatParam(own.spec, v)
+  }
   return p.type ? formatPremium(p.type as PremiumType, premiumParams(p), name) : ''
 }
 
@@ -124,7 +153,10 @@ export function turnRack(d: Draft<Dm7State>, id: string, n: number): boolean {
     if (p?.type) {
       const u = premiumParams(p)
       if (p.type === 'DaNSe') turnDanse(u as Record<string, number>, pr[2], n)
-      else turnPremium(p.type as PremiumType, u, pr[2], n, false)
+      else if (PM_PARAMS[p.type]) {
+        const x = PM_PARAMS[p.type].find((q) => q.name === pr[2])
+        if (x) u[x.name] = turnParam(x.spec, u[x.name] ?? x.def, n, false)
+      } else turnPremium(p.type as PremiumType, u, pr[2], n, false)
       p.params = JSON.stringify(u)
     }
     return true

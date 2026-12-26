@@ -1,6 +1,7 @@
 import { produce } from 'immer'
 import { describe, expect, it } from 'vitest'
 import { mixGains } from '../../model/gains'
+import { answer } from '../../model/confirm'
 import { createDm7State, OFF_DB, type Dm7State } from '../../model/state'
 import {
   bayStrips, eqResponse, fmtDb, fmtFreq, fmtPan, kbdOpen, kbdType, setTt, turnTt, udkLit, udkPress, UDK_BANKS,
@@ -129,7 +130,7 @@ describe('SCENE Store keyboard', () => {
   it('names and stores the selected scene number', () => {
     let s = edit(createDm7State(), (d) => { d.ui.scene = 3; kbdOpen(d, 'scene') })
     expect(s.ui.kbd).toBe('No Title')
-    s = edit(s, (d) => { d.ui.kbd = 'Intro'; kbdType(d, 'OK') })
+    s = edit(s, (d) => { d.ui.kbd = 'Intro'; kbdType(d, 'OK'); answer(d, true) })
     expect(s.scenes.map((x) => [x.no, x.title])).toEqual([[3, 'Intro']])
     expect(s.channels[0].name).toBe('ch 1')
   })

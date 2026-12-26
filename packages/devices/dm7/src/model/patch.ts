@@ -79,11 +79,11 @@ export function channelPort(deviceId: string, ch: number, units: readonly number
 }
 
 /**
- * The patch each channel plays: its Input A, or its Input B when Input Select is on B (a blank Input B plays
+ * The patch each channel plays: its Playback In while Virtual Sound Check has it (RM p.167), else its Input A, or its Input B when Input Select is on B (a blank Input B plays
  * nothing). Pass this, not `patch.inputs`, wherever the signal is taken.
  */
-export function activeInputs(patch: { inputs: readonly string[]; inputsB?: readonly string[]; useB?: readonly boolean[] }): string[] {
-  return patch.inputs.map((a, ch) => (patch.useB?.[ch] ? patch.inputsB?.[ch] || 'NONE' : a))
+export function activeInputs(patch: { inputs: readonly string[]; inputsB?: readonly string[]; useB?: readonly boolean[]; rec?: { check: readonly boolean[]; playIn: readonly string[]; vsc: boolean } }): string[] {
+  return patch.inputs.map((a, ch) => (patch.rec?.vsc && patch.rec.check[ch] ? patch.rec.playIn[ch] || 'NONE' : patch.useB?.[ch] ? patch.inputsB?.[ch] || 'NONE' : a))
 }
 
 /** What Input B of a channel shows: its port, or '----' when blank. */
@@ -162,6 +162,7 @@ export const OUTPUT_SOURCES: readonly string[] = [
   'monAMR',
   'monBML',
   'monBMR',
+  ...Array.from({ length: N_STRIPS }, (_, k) => `ch${k + 1}`), // Direct Out (RM p.255)
   'off',
 ]
 
@@ -173,8 +174,8 @@ const OUT_NAMES: Record<string, string> = {
 export function outputLabel(src: string): string {
   if (!OUTPUT_SOURCES.includes(src) || src === 'off') return '----'
   if (OUT_NAMES[src]) return OUT_NAMES[src]
-  const m = /^(mix|mtx)(\d+)$/.exec(src)!
-  return `${m[1] === 'mix' ? 'MIX' : 'MATRIX'} ${m[2]}`
+  const m = /^(mix|mtx|ch)(\d+)$/.exec(src)!
+  return `${m[1] === 'mix' ? 'MIX' : m[1] === 'ch' ? 'CH' : 'MATRIX'} ${m[2]}`
 }
 
 /**

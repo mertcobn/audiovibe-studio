@@ -5,6 +5,7 @@
 // What a touch does lives in screen/touch.ts; the centre screen's menus in screen/Pages.tsx.
 
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
+import type { Draft } from 'immer'
 import { dm7Meters, resetLoudness, type Dm7Meters } from '../meters'
 import { RTA_FREQS } from '../audio/rta'
 import { frac, Meter } from './screen/Meter'
@@ -12,15 +13,21 @@ import { GAIN_MAX, GAIN_MIN, OFF_DB, parseDm7State, type Channel, type Dm7State 
 import { eqCurve, eqTypeOf, nextEqType } from '../model/eq'
 import { toggleCueChannel } from '../model/cue'
 import { BusView } from './screen/PanelPages'
+import { ChannelWindow, inputLabel, type ChWin } from './screen/ChannelPages'
+import { flatEq, HPF_SLOPES, LPF_SLOPES, swapEqBank } from '../model/eq'
+import { gateLike, stepDynType } from '../model/dynamics'
+import { insertsOf } from '../model/rack'
 import { openUtil, stepScene, UTIL_PAGES } from '../model/panel'
 import { decodeDm7f, dm7fName, encodeDm7f } from '../model/dm7f'
 import { applyComp, applyFader, applyHa, assignAssist, compProposal, faderProposals, haProposal } from '../model/assist'
 import { monitorLevel, monitorOut, monitorSel, monitorSource, selectDefine, selectMonitor, stepMonitorLevel, toggleMonitorOut } from '../model/monitor'
-import { deleteScene, recallScene, SCENE_MAX, sceneAt, undoDelete, undoRecall, undoUpdate, updateScene } from '../model/scenes'
+import { Dialog } from './screen/parts'
+import { answer, askText, request } from '../model/confirm'
+import { deleteScene, SCENE_MAX, sceneAt, undoDelete, undoRecall, undoUpdate } from '../model/scenes'
 import { MenuBar, ScreenWindow, type Edit } from './screen/Pages'
 import { openScreen, screenOf, toggleMenu, type ScreenId } from './screen/specs'
 import {
-  bayStrips, channelColor, fmtDb, fmtFreq, fmtPan, kbdOpen, kbdType, MIX_COLOR, setTt, udkLit, udkPress, UDK_BANKS, type BayStrip,
+  bayStrips, channelColor, fmtDb, fmtFreq, fmtPan, kbdOpen, kbdTitle, kbdType, MIX_COLOR, setTt, udkLit, udkPress, UDK_BANKS, type BayStrip,
 } from './screen/touch'
 
 export const SCREEN_W = 516
@@ -175,6 +182,8 @@ function OverviewColumn({ s, t, i, edit }: { s: Dm7State; t: BayStrip; i: number
   const tt = (id: string) => t.selected && s.ui.tt === id
   const select = () => edit((d) => { if (t.kind === 'daw') return; if (t.kind === 'ch') { d.ui.selected = t.n; d.ui.selOut = '' } else d.ui.selOut = `${t.kind} ${t.n + 1}` })
   const node = t.kind === 'mix' ? 120 + t.n : -1
+  const ins = ch ? insertsOf(s, t.n) : []
+  const open = (w: ChWin) => () => edit((d) => { d.ui.selected = t.n; d.ui.selOut = ''; d.ui.chWin = w; d.ui.viewC = 'selected' })
   return (
     <g transform={`matrix(1 0 0 1.005 ${x} -0.1)`}>
       <rect x={-1.2} y={25.6} width={40.4} height={258} className="dm7-h-col" />
@@ -185,18 +194,17 @@ function OverviewColumn({ s, t, i, edit }: { s: Dm7State; t: BayStrip; i: number
       <rect y={36.4} width={38} height={1.8} fill={t.color} />
       {ch ? (<>
         <rect y={39.4} width={38} height={37} className="dm7-h-box" />
-        <rect x={1.4} y={41.2} width={14.6} height={7.4} rx={0.8} className="dm7-s-btn" />
-        <text x={8.7} y={46.7} className="dm7-s-t3 is-bold is-dim">D.Out</text>
-        <rect x={1.4} y={53.4} width={14.6} height={7.4} rx={0.8} className="dm7-s-btn" />
-        <text x={8.7} y={58.8} className="dm7-s-t3 is-bold is-dim">Delay</text>
-        <circle cx={8.7} cy={69} r={4} className="dm7-h-link" />
-        <path d="M7.4 66.6a2.7 2.7 0 0 0 0 4.8M10 66.6a2.7 2.7 0 0 1 0 4.8M8.7 66v6" className="dm7-h-linkmark" />
+        <Btn id={`ov-dout-${k}`} x={1.4} y={41.2} w={14.6} h={7.4} text="D.Out" cls={ch.direct.on ? 'dm7-s-sta' : 'dm7-s-btn'} tcls={ch.direct.on ? 'dm7-s-t3 is-bold is-dark' : 'dm7-s-t3 is-bold is-dim'} onTap={open('dout')} />
+        <Btn id={`ov-delay-${k}`} x={1.4} y={53.4} w={14.6} h={7.4} text="Delay" cls={ch.delay.on ? 'dm7-s-sta' : 'dm7-s-btn'} tcls={ch.delay.on ? 'dm7-s-t3 is-bold is-dark' : 'dm7-s-t3 is-bold is-dim'} onTap={open('delay')} />
+        <Touch id={`ov-pair-${k}`} onTap={open('pair')}>
+          <circle cx={8.7} cy={69} r={4} className={s.chPair[t.n >> 1] ? 'dm7-h-link is-on' : 'dm7-h-link'} />
+          <path d="M7.4 66.6a2.7 2.7 0 0 0 0 4.8M10 66.6a2.7 2.7 0 0 1 0 4.8M8.7 66v6" className="dm7-h-linkmark" />
+        </Touch>
         <rect x={19.6} y={42.6} width={4.6} height={2.4} className="dm7-s-empty" />
         <Meter x={19.6} y={46.4} w={4.8} h={28} pick={(m) => m.stripIn[t.n]} />
         <path d={[43.6, 47.4, 49.4, 51.6, 54, 56.4, 58.7, 61, 63.8, 66.4, 68.8, 71, 73.4].map((y) => `M25.2 ${y}h1.4`).join('')} className="dm7-h-tick" />
         {['OVR', '0', '6', '12', '18', '30', '60'].map((l, j) => <text key={l} x={27.6} y={[45.2, 49, 53.6, 58.4, 63.2, 68.2, 75.2][j]} className="dm7-s-t3 is-left is-bold is-scale">{l}</text>)}
-        <rect x={2.2} y={78.6} width={32} height={11.8} rx={1.4} className="dm7-h-flat" />
-        <text x={18.4} y={86.7} className="dm7-s-t4 is-bold is-dim">Send</text>
+        <Btn id={`ov-send-${k}`} x={2.2} y={78.6} w={32} h={11.8} text="Send" cls="dm7-h-flat" tcls="dm7-s-t4 is-bold is-dim" onTap={open('sends')} />
         <path d="M0 91.9H38M0 129.4H38M0 262.4H38" className="dm7-h-rule" />
         <Field id={`ov-gain-${k}`} x={0.6} y={93.2} w={36.4} h={18.4} title="A.Gain" value={`${ch.gain}`} tt={tt('gain')} cls="dm7-s-gain" bar={(ch.gain - GAIN_MIN) / (GAIN_MAX - GAIN_MIN)}
           onTap={() => edit((d) => setTt(d, t.n, 'gain'))} />
@@ -208,10 +216,10 @@ function OverviewColumn({ s, t, i, edit }: { s: Dm7State; t: BayStrip; i: number
         <Touch id={`ov-dyn1-${k}`} onTap={() => edit((d) => setTt(d, t.n, 'dyn1'))}>
           <rect x={0.6} y={131.4} width={36.8} height={23} className="dm7-h-box" />
           <ThumbGrid x={7.6} y={132} w={24} h={22} />
-          <path d={dynArea('gate', ch.dyn1.threshold, ch.dyn1.ratio, 7.6, 132, 23.4, 22)} className={ch.dyn1.on ? 'dm7-s-gate' : 'dm7-s-gate is-off'} />
-          <path d={dynLine('gate', ch.dyn1.threshold, ch.dyn1.ratio, 7.6, 132, 23.4, 22)} className={ch.dyn1.on ? 'dm7-h-gateline' : 'dm7-h-gateline is-off'} />
+          <path d={dynArea(gateLike(ch.dyn1) ? 'gate' : 'comp', ch.dyn1.threshold, ch.dyn1.ratio, 7.6, 132, 23.4, 22)} className={ch.dyn1.on ? 'dm7-s-gate' : 'dm7-s-gate is-off'} />
+          <path d={dynLine(gateLike(ch.dyn1) ? 'gate' : 'comp', ch.dyn1.threshold, ch.dyn1.ratio, 7.6, 132, 23.4, 22)} className={ch.dyn1.on ? 'dm7-h-gateline' : 'dm7-h-gateline is-off'} />
           <text x={1.8} y={136} className="dm7-s-t3 is-left is-bold is-dim">DYN1</text>
-          <text x={26} y={152.6} className="dm7-s-t3 is-bold is-dim">Gate</text>
+          <text x={26} y={152.6} className="dm7-s-t3 is-bold is-dim">{ch.dyn1.type}</text>
           <Meter x={33.4} y={133} w={2.4} h={20} pick={(m) => -(m.gate[t.n] ?? 0) - 60} />
         </Touch>
         <Touch id={`ov-eq-${k}`} onTap={() => edit((d) => setTt(d, t.n, 'eq0g'))}>
@@ -225,13 +233,23 @@ function OverviewColumn({ s, t, i, edit }: { s: Dm7State; t: BayStrip; i: number
         <Touch id={`ov-dyn2-${k}`} onTap={() => edit((d) => setTt(d, t.n, 'dyn2'))}>
           <rect x={0.6} y={180.6} width={36.8} height={23} className="dm7-h-box" />
           <ThumbGrid x={7.6} y={181.4} w={24} h={21.4} />
-          <path d={dynArea('comp', ch.dyn2.threshold, ch.dyn2.ratio, 7.6, 183, 23.4, 20)} className={ch.dyn2.on ? 'dm7-s-comp' : 'dm7-s-comp is-off'} />
-          <path d={dynLine('comp', ch.dyn2.threshold, ch.dyn2.ratio, 7.6, 183, 23.4, 20)} className={ch.dyn2.on ? 'dm7-h-compline' : 'dm7-h-compline is-off'} />
+          <path d={dynArea(gateLike(ch.dyn2) ? 'gate' : 'comp', ch.dyn2.threshold, ch.dyn2.ratio, 7.6, 183, 23.4, 20)} className={ch.dyn2.on ? 'dm7-s-comp' : 'dm7-s-comp is-off'} />
+          <path d={dynLine(gateLike(ch.dyn2) ? 'gate' : 'comp', ch.dyn2.threshold, ch.dyn2.ratio, 7.6, 183, 23.4, 20)} className={ch.dyn2.on ? 'dm7-h-compline' : 'dm7-h-compline is-off'} />
           <text x={1.8} y={185.4} className="dm7-s-t3 is-left is-bold is-dim">DYN2</text>
           <Meter x={33.4} y={182} w={2.6} h={20.4} pick={(m) => -(m.comp[t.n] ?? 0) - 60} />
-          <text x={17.6} y={201.8} className="dm7-s-t3 is-bold is-scale">Legacy Comp</text>
+          <text x={17.6} y={201.8} className="dm7-s-t3 is-bold is-scale">{ch.dyn2.type}</text>
         </Touch>
-        {range(4).map((r) => <g key={r}><rect x={0.6} y={205.4 + r * 5.8} width={37} height={5.4} className="dm7-h-slot" /><rect x={34} y={207 + r * 5.8} width={2.2} height={2.2} className="dm7-h-slotled" /></g>)}
+        <Touch id={`ov-insert-${k}`} onTap={open('insert')}>
+          {range(4).map((r) => {
+            const rack = ins[r] === undefined ? null : s.rack.premium[ins[r]]
+            return (
+              <g key={r}>
+                <rect x={0.6} y={205.4 + r * 5.8} width={37} height={5.4} className="dm7-h-slot" /><rect x={34} y={207 + r * 5.8} width={2.2} height={2.2} className={rack?.on && ch.insOn ? 'dm7-h-slotled is-on' : 'dm7-h-slotled'} />
+                {rack && <text x={1.8} y={209.6 + r * 5.8} className="dm7-s-t3 is-left is-bold">{rack.type}</text>}
+              </g>
+            )
+          })}
+        </Touch>
       </>) : <rect x={0.6} y={40} width={36.8} height={188} className="dm7-s-empty" />}
       {(t.kind === 'ch' || t.kind === 'mix') && (
         <Field id={`ov-pan-${k}`} x={2} y={231.6} w={34} h={16.4} title="Pan" value={fmtPan(t.kind === 'ch' ? ch!.pan : s.mixes[t.n].pan)} tt={tt('pan')} cls="dm7-s-pan"
@@ -244,7 +262,7 @@ function OverviewColumn({ s, t, i, edit }: { s: Dm7State; t: BayStrip; i: number
           onTap={() => edit((d) => { d.channels[t.n].toStereo = !ch.toStereo })} />
         <Btn id={`ov-stb-${k}`} x={19.6} y={251.4} w={15.8} h={7.8} text="ST B" tcls={ch.toStereoB ? 'dm7-s-t3 is-dark is-bold' : 'dm7-s-t3 is-dim is-bold'} cls={ch.toStereoB ? 'dm7-s-sta' : 'dm7-s-btn'}
           onTap={() => edit((d) => { d.channels[t.n].toStereoB = !ch.toStereoB })} />
-        <AssignGrid x={2.2} y={264.2} dca={ch.dca} mute={ch.muteGroups} />
+        <Touch id={`ov-assign-${k}`} onTap={open('assign')}><AssignGrid x={2.2} y={264.2} dca={ch.dca} mute={ch.muteGroups} /></Touch>
       </>)}
       <Touch id={`ov-tile-${k}`} onTap={select}><Tile t={t} i={i} pick={t.kind === 'ch' || t.kind === 'mix' ? (m) => (node >= 0 ? m.nodes[node] : m.stripIn[t.n]) : undefined} /></Touch>
     </g>
@@ -329,7 +347,7 @@ function Rta() {
 
 function DynPanel({ s, c, k, y }: { s: Dm7State; c: Channel; k: 1 | 2; y: number }) {
   const d = k === 1 ? c.dyn1 : c.dyn2
-  const kind = k === 1 ? 'gate' : 'comp'
+  const kind = gateLike(d) ? 'gate' : 'comp'
   const t = (d.threshold + 60) / 60
   const sel = s.ui.selected
   const out = kind === 'gate' ? 1 : t + (1 - t) / Math.max(1, d.ratio)
@@ -345,8 +363,7 @@ function DynPanel({ s, c, k, y }: { s: Dm7State; c: Channel; k: 1 | 2; y: number
       <circle cx={344 + 83 * t} cy={y + 2 + 82 * (1 - t)} r={5.4} className={kind === 'comp' ? 'dm7-h-knot is-blue' : 'dm7-h-knot'} />
       <text x={344 + 83 * t} y={y + 4.4 + 82 * (1 - t)} className="dm7-s-t5 is-bold is-dark">T</text>
       <text x={344 + 83 * t + 6} y={y + 82 * (1 - t) - 7.5} className="dm7-s-t4 is-bold is-end">{d.threshold.toFixed(1)}</text>
-      <text x={423} y={y + 70} className="dm7-s-t4 is-bold is-dim is-end">Bank:A</text>
-      <text x={423} y={y + 79.6} className="dm7-s-t5 is-bold is-dim is-end">{k === 1 ? 'Gate' : 'Legacy Comp'}</text>
+      <text x={423} y={y + 79.6} className="dm7-s-t5 is-bold is-dim is-end">{d.type}</text>
       <Meter x={430.6} y={y + 20} w={3.8} h={59} pick={(m) => -((k === 1 ? m.gate : m.comp)[sel] ?? 0) - 60} />
       {scale(438, [['0', 22.6], ['3', 32.6], ['6', 42.4], ['9', 52.4], ['12', 61], ['18', 69], ['30', 77.4]])}
       <rect x={448.4} y={y + 20} width={4} height={2.6} className="dm7-s-empty" />
@@ -358,16 +375,36 @@ function DynPanel({ s, c, k, y }: { s: Dm7State; c: Channel; k: 1 | 2; y: number
   )
 }
 
+/** What stands over everything on the centre screen: the console lock, the name keyboard, a question (model/confirm.ts). */
+export function TopLayer({ s, edit }: { s: Dm7State; edit: Edit }) {
+  return (
+    <g className="dm7-screen">
+      {s.ui.kbdOn && <Keyboard s={s} edit={edit} />}
+      {askText(s) && <g transform={`scale(${SCREEN_W / 540} ${SCREEN_H / 244})`} className="dm7-s-menuwin"><Dialog text={askText(s)} onAnswer={(ok) => edit((d) => answer(d, ok))} /></g>}
+    </g>
+  )
+}
+
+/** Console Lock (RM p.94): the three screens while the console takes nothing; a touch asks for the password, or unlocks when none is set. */
+export function LockScreen({ w, h, edit }: { w: number; h: number; edit: Edit }) {
+  return (
+    <g data-screen-btn="unlock" role="button" className="dm7-screen dm7-s-hit" onClick={() => edit((d) => { if (d.setup.password) kbdOpen(d, 'unlock'); else d.setup.locked = false })}>
+      <rect width={w} height={h} className="dm7-s-black" />
+      <text x={w / 2} y={h / 2} className="dm7-s-t10 is-bold">CONSOLE LOCK</text>
+    </g>
+  )
+}
+
 /** The name keyboard window (centre screen). */
-function Keyboard({ s, edit }: { s: Dm7State; edit: Edit }) {
+export function Keyboard({ s, edit }: { s: Dm7State; edit: Edit }) {
   const rows = ['1234567890', 'QWERTYUIOP', 'ASDFGHJKL-', 'ZXCVBNM.,/']
   const key = (k: string) => () => edit((d) => kbdType(d, k))
   return (
     <g>
       <rect x={40} y={60} width={436} height={210} rx={2} className="dm7-s-win" />
-      <text x={50} y={74} className="dm7-s-t6 is-left is-bold">{s.ui.kbdFor === 'scene' ? `SCENE Store  ${Math.max(1, s.ui.scene)}.00` : `CH ${s.ui.selected + 1} Name`}</text>
+      <text x={50} y={74} className="dm7-s-t6 is-left is-bold">{kbdTitle(s)}</text>
       <rect x={50} y={80} width={416} height={20} className="dm7-s-field" />
-      <text x={56} y={94} className="dm7-s-t7 is-left is-bold">{`${s.ui.kbd}_`}</text>
+      <text x={56} y={94} className="dm7-s-t7 is-left is-bold">{`${s.ui.kbdFor === 'pass' || s.ui.kbdFor === 'unlock' ? '*'.repeat(s.ui.kbd.length) : s.ui.kbd}_`}</text>
       {rows.map((r, j) => [...r].map((ch, i) => (
         <Btn key={ch} id={`kbd-${ch}`} x={58 + j * 8 + i * 39} y={106 + j * 30} w={35} h={26} text={ch} tcls="dm7-s-t7 is-bold" onTap={key(ch)} />
       )))}
@@ -384,6 +421,12 @@ export function SelectedScreen({ x, y, bay = 1, menus = false, state: s, units =
   const c = s.channels[sel]
   const tt = (id: string) => s.ui.tt === id
   const take = (id: string) => () => edit((d) => setTt(d, sel, id))
+  /** A field touched again opens its window (RM p.54-55). */
+  const again = (id: string, w: ChWin) => () => edit((d) => { if (d.ui.tt === id) d.ui.chWin = w; else setTt(d, sel, id) })
+  const open = (w: ChWin) => () => edit((d) => { d.ui.chWin = w })
+  const at = `f:channels.${sel}`
+  const set = (fn: (x: Draft<Channel>) => void) => () => edit((d) => fn(d.channels[sel]))
+  const ins = insertsOf(s, sel)
   const color = channelColor(sel)
   const sends = ['MX1', 'MX5', 'MX9', 'MX13', 'MX17', 'MX21', 'MX25', 'MX29', 'MX33', 'MX37', 'MX41', 'MX45', 'MT1', 'MT5', 'MT9']
   const tiles = bayStrips(s, bay)
@@ -403,23 +446,23 @@ export function SelectedScreen({ x, y, bay = 1, menus = false, state: s, units =
       <Touch id="sc-prev" onTap={() => edit((d) => { d.ui.selected = Math.max(0, sel - 1); d.ui.selOut = '' })}><path d="M7 31 L5 34 L7 37" className="dm7-s-line" /><rect x={4} y={29} width={8} height={10} className="dm7-s-hitbox" /></Touch>
       <text x={23} y={36.6} className="dm7-s-t5 is-bold">{`CH${sel + 1}`}</text>
       <Touch id="sc-next" onTap={() => edit((d) => { d.ui.selected = Math.min(119, sel + 1); d.ui.selOut = '' })}><path d="M39 31 L41 34 L39 37" className="dm7-s-line" /><rect x={34} y={29} width={8} height={10} className="dm7-s-hitbox" /></Touch>
-      <Touch id="sc-name" onTap={() => edit(kbdOpen)}>
+      <Touch id="sc-name" onTap={() => edit((d) => kbdOpen(d))}>
         <rect x={2.6} y={38.6} width={37.8} height={11.6} style={{ fill: color }} />
         <text x={21.6} y={47.4} className="dm7-s-t6 is-bold">{c.name}</text>
         <path d="M34.6 40.6L36.4 42.4L38.2 40.6" className="dm7-s-line" />
       </Touch>
-      <Btn id="sc-osc" x={50} y={29} w={36.5} h={22.5} text="OSC" cls="dm7-h-light" tcls="dm7-s-t6 is-bold" />
+      <Btn id="sc-osc" x={50} y={29} w={36.5} h={22.5} text={inputLabel(s, sel, units)} cls="dm7-h-light" tcls="dm7-s-t5 is-bold" onTap={open('input')} />
       <rect x={93.4} y={28} width={21} height={23.4} rx={2} className="dm7-h-group" />
       <Btn id="sc-48v" x={96} y={31} w={17} h={8} text="+48V" tcls={c.phantom ? 'dm7-s-t3 is-bold' : 'dm7-s-t3 is-bold is-dim'} cls={c.phantom ? 'dm7-s-lit48' : 'dm7-s-btn'} onTap={() => edit((d) => { d.channels[sel].phantom = !c.phantom })} />
       <Btn id="sc-phase" x={96} y={41} w={17} h={8} text="Φ" tcls={c.invert ? 'dm7-s-t3 is-bold is-dark' : 'dm7-s-t3 is-bold is-dim'} cls={c.invert ? 'dm7-s-btnon' : 'dm7-s-btn'} onTap={() => edit((d) => { d.channels[sel].invert = !c.invert })} />
-      <Field id="sc-gain" x={119} y={33} w={33} h={16} title="A.Gain" value={`${c.gain}`} tt={tt('gain')} bar={(c.gain - GAIN_MIN) / (GAIN_MAX - GAIN_MIN)} onTap={take('gain')} />
-      <Field id="sc-dgain" x={162} y={33} w={28} h={16} title="D.Gain" value={c.dgain.toFixed(1)} tt={tt('dgain')} bar={(c.dgain + 96) / 120} onTap={take('dgain')} />
+      <Field id="sc-gain" x={119} y={33} w={33} h={16} title="A.Gain" value={`${c.gain}`} tt={tt('gain')} bar={(c.gain - GAIN_MIN) / (GAIN_MAX - GAIN_MIN)} onTap={again('gain', 'input')} />
+      <Field id="sc-dgain" x={162} y={33} w={28} h={16} title="D.Gain" value={c.dgain.toFixed(1)} tt={tt('dgain')} bar={(c.dgain + 96) / 120} onTap={again('dgain', 'input')} />
       <Meter x={192} y={33} w={3} h={16} pick={(m) => m.stripIn[sel]} />
-      <Touch id="sc-dyn1-thumb" onTap={take('dyn1')}>
+      <Touch id="sc-dyn1-thumb" onTap={again('dyn1', 'dyn1')}>
         <rect x={202.6} y={28.4} width={30} height={22.6} className="dm7-h-box" /><ThumbGrid x={208.6} y={29} w={21} h={21} />
         <text x={204} y={33} className="dm7-s-t3 is-left is-bold is-dim">DYN1</text>
-        <path d={dynArea('gate', c.dyn1.threshold, c.dyn1.ratio, 214, 30, 17, 18)} className={c.dyn1.on ? 'dm7-s-gate' : 'dm7-s-gate is-off'} />
-        <text x={231.5} y={48.5} className="dm7-s-t2 is-end">Gate</text>
+        <path d={dynArea(gateLike(c.dyn1) ? 'gate' : 'comp', c.dyn1.threshold, c.dyn1.ratio, 214, 30, 17, 18)} className={c.dyn1.on ? 'dm7-s-gate' : 'dm7-s-gate is-off'} />
+        <text x={231.5} y={48.5} className="dm7-s-t2 is-end">{c.dyn1.type}</text>
       </Touch>
       <Touch id="sc-eq-thumb" onTap={take('eq0g')}>
         <rect x={240} y={28.4} width={37} height={22.6} className="dm7-h-box" /><ThumbGrid x={240} y={29} w={37} h={21} />
@@ -427,17 +470,17 @@ export function SelectedScreen({ x, y, bay = 1, menus = false, state: s, units =
         <path d={eqPath(c, 240, 277, 41, 0.45, 30)} className={c.eq.on ? 'dm7-s-eq' : 'dm7-s-eq is-off'} />
         <text x={276} y={48.5} className="dm7-s-t2 is-end">{eqTypeOf(c)}</text>
       </Touch>
-      <Touch id="sc-dyn2-thumb" onTap={take('dyn2')}>
+      <Touch id="sc-dyn2-thumb" onTap={again('dyn2', 'dyn2')}>
         <rect x={279} y={28.4} width={36} height={22.6} className="dm7-h-box" /><ThumbGrid x={285} y={29} w={27} h={21} />
         <text x={280.5} y={33} className="dm7-s-t3 is-left is-bold is-dim">DYN2</text>
-        <path d={dynArea('comp', c.dyn2.threshold, c.dyn2.ratio, 281, 33, 30, 16)} className={c.dyn2.on ? 'dm7-s-comp' : 'dm7-s-comp is-off'} />
-        <text x={314} y={48.5} className="dm7-s-t2 is-end">Legacy Comp</text>
+        <path d={dynArea(gateLike(c.dyn2) ? 'gate' : 'comp', c.dyn2.threshold, c.dyn2.ratio, 281, 33, 30, 16)} className={c.dyn2.on ? 'dm7-s-comp' : 'dm7-s-comp is-off'} />
+        <text x={314} y={48.5} className="dm7-s-t2 is-end">{c.dyn2.type}</text>
       </Touch>
-      <rect x={321} y={28.4} width={37.6} height={22.6} className="dm7-s-col" />
-      {['DaNSe Dual', 'DynamicEQ Dual', 'EQ-1A Dual', 'Portico 5043 Dual'].map((t, k) => (
-        <text key={t} x={322.2} y={33 + k * 5.6} className="dm7-s-t3 is-left is-bold">{t}</text>
-      ))}
-      <Field id="sc-delay" x={365} y={31} w={29} h={17} title="Delay" value="0.0" bar={0} />
+      <Touch id="sc-insert" onTap={open('insert')}>
+        <rect x={321} y={28.4} width={37.6} height={22.6} className="dm7-s-col" />
+        {ins.slice(0, 4).map((r, k) => <text key={r} x={322.2} y={33 + k * 5.6} className="dm7-s-t3 is-left is-bold">{s.rack.premium[r].type}</text>)}
+      </Touch>
+      <Field id="sc-delay" x={365} y={31} w={29} h={17} title="Delay" value={c.delay.ms.toFixed(1)} tt={tt(`${at}.delay.ms`)} bar={c.delay.ms / 1000} onTap={again(`${at}.delay.ms`, 'delay')} />
       <Field id="sc-pan" x={400} y={31} w={29} h={17} title="Pan" value={fmtPan(c.pan)} tt={tt('pan')} cls="dm7-s-pan" bar={(c.pan + 63) / 126} from={0.5} color="#9aa0a6" onTap={take('pan')} />
       <rect x={431.8} y={28.4} width={20.6} height={22.4} rx={2} className="dm7-h-group" />
       <Btn id="sc-sta" x={434.6} y={31} w={15.4} h={8} text="ST A" tcls={c.toStereo ? 'dm7-s-t3 is-bold is-dark' : 'dm7-s-t3 is-bold is-dim'} cls={c.toStereo ? 'dm7-s-sta' : 'dm7-s-btn'} onTap={() => edit((d) => { d.channels[sel].toStereo = !c.toStereo })} />
@@ -447,19 +490,20 @@ export function SelectedScreen({ x, y, bay = 1, menus = false, state: s, units =
       <Btn id="sc-cue" x={492} y={31} w={18} h={6.5} text="CUE A" tcls={s.ui.cue === sel ? 'dm7-s-t3 is-bold is-dark' : 'dm7-s-t3 is-bold is-dim'} cls={s.ui.cue === sel ? 'dm7-s-orange' : 'dm7-s-btn'} onTap={() => edit((d) => toggleCueChannel(d, sel))} />
       <Btn id="sc-on" x={492} y={39} w={18} h={9} text="ON" tcls={c.mute ? 'dm7-s-t4 is-bold is-dim' : 'dm7-s-t4 is-bold is-dark'} cls={c.mute ? 'dm7-s-btn' : 'dm7-s-sta'} onTap={() => edit((d) => { d.channels[sel].mute = !c.mute })} />
       {/* rack row */}
-      <Btn id="sc-library" x={4} y={58} w={33} h={16.4} text="Library" cls="dm7-h-flat" tcls="dm7-s-t4 is-bold" />
+      <Btn id="sc-library" x={4} y={58} w={33} h={16.4} text="Library" cls="dm7-h-flat" tcls="dm7-s-t4 is-bold" onTap={open('library')} />
       <rect x={45} y={54} width={292} height={26} className="dm7-h-strip" />
       {['A', 'B', 'C', 'D'].map((l, k) => (
         <g key={l}>
           <text x={68 + k * 48} y={70} className="dm7-s-t5 is-gray">{l}</text>
-          <path d={`M${107 + k * 48} 68h12`} className="dm7-h-rule" /><rect x={73 + k * 48} y={60.6} width={34} height={15} rx={1} className="dm7-s-rack" />
-          {k === 0 && <text x={90} y={70} className="dm7-s-t3 is-bold">{s.rack.premium.find((p) => p.ch === sel && p.type)?.type ?? ''}</text>}
+          <path d={`M${107 + k * 48} 68h12`} className="dm7-h-rule" />
+          <Btn id={`sc-ins-${l.toLowerCase()}`} x={73 + k * 48} y={60.6} w={34} h={15} text={ins[k] === undefined ? '' : s.rack.premium[ins[k]].type} cls="dm7-s-rack" tcls="dm7-s-t3 is-bold" onTap={open('insert')} />
         </g>
       ))}
-      <rect x={261.5} y={61} width={23} height={15} rx={1} className="dm7-s-sta" />
-      <text x={273} y={70.5} className="dm7-s-t4 is-bold is-dark">ON</text>
-      <circle cx={319} cy={68} r={6.6} className="dm7-h-link" />
-      <path d="M316.6 64a4.6 4.6 0 0 0 0 8M321.4 64a4.6 4.6 0 0 1 0 8M319 63v10" className="dm7-h-linkmark" />
+      <Btn id="sc-ins-on" x={261.5} y={61} w={23} h={15} text="ON" cls={c.insOn ? 'dm7-s-sta' : 'dm7-s-btn'} tcls={c.insOn ? 'dm7-s-t4 is-bold is-dark' : 'dm7-s-t4 is-bold is-dim'} onTap={set((x) => { x.insOn = !x.insOn })} />
+      <Touch id="sc-pair" onTap={open('pair')}>
+        <circle cx={319} cy={68} r={6.6} className={s.chPair[sel >> 1] ? 'dm7-h-link is-on' : 'dm7-h-link'} />
+        <path d="M316.6 64a4.6 4.6 0 0 0 0 8M321.4 64a4.6 4.6 0 0 1 0 8M319 63v10" className="dm7-h-linkmark" />
+      </Touch>
       {/* input meter */}
       <rect x={4} y={85} width={38} height={125} className="dm7-s-col" />
       <Meter x={18} y={90} w={6} h={108} pick={(m) => m.stripIn[sel]} />
@@ -473,16 +517,14 @@ export function SelectedScreen({ x, y, bay = 1, menus = false, state: s, units =
       {/* EQ */}
       <rect x={45} y={83} width={293.4} height={152} className={c.eq.on ? 'dm7-s-eqbox' : 'dm7-s-eqbox is-off'} />
       <rect x={47} y={85} width={289.4} height={127} className="dm7-h-box" pointerEvents="none" />
-      <rect x={79} y={87} width={27} height={15} className="dm7-h-bank" />
-      <text x={92.5} y={96.6} className="dm7-s-t4 is-bold">Bank A</text>
-      <Btn id="sc-bankb" x={106.5} y={87} w={24.5} h={15} text="Bank B" tcls="dm7-s-t4 is-bold is-dim" />
+      {['A', 'B'].map((k, j) => <Btn key={k} id={`sc-bank${k.toLowerCase()}`} x={79 + j * 27.5} y={87} w={j ? 24.5 : 27} h={15} text={`Bank ${k}`} cls={c.eq.bank === k ? 'dm7-h-bank' : 'dm7-s-btn'} tcls={c.eq.bank === k ? 'dm7-s-t4 is-bold' : 'dm7-s-t4 is-bold is-dim'} onTap={set((x) => { if (x.eq.bank !== k) swapEqBank(x) })} />)}
       <Touch id="sc-eqtype" onTap={() => edit((d) => { d.channels[sel].eq.type = nextEqType(eqTypeOf(c)) })}>
         <rect x={136.5} y={87} width={71} height={15} rx={1} className="dm7-h-light" />
         <path d="M201.6 88.8L203.4 90.6L205.2 88.8" className="dm7-s-line" />
         <text x={172} y={93} className="dm7-s-t3">Type</text>
         <text x={172} y={100} className="dm7-s-t4 is-bold">{eqTypeOf(c)}</text>
       </Touch>
-      <Btn id="sc-flat" x={213.4} y={87} w={27} h={15} text="Flat" cls="dm7-h-light" tcls="dm7-s-t4 is-bold" onTap={() => edit((d) => { d.channels[sel].eq.bands.forEach((b) => { b.gain = 0 }) })} />
+      <Btn id="sc-flat" x={213.4} y={87} w={27} h={15} text="Flat" cls="dm7-h-light" tcls="dm7-s-t4 is-bold" onTap={set(flatEq)} />
       <Touch id="sc-rta" onTap={() => edit((d) => { d.ui.rta = !s.ui.rta })}>
         <rect x={248} y={87} width={25} height={15} className={s.ui.rta ? 'dm7-s-sta' : 'dm7-s-btn'} />
         <text x={260.5} y={96.6} className={s.ui.rta ? 'dm7-s-t4 is-bold is-dark' : 'dm7-s-t4 is-bold is-dim'}>RTA</text>
@@ -521,46 +563,63 @@ export function SelectedScreen({ x, y, bay = 1, menus = false, state: s, units =
         <rect x={fx(c.hpf.freq) - 6} y={193} width={12} height={8} className="dm7-s-hpfbox" />
         <text x={fx(c.hpf.freq)} y={198.8} className="dm7-s-t3 is-dark">HPF</text>
       </g>
-      <Field id="sc-slope" x={59.6} y={214} w={34.4} h={17} title="Slope" value="-12 dB/oct" cls="dm7-h-light" vcls="dm7-s-t4" />
+      {c.lpf.on && (
+        <g>
+          <text x={fx(c.lpf.freq)} y={190} className="dm7-s-t4 is-bold">{fmtFreq(c.lpf.freq)}</text>
+          <rect x={fx(c.lpf.freq) - 6} y={193} width={12} height={8} className="dm7-s-hpfbox" />
+          <text x={fx(c.lpf.freq)} y={198.8} className="dm7-s-t3 is-dark">LPF</text>
+        </g>
+      )}
+      <Field id="sc-slope" x={59.6} y={214} w={34.4} h={17} title="Slope" value={`${c.hpf.slope} dB/oct`} cls="dm7-h-light" vcls="dm7-s-t4" onTap={set((x) => { x.hpf.slope = HPF_SLOPES[(HPF_SLOPES.indexOf(x.hpf.slope) + 1) % HPF_SLOPES.length] })} />
       <Field id="sc-hpff" x={102} y={214} w={31} h={17} title="Freq" value={fmtFreq(c.hpf.freq)} tt={tt('hpf')} bar={Math.log10(c.hpf.freq / 20) / 3} color="#0fae5a" onTap={take('hpf')} />
       <Btn id="sc-hpf" x={142} y={214} w={25} h={17} text="HPF" cls={c.hpf.on ? 'dm7-s-sta' : 'dm7-s-btn'} tcls={c.hpf.on ? 'dm7-s-t4 is-bold is-dark' : 'dm7-s-t4 is-bold is-dim'}
         onTap={() => edit((d) => { d.channels[sel].hpf.on = !c.hpf.on })} />
-      <Field id="sc-slope2" x={183} y={214} w={34} h={17} title="Slope" value="-12 dB/oct" cls="dm7-h-light" vcls="dm7-s-t4" />
-      <Field id="sc-lpff" x={225} y={214} w={31} h={17} title="Freq" value="16.0k" bar={0.97} color="#0fae5a" />
-      <Btn id="sc-lpf" x={265} y={214} w={25} h={17} text="LPF" tcls="dm7-s-t4 is-bold is-dim" />
-      <Field id="sc-att" x={300} y={214} w={33} h={17} title="EQ ATT" value="0.0" bar={0.8} color="#bfbf1c" />
+      <Field id="sc-slope2" x={183} y={214} w={34} h={17} title="Slope" value={`${c.lpf.slope} dB/oct`} cls="dm7-h-light" vcls="dm7-s-t4" onTap={set((x) => { x.lpf.slope = LPF_SLOPES[(LPF_SLOPES.indexOf(x.lpf.slope) + 1) % LPF_SLOPES.length] })} />
+      <Field id="sc-lpff" x={225} y={214} w={31} h={17} title="Freq" value={fmtFreq(c.lpf.freq)} tt={tt(`${at}.lpf.freq`)} bar={Math.log10(c.lpf.freq / 20) / 3} color="#0fae5a" onTap={take(`${at}.lpf.freq`)} />
+      <Btn id="sc-lpf" x={265} y={214} w={25} h={17} text="LPF" cls={c.lpf.on ? 'dm7-s-sta' : 'dm7-s-btn'} tcls={c.lpf.on ? 'dm7-s-t4 is-bold is-dark' : 'dm7-s-t4 is-bold is-dim'} onTap={set((x) => { x.lpf.on = !x.lpf.on })} />
+      <Field id="sc-att" x={300} y={214} w={33} h={17} title="EQ ATT" value={c.eq.att.toFixed(1)} tt={tt(`${at}.eq.att`)} bar={(c.eq.att + 96) / 96} color="#bfbf1c" onTap={take(`${at}.eq.att`)} />
       {/* dynamics */}
       <DynPanel s={s} c={c} k={1} y={56} />
       <Btn id="sc-dyn1" x={432.6} y={58} w={29} h={15.4} text="DYN 1" cls={c.dyn1.on ? 'dm7-s-dyn1' : 'dm7-s-btn'} tcls={c.dyn1.on ? 'dm7-s-t4 is-bold is-dark' : 'dm7-s-t4 is-bold is-dim'}
         onTap={() => edit((d) => { d.channels[sel].dyn1.on = !c.dyn1.on })} />
-      <Touch id="sc-dyn1-thr" onTap={take('dyn1')}><rect x={342} y={56} width={87} height={86} className="dm7-s-hitbox" /></Touch>
+      <Touch id="sc-dyn1-thr" onTap={again('dyn1', 'dyn1')}><rect x={342} y={56} width={87} height={86} className="dm7-s-hitbox" /></Touch>
+      <Touch id="sc-dyn1-type" onTap={() => edit((d) => stepDynType(d, sel, 'dyn1'))}><rect x={376} y={128} width={49} height={10} className="dm7-s-hitbox" /></Touch>
       <DynPanel s={s} c={c} k={2} y={148} />
       <Btn id="sc-dyn2" x={432.6} y={149} w={29} h={16.7} text="DYN 2" cls={c.dyn2.on ? 'dm7-s-dyn2' : 'dm7-s-btn'} tcls={c.dyn2.on ? 'dm7-s-t4 is-bold' : 'dm7-s-t4 is-bold is-dim'}
         onTap={() => edit((d) => { d.channels[sel].dyn2.on = !c.dyn2.on })} />
-      <Touch id="sc-dyn2-thr" onTap={take('dyn2')}><rect x={342} y={148} width={87} height={86} className="dm7-s-hitbox" /></Touch>
+      <Touch id="sc-dyn2-thr" onTap={again('dyn2', 'dyn2')}><rect x={342} y={148} width={87} height={86} className="dm7-s-hitbox" /></Touch>
+      <Touch id="sc-dyn2-type" onTap={() => edit((d) => stepDynType(d, sel, 'dyn2'))}><rect x={376} y={220} width={49} height={10} className="dm7-s-hitbox" /></Touch>
       {/* sends */}
       <rect x={467} y={55} width={45} height={134} className="dm7-s-col" />
       {sends.map((t, k) => {
-        const mix = k < 12 ? k * 4 : -1
-        const lvl = mix >= 0 ? c.sends[mix].level : OFF_DB
+        // a row is four sends, one line each
+        const mtx = k >= 12
+        const first = (mtx ? k - 12 : k) * 4
+        const id = mtx ? `${at}.mtx.${first}.level` : `send${first}`
         const yy = 57 + k * 8.7
-        const body = (
-          <>
+        return (
+          <Touch key={t} id={`sc-send-${k + 1}`} onTap={again(id, 'sends')}>
             <text x={483.6} y={yy + 5} className="dm7-s-t3 is-end is-bold is-dim">{t}</text>
             <path d={`M487 ${yy}h20M487 ${yy + 2.2}h20M487 ${yy + 4.4}h20M487 ${yy + 6.6}h20`} className="dm7-h-sendrow" />
-            <rect x={486} y={yy + 1} width={23} height={5} className="dm7-s-hitbox" />
-            {lvl > OFF_DB && <rect x={486} y={yy + 1} width={23 * frac(lvl - 10)} height={5} className={tt(`send${mix}`) ? 'dm7-s-sendtt' : 'dm7-s-send'} />}
-          </>
+            <rect x={470} y={yy - 1} width={39} height={8.6} className="dm7-s-hitbox" />
+            {range(4).map((j) => {
+              const { level, on } = (mtx ? c.mtx : c.sends)[first + j]
+              return level > OFF_DB && <rect key={j} x={487} y={yy - 0.8 + j * 2.2} width={20 * frac(level - 10)} height={1.7} className={j === 0 && tt(id) ? 'dm7-s-sendtt' : 'dm7-s-send'} opacity={on ? 1 : 0.4} />
+            })}
+          </Touch>
         )
-        return mix >= 0 ? <Touch key={t} id={`sc-send-${k + 1}`} onTap={take(`send${mix}`)}>{body}</Touch> : <g key={t}>{body}</g>
       })}
       <rect x={467} y={192.4} width={45} height={19.4} rx={2} className="dm7-h-group" />
-      <rect x={471} y={195.4} width={5} height={5} className="dm7-s-btn" /><text x={473.5} y={199.6} className="dm7-s-t3 is-bold">A</text>
-      <text x={489} y={200} className="dm7-s-t4 is-bold is-dim">Safe</text>
-      {['R', 'S', 'M'].map((l, k) => <g key={l}><rect x={471 + k * 12.4} y={203} width={11} height={6.6} rx={0.6} className="dm7-s-btn" /><text x={476.5 + k * 12.4} y={208} className="dm7-s-t3 is-bold is-dim">{l}</text></g>)}
+      <Touch id="sc-safe" onTap={open('safe')}>
+        <rect x={467} y={192.4} width={45} height={19.4} className="dm7-s-hitbox" />
+        <text x={489} y={200} className="dm7-s-t4 is-bold is-dim">Safe</text>
+        {([['R', s.safe.chOn[sel]], ['S', s.monitor.soloSafe[sel]], ['M', c.muteSafe]] as const).map(([l, on], k) => (
+          <g key={l} data-safe={on ? l : undefined}><rect x={471 + k * 12.4} y={203} width={11} height={6.6} rx={0.6} className={on ? 'dm7-s-sta' : 'dm7-s-btn'} /><text x={476.5 + k * 12.4} y={208} className={on ? 'dm7-s-t3 is-bold is-dark' : 'dm7-s-t3 is-bold is-dim'}>{l}</text></g>
+        ))}
+      </Touch>
       <rect x={467} y={214} width={45} height={19.4} className="dm7-h-box" />
       <text x={471} y={222} className="dm7-s-t3 is-bold is-dim">D</text><text x={471} y={230.6} className="dm7-s-t3 is-bold is-dim">M</text>
-      <AssignGrid x={475} y={216.4} dca={c.dca} mute={c.muteGroups} />
+      <Touch id="sc-assign" onTap={open('assign')}><AssignGrid x={475} y={216.4} dca={c.dca} mute={c.muteGroups} /></Touch>
       {/* EQ bands */}
       <rect x={1} y={236.8} width={514} height={44.2} className="dm7-s-bands" />
       {range(4).map((b) => {
@@ -569,12 +628,12 @@ export function SelectedScreen({ x, y, bay = 1, menus = false, state: s, units =
         return (
           <g key={b}>
             {(b === 0 || b === 3) && (<>
-              <rect x={x0 + 5.6} y={240.7} width={27} height={15.3} rx={1} className="dm7-s-sta" />
-              <path d={b === 0 ? `M${x0 + 14} 245.4H${x0 + 17}L${x0 + 21} 248.6H${x0 + 24.4}M${x0 + 14} 251.8H${x0 + 17}L${x0 + 21} 248.6` : `M${x0 + 24.4} 245.4H${x0 + 21}L${x0 + 17} 248.6H${x0 + 14}M${x0 + 24.4} 251.8H${x0 + 21}L${x0 + 17} 248.6`} className="dm7-s-darkline" />
+              <Touch id={b ? 'sc-hishelf' : 'sc-loshelf'} onTap={set((x) => { if (b) x.eq.hiShelf = !x.eq.hiShelf; else x.eq.loShelf = !x.eq.loShelf })}><rect x={x0 + 5.6} y={240.7} width={27} height={15.3} rx={1} className={(b ? c.eq.hiShelf : c.eq.loShelf) ? 'dm7-s-sta' : 'dm7-h-flat'} /></Touch>
+              <path d={b === 0 ? `M${x0 + 14} 245.4H${x0 + 17}L${x0 + 21} 248.6H${x0 + 24.4}M${x0 + 14} 251.8H${x0 + 17}L${x0 + 21} 248.6` : `M${x0 + 24.4} 245.4H${x0 + 21}L${x0 + 17} 248.6H${x0 + 14}M${x0 + 24.4} 251.8H${x0 + 21}L${x0 + 17} 248.6`} className={(b ? c.eq.hiShelf : c.eq.loShelf) ? 'dm7-s-darkline' : 'dm7-s-line'} pointerEvents="none" />
             </>)}
             <text x={x0 + 59.6} y={249.8} className="dm7-s-t8 is-bold is-pale">{b + 1}</text>
             <rect x={x0 + 52} y={254} width={15} height={1.8} fill={BAND_COLORS[b]} />
-            <Btn id={`sc-b${b + 1}-bypass`} x={x0 + 88.6} y={240.7} w={27} h={15.3} text="Bypass" cls="dm7-h-flat" tcls="dm7-s-t4 is-bold is-dim" />
+            <Btn id={`sc-b${b + 1}-bypass`} x={x0 + 88.6} y={240.7} w={27} h={15.3} text="Bypass" cls={band.bypass ? 'dm7-s-orange' : 'dm7-h-flat'} tcls={band.bypass ? 'dm7-s-t4 is-bold is-dark' : 'dm7-s-t4 is-bold is-dim'} onTap={set((x) => { x.eq.bands[b].bypass = !x.eq.bands[b].bypass })} />
             {([['q', 'Q', band.q.toFixed(1), 0.5 + Math.max(0.06, 0.12 * Math.log2(1 + band.q))], ['f', 'Freq', fmtFreq(band.freq), Math.log10(band.freq / 20) / 3], ['g', 'Gain', band.gain.toFixed(1), (band.gain + 18) / 36]] as const).map(([p, t, v, f], j) => (
               <Field key={p} id={`sc-b${b + 1}-${p}`} x={x0 + j * 41.6} y={260.7} w={36.6} h={17.7} title={t} value={v} tt={tt(`eq${b}${p}`)} bar={f} from={p === 'q' ? 1 - f : p === 'g' ? 0.5 : 0} color={BAND_COLORS[b]} onTap={take(`eq${b}${p}`)} />
             ))}
@@ -595,12 +654,12 @@ export function SelectedScreen({ x, y, bay = 1, menus = false, state: s, units =
       {/* the menus (screen/Pages.tsx) were laid out on a 540 × 244 screen; that stretches them 1.39× taller than wide, so
           dm7.css squeezes each text back (.dm7-s-menuwin text) and the letters keep their real shape */}
       <g transform={`scale(${SCREEN_W / 540} ${SCREEN_H / 244})`} className="dm7-s-menuwin">
+        {menus && s.ui.chWin && <ChannelWindow s={s} units={units} edit={edit} />}
         {menus && screenOf(s) && <ScreenWindow s={s} units={units} edit={edit} />}
         {menus && s.ui.menu && <MenuBar edit={edit} />}
         <rect data-screen-btn="tool-menu" x={517} y={0} width={20} height={19} className="dm7-s-hitbox" onClick={toolEdit(edit).bind(null, 'menu')} />
         <rect data-screen-btn="tool-patch" x={462} y={0} width={22} height={19} className="dm7-s-hitbox" onClick={toolEdit(edit).bind(null, 'patch')} />
       </g>
-      {menus && s.ui.kbdOn && <Keyboard s={s} edit={edit} />}
       <rect width={SCREEN_W} height={SCREEN_H} className="dm7-s-dimmer" style={{ opacity: (4 - s.setup.brightness) * 0.17 }} pointerEvents="none" />
     </g>
   )
@@ -721,9 +780,9 @@ function UtilScenes({ s, edit, shift }: { s: Dm7State; edit: Edit; shift: boolea
     ? [['undo-update', 'Undo|Update', () => edit((d) => undoUpdate(d))], ['store', 'Store', () => edit((d) => kbdOpen(d, 'scene'))],
       ['undo-delete', 'Undo|Delete', () => edit((d) => undoDelete(d))], ['delete', 'Delete', () => edit((d) => deleteScene(d, d.ui.scene))],
       ['undo-recall', 'Undo|Recall', () => edit((d) => undoRecall(d))]]
-    : [['update', 'Update', () => edit((d) => updateScene(d))], ['store', 'Store', () => edit((d) => kbdOpen(d, 'scene'))],
+    : [['update', 'Update', () => edit((d) => request(d, 'update'))], ['store', 'Store', () => edit((d) => kbdOpen(d, 'scene'))],
       ['dec', 'Dec', () => edit((d) => stepScene(d, -1))], ['inc', 'Inc', () => edit((d) => stepScene(d, 1))],
-      ['recall', 'Recall', () => edit((d) => { if (sceneAt(d as Dm7State, d.ui.scene)) recallScene(d, d.ui.scene) })]]
+      ['recall', 'Recall', () => edit((d) => request(d, 'recall'))]]
   return (
     <g data-util-page="scenes">
       <rect x={3} y={27} width={172} height={10} className="dm7-s-black" />

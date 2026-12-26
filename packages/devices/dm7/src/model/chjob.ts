@@ -32,7 +32,7 @@ export function moveChannel(d: Draft<Dm7State>, src: number, dst: number): void 
 }
 
 /** What CH LINK shares between the channels of a group (RM p.218: HA, EQ, dynamics, fader, ON, sends). */
-const LINKED: (keyof Channel)[] = ['gain', 'dgain', 'phantom', 'hpf', 'eq', 'dyn1', 'dyn2', 'fader', 'mute', 'sends']
+const LINKED: (keyof Channel)[] = ['gain', 'dgain', 'phantom', 'hpf', 'lpf', 'eq', 'dyn1', 'dyn2', 'fader', 'mute', 'sends', 'mtx', 'delay', 'insOn']
 
 /** After an edit (prev → next): a linked channel's changed parameters copied to its group. */
 export function syncLinks(prev: Dm7State, next: Dm7State): Dm7State {
