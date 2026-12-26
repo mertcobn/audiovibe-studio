@@ -27,6 +27,15 @@ Kılavuzlar: `docs/manuals/` (Owner's Manual e0 ve Reference Manual d1, V3.1). H
 
 Teknolojiler: Vite, React, TypeScript, Zustand, Web Audio API (gerekirse AudioWorklet), Vitest. Yayın: Vercel.
 
+## Üst panelin çizimi (26 Aralık 2026)
+
+PM7 yöntemi: her parça Yamaha'nın fotoğraflarından ölçülür (proje dosyalarında `cl5-aci/`; dik panel ön fotoğraftan, fader masası üst fotoğraftan), tamamı SVG, depoda fotoğraf yok.
+- Tuval 2706×1590. Ölçüler `src/ui/panel/geo.ts`: masa için `dx`/`dy`/`d` üst fotoğrafın pikselini tuvale çevirir, `stripTransform` düz çizilen şeridi eğimine oturtur; dik panel tuval pikseliyle yazılır (`ux`).
+- Kımıldamayan her şey `panel/Body.tsx`'te (bir kez çizilir), oynayanlar `panel/controls.tsx`'te (`Key`, `Encoder` `look`, `Fader`), renkler `console.css`'te. YAMAHA ve CL5 yazısı `panel/logos.ts`.
+- Dokunmatik ekran gerçek oranında 499×366; içi 840×628 çizilip küçültülür (tam ekran ve yakınlaştırma sekmede).
+- İsim ekranı RM s.40 ve s.199: knob işlevi, değeri, ad, kanal + seviye; PREFERENCE'taki NAME DISPLAY (ENCODER INFO / NAME ONLY / GR METER) çalışır. SENDS ON FADER'da send kapalıyken koyu. Boş değerler: `knobInfo.ts` DYN eşikleri, delay, ATT; GR METER skalası `TODO(verify)`.
+- Tarayıcı betikleri sınıf adlarına bağlı (`.strip`, `.key-sel`, `.sel-box`, `.bank-key`, `.nd-name`…); değiştirme.
+
 ## Sinyal zinciri kararları
 
 1. Sesler Rio girişlerinden gelir (tek başına sayfada sanal Rio3224-D Y001'in 1-26'sı; panelde ağdaki her Rio, `setIoDevices`, port tabanlı kaynak sütunları `src/model/sourceBasis.ts`), fabrikada DANTE 1-26 üzerinden CH 1-26'ya patchlidir. Rio girişlerinin head amp GAIN'i çalışır: dosya, `channels.json`'daki `refGain` ayarında kaydedildiği seviyede çalar, her dB gain bir dB seviye ekler, 0 dBFS'te AD kırpar. DANTE INPUT PATCH ekranı çalışır, bozulursa kanal sessiz kalır.
