@@ -18,6 +18,8 @@ import { MONITOR_LEVEL_MAX } from '../../model/frontPanel'
 
 /** Cap colours of the 16 send knobs, four per group. */
 const SEND_CAPS: KnobCap[] = ['pink', 'blue', 'cyan', 'purple']
+import { dx, dy, ux } from './geo'
+import { Print } from './Print'
 import { sendKnobKey } from '../../model/buses'
 import { openDynWindow, openEqWindow } from '../screen/popups/procChannels'
 
@@ -77,14 +79,15 @@ function sofKnobPress(dest: number): void {
   if (!again) st.openPopup({ kind: 'SEND', dest })
 }
 
-function SelKnob(props: { param: ParamKey; label?: string; size?: number; cap?: KnobCap; dest?: number }) {
+function SelKnob(props: { param: ParamKey; x: number; y: number; cap: KnobCap; dest?: number }) {
   const selected = useStore((s) => s.surface.selected)
   useStore((s) => s.surface.userKeys.alt)
   return (
     <Encoder
-      size={props.size ?? 34}
+      look="panel"
+      x={props.x}
+      y={props.y}
       cap={props.cap}
-      label={props.label}
       takesSel={props.dest !== undefined}
       onTurn={(d, fine) => {
         const st = useStore.getState()
@@ -114,87 +117,65 @@ function SelKnob(props: { param: ParamKey; label?: string; size?: number; cap?: 
   )
 }
 
+/** Middles of the knob caps, measured on the front photo (canvas pixels): the 16 send knobs, two by two. */
+const SEND_X = [[881, 934.6], [879.6, 934], [878.8, 933.2], [877, 932], [875.6, 930.4], [875, 930.4], [873.6, 928.6], [872.6, 927.2]]
+const SEND_Y = [116, 163.6, 212.6, 260, 308.8, 357, 407.4, 456]
+/** The EQ knobs of each band: Q, FREQUENCY, GAIN. */
+const EQ_AT = [
+  [[996.4, 275.4], [1046.8, 289.4], [1096.4, 275.4]],
+  [[996, 334.8], [1046.4, 349], [1096, 334.8]],
+  [[994.8, 393.6], [1045, 408.4], [1095.2, 394]],
+  [[994, 453], [1045, 467.4], [1094.8, 453]],
+]
+const EQ_PARAMS = ['q', 'freq', 'gain'] as const
+
 export function SelectedChannelSection() {
   const sendBank = useStore((s) => s.surface.sendBank)
   const selected = useStore((s) => s.surface.selected)
   const buses = useStore((s) => s.console.buses)
   const { editSurface } = useStore.getState()
   const sendIdx = sendKnobIndices(sendBank)
-  const bands = ['HIGH', 'HIGH-MID', 'LOW-MID', 'LOW']
 
   return (
     <div className="section sel-ch">
-      <div className="sel-title">SELECTED CHANNEL</div>
-      <div className="sel-body">
-        <div className="sel-sends">
-          <div className="sel-send-keys">
-            <div className="sel-send-key">
-              <Key led="bank" lit={sendBank === 0} onPress={() => editSurface((s) => void (s.sendBank = 0))} width={34} height={22} />
-              <span>MIX1-16</span>
-            </div>
-            <div className="sel-send-key">
-              <Key led="bank" lit={sendBank === 1} onPress={() => editSurface((s) => void (s.sendBank = 1))} width={34} height={22} />
-              <span>MIX17-24/MATRIX</span>
-            </div>
+      <div className="sel-send-key">
+        <Key led="bank" x={870} y={86} lit={sendBank === 0} onPress={() => editSurface((s) => void (s.sendBank = 0))} width={33} height={23} />
+        <Print x={854.4} y={106.4} s={7.8} w={30} a="start" c="print dark">MIX1-16</Print>
+      </div>
+      <div className="sel-send-key">
+        <Key led="bank" x={911.2} y={86} lit={sendBank === 1} onPress={() => editSurface((s) => void (s.sendBank = 1))} width={33} height={23} />
+        <Print x={896} y={106.4} s={7.8} w={70} a="start" c="print dark">MIX17-24/MATRIX</Print>
+      </div>
+      {sendIdx.map((idx, k) => {
+        // Level knob; the left knob of a STEREO pair turns the pair's pan; a FIXED bus has no level (RM p37-38)
+        const key = sendKnobKey(buses, selected, idx)
+        // the four send groups have their own cap colour
+        const cap = SEND_CAPS[Math.floor(k / 4)]
+        const at = { x: SEND_X[k >> 1][k % 2], y: SEND_Y[k >> 1] }
+        return (
+          <div key={k} className="sel-send-cell">
+            <Print x={at.x + 1.8} y={at.y + 34.8} s={9}>{k + 1}</Print>
+            {key === null ? (
+              // No send here, but pressing still opens SELECTED CHANNEL VIEW (OM p28)
+              <Encoder look="panel" {...at} cap={cap} onPress={() => (useStore.getState().surface.sof.active ? sofKnobPress(idx) : useStore.getState().showMix('SELECTED_CHANNEL_VIEW'))} />
+            ) : (
+              <SelKnob param={key} {...at} cap={cap} dest={idx} />
+            )}
           </div>
-          <div className="sel-send-grid">
-            {sendIdx.map((idx, k) => {
-              // Level knob; the left knob of a STEREO pair turns the pair's pan; a FIXED bus has no level (RM p37-38)
-              const key = sendKnobKey(buses, selected, idx)
-              // the four send groups have their own cap colour
-              const cap = SEND_CAPS[Math.floor(k / 4)]
-              return (
-                <div key={k} className={`sel-send-cell ${k % 4 === 3 ? 'group-end' : ''}`}>
-                  {key === null ? (
-                    // No send here, but pressing still opens SELECTED CHANNEL VIEW (OM p28)
-                    <Encoder size={30} cap={cap} label={k + 1} onPress={() => (useStore.getState().surface.sof.active ? sofKnobPress(idx) : useStore.getState().showMix('SELECTED_CHANNEL_VIEW'))} />
-                  ) : (
-                    <SelKnob param={key} size={30} label={String(k + 1)} cap={cap} dest={idx} />
-                  )}
-                </div>
-              )
-            })}
+        )
+      })}
+      <div className="sel-box"><Print x={979.9} y={106.1} s={8.4} w={20} a="start" c="print dark">GAIN</Print><SelKnob param="gain" x={1011} y={115.6} cap="white" /></div>
+      <div className="sel-box"><Print x={1059.3} y={106.1} s={8.4} w={51.5} a="start" c="print dark">DYNAMICS 1</Print><SelKnob param="dyn1" x={1087} y={117} cap="grey" /></div>
+      <div className="sel-box"><Print x={979.1} y={160.7} s={8.4} w={16.4} a="start" c="print dark">PAN</Print><SelKnob param="pan" x={1010.6} y={171} cap="red" /></div>
+      <div className="sel-box"><Print x={1058.7} y={160.7} s={8.4} w={52.5} a="start" c="print dark">DYNAMICS 2</Print><SelKnob param="dyn2" x={1086.4} y={171.6} cap="grey" /></div>
+      <div className="sel-box wide"><Print x={978.1} y={215.3} s={8.4} w={15.4} a="start" c="print dark">HPF</Print><SelKnob param="hpf" x={1047.4} y={226} cap="ice" /></div>
+      <div className="sel-box wide eq">
+        <Print x={977.1} y={263.9} s={8.4} w={46} a="start" c="print dark">EQUALIZER</Print>
+        {EQ_AT.map((at, i) => (
+          <div key={i} className="eq-band">
+            {EQ_PARAMS.map((p, k) => <SelKnob key={p} cap="green" param={`eq:${i}:${p}`} x={at[k][0]} y={at[k][1]} />)}
           </div>
-        </div>
-        <div className="sel-proc">
-          <div className="sel-row2">
-            <div className="sel-box">
-              <div className="sel-box-title">GAIN</div>
-              <SelKnob param="gain" />
-            </div>
-            <div className="sel-box">
-              <div className="sel-box-title">DYNAMICS 1</div>
-              <SelKnob param="dyn1" label="THRESHOLD" />
-            </div>
-          </div>
-          <div className="sel-row2">
-            <div className="sel-box">
-              <div className="sel-box-title">PAN</div>
-              <SelKnob param="pan" />
-            </div>
-            <div className="sel-box">
-              <div className="sel-box-title">DYNAMICS 2</div>
-              <SelKnob param="dyn2" label="THRESHOLD" />
-            </div>
-          </div>
-          <div className="sel-box wide">
-            <div className="sel-box-title">HPF</div>
-            <SelKnob param="hpf" label="FREQUENCY" />
-          </div>
-          <div className="sel-box wide eq">
-            <div className="sel-box-title">EQUALIZER</div>
-            {bands.map((b, i) => (
-              <div key={b} className="eq-band">
-                <div className="eq-band-name">{b}</div>
-                <div className="eq-band-knobs">
-                  <SelKnob cap="green" param={`eq:${i}:q`} label="Q" size={30} />
-                  <SelKnob cap="green" param={`eq:${i}:freq`} label="FREQUENCY" size={30} />
-                  <SelKnob cap="green" param={`eq:${i}:gain`} label="GAIN" size={30} />
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+        ))}
       </div>
     </div>
   )
@@ -208,10 +189,10 @@ export function SelectedChannelSection() {
 export function UserDefinedKnobs() {
   return (
     <div className="section user-knobs">
-      <div className="ud-title">USER DEFINED KNOBS</div>
-      {['A', 'B', 'C', 'D'].map((k) => (
+      {['A', 'B', 'C', 'D'].map((k, i) => (
         <div key={k} className="ud-knob">
-          <Encoder size={32} label={k} onTurn={(d, fine) => turnUserKnob('ABCD'.indexOf(k), d, fine)} />
+          <Print x={1757.4 + i * 1.4} y={232.6 + i * 62.2} s={10}>{k}</Print>
+          <Encoder look="panel" x={1760 + i * 1.3} y={198 + i * 62.2} cap="dark" onTurn={(d, fine) => turnUserKnob(i, d, fine)} />
         </div>
       ))}
     </div>
@@ -223,9 +204,10 @@ function MonitorLevelKnob() {
   const level = useFrontPanel((s) => s.panel.monitorLevel)
   return (
     <Encoder
-      size={30}
+      look="dial"
+      x={dx(1350, 651)}
+      y={dy(651)}
       pot={level / MONITOR_LEVEL_MAX}
-      label="MONITOR LEVEL"
       onTurn={(d, fine) => {
         // reads the store on every detent: several wheel detents can arrive between two renders
         const now = useFrontPanel.getState().panel.monitorLevel
@@ -235,6 +217,27 @@ function MonitorLevelKnob() {
   )
 }
 
+/** The scale printed round MONITOR LEVEL: 0 … 10, a shorter tick between two marks. */
+function MonitorScale() {
+  const [x, y] = [dx(1349.4, 651.6), dy(651.6)]
+  const at = (deg: number, r: number) => `${(x + Math.sin((deg * Math.PI) / 180) * r).toFixed(1)} ${(y - Math.cos((deg * Math.PI) / 180) * r).toFixed(1)}`
+  const ticks = Array.from({ length: 19 }, (_, i) => -135 + i * 15)
+  return (
+    <svg className="print-box" width={1} height={1} aria-hidden="true">
+      <path d={ticks.map((a, i) => `M${at(a, i % 2 ? 21.4 : 19.6)}L${at(a, 23)}`).join('')} className="b-thin" />
+      <path d={`M${at(-146, 17)}L${at(-146, 24)}h-5M${at(146, 17)}L${at(146, 24)}h5`} className="b-line" strokeWidth={1.6} fill="none" />
+      <text textAnchor="middle" x={dx(1334, 667)} y={dy(667) + 3.4} fontSize={9.6} className="print">0</text>
+      <text textAnchor="middle" x={dx(1364.4, 667)} y={dy(667) + 3.4} fontSize={9.6} className="print">10</text>
+      <text textAnchor="middle" x={dx(1349, 675)} y={dy(675) + 3.4} fontSize={9.6} className="print">MONITOR</text>
+      <text textAnchor="middle" x={dx(1349, 681)} y={dy(681) + 3.4} fontSize={9.6} className="print">LEVEL</text>
+    </svg>
+  )
+}
+
+/** A place of the overhead photo, for a key. */
+const on = (x: number, y: number) => ({ x: dx(x, y), y: dy(y) })
+const SM_KEY = { width: 43, height: 28.4 }
+
 /** SCENE MEMORY keys and MONITOR LEVEL knob (OM p14). */
 export function SceneMemorySection() {
   const { togglePreview } = useStore.getState()
@@ -242,37 +245,38 @@ export function SceneMemorySection() {
   const canUndo = useStore((s) => s.console.scenes.recallUndo !== null)
   return (
     <div className="section scene-mem">
-      <div className="sm-title">SCENE MEMORY</div>
-      <div className="sm-grid">
-        <div className="sm-store">
-          <span>STORE</span>
-          <Key width={36} height={26} onPress={pressStoreKey} />
-        </div>
-        <div className="sm-incdec">
-          <span>INC</span>
-          {/* held down: the number changes continuously (RM p87 NOTE) */}
-          <Key width={36} height={24} label="▲" repeat onPress={() => pressIncDec(1)} />
-          <Key width={36} height={24} label="▼" repeat onPress={() => pressIncDec(-1)} />
-          <span>DEC</span>
-        </div>
-        <div className="sm-recall">
-          <span>UNDO</span>
-          <Key width={30} height={20} lit={canUndo} onPress={pressUndoKey} />
-          <span>RECALL</span>
-          <Key width={36} height={26} onPress={pressRecallKey} />
-        </div>
-        <div className="sm-right">
-          <span>PREVIEW</span>
-          <Key width={40} height={28} lit={preview} onPress={togglePreview} />
-          {/* still works while the console is locked (RM p210) */}
-          <div className="monitor-level">
-            <MonitorLevelKnob />
-          </div>
+      <div className="sm-store">
+        <Print x={dx(1204.8, 608.4)} y={dy(608.4)} s={9.6} w={28}>STORE</Print>
+        <Key {...SM_KEY} {...on(1205.5, 624)} onPress={pressStoreKey} />
+      </div>
+      <div className="sm-incdec">
+        <Print x={dx(1244.2, 589.6)} y={dy(589.6)} s={9.6} w={15}>INC</Print>
+        {/* held down: the number changes continuously (RM p87 NOTE) */}
+        <Key {...SM_KEY} {...on(1244.6, 605.9)} repeat onPress={() => pressIncDec(1)} />
+        <Key {...SM_KEY} {...on(1244.6, 643.3)} repeat onPress={() => pressIncDec(-1)} />
+        <Print x={dx(1244.2, 660.8)} y={dy(660.8)} s={9.6} w={17}>DEC</Print>
+      </div>
+      <div className="sm-recall">
+        <Print x={dx(1283.4, 578)} y={dy(578)} s={9.6} w={25}>UNDO</Print>
+        <Key {...on(1283.4, 590.5)} width={33} height={23.4} lit={canUndo} onPress={pressUndoKey} />
+        <Print x={dx(1283.2, 608.4)} y={dy(608.4)} s={9.6} w={33}>RECALL</Print>
+        <Key {...SM_KEY} {...on(1284, 624)} onPress={pressRecallKey} />
+      </div>
+      <div className="sm-right">
+        <Print x={dx(1348.8, 573.8)} y={dy(573.8)} s={9.6} w={39}>PREVIEW</Print>
+        <Key {...on(1349, 590.4)} width={42} height={28.4} lit={preview} onPress={togglePreview} />
+        {/* still works while the console is locked (RM p210) */}
+        <div className="monitor-level">
+          <MonitorScale />
+          <MonitorLevelKnob />
         </div>
       </div>
     </div>
   )
 }
+
+/** Rows of the USER DEFINED keys in the overhead photo. */
+const UK_Y = [741.4, 774.8, 819, 852.4, 897.4, 930.8, 975, 1008.4]
 
 /** USER DEFINED keys [1]-[16] (OM p14): the functions assigned in USER SETUP (RM p197-203, userKeys.ts). */
 export function UserDefinedKeys() {
@@ -281,17 +285,17 @@ export function UserDefinedKeys() {
   const u = activeUser(c.users)
   return (
     <div className="section user-keys">
-      <div className="ud-title">USER DEFINED KEYS</div>
-      <div className="uk-grid">
         {Array.from({ length: 16 }, (_, i) => {
           const a = u.keys[u.keyBank][i]
+          const x = i % 2 ? 1341.8 : 1306.2
+          const y = UK_Y[i >> 1]
           const long = (a.fn === 'PAGE CHANGE' && a.p1.startsWith('BOOKMARK')) || a.fn === 'FADER BANK SNAPSHOT'
           return (
-            <div key={i} className={`uk ${i % 4 === 3 ? 'group-end' : ''}`}>
-              <span>{i + 1}</span>
+            <div key={i} className="uk">
+              <Print x={dx(x - 0.4, y - 12)} y={dy(y - 12)} s={10.4}>{i + 1}</Print>
               <Key
-                width={30}
-                height={22}
+                x={dx(x, y)}
+                y={dy(y)}
                 lit={keyLamp(c, surface, i, a)}
                 onDown={() => userKeyDown(i)}
                 onUp={() => userKeyUp(i)}
@@ -301,88 +305,44 @@ export function UserDefinedKeys() {
             </div>
           )
         })}
-      </div>
     </div>
   )
 }
 
-const METER_POINTS = ['OVER', '-3', '-6', '-9', '-12', '-15', '-18', '-24', '-30', '-40', '-50', '-60'] // OM p10
+/** Middles of the meter's LEDs, top to bottom: OVER, -3 … -60 (OM p10). */
+const LED_Y = BAR_METER_POINTS.map((_, i) => 104.5 + i * 11.31)
+const PITCH = 16.33
 
-/** A column of meter LEDs; with an output channel id it shows its level at the output metering point (OM p15). */
-function MeterColumn({ label, id }: { label: string; id?: string }) {
-  return (
-    <div className="mb-col">
-      <div className="mb-num">{label}</div>
-      {id ? <MeterLeds id={id} /> : METER_POINTS.map((p) => <div key={p} className="mb-led" />)}
-    </div>
-  )
-}
-
-function MeterLeds({ id }: { id: string }) {
+/** A column of the output meter (OM p15), leaning as the panel does. `x`: at its top. */
+function MeterColumn({ x, label, id }: { x: number; label: string; id: string }) {
   const db = useOutputDb(id, undefined, barLed)
+  const lean = ux(x, 200) - x
   return (
-    <>
-      {BAR_METER_POINTS.map((p, i) => (
-        <div key={p} className={`mb-led ${db >= p ? (i === 0 ? 'mb-red' : 'mb-green') : ''}`} />
-      ))}
-    </>
+    <svg className="mb-col" style={{ left: x - 6, top: 86 }} width={20} height={150} viewBox={`${x - 6} 86 20 150`} aria-hidden="true">
+      <text textAnchor="middle" x={x - 0.6} y={95} fontSize={7.6} className="print">{label}</text>
+      <g transform={`translate(${x} 104.5) skewX(${((Math.atan(lean / 100) * 180) / Math.PI).toFixed(3)})`}>
+        {BAR_METER_POINTS.map((p, i) => (
+          <rect key={p} x={-3.5} y={LED_Y[i] - 104.5 - 4.7} width={7} height={9.4} rx={0.6} className={`mb-led ${db >= p ? (i === 0 ? 'mb-red' : 'mb-green') : ''}`} />
+        ))}
+      </g>
+    </svg>
   )
 }
 
-function MeterScale() {
-  return (
-    <div className="mb-scale">
-      <div className="mb-num">&nbsp;</div>
-      {METER_POINTS.map((p) => (
-        <div key={p} className="mb-scale-pt">
-          {p}
-        </div>
-      ))}
-    </div>
-  )
-}
+const group = (first: number, n: number, id: string, from: number) =>
+  Array.from({ length: n }, (_, i) => ({ x: first + i * PITCH, label: String(from + i), id: `${id}${from + i}` }))
+/** The meter's columns where the front photo has them. */
+const COLUMNS = [
+  ...group(1822.8, 8, 'MIX', 1), ...group(1969.6, 8, 'MIX', 9), ...group(2116.6, 8, 'MIX', 17), ...group(2263.4, 8, 'MTRX', 1),
+  { x: 2410, label: 'L', id: 'STL' }, { x: 2426.6, label: 'R', id: 'STR' }, { x: 2447.4, label: '', id: 'MONO' },
+  { x: 2468.4, label: 'L', id: 'CUEL' }, { x: 2484.8, label: 'R', id: 'CUER' },
+]
 
 /** Meter section (CL5 only): MIX 1-24, MATRIX 1-8, STEREO L/R, MONO, CUE L/R (OM p10, p15). */
 export function MeterSection() {
-  const group = (prefix: string, from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => <MeterColumn key={i} label={String(from + i)} id={`${prefix}${from + i}`} />)
   return (
     <div className="section meter-section">
-      <div className="mb-row">
-        <MeterScale />
-        {group('MIX', 1, 8)}
-        <MeterScale />
-        {group('MIX', 9, 16)}
-        <MeterScale />
-        {group('MIX', 17, 24)}
-        <MeterScale />
-        <div className="mb-gap" />
-        {group('MTRX', 1, 8)}
-        <MeterScale />
-        <MeterColumn label="L" id="STL" />
-        <MeterColumn label="R" id="STR" />
-        <div className="mb-gap" />
-        <MeterColumn label="" id="MONO" />
-        <div className="mb-gap" />
-        <MeterColumn label="L" id="CUEL" />
-        <MeterColumn label="R" id="CUER" />
-        <MeterScale />
-      </div>
-      <div className="mb-captions">
-        <span style={{ flex: 30 }}>MIX</span>
-        <span style={{ flex: 10 }}>MATRIX</span>
-        <span style={{ flex: 3 }}>STEREO</span>
-        <span style={{ flex: 1.5 }}>MONO</span>
-        <span style={{ flex: 3 }}>CUE</span>
-      </div>
-    </div>
-  )
-}
-
-export function UsbConnector() {
-  return (
-    <div className="usb">
-      <div className="usb-port" />
-      <span>USB</span>
+      {COLUMNS.map((c) => <MeterColumn key={c.id} {...c} />)}
     </div>
   )
 }

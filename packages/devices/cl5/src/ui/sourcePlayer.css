@@ -1,12 +1,5 @@
 /* Source player: deliberately looks like a separate box, not like the CL5 panel. */
 
-.left-col {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-  width: 533px;
-}
 
 .source-player {
   box-sizing: border-box;

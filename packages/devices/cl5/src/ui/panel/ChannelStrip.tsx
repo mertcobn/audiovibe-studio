@@ -10,7 +10,10 @@ import { isStripSelected, type SurfaceState } from '../../model/surface'
 import type { ConsoleState } from '../../model/console'
 import { stripChannel, stripCue, stripFader, stripName, stripOn, holdSel, releaseSel, touchStripFader, useStore } from '../store'
 import { Fader, Key, StripMeter } from './controls'
-import { useStripLed } from '../meters'
+import { CUE_KEY, ON_KEY, SEL_KEY, STRIP, stripTransform } from './geo'
+import type { KnobInfo } from './knobInfo'
+import { useGrDb, useStripLed } from '../meters'
+import { activeUser } from '../../model/userSetup'
 import { sofSlot } from '../../model/sendsOnFader'
 import { onLamp } from '../../model/groups'
 import { cueLamp } from '../../model/monitor'
@@ -20,9 +23,8 @@ import { stripChannels } from '../../model/banks'
 import { sendDestId } from '../../model/buses'
 import { heldSelLamp } from '../userKeys'
 
-const FADER_HEIGHT = 300
-
-export function ChannelStrip(props: { target: StripTarget; knob: ReactNode; number: string; width: number }) {
+/** `x`: middle of the strip in the overhead photo (geo.ts). `knobInfo`: the knob's value on the name display. */
+export function ChannelStrip(props: { target: StripTarget; knob: ReactNode; x: number; knobInfo?: KnobInfo; red?: boolean }) {
   const { target } = props
   const c = useStore((s) => s.console)
   const surface = useStore((s) => s.surface)
@@ -42,39 +44,64 @@ export function ChannelStrip(props: { target: StripTarget; knob: ReactNode; numb
   // [CUE] blinks while a DCA group the channel belongs to is cued (RM p67)
   const cueBlink = !isDca(target) && !!ch && stripChannels(target).some((id) => cueLamp(c, id) === 'blink')
 
+  const style = useStore((s) => activeUser(s.console.users).preference.nameDisplay)
+  const info = style === 'ENCODER INFO' ? props.knobInfo : undefined
+
   return (
-    <div className={`strip ${empty ? 'strip-empty' : ''}`} style={{ width: props.width }}>
-      <div className="strip-num">{props.number}</div>
-      <div className="strip-knob">{props.knob}</div>
-      <Key label="SEL" led="sel" lit={selLit} blink={linkBlink} onPress={() => sel(target)} onDown={() => target && holdSel(target)} onUp={() => releaseSel(target)} className="key-sel" />
-      <Key label="CUE" led="cue" lit={stripCue(c, target) || cueBlink} blink={cueBlink && !stripCue(c, target)} onPress={() => !empty && toggleStripCue(target)} className="key-cue" />
+    <div className={`strip ${empty ? 'strip-empty' : ''}`} style={{ transform: stripTransform(props.x) }}>
+      {props.knob}
+      <Key label="SEL" led="sel" {...SEL_KEY} lit={selLit} blink={linkBlink} onPress={() => sel(target)} onDown={() => target && holdSel(target)} onUp={() => releaseSel(target)} className="key-sel" />
+      <Key label="CUE" led="cue" {...CUE_KEY} lit={stripCue(c, target) || cueBlink} blink={cueBlink && !stripCue(c, target)} onPress={() => !empty && toggleStripCue(target)} className="key-cue" />
       <StripMeter levelDb={led} />
-      <Key label="ON" led="on" lit={!empty && lamp !== 'off'} blink={lamp === 'blink'} onPress={() => !empty && toggleStripOn(target)} className="key-on" />
-      <div className={`name-display ${send?.on ? 'nd-inverse' : ''}`}>
-        {!empty && (
-          <>
-            {send ? (
-              // SENDS ON FADER layout: label + send level, name, ⊙destination (RM p40)
-              <>
-                <div className="nd-label">
-                  {stripLabel(target)} <span className="nd-sof-level">{formatStep(fader)}</span>
-                </div>
-                <div className="nd-name">{stripName(c, target)}</div>
-                <div className="nd-value">⊙{c.channels[sendDestId(surface.sof.dest)].name}</div>
-              </>
-            ) : (
-              <>
-                <div className="nd-label">{stripLabel(target)}</div>
-                <div className="nd-name">{stripName(c, target)}</div>
-                <div className="nd-value">{formatStep(fader)}</div>
-              </>
-            )}
-          </>
-        )}
+      <Key label="ON" led="on" {...ON_KEY} lit={!empty && lamp !== 'off'} blink={lamp === 'blink'} onPress={() => !empty && toggleStripOn(target)} className="key-on" />
+      <div className={`name-display ${send?.on ? 'nd-inverse' : ''}`} style={{ top: STRIP.display }}>
+        {!empty &&
+          (send ? (
+            // SENDS ON FADER layout: label + send level, name, ⊙destination (RM p40)
+            <>
+              <div className="nd-top">⊙{c.channels[sendDestId(surface.sof.dest)].name}</div>
+              <Name text={stripName(c, target)} />
+              <Foot label={stripLabel(target)} value={formatStep(fader)} />
+            </>
+          ) : (
+            <>
+              {info && <div className="nd-top">{info.label}<span>{info.value}</span></div>}
+              {style === 'GR METER' && ch && <GrBars id={stripChannels(target)[0]} />}
+              <Name text={stripName(c, target)} />
+              <Foot label={style === 'GR METER' ? '' : stripLabel(target)} value={style === 'NAME ONLY' ? '' : formatStep(fader)} />
+            </>
+          ))}
       </div>
-      <div className={`color-indicator ${empty ? '' : `cc-${color}`}`} />
-      <Fader step={fader} height={FADER_HEIGHT} onChange={(v) => !empty && setStripFader(target, v)} onTouch={() => touchStripFader(target)} />
-      <div className="strip-num strip-num-bottom">{props.number}</div>
+      <div className={`color-indicator ${empty ? '' : `cc-${color}`}`} style={{ top: STRIP.color }} />
+      <Fader step={fader} x={STRIP.faderX} y={STRIP.fader} height={STRIP.faderH} red={props.red} onChange={(v) => !empty && setStripFader(target, v)} onTouch={() => touchStripFader(target)} />
+    </div>
+  )
+}
+
+/** Width of the display's letters: a long name is written narrower, so eight characters fit. */
+const NAME_W = 39
+const LETTER_W = 8.1
+export function Name({ text }: { text: string }) {
+  const k = Math.min(1, NAME_W / (Math.max(1, text.length) * LETTER_W))
+  return <div className="nd-name" style={k < 1 ? { transform: `translateX(-50%) scaleX(${k.toFixed(3)})` } : undefined}>{text}</div>
+}
+
+/** Bottom line of a name display: the channel, the fader's value. */
+function Foot({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="nd-foot">
+      <span className="nd-label">{label}</span>
+      <span className="nd-value">{value}</span>
+    </div>
+  )
+}
+
+/** NAME DISPLAY = GR METER: gain reduction of DYNAMICS 1 and 2 (RM p199 PREFERENCE), 0 … 30 dB from the right. TODO(verify) its scale */
+function GrBars({ id }: { id: string }) {
+  const gr = [useGrDb(id, 0), useGrDb(id, 1)]
+  return (
+    <div className="nd-gr">
+      {gr.map((db, i) => <div key={i}><i style={{ width: `${Math.round((Math.min(30, Math.abs(db)) / 30) * 100)}%` }} /></div>)}
     </div>
   )
 }
