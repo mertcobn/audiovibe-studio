@@ -145,7 +145,7 @@ export function Key(props: {
 const DEGREES_PER_DETENT = 12
 
 /** Cap colours: the MIX send groups, GAIN, PAN, DYNAMICS, HPF, the EQ; dark and light ones on the deck. */
-export type KnobCap = 'pink' | 'blue' | 'cyan' | 'purple' | 'green' | 'white' | 'red' | 'grey' | 'ice' | 'dark' | 'light'
+export type KnobCap = 'pink' | 'blue' | 'cyan' | 'purple' | 'green' | 'white' | 'red' | 'grey' | 'ice' | 'dark' | 'light' | 'black'
 
 /**
  * How a knob is seen. `deck`: standing on the deck. `panel`: from the front, standing out of the raised panel.
@@ -347,8 +347,9 @@ export const ControlDefs = memo(function ControlDefs() {
       <defs>
         <radialGradient id="cl5k-shade">{stops([[0.45, '#000', 0.55], [1, '#000', 0]])}</radialGradient>
         <radialGradient id="cl5k-cone" cx="0.5" cy="0.4">{stops([[0.6, '#0b0b0b'], [1, '#0b0b0b', 0]])}</radialGradient>
-        <radialGradient id="cl5k-dish" cx="0.6" cy="0.62" r="0.7">{stops([[0, '#fff', 0.24], [0.4, '#fff', 0.1], [0.7, '#000', 0.08], [1, '#000', 0.42]])}</radialGradient>
-        <linearGradient id="cl5k-hollow" x1="0.3" y1="0" x2="0.6" y2="1">{stops([[0, '#000', 0.2], [0.45, '#000', 0], [0.7, '#fff', 0.05], [1, '#fff', 0.24]])}</linearGradient>
+        {/* a dished cap under the photo's light: bright far rim, shaded hollow, bright near slope, dark near rim */}
+        <radialGradient id="cl5k-dish" cx="0.5" cy="0.46" r="0.56">{stops([[0, '#fff', 0], [0.62, '#fff', 0.02], [0.78, '#fff', 0.24], [0.88, '#fff', 0.1], [0.95, '#000', 0.25], [1, '#000', 0.5]])}</radialGradient>
+        <linearGradient id="cl5k-hollow" x1="0.42" y1="0" x2="0.58" y2="1">{stops([[0, '#000', 0.1], [0.2, '#000', 0.22], [0.5, '#000', 0.04], [0.72, '#fff', 0.14], [0.9, '#fff', 0.2], [1, '#fff', 0]])}</linearGradient>
         <linearGradient id="cl5k-fall" x1="0" y1="0" x2="0" y2="1">{stops([[0, '#000', 0.55], [0.45, '#000', 0.05], [0.8, '#fff', 0.03], [1, '#000', 0.4]])}</linearGradient>
         <radialGradient id="cl5k-dial-top" cx="0.4" cy="0.3">{stops([[0, '#454545'], [0.7, '#2a2a2a'], [1, '#1b1b1b']])}</radialGradient>
         <linearGradient id="cl5k-body">{stops([[0, '#2c2c2c'], [0.08, '#0c0c0c'], [0.22, '#1a1a1a'], [0.34, '#080808'], [0.52, '#1d1d1d'], [0.66, '#080808'], [0.86, '#191919'], [0.95, '#0a0a0a'], [1, '#323232']])}</linearGradient>
@@ -457,7 +458,7 @@ const FaderCap = memo(function FaderCap({ red }: { red?: boolean }) {
         <ellipse cx={13} cy={40} rx={13} ry={7} fill="url(#cl5k-chrome-light)" />
         <ellipse cx={w / 2} cy={h - 10.4} rx={16} ry={1.7} fill="url(#cl5k-chrome-dark)" />
       </g>
-      <path d={`M1.8 ${h / 2 + 0.5}H${w - 1.8}`} stroke={red ? '#c2514b' : '#3f3f3f'} strokeWidth={red ? 1.8 : 1.5} />
+      <path d={`M1.8 ${h / 2 + 0.5}H${w - 1.8}`} stroke={red ? '#bd7a72' : '#3f3f3f'} strokeWidth={red ? 1.8 : 1.5} />
     </svg>
   )
 })

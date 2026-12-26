@@ -305,17 +305,24 @@ function Defs() {
   )
   return (
     <defs>
-      {vs('cl5-face', 31, 1335, [[31, '#8a8889'], [33, '#383637'], [36, '#474546'], [40, '#615f60'], [45, '#625f60'], [50, '#535051'], [55, '#3f3e40'], [61, '#383839'], [85, '#363637'], [300, '#333333'], [450, '#303030'], [512, '#2b2b2b'], [528, '#2e2e2e'], [540, '#373736'], [553, '#3f3f3f'], [566, '#3c3c3c'], [590, '#373737'], [900, '#353535'], [1310, '#343434'], [1330, '#2c2c2c'], [1335, '#1c1c1c']])}
+      {vs('cl5-face', 31, 1335, [[31, '#8a8889'], [33, '#383637'], [36, '#474546'], [40, '#615f60'], [45, '#625f60'], [50, '#535051'], [55, '#3f3e40'], [61, '#383839'], [85, '#363637'], [300, '#333333'], [450, '#303030'], [512, '#2b2b2b'], [528, '#2e2e2e'], [540, '#323231'], [553, '#3a3a3a'], [566, '#393939'], [590, '#363636'], [900, '#353535'], [1310, '#343434'], [1330, '#2c2c2c'], [1335, '#1c1c1c']])}
       <linearGradient id="cl5-side-light">
         <stop offset="0" stopColor="#fff" stopOpacity="0.085" /><stop offset="0.28" stopColor="#fff" stopOpacity="0.03" /><stop offset="0.5" stopColor="#000" stopOpacity="0" /><stop offset="1" stopColor="#000" stopOpacity="0.16" />
       </linearGradient>
+      {/* the deck in the overhead photo: lighter toward both ends, darkest right of the middle */}
+      <linearGradient id="cl5-deck-light">
+        <stop offset="0" stopColor="#fff" stopOpacity="0.08" /><stop offset="0.2" stopColor="#fff" stopOpacity="0.05" /><stop offset="0.38" stopColor="#fff" stopOpacity="0" /><stop offset="0.55" stopColor="#000" stopOpacity="0.09" /><stop offset="0.68" stopColor="#fff" stopOpacity="0.02" /><stop offset="0.85" stopColor="#fff" stopOpacity="0.05" /><stop offset="1" stopColor="#fff" stopOpacity="0.12" />
+      </linearGradient>
+      {v('cl5-deck-in', HINGE_Y, HINGE_Y + 60, [[HINGE_Y, '#fff', 0], [HINGE_Y + 60, '#fff']])}
+      <mask id="cl5-deck-mask" maskUnits="userSpaceOnUse" x={0} y={HINGE_Y} width={W} height={END - HINGE_Y}><rect x={0} y={HINGE_Y} width={W} height={END - HINGE_Y} fill="url(#cl5-deck-in)" /></mask>
+      <clipPath id="cl5-face-clip"><path d={FACE} /></clipPath>
       {v('cl5-top-light', 31, 470, [[31, '#fff', 0.45], [33, '#000', 0.1], [40, '#fff', 0.2], [46, '#fff', 0.17], [56, '#fff', 0.06], [62, '#fff', 0.03], [470, '#fff', 0]])}
       {v('cl5-cl-light', flat(470), 640, [[flat(470), '#000', 0.22], [flat(510), '#000', 0.06], [538, '#fff', 0.02], [556, '#fff', 0.09], [575, '#fff', 0.05], [640, '#fff', 0]])}
-      {vs('cl5-cheek-v', 32, 1530, [[32, '#6b696a'], [44, '#5a5859'], [80, '#4e4c4d'], [500, '#474646'], [545, '#5b5a5a'], [590, '#5f5e5e'], [900, '#5a5959'], [1340, '#535252'], [1430, '#5f5e5e'], [1470, '#4c4b4b'], [1530, '#282727']])}
+      {vs('cl5-cheek-v', 32, 1530, [[32, '#6b696a'], [44, '#5a5859'], [80, '#4e4c4d'], [300, '#535253'], [500, '#525151'], [545, '#686767'], [590, '#6e6d6d'], [900, '#6b6a6a'], [1340, '#5f5e5e'], [1430, '#646363'], [1470, '#4c4b4b'], [1530, '#282727']])}
       <linearGradient id="cl5-cheek-h" gradientUnits="userSpaceOnUse" x1="0" x2="1" y1="0" y2="0" gradientTransform={`matrix(38 0 -90 ${END - 35} 112 100)`}>
         <stop offset="0" stopColor="#000" stopOpacity="0.1" /><stop offset="0.45" stopColor="#fff" stopOpacity="0.1" /><stop offset="0.75" stopColor="#fff" stopOpacity="0" /><stop offset="1" stopColor="#000" stopOpacity="0.3" />
       </linearGradient>
-      {vs('cl5-trim', 34, 1335, [[34, '#d9d7d3'], [52, '#efede8'], [62, '#9b9994'], [300, '#8f8e8a'], [490, '#83827e'], [530, '#a9a7a3'], [552, '#f2f0ec'], [600, '#ffffff'], [900, '#f4f3f1'], [1335, '#d8d6d3']])}
+      {vs('cl5-trim', 34, 1335, [[34, '#d9d7d3'], [52, '#efede8'], [62, '#9b9994'], [300, '#8f8e8a'], [490, '#83827e'], [530, '#a9a7a3'], [552, '#f2f0ec'], [600, '#ffffff'], [900, '#fdfcfb'], [1335, '#efeeec']])}
       {vs('cl5-arm', DECK_END, 1529, [[DECK_END, '#5d5b5b'], [DECK_END + 2, '#2a2928'], [DECK_END + 6, '#232222'], [1405, '#201f1f'], [1412, '#282727'], [1418, '#5a5958'], [1424, '#878582'], [1430, '#5b5854'], [1434, '#15130f'], [1450, '#0f0d0b'], [1464, '#0d0b0a'], [1465, '#3a3939'], [1466.5, '#121111'], [1468, '#242424'], [1500, '#363636'], [1518, '#363635'], [1529, '#2a2a29']])}
       {vs('cl5-arm-end', 1404, 1530, [[1404, '#fff', 0], [1424, '#fff', 0.14], [1452, '#fff', 0.02], [1530, '#000', 0.35]])}
       {v('cl5-bar', 486, 497, [[486, '#8f8b86'], [488.5, '#fdfcfa'], [491, '#e4e1dc'], [494, '#a19b93'], [497, '#4d4945']])}
@@ -348,6 +355,7 @@ export const Body = memo(function Body() {
       <CentrePanel />
       <RightPanel />
 
+      <rect x={60} y={HINGE_Y} width={W - 120} height={END - HINGE_Y} clipPath="url(#cl5-face-clip)" mask="url(#cl5-deck-mask)" fill="url(#cl5-deck-light)" />
       {/* the deck, drawn flat and seen at a slant */}
       <g transform={`matrix(1 0 0 ${SLANT} 0 ${HINGE_Y * (1 - SLANT)})`}>
         {/* the grey link between strips 8 and 9 */}
