@@ -70,7 +70,7 @@ export function SetupPage({ s, edit }: { s: Dm7State; edit: Edit }) {
               onClick={() => edit((d) => { d.setup.pair[k] = !p })} />
           ))}
           {/* Pan Link (RM p.116): the sends to a stereo pair of VARI buses follow the TO STEREO pan */}
-          <text x={8} y={184} className="dm7-s-t4 is-left is-bold">PAN LINK</text>
+          {u.pair.some((on, k) => on && !u.fixed[2 * k]) && <text x={8} y={184} className="dm7-s-t4 is-left is-bold">PAN LINK</text>}
           {u.pair.map((on, k) => on && !u.fixed[2 * k] && (
             <Check key={k} id={`bus-panlink-${k + 1}`} x={8 + k * 21.8} y={188} w={20.8} h={14} text={`${2 * k + 1}/${2 * k + 2}`} on={u.panLink[k]} cls="t2"
               onClick={() => edit((d) => { d.setup.panLink[k] = !u.panLink[k] })} />

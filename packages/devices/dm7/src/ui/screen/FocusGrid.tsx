@@ -86,8 +86,8 @@ export function FocusGrid({ s, value, prefix, onChange }: { s: Dm7State; value: 
         </g>
       ))}
       <Check id={`${prefix}-bysel`} x={79} y={H - 198} w={32} h={14} text="Set by SEL" on={bySel} cls="t3" onClick={() => setBySel(!bySel)} />
-      <Btn id={`${prefix}-allon`} x={472} y={33} w={30} h={11} text="All On" cls="t3" onClick={() => all(true)} />
-      <Btn id={`${prefix}-alloff`} x={504} y={33} w={30} h={11} text="All Off" cls="t3" onClick={() => all(false)} />
+      <Btn id={`${prefix}-allon`} {...(prefix === 'safe' ? { x: 18, y: 46, w: 40, h: 13 } : { x: 472, y: 33, w: 30, h: 11 })} text="All On" cls="t3" onClick={() => all(true)} />
+      <Btn id={`${prefix}-alloff`} {...(prefix === 'safe' ? { x: 18, y: 62, w: 40, h: 13 } : { x: 504, y: 33, w: 30, h: 11 })} text="All Off" cls="t3" onClick={() => all(false)} />
       {tab < 3 && grid()}
       {tab === 3 && RACKS.map(([k, t], j) => (
         <g key={k}>

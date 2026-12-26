@@ -378,7 +378,7 @@ function DynPanel({ s, c, k, y }: { s: Dm7State; c: Channel; k: 1 | 2; y: number
 /** What stands over everything on the centre screen: the console lock, the name keyboard, a question (model/confirm.ts). */
 export function TopLayer({ s, edit }: { s: Dm7State; edit: Edit }) {
   return (
-    <g>
+    <g className="dm7-screen">
       {s.ui.kbdOn && <Keyboard s={s} edit={edit} />}
       {askText(s) && <g transform={`scale(${SCREEN_W / 540} ${SCREEN_H / 244})`} className="dm7-s-menuwin"><Dialog text={askText(s)} onAnswer={(ok) => edit((d) => answer(d, ok))} /></g>}
     </g>
@@ -388,7 +388,7 @@ export function TopLayer({ s, edit }: { s: Dm7State; edit: Edit }) {
 /** Console Lock (RM p.94): the three screens while the console takes nothing; a touch asks for the password, or unlocks when none is set. */
 export function LockScreen({ w, h, edit }: { w: number; h: number; edit: Edit }) {
   return (
-    <g data-screen-btn="unlock" role="button" className="dm7-s-hit" onClick={() => edit((d) => { if (d.setup.password) kbdOpen(d, 'unlock'); else d.setup.locked = false })}>
+    <g data-screen-btn="unlock" role="button" className="dm7-screen dm7-s-hit" onClick={() => edit((d) => { if (d.setup.password) kbdOpen(d, 'unlock'); else d.setup.locked = false })}>
       <rect width={w} height={h} className="dm7-s-black" />
       <text x={w / 2} y={h / 2} className="dm7-s-t10 is-bold">CONSOLE LOCK</text>
     </g>

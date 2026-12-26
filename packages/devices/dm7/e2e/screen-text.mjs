@@ -9,17 +9,19 @@ const b = await chromium.launch(); const p = await b.newPage({ viewport: { width
 const errs = []; p.on('pageerror', (e) => errs.push(String(e)))
 await p.goto('http://localhost:5300/'); await p.waitForSelector('.dm7-screen')
 const SCREENS = { scene: 9, meter: 3, patch: 5, rack: 3, setup: 9, iodevice: 4, recorder: 1, liverec: 2, monitor: 4, chjob: 6 }
-const base = { screen: 'home', tab: 0, menu: false, viewL: 'overview', viewC: 'selected', util: 'udk', sofScreen: -1, encScreen: -1, kbdOn: false, grid: false, pick: -1, steal: '' }
+const base = { screen: 'home', tab: 0, menu: false, viewL: 'overview', viewC: 'selected', util: 'udk', sofScreen: -1, encScreen: -1, kbdOn: false, grid: false, pick: -1, steal: '', chWin: '' }
 const states = [['base', {}], ['swapviews', { viewL: 'selected', viewC: 'overview' }], ['menu', { menu: true }], ['bankOut', { bank: 1, bankC: 1 }], ['bankDca', { bank: 2, bankC: 2 }],
   ['sof', { sof: 0, sofScreen: 0 }], ['enc', { encScreen: 1 }], ['kbd', { kbdOn: true }], ['pick', { screen: 'patch', tab: 0, pick: 0 }], ['grid', { screen: 'patch', tab: 0, grid: true }], ['steal', { screen: 'patch', tab: 0, grid: true, steal: '0|OMNI 2' }]]
 for (const [sc, n] of Object.entries(SCREENS)) for (let t = 0; t < n; t++) states.push([`${sc}-${t}`, { screen: sc, tab: t }])
+for (const w of ['input', 'delay', 'dout', 'insert', 'sends', 'dyn1', 'dyn2', 'safe', 'assign', 'pair', 'library']) states.push([`ch-${w}`, { chWin: w }])
+states.push(['pick-out', { screen: 'patch', tab: 2, pick: 0, pickCat: 'BUS' }], ['pick-chout', { screen: 'patch', tab: 2, pick: 0, pickCat: 'CH' }], ['pick-rec', { screen: 'patch', tab: 3, pick: 0, pickB: true }], ['pick-sub', { screen: 'patch', tab: 4, pick: 0, pickCat: 'OMNI' }])
 for (const u of ['home', 'monitor', 'scenes', 'assist', 'saveload', 'loudness', 'system', 'manual']) states.push([`util-${u}`, { util: u }])
 const report = []
 for (const [name, ui] of states) {
   await p.evaluate((ui) => window.__dm7.setUi(ui), { ...base, ...ui }); await p.waitForTimeout(120)
   const issues = await p.evaluate(() => {
     const out = []
-    const scr = [...document.querySelectorAll('.dm7-screen')]
+    const scr = [...document.querySelectorAll('.dm7-screen')].filter((s) => s.querySelector('rect'))
     const sb = scr.map((s) => s.querySelector('rect').getBoundingClientRect())
     const texts = [...document.querySelectorAll('.dm7-screen text')].filter((t) => t.textContent.trim() && getComputedStyle(t).display !== 'none' && getComputedStyle(t).visibility !== 'hidden')
     const info = texts.map((t) => { const r = t.getBoundingClientRect(); return { t, r, s: scr.findIndex((s) => s.contains(t)), txt: t.textContent.trim().slice(0, 30) } }).filter((i) => i.r.width > 0).filter((i) => { const h = document.elementFromPoint((i.r.left + i.r.right) / 2, (i.r.top + i.r.bottom) / 2); return h === i.t || i.t.contains(h) })
