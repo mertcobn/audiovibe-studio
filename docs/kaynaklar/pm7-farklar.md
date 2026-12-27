@@ -1,0 +1,54 @@
+---
+cihaz: Yamaha RIVAGE PM7 (CSD-R7)
+tur: kılavuz fark listesi
+kilavuz: 50923541.pdf (OM)
+kod: packages/devices/pm7
+alindi: proje dosyaları ekipman/yamaha-pm7/kilavuz-farklari.md, 28 Aralık 2026
+---
+
+> **Okurken:** Adı geçen görseller yalnız proje dosyalarında, `ekipman/yamaha-pm7/`.
+
+# PM7: kılavuz ve fotoğrafla farklar (26 Aralık 2026)
+
+Kaynaklar: Operation Manual (OM, `50923541.pdf`, resimlerinin çoğu PM10), Yamaha'nın dört CSD-R7 fotoğrafı, `rivage_drawing_CSD-R7.pdf`, blok şema E0, Setup Guide.
+Görseller: `denetim-on.png`, `denetim-arka.png` (üstte gerçek, altta site), `denetim-ekranlar.png` (solda kılavuz, sağda site).
+
+## ✅ Denetimde bulunup düzeltilenler
+- Ön panel (fotoğraf): knob'lar, fader kafaları, 9-12 tuşları, talkback jakı, ibreli knob'lar, USB yuvaları.
+- Ön kenar hiç yoktu (Yamaha çizimi, OM s. 72): PHONES A/B jakları ve LEVEL knob'ları, BRIGHTNESS, kulaklık askısı. PHONES A ve B ayrı ayrı duyulur, B'nin insert'leri de.
+- Ekran (OM): menü çubuğunun simgeleri, yanan menü, durum lambaları, [E]; METER, MONITOR, DCA/MUTE pencereleri; rack, recorder, Automixer ve plug-in panellerinin renkleri; BUS SETUP'ta N-1 OWNER başlığı (s. 146).
+- Dynamics, EQ ve HPF'in fabrika değerleri, knob dönüş aralıkları, COMP260'ın altın knob'ları, eğri renkleri.
+- RACK MOUNT > OUTBOARD: dış cihaz insert'i takılır, portları seçilir, ses oradan geçer.
+- DIRECT OUT "POST ON", oradaki insert'lerden sonra alınır.
+- Recorder'ın şarkıları ve listeleri sayfa yenilenince kalır (bu tarayıcıda).
+
+## ✅ Sonra kapananlar (26 Aralık 2026)
+- I/O RACK penceresi ve kart ayarları (OM s. 112-119), görsel `karsilastirma-io-rack.png`.
+- USB girişleri DIRECT IN, RTA ve KEY IN'de.
+- MIDI program/control change, MTC, MMC, clock, TC IN, FADER START, GPI OUT lambaları; görsel `karsilastirma-midi-gpi.png`.
+- Recorder: gerçek WAV/MP3, seçilen sample rate, ID3.
+
+## ⬜ Açık: çalışmayan ya da eksik
+- SAVE/LOAD (OM s. 344-353) ve CSV: çizili, çalışmaz. Mikser dosyaları bütün mikserlerde beklemede (Mert, 19 Aralık).
+- H3000: 17 program da çalar, ama yalnız 101'in değerleri kılavuzdan. Öbür 16'sı tahmin; kaynak yeniden arandı, bulunamadı.
+- MAINTENANCE'ta PORT TRIM, SYSTEM LOG ve LICENSE yalnız çizim.
+- MIDI CONTROL CHANGE'in parametre listesi tam değil (Yamaha Data List s. 43 indirilemedi).
+- GPI: tarayıcıda jak olmadığı için dışarı sinyal gitmez, yalnız lambalar gösterir.
+- Plug-in SEND dönüşü bir blok (2,7 ms) geç gelir.
+- Recorder: kayıt en çok 30 dk; ses motoru 44,1 kHz, daha yüksek sample rate ek ses taşımaz.
+
+## ⬜ Açık: kaynağı bulunamadı, tahmin (kodda TODO(verify))
+- Efektlerin, SILK'in, EQ ve dynamics'in tınısı: kendi hesabımız, gerçek cihazla karşılaştırılmadı.
+- Ön kenarın renkleri (fotoğrafı yok, yalnız çizgi çizimi var).
+- Çıkış sayaçlarının yeri (kılavuz PM10 gösterir), çıkışların fabrika dynamics türü (COMP260 varsayıldı).
+- HOLD, DECAY, KEY IN Q ve RATIO knob'larında ibrenin ara konumları; sönük GT/C2 yazısının parlaklığı.
+- Fabrika sahne adı, fabrika çıkış patch'i, LCD kısaltmaları, MONITOR DEFINE'ların fabrika değerleri.
+- OUTBOARD'da stereo kanalın ikinci port çifti; recorder'ın GAIN aralığı ve sarma hızı.
+- Tam liste: `packages/devices/pm7/CLAUDE.md`.
+
+## Bilerek farklı
+- CH 120, MIX 60, MATRIX 24: CSD-R7'nin kılavuzdaki sayıları. Blok şema E0'daki 144/72/36 sonraki yazılımın.
+- SURROUND ve Dual Console ilk sürümde yok (plan).
+- CUE B sayacı kılavuzdaki gibi çizili; PM7 fotoğrafında yok.
+- STEREO A/B'nin renk çubuğu bizde RED; fotoğrafta soluk pembe (`#ffd0cd`).
+- Ekran ve LCD aynı değeri gösterir; Yamaha'nın fotoğrafında ikisi birbirini tutmuyor.
