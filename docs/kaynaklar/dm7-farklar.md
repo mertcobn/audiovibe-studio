@@ -1,0 +1,64 @@
+---
+cihaz: Yamaha DM7
+tur: kılavuz fark listesi
+kilavuz: kilavuz-referans.pdf (RM), kilavuz.pdf (OM)
+kod: packages/devices/dm7
+alindi: proje dosyaları ekipman/yamaha-dm7/kilavuz-farklari.md, 28 Aralık 2026
+---
+
+> **Okurken:** Tarih sırasıyla yazıldı. Çelişki olursa en alttaki 26 Aralık 2026 bölümü geçerli.
+
+# DM7 ekran menüleri · kılavuzla farklar
+
+Claude, 19 Aralık 2026 (aşama 5). Kaynak: referans kılavuz `kilavuz-referans.pdf` (sayfa no = basılı no). Menüler kodda tek yerde: `packages/devices/dm7/src/ui/screen/specs.ts`, testi `src/menus.test.ts`.
+
+## Kılavuzla aynı olanlar
+- **Araç çubuğu (s.52):** sahne alanı → SCENE, metreler → METER, Patch, Rack, menü düğmesi (≡). Orta ekranda tıklanır.
+- **Menü çubuğu (s.52):** Setup, Patch, Rack, I/O Device, Recorder, Live Rec, Monitor, Ch Job. Her biri kendi ekranını açar, × ile SELECTED CHANNEL VIEW'a dönülür.
+- **Ekran sekmeleri:** PATCH (s.161) Input Ch / Output Ch / Output Port / Recording / Sub In · RACK (s.245) Premium / FX / EQ · MONITOR (s.225-244) MONITOR / CUE / OSCILLATOR / TALKBACK · METER (s.382) Input / Output / DCA · CH JOB (s.214-224) DCA GROUP ASSIGN / MUTE GROUP ASSIGN / CH LINK / CH COPY / CH DEFAULT / CH MOVE.
+- **UTILITY HOME düğmeleri (s.285):** User Defined Keys, Monitor, Scene List, Assist (Beta), Save/Load, Loudness Meter, System, Manual (listede tanımlı, çizimde henüz yok, aşağıya bak).
+- **PATCH Input Ch (s.161-162) çalışıyor:** 12 satır, ▲▼ ile CH 1-120; Input A düğmesi patch seçim penceresini açar ("Patch to CH 1: ch 1 (Input A)"), OMNI 1-32 ve DANTE 1-144 kategorileri, Clear Patch, Sequential Patch. Seçilen giriş sese hemen yansır, Rio head amp eşlemesi de yeni patch'i izler.
+- **PATCH Output Port (s.166) çalışıyor:** OMNI OUT 1-16, AES/EBU OUT 1/2, 3/4; kaynak MIX 1-48, MATRIX 1-12, ST L/R ya da kapalı. Sese yansır.
+
+## Farklar (bilerek ya da henüz yapılmadı)
+1. **Fabrika patch'i TODO(verify):** gerçek konsolda boş/fabrika durumunda Input A ne gösteriyor bilmiyoruz. Bizde elle seçilmemiş kanal: o UNIT ID'li Rio ağdaysa DANTE n, yoksa OMNI n (CH 1-32), yoksa ----. Kılavuz s.161 resminde CH 1-12 = OMNI 1-12. Gerçek cihazla ya da Mert'in bir `.dm7f` dosyasıyla doğrulanmalı.
+2. **Rio patch'i TODO(verify):** DANTE n = UNIT ID'ye göre Rio girişi (Y1 → DANTE 1-32, Y2 → 33-64…). Gerçek DM7'de bu eşleme I/O DEVICE > DANTE PATCH ekranında (s.199) ya da Dante Controller'da yapılır; bizde sabit. Rio OUTPUT k = OMNI OUT k da sabit.
+3. **Patch seçim penceresi kategorileri:** kılavuzda OMNI, DANTE, USB, PY Slot, Premium, FX… (s.162); bizde yalnızca OMNI ve DANTE (diğerlerinin sesi yok). HA Info (Take From Port / Take From Channel) yok: DM7 her zaman kendi kanal gain'ini porta yazar.
+4. **AES/EBU IN 1-4** OMNI kategorisinde değil (kılavuz resminde OMNI ile aynı sayfada AES 1-4 var); AES girişlerinin sesi yok.
+5. **Input B, Direct Out, Insert sütunları** çizili ama boş (----), basınca bir şey olmaz. Grid View ve Universe View yok.
+6. **Output Ch, Recording, Sub In sekmeleri** ve PATCH dışındaki bütün ekranlar (SCENE, METER, RACK, SETUP, I/O DEVICE, RECORDER, LIVE REC, MONITOR, CH JOB) yalnızca başlık + sekmelerle açılır, içleri boş.
+7. **SETUP ve I/O DEVICE** gerçekte alt ekran düğmeleriyle açılıyor; bizde alt ekranlar sekme olarak dizildi (GENERAL, USER SETUP, BUS SETUP, WORD CLOCK, MIDI/GPI, DATE/TIME, NETWORK, PY Slot, DM7 CONTROL SETUP / DANTE SETUP, DANTE I/O DEVICE, CONSOLE I/O, DANTE PATCH).
+8. **Sol ekran (OVERVIEW)** ve **7" Utility ekranı** hâlâ resim: araç çubuğu ve menü yalnızca orta ekranda çalışıyor. Utility HOME ekranı çizilmedi (ekranda USER DEFINED KEYS duruyor).
+9. **[HOME] tuşu ve TOUCH AND TURN** bağlı değil; değerler yalnızca ekrandaki düğmelerle değişir.
+10. Menü çubuğu simgeleri (dişli, kulaklık…) çizilmedi, yalnızca yazılar var.
+
+## Sırada (öneri)
+- Fabrika patch'ini gerçek bir `.dm7f` ya da konsol fotoğrafıyla doğrula (aşama 6).
+- MONITOR (CUE/PHONES) ve CH JOB (DCA/MUTE GROUP ASSIGN) ekranlarının içi: modelde DCA ve mute grubu zaten var.
+- Utility HOME ekranı ve sol ekranın araç çubuğu.
+
+## Güncelleme · 19 Aralık 2026 akşam (canlı ekranlar + menü içerikleri)
+Üç dokunmatik ekran canlı çizim; bütün menü ekranlarının içi dolu ve çalışıyor. Yukarıdaki 6, 8, 9 ve 10. maddeler kapandı.
+- **SCENE (s.73-90):** Scene List (Store klavye ile ad, Update, Recall, Recall Undo, Duplicate, Delete, Clear Mix Data, 500 sahne), FOCUS (8 kategori: HA, EQ, Dynamics, Fader/ON, Send, Name, DCA/Mute, Output), FADE TIME (fader'lar süre boyunca kayar), Recall Safe (CH 1-120, MIX 1-48), Global Paste. Fark: FOCUS kılavuzdaki gibi kanal × parametre tablosu değil, kategori düzeyinde. PLAYBACK LINK yalnız görünüm (USB yok).
+- **METER (s.382):** Input 120 kanal (Pre Fader / Post On), Output MIX 1-48, MATRIX 1-12, ST L/R, DCA 1-24.
+- **CH JOB (s.214-224):** DCA ve MUTE GROUP ASSIGN (duyulur), CH LINK A-H (HA, EQ, dinamik, fader, ON, send'ler birlikte), CH COPY, CH DEFAULT, CH MOVE.
+- **MONITOR (s.225-244):** kaynak STEREO / MIX 1-48, PHONES, DIMMER, MONO, CUE (MIX/LAST, PFL/AFL, seviye; CUE'lanan kanal kulaklıkta duyulur), OSCILLATOR (sine/pink, frekans, seviye, MIX/ST atama; duyulur), TALKBACK (açık/kapalı, seviye, atama; mikrofon olmadığı için ses yok).
+- **RACK (s.245-250, eklenti listesi s.350):** FX Rack 1-16, 19 eklenti (HD/R3/N2 reverb'ler, Early Ref., Mono/Stereo/Ping Pong/LCR delay, Chorus, Flanger, Phaser, HQ.Pitch, Auto Pan, Tremolo), 6 parametre. Fark: gerçekte FX çıkışı bir giriş kanalına patch'lenir; bizde STEREO'ya Return seviyesiyle döner, giriş MIX 1-48'den seçilir. Premium Rack 1-8: CL5'in Portico 5033/5043, U76, Opt-2A, EQ-1A, Dynamic EQ, Buss Comp 369 işlemcileri kanala insert (DaNSe ve DM7'ye özgü diğerleri yok). EQ Rack 1-16: 31 bant GEQ, MIX/STEREO/MATRIX'e takılır (PEQ yok).
+- **SETUP:** GENERAL (parlaklık 1-4 ekranları gerçekten karartır, 8 anahtar), USER SETUP, BUS SETUP (VARI/FIXED duyulur; STEREO PAIR yalnız ayar), WORD CLOCK, MIDI/GPI, DATE/TIME (canlı saat, biçim), NETWORK, PY Slot (boş), DM7 CONTROL SETUP. Çoğu anahtar kaydedilir ama sese etkisi yok.
+- **I/O DEVICE:** DANTE SETUP (Console ID, Secondary, Latency, bit), DANTE I/O DEVICE (ağdaki Rio'lar ve 32 HA'sı, dokununca TOUCH AND TURN), CONSOLE I/O (OMNI IN 1-32 HA), DANTE PATCH (salt okunur, sabit eşleme).
+- **RECORDER:** STEREO'yu tarayıcı belleğine kaydeder, kaydı çalar (sayfa kapanınca silinir, USB yok). **LIVE REC / DAW REMOTE:** yalnız görünüm, kanal arm düğmeleri; DAW bağlantısı yok.
+- **PATCH:** Output Ch (her çıkış kanalının çaldığı portlar). Recording ve Sub In boş.
+
+## Güncelleme · 19 Aralık 2026 gece (eksik işlemciler)
+- **PEQ:** EQ rack'leri 31BandGEQ ya da 8BandPEQ olabiliyor (8 bant frekans/gain/Q, ATT), duyuluyor. PRECISE/AGGRESSIVE gibi EQ tipleri, RTA, EQ A/B LINK yok.
+- **DaNSe:** Premium rack'te. TIGHTNESS, LOW/HIGH FREQ, THRESHOLD, GAIN1-6, LINK, LEARN var ve duyuluyor. Yamaha algoritmayı yayınlamıyor: biz aynı kontrollerle 6 bantlı gürültü bastırıcı yaptık. REVERT yok.
+- **FX dönüşü:** gerçek DM7 gibi FX çıkışları PATCH'te giriş kanalına bağlanıyor (kategori FX, FX1 L…FX16 R). Fabrikada CH 113-120 = FX1-4 L/R (gerçek fabrika ayarı doğrulanmadı). Eski kayıtlarda bu kanallar boş kalır, PATCH'ten elle bağlanır.
+- **Talkback:** açılınca seçilen MIX/STEREO'ya gidiyor. Kaynak TALKBACK jakı (mikrofon olmadığı için test sesi) ya da INPUT 1-32. +48V, GC, HPF, Talkback Output yok.
+- **LIVE REC / DAW REMOTE:** sitenin DAW kaynağına (audiovibe Send) bağlı: bağlantı durumu ve gelen track adları görünüyor. DAW'a kayıt ve DAW'ı uzaktan yönetme yok (eklenti bunu yapmıyor).
+
+## Güncelleme · 26 Aralık 2026 (kapanan eksikler)
+Yukarıdaki maddelerle çelişirse bu bölüm geçerlidir.
+- **Kapandı:** recorder kaydı sayfa kapanınca kalır (aynı tarayıcıda) · SETUP: PREFERENCE, DELAY COMPENSATION, PAN LINK, Console Lock, +48V Active, parlaklık · FOCUS ve RECALL SAFE kanal kanal · PLAYBACK LINK · talkback +48V, GC, HPF · Premium Rack 64 yuva, Vintage Phaser, HQ. Pitch, Equalizer601, Dynamic EQ4, Portico 5045, Comp276, MBC4 · kanal pencereleri ve kütüphanesi · PATCH'te Direct Out, Insert, Recording, Sub In.
+- **Açık:** AUTOMIXER · Send Point seçimi · MONITOR delay, Center CH, plug-in insert · DCA Roll-out · GPI/MIDI sahne olayları · SURROUND · DM7 Control donanımı · User Key ve yetki düzeyleri · plug-in içinde Tap ve Key In · Direct Out, insert ve delay noktası seçimi · bazı FX tipleri (Space Simulator, Gate Reverb, Reverse Gate, Cross/Tempo Delay, Echo, Symphonic, Analog Delay, Rotary) · recorder'da sample rate yalnız etiket.
+- **Kapsam dışı (Mert):** gerçek `.dm7f` dosyası.
+- **Gerçek cihazla doğrulanmalı:** delay compensation taban gecikmesi, fabrika değerleri.

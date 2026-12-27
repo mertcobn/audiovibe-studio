@@ -12,6 +12,7 @@ CL5, Rio, splitter gibi cihazlar kendi görünümleriyle ayrı cihaz projeleridi
 - Şu anki durum ve sıradaki işler: `docs/handoff.md` en üstteki "Şu an" bölümü (son plan: `docs/superpowers/plans/2026-12-09-plan4-cl5-birebir.md`)
 - Nerede kaldık: `docs/handoff.md`
 - Bütün işler, öncelik ve sıra: `docs/roadmap.md`
+- Orijinal kılavuzlar (hangi PDF ne, hangi sayfada ne var) ve mikser mikser bilinen farklar: `docs/kaynaklar/README.md`. Kılavuzla karşılaştırma işi buradan başlar.
 - Yeni ekipman (mikser, stage box, splitter…): Mert "<model> ekle, yap" deyince `docs/yeni-ekipman.md` baştan sona uygulanır ve `.claude/skills/ekipman-ekle/SKILL.md` (bitiş ölçütleri, Mert'in kuralları, bilinen tuzaklar; çelişirse skill kazanır); veri `ekipman/<marka-model>/` (proje dosyaları), şablon `docs/ekipman-bilgi-sablonu.md`.
 
 ## Yapı
