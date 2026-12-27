@@ -6,6 +6,8 @@ import { SelectedChannelView } from './SelectedChannelView'
 import { FunctionAccessArea } from './FunctionAccessArea'
 import { useStore } from '../store'
 import { setMuteMaster } from '../../model/groups'
+import { SendWindow } from './popups/SendWindow'
+import { openSendWindow } from './popups/sendActions'
 import { touchAndTurn } from './multifunction'
 import { setPairStereo } from '../../model/buses'
 
@@ -82,17 +84,41 @@ describe('SEND field (RM p7)', () => {
     click(button(cells()[2], 'ON'))
     expect([s().console.channels.STIN1L.sends[2].on, s().console.channels.STIN1R.sends[2].on]).toEqual([!was, !was])
   })
-  it('a SEND knob opens the SEND 8ch window of its bus, its channel on TOUCH AND TURN', () => {
-    select('CH20')
-    click(cells()[4].querySelector('.sk-wrap')!)
+  const columns = () => [...render(<SendWindow />).container.querySelectorAll('.gp-head > div:not(.gp-head-name)')].map((x) => x.textContent).filter((t) => t)
+  const press = (k: number) => click(cells()[k].querySelector('.sk-wrap')!)
+  const bank = (key: number) => s().editSurface((x) => void (x.centralogic.overviewBank = { mode: 'input', key }))
+  it('a SEND knob opens the 8ch window of its bus with the selected channel in it, its knob touched', () => {
+    bank(2)
+    select('CH3')
+    press(4)
     expect(s().surface.popup).toEqual({ kind: 'SEND', dest: 4 })
+    expect(columns()).toEqual(['CH1', 'CH2', 'CH3', 'CH4', 'CH5', 'CH6', 'CH7', 'CH8'])
+    expect(s().surface.focusKnob).toBe('level@2')
+    const was = s().console.channels.CH3.sends[4].level
+    touchAndTurn(3, false)
+    expect(s().console.channels.CH3.sends[4].level).toBeGreaterThan(was)
+  })
+  it('a bank key then shows its channels; [SEL] goes back to the selected channel', () => {
+    select('CH3')
+    press(4)
+    bank(3)
+    expect(columns()[0]).toBe('CH25')
+    cleanup()
+    s().editSurface((x) => void (x.selected = 'CH12'))
+    expect(columns()[0]).toBe('CH9')
+  })
+  it('opened from OVERVIEW: its bank, whatever is selected', () => {
+    bank(2)
+    select('CH1')
+    openSendWindow(0, 3)
+    expect(columns()[0]).toBe('CH17')
     expect(s().surface.focusKnob).toBe('level@3')
   })
-  it('a channel that is not on the Centralogic strips: the window opens with no knob touched', () => {
-    select('CH3')
-    click(cells()[4].querySelector('.sk-wrap')!)
-    expect(s().surface.popup).toEqual({ kind: 'SEND', dest: 4 })
-    expect(s().surface.focusKnob).toBeNull()
+  it('ST IN: the eight stereo channels, both sides in a column', () => {
+    select('STIN2R')
+    press(4)
+    expect(columns()).toEqual(['ST IN1L', 'ST IN2R', ...[3, 4, 5, 6, 7, 8].map((n) => `ST IN${n}L`)])
+    expect(s().surface.focusKnob).toBe('level@1')
   })
   it('STEREO pair: PAN on the left without ON, one ON for the two buses; both knobs open the window', () => {
     select('CH1')

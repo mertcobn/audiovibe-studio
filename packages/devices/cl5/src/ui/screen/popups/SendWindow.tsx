@@ -1,10 +1,8 @@
 // MIX SEND / MATRIX SEND window: the sends of eight channels to one destination (RM p38-39).
 
-import { stripChannels } from '../../../model/banks'
 import { editLinkedSends, isFixedDest, isMatrixDest, isStereoDest, sendDestId, sendPan, sendSlot, setAllSendPoint, stepDest } from '../../../model/buses'
 import { FADER_TOP_STEP, formatPan, PAN_LIMIT } from '../../../model/fader'
-import { MIX_COUNT } from '../../../model/ids'
-import { centralogicStrips } from '../../../model/surface'
+import { channelKind, MIX_COUNT } from '../../../model/ids'
 import { useStore } from '../../store'
 import { knobAngle } from '../../params'
 import { SEND_GROUP_COLORS, sendValue } from '../../labels'
@@ -12,6 +10,7 @@ import { knobFocus, useKnobFocusSubscription } from '../knobFocus'
 import { GrayCircle, ScreenButton, ScreenKnob } from '../widgets'
 import { ChannelHead } from './GainPatchWindow'
 import { Window } from './Window'
+import { windowStrips } from './windowStrips'
 
 /** Knob color of a destination: the SELECTED CHANNEL send knob group (pink, blue, cyan, purple). */
 function destColor(dest: number) {
@@ -19,13 +18,9 @@ function destColor(dest: number) {
   return SEND_GROUP_COLORS[Math.floor(k / 4)]
 }
 
-/** Channels of the eight columns: the Centralogic OVERVIEW bank (both sides of a stereo pair). */
-function sendColumns(): string[][] {
-  return centralogicStrips(useStore.getState().surface.centralogic.overviewBank).map(stripChannels)
-}
-
 function Column({ ids, dest, col }: { ids: string[]; dest: number; col: number }) {
   const c = useStore((s) => s.console)
+  const selected = useStore((s) => s.surface.selected)
   useKnobFocusSubscription()
   const id = ids[0]
   const slot = id === undefined ? undefined : sendSlot(id, dest)
@@ -41,7 +36,7 @@ function Column({ ids, dest, col }: { ids: string[]; dest: number; col: number }
   const color = destColor(dest)
   return (
     <div className="snd-col">
-      <ChannelHead id={id} />
+      <ChannelHead id={ids.includes(selected) ? selected : id} />
       <div className="snd-btns">
         {!fixed && (
           <ScreenButton variant="on" on={send.pre} className="snd-btn" onPress={() => edit((s) => void (s.pre = !s.pre))}>
@@ -54,7 +49,7 @@ function Column({ ids, dest, col }: { ids: string[]; dest: number; col: number }
       </div>
       <div className="snd-knob">
         {stereo && !fixed && (
-          <ScreenKnob color={color} size={34} angle={knobAngle(sendPan(c, id, dest), -PAN_LIMIT, PAN_LIMIT)} value={formatPan(sendPan(c, id, dest))} caption="PAN" {...knobFocus('snd:pan', `pan@${col}`)} />
+          <ScreenKnob color={color} size={34} angle={knobAngle(sendPan(c, id, dest), -PAN_LIMIT, PAN_LIMIT)} value={formatPan(sendPan(c, id, dest))} caption={channelKind(id) === 'stin' && c.channels[id].panMode === 'balance' ? 'BAL' : 'PAN'} {...knobFocus('snd:pan', `pan@${col}`)} />
         )}
       </div>
       <div className="snd-knob">
@@ -81,6 +76,7 @@ export function SendWindow() {
   const popup = useStore((s) => s.surface.popup)
   const c = useStore((s) => s.console)
   useStore((s) => s.surface.centralogic.overviewBank)
+  useStore((s) => s.surface.selected)
   if (popup?.kind !== 'SEND') return null
   const { dest } = popup
   const matrix = isMatrixDest(dest)
@@ -125,7 +121,7 @@ export function SendWindow() {
         </button>
       </div>
       <div className="snd-cols">
-        {sendColumns().map((ids, i) => (
+        {windowStrips().map((ids, i) => (
           <Column key={i} ids={ids} dest={dest} col={i} />
         ))}
       </div>

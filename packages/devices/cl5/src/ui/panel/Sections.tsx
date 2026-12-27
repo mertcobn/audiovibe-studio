@@ -23,6 +23,7 @@ import { dx, dy, ux } from './geo'
 import { Print } from './Print'
 import { sendKnobKey } from '../../model/buses'
 import { openDynWindow, openEqWindow } from '../screen/popups/procChannels'
+import { openSendWindow, openToStereoWindow } from '../screen/popups/sendActions'
 
 /** Alternate mode (RM p198): send knobs switch PRE/POST when turned and ON when pressed; HPF/DYNAMICS knobs switch on/off. */
 function altTurn(ids: string[], param: ParamKey, d: number): void {
@@ -49,16 +50,24 @@ function altPress(ids: string[], param: ParamKey): void {
 /**
  * POPUP APPEARS WHEN KNOB(S) PRESSED (RM p196): while SELECTED CHANNEL VIEW is shown, a pressed
  * knob opens its 1ch window (SEND/PAN: 8ch). TODO(verify) the GAIN and PAN windows; HPF/EQ and
- * DYNAMICS open their windows.
+ * DYNAMICS open their windows. Pressed again, the knob closes its window (RM p6).
  */
 function knobPopup(param: ParamKey, dest?: number): void {
   const st = useStore.getState()
+  const open = st.surface.popup
+  const mine =
+    param === 'hpf' || param.startsWith('eq:') ? open?.kind === 'EQ'
+    : param === 'dyn1' || param === 'dyn2' ? open?.kind === 'DYNAMICS' && open.d === (param === 'dyn1' ? 0 : 1)
+    : param === 'gain' ? open?.kind === 'GAIN_PATCH'
+    : param === 'pan' ? open?.kind === 'TO_STEREO'
+    : open?.kind === 'SEND' && open.dest === dest
+  if (mine) return st.closePopup()
   if (param === 'hpf' || param.startsWith('eq:')) openEqWindow('1ch')
   else if (param === 'dyn1' || param === 'dyn2') openDynWindow(param === 'dyn1' ? 0 : 1, '1ch')
   else if (param === 'gain') st.openPopup({ kind: 'GAIN_PATCH', tab: '1ch', param: gainParam() === 'dgain' ? 'digital' : 'analog' })
   // TODO(verify) the PAN knob's window: TO STEREO/MONO, as the PAN/BAL field leads there (RM p196)
-  else if (param === 'pan') st.openPopup({ kind: 'TO_STEREO', tab: '8ch' })
-  else if (dest !== undefined) st.openPopup({ kind: 'SEND', dest })
+  else if (param === 'pan') openToStereoWindow()
+  else if (dest !== undefined) openSendWindow(dest)
 }
 
 /**
@@ -71,7 +80,7 @@ function sofKnobPress(dest: number): void {
   // the knob of the bus already selected: pressed again it cues that bus (OM p12)
   const again = st.surface.sof.dest === dest
   st.sofSelect(dest)
-  if (!again) st.openPopup({ kind: 'SEND', dest })
+  if (!again) openSendWindow(dest)
 }
 
 function SelKnob(props: { param: ParamKey; x: number; y: number; cap: KnobCap; dest?: number; chord?: string; onChord?: () => void }) {

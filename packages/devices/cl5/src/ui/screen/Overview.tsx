@@ -4,7 +4,7 @@
 import { isDca, stripChannels, type StripTarget } from '../../model/banks'
 import { ALL_CHANNEL_IDS, channelKind, channelLabel, isInput } from '../../model/ids'
 import { formatPan, PAN_LIMIT } from '../../model/fader'
-import { centralogicStrips, sendKnobIndices } from '../../model/surface'
+import { centralogicStrips, sendKnobIndices, sendLabel } from '../../model/surface'
 import { useStore } from '../store'
 import { HA_GAIN_MAX, HA_GAIN_MIN, knobAngle, sendIndexFor } from '../params'
 import { headAmpOf } from '../../model/headamp'
@@ -143,11 +143,13 @@ function OverviewColumn({ target, col }: { target: StripTarget; col: number }) {
               const si = sendIndexFor(id, idx)
               const send = si === undefined ? undefined : ch.sends[si]
               if (!send) return <div key={side} className="ov-send-empty" />
-              // FIXED buses show the SEND ON/OFF button instead of the knob on OVERVIEW (RM p15)
+              // FIXED buses show the SEND ON/OFF button with the bus number instead of the knob on OVERVIEW (RM p15)
               if (sendRole(c.buses, idx) === 'fixed')
                 return (
-                  <ScreenButton key={side} variant="on" on={send.on} className="ov-send-onoff" onPress={() => useStore.getState().editConsole((x) => editLinkedSends(x, id, idx, (s) => void (s.on = !send.on)))}>
-                    ON
+                  <ScreenButton key={side} variant="on" on={send.on} className="ov-send-onoff" onPress={() => useStore.getState().editConsole((x) => {
+                    for (const i of stripChannels(target)) editLinkedSends(x, i, idx, (s) => void (s.on = !send.on))
+                  })}>
+                    {sendLabel(idx).replace(/^\D+/, '')}
                   </ScreenButton>
                 )
               return <SendKnob key={side} color={SEND_GROUP_COLORS[Math.floor(k / 4)]} size={24} send={send} pan={sendPan(c, id, idx)} role={sendRole(c.buses, idx)} focus={focusProps(`send:${idx}`, col)} />

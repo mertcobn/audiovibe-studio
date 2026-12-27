@@ -1,19 +1,18 @@
 // Channels shown by the TO STEREO/MONO window tabs (RM p34-35). Each entry is one strip:
 // a mono channel, or both sides of an ST IN pair.
 
-import { stripChannels } from '../../../model/banks'
 import { INPUT_IDS, isInput, MIX_IDS, MONO_INPUT_IDS, ST_IN_COUNT } from '../../../model/ids'
-import { centralogicStrips, type Popup } from '../../../model/surface'
+import type { Popup } from '../../../model/surface'
 import { useStore } from '../../store'
+import { windowStrips } from './windowStrips'
 
 type Tab = Extract<Popup, { kind: 'TO_STEREO' }>['tab']
 
-/** 8ch: the OVERVIEW bank when it shows input channels, otherwise the block of eight around the selected input. */
+/** 8ch: the window's strips when they are input channels, otherwise the block of eight around the selected input. */
 export function toStereo8(): string[][] {
-  const { surface } = useStore.getState()
-  const strips = centralogicStrips(surface.centralogic.overviewBank).map(stripChannels)
+  const strips = windowStrips()
   if (strips.every((ids) => ids.length && isInput(ids[0]))) return strips
-  const i = Math.max(0, INPUT_IDS.indexOf(surface.selected))
+  const i = Math.max(0, INPUT_IDS.indexOf(useStore.getState().surface.selected))
   const start = Math.floor(i / 8) * 8
   return INPUT_IDS.slice(start, start + 8).map((id) => [id])
 }
