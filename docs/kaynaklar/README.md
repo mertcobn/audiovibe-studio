@@ -2,7 +2,7 @@
 
 Bir mikseri orijinal kılavuzuyla karşılaştırırken buradan başla: hangi PDF ne, neye bakılır, bilinen farklar nerede.
 
-**PDF'ler bu depoda yok.** Kılavuzlar Yamaha'nın ve Behringer'ın telifli yayınları, depo da herkese açık (28 Aralık 2026'da bakıldı). PDF'i ya da kılavuzdan alınmış resmi hiçbir dala koyma. Dosyalar Mert'in audiovibe proje dosyalarında; aşağıdaki "Yer" sütunu oradaki klasördür. Göremiyorsan Mert'ten o dosyayı sohbete eklemesini iste.
+**PDF'ler bu depoda yok.** Kılavuzlar Yamaha'nın ve Behringer'ın telifli yayınları, depo da herkese açık (28 Aralık 2026'da bakıldı). PDF'i ya da kılavuzdan alınmış resmi hiçbir dala koyma. Dosyalar Mert'in audiovibe proje dosyalarında; aşağıdaki "Yer" sütunu oradaki klasördür. Proje dosyalarını göremeyen sohbete Mert PDF’leri kendisi yükler; eksik olanı ondan iste.
 
 ## Fark listeleri (depoda)
 
