@@ -13,6 +13,7 @@ import { useStore } from '../store'
 import { turnChannels, type ParamKey } from '../params'
 import { isFixedDest, isStereoDest, sendKnobKey, sendSlot } from '../../model/buses'
 import { toStereo8, toStereoGrid } from './popups/toStereoChannels'
+import { windowStrips } from './popups/windowStrips'
 import { hasDirectOut, insert1, insert8 } from './popups/insertChannels'
 import { turnDimmer } from '../../model/groups'
 import { turnDelay } from '../../model/delay'
@@ -270,7 +271,7 @@ function turnToStereo(tab: string, i: number, focus: string | null, detents: num
 /** MIX SEND / MATRIX SEND window: knob i turns the LEVEL or PAN of column i (RM p39). */
 function turnSend(dest: number, i: number, focus: string | null, detents: number, fine: boolean): void {
   if (focus !== 'snd:level' && focus !== 'snd:pan') return
-  const ids = stripChannels(centralogicStrips(useStore.getState().surface.centralogic.overviewBank)[i])
+  const ids = windowStrips()[i] ?? []
   const slot = ids[0] === undefined ? undefined : sendSlot(ids[0], dest)
   if (slot === undefined) return
   const { buses } = useStore.getState().console

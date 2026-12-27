@@ -193,6 +193,7 @@ Bugün "dışa aktar" bizim kendi dosyamızı indiriyor ve gerçek konsol bunu a
 **E7. Bilinen cihaz kusurları** · ⬜ · Ö3
 - OMNI'nin sesi kulakla denenmedi (MONITOR, talkback ve insert dönüşü 11 Aralık'ta bağlandı, birim testli).
 - ✅ CL5 denetiminin kalanları kapandı (26 Aralık 2026): `cl5-denetim/cl5-tam-denetim.md`.
+- ✅ MIX SEND ve TO STEREO/MONO 8ch pencereleri seçili kanalın bulunduğu sekizliyi gösterir (OVERVIEW'dan açılınca oranın bank'ını; `popups/windowStrips.ts`). Panel knob'una ikinci basış pencereyi kapatır; OVERVIEW'da FIXED bus düğmesinde bus numarası yazar (27 Aralık 2026, RM s.6, 15, 38).
 - ✅ SELECTED CHANNEL VIEW'da ekrandaki SEND ve PAN knob'larına basınca 8ch pencereleri açılır; STEREO çiftte tek ON, FIXED bus'ta ON yok; stereo kanalın ON'u iki yanı birlikte çevirir (27 Aralık 2026, RM s.7-8).
 - ✅ Ekranda olmayan CL5'in de osilatörü, talkback'i ve çıkış jakı ölçerleri var (26 Aralık 2026).
 - Rio1608-D, Ri8-D, Ro8-D, RMio64-D, XMV ve ULXD sitede yok (konsolun listesinde VIRTUAL); Mert istemeden eklenmez. Kaynağı olmadığı için açık: INSERT penceresinde Dante portları (RM s.23'te yok), Dante SECONDARY/BIT/LATENCY'nin etkisi, CASCADE sesi, AES/EBU jakına takılan hoparlör L+R çalar (`TODO(verify)`).
