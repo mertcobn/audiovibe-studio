@@ -7,6 +7,7 @@ import { FunctionAccessArea } from './FunctionAccessArea'
 import { useStore } from '../store'
 import { setMuteMaster } from '../../model/groups'
 import { touchAndTurn } from './multifunction'
+import { setPairStereo } from '../../model/buses'
 
 const s = () => useStore.getState()
 const view = () => render(<SelectedChannelView />).container
@@ -64,4 +65,59 @@ it('the SCENE field is red in PREVIEW', () => {
   s().togglePreview()
   expect(render(<FunctionAccessArea />).container.querySelector('.fa-scene')!.className).toContain('fa-preview')
   s().togglePreview()
+})
+
+describe('SEND field (RM p7)', () => {
+  const cells = () => [...view().querySelectorAll('.send-cell')]
+  const select = (id: string) => s().editSurface((x) => { x.selected = id; x.sendBank = 0 })
+  it('ON switches the send', () => {
+    select('CH1')
+    const was = s().console.channels.CH1.sends[2].on
+    click(button(cells()[2], 'ON'))
+    expect(s().console.channels.CH1.sends[2].on).toBe(!was)
+  })
+  it('ON of a stereo channel switches both sides', () => {
+    select('STIN1L')
+    const was = s().console.channels.STIN1L.sends[2].on
+    click(button(cells()[2], 'ON'))
+    expect([s().console.channels.STIN1L.sends[2].on, s().console.channels.STIN1R.sends[2].on]).toEqual([!was, !was])
+  })
+  it('a SEND knob opens the SEND 8ch window of its bus, its channel on TOUCH AND TURN', () => {
+    select('CH20')
+    click(cells()[4].querySelector('.sk-wrap')!)
+    expect(s().surface.popup).toEqual({ kind: 'SEND', dest: 4 })
+    expect(s().surface.focusKnob).toBe('level@3')
+  })
+  it('a channel that is not on the Centralogic strips: the window opens with no knob touched', () => {
+    select('CH3')
+    click(cells()[4].querySelector('.sk-wrap')!)
+    expect(s().surface.popup).toEqual({ kind: 'SEND', dest: 4 })
+    expect(s().surface.focusKnob).toBeNull()
+  })
+  it('STEREO pair: PAN on the left without ON, one ON for the two buses; both knobs open the window', () => {
+    select('CH1')
+    s().editConsole((c) => setPairStereo(c, 0, true))
+    const [left, right] = cells()
+    expect(button(left, 'ON')).toBeUndefined()
+    expect(left.textContent).toContain('PAN')
+    const was = s().console.channels.CH1.sends[0].on
+    click(button(right, 'ON'))
+    expect(s().console.channels.CH1.sends.slice(0, 2).map((x) => x.on)).toEqual([!was, !was])
+    click(left.querySelector('.sk-wrap')!)
+    expect(s().surface.popup).toEqual({ kind: 'SEND', dest: 0 })
+    s().editConsole((c) => setPairStereo(c, 0, false))
+  })
+  it('FIXED bus: no ON and no PRE', () => {
+    select('CH1')
+    const was = s().console.buses
+    s().editConsole((c) => { c.buses.mix[0].type = 'FIXED' })
+    expect(button(cells()[0], 'ON')).toBeUndefined()
+    s().editConsole((c) => void (c.buses = was))
+  })
+})
+
+it('the PAN knob opens TO STEREO/MONO 8ch (RM p8)', () => {
+  s().editSurface((x) => void (x.selected = 'CH1'))
+  click(view().querySelector('.pan-field .sk-wrap')!)
+  expect(s().surface.popup).toMatchObject({ kind: 'TO_STEREO', tab: '8ch' })
 })

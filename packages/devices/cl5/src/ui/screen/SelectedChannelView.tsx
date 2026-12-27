@@ -4,6 +4,7 @@
 import { OverIndicator } from './OverIndicator'
 import { editLinkedSends, sendPan, sendRole } from '../../model/buses'
 import { SendKnob } from './SendKnob'
+import { columnOf, openSendWindow, openToStereoWindow } from './popups/sendActions'
 import { openInsertWindow } from './popups/insertChannels'
 import { insertOutSource, portOfSource } from '../../model/insert'
 import { portName } from '../../model/patch'
@@ -83,30 +84,43 @@ export function SelectedChannelView() {
                 const idx = sendIdx[k]
                 const si = sendIndexFor(selected, idx)
                 const send = si === undefined ? undefined : ch.sends[si]
+                const role = sendRole(c.buses, idx)
                 const color = SEND_GROUP_COLORS[Math.floor(k / 4)]
                 return (
                   <div key={side} className={`send-cell ${side ? 'right' : 'left'}`}>
                     {send ? (
                       <>
                         <div className="send-top">
-                          <span className="pre-ind">{send.pre && sendRole(c.buses, idx) !== 'fixed' ? 'PRE' : ''}</span>
-                          <span className="send-num">{sendLabel(idx).replace(/^\D+/, '')}</span>
+                          {role === 'pan' ? <span className="send-pan">PAN</span> : <span className="pre-ind">{send.pre && role === 'level' ? 'PRE' : ''}</span>}
+                          <span className="send-num">{sendLabel(idx).replace(/^\D+/, '')}{role === 'pan' && '-'}</span>
                         </div>
                         <div className="send-mid">
-                          <ScreenButton
-                            variant="on"
-                            on={send.on}
-                            onPress={() => useStore.getState().editConsole((x) => editLinkedSends(x, selected, idx, (s) => void (s.on = !send.on)))}
-                          >
-                            ON
-                          </ScreenButton>
+                          {/* FIXED bus: no ON; STEREO pair: one ON, on the right, for the two buses (RM p7) */}
+                          {role === 'level' ? (
+                            <ScreenButton
+                              variant="on"
+                              on={send.on}
+                              onPress={() =>
+                                useStore.getState().editConsole((x) => {
+                                  for (const id of ids) editLinkedSends(x, id, idx, (s) => void (s.on = !send.on))
+                                })
+                              }
+                            >
+                              ON
+                            </ScreenButton>
+                          ) : (
+                            <span className="send-no-on" />
+                          )}
                           <SendKnob
                             color={color}
                             send={send}
                             pan={sendPan(c, selected, idx)}
-                            role={sendRole(c.buses, idx)}
-                            // SET NOMINAL VALUE / SET DEFAULT VALUE held: the send to nominal / default (RM p202)
-                            onPress={() => void knobWithHeldKey(ids, `${sendRole(c.buses, idx) === 'pan' ? 'sendpan' : 'send'}:${si}` as ParamKey)}
+                            role={role}
+                            // Opens the SEND 8ch window (RM p7); SET NOMINAL VALUE / SET DEFAULT VALUE held:
+                            // the send to nominal / default instead (RM p202)
+                            onPress={() => {
+                              if (!knobWithHeldKey(ids, `${role === 'pan' ? 'sendpan' : 'send'}:${si}` as ParamKey)) openSendWindow(idx, columnOf(selected))
+                            }}
                           />
                         </div>
                         <div className="send-name">{c.channels[sendTargetId(idx)]?.name}</div>
@@ -161,7 +175,7 @@ export function SelectedChannelView() {
           {kind === 'matrix' || kind === 'monobus' ? (
             <GrayCircle />
           ) : (
-            <ScreenKnob color="red" angle={knobAngle(ch.pan, -PAN_LIMIT, PAN_LIMIT)} value={formatPan(ch.pan)} />
+            <ScreenKnob color="red" angle={knobAngle(ch.pan, -PAN_LIMIT, PAN_LIMIT)} value={formatPan(ch.pan)} onPress={() => openToStereoWindow(columnOf(selected))} />
           )}
           {(kind === 'mono' || kind === 'stin') && ch.lcr ? (
             // LCR mode: one switch for the STEREO and MONO sends (RM p35)

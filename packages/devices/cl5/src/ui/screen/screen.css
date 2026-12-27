@@ -234,6 +234,13 @@
 .right .send-mid {
   flex-direction: row-reverse;
 }
+.send-mid .send-no-on {
+  width: 30px;
+}
+.send-pan {
+  font-size: 8px;
+  line-height: 11px;
+}
 .send-mid .sb {
   width: 30px;
   height: 22px;
