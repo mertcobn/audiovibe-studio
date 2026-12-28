@@ -57,3 +57,4 @@ Görseller: `denetim-on.png`, `denetim-arka.png` (üstte gerçek, altta site), `
 - Uyumlu: FADE TIME 0,0-60,0 sn, playback OFFSET 0,0-99,0 sn ve 0,1 sn adım (CL5'ten farklı, doğru), Overlay −20…+10 dB, FADER START UPSTROKE −138…+10 dB, GEQ ±15/±12/±6 dB, CSR %0-100.
 - Açık: CH PARAMETER GAIN/SILK'te (s.195) stereo kanal GANG düğmesi (analog ve dijital gain farkı korunur). DM7'deki gibi yeni ekran düğmesi gerektirir.
 - Not: kılavuz PAD'in +11/+12 dB arasında devreye girdiğini yazar (s.195); sitede PAD'in duyulur bir etkisi yok, kılavuz da etki yazmıyor.
+- **28 Aralık gece:** koda dayanmayan sayfalar tarandı. GEQ/PEQ RTA (s.189) ve Alternate (s.372) var. Açık: Virtual Sound Check (s.307-311).

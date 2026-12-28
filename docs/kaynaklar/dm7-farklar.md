@@ -70,3 +70,8 @@ Cümle cümle karşılaştırma; davranışı değiştiren düzeltme yok, eksikl
 - **Açık, s.255-256:** GANG düğmesi yok. Kılavuz: eşli (stereo) kanalda GANG açıksa iki tarafın A.Gain ve D.Gain farkı korunarak birlikte değişir. Bizde eşli kanallar her zaman aynı değeri alır (`model/chjob.ts` `PAIRED`), fark bırakılamaz.
 - **Açık, s.255:** GC açıkken A.Gain'in GC açıldığı andaki yerini gösteren mavi işaret çizilmiyor.
 - **Açık, s.260-261:** Delay ekranında DELAY SCALE penceresi (birim seçimi), delay noktası (Pre Filter, Pre DYN1, Pre Fader, Post Fader) ve eşli kanal GANG düğmesi yok; delay yalnız ms.
+
+## Denetim · 28 Aralık 2026 gece (işlem bölümleri)
+- **Düzeltildi:** DCA'nın [ON]'u kapalıyken ya da mute grubu susturunca kanalın [ON] tuşu ve SELECTED CHANNEL VIEW'daki ON düğmesi yanıp söner ("Using DCAs" 5. adım, "Temporary Unmute Function During Mute"); MUTE SAFE kanal mute grubu açıkken de yanık görünür ve tuşu doğru çalışır. Yanıp sönme hızı tahmin.
+- **Açık (yeni ekran öğesi gerekir):** ST/LCR modu ve CSR yok ("ST Mode and LCR Mode"); Channel Link'te 8 grup var, kılavuzda girişler için 52, çıkışlar için 30.
+- Oscillator, Solo, Mix Minus okundu, var.
