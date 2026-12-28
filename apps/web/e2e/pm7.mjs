@@ -152,6 +152,9 @@ await step('Pairing (OM p.97): the pair button opens CHANNEL PAIRING, LINK TO an
   const ch1 = sp.locator('[data-btn="sel|ch 1"]').first()
   if (await ch1.count()) await ch1.click()
   const pair = sp.locator('[data-btn^="pair-open|"]').first()
+  // the pair button is on the SELECTED CHANNEL VIEW: the centre bay's [VIEW] key brings it up
+  const turned = []
+  for (const k of ['view-c', 'view-l']) if (!(await pair.count())) { await sp.locator(`[data-key="${k}"]`).first().click(); turned.push(k); await sp.waitForTimeout(300) }
   await pair.click()
   await sp.getByText('CHANNEL PAIRING').first().waitFor()
   await sp.locator('[data-btn^="pair-to|"]').last().click()
@@ -160,6 +163,7 @@ await step('Pairing (OM p.97): the pair button opens CHANNEL PAIRING, LINK TO an
   await sp.waitForFunction(() => !document.querySelector('[data-popup="pair"]'))
   await sp.screenshot({ path: OUT + 'pm7-paired.png' })
   await pair.click()
+  for (const k of turned) await sp.locator(`[data-key="${k}"]`).first().click()
   expect(errors.length === 0, `console errors: ${errors[0]}`)
 })
 if (withSound) {
