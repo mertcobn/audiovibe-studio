@@ -260,3 +260,37 @@ describe('HA READ ONLY (OM status bar)', () => {
     expect(s.ui.haReadOnly).toBe(false)
   })
 })
+
+describe('START UP MODE mute (OM p.18, p.20)', () => {
+  it('REFRESH starts muted until a mixer sends its settings; RESUME and REFRESH w/o MUTE do not', () => {
+    let s = run(start(), [{ type: 'power' }, { type: 'power' }])
+    expect(s.ui.muted).toBe(true)
+    s = apply(s, { type: 'synced' }, 500)
+    expect(s.ui.muted).toBe(false)
+    for (const mode of [1, 2]) {
+      const d = { ...createRio3224D2State(), setup: { ...createRio3224D2State().setup, startUpMode: mode } }
+      expect(run({ dev: d, ui: createPanelState(0) }, [{ type: 'power' }, { type: 'power' }]).ui.muted).toBe(false)
+    }
+  })
+})
+
+describe('IP ADDRESS, SUBNET MASK, DEFAULT GW with STATIC IP (OM p.19)', () => {
+  const statik = (): Both => {
+    const d = createRio3224D2State()
+    return { dev: { ...d, setup: { ...d.setup, networkMode: 1 } }, ui: { ...createPanelState(0), menu: 'SETUP', setupItem: 5 } }
+  }
+  it('turning edits one number at a time, the switch moves on and the last press sets it', () => {
+    let s = apply(statik(), { type: 'turn', delta: 1 }, 10)
+    expect(setupValue(s.dev, s.ui, 5)).toBe('170.254.10.1')
+    s = run(s, [{ type: 'push' }, { type: 'turn', delta: -4 }, { type: 'push' }, { type: 'push' }])
+    expect(s.dev.setup.ip).toBe('169.254.10.1') // not set before the fourth number
+    s = run(s, [{ type: 'turn', delta: 9 }, { type: 'push' }], 200)
+    expect(s.dev.setup.ip).toBe('170.250.10.10')
+  })
+  it('moving the cursor drops the change; with AUTO the address is only shown', () => {
+    const s = run(statik(), [{ type: 'turn', delta: 1 }, { type: 'inc' }])
+    expect(s.dev.setup.ip).toBe('169.254.10.1')
+    const auto = apply({ ...statik(), dev: createRio3224D2State() }, { type: 'turn', delta: 1 }, 10)
+    expect(setupValue(auto.dev, auto.ui, 5)).toBe('169.254.10.1')
+  })
+})

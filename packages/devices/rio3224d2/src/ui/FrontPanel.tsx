@@ -7,7 +7,7 @@ import { KnobCap, L, P, PowerMark, PushMark, RedSlide, RioDefs, RioFrontPlate, R
 import { Defs, Ids } from '@audiovibe/device-kit/ui'
 import { CANVAS, DISPLAY, FRONT_JACKS, PEAK_DBFS, PLACES, SIG_DBFS } from '../layout'
 import { Buttons } from '../model/buttons'
-import { apply, createPanelState, displayDark, holdPeaks, type Action, type PanelState } from '../model/panel'
+import { apply, createPanelState, displayDark, holdPeaks, startsMuted, type Action, type PanelState } from '../model/panel'
 import { createRio3224D2State, INPUTS, type Rio3224D2State } from '../model/state'
 import type { Rio3224D2ViewProps } from '../device'
 import { Display, SCREEN } from './Display'
@@ -24,7 +24,7 @@ export function FrontPanel(props: Rio3224D2ViewProps) {
   // device state: controlled (props.state) or kept here
   const [inner, setInner] = useState<Rio3224D2State>(() => props.state ?? createRio3224D2State())
   const dev = props.state ?? inner
-  const [ui, setUi] = useState<PanelState>(() => createPanelState(Date.now()))
+  const [ui, setUi] = useState<PanelState>(() => createPanelState(Date.now(), startsMuted(props.state ?? createRio3224D2State())))
   const [now, setNow] = useState(() => Date.now())
   const ref = useRef({ dev, ui, levels, props })
   ref.current = { dev, ui, levels, props }
@@ -64,8 +64,8 @@ export function FrontPanel(props: Rio3224D2ViewProps) {
   // a supported mixer controls this unit over Dante: HA READ ONLY (OM)
   const synced = props.synced ?? false
   useEffect(() => {
-    if (synced && dev.power && !ui.haReadOnly) dispatch([{ type: 'synced' }])
-  }, [synced, dev.power, ui.haReadOnly, dispatch])
+    if (synced && dev.power && (!ui.haReadOnly || ui.muted)) dispatch([{ type: 'synced' }])
+  }, [synced, dev.power, ui.haReadOnly, ui.muted, dispatch])
 
   const press = (k: 'dec' | 'inc' | 'enc') => dispatch(buttons.current.press(k, Date.now()))
   const release = (k: 'dec' | 'inc' | 'enc') => dispatch(buttons.current.release(k, Date.now()))
@@ -194,23 +194,60 @@ function ControlPrint() {
   )
 }
 
+/**
+ * A mouse has one pointer, so Shift + click keeps a button held (a second click lets it go): power on with
+ * buttons held (OM p.24), panel lock, BRIGHTNESS with DEC + INC held.
+ */
+function useLatch(onDown: () => void, onUp: () => void) {
+  const [latched, setLatched] = useState(false)
+  const skip = useRef(false)
+  const down = (shift: boolean): boolean => {
+    if (latched) {
+      setLatched(false)
+      skip.current = true
+      onUp()
+      return true
+    }
+    if (shift) {
+      setLatched(true)
+      skip.current = true
+      onDown()
+      return true
+    }
+    skip.current = false
+    return false
+  }
+  /** True when this pointer-up belongs to a latch click (nothing to release). */
+  const up = (): boolean => {
+    const s = skip.current
+    skip.current = false
+    return s
+  }
+  return { latched, down, up }
+}
+
 function PanelButton({ id, x, y, onDown, onUp }: { id: string; x: number; y: number; onDown: () => void; onUp: () => void }) {
-  const [down, setDown] = useState(false)
+  const [pressed, setDown] = useState(false)
+  const latch = useLatch(onDown, onUp)
+  const down = pressed || latch.latched
   return (
     <g
       className="rio-control"
       data-control={id}
+      data-latched={latch.latched || undefined}
       onPointerDown={(e) => {
+        if (latch.down(e.shiftKey)) return
         e.currentTarget.setPointerCapture?.(e.pointerId)
         setDown(true)
         onDown()
       }}
       onPointerUp={() => {
-        if (!down) return
+        if (latch.up() || !pressed) return
         setDown(false)
         onUp()
       }}
       onPointerCancel={() => {
+        if (!pressed) return
         setDown(false)
         onUp()
       }}
@@ -228,13 +265,16 @@ function PanelButton({ id, x, y, onDown, onUp }: { id: string; x: number; y: num
 /** Encoder with switch: drag up/down or use the wheel to turn, click to press. */
 function Encoder({ onDown, onUp, onTurn }: { onDown: () => void; onUp: () => void; onTurn: (d: number) => void }) {
   const drag = useRef<{ y: number; acc: number } | null>(null)
+  const latch = useLatch(onDown, onUp)
   return (
     <g
       className="rio-turn"
       data-control="encoder"
       data-wheel=""
+      data-latched={latch.latched || undefined}
       onWheel={(e: WheelEvent) => wheelSteps(e, onTurn)}
       onPointerDown={(e: RPointerEvent) => {
+        if (latch.down(e.shiftKey)) return
         e.currentTarget.setPointerCapture?.(e.pointerId)
         drag.current = { y: e.clientY, acc: 0 }
         onDown()
@@ -252,6 +292,7 @@ function Encoder({ onDown, onUp, onTurn }: { onDown: () => void; onUp: () => voi
         }
       }}
       onPointerUp={() => {
+        if (latch.up()) return
         drag.current = null
         onUp()
       }}

@@ -12,6 +12,7 @@ Bir mikseri orijinal kılavuzuyla karşılaştırırken buradan başla: hangi PD
 | **DM7** | [dm7-farklar.md](dm7-farklar.md) | `packages/devices/dm7` |
 | **PM7** | [pm7-farklar.md](pm7-farklar.md) | `packages/devices/pm7` |
 | **X32** | [x32-farklar.md](x32-farklar.md) | `packages/devices/x32` |
+| **Rio3224-D2, -D3** | [rio-farklar.md](rio-farklar.md) | `packages/devices/rio3224d2`, `rio3224d3` |
 
 - Listeler yazıldıkları günü anlatır. Bir maddeye başlamadan önce kodda hâlâ geçerli mi bak; cihazın `CLAUDE.md` dosyası daha yenidir.
 - Bir farkı kapatınca ya da yeni fark bulunca buradaki listeyi güncelle. Proje dosyalarındaki eski kopyalar artık güncellenmez.

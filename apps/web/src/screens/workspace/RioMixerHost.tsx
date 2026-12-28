@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react'
 import { deviceOn, trackFeeds } from '../../domain/listen'
 import { networkBoxes, networkRacks, networkRios } from '../../domain/units'
-import { haKey, rioHa, rioState, withMixerHa, type RioState } from './rioSync'
-import { dm7ToRio, rioToDm7, type Dm7Ha } from './dm7Rio'
+import { setHeadAmpHpf } from '@audiovibe/engine'
+import { haKey, rioHa, rioHpfHz, rioState, withMixerHa, type RioState } from './rioSync'
+import { dm7ToRio, putRioHa, rioToDm7, type Dm7Ha } from './dm7Rio'
 import { gainsToSet } from '../../domain/uploads'
 import { markStartup, mixerStartup, savedStartup, setDeviceState, sourceDevices, type Workspace } from '../../domain/workspace'
 import { usePanelStore } from '../../state/PanelProvider'
@@ -121,6 +122,17 @@ export function RioMixerHost<S extends { channels: Dm7Ha[] }>({ ws, deviceId, mi
     }
     for (const id of rioSeen.current.keys()) if (!rios.some((r) => r.device.id === id)) rioSeen.current.delete(id)
     const ports = portsOf(w)
+    // The HPF of a Rio's head amp is the Rio's own (set on its panel): it filters what the mixer takes over Dante.
+    const hpf: Record<string, number> = {}
+    for (const { device: rio, box } of rios) {
+      const cur = rioState(rio.type, w.deviceState?.[rio.id])
+      if (!cur?.power) continue
+      const hz = rioHpfHz(rio.type, cur)
+      cur.ha.forEach((h, i) => {
+        if (h.hpf && hz[i]) hpf[`${box}.${i + 1}`] = hz[i]
+      })
+    }
+    setHeadAmpHpf(hpf)
     for (const { device: rio, box } of rios) {
       const cur = rioState(rio.type, w.deviceState?.[rio.id])
       if (!cur) continue
@@ -134,12 +146,9 @@ export function RioMixerHost<S extends { channels: Dm7Ha[] }>({ ws, deviceId, mi
       rioSeen.current.set(rio.id, key)
       const edits = rioToDm7(ports, box, ha)
       const state = mix.state()
-      if (!state || edits.every((e) => state.channels[e.ch].gain === e.gain && state.channels[e.ch].phantom === e.phantom)) continue
+      if (!state || edits.every((e) => !putRioHa({ ...state.channels[e.ch] }, e))) continue
       mix.edit((d) => {
-        for (const e of edits) {
-          d.channels[e.ch].gain = e.gain
-          d.channels[e.ch].phantom = e.phantom
-        }
+        for (const e of edits) putRioHa(d.channels[e.ch], e)
       })
     }
   }

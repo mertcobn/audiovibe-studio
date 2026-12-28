@@ -113,4 +113,44 @@ describe('Rio3224D2View', () => {
     fireEvent.click(power)
     expect(led('POWER-A')).toBe('true')
   })
+
+  it('shows MUTE after a REFRESH start until a mixer syncs, then HA READ ONLY (OM p.18, p.20)', () => {
+    const { rerender } = render(<Rio3224D2View label="Sahne Rio" jacks={{}} state={createRio3224D2State()} />)
+    expect(document.querySelector('[data-icon="mute"]')).not.toBeNull()
+    expect(document.querySelector('[data-icon="daisy-chain"]')).toBeNull()
+    rerender(<Rio3224D2View label="Sahne Rio" jacks={{}} state={createRio3224D2State()} synced />)
+    expect(document.querySelector('[data-icon="mute"]')).toBeNull()
+    expect(document.querySelector('[data-icon="daisy-chain"]')).not.toBeNull()
+    expect(document.querySelector('[data-icon="ha-read-only"]')).not.toBeNull()
+  })
+
+  it('Shift + click keeps a button held: power on with both held is FACTORY PRESET, three held lock the panel (OM p.24)', () => {
+    vi.useFakeTimers()
+    try {
+      const d = createRio3224D2State()
+      d.ha[0].gain = 30
+      d.power = false
+      let state: Rio3224D2State = d
+      const onStateChange = (s: Rio3224D2State) => (state = s)
+      const ctl = (id: string) => document.querySelector(`[data-control="${id}"]`) as Element
+      const shiftClick = (id: string) => {
+        fireEvent.pointerDown(ctl(id), { shiftKey: true })
+        fireEvent.pointerUp(ctl(id), { shiftKey: true })
+      }
+      const { rerender } = render(<Rio3224D2View label="R" jacks={{}} state={state} onStateChange={onStateChange} />)
+      shiftClick('dec')
+      shiftClick('inc')
+      expect(ctl('dec').getAttribute('data-latched')).toBe('true')
+      fireEvent.click(ctl('power'))
+      rerender(<Rio3224D2View label="R" jacks={{}} state={state} onStateChange={onStateChange} />)
+      expect(state.power).toBe(true)
+      expect(state.ha[0].gain).toBe(-6)
+      shiftClick('encoder')
+      act(() => vi.advanceTimersByTime(3500))
+      rerender(<Rio3224D2View label="R" jacks={{}} state={state} onStateChange={onStateChange} />)
+      expect(state.panelLock).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

@@ -43,3 +43,21 @@ it('the HPF frequencies set on a D2 or D3, in Hz', () => {
   expect(rioHpfHz('rio3224d2', s).slice(0, 2)).toEqual([80, 20])
   expect(rioHpfHz('rio3224d3', createRio3224D3State())[0]).toBe(80)
 })
+
+it('a D3\'s own OUTPUT GAIN and PHS reach the jacks it drives (RM p.27); a D2 sets none', async () => {
+  const { emptyWorkspace } = await import('../../domain/workspace')
+  const { rioOutTrims } = await import('./rioSync')
+  const d3 = createRio3224D3State()
+  d3.setup.unitId = 2
+  d3.out[0] = { ...d3.out[0], gain: -6 }
+  d3.out[2] = { ...d3.out[2], phase: true }
+  const ws = {
+    ...emptyWorkspace({ id: 'w', kind: 'project', name: 'T', now: '2026-12-28T00:00:00.000Z' }),
+    devices: [{ id: 'r', type: 'rio3224d3', label: 'r' }, { id: 'q', type: 'rio3224d2', label: 'q' }],
+    deviceState: { r: d3, q: createRio3224D2State() },
+  }
+  const t = rioOutTrims(ws)
+  expect(Object.keys(t).sort()).toEqual(['Y2.OUT1', 'Y2.OUT3'])
+  expect(t['Y2.OUT1']).toBeCloseTo(0.501, 3)
+  expect(t['Y2.OUT3']).toBe(-1)
+})
