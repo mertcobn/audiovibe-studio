@@ -116,3 +116,17 @@ describe('[ON] key lamp (RM Using DCAs, Temporary Unmute Function During Mute)',
     expect(onState(s, 1)).toBe('off')
   })
 })
+
+describe('CUE and SOLO (RM Using the Cue Function, Using the Solo Function)', () => {
+  it('switching Mix CUE and Last CUE clears every cue; SOLO ON asks first, off at once', async () => {
+    const { setCueMode, toggleCueChannel, cuedCh } = await import('./cue')
+    let s = ed((d) => { setCueMode(d, 'mix'); toggleCueChannel(d, 0); toggleCueChannel(d, 1) })
+    expect(cuedCh(s, 0) && cuedCh(s, 1)).toBe(true)
+    s = ed((d) => setCueMode(d, 'last'), s)
+    expect(cuedCh(s, 0) || cuedCh(s, 1)).toBe(false)
+    s = ed((d) => request(d, 'solo'), s)
+    expect([s.monitor.solo, askText(s)]).toEqual([false, 'SOLO ON?'])
+    s = ed((d) => answer(d, true), s)
+    expect(s.monitor.solo).toBe(true)
+  })
+})
