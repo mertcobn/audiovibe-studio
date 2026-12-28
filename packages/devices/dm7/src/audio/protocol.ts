@@ -57,6 +57,8 @@ export interface StripProc {
   key2: number
   /** Delay, samples. */
   delay: number
+  /** Where the delay sits (Delay screen, RM p.260): 0 Pre Filter, 1 Pre DYN1, 2 after the inserts (Pre Fader; Post Fader here too). */
+  delayAt?: number
   /** Its Premium inserts are on. */
   ins: boolean
 }

@@ -141,7 +141,7 @@ describe('channel processing', () => {
     expect(db(set((e) => { e.bands[0].gain = 0; e.att = -6 }), 0.5)).toBeCloseTo(-6, 1)
   })
   it('Delay holds the channel back by its ms', () => {
-    const m = mixer((d) => { d.channels[0].delay = { on: true, ms: 100 } })
+    const m = mixer((d) => { d.channels[0].delay = { on: true, ms: 100, point: 'PRE FADER' } })
     expect(m.run(30).l).toBe(0)
     expect(m.run(60).l).toBeCloseTo(0.5, 3)
   })

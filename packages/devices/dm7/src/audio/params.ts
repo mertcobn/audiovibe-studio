@@ -17,7 +17,7 @@ export { LOCAL_INPUTS } from '../model/patch'
 export function stripProcs(s: Dm7State, fs: number): StripProc[] {
   return s.channels.map((c) => {
     const d = designChannelEq(fs, c)
-    return { invert: c.invert, pre: d.hpf, gate: dynSettings(c.dyn1, fs), eq: { gain: d.gain, bands: d.bands }, dyn: dynSettings(c.dyn2, fs), key1: c.dyn1.key, key2: c.dyn2.key, delay: c.delay.on ? Math.round((c.delay.ms * fs) / 1000) : 0, ins: c.insOn }
+    return { invert: c.invert, pre: d.hpf, gate: dynSettings(c.dyn1, fs), eq: { gain: d.gain, bands: d.bands }, dyn: dynSettings(c.dyn2, fs), key1: c.dyn1.key, key2: c.dyn2.key, delay: c.delay.on ? Math.round((c.delay.ms * fs) / 1000) : 0, delayAt: c.delay.point === 'PRE FILTER' ? 0 : c.delay.point === 'PRE DYN1' ? 1 : 2, ins: c.insOn }
   })
 }
 

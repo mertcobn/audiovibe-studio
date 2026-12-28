@@ -26,6 +26,7 @@ import { monitorLevel, monitorOut, monitorSel, monitorSource, selectDefine, sele
 import { Dialog } from './screen/parts'
 import { answer, askText, request } from '../model/confirm'
 import { deleteScene, SCENE_MAX, sceneAt, undoDelete, undoRecall, undoUpdate } from '../model/scenes'
+import { toggleToSt } from '../model/lcr'
 import { MenuBar, ScreenWindow, type Edit } from './screen/Pages'
 import { openScreen, screenOf, toggleMenu, type ScreenId } from './screen/specs'
 import {
@@ -256,14 +257,14 @@ function OverviewColumn({ s, t, i, edit }: { s: Dm7State; t: BayStrip; i: number
       {(t.kind === 'ch' || t.kind === 'mix') && (
         <Field id={`ov-pan-${k}`} x={2} y={231.6} w={34} h={16.4} title="Pan" value={fmtPan(t.kind === 'ch' ? ch!.pan : s.mixes[t.n].pan)} tt={tt('pan')} cls="dm7-s-pan"
           bar={((t.kind === 'ch' ? ch!.pan : s.mixes[t.n].pan) + 63) / 126} from={0.5} color="#9aa0a6"
-          onTap={() => edit((d) => { if (t.kind === 'ch') setTt(d, t.n, 'pan') })} />
+          onTap={() => edit((d) => { if (t.kind !== 'ch') return; if (d.ui.tt === 'pan' && d.ui.selected === t.n) { d.ui.chWin = 'tostereo'; d.ui.viewC = 'selected' } else setTt(d, t.n, 'pan') })} />
       )}
       {ch && (<>
         <rect x={1.6} y={249.8} width={35} height={11} rx={2} className="dm7-h-group" />
         <Btn id={`ov-sta-${k}`} x={2.8} y={251.4} w={15.8} h={7.8} text="ST A" tcls={ch.toStereo ? 'dm7-s-t3 is-dark is-bold' : 'dm7-s-t3 is-dim is-bold'} cls={ch.toStereo ? 'dm7-s-sta' : 'dm7-s-btn'}
-          onTap={() => edit((d) => { d.channels[t.n].toStereo = !ch.toStereo })} />
+          onTap={() => edit((d) => toggleToSt(d.channels[t.n], 'A'))} />
         <Btn id={`ov-stb-${k}`} x={19.6} y={251.4} w={15.8} h={7.8} text="ST B" tcls={ch.toStereoB ? 'dm7-s-t3 is-dark is-bold' : 'dm7-s-t3 is-dim is-bold'} cls={ch.toStereoB ? 'dm7-s-sta' : 'dm7-s-btn'}
-          onTap={() => edit((d) => { d.channels[t.n].toStereoB = !ch.toStereoB })} />
+          onTap={() => edit((d) => toggleToSt(d.channels[t.n], 'B'))} />
         <Touch id={`ov-assign-${k}`} onTap={open('assign')}><AssignGrid x={2.2} y={264.2} dca={ch.dca} mute={ch.muteGroups} /></Touch>
       </>)}
       <Touch id={`ov-tile-${k}`} onTap={select}><Tile t={t} i={i} pick={t.kind === 'ch' || t.kind === 'mix' ? (m) => (node >= 0 ? m.nodes[node] : m.stripIn[t.n]) : undefined} /></Touch>
@@ -487,10 +488,10 @@ export function SelectedScreen({ x, y, bay = 1, menus = false, state: s, units =
         {ins.slice(0, 4).map((r, k) => <text key={r} x={322.2} y={33 + k * 5.6} className="dm7-s-t3 is-left is-bold">{s.rack.premium[r].type}</text>)}
       </Touch>
       <Field id="sc-delay" x={365} y={31} w={29} h={17} title="Delay" value={c.delay.ms.toFixed(1)} tt={tt(`${at}.delay.ms`)} bar={c.delay.ms / 1000} onTap={again(`${at}.delay.ms`, 'delay')} />
-      <Field id="sc-pan" x={400} y={31} w={29} h={17} title="Pan" value={fmtPan(c.pan)} tt={tt('pan')} cls="dm7-s-pan" bar={(c.pan + 63) / 126} from={0.5} color="#9aa0a6" onTap={take('pan')} />
+      <Field id="sc-pan" x={400} y={31} w={29} h={17} title="Pan" value={fmtPan(c.pan)} tt={tt('pan')} cls="dm7-s-pan" bar={(c.pan + 63) / 126} from={0.5} color="#9aa0a6" onTap={again('pan', 'tostereo')} />
       <rect x={431.8} y={28.4} width={20.6} height={22.4} rx={2} className="dm7-h-group" />
-      <Btn id="sc-sta" x={434.6} y={31} w={15.4} h={8} text="ST A" tcls={c.toStereo ? 'dm7-s-t3 is-bold is-dark' : 'dm7-s-t3 is-bold is-dim'} cls={c.toStereo ? 'dm7-s-sta' : 'dm7-s-btn'} onTap={() => edit((d) => { d.channels[sel].toStereo = !c.toStereo })} />
-      <Btn id="sc-stb" x={434.6} y={41} w={15.4} h={7.5} text="ST B" tcls={c.toStereoB ? 'dm7-s-t3 is-bold is-dark' : 'dm7-s-t3 is-bold is-dim'} cls={c.toStereoB ? 'dm7-s-sta' : 'dm7-s-btn'} onTap={() => edit((d) => { d.channels[sel].toStereoB = !c.toStereoB })} />
+      <Btn id="sc-sta" x={434.6} y={31} w={15.4} h={8} text="ST A" tcls={c.toStereo ? 'dm7-s-t3 is-bold is-dark' : 'dm7-s-t3 is-bold is-dim'} cls={c.toStereo ? 'dm7-s-sta' : 'dm7-s-btn'} onTap={() => edit((d) => toggleToSt(d.channels[sel], 'A'))} />
+      <Btn id="sc-stb" x={434.6} y={41} w={15.4} h={7.5} text="ST B" tcls={c.toStereoB ? 'dm7-s-t3 is-bold is-dark' : 'dm7-s-t3 is-bold is-dim'} cls={c.toStereoB ? 'dm7-s-sta' : 'dm7-s-btn'} onTap={() => edit((d) => toggleToSt(d.channels[sel], 'B'))} />
       <Field id="sc-fader" x={457.6} y={31} w={30.4} h={17} title="Fader" value={fmtDb(c.fader)} tt={tt('fader')} bar={(Math.max(-60, c.fader) + 60) / 70} color={color} onTap={take('fader')} />
       <rect x={490} y={28.4} width={22} height={22.4} rx={2} className="dm7-h-group" />
       <Btn id="sc-cue" x={492} y={31} w={18} h={6.5} text="CUE A" tcls={s.ui.cue === sel ? 'dm7-s-t3 is-bold is-dark' : 'dm7-s-t3 is-bold is-dim'} cls={s.ui.cue === sel ? 'dm7-s-orange' : 'dm7-s-btn'} onTap={() => edit((d) => toggleCueChannel(d, sel))} />

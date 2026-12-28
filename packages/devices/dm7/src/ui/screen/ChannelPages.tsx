@@ -9,12 +9,13 @@ import { DYN_TYPES, dynText, paramsOf } from '../../model/dynamics'
 import { toggleGc } from '../../model/eq'
 import { activeInputs, patchLabel, patchLabelB } from '../../model/patch'
 import { insertsOf } from '../../model/rack'
-import { ALL_BITS, CHANNELS, OFF_DB, type Channel, type Dm7State } from '../../model/state'
+import { DELAY_UNITS, delayUnitLabel, formatDelay, FRAME_RATES } from '@audiovibe/cl5/model/delay'
+import { ALL_BITS, CHANNELS, GAIN_MAX, GAIN_MIN, OFF_DB, type Channel, type Dm7State } from '../../model/state'
 import { Btn, Check, Num, Sheet, W, type Edit } from './parts'
 import { openPick, openScreen, OUTPUT_PORTS, PATCH_TAB, setTab } from './specs'
-import { fmtDb, kbdOpen } from './touch'
+import { fmtDb, fmtPan, kbdOpen } from './touch'
 
-export type ChWin = '' | 'input' | 'delay' | 'dout' | 'insert' | 'sends' | 'dyn1' | 'dyn2' | 'safe' | 'assign' | 'pair' | 'library'
+export type ChWin = '' | 'input' | 'delay' | 'tostereo' | 'dout' | 'insert' | 'sends' | 'dyn1' | 'dyn2' | 'safe' | 'assign' | 'pair' | 'library'
 const range = (n: number) => Array.from({ length: n }, (_, i) => i)
 
 /** What the Input Select button reads: the port the channel plays. */
@@ -46,11 +47,15 @@ function InputWindow({ s, units, edit, ch, c, set }: Props) {
           <Btn id={`cw-port-${k.toLowerCase()}`} x={116} y={60 + i * 44} w={90} h={30} text={i ? patchLabelB(s.patch.inputsB[ch]) : patchLabel(ch, units, s.patch.inputs[ch])} cls="t6" onClick={() => pick(i === 1)} />
         </g>
       ))}
-      <Num s={s} edit={edit} id="cw-gain" tt="gain" x={270} y={60} w={90} h={30} title="A.Gain" value={`${c.gain}`} />
+      <Num s={s} edit={edit} id="cw-gain" tt="gain" x={270} y={60} w={90} h={30} title="A.Gain" value={`${c.gain}`} bar={(c.gain - GAIN_MIN) / (GAIN_MAX - GAIN_MIN)} />
+      {/* GC on: the A.Gain where it was turned on (RM p.254) */}
+      {c.gc && <path data-gc-mark d={`M${272 + 86 * ((c.gcRef - GAIN_MIN) / (GAIN_MAX - GAIN_MIN))} ${87.4}l-2.4 -3.4h4.8z`} className="dm7-s-gcmark" />}
       <Num s={s} edit={edit} id="cw-dgain" tt="dgain" x={270} y={104} w={90} h={30} title="D.Gain" value={c.dgain.toFixed(1)} />
       <Check id="cw-48v" x={374} y={60} w={50} h={30} text="+48V" cls="t6" on={c.phantom} onClick={() => set((x) => { x.phantom = !x.phantom })} />
       <Check id="cw-gc" x={430} y={60} w={50} h={30} text="GC" cls="t6" on={c.gc} onClick={() => set(toggleGc)} />
       <Check id="cw-phase" x={374} y={104} w={50} h={30} text="Φ" cls="t6" on={c.invert} onClick={() => set((x) => { x.invert = !x.invert })} />
+      {/* GANG: a stereo pair only (RM p.255) */}
+      {s.chPair[ch >> 1] && <Check id="cw-gang" x={430} y={104} w={50} h={30} text="GANG" cls="t6" on={s.chGang.gain[ch >> 1]} onClick={() => edit((d) => { d.chGang.gain[ch >> 1] = !d.chGang.gain[ch >> 1] })} />}
     </g>
   )
 }
@@ -74,17 +79,56 @@ function Twelve({ s, edit, ch, draw }: { s: Dm7State; edit: Edit; ch: number; dr
   )
 }
 
+const DELAY_POINTS = ['PRE FILTER', 'PRE DYN1', 'PRE FADER', 'POST FADER']
+const POINT_TEXT: Record<string, string> = { 'PRE FILTER': 'Pre Filter', 'PRE DYN1': 'Pre DYN1', 'PRE FADER': 'Pre Fader', 'POST FADER': 'Post Fader' }
+
+/** Delay screen (RM p.260-261): DELAY SCALE popup, per channel ON, insert point and time (ms above, the scale below), GANG of a pair. */
 function DelayWindow(p: Props) {
+  const [scale, setScale] = useState(false)
+  const sc = p.s.setup.delayScale
   return (
-    <Twelve {...p} draw={(i, x) => {
-      const { delay } = p.s.channels[i]
-      return (
-        <g>
-          <Check id={`cw-delay-on-${i + 1}`} x={x} y={74} w={42.4} h={22} text="ON" cls="t6" on={delay.on} onClick={() => p.edit((d) => { d.channels[i].delay.on = !delay.on })} />
-          <Num s={p.s} edit={p.edit} id={`cw-delay-ms-${i + 1}`} tt={`f:channels.${i}.delay.ms`} x={x} y={106} w={42.4} h={30} title="ms" value={delay.ms.toFixed(1)} bar={delay.ms / 1000} />
+    <g>
+      <Twelve {...p} draw={(i, x) => {
+        const { delay } = p.s.channels[i]
+        const other = formatDelay(delay.ms, sc)
+        return (
+          <g>
+            <Check id={`cw-delay-on-${i + 1}`} x={x} y={66} w={42.4} h={18} text="ON" cls="t6" on={delay.on} onClick={() => p.edit((d) => { d.channels[i].delay.on = !delay.on })} />
+            <Btn id={`cw-delay-point-${i + 1}`} x={x} y={88} w={42.4} h={18} text={POINT_TEXT[delay.point] ?? delay.point} cls="t3" onClick={() => p.edit((d) => { d.channels[i].delay.point = DELAY_POINTS[(DELAY_POINTS.indexOf(delay.point) + 1) % DELAY_POINTS.length] })} />
+            <Num s={p.s} edit={p.edit} id={`cw-delay-ms-${i + 1}`} tt={`f:channels.${i}.delay.ms`} x={x} y={110} w={42.4} h={30} title="ms" value={delay.ms.toFixed(1)} bar={delay.ms / 1000} />
+            {other && <text x={x + 21.2} y={150} className="dm7-s-t4 is-bold">{`${other} ${delayUnitLabel(sc)}`}</text>}
+            {i % 2 === 0 && p.s.chPair[i >> 1] && (
+              <Check id={`cw-delay-gang-${i + 1}`} x={x + 22} y={160} w={42.4} h={16} text="GANG" cls="t4" on={p.s.chGang.delay[i >> 1]} onClick={() => p.edit((d) => { d.chGang.delay[i >> 1] = !d.chGang.delay[i >> 1] })} />
+            )}
+          </g>
+        )
+      }} />
+      <Btn id="cw-delay-scale" x={6} y={200} w={90} h={20} text={`DELAY SCALE ${delayUnitLabel(sc)}`} cls="t4" onClick={() => setScale(true)} />
+      {scale && (
+        <g data-sheet="delay-scale">
+          <rect x={120} y={60} width={300} height={130} rx={2} className="dm7-s-win" />
+          <text x={270} y={74} className="dm7-s-t6 is-bold">DELAY SCALE</text>
+          <Btn id="delay-scale-close" x={404} y={62} w={14} h={10} text="×" cls="t6" onClick={() => setScale(false)} />
+          {DELAY_UNITS.map((u, k) => <Check key={u} id={`delay-scale-${u}`} x={130 + k * 57} y={84} w={53} h={22} text={u} cls="t6" on={sc.unit === u} onClick={() => p.edit((d) => { d.setup.delayScale.unit = u })} />)}
+          {sc.unit === 'frame' && FRAME_RATES.map((r, k) => <Check key={r} id={`delay-rate-${r}`} x={130 + k * 47.5} y={116} w={44} h={20} text={r} cls="t5" on={sc.frameRate === r} onClick={() => p.edit((d) => { d.setup.delayScale.frameRate = r })} />)}
         </g>
-      )
-    }} />
+      )}
+    </g>
+  )
+}
+
+/** To Stereo screen (RM p.264-265, ST Mode and LCR Mode p.330): ST/LCR mode, TO ST A, TO ST B, TO ST PAN and, in LCR mode, CSR. */
+function ToStereoWindow({ s, edit, ch, c, set }: Props) {
+  return (
+    <g>
+      <Check id="cw-st-mode" x={40} y={56} w={50} h={28} text="ST" cls="t7" on={!c.lcr} onClick={() => set((x) => { x.lcr = false })} />
+      <Check id="cw-lcr-mode" x={94} y={56} w={50} h={28} text="LCR" cls="t7" on={c.lcr} onClick={() => set((x) => { x.lcr = true })} />
+      {/* LCR: STEREO A and STEREO B switch on/off together (p.330) */}
+      <Check id="cw-to-sta" x={40} y={100} w={104} h={28} text="TO ST A" cls="t7" on={c.toStereo} onClick={() => set((x) => { x.toStereo = !x.toStereo; if (x.lcr) x.toStereoB = x.toStereo })} />
+      <Check id="cw-to-stb" x={40} y={134} w={104} h={28} text="TO ST B" cls="t7" on={c.lcr ? c.toStereo : c.toStereoB} onClick={() => set((x) => { if (x.lcr) { x.toStereo = !x.toStereo; x.toStereoB = x.toStereo } else x.toStereoB = !x.toStereoB })} />
+      <Num s={s} edit={edit} id="cw-to-pan" tt="pan" x={200} y={100} w={90} h={30} title="TO ST PAN" value={fmtPan(c.pan)} bar={(c.pan + 63) / 126} />
+      {c.lcr && <Num s={s} edit={edit} id="cw-csr" tt={`f:channels.${ch}.csr`} x={310} y={100} w={90} h={30} title="CSR" value={`${c.csr}%`} bar={c.csr / 100} />}
+    </g>
   )
 }
 
@@ -220,7 +264,7 @@ function LibraryWindow({ s, edit, ch }: Props) {
 }
 
 const TITLES: Record<Exclude<ChWin, ''>, string> = {
-  input: 'INPUT SELECT', delay: 'DELAY', dout: 'D.OUT', insert: 'INSERT', sends: 'SEND TO', dyn1: 'DYNAMICS 1', dyn2: 'DYNAMICS 2', safe: 'SAFE', assign: 'DCA/MUTE ASSIGN', pair: 'CHANNEL PAIRING', library: 'CH LIBRARY',
+  input: 'INPUT SELECT', delay: 'DELAY', tostereo: 'TO STEREO', dout: 'D.OUT', insert: 'INSERT', sends: 'SEND TO', dyn1: 'DYNAMICS 1', dyn2: 'DYNAMICS 2', safe: 'SAFE', assign: 'DCA/MUTE ASSIGN', pair: 'CHANNEL PAIRING', library: 'CH LIBRARY',
 }
 export function ChannelWindow({ s, units, edit }: { s: Dm7State; units: readonly number[]; edit: Edit }) {
   const win = s.ui.chWin as ChWin
@@ -231,6 +275,7 @@ export function ChannelWindow({ s, units, edit }: { s: Dm7State; units: readonly
     <Sheet id={`cw-${win}`} title={`${TITLES[win]}  CH ${ch + 1} ${s.channels[ch].name}`} onClose={() => edit((d) => { d.ui.chWin = '' })}>
       {win === 'input' && <InputWindow {...p} />}
       {win === 'delay' && <DelayWindow {...p} />}
+      {win === 'tostereo' && <ToStereoWindow {...p} />}
       {win === 'dout' && <DirectWindow {...p} />}
       {win === 'insert' && <InsertWindow {...p} />}
       {win === 'sends' && <SendWindow {...p} />}
