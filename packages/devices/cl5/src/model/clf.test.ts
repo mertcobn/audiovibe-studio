@@ -15,14 +15,14 @@ describe('CL Editor .CLF file', () => {
   })
 
   it('finds the current memory and its checksum holds', () => {
-    for (const n of ['01-bos.CLF', '10-ch2.CLF', '12-sahne.CLF']) {
+    for (const n of ['01-bos.CLF', '14-ch3.CLF', '12-sahne.CLF']) {
       const b = load(n)
       expect(sceneChecksumOk(b, currentScene(b))).toBe(true)
     }
   })
 
   it('scene 1 is empty until stored; the stored scene is titled TEST', () => {
-    expect(itemData(load('10-ch2.CLF'), CLF_SCENE_BLOCK, 1)?.size).toBe(0)
+    expect(itemData(load('01-bos.CLF'), CLF_SCENE_BLOCK, 1)?.size).toBe(0)
     const b = load('12-sahne.CLF')
     const s1 = itemData(b, CLF_SCENE_BLOCK, 1)!
     expect(new TextDecoder().decode(b.subarray(s1.offset + CLF_FIELD.title, s1.offset + CLF_FIELD.title + 4))).toBe('TEST')
@@ -30,15 +30,15 @@ describe('CL Editor .CLF file', () => {
   })
 
   it('CH1 values of the sample files', () => {
-    const b = load('10-ch2.CLF')
+    const b = load('14-ch3.CLF')
     const r = currentScene(b)
     expect(u16(b, r + CLF_FIELD.fader)).toBe(423) // CH1 -20 dB
     expect(u16(b, r + CLF_FIELD.fader + 2)).toBe(623) // CH2 -10 dB
     expect(b[r + CLF_FIELD.on] & 1).toBe(0) // CH1 OFF
     expect(b[r + CLF_FIELD.pan]).toBe(63) // R63
-    expect(u16(b, r + CLF_FIELD.eqBand2Gain)).toBe(60) // +6.0 dB
-    expect(u16(b, r + CLF_FIELD.mix1Send)).toBe(623) // -10 dB
-    expect(new TextDecoder().decode(b.subarray(r + CLF_FIELD.name, r + CLF_FIELD.name + 8))).toBe('ABCDch 2')
+    expect(u16(b, r + CLF_FIELD.eqGain + 396)).toBe(60) // +6.0 dB
+    expect(u16(b, r + CLF_FIELD.send)).toBe(623) // -10 dB
+    expect(new TextDecoder().decode(b.subarray(r + CLF_FIELD.nameA, r + CLF_FIELD.nameA + 8))).toBe('ABCDch 2')
     expect(b[r + CLF_FIELD.haGain]).toBe(36) // +30 dB
     expect(b[r + CLF_FIELD.phantom]).toBe(1)
   })

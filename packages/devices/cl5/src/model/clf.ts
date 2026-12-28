@@ -86,20 +86,100 @@ function sumWords(b: Uint8Array, from: number, to: number): number {
   return s
 }
 
-// Fields of a scene record (offsets from the record start). Only CH1 (and the CH1/CH2 fader pair)
-// is checked against a file; the array layout for the other channels is TODO(verify) until the
-// second set of sample files (13 … 18) arrives.
+// Fields of a scene record (offsets from the record start), from the two sets of sample files.
+// Inputs are numbered 0 … 87: CH1-72, then ST IN 1L, 1R … 8L, 8R (ST IN 1 fader checked at 72/73).
+// "checked" = two or more channels seen, so the stride is known; "one point" = one channel seen.
 export const CLF_FIELD = {
   title: 20, // 16 bytes ASCII
-  on: 2402, // bit per channel, CH1 = bit 0 of the first byte, 1 = ON
-  fader: 2606, // uint16 per channel, CH2 at +2 (checked)
-  pan: 2510, // int8, +63 = R63
-  eqBand2Gain: 7768, // int16, 0.1 dB
-  mix1Send: 10492, // uint16, fader scale
-  name: 29260, // 4 ASCII bytes per channel (checked for CH1 … CH15)
-  haGain: 31516, // dB + 6
-  phantom: 32060, // 1 = +48V on
+  on: 2402, // bit per input, CH1 = bit 0 of the first byte, 1 = ON (CH1, CH3 checked)
+  pan: 2510, // int8 per input, -63 = L63, +63 = R63 (CH1, CH3 checked)
+  fader: 2606, // uint16 per input (CH1-9, ST IN 1 L/R checked)
+  eqGain: 7372, // int16 per input, 0.1 dB; band LOW, LOW MID, HIGH MID, HIGH every 396 bytes (CH1 all bands, CH3 LOW MID)
+  eqFreq: 7372 - 96, // byte per input, 1/12 octave steps, 72 = 1 kHz (CH1 LOW MID; defaults 36/72/96/112)
+  eqQ: 7372 - 192, // byte per input, index into the Q table from the top: 23 = 0.70, 14 = 2.0 (CH1 LOW MID)
+  send: 10492, // uint16 per input, fader scale; MIX2 at +216 (CH1 and CH3 to MIX1, CH1 to MIX2 checked)
+  mixFader: 19138, // uint16 per MIX (MIX1 checked; the 23 after it hold 0 dB)
+  stereoFader: 21170, // uint16, STL then STR (checked)
+  nameA: 29260, // first 4 characters, 4 bytes per input (CH1, CH3 checked)
+  nameB: 29644, // characters 5-8, 4 bytes per input (CH3 checked), zero filled
+  haGain: 31516, // dB + 6 (CH1 port 1: +30 → 36, -6 → 0; CH3 port 3: +50 → 56 at +64). Not used: stride unclear
+  phantom: 32060, // 1 = +48V (CH1 and CH3, 8 bytes apart). Not used: tied to the port, not the channel
 } as const
+export const CLF_EQ_BAND_STRIDE = 396
+export const CLF_MIX_STRIDE = 216
+export const CLF_INPUTS = 88
 
-/** Fader value in the file: 20 steps per dB near the top. -10 dB = 623, -20 dB = 423 (checked). */
-export const CLF_FADER_0DB = 823 // TODO(verify): from the 20 steps per dB slope, not a file
+/**
+ * Fader value in the file, 0 … 1023 (0 = -∞). Checked: +10 dB 1023, 0 dB 823, -5 723, -10 623,
+ * -20 423, -30 323, -40 223, -50 173, -60 123. So 20 steps per dB down to -20, 10 to -40, 5 to -60.
+ * Below -60 dB the steps are spread evenly down to -138 dB at 1. TODO(verify)
+ */
+export function clfFaderToDb(v: number): number {
+  if (v <= 0) return -Infinity
+  if (v >= 423) return (Math.min(v, 1023) - 823) / 20
+  if (v >= 223) return -20 + (v - 423) / 10
+  if (v >= 123) return -40 + (v - 223) / 5
+  return -138 + ((v - 1) * 78) / 122
+}
+
+export function dbToClfFader(db: number): number {
+  if (!(db >= -138)) return 0
+  if (db >= -20) return Math.min(1023, Math.round(823 + db * 20))
+  if (db >= -40) return Math.round(423 + (db + 20) * 10)
+  if (db >= -60) return Math.round(223 + (db + 40) * 5)
+  return Math.max(1, Math.round(1 + ((db + 138) * 122) / 78))
+}
+
+export const clfFreqToHz = (i: number) => 1000 * 2 ** ((i - 72) / 12)
+export const hzToClfFreq = (hz: number) => Math.round(72 + 12 * Math.log2(hz / 1000))
+
+/** Read and write the fields above on a scene record. `rec` is the record's absolute offset. */
+export class ClfScene {
+  readonly b: Uint8Array
+  readonly rec: number
+  private readonly v: DataView
+  constructor(b: Uint8Array, rec: number) {
+    this.b = b
+    this.rec = rec
+    this.v = new DataView(b.buffer, b.byteOffset, b.byteLength)
+  }
+  on(i: number) {
+    return (this.b[this.rec + CLF_FIELD.on + (i >> 3)] >> (i & 7)) & 1 ? true : false
+  }
+  setOn(i: number, on: boolean) {
+    const at = this.rec + CLF_FIELD.on + (i >> 3)
+    this.b[at] = on ? this.b[at] | (1 << (i & 7)) : this.b[at] & ~(1 << (i & 7))
+  }
+  pan = (i: number) => this.v.getInt8(this.rec + CLF_FIELD.pan + i)
+  setPan = (i: number, p: number) => this.v.setInt8(this.rec + CLF_FIELD.pan + i, Math.max(-63, Math.min(63, Math.round(p))))
+  fader = (i: number) => this.v.getUint16(this.rec + CLF_FIELD.fader + 2 * i)
+  setFader = (i: number, f: number) => this.v.setUint16(this.rec + CLF_FIELD.fader + 2 * i, f)
+  /** band 0 = LOW … 3 = HIGH */
+  eqGain = (i: number, band: number) => this.v.getInt16(this.rec + CLF_FIELD.eqGain + CLF_EQ_BAND_STRIDE * band + 2 * i) / 10
+  setEqGain = (i: number, band: number, db: number) =>
+    this.v.setInt16(this.rec + CLF_FIELD.eqGain + CLF_EQ_BAND_STRIDE * band + 2 * i, Math.round(Math.max(-18, Math.min(18, db)) * 10))
+  eqFreq = (i: number, band: number) => this.b[this.rec + CLF_FIELD.eqFreq + CLF_EQ_BAND_STRIDE * band + i]
+  setEqFreq = (i: number, band: number, idx: number) => (this.b[this.rec + CLF_FIELD.eqFreq + CLF_EQ_BAND_STRIDE * band + i] = idx)
+  eqQ = (i: number, band: number) => this.b[this.rec + CLF_FIELD.eqQ + CLF_EQ_BAND_STRIDE * band + i]
+  setEqQ = (i: number, band: number, idx: number) => (this.b[this.rec + CLF_FIELD.eqQ + CLF_EQ_BAND_STRIDE * band + i] = idx)
+  /** mix 0 = MIX1 */
+  send = (i: number, mix: number) => this.v.getUint16(this.rec + CLF_FIELD.send + CLF_MIX_STRIDE * mix + 2 * i)
+  setSend = (i: number, mix: number, f: number) => this.v.setUint16(this.rec + CLF_FIELD.send + CLF_MIX_STRIDE * mix + 2 * i, f)
+  mixFader = (m: number) => this.v.getUint16(this.rec + CLF_FIELD.mixFader + 2 * m)
+  setMixFader = (m: number, f: number) => this.v.setUint16(this.rec + CLF_FIELD.mixFader + 2 * m, f)
+  stereoFader = (lr: number) => this.v.getUint16(this.rec + CLF_FIELD.stereoFader + 2 * lr)
+  setStereoFader = (lr: number, f: number) => this.v.setUint16(this.rec + CLF_FIELD.stereoFader + 2 * lr, f)
+  name(i: number): string {
+    const a = this.rec + CLF_FIELD.nameA + 4 * i
+    const z = this.rec + CLF_FIELD.nameB + 4 * i
+    const bytes = [...this.b.subarray(a, a + 4), ...this.b.subarray(z, z + 4)]
+    const end = bytes.indexOf(0)
+    return String.fromCharCode(...(end < 0 ? bytes : bytes.slice(0, end))).trimEnd()
+  }
+  setName(i: number, name: string) {
+    const ascii = [...name.slice(0, 8)].map((c) => { const n = c.charCodeAt(0); return n >= 32 && n < 127 ? n : 63 })
+    while (ascii.length < 8) ascii.push(ascii.length < 4 ? 32 : 0) // short names: TODO(verify) the padding of the first 4
+    this.b.set(ascii.slice(0, 4), this.rec + CLF_FIELD.nameA + 4 * i)
+    this.b.set(ascii.slice(4), this.rec + CLF_FIELD.nameB + 4 * i)
+  }
+}

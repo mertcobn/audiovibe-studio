@@ -2,7 +2,9 @@
 // PATH and VOLUME NAME/FREE SIZE, the green file list (FILE NAME, COMMENT, READ ONLY, TYPE,
 // TIME STAMP) and the buttons below it. The console saves to and loads from a USB flash drive; the
 // site has none, so SAVE downloads the whole console as a JSON file and LOAD opens one (CLAUDE.md
-// rule 6). The list shows the files saved or loaded since the page opened. COPY, PASTE, DELETE,
+// rule 6). SAVE also downloads the console as a CL settings file (.CLF, RM p211) that CL Editor and a
+// real console read, and LOAD opens a .CLF: only the values whose place in the file is known travel
+// (model/clfConsole.ts, docs/kaynaklar/cl5-clf-bicimi.md). The list shows the files saved or loaded since the page opened. COPY, PASTE, DELETE,
 // MAKE DIR and FORMAT work on the drive itself, which the site does not have: they stay dim.
 // Load/Save do not work in PREVIEW mode (RM p101).
 
@@ -13,6 +15,21 @@ import { useStore } from '../../store'
 import { useFrontPanel } from '../../frontPanelStore'
 import { parseConsole, saveFileName, serializeConsole, withDanteSetup } from '../../../model/saveLoad'
 import { Window } from './Window'
+import { clfToConsole, consoleToClf, isClf } from '../../../model/clfConsole'
+import clfTemplateUrl from '../../../model/clf-fixtures/01-bos.CLF?url'
+
+/** The empty CL Editor file that a saved .CLF starts from (fetched once). */
+let clfTemplate: Promise<Uint8Array> | null = null
+const getTemplate = () => (clfTemplate ??= fetch(clfTemplateUrl).then(async (r) => new Uint8Array(await r.arrayBuffer())))
+
+const download = (blob: Blob, name: string) => {
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name
+  a.click()
+  URL.revokeObjectURL(url)
+}
 
 interface DriveFile {
   name: string
@@ -41,21 +58,38 @@ export function SaveLoadWindow() {
   }
   const save = () => {
     const now = consoleNow(useStore.getState().console.system.clock)
-    const blob = new Blob([serializeConsole(useStore.getState().console, now, useFrontPanel.getState().panel)], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = saveFileName(now)
-    a.click()
-    URL.revokeObjectURL(url)
-    remember(a.download, now)
-    editPopup((x) => x.kind === 'SAVE_LOAD' && void ((x.message = `Saved ${a.download}`), (x.row = 0)))
+    const name = saveFileName(now)
+    const clfName = name.replace(/\.json$/, '.CLF')
+    const c = useStore.getState().console
+    download(new Blob([serializeConsole(c, now, useFrontPanel.getState().panel)], { type: 'application/json' }), name)
+    remember(name, now)
+    editPopup((x) => x.kind === 'SAVE_LOAD' && void ((x.message = `Saved ${name}`), (x.row = 0)))
+    // then the .CLF, listed under the JSON
+    void getTemplate()
+      .then((t) => {
+        download(new Blob([consoleToClf(c, t) as BlobPart], { type: 'application/octet-stream' }), clfName)
+        drive.splice(drive[0]?.name === name ? 1 : 0, 0, { name: clfName, stamp: now })
+        say(`Saved ${name}, ${clfName}`)
+      })
+      .catch(() => say(`${clfName} could not be saved`))
   }
   const load = async (file: File | undefined) => {
     // FILE LOAD permissions (RM p195 5): the file holds every type, so each one must be permitted.
     // TODO(verify): whether the console loads the permitted parts of an ALL file
     if (!file || !useStore.getState().permit((l) => Object.values(l.fileLoad).every(Boolean))) return
-    const r = parseConsole(await file.text())
+    const bytes = new Uint8Array(await file.arrayBuffer())
+    if (isClf(bytes)) {
+      let next
+      try {
+        next = clfToConsole(useStore.getState().console, bytes)
+      } catch {
+        return say(`${file.name}: not a CL5 file this site can read`)
+      }
+      loadConsole(next)
+      remember(file.name, new Date(file.lastModified || Date.now()))
+      return useStore.getState().openPopup({ kind: 'SAVE_LOAD', message: `Loaded ${file.name}`, withDante, row: 0 })
+    }
+    const r = parseConsole(new TextDecoder().decode(bytes))
     if (!r.ok) return say(r.error)
     const own = useStore.getState().console
     const next = withDanteSetup(own, r.console, withDante)
@@ -138,7 +172,7 @@ export function SaveLoadWindow() {
           <input
             ref={input}
             type="file"
-            accept=".json,application/json"
+            accept=".json,application/json,.CLF,.clf"
             hidden
             onChange={(e) => {
               void load(e.target.files?.[0])

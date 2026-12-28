@@ -47,6 +47,22 @@ check('6ac panel shows loaded name', (await blockA.nth(4).locator('.nd-name').te
 const f10 = await st('s.console.channels.CH11.fader')
 await t.dragFader(blockA, 9, 40)
 check('6ac link after LOAD: CH10 moves CH11', (await st('s.console.channels.CH11.fader')) !== f10)
+// .CLF (CL settings file, RM p211): SAVE also downloads one; LOAD reads it back into the console
+await run(`m.useStore.getState().editConsole((c) => { c.channels.CH7.name = 'Kick'; c.channels.CH7.pan = -20; c.channels.CH7.on = false })`)
+if ((await st('s.surface.popup?.kind')) !== 'SAVE_LOAD') await openSl()
+const clfDl = pg.waitForEvent('download', { predicate: (d) => d.suggestedFilename().endsWith('.CLF') })
+await ts.locator('.svl-btn', { hasText: 'SAVE' }).click()
+const clf = await clfDl
+const clfPath = `${dir}/${clf.suggestedFilename()}`
+await clf.saveAs(clfPath)
+const clfBytes = readFileSync(clfPath)
+check('CLF saved: CL file head, same size as CL Editor file', clfBytes[9] === 0x70 && clfBytes.length === 117508, `${clf.suggestedFilename()} ${clfBytes.length}`)
+await run(`m.useStore.getState().editConsole((c) => { c.channels.CH7.name = 'x'; c.channels.CH7.pan = 0; c.channels.CH7.on = true })`)
+const fcClf = pg.waitForEvent('filechooser')
+await ts.locator('.svl-btn', { hasText: 'LOAD' }).click()
+await (await fcClf).setFiles(clfPath)
+await pg.waitForTimeout(500)
+check('CLF loaded back: CH7 name, pan, ON', (await st('JSON.stringify([s.console.channels.CH7.name, s.console.channels.CH7.pan, s.console.channels.CH7.on])')) === '["Kick",-20,false]', await st('JSON.stringify([s.console.channels.CH7.name, s.console.channels.CH7.pan, s.console.channels.CH7.on])'))
 // foreign file
 const bad = `${dir}/not-cl5.json`; writeFileSync(bad, JSON.stringify({ hello: 1 }))
 const fc2 = pg.waitForEvent('filechooser')
