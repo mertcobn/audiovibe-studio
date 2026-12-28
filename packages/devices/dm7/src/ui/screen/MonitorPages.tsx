@@ -5,6 +5,7 @@ import { useState } from 'react'
 import type { Draft } from 'immer'
 import type { Dm7Meters } from '../../meters'
 import { clearCue, cueKind, setCueMode } from '../../model/cue'
+import { request } from '../../model/confirm'
 import {
   clearDefine, clearOsc, clearTalkAssign, monitorLevel, monitorOut, monitorSel, monitorSource, selectDefine, selectMonitor, selectTalkGroup, stepMonitorLevel, toggleDefineSource,
   toggleMonitorOut, toggleTalkGc,
@@ -280,7 +281,7 @@ function CueScreen({ s, edit }: { s: Dm7State; edit: Edit }) {
       <Check id="cue-backstop" x={14} y={150} w={48} h={15} text="ON" cls="t4" on={m.backstop} onClick={() => edit((d) => { d.monitor.backstop = !m.backstop })} />
       <rect x={4} y={174} width={68} height={62} rx={1.5} className="dm7-s-group" />
       <text x={38} y={184} className="dm7-s-t5 is-bold">SOLO</text>
-      <Check id="cue-solo" x={14} y={188} w={48} h={14} text="ON" cls="t4" on={m.solo} onClick={() => edit((d) => { d.monitor.solo = !m.solo })} />
+      <Check id="cue-solo" x={14} y={188} w={48} h={14} text="ON" cls="t4" on={m.solo} onClick={() => edit((d) => { if (m.solo) d.monitor.solo = false; else request(d, 'solo') })} />
       <Btn id="cue-solosafe" x={14} y={206} w={48} h={14} text="SOLO Safe" cls="t4" on={m.soloSafe.some(Boolean)} onClick={() => setSafe(true)} />
       {row(0, 52)}
       {row(1, 150)}

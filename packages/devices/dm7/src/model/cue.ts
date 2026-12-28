@@ -34,12 +34,12 @@ function toggle(d: Draft<Dm7State>, id: string): void {
 export const toggleCueChannel = (d: Draft<Dm7State>, ch: number): void => toggle(d, `ch ${ch + 1}`)
 export const toggleCueOut = (d: Draft<Dm7State>, id: string): void => toggle(d, id)
 export const clearCue = (d: Draft<Dm7State>): void => put(d, [])
-/** Mix CUE or Last CUE; Last CUE keeps the last one. */
+/** Mix CUE or Last CUE; switching between them clears every cue (RM Using the Cue Function, step 9 NOTE). */
 export function setCueMode(d: Draft<Dm7State>, mode: 'mix' | 'last'): void {
-  const ids = cuedIds(d as Dm7State)
+  const changed = d.monitor.cueMode !== mode
   d.monitor.cueMode = mode
   d.monitor.cues[0].mode = mode
-  if (mode === 'last') put(d, ids.slice(-1))
+  if (changed) put(d, [])
 }
 export const setCued = (d: Draft<Dm7State>, id: string, on: boolean): void => { if (cuedIds(d as Dm7State).includes(id) !== on) toggle(d, id) }
 

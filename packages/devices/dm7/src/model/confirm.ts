@@ -9,9 +9,10 @@ import { SUB_BUSES, type Dm7State, type Pref } from './state'
 /** `row`: a channel (Input A, or B with `b`), or by `to` an output port, a channel's Playback In or Recording Out (`src` a port's number), or a Sub In bus. */
 export interface PatchJob { b: boolean; row: number; src: string; seq: number; to?: 'out' | 'play' | 'rec' | 'sub' }
 export interface PasteJob { ch: number; params: number[]; nos: number[] }
-interface Jobs { store: string; update: undefined; recall: undefined; patch: PatchJob; paste: PasteJob }
+interface Jobs { store: string; update: undefined; recall: undefined; patch: PatchJob; paste: PasteJob; solo: undefined }
 type Kind = keyof Jobs
-const SWITCH = { store: 'storeAsk', update: 'updateAsk', recall: 'recallAsk', patch: 'patchAsk', paste: 'pasteAsk' } as const satisfies Record<Kind, keyof Pref>
+/** The PREFERENCE switch of each question; SOLO ON always asks (RM Using the Solo Function, steps 4-5). */
+const SWITCH = { store: 'storeAsk', update: 'updateAsk', recall: 'recallAsk', patch: 'patchAsk', paste: 'pasteAsk' } as const satisfies Record<Exclude<Kind, 'solo'>, keyof Pref>
 
 /** Patches `src` to Input A or B of CH `ch` (Sequential Patch `seq`); on B, 'NONE' leaves it blank. */
 export function patchTo(d: Draft<Dm7State>, b: boolean, ch: number, src: string, seq: number): void {
@@ -30,7 +31,8 @@ function recordTo(d: Draft<Dm7State>, ch: number, port: number): void {
 
 function run(d: Draft<Dm7State>, kind: Kind, arg: unknown): void {
   const no = Math.max(1, d.ui.scene)
-  if (kind === 'store') storeScene(d, no, arg as string)
+  if (kind === 'solo') d.monitor.solo = true
+  else if (kind === 'store') storeScene(d, no, arg as string)
   else if (kind === 'update') updateScene(d)
   else if (kind === 'recall') recallScene(d, no)
   else if (kind === 'paste') { const p = arg as PasteJob; globalPaste(d, p.ch, p.params, p.nos) } else {
@@ -46,7 +48,7 @@ function run(d: Draft<Dm7State>, kind: Kind, arg: unknown): void {
 export function request<K extends Kind>(d: Draft<Dm7State>, kind: K, ...arg: Jobs[K] extends undefined ? [] : [Jobs[K]]): void {
   if (kind === 'recall' && !sceneAt(d as Dm7State, d.ui.scene)) return
   if (kind === 'update' && !sceneAt(d as Dm7State, d.ui.sceneCur)) return
-  if (d.pref[SWITCH[kind]]) d.ui.ask = JSON.stringify([kind, arg[0] ?? null])
+  if (kind === 'solo' || d.pref[SWITCH[kind as Exclude<Kind, 'solo'>]]) d.ui.ask = JSON.stringify([kind, arg[0] ?? null])
   else run(d, kind, arg[0])
 }
 
@@ -64,6 +66,7 @@ export function askText(s: Dm7State): string {
   const [kind, arg] = JSON.parse(s.ui.ask) as [Kind, unknown]
   const scene = (no: number) => `Scene ${no}.00`
   switch (kind) {
+    case 'solo': return 'SOLO ON?' // TODO(verify): the RM shows no wording
     case 'store': return `Store ${scene(Math.max(1, s.ui.scene))}?`
     case 'update': return `Update ${scene(s.ui.sceneCur)}?`
     case 'recall': return `Recall ${scene(s.ui.scene)}?`
