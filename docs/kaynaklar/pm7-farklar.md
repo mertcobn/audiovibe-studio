@@ -58,3 +58,4 @@ Görseller: `denetim-on.png`, `denetim-arka.png` (üstte gerçek, altta site), `
 - Açık: CH PARAMETER GAIN/SILK'te (s.195) stereo kanal GANG düğmesi (analog ve dijital gain farkı korunur). DM7'deki gibi yeni ekran düğmesi gerektirir.
 - Not: kılavuz PAD'in +11/+12 dB arasında devreye girdiğini yazar (s.195); sitede PAD'in duyulur bir etkisi yok, kılavuz da etki yazmıyor.
 - **28 Aralık gece:** koda dayanmayan sayfalar tarandı. GEQ/PEQ RTA (s.189) ve Alternate (s.372) var. Açık: Virtual Sound Check (s.307-311).
+- **28 Aralık son tur:** s.79-98 okundu, var. Açık: giriş kanalı eşleme (CHANNEL PAIRING, s.96-97).
