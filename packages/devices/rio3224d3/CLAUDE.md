@@ -33,6 +33,7 @@ Yalnız Rio3224-D3; Rio3224-D `packages/devices/rio3224d`, Rio3224-D2 `packages/
 - `src/ui/Lcd.tsx` LCD (128 × 92 mantıksal nokta), `src/ui/FrontPanel.tsx` ön panel, `src/ui/RearPanel.tsx` arka panel.
 - `src/device.ts`: `RIO3224D3_CANVAS`, `RioJack`, `Rio3224D3View`, `Rio3224D3RearView`, `createRio3224D3State`, `parseRio3224D3State`.
 - `Rio3224D3View`: `state` verilirse onu gösterir (kontrollü), verilmezse kendi tutar; her değişiklikte `onStateChange` çağrılır. Panel bu JSON'u projeyle saklar. `synced` (varsayılan true): mikser HA ayarlarını gönderdi; START UP "REFRESH with MUTE" iken bu gelene kadar cihaz susturulmuş kalır.
+- Ses: çıkış GAIN / PHS / DLY ve PHONES panelde değil, sitenin ses motorunda (`packages/engine/src/rioOut.ts`, `apps/web/src/screens/workspace/rioSync.ts` `rioOutSettings`, `rioPhones`). PHONES alt çubuktaki dinleme listesinden seçilir.
 - Jak kimlikleri kataloğunkiler: IN1-32, OUT1-16, OUT17-24 (AES/EBU, bir XLR iki kanal; kablo almaz, `onJack` çağrılmaz).
 
 ## Ekranlar (kılavuzdaki gibi)

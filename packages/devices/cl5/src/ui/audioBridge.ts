@@ -2,7 +2,7 @@
 // output, or, when the panel listens to the stage, the speakers and in-ears plugged
 // into the jacks of this console's Rio and its OMNI OUT (@audiovibe/engine listening).
 
-import { listening, listenRows, setHeadAmpHpf, type Hear, type Listener } from '@audiovibe/engine'
+import { listening, listenRows, offStage, rioStage, setHeadAmpHpf, stageRows, type Hear, type Listener } from '@audiovibe/engine'
 import { compensatedGains, headAmpHpf } from '../model/gainComp'
 import { padSwitches } from '../model/headamp'
 import { masterFrequency } from '../model/systemSetup'
@@ -187,7 +187,7 @@ export function mixArgs(c: ConsoleState, panel: FrontPanelState, hear: Hear, lis
   jacks.DIGOUT = aesPair(jacks.DIGOUTL, jacks.DIGOUTR)
   const out =
     hear === 'stage'
-      ? listenRows(listeners, jacks, wide)
+      ? listenRows(offStage(listeners), jacks, wide)
       : { main: mon.phones, sub: [Array<number>(width).fill(0), Array<number>(width).fill(0)] }
   const source = c.system.wordClock
   return {
@@ -213,6 +213,8 @@ export function mixArgs(c: ConsoleState, panel: FrontPanelState, hear: Hear, lis
       rackPorts: [...RACK_METER_PORTS, ...OSC_PORTS, TB_PORT],
       rack: [...rackPortRows(c, basis, n, feeds), ...oscPortRows(c, n), talkbackJackRow(n)],
       links: linkPorts.map((p) => lines[p]),
+      // the listened Rio OUT jacks, for the Rio output stage (its OUTPUT GAIN, PHS, DLY)
+      stage: stageRows(jacks, wide),
       linkDelays: linkPorts.map((p) => portDelayMs(c, p)),
       cueFilter: keyInCueFilter(c),
       cueFilterSpeakers: hear === 'phones',
@@ -266,6 +268,7 @@ export function startAudio(): void {
   })
   // The panel's PHONES / stage switch, its cables and listen switches
   listening.subscribe(push)
+  rioStage.subscribe(push)
   // The Rios on the network (audiovibe studio)
   useNetwork.subscribe(() => {
     pushGains(processing(useStore.getState()))

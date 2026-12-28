@@ -13,6 +13,7 @@ import { feedFactor, seekPosition, toBlocks, type SourceChannel, type SourceList
 import { fetchCached, pruneSoundCaches, soundCacheName } from './soundCache'
 import { idleGate } from './idle'
 import { OwnedValues } from './ports'
+import { buildStage, rioStage, type StageNodes } from './rioOut'
 import type { PacketTrack } from './stream/packets'
 import type { FromStream, StreamInput, ToStream } from './stream/protocol'
 import type { FromDaw, ToDaw } from './daw/protocol'
@@ -110,6 +111,8 @@ export interface EngineGraph {
   /** The computer's speakers: full range, and the subs' low-pass path. */
   main: AudioNode
   sub: AudioNode
+  /** The Rio output stage (rioOut.ts): a mixer connects its stage output (STAGE_MAX channels) here. */
+  stage: AudioNode
 }
 
 let graph: EngineGraph | null = null
@@ -249,7 +252,12 @@ async function build(): Promise<void> {
       last = lp
     }
     last.connect(speakers)
-    graph = { ctx, tracks, main: speakers, sub }
+    const stage: StageNodes = buildStage(ctx, speakers, sub, tracks)
+    const applyStage = () => stage.apply(rioStage.getState(), Array.from({ length: MAX_FEEDS }, (_, k) => feeds()[k]?.port ?? ''))
+    rioStage.subscribe(applyStage)
+    routing.subscribe(applyStage)
+    applyStage()
+    graph = { ctx, tracks, main: speakers, sub, stage: stage.input }
     send({ t: 'loop', on: transport.getState().loop })
     pushMap()
     window.addEventListener('pointerdown', resumeEngine, { capture: true })

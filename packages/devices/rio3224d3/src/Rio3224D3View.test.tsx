@@ -139,4 +139,12 @@ describe('Rio3224D3View', () => {
     act(() => vi.advanceTimersByTime(30_000))
     expect(document.querySelector('[data-led="SYNC-ORANGE"]')?.getAttribute('data-on')).toBe('false')
   })
+
+  it('shows SYNCHRONIZING WITH CONSOLE OR CONTROLLER while it waits muted, and the home screen once synced (RM p.29, p.36)', () => {
+    const { rerender } = render(<Rio3224D3View label="R" jacks={{}} state={createRio3224D3State()} synced={false} />)
+    expect(document.body.textContent).toContain('SYNCHRONIZING')
+    rerender(<Rio3224D3View label="R" jacks={{}} state={createRio3224D3State()} synced />)
+    act(() => vi.advanceTimersByTime(30_000))
+    expect(document.body.textContent).not.toContain('SYNCHRONIZING')
+  })
 })

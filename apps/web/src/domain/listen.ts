@@ -15,7 +15,7 @@ export interface Listen {
   on: string[]
   /** PA / sub / side fill placed by hand. */
   side: Record<string, Side>
-  /** With several mixers: whose PHONES is heard (device id); missing: FOH's. */
+  /** With several mixers: whose PHONES is heard (device id); missing: FOH's. A Rio3224-D3: its own PHONES (RM p.16). */
   phones?: string
 }
 
@@ -37,6 +37,24 @@ export function phonesMixer(ws: Workspace): string | undefined {
   const list = mixers(ws)
   const picked = listenOf(ws).phones
   return list.find((d) => d.id === picked)?.id ?? list[0]?.id
+}
+
+/** Rios with a PHONES output of their own (Rio3224-D3 RM p.16, p.27-28). */
+export const PHONES_RIOS: readonly string[] = ['rio3224d3']
+
+/** The Rio whose own PHONES the computer plays, if one is picked. */
+export function phonesRio(ws: Workspace): string | undefined {
+  const l = listenOf(ws)
+  if (l.hear !== 'phones') return undefined
+  return ws.devices.find((d) => d.id === l.phones && PHONES_RIOS.includes(d.type))?.id
+}
+
+/** PHONES of the mixer again (no Rio's PHONES picked). */
+export function mixerPhones(ws: Workspace): Workspace {
+  const l = listenOf(ws)
+  if (!ws.devices.some((d) => d.id === l.phones && PHONES_RIOS.includes(d.type))) return setHear(ws, 'phones')
+  const { phones: _, ...rest } = l
+  return { ...ws, listen: { ...rest, hear: 'phones' } }
 }
 
 /** Listen to a mixer's PHONES (like a stage hand plugging into FOH or monitor). */
@@ -69,6 +87,8 @@ export function followMixer(ws: Workspace, mixerId: string): Workspace {
  */
 export function mixerHearing(ws: Workspace, mixerId: string): { hear: Hear; listeners: Listener[] } {
   const hear = listenOf(ws).hear
+  // a Rio's own PHONES: the mixers only feed the Rio output stage (rioOut.ts), the speakers play nothing of theirs
+  if (phonesRio(ws)) return { hear: 'stage', listeners: [] }
   // CL5 + X32: only the mixer that plays sounds, so its PHONES is the one heard; a CL5 next to the CL5 that plays is silent
   const typeOf = (id?: string) => ws.devices.find((d) => d.id === id)?.type
   const phones = phonesMixer(ws)

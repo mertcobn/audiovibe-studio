@@ -328,6 +328,9 @@ class Pm7Processor extends AudioWorkletProcessor {
   private next = SILENT
   private hear: 'phones' | 'stage' = 'phones'
   private rows = Array.from({ length: 4 }, () => new Float32Array(JACKS))
+  /** The Rio output stage: channel k of output 2 and its row over the jacks (only rows with something in them). */
+  private stageRows: [number, Float32Array][] = []
+  private out2: Float32Array[] | undefined
   /** What each of VIRTUAL plays, before its level. */
   private taps = Array.from({ length: VIRTUAL.length }, buffer)
   private rows4 = Array.from({ length: TAPS }, (_, r): Host => ({ buf: this.taps[r], live: true }))
@@ -417,6 +420,7 @@ class Pm7Processor extends AudioWorkletProcessor {
           r.fill(0)
           r.set(m.rows[k].slice(0, JACKS))
         })
+        this.stageRows = (m.stage ?? []).flatMap((r, k): [number, Float32Array][] => (r.some((g) => g !== 0) ? [[k, rowOf(r, JACKS)]] : []))
       }
     }
   }
@@ -634,6 +638,7 @@ class Pm7Processor extends AudioWorkletProcessor {
 
     const [o0, o1] = outputs
     const stage = this.hear === 'stage' ? [o0[0], o0[1], o1?.[0], o1?.[1]] : null
+    this.out2 = outputs[2]
     for (let j = 0; j < JACKS; j++) {
       const ports = this.portJacks.get(j)
       if (ports && b.power) {
@@ -679,6 +684,8 @@ class Pm7Processor extends AudioWorkletProcessor {
     const p = peak(this.jack)
     if (p > this.pJack[j]) this.pJack[j] = p
     stage?.forEach((t, r) => { if (t && this.rows[r][j]) addTo(t, this.jack, this.rows[r][j], this.rows[r][j]) })
+    // the Rio OUT jacks the Rio output stage carries, whatever the speakers play
+    for (const [k, row] of this.stageRows) { const t = this.out2?.[k]; if (t && row[j]) addTo(t, this.jack, row[j], row[j]) }
   }
 
   private peakExtra(i: number, buf: Float32Array) {
@@ -821,3 +828,10 @@ class Pm7Processor extends AudioWorkletProcessor {
 }
 
 registerProcessor('pm7-mix', Pm7Processor)
+
+/** A row over n jacks, zeros past what was sent. */
+function rowOf(r: number[], n: number): Float32Array {
+  const x = new Float32Array(n)
+  x.set(r.slice(0, n))
+  return x
+}

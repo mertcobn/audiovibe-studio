@@ -25,15 +25,15 @@ Durum: **çalışıyor** / **kısmen** / **çalışmıyor**; "tahmin" = kılavuz
 | Menü / işlem | Kılavuz | Durum | Not |
 |---|---|---|---|
 | HOME, simgelerin anlamı | RM s.15 | çalışıyor | |
-| PHONES (L/R kaynak, MONO, son iki Dante kanalı) | RM s.16, s.27 | kısmen | seçim çalışıyor; Rio'nun PHONES çıkışı dinlenemiyor (sitede kulaklık jakı kablo almıyor) |
+| PHONES (L/R kaynak, MONO, son iki Dante kanalı) | RM s.16, s.27-28 | çalışıyor | **düzeltildi (28 Aralık akşam)**: alt çubuktaki dinleme listesinde "<Rio adı> PHONES" seçilince duyulur. IN kaynağı Rio girişindeki ses (head amp ve HPF sonrası), OUT ve AES kaynağı mikserden gelen jak (Rio çıkış katından sonra). MONO: L kaynağı iki kulakta. Düğmenin seviye eğrisi tahmin (0 kapalı, 10 = 0 dB, adım başına 4 dB). Mikser ağında değilken REFRESH with MUTE'ta sessiz |
 | METER IN / OUT / AES, düzenleme ekranı | RM s.16-17, s.26-27 | çalışıyor | giriş GAIN/48V/HPF/HPF F/GC, çıkış GAIN/PHS/DLY/DELAY |
 | Çıkış GAIN ve PHS sese | RM s.27 | çalışıyor | yalnız ekranda kalıyordu, **düzeltildi**: Rio OUT'a takılı hoparlör/IEM duyar |
-| Çıkış DLY (gecikme) sese | RM s.27 | çalışmıyor | ekranda var, sese yansımıyor; aralık ve adım (0-1000 ms, 1 ms) tahmin |
+| Çıkış DLY (gecikme) sese | RM s.27 | çalışıyor | **düzeltildi (28 Aralık akşam)**: Rio çıkış katında (engine `rioOut.ts`), mikserden bağımsız; CL5, DM7 ve PM7 aynı kattan geçer. Mikserin kendi port gecikmesi (CL5 OUTPUT PORT) ayrıca uygulanır. Aralık ve adım (0-1000 ms, 1 ms) tahmin |
 | MENU TOP: SETUP, CONTROL, SYSTEM, DANTE | RM s.19-22 | çalışıyor | IMPEDANCE ekranda; sese etkisi yok |
 | FUNCTION LIST | RM s.18 | çalışıyor | |
 | Contrast/Brightness (MENU/HOME basılı) | RM s.23 | çalışıyor | |
 | Panel kilidi, zorla fabrika ayarı | RM s.24, s.30 | çalışıyor | fareyle Shift + tık |
-| REFRESH with MUTE | RM s.29 | çalışıyor | sayfa açılınca susturulmuş değildi ve SYNC turuncu yanmıyordu, **düzeltildi**; "SYNCHRONIZING WITH CONSOLE OR CONTROLLER" yazısı yok |
+| REFRESH with MUTE | RM s.29 | çalışıyor | sayfa açılınca susturulmuş değildi ve SYNC turuncu yanmıyordu, **düzeltildi**; "SYNCHRONIZING WITH CONSOLE OR CONTROLLER" yazısı **eklendi (28 Aralık akşam)**: susturulmuşken ana ekranda en çok 45 sn (RM s.36), sonra MUTE simgeli ana ekran. Yerleşim ve konsol yokken ne zaman kalktığı tahmin |
 | Hata mesajları (RM s.36-37) | | kısmen | simüle cihazda hata durumu yok (iki güç, Dante bağlı sayılır) |
 
 ## Rio ile mikser arasında (ikisi de)
@@ -44,4 +44,6 @@ Durum: **çalışıyor** / **kısmen** / **çalışmıyor**; "tahmin" = kılavuz
 | GC | iki yönlü | **paylaşılmıyordu, düzeltildi**: iki yönlü |
 | HPF açık/kapalı ve frekansı | iki yönlü, seste | Rio'nun kendi ayarı (iki kılavuz da Rio HPF'ini mikserden yönetmez); **seste yoktu, düzeltildi** |
 
-Açık: D3 çıkış gecikmesi, D3 PHONES çıkışının dinlenmesi, "SYNCHRONIZING" yazısı, IMPEDANCE'ın seviyeye etkisi.
+Rio çıkış katı (28 Aralık akşam): D3'ün çıkış GAIN, PHS ve DLY'si mikserin içinden Rio'nun kendi katına taşındı. Site sesleri, yüklenen sesler ve DAW aynı Rio girişinden miksere girdiği için üçü de bu kattan geçer. D2 ve Rio3224-D'nin ayarı olmadığı için sesleri değişmez. X32 Rio kullanmaz. Aynı anda en çok 16 dinlenen Rio OUT jakı katta; fazlası ayarsız çalar.
+
+Açık: IMPEDANCE'ın seviyeye etkisi.

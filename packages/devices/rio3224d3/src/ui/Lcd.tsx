@@ -110,7 +110,7 @@ export function Lcd({ dev, ui, now, level }: Props): JSX.Element {
   return (
     <g className="d3-lcd">
       <rect width={LCD_W} height={LCD_H} className="d3-lcd-bg" />
-      {ui.popup ? <PopupView dev={dev} ui={ui} /> : body}
+      {ui.popup ? <PopupView dev={dev} ui={ui} /> : sc.kind === 'HOME' && ui.muted && now < ui.syncUntil ? <Syncing /> : body}
     </g>
   )
 }
@@ -548,6 +548,20 @@ function FunctionList({ dev, sel }: { dev: Rio3224D3State; sel: number }) {
 }
 
 // ---------- popups ----------
+
+/** REFRESH with MUTE until the console sends the HA settings (RM p.29, message list p.36). TODO(verify) the layout. */
+function Syncing() {
+  return (
+    <g>
+      <rect x={1} y={1} width={126} height={90} className="d3-lcd-inkline" strokeWidth={2} fill="none" />
+      {['SYNCHRONIZING', 'WITH CONSOLE', 'OR CONTROLLER'].map((l, i) => (
+        <T key={l} x={64} y={30 + i * 19} size={18} anchor="middle" fit={120}>
+          {l}
+        </T>
+      ))}
+    </g>
+  )
+}
 
 function PopupView({ dev, ui }: { dev: Rio3224D3State; ui: PanelState }) {
   const p = ui.popup!

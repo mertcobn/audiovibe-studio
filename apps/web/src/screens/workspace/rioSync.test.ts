@@ -44,20 +44,38 @@ it('the HPF frequencies set on a D2 or D3, in Hz', () => {
   expect(rioHpfHz('rio3224d3', createRio3224D3State())[0]).toBe(80)
 })
 
-it('a D3\'s own OUTPUT GAIN and PHS reach the jacks it drives (RM p.27); a D2 sets none', async () => {
+it('a D3\'s own OUTPUT GAIN, PHS and DLY reach the Rio output stage for the jacks it drives (RM p.27); a D2 sets none', async () => {
   const { emptyWorkspace } = await import('../../domain/workspace')
-  const { rioOutTrims } = await import('./rioSync')
+  const { rioOutSettings } = await import('./rioSync')
   const d3 = createRio3224D3State()
   d3.setup.unitId = 2
   d3.out[0] = { ...d3.out[0], gain: -6 }
   d3.out[2] = { ...d3.out[2], phase: true }
+  d3.out[4] = { ...d3.out[4], delay: true, delayMs: 25 }
+  d3.out[5] = { ...d3.out[5], delay: false, delayMs: 40 }
   const ws = {
     ...emptyWorkspace({ id: 'w', kind: 'project', name: 'T', now: '2026-12-28T00:00:00.000Z' }),
     devices: [{ id: 'r', type: 'rio3224d3', label: 'r' }, { id: 'q', type: 'rio3224d2', label: 'q' }],
     deviceState: { r: d3, q: createRio3224D2State() },
   }
-  const t = rioOutTrims(ws)
-  expect(Object.keys(t).sort()).toEqual(['Y2.OUT1', 'Y2.OUT3'])
-  expect(t['Y2.OUT1']).toBeCloseTo(0.501, 3)
-  expect(t['Y2.OUT3']).toBe(-1)
+  const t = rioOutSettings(ws)
+  expect(Object.keys(t).sort()).toEqual(['Y2.OUT1', 'Y2.OUT3', 'Y2.OUT5'])
+  expect(t['Y2.OUT1'].trim).toBeCloseTo(0.501, 3)
+  expect(t['Y2.OUT3']).toEqual({ trim: -1, delayMs: 0 })
+  expect(t['Y2.OUT5']).toEqual({ trim: 1, delayMs: 25 })
+})
+
+it('a D3\'s PHONES (RM p.16, p.27-28): INPUT sources as ports, OUTPUT and AES as jacks, MONO on both sides, muted off a mixer in REFRESH with MUTE', async () => {
+  const { emptyWorkspace } = await import('../../domain/workspace')
+  const { rioPhones } = await import('./rioSync')
+  const d3 = createRio3224D3State()
+  d3.phonesLevel = 10
+  d3.phones = { l: 'IN3', r: 'MONO' }
+  const base = emptyWorkspace({ id: 'w', kind: 'project', name: 'T', now: '2026-12-28T00:00:00.000Z' })
+  const alone = { ...base, devices: [{ id: 'r', type: 'rio3224d3', label: 'r' }], deviceState: { r: d3 } }
+  expect(rioPhones(alone, 'r')).toBeNull()
+  const resume = { ...alone, deviceState: { r: { ...d3, setup: { ...d3.setup, startUp: 1 } } } }
+  expect(rioPhones(resume, 'r')).toEqual({ stage: { ports: [['Y1.3'], ['Y1.3']], gain: 1 }, jacks: [] })
+  const out = { ...alone, deviceState: { r: { ...d3, setup: { ...d3.setup, startUp: 1 }, phones: { l: 'OUT2', r: 'AES1' } } } }
+  expect(rioPhones(out, 'r')?.jacks).toEqual([['Y1.OUT2', [1, 0]], ['Y1.OUT17', [0, 1]]])
 })

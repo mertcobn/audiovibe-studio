@@ -44,12 +44,3 @@ describe('listening on the computer speakers (the old STAGE mix, CL5 CLAUDE.md s
     expect(r.main).toEqual([[0, 0, 0, 0], [0, 0, 0, 0]])
   })
 })
-
-describe('a stage box\'s own output level (Rio3224-D3 OUTPUT GAIN, PHS; RM p.27)', () => {
-  it('scales the jack it is set on, phase turned is negative; other jacks stay', () => {
-    const l: Listener[] = [{ place: 'L', sub: false, inputs: ['RIO1'] }, { place: 'R', sub: false, inputs: ['RIO2'] }]
-    const { main } = listenRows(l, jacks, N, { RIO1: -0.5 })
-    expect(main[0]).toEqual([-0.5, 0, 0, 0])
-    expect(main[1]).toEqual([0, 1, 0, 0])
-  })
-})

@@ -127,7 +127,8 @@ export type ToDm7Worklet =
   /** The RECORDER's tape (audio/tape.ts): a song to play (null: none), its place in samples, play and record. */
   | { t: 'tape'; song?: Pcm | null; pos?: number; play?: boolean; record?: boolean }
   /** What the computer plays: 'phones' the DM7's phones; 'stage' rows over the jacks (main L, main R, sub L, sub R). */
-  | { t: 'listen'; hear: 'phones' | 'stage'; rows: [number[], number[], number[], number[]] }
+  /** rows: speakers L/R, subs L/R over the jacks; stage: one row per channel of output 2, the Rio output stage (engine rioOut.ts). */
+  | { t: 'listen'; hear: 'phones' | 'stage'; rows: [number[], number[], number[], number[]]; stage?: number[][] }
 
 /** A piece of what the RECORDER records; `end`: the last one. */
 export interface Dm7Piece { t: 'piece'; l: Float32Array; r: Float32Array; end: boolean }
