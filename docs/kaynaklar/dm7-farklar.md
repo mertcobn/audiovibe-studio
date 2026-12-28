@@ -75,3 +75,4 @@ Cümle cümle karşılaştırma; davranışı değiştiren düzeltme yok, eksikl
 - **Düzeltildi:** DCA'nın [ON]'u kapalıyken ya da mute grubu susturunca kanalın [ON] tuşu ve SELECTED CHANNEL VIEW'daki ON düğmesi yanıp söner ("Using DCAs" 5. adım, "Temporary Unmute Function During Mute"); MUTE SAFE kanal mute grubu açıkken de yanık görünür ve tuşu doğru çalışır. Yanıp sönme hızı tahmin.
 - **Açık (yeni ekran öğesi gerekir):** ST/LCR modu ve CSR yok ("ST Mode and LCR Mode"); Channel Link'te 8 grup var, kılavuzda girişler için 52, çıkışlar için 30.
 - Oscillator, Solo, Mix Minus okundu, var.
+- **28 Aralık son tur:** CUE: Mix CUE / Last CUE geçişi bütün cue'ları temizler, SOLO ON onay sorar (yazı "SOLO ON?" tahmin), düzeltildi. I/O DEVICE ve Dante (s.169-200): With Recall, Refresh, Clear All, DEVICE LIST/IDENTIFY, Rio REMOTE ONLY, OMNI IN M/S ve S-GAIN, OMNI OUT gecikme/faz/empedans, DDM girişi yok (yeni ekran öğesi gerekir, açık). UTILITY okunmadı.
