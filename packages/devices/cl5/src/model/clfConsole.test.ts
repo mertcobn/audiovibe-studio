@@ -68,18 +68,22 @@ describe('site console → .CLF', () => {
     expect(back.channels.CH1.eq.bands).toEqual(c.channels.CH1.eq.bands.map((b) => ({ ...b })))
   })
 
+  // the site's fader has fewer steps than the file between -10 and -60 dB, so a level may move by up to 0.1 dB
+  const near = (a: number, b: number) => expect(Math.abs(clfFaderToDb(a) - clfFaderToDb(b))).toBeLessThanOrEqual(0.1)
+
   it('a saved CH1/CH3 matches the bytes CL Editor wrote for the same values', () => {
     const cl = load('17-stin.CLF')
     const out = consoleToClf(clfToConsole(createInitialConsole(), cl), load('01-bos.CLF'))
     const a = new ClfScene(cl, currentScene(cl))
     const b = new ClfScene(out, currentScene(out))
     for (const i of [0, 2, 6, 72]) {
-      expect(b.fader(i)).toBe(a.fader(i))
+      near(b.fader(i), a.fader(i))
       expect(b.pan(i)).toBe(a.pan(i))
       expect(b.on(i)).toBe(a.on(i))
       expect(b.name(i)).toBe(a.name(i))
       for (let k = 0; k < 4; k++) expect([b.eqGain(i, k), b.eqFreq(i, k), b.eqQ(i, k)]).toEqual([a.eqGain(i, k), a.eqFreq(i, k), a.eqQ(i, k)])
-      expect([b.send(i, 0), b.send(i, 1)]).toEqual([a.send(i, 0), a.send(i, 1)])
+      near(b.send(i, 0), a.send(i, 0))
+      near(b.send(i, 1), a.send(i, 1))
     }
   })
 })
