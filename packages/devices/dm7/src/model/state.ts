@@ -260,6 +260,8 @@ export interface SceneFade {
 export interface SceneEntry {
   no: number
   title: string
+  /** Protect (lock) symbol (RM p.74, UTILITY SCENE LIST p.289): a write-protected scene is not overwritten, updated or deleted. */
+  protect: boolean
   comment: string
   focus: boolean
   /** What is recalled when FOCUS is on. */
@@ -342,6 +344,8 @@ export interface Dm7State {
   /** GANG of a channel pair (RM p.255-256 Gain screens, p.261 Delay screen): A.Gain and D.Gain (`gain`), delay time (`delay`)
    * change together keeping their difference; off, each side on its own. */
   chGang: { gain: boolean[]; delay: boolean[] }
+  /** LOUDNESS METER SETUP (RM p.299): the absolute unit, the Target Level the LU readings are measured from, and the Short-Term Tolerance. */
+  loudness: { unit: string; target: number; tol: number }
   /**
    * The centre screen: `screen` from ui/screen/specs.ts ('home' = SELECTED CHANNEL VIEW), its `tab`, the
    * menu bar pulled down, the PATCH list's first row, the patch selection window (`pick` row, -1 shut).
@@ -516,6 +520,7 @@ export function createDm7State(): Dm7State {
     safe: noSafe(),
     chPair: times(CHANNELS / 2, () => false),
     chGang: { gain: times(CHANNELS / 2, () => true), delay: times(CHANNELS / 2, () => true) }, // TODO(verify) factory GANG: the RM does not say
+    loudness: { unit: 'LUFS', target: -23, tol: 1 }, // TODO(verify) factory Target Level (EBU R128's −23) and Tolerance: not in the RM
     ui: { selected: 0, rta: true, bank: 0, screen: 'home', tab: 0, menu: false, top: 0, pick: -1, pickCat: 'OMNI', seq: 1, layerL: 0, layerC: 1, cue: -1, cueOut: '', cueSet: [], selOut: '', bankC: 0, viewL: 'overview', viewC: 'selected', sofScreen: -1, encScreen: -1, sofLast: 0, sof: -1, encoder: 'gain', talkback: false, scene: 0, tt: 'gain', udkBank: 1, kbd: '', kbdOn: false, sceneCur: 0, sceneTop: 0, kbdFor: 'ch', ask: '', selTap: 0, kbdOut: '', chWin: '', lastOut: '', lastIn: times(CHANNELS / 12, () => -1), util: 'udk', pickB: false, grid: false, gridCol: 0, gridB: false, steal: '', cont: { on: false, ch: 0, port: 'OMNI 1', n: 1, back: [] }, dawL: -1, dawC: -1, tempLink: times(CHANNELS, () => false) },
   }
 }
@@ -549,6 +554,7 @@ const RANGES: Record<string, Range> = {
   phones: [OFF_DB, 10],
   link: [0, 52],
   csr: [0, 100],
+  tol: [0, 10],
   brightness: [1, 4],
   midiCh: [1, 16],
   consoleId: [0, 4],
@@ -726,7 +732,7 @@ export function allFocus(on: boolean): SceneFocus {
 /** An empty scene: everything in FOCUS, every fader in the fade. */
 export function sceneEntry(no: number, title: string): Omit<SceneEntry, 'data'> {
   return {
-    no, title, comment: '', focus: false, sel: allFocus(true), fade: 0, fadeOn: false,
+    no, title, protect: false, comment: '', focus: false, sel: allFocus(true), fade: 0, fadeOn: false,
     fader: {
       ch: times(CHANNELS, () => true), dca: times(DCAS, () => true), ind: false, chTime: times(CHANNELS, () => 0), chOffset: times(CHANNELS, () => 0),
       fader: times(CHANNELS, () => true), pan: times(CHANNELS, () => false), dcaTime: times(DCAS, () => 0), dcaOffset: times(DCAS, () => 0),

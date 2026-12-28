@@ -41,6 +41,7 @@ function put(d: Draft<Dm7State>, e: SceneEntry): void {
 export function storeScene(d: Draft<Dm7State>, no: number, title: string): void {
   if (no < 1 || no > SCENE_MAX) return
   const old = d.scenes.find((x) => x.no === no)
+  if (old?.protect) return
   put(d, {
     ...sceneEntry(no, title), ...(old && copy({ ...(old as SceneEntry), data: null })), title, stamp: stamp(), data: sceneData(d as Dm7State),
   })
@@ -56,7 +57,7 @@ let undoDel: SceneEntry | null = null
 /** Update: overwrites the scene recalled or stored last with the current mix. */
 export function updateScene(d: Draft<Dm7State>): void {
   const e = d.scenes.find((x) => x.no === d.ui.sceneCur)
-  if (!e) return
+  if (!e || e.protect) return
   undoUpd = { no: e.no, data: copy(e.data) as SceneData, stamp: e.stamp }
   e.data = sceneData(d as Dm7State)
   e.stamp = stamp()
@@ -181,6 +182,7 @@ export function undoRecall(d: Draft<Dm7State>): void {
 
 export function deleteScene(d: Draft<Dm7State>, no: number): void {
   const e = d.scenes.find((x) => x.no === no)
+  if (e?.protect) return
   if (e) undoDel = copy(e as SceneEntry)
   d.scenes = d.scenes.filter((x) => x.no !== no)
 }
@@ -230,4 +232,30 @@ export function globalPaste(d: Draft<Dm7State>, ch: number, params: readonly num
       if (p === 0 && e.data.patch) for (const k of ['inputs', 'inputsB', 'useB'] as const) (e.data.patch[k] as unknown[])[ch] = d.patch[k][ch]
     }
   }
+}
+
+/** Protect (lock) symbol pressed: the scene's write protection on or off. */
+export function toggleProtect(d: Draft<Dm7State>, no: number): void {
+  const e = d.scenes.find((x) => x.no === no)
+  if (e) e.protect = !e.protect
+}
+
+/** Current scene select button (RM p.73, p.289): the scene recalled or stored most recently is selected. */
+export function selectCurrent(d: Draft<Dm7State>): void {
+  if (d.ui.sceneCur > 0) d.ui.scene = d.ui.sceneCur
+}
+
+export type SortKey = 'no' | 'title' | 'comment' | 'stamp'
+
+/** The scene numbers in list order (Sort buttons, RM p.73): by No. every number; by Title, Comment or Time Stamp the stored
+ * scenes; pressed again, the other way round. */
+export function sceneOrder(s: Dm7State, by: SortKey, up: boolean): number[] {
+  if (by === 'no') {
+    const all = Array.from({ length: SCENE_MAX }, (_, i) => i + 1)
+    return up ? all : all.reverse()
+  }
+  // a time stamp reads MM/DD/YYYY hh:mm:ss: compared as YYYY MM DD hh:mm:ss
+  const key = (e: SceneEntry) => (by === 'stamp' ? e.stamp.replace(/^(\d+)\/(\d+)\/(\d+)/, '$3/$1/$2') : e[by])
+  const list = [...s.scenes].sort((a, b) => key(a).localeCompare(key(b), undefined, { numeric: true }) || a.no - b.no).map((e) => e.no)
+  return up ? list : list.reverse()
 }

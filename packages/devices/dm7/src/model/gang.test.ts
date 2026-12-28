@@ -55,3 +55,14 @@ describe('CH LINK groups (Channel Link p.339)', () => {
     expect([n.matrices[0].fader, n.matrices[0].mute, n.mixes[3].fader]).toEqual([-12, true, 0])
   })
 })
+
+describe('scene protect and sort (RM p.73-74, p.289)', () => {
+  it('a protected scene is not overwritten, updated or deleted', async () => {
+    const { storeScene, updateScene, deleteScene, toggleProtect, sceneOrder } = await import('./scenes')
+    let s = produce(createDm7State(), (d) => { storeScene(d, 3, 'B'); storeScene(d, 5, 'A'); toggleProtect(d, 3) })
+    s = produce(s, (d) => { storeScene(d, 3, 'X'); d.ui.sceneCur = 3; updateScene(d); deleteScene(d, 3) })
+    expect(s.scenes.find((e) => e.no === 3)?.title).toBe('B')
+    expect(sceneOrder(s, 'title', true)).toEqual([5, 3])
+    expect(sceneOrder(s, 'title', false)).toEqual([3, 5])
+  })
+})

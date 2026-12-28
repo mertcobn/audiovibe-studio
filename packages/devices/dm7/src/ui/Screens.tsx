@@ -25,7 +25,7 @@ import { applyComp, applyFader, applyHa, assignAssist, compProposal, faderPropos
 import { monitorLevel, monitorOut, monitorSel, monitorSource, selectDefine, selectMonitor, stepMonitorLevel, toggleMonitorOut } from '../model/monitor'
 import { Dialog } from './screen/parts'
 import { answer, askText, request } from '../model/confirm'
-import { deleteScene, SCENE_MAX, sceneAt, undoDelete, undoRecall, undoUpdate } from '../model/scenes'
+import { deleteScene, sceneAt, sceneOrder, selectCurrent, toggleProtect, undoDelete, undoRecall, undoUpdate, type SortKey } from '../model/scenes'
 import { toggleToSt } from '../model/lcr'
 import { MenuBar, ScreenWindow, type Edit } from './screen/Pages'
 import { openScreen, screenOf, toggleMenu, type ScreenId } from './screen/specs'
@@ -685,7 +685,7 @@ type UtilPage = (typeof UTIL_PAGES)[number]
 
 function UtilStatus({ s }: { s: Dm7State }) {
   const flags: [string, boolean, string][] = [
-    ['OSC', s.monitor.osc.on, 'dm7-s-yellow'], ['TB', s.ui.talkback, 'dm7-s-yellow'],
+    ['OSC', s.monitor.osc.on, 'dm7-s-yellow'], ['TB', s.ui.talkback, 'dm7-s-yellow'], ['SOLO', s.monitor.solo, 'dm7-s-yellow'], // status display (RM p.285)
   ]
   return (
     <g>
@@ -782,7 +782,11 @@ function UtilMonitor({ s, edit }: { s: Dm7State; edit: Edit }) {
  * Dec, Inc and Recall; with [SHIFT] held they read Undo Update, Undo Delete, Delete and Undo Recall. */
 function UtilScenes({ s, edit, shift }: { s: Dm7State; edit: Edit; shift: boolean }) {
   const sel = s.ui.scene
-  const first = Math.max(1, Math.min(SCENE_MAX - 5, sel - 2))
+  const [sort, setSort] = useState<{ by: SortKey; up: boolean }>({ by: 'no', up: true })
+  const order = sceneOrder(s, sort.by, sort.up)
+  const at = Math.max(0, order.indexOf(sel))
+  const first = Math.max(0, Math.min(order.length - 6, at - 2))
+  const sortBy = (by: SortKey) => setSort({ by, up: sort.by === by ? !sort.up : true })
   const keys: [string, string, () => void][] = shift
     ? [['undo-update', 'Undo|Update', () => edit((d) => undoUpdate(d))], ['store', 'Store', () => edit((d) => kbdOpen(d, 'scene'))],
       ['undo-delete', 'Undo|Delete', () => edit((d) => undoDelete(d))], ['delete', 'Delete', () => edit((d) => deleteScene(d, d.ui.scene))],
@@ -793,18 +797,27 @@ function UtilScenes({ s, edit, shift }: { s: Dm7State; edit: Edit; shift: boolea
   return (
     <g data-util-page="scenes">
       <rect x={3} y={27} width={172} height={10} className="dm7-s-black" />
-      <text x={18} y={34} className="dm7-s-t3 is-bold">No.</text>
-      <text x={80} y={34} className="dm7-s-t3 is-bold">Title</text>
+      {/* Press No. or Title at the top to sort (RM p.289) */}
+      <Touch id="ut-scene-sort-no" onTap={() => sortBy('no')}><text x={18} y={34} className="dm7-s-t3 is-bold">No.</text></Touch>
+      <Touch id="ut-scene-sort-title" onTap={() => sortBy('title')}><text x={80} y={34} className="dm7-s-t3 is-bold">Title</text></Touch>
+      {/* Current scene select button (RM p.289) */}
+      <Btn id="ut-scene-current" x={140} y={28} w={33} h={8} text="Current" cls="dm7-s-udk" tcls="dm7-s-t2 is-bold" onTap={() => edit(selectCurrent)} />
       {range(6).map((k) => {
-        const no = first + k
+        const no = order[first + k]
+        if (no === undefined) return null
         const e = sceneAt(s, no)
         const cur = no === s.ui.sceneCur && !!e
         return (
-          <Touch key={no} id={`ut-scene-${no}`} onTap={() => edit((d) => { d.ui.scene = no })}>
+          <g key={no}>
+          <Touch id={`ut-scene-${no}`} onTap={() => edit((d) => { d.ui.scene = no })}>
             <rect x={3} y={38 + k * 21} width={172} height={20} className={no === sel ? 'dm7-s-tilesel' : 'dm7-s-tile'} />
             <text x={18} y={51 + k * 21} className={cur ? 'dm7-s-t4 is-bold is-green' : 'dm7-s-t4 is-bold'}>{`${cur ? '› ' : ''}${no}.00`}</text>
             <text x={36} y={51 + k * 21} className={cur ? 'dm7-s-t4 is-left is-bold is-green' : 'dm7-s-t4 is-left is-bold'}>{e?.title ?? ''}</text>
+            {e && <path d={`M${163} ${46 + k * 21} v-1.6 a2.2 2.2 0 0 1 4.4 0 v1.6`} className={e.protect ? 'dm7-s-lock is-on' : 'dm7-s-lock'} />}
+            {e && <rect x={161.8} y={46 + k * 21} width={6.8} height={5} rx={0.5} className={e.protect ? 'dm7-s-yellow' : 'dm7-s-empty'} />}
           </Touch>
+          {e && <Touch id={`ut-scene-lock-${no}`} onTap={() => edit((d) => toggleProtect(d, no))}><rect x={157} y={40 + k * 21} width={16} height={16} className="dm7-s-hitbox" /></Touch>}
+          </g>
         )
       })}
       {keys.map(([id, t, fn], k) => {
@@ -1008,35 +1021,64 @@ function UtilSaveLoad({ s, edit }: { s: Dm7State; edit: Edit }) {
 }
 
 /** LU readings are relative to the EBU R128 target. */
-const LU_REF = -23
-const fmtLoud = (v: number, lu: boolean) => (Number.isFinite(v) && v > -70 ? (lu ? v - LU_REF : v).toFixed(1) : '−∞')
 
 /** UTILITY › LOUDNESS METER (RM LOUDNESS METER screen): STEREO A's Momentary meter with the Short-Term triangle, the
  * Short-Term, Short-Term Max and Momentary Max readings in LUFS or LU, and Reset (BS.1770 measurement, audio/loudness.ts). */
-function UtilLoudness() {
+function UtilLoudness({ s, edit }: { s: Dm7State; edit: Edit }) {
   const [lu, setLu] = useState(false)
+  const [setup, setSetup] = useState(false)
   const q = useSyncExternalStore(dm7Meters.subscribe, () => {
     const { loud, loudMax } = dm7Meters.getState()
     return [...loud, ...loudMax].map((v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : -99)).join(',')
   })
   const [mom, st, momMax, stMax] = q.split(',').map(Number)
+  const { unit, target } = s.loudness
+  const fmt = (v: number) => (Number.isFinite(v) && v > -70 ? (lu ? v - target : v).toFixed(1) : '−∞')
   const y = (v: number) => 44 + 150 * (1 - Math.max(0, Math.min(1, (v + 60) / 60)))
+  if (setup) return <UtilLoudnessSetup s={s} edit={edit} onClose={() => setSetup(false)} />
   return (
     <g data-util-page="loudness">
       <UtilTitle text="LOUDNESS METER" />
+      {/* Settings icon: LOUDNESS METER SETUP (RM p.297) */}
+      <Touch id="ut-loud-setup" onTap={() => setSetup(true)}>
+        <circle cx={166} cy={35} r={4.2} className="dm7-s-lock" />
+        <circle cx={166} cy={35} r={1.6} className="dm7-s-white" />
+      </Touch>
       <rect x={14} y={44} width={14} height={150} className="dm7-s-meter" />
       {mom > -60 && <rect x={14} y={y(mom)} width={14} height={194 - y(mom)} className="dm7-s-meterlit" data-loud-momentary />}
       {st > -60 && <path d={`M30 ${y(st)} l6 -3.5 v7 Z`} className="dm7-s-white" data-loud-shortterm />}
-      {[0, -10, -20, -30, -40, -50, -60].map((v) => <text key={v} x={8} y={y(v) + 2} className="dm7-s-t2 is-end">{lu ? v - LU_REF : v}</text>)}
+      {[0, -10, -20, -30, -40, -50, -60].map((v) => <text key={v} x={8} y={y(v) + 2} className="dm7-s-t2 is-end">{lu ? v - target : v}</text>)}
       {([['Short-Term', st], ['Short-Term Max', stMax], ['Momentary Max', momMax]] as const).map(([t, v], k) => (
         <g key={t}>
           <text x={46} y={56 + k * 34} className="dm7-s-t3 is-left is-gray">{t}</text>
-          <text x={140} y={74 + k * 34} className="dm7-s-t7 is-end is-bold" data-loud-value={t}>{fmtLoud(v, lu)}</text>
-          <text x={142} y={74 + k * 34} className="dm7-s-t3 is-left">{lu ? 'LU' : 'LUFS'}</text>
+          <text x={140} y={74 + k * 34} className="dm7-s-t7 is-end is-bold" data-loud-value={t}>{fmt(v)}</text>
+          <text x={142} y={74 + k * 34} className="dm7-s-t3 is-left">{lu ? 'LU' : unit}</text>
         </g>
       ))}
-      <Btn id="ut-loud-unit" x={46} y={170} w={40} h={20} text={lu ? 'LU' : 'LUFS'} cls="dm7-s-udk" tcls="dm7-s-t5 is-bold" onTap={() => setLu(!lu)} />
+      <Btn id="ut-loud-unit" x={46} y={170} w={40} h={20} text={lu ? 'LU' : unit} cls="dm7-s-udk" tcls="dm7-s-t5 is-bold" onTap={() => setLu(!lu)} />
       <Btn id="ut-loud-reset" x={92} y={170} w={44} h={20} text="Reset" cls="dm7-s-udk" tcls="dm7-s-t5 is-bold" onTap={resetLoudness} />
+    </g>
+  )
+}
+
+/** LOUDNESS METER SETUP (RM p.299): Units LUFS / LKFS, Target Level and Tolerance (Short-Term). Scale, Format and the input
+ * window are not drawn: the RM does not list their choices. */
+function UtilLoudnessSetup({ s, edit, onClose }: { s: Dm7State; edit: Edit; onClose: () => void }) {
+  const { unit, target, tol } = s.loudness
+  const turn = (id: string) => () => edit((d) => { d.ui.tt = id })
+  return (
+    <g data-util-page="loudness-setup">
+      <UtilTitle text="LOUDNESS METER SETUP" />
+      <Btn id="ut-loud-setup-close" x={160} y={29} w={14} h={10} text="×" cls="dm7-s-udk" tcls="dm7-s-t5 is-bold" onTap={onClose} />
+      <text x={10} y={56} className="dm7-s-t3 is-left is-gray">Units</text>
+      {['LUFS', 'LKFS'].map((u, k) => <Btn key={u} id={`ut-loud-u-${u.toLowerCase()}`} x={10 + k * 46} y={60} w={42} h={18} text={u} cls={unit === u ? 'dm7-s-udkbank' : 'dm7-s-udk'} tcls="dm7-s-t5 is-bold" onTap={() => edit((d) => { d.loudness.unit = u })} />)}
+      {([['Target Level', 'f:loudness.target', `${target} ${unit}`], ['Tolerance', 'f:loudness.tol', `±${tol} LU`]] as const).map(([t, id, v], k) => (
+        <Touch key={id} id={`ut-loud-${k ? 'tol' : 'target'}`} onTap={turn(id)}>
+          <text x={10} y={98 + k * 40} className="dm7-s-t3 is-left is-gray">{t}</text>
+          <rect x={10} y={102 + k * 40} width={88} height={20} rx={1} className={s.ui.tt === id ? 'dm7-s-field is-tt' : 'dm7-s-black'} />
+          <text x={54} y={116 + k * 40} className="dm7-s-t5 is-bold">{v}</text>
+        </Touch>
+      ))}
     </g>
   )
 }
@@ -1207,7 +1249,7 @@ export function UtilityScreen({ x, y, state: s, edit, shift = false }: { x: numb
         : page === 'monitor' ? <UtilMonitor s={s} edit={edit} />
         : page === 'assist' ? <UtilAssist s={s} edit={edit} />
         : page === 'saveload' ? <UtilSaveLoad s={s} edit={edit} />
-        : page === 'loudness' ? <UtilLoudness />
+        : page === 'loudness' ? <UtilLoudness s={s} edit={edit} />
         : page === 'system' ? <UtilSystem s={s} edit={edit} />
         : page === 'manual' ? <UtilManual />
         : <UtilScenes s={s} edit={edit} shift={shift} />}
