@@ -82,13 +82,13 @@ await step('D3: PHONES/METER → METER IN, the switch opens the edit screen, tur
   await d3key('p', 2)
   expect(/IN/.test(await lcd()), `METER IN shown: ${await lcd()}`)
   await d3key('Enter')
-  expect(/GAIN/.test(await lcd()), `edit screen: ${await lcd()}`)
+  expect(/dB.*48V/.test(await lcd()), `edit screen: ${await lcd()}`)
   await d3key('ArrowUp', 5)
   await sp.waitForTimeout(SAVE)
   const after = (await saved('rio3224d3')).ha[0].gain
   expect(after === Math.min(66, before + 5), `GAIN ${before} → ${after}`)
   await d3key('Backspace')
-  expect(!/GAIN/.test(await lcd()), 'back on METER IN')
+  expect(!/48V/.test(await lcd()), `back on METER IN: ${await lcd()}`)
   await sp.screenshot({ path: OUT + 'rio-d3-meter.png' })
 })
 
@@ -160,6 +160,6 @@ await step('D2: Shift + click holds ◄, ► and the encoder; after 3 s the pane
 await step('no page errors', async () => expect(errors.length === 0, errors.join(' | ')))
 
 await browser.close()
-if (server) process.kill(-server.pid, 'SIGTERM') || server.kill()
+server?.kill()
 console.log(`\n${pass} passed, ${fails.length} failed`)
 process.exit(fails.length ? 1 : 0)
