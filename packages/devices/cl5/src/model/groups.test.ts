@@ -60,6 +60,16 @@ describe('DCA groups (RM p65-67)', () => {
     expect(channelAudible(d, 'CH2')).toBe(true)
   })
 
+  it('RM p73: in PREVIEW the [ON] key of a muted channel does nothing (no temporary unmute)', () => {
+    let d = run(c0, (x) => toggleDcaAssign(x, 'CH1', 0))
+    d = run(d, (x) => setDcaOn(x, 0, false))
+    d = run(d, (x) => pressChannelOn(x, 'CH1', true))
+    expect(onLamp(d, 'CH1')).toBe('blink')
+    expect(channelAudible(d, 'CH1')).toBe(false)
+    d = run(d, (x) => pressChannelOn(x, 'CH2', true)) // a channel no group mutes still switches
+    expect(d.channels.CH2.on).toBe(false)
+  })
+
   it('RM p69 example 1: CH1 off in DCA 1', () => {
     let d = run(c0, (x) => {
       x.channels.CH1.on = false

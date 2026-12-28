@@ -85,8 +85,10 @@ export function onLamp(c: ConsoleState, id: string): 'on' | 'off' | 'blink' {
  * [ON] key of a channel (RM p69 examples). While a group mutes the channel the key
  * temporarily unmutes it (switching it on if it was off); pressed again it mutes it again.
  */
-export function pressChannelOn(c: ConsoleState, id: string): void {
+export function pressChannelOn(c: ConsoleState, id: string, preview = false): void {
   const ch = c.channels[id]
+  // RM p73: "in PREVIEW mode, any operation during mute with pressing of the [ON] key is disabled"
+  if (preview && groupMuted(c, id)) return
   if (!groupMuted(c, id)) {
     ch.on = !ch.on
     ch.tempUnmute = false

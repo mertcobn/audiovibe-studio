@@ -222,7 +222,7 @@ export function userKeyPress(i: number): void {
     case 'CH ON': {
       const t = listTarget(a.p2)
       if (isDca(t)) return editConsole((x) => void (x.dcas[Number(t.slice(3)) - 1].on = !x.dcas[Number(t.slice(3)) - 1].on))
-      return editConsole((x) => stripChannels(t).forEach((id) => pressChannelOn(x, id)))
+      return editConsole((x) => stripChannels(t).forEach((id) => pressChannelOn(x, id, !!useStore.getState().preview)))
     }
     case 'CH SELECT':
       if (a.p1 === 'INC' || a.p1 === 'DEC') return st.stepSelected(a.p1 === 'INC' ? 1 : -1)
