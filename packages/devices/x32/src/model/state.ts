@@ -456,7 +456,7 @@ export interface X32State {
     groupLayer: GroupLayer
     /** 'ch1'…'ch32', 'aux1'…'aux8', 'fx1'…'fx8', 'bus1'…'bus16', 'main', 'mainc', 'mtx1'…'mtx6'. */
     selected: string
-    /** Bus whose sends the input faders show (SENDS ON FADER), 0-15, or -1. */
+    /** SENDS ON FADER: -1 off, -2 on (it follows the selected bus or input, banks.ts sendsOnFader); 0-15 from older saves: on. */
     sendsOnFader: number
     /** BUS SENDS bank 0-3 (1-4, 5-8, 9-12, 13-16). */
     sendBank: number
@@ -984,7 +984,7 @@ export function parseX32State(raw: unknown): X32State {
       inputLayer: int(ui.inputLayer, f.ui.inputLayer, 0, 3) as InputLayer,
       groupLayer: int(ui.groupLayer, f.ui.groupLayer, 0, 3) as GroupLayer,
       selected: sel,
-      sendsOnFader: int(ui.sendsOnFader, f.ui.sendsOnFader, -1, BUSES - 1),
+      sendsOnFader: int(ui.sendsOnFader, f.ui.sendsOnFader, -2, BUSES - 1),
       sendBank: int(ui.sendBank, f.ui.sendBank, 0, 3),
       eqBand: int(ui.eqBand, f.ui.eqBand, 0, 5),
       page: pick(page, PAGES, f.ui.page),

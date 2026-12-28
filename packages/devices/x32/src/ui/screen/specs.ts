@@ -9,10 +9,10 @@ import { loadFxPreset, loadPreset, loadRoutePreset, recallScene, saveFxPreset, s
 import { backspace, CHARSETS, insertChar, namedOf, PRESET_NAMES, scribbleTargets, targetName } from '../../model/names'
 import { BUTTON_TARGETS, KNOB_TARGETS, assignKnobs, targetLabel } from '../../model/assign'
 import { midiTargets } from '../../model/midi'
-import { isMidiTarget } from '../../model/targets'
+import { isMidiTarget, SCREEN_TABS } from '../../model/targets'
 import { oscDestName } from '../../model/osc'
 import { usbJump, usbPick, usbPlay, usbPlayPicked, usbRecord, usbStop, usbDownload, usbDelete, usbStore, clock } from '../../audio/usb'
-import { KEY_SRCS, OUT_SOURCES, SEND_TAPS, SEND_TAP_NAMES, CARD_CONFIGS, CONFIG_PREFS, CUE_MIDI_TYPES, SHOW_CONTROLS, USER_IN_CATS, USER_OUT_CATS, LINK_PREFS, RTA_OPTIONS, RTA_SOURCES, CHAN_SAFE_IDS, COLORS, createStrip, createX32State, defaultName, EQ_TYPES, GATE_MODES, ICONS, KEY_TYPES, LIB_CH_SCOPE, LIB_ROUTE_SCOPE, MIDI_OPTIONS, MON_SOURCES, OSC_DESTS, OSC_TYPES, OUT_BLOCKS, OUT_TAPS, PARAM_SAFE, REMOTE_PROTOCOLS, TALK_DESTS, GAIN_MAX, GAIN_MIN, IN_SOURCES, LIBRARY_SLOTS, OFF_DB, RATIOS, SCENE_SLOTS, stripId, stripIndex, xlrBlocks, type Bus, type Dyn, type Eq, type Key, type Master, type Page, type Strip, type X32State } from '../../model/state'
+import { KEY_SRCS, OUT_SOURCES, SEND_TAPS, SEND_TAP_NAMES, CARD_CONFIGS, CONFIG_PREFS, CUE_MIDI_TYPES, SHOW_CONTROLS, USER_IN_CATS, USER_OUT_CATS, LINK_PREFS, RTA_OPTIONS, RTA_SOURCES, CHAN_SAFE_IDS, COLORS, createStrip, createX32State, defaultName, isSelectable, EQ_TYPES, GATE_MODES, ICONS, KEY_TYPES, LIB_CH_SCOPE, LIB_ROUTE_SCOPE, MIDI_OPTIONS, MON_SOURCES, OSC_DESTS, OSC_TYPES, OUT_BLOCKS, OUT_TAPS, PARAM_SAFE, REMOTE_PROTOCOLS, TALK_DESTS, GAIN_MAX, GAIN_MIN, IN_SOURCES, LIBRARY_SLOTS, OFF_DB, RATIOS, SCENE_SLOTS, stripId, stripIndex, xlrBlocks, type Bus, type Dyn, type Eq, type Key, type Master, type Page, type Strip, type X32State } from '../../model/state'
 import { selection } from '../selection'
 import { headAmp } from '../../model/patch'
 import { addCue, CUE_LEVELS, cueNumber, deleteCue, recallCue } from '../../model/cues'
@@ -38,20 +38,7 @@ export interface Enc {
 }
 
 /** Each page's tabs as the X32 (firmware 4.x) labels them (UM 7.2-7.13; FW 4.00 notes). */
-export const TABS: Record<Page, string[]> = {
-  home: ['home', 'config', 'gate', 'dyn', 'eq', 'sends', 'main'],
-  meters: ['channel', 'mix bus', 'aux/fx', 'in/out', 'rta'],
-  routing: ['home', 'out 1-16', 'aux out', 'p16 out', 'card out', 'aes50-a', 'aes50-b', 'xlr out', 'user'],
-  setup: ['global', 'config', 'remote', 'network', 'scribble strip', 'preamps', 'card'],
-  library: ['channel', 'effects', 'routing'],
-  effects: ['home', 'fx1', 'fx2', 'fx3', 'fx4', 'fx5', 'fx6', 'fx7', 'fx8'],
-  mutegrp: ['home'],
-  utility: ['utility'],
-  scenes: ['home', 'scenes', 'bits', 'param safe', 'chan safe', 'midi'],
-  monitor: ['monitor', 'talk a', 'talk b', 'oscillator'],
-  usb: ['home', 'config'],
-  assign: ['home', 'set a', 'set b', 'set c'],
-}
+export const TABS = SCREEN_TABS as unknown as Record<Page, string[]>
 
 /** Tab numbers the code names. */
 export const SETUP_TAB = { global: 0, config: 1, remote: 2, network: 3, scribble: 4, preamps: 5, card: 6 } as const
@@ -752,7 +739,7 @@ export function assignCats(isKnob: boolean): [string, string[]][] {
   const list = isKnob ? KNOB_TARGETS : BUTTON_TARGETS
   const groups: [string, RegExp][] = isKnob
     ? [['Not Assigned', /^none$/], ['FX Parameters', /^fx\dp$/], ['Fader', /^(ch|aux|bus|mtx|dca|main)\d*lvl$/], ['Monitor', /^(mon|phones|talk|osc)lvl$/]]
-    : [['Not Assigned', /^none$/], ['Mute Channel', /mute$/], ['Mute Group', /^mg\d$/], ['Talkback', /^talk[AB]$|^dim$|^osc$/], ['USB', /^usb/]]
+    : [['Not Assigned', /^none$/], ['Mute Channel', /mute$/], ['Mute Group', /^mg\d$/], ['Talkback', /^talk[AB]$|^dim$|^osc$/], ['USB', /^usb/], ['Jump to Page', /^jump:/]]
   return [...groups.map(([n, re]): [string, string[]] => [n, list.filter((t) => re.test(t))]), ['MIDI', midiTargets(isKnob, 1, 0)]]
 }
 
@@ -1284,10 +1271,38 @@ function runConfirm(d: Draft<X32State>, what: string): void {
     d.library = f.library
     d.libFx = f.libFx
     d.libRoute = f.libRoute
-  } else {
-    const keep = { ui: d.ui, scenes: d.scenes, snippets: d.snippets, cues: d.cues, library: d.library, libFx: d.libFx, libRoute: d.libRoute, sceneSkip: d.sceneSkip }
-    Object.assign(d, f, JSON.parse(JSON.stringify(keep)))
-  }
+  } else whole(initConsole(current(d) as X32State))
+}
+
+/** SETUP › global › Initialize Console: the factory's settings, the show (scenes, cues, libraries) kept (QSG p19). */
+export function initConsole(x: X32State): X32State {
+  const keep = { ui: x.ui, scenes: x.scenes, snippets: x.snippets, cues: x.cues, library: x.library, libFx: x.libFx, libRoute: x.libRoute, sceneSkip: x.sceneSkip }
+  return { ...createX32State(), ...(JSON.parse(JSON.stringify(keep)) as typeof keep) }
+}
+
+const SAFE_MAIN = CONFIG_PREFS.indexOf('Safe Main Levels')
+
+/**
+ * The end of a start-up (QSG p19): UNDO held while it started gives the factory's settings; with SETUP ›
+ * config › Safe Main Levels the main LR and C faders start at -oo.
+ */
+export function finishBoot(x: X32State, factory: boolean): X32State {
+  const b = factory ? initConsole(x) : x
+  const next = { ...b, ui: { ...b.ui, power: 'on' as const } }
+  return next.setup.prefs[SAFE_MAIN] ? { ...next, main: { ...next.main, fader: OFF_DB }, mainC: { ...next.mainC, fader: OFF_DB } } : next
+}
+
+/** A SELECT held + UTILITY (QSG p12): the naming screen of that channel (SETUP › scribble strip, name pop-up). */
+export function openNaming(d: Draft<X32State>, id: string): void {
+  const row = SCRIBBLE.indexOf(id)
+  const x = namedOf(d as X32State, id)
+  if (row < 0 || !x) return
+  if (isSelectable(id)) d.ui.selected = id
+  openPage(d, 'setup', SETUP_TAB.scribble)
+  d.ui.row = row
+  initPicks(d)
+  if (!x.name) x.name = targetName(d as X32State, id)
+  d.ui.nameEdit = { cursor: x.name.length, set: 0, pick: 1 }
 }
 
 /** PAGE ◀ ▶ (◀ NO, ▶ YES while a question is on screen). */

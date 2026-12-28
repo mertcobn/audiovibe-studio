@@ -83,3 +83,27 @@ export function stripNumber(id: string): string {
   if (id === 'mainc') return 'M/C'
   return ''
 }
+
+/**
+ * A bus meter's Pre LED (UM p16 (31), QSG p15): the selected channel feeds bus b before its fader; with
+ * a bus, matrix or main selected, the bus's own tap decides.
+ */
+export function busPreFed(s: X32State, b: number): boolean {
+  const bus = s.buses[b]
+  if (!bus) return false
+  const k = stripIndex(s.ui.selected)
+  const tap = k >= 0 ? (s.strips[k].sends[b]?.tap ?? bus.tap) : bus.tap
+  return tap !== 'post' && tap !== 'grp'
+}
+
+/**
+ * SENDS ON FADER (QSG p16): with a bus selected the input faders are the sends to it; with an input
+ * selected the bus faders (group bank, BUS 1-8 / 9-16) are its sends. Null: off, or nothing to show.
+ */
+export function sendsOnFader(s: X32State): { bus: number } | { strip: number } | null {
+  if (s.ui.sendsOnFader === -1) return null
+  const b = num(s.ui.selected, 'bus')
+  if (b >= 0 && b < BUSES) return { bus: b }
+  const k = stripIndex(s.ui.selected)
+  return k >= 0 ? { strip: k } : null
+}

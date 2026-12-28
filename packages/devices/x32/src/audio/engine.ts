@@ -18,12 +18,14 @@ export interface X32Meters {
   comp: number[]
   jacks: number[]
   main: [number, number]
+  /** The solo bus L/R (M/C SOLO meter while anything is soloed). */
+  solo: [number, number]
   /** USB recorder input and player output, L/R. */
   rec: [number, number]
   play: [number, number]
 }
 
-export const x32Meters = createStore<X32Meters>(() => ({ stripIn: [], nodes: [], gate: [], comp: [], jacks: [], main: [-Infinity, -Infinity], rec: [-Infinity, -Infinity], play: [-Infinity, -Infinity] }))
+export const x32Meters = createStore<X32Meters>(() => ({ stripIn: [], nodes: [], gate: [], comp: [], jacks: [], main: [-Infinity, -Infinity], solo: [-Infinity, -Infinity], rec: [-Infinity, -Infinity], play: [-Infinity, -Infinity] }))
 
 /** The USB recorder's listener for recorded audio and the player's position (usb.ts). */
 let usbListener: ((m: FromX32Worklet) => void) | null = null
@@ -174,7 +176,7 @@ function pushListen() {
   post({ t: 'listen', hear, rows: [rows.main[0], rows.main[1], rows.sub[0], rows.sub[1]] })
 }
 
-const points = { in: new MeterPoint(), nodes: new MeterPoint(), jacks: new MeterPoint(), main: new MeterPoint(), gate: new MeterPoint(), comp: new MeterPoint(), rec: new MeterPoint(), play: new MeterPoint() }
+const points = { in: new MeterPoint(), nodes: new MeterPoint(), jacks: new MeterPoint(), main: new MeterPoint(), solo: new MeterPoint(), gate: new MeterPoint(), comp: new MeterPoint(), rec: new MeterPoint(), play: new MeterPoint() }
 
 function updateMeters(m: X32Peaks) {
   if (!active) return
@@ -196,6 +198,7 @@ function updateMeters(m: X32Peaks) {
     comp: gr(points.comp, m.comp, prev.comp),
     jacks: level(points.jacks, m.jacks, prev.jacks),
     main: level(points.main, m.mainOut, prev.main) as [number, number],
+    solo: level(points.solo, m.solo ?? [0, 0], prev.solo) as [number, number],
     rec: level(points.rec, m.rec, prev.rec) as [number, number],
     play: level(points.play, m.play, prev.play) as [number, number],
   }

@@ -10,14 +10,15 @@ import type { Draft } from 'immer'
 import { useStore } from 'zustand'
 import { editX32, replaceX32, x32Live } from '../live'
 import { x32Meters, type X32Meters } from '../audio/engine'
-import { channelOf, draftChannel, groupBank, inputBank, meterNode, stripNumber } from '../model/banks'
-import { BUSES, CONFIG_PREFS, defaultName, EQ_TYPES, GAIN_MAX, GAIN_MIN, isSelectable, OFF_DB, stripIndex, type Bus, type Dyn, type Eq, type Master, type Page, type Strip, type X32State } from '../model/state'
+import { busPreFed, channelOf, draftChannel, groupBank, inputBank, meterNode, sendsOnFader, stripNumber } from '../model/banks'
+import { BUSES, CONFIG_PREFS, defaultName, factorySource, EQ_TYPES, GAIN_MAX, GAIN_MIN, isSelectable, OFF_DB, stripIndex, type Bus, type Dyn, type Eq, type Master, type Page, type Strip, type X32State } from '../model/state'
 import { Button, ControlDefs, Encoder, Fader, Knob, Led, Scribble } from './controls'
 import { Body, EQ_LAMPS, eqLampX } from './panel/Body'
 import { grpX, inX, LAYER_X, MAIN_X, METER_Y, MID_X, px, r2, ROW } from './panel/geo'
-import { encoders, goShow, nameTarget, onUsbAddFile, openPage, openUtility, pageStep, rowStep } from './screen/specs'
+import { encoders, finishBoot, goShow, nameTarget, onUsbAddFile, openNaming, openPage, openUtility, pageStep, rowStep } from './screen/specs'
 import { undoRecall } from '../model/scenes'
 import { assignButtons, assignKnobs } from '../model/assign'
+import { jumpOf } from '../model/targets'
 import { usbAddFiles, usbInit, usbPlay, usbRecord, usbStop, usbStore } from '../audio/usb'
 import { insertChar, backspace } from '../model/names'
 import { headAmp } from '../model/patch'
@@ -83,7 +84,7 @@ function View({ x, y, page, tab = 0, aria }: { x: number; y: number; page: Page;
 const BANDS4 = { HIGH: 3, 'HIGH MID': 2, 'LOW MID': 1, LOW: 0 } as const
 const BANDS6 = { HIGH: 5, 'HIGH MID': 3, 'LOW MID': 2, LOW: 0 } as const
 
-function StripMeter({ x, id }: { x: number; id: string }) {
+function StripMeter({ x, id, pre = false }: { x: number; id: string; pre?: boolean }) {
   const node = meterNode(id)
   const level = useLevel((m) => (node >= 0 ? m.nodes[node] : undefined))
   const k = stripIndex(id)
@@ -91,7 +92,8 @@ function StripMeter({ x, id }: { x: number; id: string }) {
   const comp = useLevel((m) => (node >= 0 ? m.comp[node] : undefined))
   const lit = (i: number) => {
     if (i === 0) return Number.isFinite(comp) && comp < -1
-    if (i === 7) return k >= 0 ? Number.isFinite(gate) && gate < -1 : false
+    // the bottom LED: GATE on an input, PRE on a group-bank bus (UM p16 (31))
+    if (i === 7) return k >= 0 ? Number.isFinite(gate) && gate < -1 : pre
     return level >= STRIP_MARKS[i - 1]
   }
   return METER_Y.map((y, i) => <Led key={i} x={px(x - 4.1, y)} y={y} color={i === 0 ? 'amber' : i === 1 ? 'red' : i < 5 ? 'amber' : 'green'} on={lit(i)} />)
@@ -118,33 +120,51 @@ function DawStrip({ s, x, i }: { s: X32State; x: number; i: number }) {
   )
 }
 
-function FaderStrip({ s, x, id, held, onSelect }: { s: X32State; x: number; id: string | null; held: (id: string) => boolean; onSelect: (id: string) => void }) {
+function FaderStrip({ s, x, id, held, onSelect, onHold, group = false }: { s: X32State; x: number; id: string | null; held: (id: string) => boolean; onSelect: (id: string) => void
+  /** Its SELECT goes down and up (a DCA SELECT held assigns, a SELECT held + UTILITY names). */
+  onHold?: (id: string, down: boolean) => void
+  /** A strip of the group bank (right). */
+  group?: boolean }) {
   if (!id) return <Scribble x={px(x, ROW.lcd)} y={ROW.lcd} number="" name="" color="OFF" />
   const c = channelOf(s, id)!
   const dca = id.startsWith('dca')
-  const sof = s.ui.sendsOnFader
   const k = stripIndex(id)
-  const sends = sof >= 0 && k >= 0
+  const b = /^bus(\d+)$/.exec(id) ? Number(id.slice(3)) - 1 : -1
+  // SENDS ON FADER: an input's fader is its send to the selected bus, or a group bus fader the selected input's send to it
+  const sof = sendsOnFader(s)
+  const send = sof && 'bus' in sof && k >= 0 ? { k, bus: sof.bus } : sof && 'strip' in sof && group && b >= 0 ? { k: sof.strip, bus: b } : null
   // a linked bus pair is one send: the odd bus's
-  const to = sends && s.buses[sof & ~1].link ? sof & ~1 : sof
-  const db = sends ? s.strips[k].sends[to].level : c.fader
+  const to = send ? (s.buses[send.bus & ~1].link ? send.bus & ~1 : send.bus) : -1
+  const db = send ? s.strips[send.k].sends[to].level : c.fader
   const lit = s.ui.selected === id || held(id)
+  const src = k >= 0 && s.strips[k].source !== factorySource(k) ? lcdSource(s.strips[k].source) : ''
+  const aria = !send ? stripNumber(id) : 'bus' in sof! ? `SEND ${send.bus + 1} ${stripNumber(id)}` : `SEND FROM ${stripNumber(s.ui.selected)} ${stripNumber(id)}`
   return (
     <>
-      <Button x={px(x, ROW.select)} y={ROW.select} color={dca ? 'white' : 'green'} lit={lit} aria={`SELECT ${stripNumber(id)}`} onClick={() => onSelect(id)} />
-      <StripMeter x={x} id={id} />
+      <Button x={px(x, ROW.select)} y={ROW.select} color={dca ? 'white' : 'green'} lit={lit} aria={`SELECT ${stripNumber(id)}`} onClick={() => onSelect(id)} onPress={onHold && ((down) => onHold(id, down))} />
+      <StripMeter x={x} id={id} pre={group && b >= 0 && busPreFed(s, b)} />
       <Button x={px(x, ROW.solo)} y={ROW.solo} color="amber" lit={!!c.solo} aria={`SOLO ${stripNumber(id)}`}
         onClick={() => toggleSolo(id)} />
-      <Scribble x={px(x, ROW.lcd)} y={ROW.lcd} number={stripNumber(id)} name={c.name || defaultName(id)} color={c.color} selected={s.ui.selected === id} icon={dca ? 'fader' : 'list'} />
+      <Scribble x={px(x, ROW.lcd)} y={ROW.lcd} number={stripNumber(id)} name={c.name || defaultName(id)} color={c.color} selected={s.ui.selected === id} icon={dca ? 'fader' : 'list'} source={src} />
       <Button x={px(x, ROW.mute)} y={ROW.mute} color="red" lit={c.mute} aria={`MUTE ${stripNumber(id)}`} onClick={() => editX32((d) => void (draftChannel(d, id)!.mute = !c.mute))} />
-      <Fader x={x} db={db} aria={`${sends ? `SEND ${sof + 1} ` : ''}${stripNumber(id)}`}
+      <Fader x={x} db={db} aria={aria}
         onChange={(v) => editX32((d) => {
-          if (sends) d.strips[k].sends[to].level = v
+          if (send) d.strips[send.k].sends[to].level = v
           else draftChannel(d, id)!.fader = v
-          if (d.setup.prefs[AUTO_SELECT] && isSelectable(id)) d.ui.selected = id
+          if (!send && d.setup.prefs[AUTO_SELECT] && isSelectable(id)) d.ui.selected = id
         })} />
     </>
   )
+}
+
+/** The input a scribble strip names when it is not the channel's own (QSG p13 "Aux5"). */
+function lcdSource(v: string): string {
+  const m = /^(IN|AUXIN|UIN)(\d+)$/.exec(v)
+  if (m) return `${{ IN: 'In', AUXIN: 'Aux', UIN: 'User' }[m[1]]}${m[2]}`
+  if (/^[ABC]\d+$/.test(v)) return `${{ A: 'A50A', B: 'A50B', C: 'Card' }[v[0] as 'A' | 'B' | 'C']}${v.slice(1)}`
+  if (v === 'USBL' || v === 'USBR') return v === 'USBL' ? 'USB L' : 'USB R'
+  if (/^bus\d+$/.test(v)) return `Bus${v.slice(3)}`
+  return v === 'OFF' || v === 'off' ? 'OFF' : v
 }
 
 export function Front({ label }: { label: string }) {
@@ -153,6 +173,13 @@ export function Front({ label }: { label: string }) {
   /** DCA whose SELECT is held (assigning channels to it), mute group being edited (MUTE GRP on). */
   const [dcaHeld, setDcaHeld] = useState<number | null>(null)
   const [groupPicked, setGroupPicked] = useState<number | null>(null)
+  /** SELECT held (+ UTILITY: naming), SET A/B/C held (+ an assign key: Jump to Page here). */
+  const [selHeld, setSelHeld] = useState<string | null>(null)
+  const [setHeld, setSetHeld] = useState<number | null>(null)
+  /** SENDS ON FADER: when it went down; held over a second it stays lit, else it blinks (UM p8). */
+  const sofDown = useRef<number | null>(null)
+  const sofLong = useRef(false)
+  const [sofSteady, setSofSteady] = useState(false)
   if (!s) return null
   const muteEdit = s.ui.page === 'mutegrp'
   const sel = selection(s)
@@ -170,6 +197,10 @@ export function Front({ label }: { label: string }) {
     (muteEdit && groupPicked !== null && ((stripIndex(id) >= 0 && s.strips[stripIndex(id)].muteGroups[groupPicked]) || (/^bus\d+$/.test(id) && s.buses[Number(id.slice(3)) - 1].muteGroups[groupPicked])))
 
   const daw = dawActive(s)
+  const onSelHold = (id: string, down: boolean) => {
+    if (id.startsWith('dca')) setDcaHeld(down ? Number(id.slice(3)) - 1 : null)
+    else setSelHeld(down ? id : null)
+  }
   const onSelect = (id: string) => {
     if (id.startsWith('dca')) return
     const k = stripIndex(id)
@@ -308,7 +339,7 @@ export function Front({ label }: { label: string }) {
 
       {/* ---- display pod ---- */}
       <Display s={s} x={1086} y={33.4} w={300} h={158} />
-      <MainMeters />
+      <MainMeters solo={[...s.strips, ...s.buses, ...s.matrices, s.main, s.mainC, ...s.dcas].some((c) => c.solo)} />
       <DisplayEncoders s={s} />
       {CATEGORIES.map(([c, page], i) => (
         <Button key={c} x={1543.3 + i * 1.4} y={21 + i * 24.85} w={53} h={19} color="cat" label={c} lit={ui.page === page}
@@ -316,6 +347,8 @@ export function Front({ label }: { label: string }) {
           onClick={() => {
             if (page === 'mutegrp') setGroupPicked(null)
             // MUTE GRP pressed again leaves the mute group page
+            // a SELECT held + UTILITY: the channel's naming screen (QSG p12)
+            if (page === 'utility' && selHeld) return editX32((d) => openNaming(d, selHeld))
             editX32((d) => (page === 'utility' ? openUtility(d) : page === 'mutegrp' && d.ui.page === 'mutegrp' ? openPage(d, 'home') : openPage(d, page)))
           }} />
       ))}
@@ -344,11 +377,22 @@ export function Front({ label }: { label: string }) {
       {LAYERS.map((l, i) => (
         <Button key={l} x={156.5 - i * 6} y={[549.7, 597.5, 646.5, 696.5][i]} color="green" aria={l.replace('\n', ' ')} lit={ui.inputLayer === i} onClick={() => setLayer('inputLayer', i as 0 | 1 | 2 | 3)} />
       ))}
-      {inputIds.map((id, i) => <FaderStrip key={i} s={s} x={inX(i)} id={id} held={held} onSelect={onSelect} />)}
+      {inputIds.map((id, i) => <FaderStrip key={i} s={s} x={inX(i)} id={id} held={held} onSelect={onSelect} onHold={onSelHold} />)}
 
       {/* ---- centre: SENDS ON FADER, group layers ---- */}
-      <Button x={MID_X} y={368} color="green" lit={daw ? ui.daw.sof : ui.sendsOnFader >= 0} aria="SENDS ON FADER"
-        onClick={() => daw ? pressDaw('sof', 0, true) : setUi((u) => void (u.sendsOnFader = u.sendsOnFader >= 0 ? -1 : /^bus(\d+)$/.test(u.selected) ? Number(u.selected.slice(3)) - 1 : -1))} />
+      <Button x={MID_X} y={368} color="green" lit={daw ? ui.daw.sof : ui.sendsOnFader !== -1 && sofSteady} blink={!daw && ui.sendsOnFader !== -1 && !sofSteady} aria="SENDS ON FADER"
+        onPress={daw ? undefined : (down) => {
+          if (down) sofDown.current = Date.now()
+          else if (sofDown.current !== null) sofLong.current = Date.now() - sofDown.current >= 1000
+          if (!down) sofDown.current = null
+        }}
+        onClick={() => {
+          if (daw) return pressDaw('sof', 0, true)
+          // on: it follows the selected bus (input faders) or input (bus faders), QSG p16
+          setSofSteady(sofLong.current)
+          sofLong.current = false
+          setUi((u) => void (u.sendsOnFader = u.sendsOnFader !== -1 ? -1 : -2))
+        }} />
       {GROUP_LAYERS.map((l, i) => (
         <Button key={l} x={1063.4 + i * 0.55} y={[549.7, 597.5, 646.5, 696.5][i]} color="green" aria={l.replace('\n', ' ')} lit={daw ? ui.daw.layer === i : ui.groupLayer === i}
           onPress={daw ? (down) => pressDaw('layer', i, down) : undefined} onClick={daw ? undefined : () => setLayer('groupLayer', i as 0 | 1 | 2 | 3)} />
@@ -359,20 +403,17 @@ export function Front({ label }: { label: string }) {
         const x = grpX(i)
         if (daw) return <DawStrip key={`daw${i}`} s={s} x={x} i={i} />
         if (id?.startsWith('dca')) {
+          // a DCA SELECT held: the channels pressed join or leave it, its channels light (QSG p15)
           const n = Number(id.slice(3)) - 1
-          return (
-            <div key={i} onPointerDown={() => setDcaHeld(n)} onPointerUp={() => setDcaHeld(null)} onPointerLeave={() => setDcaHeld((h) => (h === n ? null : h))}>
-              <FaderStrip s={s} x={x} id={id} held={() => dcaHeld === n} onSelect={onSelect} />
-            </div>
-          )
+          return <FaderStrip key={i} s={s} x={x} id={id} held={() => dcaHeld === n} onSelect={onSelect} onHold={onSelHold} group />
         }
-        return <FaderStrip key={i} s={s} x={x} id={id} held={held} onSelect={onSelect} />
+        return <FaderStrip key={i} s={s} x={x} id={id} held={held} onSelect={onSelect} onHold={onSelHold} group />
       })}
 
       {/* ---- MAIN ---- */}
       <Button x={MAIN_X} y={ROW.select} color="green" lit={ui.selected === 'main'} aria="SELECT MAIN" onClick={() => setUi((u) => void (u.selected = 'main'))} />
       <MainStripMeter />
-      <Button x={1545} y={420} color="amber" aria="CLEAR SOLO" lit={false}
+      <Button x={1545} y={420} color="amber" aria="CLEAR SOLO" lit={[...s.strips, ...s.buses, ...s.matrices, s.main, s.mainC, ...s.dcas].some((c) => c.solo)}
         onClick={() => editX32((d) => {
           for (const c of [...d.strips, ...d.buses, ...d.matrices, d.main, d.mainC, ...d.dcas]) c.solo = false
         })} />
@@ -384,7 +425,12 @@ export function Front({ label }: { label: string }) {
       {/* ---- SCENES ---- */}
       {['PREV', 'NEXT'].map((t, i) => <Button key={t} x={1616.4 + i * 48.8} y={369.4} w={16.4} h={11.4} color="white" aria={t}
         onClick={() => replaceX32((x) => stepShow(x, i ? 1 : -1))} />)}
-      <Button x={1718.5} y={370} color="white" aria="UNDO" onClick={() => replaceX32(undoRecall)} />
+      <Button x={1718.5} y={370} color="white" aria="UNDO" onClick={() => {
+        // after a start-up with UNDO held: back to the settings it had (QSG p19)
+        const b = bootUndo
+        bootUndo = null
+        replaceX32(b ? (x) => ({ ...b, ui: { ...b.ui, power: x.ui.power } }) : undoRecall)
+      }} />
       <Button x={1786.5} y={370} color="white" aria="GO" onClick={() => replaceX32(goShow)} />
       <View x={1844} y={386.4} page="scenes" aria="SCENES VIEW" />
 
@@ -400,9 +446,15 @@ export function Front({ label }: { label: string }) {
       {assignButtons(s, ui.assignSet).map((b, i) => {
         const target = s.assign.buttons[ui.assignSet * 8 + i]
         const usb = usbButton(target)
+        const jump = jumpOf(target)
+        // SET held + a Jump to Page key: it jumps to the screen open now (QSG p15)
+        const slot = setHeld === null ? -1 : setHeld * 8 + i
+        if (slot >= 0 && jumpOf(s.assign.buttons[slot])) return <AssignBtn key={i} i={i} lit={b.on} onClick={() => editX32((d) => void (d.assign.buttons[slot] = `jump:${d.ui.page}:${d.ui.tab}`))} />
+        if (jump) return <AssignBtn key={i} i={i} lit={b.on} onClick={() => editX32((d) => openPage(d, jump.page, jump.tab))} />
         return <AssignBtn key={i} i={i} lit={usb ? usb.lit : b.on} onClick={usb ? usb.press : b.release ? undefined : () => editX32(b.press)} onHold={b.release && ((down) => editX32(down ? b.press : b.release!))} />
       })}
-      {['A', 'B', 'C'].map((t, i) => <Button key={t} x={1675 + i * 70.7} y={628.4} w={18} h={12.6} color="red" lit={ui.assignSet === i} aria={`SET ${t}`} onClick={() => setUi((u) => void (u.assignSet = i))} />)}
+      {['A', 'B', 'C'].map((t, i) => <Button key={t} x={1675 + i * 70.7} y={628.4} w={18} h={12.6} color="red" lit={ui.assignSet === i} aria={`SET ${t}`} onClick={() => setUi((u) => void (u.assignSet = i))}
+        onPress={(down) => setSetHeld(down ? i : null)} />)}
       <View x={1877.2} y={654.6} page="assign" aria="ASSIGN VIEW" />
 
       {/* ---- MUTE GROUPS ---- */}
@@ -431,14 +483,23 @@ function useHomeHold(): (down: boolean) => void {
 }
 
 /** Over the panel while the console is off, starting or locked: only POWER ON and HOME work. */
+/** The settings before a start-up with UNDO held (UNDO brings them back). */
+let bootUndo: X32State | null = null
+
 function Blocked({ power, home }: { power: X32State['ui']['power']; home: (down: boolean) => void }) {
+  const undoHeld = useRef(false)
   useEffect(() => {
     if (power !== 'boot') return
-    const t = setTimeout(() => editX32((d) => void (d.ui.power = 'on')), 2500)
+    const t = setTimeout(() => replaceX32((x) => {
+      // UNDO held while it starts: the factory's settings (QSG p19); Safe Main Levels: mains at -oo
+      bootUndo = undoHeld.current ? x : null
+      return finishBoot(x, undoHeld.current)
+    }), 2500)
     return () => clearTimeout(t)
   }, [power])
   return (
     <div className="x32-blocked">
+      {power === 'boot' && <Button x={1718.5} y={370} color="white" aria="UNDO" onHold={(down) => void (undoHeld.current = down)} />}
       {power === 'off' && <button type="button" className="x32-poweron" aria-label="POWER ON" style={{ left: 1086, top: 33.4, width: 300, height: 158 }} onClick={() => editX32((d) => void (d.ui.power = 'boot'))} />}
       {power === 'on' && <Button x={1543.3} y={21} w={53} h={19} color="cat" label="HOME" aria="HOME" onPress={home} />}
     </div>
@@ -475,10 +536,11 @@ function GrMeter({ s }: { s: X32State }) {
 
 const MAIN_MARKS = [0, -1, -2, -3, -4, -6, -8, -10, -12, -15, -18, -21, -24, -27, -30, -33, -36, -39, -42, -45, -48, -51, -54, -57]
 
-function MainMeters() {
+/** L/R and the M/C SOLO meter: mono/centre, or the solo bus while anything is soloed (UM p43). */
+function MainMeters({ solo }: { solo: boolean }) {
   const l = useLevel((m) => m.main[0])
   const r = useLevel((m) => m.main[1])
-  const c = useLevel((m) => m.nodes[66])
+  const c = useLevel((m) => (solo ? Math.max(m.solo?.[0] ?? -Infinity, m.solo?.[1] ?? -Infinity) : m.nodes[66]))
   /** One column of 24 LEDs; it leans with the glass (x at CLIP and at −57). */
   const bar = (x0: number, x1: number, level: number) => MAIN_MARKS.map((mk, i) => (
     <Led key={i} x={r2(x0 + ((x1 - x0) * i) / 23)} y={r2(45.2 + i * 5.77)} w={7.6} h={3.4} color={i === 0 ? 'red' : i < 11 ? 'amber' : 'green'} on={level >= mk} />
