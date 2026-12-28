@@ -331,7 +331,7 @@ export const useStore = create<Store>((set, get) => ({
       return get().editConsole((c) => setDcaOn(c, g, !now))
     }
     const ids = stripChannels(target)
-    if (ids.length) get().editConsole((c) => ids.forEach((id) => pressChannelOn(c, id)))
+    if (ids.length) get().editConsole((c) => ids.forEach((id) => pressChannelOn(c, id, !!get().preview)))
   },
   toggleStripCue: (target) => {
     // Cue groups, MIX/LAST CUE (RM p109-112); the cue signal itself is built in step 5.

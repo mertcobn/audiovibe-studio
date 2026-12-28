@@ -348,7 +348,7 @@ export function SelectedChannelView() {
           <div className="fader-right">
             <OverIndicator id={selected}>ΣCLIP</OverIndicator>
             <div className="fader-val">{formatStep(ch.fader)}</div>
-            <ScreenButton variant="on" on={onLamp(c, selected) !== 'off'} blink={onLamp(c, selected) === 'blink'} className="fader-on" onPress={() => useStore.getState().editConsole((x) => ids.forEach((id) => pressChannelOn(x, id)))}>
+            <ScreenButton variant="on" on={onLamp(c, selected) !== 'off'} blink={onLamp(c, selected) === 'blink'} className="fader-on" onPress={() => useStore.getState().editConsole((x) => ids.forEach((id) => pressChannelOn(x, id, !!useStore.getState().preview)))}>
               ON
             </ScreenButton>
           </div>
