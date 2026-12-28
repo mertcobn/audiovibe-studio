@@ -11,7 +11,7 @@ import { chooseBySel, openChooser } from './chooser'
 import { clearCue, pressCue } from './cue'
 import { exists, select, setLayer } from './layers'
 import { isMenu, menuKnobs, pressMenu } from './menus'
-import { tempLink } from './links'
+import { pairChannels, tempLink } from './links'
 import { openPort } from './ports'
 import { RACK_LISTS, touched } from './rackMenu'
 import { outOf, pressIo } from './io'
@@ -22,7 +22,7 @@ import { dynHome,
   CHANNELS, createPm7State, DCAS, DELAY_POINTS, DELAY_SCALES, DIRECT_POINTS, DYN_TYPES, EQ_TYPES, FOLLOW, FRAME_RATES, HPF_SLOPES, INSERT_POINTS, LPF_SLOPES,
   MATRICES, METER_IN, METER_OUT, MIXES, MUTE_GROUPS, OFF_DB, OUT_INSERT_POINTS, repairPart, ST_POINTS, type Channel, type MixBus, type Pm7State, type Strip,
 } from './state'
-import { hasSends, isChannel, laneIds, numOf, SELECTABLE, sendIndex, stripOf, toggleOn } from './strips'
+import { hasSends, isChannel, kindOf, laneIds, numOf, SELECTABLE, sendIndex, stripOf, toggleOn } from './strips'
 
 type S = Pm7State | Draft<Pm7State>
 type D = Draft<Pm7State>
@@ -410,6 +410,17 @@ export function pressScreen(d: D, btn: string, shift: boolean): void {
       return open(d, a === 'l' ? 0 : 1, 'ch/from')
     case 'tab': return open(d, d.ui.popupBay, a)
     case 'sel': tempLink(d, a, shift); return select(d, a)
+    // the pair button (OM p.97): CHANNEL PAIRING to choose the neighbour; on a paired channel it defeats the pairing
+    case 'pair-open': {
+      if (kindOf(d.selected) !== 'ch') return
+      const n = numOf(d.selected)
+      if (d.buses.chMate[n] >= 0) return pairChannels(d, n, -1)
+      d.ui.popup = 'pair'
+      d.ui.popupNum = -1
+      return
+    }
+    case 'pair-to': d.ui.popupNum = Number(a); return
+    case 'pair-gang': d.buses.chGang[Number(a)] = !d.buses.chGang[Number(a)]; return
     case 'step': return select(d, step(SELECTABLE, d.selected, Number(a)))
     case 'flip': {
       const m = /^(send|follow)-(\w+)-(\d+)$/.exec(b)

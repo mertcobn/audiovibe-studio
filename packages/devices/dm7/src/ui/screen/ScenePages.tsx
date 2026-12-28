@@ -6,7 +6,7 @@ import { useState, useSyncExternalStore } from 'react'
 import { MATRIX0, MIX0, ST_L, ST_R, STB_L, STB_R } from '../../audio/protocol'
 import type { Dm7Meters } from '../../meters'
 import { request } from '../../model/confirm'
-import { clearMix, deleteScene, duplicateScene, FOCUS_PARAMS, SCENE_MAX, sceneAt, undoDelete, undoRecall, undoUpdate } from '../../model/scenes'
+import { clearMix, deleteScene, duplicateScene, FOCUS_PARAMS, SCENE_MAX, sceneAt, sceneOrder, selectCurrent, type SortKey, toggleProtect, undoDelete, undoRecall, undoUpdate } from '../../model/scenes'
 import { ALL_BITS, type Dm7State, type SceneEntry, type SceneFocus } from '../../model/state'
 import { dm7Usb, linkable, timeText } from '../../recorder'
 import { FocusGrid } from './FocusGrid'
@@ -26,10 +26,16 @@ const RIGHT: Record<View, Cols> = {
   fade: [['Fade', 202, 40], ['Individual', 243, 44], ['Set', 288, 30], ['Fade Time', 319, 134]],
   play: [['Play', 202, 40], ['Song', 243, 150], ['Offset', 394, 59]],
 }
+/** Sort buttons (RM p.73): the column headers that sort the list. */
+const SORT_KEYS: Record<string, SortKey> = { 'No.': 'no', Title: 'title', Comment: 'comment', 'Time Stamp': 'stamp' }
 function SceneList({ s, edit, view, open }: { s: Dm7State; edit: Edit; view: View; open: (w: 'focus' | 'fade' | 'play', no: number) => void }) {
-  const top = s.ui.sceneTop
+  const [sort, setSort] = useState<{ by: SortKey; up: boolean }>({ by: 'no', up: true })
+  const order = sceneOrder(s, sort.by, sort.up)
+  const top = Math.min(s.ui.sceneTop, Math.max(0, order.length - ROWS))
   const sel = s.ui.scene
   const cols = [...LEFT, ...RIGHT[view]]
+  /** No. or Title pressed: the list sorts by it; pressed again, the other way round (RM p.73). */
+  const sortBy = (by: SortKey) => { setSort({ by, up: sort.by === by ? !sort.up : true }); edit((d) => { d.ui.sceneTop = 0 }) }
   const rowH = 13.4
   const cur = s.ui.sceneCur
   const change = (no: number, fn: (e: SceneEntry) => void) => edit((d) => { const e = d.scenes.find((x) => x.no === no); if (e) fn(e as SceneEntry) })
@@ -86,12 +92,16 @@ function SceneList({ s, edit, view, open }: { s: Dm7State; edit: Edit; view: Vie
           <rect x={x} y={50} width={w} height={11} className="dm7-s-head" />
           {k === 3
             ? <g><path d={`M${x + 6.6} ${55} v-1.4 a1.9 1.9 0 0 1 3.8 0 v1.4`} className="dm7-s-lock" /><rect x={x + 5.6} y={55} width={5.8} height={4.2} rx={0.5} className="dm7-s-white" /></g>
-            : <text x={x + w / 2} y={57.2} className="dm7-s-t4 is-bold">{t}</text>}
+            : SORT_KEYS[t]
+              ? <g data-screen-btn={`scene-sort-${SORT_KEYS[t]}`} role="button" className="dm7-s-hit" onClick={() => sortBy(SORT_KEYS[t])}><text x={x + w / 2} y={57.2} className="dm7-s-t4 is-bold">{t}</text></g>
+              : k === 0
+                ? <g data-screen-btn="scene-current" role="button" className="dm7-s-hit" onClick={() => edit(selectCurrent)}><text x={x + w / 2} y={57.2} className="dm7-s-t4 is-bold">{t}</text></g>
+                : <text x={x + w / 2} y={57.2} className="dm7-s-t4 is-bold">{t}</text>}
         </g>
       ))}
       {Array.from({ length: ROWS }, (_, k) => {
-        const no = top + k + 1
-        if (no > SCENE_MAX) return null
+        const no = order[top + k]
+        if (no === undefined || no > SCENE_MAX) return null
         const e = sceneAt(s, no)
         const y = 62.5 + k * rowH
         const g = cur === no
@@ -103,6 +113,12 @@ function SceneList({ s, edit, view, open }: { s: Dm7State; edit: Edit; view: Vie
               {e && <text x={51.5} y={y + 8.6} className={`dm7-s-t5 is-bold${g ? ' is-green' : ''}`}>{`${no}.00`}</text>}
               {e && <text x={71} y={y + 8.6} className={`dm7-s-t5 is-bold is-left${g ? ' is-green' : ''}`}>{e.title}</text>}
             </g>
+            {e && (
+              <g data-screen-btn={`scene-lock-${no}`} role="button" className="dm7-s-hit" onClick={() => edit((d) => toggleProtect(d, no))}>
+                <path d={`M${189.6} ${y + 5.6} v-1.4 a1.9 1.9 0 0 1 3.8 0 v1.4`} className={e.protect ? 'dm7-s-lock is-on' : 'dm7-s-lock'} />
+                <rect x={188.6} y={y + 5.6} width={5.8} height={4.2} rx={0.5} className={e.protect ? 'dm7-s-yellow' : 'dm7-s-empty'} />
+              </g>
+            )}
             {e && cells(e, y, g)}
           </g>
         )
@@ -112,7 +128,7 @@ function SceneList({ s, edit, view, open }: { s: Dm7State; edit: Edit; view: Vie
       <g data-screen-btn="scene-up" role="button" className="dm7-s-hit" onClick={() => edit((d) => { d.ui.sceneTop = Math.max(0, top - ROWS) })}>
         <rect x={454} y={62.5} width={7} height={(ROWS * rowH) / 2} className="dm7-s-hitbox" />
       </g>
-      <g data-screen-btn="scene-down" role="button" className="dm7-s-hit" onClick={() => edit((d) => { d.ui.sceneTop = Math.min(SCENE_MAX - ROWS, top + ROWS) })}>
+      <g data-screen-btn="scene-down" role="button" className="dm7-s-hit" onClick={() => edit((d) => { d.ui.sceneTop = Math.min(Math.max(0, order.length - ROWS), top + ROWS) })}>
         <rect x={454} y={62.5 + (ROWS * rowH) / 2} width={7} height={(ROWS * rowH) / 2} className="dm7-s-hitbox" />
       </g>
       {/* right column, top to bottom as on RM p.73 */}

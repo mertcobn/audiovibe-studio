@@ -2,6 +2,7 @@
 // deviceState. Sizes from the data sheet p2. `parseDm7State` repairs broken or partial saves and
 // clamps numbers into range, so an old or damaged project always opens.
 
+import { createDelayScale, type DelayScale } from '@audiovibe/cl5/model/delay'
 import { DANTE_OUTS, RIO_OUTS } from './patch'
 import { createDaw, type DawRemote } from './dawRemote'
 import { FACTORY_FX, fxDefaults, PEQ_FACTORY, PREMIUM_SLOTS } from './rack'
@@ -95,7 +96,12 @@ export interface Channel {
   sends: Send[]
   /** Sends to MATRIX 1-12. */
   mtx: Send[]
-  delay: { on: boolean; ms: number }
+  /** Delay screen (RM p.260-261): on, time and the insert point 'PRE FILTER', 'PRE DYN1', 'PRE FADER' or 'POST FADER'. */
+  delay: { on: boolean; ms: number; point: string }
+  /** To Stereo screen (RM p.264, ST Mode and LCR Mode p.330): LCR mode sends to STEREO A (L/R) and STEREO B (C) together,
+   * their level ratio set by CSR 0-100 %; `toStereo` is then the one switch for both. */
+  lcr: boolean
+  csr: number
   /** The channel's inserts (the Premium racks on it, A-D) on or passed by. */
   insOn: boolean
   /** [ON] Keys › During MUTE › Override (RM p.101): passes although its mute group is on. */
@@ -109,7 +115,7 @@ export interface Channel {
   direct: { on: boolean; level: number; point: string }
   dca: boolean[]
   muteGroups: boolean[]
-  /** CH LINK group (RM p.218): 0 none, 1-8 = A-H. */
+  /** CH LINK group (RM p.219-220, Channel Link p.339): 0 none, 1-52 (input channels have up to 52 link groups). */
   link: number
 }
 
@@ -181,6 +187,8 @@ export interface Bus {
   pan: number
   toStereo: boolean
   toStereoB: boolean
+  /** CH LINK group of an output channel (Channel Link p.339: up to 30 link groups for output channels): 0 none, 1-30. */
+  link: number
 }
 
 /** A send into MATRIX 1-12 (from a MIX or STEREO). */
@@ -252,6 +260,8 @@ export interface SceneFade {
 export interface SceneEntry {
   no: number
   title: string
+  /** Protect (lock) symbol (RM p.74, UTILITY SCENE LIST p.289): a write-protected scene is not overwritten, updated or deleted. */
+  protect: boolean
   comment: string
   focus: boolean
   /** What is recalled when FOCUS is on. */
@@ -304,6 +314,8 @@ export interface Dm7State {
     /** UTILITY › SYSTEM › UNIT MODE (RM p.302): 'Default' or 'Split', and Split's MIX buses for side A (12, 24, 36; B has the rest). */
     unitMode: string; splitA: number
     /** `panLink`: per stereo pair (RM p.116). GENERAL (RM p.93-97): +48V Active, fan, the console password and lock, DELAY COMPENSATION (Input Inserts, Output Buses, Output Inserts), panel lights. */
+    /** DELAY SCALE popup (RM p.260): the unit the delay times are shown in beside ms. */
+    delayScale: DelayScale
     panLink: boolean[]; active48: boolean; fan: string; password: string; locked: boolean; comp: boolean[]; bank: string; lights: Lights; lightsB: Lights
   }
   pref: Pref
@@ -329,6 +341,11 @@ export interface Dm7State {
   safe: SceneFocus
   /** Input channel stereo pairs (CH 2k+1 / 2k+2), made and undone by holding one [SEL] and pressing the neighbour's (the console's Shortcuts: CHANNEL PAIR). */
   chPair: boolean[]
+  /** GANG of a channel pair (RM p.255-256 Gain screens, p.261 Delay screen): A.Gain and D.Gain (`gain`), delay time (`delay`)
+   * change together keeping their difference; off, each side on its own. */
+  chGang: { gain: boolean[]; delay: boolean[] }
+  /** LOUDNESS METER SETUP (RM p.299): the absolute unit, the Target Level the LU readings are measured from, and the Short-Term Tolerance. */
+  loudness: { unit: string; target: number; tol: number }
   /**
    * The centre screen: `screen` from ui/screen/specs.ts ('home' = SELECTED CHANNEL VIEW), its `tab`, the
    * menu bar pulled down, the PATCH list's first row, the patch selection window (`pick` row, -1 shut).
@@ -439,7 +456,9 @@ function channel(i: number): Channel {
     toStereoB: false,
     sends: times(MIXES, send),
     mtx: times(MATRICES, send),
-    delay: { on: false, ms: 0 },
+    delay: { on: false, ms: 0, point: 'PRE FADER' }, // TODO(verify) factory delay point: the RM lists the choices only
+    lcr: false,
+    csr: 50, // TODO(verify) factory CSR: not in the RM (the CL5's figure shows 50 %)
     insOn: true,
     over: false,
     gc: false,
@@ -453,7 +472,7 @@ function channel(i: number): Channel {
 }
 
 const matrixSends = (): MatrixSend[] => times(MATRICES, () => ({ level: OFF_DB, on: true }))
-const bus = (name: string): Bus => ({ name, fader: 0, mute: false, pan: 0, toStereo: false, toStereoB: false })
+const bus = (name: string): Bus => ({ name, fader: 0, mute: false, pan: 0, toStereo: false, toStereoB: false, link: 0 })
 
 export function createDm7State(): Dm7State {
   return {
@@ -489,7 +508,7 @@ export function createDm7State(): Dm7State {
     setup: {
       brightness: 4, fixed: times(MIXES, () => false),
       pair: times(MIXES / 2, () => false), clock: 'INT 48k', midiCh: 1, midiPc: true, midiCc: false, dateFmt: 'YYYY/MM/DD', h24: true, dhcp: false, ip: '192.168.0.128', unitMode: 'Default', splitA: 24,
-      panLink: times(MIXES / 2, () => true), active48: true, fan: 'LOW', password: '', locked: false, comp: [true, false, false], bank: 'A', lights: lights(), lightsB: lights(),
+      delayScale: createDelayScale(), panLink: times(MIXES / 2, () => true), active48: true, fan: 'LOW', password: '', locked: false, comp: [true, false, false], bank: 'A', lights: lights(), lightsB: lights(),
     },
     pref: createPref(),
     dante: { consoleId: 1, secondary: 'DAISY CHAIN', latency: 1, bits: 24, patchBy: 'This Console', leader: true, external: false },
@@ -500,6 +519,8 @@ export function createDm7State(): Dm7State {
     recorder: { inputs: ['stL', 'stR'], inGain: 0, outs: [0, 1], outGain: 0, titles: true, single: true, repeat: false, format: 'WAV 96kHz 24bit' }, // as the RM's figure (p.201)
     safe: noSafe(),
     chPair: times(CHANNELS / 2, () => false),
+    chGang: { gain: times(CHANNELS / 2, () => true), delay: times(CHANNELS / 2, () => true) }, // TODO(verify) factory GANG: the RM does not say
+    loudness: { unit: 'LUFS', target: -23, tol: 1 }, // TODO(verify) factory Target Level (EBU R128's −23) and Tolerance: not in the RM
     ui: { selected: 0, rta: true, bank: 0, screen: 'home', tab: 0, menu: false, top: 0, pick: -1, pickCat: 'OMNI', seq: 1, layerL: 0, layerC: 1, cue: -1, cueOut: '', cueSet: [], selOut: '', bankC: 0, viewL: 'overview', viewC: 'selected', sofScreen: -1, encScreen: -1, sofLast: 0, sof: -1, encoder: 'gain', talkback: false, scene: 0, tt: 'gain', udkBank: 1, kbd: '', kbdOn: false, sceneCur: 0, sceneTop: 0, kbdFor: 'ch', ask: '', selTap: 0, kbdOut: '', chWin: '', lastOut: '', lastIn: times(CHANNELS / 12, () => -1), util: 'udk', pickB: false, grid: false, gridCol: 0, gridB: false, steal: '', cont: { on: false, ch: 0, port: 'OMNI 1', n: 1, back: [] }, dawL: -1, dawC: -1, tempLink: times(CHANNELS, () => false) },
   }
 }
@@ -531,7 +552,9 @@ const RANGES: Record<string, Range> = {
   attack: [0, 120],
   release: [5, 4000],
   phones: [OFF_DB, 10],
-  link: [0, 8],
+  link: [0, 52],
+  csr: [0, 100],
+  tol: [0, 10],
   brightness: [1, 4],
   midiCh: [1, 16],
   consoleId: [0, 4],
@@ -624,6 +647,8 @@ export function parseDm7State(raw: unknown): Dm7State {
     out.safe.chOn = out.safe.chOn.map((_, i) => safe.ch?.[i] === true)
     out.safe.outOn = out.safe.outOn.map((_, i) => safe.mix?.[i] === true)
   }
+  // output channels have 30 link groups (Channel Link p.339)
+  for (const b of [...out.mixes, ...out.matrices]) b.link = Math.min(30, b.link)
   out.files = repairFiles((raw as { files?: unknown }).files)
   out.chLib = repairLib((raw as { chLib?: unknown }).chLib, factory.channels[0])
   return out
@@ -707,7 +732,7 @@ export function allFocus(on: boolean): SceneFocus {
 /** An empty scene: everything in FOCUS, every fader in the fade. */
 export function sceneEntry(no: number, title: string): Omit<SceneEntry, 'data'> {
   return {
-    no, title, comment: '', focus: false, sel: allFocus(true), fade: 0, fadeOn: false,
+    no, title, protect: false, comment: '', focus: false, sel: allFocus(true), fade: 0, fadeOn: false,
     fader: {
       ch: times(CHANNELS, () => true), dca: times(DCAS, () => true), ind: false, chTime: times(CHANNELS, () => 0), chOffset: times(CHANNELS, () => 0),
       fader: times(CHANNELS, () => true), pan: times(CHANNELS, () => false), dcaTime: times(DCAS, () => 0), dcaOffset: times(DCAS, () => 0),

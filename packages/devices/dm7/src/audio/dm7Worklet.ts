@@ -47,6 +47,7 @@ class Strip {
   prems: Insert[] = []
   private ins = true
   private delay = 0
+  private delayAt = 2
   private line: Float32Array | null = null
   private at = 0
   /** Quanta the delay line still has to play out. */
@@ -66,13 +67,16 @@ class Strip {
     this.key2 = p.key2
     this.ins = p.ins
     this.delay = p.delay
+    this.delayAt = p.delayAt ?? 2
     if (p.delay && !this.line) this.line = new Float32Array(Math.ceil((sampleRate * MAX_DELAY) / 1000 / Q + 1) * Q)
     if (!p.delay) this.line = null
   }
   run(k1: Float32Array | null, k2: Float32Array | null) {
     const b = this.buf
     if (this.invert) for (let i = 0; i < Q; i++) b[i] = -b[i]
+    if (this.delayAt === 0) this.runDelay(b)
     if (!this.hpf.passThrough) this.hpf.process(b, b, Q)
+    if (this.delayAt === 1) this.runDelay(b)
     if (this.gate.active) this.gate.process(b, k1 ?? b, b, Q)
     if (!this.eq.passThrough) this.eq.process(b, b, Q)
     if (this.dyn.active) this.dyn.process(b, k2 ?? b, b, Q)
@@ -80,6 +84,9 @@ class Strip {
       p.process(b, this.tmp, Q)
       b.set(this.tmp)
     }
+    if (this.delayAt === 2) this.runDelay(b)
+  }
+  private runDelay(b: Float32Array) {
     const l = this.line
     if (!l) return
     if (peak(b) > 1e-7) this.left = Math.ceil(this.delay / Q) + 1

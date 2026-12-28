@@ -1,6 +1,7 @@
 // The CH PARAMETER window (OM p.193-237): ten tabs and what opens on top of them, laid out in the pixels of the
 // manual's pictures. What a touch does is in model/screen.ts.
 
+import { chSide } from '../model/links'
 import { portText } from '../model/ports'
 import { blockBypassed } from '../model/rack'
 import { insertCell as insertBlock, insertTitles } from './rackParts'
@@ -148,6 +149,8 @@ const gainCell: Cell = (t, id, strip, x0) => {
       <Seg t={t} x={x0 + 9} y={479} h={36} w={7} read={(m) => levelAt(m, id, 'gain')} steps={SMALL} />
       <Seg t={t} x={x0 + 72} y={479} h={36} w={7} read={(m) => levelAt(m, id, 'dgain')} steps={SMALL} />
       {t.btn(x0 + 5, 533, x0 + 37, 564, 'Φ', strip.invert ? 'orange' : 'off', flip('phase'), 15)}
+      {/* GANG: a stereo pair only, on its L channel (OM p.195) */}
+      {chSide(s, n) === 'L' && t.btn(x0 + 43, 533, x0 + 79, 564, 'GANG', s.buses.chGang[n] ? 'blue' : 'off', `pair-gang|${n}`, 11)}
     </g>
   )
 }

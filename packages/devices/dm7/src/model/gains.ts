@@ -10,6 +10,7 @@
 // sends; the send follows the channel's pan (equal power, centre −3 dB a side, as a CL's stereo MIX with
 // PAN LINK). The odd bus is the left side, the even one the right.
 
+import { lcrGains } from './lcr'
 import { digitalDb } from './eq'
 import { DCAS, FACTORY_OUTPUT_PATCH, MIXES, OFF_DB, type Dm7State, type MatrixSend } from './state'
 import { OUTPUT_SOURCES } from './patch'
@@ -119,12 +120,14 @@ export function mixGains(s: Dm7State): MixGains {
       const g = on * (s.setup.fixed[side === 'R' ? b - 1 : b] ? 1 : dbToGain(x.level)) * (x.pre ? 1 : f)
       return side === null || !s.setup.panLink[b >> 1] ? g : g * (side === 'L' ? pl : pr)
     }
+    // LCR mode (p.330): STEREO A L/R and STEREO B as the centre, one switch, CSR sets the ratio
+    const lcr = c.lcr ? lcrGains(c.pan, c.csr) : null
     return {
-      l: c.toStereo ? on * f * pl : 0,
-      r: c.toStereo ? on * f * pr : 0,
+      l: c.toStereo ? on * f * (lcr ? lcr.l : pl) : 0,
+      r: c.toStereo ? on * f * (lcr ? lcr.r : pr) : 0,
       sends: c.sends.map((_, b) => send(b)),
-      bl: c.toStereoB ? on * f * pl : 0,
-      br: c.toStereoB ? on * f * pr : 0,
+      bl: lcr ? (c.toStereo ? on * f * lcr.c : 0) : c.toStereoB ? on * f * pl : 0,
+      br: lcr ? (c.toStereo ? on * f * lcr.c : 0) : c.toStereoB ? on * f * pr : 0,
       matrix: sendGains(c.mtx, on).map((g, k) => (c.mtx[k].pre ? g : g * f)),
       direct: c.direct.on ? dbToGain(c.direct.level) * (c.direct.point === 'POST ON' ? on * f : dig) : 0,
     }

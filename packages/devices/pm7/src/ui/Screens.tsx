@@ -21,6 +21,7 @@ import { eqCurve } from '../model/eq'
 import { cued, cueLamp } from '../model/cue'
 import { MENUS } from '../model/menus'
 import { rings } from '../model/screen'
+import { mateOf } from '../model/links'
 import { DYN_SHORT, dynKnobs, param } from '../model/params'
 import { CHANNELS, createPm7State, DCAS, MATRICES, MIXES, OFF_DB, type Channel, type Pm7State, type Strip } from '../model/state'
 import { dcaMembers, hasSends, isChannel, kindOf, numOf, stripOf } from '../model/strips'
@@ -516,6 +517,7 @@ export function SelectedScreen({ state, bay, lanes }: ScreenProps) {
   const list = (name: string, x: number, y: number, w: number) => `list|${name}|${id}|${SCREEN.back(x, y).join('|')}|${w}|${side}`
   const black = (x0: number, x1: number, y0: number, y1: number) => <path d={quad(p, x0, x1, y0, y1)} className="pm7-s-black" />
   const cued = cueLamp(state, id) !== ''
+  const mate = inputs ? mateOf(state, state.selected) : ''
   const input = state.patch.useB[n - 1] ? state.patch.inputsB[n - 1] : state.patch.inputs[n - 1]
   const port = (v: string) => (v ? `CS1:${v.replace(' ', '')}` : '----')
   const popup = (x: number, y: number) => <path d={`M${x} ${y}h4.4v-1.6h-4.4ZM${x - 1.4} ${y + 1.6}h3.4v-1h-3.4Z`} fill="#eef1f6" stroke="#eef1f6" strokeWidth={0.8} />
@@ -676,10 +678,11 @@ export function SelectedScreen({ state, bay, lanes }: ScreenProps) {
       {black(1158.2, 1256, 611, 633.4)}{t(1160.4, 622.8, 8.8, ch.name, '', 'start')}{popup(1249, 614.4)}
       {black(1158.6, 1193.4, 635.2, 647.6)}{t(1175.6, 640.6, 8.8, longName(state.selected))}
       <path d={quad(p, 1158.8, 1193.6, 648.2, 652)} fill={colorOf(ch.color).screen} />
-      {black(1222.4, 1257.2, 635.2, 647.6)}{t(1239.4, 640.6, 7, '---')}
-      <path d={quad(p, 1222.6, 1257.4, 648.2, 652)} fill="#2a303c" />
-      <B p={p} x0={1194.2} x1={1222.4} y0={635} y1={653} kind="dark" />
-      <path d="M1208.4 648.6l-5 -4.8a2.8 2.8 0 0 1 5 -3a2.8 2.8 0 0 1 5 3Z" fill="#5a6374" />
+      {black(1222.4, 1257.2, 635.2, 647.6)}{t(1239.4, 640.6, 7, mate ? longName(mate) : '---')}
+      <path d={quad(p, 1222.6, 1257.4, 648.2, 652)} fill={mate ? colorOf((stripOf(state, mate) ?? ch).color).screen : '#2a303c'} />
+      {/* the pair button (OM p.97): CHANNEL PAIRING, or the pairing defeated */}
+      <B p={p} x0={1194.2} x1={1222.4} y0={635} y1={653} kind="dark" btn={inputs ? 'pair-open|' : undefined} />
+      <path d="M1208.4 648.6l-5 -4.8a2.8 2.8 0 0 1 5 -3a2.8 2.8 0 0 1 5 3Z" fill={mate ? '#e8eaee' : '#5a6374'} />
       <path d={`M${1257.8} 315L${1264.2} 650${inputs ? 'M1431.6 316L1432 340' : ''}M1546.8 316L1547.2 338`} className="pm7-s-line is-strip" />
 
       {inputs && <>

@@ -112,11 +112,30 @@ function give(to: Draft<Strip>, a: Strip, b: Strip, on: (p: string) => boolean, 
 
 /** Fields the two sides of a stereo bus keep for themselves; `pan` is their balance. */
 const OWN = ['name', 'color', 'icon', 'pan', 'recallSafe', 'soloSafe']
-const mateOf = (s: Pm7State, id: string): string => {
+/** What the two channels of an input pair keep for themselves: A.GAIN and D.GAIN follow GANG instead (OM p.195). */
+const OWN_CH = [...OWN, 'gain', 'dgain', 'gcGain']
+export const mateOf = (s: Pm7State | Draft<Pm7State>, id: string): string => {
   const [kind, n] = [kindOf(id), numOf(id)]
+  if (kind === 'ch') { const m = s.buses.chMate?.[n] ?? -1; return m >= 0 ? `ch ${m + 1}` : '' }
   const pair = (kind === 'mix' ? n : MIXES + n) >> 1
   return (kind === 'mix' || kind === 'mtx') && s.buses.stereo[pair] ? `${kind} ${(n ^ 1) + 1}` : ''
 }
+
+/** Pairing (OM p.96-97): channel `n` paired with its neighbour `m`, or a pair undone (m < 0). The new pair takes `n`'s settings. */
+export function pairChannels(d: D, n: number, m: number): void {
+  const old = d.buses.chMate[n]
+  if (old >= 0) d.buses.chMate[old] = -1
+  d.buses.chMate[n] = -1
+  if (m < 0 || Math.abs(m - n) !== 1 || m >= CHANNELS) return
+  const prevMate = d.buses.chMate[m]
+  if (prevMate >= 0) d.buses.chMate[prevMate] = -1
+  d.buses.chMate[n] = m
+  d.buses.chMate[m] = n
+  const [x, y] = [d.channels[n], d.channels[m]]
+  for (const k of Object.keys(x) as (keyof Channel)[]) if (!OWN_CH.includes(k)) (y as unknown as Any)[k] = copyOf(current(x)[k])
+}
+/** The L side of a channel pair is the lower channel; null when not paired. */
+export const chSide = (s: Pm7State, n: number): 'L' | 'R' | null => { const m = s.buses.chMate?.[n] ?? -1; return m < 0 ? null : m > n ? 'L' : 'R' }
 
 /** After an edit: the changes of one strip go to those linked with it. `alone`: its [SEL] is held, it goes by itself (OM p.239). */
 export function settle(prev: Pm7State, next: Pm7State, alone = false): Pm7State {
@@ -142,7 +161,19 @@ export function settle(prev: Pm7State, next: Pm7State, alone = false): Pm7State 
       const to = mateOf(next, from)
       if (!to) return
       const [x, y] = [stripOf(d, from)!, stripOf(d, to)!]
-      for (const k of Object.keys(x) as (keyof Strip)[]) if (!OWN.includes(k)) {
+      const own = kindOf(from) === 'ch' ? OWN_CH : OWN
+      if (kindOf(from) === 'ch') {
+        // GANG (OM p.195): the difference between the two sides' A.GAIN and D.GAIN stays as one is turned
+        const [was, cx, cy] = [stripOf(prev, from) as Channel, x as Draft<Channel>, y as Draft<Channel>]
+        const l = Math.min(numOf(from), numOf(to))
+        if (d.buses.chGang[l] && was) {
+          if (cx.gain !== was.gain) cy.gain = clamp(cy.gain + cx.gain - was.gain, GAIN_MIN, GAIN_MAX)
+          if (cx.dgain !== was.dgain) cy.dgain = clamp(Math.round((cy.dgain + cx.dgain - was.dgain) * 10) / 10, -96, 24)
+        }
+      }
+      // GC turned on on one side: the other keeps its own A.GAIN as the GC point
+      if (kindOf(from) === 'ch' && (x as Channel).gc && !(y as Channel).gc) (y as Draft<Channel>).gcGain = (y as Channel).gain
+      for (const k of Object.keys(x) as (keyof Strip)[]) if (!own.includes(k)) {
         const v = isDraft(x[k]) ? current(x[k]) : x[k]
         if (k === ('sends' as keyof Strip)) { const { pan: _p, ...rest } = copyOf(v) as unknown as Any; Object.assign((y as unknown as Any)[k] as Any, rest) } else (y as unknown as Any)[k] = copyOf(v)
       }
