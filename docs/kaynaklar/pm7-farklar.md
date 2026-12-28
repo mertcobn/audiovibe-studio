@@ -52,3 +52,8 @@ Görseller: `denetim-on.png`, `denetim-arka.png` (üstte gerçek, altta site), `
 - CUE B sayacı kılavuzdaki gibi çizili; PM7 fotoğrafında yok.
 - STEREO A/B'nin renk çubuğu bizde RED; fotoğrafta soluk pembe (`#ffd0cd`).
 - Ekran ve LCD aynı değeri gösterir; Yamaha'nın fotoğrafında ikisi birbirini tutmuyor.
+
+## Denetim · 28 Aralık 2026 (değer aralıkları, OM s.106-417 metni)
+- Uyumlu: FADE TIME 0,0-60,0 sn, playback OFFSET 0,0-99,0 sn ve 0,1 sn adım (CL5'ten farklı, doğru), Overlay −20…+10 dB, FADER START UPSTROKE −138…+10 dB, GEQ ±15/±12/±6 dB, CSR %0-100.
+- Açık: CH PARAMETER GAIN/SILK'te (s.195) stereo kanal GANG düğmesi (analog ve dijital gain farkı korunur). DM7'deki gibi yeni ekran düğmesi gerektirir.
+- Not: kılavuz PAD'in +11/+12 dB arasında devreye girdiğini yazar (s.195); sitede PAD'in duyulur bir etkisi yok, kılavuz da etki yazmıyor.
