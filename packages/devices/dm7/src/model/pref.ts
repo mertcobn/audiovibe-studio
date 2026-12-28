@@ -16,7 +16,10 @@ export function autoSelect(d: Draft<Dm7State>, id: string): void {
 /** Use Fader Touch: the fader was only touched. */
 export const touchSelect = (d: Draft<Dm7State>, id: string): void => { if (d.pref.autoTouch) selectStrip(d, id) }
 
-const groupMuted = (s: Dm7State, ch: number) => s.channels[ch].muteGroups.some((on, i) => on && s.muteGroups[i])
+/** A mute group that is on mutes the channel, unless it is MUTE SAFE (the sound does the same: gains.ts). */
+const groupMuted = (s: Dm7State, ch: number) => !s.channels[ch].muteSafe && s.channels[ch].muteGroups.some((on, i) => on && s.muteGroups[i])
+/** A DCA the channel belongs to is muted ([ON] of the DCA off). */
+const dcaMuted = (s: Dm7State, ch: number) => s.channels[ch].dca.some((on, g) => on && s.dcas[g]?.mute)
 
 /** A channel's [ON] key: its send during SENDS ON FADER, the override of its mute group, or the channel (RM p.101, [ON] Keys). */
 export function pressOn(d: Draft<Dm7State>, ch: number): void {
@@ -25,11 +28,25 @@ export function pressOn(d: Draft<Dm7State>, ch: number): void {
   else if (d.pref.muteOn === 'Override' && !c.mute && groupMuted(d as Dm7State, ch)) c.over = !c.over
   else c.mute = !c.mute
 }
-/** Whether the [ON] key is lit. */
-export const onLit = (s: Dm7State, ch: number): boolean => {
+/**
+ * The [ON] key's lamp: off when the channel is off; flashing when the channel is on but a mute group (not
+ * overridden) or a muted DCA silences it (RM "Using DCAs" step 5, "Temporary Unmute Function During Mute":
+ * the ON button flashes); during SENDS ON FADER with [ON] = Send, the send's on/off.
+ */
+export function onState(s: Dm7State, ch: number): 'on' | 'off' | 'blink' {
   const c = s.channels[ch]
-  return s.ui.sof >= 0 && s.pref.sofOn === 'Send' ? c.sends[s.ui.sof].on : !c.mute && (c.over || !groupMuted(s, ch))
+  if (s.ui.sof >= 0 && s.pref.sofOn === 'Send') return c.sends[s.ui.sof].on ? 'on' : 'off'
+  return channelOnState(s, ch)
 }
+/** The channel's own ON state, as the screens' ON buttons show it (no SENDS ON FADER). */
+export function channelOnState(s: Dm7State, ch: number): 'on' | 'off' | 'blink' {
+  const c = s.channels[ch]
+  if (c.mute) return 'off'
+  if ((!c.over && groupMuted(s, ch)) || dcaMuted(s, ch)) return 'blink'
+  return 'on'
+}
+/** Whether the [ON] key is lit steadily. */
+export const onLit = (s: Dm7State, ch: number): boolean => onState(s, ch) === 'on'
 
 /** After every edit: an override ends with its mute group, and each bank remembers what was selected in it. */
 export function settle(prev: Dm7State, d: Draft<Dm7State>): void {

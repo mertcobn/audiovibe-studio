@@ -4,7 +4,7 @@ import { answer, askText, request } from './confirm'
 import { toggleCueOut } from './cue'
 import { mixGains } from './gains'
 import { pickSendsBus, pressBank, pressHome } from './panel'
-import { autoSelect, pressOn, settle, turnField } from './pref'
+import { autoSelect, onState, pressOn, settle, turnField } from './pref'
 import { sceneAt } from './scenes'
 import { createDm7State, type Dm7State } from './state'
 
@@ -99,5 +99,20 @@ describe('TOUCH AND TURN fields', () => {
     expect(s.channels[0].lpf.freq).toBe(8000)
     expect(s.channels[1].dyn2.ratio).toBe(5)
     expect(ed((d) => { expect(turnField(d, 'gain', 1)).toBe(false) })).toBeTruthy()
+  })
+})
+
+describe('[ON] key lamp (RM Using DCAs, Temporary Unmute Function During Mute)', () => {
+  it('flashes while a mute group or a muted DCA silences an on channel; MUTE SAFE and Override light it; off is off', () => {
+    let s = ed((d) => { d.channels[0].muteGroups[0] = true; d.muteGroups[0] = true })
+    expect(onState(s, 0)).toBe('blink')
+    s = ed((d) => { d.channels[0].muteSafe = true }, s)
+    expect(onState(s, 0)).toBe('on')
+    s = ed((d) => { d.channels[0].muteSafe = false; d.pref.muteOn = 'Override'; pressOn(d, 0) }, s)
+    expect(onState(s, 0)).toBe('on')
+    s = ed((d) => { d.channels[1].dca[0] = true; d.dcas[0].mute = true }, s)
+    expect(onState(s, 1)).toBe('blink')
+    s = ed((d) => { d.channels[1].mute = true }, s)
+    expect(onState(s, 1)).toBe('off')
   })
 })
