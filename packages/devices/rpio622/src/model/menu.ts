@@ -55,7 +55,7 @@ export function screen(s: Rpio622State, ui: RpioUi): Screen {
   if (ui.page === 'list') return { kind: 'list', now: item, next: ITEMS[ui.item + 1] ?? '' }
   if (ui.page === 'edit') return item === 'Initialz' ? { kind: 'init' } : { kind: 'edit', title: item, text: SETTINGS[item]?.text(ui.value) ?? '----' }
   const list = alerts(s)
-  return list.length ? { kind: 'error', lines: list[ui.alert % list.length] } : { kind: 'top', text: unitName(s.unitId) }
+  return list.length ? { kind: 'error', lines: list[((ui.alert % list.length) + list.length) % list.length] } : { kind: 'top', text: unitName(s.unitId) }
 }
 
 type Both = { state: Rpio622State; ui: RpioUi }

@@ -103,7 +103,7 @@ function StatusBar({ dev, ui }: { dev: Rio3224D2State; ui: PanelState }) {
       <path d={`M${STATUS_X} 1.6V57.2`} className="d2-line" />
       {/* upper line: ERROR / INFORMATION: none occurs in the simulated unit */}
       {/* middle line: MUTE while muted (REFRESH start-up until a mixer syncs, OM p.18), else DAISY CHAIN while
-          SECONDARY PORT is DAISY CHAIN (MUTE wins, OM p.20). TODO(verify): the MUTE icon's drawing (a speaker with a cross). */}
+          SECONDARY PORT is DAISY CHAIN (MUTE wins, OM p.20). The MUTE icon is a speaker and a cross (OM p.20 icon list). */}
       {ui.muted && (
         <g data-icon="mute">
           <path d="M661.6 27.8H664.6L668.4 24.6V35.8L664.6 32.6H661.6Z" className="d2-fill-white" />
@@ -113,10 +113,10 @@ function StatusBar({ dev, ui }: { dev: Rio3224D2State; ui: PanelState }) {
       {!ui.muted && dev.setup.secondaryPort === 0 && (
         <path data-icon="daisy-chain" d="M661.2 25.4H664.5V29.7H662.8V35H667.8V29.7H666.6V25.4H671V29.7H669.9V35H674.8V29.7H673.2V25.4H676" className="d2-line d2-mark" />
       )}
-      {/* lower line: PANEL LOCK, else HA READ ONLY (PANEL LOCK wins when both are on, OM) */}
+      {/* lower line: PANEL LOCK, else HA READ ONLY, the letters RO (OM p.20 icon list; PANEL LOCK wins when both are on) */}
       {!dev.panelLock && ui.haReadOnly && (
         <g data-icon="ha-read-only" className="d2-fill-white">
-          <text x={669} y={53} className="d2-t11 d2-b d2-mid">HA</text>
+          <text x={669} y={53} className="d2-t11 d2-b d2-mid">RO</text>
         </g>
       )}
       {dev.panelLock && (
