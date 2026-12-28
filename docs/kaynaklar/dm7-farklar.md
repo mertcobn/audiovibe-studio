@@ -62,3 +62,11 @@ Yukarıdaki maddelerle çelişirse bu bölüm geçerlidir.
 - **Açık:** AUTOMIXER · Send Point seçimi · MONITOR delay, Center CH, plug-in insert · DCA Roll-out · GPI/MIDI sahne olayları · SURROUND · DM7 Control donanımı · User Key ve yetki düzeyleri · plug-in içinde Tap ve Key In · Direct Out, insert ve delay noktası seçimi · bazı FX tipleri (Space Simulator, Gate Reverb, Reverse Gate, Cross/Tempo Delay, Echo, Symphonic, Analog Delay, Rotary) · recorder'da sample rate yalnız etiket.
 - **Kapsam dışı (Mert):** gerçek `.dm7f` dosyası.
 - **Gerçek cihazla doğrulanmalı:** delay compensation taban gecikmesi, fabrika değerleri.
+
+## Denetim · 28 Aralık 2026 (CH PARAMETER Gain ve Delay ekranları, RM s.254-261)
+Cümle cümle karşılaştırma; davranışı değiştiren düzeltme yok, eksikler yeni ekran düğmesi istediği için açık bırakıldı (Mert: tasarıma dokunma).
+- **Aynı:** 1ch Gain ekranında A.Gain, D.Gain, +48V, GC, faz (s.254). GC açıkken toplam seviye sabit kalır (`model/eq.ts` `digitalDb` = D.Gain + açıldığı andaki A.Gain − A.Gain). A.Gain −6…+66 dB (veri sayfası), D.Gain −96…+24 dB (RM'de aralık yazmıyor: tahmin).
+- **Rio ile GC artık paylaşılıyor:** DM7 kanalında açılan GC Rio'nun ekranına, Rio'da açılan GC DM7'ye gider (`apps/web/.../dm7Rio.ts`). Rio'nun kendi HPF'i DM7'ye giden seste duyulur.
+- **Açık, s.255-256:** GANG düğmesi yok. Kılavuz: eşli (stereo) kanalda GANG açıksa iki tarafın A.Gain ve D.Gain farkı korunarak birlikte değişir. Bizde eşli kanallar her zaman aynı değeri alır (`model/chjob.ts` `PAIRED`), fark bırakılamaz.
+- **Açık, s.255:** GC açıkken A.Gain'in GC açıldığı andaki yerini gösteren mavi işaret çizilmiyor.
+- **Açık, s.260-261:** Delay ekranında DELAY SCALE penceresi (birim seçimi), delay noktası (Pre Filter, Pre DYN1, Pre Fader, Post Fader) ve eşli kanal GANG düğmesi yok; delay yalnız ms.
