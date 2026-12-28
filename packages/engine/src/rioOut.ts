@@ -146,7 +146,9 @@ export function buildStage(ctx: BaseAudioContext, main: AudioNode, sub: AudioNod
       const g = ctx.createGain()
       g.gain.value = 0
       delay.connect(g)
-      g.connect(o < 2 ? toMain : o < 4 ? toSub : ear[o - 4], 0, o & 1)
+      // the mergers take L / R on their inputs 0 / 1; each PHONES side is its own one-input gain
+      if (o < 4) g.connect(o < 2 ? toMain : toSub, 0, o & 1)
+      else g.connect(ear[o - 4])
       return g
     })
     return { trim, delay, outs }
