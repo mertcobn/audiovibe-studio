@@ -76,3 +76,6 @@ Surround, RECORDER, MIDI gönderme/alma, MY kart slotları, CASCADE sesi, GPI do
 3. Veri kaybettirenler: 3, 4, 5, 7.
 4. Panel davranışları: 8-12 ve kısayollar.
 5. Kısmen/eksik listesinden Mert'in seçtikleri.
+
+## Denetim · 28 Aralık 2026 (SELECTED CHANNEL VIEW SEND ve PAN 8'li pencereleri)
+- RM'de pencerenin hangi 8 kanalı açacağına dair yazılı kural yok. Yazan: pencereler "in groups of eight channels" çalışır (TO STEREO/MONO 8ch, GAIN/PATCH, HPF/EQ 8ch). s.38'deki resim seçili kanalın 8'li grubunu gösteriyor; site de öyle açıyor. Sonuç: resimle ve "8'li grup" ifadesiyle uyumlu, yazılı kural olmadığı için yine de **tahmin**.
