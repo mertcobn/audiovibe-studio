@@ -50,15 +50,15 @@ function mixer(start: Dm7State, ports = ['dm7-1:IN1', 'dm7-1:IN2']) {
     listen(rows: number[][]) {
       send({ t: 'listen', hear: 'stage', rows: rows as [number[], number[], number[], number[]] })
     },
-    phones() {
-      send({ t: 'listen', hear: 'phones', rows: [[], [], [], []] })
+    phones(stage: number[][] = []) {
+      send({ t: 'listen', hear: 'phones', rows: [[], [], [], []], stage })
     },
     feed(k: number, v: number) {
       feeds[k].fill(v)
     },
     run(blocks = 8) {
       for (let b = 0; b < blocks; b++) {
-        outs = [[new Float32Array(Q), new Float32Array(Q)], [new Float32Array(Q), new Float32Array(Q)]]
+        outs = [[new Float32Array(Q), new Float32Array(Q)], [new Float32Array(Q), new Float32Array(Q)], Array.from({ length: 16 }, () => new Float32Array(Q))]
         p.process([[feeds[0]], [feeds[1]]], outs)
       }
       return { l: outs[0][0][Q - 1], r: outs[0][1][Q - 1], outs, meters: meters[meters.length - 1] }
@@ -157,6 +157,18 @@ describe('DM7 signal flow (one running mixer)', () => {
     expect(m.run().l).toBeCloseTo(0.5, 4) // a channel cue wins
     m.edit((d) => { d.ui.cueOut = ''; d.ui.cue = -1 })
     expect(m.run().l).toBeCloseTo(base, 4)
+  })
+
+  it('a listened Rio OUT jack goes to its channel of the Rio output stage (output 2), whatever the speakers play', () => {
+    const m = mixer(produce(open(), (d) => {
+      d.patch.outputs[0] = 'stbL'
+      d.channels[0].toStereoB = true
+      d.channels[0].pan = -63
+    }))
+    m.phones([[], [], [], jackRow(0)])
+    const o = m.run()
+    expect(o.outs[2][3][Q - 1]).toBeCloseTo(0.5, 4)
+    expect(o.outs[2][0][Q - 1]).toBe(0)
   })
 
   it('STEREO B (ST mode): its own on/off per channel and MIX, the same pan; fader and ON; MONO; patched to OMNI OUT', () => {

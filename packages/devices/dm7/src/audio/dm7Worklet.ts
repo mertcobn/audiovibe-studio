@@ -5,7 +5,8 @@
 //
 // Nodes: channels 0-119, MIX 120-167, STEREO L 168 / R 169, MATRIX 170-181. Channel: invert → HPF →
 // LPF → Dynamics 1 → 4-band EQ → Dynamics 2 → Premium inserts → Delay. A channel with no signal and nothing ringing costs nothing.
-// Outputs: 0 = what the computer's speakers play (L, R), 1 = the stage subs (L, R).
+// Outputs: 0 = what the computer's speakers play (L, R), 1 = the stage subs (L, R), 2 = the listened Rio OUT jacks, one a
+// channel, for the Rio output stage (engine rioOut.ts).
 //
 // Runs in the AudioWorkletGlobalScope, so it may not import anything with side effects.
 
@@ -268,6 +269,8 @@ class Dm7Processor extends AudioWorkletProcessor {
   private next: WorkletGains = EMPTY_GAINS()
   private hear: 'phones' | 'stage' = 'phones'
   private rows = [new Float32Array(N_JACKS), new Float32Array(N_JACKS), new Float32Array(N_JACKS), new Float32Array(N_JACKS)]
+  /** The Rio output stage: each channel of output 2 as a row over the jacks (only the rows with something in them). */
+  private stage: [number, Float32Array][] = []
   private outL = new Float32Array(Q)
   private outR = new Float32Array(Q)
   /** STEREO B after its fader. */
@@ -392,6 +395,7 @@ class Dm7Processor extends AudioWorkletProcessor {
           this.rows[k].fill(0)
           this.rows[k].set(r.slice(0, N_JACKS))
         })
+        this.stage = (m.stage ?? []).flatMap((r, k): [number, Float32Array][] => (r.some((g) => g !== 0) ? [[k, rowOf(r, N_JACKS)]] : []))
         break
     }
   }
@@ -630,6 +634,11 @@ class Dm7Processor extends AudioWorkletProcessor {
         for (let j = 0; j < N_JACKS; j++) if (row[j] !== 0) addTo(t, this.jackBufs[j], row[j], row[j])
       })
     }
+    // the Rio OUT jacks the Rio output stage carries, whatever the speakers play
+    for (const [k, row] of this.stage) {
+      const t = outputs[2]?.[k]
+      if (t) for (let j = 0; j < N_JACKS; j++) if (row[j] !== 0) addTo(t, this.jackBufs[j], row[j], row[j])
+    }
     this.cur = b
     this.since += Q
     if (this.since >= sampleRate / METER_RATE) this.report()
@@ -738,3 +747,10 @@ class Dm7Processor extends AudioWorkletProcessor {
 }
 
 registerProcessor('dm7-mix', Dm7Processor)
+
+/** A row over n jacks, zeros past what was sent. */
+function rowOf(r: number[], n: number): Float32Array {
+  const x = new Float32Array(n)
+  x.set(r.slice(0, n))
+  return x
+}

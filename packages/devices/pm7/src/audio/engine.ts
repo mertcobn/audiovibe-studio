@@ -3,7 +3,7 @@
 // listened stage on the computer's speakers. Built like the DM7's (dm7 audio/engine.ts).
 
 import { rackUnits, rackWires } from './rackParams'
-import { engineGraph, feeds, listening, listenRows, MAX_FEEDS, MeterPoint, rioMeters, rioOutMeters, routing, SAMPLE_RATE, setPortGains, setSoundHold, startEngine } from '@audiovibe/engine'
+import { engineGraph, feeds, listening, listenRows, MAX_FEEDS, offStage, rioStage, STAGE_MAX, stageRows, MeterPoint, rioMeters, rioOutMeters, routing, SAMPLE_RATE, setPortGains, setSoundHold, startEngine } from '@audiovibe/engine'
 import workletUrl from './pm7Worklet.ts?worker&url'
 import { pm7Live } from '../live'
 import { startPm7Midi, stopPm7Midi } from '../midi'
@@ -54,10 +54,10 @@ export async function startPm7Audio(): Promise<void> {
   try {
     ctx = g.ctx
     await ctx.audioWorklet.addModule(workletUrl)
-    node = new AudioWorkletNode(ctx, 'pm7-mix', { numberOfInputs: MAX_FEEDS, numberOfOutputs: 2, outputChannelCount: [2, 2], channelCount: 1, channelCountMode: 'explicit' })
+    node = new AudioWorkletNode(ctx, 'pm7-mix', { numberOfInputs: MAX_FEEDS, numberOfOutputs: 3, outputChannelCount: [2, 2, STAGE_MAX], channelCount: 1, channelCountMode: 'explicit' })
     node.port.onmessage = (e: MessageEvent<Pm7Peaks | Pm7Piece>) => (e.data.t === 'piece' ? takePiece(e.data.l, e.data.r, e.data.end) : updateMeters(e.data))
     for (let i = 0; i < MAX_FEEDS; i++) g.tracks.connect(node, i, i)
-    outs = [g.main, g.sub].map((to, k) => {
+    outs = [g.main, g.sub, g.stage].map((to, k) => {
       const gain = g.ctx.createGain()
       gain.gain.value = active ? 1 : 0
       node!.connect(gain, k)
@@ -69,6 +69,7 @@ export async function startPm7Audio(): Promise<void> {
     connectRecorder()
     routing.subscribe(push)
     listening.subscribe(pushListen)
+    rioStage.subscribe(pushListen)
     pm7Live.subscribe((s, old) => {
       push()
       if (s.units !== old.units || s.state?.racks !== old.state?.racks) pushListen()
@@ -150,8 +151,9 @@ function push() {
 /** The listened stage: each listener hears the jack its cable is plugged into (OMNI OUT 3…, a Rio's OUTPUT 3). */
 function pushListen() {
   const { hear, listeners } = listening.getState()
-  const rows = listenRows(listeners, listenJacks(pm7Live.getState().units, racks()), JACKS)
-  post({ t: 'listen', hear, rows: [rows.main[0], rows.main[1], rows.sub[0], rows.sub[1]] })
+  const jacks = listenJacks(pm7Live.getState().units, racks())
+  const rows = listenRows(offStage(listeners), jacks, JACKS)
+  post({ t: 'listen', hear, rows: [rows.main[0], rows.main[1], rows.sub[0], rows.sub[1]], stage: stageRows(jacks, JACKS) })
 }
 
 const points = { nodes: new MeterPoint(), dyn1: new MeterPoint(), dyn2: new MeterPoint(), jacks: new MeterPoint(), taps: new MeterPoint(), usb: new MeterPoint() }

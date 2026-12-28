@@ -13,7 +13,7 @@ import { yieldedJacks } from './model/jacks'
 import { mountOnline, type ConsoleId } from './model/danteSetup'
 import { copyHeadAmps, deviceGc, setDeviceGc } from './model/gainComp'
 import { portKey } from './model/sourceBasis'
-import type { Hear, Listener } from '@audiovibe/engine'
+import { rioStage, type Hear, type Listener } from '@audiovibe/engine'
 import { Console, CANVAS_H, CANVAS_W } from './ui/Console'
 import { RearPanel, REAR_H, REAR_W, type RearPanelProps } from './ui/RearPanel'
 import { useFrontPanel } from './ui/frontPanelStore'
@@ -284,6 +284,11 @@ export function setExtraConsole(o: OtherConsole | null): void {
   extraWanted = o
   push()
 }
+
+// the Rio output stage changed: the other consoles' stage rows follow
+rioStage.subscribe(() => {
+  if (otherWanted || extraWanted) push()
+})
 
 function push() {
   pushing = true

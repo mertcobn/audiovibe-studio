@@ -54,3 +54,24 @@ it('a Rio output the other console keeps (two CL5s, FOH first) carries nothing f
   expect(loud(m.taps.rioOut[k1])).toBe(false)
   expect(m.taps.rioOut[k2]).toEqual(all.taps.rioOut[k2])
 })
+
+it('a listened Rio OUT jack goes to the Rio output stage (its OUTPUT GAIN, PHS, DLY), not to the speakers', async () => {
+  const { setRioStage, stageFor } = await import('@audiovibe/engine')
+  const d = produce(c, (x) => {
+    x.channels.CH5.sends[0].level = UNITY_STEP
+    x.channels.MIX1.fader = UNITY_STEP
+    x.dante.outputPatch[1][0] = 1
+  })
+  const listeners = [{ place: 'L' as const, sub: false, inputs: ['Y1.OUT1'] }]
+  const before = mixArgs(d, createFrontPanel(), 'stage', listeners)
+  expect(before.taps.speakers.some(loud)).toBe(true)
+  setRioStage({ jacks: stageFor(listeners, { 'Y1.OUT1': { trim: 1, delayMs: 30 } }), phones: null })
+  try {
+    const m = mixArgs(d, createFrontPanel(), 'stage', listeners)
+    expect(m.taps.speakers.some(loud)).toBe(false)
+    expect(loud(m.taps.stage![0])).toBe(true)
+    expect(m.taps.stage!.slice(1).some(loud)).toBe(false)
+  } finally {
+    setRioStage({ jacks: [], phones: null })
+  }
+})

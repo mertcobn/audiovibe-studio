@@ -60,7 +60,7 @@ function mixer(start: Pm7State, ports = PORTS) {
     edit(fn: (d: Draft<Pm7State>) => void) { apply(produce(s, fn)) },
     key(k: string, shift = false) { apply(produce(s, (d) => pressKey(d, k, { shift }))) },
     jack(k: number) { send({ t: 'listen', hear: 'stage', rows: [Array.from({ length: JACKS }, (_, i) => (i === k ? 1 : 0)), [], [], []] }) },
-    phones() { send({ t: 'listen', hear: 'phones', rows: [[], [], [], []] }) },
+    phones(stage: number[][] = []) { send({ t: 'listen', hear: 'phones', rows: [[], [], [], []], stage }) },
     send,
     pieces: () => got.filter((x) => x.t === 'piece') as unknown as Pm7Piece[],
     feed(k: number, v: number) { amp[k] = v },
@@ -69,6 +69,7 @@ function mixer(start: Pm7State, ports = PORTS) {
     run(blocks = 60) {
       let l = 0
       let r = 0
+      let stage = 0
       const tail: number[] = []
       for (let b = 0; b < blocks; b++) {
         const ins = amp.map((a) => {
@@ -77,17 +78,18 @@ function mixer(start: Pm7State, ports = PORTS) {
           return [x]
         })
         n += Q
-        outs = [[new Float32Array(Q), new Float32Array(Q)], [new Float32Array(Q), new Float32Array(Q)]]
+        outs = [[new Float32Array(Q), new Float32Array(Q)], [new Float32Array(Q), new Float32Array(Q)], Array.from({ length: 16 }, () => new Float32Array(Q))]
         p.process(ins, outs)
         if (b >= blocks - 24) {
           for (let i = 0; i < Q; i++) {
+            stage = Math.max(stage, Math.abs(outs[2][2][i]))
             l = Math.max(l, Math.abs(outs[0][0][i]))
             r = Math.max(r, Math.abs(outs[0][1][i]))
             tail.push(outs[0][0][i])
           }
         }
       }
-      return { l, r, tail, meters: meters[meters.length - 1] }
+      return { l, r, stage, tail, meters: meters[meters.length - 1] }
     },
   }
 }
@@ -249,6 +251,12 @@ describe('PM7 signal flow (one running mixer)', () => {
     expect(db(m.run().l / 0.5)).toBeCloseTo(-15, 1)
     m.edit((d) => { d.channels[0].sends.on[2] = false })
     expect(m.run().l).toBe(0)
+  })
+  it('a listened Rio OUT jack plays on its channel of the Rio output stage (output 2), not on the speakers', () => {
+    const m = mixer(open((d) => { d.channels[0].sends.level[2] = -10; d.patch.outputs[4] = 'mix 3' }))
+    m.phones([[], [], Array.from({ length: JACKS }, (_, i) => (i === 4 ? 1 : 0))])
+    const o = m.run()
+    expect(db(o.stage / 0.5)).toBeCloseTo(-10, 1)
   })
   it('a stereo MIX pair takes the send pan; a FIXED bus takes the channel at 0 dB', () => {
     const m = mixer(open((d) => {

@@ -1,16 +1,16 @@
-import { seekTo, setAudioBase, setEngineActive, setFeeds, setListening, setSource, startEngine, transport, type TrackSource } from '@audiovibe/engine'
+import { seekTo, setAudioBase, setEngineActive, setFeeds, setListening, setRioStage, setSource, stageFor, startEngine, transport, type TrackSource } from '@audiovibe/engine'
 import { loadTrack } from '../../data/audioStore'
 import { gainsToSet, peakDb, SILENT_PEAK, UPLOAD_REF_GAIN, type UploadChannel } from '../../domain/uploads'
 import { useEffect, useRef, useState } from 'react'
 import { deviceType } from '../../domain/catalog'
-import { deviceOn, followMixer, mixerHearing, mixerRole, phonesMixer, soundTogether, trackFeeds } from '../../domain/listen'
+import { deviceOn, followMixer, mixerHearing, mixerRole, phonesMixer, phonesRio, soundTogether, trackFeeds } from '../../domain/listen'
 import { cabledRios, networkRios } from '../../domain/units'
 import { identify } from '../../domain/identify'
 import { dawChannelCount, markStartup, mixerStartup, savedStartup, setDeviceState, type Workspace } from '../../domain/workspace'
 import { dawSource } from '../../domain/daw'
 import { usePanelStore } from '../../state/PanelProvider'
 import { setLiveCl5 } from './cl5Live'
-import { haKey, rioHa, rioHpfHz, rioOutTrims, rioState, withMixerHa } from './rioSync'
+import { haKey, rioHa, rioHpfHz, rioOutSettings, rioPhones, rioState, withMixerHa } from './rioSync'
 import { X32Host } from './X32Host'
 import { Dm7Host } from './Dm7Host'
 import { Pm7Host } from './Pm7Host'
@@ -317,12 +317,17 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
     }
     // The console on screen; the other CL5s sound too, from its saved state (FOH and monitor).
     const h = mixerId ? mixerHearing(ws, mixerId) : { hear: 'phones' as const, listeners: [] }
-    // a Rio3224-D3's own OUTPUT GAIN / PHS on the jacks the speakers are plugged into
-    const trims = rioOutTrims(ws)
-    const lkey = JSON.stringify([h.hear, h.listeners, trims])
+    // The Rio output stage first (the mixers read it with the listening): the listened Rio OUT jacks with a Rio3224-D3's own
+    // OUTPUT GAIN, PHS and DLY, and a D3's PHONES when it is the one heard (engine rioOut.ts)
+    const rioPh = phonesRio(ws)
+    const ph = rioPh ? rioPhones(ws, rioPh) : null
+    // every mixer's listened jacks (a monitor wedge on a Rio OUT the other CL5 drives), each listener once
+    const heard = new Map(mixers.flatMap((d) => mixerHearing(ws, d.id).listeners).map((l) => [JSON.stringify(l), l]))
+    setRioStage({ jacks: stageFor([...heard.values()], rioOutSettings(ws), ph?.jacks), phones: ph?.stage ?? null })
+    const lkey = JSON.stringify([h.hear, h.listeners])
     if (lkey !== sent.current.listen) {
       sent.current.listen = lkey
-      setListening(h.hear, h.listeners, trims)
+      setListening(h.hear, h.listeners)
     }
   }, [ws, mixerId])
 

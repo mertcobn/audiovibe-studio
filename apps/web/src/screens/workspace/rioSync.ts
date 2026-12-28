@@ -1,4 +1,6 @@
 import type { HeadAmp, HeadAmpState } from '@audiovibe/device-kit'
+import { phonesGain, type OutSettings, type StagePhones } from '@audiovibe/engine'
+import { DANTE_MIXERS } from '../../domain/catalog'
 import { deviceModel } from '../../domain/deviceModels'
 import { deviceOn } from '../../domain/listen'
 import { networkRios } from '../../domain/units'
@@ -55,26 +57,66 @@ export function rioLevels(inputs: Record<string, number>, jacks: Record<string, 
 }
 
 /** A Rio3224-D3's analog OUTPUT settings (RM p.27); other Rios have none. */
-interface OutParams { gain: number; phase: boolean }
+interface OutParams { gain: number; phase: boolean; delay?: boolean; delayMs?: number }
 const outsOf = (raw: unknown): OutParams[] | undefined => {
   const out = (raw as { out?: unknown } | undefined)?.out
   return Array.isArray(out) ? (out as OutParams[]) : undefined
 }
 
 /**
- * The level each Rio sets on its own OUTPUT jacks ("Y2.OUT3"), linear: a D3's OUTPUT GAIN (−96…+24 dB) and PHS
- * (RM p.27). Only jacks that differ from 1 are listed. TODO(verify): DLY (output delay) is not heard yet.
+ * What each Rio does on its own OUTPUT jacks ("Y2.OUT3"), for the Rio output stage (engine rioOut.ts): a D3's OUTPUT
+ * GAIN (−96…+24 dB), PHS and DLY (RM p.27). Only jacks with a setting are listed. AES/EBU 17-24 have the same
+ * settings on the METER AES screen (RM p.27).
  */
-export function rioOutTrims(ws: Workspace): Record<string, number> {
-  const trims: Record<string, number> = {}
+export function rioOutSettings(ws: Workspace): Record<string, OutSettings> {
+  const outs: Record<string, OutSettings> = {}
   for (const { device, unit } of networkRios(ws, (id) => deviceOn(ws, id))) {
-    const st = rioState(device.type, ws.deviceState?.[device.id])
-    const outs = st && outsOf(st)
-    if (!outs) continue
-    outs.slice(0, 16).forEach((o, k) => {
-      const t = 10 ** (o.gain / 20) * (o.phase ? -1 : 1)
-      if (t !== 1) trims[`Y${unit}.OUT${k + 1}`] = t
+    const list = outsOf(ws.deviceState?.[device.id])
+    if (!list) continue
+    list.slice(0, 24).forEach((o, k) => {
+      const trim = 10 ** (o.gain / 20) * (o.phase ? -1 : 1)
+      const delayMs = o.delay ? (o.delayMs ?? 0) : 0
+      if (trim !== 1 || delayMs > 0) outs[`Y${unit}.OUT${k + 1}`] = { trim, delayMs }
     })
   }
-  return trims
+  return outs
+}
+
+/** A PHONES source of a D3 (state.ts PhonesSource) on its network UNIT: an input port, an output jack, or nothing. */
+function phonesSource(src: string, unit: number): { port: string } | { jack: string } | null {
+  const m = /^(IN|OUT|AES)(\d+)$/.exec(src)
+  if (!m) return null
+  const n = Number(m[2])
+  if (m[1] === 'IN') return { port: `Y${unit}.${n}` }
+  return { jack: `Y${unit}.OUT${m[1] === 'AES' ? 16 + n : n}` }
+}
+
+interface PhonesState { power?: boolean; phonesLevel?: number; phones?: { l?: string; r?: string }; setup?: { startUp?: number } }
+
+/**
+ * A Rio3224-D3's PHONES (RM p.16, p.27-28): its L and R sources, R = MONO plays the L source on both sides, and the
+ * [PHONES] level. Silent while it is off, or off a mixer's network in REFRESH with MUTE (RM p.29).
+ */
+export function rioPhones(ws: Workspace, rioId: string): { stage: StagePhones; jacks: [string, [number, number]][] } | null {
+  const rio = networkRios(ws, (id) => deviceOn(ws, id)).find((r) => r.device.id === rioId)
+  const st = ws.deviceState?.[rioId] as PhonesState | undefined
+  if (!rio || !st || st.power === false) return null
+  const mixer = ws.devices.some((d) => DANTE_MIXERS.has(d.type) && deviceOn(ws, d.id))
+  if (!mixer && (st.setup?.startUp ?? 0) === 0) return null
+  const l = st.phones?.l ?? '-'
+  const r = st.phones?.r ?? 'MONO'
+  const sides: [string, number][] = r === 'MONO' ? [[l, 0], [l, 1]] : [[l, 0], [r, 1]]
+  const ports: [string[], string[]] = [[], []]
+  const jacks: [string, [number, number]][] = []
+  for (const [src, side] of sides) {
+    const s = phonesSource(src, rio.unit)
+    if (!s) continue
+    if ('port' in s) ports[side].push(s.port)
+    else {
+      const j = jacks.find((x) => x[0] === s.jack)
+      if (j) j[1][side] = 1
+      else jacks.push([s.jack, side === 0 ? [1, 0] : [0, 1]])
+    }
+  }
+  return { stage: { ports, gain: phonesGain(st.phonesLevel ?? 0) }, jacks }
 }

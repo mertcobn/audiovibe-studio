@@ -139,7 +139,8 @@ export type ToPm7Worklet =
   /** USB recorder: a song to play (null: none), a place in it (samples), whether it runs, whether it records. */
   | { t: 'tape'; song?: Pcm | null; pos?: number; play?: boolean; record?: boolean }
   /** What the computer plays: 'phones' the headphones; 'stage' rows over the jacks (main L, main R, sub L, sub R). */
-  | { t: 'listen'; hear: 'phones' | 'stage'; rows: [number[], number[], number[], number[]] }
+  /** rows: speakers L/R, subs L/R over the jacks; stage: one row per channel of output 2, the Rio output stage (engine rioOut.ts). */
+  | { t: 'listen'; hear: 'phones' | 'stage'; rows: [number[], number[], number[], number[]]; stage?: number[][] }
 
 /** A piece of what the USB recorder records; `end`: the last one. */
 export interface Pm7Piece { t: 'piece'; l: Float32Array; r: Float32Array; end: boolean }

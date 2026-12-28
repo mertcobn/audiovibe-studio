@@ -74,7 +74,7 @@ export type ToMixWorklet =
    */
   | { t: 'dyn'; nodes: ({ dyn: (DynSettings | null)[]; keys: number[] } | null)[] }
   | { t: 'stages'; stages: StageGains[] }
-  /** taps[tap]: each tap's row; their count may change. play: the taps on output 0 L/R, output 1 L/R, then the channels of output 2 (the lines to the other console). */
+  /** taps[tap]: each tap's row; their count may change. play: the taps on output 0 L/R, output 1 L/R, the channels of output 2 (the lines to the other console), then of output 3 (the Rio output stage). */
   | { t: 'taps'; taps: SparseRow[]; play: number[] }
   /** Per rack: its reverb settings and input row, or null for none. */
   /** The effect of each EFFECT rack (rackEffect.ts): settings, input row (L, or the mono input) and R row of a stereo-in effect. */
@@ -683,7 +683,9 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
       }
       const k = this.play.indexOf(t)
       if (k >= 0 && noise) for (let i = 0; i < frames; i++) sum[i] += noise[i]
-      if (k >= 0) (k < 4 ? outputs[k >> 1]?.[k & 1] : outputs[2]?.[k - 4])?.set(sum)
+      // play: outputs 0 and 1 L/R, the lines to the other console (output 2), then the Rio output stage (output 3)
+      const lines = outputs[2]?.length ?? 0
+      if (k >= 0) (k < 4 ? outputs[k >> 1]?.[k & 1] : k < 4 + lines ? outputs[2]?.[k - 4] : outputs[3]?.[k - 4 - lines])?.set(sum)
       const r = this.rta
       if (r && 'taps' in r && r.taps.includes(t)) this.rtaAdd(sum, frames, 1 / r.taps.length)
       this.tapPeak[t] = peakOf(sum, frames, this.tapPeak[t])

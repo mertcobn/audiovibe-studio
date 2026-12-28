@@ -7,7 +7,7 @@
 // TALKBACK jack, played by the computer's microphone.
 
 import { createStore } from 'zustand/vanilla'
-import { engineGraph, feeds, MAX_FEEDS, MeterPoint, rioMeters, rioOutMeters, routing, SAMPLE_RATE, setSoundHold, startEngine } from '@audiovibe/engine'
+import { engineGraph, feeds, MAX_FEEDS, MeterPoint, STAGE_MAX, rioMeters, rioOutMeters, routing, SAMPLE_RATE, setSoundHold, startEngine } from '@audiovibe/engine'
 import mixWorkletUrl from './mixWorklet.ts?worker&url'
 import oscWorkletUrl from './oscWorklet.ts?worker&url'
 import type { FromMixWorklet, InsertRef, MixOptions, RtaTap, SparseRow, StageGains, ToMixWorklet } from './mixWorklet'
@@ -121,11 +121,12 @@ export async function initAudio(): Promise<void> {
     pushOsc()
     if (micWanted) void connectMic()
     // Output 0 full range into the speakers, output 1 into the subs' low-pass path (the engine's)
-    outGains = [ctx.createGain(), ctx.createGain()]
+    outGains = [ctx.createGain(), ctx.createGain(), ctx.createGain()]
     outGains.forEach((gain, k) => {
       gain.gain.value = active ? 1 : 0
-      mix!.connect(gain, k)
-      gain.connect(k === 0 ? g.main : g.sub)
+      // output 2 is the line to the other console: the Rio output stage is output 3
+      mix!.connect(gain, k < 2 ? k : 3)
+      gain.connect(k === 0 ? g.main : k === 1 ? g.sub : g.stage)
     })
     pushMix()
     buildOther()
@@ -149,8 +150,8 @@ function mixNode(c: AudioContext): AudioWorkletNode {
   const inputs = MAX_FEEDS + LINK_INPUTS + CONSOLE_SOURCES.length
   return new AudioWorkletNode(c, 'console-mix', {
     numberOfInputs: inputs,
-    numberOfOutputs: 3,
-    outputChannelCount: [2, 2, LINK_INPUTS],
+    numberOfOutputs: 4,
+    outputChannelCount: [2, 2, LINK_INPUTS, STAGE_MAX],
     channelCount: 1,
     channelCountMode: 'explicit',
     processorOptions: { inputs, reverbs: FX_WET_SOURCES.length / 2, racks: RACK_OUT_SOURCES.length / 2, nodes: NODE_IDS.length, buses: BUS_IDS.length } satisfies MixOptions,
@@ -269,6 +270,8 @@ export interface MixTaps {
   rack: number[][]
   /** The Dante outputs the project's other CL5 hears, and their OUTPUT PORT DELAY (ms). */
   links?: number[][]
+  /** The Rio output stage (engine rioOut.ts): one row per channel of output 3. */
+  stage?: number[][]
   linkDelays?: number[]
   /** KEY IN CUE: the KEY IN FILTER on CUE L/R (and on the speakers while they play the PHONES), RM p62. */
   cueFilter?: { type: 'HPF' | 'BPF' | 'LPF'; freq: number; q: number } | null
@@ -367,6 +370,11 @@ function postMix(node: AudioWorkletNode, m: MixArgs, sent: SentState) {
   links.forEach((_, i) => play.push(rows.length + i))
   const linkAt = rows.length
   rows.push(...links)
+  // then the Rio output stage, on output 3 (play: after every link channel, -1 where a line is unused)
+  const stage = m.taps.stage ?? []
+  while (play.length < 4 + LINK_INPUTS) play.push(-1)
+  stage.forEach((_, i) => play.push(rows.length + i))
+  rows.push(...stage)
   node.port.postMessage({ t: 'taps', taps: byTrack(rows), play } satisfies ToMixWorklet)
   const tapDelays = [...(m.taps.rioDelays ?? []), ...(m.taps.omniDelays ?? [])]
   if (m.taps.linkDelays?.some((d) => d > 0)) {
@@ -483,11 +491,11 @@ function buildOther() {
 function besideNode(ac: AudioContext, g: NonNullable<ReturnType<typeof engineGraph>>, key: string, args: () => MixArgs | null): Beside {
   const node = mixNode(ac)
   for (let i = 0; i < MAX_FEEDS; i++) g.tracks.connect(node, i, i)
-  const gains = [ac.createGain(), ac.createGain()]
+  const gains = [ac.createGain(), ac.createGain(), ac.createGain()]
   gains.forEach((gain, k) => {
     gain.gain.value = active ? 1 : 0
-    node.connect(gain, k)
-    gain.connect(k === 0 ? g.main : g.sub)
+    node.connect(gain, k < 2 ? k : 3)
+    gain.connect(k === 0 ? g.main : k === 1 ? g.sub : g.stage)
   })
   micOut?.connect(node, 0, mixInput('TB IN'))
   const b: Beside = { key, node, gains, osc: oscillatorInto(ac, node), oscSent: '', sent: newSent(), meter: new MeterPoint(), levels: [], jacks: null }

@@ -7,7 +7,7 @@ import { KnobCap, L, Lamp, P, PowerMark, PushMark, RedSlide, RioDefs, RioFrontPl
 import { Defs, Ids } from '@audiovibe/device-kit/ui'
 import { CANVAS, COLOR_BAR, FRONT_JACKS, LCD, LCD_FRAME, PEAK_DBFS, PLACES, SIG_DBFS } from '../layout'
 import { Keys } from '../model/keys'
-import { apply, brightnessNow, createPanelState, holdPeaks, lcdOn, OUT_BASE, type Action, type Key, type PanelState } from '../model/panel'
+import { apply, brightnessNow, createPanelState, holdPeaks, lcdOn, OUT_BASE, SYNC_MS, type Action, type Key, type PanelState } from '../model/panel'
 import { createRio3224D3State, INPUTS, type Rio3224D3State } from '../model/state'
 import type { Rio3224D3ViewProps } from '../device'
 import { Lcd, LCD_H, LCD_W } from './Lcd'
@@ -29,7 +29,7 @@ export function FrontPanel(props: Rio3224D3ViewProps) {
   const [inner, setInner] = useState<Rio3224D3State>(() => props.state ?? createRio3224D3State())
   const dev = props.state ?? inner
   // a unit that is on in REFRESH with MUTE waits muted for the console (RM p.29), also when the page opens
-  const [ui, setUi] = useState<PanelState>(() => ({ ...createPanelState(Date.now()), muted: dev.power && dev.setup.startUp === 0 }))
+  const [ui, setUi] = useState<PanelState>(() => ({ ...createPanelState(Date.now()), muted: dev.power && dev.setup.startUp === 0, syncUntil: Date.now() + SYNC_MS }))
   const [now, setNow] = useState(() => Date.now())
   const [latched, setLatched] = useState<Partial<Record<Key, boolean>>>({})
   const ref = useRef({ dev, ui, levels, props })
