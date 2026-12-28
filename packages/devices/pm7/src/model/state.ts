@@ -390,7 +390,10 @@ export interface Pm7State {
   /** BUS SETUP per pair, MIX 1-60 then MATRIX 1-24 (OM p.141). FIXED: MIX pairs only. */
   buses: { stereo: boolean[]; fixed: boolean[]; panLink: boolean[]
     /** MIX MINUS of a pair, and the OWNER channel of every bus, whose own voice it leaves out ('' none). */
-    minus: boolean[]; owner: string[] }
+    minus: boolean[]; owner: string[]
+    /** Input channel pairs (Pairing, OM p.96-97): each channel's partner (-1 none), odd/even or even/odd neighbours; the lower one is L.
+     * `chGang` by the pair's L channel: GANG on GAIN/SILK (OM p.195), A.GAIN and D.GAIN move together keeping their difference. */
+    chMate: number[]; chGang: boolean[] }
   /**
    * PATCH. `inputs` and `inputsB`: port of each channel's INPUT A and B ('' = none, as from the factory:
    * System Setup Guide p.37). `useB`: the channel plays INPUT B. `outputs`: what OUTPUT_JACKS play ('' = nothing).
@@ -574,7 +577,7 @@ export function createPm7State(): Pm7State {
     muteGroups: times(MUTE_GROUPS, () => false),
     muteNames: times(MUTE_GROUPS, (i) => `Mute${String(i + 1).padStart(2)}`),
     muteDimmer: times(MUTE_GROUPS, () => OFF_DB),
-    buses: { stereo: times(pairs, () => false), fixed: times(pairs, () => false), panLink: times(pairs, () => false), minus: times(pairs, () => false), owner: times(pairs * 2, () => '') },
+    buses: { stereo: times(pairs, () => false), fixed: times(pairs, () => false), panLink: times(pairs, () => false), minus: times(pairs, () => false), owner: times(pairs * 2, () => ''), chMate: times(CHANNELS, () => -1), chGang: times(CHANNELS, () => true) }, // TODO(verify) factory GANG
     patch: {
       inputs: times(CHANNELS, () => ''),
       inputsB: times(CHANNELS, () => ''),
@@ -745,6 +748,8 @@ export function parsePm7State(raw: unknown): Pm7State {
   const scenes = (Array.isArray(r.scenes) ? r.scenes : []).filter((x) => x && typeof x === 'object' && typeof x.data === 'string' && x.num > 0)
     .map((x) => repair(newScene(0, '', ''), x))
   const s = repair(factory, raw)
+  // a channel pair holds only between neighbours that name each other
+  s.buses.chMate = s.buses.chMate.map((m, i) => (Math.abs(m - i) === 1 && s.buses.chMate[m] === i ? m : -1))
   s.rack = repairRack(r.rack)
   s.io = repairIo(r.io)
   s.talk.groups = s.talk.groups.map((_, i) => record(r.talk?.groups?.[i], (v) => v === true))

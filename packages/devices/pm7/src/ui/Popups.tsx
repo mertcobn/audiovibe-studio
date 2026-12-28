@@ -6,8 +6,8 @@
 import type { ReactNode } from 'react'
 import { BAY_TAGS, laneSend } from '../model/panel'
 import { sceneNo, sceneTitle } from '../model/scenes'
-import { MATRICES, MIXES, type Pm7State } from '../model/state'
-import { hasSends, stripOf } from '../model/strips'
+import { CHANNELS, MATRICES, MIXES, type Pm7State } from '../model/state'
+import { hasSends, numOf, stripOf } from '../model/strips'
 import { fmtDb } from './format'
 import { BAYS, dialPos } from './geo'
 import { JobScreen } from './Job'
@@ -75,6 +75,7 @@ function content(s: Pm7State, bay: 0 | 1, lanes: string[]): ReactNode {
     case 'update?': return <Confirm title="SCENE UPDATE CONFIRMATION" lines={[`Update Scene #${sceneNo(s.scene.cur)}?`, `(Title: ${s.scene.title})`]} />
     case 'recall?': return <Confirm title="SCENE RECALL CONFIRMATION" lines={[`Recall Scene #${sceneNo(s.scene.sel)}?`, `(Title: ${sceneTitle(s, s.scene.sel)})`]} />
     case 'shutdown?': return <Confirm title="SHUTDOWN CONFIRMATION" lines={['Shut down the console?']} />
+    case 'pair': return <Pairing s={s} />
   }
   return null
 }
@@ -122,5 +123,39 @@ function SendsOnFader({ s, bay, lanes }: { s: Pm7State; bay: 0 | 1; lanes: strin
         )
       })}
     </Window>
+  )
+}
+
+/** CHANNEL PAIRING (OM p.97): the channel and its two neighbours; LINK TO picks the direction, OK pairs, CANCEL leaves it. */
+function Pairing({ s }: { s: Pm7State }) {
+  const n = numOf(s.selected)
+  const pick = s.ui.popupNum
+  const cell = (k: number, x: number, lit: boolean) => {
+    const c = s.channels[k]
+    return (
+      <g key={k}>
+        <path d={quad(p, x, x + 66, 452, 474)} fill={lit ? '#2f55b4' : '#05070a'} stroke={lit ? '#9fb6ff' : '#c0c5ce'} strokeWidth={0.8} />
+        {t(x + 3, 461, 7.6, `CH ${k + 1}`, '', 'start')}{t(x + 3, 470, 7.6, c?.name ?? '', '', 'start')}
+      </g>
+    )
+  }
+  return (
+    <g>
+      <path d={quad(p, 1144.5, 1838, 313, 654)} fill="#05070a" fillOpacity={0.55} />
+      <path d={quad(p, 1338, 1650, 392, 560)} fill="#14181f" stroke="#2e9c74" strokeWidth={2} />
+      {box(1338, 1650, 392, 412, '#2e9c74')}
+      {t(1346, 402.4, 9, 'CHANNEL PAIRING', 'is-btn', 'start')}
+      <B p={p} x0={1612} x1={1647} y0={394} y1={410} kind="green" btn="cancel">×</B>
+      <path d={quad(p, 1354, 1370, 420, 436, 3)} fill="#2e9c74" />
+      {t(1362, 428.4, 12, '?', 'is-btn')}
+      {t(1378, 431, 9, 'Choose a channel to make pair with.', '', 'start')}
+      {n > 0 && cell(n - 1, 1360, pick === n - 1)}
+      {cell(n, 1461, true)}
+      {n < CHANNELS - 1 && cell(n + 1, 1562, pick === n + 1)}
+      {n > 0 && <B p={p} x0={1420} x1={1462} y0={482} y1={502} kind={pick === n - 1 ? 'light' : 'dark'} btn={`pair-to|${n - 1}`}>{['LINK TO', `CH ${n}`]}</B>}
+      {n < CHANNELS - 1 && <B p={p} x0={1522} x1={1564} y0={482} y1={502} kind={pick === n + 1 ? 'light' : 'dark'} btn={`pair-to|${n + 1}`}>{['LINK TO', `CH ${n + 2}`]}</B>}
+      <B p={p} x0={1384} x1={1444} y0={528} y1={548} kind="dark" btn="cancel">CANCEL</B>
+      <B p={p} x0={1544} x1={1604} y0={528} y1={548} kind="dark" btn="ok">OK</B>
+    </g>
   )
 }

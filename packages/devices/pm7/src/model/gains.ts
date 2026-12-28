@@ -6,6 +6,7 @@
 // POST = POST ON. TODO(verify) the factory points: that picture (p.143) has POST FADER selected, but it is a named
 // show, not a factory console. They become settings with BUS SETUP (stage 6).
 
+import { chSide } from './links'
 import { faderDb, FADER_BOTTOM, FADER_TOP } from '../ui/geo'
 import { keyFilterBiquad } from '@audiovibe/cl5/dsp/dynDsp'
 import { cued, soloMuted } from './cue'
@@ -114,13 +115,16 @@ export function stateGains(s: Pm7State): WorkletGains {
     if (d.on) direct[k] = dbToGain(d.level) * (d.point === 'POST ON' ? fader * on : d.point === 'POST FADER' ? fader * following(d.follow & FOLLOW.on, lv) : following(d.follow, lv))
     const o = k * STRIP_STRIDE
     out[k] = fader * on
-    into(strips, o, c.pan, fader * on, null, c.toStereo, c.lcr)
+    // a channel pair (OM p.96): each side to its own side of a stereo bus, balanced by the L channel's pan
+    const side = chSide(s, k)
+    const bal = side === 'R' ? s.channels[s.buses.chMate[k]].pan : c.pan
+    into(strips, o, bal, fader * on, side, c.toStereo, c.lcr)
     for (let b = 0; b < BUSES; b++) {
       const to = sideOf(s, b >> 1, b)
-      const pan = s.buses.panLink[b >> 1] ? c.pan : c.sends.pan[b >> 1]
+      const pan = s.buses.panLink[b >> 1] ? bal : side === 'R' ? s.channels[s.buses.chMate[k]].sends.pan[b >> 1] : c.sends.pan[b >> 1]
       strips[o + 4 + b] = s.buses.fixed[b >> 1]
-        ? (c.sends.on[b] ? fader * on * (to ? panGains(c.pan)[to === 'L' ? 0 : 1] : 1) : 0)
-        : sendGain(c.sends, b, null, to, pan, following(c.sends.follow[b], lv), c.sends.postPoint[b] ? fader * on : fader * following(c.sends.follow[b] & FOLLOW.on, lv))
+        ? (c.sends.on[b] && (!side || !to || side === to) ? fader * on * (to ? panGains(bal)[to === 'L' ? 0 : 1] : 1) : 0)
+        : sendGain(c.sends, b, side, to, pan, following(c.sends.follow[b], lv), c.sends.postPoint[b] ? fader * on : fader * following(c.sends.follow[b] & FOLLOW.on, lv))
       before[k * BUSES + b] = c.sends.pre[b] && !s.buses.fixed[b >> 1] ? c.sends.prePoint[b] + 1 : 0
     }
   })

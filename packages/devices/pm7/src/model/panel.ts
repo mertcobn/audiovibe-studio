@@ -20,7 +20,7 @@ import { HPF_SLOPES, LPF_SLOPES, MATRICES, MIXES, OFF_DB, repairPart, createPm7S
 import { dcaMembers, hasSends, isChannel, kindOf, laneIds, lastIndex, levelOf, numOf, sendIndex, setLevel, stripOf, toggleOn } from './strips'
 import { bayCue, linkedBays } from './prefs'
 import { assignFader } from './setup'
-import { jobSel, NOT_COPIED, tempLink } from './links'
+import { jobSel, NOT_COPIED, pairChannels, tempLink } from './links'
 import { pressLocked } from './system'
 import { holdUdk, pressUdk, selWithUdk, stepSelected, turnUdk, udkBySel, udkHolds, udkMomentary } from './udk'
 import { isUdk, KEY_TREE } from './udkMenu'
@@ -451,6 +451,7 @@ export function pressButton(d: D, button: string, shift = false): void {
     case 'ok':
       if (p === 'store') return askStore(d)
       d.ui.popup = ''
+      if (p === 'pair' && d.ui.popupNum >= 0) return pairChannels(d, numOf(d.selected), d.ui.popupNum)
       if (p === 'store?') { if (!closeStore(d)) leaveStore(d) }
       else if (p === 'update?') updateScene(d)
       else if (p === 'recall?') { recallScene(d, d.scene.sel); captureScene(d) }
