@@ -79,3 +79,7 @@ Surround, RECORDER, MIDI gönderme/alma, MY kart slotları, CASCADE sesi, GPI do
 
 ## Denetim · 28 Aralık 2026 (SELECTED CHANNEL VIEW SEND ve PAN 8'li pencereleri)
 - RM'de pencerenin hangi 8 kanalı açacağına dair yazılı kural yok. Yazan: pencereler "in groups of eight channels" çalışır (TO STEREO/MONO 8ch, GAIN/PATCH, HPF/EQ 8ch). s.38'deki resim seçili kanalın 8'li grubunu gösteriyor; site de öyle açıyor. Sonuç: resimle ve "8'li grup" ifadesiyle uyumlu, yazılı kural olmadığı için yine de **tahmin**.
+
+## Denetim · 28 Aralık 2026 (değer aralıkları, RM'de sayıyla yazanlar)
+- Uyumlu: FADE TIME 0,0-60,0 sn (s.97), playback OFFSET 0,0-99,0 sn ve 0,5 sn adım (s.100), PFL ve DCA TRIM −30…+20 dB (s.112), PAD +17/+18 dB arasında (s.29), GEQ ±15 dB, TO STEREO CSR %0-100.
+- Düzeltildi (yalnız kaynak notu): PAD geçişindeki küçük tık RM'ye dayandırılmıştı; RM'nin gürültü notu phantom ile dengesiz kaynak içindir, PAD tıkını yazmaz. Tık kaldı, kodda `TODO(verify)` olarak işaretlendi (`model/headamp.ts`).
