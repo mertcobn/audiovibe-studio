@@ -39,3 +39,38 @@ describe('the Rio output stage (Rio3224-D3 RM p.27)', () => {
     expect(phonesGain(5)).toBeCloseTo(10 ** -1)
   })
 })
+
+describe('the stage\'s Web Audio graph', () => {
+  /** A context whose nodes refuse a connection to an input they do not have, as browsers do. */
+  function fakeCtx() {
+    const edges: [string, string, number, number][] = []
+    const node = (kind: string, ins: number, outs: number) => {
+      const n = {
+        kind, numberOfInputs: ins, numberOfOutputs: outs,
+        gain: { value: 1 }, delayTime: { value: 0 },
+        connect(to: { kind: string; numberOfInputs: number }, out = 0, inp = 0) {
+          if (out >= outs || inp >= to.numberOfInputs) throw new Error(`IndexSizeError ${kind} → ${to.kind} ${out}/${inp}`)
+          edges.push([kind, to.kind, out, inp])
+        },
+        disconnect() {},
+      }
+      return n
+    }
+    const ctx = {
+      createChannelSplitter: (k: number) => node('splitter', 1, k),
+      createChannelMerger: (k: number) => node('merger', k, 1),
+      createGain: () => node('gain', 1, 1),
+      createDelay: () => node('delay', 1, 1),
+    }
+    return { ctx, edges, node }
+  }
+
+  it('builds without a wrong input index, and a PHONES INPUT source connects its feed', async () => {
+    const { buildStage } = await import('./rioOut')
+    const { ctx, edges, node } = fakeCtx()
+    const tracks = node('tracks', 0, 4)
+    const stage = buildStage(ctx as unknown as BaseAudioContext, node('main', 1, 1) as unknown as AudioNode, node('sub', 1, 1) as unknown as AudioNode, tracks as unknown as AudioNode)
+    stage.apply({ jacks: stageFor([{ place: 'L', sub: false, inputs: ['Y1.OUT1'] }], { 'Y1.OUT1': { trim: 1, delayMs: 20 } }), phones: { ports: [['Y1.2'], []], gain: 1 } }, ['Y1.1', 'Y1.2', '', ''])
+    expect(edges.some(([from, to, out]) => from === 'tracks' && to === 'gain' && out === 1)).toBe(true)
+  })
+})

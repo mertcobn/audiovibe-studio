@@ -142,6 +142,34 @@ await step('RACK&REC: a REV-X mounted from its window stands in rack a', async (
   await c.locator('[data-btn^="close"], [data-btn^="open|c|rack"]').first().click()
   expect(errors.length === 0, `console errors: ${errors[0]}`)
 })
+await step('Pairing (OM p.97): the pair button opens CHANNEL PAIRING, LINK TO and OK pair, the button again defeats it', async () => {
+  // whatever the steps before left open over the screens is closed first
+  for (let i = 0; i < 4 && (await sp.locator('[data-popup]').count()); i++) {
+    const shut = sp.locator('[data-popup] [data-btn^="close"]').first()
+    if (await shut.count()) await shut.click(); else await sp.locator('[data-btn^="open|c|rack"]').first().click()
+    await sp.waitForTimeout(200)
+  }
+  const pair = sp.locator('[data-bay-screen="c"] [data-btn^="pair-open|"]')
+  const turned = !(await pair.count())
+  // the pair button is on the SELECTED CHANNEL VIEW: the centre bay's [VIEW] key brings it up
+  if (turned) { await sp.locator('[data-key="view-c"]').first().click(); await sp.waitForTimeout(300) }
+  const press = async () => {
+    try { await pair.click({ timeout: 5000 }) } catch (e) {
+      const why = await pair.evaluate((el) => { const r = el.getBoundingClientRect(); const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return `${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}x${Math.round(r.height)} top=${top?.outerHTML.slice(0, 160)}` }).catch(() => 'not in the page')
+      throw new Error(`pair button: ${why} (${String(e).split('\n')[0]})`)
+    }
+  }
+  await press()
+  await sp.getByText('CHANNEL PAIRING').first().waitFor()
+  await sp.locator('[data-popup="pair"] [data-btn^="pair-to|"]').last().click()
+  await sp.screenshot({ path: OUT + 'pm7-pairing.png' })
+  await sp.locator('[data-popup="pair"] [data-btn="ok"]').first().click()
+  await sp.waitForFunction(() => !document.querySelector('[data-popup="pair"]'))
+  await sp.screenshot({ path: OUT + 'pm7-paired.png' })
+  await press()
+  if (turned) await sp.locator('[data-key="view-c"]').first().click()
+  expect(errors.length === 0, `console errors: ${errors[0]}`)
+})
 if (withSound) {
   await step('sound: source → Rio → Dante → PM7 → PHONES (the PM7 opens the Rio head amps)', async () => {
     await sp.getByRole('button', { name: 'Ön panel' }).click().catch(() => {})

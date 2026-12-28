@@ -39,3 +39,6 @@ RPio622 (TWINLANe): `RPIO n` girişleri, `patch.twin` çıkışları, `state.rac
 - Demo `pnpm dev` (`?side=rear`). Kontrol: `npx vitest run && npx tsc -b && npx oxlint src`.
 - Kılavuz ve fotoğrafla farklar (düzelen, açık, bilerek): `docs/kaynaklar/pm7-farklar.md`.
 - İsimler 8 harfe kadar: LCD'de `LcdName`, ekranda `t.text(…, max)`; sığmayan isim aynı yükseklikte daralır (`ui/fit.ts`, harf genişlikleri tablodan). TODO(verify): gerçek LCD'nin 8 harfi nasıl yazdığının fotoğrafı yok.
+
+## 28 Aralık 2026 akşam (kılavuz eklemeleri)
+- Giriş kanalı eşleme `buses.chMate` (her kanalın eşi, -1 yok), GANG `buses.chGang` (L kanal dizinine göre). `links.ts` `pairChannels`, `chSide`, `mateOf` kanalları da kapsar; `settle` eşe aktarır (A.GAIN/D.GAIN GANG'e göre). Pencere `ui.popup 'pair'` (`ui/Popups.tsx` `Pairing`), düğmeler `pair-open|<l|c>`, `pair-to|n`, `pair-gang|n`. Ayrıntı: `docs/kaynaklar/pm7-farklar.md` son bölüm.

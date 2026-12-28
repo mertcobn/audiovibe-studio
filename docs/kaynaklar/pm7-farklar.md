@@ -59,3 +59,8 @@ Görseller: `denetim-on.png`, `denetim-arka.png` (üstte gerçek, altta site), `
 - Not: kılavuz PAD'in +11/+12 dB arasında devreye girdiğini yazar (s.195); sitede PAD'in duyulur bir etkisi yok, kılavuz da etki yazmıyor.
 - **28 Aralık gece:** koda dayanmayan sayfalar tarandı. GEQ/PEQ RTA (s.189) ve Alternate (s.372) var. Açık: Virtual Sound Check (s.307-311).
 - **28 Aralık son tur:** s.79-98 okundu, var. Açık: giriş kanalı eşleme (CHANNEL PAIRING, s.96-97).
+
+## Ekleme · 28 Aralık 2026 akşam (Mert: yerleşime dokunma, orijinalde kesin olanı ekle)
+- **Eklendi, OM s.96-97:** giriş kanalı eşleme. SELECTED CHANNEL VIEW'daki eşleme (kalp) düğmesi CHANNEL PAIRING penceresini açar; LINK TO ile yön (tek/çift ya da çift/tek komşu) seçilir, OK eşler; düğmeye yeniden basmak eşlemeyi kaldırır. Eşin adı düğmenin yanındaki kutuda görünür. Eşli kanallar ayarlarını paylaşır (ad, renk, simge, pan, safe'ler hariç), her taraf stereo bus'ın kendi tarafına gider, denge L kanalın pan'ıyla (`model/links.ts` `pairChannels`, `chSide`; `model/gains.ts`). Yeni eş, düğmeye basılan kanalın ayarlarını alır (tahmin).
+- **Eklendi, OM s.195:** GAIN/SILK'te stereo kanal GANG (L kanalın şeridinde). Açıkken A.GAIN ve D.GAIN farkı korunur, kapalıyken her taraf kendinde. Fabrika değeri (açık) tahmin.
+- **Açık:** Virtual Sound Check (s.307-311). HY4 RECORDING PATCH (REC OUT, PLAYBACK IN, kanal seçim düğmeleri, ALL, VSC ON) DAW çalma sesini PM7'nin ses motoruna taşımayı gerektiriyor; sitenin DAW kaynağı şu an PM7'ye çalma sesi vermiyor. Yalnız düğme koymak "çalışıyor gibi görünüp çalışmayan" bir şey olurdu, eklenmedi.
