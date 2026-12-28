@@ -83,3 +83,4 @@ Surround, RECORDER, MIDI gönderme/alma, MY kart slotları, CASCADE sesi, GPI do
 ## Denetim · 28 Aralık 2026 (değer aralıkları, RM'de sayıyla yazanlar)
 - Uyumlu: FADE TIME 0,0-60,0 sn (s.97), playback OFFSET 0,0-99,0 sn ve 0,5 sn adım (s.100), PFL ve DCA TRIM −30…+20 dB (s.112), PAD +17/+18 dB arasında (s.29), GEQ ±15 dB, TO STEREO CSR %0-100.
 - Düzeltildi (yalnız kaynak notu): PAD geçişindeki küçük tık RM'ye dayandırılmıştı; RM'nin gürültü notu phantom ile dengesiz kaynak içindir, PAD tıkını yazmaz. Tık kaldı, kodda `TODO(verify)` olarak işaretlendi (`model/headamp.ts`).
+- **28 Aralık gece:** Talkback/Oscillator (s.114-118), Meters (s.119-123), çıkış kanalları (s.49-51) okundu, aynı. DCA ve mute grubu (s.66-73): PREVIEW'da mute'lu kanalın [ON] tuşu artık bir şey yapmaz (s.73), düzeltildi.
