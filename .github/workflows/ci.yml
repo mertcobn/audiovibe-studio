@@ -135,6 +135,13 @@ jobs:
           E2E_OPUS: /tmp/e2e/opus
         run: node e2e/rpio622.mjs
 
+      - name: Rio menüleri turu
+        working-directory: apps/web
+        env:
+          NODE_PATH: /tmp/pw/node_modules
+          E2E_OPUS: /tmp/e2e/opus
+        run: node e2e/rio.mjs
+
       - name: Ekran görüntüleri
         if: failure()
         uses: actions/upload-artifact@v4

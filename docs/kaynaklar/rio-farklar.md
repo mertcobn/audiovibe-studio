@@ -1,0 +1,47 @@
+# Rio3224-D2 ve Rio3224-D3: menüler ve kılavuz farkları
+
+28 Aralık 2026 denetimi (İŞ 2). Kaynak: Rio3224-D2 Owner's Manual (**OM**, s.12-24), Rio3224-D3 Reference Manual (**RM**, s.13-37). Rio3224-D'nin menüsü yok.
+Durum: **çalışıyor** / **kısmen** / **çalışmıyor**; "tahmin" = kılavuzda yazmıyor, kodda `TODO(verify)`.
+
+## Rio3224-D2
+
+| Menü / işlem | Kılavuz | Durum | Not |
+|---|---|---|---|
+| METER | OM s.14 | çalışıyor | port seçimi, uzun basışla 8'li atlama, düğme seçili girişin gain'i, basınca peak siler |
+| GAIN | OM s.15 | çalışıyor | −6…+66 dB, 1 dB. Mikserin ağındayken HA READ ONLY: değer yalnız mikserden değişir (OM s.20) |
+| +48V ON, HPF ON, GC ON | OM s.15-17 | çalışıyor | çevirince yanıp söner, basınca kesinleşir; imleç ya da menü değişince vazgeçilir |
+| HPF F | OM s.16 | çalışıyor | 20-600 Hz; 60 basamaklık 1/12 oktav dizisi tahmin |
+| Durum ayrıntısı (sürüm, mesaj) | OM s.17 | çalışıyor | |
+| SETUP | OM s.18-19 | çalışıyor | IP ADDRESS / SUBNET / GW STATIC IP'de düzenlenemiyordu, **düzeltildi**; dört sayının tek tek girilmesi tahmin (D3 gibi) |
+| INFORMATION | OM s.21 | çalışıyor | SYSTEM, DANTE, LOG, REPORT |
+| Parlaklık (◄+► 1,5 sn + düğme) | OM s.24 | çalışıyor | |
+| Panel kilidi (üçü 3 sn) | OM s.24 | çalışıyor | fareyle yapılamıyordu, **Shift + tık eklendi** |
+| Güç + tuş (fabrika, HA, Dante) | OM s.24 | çalışıyor | fareyle yapılamıyordu, **Shift + tık eklendi** |
+| START UP MODE REFRESH susturma ve MUTE simgesi | OM s.18, s.20 | çalışıyor | yoktu, **eklendi**: mikser ayarları gönderene kadar MUTE; simgenin çizimi tahmin |
+| Sayfa yenilenince ayarlar | | çalışıyor | gerçek tarayıcı turu `apps/web/e2e/rio.mjs` |
+
+## Rio3224-D3
+
+| Menü / işlem | Kılavuz | Durum | Not |
+|---|---|---|---|
+| HOME, simgelerin anlamı | RM s.15 | çalışıyor | |
+| PHONES (L/R kaynak, MONO, son iki Dante kanalı) | RM s.16, s.27 | kısmen | seçim çalışıyor; Rio'nun PHONES çıkışı dinlenemiyor (sitede kulaklık jakı kablo almıyor) |
+| METER IN / OUT / AES, düzenleme ekranı | RM s.16-17, s.26-27 | çalışıyor | giriş GAIN/48V/HPF/HPF F/GC, çıkış GAIN/PHS/DLY/DELAY |
+| Çıkış GAIN ve PHS sese | RM s.27 | çalışıyor | yalnız ekranda kalıyordu, **düzeltildi**: Rio OUT'a takılı hoparlör/IEM duyar |
+| Çıkış DLY (gecikme) sese | RM s.27 | çalışmıyor | ekranda var, sese yansımıyor; aralık ve adım (0-1000 ms, 1 ms) tahmin |
+| MENU TOP: SETUP, CONTROL, SYSTEM, DANTE | RM s.19-22 | çalışıyor | IMPEDANCE ekranda; sese etkisi yok |
+| FUNCTION LIST | RM s.18 | çalışıyor | |
+| Contrast/Brightness (MENU/HOME basılı) | RM s.23 | çalışıyor | |
+| Panel kilidi, zorla fabrika ayarı | RM s.24, s.30 | çalışıyor | fareyle Shift + tık |
+| REFRESH with MUTE | RM s.29 | çalışıyor | sayfa açılınca susturulmuş değildi ve SYNC turuncu yanmıyordu, **düzeltildi**; "SYNCHRONIZING WITH CONSOLE OR CONTROLLER" yazısı yok |
+| Hata mesajları (RM s.36-37) | | kısmen | simüle cihazda hata durumu yok (iki güç, Dante bağlı sayılır) |
+
+## Rio ile mikser arasında (ikisi de)
+
+| Ayar | CL5 | DM7, PM7 |
+|---|---|---|
+| GAIN, +48V | iki yönlü | iki yönlü |
+| GC | iki yönlü | **paylaşılmıyordu, düzeltildi**: iki yönlü |
+| HPF açık/kapalı ve frekansı | iki yönlü, seste | Rio'nun kendi ayarı (iki kılavuz da Rio HPF'ini mikserden yönetmez); **seste yoktu, düzeltildi** |
+
+Açık: D3 çıkış gecikmesi, D3 PHONES çıkışının dinlenmesi, "SYNCHRONIZING" yazısı, IMPEDANCE'ın seviyeye etkisi.

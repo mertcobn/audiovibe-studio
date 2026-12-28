@@ -38,10 +38,11 @@ Fare aynı anda iki tuşa basamaz, bu yüzden:
 - Altındaki "MENU" yazısı: iki tuşa birlikte basar (tıkla = sonraki menü, 1,5 sn basılı tut = önceki menü).
 - Düğme (encoder): fare tekerleği veya yukarı / aşağı sürükle = çevir, tıkla = bas.
 - Klavye (panel seçiliyken): ← DEC, → INC, Enter / Boşluk = düğmeye bas, ↑ ↓ = çevir. Klavyede tuşlar birlikte basılı tutulabilir (← + → birlikte = MENU, üçü 3 sn = panel kilidi).
+- **Shift + tıkla** ◄, ► ya da düğmeyi basılı bırakır, tekrar tıklayınca bırakır: güç + tuşlar (fabrika ayarı, OM s.24), panel kilidi (üçü 3 sn), parlaklık (◄+► basılıyken tekerlek).
 - Güç anahtarı ve +48V MASTER sürgüsü: tıkla.
 
 ## Cihaz tek başına (varsayımlar)
-Mikserle eşleşme yok (HA Read Only kapalı, mute yok), iki güç kaynağı bağlı, Dante PRIMARY bağlı. +48V MASTER sürgüsü açık başlar.
+Mikserin ağında değilse eşleşme yok: HA Read Only kapalı; START UP MODE REFRESH'te MUTE simgesi yanar (OM s.18, s.20), mikser ayarları gönderince söner ve HA READ ONLY açılır. İki güç kaynağı bağlı, Dante PRIMARY bağlı. +48V MASTER sürgüsü açık başlar.
 
 ## Komutlar
 - `pnpm --filter @audiovibe/rio3224d2 dev` deneme sayfası (`?state=empty|inputs|outputs|selected|leds|phantom|master-off|off`, `&side=rear`)

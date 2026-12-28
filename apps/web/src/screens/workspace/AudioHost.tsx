@@ -10,7 +10,7 @@ import { dawChannelCount, markStartup, mixerStartup, savedStartup, setDeviceStat
 import { dawSource } from '../../domain/daw'
 import { usePanelStore } from '../../state/PanelProvider'
 import { setLiveCl5 } from './cl5Live'
-import { haKey, rioHa, rioHpfHz, rioState, withMixerHa } from './rioSync'
+import { haKey, rioHa, rioHpfHz, rioOutTrims, rioState, withMixerHa } from './rioSync'
 import { X32Host } from './X32Host'
 import { Dm7Host } from './Dm7Host'
 import { Pm7Host } from './Pm7Host'
@@ -317,10 +317,12 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
     }
     // The console on screen; the other CL5s sound too, from its saved state (FOH and monitor).
     const h = mixerId ? mixerHearing(ws, mixerId) : { hear: 'phones' as const, listeners: [] }
-    const lkey = JSON.stringify([h.hear, h.listeners])
+    // a Rio3224-D3's own OUTPUT GAIN / PHS on the jacks the speakers are plugged into
+    const trims = rioOutTrims(ws)
+    const lkey = JSON.stringify([h.hear, h.listeners, trims])
     if (lkey !== sent.current.listen) {
       sent.current.listen = lkey
-      setListening(h.hear, h.listeners)
+      setListening(h.hear, h.listeners, trims)
     }
   }, [ws, mixerId])
 

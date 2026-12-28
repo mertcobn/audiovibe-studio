@@ -20,11 +20,17 @@ export interface Listener {
 
 export type Hear = 'phones' | 'stage'
 
-/** PHONES: the mixer's headphone output. stage: the listened speakers (Mert, decision 34). */
-export const listening = createStore<{ hear: Hear; listeners: Listener[] }>(() => ({ hear: 'phones', listeners: [] }))
+/**
+ * A stage box's own output level on a jack, linear (a Rio3224-D3's OUTPUT GAIN and PHS: −1 is the phase
+ * turned, RM p.27): what the jack carries is the mixer's signal times this. Jacks not listed: 1.
+ */
+export type JackTrims = Record<string, number>
 
-export function setListening(hear: Hear, listeners: Listener[]): void {
-  listening.setState({ hear, listeners })
+/** PHONES: the mixer's headphone output. stage: the listened speakers (Mert, decision 34). */
+export const listening = createStore<{ hear: Hear; listeners: Listener[]; trims: JackTrims }>(() => ({ hear: 'phones', listeners: [], trims: {} }))
+
+export function setListening(hear: Hear, listeners: Listener[], trims: JackTrims = {}): void {
+  listening.setState({ hear, listeners, trims })
 }
 
 /** Equal-power centre for a mono speaker in the middle (−3 dB a side). */
@@ -35,12 +41,13 @@ export interface ComputerRows {
   sub: [Row, Row]
 }
 
-export function listenRows(listeners: Listener[], jacks: Record<string, Row>, columns: number): ComputerRows {
+export function listenRows(listeners: Listener[], jacks: Record<string, Row>, columns: number, trims: JackTrims = listening.getState().trims): ComputerRows {
   const zero = () => Array<number>(columns).fill(0)
   const out: ComputerRows = { main: [zero(), zero()], sub: [zero(), zero()] }
   const add = (to: Row, jack: string | null | undefined, k: number) => {
     const row = jack ? jacks[jack] : undefined
-    if (row) row.forEach((g, i) => (to[i] += g * k))
+    const t = jack ? (trims[jack] ?? 1) : 1
+    if (row) row.forEach((g, i) => (to[i] += g * k * t))
   }
   for (const l of listeners) {
     const [L, R] = l.sub ? out.sub : out.main

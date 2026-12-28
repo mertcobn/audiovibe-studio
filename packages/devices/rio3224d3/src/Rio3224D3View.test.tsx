@@ -131,4 +131,12 @@ describe('Rio3224D3View', () => {
     fireEvent.wheel(document.querySelector('[data-control="phones-level"]')!, { deltaY: -100 })
     expect(onStateChange.mock.lastCall![0].phonesLevel).toBe(3.5)
   })
+
+  it('waits muted for the console in REFRESH with MUTE: MUTE icon and orange SYNC until synced (RM p.29)', () => {
+    const { rerender } = render(<Rio3224D3View label="R" jacks={{}} state={createRio3224D3State()} synced={false} />)
+    expect(document.querySelector('[data-led="SYNC-ORANGE"]')?.getAttribute('data-on')).toBe('true')
+    rerender(<Rio3224D3View label="R" jacks={{}} state={createRio3224D3State()} synced />)
+    act(() => vi.advanceTimersByTime(30_000))
+    expect(document.querySelector('[data-led="SYNC-ORANGE"]')?.getAttribute('data-on')).toBe('false')
+  })
 })

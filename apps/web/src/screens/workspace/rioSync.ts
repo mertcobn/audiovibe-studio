@@ -1,5 +1,8 @@
 import type { HeadAmp, HeadAmpState } from '@audiovibe/device-kit'
 import { deviceModel } from '../../domain/deviceModels'
+import { deviceOn } from '../../domain/listen'
+import { networkRios } from '../../domain/units'
+import type { Workspace } from '../../domain/workspace'
 
 /** The head amp settings the Rio and the mixer share (gain, +48V, HPF on/off, GC). */
 export type SharedHa = HeadAmp
@@ -49,4 +52,29 @@ export function rioLevels(inputs: Record<string, number>, jacks: Record<string, 
   for (const [port, l] of Object.entries(inputs)) if (port.startsWith(pre) && Number.isFinite(l)) out[inputJack(box, Number(port.slice(pre.length)))] = l
   for (const [jack, l] of Object.entries(jacks)) if ((jack.startsWith(`${pre}OUT`) || jack.startsWith(`${pre}AESOUT`)) && Number.isFinite(l)) out[jack.slice(pre.length)] = l
   return out
+}
+
+/** A Rio3224-D3's analog OUTPUT settings (RM p.27); other Rios have none. */
+interface OutParams { gain: number; phase: boolean }
+const outsOf = (raw: unknown): OutParams[] | undefined => {
+  const out = (raw as { out?: unknown } | undefined)?.out
+  return Array.isArray(out) ? (out as OutParams[]) : undefined
+}
+
+/**
+ * The level each Rio sets on its own OUTPUT jacks ("Y2.OUT3"), linear: a D3's OUTPUT GAIN (−96…+24 dB) and PHS
+ * (RM p.27). Only jacks that differ from 1 are listed. TODO(verify): DLY (output delay) is not heard yet.
+ */
+export function rioOutTrims(ws: Workspace): Record<string, number> {
+  const trims: Record<string, number> = {}
+  for (const { device, unit } of networkRios(ws, (id) => deviceOn(ws, id))) {
+    const st = rioState(device.type, ws.deviceState?.[device.id])
+    const outs = st && outsOf(st)
+    if (!outs) continue
+    outs.slice(0, 16).forEach((o, k) => {
+      const t = 10 ** (o.gain / 20) * (o.phase ? -1 : 1)
+      if (t !== 1) trims[`Y${unit}.OUT${k + 1}`] = t
+    })
+  }
+  return trims
 }

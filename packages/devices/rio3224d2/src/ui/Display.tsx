@@ -102,8 +102,15 @@ function StatusBar({ dev, ui }: { dev: Rio3224D2State; ui: PanelState }) {
     <g className="d2-status">
       <path d={`M${STATUS_X} 1.6V57.2`} className="d2-line" />
       {/* upper line: ERROR / INFORMATION: none occurs in the simulated unit */}
-      {/* middle line: DAISY CHAIN while SECONDARY PORT is DAISY CHAIN (MUTE is not used, see CLAUDE.md) */}
-      {dev.setup.secondaryPort === 0 && (
+      {/* middle line: MUTE while muted (REFRESH start-up until a mixer syncs, OM p.18), else DAISY CHAIN while
+          SECONDARY PORT is DAISY CHAIN (MUTE wins, OM p.20). TODO(verify): the MUTE icon's drawing (a speaker with a cross). */}
+      {ui.muted && (
+        <g data-icon="mute">
+          <path d="M661.6 27.8H664.6L668.4 24.6V35.8L664.6 32.6H661.6Z" className="d2-fill-white" />
+          <path d="M670.4 27.4L675.4 33M675.4 27.4L670.4 33" className="d2-line d2-mark" />
+        </g>
+      )}
+      {!ui.muted && dev.setup.secondaryPort === 0 && (
         <path data-icon="daisy-chain" d="M661.2 25.4H664.5V29.7H662.8V35H667.8V29.7H666.6V25.4H671V29.7H669.9V35H674.8V29.7H673.2V25.4H676" className="d2-line d2-mark" />
       )}
       {/* lower line: PANEL LOCK, else HA READ ONLY (PANEL LOCK wins when both are on, OM) */}
@@ -334,7 +341,7 @@ function Setup({ dev, ui, cursor, blinkOn }: { dev: Rio3224D2State; ui: PanelSta
         const item = page * 4 + k
         const x = MAIN_X + 28 + k * 144
         const sel = cursor && ui.setupItem === item
-        const flashing = ui.pending?.key === `setup${item}` && !blinkOn
+        const flashing = (ui.pending?.key === `setup${item}` || (!!ui.ipEdit && ui.setupItem === item)) && !blinkOn
         const v = setupValue(dev, ui, item)
         return (
           <g key={item}>

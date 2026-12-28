@@ -28,7 +28,8 @@ export function FrontPanel(props: Rio3224D3ViewProps) {
   // device state: controlled (props.state) or kept here
   const [inner, setInner] = useState<Rio3224D3State>(() => props.state ?? createRio3224D3State())
   const dev = props.state ?? inner
-  const [ui, setUi] = useState<PanelState>(() => createPanelState(Date.now()))
+  // a unit that is on in REFRESH with MUTE waits muted for the console (RM p.29), also when the page opens
+  const [ui, setUi] = useState<PanelState>(() => ({ ...createPanelState(Date.now()), muted: dev.power && dev.setup.startUp === 0 }))
   const [now, setNow] = useState(() => Date.now())
   const [latched, setLatched] = useState<Partial<Record<Key, boolean>>>({})
   const ref = useRef({ dev, ui, levels, props })
@@ -177,7 +178,7 @@ export function FrontPanel(props: Rio3224D3ViewProps) {
         <ColorBar dev={dev} on={showLcd} bright={bright} blink={blink} />
         <Encoder onDown={() => press('enc')} onUp={() => release('enc')} onTurn={turn} />
 
-        <StatusLeds on={on} />
+        <StatusLeds on={on} syncing={on && ui.muted} />
         {/* [+48V ACTIVE] slide switch (RM p.10) */}
         <g className="rio-control" data-control="active48v" data-on={dev.active48v ? 'true' : 'false'} onClick={() => dispatch([{ type: 'active48v' }])}>
           <rect x={1976} y={276} width={102} height={50} className="rio-area" />
@@ -385,12 +386,13 @@ function ColorBar({ dev, on, bright, blink }: { dev: Rio3224D3State; on: boolean
 }
 
 /** [SYSTEM] and [SYNC] indicators: green lit, red / orange off while the unit works normally; A and B: the two power supplies (RM p.10). */
-function StatusLeds({ on }: { on: boolean }) {
+function StatusLeds({ on, syncing }: { on: boolean; syncing: boolean }) {
   // TODO(verify): standalone, SYNC is drawn lit (a word clock leader flashes it); A and B both lit (both AC inlets assumed connected).
   return (
     <g>
       <Lamp id="SYSTEM-GREEN" x={1849} y={310} c="green" on={on} r={5.6} /><Lamp id="SYSTEM-RED" x={1884} y={310} c="red" on={false} r={5.6} />
-      <Lamp id="SYNC-GREEN" x={1919} y={310} c="green" on={on} r={5.6} /><Lamp id="SYNC-ORANGE" x={1954} y={310} c="orange" on={false} r={5.6} />
+      <Lamp id="SYNC-GREEN" x={1919} y={310} c="green" on={on} r={5.6} />{/* orange while it waits for the console's HA settings ("SYNCHRONIZING WITH CONSOLE OR CONTROLLER", RM p.29, p.37) */}
+      <Lamp id="SYNC-ORANGE" x={1954} y={310} c="orange" on={syncing} r={5.6} />
       <Lamp id="POWER-A" x={2157} y={280.4} c="green" on={on} r={5.8} /><Lamp id="POWER-B" x={2157} y={310.4} c="green" on={on} r={5.8} />
     </g>
   )

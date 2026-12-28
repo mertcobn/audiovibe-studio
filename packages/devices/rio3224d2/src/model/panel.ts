@@ -55,13 +55,23 @@ export interface PanelState {
    * parameters can then be changed only from the mixer, SETUP stays editable. It stays on until the unit restarts.
    */
   haReadOnly: boolean
+  /**
+   * Inputs and outputs muted after a REFRESH start-up until a supported mixer sends its HA settings (OM p.18);
+   * the status bar shows MUTE (OM p.20).
+   */
+  muted: boolean
+  /** IP ADDRESS / SUBNET MASK / DEFAULT GW being edited with STATIC IP: the number being turned and the four. */
+  ipEdit: { octet: number; values: number[] } | null
 }
 
-export const createPanelState = (now = 0): PanelState => ({
+export const createPanelState = (now = 0, muted = false): PanelState => ({
   menu: 'METER', port: 0, setupItem: 0, infoItem: 0, pending: null, detail: null, scroll: 0, confirm: null, initPick: 0,
   lastOp: now, flash: null, peaks: Array(METER_PORTS).fill(-Infinity), brightnessUntil: 0,
-  bootAt: now, log: [], haReadOnly: false,
+  bootAt: now, log: [], haReadOnly: false, muted, ipEdit: null,
 })
+
+/** A unit that starts (or a page that opens it) in REFRESH is muted until a mixer syncs (OM p.18). */
+export const startsMuted = (dev: Rio3224D2State) => dev.power && dev.setup.startUpMode === 0
 
 export type Action =
   | { type: 'dec' } | { type: 'inc' } | { type: 'decLong' } | { type: 'incLong' }
@@ -100,7 +110,7 @@ export function apply(s: Both, a: Action, now: number): Both {
   if (a.type === 'power') return power(s, a.held ?? { dec: false, inc: false }, now)
   if (a.type === 'master48v') return { dev: { ...dev, master48v: !dev.master48v }, ui }
   if (!dev.power) return s
-  if (a.type === 'synced') return ui.haReadOnly ? s : { dev, ui: logEvent({ ...ui, haReadOnly: true }, now, 'INF', 'HA READ ONLY') }
+  if (a.type === 'synced') return ui.haReadOnly && !ui.muted ? s : { dev, ui: logEvent({ ...ui, haReadOnly: true, muted: false }, now, 'INF', 'HA READ ONLY') }
   if (a.type === 'lock') {
     const text = dev.panelLock ? 'FRONT PANEL UNLOCKED' : 'FRONT PANEL LOCKED' // OM p.21 shows "FRONT PANEL LOCKED"
     return { dev: { ...dev, panelLock: !dev.panelLock }, ui: logEvent({ ...ui, lastOp: now }, now, 'EVT', text) }
@@ -118,7 +128,7 @@ export function apply(s: Both, a: Action, now: number): Both {
     const menu = MENUS[(i + (a.type === 'menuNext' ? 1 : MENUS.length - 1)) % MENUS.length]
     let port = ui.port
     if (HA_MENUS.includes(menu) && port > STATUS) port = STATUS
-    return { dev, ui: { ...ui, menu, port, pending: null, detail: null, confirm: null, scroll: 0 } }
+    return { dev, ui: { ...ui, menu, port, pending: null, ipEdit: null, detail: null, confirm: null, scroll: 0 } }
   }
   if (a.type === 'brightness') {
     const b = clamp(dev.setup.brightness + 5 * Math.sign(a.delta), 5, 100)
@@ -205,6 +215,7 @@ function setHa<K extends keyof Rio3224D2State['ha'][number]>(dev: Rio3224D2State
 /** The value a SETUP item shows (pending value if one is flashing). */
 export function setupValue(dev: Rio3224D2State, ui: PanelState, item: number): string {
   const pend = ui.pending && ui.pending.key === `setup${item}` ? (ui.pending.value as number) : null
+  if (ui.ipEdit && ui.setupItem === item) return ui.ipEdit.values.join('.')
   const s = dev.setup
   if (item === 11) return INITIALIZE[pend ?? ui.initPick]
   if (item === 0) return `Y${(pend ?? s.unitId).toString(16).toUpperCase().padStart(3, '0')}`
@@ -226,18 +237,35 @@ function setup(dev: Rio3224D2State, ui: PanelState, a: Action): Both {
     return { dev, ui }
   }
   const last = SETUP_ITEMS.length - 1
+  // IP ADDRESS, SUBNET MASK, DEFAULT GW: editable only with STATIC IP; with AUTO they are only shown (OM p.19).
+  // TODO(verify): the manual does not show how the address is entered; here as on the Rio3224-D3 (RM p.21):
+  // turning changes one of the four numbers, the switch goes to the next, the fourth press sets the address.
+  if (ui.ipEdit && (a.type === 'turn' || a.type === 'push')) {
+    const ip = ui.ipEdit
+    if (a.type === 'turn') {
+      const values = ip.values.slice()
+      values[ip.octet] = clamp(values[ip.octet] + a.delta, 0, 255)
+      return { dev, ui: { ...ui, ipEdit: { ...ip, values } } }
+    }
+    if (ip.octet < 3) return { dev, ui: { ...ui, ipEdit: { ...ip, octet: ip.octet + 1 } } }
+    const key = SETUP_KEYS[ui.setupItem]
+    return { dev: { ...dev, setup: { ...dev.setup, [key]: ip.values.join('.') } }, ui: { ...ui, ipEdit: null } }
+  }
   switch (a.type) {
-    case 'dec': return { dev, ui: { ...ui, setupItem: clamp(ui.setupItem - 1, 0, last), pending: null } }
-    case 'inc': return { dev, ui: { ...ui, setupItem: clamp(ui.setupItem + 1, 0, last), pending: null } }
+    case 'dec': return { dev, ui: { ...ui, setupItem: clamp(ui.setupItem - 1, 0, last), pending: null, ipEdit: null } }
+    case 'inc': return { dev, ui: { ...ui, setupItem: clamp(ui.setupItem + 1, 0, last), pending: null, ipEdit: null } }
     // OM p.18: long press switches screens (four items per screen).
-    case 'decLong': return { dev, ui: { ...ui, setupItem: Math.max(0, Math.floor(ui.setupItem / 4) * 4 - 4), pending: null } }
-    case 'incLong': return { dev, ui: { ...ui, setupItem: Math.min(8, Math.floor(ui.setupItem / 4) * 4 + 4), pending: null } }
+    case 'decLong': return { dev, ui: { ...ui, setupItem: Math.max(0, Math.floor(ui.setupItem / 4) * 4 - 4), pending: null, ipEdit: null } }
+    case 'incLong': return { dev, ui: { ...ui, setupItem: Math.min(8, Math.floor(ui.setupItem / 4) * 4 + 4), pending: null, ipEdit: null } }
     case 'turn': {
       const it = ui.setupItem
       if (it === 11) return { dev, ui: { ...ui, initPick: clamp(ui.initPick + Math.sign(a.delta), 0, INITIALIZE.length - 1) } }
-      // IP ADDRESS, SUBNET MASK, DEFAULT GW: shown only while NETWORK MODE is AUTO (OM p.19).
-      // TODO: editing them with STATIC IP is not built yet.
-      if (it >= 5 && it <= 7) return { dev, ui }
+      if (it >= 5 && it <= 7) {
+        if (dev.setup.networkMode !== 1) return { dev, ui }
+        const values = String(dev.setup[SETUP_KEYS[it]]).split('.').map(Number)
+        values[0] = clamp(values[0] + a.delta, 0, 255)
+        return { dev, ui: { ...ui, ipEdit: { octet: 0, values } } }
+      }
       const cur = ui.pending?.key === `setup${it}` ? (ui.pending.value as number) : (dev.setup[SETUP_KEYS[it]] as number)
       let v: number
       if (it === 0) v = clamp(cur + a.delta, 0, 127)
@@ -294,7 +322,7 @@ function power(s: Both, held: { dec: boolean; inc: boolean }, now: number): Both
   else if (held.dec) dev = initialize(dev, 1)
   else if (held.inc) dev = initialize(dev, 2)
   if (dev.setup.startUpMode !== 1) dev = { ...dev, ha: dev.ha.map(defaultHa) }
-  return { dev, ui: { ...createPanelState(now), peaks: s.ui.peaks.map(() => -Infinity) } }
+  return { dev, ui: { ...createPanelState(now, startsMuted(dev)), peaks: s.ui.peaks.map(() => -Infinity) } }
 }
 
 /** Keeps the held peak of every meter port (PEAK HOLD is always on, OM p.14). */
