@@ -681,7 +681,7 @@ export function SelectedScreen({ state, bay, lanes }: ScreenProps) {
       {black(1222.4, 1257.2, 635.2, 647.6)}{t(1239.4, 640.6, 7, mate ? longName(mate) : '---')}
       <path d={quad(p, 1222.6, 1257.4, 648.2, 652)} fill={mate ? colorOf((stripOf(state, mate) ?? ch).color).screen : '#2a303c'} />
       {/* the pair button (OM p.97): CHANNEL PAIRING, or the pairing defeated */}
-      <B p={p} x0={1194.2} x1={1222.4} y0={635} y1={653} kind="dark" btn={inputs ? 'pair-open|' : undefined} />
+      <B p={p} x0={1194.2} x1={1222.4} y0={635} y1={653} kind="dark" btn={inputs ? `pair-open|${side}` : undefined} />
       <path d="M1208.4 648.6l-5 -4.8a2.8 2.8 0 0 1 5 -3a2.8 2.8 0 0 1 5 3Z" fill={mate ? '#e8eaee' : '#5a6374'} />
       <path d={`M${1257.8} 315L${1264.2} 650${inputs ? 'M1431.6 316L1432 340' : ''}M1546.8 316L1547.2 338`} className="pm7-s-line is-strip" />
 
