@@ -819,6 +819,12 @@ it('an RPio622 on TWINLANe: its INPUT 1 plays a channel, its OUTPUT 1 what is pa
   expect(m.run().l).toBeLessThan(0.001)
   m.edit((d) => { d.io.twin['M1:RY1'] = true })
   expect(m.run().l).toBeGreaterThan(0.1)
+  // the rack's card settings in the I/O RACK window (OM p.117-119) are heard: RY16-ML-SILK Ø, RY16-DA Ø and GAIN
+  const was = m.run().tail.at(-1)!
+  m.edit((d) => { d.io.in['RPIO 1'] = { ...portIn(), invert: true } })
+  expect(m.run().tail.at(-1)! / was).toBeCloseTo(-1, 2)
+  m.edit((d) => { d.io.in['RPIO 1'] = portIn(); d.io.out[156] = { ...portOut(), invert: true, trim: -6 } })
+  expect(m.run().tail.at(-1)! / was).toBeCloseTo(-0.501, 2)
   // the other ports have head amps too: their windows show their meters
   expect(portGains('pm7-1', start, [])).toMatchObject({ 'M1.2': -6, 'pm7-1:IN1': -6, 'M1.1': start.channels[0].gain })
 })

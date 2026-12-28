@@ -121,7 +121,7 @@ describe('Rio3224D2View', () => {
     rerender(<Rio3224D2View label="Sahne Rio" jacks={{}} state={createRio3224D2State()} synced />)
     expect(document.querySelector('[data-icon="mute"]')).toBeNull()
     expect(document.querySelector('[data-icon="daisy-chain"]')).not.toBeNull()
-    expect(document.querySelector('[data-icon="ha-read-only"]')).not.toBeNull()
+    expect(document.querySelector('[data-icon="ha-read-only"]')?.textContent).toBe('RO') // OM p.20
   })
 
   it('Shift + click keeps a button held: power on with both held is FACTORY PRESET, three held lock the panel (OM p.24)', () => {

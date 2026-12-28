@@ -47,3 +47,22 @@ Durum: **çalışıyor** / **kısmen** / **çalışmıyor**; "tahmin" = kılavuz
 Rio çıkış katı (28 Aralık akşam): D3'ün çıkış GAIN, PHS ve DLY'si mikserin içinden Rio'nun kendi katına taşındı. Site sesleri, yüklenen sesler ve DAW aynı Rio girişinden miksere girdiği için üçü de bu kattan geçer. D2 ve Rio3224-D'nin ayarı olmadığı için sesleri değişmez. X32 Rio kullanmaz. Aynı anda en çok 16 dinlenen Rio OUT jakı katta; fazlası ayarsız çalar.
 
 Açık: IMPEDANCE'ın seviyeye etkisi.
+
+## Rio3224-D2 ön ve arka panel (OM s.9-11, simgeler s.20; 28 Aralık akşam)
+| Öğe | Kılavuz | Durum |
+|---|---|---|
+| Ön panel: INPUT 1-32 ve +48V / SIG / PEAK, ekran, ◀ ▶, düğme, güç lambası ve anahtarı, A/B, +48V MASTER, AES/EBU OUT 1/2-7/8, OUTPUT +4dBu 1-16 | OM s.9-10 | hepsi var; yerleri Yamaha fotoğrafından (kılavuz resmi çizgi çizimi) |
+| Arka panel: PRIMARY / SECONDARY, LINK/ACT, 1G, DIP anahtarları, AC IN A ve B, iki fan | OM s.11 | hepsi var |
+| HA READ ONLY simgesi | OM s.20 simge listesi | sitede "HA" yazıyordu, kılavuzda "RO": **düzeltildi** |
+| MUTE simgesi | OM s.20 simge listesi | hoparlör ve çarpı: sitedeki çizim kılavuzla aynı, tahmin değil artık |
+| DAISY CHAIN simgesi | OM s.20 | yaklaşık çizim (kılavuzda iki kutu ve bağlantı) |
+| HPF frekans basamakları (60), IP girişi yöntemi | yazmıyor | tahmin |
+
+## RPio622 (OM s.7-9, mesajlar s.17; PM7 OM s.117-120; 28 Aralık akşam)
+| Öğe | Kılavuz | Durum |
+|---|---|---|
+| Menü: Unit ID, Fan Spd, Brightns, Contrast, FaultOut (Red, Y&R), F/W Ver., Initialz; [MENU], ▲ ▼, [ENTER] | OM s.8-9 | kılavuzla aynı |
+| Renk lambası: kırmızı yanıp söner, sarı, yeşil | OM s.8 | aynı (sitede kritik hata yok) |
+| +48V MASTER kapalıyken kanal +48V lambası yanıp söner | OM s.9 | aynı |
+| Tek güç ünitesi açıkken M1[ERR P01] POWER A OFF, sarı | OM s.9, s.17 | aynı. Birden çok mesajda ▼ basınca ekran boşalıyordu: **düzeltildi** |
+| PM7 I/O RACK kart ayarları: RY16-ML-SILK +48V, A.GAIN, GC, PHASE, SILK, HPF, M/S; RY16-DA DELAY, PHASE, GAIN; RY16-AE SRC, PHASE, M/S, örnekleme hızı | PM7 OM s.117-120 | hepsi var ve sese yansıyor (test eklendi: RPio girişinin fazı, çıkışının fazı ve gain'i). SRC aynı örnekleme hızında sesi değiştirmez, yalnız lamba. Aralıklar (gain −96 ile +24, HPF 20 ile 2000 Hz, gecikme 0 ile 1000 ms) kılavuzda yazmıyor: tahmin |
