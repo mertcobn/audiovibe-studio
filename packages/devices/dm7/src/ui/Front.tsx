@@ -2,14 +2,15 @@
 // front photo shows it, panel/controls.tsx the parts that move (keys, fader caps, knobs); here they get their
 // places and jobs, with the three live touch screens (Screens.tsx).
 
-import { useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
+import { useRef, useState, useSyncExternalStore, type ComponentProps, type CSSProperties } from 'react'
 import { produce, type Draft } from 'immer'
 import { dm7Live } from '../live'
 import { syncChPairs, selTempLink, syncLinks, syncTempLink, togglePair } from '../model/chjob'
 import { syncPairs } from '../model/pairs'
 import { cuedCh, cuedOut, faderReleasesCue, toggleCueChannel, toggleCueOut } from '../model/cue'
-import { autoSelect, bankSelect, onLit, pressOn, settle, touchSelect } from '../model/pref'
+import { autoSelect, bankSelect, onState, pressOn, settle, touchSelect } from '../model/pref'
 import { afterEdit } from './recall'
+import { useBlink } from './blink'
 import { dawOf, pressDcaDaw } from '../model/dawRemote'
 import { bankOf, pressBank, pressEncoderMode, pressHome, pressSendsOnFader, stepScene, turnBayEncoder, viewOf, type Bay } from '../model/panel'
 import { EncoderModeScreen, SendsOnFaderScreen } from './screen/PanelPages'
@@ -30,7 +31,7 @@ export interface Dm7FrontProps {
   onStateChange?: (state: Dm7State) => void
 }
 
-interface StripModel { selected: boolean; on: boolean; db: number; cued: boolean; select?: () => void; ch?: number; toggleOn: () => void; touch?: () => void; cue?: () => void; setDb: (db: number) => void; turn?: (n: number) => void }
+interface StripModel { selected: boolean; on: boolean; blink?: boolean; db: number; cued: boolean; select?: () => void; ch?: number; toggleOn: () => void; touch?: () => void; cue?: () => void; setDb: (db: number) => void; turn?: (n: number) => void }
 
 /** GENERAL › Brightness and Contrast of the panel (RM p.94), read by dm7.css. */
 const lightVars = ({ setup: { lights: l } }: Dm7State) => ({ '--dm7-panel': `${Math.round((l.panel / 15) * 100)}%`, '--dm7-lcd': 1 - (l.lcd / 15) * (0.55 + 0.45 * Math.min(1, l.contrast / 10)), '--dm7-bar': (l.bar / 15) * (l.lcd / 15) }) as CSSProperties
@@ -94,7 +95,7 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
     const sof = ui.sof >= 0 ? c.sends[ui.sof] : null
     return {
       selected: !ui.selOut && ui.selected === ch, cued: cuedCh(state, ch),
-      on: onLit(state, ch), db: sof ? sof.level : c.fader,
+      on: onState(state, ch) === 'on', blink: onState(state, ch) === 'blink', db: sof ? sof.level : c.fader,
       ch,
       select: () => {
         // [SEL] held on a channel, [SEL] of its neighbour pressed: CHANNEL PAIR (made or undone)
@@ -140,7 +141,9 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
         onDown={m.ch === undefined ? undefined : () => { if (selHeld.current === null) selHeld.current = m.ch! }}
         onUp={m.ch === undefined ? undefined : () => { if (selHeld.current === m.ch) selHeld.current = null }} />
       <Key id={`cue-${id}`} x={px(xb, ROW.cue)} y={ROW.cue} m={leanAt(xb)} kind="cue" on={m.cued} onClick={m.cue} />
-      <Key id={`on-${id}`} x={px(xb, ROW.on)} y={ROW.on} m={leanAt(xb)} kind="on" on={m.on} onClick={m.toggleOn} />
+      {m.blink
+        ? <BlinkingKey id={`on-${id}`} x={px(xb, ROW.on)} y={ROW.on} m={leanAt(xb)} kind="on" onClick={m.toggleOn} />
+        : <Key id={`on-${id}`} x={px(xb, ROW.on)} y={ROW.on} m={leanAt(xb)} kind="on" on={m.on} onClick={m.toggleOn} />}
       <Fader id={id} xb={xb} db={m.db} onChange={m.setDb} onTouch={m.touch} red={id.startsWith('r-')} />
     </g>
   )
@@ -233,4 +236,9 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
       <g transform={onGlass(GLASS.c, SCREEN_W, SCREEN_H)}><TopLayer s={state} edit={edit} /></g>
     </svg>
   )
+}
+
+/** An [ON] key whose channel is silenced by a mute group or a DCA: its lamp flashes (RM Using DCAs, step 5). */
+function BlinkingKey(props: Omit<ComponentProps<typeof Key>, 'on'>) {
+  return <Key {...props} on={useBlink(true)} />
 }

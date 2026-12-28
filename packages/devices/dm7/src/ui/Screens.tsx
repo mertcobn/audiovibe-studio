@@ -5,6 +5,8 @@
 // What a touch does lives in screen/touch.ts; the centre screen's menus in screen/Pages.tsx.
 
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useBlink } from './blink'
+import { channelOnState } from '../model/pref'
 import type { Draft } from 'immer'
 import { dm7Meters, resetLoudness, type Dm7Meters } from '../meters'
 import { RTA_FREQS } from '../audio/rta'
@@ -419,6 +421,10 @@ export function Keyboard({ s, edit }: { s: Dm7State; edit: Edit }) {
 export function SelectedScreen({ x, y, bay = 1, menus = false, state: s, units = [], edit }: { x: number; y: number; bay?: 0 | 1; menus?: boolean; state: Dm7State; units?: readonly number[]; edit: Edit }) {
   const sel = s.ui.selected
   const c = s.channels[sel]
+  // the ON button flashes while a mute group or a muted DCA silences the channel (RM Temporary Unmute Function During Mute)
+  const onSt = channelOnState(s, sel)
+  const onPhase = useBlink(onSt === 'blink')
+  const onShown = onSt === 'on' || (onSt === 'blink' && onPhase)
   const tt = (id: string) => s.ui.tt === id
   const take = (id: string) => () => edit((d) => setTt(d, sel, id))
   /** A field touched again opens its window (RM p.54-55). */
@@ -488,7 +494,7 @@ export function SelectedScreen({ x, y, bay = 1, menus = false, state: s, units =
       <Field id="sc-fader" x={457.6} y={31} w={30.4} h={17} title="Fader" value={fmtDb(c.fader)} tt={tt('fader')} bar={(Math.max(-60, c.fader) + 60) / 70} color={color} onTap={take('fader')} />
       <rect x={490} y={28.4} width={22} height={22.4} rx={2} className="dm7-h-group" />
       <Btn id="sc-cue" x={492} y={31} w={18} h={6.5} text="CUE A" tcls={s.ui.cue === sel ? 'dm7-s-t3 is-bold is-dark' : 'dm7-s-t3 is-bold is-dim'} cls={s.ui.cue === sel ? 'dm7-s-orange' : 'dm7-s-btn'} onTap={() => edit((d) => toggleCueChannel(d, sel))} />
-      <Btn id="sc-on" x={492} y={39} w={18} h={9} text="ON" tcls={c.mute ? 'dm7-s-t4 is-bold is-dim' : 'dm7-s-t4 is-bold is-dark'} cls={c.mute ? 'dm7-s-btn' : 'dm7-s-sta'} onTap={() => edit((d) => { d.channels[sel].mute = !c.mute })} />
+      <Btn id="sc-on" x={492} y={39} w={18} h={9} text="ON" tcls={onShown ? 'dm7-s-t4 is-bold is-dark' : 'dm7-s-t4 is-bold is-dim'} cls={onShown ? 'dm7-s-sta' : 'dm7-s-btn'} onTap={() => edit((d) => { d.channels[sel].mute = !c.mute })} />
       {/* rack row */}
       <Btn id="sc-library" x={4} y={58} w={33} h={16.4} text="Library" cls="dm7-h-flat" tcls="dm7-s-t4 is-bold" onTap={open('library')} />
       <rect x={45} y={54} width={292} height={26} className="dm7-h-strip" />
