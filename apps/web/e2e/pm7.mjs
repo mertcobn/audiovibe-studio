@@ -52,6 +52,18 @@ const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, l
 const sp = await ctx.newPage()
 const OPUS = process.env.E2E_OPUS
 const withSound = !!(OPUS && existsSync(OPUS))
+await step('Pairing (OM p.97): the pair button opens CHANNEL PAIRING, LINK TO and OK pair, GAIN/SILK shows GANG, the button again defeats it', async () => {
+  const pair = sp.locator('[data-btn^="pair-open|"]').first()
+  await pair.click()
+  await sp.getByText('CHANNEL PAIRING').first().waitFor()
+  await sp.locator('[data-btn^="pair-to|"]').last().click()
+  await sp.screenshot({ path: OUT + 'pm7-pairing.png' })
+  await sp.locator('[data-popup="pair"] [data-btn="ok"]').first().click()
+  await sp.waitForFunction(() => !document.querySelector('[data-popup="pair"]'))
+  await sp.screenshot({ path: OUT + 'pm7-paired.png' })
+  await pair.click()
+  expect(errors.length === 0, `console errors: ${errors[0]}`)
+})
 if (withSound) {
   // Chromium cannot decode AAC: Opus copies of the site's tracks
   await sp.route(/\/audio\/ch\d+\.m4a$/, (r) => r.fulfill({ status: 200, contentType: 'audio/ogg', body: readFileSync(`${OPUS}/${r.request().url().match(/(ch\d+)\.m4a$/)[1]}.opus`) }))

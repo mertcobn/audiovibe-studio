@@ -39,3 +39,6 @@ Yukarıdaki eski satırlarla çelişirse bu bölüm geçerlidir.
 - SELECTED CHANNEL VIEW pencereleri `ui/screen/ChannelPages.tsx` (`ui.chWin`), kanal kütüphanesi `model/chlib.ts`. PATCH'te Direct Out, Insert, Recording ve Sub In.
 - Katman (`TopLayer`) `.dm7-screen` dışında çizilir: içindeki yazılar için sınıfı kendisi taşımalı, yoksa siyah kalır.
 - Açık: AUTOMIXER, Send Point seçimi, MONITOR delay / Center CH / plug-in insert, yüzey bağlantısı, DCA Roll-out, GPI ve MIDI sahne olayları, SURROUND, DM7 Control donanımı, User Key ve yetki düzeyleri, plug-in içinde Tap ve Key In, Direct Out / insert / delay noktası seçimi, bazı FX tipleri (Space Simulator, Gate Reverb, Reverse Gate, Cross Delay, Tempo Delay, Echo, Symphonic, Analog Delay, Rotary; RM s.350-352), delay compensation'ın taban gecikmesi TODO(verify), gerçek `.dm7f`.
+
+## 28 Aralık 2026 akşam (kılavuz eklemeleri)
+- GANG `state.chGang.gain/delay` (eş başına), `model/chjob.ts` `gangPair`; delay noktası `channels[].delay.point`, worklet `delayAt`; DELAY SCALE `setup.delayScale` (CL5'in `model/delay`'i); TO STEREO penceresi `ChWin 'tostereo'`, LCR `channels[].lcr/csr`, `model/lcr.ts`; CH LINK 52 giriş / 30 çıkış (`Bus.link`, `syncLinks` içinde `syncOutLinks`); sahne `protect`, `sceneOrder`, `selectCurrent`; `state.loudness` (LOUDNESS METER SETUP). Ayrıntı: `docs/kaynaklar/dm7-farklar.md` son bölüm.

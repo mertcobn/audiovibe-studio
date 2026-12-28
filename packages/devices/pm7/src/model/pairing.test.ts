@@ -12,16 +12,16 @@ const edit = (s: Pm7State, fn: (d: Pm7State) => void) => settle(s, produce(s, fn
 describe('input channel pairing (OM p.96-97) and GANG (OM p.195)', () => {
   it('the pair button opens CHANNEL PAIRING; LINK TO and OK pair even/odd neighbours; the button again defeats it', () => {
     let s = produce(createPm7State(), (d) => { d.selected = 'ch 2' })
-    s = press(s, 'pair-open|')
+    s = press(s, 'pair-open|c')
     expect(s.ui.popup).toBe('pair')
     s = press(s, 'pair-to|2', 'ok')
     expect([s.buses.chMate[1], s.buses.chMate[2]]).toEqual([2, 1])
-    s = press(s, 'pair-open|')
+    s = press(s, 'pair-open|c')
     expect([s.buses.chMate[1], s.buses.chMate[2]]).toEqual([-1, -1])
   })
   it('paired channels share their settings; GANG keeps the A.GAIN difference, off leaves each its own', () => {
     let s = produce(createPm7State(), (d) => { d.selected = 'ch 1' })
-    s = press(s, 'pair-open|', 'pair-to|1', 'ok')
+    s = press(s, 'pair-open|c', 'pair-to|1', 'ok')
     s = produce(s, (d) => { d.channels[1].gain = d.channels[0].gain + 6 })
     s = edit(s, (d) => { d.channels[0].gain += 3; d.channels[0].hpf.on = !d.channels[0].hpf.on })
     expect(s.channels[1].gain - s.channels[0].gain).toBe(6)
@@ -33,7 +33,7 @@ describe('input channel pairing (OM p.96-97) and GANG (OM p.195)', () => {
   })
   it('each side of a pair goes to its own side of STEREO', () => {
     let s = produce(createPm7State(), (d) => { d.selected = 'ch 1'; d.channels[0].toStereo = [true, false]; d.channels[0].fader = 0 })
-    s = press(s, 'pair-open|', 'pair-to|1', 'ok')
+    s = press(s, 'pair-open|c', 'pair-to|1', 'ok')
     const g = stateGains(s)
     expect(g.strips[0]).toBeGreaterThan(0)
     expect(g.strips[1]).toBe(0)

@@ -416,6 +416,7 @@ export function pressScreen(d: D, btn: string, shift: boolean): void {
       const n = numOf(d.selected)
       if (d.buses.chMate[n] >= 0) return pairChannels(d, n, -1)
       d.ui.popup = 'pair'
+      d.ui.popupBay = a === 'l' ? 0 : 1
       d.ui.popupNum = -1
       return
     }
