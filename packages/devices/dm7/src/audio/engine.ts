@@ -3,7 +3,7 @@
 // plays the phones or the listened stage on the computer's speakers. A copy of the X32's (x32 engine.ts).
 
 import { activeInputs } from '../model/patch'
-import { engineGraph, feeds, listening, listenRows, MAX_FEEDS, MeterPoint, rioOutMeters, routing, SAMPLE_RATE, setPortGains, setSoundHold, startEngine } from '@audiovibe/engine'
+import { engineGraph, feeds, listening, listenRows, MAX_FEEDS, offStage, rioStage, STAGE_MAX, stageRows, MeterPoint, rioOutMeters, routing, SAMPLE_RATE, setPortGains, setSoundHold, startEngine } from '@audiovibe/engine'
 import workletUrl from './dm7Worklet.ts?worker&url'
 import { rackMessage } from './rackParams'
 import { recorderSettings, setRecorderBackend, takePiece, tapeAt } from '../recorder'
@@ -47,19 +47,19 @@ export async function startDm7Audio(): Promise<void> {
     await ctx.audioWorklet.addModule(workletUrl)
     node = new AudioWorkletNode(ctx, 'dm7-mix', {
       numberOfInputs: MAX_FEEDS,
-      numberOfOutputs: 2,
-      outputChannelCount: [2, 2],
+      numberOfOutputs: 3,
+      outputChannelCount: [2, 2, STAGE_MAX],
       channelCount: 1,
       channelCountMode: 'explicit',
       processorOptions: { inputs: MAX_FEEDS },
     })
     node.port.onmessage = (e: MessageEvent<Dm7Peaks | Dm7Piece>) => (e.data.t === 'piece' ? takePiece(e.data.l, e.data.r, e.data.end) : updateMeters(e.data))
     for (let i = 0; i < MAX_FEEDS; i++) g.tracks.connect(node, i, i)
-    outs = [ctx.createGain(), ctx.createGain()]
+    outs = [ctx.createGain(), ctx.createGain(), ctx.createGain()]
     outs.forEach((gain, k) => {
       gain.gain.value = active ? 1 : 0
       node!.connect(gain, k)
-      gain.connect(k === 0 ? g.main : g.sub)
+      gain.connect(k === 0 ? g.main : k === 1 ? g.sub : g.stage)
     })
     sentProc = []
     sentRack = ''
@@ -68,6 +68,7 @@ export async function startDm7Audio(): Promise<void> {
     pushAll()
     routing.subscribe(pushInputs)
     listening.subscribe(pushListen)
+    rioStage.subscribe(pushListen)
     dm7Live.subscribe((s, old) => {
       if ((s.state?.patch !== old.state?.patch || s.state?.monitor.talkback.src !== old.state?.monitor.talkback.src || s.state?.monitor.comm.src !== old.state?.monitor.comm.src) && s.deviceId === old.deviceId) pushInputs()
       if (s.state !== old.state || s.deviceId !== old.deviceId) pushState()
@@ -136,8 +137,8 @@ function pushState() {
 function pushListen() {
   const { hear, listeners } = listening.getState()
   const jacks = listenJacks(dm7Live.getState().units)
-  const rows = listenRows(listeners, jacks, N_JACKS)
-  post({ t: 'listen', hear, rows: [rows.main[0], rows.main[1], rows.sub[0], rows.sub[1]] })
+  const rows = listenRows(offStage(listeners), jacks, N_JACKS)
+  post({ t: 'listen', hear, rows: [rows.main[0], rows.main[1], rows.sub[0], rows.sub[1]], stage: stageRows(jacks, N_JACKS) })
 }
 
 const points = { in: new MeterPoint(), nodes: new MeterPoint(), jacks: new MeterPoint(), st: new MeterPoint(), cue: new MeterPoint(), cueB: new MeterPoint(), talk: new MeterPoint(), osc: new MeterPoint(), rec: new MeterPoint(), mon: new MeterPoint(), gate: new MeterPoint(), comp: new MeterPoint() }

@@ -3,7 +3,7 @@ import { formatTime, pause, play, seekBy, seekTo, setLoop, stop, transport } fro
 import { type KeyboardEvent, type PointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useStore } from 'zustand'
-import { listenOf, mixerRole, phonesMixer, setHear, setPhones, soundTogether } from '../../domain/listen'
+import { listenOf, mixerPhones, mixerRole, phonesMixer, phonesRio, PHONES_RIOS, setHear, setPhones, soundTogether } from '../../domain/listen'
 import type { Workspace } from '../../domain/workspace'
 import { usePanel } from '../../state/PanelProvider'
 import { Segmented } from '../../ui/Segmented'
@@ -39,9 +39,11 @@ export function PlayerBar({ ws, onMixer }: { ws: Workspace; onMixer?: (mixerId: 
   const phones = roles.length
     ? roles.map((d) => ({ value: d.id, text: t(`player.${mixerRole(ws, d.id)}`) }))
     : [{ value: 'phones', text: t('player.phones') }]
-  const hearValue = hear === 'stage' ? 'stage' : roles.length ? (phonesMixer(ws) ?? 'phones') : 'phones'
+  // a Rio3224-D3's own PHONES jack (RM p.16, p.27-28)
+  const rioPhones = ws.devices.filter((d) => PHONES_RIOS.includes(d.type)).map((d) => ({ value: d.id, text: `${d.label} PHONES` }))
+  const hearValue = hear === 'stage' ? 'stage' : (phonesRio(ws) ?? (roles.length ? (phonesMixer(ws) ?? 'phones') : 'phones'))
   const pick = (v: string) => {
-    update(ws.id, (w) => (v === 'stage' ? setHear(w, 'stage') : v === 'phones' ? setHear(w, 'phones') : setPhones(w, v)))
+    update(ws.id, (w) => (v === 'stage' ? setHear(w, 'stage') : v === 'phones' ? mixerPhones(w) : setPhones(w, v)))
     // CL5 + X32 cannot sound together: FOH / MON brings that console on screen
     if (roles.some((d) => d.id === v) && !soundTogether(ws)) onMixer?.(v)
   }
@@ -99,7 +101,7 @@ export function PlayerBar({ ws, onMixer }: { ws: Workspace; onMixer?: (mixerId: 
       <div className="flex items-center gap-2 text-sm">
         <span className="text-muted">{t('player.hear')}</span>
         <Segmented<string> label={t('player.hear')} value={hearValue} onPick={pick}
-          options={[...phones, { value: 'stage', text: t('player.stage') }]} />
+          options={[...phones, ...rioPhones, { value: 'stage', text: t('player.stage') }]} />
       </div>
     </div>
   )

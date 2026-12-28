@@ -131,7 +131,12 @@ export interface PanelState {
   muted: boolean
   /** The LCD is dark while the unit starts or reboots. */
   bootUntil: number
+  /** "SYNCHRONIZING WITH CONSOLE OR CONTROLLER" shows until then while muted (RM p.29, p.36: up to 45 seconds). */
+  syncUntil: number
 }
+
+/** RM p.36: synchronization "may take up to 45 seconds". TODO(verify) the message's end without a console. */
+export const SYNC_MS = 45_000
 
 export const createPanelState = (now = 0): PanelState => ({
   screen: { kind: 'HOME' },
@@ -151,6 +156,7 @@ export const createPanelState = (now = 0): PanelState => ({
   peaks: Array(METER_PORTS).fill(-Infinity),
   muted: false,
   bootUntil: 0,
+  syncUntil: 0,
 })
 
 export type Key = 'pm' | 'fn' | 'mh' | 'bk' | 'enc'
@@ -349,7 +355,7 @@ function popupAction({ dev, ui }: Both, a: Action, now: number): Both {
 }
 
 function reboot({ dev }: Both, now: number): Both {
-  return { dev, ui: { ...createPanelState(now), bootUntil: now + BOOT_MS, muted: dev.setup.startUp === 0 } }
+  return { dev, ui: { ...createPanelState(now), bootUntil: now + BOOT_MS, muted: dev.setup.startUp === 0, syncUntil: now + BOOT_MS + SYNC_MS } }
 }
 
 /** INITIALIZE (RM p.20, p.30-31). */
@@ -377,7 +383,7 @@ function power({ dev, ui }: Both, held: Partial<Record<Key, boolean>>, now: numb
   }
   // START UP mode: the two REFRESH modes start with initialized HA parameters (RM p.29). TODO(verify): outputs kept.
   const refresh = dev.setup.startUp !== 1
-  return { dev: refresh ? { ...on, ha: on.ha.map(defaultHa) } : on, ui: { ...fresh, muted: dev.setup.startUp === 0 } }
+  return { dev: refresh ? { ...on, ha: on.ha.map(defaultHa) } : on, ui: { ...fresh, muted: dev.setup.startUp === 0, syncUntil: now + BOOT_MS + SYNC_MS } }
 }
 
 // ---- PHONES (RM p.16, p.27-28) ----

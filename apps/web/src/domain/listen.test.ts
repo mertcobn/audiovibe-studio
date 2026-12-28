@@ -225,3 +225,19 @@ describe('three mixers: which of them the computer plays', () => {
     expect(['cl5-1', 'cl5-2', 'cl5-3'].map((id) => mixerHearing(ws, id).hear)).toEqual(['stage', 'stage', 'phones'])
   })
 })
+
+describe('a Rio3224-D3\'s own PHONES (RM p.16, p.27-28)', () => {
+  it('picked, the mixers give the speakers nothing; the mixer\'s PHONES again drops it', async () => {
+    const { mixerPhones, phonesRio } = await import('./listen')
+    const ws = add(base(), 'cl5', 'rio3224d3', 'wedge')
+    const rio = ws.devices.find((d) => d.type === 'rio3224d3')!.id
+    const cl5 = ws.devices.find((d) => d.type === 'cl5')!.id
+    const picked = setPhones(ws, rio)
+    expect(phonesRio(picked)).toBe(rio)
+    expect(mixerHearing(picked, cl5)).toEqual({ hear: 'stage', listeners: [] })
+    const back = mixerPhones(picked)
+    expect(phonesRio(back)).toBeUndefined()
+    expect(listenOf(back).hear).toBe('phones')
+    expect(phonesRio(setHear(picked, 'stage'))).toBeUndefined()
+  })
+})
