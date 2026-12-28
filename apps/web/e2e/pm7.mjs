@@ -143,6 +143,14 @@ await step('RACK&REC: a REV-X mounted from its window stands in rack a', async (
   expect(errors.length === 0, `console errors: ${errors[0]}`)
 })
 await step('Pairing (OM p.97): the pair button opens CHANNEL PAIRING, LINK TO and OK pair, GAIN/SILK shows GANG, the button again defeats it', async () => {
+  // whatever the steps before left open over the screens is closed first
+  for (let i = 0; i < 4 && (await sp.locator('[data-popup]').count()); i++) {
+    const shut = sp.locator('[data-popup] [data-btn^="close"]').first()
+    if (await shut.count()) await shut.click(); else await sp.locator('[data-btn^="open|c|rack"]').first().click()
+    await sp.waitForTimeout(200)
+  }
+  const ch1 = sp.locator('[data-btn="sel|ch 1"]').first()
+  if (await ch1.count()) await ch1.click()
   const pair = sp.locator('[data-btn^="pair-open|"]').first()
   await pair.click()
   await sp.getByText('CHANNEL PAIRING').first().waitFor()
