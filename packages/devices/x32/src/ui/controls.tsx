@@ -92,8 +92,10 @@ const PodKeyArt = memo(function PodKeyArt({ w, h, label }: { w: number; h: numbe
 })
 
 /** A key by the middle of its cap (w × h); the ones of the pod carry their label. */
-export function Button({ x, y, w = 26, h = 16.4, lit = false, color = 'amber', label, onClick, onHold, onPress, disabled, aria }: {
+export function Button({ x, y, w = 26, h = 16.4, lit = false, blink = false, color = 'amber', label, onClick, onHold, onPress, disabled, aria }: {
   x: number; y: number; w?: number; h?: number; lit?: boolean; color?: BtnColor; label?: string; onClick?: () => void; disabled?: boolean; aria?: string
+  /** Lit and blinking (SENDS ON FADER after a short press). */
+  blink?: boolean
   /** A non-latching button: on while held (instead of onClick). */
   onHold?: (down: boolean) => void
   /** Told when it goes down and up, besides onClick. */
@@ -101,6 +103,8 @@ export function Button({ x, y, w = 26, h = 16.4, lit = false, color = 'amber', l
 }) {
   const pod = color === 'cat' || color === 'arrow'
   const down = useRef(false)
+  /** Shift + click holds a key that tells its press (a mouse has one button): the next click lets it go. */
+  const latched = useRef(false)
   /** Told once down and once up; leaving the key lets it go. */
   const press = (on: boolean) => {
     if (on === down.current) return
@@ -109,10 +113,17 @@ export function Button({ x, y, w = 26, h = 16.4, lit = false, color = 'amber', l
     tell?.(on)
   }
   return (
-    <button type="button" className={`x32-btn x32-btn-${color}${lit ? ' is-lit' : ''}${color === 'cat' && label ? ` x32-cat-${label.replace(' ', '')}` : ''}`}
+    <button type="button" className={`x32-btn x32-btn-${color}${lit || blink ? ' is-lit' : ''}${blink ? ' is-blink' : ''}${color === 'cat' && label ? ` x32-cat-${label.replace(' ', '')}` : ''}`}
       style={{ ...at(r2(x - w / 2), r2(y - h / 2), w, pod ? h : h * 1.25), transform: pod ? undefined : `skewX(${r2(Math.atan(leanAt(x)) * (180 / Math.PI))}deg)` }} disabled={disabled}
       aria-label={aria ?? label} aria-pressed={onClick || onHold ? lit : undefined} onClick={onHold ? undefined : onClick}
-      onPointerDown={() => press(true)} onPointerUp={() => press(false)} onPointerLeave={() => press(false)}>
+      onPointerDown={(e) => {
+        if (latched.current) {
+          latched.current = false
+          return press(false)
+        }
+        if (e.shiftKey && (onHold || onPress)) latched.current = true
+        press(true)
+      }} onPointerUp={() => !latched.current && press(false)} onPointerLeave={() => !latched.current && press(false)}>
       {pod ? <PodKeyArt w={w} h={h} label={label} /> : <KeyArt w={w} h={h} />}
     </button>
   )
@@ -345,10 +356,13 @@ export function Led({ x, y, color, on, w = 7, h = 2.7 }: { x: number; y: number;
 const SCRIBBLE: Record<ScribbleColor, string> = { OFF: 'off', RD: 'red', GN: 'green', YE: 'yellow', BL: 'blue', MG: 'magenta', CY: 'cyan', WH: 'white' }
 
 /** The channel's colour LCD (UM p7): number, name, an icon, in its backlight colour. */
-export function Scribble({ x, y, w = 45, h = 28, number, name, color, selected, icon = 'list' }: { x: number; y: number; w?: number; h?: number; number: string; name: string; color: ScribbleColor; selected?: boolean; icon?: 'list' | 'fader' | 'main' }) {
+export function Scribble({ x, y, w = 45, h = 28, number, name, color, selected, icon = 'list', source = '' }: { x: number; y: number; w?: number; h?: number; number: string; name: string; color: ScribbleColor; selected?: boolean; icon?: 'list' | 'fader' | 'main'
+  /** The input it plays when that is not its own (QSG p13: "Ch01 Aux5"). */
+  source?: string }) {
   return (
     <div className={`x32-lcd x32-lcd-${SCRIBBLE[color]}${selected ? ' is-selected' : ''}`} style={{ ...at(r2(x - w / 2), r2(y - h / 2), w, h), transform: `skewX(${r2(Math.atan(leanAt(x)) * (180 / Math.PI))}deg)` }}>
       <div className="x32-lcd-num">{number}</div>
+      {source && <div className="x32-lcd-src">{source}</div>}
       <div className="x32-lcd-name">{name}</div>
       {number && (
         <svg className="x32-lcd-icon" width={12} height={20} viewBox="0 0 12 20" aria-hidden="true">

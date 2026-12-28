@@ -249,7 +249,13 @@ export function Display({ s, x, y, w, h }: { s: X32State; x: number; y: number; 
       <rect x={320} y={8} width={176} height={44} rx={4} className="x32d-status" />
       <UsbStatus />
       <rect x={502} y={8} width={154} height={44} rx={4} className="x32d-status" />
-      <text x={512} y={26} className="x32d-statustext">{`A: ${s.setup.rate}   B: —`}</text>
+      {/* AES50 A and B (nothing plugged), the clock (L: internal) and its rate, the card slot (X-USB) (UM p44) */}
+      {([['A: -', 0, 0, false], [`L: ${s.setup.rate}`, 1, 0, true], ['B: -', 0, 1, false], ['C: X-USB', 1, 1, true]] as const).map(([t, cx, cy, ok]) => (
+        <g key={t}>
+          <rect x={508 + cx * 74} y={17 + cy * 18} width={7} height={7} className={ok ? 'x32d-okled is-on' : 'x32d-okled'} />
+          <text x={519 + cx * 74} y={25 + cy * 18} className="x32d-statustext">{t}</text>
+        </g>
+      ))}
       <text x={664} y={44} className="x32d-clock">{clock.slice(0, 5)}</text>
       <text x={758} y={44} className="x32d-clocksec">{clock.slice(6, 8)}</text>
       {/* the page's tabs (PAGE ◀ ▶) */}

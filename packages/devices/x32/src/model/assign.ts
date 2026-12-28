@@ -5,7 +5,7 @@
 import type { Draft } from 'immer'
 import { formatParam, FX_DEFS } from './fx'
 import { commandKey } from './midi'
-import { isMidiTarget } from './targets'
+import { isMidiTarget, jumpOf, SCREEN_TABS } from './targets'
 import { FADER_MAX, OFF_DB, type X32State } from './state'
 export { BUTTON_TARGETS, factoryAssign, KNOB_TARGETS } from './targets'
 
@@ -111,6 +111,17 @@ export function button(s: X32State, target: string): AssignButton {
     return { name: `${label(ch[1], Number(ch[2]))} mute`, on: c.mute, press: (d) => {
       const x = channel(d as X32State, ch[1], Number(ch[2]))!
       x.mute = !x.mute
+    } }
+  }
+  const jump = jumpOf(target)
+  if (jump) {
+    // Jump to Page (QSG p15): opens a screen's tab; lit while it is open
+    const { page, tab } = jump
+    return { name: `${page === 'mutegrp' ? 'MUTE GRP' : page.toUpperCase()} ${(SCREEN_TABS[page] as readonly string[])[tab]}`, on: s.ui.page === page && s.ui.tab === tab, press: (d) => {
+      d.ui.page = page
+      d.ui.tab = tab
+      d.ui.row = 0
+      d.ui.layer = 0
     } }
   }
   const mg = /^mg(\d)$/.exec(target)

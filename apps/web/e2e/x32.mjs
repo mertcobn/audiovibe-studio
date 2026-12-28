@@ -247,6 +247,32 @@ await step('EFFECTS: new types load on FX 5 and draw', async () => {
     await key('EFFECTS').click()
   }
 })
+await step('Quick Start Guide: sends on faders both ways, Shift + click holds a DCA SELECT, status bar', async () => {
+  // a bus selected: the input faders are its sends (QSG p16)
+  await key('BUS 1-8').click()
+  await key('SELECT B03').click()
+  await key('SENDS ON FADER').click()
+  const blink = await key('SENDS ON FADER').getAttribute('class')
+  expect(blink.includes('is-blink'), `SOF blinks: ${blink}`)
+  await sp.getByRole('slider', { name: 'SEND 3 01' }).waitFor({ timeout: 2000 })
+  // an input selected: the bus faders are its sends
+  await key('SELECT 02').click()
+  await sp.getByRole('slider', { name: 'SEND FROM 02 B03' }).waitFor({ timeout: 2000 })
+  await shot('sends-on-fader')
+  await key('SENDS ON FADER').click()
+  // Shift + click holds DCA 2's SELECT; SELECT 07 joins it, then a click lets DCA 2 go
+  await key('GROUP DCA 1-8').click()
+  await key('SELECT 2').click({ modifiers: ['Shift'] })
+  await key('SELECT 07').click()
+  await key('SELECT 2').click()
+  await key('SELECT 2').click({ modifiers: ['Shift'] })
+  const lit = await key('SELECT 07').getAttribute('aria-pressed')
+  expect(lit === 'true', `SELECT 07 lights while DCA 2 is held: ${lit}`)
+  await key('SELECT 07').click()
+  await key('SELECT 2').click()
+  const text = await screenText()
+  expect(text.includes('L: 48K') && text.includes('C: X-USB'), `status bar: ${text.slice(0, 160)}`)
+})
 
 console.log(JSON.stringify(results))
 console.log(errors.length ? `console errors:\n${errors.slice(0, 5).join('\n')}` : 'no console errors')

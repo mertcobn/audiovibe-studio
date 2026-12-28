@@ -67,6 +67,9 @@
 .x32-btn-red.is-lit .k-cap { fill: #ff9b9b; } .x32-btn-red.is-lit .k-front { fill: #fe8a8a; } .x32-btn-red.is-lit .k-shine { stroke: #ff9090; }
 .x32-btn-white.is-lit .k-cap { fill: #f4f3f0; } .x32-btn-white.is-lit .k-front { fill: #cfcdc9; } .x32-btn-white.is-lit .k-shine { stroke: #fff; }
 .x32-btn.is-lit .k-rim, .x32-btn.is-lit .k-well { opacity: 0; }
+/* SENDS ON FADER after a short press (UM p8: held a second it stays lit instead) */
+.x32-btn.is-blink { animation: x32-blink 1s steps(1, end) infinite; }
+@keyframes x32-blink { 50% { filter: brightness(.45); } }
 .pk-well { fill: #0e0e0d; }
 .pk-face { fill: #414140; }
 .pk-shine { stroke: #565655; stroke-width: .9; }
@@ -127,6 +130,7 @@
 .x32-lcd-num { position: absolute; left: 3.4px; top: 1.6px; font-size: 8.4px; font-weight: 700; line-height: 1; letter-spacing: .3px; }
 .x32-lcd-name { position: absolute; left: 3px; bottom: 1px; font-size: 7.4px; font-weight: 700; line-height: 1; white-space: nowrap; overflow: hidden; max-width: 38px; }
 .x32-lcd-icon { position: absolute; right: 1px; top: 1px; }
+.x32-lcd-src { position: absolute; left: 3.4px; top: 10.6px; font-size: 6.6px; font-weight: 700; line-height: 1; white-space: nowrap; }
 .x32-lcd-icon path { fill: none; stroke: currentColor; }
 .x32-lcd-blue { --lcd-rim: #2f80f2; --lcd-back: #2d3a66; --lcd-mid: #5a82c4; --lcd-ink: #4cc2ff; }
 .x32-lcd-green { --lcd-rim: #2f9f38; --lcd-back: #3f7a45; --lcd-mid: #66e863; --lcd-ink: #7dff78; }
@@ -152,6 +156,8 @@
 .x32d-scene { fill: #ff9a1e; font-size: 14px; font-weight: 700; }
 .x32d-status { fill: #3e5c91; stroke: #5677b0; }
 .x32d-statustext { fill: #b9d4f6; font-size: 11px; }
+.x32d-okled { fill: #26365a; }
+.x32d-okled.is-on { fill: #3df58c; }
 .x32d-clock { fill: #ff9a1e; font-size: 34px; font-weight: 700; letter-spacing: -1px; }
 .x32d-clocksec { fill: #ff9a1e; font-size: 14px; font-weight: 700; }
 .x32d-pagetab { fill: #5077b6; stroke: #7da6d6; }

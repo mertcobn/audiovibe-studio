@@ -150,6 +150,8 @@ export interface X32Peaks {
   jacks: number[]
   /** Main L/R after the fader, monitor L/R. */
   mainOut: [number, number]
+  /** The solo bus L/R. */
+  solo: [number, number]
   /** USB recorder input and player output, L/R. */
   rec: [number, number]
   play: [number, number]

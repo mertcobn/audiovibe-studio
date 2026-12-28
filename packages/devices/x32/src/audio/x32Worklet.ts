@@ -239,6 +239,8 @@ class X32Processor extends AudioWorkletProcessor {
   private pComp = new Float32Array(N_NODES).fill(1)
   private pJack = new Float32Array(N_JACKS)
   private pMain = [0, 0]
+  /** The solo bus, L/R (the M/C SOLO meter, UM p43). */
+  private pSolo = [0, 0]
   private since = 0
   // oscillator
   private oscBuf = new Float32Array(Q)
@@ -460,6 +462,10 @@ class X32Processor extends AudioWorkletProcessor {
         addTo(this.soloR, nodes[MATRIX0 + m].buf, a.matSolo[m], b.matSolo[m])
       }
     }
+    const sl = peak(this.soloL)
+    const sr = peak(this.soloR)
+    if (sl > this.pSolo[0]) this.pSolo[0] = sl
+    if (sr > this.pSolo[1]) this.pSolo[1] = sr
     // ---- monitor: the solo bus while anything is soloed, else the source MONITOR picks ----
     let srcL = this.soloL
     let srcR = this.soloR
@@ -681,6 +687,7 @@ class X32Processor extends AudioWorkletProcessor {
       comp: Array.from(this.pComp),
       jacks: Array.from(this.pJack),
       mainOut: [this.pMain[0], this.pMain[1]],
+      solo: [this.pSolo[0], this.pSolo[1]],
       rec: [this.pRec[0], this.pRec[1]],
       play: [this.pPlay[0], this.pPlay[1]],
     } satisfies X32Peaks)
@@ -693,6 +700,7 @@ class X32Processor extends AudioWorkletProcessor {
     this.pComp.fill(1)
     this.pJack.fill(0)
     this.pMain = [0, 0]
+    this.pSolo = [0, 0]
     this.since = 0
   }
 }

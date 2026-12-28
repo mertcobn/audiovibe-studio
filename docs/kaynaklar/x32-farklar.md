@@ -6,7 +6,7 @@ kod: packages/devices/x32
 alindi: proje dosyaları x32/x32-menu-farklari.md, 28 Aralık 2026
 ---
 
-> **Okurken:** Tarih sırasıyla yazıldı. Çelişki olursa en alttaki "Dördüncü kontrol" geçerli.
+> **Okurken:** Tarih sırasıyla yazıldı. Çelişki olursa en alttaki kontrol geçerli.
 
 # X32 ekran menüleri: sitedeki hâli ile gerçek konsol farkları
 
@@ -110,3 +110,25 @@ Kaynaklar: X32 kılavuzu bölüm 5 ve 7; pmaillot X32 emülatörü (github.com/p
 - Efektler: 60 tür; dual türlerde A sol, B sağ.
 Kalan: USB içe/dışa aktarma ve gerçek konsol dosyaları (beklemede), P16/kart/AES50 (sitede donanım yok).
 Doğrulanmalı: yeni efektlerin tınısı ve fabrika değerleri, DAW REMOTE'ta banka ve transport tuşlarının sırası, Combinator'un metre seçeneği ve bant kilidi (konmadı).
+
+---
+## Beşinci kontrol (28 Aralık 2026): hızlı başlangıç rehberi ve ön panel
+Kaynak: X32 Quick Start Guide (QSG, İngilizce bölüm, kitapçık s.12-19 = PDF s.7-10) ve kullanım kılavuzu (UM) bölüm 1 (s.5-12), bölüm 2 çağrılar (s.13-18), ekranın üst çubuğu (s.44), özellikler (s.68-70). İki belgedeki panel çizimleri çizgi resim, renk vermiyor; panelin renkleri ve yerleşimi fotoğraftan ölçüldüğü için çizim değişmedi.
+
+Düzeltilenler:
+- SENDS ON FADER (QSG s.16, UM s.8): önceden yalnız bus seçiliyken çalışıyordu ve seçim değişince takip etmiyordu. Şimdi iki yönlü: bus seçiliyse soldaki giriş fader'ları o bus'a send; giriş seçiliyse sağdaki BUS 1-8 / 9-16 fader'ları o girişin send'leri. Başka bus ya da giriş seçince takip eder. Kısa basış yanıp söner, 1 saniyeden uzun basılı tutunca sabit yanar.
+- Bus ölçerinin alt ışığı Pre (UM s.16 (31), QSG s.15): seçili kanal o bus'a fader öncesi gidiyorsa yanar; önce hiç yanmıyordu.
+- Kanal LCD'si (QSG s.13 "Ch01, Aux5"): kanal kendi girişini çalmıyorsa kaynağı yazar. "Aux5" kılavuzda; "In5", "User5", "USB L" kısaltmaları tahmin.
+- Ekranın üst çubuğu (UM s.44, QSG s.15): "A: 48K B: —" yazıyordu (A, AES50-A demek). Şimdi dört bölme: A: - ve B: - (AES50 boş), L: 48K (iç saat ve hız, yeşil kare), C: X-USB (kart, yeşil kare).
+- SELECT basılı + UTILITY (QSG s.12): o kanalın ad ekranı açılır.
+- DCA SELECT basılı + kanal SELECT'leri (QSG s.15): fareyle yapılamıyordu (fare iki tuşa basamaz). Shift + tıkla tuşu basılı bırakır.
+- Jump to Page (QSG s.15): ASSIGN'da yeni kategori, her ekran sekmesine bir hedef; SET A/B/C basılıyken bir Jump tuşuna basmak onu açık ekrana atar.
+- Açılış (QSG s.19): UNDO basılı açılırsa fabrika ayarı (sahneler kalır, tahmin), sonra UNDO eski ayarları getirir. Safe Main Levels açılışta main LR ve C fader'larını -oo yapar (önce yalnız sahne yüklerken koruyordu).
+- M/C SOLO ölçeri (UM s.43): bir şey solo'dayken solo bus'ı gösterir.
+- CLEAR SOLO: solo varken yanar (kılavuzda yok, gerçek konsoldaki gibi; tahmin).
+
+Aynı bulunanlar: kanal şeridi düğmeleri ve VIEW'lar (UM s.13), katman tuşları ve adları (s.14, s.16), MAIN şeridi, CLEAR SOLO, mute grupları ve MUTE GRP ile atama, ASSIGN set'leri, SCENES tuşları, monitor ve talkback, kanal LED halkasının seçili kanalda olmayan ayarda sönmesi, ekran düğmesinin koyu gri kapalı / sarı açık olması, ana ölçerin 24 bölmesi (-57 dB ile clip), Initialize ve Safe Shutdown, kilit.
+
+Sitede olmayan donanım ya da yapılmayanlar: AES50 A/B ve S16 bağlantısı, kart çıkışı, P16 (Ultranet), AES/EBU çıkışı, lamba girişi, USB VIEW basılı açılışla güncelleme (sitede firmware yok), LCD'de seçilen simgenin resmi (74 simge çizilmedi, LCD düz simge gösteriyor), örnekleme hızı değişince yeniden başlatma isteği.
+
+Sonraki iş: bölüm 4 efekt açıklamaları (UM s.21-28). İlk 28 efektin ayarları kılavuzdakinden az. Örnek: Stereo Delay (s.21) kılavuzda TIME 3 saniyeye kadar, FACTOR L/R, OFFSET LR, FEED LO/HI CUT, MODE ST/X/M; sitede Time L/R (1500 ms'ye kadar), Feed, Lo/Hi Cut, Mix. Mood Filter (s.25) kılavuzda Notch modu, 7 dalga, 4 POLE, ENV MOD; sitede LP/HP/BP. Chorus, Flanger, Phaser, Pitch, Rotary, Tremolo ve ikili efektler de aynı durumda.
