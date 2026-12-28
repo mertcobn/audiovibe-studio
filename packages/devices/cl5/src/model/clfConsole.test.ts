@@ -69,7 +69,7 @@ describe('site console → .CLF', () => {
   })
 
   // the site's fader has fewer steps than the file between -10 and -60 dB, so a level may move by up to 0.1 dB
-  const near = (a: number, b: number) => expect(Math.abs(clfFaderToDb(a) - clfFaderToDb(b))).toBeLessThanOrEqual(0.1)
+  const near = (a: number, b: number) => (a === 0 || b === 0 ? expect(a).toBe(b) : expect(Math.abs(clfFaderToDb(a) - clfFaderToDb(b))).toBeLessThanOrEqual(0.1))
 
   it('a saved CH1/CH3 matches the bytes CL Editor wrote for the same values', () => {
     const cl = load('17-stin.CLF')
