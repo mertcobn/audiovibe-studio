@@ -1,0 +1,89 @@
+/// <reference types="node" />
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import { ClfScene, clfFaderToDb, currentScene, dbToClfFader, sceneChecksumOk } from './clf'
+import { clfToConsole, consoleToClf, isClf } from './clfConsole'
+import { createInitialConsole } from './console'
+import { stepToDb } from './fader'
+
+const load = (n: string) => new Uint8Array(readFileSync(new URL(`./clf-fixtures/${n}`, import.meta.url)))
+
+describe('fader values in a .CLF', () => {
+  it('matches the CL Editor samples', () => {
+    const seen: [number, number][] = [[10, 1023], [0, 823], [-5, 723], [-10, 623], [-12, 583], [-15, 523], [-20, 423], [-25, 373], [-30, 323], [-40, 223], [-50, 173], [-60, 123]]
+    for (const [db, v] of seen) {
+      expect(dbToClfFader(db)).toBe(v)
+      expect(clfFaderToDb(v)).toBe(db)
+    }
+    expect(dbToClfFader(-Infinity)).toBe(0)
+    expect(clfFaderToDb(0)).toBe(-Infinity)
+  })
+})
+
+describe('CL Editor file → site console', () => {
+  it('reads the sample with every checked change (17-stin)', () => {
+    const c = clfToConsole(createInitialConsole(), load('17-stin.CLF'))
+    expect(stepToDb(c.channels.CH1.fader)).toBeCloseTo(-20, 0)
+    expect(c.channels.CH1.on).toBe(false)
+    expect(c.channels.CH1.pan).toBe(63)
+    expect(c.channels.CH1.name).toBe('ABCD')
+    expect(c.channels.CH3.name).toBe('WXYZ1234')
+    expect(c.channels.CH3.on).toBe(false)
+    expect(c.channels.CH3.pan).toBe(-63)
+    expect(stepToDb(c.channels.CH7.fader)).toBe(10)
+    expect(stepToDb(c.channels.CH8.fader)).toBe(0)
+    expect(stepToDb(c.channels.STIN1L.fader)).toBeCloseTo(-12, 0)
+    // EQ: the site counts bands HIGH (0) … LOW (3)
+    const eq = c.channels.CH1.eq.bands
+    expect(eq[3].gain).toBe(-3)
+    expect(eq[2]).toMatchObject({ gain: 6, freq: 2000, q: 2 })
+    expect(eq[1].gain).toBe(9)
+    expect(eq[0].gain).toBe(12)
+    expect(c.channels.CH3.eq.bands[2].gain).toBe(6)
+    expect(stepToDb(c.channels.CH1.sends[0].level)).toBeCloseTo(-10, 0)
+    expect(stepToDb(c.channels.CH1.sends[1].level)).toBeCloseTo(-20, 0)
+    expect(stepToDb(c.channels.CH3.sends[0].level)).toBeCloseTo(-30, 0)
+    expect(stepToDb(c.channels.MIX1.fader)).toBeCloseTo(-15, 0)
+    expect(stepToDb(c.channels.STL.fader)).toBeCloseTo(-25, 0)
+  })
+
+  it('is a CL file; a JSON save is not', () => {
+    expect(isClf(load('01-bos.CLF'))).toBe(true)
+    expect(isClf(new TextEncoder().encode('{"app":"cl5"}'))).toBe(false)
+  })
+})
+
+describe('site console → .CLF', () => {
+  it('writes the console into the template with a valid checksum, and reads back the same', () => {
+    const c = clfToConsole(createInitialConsole(), load('17-stin.CLF'))
+    const out = consoleToClf(c, load('01-bos.CLF'))
+    expect(sceneChecksumOk(out, currentScene(out))).toBe(true)
+    const back = clfToConsole(createInitialConsole(), out)
+    for (const id of ['CH1', 'CH3', 'CH7', 'STIN1L', 'MIX1', 'STL']) {
+      expect(back.channels[id].fader).toBe(c.channels[id].fader)
+      expect(back.channels[id].name).toBe(c.channels[id].name)
+      expect(back.channels[id].on).toBe(c.channels[id].on)
+      expect(back.channels[id].pan).toBe(c.channels[id].pan)
+    }
+    expect(back.channels.CH1.eq.bands).toEqual(c.channels.CH1.eq.bands.map((b) => ({ ...b })))
+  })
+
+  // the site's fader has fewer steps than the file between -10 and -60 dB, so a level may move by up to 0.1 dB
+  const near = (a: number, b: number) => (a === 0 || b === 0 ? expect(a).toBe(b) : expect(Math.abs(clfFaderToDb(a) - clfFaderToDb(b))).toBeLessThanOrEqual(0.1))
+
+  it('a saved CH1/CH3 matches the bytes CL Editor wrote for the same values', () => {
+    const cl = load('17-stin.CLF')
+    const out = consoleToClf(clfToConsole(createInitialConsole(), cl), load('01-bos.CLF'))
+    const a = new ClfScene(cl, currentScene(cl))
+    const b = new ClfScene(out, currentScene(out))
+    for (const i of [0, 2, 6, 72]) {
+      near(b.fader(i), a.fader(i))
+      expect(b.pan(i)).toBe(a.pan(i))
+      expect(b.on(i)).toBe(a.on(i))
+      expect(b.name(i)).toBe(a.name(i))
+      for (let k = 0; k < 4; k++) expect([b.eqGain(i, k), b.eqFreq(i, k), b.eqQ(i, k)]).toEqual([a.eqGain(i, k), a.eqFreq(i, k), a.eqQ(i, k)])
+      near(b.send(i, 0), a.send(i, 0))
+      near(b.send(i, 1), a.send(i, 1))
+    }
+  })
+})
