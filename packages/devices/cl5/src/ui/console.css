@@ -109,12 +109,12 @@
   pointer-events: none;
   overflow: visible;
 }
-.k-well { fill: #0a0a0a; stroke: #6f6f6f; stroke-opacity: 0.3; stroke-width: 0.8; }
-.k-frame { fill: var(--frame); }
-.k-window { fill: var(--window); }
-.k-face { fill: var(--face); }
-.k-led { fill: var(--label); }
-.k-label { fill: var(--label); font-family: 'Helvetica Neue', Arial, sans-serif; font-weight: 700; }
+.console .key .k-well { fill: #0a0a0a; stroke: #6f6f6f; stroke-opacity: 0.3; stroke-width: 0.8; }
+.console .key .k-frame { fill: var(--frame); }
+.console .key .k-window { fill: var(--window); }
+.console .key .k-face { fill: var(--face); }
+.console .key .k-led { fill: var(--label); }
+.console .key .k-label { fill: var(--label); font-family: 'Helvetica Neue', Arial, sans-serif; font-weight: 700; }
 .console .key:active svg { transform: translateY(1px); }
 .console .key.lit {
   --frame: var(--lit-orange);
@@ -181,17 +181,17 @@
 .encoder.cap-dark { --cap: #5c5c5c; --foot: #2a2a2a; }
 .encoder.cap-black { --cap: #454546; --foot: #1f1f22; }
 .encoder.cap-light { --cap: #919191; --foot: #888; }
-.k-cap { fill: var(--cap); }
-.k-ring { fill: var(--foot); }
-.k-grip { fill: #141414; stroke: #2c2c2c; stroke-width: 0.7; }
-.k-grip-top { fill: #1d1d1d; stroke: #333; stroke-width: 0.6; }
-.k-crown { fill: #131313; }
-.k-shine { fill: none; stroke: #fff; stroke-opacity: 0.12; stroke-width: 1; stroke-linecap: round; }
-.k-lip { fill: none; stroke: #fff; stroke-opacity: 0.16; stroke-width: 1; }
-.k-rib { fill: none; stroke: #4a4a4a; stroke-opacity: 0.6; stroke-width: 1.6; }
-.k-rib-dark { fill: none; stroke: #000; stroke-opacity: 0.6; stroke-width: 3; }
-.k-dial { fill: #161616; stroke: #000; stroke-width: 0.8; }
-.k-pointer { fill: none; stroke: #b9b9b9; stroke-width: 2.8; stroke-linecap: round; }
+.encoder .k-cap { fill: var(--cap); }
+.encoder .k-ring { fill: var(--foot); }
+.encoder .k-grip { fill: #141414; stroke: #2c2c2c; stroke-width: 0.7; }
+.encoder .k-grip-top { fill: #1d1d1d; stroke: #333; stroke-width: 0.6; }
+.encoder .k-crown { fill: #131313; }
+.encoder .k-shine { fill: none; stroke: #fff; stroke-opacity: 0.12; stroke-width: 1; stroke-linecap: round; }
+.encoder .k-lip { fill: none; stroke: #fff; stroke-opacity: 0.16; stroke-width: 1; }
+.encoder .k-rib { fill: none; stroke: #4a4a4a; stroke-opacity: 0.6; stroke-width: 1.6; }
+.encoder .k-rib-dark { fill: none; stroke: #000; stroke-opacity: 0.6; stroke-width: 3; }
+.encoder .k-dial { fill: #161616; stroke: #000; stroke-width: 0.8; }
+.encoder .k-pointer { fill: none; stroke: #b9b9b9; stroke-width: 2.8; stroke-linecap: round; }
 
 /* ---------- faders ---------- */
 

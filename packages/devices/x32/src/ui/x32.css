@@ -52,11 +52,11 @@
 .x32-btn:focus-visible { outline: 2px solid #ffb43c; outline-offset: 3px; }
 .x32-keyart { position: absolute; left: -6px; top: -5px; pointer-events: none; overflow: visible; }
 .x32-btn-cat .x32-keyart, .x32-btn-arrow .x32-keyart { left: -3px; top: -3px; }
-.k-rim { fill: #0f0f0f; opacity: .28; }
-.k-well { fill: #222221; }
-.k-front { fill: #3b3b3a; }
-.k-cap { fill: #7a7b7d; }
-.k-shine { fill: none; stroke: #8b8c8e; stroke-width: .9; }
+.x32-keyart .k-rim { fill: #0f0f0f; opacity: .28; }
+.x32-keyart .k-well { fill: #222221; }
+.x32-keyart .k-front { fill: #3b3b3a; }
+.x32-keyart .k-cap { fill: #7a7b7d; }
+.x32-keyart .k-shine { fill: none; stroke: #8b8c8e; stroke-width: .9; }
 .x32-btn:active .k-cap { fill: #6d6e70; }
 .x32-btn-amber.is-lit::before, .x32-btn-red.is-lit::before, .x32-btn-green.is-lit::before { content: ''; position: absolute; inset: 0; border-radius: 5px; }
 .x32-btn-amber.is-lit::before { box-shadow: 0 0 3px 1.4px rgba(205, 74, 40, .9), 0 0 11px 5px rgba(150, 32, 26, .55); }
