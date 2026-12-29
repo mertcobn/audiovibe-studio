@@ -326,8 +326,12 @@ function outputs({ s, c, write }: Io) {
     look(s, ch, F.mixIcon + m, F.mixColor + m, write)
     if (write) s.setI8(F.mixPan + m, ch.pan)
     else ch.pan = s.i8(F.mixPan + m)
-    const bus = c.buses.mix[m]
-    if (bus) bit(F.mixPair, m, () => bus.stereo, (v) => (bus.stereo = v))
+    // site: one bus setting per pair of mixes; file: one bit per mix (both bits of a pair written). TODO(verify)
+    const bus = c.buses.mix[m >> 1]
+    if (bus) {
+      if (write) s.setBit(F.mixPair, m, bus.stereo)
+      else if (m % 2 === 0) bus.stereo = s.bit(F.mixPair, m)
+    }
     bit(F.mixLcr, m, () => ch.lcr, (v) => (ch.lcr = v))
     bit(F.mixToSt, m, () => ch.toStereo, (v) => (ch.toStereo = v))
     bit(F.mixCompOn, m, () => ch.dynamics[0].on, (v) => (ch.dynamics[0].on = v))
