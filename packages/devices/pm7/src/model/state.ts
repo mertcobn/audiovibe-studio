@@ -352,7 +352,7 @@ export interface Pm7Ui {
    * clipboard of CUSTOM FADER BANK; block of twelve and bus of SEND POINT (INPUT, OUTPUT); buses shown by BUS SETUP.
    */
   setup: { udkTab: number; pick: string; fbay: number; flayer: number; ffader: number; fclip: string; spTop: number[]; spTo: string[]; busTab: number; date: Clock; dev: string; init: boolean[]; calib: boolean[]; test: boolean[]; pass: string[]; passAt: number
-    /** MAINTENANCE: PORT TRIM's component and card; FADER CALIB's tab (0 MOTOR DRIVE, 1 POSITIONING) and step (-1 waiting, 0 running, 1-4 the positions, 5 done); the SYSTEM LOG's first row. */
+    /** MAINTENANCE: PORT TRIM's component and card; FADER CALIB's tab (0 MOTOR DRIVE, 1 POSITIONING) and step (-1 waiting, 0 running, 1-4 the positions, 5 done), TOUCH CALIB's cross (-1 waiting, 0-3, 4 done); the SYSTEM LOG's first row. */
     trimComp: string; trimCard: string; cal: number[]; logTop: number }
   /**
    * SCENE LIST and its windows: view, sort column and direction; MULTI SELECT with its first scene; scene the window is about (-1 CURRENT SETTING);
@@ -632,7 +632,7 @@ export function createPm7State(): Pm7State {
       assign: { dca: 0, mute: 0, bySel: false }, buffers: { eq: '', dyn: '', delay: '' }, copy: { ch: [0, 0], bus: [0, 0] },
       patch: { row: [0, 0, 0, 0, 0], col: [0, 0, 0, 0, 0], top: [0, 0, 0, 0, 0], left: [0, 0, 0, 0, 0], show: 'A', cont: '', mode: 'HY1', nameTop: [0, 0, 0, 0, 0] },
       kbd: { caret: 0, shift: false, clip: '' }, dt: { tab: 'DEVICE LIST', pick: 0, unit: 1, label: '', ins: 32, outs: 32, id: 1, sec: 'DAISY CHAIN', top: 0, left: 0 }, file: '', fs: { tab: 'ALL', name: '', comment: '', row: 0, sort: '' }, hideIcons: false, temp: '', job: { picks: '', from: '', step: 'from', page: 0, out: false, bySel: true, mtx: false }, over: '', edit: '', lib: 1, port: 0, oscTab: 0, cueTop: [0, 0], templates: {}, alt: false, marks: times(48, () => ''), locked: false,
-      setup: { udkTab: 0, pick: '', fbay: 0, flayer: 0, ffader: 0, fclip: '', spTop: [0, 0], spTo: ['mix 1', 'mtx 1'], busTab: 0, date: clock(), dev: 'CS1', init: times(4, () => true), calib: [true, true], test: times(8, () => false), pass: ['', ''], passAt: 0, trimComp: 'CS1', trimCard: 'CS1:OMNI', cal: [0, -1], logTop: 0 },
+      setup: { udkTab: 0, pick: '', fbay: 0, flayer: 0, ffader: 0, fclip: '', spTop: [0, 0], spTo: ['mix 1', 'mtx 1'], busTab: 0, date: clock(), dev: 'CS1', init: times(4, () => true), calib: [true, true], test: times(8, () => false), pass: ['', ''], passAt: 0, trimComp: 'CS1', trimCard: 'CS1:OMNI', cal: [0, -1, -1], logTop: 0 },
       sc: { tab: 'comment', sort: 'no', down: false, multi: false, from: 0, at: -1, open: '', row: 0, col: 0, rackTab: 0, cell: 'fader|ch 1', does: 'store', title: '', comment: '', field: 'title', overlay: false, back: '', draft: '', fadePage: 0, bySel: true, paste: filters(), to: '', many: 'SINGLE', pick: 0 },
       rk: { top: 0, insTop: 0, geqTop: 0, at: 0, gat: 0, side: 0, tab: 'REVERB', pick: '', ver: 'STEREO', place: 0, to: '', group: 0, assist: false, back: 'rack/send', faders: -1, cue: ['', ''], clip: '', geqClip: '', auTop: 0, auSel: 0, taps: [], links: 0, h3: 0, typed: '', zoom: 3, eqZoom: 1 },
       midi: { row: 0, no: 0, cc: 0, scene: false, direct: false, pick: 0, port: 0, bySel: false, bank: [0, 0] }, gpo: times(8, () => 0),

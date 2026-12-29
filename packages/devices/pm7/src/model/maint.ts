@@ -55,11 +55,15 @@ export function pressMaint(d: D, verb: string, a: string): boolean {
     case 'trim-comp': u.trimComp = a; u.trimCard = trimCards(a)[0]; return true
     case 'trim-card': u.trimCard = a; return true
     case 'trim-reset': for (const p of trimPorts(d)) delete d.setup.trim[p.key]; return true
-    case 'cal-tab': if (u.cal[1] < 0) u.cal = [Number(a), -1]; return true
-    case 'cal-go': u.cal = [u.cal[0], u.cal[0] ? 1 : 0]; logLine(d, 'INFO', `Fader calibration (${u.cal[0] ? 'positioning' : 'motor drive'}) started`); return true
-    case 'cal-next': if (u.cal[1] >= 1 && u.cal[1] < 4) u.cal = [u.cal[0], u.cal[1] + 1]; else if (u.cal[1] === 4) u.cal = [u.cal[0], 5]; return true
-    case 'cal-stop': u.cal = [u.cal[0], -1]; logLine(d, 'CAUTION', 'Fader calibration stopped'); return true
-    case 'cal-finish': u.cal = [u.cal[0], -1]; logLine(d, 'INFO', 'Fader calibration finished'); return true
+    case 'cal-tab': if (u.cal[1] < 0) u.cal = [Number(a), -1, u.cal[2]]; return true
+    // TOUCH CALIB (OM p.390): four crosses to touch, then FINISH
+    case 'tcal-go': if (d.ui.setup.calib.some(Boolean)) u.cal = [u.cal[0], u.cal[1], 0]; return true
+    case 'tcal-hit': if (u.cal[2] >= 0 && u.cal[2] < 4) u.cal = [u.cal[0], u.cal[1], u.cal[2] + 1]; return true
+    case 'tcal-finish': u.cal = [u.cal[0], u.cal[1], -1]; logLine(d, 'INFO', 'Touch screen calibration finished'); return true
+    case 'cal-go': u.cal = [u.cal[0], u.cal[0] ? 1 : 0, u.cal[2]]; logLine(d, 'INFO', `Fader calibration (${u.cal[0] ? 'positioning' : 'motor drive'}) started`); return true
+    case 'cal-next': if (u.cal[1] >= 1 && u.cal[1] < 4) u.cal = [u.cal[0], u.cal[1] + 1, u.cal[2]]; else if (u.cal[1] === 4) u.cal = [u.cal[0], 5, u.cal[2]]; return true
+    case 'cal-stop': u.cal = [u.cal[0], -1, u.cal[2]]; logLine(d, 'CAUTION', 'Fader calibration stopped'); return true
+    case 'cal-finish': u.cal = [u.cal[0], -1, u.cal[2]]; logLine(d, 'INFO', 'Fader calibration finished'); return true
     case 'log-type': { const i = LOG_TYPES.indexOf(a); if (i >= 0) d.setup.logShow[i] = !d.setup.logShow[i]; u.logTop = 0; return true }
     case 'log-scroll': u.logTop = Math.max(0, Math.min(Math.max(0, shownLog(d).length - 12), u.logTop + Number(a))); return true
     case 'log-export': d.ui.file = `${(Number.parseInt(d.ui.file) || 0) + 1} log`; return true

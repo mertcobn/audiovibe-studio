@@ -23,7 +23,7 @@ Kod: `packages/device-kit/src/mixerFile.ts` (`writeMixerFile`, `mixerFileModel`,
 |---|---|---|
 | CL5 | SETUP › SAVE/LOAD: SAVE JSON ve .CLF indirir, LOAD ikisini de açar | JSON ve .CLF (`stateToClf`, `clfToState`) |
 | DM7 | UTILITY › SAVE/LOAD › USB1: Save .dm7f ve JSON indirir, Load ikisini de açar | JSON |
-| PM7 | yok: SETUP'taki SAVE/LOAD penceresi çizili ama çalışmıyor (OM s. 344-353) | JSON |
+| PM7 | SETUP › SAVE/LOAD: SAVE .PM7ALL (ALL) ya da .PM7PART (SCENE) ve JSON indirir, LOAD ikisini de açar (.PM7ALL sitenin kendi biçimi, `packages/devices/pm7/src/model/files.ts`); CSV EXPORT/IMPORT adlar ve giriş patch'i | JSON |
 | X32 | yok | JSON ve .scn |
 
 "Mikser dosyasını içe aktar" JSON'u, CL5 .CLF'yi ve X32 .scn'yi tanır, içinde o mikser olan yeni bir proje açar. "Projeyi içe aktar"a verilen bir mikser dosyası da aynı yoldan açılır.

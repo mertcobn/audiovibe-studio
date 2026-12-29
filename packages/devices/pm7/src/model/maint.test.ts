@@ -25,11 +25,11 @@ describe('MAINTENANCE (OM p.387-394)', () => {
   })
   it('FADER CALIB: POSITIONING goes −∞, −20, 0, +10 with NEXT, then FINISH; the tabs wait while it runs', () => {
     let s = run(page('fcal'), 'cal-tab|1', 'cal-go|')
-    expect(s.ui.setup.cal).toEqual([1, 1])
+    expect(s.ui.setup.cal).toEqual([1, 1, -1])
     s = run(s, 'cal-tab|0', 'cal-next|', 'cal-next|', 'cal-next|')
-    expect(s.ui.setup.cal).toEqual([1, 4])
+    expect(s.ui.setup.cal).toEqual([1, 4, -1])
     s = run(s, 'cal-next|', 'cal-finish|')
-    expect(s.ui.setup.cal).toEqual([1, -1])
+    expect(s.ui.setup.cal).toEqual([1, -1, -1])
     expect(s.log.map((x) => x.text)).toContain('Fader calibration finished')
   })
   it('SYSTEM LOG: message types show or hide; INITIALIZE with SYSTEM LOG clears it', () => {
