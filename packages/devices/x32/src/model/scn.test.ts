@@ -77,4 +77,19 @@ describe('X32 scene file (.scn)', () => {
     expect(r.fx[1].params[6]).toBe(5)
     expect(r.fx[1].params[12]).toBe(1)
   })
+
+  it('names the types as the X32 does (stereo GEQ is GEQ, dual GEQ2) and keeps both sources of FX 1-4', () => {
+    const s = produce(createX32State(), (d) => {
+      d.fx[0].sourceR = 14
+      d.fx[4].type = 'GEQD'
+    })
+    const text = writeScn(s, 'x')
+    expect(text).toContain('/fx/1/source MIX13 MIX15')
+    expect(text).toContain('/fx/6 GEQ\n')
+    expect(text).toContain('/fx/5 GEQ2\n')
+    const r = readScn(text)!
+    expect(r.fx[0].sourceR).toBe(14)
+    expect(r.fx[4].type).toBe('GEQD')
+    expect(r.fx[5].type).toBe('GEQ2')
+  })
 })

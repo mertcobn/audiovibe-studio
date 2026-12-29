@@ -149,4 +149,4 @@ Düzeltilenler (her türün ayar sayısı, sırası ve aralığı gerçek X32 gi
 - Efektin sesinde bir takılma düzeltildi: geri beslemeli bir döngü sayı taşırınca gecikme hattı sonsuza kadar susuyordu.
 
 Sese yaklaşık geçenler (ayar menüde var, CL5'in efekt kodu tam karşılığını vermiyor): Chorus ve Flanger'da sağ ve sol DEPTH/DELAY ortalanır, PHASE ve SPREAD duyulmaz; Phaser'da WAVE ve ENV MOD; Mood Filter'da WAVE, ENV MOD, 4 POLE, SIDE CHAIN; Tremolo'da ENV; Rotary'de DISTANCE; Tube Stage'te raf frekansları. Fabrika değerleri tahmin: TODO(verify).
-Rich Plate Reverb türü eklendi (16 ayar, ATTACK ile). Kalan: Wave Designer ve DeEsser'ın ikili ayarları, efekt türlerinin X32 adları (.scn'de sitedeki kısa adlar yazılıyor).
+Rich Plate Reverb türü eklendi (16 ayar, ATTACK ile). Kalan: Wave Designer ve DeEsser'ın ikili ayarları. .scn artık türleri X32'nin adıyla yazıp okuyor (stereo GEQ: GEQ, ikili: GEQ2, LEC, ULC, AMP, DRV, PIT2…) ve FX 1-4'ün sağ kaynağını da yazıyor (önceden sol kaynağı iki kez yazıyordu).

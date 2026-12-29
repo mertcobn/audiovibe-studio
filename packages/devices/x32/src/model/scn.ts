@@ -112,8 +112,8 @@ export function writeScn(s: X32State, name = 'audiovibe'): string {
     out.push(`/dca/${k + 1}/config ${q(d.name)} 1 ${d.color}`)
   })
   s.fx.forEach((f, k) => {
-    out.push(`/fx/${k + 1} ${f.type}`)
-    if (k < 4) out.push(`/fx/${k + 1}/source MIX${pad(f.source + 1)} MIX${pad(f.source + 1)}`)
+    out.push(`/fx/${k + 1} ${X32_NAMES[f.type] ?? f.type}`)
+    if (k < 4) out.push(`/fx/${k + 1}/source ${f.source < 0 ? 'INS INS' : `MIX${pad(f.source + 1)} MIX${pad(f.sourceR + 1)}`}`)
     out.push(`/fx/${k + 1}/par ${f.params.map((v) => num(v, 2)).join(' ')}`)
   })
   s.routing.out.forEach((v, k) => out.push(`/outputs/main/${pad(k + 1)} ${outIndex(v)} POST OFF`))
@@ -128,6 +128,15 @@ function tokens(line: string): string[] {
 
 const dbOf = (t: string | undefined) => (t === undefined ? undefined : t === '-oo' ? OFF_DB : Number(t))
 const isOn = (t: string | undefined) => t === 'ON'
+/** The X32's own names of the types the site names otherwise (stereo GEQ is GEQ, dual GEQ2, X32 OSC protocol fx types). */
+const X32_NAMES: Partial<Record<FxType, string>> = {
+  GEQ2: 'GEQ', GEQD: 'GEQ2', TEQD: 'TEQ2', DES2: 'DES', DESD: 'DES2', P1A2: 'P1A', P1AD: 'P1A2', PQ5D: 'PQ5S', CMBD: 'CMB2', FACM: 'FAC1M', FACD: 'FAC2',
+  LEC2: 'LEC', LECD: 'LEC2', ULC2: 'ULC', ULCD: 'ULC2', ENHD: 'ENH2', EXCD: 'EXC2', AMP2: 'AMP', AMPD: 'AMP2', DRV2: 'DRV', DRVD: 'DRV2', PITD: 'PIT2',
+}
+const FROM_X32 = Object.fromEntries(Object.entries(X32_NAMES).map(([k, v]) => [v, k as FxType])) as Record<string, FxType>
+/** A type by the X32's name; the site's own name too (files written before Dec 30, 2026). */
+const typeOf = (t: string | undefined): FxType | null => (t === undefined ? null : FROM_X32[t] ?? (FX_TYPES.includes(t as FxType) && !Object.values(X32_NAMES).includes(t) ? (t as FxType) : null))
+
 /** One value of an effect's /par line as the X32 writes it: 20, -3.5, 5k74, 20k0, ON, ST, 1/2 (a name of a list). */
 function parValue(p: FxParam | undefined, t: string | undefined, d: number): number {
   if (!p || t === undefined) return d
@@ -222,12 +231,16 @@ export function readScn(text: string, base: X32State = createX32State()): X32Sta
     } else if (p[0] === 'fx' && p[1]) {
       const f = raw.fx[Number(p[1]) - 1]
       if (!f) continue
-      if (!p[2] && FX_TYPES.includes(v[0] as FxType)) {
-        f.type = v[0] as FxType
+      const type = typeOf(v[0])
+      if (!p[2] && type) {
+        f.type = type
         f.params = defaultParams(f.type)
       } else if (p[2] === 'source') {
         const b = /^MIX(\d+)$/.exec(v[0] ?? '')
-        if (b) f.source = Number(b[1]) - 1
+        const c = /^MIX(\d+)$/.exec(v[1] ?? '')
+        if (v[0] === 'INS') f.source = -1
+        else if (b) f.source = Number(b[1]) - 1
+        f.sourceR = c ? Number(c[1]) - 1 : f.source < 0 ? f.sourceR : f.source
       } else if (p[2] === 'par') f.params = defaultParams(f.type).map((d, i) => parValue(FX_DEFS[f.type].params[i], v[i], d))
     } else if (p[0] === 'outputs' && (p[1] === 'main' || p[1] === 'aux') && p[2]) {
       const list = p[1] === 'main' ? raw.routing.out : raw.routing.aux
