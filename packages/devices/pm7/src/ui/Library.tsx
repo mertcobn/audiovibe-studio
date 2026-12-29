@@ -6,6 +6,7 @@ import { textOf } from '../model/names'
 import { MidiWindows } from './MidiPages'
 import { UdkWindow } from './Setup'
 import { PasswordWindow } from './System'
+import { DanteWindows } from './Dante'
 import { PasteScenes } from './Scene'
 import type { Pm7State } from '../model/state'
 import { ChooserWindow, PortsWindow } from './Choosers'
@@ -67,6 +68,7 @@ export function OnTop({ s, bay }: { s: Pm7State; bay: 0 | 1 }) {
       <UdkWindow t={t} />
       <MidiWindows t={t} />
       <PasswordWindow t={t} />
+      <DanteWindows t={t} />
       <PasteScenes t={t} />
       {edit && <Frame t={t} title={EDIT_TITLES[s.ui.edit] ?? EDIT_TITLES[s.ui.edit.split('|')[0]] ?? 'TITLE EDIT'} y1={602}>
         {t.rect(3, 45, 1024, 117, '#1f2022')}{textBox(t, 171, 62, 782, 98, edit.get(), { live: true })}

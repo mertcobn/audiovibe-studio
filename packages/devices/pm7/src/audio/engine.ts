@@ -72,7 +72,7 @@ export async function startPm7Audio(): Promise<void> {
     rioStage.subscribe(pushListen)
     pm7Live.subscribe((s, old) => {
       push()
-      if (s.units !== old.units || s.state?.racks !== old.state?.racks) pushListen()
+      if (s.units !== old.units || s.state?.racks !== old.state?.racks || s.state?.dante !== old.state?.dante) pushListen()
     })
   } catch (err) {
     console.error('PM7 mixer failed to start', err)

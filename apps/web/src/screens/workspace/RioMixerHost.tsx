@@ -18,6 +18,8 @@ export interface RioMixer<S extends { channels: Dm7Ha[] }> {
   state: () => S | null
   load: (deviceId: string | null, state: S | null) => void
   setNetwork: (units: number[]) => void
+  /** The Rios on the network with their device types (yalnız PM7: HY SLOT2 DEVICE LIST). */
+  setDevices?: (list: { unit: number; type: string }[]) => void
   /** RPio622'ler (yalnız PM7): TWINLANe'deki birim numarası ve kayıtlı ayarları. */
   setRacks?: (racks: { unit: number; state: unknown }[]) => void
   /** Mikserin bir kutuya head amp dışında yazdığı (yalnız PM7: RPio622). */
@@ -114,6 +116,7 @@ export function RioMixerHost<S extends { channels: Dm7Ha[] }>({ ws, deviceId, mi
     if (!mix || !w) return
     const rios = boxesOf(w)
     mix.setNetwork(unitsOf(w))
+    mix.setDevices?.(networkRios(w, (id) => deviceOn(w, id)).map((r) => ({ unit: r.unit, type: r.device.type })))
     mix.setRacks?.(networkRacks(w, (id) => deviceOn(w, id)).map((r) => ({ unit: r.unit, state: w.deviceState?.[r.device.id] })))
     const fresh = untouched.current
     if (fresh && mix.setRacks && (sourceRack(w) !== fresh.rack || (wantsPatch(w) && !fresh.patched))) {

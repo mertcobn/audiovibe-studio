@@ -5,6 +5,8 @@ import { produce, type Draft } from 'immer'
 import { createStore } from 'zustand/vanilla'
 import { endPulses, faderStarts } from './model/gpo'
 import type { IoRack, Pm7State } from './model/state'
+import { danteInputs, danteOutputs, mountOnline } from './model/dante'
+import { setDanteRoutes } from './model/patch'
 
 export interface Pm7Live {
   deviceId: string | null
@@ -13,21 +15,44 @@ export interface Pm7Live {
   units: number[]
   /** The RPio622s on its TWINLANe network. */
   racks: IoRack[]
+  /** The Rios on its Dante network with their models (HY SLOT2 DEVICE LIST). */
+  online: { unit: number; model: string }[]
 }
 
-export const pm7Live = createStore<Pm7Live>(() => ({ deviceId: null, state: null, units: [], racks: [] }))
+export const pm7Live = createStore<Pm7Live>(() => ({ deviceId: null, state: null, units: [], racks: [], online: [] }))
 const same = (a: IoRack[], b: IoRack[]) => JSON.stringify(a) === JSON.stringify(b)
 const withRacks = (s: Pm7State, racks: IoRack[]): Pm7State => (same(s.racks, racks) ? s : { ...s, racks })
+/** The racks of the Dante network put in the state; one not mounted yet is mounted in the first free place of the DEVICE RACK. */
+function withOnline(s: Pm7State, online: Pm7Live['online']): Pm7State {
+  const listed = JSON.stringify(s.online) === JSON.stringify(online) ? s : { ...s, online }
+  return produce(listed, (d) => { mountOnline(d, online) })
+}
+// the DANTE PATCH of the console on screen is what the engine and the panel route by
+let routed: Pm7State['dante'] | null = null
+pm7Live.subscribe(({ state }) => {
+  if ((state?.dante ?? null) === routed) return
+  routed = state?.dante ?? null
+  setDanteRoutes(state ? danteInputs(state) : null, state ? danteOutputs(state) : null)
+})
 
 /** Puts a console on screen (or none, with null). */
 export function loadPm7(deviceId: string | null, state: Pm7State | null): void {
-  pm7Live.setState({ deviceId, state: deviceId && state ? withRacks(state, pm7Live.getState().racks) : null })
+  const { racks, online } = pm7Live.getState()
+  pm7Live.setState({ deviceId, state: deviceId && state ? withOnline(withRacks(state, racks), online) : null })
 }
 
 /** The Rios on the network (UNIT IDs); the same list changes nothing. */
 export function setPm7Network(units: number[]): void {
   const sorted = [...units].sort((a, b) => a - b)
   if (sorted.join() !== pm7Live.getState().units.join()) pm7Live.setState({ units: sorted })
+}
+
+/** The Rios on the Dante network with their models ('Rio3224-D3'); the same list changes nothing. */
+export function setPm7Devices(list: Pm7Live['online']): void {
+  const online = [...list].sort((a, b) => a.unit - b.unit)
+  const { state, online: old } = pm7Live.getState()
+  if (JSON.stringify(old) === JSON.stringify(online)) return
+  pm7Live.setState({ online, state: state && withOnline(state, online) })
 }
 
 /** The RPio622s on TWINLANe; a CSD-R7 sees M1-M8 only (System Setup Guide p.36). */
@@ -56,6 +81,6 @@ export function editPm7(fn: (d: Draft<Pm7State>) => void): void {
 /** Called after every edit of the console on screen (not when one is loaded or a rack joins its network). */
 export function onPm7Edit(cb: () => void): () => void {
   return pm7Live.subscribe((s, old) => {
-    if (s.deviceId && s.deviceId === old.deviceId && s.state && old.state && s.state !== old.state && s.racks === old.racks) cb()
+    if (s.deviceId && s.deviceId === old.deviceId && s.state && old.state && s.state !== old.state && s.racks === old.racks && s.online === old.online) cb()
   })
 }

@@ -51,8 +51,21 @@ export function channelPort(deviceId: string, units: readonly number[], src: str
     const rack = rackIn(n).unit
     return racks.includes(rack) ? `M${rack}.${k > RACK_HA ? k - 1 + (k % 2) : k}` : null
   }
+  if (danteIn) {
+    const p = danteIn[n - 1]
+    return p && units.includes(Number(p.slice(1, p.indexOf('.')))) ? p : null
+  }
   const unit = Math.floor((n - 1) / DANTE_PER_UNIT) + 1
   return units.includes(unit) ? `Y${unit}.${((n - 1) % DANTE_PER_UNIT) + 1}` : null
+}
+
+/** The DANTE PATCH of the console on screen (model/dante.ts): each card input's engine port, and the Rio jacks its outputs drive. Null: the
+ * fixed blocks of the UNIT IDs (a console without a DEVICE RACK, the tests). Set by live.ts whenever the console changes. */
+let danteIn: readonly string[] | null = null
+let danteOut: readonly { unit: number; jack: number; out: number }[] | null = null
+export function setDanteRoutes(ins: readonly string[] | null, outs: readonly { unit: number; jack: number; out: number }[] | null): void {
+  danteIn = ins
+  danteOut = outs
 }
 
 /** What each channel plays: its INPUT A, or INPUT B when that is selected. */
@@ -93,6 +106,7 @@ export function outputSources(s: Pm7State): string[] {
 
 /** The Rio OUTPUT jacks on the network and the place in outputSources they play. */
 export function rioOutJacks(units: readonly number[]): { jack: string; port: number }[] {
+  if (danteOut) return danteOut.filter((r) => units.includes(r.unit)).map((r) => ({ jack: `Y${r.unit}.OUT${r.jack}`, port: LOCAL_OUTS + r.out - 1 }))
   return units.filter((u) => u >= 1 && u <= RIO_OUT_UNITS).flatMap((u) => Array.from({ length: RIO_OUTS }, (_, k) => ({ jack: `Y${u}.OUT${k + 1}`, port: LOCAL_OUTS + (u - 1) * RIO_OUTS + k })))
 }
 /** The same of the RPio622s: OUTPUT 1-16 and the AES/EBU OUT jacks. */

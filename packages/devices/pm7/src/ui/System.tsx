@@ -8,8 +8,9 @@ import { RACK_INS } from '../model/patch'
 import type { IoRack, Pm7State } from '../model/state'
 import { clockText, datePart, gpoActive, wallNow } from '../model/system'
 import { CardWindow, UnitWindow } from './IoRack'
-import { opt, put, range, subTabs, tog, trash } from './menuParts'
-import { opens, words } from './Setup'
+import { HySlot } from './Dante'
+import { opt, put, range, subTabs, tog } from './menuParts'
+import { words } from './Setup'
 import { ControlPage, ProgramPage, StartPage } from './MidiPages'
 import { midiLamps } from '../midiLamps'
 import { useStore } from 'zustand'
@@ -42,7 +43,7 @@ function Config({ t, hy }: { t: Tools; hy: boolean }) {
   return (
     <Frame t={t} title="SYSTEM CONFIG" y1={602}>
       {tabBar(t)}{subTabs(t, [['setup/config', 'TWINLANe'], ['setup/hy', 'HY SLOT2']], hy ? 'setup/hy' : 'setup/config', 49, 104, 115)}
-      {hy ? <Dante t={t} /> : (
+      {hy ? <HySlot t={t} surface={(x, y, w, h) => <Surface t={t} x={x} y={y} w={w} h={h} />} /> : (
         <g>
           {range(8).map((i) => <g key={i}>{t.rect(157 + i * 85, 92, 239 + i * 85, 219, PLATE, 2)}{t.text(198 + i * 85, 102, 13, `M${i + 1}`, 'is-grey')}{t.field(160 + i * 85, 112, 236 + i * 85, 217, '', { id: t.s.racks.some((r) => r.unit === i + 1) ? `page|setup/io/M${i + 1}` : undefined })}{t.s.racks.filter((r) => r.unit === i + 1).map((r) => <g key={r.unit}><Rack t={t} x={160 + i * 85} r={r} />{t.line([[198 + i * 85, 219], [198 + i * 85, 235]], '#3f9f6e', 2)}</g>)}</g>)}
           {t.rect(848, 173, 1015, 219, '#17181a', 1.4)}{t.text(931, 187, 13, 'TWINLANe', 'is-grey')}{t.text(931, 206, 13, `${t.s.racks.length * (RACK_INS + 32)}/400 channels used`, 'is-grey')}
@@ -57,22 +58,6 @@ function Config({ t, hy }: { t: Tools; hy: boolean }) {
         </g>
       )}
     </Frame>
-  )
-}
-function Dante({ t }: { t: Tools }) {
-  const arrow = (x: number, y: number, d: string) => <path d={d} transform={`translate(${t.x(x, y)} ${t.y(y)})`} fill="#8b8f99" />
-  return (
-    <g>
-      {t.field(12, 95, 165, 160, '')}{t.rect(19, 103, 158, 152, '#17181a', 1, '#6b6e76', 0.5)}{[58, 90].map((x) => <circle key={x} cx={t.x(x, 124)} cy={t.y(124)} r={5.4} fill="#0a0b0c" stroke="#a9a9ac" strokeWidth={0.9} />)}{t.text(136, 112, 7.5, 'YAMAHA', 'is-btn')}{t.text(34, 112, 7, 'Dante', 'is-plain')}{t.line([[40, 118], [40, 138]], '#c32a2a', 1.4)}
-      {t.rect(182, 105, 300, 163, '#0f1011', 1.4)}{([['VERSION:', 'V1.01c', 119], ['DANTE:', '3.10.2.4', 136], ['', '1.1.0.11', 147], ['', '1.3.5.1', 158]] as const).map(([a, b, y]) => <g key={b}>{a && t.text(188, y, 10, a, 'is-plain', 'start')}{t.text(296, y, 10, b, 'is-plain', 'end')}</g>)}{t.line([[186, 128], [297, 128]], '#a9a9ac', 0.6)}
-      {opens(t, 345, 119, 441, 162, 'NETWORK', 'page|setup/hynet')}{opens(t, 472, 119, 569, 162, ['DANTE', 'SETUP'])}
-      {t.btn(713, 92, 791, 130, '', 'dark')}<path d={`M${t.x(756, 103)} ${t.y(103)}a3 3 0 1 0 0.6 3M${t.x(758, 99)} ${t.y(99)}v3h-3`} fill="none" stroke="#eef1f6" strokeWidth={0.9} />{t.text(752, 122, 11.5, 'REFRESH', 'is-btn')}
-      {t.text(948, 100, 10.5, 'DEVICE RACK USAGE', 'is-grey')}{t.rect(890, 110, 1010, 137, '#0f1011', 1.4)}{t.text(950, 124, 12.5, '0 / 24 Used')}
-      {t.rect(8, 170, 920, 598, PLATE, 1)}
-      {range(24).map((i) => { const [x, y] = [[39, 344, 650][Math.floor(i / 8)], 173 + (i % 8) * 53]; return <g key={i}>{t.text(x - 5, y + 25, 12, `#${i + 1}`, 'is-grey', 'end')}{t.field(x, y, x + 210, y + 49, '')}{t.text(x + 77, y + 17, 12, '----')}{t.popupMark(x + 200, y + 7)}</g> })}
-      {opens(t, 937, 280, 1012, 334, ['DANTE', 'INPUT', 'PATCH'], 'page|patch/in', '', 12.5)}{arrow(926, 308, 'M-2 -3L2 0L-2 3Z')}{arrow(975, 347, 'M-3 -1.6H3L0 2Z')}<Surface t={t} x={935} y={362} w={80} h={41} />{arrow(975, 416, 'M-3 -1.6H3L0 2Z')}{opens(t, 937, 429, 1012, 483, ['DANTE', 'OUTPUT', 'PATCH'], 'page|patch/out', '', 12.5)}{arrow(926, 459, 'M2 -3L-2 0L2 3Z')}
-      {trash(t, 937, 556, 1012, 594, 'CLEAR ALL', '')}
-    </g>
   )
 }
 /** NETWORK of the control surface, and of the Dante card. */

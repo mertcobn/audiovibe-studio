@@ -14,10 +14,14 @@ export function withRackOwn(own: RioState, put: { ha: { input: number; gain: num
   return { ...own, ha: next, ...(src ? { src: put.src } : {}) }
 }
 
+/** The models DEVICE LIST shows for the site's Rios. */
+const RIO_MODELS: Record<string, string> = { rio3224d: 'Rio3224-D', rio3224d2: 'Rio3224-D2', rio3224d3: 'Rio3224-D3' }
+
 const mixer = () => import('@audiovibe/pm7/host').then((m): RioMixer<ReturnType<typeof m.parsePm7State>> => ({
   state: () => m.pm7Live.getState().state,
   load: m.loadPm7,
   setNetwork: m.setPm7Network,
+  setDevices: (list) => m.setPm7Devices(list.map((r) => ({ unit: r.unit, model: RIO_MODELS[r.type] ?? 'Rio3224-D' }))),
   setRacks: (racks) => m.setPm7Racks(racks.map((r) => { const s = parseRpio622State(r.state); return { unit: r.unit, psuA: s.powerA, psuB: s.powerB, v48: s.master48v } })),
   toBox: (s, box, own) => (box[0] === 'M' ? withRackOwn(own, m.rackOwn(s, Number(box.slice(1)))) : own),
   edit: m.editPm7,

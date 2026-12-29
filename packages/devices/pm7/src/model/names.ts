@@ -34,6 +34,7 @@ export function textOf(s: S): Text | null {
   if (s.ui.edit) return EDITS[s.ui.edit.split('|')[0]]?.(s, ...s.ui.edit.split('|').slice(1)) ?? null
   if (s.ui.popup === 'store') return storeText(s)
   const [verb, a, b] = s.ui.sub.split('|')
+  if (verb === 'dt-sel' && (s.ui.dt.tab === 'DVS' || s.ui.dt.tab === 'MANUAL')) return { get: () => s.ui.dt.label, max: 31, set: (v) => { s.ui.dt.label = v } }
   if (verb === 'name' && b === 'kbd') return { get: () => nameText(s, a), max: NAME_MAX, set: (v) => { if (kindOf(a) === 'mute') s.muteNames[numOf(a)] = v; else { const x = named(s, a); if (x) x.name = v } } }
   return null
 }

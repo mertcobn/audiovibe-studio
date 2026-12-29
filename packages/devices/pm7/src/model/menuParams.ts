@@ -1,6 +1,7 @@
 // The knobs of the menu screens, by name: `param(s, '', name)` finds them here.
 
 import type { Draft } from 'immer'
+import { DEV_PORTS, SUPPORTED } from './dante'
 import { eventParam } from './events'
 import { ioParam } from './io'
 import { LIB_NUMBERS } from './library'
@@ -18,6 +19,7 @@ import { dateParam } from './system'
 import { CHANNELS, MIXES, PATCH_TABS, type Pm7State } from './state'
 
 type S = Pm7State | Draft<Pm7State>
+type D = Draft<Pm7State>
 
 export function menuParam(s: S, name: string): Param | undefined {
   if (name[0] === '@') return pathParam(s, name.slice(1))
@@ -34,6 +36,7 @@ export function menuParam(s: S, name: string): Param | undefined {
       const now = s.ui.patch[a as 'row' | 'col'][t]
       return count(() => now, (v) => turnGrid(d, tab, a as 'row' | 'col', v - now), (a === 'row' ? gridRows(s, tab) : gridCols(s, tab)).length - 1)
     }
+    case 'dt': return danteParam(s, a)
     case 'ev': return eventParam(s, a)
     case 'md': return midiParam(s, a)
     case 'rec': return recorderParam(s, a)
@@ -47,4 +50,18 @@ export function menuParam(s: S, name: string): Param | undefined {
     case 'cuetop': { const i = Number(a); return count(() => s.ui.cueTop[i], (v) => { d.ui.cueTop[i] = Math.round(v) }, 9) }
     case 'top': { const i = Number(a); const top = s.ui.patch.nameTop; return count(() => top[i], (v) => { top[i] = Math.round(v) }, NAME_COLUMNS[i][1].length - 12) }
   }
+}
+
+/** The knobs of the HY SLOT2 windows. */
+function danteParam(s: S, name: string): Param | undefined {
+  const d = s as D
+  const u = s.ui.dt
+  const count = (get: () => number, set: (v: number) => void, lo: number, hi: number) => lin(get, set, lo, hi, 1, 0, 'fill', 1)
+  switch (name) {
+    case 'unit': return count(() => u.unit, (v) => { d.ui.dt.unit = Math.round(v) }, 1, 127)
+    case 'ins': return count(() => u.ins, (v) => { d.ui.dt.ins = Math.round(v) }, 0, DEV_PORTS)
+    case 'outs': return count(() => u.outs, (v) => { d.ui.dt.outs = Math.round(v) }, 0, DEV_PORTS)
+    case 'pick': return count(() => u.pick, (v) => { d.ui.dt.pick = Math.round(v) }, 0, Math.max(0, (u.tab === 'DEVICE LIST' ? s.online.length : SUPPORTED.length) - 1))
+  }
+  return undefined
 }

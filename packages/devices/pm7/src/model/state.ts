@@ -5,6 +5,7 @@
 
 import { createIo, repairIo, type IoState } from './ioState'
 import { createRack, repairRack, type RackState } from './rackState'
+import { createDante, repairDante, type DanteState } from './dante'
 
 export const VERSION = 1
 /** OM p.312. */
@@ -290,6 +291,8 @@ export interface Pm7Ui {
   /** An open popup window ('' none; ui/Popups.tsx), the bay it is on, and the scene number it is about. */
   popup: string
   popupBay: number; /** Slots whose TWINLANe assignment waits for APPLY. */ ioDraft: string
+  /** HY SLOT2 windows (model/dante.ts): DEVICE SELECT's page, row and what it mounts; DANTE SETUP's ID and SECONDARY PORT waiting for APPLY; the DANTE PATCH grid. */
+  dt: { tab: string; pick: number; unit: number; label: string; ins: number; outs: number; id: number; sec: string; top: number; left: number }
   popupNum: number
   udkBank: number
   /** What is open on top of the window: a list ('list …'), a question or a chooser (model/screen.ts). */
@@ -402,6 +405,10 @@ export interface Pm7State {
   patch: { inputs: string[]; inputsB: string[]; useB: boolean[]; outputs: string[]; dante: string[]; twin: string[]; rec: string[] }
   /** The RPio622s found on TWINLANe (the panel's switched-on ones). Not in scenes. */
   racks: IoRack[]
+  /** The racks on the Dante network of HY SLOT2 (the panel's switched-on Rios): UNIT ID and model. Not in scenes. */
+  online: { unit: number; model: string }[]
+  /** HY SLOT2: the DEVICE RACK, the DANTE PATCH and DANTE SETUP (model/dante.ts). Not in scenes. */
+  dante: DanteState
   /** PORT-PORT (OM p.160): destination → the input port or bridge channel it plays. Not in scenes. */
   portToPort: Record<string, string>
   /** Settings of the ports themselves (model/ioState.ts). */
@@ -589,6 +596,8 @@ export function createPm7State(): Pm7State {
       rec: ['', ''],
     },
     racks: [],
+    online: [],
+    dante: createDante(),
     portToPort: {},
     io: createIo(),
     links: { of: times(CHANNELS + MIXES + MATRICES + 2, () => -1), params: times(104, () => ''), buses: times(104, () => '') },
@@ -609,7 +618,7 @@ export function createPm7State(): Pm7State {
       graph: { eq: true, rta: false, peak: false, hold: false, ballistics: false, slow: false },
       assign: { dca: 0, mute: 0, bySel: false }, buffers: { eq: '', dyn: '', delay: '' }, copy: { ch: [0, 0], bus: [0, 0] },
       patch: { row: [0, 0, 0, 0, 0], col: [0, 0, 0, 0, 0], top: [0, 0, 0, 0, 0], left: [0, 0, 0, 0, 0], show: 'A', cont: '', mode: 'HY1', nameTop: [0, 0, 0, 0, 0] },
-      kbd: { caret: 0, shift: false, clip: '' }, hideIcons: false, temp: '', job: { picks: '', from: '', step: 'from', page: 0, out: false, bySel: true, mtx: false }, over: '', edit: '', lib: 1, port: 0, oscTab: 0, cueTop: [0, 0], templates: {}, alt: false, marks: times(48, () => ''), locked: false,
+      kbd: { caret: 0, shift: false, clip: '' }, dt: { tab: 'DEVICE LIST', pick: 0, unit: 1, label: '', ins: 32, outs: 32, id: 1, sec: 'DAISY CHAIN', top: 0, left: 0 }, hideIcons: false, temp: '', job: { picks: '', from: '', step: 'from', page: 0, out: false, bySel: true, mtx: false }, over: '', edit: '', lib: 1, port: 0, oscTab: 0, cueTop: [0, 0], templates: {}, alt: false, marks: times(48, () => ''), locked: false,
       setup: { udkTab: 0, pick: '', fbay: 0, flayer: 0, ffader: 0, fclip: '', spTop: [0, 0], spTo: ['mix 1', 'mtx 1'], busTab: 0, date: clock(), dev: 'CS1', init: times(4, () => true), calib: [true, true], test: times(8, () => false), pass: ['', ''], passAt: 0 },
       sc: { tab: 'comment', sort: 'no', down: false, multi: false, from: 0, at: -1, open: '', row: 0, col: 0, rackTab: 0, cell: 'fader|ch 1', does: 'store', title: '', comment: '', field: 'title', overlay: false, back: '', draft: '', fadePage: 0, bySel: true, paste: filters(), to: '', many: 'SINGLE', pick: 0 },
       rk: { top: 0, insTop: 0, geqTop: 0, at: 0, gat: 0, side: 0, tab: 'REVERB', pick: '', ver: 'STEREO', place: 0, to: '', group: 0, assist: false, back: 'rack/send', faders: -1, cue: ['', ''], clip: '', geqClip: '', auTop: 0, auSel: 0, taps: [], links: 0, h3: 0, typed: '', zoom: 3, eqZoom: 1 },
@@ -752,6 +761,8 @@ export function parsePm7State(raw: unknown): Pm7State {
   s.buses.chMate = s.buses.chMate.map((m, i) => (Math.abs(m - i) === 1 && s.buses.chMate[m] === i ? m : -1))
   s.rack = repairRack(r.rack)
   s.io = repairIo(r.io)
+  s.dante = repairDante({ ...s.dante, off: (r.dante?.off ?? []) as number[] })
+  s.online = (Array.isArray(r.online) ? r.online : []).filter((x) => x && Number.isInteger(x.unit) && typeof x.model === 'string').map((x) => ({ unit: x.unit, model: x.model }))
   s.talk.groups = s.talk.groups.map((_, i) => record(r.talk?.groups?.[i], (v) => v === true))
   s.osc.to = record(r.osc?.to, (v) => v === true)
   s.setup.pc = record(r.setup?.pc, (v) => typeof v === 'number' && v > 0)
