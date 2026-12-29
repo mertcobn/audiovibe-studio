@@ -35,12 +35,18 @@ it('landing: the devices are tabs, best mixer first; picking one shows its drawi
   const tabs = (name: string) => within(screen.getByRole('group', { name })).getAllByRole('button').map((b) => b.textContent)
   expect(tabs('Mikser')).toEqual(['PM7', 'DM7', 'CL5', 'X32'])
   expect(tabs('Stage box')).toEqual(['Rio3224-D3', 'RPio622', 'Rio3224-D2', 'Rio3224-D'])
+  // panelde nasıl kurulduğu (yazısız çizim): kaynak, stage box, mikser
+  expect(screen.getByRole('img', { name: 'Kaynak → RPio622 → PM7' })).toBeInTheDocument()
   const first = screen.getByRole('img', { name: 'Yamaha RIVAGE PM7' })
   const scale = first.getAttribute('viewBox')
   await app.user.click(screen.getByRole('button', { name: 'RPio622' }))
   expect(screen.getByRole('button', { name: 'RPio622' })).toHaveAttribute('aria-pressed', 'true')
   expect(screen.getByRole('img', { name: 'Yamaha RPio622' })).toHaveAttribute('viewBox', scale)
   expect(screen.queryByRole('img', { name: 'Yamaha RIVAGE PM7' })).toBeNull()
+  await app.user.click(screen.getByRole('button', { name: 'X32' }))
+  expect(screen.getByRole('img', { name: 'Kaynak → X32' })).toBeInTheDocument()
+  await app.user.click(screen.getByRole('button', { name: 'Rio3224-D2' }))
+  expect(screen.getByRole('img', { name: 'Kaynak → Rio3224-D2 → CL5' })).toBeInTheDocument()
   // yalnız çizim: tıklamak sayfadan çıkarmaz
   expect(app.router.state.location.pathname).toBe('/')
 })

@@ -5,10 +5,12 @@ import { isReady, type Workspace as WorkspaceData } from '../../domain/workspace
 import { findDeviceType } from '../../domain/catalog'
 import { isStageType } from '../../domain/stage'
 import { usePanel } from '../../state/PanelProvider'
-import { Button } from '../../ui/Button'
+import { Button, linkButton } from '../../ui/Button'
 import { Dialog } from '../../ui/Dialog'
 import { FullscreenHost } from '../../ui/fullscreen'
 import { Led } from '../../ui/Led'
+import { Loading } from '../../ui/Loading'
+import { NotFound } from '../NotFound'
 import { ExportMenu } from '../ExportMenu'
 import { LeaveDialog } from '../LeaveDialog'
 import { SetupSteps } from '../SetupSteps'
@@ -91,7 +93,7 @@ export function WorkspaceScreen({ blank = false }: { blank?: boolean }) {
     return () => window.removeEventListener('beforeunload', onUnload)
   }, [draftMode, dirty])
 
-  if (!ws) return loaded && !draftMode ? <p className="mt-10 text-muted">{t('workspace.notFound')}</p> : null
+  if (!ws) return loaded && !draftMode ? <NotFound text={t('workspace.notFound')} /> : <Loading />
   // Mikser ve ses kaynağı seçilmeden açılmaz (Mert, 9 Aralık 2026): proje kuruluma, taslak kurulum adımlarına.
   const ready = isReady(ws)
   if (!ready && !draftMode) return <Navigate to={`/p/${ws.id}/equipment`} replace />
@@ -152,7 +154,7 @@ export function WorkspaceScreen({ blank = false }: { blank?: boolean }) {
           ) : (
             <>
               {!storageOk ? <Led state="warn" label={t('workspace.notSaving')} /> : pending ? <Led state="off" label={t('workspace.saving')} /> : <Led state="ok" label={t('workspace.saved')} />}
-              <Link to={`/p/${ws.id}`} className="rounded-md border border-border-strong bg-card px-3 py-2 hover:bg-hover">{t('workspace.projectPage')}</Link>
+              <Link to={`/p/${ws.id}`} className={linkButton()}>{t('workspace.projectPage')}</Link>
             </>
           )}
         </div>
@@ -171,7 +173,7 @@ export function WorkspaceScreen({ blank = false }: { blank?: boolean }) {
                   <DeviceTab ws={ws} device={device} />
                 </DeviceErrorBoundary>
               )
-                : tab === STAGE_TAB ? <Suspense fallback={null}><StageTab ws={ws} /></Suspense>
+                : tab === STAGE_TAB ? <Suspense fallback={<Loading />}><StageTab ws={ws} /></Suspense>
                 : <div className="max-w-3xl"><SetupSteps ws={ws} /></div>}
             </FullscreenHost>
           </div>

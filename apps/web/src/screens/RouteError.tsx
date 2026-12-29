@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useRouteError } from 'react-router'
 import { isChunkLoadError, pageReload, reloadOnce } from '../chunkReload'
-import { Button } from '../ui/Button'
+import { Button, linkButton } from '../ui/Button'
 
 export function RouteError() {
   const error = useRouteError()
@@ -20,9 +20,12 @@ export function RouteError() {
     <div className="grid min-h-dvh place-items-center bg-bg p-6 text-ink">
       <div className="flex flex-col items-center gap-4">
         <h1 className="text-lg font-semibold">{t(chunk ? 'routeError.updated' : 'routeError.failed')}</h1>
-        <Button variant="primary" onClick={() => pageReload.fn()}>
-          {t('routeError.reload')}
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="primary" onClick={() => pageReload.fn()}>
+            {t('routeError.reload')}
+          </Button>
+          {!chunk && <a href="/panel" className={linkButton()}>{t('notFound.toPanel')}</a>}
+        </div>
       </div>
     </div>
   )

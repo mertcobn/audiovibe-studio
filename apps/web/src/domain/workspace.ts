@@ -62,7 +62,7 @@ export const UPLOAD_DEVICE_ID = 'upload'
 
 /** Seçili kaynakların kablo alan cihaz hâli: sitenin sesleri ya da yüklediğim sesler (ikisi birlikte seçilmez). */
 export function sourceDevices(ws: Workspace): Device[] {
-  if (ws.sources.includes('builtin')) return [{ id: SOURCE_DEVICE_ID, type: 'builtin', label: 'Sitenin sesleri' }]
+  if (ws.sources.includes('builtin')) return [{ id: SOURCE_DEVICE_ID, type: 'builtin', label: 'Hazır kayıtlar' }]
   if (ws.sources.includes('upload')) return [{ id: UPLOAD_DEVICE_ID, type: 'upload', label: 'Yüklediğim sesler' }]
   if (ws.sources.includes('daw')) return [{ id: DAW_DEVICE_ID, type: 'daw', label: 'DAW' }]
   return []

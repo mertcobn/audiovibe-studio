@@ -222,7 +222,7 @@ export function FitFrame({ width, height, children, overlay, controls }: { width
   const onUp = () => { drag.current = null }
 
   return (
-    <div ref={ref} className="relative h-full w-full overflow-hidden rounded-lg bg-[#08090b]"
+    <div ref={ref} className="relative h-full w-full overflow-hidden rounded-lg bg-[var(--canvas-bg)]"
       style={{ overscrollBehavior: 'contain', cursor: grab ? 'grab' : undefined }}
       onPointerEnter={() => (hover.current = true)} onPointerLeave={() => (hover.current = false)}
       onPointerDownCapture={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
@@ -235,17 +235,17 @@ export function FitFrame({ width, height, children, overlay, controls }: { width
           <Navigator view={view} box={box} fit={{ w: width * s, h: height * s }} ratio={width / height} label={t('fit.navigator')}
             onGo={(v) => go(v, false)} />
         )}
-        <div className="flex h-9 items-center overflow-hidden rounded-md bg-[#16181b] text-sm text-white shadow-lg ring-1 ring-white/20">
+        <div className="flex h-9 items-center overflow-hidden rounded-md bg-overlay text-sm text-overlay-ink shadow-lg ring-1 ring-[var(--overlay-ring)]">
           {zoom > 100 && (
             <>
               <button type="button" onClick={() => go(zoomAt(target.current, 1 / ZOOM_STEP, box.w / 2, box.h / 2, box, geo.current.fit), true)}
-                aria-label={t('fit.zoomOut')} title={t('fit.zoomOut')} className="h-full px-2.5 hover:bg-[#2a2d33]">−</button>
+                aria-label={t('fit.zoomOut')} title={t('fit.zoomOut')} className="h-full px-2.5 hover:bg-overlay-hover">−</button>
               <button type="button" onClick={() => go(FIT, true)} aria-label={t('fit.zoomFit')} title={t('fit.zoomFit')}
-                className="h-full px-1.5 tabular-nums hover:bg-[#2a2d33]">%{zoom}</button>
+                className="h-full px-1.5 tabular-nums hover:bg-overlay-hover">%{zoom}</button>
             </>
           )}
           <button type="button" onClick={() => go(zoomAt(target.current, ZOOM_STEP, box.w / 2, box.h / 2, box, geo.current.fit), true)}
-            aria-label={t('fit.zoomIn')} title={t('fit.zoomIn')} className="h-full px-2.5 hover:bg-[#2a2d33]">+</button>
+            aria-label={t('fit.zoomIn')} title={t('fit.zoomIn')} className="h-full px-2.5 hover:bg-overlay-hover">+</button>
         </div>
         {controls}
         <FullscreenButton full={full} onToggle={toggle} />
@@ -274,7 +274,7 @@ function Navigator({ view, box, fit, ratio, label, onGo }: {
   return (
     <div role="slider" tabIndex={0} aria-label={label} title={label} data-navigator=""
       aria-valuetext={`${Math.round((r.x + r.w / 2) * 100)}%, ${Math.round((r.y + r.h / 2) * 100)}%`}
-      className="relative cursor-pointer touch-none rounded-md bg-[#16181b] shadow-lg ring-1 ring-white/20"
+      className="relative cursor-pointer touch-none rounded-md bg-overlay shadow-lg ring-1 ring-[var(--overlay-ring)]"
       style={{ width: W, height: H }}
       onPointerDown={(e) => {
         if (e.button !== 0) return

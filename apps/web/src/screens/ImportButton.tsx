@@ -1,11 +1,11 @@
-import { useRef, useState } from 'react'
+import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { addDevice, setDeviceState } from '../domain/workspace'
 import { usePanel } from '../state/PanelProvider'
-import { Led } from '../ui/Led'
+import { useNotice } from '../ui/notice'
 import { MenuButton } from '../ui/Menu'
-import { isMixerText, readMixerText } from './mixerFiles'
+import { isMixerText, readMixerBytes } from './mixerFiles'
 
 /** Kenar çubuğundaki düğmeler. Hepsi sade: parlak düğme sayfanın kendisinde (Yeni proje, Kaydet). */
 export const SIDE_ACTION = 'block w-full rounded-md border border-border-strong bg-card px-3 py-2 text-left text-sm text-ink hover:bg-hover'
@@ -19,7 +19,8 @@ export function ImportButton() {
   const mixerInput = useRef<HTMLInputElement>(null)
   const navigate = useNavigate()
   const input = useRef<HTMLInputElement>(null)
-  const [error, setError] = useState<string | null>(null)
+  // hata sayfanın üstünde çıkar (Shell): telefonda kenar çubuğu kapalıyken de görünür
+  const setError = useNotice()
 
   async function onFile(file: File | undefined) {
     if (!file) return
@@ -42,29 +43,32 @@ export function ImportButton() {
     navigate(r.ws.kind === 'project' ? `/p/${r.ws.id}` : `/w/${r.ws.id}`)
   }
 
-  /** Mikser dosyası (bütün mikserlerin JSON dosyası, X32'nin .scn sahne dosyası): içinde o mikser olan yeni bir proje açılır. */
+  /**
+   * Mikser dosyası (bütün mikserlerin JSON dosyası, CL5'in .CLF'si, X32'nin .scn sahne dosyası): içinde o mikser
+   * olan yeni bir proje açılır.
+   */
   async function onMixerFile(file: File | undefined) {
     if (!file) return
     setError(null)
     if (mixerInput.current) mixerInput.current.value = ''
-    let text: string
+    let bytes: Uint8Array
     try {
-      text = await file.text()
+      bytes = typeof file.arrayBuffer === 'function' ? new Uint8Array(await file.arrayBuffer()) : new TextEncoder().encode(await file.text())
     } catch {
       setError(t('import.unreadable'))
       return
     }
-    await importMixer(text, file.name)
+    await importMixer(bytes, file.name)
   }
 
-  async function importMixer(text: string, fileName: string) {
-    const r = await readMixerText(text)
+  async function importMixer(data: string | Uint8Array, fileName: string) {
+    const r = await readMixerBytes(typeof data === 'string' ? new TextEncoder().encode(data) : data)
     if (!r) {
       setError(t('import.notMixer'))
       return
     }
     const { type, state } = r
-    const ws = await createProject(fileName.replace(/(\.cl5)?\.(json|scn)$/i, '') || type.toUpperCase())
+    const ws = await createProject(fileName.replace(/(\.cl5)?\.(json|scn|clf)$/i, '') || type.toUpperCase())
     let id = ''
     update(ws.id, (w) => {
       const a = addDevice(w, type)
@@ -86,13 +90,8 @@ export function ImportButton() {
         ]} />
       <input ref={input} type="file" aria-label={t('files.importProject')} accept=".json,application/json" className="sr-only" tabIndex={-1}
         onChange={(e) => void onFile(e.target.files?.[0])} />
-      <input ref={mixerInput} type="file" aria-label={t('files.importMixer')} accept=".json,.scn,application/json,text/plain" className="sr-only" tabIndex={-1}
+      <input ref={mixerInput} type="file" aria-label={t('files.importMixer')} accept=".json,.scn,.clf,.CLF,application/json,text/plain" className="sr-only" tabIndex={-1}
         onChange={(e) => void onMixerFile(e.target.files?.[0])} />
-      {error && (
-        <div role="alert" className="mx-1 mt-1 text-xs">
-          <Led state="error" label={error} />
-        </div>
-      )}
     </div>
   )
 }

@@ -55,11 +55,11 @@ async function run({ add, tab, on, next }, site) {
     const source = (name) => sp.getByRole('button', { name, exact: true }).click()
     const open = async () => {
       await sp.getByRole('link', { name: 'Projeye dön' }).click()
-      await sp.getByRole('link', { name: 'Çalışma alanını aç →' }).click()
+      await sp.getByRole('link', { name: 'Cihazları aç →' }).click()
       await sp.getByRole('tab', { name: tab }).click()
       await sp.waitForTimeout(3500)
     }
-    await source(site ? 'Sitenin sesleri' : 'DAW')
+    await source(site ? 'Hazır kayıtlar' : 'DAW')
     await open()
     if (site) {
       await sp.mouse.click(...next)

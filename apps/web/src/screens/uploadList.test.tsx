@@ -21,6 +21,8 @@ it('Yüklediğim sesler: files become channels in this browser, plugged into the
   const sources = await screen.findByRole('group', { name: 'Ses kaynağı' })
   await app.user.click(within(sources).getByRole('button', { name: 'Yüklediğim sesler' }))
   const box = screen.getByRole('group', { name: 'Yüklediğim sesler' })
+  // sesler hesaba değil bu tarayıcıya kaydedilir: kutu bunu söyler
+  expect(within(box).getByText('Yalnız bu tarayıcıda')).toBeInTheDocument()
   const files = [new File(['x'], 'Kick.wav', { type: 'audio/wav' }), new File(['x'], 'keys.mp3', { type: 'audio/mpeg' }), new File(['x'], 'long.wav', { type: 'audio/wav' })]
   await app.user.upload(within(box).getByLabelText('Dosya ekle'), files)
   await waitFor(() => expect(ws().uploads?.map((c) => c.name)).toEqual(['Kick', 'Keys L', 'Keys R']))
@@ -34,7 +36,7 @@ it('Yüklediğim sesler: files become channels in this browser, plugged into the
   expect(ws().uploads?.map((c) => c.name)).toEqual(['Keys L', 'Keys R'])
   await waitFor(async () => expect(await hasTracks(ids)).toEqual(new Set(ids.slice(1))))
 
-  await app.user.click(within(sources).getByRole('button', { name: 'Sitenin sesleri' }))
+  await app.user.click(within(sources).getByRole('button', { name: 'Hazır kayıtlar' }))
   expect(ws().sources).toEqual(['builtin'])
   expect(screen.queryByRole('group', { name: 'Yüklediğim sesler' })).toBeNull()
   expect(ws().cables.some((c) => c.from.startsWith('upload:'))).toBe(false)

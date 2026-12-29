@@ -2,11 +2,12 @@ import { useTranslation } from 'react-i18next'
 import { findDeviceType } from '../domain/catalog'
 import { exportFileName, exportWorkspace } from '../domain/fileFormat'
 import type { Device, Workspace } from '../domain/workspace'
-import { MIXER_FILE_TYPES, mixerDownloads } from './mixerFiles'
+import { MIXER_FILE_TYPES, MIXER_FORMATS, mixerDownloads } from './mixerFiles'
 import { MenuButton } from '../ui/Menu'
+import { buttonClass } from '../ui/Button'
 
-function downloadText(name: string, text: string, type = 'application/json') {
-  const url = URL.createObjectURL(new Blob([text], { type }))
+function downloadText(name: string, text: string | Uint8Array, type = 'application/json') {
+  const url = URL.createObjectURL(new Blob([text as BlobPart], { type }))
   const a = document.createElement('a')
   a.href = url
   a.download = name
@@ -25,12 +26,12 @@ export function ExportMenu({ ws }: { ws: Workspace }) {
   const mixers = ws.devices.filter((d) => findDeviceType(d.type)?.category === 'mixer')
   return (
     <MenuButton label={t('files.export')}
-      className="inline-flex min-h-10 items-center gap-2 rounded-md border border-border-strong bg-card px-3.5 text-sm text-ink hover:bg-hover"
+      className={buttonClass()}
       items={[
         { label: ws.kind === 'project' ? t('files.exportProject') : t('files.exportWork'), onSelect: () => downloadText(exportFileName(ws), exportWorkspace(ws)) },
         ...mixers.map((m) =>
           MIXER_FILE_TYPES.includes(m.type)
-            ? { label: t('files.exportMixer', { name: m.label }), onSelect: () => void downloadMixer(ws, m) }
+            ? { label: t('files.exportMixer', { name: m.label }), note: MIXER_FORMATS[m.type], onSelect: () => void downloadMixer(ws, m) }
             : { label: t('files.exportMixer', { name: m.label }), disabled: true, note: t('files.later') },
         ),
       ]} />

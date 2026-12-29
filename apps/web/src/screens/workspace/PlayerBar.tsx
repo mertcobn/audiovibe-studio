@@ -91,8 +91,8 @@ export function PlayerBar({ ws, onMixer }: { ws: Workspace; onMixer?: (mixerId: 
         <span className="font-mono text-xs tabular-nums text-muted">{formatTime(tr.position)}</span>
         <div role="slider" aria-label={t('player.position')} aria-valuemin={0} aria-valuemax={Math.round(tr.duration)} aria-valuenow={Math.round(tr.position)}
           aria-valuetext={formatTime(tr.position)} tabIndex={ready ? 0 : -1}
-          onPointerDown={onDown} onPointerMove={onMove} onKeyDown={onKey} className={`h-1.5 touch-none outline-none focus-visible:ring-2 focus-visible:ring-accent flex-1 overflow-hidden rounded-full bg-hover ${ready ? 'cursor-pointer' : 'opacity-50'}`}>
-          <div className="h-full bg-ink-soft" style={{ width: `${tr.duration ? (tr.position / tr.duration) * 100 : 0}%` }} />
+          onPointerDown={onDown} onPointerMove={onMove} onKeyDown={onKey} className={`h-1.5 touch-none outline-none focus-visible:ring-2 focus-visible:ring-teal flex-1 overflow-hidden rounded-full bg-hover ${ready ? 'cursor-pointer' : 'opacity-50'}`}>
+          <div className="h-full bg-teal" style={{ width: `${tr.duration ? (tr.position / tr.duration) * 100 : 0}%` }} />
         </div>
         <span className="font-mono text-xs tabular-nums text-muted">{formatTime(tr.duration)}</span>
         {status && <span className="text-xs text-muted">{status}</span>}

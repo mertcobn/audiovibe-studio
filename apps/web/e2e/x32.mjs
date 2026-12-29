@@ -59,7 +59,7 @@ const peak = (ms = 1500) => sp.evaluate(async (ms) => {
   for (let k = 0; k < ms / 40; k++) { const d = new Float32Array(4096); window.__a?.getFloatTimeDomainData(d); for (const v of d) p = Math.max(p, Math.abs(v)); await new Promise((r) => setTimeout(r, 40)) }
   return p ? 20 * Math.log10(p) : -Infinity
 }, ms)
-const bar = sp.getByRole('region', { name: 'Sitenin sesleri' })
+const bar = sp.getByRole('region', { name: 'Hazır kayıtlar' })
 const results = {}
 
 await step('X32 + 2 PA + the site\'s sounds: the source plugs into X32 IN 1-26; PHONES plays', async () => {
@@ -69,15 +69,15 @@ await step('X32 + 2 PA + the site\'s sounds: the source plugs into X32 IN 1-26; 
   await sp.getByLabel('Proje adı').fill('X32 denemesi')
   await sp.getByRole('button', { name: 'Oluştur' }).click()
   await sp.getByRole('button', { name: 'Behringer X32 ekle', exact: true }).click()
-  await sp.getByRole('button', { name: 'Sitenin sesleri' }).click()
+  await sp.getByRole('button', { name: 'Hazır kayıtlar' }).click()
   await sp.getByRole('link', { name: 'Projeye dön' }).click()
-  await sp.getByRole('link', { name: 'Çalışma alanını aç →' }).click()
+  await sp.getByRole('link', { name: 'Cihazları aç →' }).click()
   await sp.getByRole('tab', { name: 'Sahne', exact: true }).click()
   await sp.getByRole('button', { name: 'PA L dinle', exact: true }).waitFor() // PA and subs come ready
   await sp.getByRole('tab', { name: 'X32 1' }).click()
   await sp.getByRole('button', { name: 'MUTE 01' }).waitFor()
   await sp.mouse.click(5, 300)
-  await sp.waitForFunction(() => !document.querySelector('[role=region][aria-label="Sitenin sesleri"]')?.textContent?.includes('Yükleniyor'), null, { timeout: 90000 })
+  await sp.waitForFunction(() => !document.querySelector('[role=region][aria-label="Hazır kayıtlar"]')?.textContent?.includes('Yükleniyor'), null, { timeout: 90000 })
   await bar.getByRole('button', { name: 'Başa al' }).click()
   await sp.waitForTimeout(4000)
   const db = await peak(4000)

@@ -11,9 +11,13 @@ export const MIXER_FILE_TYPES: readonly string[] = ['cl5', 'dm7', 'pm7', 'x32']
 
 export interface DownloadFile {
   name: string
-  text: string
+  /** JSON ve .scn metin, CL5 .CLF bayt */
+  text: string | Uint8Array
   type: string
 }
+
+/** Dışa aktar menüsünde mikserin satırında yazan dosya biçimleri. */
+export const MIXER_FORMATS: Record<string, string> = { cl5: 'JSON · .CLF', dm7: 'JSON', pm7: 'JSON', x32: 'JSON · .scn' }
 
 const JSON_TYPE = 'application/json'
 
@@ -31,7 +35,11 @@ export async function mixerDownloads(ws: Workspace, m: Device): Promise<Download
       const cl5 = await import('@audiovibe/cl5')
       const state = isLiveCl5(ws.id, m.id) ? cl5.exportState() : (saved ?? cl5.factoryState(mode))
       // eski adla (cl5-demo-learning) kaydedilmiş bir kayıt yeni adla çıkar
-      return [json(JSON.stringify({ ...(state as object), app: mixerFileApp('cl5') }))]
+      const files = [json(JSON.stringify({ ...(state as object), app: mixerFileApp('cl5') }))]
+      // CL Editor'ün ve gerçek konsolun ayar dosyası (SETUP › SAVE/LOAD'daki gibi); yapılamazsa JSON yine iner
+      const clf = await cl5.stateToClf(state).catch(() => null)
+      if (clf) files.push({ name: `${mixerFileName(m.label, fallback, '')}.CLF`, text: clf, type: 'application/octet-stream' })
+      return files
     }
     case 'dm7': {
       const d = await import('@audiovibe/dm7/host')
@@ -104,6 +112,16 @@ export async function readMixerText(text: string): Promise<{ type: string; state
     state = checked(readMixerState(data, 'x32'), x.parseX32State)
   }
   return model && state ? { type: model, state } : null
+}
+
+/** Dosyanın baytlarından: CL5 .CLF (CL Editor) ya da metin olarak öbür mikser dosyaları (`readMixerText`). */
+export async function readMixerBytes(bytes: Uint8Array): Promise<{ type: string; state: unknown } | null> {
+  const cl5 = await import('@audiovibe/cl5')
+  if (cl5.isClf(bytes)) {
+    const state = cl5.clfToState(bytes, 'plain')
+    return state ? { type: 'cl5', state } : null
+  }
+  return readMixerText(new TextDecoder().decode(bytes))
 }
 
 /** Dosyanın içinden mikser dosyası olup olmadığı (projeyi içe aktar'a verilen bir mikser dosyası da açılır). */

@@ -6,9 +6,10 @@ import type { Workspace } from '../domain/workspace'
 import { usePanel, usePanelStore } from '../state/PanelProvider'
 import { useSession } from '../state/session'
 import { Led } from '../ui/Led'
-import { ThemeToggle } from '../ui/ThemeToggle'
 import { UserMenu } from '../ui/UserMenu'
 import { useTitle } from '../ui/useTitle'
+import { currentLang } from '../i18n'
+import { NoticeContext } from '../ui/notice'
 import { ImportButton, SIDE_ACTION } from './ImportButton'
 
 function Row({ ws, to }: { ws: Workspace; to: string }) {
@@ -16,7 +17,8 @@ function Row({ ws, to }: { ws: Workspace; to: string }) {
     <NavLink
       to={to}
       className={({ isActive }) =>
-        `flex items-center rounded-md px-2 py-2 text-[13px] ${isActive ? 'bg-card font-semibold text-ink ring-1 ring-border' : 'text-ink-soft hover:bg-hover'}`
+        // açık projenin solunda ince turkuaz çizgi (üçüncü renk, az kullanılır)
+        `flex items-center rounded-md px-2 py-2 text-[13px] ${isActive ? 'bg-card font-semibold text-ink shadow-[inset_2px_0_0_var(--teal)] ring-1 ring-border' : 'text-ink-soft hover:bg-hover'}`
       }
     >
       <span className="min-w-0 truncate">
@@ -25,6 +27,9 @@ function Row({ ws, to }: { ws: Workspace; to: string }) {
     </NavLink>
   )
 }
+
+/** Bu kadar kayıttan sonra kenar çubuğunda arama çıkar. */
+const SEARCH_FROM = 10
 
 /** Sol kenar çubuğu + üst çubuk (sağda hesap) + içerik. */
 export function Shell() {
@@ -75,11 +80,19 @@ export function Shell() {
   const routeId = useMatches().at(-1)?.params.id
   useTitle('Panel', workspaces.find((w) => w.id === routeId)?.name)
 
-  const projects = workspaces.filter((w) => w.kind === 'project')
-  const works = workspaces.filter((w) => w.kind === 'work')
+  // son değişen üstte; çok proje olunca arama
+  const [query, setQuery] = useState('')
+  const [notice, setNotice] = useState<string | null>(null)
+  const lang = currentLang()
+  const q = query.trim().toLocaleLowerCase(lang)
+  const newest = [...workspaces].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).filter((w) => !q || w.name.toLocaleLowerCase(lang).includes(q))
+  const projects = newest.filter((w) => w.kind === 'project')
+  const works = newest.filter((w) => w.kind === 'work')
+  const searchable = workspaces.length > SEARCH_FROM
   const label = 'mx-1 mb-0.5 mt-4 text-xs text-muted'
 
   return (
+    <NoticeContext.Provider value={(m) => { setNotice(m); if (m) setMenu(false) }}>
     <div className="flex h-full min-h-0">
       {menu && <div aria-hidden className="fixed inset-0 z-40 bg-black/40 desk:hidden" onClick={() => setMenu(false)} />}
       <aside
@@ -91,7 +104,6 @@ export function Shell() {
         <div className="mb-2 flex items-center justify-between gap-2">
           <Link to="/" className="font-mono text-[17px] font-medium">{t('app.name')}</Link>
           <div className="flex items-center gap-1">
-            <ThemeToggle />
             <button type="button" aria-label={t('sidebar.closeMenu')} onClick={() => setMenu(false)} className="grid size-9 place-items-center rounded-md text-lg text-ink-soft hover:bg-hover desk:hidden">×</button>
           </div>
         </div>
@@ -99,15 +111,23 @@ export function Shell() {
         <Link to="/blank" className={SIDE_ACTION}>{t('sidebar.openBlank')}</Link>
         <ImportButton />
 
+        {searchable && (
+          <div className="relative mt-3">
+            <svg aria-hidden viewBox="0 0 20 20" className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="8.5" cy="8.5" r="5.5" /><path d="M13 13l4 4" /></svg>
+            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} aria-label={t('sidebar.search')}
+              className="w-full rounded-md border border-field-border bg-card py-1.5 pl-8 pr-2.5 text-[13px] text-ink" />
+          </div>
+        )}
+
         <nav aria-label={t('sidebar.projects')} className="flex flex-col gap-0.5">
           <div className={label}>{t('sidebar.projects')}</div>
           {projects.map((ws) => <Row key={ws.id} ws={ws} to={`/p/${ws.id}`} />)}
-          {loaded && projects.length === 0 && <div className="px-2 py-1 text-xs text-muted">{t('sidebar.emptyProjects')}</div>}
+          {loaded && projects.length === 0 && <div className="px-2 py-1 text-xs text-muted">{t(q ? 'sidebar.noMatch' : 'sidebar.emptyProjects')}</div>}
         </nav>
         <nav aria-label={t('sidebar.works')} className="flex flex-col gap-0.5">
           <div className={label}>{t('sidebar.works')}</div>
           {works.map((ws) => <Row key={ws.id} ws={ws} to={`/w/${ws.id}`} />)}
-          {loaded && works.length === 0 && <div className="px-2 py-1 text-xs text-muted">{t('sidebar.emptyWorks')}</div>}
+          {loaded && works.length === 0 && <div className="px-2 py-1 text-xs text-muted">{t(q ? 'sidebar.noMatch' : 'sidebar.emptyWorks')}</div>}
         </nav>
 
       </aside>
@@ -124,9 +144,16 @@ export function Shell() {
               <Led state="warn" label={t(account ? 'sidebar.accountWarning' : storageFull ? 'sidebar.storageFull' : 'sidebar.storageWarning')} />
             </div>
           )}
+          {notice && (
+            <div role="alert" className="mb-4 flex items-center gap-3 rounded-md border border-danger bg-card px-3 py-2.5 text-sm font-medium text-danger">
+              <span className="flex-1">{notice}</span>
+              <button type="button" aria-label={t('common.close')} onClick={() => setNotice(null)} className="grid size-7 place-items-center rounded text-muted hover:bg-hover hover:text-ink">✕</button>
+            </div>
+          )}
           <Outlet />
         </main>
       </div>
     </div>
+    </NoticeContext.Provider>
   )
 }

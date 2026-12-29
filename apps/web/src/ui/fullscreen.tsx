@@ -79,7 +79,7 @@ export function FullscreenButton({ full, onToggle }: { full: boolean; onToggle: 
   const label = full ? t('fit.exitFullscreen') : t('fit.fullscreen')
   return (
     <button type="button" onClick={onToggle} aria-label={label} title={label}
-      className="grid size-9 place-items-center rounded-md bg-[#16181b] text-white shadow-lg ring-1 ring-white/20 hover:bg-[#2a2d33]">
+      className="grid size-9 place-items-center rounded-md bg-overlay text-overlay-ink shadow-lg ring-1 ring-[var(--overlay-ring)] hover:bg-overlay-hover">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
         {full ? <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /> : <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />}
       </svg>

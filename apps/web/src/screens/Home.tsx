@@ -1,15 +1,16 @@
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
 import { catalogByName, type Category } from '../domain/catalog'
 import { isStageType } from '../domain/stage'
 import { setupStatus } from '../domain/status'
+import { addDevice } from '../domain/workspace'
 import { usePanel } from '../state/PanelProvider'
 import { useSession } from '../state/session'
 import { Chip } from '../ui/Chip'
 import { DeviceIcon } from '../ui/DeviceIcon'
 import { Led } from '../ui/Led'
-import { equipmentSummary, relativeTime } from './useWorkspace'
+import { equipmentSummary, exactTime, relativeTime } from './useWorkspace'
 import { WiringSketch } from './WiringSketch'
 
 const RECENT = 3
@@ -26,9 +27,18 @@ export function Home() {
   const navigate = useNavigate()
   const { profile } = useSession()
   const workspaces = usePanel((s) => s.workspaces)
-  const openBlankWith = usePanel((s) => s.openBlankWith)
+  const createProject = usePanel((s) => s.createProject)
+  const update = usePanel((s) => s.update)
+  const [all, setAll] = useState(false)
   const projects = workspaces.filter((w) => w.kind === 'project')
-  const recent = [...projects].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, RECENT)
+  const sorted = [...projects].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+  const recent = all ? sorted : sorted.slice(0, RECENT)
+  // Bir cihazla başlamak yeni bir proje açar (kendiliğinden kaydedilir); kaynak seçilmeden açılmadığı için kuruluma gider.
+  const startWith = async (type: string, name: string) => {
+    const ws = await createProject(name)
+    update(ws.id, (w) => { const r = addDevice(w, type); return r.ok ? r.ws : w })
+    navigate(`/p/${ws.id}/equipment`)
+  }
   const first = profile?.name.trim().split(/\s+/)[0]
   const section = 'mb-2.5 mt-7 text-[15px] font-semibold'
 
@@ -46,7 +56,14 @@ export function Home() {
 
       {recent.length > 0 && (
         <section aria-labelledby="home-recent">
-          <h2 id="home-recent" className={section}>{t('home.recent')}</h2>
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 id="home-recent" className={section}>{t(all ? 'home.all' : 'home.recent')}</h2>
+            {projects.length > RECENT && (
+              <button type="button" onClick={() => setAll((a) => !a)} className="rounded px-1 text-sm text-ink-soft underline-offset-2 hover:text-ink hover:underline">
+                {all ? t('home.fewer') : t('home.showAll', { count: projects.length })}
+              </button>
+            )}
+          </div>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-3.5">
             {recent.map((ws) => (
               <Link key={ws.id} to={`/p/${ws.id}`} className="overflow-hidden rounded-lg border border-border bg-card hover:border-muted">
@@ -55,7 +72,7 @@ export function Home() {
                 </div>
                 <div className="px-3.5 py-3">
                   <div className="font-semibold"><Led state={setupStatus(ws).overall} label={ws.name} truncate /></div>
-                  <div className="mt-1 text-xs text-muted">{relativeTime(ws.updatedAt)}</div>
+                  <div className="mt-1 text-xs text-muted" title={exactTime(ws.updatedAt)}>{relativeTime(ws.updatedAt)}</div>
                   <div className="mt-2 flex flex-wrap gap-1.5">{equipmentSummary(ws).map((s) => <Chip key={s}>{s}</Chip>)}</div>
                 </div>
               </Link>
@@ -74,7 +91,7 @@ export function Home() {
                 <button
                   key={d.type}
                   type="button"
-                  onClick={() => { openBlankWith(d.type); navigate('/blank') }}
+                  onClick={() => void startWith(d.type, d.name)}
                   className="flex flex-col items-center gap-2.5 rounded-lg border border-border bg-card px-3 pb-3 pt-4 text-[13px] hover:border-muted hover:bg-hover"
                 >
                   <DeviceIcon category={d.category} type={d.type} />

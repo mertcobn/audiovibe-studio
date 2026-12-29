@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router'
 import { NOTES_MAX } from '../domain/limits'
 import { usePanel } from '../state/PanelProvider'
 import { Button } from '../ui/Button'
+import { FIELD } from '../ui/field'
 
 export function NewProject() {
   const { t } = useTranslation()
@@ -24,7 +25,7 @@ export function NewProject() {
     navigate(`/p/${ws.id}/equipment`, { replace: true })
   }
 
-  const field = 'w-full rounded-md border border-border-strong bg-card px-3 py-2.5 text-sm outline-none focus:border-ink'
+  const field = FIELD
   return (
     <form onSubmit={submit} className="max-w-xl">
       <h1 className="mb-5 text-[26px] font-semibold">{t('newProject.title')}</h1>

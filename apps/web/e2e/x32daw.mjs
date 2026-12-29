@@ -79,7 +79,7 @@ await step('X32 + DAW: the plugin connects, PHONES hears every tone', async () =
   await sp.getByRole('button', { name: 'Behringer X32 ekle', exact: true }).click()
   await sp.getByRole('button', { name: 'DAW', exact: true }).click()
   await sp.getByRole('link', { name: 'Projeye dön' }).click()
-  await sp.getByRole('link', { name: 'Çalışma alanını aç →' }).click()
+  await sp.getByRole('link', { name: 'Cihazları aç →' }).click()
   await sp.getByRole('tab', { name: 'X32 1' }).click()
   await sp.getByRole('button', { name: 'MUTE 01' }).waitFor()
   await sp.mouse.click(5, 300)

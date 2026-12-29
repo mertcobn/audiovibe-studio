@@ -7,12 +7,13 @@ import { PanelProvider } from '../state/PanelProvider'
 import { browserPrefs, startPrefsSync, type Prefs } from '../state/prefs'
 import { useSession } from '../state/session'
 import { createPanelStore } from '../state/store'
+import { Loading } from '../ui/Loading'
 
 /** Giriş yapılmamışsa giriş sayfasına gönderir (dönülecek adresle). Girişliyse kullanıcının kendi kayıtlarını açar. */
 export function RequireSession({ children }: { children: ReactNode }) {
   const { status, profile, adapter } = useSession()
   const location = useLocation()
-  if (status === 'loading') return null
+  if (status === 'loading') return <Loading page />
   if (status === 'signed-out') {
     const here = location.pathname + location.search
     return <Navigate to={`/login?next=${encodeURIComponent(here)}`} replace />
@@ -37,5 +38,5 @@ function AccountPanel({ adapter, prefs, children }: { adapter: AuthAdapter; pref
     moveLocalToAccount(localRepo(), repo).finally(() => { if (live) setReady(true) })
     return () => { live = false }
   }, [repo])
-  return ready ? <PanelProvider store={store}>{children}</PanelProvider> : null
+  return ready ? <PanelProvider store={store}>{children}</PanelProvider> : <Loading page />
 }

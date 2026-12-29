@@ -50,7 +50,7 @@ const peak = (ms = 1500) => sp.evaluate(async (ms) => {
   for (let k = 0; k < ms / 40; k++) { const d = new Float32Array(4096); window.__a?.getFloatTimeDomainData(d); for (const v of d) p = Math.max(p, Math.abs(v)); await new Promise((r) => setTimeout(r, 40)) }
   return p ? 20 * Math.log10(p) : -Infinity
 }, ms)
-const bar = sp.getByRole('region', { name: 'Sitenin sesleri' })
+const bar = sp.getByRole('region', { name: 'Hazır kayıtlar' })
 const results = {}
 
 
@@ -63,17 +63,17 @@ async function project(name, devices) {
   await sp.getByRole('link', { name: '+ Yeni proje' }).first().click()
   await sp.getByLabel('Proje adı').fill(name)
   await sp.getByRole('button', { name: 'Oluştur' }).click()
-  await sp.getByRole('button', { name: 'Sitenin sesleri' }).click()
+  await sp.getByRole('button', { name: 'Hazır kayıtlar' }).click()
   for (const d of devices) await add(d)
 }
 async function open() {
   await sp.getByRole('link', { name: 'Projeye dön' }).click()
-  await sp.getByRole('link', { name: 'Çalışma alanını aç →' }).click()
+  await sp.getByRole('link', { name: 'Cihazları aç →' }).click()
 }
 async function heard(tab, key) {
   await sp.getByRole('tab', { name: tab, exact: true }).click()
   await sp.waitForTimeout(1500)
-  await sp.waitForFunction(() => !document.querySelector('[role=region][aria-label="Sitenin sesleri"]')?.textContent?.includes('Yükleniyor'), null, { timeout: 90000 })
+  await sp.waitForFunction(() => !document.querySelector('[role=region][aria-label="Hazır kayıtlar"]')?.textContent?.includes('Yükleniyor'), null, { timeout: 90000 })
   await bar.getByRole('button', { name: 'Başa al' }).click()
   await sp.waitForTimeout(3000)
   const db = await peak(4000)
@@ -94,7 +94,7 @@ await step('FOH CL5, MON X32 and REC X32 all hear the source', async () => {
   await heard('CL5 1', 'cl5-foh')
   await heard('X32 1', 'x32-mon')
   await heard('X32 2', 'x32-rec')
-  expect((await bar.getByRole('button', { name: 'Kayıt' }).getAttribute('aria-pressed')) === 'true', 'Kayıt picked')
+  expect((await bar.getByRole('button', { name: 'REC' }).getAttribute('aria-pressed')) === 'true', 'REC picked')
 })
 await step('Sahne: REC at the left side of the stage', async () => {
   await sp.getByRole('tab', { name: 'Sahne', exact: true }).click()
@@ -107,7 +107,7 @@ for (const [rec, model, key] of [['DM7 1', 'Yamaha DM7', 'dm7-rec'], ['PM7 1', '
     await open()
     await heard('CL5 1', `${key}-foh`)
     await sp.getByRole('tab', { name: rec, exact: true }).click()
-    await bar.getByRole('button', { name: 'Kayıt' }).click()
+    await bar.getByRole('button', { name: 'REC' }).click()
     await heard(rec, key)
     expect(await sp.getByRole('tab', { name: /plitter/ }).count() === 0, 'no splitter')
   })

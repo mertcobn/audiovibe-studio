@@ -237,7 +237,7 @@ describe('the site\'s sounds (26 channels) are plugged into the first Rio', () =
   it('is a source device with 26 named outputs, only while chosen', () => {
     expect(allDevices(base()).map((d) => d.id)).toEqual([])
     const ws = toggleSource(base(), 'builtin')
-    expect(allDevices(ws)[0]).toEqual({ id: SOURCE_DEVICE_ID, type: 'builtin', label: 'Sitenin sesleri' })
+    expect(allDevices(ws)[0]).toEqual({ id: SOURCE_DEVICE_ID, type: 'builtin', label: 'Hazır kayıtlar' })
   })
 
   it('choosing the source wires CH 1-26 to IN 1-26 of the first Rio; dropping it pulls them out', () => {

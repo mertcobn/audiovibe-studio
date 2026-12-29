@@ -36,11 +36,11 @@ it('Esc closes the menu', async () => {
   expect(screen.queryByRole('menu')).toBeNull()
 })
 
-it('saved work export menu says Çalışmayı dışa aktar', async () => {
+it('saved work export menu says Taslağı dışa aktar', async () => {
   const app = await renderApp('/panel')
   await app.router.navigate(`/w/${idOf(app, 'Matrix denemesi')}`)
   await app.user.click(await screen.findByRole('button', { name: 'Dışa aktar' }))
-  expect(screen.getByRole('menuitem', { name: 'Çalışmayı dışa aktar' })).toBeEnabled()
+  expect(screen.getByRole('menuitem', { name: 'Taslağı dışa aktar' })).toBeEnabled()
   expect(screen.getByRole('menuitem', { name: 'CL5 1 dosyasını dışa aktar' })).toBeEnabled()
 })
 

@@ -4,13 +4,16 @@ import { Link, useNavigate } from 'react-router'
 import { setupStatus } from '../domain/status'
 import { isReady } from '../domain/workspace'
 import { usePanel } from '../state/PanelProvider'
-import { Button } from '../ui/Button'
+import { Button, linkButton } from '../ui/Button'
 import { Card } from '../ui/Card'
 import { Chip } from '../ui/Chip'
 import { Dialog } from '../ui/Dialog'
 import { Led } from '../ui/Led'
+import { INLINE_FIELD } from '../ui/field'
+import { Loading } from '../ui/Loading'
+import { NotFound } from './NotFound'
 import { ExportMenu } from './ExportMenu'
-import { equipmentSummary, relativeTime, useRouteWorkspace } from './useWorkspace'
+import { equipmentSummary, exactTime, relativeTime, useRouteWorkspace } from './useWorkspace'
 import { NOTES_MAX } from '../domain/limits'
 
 export function ProjectPage() {
@@ -29,7 +32,7 @@ export function ProjectPage() {
 
   useEffect(() => setName(ws?.name ?? ''), [ws?.id, ws?.name])
 
-  if (!ws) return loaded ? <p className="mt-10 text-muted">{t('project.notFound')}</p> : null
+  if (!ws) return loaded ? <NotFound text={t('project.notFound')} /> : <Loading />
 
   const rename = (next: string) => {
     setName(next)
@@ -53,11 +56,11 @@ export function ProjectPage() {
           if (e.key === 'Enter' || e.key === 'Escape') (e.currentTarget as HTMLInputElement).blur()
         }}
         maxLength={120}
-        className="-ml-1 w-full min-w-0 text-ellipsis rounded bg-transparent px-1 text-[26px] font-semibold leading-tight outline-none hover:bg-hover focus:bg-card focus:ring-1 focus:ring-border"
+        className={`-ml-1 w-full min-w-0 text-ellipsis text-[26px] font-semibold leading-tight ${INLINE_FIELD}`}
       />
-      <div className="text-sm text-muted">{t('project.lastChange', { when: relativeTime(ws.updatedAt) })}</div>
+      <div className="text-sm text-muted" title={exactTime(ws.updatedAt)}>{t('project.lastChange', { when: relativeTime(ws.updatedAt) })}</div>
       <div className="my-1 flex flex-wrap gap-2">
-        <Link to={isReady(ws) ? `/w/${ws.id}` : `/p/${ws.id}/equipment`} className="rounded-md bg-accent px-4 py-2.5 text-sm font-semibold text-accent-ink hover:opacity-90">
+        <Link to={isReady(ws) ? `/w/${ws.id}` : `/p/${ws.id}/equipment`} className={linkButton('primary')}>
           {isReady(ws) ? t('project.openWorkspace') : t('project.continueSetup')}
         </Link>
         <Button
@@ -107,7 +110,7 @@ export function ProjectPage() {
           maxLength={NOTES_MAX}
           onChange={(e) => update(ws.id, (w) => ({ ...w, notes: e.target.value }))}
           rows={5}
-          className="w-full resize-y bg-transparent text-sm outline-none"
+          className="w-full resize-y rounded bg-transparent text-sm"
         />
       </Card>
 

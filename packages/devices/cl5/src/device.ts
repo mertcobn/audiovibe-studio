@@ -6,6 +6,8 @@ import { createElement } from 'react'
 import { produce } from 'immer'
 import { clearLineCheck, fillLineCheck, setStartupMode, startupConsole, startupMode, type Startup } from './model/lineCheck'
 import { parseConsole, SAVE_APP, saveFileName, serializeConsole } from './model/saveLoad'
+import { clfToConsole, consoleToClf, isClf } from './model/clfConsole'
+import clfTemplateUrl from './model/clf-fixtures/01-bos.CLF?url'
 import { createFrontPanel } from './model/frontPanel'
 import { setAudioActive, setAudioBase, setOtherMix, setExtraMix } from './audio/engine'
 import { linkChannels, mixArgs, setExtraClaim, setOtherClaim, silentLoad, startAudio as bridge } from './ui/audioBridge'
@@ -56,6 +58,44 @@ export function parseFile(text: string): { ok: true; state: unknown } | { ok: fa
   const r = parseConsole(text)
   // a file saved under the project's old name (cl5-demo-learning) is kept under the new one
   return r.ok ? { ok: true, state: { ...JSON.parse(text), app: SAVE_APP } } : { ok: false, error: r.error }
+}
+
+/** The empty CL Editor file that a .CLF starts from (fetched once). */
+let clfTemplate: Promise<Uint8Array> | null = null
+const getClfTemplate = () =>
+  (clfTemplate ??= fetch(clfTemplateUrl).then(async (r) => {
+    if (!r.ok) throw new Error(`CLF template ${r.status}`)
+    return new Uint8Array(await r.arrayBuffer())
+  }).catch((e) => { clfTemplate = null; throw e }))
+
+/**
+ * A saved state (exportState / factoryState / the project's record) as a CL settings file (.CLF, RM p211),
+ * the same file SETUP → SAVE/LOAD downloads. Null when the state is not a CL5 save.
+ */
+export async function stateToClf(state: unknown): Promise<Uint8Array | null> {
+  let r: ReturnType<typeof parseConsole>
+  try {
+    r = parseConsole(JSON.stringify(state))
+  } catch {
+    return null
+  }
+  return r.ok ? consoleToClf(r.console, await getClfTemplate()) : null
+}
+
+/** Whether these bytes are a CL settings file (.CLF). */
+export { isClf }
+
+/**
+ * A .CLF as a saved state (like exportState): the values whose place in the file is known, over a fresh
+ * console. Null when the file cannot be read.
+ */
+export function clfToState(bytes: Uint8Array, mode: Startup = startupMode()): unknown {
+  if (!isClf(bytes)) return null
+  try {
+    return JSON.parse(serializeConsole(clfToConsole(startupConsole(mode), bytes), new Date(), createFrontPanel()))
+  } catch {
+    return null
+  }
 }
 
 /** Factory console (Scene 000) with the line check, front-panel knobs at the site defaults. */
