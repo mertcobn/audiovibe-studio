@@ -316,7 +316,7 @@ function Defs() {
       {v('cl5-deck-in', HINGE_Y, HINGE_Y + 60, [[HINGE_Y, '#fff', 0], [HINGE_Y + 60, '#fff']])}
       <mask id="cl5-deck-mask" maskUnits="userSpaceOnUse" x={0} y={HINGE_Y} width={W} height={END - HINGE_Y}><rect x={0} y={HINGE_Y} width={W} height={END - HINGE_Y} fill="url(#cl5-deck-in)" /></mask>
       <clipPath id="cl5-face-clip"><path d={FACE} /></clipPath>
-      {v('cl5-top-light', 31, 470, [[31, '#fff', 0.45], [33, '#000', 0.1], [40, '#fff', 0.2], [46, '#fff', 0.17], [56, '#fff', 0.06], [62, '#fff', 0.03], [470, '#fff', 0]])}
+      {v('cl5-top-light', 31, 470, [[31, '#fff', 0.45], [33, '#000', 0.1], [40, '#fff', 0.2], [46, '#fff', 0.17], [56, '#fff', 0.06], [62, '#fff', 0.03], [160, '#fff', 0], [470, '#000', 0.2]])}
       {v('cl5-cl-light', flat(470), 640, [[flat(470), '#000', 0.22], [flat(510), '#000', 0.06], [538, '#fff', 0.02], [556, '#fff', 0.09], [575, '#fff', 0.05], [640, '#fff', 0]])}
       {vs('cl5-cheek-v', 32, 1530, [[32, '#6b696a'], [44, '#5a5859'], [80, '#4e4c4d'], [300, '#535253'], [500, '#525151'], [545, '#686767'], [590, '#6e6d6d'], [900, '#6b6a6a'], [1340, '#5f5e5e'], [1430, '#646363'], [1470, '#4c4b4b'], [1530, '#282727']])}
       <linearGradient id="cl5-cheek-h" gradientUnits="userSpaceOnUse" x1="0" x2="1" y1="0" y2="0" gradientTransform={`matrix(38 0 -90 ${END - 35} 112 100)`}>

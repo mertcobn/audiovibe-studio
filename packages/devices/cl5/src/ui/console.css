@@ -69,7 +69,7 @@
 .b-line { fill: none; stroke: #c2c2c2; stroke-width: 1.9; }
 .b-thin { fill: none; stroke: #adadad; stroke-width: 1.2; }
 .b-bell { fill: none; stroke: #b9b9b9; stroke-width: 1; }
-.b-plate { fill: #b3b4b6; }
+.b-plate { fill: #9e9fa1; }
 .b-logo { fill: #d3d3d3; }
 .b-silver { fill: #c6c9cc; }
 .b-pressed { fill: #2f2f2f; }
@@ -169,15 +169,15 @@
   overflow: visible;
   pointer-events: none;
 }
-.encoder.cap-pink { --cap: #c14268; --foot: #4a2637; }
-.encoder.cap-blue { --cap: #1f487e; --foot: #26253c; }
-.encoder.cap-cyan { --cap: #108ab2; --foot: #1f4a54; }
-.encoder.cap-purple { --cap: #4a477a; --foot: #26242d; }
-.encoder.cap-green { --cap: #3c8b8e; --foot: #355a5b; }
-.encoder.cap-white { --cap: #c3c1be; --foot: #575658; }
-.encoder.cap-red { --cap: #99373f; --foot: #3c2029; }
-.encoder.cap-grey { --cap: #7a7a7a; --foot: #46464a; }
-.encoder.cap-ice { --cap: #9ab9bd; --foot: #535b5e; }
+.encoder.cap-pink { --cap: #b93c62; --foot: #4a2637; }
+.encoder.cap-blue { --cap: #295283; --foot: #26253c; }
+.encoder.cap-cyan { --cap: #1490b9; --foot: #1f4a54; }
+.encoder.cap-purple { --cap: #555485; --foot: #26242d; }
+.encoder.cap-green { --cap: #51929a; --foot: #355a5b; }
+.encoder.cap-white { --cap: #c6c5c0; --foot: #575658; }
+.encoder.cap-red { --cap: #9c3e46; --foot: #3c2029; }
+.encoder.cap-grey { --cap: #838383; --foot: #46464a; }
+.encoder.cap-ice { --cap: #9dbbbd; --foot: #535b5e; }
 .encoder.cap-dark { --cap: #5c5c5c; --foot: #2a2a2a; }
 .encoder.cap-black { --cap: #454546; --foot: #1f1f22; }
 .encoder.cap-light { --cap: #919191; --foot: #888; }
