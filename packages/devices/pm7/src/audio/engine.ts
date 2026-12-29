@@ -12,6 +12,7 @@ import { stripLevel } from '../model/gains'
 import type { Pm7State } from '../model/state'
 import { openCard } from '../model/io'
 import { channelPort, rackOutJacks, rioOutJacks } from '../model/patch'
+import { outputTrims } from '../model/maint'
 import { sounding } from '../model/scenes'
 import { SELECTABLE, stripOf } from '../model/strips'
 import { auxFeeds, boardFeeds, inputMap, jackFeeds, keyMap, listenJacks, portDsp, portGains, procs, racksOf, stateGains } from './params'
@@ -72,7 +73,7 @@ export async function startPm7Audio(): Promise<void> {
     rioStage.subscribe(pushListen)
     pm7Live.subscribe((s, old) => {
       push()
-      if (s.units !== old.units || s.state?.racks !== old.state?.racks || s.state?.dante !== old.state?.dante) pushListen()
+      if (s.units !== old.units || s.state?.racks !== old.state?.racks || s.state?.dante !== old.state?.dante || s.state?.setup.trim !== old.state?.setup.trim) pushListen()
     })
   } catch (err) {
     console.error('PM7 mixer failed to start', err)
@@ -151,7 +152,8 @@ function push() {
 /** The listened stage: each listener hears the jack its cable is plugged into (OMNI OUT 3…, a Rio's OUTPUT 3). */
 function pushListen() {
   const { hear, listeners } = listening.getState()
-  const jacks = listenJacks(pm7Live.getState().units, racks())
+  const live = pm7Live.getState().state
+  const jacks = listenJacks(pm7Live.getState().units, racks(), live ? outputTrims(live) : {})
   const rows = listenRows(offStage(listeners), jacks, JACKS)
   post({ t: 'listen', hear, rows: [rows.main[0], rows.main[1], rows.sub[0], rows.sub[1]], stage: stageRows(jacks, JACKS) })
 }

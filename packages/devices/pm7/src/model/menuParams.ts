@@ -2,6 +2,7 @@
 
 import type { Draft } from 'immer'
 import { DEV_PORTS, SUPPORTED } from './dante'
+import { logParam, trimParam } from './maint'
 import { eventParam } from './events'
 import { ioParam } from './io'
 import { LIB_NUMBERS } from './library'
@@ -37,6 +38,8 @@ export function menuParam(s: S, name: string): Param | undefined {
       return count(() => now, (v) => turnGrid(d, tab, a as 'row' | 'col', v - now), (a === 'row' ? gridRows(s, tab) : gridCols(s, tab)).length - 1)
     }
     case 'dt': return danteParam(s, a)
+    case 'tr': return trimParam(s, Number(a))
+    case 'logtop': return logParam(s)
     case 'ev': return eventParam(s, a)
     case 'md': return midiParam(s, a)
     case 'rec': return recorderParam(s, a)

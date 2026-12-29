@@ -9,6 +9,8 @@ import type { IoRack, Pm7State } from '../model/state'
 import { clockText, datePart, gpoActive, wallNow } from '../model/system'
 import { CardWindow, UnitWindow } from './IoRack'
 import { HySlot } from './Dante'
+import { cardOf } from '../model/io'
+import { CAL_POSITIONS, LOG_TYPES, shownLog, trimCards, trimComps, trimOf, trimPorts } from '../model/maint'
 import { CsvWindow, SaveLoad } from './Files'
 import { opt, put, range, subTabs, tog } from './menuParts'
 import { words } from './Setup'
@@ -169,9 +171,11 @@ function Gpi({ t }: { t: Tools }) {
   )
 }
 
-const MAINT_TABS: [string, string | string[]][] = [['setup/maint', ['FIRMWARE', 'VER']], ['setup/fcal', 'FADER CALIB'], ['setup/tcal', 'TOUCH CALIB'], ['setup/init', 'INITIALIZATION'], ['', 'PORT TRIM'], ['', 'SYSTEM LOG'], ['', 'LICENSE']]
+/** The software of this console and its licences (the site's own parts; Yamaha's firmware list is not at hand). */
+const LICENSES: [string, string][] = [['React', 'MIT License'], ['Zustand', 'MIT License'], ['Immer', 'MIT License'], ['lamejs (MP3 encoder)', 'GNU LGPL v2'], ['Source Sans 3 (font)', 'SIL Open Font License 1.1']]
+const MAINT_TABS: [string, string | string[]][] = [['setup/maint', ['FIRMWARE', 'VER']], ['setup/fcal', 'FADER CALIB'], ['setup/tcal', 'TOUCH CALIB'], ['setup/init', 'INITIALIZATION'], ['setup/trim', 'PORT TRIM'], ['setup/log', 'SYSTEM LOG'], ['setup/lic', 'LICENSE']]
 function Maintenance({ t, page }: { t: Tools; page: string }) {
-  const { dev, init, calib } = t.s.ui.setup
+  const { dev, init, calib, cal } = t.s.ui.setup
   // the version of the operation manual. TODO(verify) the parts' own numbers are the CS-R10's
   const version = (d: string) => (d === 'CS1' || d === 'DSP' ? 'V2.00' : '----')
   const device = (x: number, y: number, d: string) => <g key={d}>{t.btn(x, y, x + 69, y + 32, d, d === dev ? 'white' : 'dark', `dev|${d}`, 13)}{t.rect(x + 78, y + 4, x + 158, y + 28, '#0f1011', 1.4)}{t.text(x + 118, y + 17, 13, version(d))}</g>
@@ -185,12 +189,30 @@ function Maintenance({ t, page }: { t: Tools; page: string }) {
         {t.text(684, 147, 13.5, dev === 'CS1' ? 'CS1 (CSD-R7)' : dev, 'is-grey', 'start')}{t.rect(847, 132, 988, 159, '#0f1011', 1.4)}{t.text(857, 147, 13.5, 'Main', '', 'start')}{t.text(910, 147, 13.5, version(dev), '', 'start')}{t.rect(684, 180, 988, 564, '#17181a', 1.4)}
       </>}
       {page === 'fcal' && <>
-        {head('FADER CALIBRATION (Motor drive)', "Select fader(s) with 'SEL' and press [START]")}{t.btn(14, 92, 105, 122, 'MOTOR DRIVE', 'white', undefined, 12.5)}{t.btn(120, 92, 212, 122, 'POSITIONING', 'dark', undefined, 12.5)}{t.rect(169, 238, 849, 428, '#212224', 2)}
-        {[['BAY L', 210, 12], ['BAY C', 400, 12], ['BAY R', 590, 12], ['', 780, 2]].map(([l, x, n]) => <g key={x}>{l && t.text((x as number) + 83, 260, 11, l as string, 'is-plain is-grey')}{range(n as number).map((i) => { const a = (x as number) + i * 15; return <g key={i}>{t.text(a, 275, 11, n === 2 ? 'AB'[i] : String(i + 1), 'is-plain is-grey')}{t.line([[a, 286], [a, 395]], '#9a3a9e', 1.2)}{t.rect(a - 6, 330, a + 6, 338, '#a945ad')}{t.rect(a - 6, 342, a + 6, 350, '#a945ad')}</g> })}</g>)}
-        {t.btn(456, 470, 557, 546, 'START', 'dark', 'page|setup/fcal')}
+        {head(`FADER CALIBRATION (${cal[0] ? 'Positioning' : 'Motor drive'})`, cal[1] < 0 ? "Select fader(s) with 'SEL' and press [START]" : cal[1] === 0 ? 'Optimizing the motorized faders... press [FINISH] when done' : cal[1] <= 4 ? `Move the faders to ${CAL_POSITIONS[cal[1] - 1]} and press [NEXT]` : 'Calibration complete. Press [FINISH]')}
+        {t.btn(14, 92, 105, 122, 'MOTOR DRIVE', cal[0] ? 'dark' : 'white', cal[1] < 0 ? 'cal-tab|0' : undefined, 12.5)}{t.btn(120, 92, 212, 122, 'POSITIONING', cal[0] ? 'white' : 'dark', cal[1] < 0 ? 'cal-tab|1' : undefined, 12.5)}{t.rect(169, 238, 849, 428, '#212224', 2)}
+        {[['BAY L', 210, 12], ['BAY C', 400, 12], ['BAY R', 590, 12], ['', 780, 2]].map(([l, x, n]) => <g key={x}>{l && t.text((x as number) + 83, 260, 11, l as string, 'is-plain is-grey')}{range(n as number).map((i) => { const a = (x as number) + i * 15; const y = cal[1] >= 1 && cal[1] <= 4 ? 392 - (cal[1] - 1) * 34 : 330; return <g key={i}>{t.text(a, 275, 11, n === 2 ? 'AB'[i] : String(i + 1), 'is-plain is-grey')}{t.line([[a, 286], [a, 395]], '#9a3a9e', 1.2)}{t.rect(a - 6, y, a + 6, y + 8, cal[1] === 0 ? '#e6c12d' : '#a945ad')}{t.rect(a - 6, y + 12, a + 6, y + 20, '#a945ad')}</g> })}</g>)}
+        {cal[1] < 0 ? t.btn(456, 470, 557, 546, 'START', 'dark', 'cal-go|') : <>{t.btn(300, 470, 401, 546, 'STOP', 'dark', 'cal-stop|')}{cal[1] >= 1 && cal[1] <= 4 && t.btn(456, 470, 557, 546, 'NEXT', 'dark', 'cal-next|')}{(cal[1] === 0 || cal[1] === 5) && t.btn(612, 470, 713, 546, 'FINISH', 'dark', 'cal-finish|')}</>}
       </>}
       {page === 'tcal' && <>{head('TOUCH SCREEN CALIBRATION', 'Select bay(s) to calibrate and press [START]')}{(['L', 'C'] as const).map((b, i) => t.btn(317 + i * 140, 309, 417 + i * 140, 344, ['CALIBRATE', `BAY ${b}`], onOff(calib[i]), `calib|${i}`, 13))}{t.btn(456, 470, 557, 545, 'START', 'dark', 'page|setup/tcal')}</>}
       {page === 'init' && <>{head('', '')}{t.line([[245, 289], [413, 289]], '#a9a9ac', 0.8)}{t.line([[602, 289], [771, 289]], '#a9a9ac', 0.8)}{t.text(508, 289, 13.5, 'PARAMETER TO INITIALIZE', 'is-grey')}{['SYSTEM LOG', 'LIBRARY', 'SCENE', 'OTHER'].map((l, i) => t.btn(248 + i * 140, 312, 348 + i * 140, 347, l, onOff(init[i]), `init|${i}`, 13))}{t.btn(408, 471, 603, 547, ['INITIALIZE', 'THIS CONSOLE'], 'dark', 'init-go|', 13)}</>}
+      {page === 'trim' && <>
+        {head('', '')}{t.text(60, 140, 12, 'COMPONENT', 'is-grey', 'start')}{trimComps(t.s).map((c, i) => t.btn(20 + i * 100, 150, 112 + i * 100, 186, c, c === t.s.ui.setup.trimComp ? 'white' : 'dark', `trim-comp|${c}`, 13))}
+        {t.text(60, 206, 12, 'PORT', 'is-grey', 'start')}{trimCards(t.s.ui.setup.trimComp).map((c, i) => t.btn(20 + i * 160, 212, 172 + i * 160, 256, c.includes(':RY') ? [c.split(':')[1], cardOf(c)?.name ?? c] : cardOf(c)?.name ?? c, c === t.s.ui.setup.trimCard ? 'white' : 'dark', `trim-card|${c}`, 12))}
+        {t.rect(12, 266, 1015, 540, PLATE, 2)}{t.text(513, 280, 12.5, trimPorts(t.s)[0]?.out ? 'OUTPUT PORT' : 'INPUT PORT', 'is-grey')}
+        {trimPorts(t.s).slice(0, 16).map((p, i) => <g key={p.key}>{t.text(52 + i * 61, 304, 12, p.label, 'is-grey')}{t.knob(52 + i * 61, 350, '', `tr-${i}`, { r: 19, value: 0 })}{t.rect(26 + i * 61, 384, 78 + i * 61, 404, '#07080a', 1.2)}{t.text(52 + i * 61, 394, 11, `${trimOf(t.s, p.key) > 0 ? '+' : ''}${trimOf(t.s, p.key).toFixed(p.out ? 2 : 1)}`)}</g>)}
+        {t.btn(880, 552, 1010, 590, 'CLOSE', 'dark', 'close|')}
+      </>}
+      {page === 'log' && <>
+        {head('', '')}{t.text(60, 140, 12, 'MESSAGE TYPE', 'is-grey', 'start')}{LOG_TYPES.map((x, i) => t.btn(20 + i * 120, 150, 130 + i * 120, 186, x, onOff(t.s.setup.logShow[i]), `log-type|${x}`, 13))}
+        {t.rect(12, 198, 900, 590, '#17181a', 1.4)}{shownLog(t.s).slice(t.s.ui.setup.logTop, t.s.ui.setup.logTop + 12).map((x, i) => <g key={`${x.at}${i}`}>{t.text(24, 216 + i * 31, 12, new Date(x.at).toISOString().replace('T', ' ').slice(0, 19), 'is-grey', 'start')}{t.text(200, 216 + i * 31, 12, x.type, x.type === 'INFO' ? '' : 'is-warn', 'start')}{t.text(300, 216 + i * 31, 12, x.text, '', 'start', 590)}</g>)}
+        {t.knob(958, 260, '', 'logtop', { r: 22, value: 0 })}{t.btn(910, 300, 1006, 340, '▲', 'dark', 'log-scroll|-12', 15)}{t.btn(910, 350, 1006, 390, '▼', 'dark', 'log-scroll|12', 15)}
+        {t.btn(910, 520, 1010, 590, ['EXPORT LOGS', 'TO USB'], 'dark', 'log-export|', 12)}
+      </>}
+      {page === 'lic' && <>
+        {head('', '')}{t.rect(12, 140, 1015, 590, '#17181a', 1.4)}
+        {LICENSES.map(([name, lic], i) => <g key={name}>{t.text(40, 170 + i * 30, 13, name, '', 'start')}{t.text(600, 170 + i * 30, 13, lic, 'is-grey', 'start')}</g>)}
+      </>}
     </Frame>
   )
 }
@@ -228,7 +250,7 @@ export function SystemWindow({ t, page }: { t: Tools; page: string }): ReactNode
     case 'date': return <DateTime t={t} />
     case 'save': return <SaveLoad t={t} />
     case 'csv': return <CsvWindow t={t} />
-    case 'maint': case 'fcal': case 'tcal': case 'init': return <Maintenance t={t} page={page} />
+    case 'maint': case 'fcal': case 'tcal': case 'init': case 'trim': case 'log': case 'lic': return <Maintenance t={t} page={page} />
   }
   return null
 }

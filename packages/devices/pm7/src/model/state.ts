@@ -351,7 +351,9 @@ export interface Pm7Ui {
    * SETUP windows: bank shown of USER DEFINED, the words chosen in its window; bay and layer (0-5 L1, L2, C1 …, 6 MASTER), fader and
    * clipboard of CUSTOM FADER BANK; block of twelve and bus of SEND POINT (INPUT, OUTPUT); buses shown by BUS SETUP.
    */
-  setup: { udkTab: number; pick: string; fbay: number; flayer: number; ffader: number; fclip: string; spTop: number[]; spTo: string[]; busTab: number; date: Clock; dev: string; init: boolean[]; calib: boolean[]; test: boolean[]; pass: string[]; passAt: number }
+  setup: { udkTab: number; pick: string; fbay: number; flayer: number; ffader: number; fclip: string; spTop: number[]; spTo: string[]; busTab: number; date: Clock; dev: string; init: boolean[]; calib: boolean[]; test: boolean[]; pass: string[]; passAt: number
+    /** MAINTENANCE: PORT TRIM's component and card; FADER CALIB's tab (0 MOTOR DRIVE, 1 POSITIONING) and step (-1 waiting, 0 running, 1-4 the positions, 5 done); the SYSTEM LOG's first row. */
+    trimComp: string; trimCard: string; cal: number[]; logTop: number }
   /**
    * SCENE LIST and its windows: view, sort column and direction; MULTI SELECT with its first scene; scene the window is about (-1 CURRENT SETTING);
    * opened categories of the grids, first row and column shown; the chosen cell of OVERLAY.
@@ -414,6 +416,8 @@ export interface Pm7State {
   dante: DanteState
   /** SAVE/LOAD: the files saved to or loaded from the USB flash drive (model/files.ts). Not in scenes. */
   usbFiles: UsbFile[]
+  /** SYSTEM LOG (OM p.393-394): when (ms), FATAL / WARNING / CAUTION / INFO, what. Not in scenes. */
+  log: { at: number; type: string; text: string }[]
   /** PORT-PORT (OM p.160): destination → the input port or bridge channel it plays. Not in scenes. */
   portToPort: Record<string, string>
   /** Settings of the ports themselves (model/ioState.ts). */
@@ -479,6 +483,8 @@ export interface Pm7State {
   /** SETUP screen: +48V MASTER, WORD CLOCK, DELAY COMPENSATION, banks A-D of PANEL SETTINGS (`banks`: what each holds). */
   setup: { phantom: boolean; clock: string; compIn: boolean; compBus: boolean; compOut: boolean; bank: number; banks: Pm7State['bright'][]
     sync: boolean[]; date: Clock; net: Net; dnet: Net; pass: string; remember: boolean
+    /** MAINTENANCE: PORT TRIM by port ('in:OMNI 3', 'out:5' an output place), dB; the SYSTEM LOG's shown message types (FATAL, WARNING, CAUTION, INFO). */
+    trim: Record<string, number>; logShow: boolean[]
     midi: { txCh: string; rxCh: string; pcTx: boolean; pcRx: boolean; pcEcho: boolean; ccTx: boolean; ccRx: boolean; ccEcho: boolean; echo: boolean; pcMode: string; omni: boolean; bankSel: boolean }
     /** GPI (OM p.381-384): what the ports do; `high`: POLARITY MODE. */
     gpi: { latch: boolean[]; inHigh: boolean[]; outHigh: boolean[]; in: string[]; out: string[] }
@@ -604,6 +610,7 @@ export function createPm7State(): Pm7State {
     online: [],
     dante: createDante(),
     usbFiles: [],
+    log: [],
     portToPort: {},
     io: createIo(),
     links: { of: times(CHANNELS + MIXES + MATRICES + 2, () => -1), params: times(104, () => ''), buses: times(104, () => '') },
@@ -625,7 +632,7 @@ export function createPm7State(): Pm7State {
       assign: { dca: 0, mute: 0, bySel: false }, buffers: { eq: '', dyn: '', delay: '' }, copy: { ch: [0, 0], bus: [0, 0] },
       patch: { row: [0, 0, 0, 0, 0], col: [0, 0, 0, 0, 0], top: [0, 0, 0, 0, 0], left: [0, 0, 0, 0, 0], show: 'A', cont: '', mode: 'HY1', nameTop: [0, 0, 0, 0, 0] },
       kbd: { caret: 0, shift: false, clip: '' }, dt: { tab: 'DEVICE LIST', pick: 0, unit: 1, label: '', ins: 32, outs: 32, id: 1, sec: 'DAISY CHAIN', top: 0, left: 0 }, file: '', fs: { tab: 'ALL', name: '', comment: '', row: 0, sort: '' }, hideIcons: false, temp: '', job: { picks: '', from: '', step: 'from', page: 0, out: false, bySel: true, mtx: false }, over: '', edit: '', lib: 1, port: 0, oscTab: 0, cueTop: [0, 0], templates: {}, alt: false, marks: times(48, () => ''), locked: false,
-      setup: { udkTab: 0, pick: '', fbay: 0, flayer: 0, ffader: 0, fclip: '', spTop: [0, 0], spTo: ['mix 1', 'mtx 1'], busTab: 0, date: clock(), dev: 'CS1', init: times(4, () => true), calib: [true, true], test: times(8, () => false), pass: ['', ''], passAt: 0 },
+      setup: { udkTab: 0, pick: '', fbay: 0, flayer: 0, ffader: 0, fclip: '', spTop: [0, 0], spTo: ['mix 1', 'mtx 1'], busTab: 0, date: clock(), dev: 'CS1', init: times(4, () => true), calib: [true, true], test: times(8, () => false), pass: ['', ''], passAt: 0, trimComp: 'CS1', trimCard: 'CS1:OMNI', cal: [0, -1], logTop: 0 },
       sc: { tab: 'comment', sort: 'no', down: false, multi: false, from: 0, at: -1, open: '', row: 0, col: 0, rackTab: 0, cell: 'fader|ch 1', does: 'store', title: '', comment: '', field: 'title', overlay: false, back: '', draft: '', fadePage: 0, bySel: true, paste: filters(), to: '', many: 'SINGLE', pick: 0 },
       rk: { top: 0, insTop: 0, geqTop: 0, at: 0, gat: 0, side: 0, tab: 'REVERB', pick: '', ver: 'STEREO', place: 0, to: '', group: 0, assist: false, back: 'rack/send', faders: -1, cue: ['', ''], clip: '', geqClip: '', auTop: 0, auSel: 0, taps: [], links: 0, h3: 0, typed: '', zoom: 3, eqZoom: 1 },
       midi: { row: 0, no: 0, cc: 0, scene: false, direct: false, pick: 0, port: 0, bySel: false, bank: [0, 0] }, gpo: times(8, () => 0),
@@ -665,7 +672,7 @@ export function createPm7State(): Pm7State {
     bright: bright(),
     prefs: { ...PREFS },
     setup: { phantom: true, clock: '96 kHz', compIn: true, compBus: true, compOut: true, bank: 0, banks: times(4, bright),
-      sync: times(9, () => true), date: clock(), net: net(192, 168, 0, 128), dnet: net(169, 254, 58, 234), pass: '', remember: false,
+      sync: times(9, () => true), date: clock(), net: net(192, 168, 0, 128), dnet: net(169, 254, 58, 234), pass: '', remember: false, trim: {}, logShow: [true, true, true, true],
       midi: { txCh: 'CH1', rxCh: 'CH1', pcTx: false, pcRx: false, pcEcho: false, ccTx: false, ccRx: false, ccEcho: false, echo: false, pcMode: 'SINGLE', omni: false, bankSel: true },
       gpi: { latch: times(8, () => true), inHigh: times(8, () => true), outHigh: times(8, () => false), in: times(8, () => ''), out: ['CUE ON', 'DCA ONLY', 'INPUT ONLY', 'OUTPUT ONLY'].flatMap((w) => [`CUE ACTIVE|${w}|A`, `CUE ACTIVE|${w}|B`]) },
       pc: {}, cc: times(120, () => ''), fstart: { up: -60, down: OFF_DB, mode: times(8, () => 'NO ASSIGN'), on: times(8, () => ({})) } },
@@ -772,6 +779,8 @@ export function parsePm7State(raw: unknown): Pm7State {
   s.talk.groups = s.talk.groups.map((_, i) => record(r.talk?.groups?.[i], (v) => v === true))
   s.osc.to = record(r.osc?.to, (v) => v === true)
   s.setup.pc = record(r.setup?.pc, (v) => typeof v === 'number' && v > 0)
+  s.setup.trim = record(r.setup?.trim, (v) => typeof v === 'number' && Math.abs(v) <= 10)
+  s.log = (Array.isArray(r.log) ? r.log : []).filter((x) => x && typeof x.text === 'string' && typeof x.at === 'number').slice(-400).map((x) => repair({ at: 0, type: 'INFO', text: '' }, x))
   s.setup.fstart.on = s.setup.fstart.on.map((_, i) => record(r.setup?.fstart?.on?.[i], (v) => v === true))
   s.ui.gpo.fill(0)
   return {

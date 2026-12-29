@@ -22,7 +22,7 @@ export interface UsbFile { name: string; comment: string; type: string; stamp: s
 
 /** What a settings file keeps: everything but the screens and the network the console found. */
 function settingsOf(s: Pm7State): Partial<Pm7State> {
-  const { ui: _ui, online: _o, racks: _r, usbFiles: _f, ...rest } = s
+  const { ui: _ui, online: _o, racks: _r, usbFiles: _f, log: _l, ...rest } = s
   return rest
 }
 /** The bytes of a .PM7ALL (ALL) or .PM7PART (SCENE: the scene memories). */
@@ -49,7 +49,7 @@ export const fileName = (name: string, type: string) => `${name.replace(/[^\w-]/
 
 /** A loaded file into the console: ALL replaces the settings (the screens, the network and the drive stay), SCENE the scene memories. */
 export function loadInto(d: D, file: { type: string; data: Partial<Pm7State> }): void {
-  const keep = { ui: d.ui, online: d.online, racks: d.racks, usbFiles: d.usbFiles }
+  const keep = { ui: d.ui, online: d.online, racks: d.racks, usbFiles: d.usbFiles, log: d.log }
   if (file.type === 'SCENE') {
     d.scenes = parsePm7State({ ...settingsOf(d as Pm7State), scenes: file.data.scenes ?? [] }).scenes
     return

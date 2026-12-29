@@ -28,12 +28,13 @@ function open(d: D): void {
 
 // ---- INITIALIZATION
 function initialize(d: D): void {
-  const [, library, scene, other] = d.ui.setup.init
+  const [log, library, scene, other] = d.ui.setup.init
   const f = createPm7State()
   const { ui } = d
+  if (log) d.log = []
   if (library) d.libs = f.libs
   if (scene) Object.assign(d, { scenes: [], scene: f.scene })
-  if (other) { const { libs: _l, scenes: _s, scene: _c, ui: _u, ...rest } = f; Object.assign(d, rest) }
+  if (other) { const { libs: _l, scenes: _s, scene: _c, ui: _u, log: _g, online: _o, racks: _r, usbFiles: _f, ...rest } = f; Object.assign(d, rest) }
   d.ui = ui
 }
 

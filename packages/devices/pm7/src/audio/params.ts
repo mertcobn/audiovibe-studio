@@ -8,6 +8,7 @@ import { dbToGain, nodeOf } from '../model/gains'
 import { cardOf, CS_CARDS, evenOf, haOf, inOf, msOn, oddOf, onTwin, RY_CARDS } from '../model/io'
 import { activeInputs, channelPort, channelPorts, portSources, rackOutJacks, rioOutJacks, usesSilk } from '../model/patch'
 import { rackPort } from '../model/rack'
+import { inputTrim } from '../model/maint'
 import { DELAY_POINTS, DIRECT_POINTS, GAIN_MIN, type Channel, type Dynamics, type Pm7State, type Strip } from '../model/state'
 import { hasSends, isChannel, SELECTABLE, stripOf } from '../model/strips'
 import { OUTPUT_JACKS } from '../layout'
@@ -176,7 +177,7 @@ export function portGains(deviceId: string, s: Pm7State, units: readonly number[
   const out: Record<string, number> = {}
   channelPorts(deviceId, units, activeInputs(s.patch), racksOf(s)).forEach((p, k) => {
     const c = s.channels[k]
-    if (p) out[p] = c.gc ? c.gcGain : c.gain
+    if (p) out[p] = (c.gc ? c.gcGain : c.gain) + inputTrim(s, activeInputs(s.patch)[k])
   })
   const talk = channelPorts(deviceId, units, [s.talk.input.port], racksOf(s))[0]
   if (talk) out[talk] ??= s.talk.input.gain
@@ -184,12 +185,13 @@ export function portGains(deviceId: string, s: Pm7State, units: readonly number[
   for (const src of [...portKeys(s).map((k) => k[2]), ...Object.values(portSources(s)), ...auxPorts(s), ...Object.values(s.rack.boards).flatMap((b) => b.in)]) { const p = channelPorts(deviceId, units, [src], racksOf(s))[0]; if (p) out[p] ??= GAIN_MIN }
   // the ports of the back and of the racks that nothing takes: their own head amps, for the meters of their windows (io.ts)
   const own = [...CS_CARDS, ...racksOf(s).flatMap((u) => RY_CARDS.map((_, i) => `M${u}:RY${i + 1}`))].flatMap((id) => cardOf(id)!.ins)
-  for (const src of own) { const p = channelPort(deviceId, units, src, racksOf(s)); if (p && !(p in out)) { const h = haOf(s, src); out[p] = h.gc ? h.gcGain : h.gain } }
+  for (const src of own) { const p = channelPort(deviceId, units, src, racksOf(s)); if (p && !(p in out)) { const h = haOf(s, src); out[p] = (h.gc ? h.gcGain : h.gain) + inputTrim(s, src) } }
   return out
 }
 
 /** Each jack a listener can hear, as a row over the mixer's jacks. */
-export function listenJacks(units: readonly number[], racks: readonly number[] = []): Record<string, number[]> {
-  const row = (k: number) => Array.from({ length: JACKS }, (_, i) => (i === k ? 1 : 0))
+export function listenJacks(units: readonly number[], racks: readonly number[] = [], trims: Record<number, number> = {}): Record<string, number[]> {
+  // PORT TRIM of an output port (MAINTENANCE, OM p.393) scales what the jack plays
+  const row = (k: number) => Array.from({ length: JACKS }, (_, i) => (i === k ? 10 ** ((trims[k] ?? 0) / 20) : 0))
   return Object.fromEntries([...OUTPUT_JACKS.map((j, k) => [j, row(k)]), ...[...rioOutJacks(units), ...rackOutJacks(racks)].map((r) => [r.jack, row(r.port)])])
 }

@@ -7,6 +7,7 @@ import { endPulses, faderStarts } from './model/gpo'
 import type { IoRack, Pm7State } from './model/state'
 import { danteInputs, danteOutputs, mountOnline } from './model/dante'
 import { setDanteRoutes } from './model/patch'
+import { logLine, logText } from './model/maint'
 import { askedFile, csvFiles, decodeFile, encodeFile, encodeJson, fileName, importCsv, listFile, loadInto, stamp } from './model/files'
 
 export interface Pm7Live {
@@ -26,7 +27,13 @@ const withRacks = (s: Pm7State, racks: IoRack[]): Pm7State => (same(s.racks, rac
 /** The racks of the Dante network put in the state; one not mounted yet is mounted in the first free place of the DEVICE RACK. */
 function withOnline(s: Pm7State, online: Pm7Live['online']): Pm7State {
   const listed = JSON.stringify(s.online) === JSON.stringify(online) ? s : { ...s, online }
-  return produce(listed, (d) => { mountOnline(d, online) })
+  return produce(listed, (d) => {
+    mountOnline(d, online)
+    // the SYSTEM LOG notes a rack that joins or leaves the network
+    const name = (o: { unit: number; model: string }) => `Y${o.unit.toString(16).toUpperCase().padStart(3, '0')} ${o.model}`
+    for (const o of online) if (!s.online.some((x) => x.unit === o.unit && x.model === o.model)) logLine(d, 'INFO', `I/O rack ${name(o)} found on HY SLOT2`)
+    for (const o of s.online) if (!online.some((x) => x.unit === o.unit && x.model === o.model)) logLine(d, 'CAUTION', `I/O rack ${name(o)} lost on HY SLOT2`)
+  })
 }
 // the DANTE PATCH of the console on screen is what the engine and the panel route by
 let routed: Pm7State['dante'] | null = null
@@ -39,7 +46,8 @@ pm7Live.subscribe(({ state }) => {
 /** Puts a console on screen (or none, with null). */
 export function loadPm7(deviceId: string | null, state: Pm7State | null): void {
   const { racks, online } = pm7Live.getState()
-  pm7Live.setState({ deviceId, state: deviceId && state ? withOnline(withRacks(state, racks), online) : null })
+  const on = deviceId && state ? produce(state, (d) => { logLine(d, 'INFO', 'Control surface started') }) : null
+  pm7Live.setState({ deviceId, state: deviceId && on ? withOnline(withRacks(on, racks), online) : null })
 }
 
 /** The Rios on the network (UNIT IDs); the same list changes nothing. */
@@ -107,7 +115,9 @@ function choose(accept: string, multiple: boolean, then: (files: File[]) => void
 const say = (title: string, text: string, ok = '') => editPm7((d) => { d.ui.over = `${title}|${text}|${ok}` })
 function driveFile(s: Pm7State): void {
   const [verb, type = 'ALL', name = '', comment = ''] = askedFile(s.ui.file).split('|')
-  if (verb === 'save') {
+  if (verb === 'log') {
+    download(logText(s), 'rivage_systemlog_user.txt', 'text/plain')
+  } else if (verb === 'save') {
     const file = fileName(name, type)
     download(encodeFile(s, type, comment), file, 'application/octet-stream')
     if (type === 'ALL') download(encodeJson(s), file.replace(/\.PM7ALL$/, '.json'), 'application/json')
