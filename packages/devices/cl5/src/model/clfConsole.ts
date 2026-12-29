@@ -449,7 +449,7 @@ const STORED = 300
  * memory and every stored scene 1-300 (FORMAT.md 2.4: a stored scene is a full copy of the scene values).
  */
 export function consoleToClf(c: ConsoleState, template: Uint8Array): Uint8Array {
-  let b = new Uint8Array(template)
+  let b: Uint8Array = new Uint8Array(template)
   const cur = currentScene(b)
   const base = template.slice(cur, cur + CLF_SCENE_SIZE)
   const s = new ClfScene(b, cur)
