@@ -125,6 +125,8 @@ function inputs({ s, c, write }: Io) {
     dynamics(s, ch.dynamics, i, write)
     keyIn(s, id, ch.dynamics, i, write)
     mask(F.lcr, () => ch.lcr, (v) => (ch.lcr = v))
+    mask(F.toSt, () => ch.toStereo, (v) => (ch.toStereo = v))
+    mask(F.toMono, () => ch.toMono, (v) => (ch.toMono = v))
     for (let m = 0; m < MIX_IDS.length; m++) {
       const send = ch.sends[m]
       if (!send) continue

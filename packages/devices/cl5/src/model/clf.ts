@@ -130,6 +130,8 @@ export const CLF_FIELD = {
   eqQ: 7372 - 192, // u8, Q table from the top: 23 = 0.70, 14 = 2.0 (own)
   muteAssign: M + 9908, // 8 masks, group g at +12(g-1) (load)
   dcaAssign: M + 10004, // 16 masks, DCA d at +12(d-1) (load)
+  toSt: 10216, // mask, TO ST (tahmin: right after the DCA masks, all on in 01-bos) TODO(verify)
+  toMono: 10228, // mask, TO MONO (tahmin: all off in 01-bos) TODO(verify)
   send: M + 10448, // MIX m at +216(m-1): ON mask, PRE mask, 96 x u16 levels (own, save)
   mixOn: M + 19091, // 3-byte mask (save)
   mixFader: M + 19118, // u16 per mix (own, save)
