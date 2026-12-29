@@ -5,7 +5,7 @@
 // the real Behringer algorithms are not modelled.
 
 export type FxType =
-  | 'HALL' | 'PLAT' | 'ROOM' | 'AMBI' | 'GATE' | 'RVRS' | 'DLY' | '3TAP' | 'CRS' | 'FLNG' | 'PHAS' | 'DIMC' | 'FILT' | 'ROTA' | 'PIT' | 'PAN'
+  | 'HALL' | 'PLAT' | 'ROOM' | 'AMBI' | 'RPLT' | 'GATE' | 'RVRS' | 'DLY' | '3TAP' | 'CRS' | 'FLNG' | 'PHAS' | 'DIMC' | 'FILT' | 'ROTA' | 'PIT' | 'PAN'
   | 'D/RV' | 'CR/R' | 'FL/R' | 'GEQ2' | 'P1A2' | 'DES2' | 'WAVD' | 'LIM' | 'LEC2' | 'ULC2' | 'DRV2' | 'AMP2'
   | 'CHAM' | 'VREV' | 'VRM' | '4TAP' | 'D/CR' | 'D/FL' | 'MODD' | 'TEQ' | 'PQ5' | 'FAC' | 'FACM' | 'CMB' | 'ENH' | 'EXC' | 'IMG' | 'EDI' | 'SON' | 'SUB'
   // one set of knobs per side: A left, B right
@@ -99,6 +99,7 @@ const BASE_DEFS = {
   PLAT: reverb('Plate Reverb', [0.5, 10, 1.2], 40, 0, [P('Bass Mult', '', 0.5, 2, 1, true, 0.05), P('X-Over', 'Hz', 10, 500, 150, true), P('Mod Depth', '', 0, 50, 20, false, 1), P('Mod Speed', '', 0, 100, 50, false, 1)]),
   ROOM: bigReverb('Room Reverb', [4, 76, 25], [P('Shape', '', 0, 250, 0, false, 5), P('Spin', '', 0, 100, 30, false, 1), P('Echo L', 'ms', 0, 1200, 0, false, 5), P('Echo R', 'ms', 0, 1200, 0, false, 5), P('Echo Feed L', '%', -100, 100, 0, false, 1), P('Echo Feed R', '%', -100, 100, 0, false, 1)]),
   AMBI: reverb('Ambience', [0.2, 7.3, 0.4], 10, 0, [P('Modulate', '%', 0, 100, 30, false, 1), P('Tail Gain', '%', 0, 100, 50, false, 1)]),
+  RPLT: bigReverb('Rich Plate Reverb', [4, 39, 20], [P('Attack', '', 0, 100, 25, false, 1), P('Spin', '', 0, 100, 30, false, 1), P('Echo L', 'ms', 0, 1200, 0, false, 5), P('Echo R', 'ms', 0, 1200, 0, false, 5), P('Echo Feed L', '%', -100, 100, 0, false, 1), P('Echo Feed R', '%', -100, 100, 0, false, 1)]),
   DLY: { name: 'Stereo Delay', params: [MIX(100), P('Time', 'ms', 1, 3000, 333, true, 1), list('Mode', ['ST', 'X', 'M']), list('Factor L', FACTOR_NAMES, 4), list('Factor R', FACTOR_NAMES, 1), P('Offset L/R', 'ms', -100, 100, 0, false, 1), LO_CUT(100), HI_CUT(8000), P('Feed Lo Cut', 'Hz', 10, 500, 100, true), P('Feed L', '%', 0, 100, 30, false, 1), P('Feed R', '%', 0, 100, 30, false, 1), P('Feed Hi Cut', 'Hz', 200, 20000, 8000, true)] },
   '3TAP': { name: '3-Tap Delay', params: [P('Time', 'ms', 1, 3000, 300, true, 1), P('Gain Base', '%', 0, 100, 100, false, 1), P('Pan Base', '', -100, 100, 0, false, 2), P('Feed', '%', 0, 100, 20, false, 1), LO_CUT(100), HI_CUT(8000), list('Factor A', FACTOR_NAMES, 6), P('Gain A', '%', 0, 100, 60, false, 1), P('Pan A', '', -100, 100, -50, false, 2), list('Factor B', FACTOR_NAMES, 7), P('Gain B', '%', 0, 100, 40, false, 1), P('Pan B', '', -100, 100, 50, false, 2), list('X-Feed', ON_OFF), list('Mono', ON_OFF), list('Dry', ON_OFF)] },
   CRS: { name: 'Stereo Chorus', params: [SPEED(0.5, 5), P('Depth L', '%', 0, 100, 40, false, 1), P('Depth R', '%', 0, 100, 40, false, 1), MS('Delay L', 0.5, 50, 10), MS('Delay R', 0.5, 50, 12), MIX(100), LO_CUT(50), HI_CUT(15000), PHASE(90), WAVE(), P('Spread', '%', 0, 100, 50, false, 1)] },

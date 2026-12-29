@@ -81,7 +81,9 @@ function settingsOf(f: FxSlot, fs: number): FxRun {
     case 'CHAM':
       return bigReverb(p, 'hall', [p[14] / 100, p[15] / 100])
     case 'ROOM':
-      return bigReverb(p, 'room', [Math.abs(p[14]) / 100, Math.abs(p[15]) / 100])
+    case 'RPLT':
+      // Rich Plate: ATTACK in place of SHAPE (UM p.21)
+      return bigReverb(f.type === 'RPLT' ? [...p.slice(0, 10), p[10] * 2.5, ...p.slice(11)] : p, f.type === 'RPLT' ? 'plate' : 'room', [Math.abs(p[14]) / 100, Math.abs(p[15]) / 100])
     case 'VREV': {
       const rev: FxRun = { kind: 'rev', settings: { tone: 'plate', preDelay: p[0] / 1000, time: p[1], loRatio: p[8], loFreq: 300, hiRatio: p[9], erBal: p[4] === 0 ? 0.35 : 0, hpf: p[6], lpf: hiCut(p[7]) } }
       return { kind: 'chain', level: p[5], runs: [ins({ type: 'matrix', drive: p[3] === 1 ? 1.5 : 0, ll: 1, lr: 0, rl: 0, rr: 1 }), rev, taps([{ ms: 0, l: 1, r: 1 }], (p[2] / 100) * 1.5, 1.1)] }
