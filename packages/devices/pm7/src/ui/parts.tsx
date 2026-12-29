@@ -119,8 +119,8 @@ export const PanelKnob = memo(function PanelKnob({ id, x, y, cap, glow }: { id: 
       <use href="#pm7-panel-body" />
       {glow && <use href="#pm7-panel-glow" />}
       <use href="#pm7-panel-rim" />
-      <circle r={7.6} className={`pm7-cap-${cap}`} />
-      <path d="M-5.6 -3.4A6.6 6.6 0 0 1 4.6 -4.6" className="pm7-cap-shine" />
+      <circle r={6.4} className={`pm7-cap-${cap}`} />
+      <path d="M-4.6 -2.8A5.6 5.6 0 0 1 3.8 -3.8" className="pm7-cap-shine" />
     </g>
   )
 })
@@ -225,7 +225,7 @@ export const Defs = memo(function Defs() {
       {v('pm7-face', 100, 1580, [[100, '#566072'], [108, '#657082'], [124, '#828d9f'], [140, '#5a6375'], [160, '#495163'], [300, '#464f60'], [600, '#434c5c'], [690, '#495263'], [720, '#545d6e'], [745, '#687385'], [762, '#778294'], [780, '#727d8f'], [805, '#667082'], [850, '#575f70'], [930, '#555e6f'], [1580, '#555e6f']])}
       {v('pm7-lane-a', 680, 1580, [[680, '#454e5f'], [712, '#495263'], [740, '#657082'], [765, '#758092'], [800, '#656f81'], [835, '#565f70'], [900, '#545d6e'], [1580, '#525b6c']])}
       {v('pm7-lane-b', 680, 1580, [[680, '#292f3c'], [712, '#2d3341'], [740, '#454e5f'], [762, '#545d6d'], [800, '#3c4454'], [835, '#303846'], [900, '#2f3643'], [1580, '#303642']])}
-      {v('pm7-side', 680, 1580, [[680, '#272d39'], [740, '#3a4251'], [765, '#474f60'], [810, '#353d4b'], [1100, '#363e4c'], [1580, '#2e3540']])}
+      {v('pm7-side', 680, 1580, [[680, '#272d39'], [740, '#3a4251'], [765, '#474f60'], [810, '#2f3542'], [1100, '#2f3642'], [1580, '#2e3540']])}
       {v('pm7-black', 100, 705, [[100, '#333a48'], [124, '#5a6275'], [142, '#2f3542'], [165, '#292f3b'], [300, '#252b37'], [600, '#232935'], [705, '#262c39']])}
       {v('pm7-back', 0, 100, [[0, '#767c86'], [5, '#3d4353'], [20, '#404959'], [100, '#424b5a']])}
       {v('pm7-trim', 98, 1580, [[98, '#8f96a3'], [112, '#c6cbd4'], [126, '#ffffff'], [142, '#d8dce4'], [200, '#c3c8d1'], [640, '#aeb5c1'], [710, '#c5cbd5'], [755, '#f6f8fb'], [800, '#d8dde6'], [900, '#aab1be'], [1200, '#b5bbc8'], [1580, '#c4c9d5']])}
@@ -237,11 +237,11 @@ export const Defs = memo(function Defs() {
       {v('pm7-arm', 1609, 1825, [[1609, '#101318'], [1612, '#020203'], [1750, '#030303'], [1762, '#333333'], [1772, '#444444'], [1784, '#2c2c2c'], [1796, '#020203'], [1805, '#010102'], [1806.5, '#4a5160'], [1812, '#353b48'], [1814, '#0a0c11'], [1825, '#090b10']])}
       {v('pm7-cheek', 98, 1825, [[98, '#4a5465'], [112, '#3b4453'], [124, '#566171'], [136, '#444d5d'], [152, '#2a303d'], [200, '#1c212b'], [600, '#1c222c'], [690, '#212732'], [738, '#39414f'], [760, '#505b6b'], [784, '#454e5e'], [812, '#2d3441'], [845, '#1f252f'], [900, '#1d232d'], [1500, '#20252f'], [1700, '#232833'], [1825, '#1b2029']])}
       {h('pm7-knob-g', [[0, '#dfe5ee', 0.75], [0.1, '#6f7a8d', 0.35], [0.26, '#3d4656', 0.5], [0.36, '#aeb7c6', 0.4], [0.5, '#e3e8f0', 0.5], [0.6, '#3d4656', 0.5], [0.78, '#8a94a5', 0.4], [0.9, '#59637a', 0.4], [1, '#e6ebf2', 0.8]])}
-      {h('pm7-body-g', [[0, '#8b93a3'], [0.1, '#2c3340'], [0.25, '#58616f'], [0.33, '#12161d'], [0.48, '#3b4452'], [0.6, '#0e1218'], [0.75, '#555e6d'], [0.9, '#1c212b'], [1, '#8b93a3']])}
+      {h('pm7-body-g', [[0, '#6f7787'], [0.1, '#232934'], [0.25, '#3a424f'], [0.33, '#141920'], [0.48, '#2c333f'], [0.6, '#12161d'], [0.75, '#3a414e'], [0.9, '#1a1f28'], [1, '#6f7787']])}
       <linearGradient id="pm7-well-g" x1="0.2" y1="0" x2="0.7" y2="1">
         <stop offset="0" stopColor="#39404e" /><stop offset="0.55" stopColor="#6d7687" /><stop offset="1" stopColor="#a4acba" />
       </linearGradient>
-      <radialGradient id="pm7-ball-g" cx="0.5" cy="0.35"><stop offset="0" stopColor="#56606f" /><stop offset="0.55" stopColor="#262d38" /><stop offset="0.85" stopColor="#4c5564" /><stop offset="1" stopColor="#8a93a3" /></radialGradient>
+      <radialGradient id="pm7-ball-g" cx="0.5" cy="0.35"><stop offset="0" stopColor="#2c333f" /><stop offset="0.55" stopColor="#181d25" /><stop offset="0.85" stopColor="#2c333f" /><stop offset="1" stopColor="#737c8c" /></radialGradient>
       <radialGradient id="pm7-foot-shadow"><stop offset="0.45" stopColor="#0b0e14" stopOpacity="0.6" /><stop offset="1" stopColor="#0b0e14" stopOpacity="0" /></radialGradient>
       <radialGradient id="pm7-hot" cx="0.5" cy="0.45"><stop offset="0" stopColor="#ff5a33" stopOpacity="0.95" /><stop offset="0.6" stopColor="#d1361c" stopOpacity="0.75" /><stop offset="1" stopColor="#7e1f12" stopOpacity="0" /></radialGradient>
       <linearGradient id="pm7-touch-foot" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#dfe3ea" /><stop offset="0.3" stopColor="#8f98a8" /><stop offset="0.55" stopColor="#c9ced8" /><stop offset="0.8" stopColor="#8a93a3" /><stop offset="1" stopColor="#e8ebf0" /></linearGradient>
@@ -315,7 +315,7 @@ export const Defs = memo(function Defs() {
         <circle cy={-18.4} r={15.4} fill="#11151c" stroke="#3b4350" strokeWidth={0.8} />
         <path d={scallop(14.4, 1.3, 11)} transform="translate(0 -18)" fill="url(#pm7-ball-g)" stroke="#6b7484" strokeWidth={0.7} />
         <path d="M-13.4 -15L-9 0H9L13.4 -15Q8 -9 0 -9Q-8 -9 -13.4 -15Z" fill="url(#pm7-body-g)" />
-        <path d="M-9.6 -26V-13M-5 -28.4V-10.6M5 -28.4V-10.6M9.6 -26V-13" stroke="#aeb7c6" strokeOpacity={0.35} strokeWidth={1.1} />
+        <path d="M-9.6 -26V-13M-5 -28.4V-10.6M5 -28.4V-10.6M9.6 -26V-13" stroke="#aeb7c6" strokeOpacity={0.18} strokeWidth={1.1} />
         <path d="M-11.4 -25.6Q0 -35 11.4 -25.6" fill="none" stroke="#c1c9d6" strokeOpacity={0.75} strokeWidth={1.3} />
         <path d="M-7 -23.4Q0 -27.6 7 -23.4" fill="none" stroke="#8ea0bb" strokeOpacity={0.5} strokeWidth={1.6} />
         {[[-9.5, -29], [0, -32.4], [9.5, -29], [-14.4, -20], [14.4, -20]].map(([x, y]) => <circle key={x} cx={x} cy={y} r={1.1} fill="#e8ecf2" />)}
@@ -324,10 +324,14 @@ export const Defs = memo(function Defs() {
         <ellipse cy={-16.4} rx={11} ry={9} fill="url(#pm7-hot)" />
         <path d="M-7.4 -21L-5 -8M-2.6 -22L-2 -8M2.6 -22L2 -8M7.4 -21L5 -8" stroke="#2c0a06" strokeOpacity={0.65} strokeWidth={1.4} />
       </symbol>
+      {/* chrome bezel round the cap (photo, 1:1): a bright ring r 7-9.8 with ten small notches on its edge, a thin
+          dark gap, the cap inside r 6.4 */}
       <symbol id="pm7-panel-rim" overflow="visible">
-        <circle r={10.2} fill="#565f70" />
-        <circle r={9.4} fill="none" stroke="#eceff4" strokeWidth={2} strokeDasharray="4.4 1.3" />
-        <circle r={8.8} fill="#d9dde5" stroke="#4d5566" strokeWidth={0.6} />
+        <circle r={10.2} fill="#3d4451" />
+        <circle r={9.5} fill="#cdd2db" stroke="#eef0f5" strokeWidth={0.8} />
+        <circle r={9.6} fill="none" stroke="#4b5260" strokeWidth={1.3} strokeDasharray="1.1 4.93" />
+        <circle r={7.9} fill="none" stroke="#a3a9b5" strokeWidth={0.7} />
+        <circle r={7} fill="#151a22" />
       </symbol>
 
       <symbol id="pm7-pointer" overflow="visible">

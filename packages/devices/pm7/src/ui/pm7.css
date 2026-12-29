@@ -101,11 +101,11 @@
 .pm7-ring-rim { fill: none; stroke: #7f8898; stroke-width: 1.2; }
 .pm7-bar { fill: #39424e; }
 .pm7-bar.is-on { fill: #ff8263; }
-.pm7-cap-green { fill: #04c2ae; stroke: #0a5e58; stroke-width: .8; }
+.pm7-cap-green { fill: #01c6b0; stroke: #0a5e58; stroke-width: .8; }
 .pm7-cap-pink { fill: #d47690; stroke: #7c3f50; stroke-width: .8; }
 .pm7-cap-white { fill: #dfe1e8; stroke: #9aa1af; stroke-width: .8; }
 .pm7-cap-dark { fill: #4d5566; stroke: #232934; stroke-width: .8; }
-.pm7-cap-silver { fill: #747d8e; stroke: #3b4250; stroke-width: .8; }
+.pm7-cap-silver { fill: #60687b; stroke: #2f3542; stroke-width: .8; }
 .pm7-cap-shine { fill: none; stroke: #fff; stroke-opacity: .28; stroke-width: 1.2; }
 .pm7-tick { stroke: #cfd5df; stroke-width: 1.1; }
 .pm7-tick.is-dot { stroke-opacity: .75; }
