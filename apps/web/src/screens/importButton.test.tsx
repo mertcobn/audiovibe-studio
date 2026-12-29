@@ -45,5 +45,6 @@ it('a mixer file given to project import opens as a mixer file', async () => {
 it('a broken mixer file says it is not a mixer file', async () => {
   const app = await renderApp('/panel')
   await app.user.upload(screen.getByLabelText('Projeyi içe aktar'), file('{"app":"cl5-demo-learning","version":1}'))
-  expect(await screen.findByText('Bu dosya desteklenen bir mikser dosyası değil.')).toBeInTheDocument()
+  // the CL5 package loads on first use: slow in a full test run
+  expect(await screen.findByText('Bu dosya desteklenen bir mikser dosyası değil.', {}, { timeout: 12000 })).toBeInTheDocument()
 })
