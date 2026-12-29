@@ -21,6 +21,13 @@ import {
   clfPatchToPort,
   portToClfPatch,
   currentScene,
+  CLF_SCENE_BLOCK,
+  CLF_SCENE_SIZE,
+  itemData,
+  replaceItems,
+  sceneTitle,
+  setSceneStatus,
+  setSceneTitle,
   dbToClfFader,
   fixSceneChecksum,
   hpfIndexToHz,
@@ -31,6 +38,7 @@ import {
   sceneChecksumOk,
 } from './clf'
 import { deepCopy } from './clone'
+import { createExtras, snapshotScene, type SceneData } from './scene'
 import { CHANNEL_COLORS, type ConsoleState, type EqBand } from './console'
 import { headAmpOfPort } from './headamp'
 import { CHANNEL_ICONS } from './icons'
@@ -38,7 +46,7 @@ import { EQ_FREQ_MAX, EQ_FREQ_MIN, EQ_Q_STEPS } from './eq'
 import { dbToStep, stepToDb } from './fader'
 import { INPUT_IDS, MATRIX_IDS, MIX_IDS, STEREO_IDS, MONO_BUS_ID } from './ids'
 import { DIRECT_OUT_POINTS, INSERT_POINTS } from './insert'
-import { RATIOS, type DynType } from './dynamics'
+import { keyInBlock, RATIOS, type DynType, type KeyInSource } from './dynamics'
 
 const DYN_TYPES: DynType[] = ['GATE', 'DUCKING', 'COMPRESSOR', 'EXPANDER', 'COMPANDER-H', 'COMPANDER-S', 'DE-ESSER']
 const Q_TOP = EQ_Q_STEPS.length - 1
@@ -115,6 +123,8 @@ function inputs({ s, c, write }: Io) {
     mask(F.eqOn, () => ch.eq.on, (v) => (ch.eq.on = v))
     eq(s, ch.eq.bands, i, write)
     dynamics(s, ch.dynamics, i, write)
+    keyIn(s, id, ch.dynamics, i, write)
+    mask(F.lcr, () => ch.lcr, (v) => (ch.lcr = v))
     for (let m = 0; m < MIX_IDS.length; m++) {
       const send = ch.sends[m]
       if (!send) continue
@@ -157,6 +167,23 @@ function eq(s: ClfScene, bands: EqBand[], i: number, write: boolean) {
   if (!high) return
   if (write) s.setU8(F.eqHighType + i, high.type === 'hshelf' ? 1 : high.type === 'lpf' ? 2 : 0)
   else high.type = (['peak', 'hshelf', 'lpf'] as const)[s.u8(F.eqHighType + i)] ?? high.type
+}
+
+function keyIn(s: ClfScene, id: string, dyns: ConsoleState['channels'][string]['dynamics'], i: number, write: boolean) {
+  const block = keyInBlock(id)
+  const toCode = (k: KeyInSource) => {
+    if (k === 'SELF PRE EQ') return 0
+    if (k === 'SELF POST EQ') return 1
+    const mix = /^MIX(2[1-4])$/.exec(k)
+    if (mix) return Number(mix[1]) - 19
+    const n = block.indexOf(k)
+    return n >= 0 ? 6 + n : 0
+  }
+  const fromCode = (v: number): KeyInSource => (v === 0 ? 'SELF PRE EQ' : v === 1 ? 'SELF POST EQ' : v <= 5 ? `MIX${v + 19}` : (block[v - 6] ?? 'SELF PRE EQ'))
+  ;[F.dyn1KeyIn, F.dyn2KeyIn].forEach((o, d) => {
+    if (write) s.setU8(o + i, toCode(dyns[d].keyIn))
+    else dyns[d].keyIn = fromCode(s.u8(o + i))
+  })
 }
 
 function dynamics(s: ClfScene, [d1, d2]: ConsoleState['channels'][string]['dynamics'], i: number, write: boolean) {
@@ -385,29 +412,88 @@ function danteHa({ s, c, write }: Io) {
   }
 }
 
-/** A .CLF built from `template` (the bytes of an empty CL Editor file) with the console's values. */
-export function consoleToClf(c: ConsoleState, template: Uint8Array): Uint8Array {
-  const b = new Uint8Array(template)
-  const s = new ClfScene(b, currentScene(b))
+/** The console as a stored scene holds it, for writing that scene. */
+const sceneConsole = (c: ConsoleState, d: SceneData): ConsoleState => ({
+  ...c,
+  channels: d.channels,
+  patch: d.patch,
+  dante: { ...c.dante, ha: d.ha },
+  omniHa: d.omniHa,
+  buses: d.buses,
+  dcas: d.dcas,
+  muteGroups: d.muteGroups,
+})
+
+function writeScene(s: ClfScene, c: ConsoleState) {
   const io = { s, c, write: true }
   inputs(io)
   outputs(io)
   outPatch(io)
   danteHa(io)
-  fixSceneChecksum(b, s.rec)
-  return b
 }
 
-/** The console with a .CLF file's values applied. Throws ClfError for a file it cannot read. */
-export function clfToConsole(c: ConsoleState, file: Uint8Array): ConsoleState {
-  const rec = currentScene(file)
-  if (!sceneChecksumOk(file, rec)) throw new ClfError('checksum')
-  const next: ConsoleState = deepCopy(c)
-  const io = { s: new ClfScene(file, rec), c: next, write: false }
+function readScene(s: ClfScene, c: ConsoleState) {
+  const io = { s, c, write: false }
   inputs(io)
   outputs(io)
   outPatch(io)
   danteHa(io)
+}
+
+const STORED = 300
+
+/**
+ * A .CLF built from `template` (the bytes of an empty CL Editor file) with the console's values: the current
+ * memory and every stored scene 1-300 (FORMAT.md 2.4: a stored scene is a full copy of the scene values).
+ */
+export function consoleToClf(c: ConsoleState, template: Uint8Array): Uint8Array {
+  let b = new Uint8Array(template)
+  const cur = currentScene(b)
+  const base = template.slice(cur, cur + CLF_SCENE_SIZE)
+  const s = new ClfScene(b, cur)
+  writeScene(s, c)
+  fixSceneChecksum(b, cur)
+  const items = new Map<number, Uint8Array>()
+  for (let n = 1; n <= STORED; n++) {
+    const sc = c.scenes.scenes[n]
+    if (!sc?.data) continue
+    const rec = base.slice()
+    writeScene(new ClfScene(rec, 0), sceneConsole(c, sc.data))
+    setSceneTitle(rec, 0, sc.title)
+    fixSceneChecksum(rec, 0)
+    items.set(n, rec)
+  }
+  b = replaceItems(b, CLF_SCENE_BLOCK, items)
+  setSceneStatus(b, Math.max(0, c.scenes.current), Math.max(0, c.scenes.last))
+  return b
+}
+
+/** The console with a .CLF file's values applied, stored scenes included. Throws ClfError for a file it cannot read. */
+export function clfToConsole(c: ConsoleState, file: Uint8Array): ConsoleState {
+  const rec = currentScene(file)
+  if (!sceneChecksumOk(file, rec)) throw new ClfError('checksum')
+  const next: ConsoleState = deepCopy(c)
+  readScene(new ClfScene(file, rec), next)
+  for (let n = 1; n <= STORED; n++) {
+    const it = itemData(file, CLF_SCENE_BLOCK, n)
+    const old = next.scenes.scenes[n]
+    if (old?.readOnly) continue
+    if (!it || it.size !== CLF_SCENE_SIZE || !sceneChecksumOk(file, it.offset)) {
+      delete next.scenes.scenes[n]
+      continue
+    }
+    const tmp = deepCopy(next)
+    readScene(new ClfScene(file, it.offset), tmp)
+    next.scenes.scenes[n] = {
+      ...createExtras(),
+      title: sceneTitle(file, it.offset),
+      comment: '',
+      time: '',
+      protect: false,
+      readOnly: false,
+      data: snapshotScene(tmp),
+    }
+  }
   return next
 }
 

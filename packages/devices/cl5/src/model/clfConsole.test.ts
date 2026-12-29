@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { ClfScene, clfFaderToDb, currentScene, dbToClfFader, sceneChecksumOk } from './clf'
 import { clfToConsole, consoleToClf, isClf } from './clfConsole'
 import { createInitialConsole } from './console'
+import { storeScenes } from './scene'
 import { dbToStep, stepToDb } from './fader'
 
 const load = (n: string) => new Uint8Array(readFileSync(new URL(`./clf-fixtures/${n}`, import.meta.url)))
@@ -129,6 +130,21 @@ describe('CL Editor file → site console', () => {
     expect([m.dca[6], back.channels.MTRX2.eq.bands[3].gain, back.channels.MTRX2.dca[0]]).toEqual([true, -3, true])
     expect([back.channels.STL.sends[0].on, back.channels.MONO.dynamics[0].threshold]).toEqual([true, -12])
     expect([back.patch.output.DANTE5, back.patch.output['SLOT3-1'], back.patch.output.OMNIOUT2, back.patch.output.DANTE1]).toEqual(['MTRX3', 'MIX7', null, 'MIX1'])
+  })
+
+  it('writes and reads stored scenes', () => {
+    const c = createInitialConsole()
+    c.channels.CH1.name = 'SONG1'
+    storeScenes(c, c.scenes, [1], 'INTRO', '', new Date())
+    c.channels.CH1.name = 'SONG2'
+    c.channels.CH2.on = false
+    storeScenes(c, c.scenes, [150], 'ENCORE', '', new Date())
+    const out = consoleToClf(c, load('01-bos.CLF'))
+    expect(out.length).toBe(load('01-bos.CLF').length + 2 * 44644)
+    const back = clfToConsole(createInitialConsole(), out)
+    expect([back.scenes.scenes[1].title, back.scenes.scenes[1].data.channels.CH1.name, back.scenes.scenes[1].data.channels.CH2.on]).toEqual(['INTRO', 'SONG1', true])
+    expect([back.scenes.scenes[150].title, back.scenes.scenes[150].data.channels.CH1.name, back.scenes.scenes[150].data.channels.CH2.on]).toEqual(['ENCORE', 'SONG2', false])
+    expect(back.scenes.scenes[2]).toBeUndefined()
   })
 
   it('is a CL file; a JSON save is not', () => {

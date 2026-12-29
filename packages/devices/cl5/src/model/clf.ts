@@ -107,6 +107,9 @@ export const CLF_FIELD = {
   delayOn: M + 2778, // mask (save)
   delayTime: M + 2806, // u16, ms x 100 (save)
   att: M + 3404, // i16, dB x 10 (save)
+  lcr: M + 1445, // mask, 1 = LCR (save)
+  dyn1KeyIn: M + 3836, // u8: 0 SELF PRE EQ, 1 SELF POST EQ, 2-5 MIX OUT 21-24, 6-13 the 8 channels of the block (save)
+  dyn2KeyIn: M + 5336, // u8, the same list (save)
   dyn1On: M + 3704, // mask (save)
   dyn1Type: M + 3716, // u8, DynType order (save)
   dyn1Attack: M + 4232, // u8 ms (save)
@@ -388,4 +391,83 @@ export class ClfScene {
   eqFreq = (i: number, band: number) => this.u8(CLF_FIELD.eqFreq + CLF_EQ_BAND_STRIDE * band + i)
   eqQ = (i: number, band: number) => this.u8(CLF_FIELD.eqQ + CLF_EQ_BAND_STRIDE * band + i)
   send = (i: number, mix: number) => this.u16(CLF_FIELD.send + CLF_MIX_STRIDE * mix + 24 + 2 * i)
+}
+
+/** Absolute offset of the type 3 record that holds a block item (its 8-byte header), or -1. */
+function itemRecord(b: Uint8Array, blockId: number, itemId: number): number {
+  const it = itemData(b, blockId, itemId)
+  return it ? it.offset - 8 : -1
+}
+
+/**
+ * Replace the data of block items (for example stored scenes), growing or shrinking their records. Every
+ * index in the file holds absolute offsets, so each one past a changed record moves by the size change.
+ * The records tile the file (show-file-skills FORMAT.md 2.1), so a linear walk finds every index.
+ */
+export function replaceItems(b: Uint8Array, blockId: number, items: Map<number, Uint8Array>): Uint8Array {
+  const edits = [...items]
+    .map(([id, data]) => ({ at: itemRecord(b, blockId, id), data }))
+    .filter((e) => e.at >= 0)
+    .sort((x, y) => x.at - y.at)
+  if (!edits.length) return b
+  const oldSize = (at: number) => u32(b, at + 4)
+  const shift = (v: number) => edits.reduce((d, e) => (v > e.at ? d + e.data.length - oldSize(e.at) : d), 0)
+  const parts: Uint8Array[] = []
+  let p = 0
+  for (const e of edits) {
+    parts.push(b.subarray(p, e.at))
+    const head = new Uint8Array(8)
+    head.set(b.subarray(e.at, e.at + 4))
+    new DataView(head.buffer).setUint32(4, e.data.length)
+    parts.push(head, e.data)
+    p = e.at + 8 + oldSize(e.at)
+  }
+  parts.push(b.subarray(p))
+  const out = new Uint8Array(parts.reduce((n, x) => n + x.length, 0))
+  let o = 0
+  for (const x of parts) out.set(x, (o += x.length) - x.length)
+  // fix every index entry (type 0x0200 records, the top directory included)
+  const v = new DataView(out.buffer)
+  for (let q = 0; q + 8 <= out.length; ) {
+    const type = v.getUint16(q)
+    const len = v.getUint32(q + 4)
+    if (type === 0x0200) for (let k = q + 8; k < q + 8 + len; k += 8) v.setUint32(k + 4, v.getUint32(k + 4) + shift(v.getUint32(k + 4)))
+    q += 8 + len
+  }
+  return out
+}
+
+/** Block 0x12 (scene status): u16 at data 28 and data 88 both became the scene number after a store to scene 1.
+ * TODO(verify): which of them is the current and which the last scene. Ends with a NOT(sum) checksum. */
+export function setSceneStatus(b: Uint8Array, current: number, last: number): void {
+  const it = firstItem(b, 0x12)
+  if (!it || it.size < 92) return
+  const v = new DataView(b.buffer, b.byteOffset)
+  v.setUint16(it.offset + 28, current)
+  v.setUint16(it.offset + 88, last)
+  let sum = 0
+  for (let p = it.offset; p < it.offset + it.size - 4; p += 4) sum = (sum + u32(b, p)) >>> 0
+  v.setUint32(it.offset + it.size - 4, ~sum >>> 0)
+}
+
+function firstItem(b: Uint8Array, blockId: number): { offset: number; size: number } | null {
+  const blk = readBlocks(b).find((x) => x.id === blockId)
+  if (!blk) return null
+  let p = blk.offset
+  p += 8 + u32(b, p + 4)
+  const at = u32(b, p + 8 + 4)
+  return { offset: at + 8, size: u32(b, at + 4) }
+}
+
+/** Scene title: 16 ASCII bytes at the start of the MEMAPI data (stored scenes zero padded, FORMAT.md 3.2). */
+export function setSceneTitle(b: Uint8Array, rec: number, title: string): void {
+  for (let k = 0; k < 16; k++) {
+    const n = title.charCodeAt(k)
+    b[rec + 20 + k] = k < title.length && n >= 32 && n < 127 ? n : 0
+  }
+}
+export function sceneTitle(b: Uint8Array, rec: number): string {
+  const bytes = [...b.subarray(rec + 20, rec + 36)]
+  const end = bytes.indexOf(0)
+  return String.fromCharCode(...(end < 0 ? bytes : bytes.slice(0, end))).trimEnd()
 }
