@@ -4,7 +4,6 @@
 // Only cells whose place is known travel; everything else in a saved file comes from the template (an
 // empty CL Editor file), and a loaded file leaves the rest of the site as it is.
 
-import type { ConsoleState, EqBand } from './console'
 import {
   ClfError,
   ClfScene,
@@ -25,11 +24,14 @@ import {
   sceneChecksumOk,
 } from './clf'
 import { deepCopy } from './clone'
-import type { DynType } from './dynamics'
+import { CHANNEL_COLORS, type ConsoleState, type EqBand } from './console'
+import { headAmpOfPort } from './headamp'
+import { CHANNEL_ICONS } from './icons'
 import { EQ_FREQ_MAX, EQ_FREQ_MIN, EQ_Q_STEPS } from './eq'
 import { dbToStep, stepToDb } from './fader'
 import { INPUT_IDS, MATRIX_IDS, MIX_IDS, STEREO_IDS, MONO_BUS_ID } from './ids'
 import { DIRECT_OUT_POINTS, INSERT_POINTS } from './insert'
+import { RATIOS, type DynType } from './dynamics'
 
 const DYN_TYPES: DynType[] = ['GATE', 'DUCKING', 'COMPRESSOR', 'EXPANDER', 'COMPANDER-H', 'COMPANDER-S', 'DE-ESSER']
 const Q_TOP = EQ_Q_STEPS.length - 1
@@ -48,7 +50,21 @@ function nominalHz(f: number): number {
   }
   return Math.abs(fig(2) - f) / f < 0.01 ? fig(2) : fig(3)
 }
+/** CL Editor shows ladder times with three figures. */
+const fig3 = (x: number) => Number(x.toPrecision(3))
 const OMNI = 8
+const DANTE_PORTS = 64
+
+/** Icon and colour of a channel: codes are the site's list indexes (FORMAT.md 3.3). */
+function look(s: ClfScene, ch: { icon: string; color: ConsoleState['channels'][string]['color'] }, iconAt: number, colorAt: number, write: boolean) {
+  if (write) {
+    s.setU8(iconAt, Math.max(0, CHANNEL_ICONS.indexOf(ch.icon)))
+    s.setU8(colorAt, Math.max(0, CHANNEL_COLORS.indexOf(ch.color)))
+  } else {
+    ch.icon = CHANNEL_ICONS[s.u8(iconAt)] ?? ch.icon
+    ch.color = CHANNEL_COLORS[s.u8(colorAt)] ?? ch.color
+  }
+}
 const ST_OUT = [...STEREO_IDS, MONO_BUS_ID]
 
 /** One cell on both sides: `put` writes the site's value into the file, `get` reads the file into the site. */
@@ -85,6 +101,7 @@ function inputs({ s, c, write }: Io) {
       ch.eq.att = s.i16(F.att + 2 * i) / 10
       ch.hpf.freq = hpfIndexToHz(s.u8(F.hpfFreq + i))
     }
+    look(s, ch, F.inIcon + i, F.inColor + i, write)
     mask(F.insertOn, () => ch.insertOn, (v) => (ch.insertOn = v))
     mask(F.directOn, () => ch.directOutOn, (v) => (ch.directOutOn = v))
     mask(F.delayOn, () => ch.delay.on, (v) => (ch.delay.on = v))
@@ -130,7 +147,10 @@ function eq(s: ClfScene, bands: EqBand[], i: number, write: boolean) {
     else if (band.type === 'peak' || band.type === type) band.type = s.u8(o + i) === 1 ? type : 'peak'
   }
   shelf(3, F.eqLowType, 'lshelf')
-  shelf(0, F.eqHighType, 'hshelf')
+  const high = bands[0]
+  if (!high) return
+  if (write) s.setU8(F.eqHighType + i, high.type === 'hshelf' ? 1 : high.type === 'lpf' ? 2 : 0)
+  else high.type = (['peak', 'hshelf', 'lpf'] as const)[s.u8(F.eqHighType + i)] ?? high.type
 }
 
 function dynamics(s: ClfScene, [d1, d2]: ConsoleState['channels'][string]['dynamics'], i: number, write: boolean) {
@@ -141,6 +161,11 @@ function dynamics(s: ClfScene, [d1, d2]: ConsoleState['channels'][string]['dynam
     if (Number.isFinite(d1.range)) s.setI8(F.dyn1Range + i, d1.range)
     s.setU8(F.dyn1Hold + i, msToLadder(d1.hold, false))
     s.setU8(F.dyn1Decay + i, msToLadder(d1.decay, true))
+    s.setI16(F.dyn1Threshold + 2 * i, d1.threshold * 10)
+    s.setI16(F.dyn2Threshold + 2 * i, d2.threshold * 10)
+    s.setU8(F.dyn2Attack + i, d2.attack)
+    s.setU8(F.dyn2Release + i, msToLadder(d2.release, true))
+    s.setU8(F.dyn2Ratio + i, d2.ratio)
     s.setBit(F.dyn2On, i, d2.on)
     s.setU8(F.dyn2Type + i, Math.max(0, DYN_TYPES.indexOf(d2.type)))
     s.setU8(F.dyn2Gain + i, d2.outGain * 10)
@@ -150,8 +175,13 @@ function dynamics(s: ClfScene, [d1, d2]: ConsoleState['channels'][string]['dynam
     d1.type = DYN_TYPES[s.u8(F.dyn1Type + i)] ?? d1.type
     d1.attack = s.u8(F.dyn1Attack + i)
     d1.range = s.i8(F.dyn1Range + i)
-    d1.hold = ladderMs(s.u8(F.dyn1Hold + i), false)
-    d1.decay = ladderMs(s.u8(F.dyn1Decay + i), true)
+    d1.hold = fig3(ladderMs(s.u8(F.dyn1Hold + i), false))
+    d1.decay = fig3(ladderMs(s.u8(F.dyn1Decay + i), true))
+    d1.threshold = s.i16(F.dyn1Threshold + 2 * i) / 10
+    d2.threshold = s.i16(F.dyn2Threshold + 2 * i) / 10
+    d2.attack = s.u8(F.dyn2Attack + i)
+    d2.release = fig3(ladderMs(s.u8(F.dyn2Release + i), true))
+    d2.ratio = Math.min(RATIOS.length - 1, s.u8(F.dyn2Ratio + i))
     d2.on = s.bit(F.dyn2On, i)
     d2.type = DYN_TYPES[s.u8(F.dyn2Type + i)] ?? d2.type
     d2.outGain = s.u8(F.dyn2Gain + i) / 10
@@ -179,6 +209,7 @@ function outputs({ s, c, write }: Io) {
     bit(F.mixOn, m, () => ch.on, (v) => (ch.on = v))
     fader(F.mixFader + 2 * m, id)
     name(F.mixName, MIX_IDS.length, m, id)
+    look(s, ch, F.mixIcon + m, F.mixColor + m, write)
     if (write) s.setI8(F.mixPan + m, ch.pan)
     else ch.pan = s.i8(F.mixPan + m)
   })
@@ -188,6 +219,7 @@ function outputs({ s, c, write }: Io) {
     bit(F.mtxOn, t, () => ch.on, (v) => (ch.on = v))
     fader(F.mtxFader + 2 * t, id)
     name(F.mtxName, MATRIX_IDS.length, t, id)
+    look(s, ch, F.mtxIcon + t, F.mtxColor + t, write)
   })
   ST_OUT.forEach((id, n) => {
     const ch = c.channels[id]
@@ -195,6 +227,7 @@ function outputs({ s, c, write }: Io) {
     bit(F.stOn, n, () => ch.on, (v) => (ch.on = v))
     fader(F.stFader + 2 * n, id)
     name(F.stName, ST_OUT.length, n, id)
+    look(s, ch, F.stIcon + n, F.stColor + n, write)
   })
   c.dcas.forEach((d, n) => {
     if (write) {
@@ -220,6 +253,22 @@ function outputs({ s, c, write }: Io) {
   })
 }
 
+/** Head amps of the I/O devices behind DANTE 1-64. TODO(verify): the file's 256 ports are taken as Dante ports. */
+function danteHa({ s, c, write }: Io) {
+  for (let p = 0; p < DANTE_PORTS; p++) {
+    const ha = headAmpOfPort(c, `DANTE${p + 1}`)
+    if (!ha) continue
+    const [byte, bit] = s.extPhantomAt(p)
+    if (write) {
+      s.setU8(s.extGainAt(p), ha.gain + 6)
+      s.setBit(byte, bit, ha.phantom)
+    } else {
+      ha.gain = s.u8(s.extGainAt(p)) - 6
+      ha.phantom = s.bit(byte, bit)
+    }
+  }
+}
+
 /** A .CLF built from `template` (the bytes of an empty CL Editor file) with the console's values. */
 export function consoleToClf(c: ConsoleState, template: Uint8Array): Uint8Array {
   const b = new Uint8Array(template)
@@ -227,6 +276,7 @@ export function consoleToClf(c: ConsoleState, template: Uint8Array): Uint8Array 
   const io = { s, c, write: true }
   inputs(io)
   outputs(io)
+  danteHa(io)
   fixSceneChecksum(b, s.rec)
   return b
 }
@@ -239,6 +289,7 @@ export function clfToConsole(c: ConsoleState, file: Uint8Array): ConsoleState {
   const io = { s: new ClfScene(file, rec), c: next, write: false }
   inputs(io)
   outputs(io)
+  danteHa(io)
   return next
 }
 

@@ -121,7 +121,7 @@ export const CLF_FIELD = {
   hpfFreq: M + 6704, // u8 index, CLF_HPF_HZ (load)
   eqOn: M + 6920, // mask (save)
   eqLowType: M + 6932, // u8: 0 PEQ, 1 shelf (save)
-  eqHighType: M + 7028, // u8: 0 PEQ, 1 shelf (save)
+  eqHighType: M + 7028, // u8: 0 PEQ, 1 shelf (save), 2 LPF (own: CH46)
   eqGain: 7372, // i16 dB x 10; LOW, LOW MID, HIGH MID, HIGH every 396 bytes (own)
   eqFreq: 7372 - 96, // u8, 1/12 octave, 72 = 1 kHz (own)
   eqQ: 7372 - 192, // u8, Q table from the top: 23 = 0.70, 14 = 2.0 (own)
@@ -144,8 +144,23 @@ export const CLF_FIELD = {
   mtxName: M + 30796, // 8 names (load)
   stName: M + 30860, // ST L, ST R, MONO (load)
   muteName: M + 34392, // 8 names (load)
-  extHaGain: 31516, // own: CH1 on DANTE 1 gain +30 → 36 here, CH3 on DANTE 3 at +64; layout of this table unknown
-  extPhantom: 32060, // own: CH1 on DANTE 1 +48V → 1, CH3 at +8; layout unknown
+  // own samples (Mert's CL Editor files 13-24):
+  dyn1Threshold: 4924, // i16 dB x 10 per slot (CH41 -50)
+  dyn2Attack: 5752, // u8 ms (CH44 80)
+  dyn2Release: 6040, // u8 time ladder, slow (CH45 500 ms → 55)
+  dyn2Ratio: 6136, // u8 index on the 16-step ratio list (CH43 8:1 → 12)
+  dyn2Threshold: 6424, // i16 dB x 10 (CH42 -30)
+  inIcon: M + 30008, // u8 icon code = CHANNEL_ICONS index (FORMAT.md 3.3)
+  inColor: M + 30104, // u8 colour code = CHANNEL_COLORS index (CH49 red → 6, own)
+  mixIcon: M + 30884,
+  mixColor: M + 30908,
+  mtxIcon: M + 30932,
+  mtxColor: M + 30940,
+  stIcon: M + 30948,
+  stColor: M + 30951,
+  // head amps of the Dante I/O inputs, 256 ports p = 0 … 255 (own: DANTE 1, 3, 47, 48 seen)
+  extHaGain: 31516, // u8 dB + 6 at (p % 8) x 32 + p div 8
+  extPhantom: 32060, // bit (p div 8) % 8 of byte (p % 8) x 4 + p div 64
 } as const
 export const CLF_EQ_BAND_STRIDE = 396
 export const CLF_MIX_STRIDE = 216
@@ -246,6 +261,8 @@ export class ClfScene {
     this.b.set(ascii.slice(0, 4), this.rec + o + 4 * i)
     this.b.set(ascii.slice(4), this.rec + o + 4 * count + 4 * i)
   }
+  extGainAt = (p: number) => CLF_FIELD.extHaGain + (p % 8) * 32 + (p >> 3)
+  extPhantomAt = (p: number): [number, number] => [CLF_FIELD.extPhantom + (p % 8) * 4 + (p >> 6), (p >> 3) % 8]
   // input shortcuts kept for the tests
   on = (i: number) => this.bit(CLF_FIELD.on, i)
   pan = (i: number) => this.i8(CLF_FIELD.pan + i)

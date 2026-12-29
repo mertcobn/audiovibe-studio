@@ -39,7 +39,7 @@ describe('CL Editor .CLF file', () => {
     expect(u16(b, r + CLF_FIELD.eqGain + 396)).toBe(60) // +6.0 dB
     expect(u16(b, r + CLF_FIELD.send + 24)).toBe(623) // -10 dB
     expect(new TextDecoder().decode(b.subarray(r + CLF_FIELD.nameA, r + CLF_FIELD.nameA + 8))).toBe('ABCDch 2')
-    expect(b[r + CLF_FIELD.extHaGain]).toBe(36) // +30 dB
+    expect(b[r + CLF_FIELD.extHaGain]).toBe(36) // +30 dB, DANTE 1
     expect(b[r + CLF_FIELD.extPhantom]).toBe(1)
   })
 
