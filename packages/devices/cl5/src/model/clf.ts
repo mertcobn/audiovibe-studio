@@ -150,6 +150,7 @@ export const CLF_FIELD = {
   dyn2Release: 6040, // u8 time ladder, slow (CH45 500 ms → 55)
   dyn2Ratio: 6136, // u8 index on the 16-step ratio list (CH43 8:1 → 12)
   dyn2Threshold: 6424, // i16 dB x 10 (CH42 -30)
+  inPatch: M + 28971, // u8 per slot, CLF_PATCH codes (FORMAT.md 3.4; 01-bos: 1-72, ST IN 123-138)
   inIcon: M + 30008, // u8 icon code = CHANNEL_ICONS index (FORMAT.md 3.3)
   inColor: M + 30104, // u8 colour code = CHANNEL_COLORS index (CH49 red → 6, own)
   mixIcon: M + 30884,
@@ -191,6 +192,35 @@ export function dbToClfFader(db: number): number {
 
 export const clfFreqToHz = (i: number) => 1000 * 2 ** ((i - 72) / 12)
 export const hzToClfFreq = (hz: number) => Math.round(72 + 12 * Math.log2(hz / 1000))
+
+/**
+ * Input patch codes (show-file-skills FORMAT.md 3.4): 0 none, 1-64 DANTE, 65-72 OMNI, 73/74 PB OUT L/R,
+ * 75-122 SLOT1-3 inputs 1-16, 123-138 FX 1L … 8R, 139-154 premium rack 1L … 8R.
+ */
+export function portToClfPatch(port: string | null): number | null {
+  if (!port) return 0
+  let m: RegExpExecArray | null
+  if ((m = /^DANTE(\d+)$/.exec(port)) && +m[1] <= 64) return +m[1]
+  if ((m = /^OMNI(\d+)$/.exec(port)) && +m[1] <= 8) return 64 + +m[1]
+  if (port === 'PBOUTL') return 73
+  if (port === 'PBOUTR') return 74
+  if ((m = /^SLOT(\d)-(\d+)$/.exec(port))) return 75 + 16 * (+m[1] - 1) + +m[2] - 1
+  if ((m = /^FX(\d)([LR])$/.exec(port))) return 123 + 2 * (+m[1] - 1) + (m[2] === 'R' ? 1 : 0)
+  if ((m = /^PR(\d)([LR])$/.exec(port))) return 139 + 2 * (+m[1] - 1) + (m[2] === 'R' ? 1 : 0)
+  return null // not a port the file knows: the template's code stays
+}
+
+export function clfPatchToPort(code: number): string | null | undefined {
+  if (code === 0) return null
+  if (code <= 64) return `DANTE${code}`
+  if (code <= 72) return `OMNI${code - 64}`
+  if (code === 73) return 'PBOUTL'
+  if (code === 74) return 'PBOUTR'
+  if (code <= 122) return `SLOT${Math.floor((code - 75) / 16) + 1}-${((code - 75) % 16) + 1}`
+  if (code <= 138) return `FX${Math.floor((code - 123) / 2) + 1}${(code - 123) % 2 ? 'R' : 'L'}`
+  if (code <= 154) return `PR${Math.floor((code - 139) / 2) + 1}${(code - 139) % 2 ? 'R' : 'L'}`
+  return undefined // unknown code: the site's patch stays
+}
 
 /** HPF frequency for index 4 … 63 (show-file-skills FORMAT.md 3.6, read in CL Editor). */
 export const CLF_HPF_HZ: readonly number[] = [
