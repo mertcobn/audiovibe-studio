@@ -14,12 +14,22 @@ it('export → reset → import brings the console and the front-panel knobs bac
   setFader(100)
   useFrontPanel.getState().setMonitorLevel(0.3)
   const saved = exportState()
-  expect(saved).toMatchObject({ app: 'cl5-demo-learning', version: 1 })
+  expect(saved).toMatchObject({ app: 'audiovibe.cl5', version: 1 })
   resetState()
   expect(fader()).not.toBe(100)
   expect(importState(saved)).toBe(true)
   expect(fader()).toBe(100)
   expect(useFrontPanel.getState().panel.monitorLevel).toBe(0.3)
+})
+
+it('a file saved under the old name opens and comes back under the new one', () => {
+  setFader(55)
+  const old = { ...(exportState() as object), app: 'cl5-demo-learning' }
+  resetState()
+  expect(importState(old)).toBe(true)
+  expect(fader()).toBe(55)
+  const r = parseFile(JSON.stringify(old))
+  expect(r.ok && r.state).toMatchObject({ app: 'audiovibe.cl5' })
 })
 
 it('the saved state survives JSON, like a database row', () => {
