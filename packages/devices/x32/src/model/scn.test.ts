@@ -25,7 +25,7 @@ describe('X32 scene file (.scn)', () => {
       d.main.fader = 0
       d.dcas[1].mute = true
       d.fx[0].type = 'ROOM'
-      d.fx[0].params = [10, 0.9, 30, 6000, 80, 12000]
+      d.fx[0].params = [10, 0.9, 30, 6000, 80, -2, 50, 12000, 1, 25, 0, 30, 100, 150, 20, -20]
       d.routing.out[2] = 'mtx1'
       d.muteGroups[3] = true
     })
@@ -66,5 +66,15 @@ describe('X32 scene file (.scn)', () => {
     const r = readScn('#4.0# "x"\n/ch/01/mix ON banana ON +0 OFF -oo\n/ch/02/eq/1 PEQ x +0 2\n')!
     expect(r.strips[0].fader).toBe(createX32State().strips[0].fader)
     expect(r.strips[1].eq.bands[0].freq).toBe(createX32State().strips[1].eq.bands[0].freq)
+  })
+
+  it("reads an effect's parameters as the X32 writes them (5k74, ON, a list's name) in the X32's order", () => {
+    const r = readScn('#4.0# "x"\n/ch/01/mix ON +0.0 ON +0 OFF -oo\n/fx/1 DLY\n/fx/1/par 80 400 X 1/2 3/2 -20 50.0 5k74 100 40 60 20k0\n/fx/2 FILT\n/fx/2/par 1.00 50 40 1k20 Notch 100 SQU 0 0 10 100 0 ON OFF\n')!
+    expect(r.fx[0].type).toBe('DLY')
+    expect(r.fx[0].params).toEqual([80, 400, 1, 2, 6, -20, 50, 5740, 100, 40, 60, 20000])
+    expect(r.fx[1].params[3]).toBe(1200)
+    expect(r.fx[1].params[4]).toBe(3)
+    expect(r.fx[1].params[6]).toBe(5)
+    expect(r.fx[1].params[12]).toBe(1)
   })
 })

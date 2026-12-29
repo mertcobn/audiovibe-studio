@@ -766,11 +766,14 @@ function parseFx(x: unknown, d: FxSlot[]): FxSlot[] {
     const r = obj(arr(x)[i])
     const type = pick(r.type, FX_TYPES, f.type)
     const def = type === f.type ? f.params : defaultParams(type)
+    // a list of another length was saved before this type took the X32's own parameters (Dec 30, 2026): its factory values
+    const raw = arr(r.params)
+    const fits = raw.length === defaultParams(type).length
     return {
       type,
       params: def.map((v, k) => {
         const p = FX_DEFS[type].params[k]
-        return p ? num(arr(r.params)[k], v, p.min, p.max) : 0
+        return p ? (fits ? num(raw[k], v, p.min, p.max) : defaultParams(type)[k]) : 0
       }),
       source: int(r.source, f.source, i < 4 ? FX_INSERT : 0, BUSES - 1),
       sourceR: int(r.sourceR, f.sourceR, 0, BUSES - 1),

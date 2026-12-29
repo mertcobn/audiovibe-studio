@@ -132,3 +132,21 @@ Aynı bulunanlar: kanal şeridi düğmeleri ve VIEW'lar (UM s.13), katman tuşla
 Sitede olmayan donanım ya da yapılmayanlar: AES50 A/B ve S16 bağlantısı, kart çıkışı, P16 (Ultranet), AES/EBU çıkışı, lamba girişi, USB VIEW basılı açılışla güncelleme (sitede firmware yok), LCD'de seçilen simgenin resmi (74 simge çizilmedi, LCD düz simge gösteriyor), örnekleme hızı değişince yeniden başlatma isteği.
 
 Sonraki iş: bölüm 4 efekt açıklamaları (UM s.21-28). İlk 28 efektin ayarları kılavuzdakinden az. Örnek: Stereo Delay (s.21) kılavuzda TIME 3 saniyeye kadar, FACTOR L/R, OFFSET LR, FEED LO/HI CUT, MODE ST/X/M; sitede Time L/R (1500 ms'ye kadar), Feed, Lo/Hi Cut, Mix. Mood Filter (s.25) kılavuzda Notch modu, 7 dalga, 4 POLE, ENV MOD; sitede LP/HP/BP. Chorus, Flanger, Phaser, Pitch, Rotary, Tremolo ve ikili efektler de aynı durumda.
+
+---
+## Altıncı kontrol (30 Aralık 2026 gecesi): efekt ayarları X32'nin kendi listesinde
+Kaynak: UM bölüm 4 (s.21-28) ve X32'nin OSC protokolündeki /fx/n/par sırası (açık kaynak X32 araçları, github.com/pmaillot/X32-Behringer kopyası dx9s/X32-Behringer, fxparse1.c ve fxparse.c).
+
+Düzeltilenler (her türün ayar sayısı, sırası ve aralığı gerçek X32 gibi):
+- Hall, Plate (12), Ambience (10), Room ve Chamber (16): PRE DELAY, DECAY (Hall 0.2-5 s, Plate 0.5-10 s, Ambience 0.2-7.3 s, Room ve Chamber 0.3-29 s), SIZE, DAMPING, DIFFUSE, LEVEL, LO CUT, HI CUT, BASS MULT, SPREAD, SHAPE, MOD SPEED; Plate'te X-OVER ve MOD; Ambience'ta MODULATE ve TAIL GAIN; Room'da ECHO L/R ve FEED; Chamber'da REFL L/R ve GAIN.
+- Stereo Delay (s.21, 12): MIX, TIME 3 saniyeye kadar, MODE ST/X/M, FACTOR L/R, OFFSET L/R, LO/HI CUT, FEED LO CUT, FEED L/R, FEED HI CUT. Sesi de böyle: sağ ve sol zaman TIME × FACTOR, OFFSET sağ ile sol arasına fark koyar, X çapraz geri besleme, M mono.
+- 3-Tap Delay (15): TIME, GAIN/PAN BASE, FEED, LO/HI CUT, FACTOR/GAIN/PAN A ve B, X-FEED, MONO, DRY.
+- Chorus (11), Flanger (12), Phaser (12), Mood Filter (14: Notch, 7 dalga, 4 POLE, SIDE CHAIN, DRIVE, ENV MOD), Rotary (8: DISTANCE, BALANCE, STOP, SLOW/FAST), Tremolo/Panner (9: PHASE, WAVE, ENV SPEED/DEPTH), Stereo Pitch (6), Gated ve Reverse Reverb (10 ve 9: HiSv Freq/Gain), Dimensional Chorus (7: ACTIVE, MODE, DRY, MODE 1-4).
+- Delay/Chamber, Chorus/Chamber, Flanger/Chamber, Delay/Chorus, Delay/Flanger (12): BALANCE -100..+100, PHASE, WAVE, SIZE, DAMPING, LO CUT, MIX.
+- Precision Limiter (8: STEREO LINK, AUTO GAIN, OUT GAIN -18..0), Tube Stage (10: EVEN/ODD EAR, LO/HI CUT, iki raf filtresi), Guitar Amp (9: BUZZ, PUNCH, CRUNCH, 0-10 ölçek), Rhythm Delay'de DRY aç/kapa, Modulation Delay'de BALANCE -100..+100.
+- .scn içe aktarma artık X32'nin yazdığı değerleri okuyor (5k74, 20k0, ON/OFF, ST, 1/2 gibi liste adları); önceden efekt ayarlarını 6'ya kesiyordu.
+- Eski projelerde bu türlerin kayıtlı ayarları fabrika değerine döner (sıra değiştiği için).
+- Efektin sesinde bir takılma düzeltildi: geri beslemeli bir döngü sayı taşırınca gecikme hattı sonsuza kadar susuyordu.
+
+Sese yaklaşık geçenler (ayar menüde var, CL5'in efekt kodu tam karşılığını vermiyor): Chorus ve Flanger'da sağ ve sol DEPTH/DELAY ortalanır, PHASE ve SPREAD duyulmaz; Phaser'da WAVE ve ENV MOD; Mood Filter'da WAVE, ENV MOD, 4 POLE, SIDE CHAIN; Tremolo'da ENV; Rotary'de DISTANCE; Tube Stage'te raf frekansları. Fabrika değerleri tahmin: TODO(verify).
+Kalan: Rich Plate türü (sitede yok), Wave Designer ve DeEsser'ın ikili ayarları, efekt türlerinin X32 adları (.scn'de sitedeki kısa adlar yazılıyor).

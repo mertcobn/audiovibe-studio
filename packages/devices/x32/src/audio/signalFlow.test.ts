@@ -209,7 +209,7 @@ describe('X32 signal flow (one running mixer)', () => {
   it('an insert (FX 5) changes what the channel plays; taken out, it plays as before', () => {
     const m = mixer(open())
     const dry = m.run(40).l
-    m.edit((d) => { d.fx[4] = { type: 'PAN', params: [10, 100, 0, 0, 0, 0], source: 12, sourceR: 12 }; d.strips[0].insert = 5 })
+    m.edit((d) => { d.fx[4] = { type: 'PAN', params: [10, 0, 0, 100, 0, 0, 10, 50, 100], source: 12, sourceR: 12 }; d.strips[0].insert = 5 })
     expect(Math.abs(m.run(40).l - dry)).toBeGreaterThan(1e-3)
     m.edit((d) => { d.strips[0].insert = 0 })
     expect(m.run(40).l).toBeCloseTo(dry, 4)
@@ -242,17 +242,19 @@ describe('X32 signal flow (one running mixer)', () => {
     const m = mixer(produce(open(), (d) => {
       d.strips[0].sends[12] = { level: 0, on: true }
       d.buses[12].fader = 10
-      d.fx[0] = { type: 'DLY', params: [1, 1, 0, 0, 10, 20000], source: 12, sourceR: 12 }
+      d.fx[0] = { type: 'DLY', params: [100, 1, 0, 4, 4, 0, 10, 20000, 10, 0, 0, 20000], source: 12, sourceR: 12 }
       d.strips[40].fader = 10
       d.strips[40].sends[12] = { level: 10, on: true }
     }))
+    // a tone: the delay's LO CUT (10 Hz at least, as on the X32) lets no DC through
+    m.wave(0, (n) => 0.5 * Math.sin((2 * Math.PI * 200 * n) / FS))
     let last = m.run()
     for (let k = 0; k < 20; k++) {
       last = m.run(200)
       for (const ch of [...last.outs[0], ...last.outs[1]]) expect(ch.every(Number.isFinite)).toBe(true)
     }
     expect(last.meters.stripIn[40]).toBeGreaterThan(1) // the loop really runs
-    m.feed(0, 0)
+    m.wave(0, () => 0)
     m.edit((d) => { d.strips[40].sends[12].on = false })
     expect(Math.abs(m.run(48000 / 128 * 3).l)).toBeLessThan(1e-3)
   })
@@ -383,7 +385,7 @@ describe('X32 settings that shape the sound (one running mixer)', () => {
     const m = mixer(produce(open(), (d) => {
       d.strips[0].sends[13] = { level: 0, on: true }
       d.buses[13].fader = 0
-      d.fx[0] = { type: 'DLY', params: [1, 1, 0, 0, 10, 20000], source: 12, sourceR: 13 }
+      d.fx[0] = { type: 'DLY', params: [100, 1, 0, 4, 4, 0, 10, 20000, 10, 0, 0, 20000], source: 12, sourceR: 13 }
       d.strips[40].fader = d.strips[41].fader = 0
       d.strips[0].lr = false
     }))
@@ -391,7 +393,7 @@ describe('X32 settings that shape the sound (one running mixer)', () => {
     const at = m.run(100).meters.nodes
     expect(at[40]).toBe(0)
     expect(at[41]).toBeGreaterThan(0.2)
-    m.edit((d) => { d.fx[0].source = -1; d.fx[0].type = 'PAN'; d.fx[0].params = [10, 100, 0, 0, 0, 0]; d.strips[0].insert = 1 })
+    m.edit((d) => { d.fx[0].source = -1; d.fx[0].type = 'PAN'; d.fx[0].params = [10, 0, 0, 100, 0, 0, 10, 50, 100]; d.strips[0].insert = 1 })
     m.run(400)
     const ins = m.run(60).meters.nodes
     expect(ins[41]).toBe(0)

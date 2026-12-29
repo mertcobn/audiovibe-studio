@@ -5,7 +5,7 @@
 // X32 (firmware 4.x) before a show.
 
 import { createX32State, EQ_TYPES, factorySource, OFF_DB, parseX32State, RATIOS, type Dyn, type Eq, type Gate, type ScribbleColor, type Send, type X32State } from './state'
-import { FX_DEFS, FX_TYPES, defaultParams, type FxType } from './fx'
+import { FX_DEFS, FX_TYPES, defaultParams, type FxParam, type FxType } from './fx'
 
 const pad = (n: number, w = 2) => String(n).padStart(w, '0')
 const onOff = (b: boolean) => (b ? 'ON' : 'OFF')
@@ -128,6 +128,18 @@ function tokens(line: string): string[] {
 
 const dbOf = (t: string | undefined) => (t === undefined ? undefined : t === '-oo' ? OFF_DB : Number(t))
 const isOn = (t: string | undefined) => t === 'ON'
+/** One value of an effect's /par line as the X32 writes it: 20, -3.5, 5k74, 20k0, ON, ST, 1/2 (a name of a list). */
+function parValue(p: FxParam | undefined, t: string | undefined, d: number): number {
+  if (!p || t === undefined) return d
+  if (p.opts) {
+    const k = p.opts.findIndex((o) => o.replace(/\s/g, '').toUpperCase() === t.replace(/\s/g, '').toUpperCase())
+    if (k >= 0) return k
+    if (t === 'ON' || t === 'OFF') return t === 'ON' ? 1 : 0
+  }
+  const k = /^([+-]?\d+)k(\d*)$/.exec(t)
+  const v = k ? Number(`${k[1]}.${k[2] || 0}`) * 1000 : Number(t)
+  return Number.isFinite(v) ? Math.min(p.max, Math.max(p.min, v)) : d
+}
 const bits = (t: string | undefined, n: number) => (t?.startsWith('%') ? Array.from({ length: n }, (_, i) => t[i + 1] === '1') : undefined)
 
 type Raw = Record<string, unknown>
@@ -216,7 +228,7 @@ export function readScn(text: string, base: X32State = createX32State()): X32Sta
       } else if (p[2] === 'source') {
         const b = /^MIX(\d+)$/.exec(v[0] ?? '')
         if (b) f.source = Number(b[1]) - 1
-      } else if (p[2] === 'par') f.params = FX_DEFS[f.type].params.map((_, i) => Number(v[i])).concat(Array(6).fill(0)).slice(0, 6)
+      } else if (p[2] === 'par') f.params = defaultParams(f.type).map((d, i) => parValue(FX_DEFS[f.type].params[i], v[i], d))
     } else if (p[0] === 'outputs' && (p[1] === 'main' || p[1] === 'aux') && p[2]) {
       const list = p[1] === 'main' ? raw.routing.out : raw.routing.aux
       const i = Number(p[2]) - 1

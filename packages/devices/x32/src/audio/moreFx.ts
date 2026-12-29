@@ -43,6 +43,9 @@ type Of<T extends MoreSettings['type']> = Extract<MoreSettings, { type: T }>
 /** Seconds a line can hold: the shortest that fits is made, so that a reverb's taps do not cost nine seconds. */
 const LINES = [0.6, 3.1, 9.1]
 
+/** What a line keeps: at most +80 dB, and nothing for a broken number, so that a runaway loop through the mixer cannot leave the line stuck. */
+const held = (x: number) => (x > 1e4 ? 1e4 : x < -1e4 ? -1e4 : x === x ? x : 0)
+
 class Taps implements InsertFx {
   private readonly fs: number
   private l: FracDelay
@@ -101,8 +104,8 @@ class Taps implements InsertFx {
       const yl = this.loopL.run(this.l.read(now[0] - 1))
       const yr = this.loopR.run(this.r.read(now[1] - 1))
       const m = (l[i] + r[i]) * 0.5
-      this.l.write(this.cutL.run(s.mono ? m : l[i]) + s.feed * (s.cross ? yr : yl))
-      this.r.write(this.cutR.run(s.mono ? m : r[i]) + s.feed * (s.cross ? yl : yr))
+      this.l.write(held(this.cutL.run(s.mono ? m : l[i]) + s.feed * (s.cross ? yr : yl)))
+      this.r.write(held(this.cutR.run(s.mono ? m : r[i]) + s.feed * (s.cross ? yl : yr)))
       let a = 0
       let b = 0
       for (let k = 0; k < n; k++) {
