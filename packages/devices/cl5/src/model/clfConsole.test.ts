@@ -10,7 +10,7 @@ const load = (n: string) => new Uint8Array(readFileSync(new URL(`./clf-fixtures/
 
 describe('fader values in a .CLF', () => {
   it('matches the CL Editor samples', () => {
-    const seen: [number, number][] = [[10, 1023], [0, 823], [-5, 723], [-10, 623], [-12, 583], [-15, 523], [-20, 423], [-25, 373], [-30, 323], [-40, 223], [-50, 173], [-60, 123]]
+    const seen: [number, number][] = [[10, 1023], [0, 823], [-5, 723], [-10, 623], [-12, 583], [-15, 523], [-20, 423], [-25, 373], [-30, 323], [-40, 223], [-50, 173], [-60, 123], [-78, 33], [-96, 15], [-138, 1]]
     for (const [db, v] of seen) {
       expect(dbToClfFader(db)).toBe(v)
       expect(clfFaderToDb(v)).toBe(db)
@@ -47,6 +47,39 @@ describe('CL Editor file → site console', () => {
     expect(stepToDb(c.channels.STL.fader)).toBeCloseTo(-25, 0)
   })
 
+  it('round trips the processing, sends and outputs of the site', () => {
+    const c = createInitialConsole()
+    const ch = c.channels.CH20
+    Object.assign(ch, { insertOn: true, insertPoint: 'POST ON', directOutOn: true, directOutPoint: 'PRE EQ' })
+    ch.hpf = { ...ch.hpf, on: true, freq: 200 }
+    ch.delay = { on: true, ms: 10 }
+    ch.eq.on = false
+    ch.eq.att = -20
+    ch.dynamics[0] = { ...ch.dynamics[0], on: true, type: 'EXPANDER', attack: 50, range: -40 }
+    ch.dynamics[1] = { ...ch.dynamics[1], on: true, outGain: 6, knee: 5 }
+    ch.sends[5] = { ...ch.sends[5], on: false, pre: true }
+    ch.dca[2] = true
+    ch.mute[3] = true
+    c.channels.MIX3.on = false
+    c.channels.MIX4.name = 'MIXDORT'
+    c.channels.MTRX2.on = false
+    c.channels.MONO.name = 'MONOX'
+    c.dcas[1].name = 'DCAIKI'
+    c.dcas[4].on = false
+    c.muteGroups[1].on = true
+    c.omniHa[1] = { ...c.omniHa[1], gain: 20, phantom: true }
+    const back = clfToConsole(createInitialConsole(), consoleToClf(c, load('01-bos.CLF')))
+    const b = back.channels.CH20
+    expect([b.insertOn, b.insertPoint, b.directOutOn, b.directOutPoint]).toEqual([true, 'POST ON', true, 'PRE EQ'])
+    expect([b.hpf.on, b.hpf.freq, b.delay.on, b.delay.ms, b.eq.on, b.eq.att]).toEqual([true, 200, true, 10, false, -20])
+    expect([b.dynamics[0].on, b.dynamics[0].type, b.dynamics[0].attack, b.dynamics[0].range]).toEqual([true, 'EXPANDER', 50, -40])
+    expect([b.dynamics[1].on, b.dynamics[1].outGain, b.dynamics[1].knee]).toEqual([true, 6, 5])
+    expect([b.sends[5].on, b.sends[5].pre, b.dca[2], b.mute[3]]).toEqual([false, true, true, true])
+    expect([back.channels.MIX3.on, back.channels.MIX4.name, back.channels.MTRX2.on, back.channels.MONO.name]).toEqual([false, 'MIXDORT', false, 'MONOX'])
+    expect([back.dcas[1].name, back.dcas[4].on, back.dcas[0].on, back.muteGroups[1].on]).toEqual(['DCAIKI', false, true, true])
+    expect([back.omniHa[1].gain, back.omniHa[1].phantom]).toEqual([20, true])
+  })
+
   it('is a CL file; a JSON save is not', () => {
     expect(isClf(load('01-bos.CLF'))).toBe(true)
     expect(isClf(new TextEncoder().encode('{"app":"cl5"}'))).toBe(false)
@@ -80,7 +113,7 @@ describe('site console → .CLF', () => {
       near(b.fader(i), a.fader(i))
       expect(b.pan(i)).toBe(a.pan(i))
       expect(b.on(i)).toBe(a.on(i))
-      expect(b.name(i)).toBe(a.name(i))
+      expect(b.inputName(i)).toBe(a.inputName(i))
       for (let k = 0; k < 4; k++) expect([b.eqGain(i, k), b.eqFreq(i, k), b.eqQ(i, k)]).toEqual([a.eqGain(i, k), a.eqFreq(i, k), a.eqQ(i, k)])
       near(b.send(i, 0), a.send(i, 0))
       near(b.send(i, 1), a.send(i, 1))

@@ -86,54 +86,126 @@ function sumWords(b: Uint8Array, from: number, to: number): number {
   return s
 }
 
-// Fields of a scene record (offsets from the record start), from the two sets of sample files.
-// Inputs are numbered 0 … 87: CH1-72, then ST IN 1L, 1R … 8L, 8R (ST IN 1 fader checked at 72/73).
-// "checked" = two or more channels seen, so the stride is known; "one point" = one channel seen.
+// Fields of a scene record. Offsets are from the record start: 20 more than the MEMAPI data offsets of
+// show-file-skills (github.com/michaelkeithlewis/show-file-skills, MIT, references/FORMAT.md 3.2-3.8).
+// "own" = seen in Mert's CL Editor samples; "load" = their written files loaded in CL Editor;
+// "save" = their CL Editor saves only. Inputs are slots 0 … 95: CH1-72, ST IN 1L, 1R … 8R, 8 unused.
+const M = 20
 export const CLF_FIELD = {
   title: 20, // 16 bytes ASCII
-  on: 2402, // bit per input, CH1 = bit 0 of the first byte, 1 = ON (CH1, CH3 checked)
-  pan: 2510, // int8 per input, -63 = L63, +63 = R63 (CH1, CH3 checked)
-  fader: 2606, // uint16 per input (CH1-9, ST IN 1 L/R checked)
-  eqGain: 7372, // int16 per input, 0.1 dB; band LOW, LOW MID, HIGH MID, HIGH every 396 bytes (CH1 all bands, CH3 LOW MID)
-  eqFreq: 7372 - 96, // byte per input, 1/12 octave steps, 72 = 1 kHz (CH1 LOW MID; defaults 36/72/96/112)
-  eqQ: 7372 - 192, // byte per input, index into the Q table from the top: 23 = 0.70, 14 = 2.0 (CH1 LOW MID)
-  send: 10492, // uint16 per input, fader scale; MIX2 at +216 (CH1 and CH3 to MIX1, CH1 to MIX2 checked)
-  mixFader: 19138, // uint16 per MIX (MIX1 checked; the 23 after it hold 0 dB)
-  stereoFader: 21170, // uint16, STL then STR (checked)
-  nameA: 29260, // first 4 characters, 4 bytes per input (CH1, CH3 checked)
-  nameB: 29644, // characters 5-8, 4 bytes per input (CH3 checked), zero filled
-  haGain: 31516, // dB + 6 (CH1 port 1: +30 → 36, -6 → 0; CH3 port 3: +50 → 56 at +64). Not used: stride unclear
-  phantom: 32060, // 1 = +48V (CH1 and CH3, 8 bytes apart). Not used: tied to the port, not the channel
+  haPhantom: M + 1373, // OMNI 1-8 +48V, bit per port (load)
+  haGain: M + 1377, // OMNI 1-8 gain, u8 dB + 6 (load)
+  muteEngaged: M + 1264, // mute group 1-8 on, 1-byte mask (save)
+  insertOn: M + 1962, // mask (save)
+  insertPoint: M + 1974, // u8: 0 PRE EQ, 1 PRE FADER, 2 POST ON (save)
+  directOn: M + 2070, // mask (save)
+  directPoint: M + 2082, // u8: 0 PRE HPF, 1 PRE EQ, 2 PRE FADER, 3 POST ON (save)
+  directLevel: M + 2178, // u16 fader rule (save)
+  on: M + 2382, // mask, 1 = ON (own, load)
+  pan: M + 2490, // i8, -63 … +63 (own)
+  fader: M + 2586, // u16 fader rule (own, load)
+  delayOn: M + 2778, // mask (save)
+  delayTime: M + 2806, // u16, ms x 100 (save)
+  att: M + 3404, // i16, dB x 10 (save)
+  dyn1On: M + 3704, // mask (save)
+  dyn1Type: M + 3716, // u8, DynType order (save)
+  dyn1Attack: M + 4232, // u8 ms (save)
+  dyn1Range: M + 4328, // i8 dB (save)
+  dyn1Hold: M + 4424, // u8 time ladder (save)
+  dyn1Decay: M + 4520, // u8 time ladder (save)
+  dyn2On: M + 5204, // mask (save)
+  dyn2Type: M + 5216, // u8 (save)
+  dyn2Gain: M + 6212, // u8 dB x 10 (save)
+  dyn2Knee: M + 6308, // u8: 0 hard, 1-5 (save)
+  hpfOn: M + 6692, // mask (load)
+  hpfFreq: M + 6704, // u8 index, CLF_HPF_HZ (load)
+  eqOn: M + 6920, // mask (save)
+  eqLowType: M + 6932, // u8: 0 PEQ, 1 shelf (save)
+  eqHighType: M + 7028, // u8: 0 PEQ, 1 shelf (save)
+  eqGain: 7372, // i16 dB x 10; LOW, LOW MID, HIGH MID, HIGH every 396 bytes (own)
+  eqFreq: 7372 - 96, // u8, 1/12 octave, 72 = 1 kHz (own)
+  eqQ: 7372 - 192, // u8, Q table from the top: 23 = 0.70, 14 = 2.0 (own)
+  muteAssign: M + 9908, // 8 masks, group g at +12(g-1) (load)
+  dcaAssign: M + 10004, // 16 masks, DCA d at +12(d-1) (load)
+  send: M + 10448, // MIX m at +216(m-1): ON mask, PRE mask, 96 x u16 levels (own, save)
+  mixOn: M + 19091, // 3-byte mask (save)
+  mixFader: M + 19118, // u16 per mix (own, save)
+  mixPan: M + 20627, // i8 per mix (save)
+  mtxOn: M + 20771, // 1-byte mask (save)
+  mtxFader: M + 20780, // u16 per matrix (save)
+  stOn: M + 21146, // u8: bit 0 ST L, 1 ST R, 2 MONO (save)
+  stFader: M + 21150, // u16 ST L, ST R, MONO (own, save)
+  dcaOff: M + 21389, // u16, bit n-1 set = DCA n off (save)
+  dcaFader: M + 21458, // u16 per DCA (save)
+  dcaName: M + 21524, // 16 names (load)
+  nameA: M + 29240, // input names, 96 (own, load)
+  nameB: M + 29240 + 384,
+  mixName: M + 30604, // 24 names (load)
+  mtxName: M + 30796, // 8 names (load)
+  stName: M + 30860, // ST L, ST R, MONO (load)
+  muteName: M + 34392, // 8 names (load)
+  extHaGain: 31516, // own: CH1 on DANTE 1 gain +30 → 36 here, CH3 on DANTE 3 at +64; layout of this table unknown
+  extPhantom: 32060, // own: CH1 on DANTE 1 +48V → 1, CH3 at +8; layout unknown
 } as const
 export const CLF_EQ_BAND_STRIDE = 396
 export const CLF_MIX_STRIDE = 216
 export const CLF_INPUTS = 88
 
 /**
- * Fader value in the file, 0 … 1023 (0 = -∞). Checked: +10 dB 1023, 0 dB 823, -5 723, -10 623,
- * -20 423, -30 323, -40 223, -50 173, -60 123. So 20 steps per dB down to -20, 10 to -40, 5 to -60.
- * Below -60 dB the steps are spread evenly down to -138 dB at 1. TODO(verify)
+ * Fader rule, 0 … 1023 (0 = -∞), shown by CL Editor (show-file-skills FORMAT.md 3.5; our samples agree from
+ * +10 to -60 dB): 1-15 → -141 + 3v, 15-33 → -111 + v, 33-223 → -78 + 0.2(v - 33), 223-423 → -40 + 0.1(v - 223),
+ * 423-1023 → 0.05(v - 823).
  */
 export function clfFaderToDb(v: number): number {
   if (v <= 0) return -Infinity
   if (v >= 423) return (Math.min(v, 1023) - 823) / 20
-  if (v >= 223) return -20 + (v - 423) / 10
-  if (v >= 123) return -40 + (v - 223) / 5
-  return -138 + ((v - 1) * 78) / 122
+  if (v >= 223) return -40 + (v - 223) / 10
+  if (v >= 33) return -78 + (v - 33) / 5
+  if (v >= 15) return -111 + v
+  return -141 + 3 * v
 }
 
 export function dbToClfFader(db: number): number {
   if (!(db >= -138)) return 0
   if (db >= -20) return Math.min(1023, Math.round(823 + db * 20))
-  if (db >= -40) return Math.round(423 + (db + 20) * 10)
-  if (db >= -60) return Math.round(223 + (db + 40) * 5)
-  return Math.max(1, Math.round(1 + ((db + 138) * 122) / 78))
+  if (db >= -40) return Math.round(223 + (db + 40) * 10)
+  if (db >= -78) return Math.round(33 + (db + 78) * 5)
+  if (db >= -96) return Math.round(db + 111)
+  return Math.max(1, Math.round((db + 141) / 3))
 }
 
 export const clfFreqToHz = (i: number) => 1000 * 2 ** ((i - 72) / 12)
 export const hzToClfFreq = (hz: number) => Math.round(72 + 12 * Math.log2(hz / 1000))
 
-/** Read and write the fields above on a scene record. `rec` is the record's absolute offset. */
+/** HPF frequency for index 4 … 63 (show-file-skills FORMAT.md 3.6, read in CL Editor). */
+export const CLF_HPF_HZ: readonly number[] = [
+  20, 21.2, 22.4, 23.6, 25, 26.5, 28, 30, 31.5, 33.5, 35.5, 37.5, 40, 42.5, 45, 47.5, 50, 53, 56, 60, 63, 67, 71, 75, 80, 85, 90,
+  95, 100, 106, 112, 118, 125, 132, 140, 150, 160, 170, 180, 190, 200, 212, 224, 236, 250, 265, 280, 300, 315, 335, 355, 375, 400,
+  425, 450, 475, 500, 530, 560, 600,
+]
+export const hpfIndexToHz = (i: number) => CLF_HPF_HZ[Math.max(0, Math.min(CLF_HPF_HZ.length - 1, i - 4))]
+export function hzToHpfIndex(hz: number): number {
+  let best = 0
+  CLF_HPF_HZ.forEach((f, k) => Math.abs(Math.log(f / hz)) < Math.abs(Math.log(CLF_HPF_HZ[best] / hz)) && (best = k))
+  return best + 4
+}
+
+/** Time ladder of gate hold, gate decay and comp release (FORMAT.md 3.8): index → 48 kHz samples. */
+export function ladderSamples(i: number): number {
+  if (i <= 32) return i + 1
+  const k = Math.floor((i - 33) / 16) + 1
+  const m = ((i - 33) % 16) + 1
+  return 33 + 16 * (2 ** k - 2) + m * 2 ** k
+}
+/** ms for an index; hold counts samples / 48, decay and release samples x 256 / 48. */
+export const ladderMs = (i: number, slow: boolean) => (ladderSamples(i) * (slow ? 256 : 1)) / 48
+export function msToLadder(ms: number, slow: boolean): number {
+  let best = 0
+  for (let i = 0; i < 256; i++) if (Math.abs(ladderMs(i, slow) - ms) < Math.abs(ladderMs(best, slow) - ms)) best = i
+  return best
+}
+
+/** Read and write the cells of a scene record. `rec` is the record's absolute offset. */
 export class ClfScene {
   readonly b: Uint8Array
   readonly rec: number
@@ -143,43 +215,44 @@ export class ClfScene {
     this.rec = rec
     this.v = new DataView(b.buffer, b.byteOffset, b.byteLength)
   }
-  on(i: number) {
-    return (this.b[this.rec + CLF_FIELD.on + (i >> 3)] >> (i & 7)) & 1 ? true : false
+  u8 = (o: number) => this.b[this.rec + o]
+  setU8 = (o: number, x: number) => void (this.b[this.rec + o] = Math.max(0, Math.min(255, Math.round(x))))
+  i8 = (o: number) => this.v.getInt8(this.rec + o)
+  setI8 = (o: number, x: number) => this.v.setInt8(this.rec + o, Math.max(-128, Math.min(127, Math.round(x))))
+  u16 = (o: number) => this.v.getUint16(this.rec + o)
+  setU16 = (o: number, x: number) => this.v.setUint16(this.rec + o, Math.max(0, Math.min(65535, Math.round(x))))
+  i16 = (o: number) => this.v.getInt16(this.rec + o)
+  setI16 = (o: number, x: number) => this.v.setInt16(this.rec + o, Math.max(-32768, Math.min(32767, Math.round(x))))
+  /** bit n of a mask, least significant bit first */
+  bit = (o: number, n: number) => ((this.b[this.rec + o + (n >> 3)] >> (n & 7)) & 1) === 1
+  setBit(o: number, n: number, on: boolean) {
+    const at = this.rec + o + (n >> 3)
+    this.b[at] = on ? this.b[at] | (1 << (n & 7)) : this.b[at] & ~(1 << (n & 7))
   }
-  setOn(i: number, on: boolean) {
-    const at = this.rec + CLF_FIELD.on + (i >> 3)
-    this.b[at] = on ? this.b[at] | (1 << (i & 7)) : this.b[at] & ~(1 << (i & 7))
-  }
-  pan = (i: number) => this.v.getInt8(this.rec + CLF_FIELD.pan + i)
-  setPan = (i: number, p: number) => this.v.setInt8(this.rec + CLF_FIELD.pan + i, Math.max(-63, Math.min(63, Math.round(p))))
-  fader = (i: number) => this.v.getUint16(this.rec + CLF_FIELD.fader + 2 * i)
-  setFader = (i: number, f: number) => this.v.setUint16(this.rec + CLF_FIELD.fader + 2 * i, f)
-  /** band 0 = LOW … 3 = HIGH */
-  eqGain = (i: number, band: number) => this.v.getInt16(this.rec + CLF_FIELD.eqGain + CLF_EQ_BAND_STRIDE * band + 2 * i) / 10
-  setEqGain = (i: number, band: number, db: number) =>
-    this.v.setInt16(this.rec + CLF_FIELD.eqGain + CLF_EQ_BAND_STRIDE * band + 2 * i, Math.round(Math.max(-18, Math.min(18, db)) * 10))
-  eqFreq = (i: number, band: number) => this.b[this.rec + CLF_FIELD.eqFreq + CLF_EQ_BAND_STRIDE * band + i]
-  setEqFreq = (i: number, band: number, idx: number) => (this.b[this.rec + CLF_FIELD.eqFreq + CLF_EQ_BAND_STRIDE * band + i] = idx)
-  eqQ = (i: number, band: number) => this.b[this.rec + CLF_FIELD.eqQ + CLF_EQ_BAND_STRIDE * band + i]
-  setEqQ = (i: number, band: number, idx: number) => (this.b[this.rec + CLF_FIELD.eqQ + CLF_EQ_BAND_STRIDE * band + i] = idx)
-  /** mix 0 = MIX1 */
-  send = (i: number, mix: number) => this.v.getUint16(this.rec + CLF_FIELD.send + CLF_MIX_STRIDE * mix + 2 * i)
-  setSend = (i: number, mix: number, f: number) => this.v.setUint16(this.rec + CLF_FIELD.send + CLF_MIX_STRIDE * mix + 2 * i, f)
-  mixFader = (m: number) => this.v.getUint16(this.rec + CLF_FIELD.mixFader + 2 * m)
-  setMixFader = (m: number, f: number) => this.v.setUint16(this.rec + CLF_FIELD.mixFader + 2 * m, f)
-  stereoFader = (lr: number) => this.v.getUint16(this.rec + CLF_FIELD.stereoFader + 2 * lr)
-  setStereoFader = (lr: number, f: number) => this.v.setUint16(this.rec + CLF_FIELD.stereoFader + 2 * lr, f)
-  name(i: number): string {
-    const a = this.rec + CLF_FIELD.nameA + 4 * i
-    const z = this.rec + CLF_FIELD.nameB + 4 * i
+  /** 8-character name split in two tables: characters 5-8 sit 4 x count bytes after 1-4. */
+  name(o: number, count: number, i: number): string {
+    const a = this.rec + o + 4 * i
+    const z = a + 4 * count
     const bytes = [...this.b.subarray(a, a + 4), ...this.b.subarray(z, z + 4)]
     const end = bytes.indexOf(0)
-    return String.fromCharCode(...(end < 0 ? bytes : bytes.slice(0, end))).trimEnd()
+    return String.fromCharCode(...(end < 0 ? bytes : bytes.slice(0, end)))
   }
-  setName(i: number, name: string) {
-    const ascii = [...name.slice(0, 8)].map((c) => { const n = c.charCodeAt(0); return n >= 32 && n < 127 ? n : 63 })
-    while (ascii.length < 8) ascii.push(ascii.length < 4 ? 32 : 0) // short names: TODO(verify) the padding of the first 4
-    this.b.set(ascii.slice(0, 4), this.rec + CLF_FIELD.nameA + 4 * i)
-    this.b.set(ascii.slice(4), this.rec + CLF_FIELD.nameB + 4 * i)
+  setName(o: number, count: number, i: number, name: string) {
+    const ascii = [...name.slice(0, 8)].map((c) => {
+      const n = c.charCodeAt(0)
+      return n >= 32 && n < 127 ? n : 63
+    })
+    while (ascii.length < 8) ascii.push(0) // zero padded (FORMAT.md 3.1)
+    this.b.set(ascii.slice(0, 4), this.rec + o + 4 * i)
+    this.b.set(ascii.slice(4), this.rec + o + 4 * count + 4 * i)
   }
+  // input shortcuts kept for the tests
+  on = (i: number) => this.bit(CLF_FIELD.on, i)
+  pan = (i: number) => this.i8(CLF_FIELD.pan + i)
+  fader = (i: number) => this.u16(CLF_FIELD.fader + 2 * i)
+  inputName = (i: number) => this.name(CLF_FIELD.nameA, 96, i)
+  eqGain = (i: number, band: number) => this.i16(CLF_FIELD.eqGain + CLF_EQ_BAND_STRIDE * band + 2 * i) / 10
+  eqFreq = (i: number, band: number) => this.u8(CLF_FIELD.eqFreq + CLF_EQ_BAND_STRIDE * band + i)
+  eqQ = (i: number, band: number) => this.u8(CLF_FIELD.eqQ + CLF_EQ_BAND_STRIDE * band + i)
+  send = (i: number, mix: number) => this.u16(CLF_FIELD.send + CLF_MIX_STRIDE * mix + 24 + 2 * i)
 }
