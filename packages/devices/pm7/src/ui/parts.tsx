@@ -119,7 +119,7 @@ export const PanelKnob = memo(function PanelKnob({ id, x, y, cap, glow }: { id: 
       <use href="#pm7-panel-body" />
       {glow && <use href="#pm7-panel-glow" />}
       <use href="#pm7-panel-rim" />
-      <circle r={6.4} className={`pm7-cap-${cap}`} />
+      <circle r={6.8} className={`pm7-cap-${cap}`} />
       <path d="M-4.6 -2.8A5.6 5.6 0 0 1 3.8 -3.8" className="pm7-cap-shine" />
     </g>
   )
@@ -243,7 +243,7 @@ export const Defs = memo(function Defs() {
       </linearGradient>
       <radialGradient id="pm7-ball-g" cx="0.5" cy="0.35"><stop offset="0" stopColor="#2c333f" /><stop offset="0.55" stopColor="#181d25" /><stop offset="0.85" stopColor="#2c333f" /><stop offset="1" stopColor="#737c8c" /></radialGradient>
       <radialGradient id="pm7-foot-shadow"><stop offset="0.45" stopColor="#0b0e14" stopOpacity="0.6" /><stop offset="1" stopColor="#0b0e14" stopOpacity="0" /></radialGradient>
-      <radialGradient id="pm7-hot" cx="0.5" cy="0.45"><stop offset="0" stopColor="#ff5a33" stopOpacity="0.95" /><stop offset="0.6" stopColor="#d1361c" stopOpacity="0.75" /><stop offset="1" stopColor="#7e1f12" stopOpacity="0" /></radialGradient>
+      <radialGradient id="pm7-hot" cx="0.5" cy="0.45"><stop offset="0" stopColor="#e2583e" stopOpacity="0.85" /><stop offset="0.6" stopColor="#b03822" stopOpacity="0.65" /><stop offset="1" stopColor="#7e1f12" stopOpacity="0" /></radialGradient>
       <linearGradient id="pm7-touch-foot" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#dfe3ea" /><stop offset="0.3" stopColor="#8f98a8" /><stop offset="0.55" stopColor="#c9ced8" /><stop offset="0.8" stopColor="#8a93a3" /><stop offset="1" stopColor="#e8ebf0" /></linearGradient>
       {h('pm7-touch-g', [[0, '#e9edf3'], [0.14, '#7b8494'], [0.3, '#c5cbd6'], [0.46, '#6a7383'], [0.6, '#d9dee6'], [0.78, '#717a8a'], [1, '#eef1f5']])}
       <linearGradient id="pm7-touch-cap" x1="0" y1="0" x2="0.3" y2="1"><stop offset="0" stopColor="#8f98a8" /><stop offset="0.45" stopColor="#b9c0cc" /><stop offset="0.75" stopColor="#f3f5f8" /><stop offset="1" stopColor="#9aa3b2" /></linearGradient>
@@ -321,17 +321,17 @@ export const Defs = memo(function Defs() {
         {[[-9.5, -29], [0, -32.4], [9.5, -29], [-14.4, -20], [14.4, -20]].map(([x, y]) => <circle key={x} cx={x} cy={y} r={1.1} fill="#e8ecf2" />)}
       </symbol>
       <symbol id="pm7-panel-glow" overflow="visible">
-        <ellipse cy={-16.4} rx={11} ry={9} fill="url(#pm7-hot)" />
+        <ellipse cy={-13.4} rx={11} ry={9} fill="url(#pm7-hot)" />
         <path d="M-7.4 -21L-5 -8M-2.6 -22L-2 -8M2.6 -22L2 -8M7.4 -21L5 -8" stroke="#2c0a06" strokeOpacity={0.65} strokeWidth={1.4} />
       </symbol>
-      {/* chrome bezel round the cap (photo, 1:1): a bright ring r 7-9.8 with ten small notches on its edge, a thin
-          dark gap, the cap inside r 6.4 */}
+      {/* chrome bezel round the cap (photo, 1:1): a bright ring r 7.5-10.6 with ten small notches on its edge, a thin
+          dark gap, the cap inside r 6.8 */}
       <symbol id="pm7-panel-rim" overflow="visible">
-        <circle r={10.2} fill="#3d4451" />
-        <circle r={9.5} fill="#cdd2db" stroke="#eef0f5" strokeWidth={0.8} />
-        <circle r={9.6} fill="none" stroke="#4b5260" strokeWidth={1.3} strokeDasharray="1.1 4.93" />
-        <circle r={7.9} fill="none" stroke="#a3a9b5" strokeWidth={0.7} />
-        <circle r={7} fill="#151a22" />
+        <circle r={10.9} fill="#3d4451" />
+        <circle r={10.2} fill="#cdd2db" stroke="#eef0f5" strokeWidth={0.8} />
+        <circle r={10.3} fill="none" stroke="#4b5260" strokeWidth={1.3} strokeDasharray="1.1 5.37" />
+        <circle r={8.4} fill="none" stroke="#a3a9b5" strokeWidth={0.7} />
+        <circle r={7.5} fill="#151a22" />
       </symbol>
 
       <symbol id="pm7-pointer" overflow="visible">
