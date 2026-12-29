@@ -6,6 +6,7 @@
 import { createIo, repairIo, type IoState } from './ioState'
 import { createRack, repairRack, type RackState } from './rackState'
 import { createDante, repairDante, type DanteState } from './dante'
+import type { UsbFile } from './files'
 
 export const VERSION = 1
 /** OM p.312. */
@@ -293,6 +294,8 @@ export interface Pm7Ui {
   popupBay: number; /** Slots whose TWINLANe assignment waits for APPLY. */ ioDraft: string
   /** HY SLOT2 windows (model/dante.ts): DEVICE SELECT's page, row and what it mounts; DANTE SETUP's ID and SECONDARY PORT waiting for APPLY; the DANTE PATCH grid. */
   dt: { tab: string; pick: number; unit: number; label: string; ins: number; outs: number; id: number; sec: string; top: number; left: number }
+  /** SAVE/LOAD (model/files.ts): what is asked of the drive ('<n> save|ALL|name|comment', '<n> load'…), and the window's choices. */
+  file: string; fs: { tab: string; name: string; comment: string; row: number; sort: string }
   popupNum: number
   udkBank: number
   /** What is open on top of the window: a list ('list …'), a question or a chooser (model/screen.ts). */
@@ -409,6 +412,8 @@ export interface Pm7State {
   online: { unit: number; model: string }[]
   /** HY SLOT2: the DEVICE RACK, the DANTE PATCH and DANTE SETUP (model/dante.ts). Not in scenes. */
   dante: DanteState
+  /** SAVE/LOAD: the files saved to or loaded from the USB flash drive (model/files.ts). Not in scenes. */
+  usbFiles: UsbFile[]
   /** PORT-PORT (OM p.160): destination → the input port or bridge channel it plays. Not in scenes. */
   portToPort: Record<string, string>
   /** Settings of the ports themselves (model/ioState.ts). */
@@ -598,6 +603,7 @@ export function createPm7State(): Pm7State {
     racks: [],
     online: [],
     dante: createDante(),
+    usbFiles: [],
     portToPort: {},
     io: createIo(),
     links: { of: times(CHANNELS + MIXES + MATRICES + 2, () => -1), params: times(104, () => ''), buses: times(104, () => '') },
@@ -618,7 +624,7 @@ export function createPm7State(): Pm7State {
       graph: { eq: true, rta: false, peak: false, hold: false, ballistics: false, slow: false },
       assign: { dca: 0, mute: 0, bySel: false }, buffers: { eq: '', dyn: '', delay: '' }, copy: { ch: [0, 0], bus: [0, 0] },
       patch: { row: [0, 0, 0, 0, 0], col: [0, 0, 0, 0, 0], top: [0, 0, 0, 0, 0], left: [0, 0, 0, 0, 0], show: 'A', cont: '', mode: 'HY1', nameTop: [0, 0, 0, 0, 0] },
-      kbd: { caret: 0, shift: false, clip: '' }, dt: { tab: 'DEVICE LIST', pick: 0, unit: 1, label: '', ins: 32, outs: 32, id: 1, sec: 'DAISY CHAIN', top: 0, left: 0 }, hideIcons: false, temp: '', job: { picks: '', from: '', step: 'from', page: 0, out: false, bySel: true, mtx: false }, over: '', edit: '', lib: 1, port: 0, oscTab: 0, cueTop: [0, 0], templates: {}, alt: false, marks: times(48, () => ''), locked: false,
+      kbd: { caret: 0, shift: false, clip: '' }, dt: { tab: 'DEVICE LIST', pick: 0, unit: 1, label: '', ins: 32, outs: 32, id: 1, sec: 'DAISY CHAIN', top: 0, left: 0 }, file: '', fs: { tab: 'ALL', name: '', comment: '', row: 0, sort: '' }, hideIcons: false, temp: '', job: { picks: '', from: '', step: 'from', page: 0, out: false, bySel: true, mtx: false }, over: '', edit: '', lib: 1, port: 0, oscTab: 0, cueTop: [0, 0], templates: {}, alt: false, marks: times(48, () => ''), locked: false,
       setup: { udkTab: 0, pick: '', fbay: 0, flayer: 0, ffader: 0, fclip: '', spTop: [0, 0], spTo: ['mix 1', 'mtx 1'], busTab: 0, date: clock(), dev: 'CS1', init: times(4, () => true), calib: [true, true], test: times(8, () => false), pass: ['', ''], passAt: 0 },
       sc: { tab: 'comment', sort: 'no', down: false, multi: false, from: 0, at: -1, open: '', row: 0, col: 0, rackTab: 0, cell: 'fader|ch 1', does: 'store', title: '', comment: '', field: 'title', overlay: false, back: '', draft: '', fadePage: 0, bySel: true, paste: filters(), to: '', many: 'SINGLE', pick: 0 },
       rk: { top: 0, insTop: 0, geqTop: 0, at: 0, gat: 0, side: 0, tab: 'REVERB', pick: '', ver: 'STEREO', place: 0, to: '', group: 0, assist: false, back: 'rack/send', faders: -1, cue: ['', ''], clip: '', geqClip: '', auTop: 0, auSel: 0, taps: [], links: 0, h3: 0, typed: '', zoom: 3, eqZoom: 1 },
@@ -772,11 +778,12 @@ export function parsePm7State(raw: unknown): Pm7State {
     ...s,
     version: VERSION,
     // a question or list left open is not asked again
-    ui: { ...s.ui, rk: { ...s.ui.rk, at: 0, gat: 0, faders: -1, cue: ['', ''], taps: [] }, ev: { ...s.ui.ev, at: 0, last: -1, play: false }, sub: '', entry: '', over: '', edit: '', popup: /^(ch|meter)/.test(s.ui.popup) ? '' : s.ui.popup, patch: { ...s.ui.patch, cont: '' }, templates: record(r.ui?.templates, (v) => typeof v === 'string'), assign: { ...s.ui.assign, dca: Math.max(0, s.ui.assign.dca) } },
+    ui: { ...s.ui, rk: { ...s.ui.rk, at: 0, gat: 0, faders: -1, cue: ['', ''], taps: [] }, ev: { ...s.ui.ev, at: 0, last: -1, play: false }, sub: '', entry: '', over: '', edit: '', file: '', popup: /^(ch|meter)/.test(s.ui.popup) ? '' : s.ui.popup, patch: { ...s.ui.patch, cont: '' }, templates: record(r.ui?.templates, (v) => typeof v === 'string'), assign: { ...s.ui.assign, dca: Math.max(0, s.ui.assign.dca) } },
     scenes: scenes.slice(0, SCENES_MAX),
     libs: Object.fromEntries(LIBRARY_KINDS.map((k) => [k, libItems(r.libs?.[k])])),
     events: { ...s.events, list: (Array.isArray(r.events?.list) ? r.events.list : []).filter((x) => x && /^(M|[IT][\d.]+)$/.test(x.trig) && typeof x.what === 'string').map((x) => ({ trig: x.trig, what: x.what })) },
     portToPort: record(r.portToPort, (v) => typeof v === 'string'),
+    usbFiles: (Array.isArray(r.usbFiles) ? r.usbFiles : []).filter((x) => x && typeof x.name === 'string' && x.name).slice(0, 50).map((x) => repair({ name: '', comment: '', type: 'ALL', stamp: '', lock: false }, x)),
     override: record(r.override, (v) => v === true),
     overlay: { ...s.overlay, offsets: record(r.overlay?.offsets, (v) => typeof v === 'number' && v >= -20 && v <= 10), exclude: record(r.overlay?.exclude, (v) => v === true) },
   }

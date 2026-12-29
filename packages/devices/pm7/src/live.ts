@@ -7,6 +7,7 @@ import { endPulses, faderStarts } from './model/gpo'
 import type { IoRack, Pm7State } from './model/state'
 import { danteInputs, danteOutputs, mountOnline } from './model/dante'
 import { setDanteRoutes } from './model/patch'
+import { askedFile, csvFiles, decodeFile, encodeFile, encodeJson, fileName, importCsv, listFile, loadInto, stamp } from './model/files'
 
 export interface Pm7Live {
   deviceId: string | null
@@ -68,6 +69,7 @@ export function replacePm7(next: Pm7State): void {
   if (!state || next === state) return
   const done = faderStarts(state, next)
   pm7Live.setState({ state: done })
+  if (done.ui.file !== state.ui.file && done.ui.file) driveFile(done)
   // a pulse of a GPI OUT port ends by itself
   const until = Math.max(...done.ui.gpo)
   if (until > 0 && done.ui.gpo !== state.ui.gpo) setTimeout(() => editPm7((d) => endPulses(d, Date.now())), Math.max(1, until - Date.now()))
@@ -83,4 +85,55 @@ export function onPm7Edit(cb: () => void): () => void {
   return pm7Live.subscribe((s, old) => {
     if (s.deviceId && s.deviceId === old.deviceId && s.state && old.state && s.state !== old.state && s.racks === old.racks && s.online === old.online) cb()
   })
+}
+
+// ---- SAVE/LOAD and CSV (model/files.ts): the USB flash drive is the computer
+/** A file read by LOAD, waiting for the OK of its question. */
+let pending: { name: string; file: NonNullable<ReturnType<typeof decodeFile>> } | null = null
+function download(text: string, name: string, type: string): void {
+  if (typeof document === 'undefined') return
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob([text], { type }))
+  a.download = name
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+}
+function choose(accept: string, multiple: boolean, then: (files: File[]) => void): void {
+  if (typeof document === 'undefined') return
+  const input = Object.assign(document.createElement('input'), { type: 'file', accept, multiple })
+  input.onchange = () => then([...(input.files ?? [])])
+  input.click()
+}
+const say = (title: string, text: string, ok = '') => editPm7((d) => { d.ui.over = `${title}|${text}|${ok}` })
+function driveFile(s: Pm7State): void {
+  const [verb, type = 'ALL', name = '', comment = ''] = askedFile(s.ui.file).split('|')
+  if (verb === 'save') {
+    const file = fileName(name, type)
+    download(encodeFile(s, type, comment), file, 'application/octet-stream')
+    if (type === 'ALL') download(encodeJson(s), file.replace(/\.PM7ALL$/, '.json'), 'application/json')
+  } else if (verb === 'load') {
+    choose('.PM7ALL,.PM7PART,.json,application/json', false, ([f]) => {
+      if (!f) return
+      void f.text().then((text) => {
+        const file = decodeFile(text)
+        if (!file) return say('ERROR', `${f.name}: unsupported file.`)
+        pending = { name: f.name, file }
+        say('LOAD', `Load ${file.type === 'SCENE' ? 'the scenes of ' : ''}${f.name}?\\nThe current settings will be replaced.`, 'sl-loaded~ok')
+      })
+    })
+  } else if (verb === 'apply' && pending) {
+    const { name: n, file } = pending
+    pending = null
+    editPm7((d) => { loadInto(d, file); listFile(d, { name: n, comment: file.comment, type: file.type, stamp: stamp(), lock: false }) })
+  } else if (verb === 'csv-export') {
+    for (const [n, text] of csvFiles(s)) download(text, n, 'text/csv')
+  } else if (verb === 'csv-import') {
+    choose('.csv,text/csv', true, (files) => {
+      void Promise.all(files.map(async (f) => [f.name, await f.text()] as const)).then((read) => {
+        let done = 0
+        editPm7((d) => { for (const [n, text] of read) if (importCsv(d, n, text)) done++ })
+        if (!done) say('ERROR', 'No CSV file of this console.')
+      })
+    })
+  }
 }

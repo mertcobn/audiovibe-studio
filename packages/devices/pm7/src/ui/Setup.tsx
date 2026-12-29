@@ -50,7 +50,7 @@ function Main({ t }: { t: Tools }) {
       {opens(t, 523, 84, 665, 155, ['DELAY', 'COMPENSATION'], 'page|setup/comp')}{opens(t, 687, 84, 829, 155, 'BUS SETUP', 'page|setup/bus', 'bus')}{opens(t, 851, 84, 992, 155, 'MIDI / GPI', 'page|setup/gpi', 'midi')}
       {t.rect(20, 182, 676, 382, '#343538', 2)}{t.text(348, 194, 14, 'USER SETUP', 'is-grey')}{t.text(30, 227, 10.5, 'PRESET:', 'is-grey', 'start')}{t.field(31, 239, 253, 283, '', { id: 'lib|setup' })}
       {opens(t, 31, 301, 173, 372, 'PREFERENCES', 'page|setup/pref1')}{opens(t, 195, 301, 337, 372, 'CUSTOM FADER', 'page|setup/custom', 'fader')}{opens(t, 359, 301, 501, 372, ['USER DEFINED', 'KNOBS'], 'page|setup/knobs', 'knob')}{opens(t, 523, 301, 665, 372, ['USER DEFINED', 'KEYS'], 'page|setup/keys', 'keys')}
-      {t.rect(692, 182, 1004, 384, '#343538', 2)}{t.text(848, 194, 14, 'FILE', 'is-grey')}{opens(t, 704, 315, 828, 372, ['CSV', 'EXPORT / IMPORT'], undefined, '', 13)}{opens(t, 851, 301, 993, 372, 'SAVE / LOAD', undefined, 'save')}
+      {t.rect(692, 182, 1004, 384, '#343538', 2)}{t.text(848, 194, 14, 'FILE', 'is-grey')}{opens(t, 704, 315, 828, 372, ['CSV', 'EXPORT / IMPORT'], 'page|setup/csv', '', 13)}{opens(t, 851, 301, 993, 372, 'SAVE / LOAD', 'page|setup/save', 'save')}
       {t.rect(20, 398, 322, 584, '#343538', 2)}{t.text(93, 437, 14, 'CONSOLE MODE', 'is-grey')}{t.field(31, 448, 157, 489, ['CSD-R7 MODE', 'ID : 1'], { size: 13.5 })}
       {opens(t, 31, 516, 157, 574, 'DATE / TIME', 'page|setup/date')}{opens(t, 180, 516, 306, 574, 'NETWORK', 'page|setup/net')}
       {t.rect(338, 398, 858, 584, '#343538', 2)}{t.text(597, 410, 14, 'PANEL SETTINGS', 'is-grey')}

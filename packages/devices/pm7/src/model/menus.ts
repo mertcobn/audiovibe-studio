@@ -20,6 +20,7 @@ import { pressRack, rackKnobs } from './rackMenu'
 import { pressScene, sceneKnobs, sceneParent } from './sceneMenu'
 import { pressSystem } from './system'
 import { pressDante } from './dante'
+import { pressFile } from './files'
 import { CHANNELS, CUES, OSC_MODES, type Pm7State } from './state'
 
 type S = Pm7State | Draft<Pm7State>
@@ -112,7 +113,7 @@ function touch(d: D, btn: string, _shift: boolean): boolean {
     case 'lib-pick': case 'lib-store': case 'lib-update': case 'lib-recall': case 'lib-delete': pressLibrary(d, verb, a, a === 'sure'); return true
     case 'hide-icons': d.ui.hideIcons = !d.ui.hideIcons; return true
   }
-  return pressDante(d, verb, a, b) || pressRack(d, btn) || pressRecorder(d, btn) || pressEvent(d, verb, a, b) || pressScene(d, verb, a, b) || pressJob(d, verb, a) || pressSystem(d, verb, a) || pressMidi(d, verb, a) || pressSetup(d, verb, a, b, c)
+  return pressDante(d, verb, a, b) || pressFile(d, verb, a) || pressRack(d, btn) || pressRecorder(d, btn) || pressEvent(d, verb, a, b) || pressScene(d, verb, a, b) || pressJob(d, verb, a) || pressSystem(d, verb, a) || pressMidi(d, verb, a) || pressSetup(d, verb, a, b, c)
 }
 
 /** The knobs of a menu over each of the twelve screen encoders, by parameter name (model/menuParams.ts). */

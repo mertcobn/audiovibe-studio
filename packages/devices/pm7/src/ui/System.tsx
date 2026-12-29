@@ -9,6 +9,7 @@ import type { IoRack, Pm7State } from '../model/state'
 import { clockText, datePart, gpoActive, wallNow } from '../model/system'
 import { CardWindow, UnitWindow } from './IoRack'
 import { HySlot } from './Dante'
+import { CsvWindow, SaveLoad } from './Files'
 import { opt, put, range, subTabs, tog } from './menuParts'
 import { words } from './Setup'
 import { ControlPage, ProgramPage, StartPage } from './MidiPages'
@@ -225,6 +226,8 @@ export function SystemWindow({ t, page }: { t: Tools; page: string }): ReactNode
     case 'gpi2': return <Gpi t={t} />
     case 'pc': case 'cc': case 'fstart': return <Frame t={t} title="MIDI / GPI" y1={602}>{tabs(t, GPI_TABS, `setup/${page}`, 97, 111)}{page === 'pc' ? <ProgramPage t={t} /> : page === 'cc' ? <ControlPage t={t} /> : <StartPage t={t} />}</Frame>
     case 'date': return <DateTime t={t} />
+    case 'save': return <SaveLoad t={t} />
+    case 'csv': return <CsvWindow t={t} />
     case 'maint': case 'fcal': case 'tcal': case 'init': return <Maintenance t={t} page={page} />
   }
   return null

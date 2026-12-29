@@ -26,6 +26,7 @@ const EDITS: Record<string, (s: S, ...a: string[]) => Text | null> = {
   lib: (s, no) => { const x = libTitle(s, no); return x ? { get: () => x.title, set: (v) => { x.title = v }, max: 16 } : null },
   scset: (s) => ({ get: () => s.scene.set.comment, set: (v) => { s.scene.set.comment = v }, max: 128 }),
   rec: (s, what) => ({ get: () => s.ui.rk.typed, set: (v) => { s.ui.rk.typed = v }, max: what === 'artist' || what === 'title' ? 128 : 64, done: () => askRecorder(s as D, `${what} ${s.ui.rk.typed}`) }),
+  file: (s, what) => (what === 'comment' ? { get: () => s.ui.fs.comment, set: (v) => { s.ui.fs.comment = v }, max: 32 } : { get: () => s.ui.fs.name, set: (v) => { s.ui.fs.name = v }, max: 16 }),
   bank: (s, n) => ({ get: () => s.customNames[Number(n)] ?? '', set: (v) => { if (Number(n) in s.customNames) s.customNames[Number(n)] = v }, max: 8 }),
 }
 
