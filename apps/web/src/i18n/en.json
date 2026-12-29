@@ -15,20 +15,23 @@
     "create": "Create",
     "edit": "Edit",
     "back": "Back",
-    "close": "Close"
+    "close": "Close",
+    "loading": "Loading"
   },
   "sidebar": {
     "newProject": "+ New project",
     "menu": "Menu",
     "closeMenu": "Close menu",
-    "openBlank": "Open blank page",
+    "openBlank": "Open draft",
     "projects": "Projects",
-    "works": "My work",
+    "works": "Drafts",
     "emptyProjects": "No projects yet",
-    "emptyWorks": "No saved blank pages",
+    "emptyWorks": "No saved drafts",
     "storageWarning": "Can't save: browser storage is off.",
     "accountWarning": "Can't save: can't reach your account.",
-    "storageFull": "Can't save: browser storage is full."
+    "storageFull": "Can't save: browser storage is full.",
+    "search": "Search",
+    "noMatch": "No match"
   },
   "user": {
     "menu": "Account menu",
@@ -45,7 +48,10 @@
     "devices": "Start with a device",
     "source": "Source",
     "newProjectNote": "Saves by itself",
-    "blankNote": "Kept only if you save it"
+    "blankNote": "Kept only if you save it",
+    "all": "All projects",
+    "showAll": "All ({{count}})",
+    "fewer": "Show fewer"
   },
   "newProject": {
     "title": "New project",
@@ -54,12 +60,12 @@
   },
   "project": {
     "kicker": "Project",
-    "workKicker": "Work",
+    "workKicker": "Draft",
     "name": "Project name",
     "lastChange": "Last change {{when}}",
-    "openWorkspace": "Open workspace →",
-    "equipment": "Equipment",
-    "equipmentEmpty": "No equipment",
+    "openWorkspace": "Open devices →",
+    "equipment": "Devices",
+    "equipmentEmpty": "No devices yet",
     "status": "Setup status",
     "notes": "Notes",
     "duplicate": "Duplicate",
@@ -69,7 +75,7 @@
     "continueSetup": "Continue setup"
   },
   "equipment": {
-    "title": "Equipment",
+    "title": "Devices",
     "catalog": "Add device",
     "added": "Added devices",
     "empty": "No devices yet",
@@ -92,7 +98,6 @@
       "iem": "IEM",
       "speaker": "Speakers and monitors"
     },
-    "removeOne": "Remove one {{name}}",
     "required": "Required"
   },
   "account": {
@@ -102,25 +107,25 @@
     "memberSince": "Member since",
     "unknown": "—",
     "projects": "Projects",
-    "works": "Work",
+    "works": "Drafts",
     "preferences": "Preferences",
     "danger": "Account",
     "deleteAccount": "Delete account",
     "preview": "Google sign-in is not connected",
     "deleteTitle": "Delete account?",
-    "deleteBody": "Your account and all your projects and work will be deleted for good. Uploaded sounds in this browser will be deleted too. This can't be undone.",
+    "deleteBody": "Your account and all your projects and drafts will be deleted for good. Uploaded sounds in this browser will be deleted too. This can't be undone.",
     "deletePreviewBody": "Projects and sounds in this browser will be deleted.",
     "deleteFailed": "Couldn't delete the account."
   },
   "workspace": {
-    "projectKicker": "Project · workspace",
-    "workKicker": "My work",
-    "blankKicker": "Blank page",
+    "projectKicker": "Project · devices",
+    "workKicker": "Draft",
+    "blankKicker": "New draft",
     "unsaved": "Not saved",
     "noChanges": "No changes",
     "save": "Save",
-    "saveTitle": "Save work",
-    "saveName": "Work name",
+    "saveTitle": "Save draft",
+    "saveName": "Draft name",
     "projectPage": "Project page",
     "tabs": "Devices",
     "addTab": "+ Device",
@@ -128,13 +133,13 @@
     "deviceName": "Device name",
     "leaveTitle": "Save changes?",
     "leave": "Leave without saving",
-    "deleteTitle": "Delete work?",
+    "deleteTitle": "Delete draft?",
     "tabMenu": "Tab menu",
     "tabName": "Tab name",
     "renameTab": "Rename",
     "moveLeft": "Move left",
     "moveRight": "Move right",
-    "notFound": "Work not found.",
+    "notFound": "Draft not found.",
     "unplug": "Unplug cable",
     "used": "in use",
     "off": "off",
@@ -148,7 +153,7 @@
   },
   "source": {
     "title": "Sound source",
-    "builtin": "Site sounds",
+    "builtin": "Ready-made recordings",
     "daw": "DAW",
     "upload": "My uploaded sounds",
     "silent": "Silent",
@@ -159,8 +164,7 @@
     "google": "Continue with Google",
     "storageBlocked": "This browser does not save site data; sign-in ends on reload.",
     "googleLater": "Soon",
-    "preview": "Open preview",
-    "privacy": "Privacy Notice"
+    "preview": "Open preview"
   },
   "fit": {
     "fullscreen": "Full screen",
@@ -178,7 +182,7 @@
     "importMixer": "Import mixer file",
     "export": "Export",
     "exportProject": "Export project",
-    "exportWork": "Export work",
+    "exportWork": "Export draft",
     "exportMixer": "Export {{name}} file",
     "later": "Soon"
   },
@@ -187,7 +191,7 @@
     "notMixer": "This is not a supported mixer file."
   },
   "player": {
-    "bar": "Site sounds",
+    "bar": "Ready-made recordings",
     "play": "Play",
     "pause": "Pause",
     "stop": "Stop",
@@ -201,8 +205,8 @@
     "hear": "Listen",
     "phones": "Headphones",
     "foh": "FOH",
-    "mon": "Monitor",
-    "rec": "Recording",
+    "mon": "MON",
+    "rec": "REC",
     "stage": "Stage"
   },
   "listen": {
@@ -235,10 +239,11 @@
       "tooMany": "at most {{channels}} channels",
       "full": "no room left",
       "store": "couldn't save in the browser"
-    }
+    },
+    "local": "This browser only"
   },
   "status": {
-    "empty": "No equipment",
+    "empty": "No devices yet",
     "connected": "{{name}} connected",
     "noCable": "{{name}}: no cable",
     "missing": "{{name}}: {{jacks}} no cable",
@@ -266,7 +271,7 @@
   },
   "defaults": {
     "project": "Untitled project",
-    "work": "Untitled work"
+    "work": "Untitled draft"
   },
   "landing": {
     "signIn": "Sign in",
@@ -337,5 +342,10 @@
     "noteSame": "DAW and browser on the same computer",
     "noteMono": "Each channel is mono; a stereo track sends its left side only",
     "noteFader": "The DAW's fader and pan don't change what is sent"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "toPanel": "Back to the panel",
+    "toHome": "Back to the home page"
   }
 }

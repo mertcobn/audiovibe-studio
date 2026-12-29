@@ -83,7 +83,7 @@ it('sign out with an unsaved blank page: Kaydet ve çık saves it, then signs ou
   await app.user.click(screen.getByRole('button', { name: 'Hesap menüsü' }))
   await app.user.click(screen.getByRole('menuitem', { name: 'Çıkış yap' }))
   const dialog = screen.getByRole('dialog')
-  await app.user.type(within(dialog).getByLabelText('Çalışma adı'), 'Gain çalışması')
+  await app.user.type(within(dialog).getByLabelText('Taslak adı'), 'Gain çalışması')
   await app.user.click(within(dialog).getByRole('button', { name: 'Kaydet ve çık' }))
   await waitFor(() => expect(adapter.signOut).toHaveBeenCalled())
   expect(JSON.stringify([...db.rows.values()])).toContain('Gain çalışması')

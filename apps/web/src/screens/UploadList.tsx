@@ -92,11 +92,16 @@ export function UploadList({ ws }: { ws: Workspace }) {
         <Button disabled={!!busy} onClick={() => input.current?.click()}>{t('upload.add')}</Button>
         <input ref={input} type="file" accept="audio/*" multiple hidden aria-label={t('upload.add')}
           onChange={(e) => { const f = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; void addFiles(f) }} />
+        {/* sesler hesaba değil bu tarayıcıya kaydedilir: başka bilgisayarda açılan projede "bu tarayıcıda yok" görünür */}
+        <span className="inline-flex items-center gap-1 rounded bg-chip px-2 py-1 text-xs text-ink-soft">
+          <svg aria-hidden viewBox="0 0 20 20" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="14" height="9" rx="1" /><path d="M1.5 16h17" /></svg>
+          {t('upload.local')}
+        </span>
         {busy && <span className="text-xs text-muted">{t('upload.busy', { done: busy.done + 1, total: busy.total })}</span>}
         <span className="ml-auto text-xs tabular-nums text-muted">{t('upload.total', { used: Math.ceil(total / 60), max: MAX_TOTAL_SECONDS / 60, count: list.length })}</span>
       </div>
       {errors.length > 0 && (
-        <ul role="alert" className="text-xs" style={{ color: 'var(--led-err)' }}>
+        <ul role="alert" className="text-xs text-danger">
           {errors.map((e) => <li key={e}>{e}</li>)}
         </ul>
       )}

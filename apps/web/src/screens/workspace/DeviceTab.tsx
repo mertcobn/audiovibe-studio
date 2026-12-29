@@ -13,6 +13,8 @@ import { Dialog } from '../../ui/Dialog'
 import { FitFrame } from '../../ui/FitFrame'
 import { useFullscreen } from '../../ui/fullscreen'
 import { Led } from '../../ui/Led'
+import { INLINE_FIELD } from '../../ui/field'
+import { Loading } from '../../ui/Loading'
 import { JackBoard, JackDetail } from './JackBoard'
 import { ListenControls } from './ListenControls'
 
@@ -34,7 +36,7 @@ function DeviceHeader({ ws, device, children }: { ws: Workspace; device: Device;
       <input aria-label={t('workspace.deviceName')} value={label} maxLength={40} onChange={(e) => setLabel(e.target.value)} onBlur={commit}
         onKeyDown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()}
         size={label.length + 1}
-        className="-ml-1 min-w-16 max-w-full rounded [field-sizing:content] bg-transparent px-1 text-lg font-semibold outline-none hover:bg-hover focus:bg-card focus:ring-1 focus:ring-border" />
+        className={`-ml-1 min-w-16 max-w-full [field-sizing:content] text-lg font-semibold ${INLINE_FIELD}`} />
       <span className="text-sm text-muted">{deviceType(device.type).name}</span>
       <Button size="compact" className="-my-1 hover:border-danger hover:text-danger" aria-label={t('equipment.remove', { name: device.label })} disabled={required} onClick={() => setRemoving(true)}>
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" /></svg>
@@ -74,7 +76,7 @@ function FlipButton({ rear, onFlip }: { rear: boolean; onFlip: () => void }) {
   const label = rear ? t('fit.showFront') : t('fit.showRear')
   return (
     <button type="button" onClick={onFlip} aria-label={label} title={label}
-      className="flex h-9 items-center gap-1.5 rounded-md bg-[#16181b] px-2.5 text-sm text-white shadow-lg ring-1 ring-white/20 hover:bg-[#2a2d33]">
+      className="flex h-9 items-center gap-1.5 rounded-md bg-overlay px-2.5 text-sm text-overlay-ink shadow-lg ring-1 ring-[var(--overlay-ring)] hover:bg-overlay-hover">
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         <path d="M4 12a8 8 0 0 1 14-5.3M20 4v4h-4M20 12a8 8 0 0 1-14 5.3M4 20v-4h4" />
       </svg>
@@ -129,27 +131,27 @@ function DeviceViewTab({ ws, device, view }: { ws: Workspace; device: Device; vi
           overlay={jack && <JackMenu ws={ws} device={device} jackId={jack} onClose={close} />}
           controls={rearView && <FlipButton rear={rear} onFlip={flip} />}>
           {device.type === 'dm7' ? (
-            <Suspense fallback={null}>
+            <Suspense fallback={<Loading />}>
               <Dm7Tab ws={ws} device={device} rear={rear} selected={jack} onJack={pick} />
             </Suspense>
           ) : device.type === 'pm7' ? (
-            <Suspense fallback={null}>
+            <Suspense fallback={<Loading />}>
               <Pm7Tab ws={ws} device={device} rear={rear} selected={jack} onJack={pick} />
             </Suspense>
           ) : device.type === 'x32' ? (
-            <Suspense fallback={null}>
+            <Suspense fallback={<Loading />}>
               <X32Tab ws={ws} device={device} rear={rear} selected={jack} onJack={pick} />
             </Suspense>
           ) : rear ? (
-            <Suspense fallback={null}>
+            <Suspense fallback={<Loading />}>
               {device.type === 'cl5' ? <Cl5RearTab ws={ws} device={device} selected={jack} onJack={pick} /> : deviceModel(device.type) ? <RioTab ws={ws} device={device} selected={jack} onJack={pick} rear /> : <RearTab device={device} />}
             </Suspense>
           ) : device.type === 'cl5' ? (
-            <Suspense fallback={null}>
+            <Suspense fallback={<Loading />}>
               <Cl5Tab wsId={ws.id} deviceId={device.id} />
             </Suspense>
           ) : deviceModel(device.type) ? (
-            <Suspense fallback={null}>
+            <Suspense fallback={<Loading />}>
               <RioTab ws={ws} device={device} selected={jack} onJack={pick} />
             </Suspense>
           ) : (

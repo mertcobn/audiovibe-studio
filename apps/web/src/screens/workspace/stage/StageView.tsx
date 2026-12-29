@@ -85,14 +85,14 @@ const SpeakerCard = memo(function SpeakerCard({ card, heard, hot, plugged, picke
       <circle cx={x + 22} cy={y + 106} r={5} fill={hot ? 'var(--stage-led)' : 'var(--stage-led-off)'} data-signal={hot ? 'on' : 'off'} />
       <text x={x + 32} y={y + 110} fontSize={10} letterSpacing={1} fill={dim}>{t('stage.signal')}</text>
       <g {...press(() => onListen(card.deviceId))} aria-label={t('stage.listen', { name: label })} aria-pressed={heard}
-        onClick={(e) => { e.stopPropagation(); onListen(card.deviceId) }} className="cursor-pointer outline-none">
+        onClick={(e) => { e.stopPropagation(); onListen(card.deviceId) }} className="cursor-pointer">
         <rect x={x + w - 54} y={y + 92} width={38} height={28} rx={6} fill={heard ? 'var(--stage-pick)' : 'var(--stage-btn)'} stroke={heard ? 'var(--stage-pick)' : 'var(--stage-btn-edge)'} />
         <path transform={`translate(${x + w - 46} ${y + 95}) scale(0.92)`} d="M4 15v-3a8 8 0 0 1 16 0v3M4 15h3v5H4zM17 15h3v5h-3z" fill="none"
           stroke={heard ? 'var(--stage-pick-ink)' : dim} strokeWidth={2} />
       </g>
       {onRemove && (
         <g {...press(() => onRemove(card.deviceId))} aria-label={t('stage.remove', { name: label })} onClick={(e) => { e.stopPropagation(); onRemove(card.deviceId) }}
-          className="cursor-pointer outline-none">
+          className="cursor-pointer">
           <circle cx={x + w - 14} cy={y + 14} r={10} fill="transparent" />
           <path d={`M${x + w - 18} ${y + 10} l8 8 m0 -8 l-8 8`} stroke={dim} strokeWidth={2} />
         </g>
@@ -100,7 +100,7 @@ const SpeakerCard = memo(function SpeakerCard({ card, heard, hot, plugged, picke
       {card.inputs.map((i) => (
         <g key={i.end} {...press(() => onInput(i.end))} aria-label={`${label} ${i.label}`} aria-pressed={picked === i.end}
           data-input={i.end} data-plugged={plugged.has(i.end) ? '' : undefined}
-          onPointerDown={(e) => onInputDown(e, i.end)} onClick={(e) => { e.stopPropagation(); onInput(i.end) }} className="cursor-pointer outline-none">
+          onPointerDown={(e) => onInputDown(e, i.end)} onClick={(e) => { e.stopPropagation(); onInput(i.end) }} className="cursor-pointer">
           <text x={i.x} y={i.y - 20} textAnchor="middle" fontSize={11} fontWeight={700} fill={dim}>{i.label}</text>
           <circle cx={i.x} cy={i.y} r={16} fill="var(--stage-jack-hole)" stroke={picked === i.end ? 'var(--stage-pick)' : 'var(--stage-socket-ring)'} strokeWidth={3} />
           {picked === i.end && <circle cx={i.x} cy={i.y} r={21} fill="none" stroke="var(--stage-pick)" strokeOpacity={0.35} strokeWidth={4} />}
@@ -124,7 +124,7 @@ const JackPlate = memo(function JackPlate({ plate, used, picked, describe, onJac
         return (
           <g key={j.end} {...press(() => onJack(j.end))} aria-label={`${plate.title} ${j.label}`} aria-pressed={picked === j.end}
             data-jack={j.end} data-used={on ? '' : undefined}
-            onPointerDown={(e) => onJackDown(e, j.end)} onClick={(e) => { e.stopPropagation(); onJack(j.end) }} className="cursor-pointer outline-none">
+            onPointerDown={(e) => onJackDown(e, j.end)} onClick={(e) => { e.stopPropagation(); onJack(j.end) }} className="cursor-pointer">
             {name && <title>{name}</title>}
             <text x={j.x} y={plate.at === 'foh' ? j.y + 34 : j.y - 24} textAnchor="middle" fontSize={12} fontWeight={700} fill={ink}>{j.short}</text>
             <circle cx={j.x} cy={j.y} r={16} fill={on ? 'var(--stage-jack-ring)' : 'var(--stage-jack-hole)'}

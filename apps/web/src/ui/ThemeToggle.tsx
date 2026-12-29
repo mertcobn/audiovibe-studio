@@ -22,7 +22,7 @@ export function ThemeToggle() {
       className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-md border border-border-strong bg-card px-2.5 text-xs text-ink hover:bg-hover"
     >
       <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={icon[choice]} /></svg>
-      <span className="max-sm:sr-only">{t(`theme.${choice}`)}</span>
+      <span className="max-sm:sr-only sm:inline-block sm:w-12 sm:text-left">{t(`theme.${choice}`)}</span>
     </button>
   )
 }

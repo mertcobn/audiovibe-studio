@@ -25,10 +25,19 @@ describe('SAVE/LOAD (CLAUDE.md rule 6)', () => {
     expect(r.console.scenes.scenes[1].title).toBe('VERSE')
   })
 
+  it('writes audiovibe.cl5 and still opens files saved as cl5-demo-learning', () => {
+    const text = serializeConsole(c, new Date())
+    expect(JSON.parse(text)).toMatchObject({ app: 'audiovibe.cl5', version: 1 })
+    const r = parseConsole(text.replace('"app":"audiovibe.cl5"', '"app":"cl5-demo-learning"'))
+    expect(r.ok && r.console.channels.CH1.name).toBe('KICK')
+  })
+
   it('rejects other files and newer versions', () => {
     expect(parseConsole('nonsense').ok).toBe(false)
     expect(parseConsole(JSON.stringify({ app: 'x', version: 1, console: {} })).ok).toBe(false)
     expect(parseConsole(JSON.stringify({ app: 'cl5-demo-learning', version: 99, console: {} })).ok).toBe(false)
+    expect(parseConsole(JSON.stringify({ app: 'audiovibe.cl5', version: 99, console: {} })).ok).toBe(false)
+    expect(parseConsole(JSON.stringify({ app: 'audiovibe.dm7', version: 1, console: {} })).ok).toBe(false)
   })
 
   it('fills parts an older file lacks from a fresh console', () => {
@@ -67,7 +76,7 @@ describe('SAVE/LOAD (CLAUDE.md rule 6)', () => {
   // A damaged file must not take the console down (break session, 7 Oct 2026): before, a file with
   // the right header but a broken body loaded and the page crashed on the next render.
   it('rejects a file whose parts have the wrong type', () => {
-    const H = { app: 'cl5-demo-learning', version: 1 }
+    const H = { app: 'audiovibe.cl5', version: 1 }
     const bad = [
       { console: 5 },
       { console: { channels: null } },

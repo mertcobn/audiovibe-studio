@@ -63,7 +63,7 @@ await step('DM7 + the site\'s sounds, no Rio: nothing is plugged in, the panel s
   await sp.getByLabel('Proje adı').fill('DM7 denemesi')
   await sp.getByRole('button', { name: 'Oluştur' }).click()
   await sp.getByRole('button', { name: 'Yamaha DM7 ekle', exact: true }).click()
-  await sp.getByRole('button', { name: 'Sitenin sesleri' }).click()
+  await sp.getByRole('button', { name: 'Hazır kayıtlar' }).click()
   await sp.getByText('DM7 1: Rio yok').first().waitFor()
 })
 await step('with a Rio the warning goes away (the source plugs into the Rio)', async () => {
@@ -73,7 +73,7 @@ await step('with a Rio the warning goes away (the source plugs into the Rio)', a
 })
 await step('the DM7 tab opens front and rear', async () => {
   await sp.getByRole('link', { name: 'Projeye dön' }).click()
-  await sp.getByRole('link', { name: 'Çalışma alanını aç →' }).click()
+  await sp.getByRole('link', { name: 'Cihazları aç →' }).click()
   await sp.getByRole('tab', { name: 'DM7 1' }).click()
   await sp.waitForTimeout(800)
   await sp.screenshot({ path: OUT + 'dm7-front.png' })
@@ -107,7 +107,7 @@ if (withSound) {
   await step('sound: source → Rio → Dante → DM7 → PHONES (the DM7 opens the Rio head amps)', async () => {
     await sp.getByRole('button', { name: 'Ön panel' }).click().catch(() => {})
     await sp.mouse.click(5, 300) // the browser allows sound after a click
-    await sp.waitForFunction(() => !document.querySelector('[role=region][aria-label="Sitenin sesleri"]')?.textContent?.includes('Yükleniyor'), null, { timeout: 60000 })
+    await sp.waitForFunction(() => !document.querySelector('[role=region][aria-label="Hazır kayıtlar"]')?.textContent?.includes('Yükleniyor'), null, { timeout: 60000 })
     await sp.waitForTimeout(500)
     const db = await peak(3000)
     expect(db > -60, `PHONES ${db} dBFS`)

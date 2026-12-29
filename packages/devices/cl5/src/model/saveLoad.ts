@@ -10,7 +10,10 @@ import { createFrontPanel, type FrontPanelState } from './frontPanel'
 import { splitPremiumLibrary } from './library'
 import { fixNumber } from './fileRanges'
 
-export const SAVE_APP = 'cl5-demo-learning'
+/** audiovibe's mixer file (docs/mikser-dosyasi.md, @audiovibe/device-kit mixerFile.ts): 'audiovibe.<model>'. */
+export const SAVE_APP = 'audiovibe.cl5'
+/** The name files carried before 29 Dec 2026 (the project's old name): they still open. */
+export const LEGACY_SAVE_APP = 'cl5-demo-learning'
 export const SAVE_VERSION = 1
 
 /** -Infinity (fader −∞, dimmer) does not survive JSON: it is written as a tagged string. */
@@ -87,7 +90,7 @@ export function parseConsole(text: string): LoadResult {
   } catch {
     return { ok: false, error: 'Not a valid file.' }
   }
-  if (data?.app !== SAVE_APP || typeof data.version !== 'number' || !data.console) return { ok: false, error: 'Not a CL5 file.' }
+  if ((data?.app !== SAVE_APP && data?.app !== LEGACY_SAVE_APP) || typeof data.version !== 'number' || !data.console) return { ok: false, error: 'Not a CL5 file.' }
   if (data.version > SAVE_VERSION) return { ok: false, error: 'This file was saved by a newer version.' }
   const raw = data.console as { libraries?: unknown }
   if (raw.libraries && typeof raw.libraries === 'object') raw.libraries = splitPremiumLibrary(raw.libraries as Record<string, unknown>)

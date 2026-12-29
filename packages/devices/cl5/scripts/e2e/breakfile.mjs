@@ -18,14 +18,14 @@ const alive = async () => (await pg.locator('.touch-screen').count()) === 1
 const msg = async () => ((await ts.locator('.svl-msg').count()) ? await ts.locator('.svl-msg').first().textContent() : '(no message)')
 
 // 1. corrupt files: each must leave the console running and unchanged
-const H = '{"app":"cl5-demo-learning","version":1,'
+const H = '{"app":"audiovibe.cl5","version":1,'
 const bad = {
   empty: '',
   garbage: '\u0000\u0001PK\u0003\u0004 binary',
   truncated: H + '"console":{"channels":{"CH1":{"name":"x"',
   jsonNull: 'null',
   jsonArray: '[1,2,3]',
-  newerVersion: '{"app":"cl5-demo-learning","version":99,"console":{}}',
+  newerVersion: '{"app":"audiovibe.cl5","version":99,"console":{}}',
   consoleNumber: H + '"console":5}',
   channelsNull: H + '"console":{"channels":null}}',
   ch1Null: H + '"console":{"channels":{"CH1":null}}}',

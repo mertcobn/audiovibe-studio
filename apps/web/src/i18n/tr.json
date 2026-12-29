@@ -15,20 +15,23 @@
     "create": "Oluştur",
     "edit": "Düzenle",
     "back": "Geri",
-    "close": "Kapat"
+    "close": "Kapat",
+    "loading": "Yükleniyor"
   },
   "sidebar": {
     "newProject": "+ Yeni proje",
     "menu": "Menü",
     "closeMenu": "Menüyü kapat",
-    "openBlank": "Boş sayfa aç",
+    "openBlank": "Taslak aç",
     "projects": "Projeler",
-    "works": "Kendi çalışmalarım",
+    "works": "Taslaklar",
     "emptyProjects": "Henüz proje yok",
-    "emptyWorks": "Kaydedilmiş boş sayfa yok",
+    "emptyWorks": "Kayıtlı taslak yok",
     "storageWarning": "Kayıt yapılamıyor: tarayıcı depolaması kapalı.",
     "accountWarning": "Kayıt yapılamıyor: hesaba bağlanılamadı.",
-    "storageFull": "Kayıt yapılamıyor: tarayıcı depolaması dolu."
+    "storageFull": "Kayıt yapılamıyor: tarayıcı depolaması dolu.",
+    "search": "Ara",
+    "noMatch": "Eşleşen yok"
   },
   "user": {
     "menu": "Hesap menüsü",
@@ -45,7 +48,10 @@
     "devices": "Bir cihazla başla",
     "source": "Kaynak",
     "newProjectNote": "Kendiliğinden kaydedilir",
-    "blankNote": "Sen kaydedersen kalır"
+    "blankNote": "Kaydedince kalır",
+    "all": "Tüm projeler",
+    "showAll": "Tümü ({{count}})",
+    "fewer": "Daha az"
   },
   "newProject": {
     "title": "Yeni proje",
@@ -54,12 +60,12 @@
   },
   "project": {
     "kicker": "Proje",
-    "workKicker": "Çalışma",
+    "workKicker": "Taslak",
     "name": "Proje adı",
     "lastChange": "Son değişiklik {{when}}",
-    "openWorkspace": "Çalışma alanını aç →",
-    "equipment": "Ekipman",
-    "equipmentEmpty": "Ekipman boş",
+    "openWorkspace": "Cihazları aç →",
+    "equipment": "Cihazlar",
+    "equipmentEmpty": "Henüz cihaz yok",
     "status": "Kurulum durumu",
     "notes": "Notlar",
     "duplicate": "Kopyala",
@@ -69,7 +75,7 @@
     "continueSetup": "Kuruluma devam et"
   },
   "equipment": {
-    "title": "Ekipman",
+    "title": "Cihazlar",
     "catalog": "Cihaz ekle",
     "added": "Eklenen cihazlar",
     "empty": "Henüz cihaz yok",
@@ -92,7 +98,6 @@
       "iem": "IEM",
       "speaker": "Hoparlör ve monitör"
     },
-    "removeOne": "Bir {{name}} çıkar",
     "required": "Gerekli"
   },
   "account": {
@@ -102,25 +107,25 @@
     "memberSince": "Üyelik",
     "unknown": "—",
     "projects": "Proje",
-    "works": "Çalışma",
+    "works": "Taslak",
     "preferences": "Tercihler",
     "danger": "Hesap",
     "deleteAccount": "Hesabı sil",
     "preview": "Google girişi bağlı değil",
     "deleteTitle": "Hesap silinsin mi?",
-    "deleteBody": "Hesabın, bütün projelerin ve çalışmaların kalıcı olarak silinecek. Bu tarayıcıdaki yüklenmiş sesler de silinecek. Geri alınamaz.",
+    "deleteBody": "Hesabın, bütün projelerin ve taslakların kalıcı olarak silinecek. Bu tarayıcıdaki yüklenmiş sesler de silinecek. Geri alınamaz.",
     "deletePreviewBody": "Bu tarayıcıdaki projeler ve sesler silinecek.",
     "deleteFailed": "Hesap silinemedi."
   },
   "workspace": {
-    "projectKicker": "Proje · çalışma alanı",
-    "workKicker": "Kendi çalışmam",
-    "blankKicker": "Boş sayfa",
+    "projectKicker": "Proje · cihazlar",
+    "workKicker": "Taslak",
+    "blankKicker": "Yeni taslak",
     "unsaved": "Kaydedilmedi",
     "noChanges": "Değişiklik yok",
     "save": "Kaydet",
-    "saveTitle": "Çalışmayı kaydet",
-    "saveName": "Çalışma adı",
+    "saveTitle": "Taslağı kaydet",
+    "saveName": "Taslak adı",
     "projectPage": "Proje sayfası",
     "tabs": "Cihazlar",
     "addTab": "+ Cihaz",
@@ -128,13 +133,13 @@
     "deviceName": "Cihaz adı",
     "leaveTitle": "Değişiklikler kaydedilsin mi?",
     "leave": "Kaydetmeden çık",
-    "deleteTitle": "Çalışma silinsin mi?",
+    "deleteTitle": "Taslak silinsin mi?",
     "tabMenu": "Sekme menüsü",
     "tabName": "Sekme adı",
     "renameTab": "Adını değiştir",
     "moveLeft": "Sola taşı",
     "moveRight": "Sağa taşı",
-    "notFound": "Çalışma bulunamadı.",
+    "notFound": "Taslak bulunamadı.",
     "unplug": "Kabloyu çıkar",
     "used": "dolu",
     "off": "kapalı",
@@ -148,7 +153,7 @@
   },
   "source": {
     "title": "Ses kaynağı",
-    "builtin": "Sitenin sesleri",
+    "builtin": "Hazır kayıtlar",
     "daw": "DAW",
     "upload": "Yüklediğim sesler",
     "silent": "Sessiz",
@@ -159,8 +164,7 @@
     "google": "Google ile devam et",
     "storageBlocked": "Bu tarayıcı site verisini saklamıyor; giriş yenileyince kapanır.",
     "googleLater": "Yakında",
-    "preview": "Önizlemeyi aç",
-    "privacy": "KVKK Aydınlatma Metni"
+    "preview": "Önizlemeyi aç"
   },
   "fit": {
     "fullscreen": "Tam ekran",
@@ -178,7 +182,7 @@
     "importMixer": "Mikser dosyasını içe aktar",
     "export": "Dışa aktar",
     "exportProject": "Projeyi dışa aktar",
-    "exportWork": "Çalışmayı dışa aktar",
+    "exportWork": "Taslağı dışa aktar",
     "exportMixer": "{{name}} dosyasını dışa aktar",
     "later": "Yakında"
   },
@@ -187,7 +191,7 @@
     "notMixer": "Bu dosya desteklenen bir mikser dosyası değil."
   },
   "player": {
-    "bar": "Sitenin sesleri",
+    "bar": "Hazır kayıtlar",
     "play": "Oynat",
     "pause": "Duraklat",
     "stop": "Durdur",
@@ -201,8 +205,8 @@
     "hear": "Dinle",
     "phones": "Kulaklık",
     "foh": "FOH",
-    "mon": "Monitör",
-    "rec": "Kayıt",
+    "mon": "MON",
+    "rec": "REC",
     "stage": "Sahne"
   },
   "listen": {
@@ -218,8 +222,8 @@
     "stage": "Stage box ve splitter",
     "scene": "Sahne",
     "no": {
-      "mixer": "Mikser seçmediniz",
-      "source": "Ses kaynağı seçmediniz"
+      "mixer": "Mikser seçilmedi",
+      "source": "Ses kaynağı seçilmedi"
     }
   },
   "upload": {
@@ -235,10 +239,11 @@
       "tooMany": "en çok {{channels}} kanal",
       "full": "yer kalmadı",
       "store": "tarayıcıya kaydedilemedi"
-    }
+    },
+    "local": "Yalnız bu tarayıcıda"
   },
   "status": {
-    "empty": "Ekipman boş",
+    "empty": "Henüz cihaz yok",
     "connected": "{{name}} bağlı",
     "noCable": "{{name}}: kablo yok",
     "missing": "{{name}}: {{jacks}} kablo yok",
@@ -266,7 +271,7 @@
   },
   "defaults": {
     "project": "Adsız proje",
-    "work": "Adsız çalışma"
+    "work": "Adsız taslak"
   },
   "landing": {
     "signIn": "Giriş yap",
@@ -337,5 +342,10 @@
     "noteSame": "DAW ve tarayıcı aynı bilgisayarda",
     "noteMono": "Her kanal mono; stereo kanalın yalnız solu gider",
     "noteFader": "DAW'daki fader ve pan gönderilen sesi değiştirmez"
+  },
+  "notFound": {
+    "title": "Sayfa yok",
+    "toPanel": "Panele dön",
+    "toHome": "Ana sayfaya dön"
   }
 }

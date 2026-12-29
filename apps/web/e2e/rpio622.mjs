@@ -66,13 +66,13 @@ await step('PM7 + RPio622 + the site\'s sounds: no "Rio yok", the source is in t
   await sp.getByRole('button', { name: 'Oluştur' }).click()
   await sp.getByRole('button', { name: 'Yamaha RIVAGE PM7 ekle', exact: true }).click()
   await sp.getByRole('button', { name: 'Yamaha RPio622 ekle', exact: true }).click()
-  await sp.getByRole('button', { name: 'Sitenin sesleri' }).click()
+  await sp.getByRole('button', { name: 'Hazır kayıtlar' }).click()
   await sp.waitForTimeout(300)
   expect((await sp.getByText('PM7 1: Rio yok').count()) === 0, 'warning shown')
 })
 await step('its tab opens front and rear, 26 plugs in RY 1 and 2', async () => {
   await sp.getByRole('link', { name: 'Projeye dön' }).click()
-  await sp.getByRole('link', { name: 'Çalışma alanını aç →' }).click()
+  await sp.getByRole('link', { name: 'Cihazları aç →' }).click()
   await tab('PM7 1')
   await tab('RPio622 1')
   await sp.locator('.rp622 [data-jack]').first().waitFor({ state: 'attached' })
@@ -103,7 +103,7 @@ await step('PM7: PATCH has the ports of M1, SYSTEM CONFIG the rack', async () =>
 if (withSound) {
   await step('sound: source → RPio622 → TWINLANe → PM7 → PHONES', async () => {
     await sp.mouse.click(5, 300)
-    await sp.waitForFunction(() => !document.querySelector('[role=region][aria-label="Sitenin sesleri"]')?.textContent?.includes('Yükleniyor'), null, { timeout: 60000 })
+    await sp.waitForFunction(() => !document.querySelector('[role=region][aria-label="Hazır kayıtlar"]')?.textContent?.includes('Yükleniyor'), null, { timeout: 60000 })
     await sp.waitForTimeout(500)
     const db = await peak(3000)
     expect(db > -60, `PHONES ${db} dBFS`)

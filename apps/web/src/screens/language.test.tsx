@@ -31,7 +31,7 @@ it('setup status and import errors follow the language', async () => {
   await app.user.click(screen.getByRole('button', { name: 'Create' }))
   const id = app.store.getState().workspaces[0].id
   await app.router.navigate(`/p/${id}`)
-  expect(await screen.findByText('No equipment', { selector: 'bdi' })).toBeInTheDocument()
+  expect(await screen.findByText('No devices yet', { selector: 'bdi' })).toBeInTheDocument()
   const file = new File(['null'], 'x.json', { type: 'application/json' })
   await app.user.upload(screen.getByLabelText('Import project'), file)
   expect(await screen.findByText('This is not an audiovibe file.')).toBeInTheDocument()

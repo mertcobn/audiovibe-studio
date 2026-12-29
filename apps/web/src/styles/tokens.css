@@ -8,11 +8,13 @@
   --card: #ffffff;
   --border: #dedad1;
   --border-strong: #bfb9ad;
+  /* yazı alanlarının çerçevesi: 3:1 (WCAG 1.4.11) */
+  --field-border: #8a8478;
   --chip: #f1efe9;
   --hover: #ebe8e1;
   --ink: #1d1e20;
   --ink-soft: #3d4045;
-  --muted: #6b6e73;
+  --muted: #62656a;
   --btn: #1d1e20;
   --btn-ink: #ffffff;
   --accent: var(--btn);
@@ -23,6 +25,12 @@
   --led-err: #e5484d;
   --led-off: #c9c4ba;
   --danger: #b42328;
+  /* uyarı yazısı (ışık rengi --led-warn yazı için açık kalır) */
+  --warn-ink: #8a5a00;
+  /* üçüncü renk, turkuaz (Mert, 29 Aralık 2026): az ve yalnız odak, seçili yer, ilerleme */
+  --teal: #0e8577;
+  --teal-ink: #ffffff;
+  --teal-soft: #e3f3f0;
   --shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
 }
 
@@ -34,6 +42,7 @@
   --card: #1b1e22;
   --border: #2a2e34;
   --border-strong: #434a54;
+  --field-border: #707985;
   --chip: #262a30;
   --hover: #23272c;
   --ink: #e9ecef;
@@ -49,7 +58,20 @@
   --led-err: #ff5c5c;
   --led-off: #3a4047;
   --danger: #ff8080;
+  --warn-ink: #ffc35c;
+  --teal: #2dd4bf;
+  --teal-ink: #121417;
+  --teal-soft: #12302c;
   --shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+}
+
+/* Cihaz tuvalinin üstündeki düğmeler (yakınlaştır, tam ekran, ön/arka): tuval koyu, iki temada da koyu kalırlar. */
+:root {
+  --overlay-bg: #16181b;
+  --overlay-hover: #2a2d33;
+  --overlay-ink: #ffffff;
+  --overlay-ring: rgba(255, 255, 255, 0.2);
+  --canvas-bg: #08090b;
 }
 
 /* Sahne (sade tasarım, eski CL5 sitesinin sahnesi gibi): cihaz görünümleri gibi açık ve koyu modda aynı. */

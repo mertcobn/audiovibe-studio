@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { usePanel, usePanelStore } from '../state/PanelProvider'
@@ -6,6 +6,8 @@ import { useSession } from '../state/session'
 import { LeaveDialog } from '../screens/LeaveDialog'
 import { useTheme, type ThemeChoice } from '../state/theme'
 import { Avatar } from './Avatar'
+import { moveInMenu } from './Menu'
+import { currentLang, LANGS, setLanguage } from '../i18n'
 
 const themes: ThemeChoice[] = ['system', 'light', 'dark']
 
@@ -36,24 +38,32 @@ export function UserMenu() {
     navigate(`/w/${saved.id}`, { replace: true })
   }
   const ref = useRef<HTMLDivElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (!open) return
+    menu.current?.querySelector<HTMLElement>('[role^="menuitem"]')?.focus()
     const close = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false)
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
     document.addEventListener('mousedown', close)
-    window.addEventListener('keydown', esc)
-    return () => {
-      document.removeEventListener('mousedown', close)
-      window.removeEventListener('keydown', esc)
-    }
+    return () => document.removeEventListener('mousedown', close)
   }, [open])
+
+  // Esc kapatır ve odağı düğmeye verir, Tab kapatır, oklar menüde gezer
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'Escape') {
+      setOpen(false)
+      button.current?.focus()
+    } else if (e.key === 'Tab') setOpen(false)
+    else moveInMenu(e, menu.current)
+  }
 
   const item = 'flex w-full items-center gap-2 rounded px-2.5 py-2 text-left text-sm hover:bg-hover disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent'
 
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className="relative" onKeyDown={open ? onKey : undefined}>
       <button
+        ref={button}
         type="button"
         aria-label={t('user.menu')}
         aria-haspopup="menu"
@@ -64,7 +74,7 @@ export function UserMenu() {
         <Avatar profile={profile} />
       </button>
       {open && (
-        <div role="menu" className="absolute right-0 top-11 z-40 w-60 rounded-lg border border-border bg-card p-1.5 shadow-[var(--shadow)]">
+        <div ref={menu} role="menu" aria-label={t('user.menu')} className="absolute right-0 top-11 z-40 w-60 rounded-lg border border-border bg-card p-1.5 shadow-[var(--shadow)]">
           <div className="flex items-center gap-2.5 px-2.5 py-2">
             <Avatar profile={profile} size={36} />
             <div className="min-w-0">
@@ -88,6 +98,21 @@ export function UserMenu() {
                 className={`flex-1 rounded px-2 py-1.5 text-xs ${choice === c ? 'bg-accent text-accent-ink' : 'border border-border hover:bg-hover'}`}
               >
                 {t(`theme.${c}`)}
+              </button>
+            ))}
+          </div>
+          <div className="px-2.5 pb-1 pt-2 text-xs text-muted">{t('language.label')}</div>
+          <div className="flex gap-1 px-1.5 pb-1">
+            {LANGS.map((l) => (
+              <button
+                key={l}
+                type="button"
+                role="menuitemradio"
+                aria-checked={currentLang() === l}
+                onClick={() => void setLanguage(l)}
+                className={`flex-1 rounded px-2 py-1.5 text-xs ${currentLang() === l ? 'bg-accent text-accent-ink' : 'border border-border hover:bg-hover'}`}
+              >
+                {t(`language.${l}`)}
               </button>
             ))}
           </div>

@@ -22,12 +22,17 @@ const STEPS: { step: Step; categories: Category[] }[] = [
   { step: 'stage', categories: ['stagebox', 'splitter'] },
 ]
 
-function StepCard({ n, step, done, warn, children }: { n: number; step: Step; done: boolean; warn: boolean; children: ReactNode }) {
+/**
+ * `optional`: açmak için gerekmeyen adım (stage box ve splitter); kesik çerçeveli, numarası kesik dairede.
+ * `warn`: açılmak istendi ama bu adım eksik; kırmızı çerçeve.
+ */
+function StepCard({ n, step, done, warn, optional = false, children }: { n: number; step: Step; done: boolean; warn: boolean; optional?: boolean; children: ReactNode }) {
   const { t } = useTranslation()
+  const edge = warn ? 'border-danger' : optional ? 'border-dashed border-border-strong' : 'border-border'
   return (
-    <section aria-label={t(`setup.${step}`)} className="rounded-lg border bg-card p-4" style={{ borderColor: warn ? 'var(--led-err)' : 'var(--border)' }}>
+    <section aria-label={t(`setup.${step}`)} className={`rounded-lg border bg-card p-4 ${edge}`}>
       <h2 className="mb-3 flex items-center gap-2.5 text-[15px] font-semibold">
-        <span aria-hidden className={`grid size-6 flex-none place-items-center rounded-full text-xs ${done ? 'bg-accent text-accent-ink' : 'border border-border-strong text-muted'}`}>{done ? '✓' : n}</span>
+        <span aria-hidden className={`grid size-6 flex-none place-items-center rounded-full text-xs ${done ? 'bg-accent text-accent-ink' : `border text-muted ${optional ? 'border-dashed border-border-strong' : 'border-field-border'}`}`}>{done ? '✓' : n}</span>
         {t(`setup.${step}`)}
       </h2>
       {children}
@@ -59,11 +64,10 @@ export function SetupSteps({ ws, warn = false }: { ws: Workspace; warn?: boolean
     const r = addDevice(w, type)
     return r.ok ? r.ws : w
   })
-  const removeLast = (type: string) => {
-    const last = ws.devices.filter((d) => d.type === type).at(-1)
-    if (!last) return
-    if (cableCount(last) > 0) setRemoving(last)
-    else update(ws.id, (w) => removeDevice(w, last.id))
+  // kablosu olan cihaz sorularak çıkar (kabloları da gider)
+  const removeOne = (d: Device) => {
+    if (cableCount(d) > 0) setRemoving(d)
+    else update(ws.id, (w) => removeDevice(w, d.id))
   }
   const cableCount = (d: Device) => ws.cables.filter((c) => c.from.startsWith(`${d.id}:`) || c.to.startsWith(`${d.id}:`)).length
   const done: Record<Step, boolean> = {
@@ -75,7 +79,7 @@ export function SetupSteps({ ws, warn = false }: { ws: Workspace; warn?: boolean
   return (
     <div className="flex flex-col gap-3">
       {STEPS.map(({ step, categories }, i) => (
-        <StepCard key={step} n={i + 1} step={step} done={done[step]} warn={warn && missing.includes(step)}>
+        <StepCard key={step} n={i + 1} step={step} done={done[step]} warn={warn && missing.includes(step)} optional={step === 'stage'}>
           {step === 'source' ? (
             <>
             <div role="group" aria-label={t('source.title')} className="flex flex-wrap gap-2">
@@ -99,27 +103,35 @@ export function SetupSteps({ ws, warn = false }: { ws: Workspace; warn?: boolean
               {categories.map((cat) => (
                 <div key={cat}>
                   {categories.length > 1 && <h3 className="mb-1 text-xs text-muted">{t(`equipment.category.${cat}`)}</h3>}
-                  <ul className="grid grid-cols-[max-content_max-content_max-content] items-center gap-x-2 gap-y-1">
+                  <ul className="flex flex-col gap-1.5">
                     {catalogByName(cat).map((d) => {
                       const limit = limitFor(ws, d.type)
-                      const count = ws.devices.filter((x) => x.type === d.type).length
-                      // CL5 (Rio) + X32: the last splitter stays (workspace.ts needsSplitter)
-                      const lastOne = ws.devices.filter((x) => x.type === d.type).at(-1)
-                      const required = !!lastOne && isRequiredSplitter(ws, lastOne.id)
+                      const added = ws.devices.filter((x) => x.type === d.type)
                       return (
-                        <li key={d.type} className="col-span-3 grid grid-cols-subgrid items-center text-sm">
-                          <span className={count ? 'font-medium' : ''}>{d.name}</span>
-                          <Button aria-label={t('equipment.add', { name: d.name })} disabled={!!limit} onClick={() => add(d.type)} size="sm">+</Button>
-                          <span className="flex items-center gap-1">
-                            {count > 0 && (
-                              <>
-                                <span className="min-w-6 text-xs tabular-nums text-muted">×{count}</span>
-                                <Button aria-label={t('equipment.removeOne', { name: d.name })} disabled={required} onClick={() => removeLast(d.type)} size="sm">−</Button>
-                              </>
-                            )}
-                            {required && <span className="text-xs text-muted">{t('equipment.required')}</span>}
+                        <li key={d.type} className="flex flex-col gap-1 text-sm">
+                          <div className="flex items-center gap-2">
+                            <Button aria-label={t('equipment.add', { name: d.name })} disabled={!!limit} onClick={() => add(d.type)} size="sm">+</Button>
+                            <span className={added.length ? 'font-medium' : ''}>{d.name}</span>
+                            {added.length > 0 && <span className="text-xs tabular-nums text-muted">×{added.length}</span>}
                             {limit && <span className="text-xs text-muted">{limitText(d.type, limit)}</span>}
-                          </span>
+                          </div>
+                          {added.length > 0 && (
+                            <div className="ml-11 flex flex-wrap gap-1.5">
+                              {added.map((x) => {
+                                // CL5 (Rio) + X32: the last splitter stays (workspace.ts needsSplitter)
+                                const required = isRequiredSplitter(ws, x.id)
+                                return (
+                                  <span key={x.id} className="inline-flex items-center gap-1 rounded bg-chip py-0.5 pl-2 pr-0.5 text-xs">
+                                    {x.label}
+                                    {required ? <span className="px-1.5 text-muted">{t('equipment.required')}</span> : (
+                                      <button type="button" aria-label={t('equipment.remove', { name: x.label })} title={t('equipment.remove', { name: x.label })} onClick={() => removeOne(x)}
+                                        className="grid size-8 place-items-center rounded text-muted hover:bg-hover hover:text-danger phone:size-9">✕</button>
+                                    )}
+                                  </span>
+                                )
+                              })}
+                            </div>
+                          )}
                         </li>
                       )
                     })}

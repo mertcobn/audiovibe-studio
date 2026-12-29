@@ -3,6 +3,7 @@ import { Home } from './screens/Home'
 import { Login } from './screens/Login'
 import { RequireSession } from './screens/RequireSession'
 import { Landing } from './screens/public/Landing'
+import { PageNotFound } from './screens/public/PageNotFound'
 import { Plugins } from './screens/public/Plugins'
 import { Privacy } from './screens/public/Privacy'
 import { RouteError } from './screens/RouteError'
@@ -25,7 +26,7 @@ export const routes: RouteObject[] = [
       { path: 'w/:id', lazy: async () => ({ Component: (await import('./screens/workspace/Workspace')).WorkspaceScreen }) },
       { path: 'blank', lazy: async () => { const { WorkspaceScreen } = await import('./screens/workspace/Workspace'); return { Component: () => <WorkspaceScreen blank /> } } },
       { path: 'account', lazy: async () => ({ Component: (await import('./screens/Account')).Account }) },
-      { path: '*', element: <Home /> },
     ],
   },
+  { path: '*', element: <PageNotFound />, errorElement: <RouteError /> },
 ]

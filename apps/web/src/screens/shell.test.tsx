@@ -52,7 +52,7 @@ it('account page counts projects and works', async () => {
 it('sidebar lists projects and works separately', async () => {
   await renderApp('/panel')
   const projects = screen.getByRole('navigation', { name: 'Projeler' })
-  const works = screen.getByRole('navigation', { name: 'Kendi çalışmalarım' })
+  const works = screen.getByRole('navigation', { name: 'Taslaklar' })
   expect(within(projects).getAllByRole('link')).toHaveLength(3)
   expect(within(projects).getByRole('link', { name: /XX grubu konseri/ })).toBeInTheDocument()
   expect(within(works).getAllByRole('link')).toHaveLength(1)
@@ -63,20 +63,20 @@ it('new project: set up top to bottom; it opens only with a mixer and a source (
   const { user, router } = await renderApp('/new')
   await user.type(await screen.findByLabelText('Proje adı'), 'Pazar konseri')
   await user.click(screen.getByRole('button', { name: 'Oluştur' }))
-  expect(await screen.findByRole('heading', { name: 'Ekipman' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Cihazlar' })).toBeInTheDocument()
   expect(router.state.location.pathname).toMatch(/^\/p\/.+\/equipment$/)
   const steps = screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'))
   // speakers and in-ears are added on the Sahne tab of the workspace
   expect(steps).toEqual(['Mikser', 'Ses kaynağı', 'Stage box ve splitter'])
   expect(screen.queryByRole('button', { name: 'IEM ekle' })).toBeNull()
-  const open = () => screen.getByRole('button', { name: 'Çalışma alanını aç →' })
+  const open = () => screen.getByRole('button', { name: 'Cihazları aç →' })
   // stage equipment can be added before the mixer; opening says what is missing
   await user.click(screen.getByRole('button', { name: 'Yamaha Rio3224-D ekle' }))
   await user.click(open())
-  expect(screen.getByRole('alert')).toHaveTextContent('Mikser seçmediniz · Ses kaynağı seçmediniz')
+  expect(screen.getByRole('alert')).toHaveTextContent('Mikser seçilmedi · Ses kaynağı seçilmedi')
   expect(router.state.location.pathname).toMatch(/\/equipment$/)
   await user.click(screen.getByRole('button', { name: 'Yamaha CL5 ekle' }))
-  expect(screen.getByRole('alert')).toHaveTextContent('Ses kaynağı seçmediniz')
+  expect(screen.getByRole('alert')).toHaveTextContent('Ses kaynağı seçilmedi')
   await user.click(within(screen.getByRole('group', { name: 'Ses kaynağı' })).getByRole('button', { name: 'Sessiz' }))
   expect(screen.queryByRole('alert')).toBeNull()
   await user.click(open())
@@ -141,7 +141,7 @@ it('a third mixer can be added (REC), the fourth is disabled with the reason', a
   expect(screen.getByRole('button', { name: 'Yamaha Rio3224-D ekle' })).toBeEnabled()
 })
 
-it('equipment: + next to the name, ×N for how many, − takes the last one off (with its cables, after asking)', async () => {
+it('equipment: + next to the name, ×N for how many, each added device has its own remove (with its cables, after asking)', async () => {
   const { store, router, user } = await renderApp('/panel')
   const id = projectId(store, '13 Aralık 2026 · XX grubu konseri')
   router.navigate(`/p/${id}/equipment`)
@@ -149,9 +149,11 @@ it('equipment: + next to the name, ×N for how many, − takes the last one off 
   expect(row).toHaveTextContent('×2')
   await user.click(within(row).getByRole('button', { name: 'Yamaha Rio3224-D3 ekle' }))
   expect(row).toHaveTextContent('×3')
-  await user.click(within(row).getByRole('button', { name: 'Bir Yamaha Rio3224-D3 çıkar' }))
+  // the added ones are listed by their own names, each with its own remove
+  expect(within(row).getAllByRole('button', { name: /^Rio3224-D3 \d çıkar$/ }).map((b) => b.getAttribute('aria-label'))).toEqual(['Rio3224-D3 1 çıkar', 'Rio3224-D3 2 çıkar', 'Rio3224-D3 3 çıkar'])
+  await user.click(within(row).getByRole('button', { name: 'Rio3224-D3 3 çıkar' }))
   expect(row).toHaveTextContent('×2')
-  await user.click(screen.getByRole('button', { name: 'Bir Yamaha Rio3224-D3 çıkar' }))
+  await user.click(screen.getByRole('button', { name: 'Rio3224-D3 2 çıkar' }))
   const dialog = screen.getByRole('dialog', { name: 'Rio3224-D3 2 çıkarılsın mı?' })
   expect(dialog).toHaveTextContent('Bu cihaza bağlı 2 kablo da çıkarılacak.')
   await user.click(within(dialog).getByRole('button', { name: 'Çıkar' }))

@@ -154,7 +154,7 @@ export const catalogByName = (category: Category): DeviceType[] =>
  */
 export const SOURCE_TYPES: DeviceType[] = [
   {
-    type: 'builtin', idPrefix: 'builtin', brand: '', model: 'Sitenin sesleri', name: 'Sitenin sesleri', category: 'source',
+    type: 'builtin', idPrefix: 'builtin', brand: '', model: 'Hazır kayıtlar', name: 'Hazır kayıtlar', category: 'source',
     jacks: BAND_CHANNELS.map((name, i) => ({ id: `CH${i + 1}`, label: `${i + 1} ${name}`, direction: 'out' as const, kind: 'line' as const, enabled: true })),
   },
   // Kanalları kullanıcının yüklediği dosyalardan gelir (workspace.ts `jacksOf`).

@@ -79,6 +79,10 @@ const fake = vi.hoisted(() => {
     onIdentify: (cb: (unit: number) => void) => { api.identify = cb; return () => { api.identify = null } },
     setStartup: (m: string) => { api.startup.push(m) },
     convertStartup: (m: string) => { api.converted.push(m) },
+    // CL Editor's .CLF: none in these tests
+    isClf: () => false,
+    clfToState: () => null,
+    stateToClf: async () => null,
   }
   return { api, mod }
 })
@@ -215,7 +219,7 @@ it('import a CL5 file: a new project with that CL5, its source picked, opens', a
   const file = new File([JSON.stringify({ app: 'cl5-demo-learning', version: 1, value: 42 })], 'Kulüp sahnesi.json', { type: 'application/json' })
   await app.user.upload(screen.getByLabelText('Mikser dosyasını içe aktar'), file)
   await app.user.click(within(await screen.findByRole('group', { name: 'Ses kaynağı' })).getByRole('button', { name: 'Sessiz' }))
-  await app.user.click(screen.getByRole('button', { name: 'Çalışma alanını aç →' }))
+  await app.user.click(screen.getByRole('button', { name: 'Cihazları aç →' }))
   expect(await screen.findByTestId('cl5-console')).toHaveTextContent('42')
   const ws = app.store.getState().workspaces.find((w) => w.name === 'Kulüp sahnesi')!
   expect(ws.devices.map((d) => d.type)).toEqual(['cl5'])
@@ -277,10 +281,10 @@ it('two CL5s: FOH and MON on their tabs; the one not on screen sounds from its s
   expect(screen.getByRole('tab', { name: 'CL5 2' })).toHaveTextContent('MON')
   // the monitor console is on screen; FOH runs beside it (and keeps the Rio outputs both patch), at first a factory console, on PHONES silent
   await waitFor(() => expect(fake.api.other.at(-1)).toEqual({ id: 'cl5-1', state: { app: 'cl5-demo-learning', value: 0 }, hear: 'phones', listeners: [], foh: true }))
-  const bar = screen.getByRole('region', { name: 'Sitenin sesleri' })
+  const bar = screen.getByRole('region', { name: 'Hazır kayıtlar' })
   expect(within(bar).getByRole('button', { name: 'FOH' })).toHaveAttribute('aria-pressed', 'true')
-  await app.user.click(within(bar).getByRole('button', { name: 'Monitör' }))
-  expect(within(bar).getByRole('button', { name: 'Monitör' })).toHaveAttribute('aria-pressed', 'true')
+  await app.user.click(within(bar).getByRole('button', { name: 'MON' }))
+  expect(within(bar).getByRole('button', { name: 'MON' })).toHaveAttribute('aria-pressed', 'true')
   await waitFor(() => expect(fake.api.other.at(-1)).toEqual({ id: 'cl5-1', state: { app: 'cl5-demo-learning', value: 0 }, hear: 'stage', listeners: [], foh: true }))
   // FOH's settings follow it when the monitor tab is left
   act(() => fake.api.change(7))
@@ -446,7 +450,7 @@ it('three CL5s: REC on the third tab; the picked PHONES sounds, on the stage all
   await screen.findByTestId('cl5-console')
   expect(screen.getByRole('tab', { name: 'CL5 3' })).toHaveTextContent('REC')
   await waitFor(() => expect(fake.api.other.at(-1)).toMatchObject({ state: { value: 2 }, hear: 'stage', foh: false, seat: 2 }))
-  await app.user.click(within(screen.getByRole('region', { name: 'Sitenin sesleri' })).getByRole('button', { name: 'Kayıt' }))
+  await app.user.click(within(screen.getByRole('region', { name: 'Hazır kayıtlar' })).getByRole('button', { name: 'REC' }))
   await waitFor(() => expect(fake.api.other.at(-1)).toMatchObject({ state: { value: 3 }, hear: 'phones', foh: false, seat: 3 }))
   expect(fake.api.extra.filter(Boolean)).toEqual([])
   // on the stage: a wedge on a Rio output any of them may drive

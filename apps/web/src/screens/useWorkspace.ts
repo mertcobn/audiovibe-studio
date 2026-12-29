@@ -21,6 +21,9 @@ export function equipmentSummary(ws: Workspace): string[] {
   })
 }
 
+const WEEK = 7 * 86400
+
+/** "3 saat önce", "2 gün önce"; bir haftadan eskisi tarih ("12 Ara", başka yıldaysa "12 Ara 2025"). */
 export function relativeTime(iso: string, now = Date.now()): string {
   const rtf = new Intl.RelativeTimeFormat(currentLang(), { numeric: 'always' })
   const s = Math.round((new Date(iso).getTime() - now) / 1000)
@@ -28,5 +31,13 @@ export function relativeTime(iso: string, now = Date.now()): string {
   if (abs < 60) return i18n.t('time.justNow')
   if (abs < 3600) return rtf.format(Math.round(s / 60), 'minute')
   if (abs < 86400) return rtf.format(Math.round(s / 3600), 'hour')
-  return rtf.format(Math.round(s / 86400), 'day')
+  if (abs < WEEK) return rtf.format(Math.round(s / 86400), 'day')
+  const d = new Date(iso)
+  const sameYear = d.getFullYear() === new Date(now).getFullYear()
+  return d.toLocaleDateString(currentLang(), { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) })
+}
+
+/** Tam tarih ve saat (göreli zamanın üstüne gelince). */
+export function exactTime(iso: string): string {
+  return new Date(iso).toLocaleString(currentLang(), { dateStyle: 'long', timeStyle: 'short' })
 }
