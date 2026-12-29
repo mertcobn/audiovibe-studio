@@ -68,6 +68,9 @@ describe('CL Editor file → site console', () => {
     c.dcas[4].on = false
     c.muteGroups[1].on = true
     c.omniHa[1] = { ...c.omniHa[1], gain: 20, phantom: true }
+    c.patch.input.CH20 = 'OMNI3'
+    c.patch.input.CH21 = 'SLOT2-5'
+    c.patch.input.CH22 = null
     const back = clfToConsole(createInitialConsole(), consoleToClf(c, load('01-bos.CLF')))
     const b = back.channels.CH20
     expect([b.insertOn, b.insertPoint, b.directOutOn, b.directOutPoint]).toEqual([true, 'POST ON', true, 'PRE EQ'])
@@ -78,6 +81,7 @@ describe('CL Editor file → site console', () => {
     expect([back.channels.MIX3.on, back.channels.MIX4.name, back.channels.MTRX2.on, back.channels.MONO.name]).toEqual([false, 'MIXDORT', false, 'MONOX'])
     expect([back.dcas[1].name, back.dcas[4].on, back.dcas[0].on, back.muteGroups[1].on]).toEqual(['DCAIKI', false, true, true])
     expect([back.omniHa[1].gain, back.omniHa[1].phantom]).toEqual([20, true])
+    expect([back.patch.input.CH20, back.patch.input.CH21, back.patch.input.CH22, back.patch.input.STIN1L]).toEqual(['OMNI3', 'SLOT2-5', null, 'FX1L'])
   })
 
   it('reads the last sample (24-kalan): dynamics, LPF, Dante head amp, colour', () => {

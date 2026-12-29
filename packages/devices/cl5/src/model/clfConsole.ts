@@ -13,6 +13,8 @@ import {
   CLF_MIX_STRIDE,
   clfFaderToDb,
   clfFreqToHz,
+  clfPatchToPort,
+  portToClfPatch,
   currentScene,
   dbToClfFader,
   fixSceneChecksum,
@@ -102,6 +104,13 @@ function inputs({ s, c, write }: Io) {
       ch.hpf.freq = hpfIndexToHz(s.u8(F.hpfFreq + i))
     }
     look(s, ch, F.inIcon + i, F.inColor + i, write)
+    if (write) {
+      const code = portToClfPatch(c.patch.input[id] ?? null)
+      if (code !== null) s.setU8(F.inPatch + i, code)
+    } else {
+      const port = clfPatchToPort(s.u8(F.inPatch + i))
+      if (port !== undefined) c.patch.input[id] = port
+    }
     mask(F.insertOn, () => ch.insertOn, (v) => (ch.insertOn = v))
     mask(F.directOn, () => ch.directOutOn, (v) => (ch.directOutOn = v))
     mask(F.delayOn, () => ch.delay.on, (v) => (ch.delay.on = v))
