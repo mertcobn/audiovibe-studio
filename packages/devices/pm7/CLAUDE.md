@@ -2,6 +2,8 @@
 
 Tasarım `docs/superpowers/specs/2026-12-25-pm7-rpio622-design.md`, plan ve durum `docs/superpowers/plans/2026-12-25-pm7-rpio622.md`. Kılavuz ve fotoğraflar yalnız proje dosyalarında (`50923541.pdf`, `pm7/`, `ekipman/yamaha-pm7/`); depoya koyma.
 
+HY SLOT2 / Dante (OM s.130-140): `model/dante.ts` (DEVICE RACK 24 yer, DANTE PATCH 144 giriş/çıkış, DANTE SETUP), `ui/Dante.tsx` (pencereler `ui.sub` 'dt-sel|n', 'dt-io|n', 'dt-setup', 'dt-patch|in|out'). Ağdaki Rio'lar `state.online` (panel yazar, `live.ts` `setPm7Devices`); takılı olmayan ilk boş yere takılır, `dante.off` kasten çıkarılanlar (REFRESH siler). Motor `patch.ts` `setDanteRoutes` tablosuyla yönlendirir (`live.ts` her durumda yazar; tablo yoksa eski sabit bloklar). Pencerelerin yerleşimi tahmin: kılavuzun resimleri yok.
+
 RPio622 (TWINLANe): `RPIO n` girişleri, `patch.twin` çıkışları, `state.racks` ağdaki rack'ler (panel yazar, `live.ts` `setPm7Racks`); ayrıntı `packages/devices/rpio622/CLAUDE.md`.
 
 - `src/layout.ts`: tuvaller fotoğraf pikselinde (köken `PM7_ORIGIN`, `PM7_REAR_ORIGIN`), 24 kablolu jak ve arkadaki yerleri.
@@ -13,7 +15,7 @@ RPio622 (TWINLANe): `RPIO n` girişleri, `patch.twin` çıkışları, `state.rac
 - TODO(verify), ekranlar: FOLLOW fabrikada ON (OM s. 219-220 resimleri), RTA BALLISTICS hızları, KEY IN "OTHER PRE EQ"nun noktası, DCA sayacı (üyelerin en yükseği), METER açıkken menü çubuğunun yeri, çıkış EQ'sunda [1-4]/[5-8] sekmeleri, OUTPUT sayaç bloklarının yeri (kılavuz PM10), COMP260 ve GATE dışındaki dynamics renkleri, DE-ESSER düzeni.
 - Menüler (aşama 6): `ui.popup` 'patch/in', 'setup/main', 'monitor/main', 'job/menu', 'scene/list'; `model/menus.ts` dokunuşu dosyasına dağıtır, üstteki pencere `ui.sub`, onay `ui.over` (`over-ok|` komutu yeniden çalıştırır). PATCH `patchGrid.ts` + port penceresi `ports.ts`; SETUP `setup.ts`, `system.ts`, `udkMenu.ts`; CH JOB `links.ts`; SCENE `scenes.ts` (saklama, çağırma, fade), `filters.ts` (FOCUS, RECALL SAFE, GLOBAL PASTE), `sceneMenu.ts`, `events.ts`; kütüphaneler `library.ts`; ayarlar yoluyla `menuPath.ts`.
 - Ekran yazısı denetimi: `node e2e/screen-text.mjs <klasör> shots '<regex>'` (dev sunucusu 5310); taşan yazıyı bulur, her ekranı çeker.
-- Çizili ama çalışmayan: SAVE/LOAD ve CSV (dosya işi beklemede), SURROUND, MAINTENANCE'ta PORT TRIM, SYSTEM LOG, LICENSE.
+- Çizili ama çalışmayan: SAVE/LOAD ve CSV (dosya işi beklemede), SURROUND, MAINTENANCE'ta PORT TRIM, SYSTEM LOG, LICENSE, FADER CALIB'de MOTOR DRIVE/POSITIONING sekmeleri ve START (yalnız sayfayı yeniler), DEVICE SYNC'te SYNC (eşitlenecek bir şey yok: soluk), TWINLANe'de boş M yuvası (RACK SELECT ile çevrimdışı takma yok), DEVICE SELECT'te DEVICE IDENTIFY (soluk).
 - MIDI: `model/midi.ts` (gelen/giden, MTC, MMC, clock), `model/midiSend.ts`, `model/midiMenu.ts`, `ui/MidiPages.tsx`; tarayıcı tarafı `midi.ts` (Web MIDI; izin yalnız kullanılınca istenir, Safari'de yok). MTC ENGINE ve CONSOLE ikisi de bilgisayarın kapılarıdır. TC IN = bilgisayarın ses girişindeki LTC (`audio/ltcWorklet.ts`, `model/timeCode.ts`).
 - GPI: `model/gpo.ts` (FADER START/STOP/TALLY, sahne GPI'ı). Tarayıcıda GPI jakı yoktur: OUT lambaları gösterir, GPI IN lambaları sabittir.
 - TODO(verify), MIDI: CC parametrelerinin tam listesi RIVAGE PM Data List s. 43'te (indirilemedi; kılavuz resmindekiler ve belli olanlar var), CC değerleri, BANK 1 = LSB 0, sahnenin TALLY'si, DIRECT ile yazma.
