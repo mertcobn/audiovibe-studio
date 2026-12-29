@@ -159,6 +159,52 @@ export const CLF_FIELD = {
   mtxColor: M + 30940,
   stIcon: M + 30948,
   stColor: M + 30951,
+  // outputs (FORMAT.md 3.8 save cells, + 20; struct walks checked against 01-bos defaults)
+  mixPair: M + 19166, // 3-byte mask, stereo pair (save)
+  mixAtt: M + 19170, // i16 per mix, dB x 10 (save)
+  mixLcr: M + 18935, // 3-byte mask (save)
+  mixToSt: M + 20621, // 3-byte mask (save)
+  mixCompOn: M + 19245, // 3-byte mask
+  mixCompAttack: M + 19377, // u8 ms
+  mixCompRelease: M + 19449, // u8 ladder
+  mixCompRatio: M + 19473, // u8 ratio index
+  mixCompGain: M + 19497, // u8 dB x 10
+  mixCompKnee: M + 19521, // u8
+  mixCompThreshold: M + 19546, // i16 dB x 10
+  mixEqOn: M + 19624, // 3-byte mask
+  mixEqLowType: M + 19627, // u8 per mix: 0 PEQ, 1 shelf
+  mixEqHighType: M + 19651,
+  mixToMtx: M + 20089, // MATRIX t: ON mask (3), PRE mask (3), 24 x u16 levels at the next even byte
+  mixDca: M + 20681, // 3-byte mask per DCA
+  mixMute: M + 20657, // 3-byte mask per mute group
+  mtxAtt: M + 20798, // i16
+  mtxCompOn: M + 20823, // mask
+  mtxCompAttack: M + 20867,
+  mtxCompRelease: M + 20891,
+  mtxCompRatio: M + 20899,
+  mtxCompGain: M + 20907,
+  mtxCompKnee: M + 20915,
+  mtxCompThreshold: M + 20924, // i16
+  mtxEqOn: M + 20950, // mask
+  mtxDca: M + 21112, // 1-byte mask per DCA
+  mtxMute: M + 21104, // 1-byte mask per group
+  stInsertOn: M + 21142, // u8 bits ST L, ST R
+  stBalance: M + 21147, // i8 ST L, ST R
+  stCompAttack: M + 21187, // u8 L, R, MONO
+  stCompRelease: M + 21196,
+  stCompRatio: M + 21199,
+  stCompGain: M + 21202,
+  stCompKnee: M + 21205,
+  stCompThreshold: M + 21208, // i16 L, R, MONO
+  stToMtx: M + 21287, // MATRIX t: ON bits (1), PRE bits (1), 3 x u16 levels at the next even byte (t = 1 saved)
+  stDca: M + 21373, // u8 per DCA, bits L, R, MONO? (save: L and R)
+  stMute: M + 21365,
+  // output patch: u16 source code per port (own: 01-bos holds the factory patch)
+  outOmni: 30220, // OMNI OUT 1-8
+  outDante: 30252, // DANTE 1-64
+  outSlot: 30380, // SLOT s output n at + 2((n - 1) x 3 + s - 1)
+  outFxInL: 30552, // FX 1L … 8L (TODO(verify): R)
+  outDigRec: 30616, // DIGITAL OUT L, R, REC IN L, R (TODO(verify): order)
   // head amps of the Dante I/O inputs, 256 ports p = 0 … 255 (own: DANTE 1, 3, 47, 48 seen)
   extHaGain: 31516, // u8 dB + 6 at (p % 8) x 32 + p div 8
   extPhantom: 32060, // bit (p div 8) % 8 of byte (p % 8) x 4 + p div 64
@@ -236,6 +282,30 @@ export function clfPatchToPort(code: number): string | null | undefined {
   if (code <= 138) return `FX${Math.floor((code - 123) / 2) + 1}${(code - 123) % 2 ? 'R' : 'L'}`
   if (code <= 154) return `PR${Math.floor((code - 139) / 2) + 1}${(code - 139) % 2 ? 'R' : 'L'}`
   return undefined // unknown code: the site's patch stays
+}
+
+/** EQ cells of the outputs: Q, frequency (u8) and gain (i16, dB x 10) per band LOW … HIGH. */
+export const CLF_MIX_EQ = { q: [19704, 19803, 19903, 20003], f: [19728, 19827, 19927, 20027], g: [19752, 19852, 19952, 20052] }
+export const CLF_MTX_EQ = { q: [20990, 21023, 21057, 21091], f: [20998, 21031, 21065, 21099], g: [21006, 21040, 21074, 21108] }
+/** ST L, ST R, MONO: Q and frequency at + n, gain at + 2n. */
+export const CLF_ST_EQ = { q: [21249, 21263, 21277, 21291], f: [21252, 21266, 21280, 21294], g: [21256, 21270, 21284, 21298] }
+
+/** Output patch source codes (show-file-skills cl/README.md: MIX n, MATRIX 24 + n, ST L 33, ST R 34, MONO 35;
+ * MONITOR L, R, C 38-40 and CUE L, R 41-42 from the factory patch in 01-bos). */
+export function sourceToClfOut(src: string | null): number | null {
+  if (!src) return 0
+  let m: RegExpExecArray | null
+  if ((m = /^MIX(\d+)$/.exec(src))) return +m[1]
+  if ((m = /^MTRX(\d+)$/.exec(src))) return 24 + +m[1]
+  const fixed: Record<string, number> = { STL: 33, STR: 34, MONO: 35, MONIL: 38, MONIR: 39, MONIC: 40, CUEL: 41, CUER: 42 }
+  return fixed[src] ?? null
+}
+export function clfOutToSource(code: number): string | null | undefined {
+  if (code === 0) return null
+  if (code <= 24) return `MIX${code}`
+  if (code <= 32) return `MTRX${code - 24}`
+  const fixed: Record<number, string> = { 33: 'STL', 34: 'STR', 35: 'MONO', 38: 'MONIL', 39: 'MONIR', 40: 'MONIC', 41: 'CUEL', 42: 'CUER' }
+  return fixed[code]
 }
 
 /** HPF frequency for index 4 … 63 (show-file-skills FORMAT.md 3.6, read in CL Editor). */

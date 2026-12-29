@@ -11,6 +11,11 @@ import {
   CLF_FIELD as F,
   CLF_INPUTS,
   CLF_MIX_STRIDE,
+  CLF_MIX_EQ,
+  CLF_MTX_EQ,
+  CLF_ST_EQ,
+  clfOutToSource,
+  sourceToClfOut,
   clfFaderToDb,
   clfFreqToHz,
   clfPatchToPort,
@@ -190,6 +195,85 @@ function dynamics(s: ClfScene, [d1, d2]: ConsoleState['channels'][string]['dynam
   }
 }
 
+type Ch = ConsoleState['channels'][string]
+interface CompCells { attack: number; release: number; ratio: number; gain: number; knee: number; threshold: number }
+
+/** Output compressor (site: dynamics[0]); `n` is the strip index, `w` the width of the i16 cells (1 per strip). */
+function outComp(s: ClfScene, ch: Ch, at: CompCells, n: number, write: boolean, step = 1) {
+  const d = ch.dynamics[0]
+  if (write) {
+    s.setU8(at.attack + n * step, d.attack)
+    s.setU8(at.release + n * step, msToLadder(d.release, true))
+    s.setU8(at.ratio + n * step, d.ratio)
+    s.setU8(at.gain + n * step, d.outGain * 10)
+    s.setU8(at.knee + n * step, d.knee)
+    s.setI16(at.threshold + 2 * n * step, d.threshold * 10)
+  } else {
+    d.attack = s.u8(at.attack + n * step)
+    d.release = fig3(ladderMs(s.u8(at.release + n * step), true))
+    d.ratio = Math.min(RATIOS.length - 1, s.u8(at.ratio + n * step))
+    d.outGain = s.u8(at.gain + n * step) / 10
+    d.knee = s.u8(at.knee + n * step)
+    d.threshold = s.i16(at.threshold + 2 * n * step) / 10
+  }
+}
+
+/** Output EQ bands: cells per band LOW … HIGH; the site counts HIGH … LOW. */
+function outEq(s: ClfScene, ch: Ch, cells: { q: number[]; f: number[]; g: number[] }, n: number, write: boolean) {
+  ch.eq.bands.forEach((band, k) => {
+    const b = 3 - k
+    if (write) {
+      s.setU8(cells.q[b] + n, qIndex(band.q))
+      s.setU8(cells.f[b] + n, hzToClfFreq(band.freq))
+      s.setI16(cells.g[b] + 2 * n, Math.max(-18, Math.min(18, band.gain)) * 10)
+    } else {
+      band.q = EQ_Q_STEPS[Math.max(0, Math.min(Q_TOP, Q_TOP - s.u8(cells.q[b] + n)))]
+      band.freq = Math.max(EQ_FREQ_MIN, Math.min(EQ_FREQ_MAX, clfFreqToHz(s.u8(cells.f[b] + n))))
+      band.gain = s.i16(cells.g[b] + 2 * n) / 10
+    }
+  })
+}
+
+/** Sends from a mix or ST strip to the matrices: per matrix ON and PRE bits, then levels at the next even byte. */
+function toMatrix(s: ClfScene, ch: Ch, start: number, maskBytes: number, count: number, n: number, write: boolean) {
+  let p = start
+  for (let t = 0; t < MATRIX_IDS.length; t++) {
+    const on = p
+    const pre = p + maskBytes
+    const lv = (pre + maskBytes + 1) & ~1
+    const send = ch.sends[t]
+    if (send) {
+      if (write) {
+        s.setBit(on, n, send.on)
+        s.setBit(pre, n, send.pre)
+        s.setU16(lv + 2 * n, toFile(send.level))
+      } else {
+        send.on = s.bit(on, n)
+        send.pre = s.bit(pre, n)
+        send.level = toSite(s.u16(lv + 2 * n))
+      }
+    }
+    p = lv + 2 * count
+  }
+}
+
+function outPatch({ s, c, write }: Io) {
+  const port = (name: string, at: number) => {
+    if (write) {
+      const code = sourceToClfOut(c.patch.output[name] ?? null)
+      if (code !== null) s.setU16(at, code)
+    } else {
+      const src = clfOutToSource(s.u16(at))
+      if (src !== undefined && name in c.patch.output) c.patch.output[name] = src
+    }
+  }
+  for (let n = 1; n <= 8; n++) port(`OMNIOUT${n}`, F.outOmni + 2 * (n - 1))
+  for (let n = 1; n <= 64; n++) port(`DANTE${n}`, F.outDante + 2 * (n - 1))
+  for (let sl = 1; sl <= 3; sl++) for (let n = 1; n <= 16; n++) port(`SLOT${sl}-${n}`, F.outSlot + 2 * ((n - 1) * 3 + sl - 1))
+  for (let n = 1; n <= 8; n++) port(`FXIN${n}L`, F.outFxInL + 2 * (n - 1))
+  ;['DIGOUTL', 'DIGOUTR', 'RECINL', 'RECINR'].forEach((name, k) => port(name, F.outDigRec + 2 * k))
+}
+
 function outputs({ s, c, write }: Io) {
   const bit = (o: number, n: number, get: () => boolean, set: (v: boolean) => void) => (write ? s.setBit(o, n, get()) : set(s.bit(o, n)))
   const fader = (o: number, id: string) => {
@@ -213,6 +297,19 @@ function outputs({ s, c, write }: Io) {
     look(s, ch, F.mixIcon + m, F.mixColor + m, write)
     if (write) s.setI8(F.mixPan + m, ch.pan)
     else ch.pan = s.i8(F.mixPan + m)
+    const bus = c.buses.mix[m]
+    if (bus) bit(F.mixPair, m, () => bus.stereo, (v) => (bus.stereo = v))
+    bit(F.mixLcr, m, () => ch.lcr, (v) => (ch.lcr = v))
+    bit(F.mixToSt, m, () => ch.toStereo, (v) => (ch.toStereo = v))
+    bit(F.mixCompOn, m, () => ch.dynamics[0].on, (v) => (ch.dynamics[0].on = v))
+    bit(F.mixEqOn, m, () => ch.eq.on, (v) => (ch.eq.on = v))
+    if (write) s.setI16(F.mixAtt + 2 * m, ch.eq.att * 10)
+    else ch.eq.att = s.i16(F.mixAtt + 2 * m) / 10
+    outComp(s, ch, { attack: F.mixCompAttack, release: F.mixCompRelease, ratio: F.mixCompRatio, gain: F.mixCompGain, knee: F.mixCompKnee, threshold: F.mixCompThreshold }, m, write)
+    outEq(s, ch, CLF_MIX_EQ, m, write)
+    toMatrix(s, ch, F.mixToMtx, 3, MIX_IDS.length, m, write)
+    ch.dca.forEach((_, d) => bit(F.mixDca + 3 * d, m, () => ch.dca[d], (v) => (ch.dca[d] = v)))
+    ch.mute.forEach((_, g) => bit(F.mixMute + 3 * g, m, () => ch.mute[g], (v) => (ch.mute[g] = v)))
   })
   MATRIX_IDS.forEach((id, t) => {
     const ch = c.channels[id]
@@ -221,6 +318,14 @@ function outputs({ s, c, write }: Io) {
     fader(F.mtxFader + 2 * t, id)
     name(F.mtxName, MATRIX_IDS.length, t, id)
     look(s, ch, F.mtxIcon + t, F.mtxColor + t, write)
+    bit(F.mtxCompOn, t, () => ch.dynamics[0].on, (v) => (ch.dynamics[0].on = v))
+    bit(F.mtxEqOn, t, () => ch.eq.on, (v) => (ch.eq.on = v))
+    if (write) s.setI16(F.mtxAtt + 2 * t, ch.eq.att * 10)
+    else ch.eq.att = s.i16(F.mtxAtt + 2 * t) / 10
+    outComp(s, ch, { attack: F.mtxCompAttack, release: F.mtxCompRelease, ratio: F.mtxCompRatio, gain: F.mtxCompGain, knee: F.mtxCompKnee, threshold: F.mtxCompThreshold }, t, write)
+    outEq(s, ch, CLF_MTX_EQ, t, write)
+    ch.dca.forEach((_, d) => bit(F.mtxDca + d, t, () => ch.dca[d], (v) => (ch.dca[d] = v)))
+    ch.mute.forEach((_, g) => bit(F.mtxMute + g, t, () => ch.mute[g], (v) => (ch.mute[g] = v)))
   })
   ST_OUT.forEach((id, n) => {
     const ch = c.channels[id]
@@ -229,6 +334,16 @@ function outputs({ s, c, write }: Io) {
     fader(F.stFader + 2 * n, id)
     name(F.stName, ST_OUT.length, n, id)
     look(s, ch, F.stIcon + n, F.stColor + n, write)
+    outComp(s, ch, { attack: F.stCompAttack, release: F.stCompRelease, ratio: F.stCompRatio, gain: F.stCompGain, knee: F.stCompKnee, threshold: F.stCompThreshold }, n, write)
+    outEq(s, ch, CLF_ST_EQ, n, write)
+    toMatrix(s, ch, F.stToMtx, 1, ST_OUT.length, n, write)
+    ch.dca.forEach((_, d) => bit(F.stDca + d, n, () => ch.dca[d], (v) => (ch.dca[d] = v)))
+    ch.mute.forEach((_, g) => bit(F.stMute + g, n, () => ch.mute[g], (v) => (ch.mute[g] = v)))
+    if (n < 2) {
+      bit(F.stInsertOn, n, () => ch.insertOn, (v) => (ch.insertOn = v))
+      if (write) s.setI8(F.stBalance + n, ch.pan)
+      else ch.pan = s.i8(F.stBalance + n)
+    }
   })
   c.dcas.forEach((d, n) => {
     if (write) {
@@ -277,6 +392,7 @@ export function consoleToClf(c: ConsoleState, template: Uint8Array): Uint8Array 
   const io = { s, c, write: true }
   inputs(io)
   outputs(io)
+  outPatch(io)
   danteHa(io)
   fixSceneChecksum(b, s.rec)
   return b
@@ -290,6 +406,7 @@ export function clfToConsole(c: ConsoleState, file: Uint8Array): ConsoleState {
   const io = { s: new ClfScene(file, rec), c: next, write: false }
   inputs(io)
   outputs(io)
+  outPatch(io)
   danteHa(io)
   return next
 }
