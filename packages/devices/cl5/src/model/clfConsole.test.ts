@@ -80,6 +80,25 @@ describe('CL Editor file → site console', () => {
     expect([back.omniHa[1].gain, back.omniHa[1].phantom]).toEqual([20, true])
   })
 
+  it('reads the last sample (24-kalan): dynamics, LPF, Dante head amp, colour', () => {
+    const c = clfToConsole(createInitialConsole(), load('24-kalan.CLF'))
+    const ch = (n: number) => c.channels[`CH${n}`]
+    expect(ch(41).dynamics[0].threshold).toBe(-50)
+    expect(ch(42).dynamics[1].threshold).toBe(-30)
+    expect(ch(43).dynamics[1].ratio).toBe(12) // 8:1
+    expect(ch(44).dynamics[1].attack).toBe(80)
+    expect(ch(45).dynamics[1].release).toBeCloseTo(496, 0) // 500 ms on the ladder
+    expect(ch(46).eq.bands[0].type).toBe('lpf')
+    expect(ch(49).color).toBe('red')
+    const b = load('24-kalan.CLF')
+    const s = new ClfScene(b, currentScene(b))
+    expect(b[s.rec + s.extGainAt(46)]).toBe(26) // DANTE 47 +20 dB
+    const [byte, bit] = s.extPhantomAt(47)
+    expect(s.bit(byte, bit)).toBe(true) // DANTE 48 +48V
+    expect(b[s.rec + s.extGainAt(0)]).toBe(0) // DANTE 1 -6 dB (18-gain)
+    expect(b[s.rec + s.extGainAt(2)]).toBe(56) // DANTE 3 +50 dB (14-ch3)
+  })
+
   it('is a CL file; a JSON save is not', () => {
     expect(isClf(load('01-bos.CLF'))).toBe(true)
     expect(isClf(new TextEncoder().encode('{"app":"cl5"}'))).toBe(false)
