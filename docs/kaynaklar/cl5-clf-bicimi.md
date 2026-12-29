@@ -61,6 +61,14 @@ Giriş sırası: 0-71 CH1-72, 72-87 ST IN 1L, 1R … 8L, 8R.
 
 Fader değeri (0 = -∞): +10 dB 1023, 0 dB 823, -5 723, -10 623, -12 583, -15 523, -20 423, -25 373, -30 323, -40 223, -50 173, -60 123. -20'ye kadar dB başına 20, -40'a kadar 10, -60'a kadar 5 adım. -60 altı tahmin: -138 dB'de 1'e kadar eşit aralık.
 
+## Dış kaynak: show-file-skills (29 Aralık)
+Mert'in bulduğu github.com/michaelkeithlewis/show-file-skills (Michael Lewis, MIT lisansı, `ucuncu-taraf/show-file-skills-LICENSE.txt`). CL Editor'ı açmadan, kaydet ve yükle denemeleriyle çıkarılmış; references/FORMAT.md. Ofsetleri MEMAPI verisinin başından sayıyor: bizim kayıt ofsetimiz = onların + 20.
+- Bizim bulduklarımızla çelişen yok: ON, fader, adlar, send, MIX ve STEREO fader aynı yerde.
+- Sağlama kuralı: sağlama = NOT(MEMAPI verisinin 32 bit kelimelerinin toplamı). Bizim "kayıt başından toplam sabit" kuralımızla aynı sonucu veriyor.
+- Fader kuralının -60 dB altı onların tablosundan alındı (bizimki tahmindi).
+- Sitede onların kanıtladığı hücreler de taşınıyor: HPF açık ve frekans, insert, direct out, delay, ATT, EQ açık ve LOW/HIGH shelf, Dynamics 1 ve 2 açık ve tip, gate attack, range, hold, decay, comp out gain ve knee, 24 MIX'e send ON, PRE ve seviye, DCA ve mute grup atamaları, MIX/MATRIX/STEREO/MONO ON, fader ve adları, MIX pan, DCA fader, adı ve OFF, mute grup açık ve adları, OMNI 1-8 gain ve +48V.
+- Hâlâ taşınmayanlar: renk ve simge (kod tablosu siteyle eşlenmedi), patch, Dante üzerinden gelen HA gain ve +48V (kayıtta 31516 ve 32060 civarı, dizilişi bilinmiyor), dynamics threshold, ratio, release, key in, EQ LPF/HPF, sahneler, kütüphaneler, efekt ve GEQ rafları, Premium Rack, kurulum blokları.
+
 ## Sitede (SAVE/LOAD, `clfConsole.ts`)
 - SAVE önce sitenin JSON dosyasını, sonra aynı adla .CLF indirir. .CLF, boş CL Editor dosyasının (01-bos) üstüne yazılır; yalnız şunlar taşınır: 88 girişin ON, pan, fader, adı, dört EQ bandının gain, frekans ve Q'su, MIX1 ve MIX2 send seviyeleri, 24 MIX ana fader, STEREO L/R ana fader. Sağlama yeniden hesaplanır.
 - LOAD .CLF tanırsa aynı alanları sitedeki konsola uygular, gerisine dokunmaz.

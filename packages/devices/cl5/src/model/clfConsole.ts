@@ -1,16 +1,37 @@
 // The site's console ↔ a CL Editor .CLF file (clf.ts, docs/kaynaklar/cl5-clf-bicimi.md).
-// Only the fields whose place in the file is known travel; everything else in a saved file comes
-// from the template (an empty CL Editor file) and a loaded file leaves the rest of the site as it is.
+// Cell map: Mert's CL Editor samples and show-file-skills by Michael Lewis (MIT,
+// github.com/michaelkeithlewis/show-file-skills, docs/kaynaklar/ucuncu-taraf/show-file-skills-LICENSE.txt).
+// Only cells whose place is known travel; everything else in a saved file comes from the template (an
+// empty CL Editor file), and a loaded file leaves the rest of the site as it is.
 
-import type { ConsoleState } from './console'
-import { ClfScene, CLF_INPUTS, clfFaderToDb, clfFreqToHz, currentScene, dbToClfFader, fixSceneChecksum, hzToClfFreq, sceneChecksumOk, ClfError } from './clf'
-import { EQ_FREQ_MAX, EQ_FREQ_MIN, EQ_Q_STEPS } from './eq'
+import type { ConsoleState, EqBand } from './console'
+import {
+  ClfError,
+  ClfScene,
+  CLF_EQ_BAND_STRIDE as BAND,
+  CLF_FIELD as F,
+  CLF_INPUTS,
+  CLF_MIX_STRIDE,
+  clfFaderToDb,
+  clfFreqToHz,
+  currentScene,
+  dbToClfFader,
+  fixSceneChecksum,
+  hpfIndexToHz,
+  hzToClfFreq,
+  hzToHpfIndex,
+  ladderMs,
+  msToLadder,
+  sceneChecksumOk,
+} from './clf'
 import { deepCopy } from './clone'
+import type { DynType } from './dynamics'
+import { EQ_FREQ_MAX, EQ_FREQ_MIN, EQ_Q_STEPS } from './eq'
 import { dbToStep, stepToDb } from './fader'
-import { INPUT_IDS, MIX_IDS, STEREO_IDS } from './ids'
+import { INPUT_IDS, MATRIX_IDS, MIX_IDS, STEREO_IDS, MONO_BUS_ID } from './ids'
+import { DIRECT_OUT_POINTS, INSERT_POINTS } from './insert'
 
-/** Mixes whose send row has been seen in a file; the rows after MIX2 are TODO(verify). */
-const SEND_MIXES = 2
+const DYN_TYPES: DynType[] = ['GATE', 'DUCKING', 'COMPRESSOR', 'EXPANDER', 'COMPANDER-H', 'COMPANDER-S', 'DE-ESSER']
 const Q_TOP = EQ_Q_STEPS.length - 1
 const toFile = (step: number) => dbToClfFader(stepToDb(step))
 const toSite = (v: number) => dbToStep(clfFaderToDb(v))
@@ -19,34 +40,193 @@ const qIndex = (q: number) => {
   EQ_Q_STEPS.forEach((x, i) => Math.abs(x - q) < Math.abs(EQ_Q_STEPS[best] - q) && (best = i))
   return Q_TOP - best
 }
-
-/** A .CLF built from `template` (the bytes of an empty CL Editor file) with the console's values. */
 /** CL shows the 1/12-octave frequencies rounded (10.0 kHz, 1.06 kHz): 2 figures when that is within 1 %, else 3. */
 function nominalHz(f: number): number {
-  const fig = (n: number) => { const k = 10 ** (Math.floor(Math.log10(f)) - n + 1); return Math.round(f / k) * k }
+  const fig = (n: number) => {
+    const k = 10 ** (Math.floor(Math.log10(f)) - n + 1)
+    return Math.round(f / k) * k
+  }
   return Math.abs(fig(2) - f) / f < 0.01 ? fig(2) : fig(3)
 }
+const OMNI = 8
+const ST_OUT = [...STEREO_IDS, MONO_BUS_ID]
 
-export function consoleToClf(c: ConsoleState, template: Uint8Array): Uint8Array {
-  const b = new Uint8Array(template)
-  const s = new ClfScene(b, currentScene(b))
+/** One cell on both sides: `put` writes the site's value into the file, `get` reads the file into the site. */
+interface Io {
+  s: ClfScene
+  c: ConsoleState
+  write: boolean
+}
+
+function inputs({ s, c, write }: Io) {
   INPUT_IDS.slice(0, CLF_INPUTS).forEach((id, i) => {
     const ch = c.channels[id]
     if (!ch) return
-    s.setOn(i, ch.on)
-    s.setPan(i, ch.pan)
-    s.setFader(i, toFile(ch.fader))
-    s.setName(i, ch.name)
-    ch.eq.bands.forEach((band, k) => {
-      const f = 3 - k // the site counts HIGH … LOW, the file LOW … HIGH
-      s.setEqGain(i, f, band.gain)
-      s.setEqFreq(i, f, hzToClfFreq(band.freq))
-      s.setEqQ(i, f, qIndex(band.q))
-    })
-    for (let m = 0; m < SEND_MIXES; m++) if (ch.sends[m]) s.setSend(i, m, toFile(ch.sends[m].level))
+    const mask = (o: number, get: () => boolean, set: (v: boolean) => void) => (write ? s.setBit(o, i, get()) : set(s.bit(o, i)))
+    mask(F.on, () => ch.on, (v) => (ch.on = v))
+    if (write) {
+      s.setI8(F.pan + i, ch.pan)
+      s.setU16(F.fader + 2 * i, toFile(ch.fader))
+      s.setName(F.nameA, 96, i, ch.name)
+      s.setU8(F.insertPoint + i, Math.max(0, INSERT_POINTS.indexOf(ch.insertPoint)))
+      s.setU8(F.directPoint + i, Math.max(0, DIRECT_OUT_POINTS.indexOf(ch.directOutPoint)))
+      s.setU16(F.directLevel + 2 * i, toFile(ch.directOutLevel))
+      s.setU16(F.delayTime + 2 * i, ch.delay.ms * 100)
+      s.setI16(F.att + 2 * i, ch.eq.att * 10)
+      s.setU8(F.hpfFreq + i, hzToHpfIndex(ch.hpf.freq))
+    } else {
+      ch.pan = s.i8(F.pan + i)
+      ch.fader = toSite(s.u16(F.fader + 2 * i))
+      ch.name = s.name(F.nameA, 96, i)
+      ch.insertPoint = INSERT_POINTS[s.u8(F.insertPoint + i)] ?? ch.insertPoint
+      ch.directOutPoint = DIRECT_OUT_POINTS[s.u8(F.directPoint + i)] ?? ch.directOutPoint
+      ch.directOutLevel = toSite(s.u16(F.directLevel + 2 * i))
+      ch.delay.ms = s.u16(F.delayTime + 2 * i) / 100
+      ch.eq.att = s.i16(F.att + 2 * i) / 10
+      ch.hpf.freq = hpfIndexToHz(s.u8(F.hpfFreq + i))
+    }
+    mask(F.insertOn, () => ch.insertOn, (v) => (ch.insertOn = v))
+    mask(F.directOn, () => ch.directOutOn, (v) => (ch.directOutOn = v))
+    mask(F.delayOn, () => ch.delay.on, (v) => (ch.delay.on = v))
+    mask(F.hpfOn, () => ch.hpf.on, (v) => (ch.hpf.on = v))
+    mask(F.eqOn, () => ch.eq.on, (v) => (ch.eq.on = v))
+    eq(s, ch.eq.bands, i, write)
+    dynamics(s, ch.dynamics, i, write)
+    for (let m = 0; m < MIX_IDS.length; m++) {
+      const send = ch.sends[m]
+      if (!send) continue
+      const base = F.send + CLF_MIX_STRIDE * m
+      mask(base, () => send.on, (v) => (send.on = v))
+      mask(base + 12, () => send.pre, (v) => (send.pre = v))
+      if (write) s.setU16(base + 24 + 2 * i, toFile(send.level))
+      else send.level = toSite(s.u16(base + 24 + 2 * i))
+    }
+    ch.dca.forEach((_, d) => mask(F.dcaAssign + 12 * d, () => ch.dca[d], (v) => (ch.dca[d] = v)))
+    ch.mute.forEach((_, g) => mask(F.muteAssign + 12 * g, () => ch.mute[g], (v) => (ch.mute[g] = v)))
   })
-  MIX_IDS.forEach((id, m) => c.channels[id] && s.setMixFader(m, toFile(c.channels[id].fader)))
-  STEREO_IDS.forEach((id, lr) => c.channels[id] && s.setStereoFader(lr, toFile(c.channels[id].fader)))
+}
+
+function eq(s: ClfScene, bands: EqBand[], i: number, write: boolean) {
+  bands.forEach((band, k) => {
+    const f = 3 - k // the site counts HIGH … LOW, the file LOW … HIGH
+    const g = F.eqGain + BAND * f + 2 * i
+    const fr = F.eqFreq + BAND * f + i
+    const q = F.eqQ + BAND * f + i
+    if (write) {
+      s.setI16(g, Math.max(-18, Math.min(18, band.gain)) * 10)
+      s.setU8(fr, hzToClfFreq(band.freq))
+      s.setU8(q, qIndex(band.q))
+    } else {
+      band.gain = s.i16(g) / 10
+      band.freq = Math.max(EQ_FREQ_MIN, Math.min(EQ_FREQ_MAX, nominalHz(clfFreqToHz(s.u8(fr)))))
+      band.q = EQ_Q_STEPS[Math.max(0, Math.min(Q_TOP, Q_TOP - s.u8(q)))]
+    }
+  })
+  // LOW and HIGH band type: 0 PEQ, 1 shelf (LPF and HPF are not mapped yet)
+  const shelf = (k: number, o: number, type: 'lshelf' | 'hshelf') => {
+    const band = bands[k]
+    if (!band) return
+    if (write) s.setU8(o + i, band.type === type ? 1 : 0)
+    else if (band.type === 'peak' || band.type === type) band.type = s.u8(o + i) === 1 ? type : 'peak'
+  }
+  shelf(3, F.eqLowType, 'lshelf')
+  shelf(0, F.eqHighType, 'hshelf')
+}
+
+function dynamics(s: ClfScene, [d1, d2]: ConsoleState['channels'][string]['dynamics'], i: number, write: boolean) {
+  if (write) {
+    s.setBit(F.dyn1On, i, d1.on)
+    s.setU8(F.dyn1Type + i, Math.max(0, DYN_TYPES.indexOf(d1.type)))
+    s.setU8(F.dyn1Attack + i, d1.attack)
+    if (Number.isFinite(d1.range)) s.setI8(F.dyn1Range + i, d1.range)
+    s.setU8(F.dyn1Hold + i, msToLadder(d1.hold, false))
+    s.setU8(F.dyn1Decay + i, msToLadder(d1.decay, true))
+    s.setBit(F.dyn2On, i, d2.on)
+    s.setU8(F.dyn2Type + i, Math.max(0, DYN_TYPES.indexOf(d2.type)))
+    s.setU8(F.dyn2Gain + i, d2.outGain * 10)
+    s.setU8(F.dyn2Knee + i, d2.knee)
+  } else {
+    d1.on = s.bit(F.dyn1On, i)
+    d1.type = DYN_TYPES[s.u8(F.dyn1Type + i)] ?? d1.type
+    d1.attack = s.u8(F.dyn1Attack + i)
+    d1.range = s.i8(F.dyn1Range + i)
+    d1.hold = ladderMs(s.u8(F.dyn1Hold + i), false)
+    d1.decay = ladderMs(s.u8(F.dyn1Decay + i), true)
+    d2.on = s.bit(F.dyn2On, i)
+    d2.type = DYN_TYPES[s.u8(F.dyn2Type + i)] ?? d2.type
+    d2.outGain = s.u8(F.dyn2Gain + i) / 10
+    d2.knee = s.u8(F.dyn2Knee + i)
+  }
+}
+
+function outputs({ s, c, write }: Io) {
+  const bit = (o: number, n: number, get: () => boolean, set: (v: boolean) => void) => (write ? s.setBit(o, n, get()) : set(s.bit(o, n)))
+  const fader = (o: number, id: string) => {
+    const ch = c.channels[id]
+    if (!ch) return
+    if (write) s.setU16(o, toFile(ch.fader))
+    else ch.fader = toSite(s.u16(o))
+  }
+  const name = (o: number, count: number, n: number, id: string) => {
+    const ch = c.channels[id]
+    if (!ch) return
+    if (write) s.setName(o, count, n, ch.name)
+    else ch.name = s.name(o, count, n)
+  }
+  MIX_IDS.forEach((id, m) => {
+    const ch = c.channels[id]
+    if (!ch) return
+    bit(F.mixOn, m, () => ch.on, (v) => (ch.on = v))
+    fader(F.mixFader + 2 * m, id)
+    name(F.mixName, MIX_IDS.length, m, id)
+    if (write) s.setI8(F.mixPan + m, ch.pan)
+    else ch.pan = s.i8(F.mixPan + m)
+  })
+  MATRIX_IDS.forEach((id, t) => {
+    const ch = c.channels[id]
+    if (!ch) return
+    bit(F.mtxOn, t, () => ch.on, (v) => (ch.on = v))
+    fader(F.mtxFader + 2 * t, id)
+    name(F.mtxName, MATRIX_IDS.length, t, id)
+  })
+  ST_OUT.forEach((id, n) => {
+    const ch = c.channels[id]
+    if (!ch) return
+    bit(F.stOn, n, () => ch.on, (v) => (ch.on = v))
+    fader(F.stFader + 2 * n, id)
+    name(F.stName, ST_OUT.length, n, id)
+  })
+  c.dcas.forEach((d, n) => {
+    if (write) {
+      s.setU16(F.dcaFader + 2 * n, toFile(d.fader))
+      s.setName(F.dcaName, c.dcas.length, n, d.name)
+      const off = s.u16(F.dcaOff)
+      s.setU16(F.dcaOff, d.on ? off & ~(1 << n) : off | (1 << n))
+    } else {
+      d.fader = toSite(s.u16(F.dcaFader + 2 * n))
+      d.name = s.name(F.dcaName, c.dcas.length, n)
+      d.on = ((s.u16(F.dcaOff) >> n) & 1) === 0
+    }
+  })
+  c.muteGroups.forEach((g, n) => {
+    bit(F.muteEngaged, n, () => g.on, (v) => (g.on = v))
+    if (write) s.setName(F.muteName, c.muteGroups.length, n, g.name)
+    else g.name = s.name(F.muteName, c.muteGroups.length, n)
+  })
+  c.omniHa.slice(0, OMNI).forEach((ha, p) => {
+    bit(F.haPhantom, p, () => ha.phantom, (v) => (ha.phantom = v))
+    if (write) s.setU8(F.haGain + p, ha.gain + 6)
+    else ha.gain = s.u8(F.haGain + p) - 6
+  })
+}
+
+/** A .CLF built from `template` (the bytes of an empty CL Editor file) with the console's values. */
+export function consoleToClf(c: ConsoleState, template: Uint8Array): Uint8Array {
+  const b = new Uint8Array(template)
+  const s = new ClfScene(b, currentScene(b))
+  const io = { s, c, write: true }
+  inputs(io)
+  outputs(io)
   fixSceneChecksum(b, s.rec)
   return b
 }
@@ -55,25 +235,10 @@ export function consoleToClf(c: ConsoleState, template: Uint8Array): Uint8Array 
 export function clfToConsole(c: ConsoleState, file: Uint8Array): ConsoleState {
   const rec = currentScene(file)
   if (!sceneChecksumOk(file, rec)) throw new ClfError('checksum')
-  const s = new ClfScene(file, rec)
   const next: ConsoleState = deepCopy(c)
-  INPUT_IDS.slice(0, CLF_INPUTS).forEach((id, i) => {
-    const ch = next.channels[id]
-    if (!ch) return
-    ch.on = s.on(i)
-    ch.pan = s.pan(i)
-    ch.fader = toSite(s.fader(i))
-    ch.name = s.name(i)
-    ch.eq.bands.forEach((band, k) => {
-      const f = 3 - k
-      band.gain = s.eqGain(i, f)
-      band.freq = Math.max(EQ_FREQ_MIN, Math.min(EQ_FREQ_MAX, nominalHz(clfFreqToHz(s.eqFreq(i, f)))))
-      band.q = EQ_Q_STEPS[Math.max(0, Math.min(Q_TOP, Q_TOP - s.eqQ(i, f)))]
-    })
-    for (let m = 0; m < SEND_MIXES; m++) if (ch.sends[m]) ch.sends[m].level = toSite(s.send(i, m))
-  })
-  MIX_IDS.forEach((id, m) => next.channels[id] && (next.channels[id].fader = toSite(s.mixFader(m))))
-  STEREO_IDS.forEach((id, lr) => next.channels[id] && (next.channels[id].fader = toSite(s.stereoFader(lr))))
+  const io = { s: new ClfScene(file, rec), c: next, write: false }
+  inputs(io)
+  outputs(io)
   return next
 }
 

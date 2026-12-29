@@ -37,10 +37,10 @@ describe('CL Editor .CLF file', () => {
     expect(b[r + CLF_FIELD.on] & 1).toBe(0) // CH1 OFF
     expect(b[r + CLF_FIELD.pan]).toBe(63) // R63
     expect(u16(b, r + CLF_FIELD.eqGain + 396)).toBe(60) // +6.0 dB
-    expect(u16(b, r + CLF_FIELD.send)).toBe(623) // -10 dB
+    expect(u16(b, r + CLF_FIELD.send + 24)).toBe(623) // -10 dB
     expect(new TextDecoder().decode(b.subarray(r + CLF_FIELD.nameA, r + CLF_FIELD.nameA + 8))).toBe('ABCDch 2')
-    expect(b[r + CLF_FIELD.haGain]).toBe(36) // +30 dB
-    expect(b[r + CLF_FIELD.phantom]).toBe(1)
+    expect(b[r + CLF_FIELD.extHaGain]).toBe(36) // +30 dB
+    expect(b[r + CLF_FIELD.extPhantom]).toBe(1)
   })
 
   it('fixes the checksum after a change', () => {
