@@ -5,7 +5,7 @@
 import { createElement } from 'react'
 import { produce } from 'immer'
 import { clearLineCheck, fillLineCheck, setStartupMode, startupConsole, startupMode, type Startup } from './model/lineCheck'
-import { parseConsole, saveFileName, serializeConsole } from './model/saveLoad'
+import { parseConsole, SAVE_APP, saveFileName, serializeConsole } from './model/saveLoad'
 import { createFrontPanel } from './model/frontPanel'
 import { setAudioActive, setAudioBase, setOtherMix, setExtraMix } from './audio/engine'
 import { linkChannels, mixArgs, setExtraClaim, setOtherClaim, silentLoad, startAudio as bridge } from './ui/audioBridge'
@@ -54,7 +54,8 @@ export function fileName(): string {
 
 export function parseFile(text: string): { ok: true; state: unknown } | { ok: false; error: string } {
   const r = parseConsole(text)
-  return r.ok ? { ok: true, state: JSON.parse(text) } : { ok: false, error: r.error }
+  // a file saved under the project's old name (cl5-demo-learning) is kept under the new one
+  return r.ok ? { ok: true, state: { ...JSON.parse(text), app: SAVE_APP } } : { ok: false, error: r.error }
 }
 
 /** Factory console (Scene 000) with the line check, front-panel knobs at the site defaults. */

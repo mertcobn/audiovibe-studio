@@ -58,3 +58,43 @@ it('an X32 scene file (.scn) opens a new project with that X32', async () => {
   const saved = ws.deviceState![dev.id] as { strips: { name: string }[] }
   expect(saved.strips[0].name).toBe('Vocal')
 })
+
+it('every mixer has its file in the export menu', async () => {
+  const app = await renderApp('/panel')
+  const id = idOf(app, FESTIVAL)
+  const { addDevice, removeDevice } = await import('../domain/workspace')
+  // three mixers at most in a project: the CL5s make room
+  app.store.getState().update(id, (w) => {
+    let ws = removeDevice(removeDevice(w, 'cl5-1'), 'cl5-2')
+    for (const type of ['dm7', 'pm7', 'x32']) {
+      const a = addDevice(ws, type)
+      if (a.ok) ws = a.ws
+    }
+    return ws
+  })
+  await app.router.navigate(`/p/${id}`)
+  await app.user.click(await screen.findByRole('button', { name: 'Dışa aktar' }))
+  const items = within(screen.getByRole('menu')).getAllByRole('menuitem')
+  expect(items.map((i) => i.getAttribute('aria-label') ?? i.textContent)).toEqual([
+    'Projeyi dışa aktar',
+    'DM7 1 dosyasını dışa aktar',
+    'PM7 1 dosyasını dışa aktar',
+    'X32 1 dosyasını dışa aktar',
+  ])
+  for (const i of items) expect(i).toBeEnabled()
+})
+
+it('a DM7 JSON file opens a new project with that DM7', async () => {
+  const { writeMixerFile } = await import('@audiovibe/device-kit')
+  const { createDm7State } = await import('@audiovibe/dm7')
+  const s = createDm7State()
+  s.channels[2].name = 'Snare'
+  const app = await renderApp('/panel')
+  const before = app.store.getState().workspaces.length
+  const file = new File([writeMixerFile('dm7', s)], 'Kulup.json', { type: 'application/json' })
+  await app.user.upload(screen.getByLabelText('Mikser dosyasını içe aktar'), file)
+  await vi.waitFor(() => expect(app.store.getState().workspaces.length).toBe(before + 1))
+  const ws = app.store.getState().workspaces.find((w) => w.name === 'Kulup')!
+  const dev = ws.devices.find((d) => d.type === 'dm7')!
+  expect((ws.deviceState![dev.id] as { channels: { name: string }[] }).channels[2].name).toBe('Snare')
+})

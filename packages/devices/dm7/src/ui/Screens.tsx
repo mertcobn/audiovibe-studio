@@ -20,7 +20,7 @@ import { flatEq, HPF_SLOPES, LPF_SLOPES, swapEqBank } from '../model/eq'
 import { gateLike, stepDynType } from '../model/dynamics'
 import { insertsOf } from '../model/rack'
 import { openUtil, stepScene, UTIL_PAGES } from '../model/panel'
-import { decodeDm7f, dm7fName, encodeDm7f } from '../model/dm7f'
+import { decodeDm7File, dm7fName, encodeDm7f, encodeDm7Json } from '../model/dm7f'
 import { applyComp, applyFader, applyHa, assignAssist, compProposal, faderProposals, haProposal } from '../model/assist'
 import { monitorLevel, monitorOut, monitorSel, monitorSource, selectDefine, selectMonitor, stepMonitorLevel, toggleMonitorOut } from '../model/monitor'
 import { Dialog } from './screen/parts'
@@ -945,7 +945,7 @@ export function fileData(s: Dm7State): string {
 }
 
 /** UTILITY › SAVE/LOAD (RM SAVE/LOAD screen): INTERNAL / USB1 / USB2, the file list (name, date, comment), Save and
- * Load, and Delete for the checked file. USB1 is the computer: Save downloads a .dm7f, Load opens one (model/dm7f.ts: this site's
+ * Load, and Delete for the checked file. USB1 is the computer: Save downloads a .dm7f and a JSON file, Load opens either (model/dm7f.ts: this site's
  * own layout, the real one is not published). USB2 has no drive. */
 function UtilSaveLoad({ s, edit }: { s: Dm7State; edit: Edit }) {
   const [vol, setVol] = useState(0)
@@ -961,23 +961,28 @@ function UtilSaveLoad({ s, edit }: { s: Dm7State; edit: Edit }) {
     for (const k of Object.keys(st) as (keyof Dm7State)[]) if (k !== 'files' && k !== 'ui') (d as Record<string, unknown>)[k] = st[k]
     d.ui.tempLink.fill(false)
   })
-  // USB1 is the computer's drive: Save downloads a .dm7f, Load opens one (model/dm7f.ts)
-  const saveUsb = () => {
+  // USB1 is the computer's drive: Save downloads a .dm7f and audiovibe's JSON file beside it, Load opens either (model/dm7f.ts)
+  const download = (text: string, name: string, type: string) => {
     const a = document.createElement('a')
-    a.href = URL.createObjectURL(new Blob([encodeDm7f(s)], { type: 'application/octet-stream' }))
-    a.download = dm7fName(`DM7_${new Date().toISOString().slice(0, 10)}`)
+    a.href = URL.createObjectURL(new Blob([text], { type }))
+    a.download = name
     a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+  }
+  const saveUsb = () => {
+    const name = dm7fName(`DM7_${new Date().toISOString().slice(0, 10)}`)
+    download(encodeDm7f(s), name, 'application/octet-stream')
+    download(encodeDm7Json(s), name.replace(/\.dm7f$/, '.json'), 'application/json')
   }
   const loadUsb = () => {
     const inp = document.createElement('input')
     inp.type = 'file'
-    inp.accept = '.dm7f'
+    inp.accept = '.dm7f,.json,application/json'
     inp.onchange = () => {
       const file = inp.files?.[0]
       if (!file) return
       void file.text().then((text) => {
-        const st = decodeDm7f(text)
+        const st = decodeDm7File(text)
         setErr(!st)
         if (st) loadState(st)
       })
