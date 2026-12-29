@@ -44,14 +44,6 @@ const qIndex = (q: number) => {
   EQ_Q_STEPS.forEach((x, i) => Math.abs(x - q) < Math.abs(EQ_Q_STEPS[best] - q) && (best = i))
   return Q_TOP - best
 }
-/** CL shows the 1/12-octave frequencies rounded (10.0 kHz, 1.06 kHz): 2 figures when that is within 1 %, else 3. */
-function nominalHz(f: number): number {
-  const fig = (n: number) => {
-    const k = 10 ** (Math.floor(Math.log10(f)) - n + 1)
-    return Math.round(f / k) * k
-  }
-  return Math.abs(fig(2) - f) / f < 0.01 ? fig(2) : fig(3)
-}
 /** CL Editor shows ladder times with three figures. */
 const fig3 = (x: number) => Number(x.toPrecision(3))
 const OMNI = 8
@@ -144,7 +136,7 @@ function eq(s: ClfScene, bands: EqBand[], i: number, write: boolean) {
       s.setU8(q, qIndex(band.q))
     } else {
       band.gain = s.i16(g) / 10
-      band.freq = Math.max(EQ_FREQ_MIN, Math.min(EQ_FREQ_MAX, nominalHz(clfFreqToHz(s.u8(fr)))))
+      band.freq = Math.max(EQ_FREQ_MIN, Math.min(EQ_FREQ_MAX, clfFreqToHz(s.u8(fr))))
       band.q = EQ_Q_STEPS[Math.max(0, Math.min(Q_TOP, Q_TOP - s.u8(q)))]
     }
   })

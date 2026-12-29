@@ -190,8 +190,24 @@ export function dbToClfFader(db: number): number {
   return Math.max(1, Math.round((db + 141) / 3))
 }
 
-export const clfFreqToHz = (i: number) => 1000 * 2 ** ((i - 72) / 12)
-export const hzToClfFreq = (hz: number) => Math.round(72 + 12 * Math.log2(hz / 1000))
+/**
+ * EQ and HPF frequency index: 1/12 octave steps on the R40 preferred numbers, 4 = 20 Hz, 36 = 125 Hz,
+ * 72 = 1 kHz, 124 = 20 kHz. The HPF list read in CL Editor (FORMAT.md 3.6) is this series, and the EQ
+ * defaults 36, 72, 96, 112 are 125 Hz, 1 kHz, 4 kHz, 10 kHz.
+ */
+const R40 = [
+  1, 1.06, 1.12, 1.18, 1.25, 1.32, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2, 2.12, 2.24, 2.36, 2.5, 2.65, 2.8, 3, 3.15, 3.35, 3.55, 3.75, 4,
+  4.25, 4.5, 4.75, 5, 5.3, 5.6, 6, 6.3, 6.7, 7.1, 7.5, 8, 8.5, 9, 9.5,
+]
+export function clfFreqToHz(i: number): number {
+  const n = i - 4 + 12
+  return Number((R40[((n % 40) + 40) % 40] * 10 ** (1 + Math.floor(n / 40))).toPrecision(3))
+}
+export function hzToClfFreq(hz: number): number {
+  let best = 4
+  for (let i = 0; i <= 127; i++) if (Math.abs(Math.log(clfFreqToHz(i) / hz)) < Math.abs(Math.log(clfFreqToHz(best) / hz))) best = i
+  return best
+}
 
 /**
  * Input patch codes (show-file-skills FORMAT.md 3.4): 0 none, 1-64 DANTE, 65-72 OMNI, 73/74 PB OUT L/R,
