@@ -1,0 +1,93 @@
+audiovibe studio
+Copyright (c) 2026 Mert Çoban. All rights reserved.
+
+PROPRIETARY LICENSE
+
+This repository and everything in it, including source code, designs,
+graphics, device drawings, documentation and other files (together, the
+"Software"), is the property of the copyright holder named above, except for
+the third party material listed at the end of this file.
+
+1. No license granted. The Software is made publicly visible for reference
+   only. Being able to view, browse or download the Software does not give
+   you any license or right to it, by implication or otherwise.
+
+2. Restrictions. Without the prior written permission of the copyright
+   holder, you may not, in whole or in part:
+   a. copy or reproduce the Software;
+   b. modify, adapt, translate or create derivative works from it;
+   c. distribute, publish, sublicense, sell, rent, lend or otherwise make it
+      available to anyone;
+   d. use, run, deploy or host it, for commercial or any other purpose;
+   e. use it, or any part of it, to train or build another product or
+      service.
+
+3. GitHub. Where the Software is hosted on GitHub, GitHub's Terms of Service
+   may allow users to view and fork the public repository on GitHub itself.
+   That limited allowance is the only one that applies, and it grants no
+   further right to use, modify or distribute the Software.
+
+4. Permission. To ask for permission, contact the copyright holder through
+   GitHub (https://github.com/mertcobn). Any permission is valid only in
+   writing and only for what it states.
+
+5. No warranty. The Software is provided "as is", without warranty of any
+   kind, express or implied. In no event shall the copyright holder be liable
+   for any claim, damages or other liability arising from the Software or its
+   use.
+
+6. Trademarks. Yamaha, CL5, DM7, RIVAGE, Rio, RPio, Behringer, X32, Dante and
+   other product names are trademarks of their respective owners. This project
+   is not affiliated with or endorsed by them, and this license grants no
+   right to any trademark.
+
+Any use of the Software not expressly permitted in writing by the copyright
+holder is prohibited.
+
+-------------------------------------------------------------------------------
+THIRD PARTY NOTICES
+-------------------------------------------------------------------------------
+
+The following material belongs to its own authors and is not covered by the
+proprietary license above. It remains under its own license terms.
+
+1. show-file-skills by Michael Lewis
+   https://github.com/michaelkeithlewis/show-file-skills
+
+   Parts of the Yamaha CL5 .CLF show file format description used in
+   packages/devices/cl5/src/model/clf.ts,
+   packages/devices/cl5/src/model/clfConsole.ts and
+   docs/kaynaklar/cl5-clf-bicimi.md are based on this project
+   (references/FORMAT.md). A copy of its license is also kept in
+   docs/kaynaklar/ucuncu-taraf/show-file-skills-LICENSE.txt.
+
+   MIT License
+
+   Copyright (c) 2026 Michael Lewis
+
+   Permission is hereby granted, free of charge, to any person obtaining a copy
+   of this software and associated documentation files (the "Software"), to deal
+   in the Software without restriction, including without limitation the rights
+   to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+   copies of the Software, and to permit persons to whom the Software is
+   furnished to do so, subject to the following conditions:
+
+   The above copyright notice and this permission notice shall be included in all
+   copies or substantial portions of the Software.
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+   SOFTWARE.
+
+2. Multitrack audio in apps/web/public/cl5/audio/ (ch01.m4a to ch26.m4a)
+   comes from the Cambridge Music Technology multitrack library and remains
+   the property of its owners, under their own terms.
+
+3. Software packages installed through package managers (see package.json
+   and pnpm-lock.yaml) and libraries downloaded at build time, such as JUCE
+   for the DAW plugin and LAME through @breezystack/lamejs (see
+   apps/web/public/licenses.txt), are covered by their own licenses.
