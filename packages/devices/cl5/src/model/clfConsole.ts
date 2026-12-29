@@ -11,11 +11,23 @@ import {
   CLF_FIELD as F,
   CLF_INPUTS,
   CLF_MIX_STRIDE,
+  CLF_MIX_EQ,
+  CLF_MTX_EQ,
+  CLF_ST_EQ,
+  clfOutToSource,
+  sourceToClfOut,
   clfFaderToDb,
   clfFreqToHz,
   clfPatchToPort,
   portToClfPatch,
   currentScene,
+  CLF_SCENE_BLOCK,
+  CLF_SCENE_SIZE,
+  itemData,
+  replaceItems,
+  sceneTitle,
+  setSceneStatus,
+  setSceneTitle,
   dbToClfFader,
   fixSceneChecksum,
   hpfIndexToHz,
@@ -26,6 +38,7 @@ import {
   sceneChecksumOk,
 } from './clf'
 import { deepCopy } from './clone'
+import { createExtras, snapshotScene, type SceneData } from './scene'
 import { CHANNEL_COLORS, type ConsoleState, type EqBand } from './console'
 import { headAmpOfPort } from './headamp'
 import { CHANNEL_ICONS } from './icons'
@@ -33,7 +46,7 @@ import { EQ_FREQ_MAX, EQ_FREQ_MIN, EQ_Q_STEPS } from './eq'
 import { dbToStep, stepToDb } from './fader'
 import { INPUT_IDS, MATRIX_IDS, MIX_IDS, STEREO_IDS, MONO_BUS_ID } from './ids'
 import { DIRECT_OUT_POINTS, INSERT_POINTS } from './insert'
-import { RATIOS, type DynType } from './dynamics'
+import { keyInBlock, RATIOS, type DynType, type KeyInSource } from './dynamics'
 
 const DYN_TYPES: DynType[] = ['GATE', 'DUCKING', 'COMPRESSOR', 'EXPANDER', 'COMPANDER-H', 'COMPANDER-S', 'DE-ESSER']
 const Q_TOP = EQ_Q_STEPS.length - 1
@@ -110,6 +123,10 @@ function inputs({ s, c, write }: Io) {
     mask(F.eqOn, () => ch.eq.on, (v) => (ch.eq.on = v))
     eq(s, ch.eq.bands, i, write)
     dynamics(s, ch.dynamics, i, write)
+    keyIn(s, id, ch.dynamics, i, write)
+    mask(F.lcr, () => ch.lcr, (v) => (ch.lcr = v))
+    mask(F.toSt, () => ch.toStereo, (v) => (ch.toStereo = v))
+    mask(F.toMono, () => ch.toMono, (v) => (ch.toMono = v))
     for (let m = 0; m < MIX_IDS.length; m++) {
       const send = ch.sends[m]
       if (!send) continue
@@ -154,6 +171,23 @@ function eq(s: ClfScene, bands: EqBand[], i: number, write: boolean) {
   else high.type = (['peak', 'hshelf', 'lpf'] as const)[s.u8(F.eqHighType + i)] ?? high.type
 }
 
+function keyIn(s: ClfScene, id: string, dyns: ConsoleState['channels'][string]['dynamics'], i: number, write: boolean) {
+  const block = keyInBlock(id)
+  const toCode = (k: KeyInSource) => {
+    if (k === 'SELF PRE EQ') return 0
+    if (k === 'SELF POST EQ') return 1
+    const mix = /^MIX(2[1-4])$/.exec(k)
+    if (mix) return Number(mix[1]) - 19
+    const n = block.indexOf(k)
+    return n >= 0 ? 6 + n : 0
+  }
+  const fromCode = (v: number): KeyInSource => (v === 0 ? 'SELF PRE EQ' : v === 1 ? 'SELF POST EQ' : v <= 5 ? `MIX${v + 19}` : (block[v - 6] ?? 'SELF PRE EQ'))
+  ;[F.dyn1KeyIn, F.dyn2KeyIn].forEach((o, d) => {
+    if (write) s.setU8(o + i, toCode(dyns[d].keyIn))
+    else dyns[d].keyIn = fromCode(s.u8(o + i))
+  })
+}
+
 function dynamics(s: ClfScene, [d1, d2]: ConsoleState['channels'][string]['dynamics'], i: number, write: boolean) {
   if (write) {
     s.setBit(F.dyn1On, i, d1.on)
@@ -190,6 +224,85 @@ function dynamics(s: ClfScene, [d1, d2]: ConsoleState['channels'][string]['dynam
   }
 }
 
+type Ch = ConsoleState['channels'][string]
+interface CompCells { attack: number; release: number; ratio: number; gain: number; knee: number; threshold: number }
+
+/** Output compressor (site: dynamics[0]); `n` is the strip index, `w` the width of the i16 cells (1 per strip). */
+function outComp(s: ClfScene, ch: Ch, at: CompCells, n: number, write: boolean, step = 1) {
+  const d = ch.dynamics[0]
+  if (write) {
+    s.setU8(at.attack + n * step, d.attack)
+    s.setU8(at.release + n * step, msToLadder(d.release, true))
+    s.setU8(at.ratio + n * step, d.ratio)
+    s.setU8(at.gain + n * step, d.outGain * 10)
+    s.setU8(at.knee + n * step, d.knee)
+    s.setI16(at.threshold + 2 * n * step, d.threshold * 10)
+  } else {
+    d.attack = s.u8(at.attack + n * step)
+    d.release = fig3(ladderMs(s.u8(at.release + n * step), true))
+    d.ratio = Math.min(RATIOS.length - 1, s.u8(at.ratio + n * step))
+    d.outGain = s.u8(at.gain + n * step) / 10
+    d.knee = s.u8(at.knee + n * step)
+    d.threshold = s.i16(at.threshold + 2 * n * step) / 10
+  }
+}
+
+/** Output EQ bands: cells per band LOW … HIGH; the site counts HIGH … LOW. */
+function outEq(s: ClfScene, ch: Ch, cells: { q: number[]; f: number[]; g: number[] }, n: number, write: boolean) {
+  ch.eq.bands.forEach((band, k) => {
+    const b = 3 - k
+    if (write) {
+      s.setU8(cells.q[b] + n, qIndex(band.q))
+      s.setU8(cells.f[b] + n, hzToClfFreq(band.freq))
+      s.setI16(cells.g[b] + 2 * n, Math.max(-18, Math.min(18, band.gain)) * 10)
+    } else {
+      band.q = EQ_Q_STEPS[Math.max(0, Math.min(Q_TOP, Q_TOP - s.u8(cells.q[b] + n)))]
+      band.freq = Math.max(EQ_FREQ_MIN, Math.min(EQ_FREQ_MAX, clfFreqToHz(s.u8(cells.f[b] + n))))
+      band.gain = s.i16(cells.g[b] + 2 * n) / 10
+    }
+  })
+}
+
+/** Sends from a mix or ST strip to the matrices: per matrix ON and PRE bits, then levels at the next even byte. */
+function toMatrix(s: ClfScene, ch: Ch, start: number, maskBytes: number, count: number, n: number, write: boolean) {
+  let p = start
+  for (let t = 0; t < MATRIX_IDS.length; t++) {
+    const on = p
+    const pre = p + maskBytes
+    const lv = (pre + maskBytes + 1) & ~1
+    const send = ch.sends[t]
+    if (send) {
+      if (write) {
+        s.setBit(on, n, send.on)
+        s.setBit(pre, n, send.pre)
+        s.setU16(lv + 2 * n, toFile(send.level))
+      } else {
+        send.on = s.bit(on, n)
+        send.pre = s.bit(pre, n)
+        send.level = toSite(s.u16(lv + 2 * n))
+      }
+    }
+    p = lv + 2 * count
+  }
+}
+
+function outPatch({ s, c, write }: Io) {
+  const port = (name: string, at: number) => {
+    if (write) {
+      const code = sourceToClfOut(c.patch.output[name] ?? null)
+      if (code !== null) s.setU16(at, code)
+    } else {
+      const src = clfOutToSource(s.u16(at))
+      if (src !== undefined && name in c.patch.output) c.patch.output[name] = src
+    }
+  }
+  for (let n = 1; n <= 8; n++) port(`OMNIOUT${n}`, F.outOmni + 2 * (n - 1))
+  for (let n = 1; n <= 64; n++) port(`DANTE${n}`, F.outDante + 2 * (n - 1))
+  for (let sl = 1; sl <= 3; sl++) for (let n = 1; n <= 16; n++) port(`SLOT${sl}-${n}`, F.outSlot + 2 * ((n - 1) * 3 + sl - 1))
+  for (let n = 1; n <= 8; n++) port(`FXIN${n}L`, F.outFxInL + 2 * (n - 1))
+  ;['DIGOUTL', 'DIGOUTR', 'RECINL', 'RECINR'].forEach((name, k) => port(name, F.outDigRec + 2 * k))
+}
+
 function outputs({ s, c, write }: Io) {
   const bit = (o: number, n: number, get: () => boolean, set: (v: boolean) => void) => (write ? s.setBit(o, n, get()) : set(s.bit(o, n)))
   const fader = (o: number, id: string) => {
@@ -213,6 +326,23 @@ function outputs({ s, c, write }: Io) {
     look(s, ch, F.mixIcon + m, F.mixColor + m, write)
     if (write) s.setI8(F.mixPan + m, ch.pan)
     else ch.pan = s.i8(F.mixPan + m)
+    // site: one bus setting per pair of mixes; file: one bit per mix (both bits of a pair written). TODO(verify)
+    const bus = c.buses.mix[m >> 1]
+    if (bus) {
+      if (write) s.setBit(F.mixPair, m, bus.stereo)
+      else if (m % 2 === 0) bus.stereo = s.bit(F.mixPair, m)
+    }
+    bit(F.mixLcr, m, () => ch.lcr, (v) => (ch.lcr = v))
+    bit(F.mixToSt, m, () => ch.toStereo, (v) => (ch.toStereo = v))
+    bit(F.mixCompOn, m, () => ch.dynamics[0].on, (v) => (ch.dynamics[0].on = v))
+    bit(F.mixEqOn, m, () => ch.eq.on, (v) => (ch.eq.on = v))
+    if (write) s.setI16(F.mixAtt + 2 * m, ch.eq.att * 10)
+    else ch.eq.att = s.i16(F.mixAtt + 2 * m) / 10
+    outComp(s, ch, { attack: F.mixCompAttack, release: F.mixCompRelease, ratio: F.mixCompRatio, gain: F.mixCompGain, knee: F.mixCompKnee, threshold: F.mixCompThreshold }, m, write)
+    outEq(s, ch, CLF_MIX_EQ, m, write)
+    toMatrix(s, ch, F.mixToMtx, 3, MIX_IDS.length, m, write)
+    ch.dca.forEach((_, d) => bit(F.mixDca + 3 * d, m, () => ch.dca[d], (v) => (ch.dca[d] = v)))
+    ch.mute.forEach((_, g) => bit(F.mixMute + 3 * g, m, () => ch.mute[g], (v) => (ch.mute[g] = v)))
   })
   MATRIX_IDS.forEach((id, t) => {
     const ch = c.channels[id]
@@ -221,6 +351,14 @@ function outputs({ s, c, write }: Io) {
     fader(F.mtxFader + 2 * t, id)
     name(F.mtxName, MATRIX_IDS.length, t, id)
     look(s, ch, F.mtxIcon + t, F.mtxColor + t, write)
+    bit(F.mtxCompOn, t, () => ch.dynamics[0].on, (v) => (ch.dynamics[0].on = v))
+    bit(F.mtxEqOn, t, () => ch.eq.on, (v) => (ch.eq.on = v))
+    if (write) s.setI16(F.mtxAtt + 2 * t, ch.eq.att * 10)
+    else ch.eq.att = s.i16(F.mtxAtt + 2 * t) / 10
+    outComp(s, ch, { attack: F.mtxCompAttack, release: F.mtxCompRelease, ratio: F.mtxCompRatio, gain: F.mtxCompGain, knee: F.mtxCompKnee, threshold: F.mtxCompThreshold }, t, write)
+    outEq(s, ch, CLF_MTX_EQ, t, write)
+    ch.dca.forEach((_, d) => bit(F.mtxDca + d, t, () => ch.dca[d], (v) => (ch.dca[d] = v)))
+    ch.mute.forEach((_, g) => bit(F.mtxMute + g, t, () => ch.mute[g], (v) => (ch.mute[g] = v)))
   })
   ST_OUT.forEach((id, n) => {
     const ch = c.channels[id]
@@ -229,6 +367,16 @@ function outputs({ s, c, write }: Io) {
     fader(F.stFader + 2 * n, id)
     name(F.stName, ST_OUT.length, n, id)
     look(s, ch, F.stIcon + n, F.stColor + n, write)
+    outComp(s, ch, { attack: F.stCompAttack, release: F.stCompRelease, ratio: F.stCompRatio, gain: F.stCompGain, knee: F.stCompKnee, threshold: F.stCompThreshold }, n, write)
+    outEq(s, ch, CLF_ST_EQ, n, write)
+    toMatrix(s, ch, F.stToMtx, 1, ST_OUT.length, n, write)
+    ch.dca.forEach((_, d) => bit(F.stDca + d, n, () => ch.dca[d], (v) => (ch.dca[d] = v)))
+    ch.mute.forEach((_, g) => bit(F.stMute + g, n, () => ch.mute[g], (v) => (ch.mute[g] = v)))
+    if (n < 2) {
+      bit(F.stInsertOn, n, () => ch.insertOn, (v) => (ch.insertOn = v))
+      if (write) s.setI8(F.stBalance + n, ch.pan)
+      else ch.pan = s.i8(F.stBalance + n)
+    }
   })
   c.dcas.forEach((d, n) => {
     if (write) {
@@ -270,27 +418,88 @@ function danteHa({ s, c, write }: Io) {
   }
 }
 
-/** A .CLF built from `template` (the bytes of an empty CL Editor file) with the console's values. */
-export function consoleToClf(c: ConsoleState, template: Uint8Array): Uint8Array {
-  const b = new Uint8Array(template)
-  const s = new ClfScene(b, currentScene(b))
+/** The console as a stored scene holds it, for writing that scene. */
+const sceneConsole = (c: ConsoleState, d: SceneData): ConsoleState => ({
+  ...c,
+  channels: d.channels,
+  patch: d.patch,
+  dante: { ...c.dante, ha: d.ha },
+  omniHa: d.omniHa,
+  buses: d.buses,
+  dcas: d.dcas,
+  muteGroups: d.muteGroups,
+})
+
+function writeScene(s: ClfScene, c: ConsoleState) {
   const io = { s, c, write: true }
   inputs(io)
   outputs(io)
+  outPatch(io)
   danteHa(io)
-  fixSceneChecksum(b, s.rec)
+}
+
+function readScene(s: ClfScene, c: ConsoleState) {
+  const io = { s, c, write: false }
+  inputs(io)
+  outputs(io)
+  outPatch(io)
+  danteHa(io)
+}
+
+const STORED = 300
+
+/**
+ * A .CLF built from `template` (the bytes of an empty CL Editor file) with the console's values: the current
+ * memory and every stored scene 1-300 (FORMAT.md 2.4: a stored scene is a full copy of the scene values).
+ */
+export function consoleToClf(c: ConsoleState, template: Uint8Array): Uint8Array {
+  let b: Uint8Array = new Uint8Array(template)
+  const cur = currentScene(b)
+  const base = template.slice(cur, cur + CLF_SCENE_SIZE)
+  const s = new ClfScene(b, cur)
+  writeScene(s, c)
+  fixSceneChecksum(b, cur)
+  const items = new Map<number, Uint8Array>()
+  for (let n = 1; n <= STORED; n++) {
+    const sc = c.scenes.scenes[n]
+    if (!sc?.data) continue
+    const rec = base.slice()
+    writeScene(new ClfScene(rec, 0), sceneConsole(c, sc.data))
+    setSceneTitle(rec, 0, sc.title)
+    fixSceneChecksum(rec, 0)
+    items.set(n, rec)
+  }
+  b = replaceItems(b, CLF_SCENE_BLOCK, items)
+  setSceneStatus(b, Math.max(0, c.scenes.current), Math.max(0, c.scenes.last))
   return b
 }
 
-/** The console with a .CLF file's values applied. Throws ClfError for a file it cannot read. */
+/** The console with a .CLF file's values applied, stored scenes included. Throws ClfError for a file it cannot read. */
 export function clfToConsole(c: ConsoleState, file: Uint8Array): ConsoleState {
   const rec = currentScene(file)
   if (!sceneChecksumOk(file, rec)) throw new ClfError('checksum')
   const next: ConsoleState = deepCopy(c)
-  const io = { s: new ClfScene(file, rec), c: next, write: false }
-  inputs(io)
-  outputs(io)
-  danteHa(io)
+  readScene(new ClfScene(file, rec), next)
+  for (let n = 1; n <= STORED; n++) {
+    const it = itemData(file, CLF_SCENE_BLOCK, n)
+    const old = next.scenes.scenes[n]
+    if (old?.readOnly) continue
+    if (!it || it.size !== CLF_SCENE_SIZE || !sceneChecksumOk(file, it.offset)) {
+      delete next.scenes.scenes[n]
+      continue
+    }
+    const tmp = deepCopy(next)
+    readScene(new ClfScene(file, it.offset), tmp)
+    next.scenes.scenes[n] = {
+      ...createExtras(),
+      title: sceneTitle(file, it.offset),
+      comment: '',
+      time: '',
+      protect: false,
+      readOnly: false,
+      data: snapshotScene(tmp),
+    }
+  }
   return next
 }
 

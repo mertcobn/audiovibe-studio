@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { CLF_FIELD, CLF_SCENE_BLOCK, currentScene, fixSceneChecksum, itemData, readBlocks, sceneChecksumOk } from './clf'
+import { CLF_FIELD, CLF_SCENE_BLOCK, currentScene, fixSceneChecksum, itemData, readBlocks, replaceItems, sceneChecksumOk, setSceneStatus } from './clf'
 
 const load = (n: string) => new Uint8Array(readFileSync(new URL(`./clf-fixtures/${n}`, import.meta.url)))
 const u16 = (b: Uint8Array, o: number) => (b[o] << 8) | b[o + 1]
@@ -50,5 +50,18 @@ describe('CL Editor .CLF file', () => {
     expect(sceneChecksumOk(b, r)).toBe(false)
     fixSceneChecksum(b, r)
     expect(sceneChecksumOk(b, r)).toBe(true)
+  })
+
+  it('a scene written into 10-ch2 gives the file CL Editor wrote when it stored scene 1 (12-sahne)', () => {
+    const before = load('10-ch2.CLF')
+    const after = load('12-sahne.CLF')
+    const s1 = itemData(after, CLF_SCENE_BLOCK, 1)!
+    const b = replaceItems(before, CLF_SCENE_BLOCK, new Map([[1, after.slice(s1.offset, s1.offset + s1.size)]]))
+    setSceneStatus(b, 1, 1)
+    expect(b.length).toBe(after.length)
+    const cur = currentScene(after)
+    const differ = [...b.keys()].filter((i) => b[i] !== after[i])
+    // only the current memory's store stamp (record 108-113) and its checksum differ
+    expect(differ.every((i) => (i >= cur + 108 && i < cur + 114) || (i >= cur + 39468 && i < cur + 39472))).toBe(true)
   })
 })

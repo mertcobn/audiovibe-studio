@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest'
 import { ClfScene, clfFaderToDb, currentScene, dbToClfFader, sceneChecksumOk } from './clf'
 import { clfToConsole, consoleToClf, isClf } from './clfConsole'
 import { createInitialConsole } from './console'
-import { stepToDb } from './fader'
+import { storeScenes } from './scene'
+import { dbToStep, stepToDb } from './fader'
 
 const load = (n: string) => new Uint8Array(readFileSync(new URL(`./clf-fixtures/${n}`, import.meta.url)))
 
@@ -101,6 +102,49 @@ describe('CL Editor file → site console', () => {
     expect(s.bit(byte, bit)).toBe(true) // DANTE 48 +48V
     expect(b[s.rec + s.extGainAt(0)]).toBe(0) // DANTE 1 -6 dB (18-gain)
     expect(b[s.rec + s.extGainAt(2)]).toBe(56) // DANTE 3 +50 dB (14-ch3)
+  })
+
+  it('round trips the output side: pairs, processing, matrix sends, output patch', () => {
+    const c = createInitialConsole()
+    c.buses.mix[2].stereo = true
+    const mix = c.channels.MIX3
+    mix.toStereo = true
+    mix.eq.att = -6
+    mix.eq.bands[1] = { ...mix.eq.bands[1], gain: 4, freq: 2500, q: 2 }
+    mix.dynamics[0] = { ...mix.dynamics[0], on: true, threshold: -20, attack: 15, ratio: 9, outGain: 2, knee: 3 }
+    mix.sends[4] = { ...mix.sends[4], on: true, pre: true, level: dbToStep(-5) }
+    mix.dca[6] = true
+    c.channels.MTRX2.eq.bands[3].gain = -3
+    c.channels.MTRX2.dca[0] = true
+    c.channels.STL.sends[0] = { ...c.channels.STL.sends[0], on: true, level: dbToStep(0) }
+    c.channels.MONO.dynamics[0].threshold = -12
+    c.patch.output.DANTE5 = 'MTRX3'
+    c.patch.output['SLOT3-1'] = 'MIX7'
+    c.patch.output.OMNIOUT2 = null
+    const back = clfToConsole(createInitialConsole(), consoleToClf(c, load('01-bos.CLF')))
+    const m = back.channels.MIX3
+    expect([back.buses.mix[2].stereo, m.toStereo, m.eq.att]).toEqual([true, true, -6])
+    expect(m.eq.bands[1]).toMatchObject({ gain: 4, freq: 2500, q: 2 })
+    expect([m.dynamics[0].on, m.dynamics[0].threshold, m.dynamics[0].attack, m.dynamics[0].ratio, m.dynamics[0].outGain, m.dynamics[0].knee]).toEqual([true, -20, 15, 9, 2, 3])
+    expect([m.sends[4].on, m.sends[4].pre, stepToDb(m.sends[4].level)]).toEqual([true, true, stepToDb(dbToStep(-5))])
+    expect([m.dca[6], back.channels.MTRX2.eq.bands[3].gain, back.channels.MTRX2.dca[0]]).toEqual([true, -3, true])
+    expect([back.channels.STL.sends[0].on, back.channels.MONO.dynamics[0].threshold]).toEqual([true, -12])
+    expect([back.patch.output.DANTE5, back.patch.output['SLOT3-1'], back.patch.output.OMNIOUT2, back.patch.output.DANTE1]).toEqual(['MTRX3', 'MIX7', null, 'MIX1'])
+  })
+
+  it('writes and reads stored scenes', () => {
+    const c = createInitialConsole()
+    c.channels.CH1.name = 'SONG1'
+    storeScenes(c, c.scenes, [1], 'INTRO', '', new Date())
+    c.channels.CH1.name = 'SONG2'
+    c.channels.CH2.on = false
+    storeScenes(c, c.scenes, [150], 'ENCORE', '', new Date())
+    const out = consoleToClf(c, load('01-bos.CLF'))
+    expect(out.length).toBe(load('01-bos.CLF').length + 2 * 44644)
+    const back = clfToConsole(createInitialConsole(), out)
+    expect([back.scenes.scenes[1].title, back.scenes.scenes[1].data.channels.CH1.name, back.scenes.scenes[1].data.channels.CH2.on]).toEqual(['INTRO', 'SONG1', true])
+    expect([back.scenes.scenes[150].title, back.scenes.scenes[150].data.channels.CH1.name, back.scenes.scenes[150].data.channels.CH2.on]).toEqual(['ENCORE', 'SONG2', false])
+    expect(back.scenes.scenes[2]).toBeUndefined()
   })
 
   it('is a CL file; a JSON save is not', () => {
