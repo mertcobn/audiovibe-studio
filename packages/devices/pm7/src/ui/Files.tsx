@@ -1,7 +1,7 @@
 // SETUP › SAVE/LOAD (OM p.344-352) and CSV FILE EXPORT/IMPORT (p.352-353). The manual's pictures are not at hand: placed in the style
 // of the console's other windows. TODO(verify) positions and colours.
 
-import { SAVABLE, SAVE_TABS, sortedFiles } from '../model/files'
+import { SAVABLE, SAVE_TABS, sortedFiles, tabContents } from '../model/files'
 import { textBox, trash } from './menuParts'
 import { opens } from './Setup'
 import { Frame, type Tools } from './windowParts'
@@ -47,7 +47,7 @@ export function SaveSelect({ t }: { t: Tools }) {
       {t.rect(3, 45, 1024, 92, '#17181a')}
       {SAVE_TABS.map((x, i) => <g key={x} opacity={SAVABLE.includes(x) ? 1 : 0.4}>{t.btn(8 + i * 144, 52, 146 + i * 144, 84, x, x === u.tab ? 'tab' : 'dark', SAVABLE.includes(x) ? `sl-tab|${x}` : undefined, 12)}</g>)}
       {t.rect(30, 110, 996, 330, PLATE, 2)}{t.text(52, 126, 11.5, 'TYPE', 'is-grey', 'start')}
-      {t.rect(52, 140, 974, 190, '#0f1011', 1.4)}{t.text(70, 165, 14, u.tab === 'ALL' ? 'ALL' : 'SCENE', '', 'start')}
+      {t.rect(52, 140, 974, 190, '#0f1011', 1.4)}{t.text(70, 165, 14, `${u.tab}   ${tabContents(s, u.tab)}`, '', 'start', 890)}
       {t.text(52, 218, 11.5, 'FILE NAME', 'is-grey', 'start')}{textBox(t, 52, 228, 470, 262, u.name, { id: 'sl-name|', size: 15 })}
       {t.text(500, 218, 11.5, 'COMMENT', 'is-grey', 'start')}{textBox(t, 500, 228, 974, 262, u.comment, { id: 'sl-comment|', size: 14 })}
       {t.btn(370, 520, 486, 560, 'CANCEL', 'dark', 'close|')}<g opacity={u.name.trim() ? 1 : 0.4}>{t.btn(541, 520, 657, 560, 'SAVE', 'dark', u.name.trim() ? 'sl-write|' : undefined)}</g>

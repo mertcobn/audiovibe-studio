@@ -14,9 +14,18 @@ type D = Draft<Pm7State>
 export const FILE_FORMAT = 'audiovibe-pm7all'
 export const NAME_MAX = 16
 export const COMMENT_MAX = 32
-/** The tabs of SAVE SELECT (OM p.345-347); this console saves ALL and SCENE. TODO(verify) the others' libraries. */
+/** The tabs of SAVE SELECT (OM p.345-347). */
 export const SAVE_TABS = ['ALL', 'SCENE', 'INPUT/OUTPUT', 'PLUG-IN/GEQ', 'OVERLAY', 'NAME/ASSIGN', 'SETUP']
-export const SAVABLE = ['ALL', 'SCENE']
+export const SAVABLE = SAVE_TABS
+/** The libraries each tab of a .PM7PART holds (OM p.345-347: IN/OUT EQ and DYN; plug-ins and GEQ; overlay; names and assigns; user setup). */
+export const TAB_LIBS: Record<string, string[]> = { 'INPUT/OUTPUT': ['eq', 'dyn'], 'PLUG-IN/GEQ': ['plug', 'geq', 'peq'], OVERLAY: ['overlay'], 'NAME/ASSIGN': ['name-ch', 'name-mix', 'name-mtx', 'dca', 'mute'], SETUP: ['setup'] }
+/** What a tab's file holds, for the data field. */
+export function tabContents(s: S, tab: string): string {
+  if (tab === 'ALL') return 'All data'
+  if (tab === 'SCENE') return `${s.scenes.length} scenes`
+  const libs = (TAB_LIBS[tab] ?? []).map((k) => `${k.toUpperCase()} ${s.libs[k]?.length ?? 0}`)
+  return [...libs, ...(tab === 'SETUP' ? ['MONITOR', 'MIDI PGM', 'MIDI CTL'] : [])].join('  ')
+}
 /** What is on the drive: files saved or loaded in this console. */
 export interface UsbFile { name: string; comment: string; type: string; stamp: string; lock: boolean }
 
@@ -27,7 +36,8 @@ function settingsOf(s: Pm7State): Partial<Pm7State> {
 }
 /** The bytes of a .PM7ALL (ALL) or .PM7PART (SCENE: the scene memories). */
 export function encodeFile(s: Pm7State, type: string, comment: string): string {
-  const data = type === 'SCENE' ? { scenes: s.scenes } : settingsOf(s)
+  const libs = TAB_LIBS[type]
+  const data = type === 'SCENE' ? { scenes: s.scenes } : libs ? { libs: Object.fromEntries(libs.map((k) => [k, s.libs[k] ?? []])), ...(type === 'SETUP' ? { monitor: s.monitor, setup: { ...s.setup, pc: s.setup.pc, cc: s.setup.cc } } : {}) } : settingsOf(s)
   return JSON.stringify({ format: FILE_FORMAT, version: 1, model: 'CSD-R7', type, comment: comment.slice(0, COMMENT_MAX), data })
 }
 /** audiovibe's PM7 JSON file, saved beside the .PM7ALL. */
@@ -37,7 +47,7 @@ export const encodeJson = (s: Pm7State, now = new Date()) => writeMixerFile('pm7
 export function decodeFile(text: string): { type: string; comment: string; data: Partial<Pm7State> } | null {
   try {
     const f = JSON.parse(text) as { format?: unknown; type?: unknown; comment?: unknown; data?: unknown }
-    if (f.format === FILE_FORMAT && f.data && typeof f.data === 'object') return { type: f.type === 'SCENE' ? 'SCENE' : 'ALL', comment: typeof f.comment === 'string' ? f.comment : '', data: f.data as Partial<Pm7State> }
+    if (f.format === FILE_FORMAT && f.data && typeof f.data === 'object') return { type: typeof f.type === 'string' && SAVE_TABS.includes(f.type) ? f.type : 'ALL', comment: typeof f.comment === 'string' ? f.comment : '', data: f.data as Partial<Pm7State> }
     const state = readMixerState(f, 'pm7') as Partial<Pm7State> | null
     return state && state.version === VERSION ? { type: 'ALL', comment: '', data: state } : null
   } catch {
@@ -52,6 +62,13 @@ export function loadInto(d: D, file: { type: string; data: Partial<Pm7State> }):
   const keep = { ui: d.ui, online: d.online, racks: d.racks, usbFiles: d.usbFiles, log: d.log }
   if (file.type === 'SCENE') {
     d.scenes = parsePm7State({ ...settingsOf(d as Pm7State), scenes: file.data.scenes ?? [] }).scenes
+    return
+  }
+  const libs = TAB_LIBS[file.type]
+  if (libs) {
+    const back = parsePm7State({ ...settingsOf(d as Pm7State), libs: { ...(d as Pm7State).libs, ...file.data.libs }, ...(file.type === 'SETUP' ? { monitor: file.data.monitor ?? d.monitor, setup: { ...d.setup, pc: file.data.setup?.pc ?? d.setup.pc, cc: file.data.setup?.cc ?? d.setup.cc } } : {}) })
+    for (const k of libs) d.libs[k] = back.libs[k]
+    if (file.type === 'SETUP') { d.monitor = back.monitor; d.setup.pc = back.setup.pc; d.setup.cc = back.setup.cc }
     return
   }
   const next = parsePm7State({ ...file.data, version: VERSION })

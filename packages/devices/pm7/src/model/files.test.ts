@@ -35,6 +35,14 @@ describe('SAVE/LOAD and CSV (OM p.344-353)', () => {
     expect(scenesOnly.scenes).toHaveLength(1)
     expect(scenesOnly.channels[0].name).toBe(createPm7State().channels[0].name)
   })
+  it('a library tab saves and loads only its libraries (NAME/ASSIGN: the name libraries)', () => {
+    const saved = produce(createPm7State(), (d) => { d.libs['name-ch'].push({ no: 5, title: 'Band', type: 'IN NAM', data: '{}' }); d.libs.eq.push({ no: 2, title: 'Vox', type: 'IN EQ', data: '{}' }) })
+    const part = decodeFile(encodeFile(saved, 'NAME/ASSIGN', ''))!
+    expect(part.type).toBe('NAME/ASSIGN')
+    const back = produce(createPm7State(), (d) => loadInto(d, part))
+    expect(back.libs['name-ch'].map((x) => x.title)).toEqual(['Band'])
+    expect(back.libs.eq).toHaveLength(0)
+  })
   it("opens audiovibe's JSON file too, and refuses what is not this site's", () => {
     const s = produce(createPm7State(), (d) => { d.channels[3].name = 'Snare' })
     expect(decodeFile(encodeJson(s))?.data.channels?.[3].name).toBe('Snare')
