@@ -238,8 +238,8 @@ export const Defs = memo(function Defs() {
       {v('pm7-cheek', 98, 1825, [[98, '#4a5465'], [112, '#3b4453'], [124, '#566171'], [136, '#444d5d'], [152, '#2a303d'], [200, '#1c212b'], [600, '#1c222c'], [690, '#212732'], [738, '#39414f'], [760, '#505b6b'], [784, '#454e5e'], [812, '#2d3441'], [845, '#1f252f'], [900, '#1d232d'], [1500, '#20252f'], [1700, '#232833'], [1825, '#1b2029']])}
       {h('pm7-knob-g', [[0, '#dfe5ee', 0.75], [0.1, '#6f7a8d', 0.35], [0.26, '#3d4656', 0.5], [0.36, '#aeb7c6', 0.4], [0.5, '#e3e8f0', 0.5], [0.6, '#3d4656', 0.5], [0.78, '#8a94a5', 0.4], [0.9, '#59637a', 0.4], [1, '#e6ebf2', 0.8]])}
       {h('pm7-body-g', [[0, '#6f7787'], [0.1, '#232934'], [0.25, '#3a424f'], [0.33, '#141920'], [0.48, '#2c333f'], [0.6, '#12161d'], [0.75, '#3a414e'], [0.9, '#1a1f28'], [1, '#6f7787']])}
-      <linearGradient id="pm7-well-g" x1="0.2" y1="0" x2="0.7" y2="1">
-        <stop offset="0" stopColor="#39404e" /><stop offset="0.55" stopColor="#6d7687" /><stop offset="1" stopColor="#a4acba" />
+      <linearGradient id="pm7-well-g" x1="0.2" y1="0" x2="0.4" y2="1">
+        <stop offset="0" stopColor="#60687b" /><stop offset="0.45" stopColor="#4a5364" /><stop offset="1" stopColor="#3c4451" />
       </linearGradient>
       <radialGradient id="pm7-ball-g" cx="0.5" cy="0.35"><stop offset="0" stopColor="#2c333f" /><stop offset="0.55" stopColor="#181d25" /><stop offset="0.85" stopColor="#2c333f" /><stop offset="1" stopColor="#737c8c" /></radialGradient>
       <radialGradient id="pm7-foot-shadow"><stop offset="0.45" stopColor="#0b0e14" stopOpacity="0.6" /><stop offset="1" stopColor="#0b0e14" stopOpacity="0" /></radialGradient>
@@ -288,7 +288,7 @@ export const Defs = memo(function Defs() {
         <path d="M-7.2 -7.4L-8.6 2.4M-1.6 -6V5M2.2 -6L2.6 4M7.8 -7.6L9.2 1.8" stroke="#e9edf4" strokeOpacity={0.5} strokeWidth={0.9} />
         <path d="M-14.4 1L-9.8 6.4L-4.8 5.8L0 9L4.8 5.8L9.8 6.4L14.4 1" fill="none" stroke="#eef1f6" strokeOpacity={0.4} strokeWidth={0.9} />
         <path d="M-13.4 5.6Q-8.6 12.4 0 12.8Q8.6 12.4 13.4 5.6" fill="none" stroke="#f2f4f8" strokeOpacity={0.5} strokeWidth={1.1} />
-        {[[-13.6, 5], [-7.6, 10.6], [0, 12.6], [7.6, 10.6], [13.6, 5]].map(([x, y]) => <circle key={x} cx={x} cy={y} r={1.25} fill="#fff" fillOpacity={0.95} />)}
+        {[[-13.6, 5], [-7.6, 10.6], [0, 12.6], [7.6, 10.6], [13.6, 5]].map(([x, y]) => <circle key={x} cx={x} cy={y} r={1} fill="#fff" fillOpacity={0.6} />)}
         <path d={scallop(11, 0.8, 12)} transform="translate(0 -13.2) scale(1 0.8)" fill="#525c6b" stroke="#dbe0e8" strokeWidth={0.7} />
         <circle cy={-16.6} r={9.6} fill="#7f8999" stroke="#dce1e9" strokeWidth={1} />
         <path d="M-9 -13.8A9.6 9.6 0 0 0 9 -13.8" fill="none" stroke="#fff" strokeOpacity={0.7} strokeWidth={1.2} />
