@@ -62,7 +62,7 @@ export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
     const w = s.draft?.id === id ? s.draft : s.workspaces.find((x) => x.id === id)
     if (w && followMixer(w, tab) !== w) s.update(id, (x) => followMixer(x, tab))
   }, [tab, isMixerTab, store])
-  // CL5 + X32: FOH / MON picked on the player bar is the mixer that plays
+  // CL5 + X32: FOH / MON picked on the player bar is the mixer that plays; a Rio's PHONES picked leaves the last one playing
   const followed = soundTogether(ws) ? null : (phonesMixer(ws) ?? null)
   useEffect(() => {
     if (followed) setPicked(followed)

@@ -17,6 +17,8 @@ export interface Listen {
   side: Record<string, Side>
   /** With several mixers: whose PHONES is heard (device id); missing: FOH's. A Rio3224-D3: its own PHONES (RM p.16). */
   phones?: string
+  /** With a Rio's PHONES picked (`phones`): the mixer last opened. It plays, stays on screen and feeds the Rio; missing: FOH. */
+  mixer?: string
 }
 
 /** The mixers of a project in tab order (Mert, 9 and 26 Aralık 2026): FOH, the monitor console, the recording console. */
@@ -32,34 +34,40 @@ export function mixerRole(ws: Workspace, deviceId: string): MixerRole | null {
   return ROLES[list.findIndex((d) => d.id === deviceId)] ?? null
 }
 
-/** The mixer whose PHONES the computer plays: the one picked, else FOH (the first mixer). */
+/** The mixer whose PHONES the computer plays: the one picked, else (a Rio's picked) the one last opened, else FOH (the first mixer). */
 export function phonesMixer(ws: Workspace): string | undefined {
   const list = mixers(ws)
-  const picked = listenOf(ws).phones
-  return list.find((d) => d.id === picked)?.id ?? list[0]?.id
+  const { phones, mixer } = listenOf(ws)
+  return (list.find((d) => d.id === phones) ?? list.find((d) => d.id === mixer) ?? list[0])?.id
 }
 
 /** Rios with a PHONES output of their own (Rio3224-D3 RM p.16, p.27-28). */
 export const PHONES_RIOS: readonly string[] = ['rio3224d3']
 
+const isPhonesRio = (ws: Workspace, id?: string) => ws.devices.some((d) => d.id === id && PHONES_RIOS.includes(d.type))
+
 /** The Rio whose own PHONES the computer plays, if one is picked. */
 export function phonesRio(ws: Workspace): string | undefined {
   const l = listenOf(ws)
-  if (l.hear !== 'phones') return undefined
-  return ws.devices.find((d) => d.id === l.phones && PHONES_RIOS.includes(d.type))?.id
+  return l.hear === 'phones' && isPhonesRio(ws, l.phones) ? l.phones : undefined
 }
 
 /** PHONES of the mixer again (no Rio's PHONES picked). */
 export function mixerPhones(ws: Workspace): Workspace {
   const l = listenOf(ws)
-  if (!ws.devices.some((d) => d.id === l.phones && PHONES_RIOS.includes(d.type))) return setHear(ws, 'phones')
-  const { phones: _, ...rest } = l
+  if (!isPhonesRio(ws, l.phones)) return setHear(ws, 'phones')
+  const { phones: _, mixer: _m, ...rest } = l
   return { ...ws, listen: { ...rest, hear: 'phones' } }
 }
 
-/** Listen to a mixer's PHONES (like a stage hand plugging into FOH or monitor). */
+/**
+ * Listen to a mixer's PHONES (like a stage hand plugging into FOH or monitor), or to a Rio's own: where the mixers cannot
+ * sound together, the one that plays stays (Mert, 30 Aralık 2026: "en son hangi mixerdeyse o kalsın").
+ */
 export function setPhones(ws: Workspace, deviceId: string): Workspace {
-  return { ...ws, listen: { ...listenOf(ws), hear: 'phones', phones: deviceId } }
+  const { mixer: _, ...l } = listenOf(ws)
+  const mixer = isPhonesRio(ws, deviceId) && !soundTogether(ws) ? phonesMixer(ws) : undefined
+  return { ...ws, listen: { ...l, hear: 'phones', phones: deviceId, ...(mixer && { mixer }) } }
 }
 
 /**
@@ -74,10 +82,12 @@ export function soundTogether(ws: Workspace): boolean {
 /**
  * A mixer tab opened (or picked as FOH / MON) where the mixers cannot sound together (CL5 + X32, Mert
  * 11 Aralık 2026): its PHONES is the one heard from now on. Two CL5s keep the PHONES picked by hand.
+ * A Rio's PHONES picked stays the one heard: the opened mixer only becomes the one that plays.
  */
 export function followMixer(ws: Workspace, mixerId: string): Workspace {
   if (soundTogether(ws) || !mixers(ws).some((d) => d.id === mixerId) || phonesMixer(ws) === mixerId) return ws
-  return { ...ws, listen: { ...listenOf(ws), phones: mixerId } }
+  const { mixer: _, ...l } = listenOf(ws)
+  return { ...ws, listen: isPhonesRio(ws, l.phones) ? { ...l, mixer: mixerId } : { ...l, phones: mixerId } }
 }
 
 /**
@@ -239,7 +249,7 @@ export function listeners(ws: Workspace, mixerId?: string): Listener[] {
 /** Saved listening from a file or a database row; anything broken gives the opening listening (undefined). */
 export function parseListen(x: unknown, ws: Workspace): Listen | undefined {
   if (!x || typeof x !== 'object') return undefined
-  const { hear, on, side, phones } = x as Record<string, unknown>
+  const { hear, on, side, phones, mixer } = x as Record<string, unknown>
   // 'room' (listening from where you stand) was on main for a few hours on 13 Dec 2026: read as the stage
   if ((hear !== 'phones' && hear !== 'stage' && hear !== 'room') || !Array.isArray(on)) return undefined
   const known = (id: unknown): id is string => typeof id === 'string' && ws.devices.some((d) => d.id === id)
@@ -247,5 +257,5 @@ export function parseListen(x: unknown, ws: Workspace): Listen | undefined {
   if (side && typeof side === 'object') {
     for (const [id, v] of Object.entries(side)) if (known(id) && (v === 'L' || v === 'C' || v === 'R')) sides[id] = v
   }
-  return { hear: hear === 'phones' ? 'phones' : 'stage', on: on.filter(known), side: sides, ...(known(phones) && { phones }) }
+  return { hear: hear === 'phones' ? 'phones' : 'stage', on: on.filter(known), side: sides, ...(known(phones) && { phones }), ...(known(mixer) && { mixer }) }
 }
