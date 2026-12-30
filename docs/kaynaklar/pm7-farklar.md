@@ -16,6 +16,7 @@ Görseller: `denetim-on.png`, `denetim-arka.png` (üstte gerçek, altta site), `
 ## ✅ Denetimde bulunup düzeltilenler
 - Ön panel (fotoğraf): knob'lar, fader kafaları, 9-12 tuşları, talkback jakı, ibreli knob'lar, USB yuvaları.
 - Ön kenar hiç yoktu (Yamaha çizimi, OM s. 72): PHONES A/B jakları ve LEVEL knob'ları, BRIGHTNESS, kulaklık askısı. PHONES A ve B ayrı ayrı duyulur, B'nin insert'leri de.
+- Ön kenarın görünüşü (gerçek bir CSD-R7'nin PHONES panelini önden gösteren satış ilanı fotoğrafı, 30 Aralık 2026): gümüş kulaklık askısı, siyah kablo koruyucular, krom jaklar, siyah vidalar, açık gri-mavi plaka, 0 ve 10'a giden ölçek çizgileri. Havalandırma delikleri ve sol ayak bloğu OM s. 72 ile System Setup Guide s. 26'dan.
 - Ekran (OM): menü çubuğunun simgeleri, yanan menü, durum lambaları, [E]; METER, MONITOR, DCA/MUTE pencereleri; rack, recorder, Automixer ve plug-in panellerinin renkleri; BUS SETUP'ta N-1 OWNER başlığı (s. 146).
 - Dynamics, EQ ve HPF'in fabrika değerleri, knob dönüş aralıkları, COMP260'ın altın knob'ları, eğri renkleri.
 - RACK MOUNT > OUTBOARD: dış cihaz insert'i takılır, portları seçilir, ses oradan geçer.
@@ -39,7 +40,8 @@ Görseller: `denetim-on.png`, `denetim-arka.png` (üstte gerçek, altta site), `
 
 ## ⬜ Açık: kaynağı bulunamadı, tahmin (kodda TODO(verify))
 - Efektlerin, SILK'in, EQ ve dynamics'in tınısı: kendi hesabımız, gerçek cihazla karşılaştırılmadı.
-- Ön kenarın renkleri (fotoğrafı yok, yalnız çizgi çizimi var).
+- Ön kenardaki BRIGHTNESS knob'u: Yamaha'nın CSD-R7 çiziminde var, OM s. 72 ve System Setup Guide s. 26 ise yalnız CS-R10 ve CS-R10-S'te gösteriyor. O yeri gösteren fotoğraf bulunamadı; olduğu gibi bırakıldı.
+- Ön kenarın havalandırma delikli bölümünün rengi: fotoğraf yalnız plakanın çevresini gösteriyor.
 - Çıkış sayaçlarının yeri (kılavuz PM10 gösterir), çıkışların fabrika dynamics türü (COMP260 varsayıldı).
 - HOLD, DECAY, KEY IN Q ve RATIO knob'larında ibrenin ara konumları; sönük GT/C2 yazısının parlaklığı.
 - Fabrika sahne adı, fabrika çıkış patch'i, LCD kısaltmaları, MONITOR DEFINE'ların fabrika değerleri.

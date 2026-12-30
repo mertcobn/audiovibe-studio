@@ -1,12 +1,14 @@
-// The console's front edge, which the photo from above does not show: the recess under the arm rest with BRIGHTNESS of the
-// light below the console, the headphone hanger and PHONES A, B (OM p.72). Sizes and places: Yamaha's drawing of the CSD-R7
-// (1548.6 mm wide = the canvas), the plate's lettering: OM p.72. TODO(verify) its colours; no photo shows it.
+// The console's front edge, which the photo from above does not show: the recess under the arm rest with its vents, the
+// headphone hanger and PHONES A, B. Sizes and places: Yamaha's drawing of the CSD-R7 (1548.6 mm wide = the canvas) and
+// OM p.72 (vents, screws, left foot); colours, hanger, cable guards, jacks, screws and the ends of the scales: a photo of
+// the plate from the front (docs/kaynaklar/pm7-farklar.md). TODO(verify) BRIGHTNESS: on the drawing, not on OM p.72.
 
 import { memo } from 'react'
 import { PM7_CANVAS } from '../layout'
 import { T } from './parts'
 
 const EDGE = `M80 1825H3545V${PM7_CANVAS.height}H80Z`
+const PRINT = 'pm7-print is-edge'
 const at = (x: number, y: number) => `translate(${x} ${y})`
 const [L, R, BOTTOM] = [2873, 3404, 1961]
 const plate = `M${L} 1855H${R}V${BOTTOM - 26}Q${R} ${BOTTOM} ${R - 26} ${BOTTOM}H${L + 26}Q${L} ${BOTTOM} ${L} ${BOTTOM - 26}Z`
@@ -16,6 +18,19 @@ const frame = (x0: number, x1: number, mid: number, gap: number) => `M${mid - ga
 const MARKS = Array.from({ length: 51 }, (_, i) => ((-150 + i * 6) * Math.PI) / 180)
 const mark = (t: number, r: number) => `${(Math.sin(t) * r).toFixed(1)} ${(-Math.cos(t) * r).toFixed(1)}`
 const FLUTES = Array.from({ length: 12 }, (_, i) => (i * Math.PI) / 6).map((t) => `M${mark(t, 11.4)}L${mark(t, 15.4)}`).join('')
+/** The ends of a dial's scale, led to its 0 and 10. */
+const ENDS = 'M-10.8 18.7L-11.8 20.2H-16.6M10.8 18.7L11.8 20.2H16.2'
+
+/** Vents (OM p.72): 161 columns in 4 rows, the middle rows with two gaps; each run is one dashed line. */
+const [VENT, PITCH] = [191, 16.38]
+const RUNS = [[1897.6, 0, 160], ...[1914.4, 1931.2].flatMap((y) => [[y, 0, 50], [y, 55, 110], [y, 115, 160]]), [1948, 0, 160]]
+const vent = (i: number) => (VENT + i * PITCH).toFixed(1)
+const Vents = () => (
+  <g data-part="vents" stroke="#010203" strokeWidth={10.8} strokeDasharray={`6 ${PITCH - 6}`}>
+    {RUNS.map(([y, from, to]) => <path key={`${y} ${from}`} d={`M${vent(from)} ${y}H${(VENT + to * PITCH + 6).toFixed(1)}`} />)}
+  </g>
+)
+
 /** The black knobs of the panel (parts.tsx Pointer), seen straight on. */
 const Knob = ({ id, x, y, turn }: { id: string; x: number; y: number; turn: number }) => (
   <g data-knob={id} data-wheel="" className="pm7-knob" transform={at(x, y)}>
@@ -34,10 +49,10 @@ const Knob = ({ id, x, y, turn }: { id: string; x: number; y: number; turn: numb
 const Jack = ({ id, x, plugged }: { id: string; x: number; plugged: boolean }) => (
   <g data-key={id} className="pm7-key" transform={at(x, 1901)}>
     <rect x={-20} y={-20} width={40} height={42} fill="transparent" />
-    <circle r={13.6} className="pm7-xlr-edge" />
-    <circle r={12.2} fill="#7d8592" />
-    <circle r={9.6} fill="#4b515c" />
-    <circle r={7.6} className="pm7-xlr-gap" />
+    <circle cx={2.4} cy={2} r={14.4} fill="#0b0e14" fillOpacity={0.4} />
+    <circle r={13.6} fill="#0a0b0d" stroke="#2b2f36" strokeWidth={0.8} />
+    <circle r={10} fill="url(#pm7-chrome)" />
+    <circle r={7.9} fill="#020203" stroke="#4a4a49" strokeWidth={0.7} />
     {plugged && (
       <g>
         <path d={`M0 0C2 26 ${x < 3200 ? -6 : 6} 40 0 66`} className="pm7-cord" />
@@ -50,40 +65,53 @@ const Jack = ({ id, x, plugged }: { id: string; x: number; plugged: boolean }) =
 )
 
 export const FrontEdge = memo(function FrontEdge({ phones, plug, light }: { phones: number[]; plug: number; light: number }) {
-  const slot = (x: number) => (
-    <g key={x} transform={at(x, 1911)}>
-      <rect x={-5} y={-28} width={10} height={57} rx={5} fill="#07090d" stroke="#4d5666" strokeWidth={0.9} />
-      <path d="M-5 -13H5M-5 13H5" stroke="#4d5666" strokeWidth={0.9} />
-      <rect x={-3.6} y={-12} width={7.2} height={24} fill="#2a303c" />
+  /** The U-shaped guard that keeps a plug's cable, seen straight on: a glossy black bar and its shadow. */
+  const guard = (x: number) => (
+    <g key={x} data-part="guard" transform={at(x, 1910)}>
+      <rect x={1} y={-24} width={15} height={56} rx={6} fill="#0b0e14" fillOpacity={0.32} />
+      <rect x={-5.2} y={-28} width={10.4} height={56} rx={5.2} fill="#07080a" stroke="#1d2026" strokeWidth={0.8} />
+      <path d="M-2.2 -17V13" stroke="#dfe3e8" strokeOpacity={0.55} strokeWidth={1.3} strokeLinecap="round" />
+      <path d="M2.8 -22V22" stroke="#4a4f58" strokeOpacity={0.6} strokeWidth={0.9} strokeLinecap="round" />
     </g>
   )
-  const foot = (x: number) => <g key={x}><rect x={x} y={1899} width={55} height={56} fill="#0b0e13" stroke="#2b323e" /><path d={`M${x + 1} 1904.6H${x + 54}M${x + 1} 1951H${x + 54}`} stroke="#2b323e" /></g>
+  const foot = (x: number) => <g key={x}><rect x={x} y={1899} width={55} height={56} fill="#050608" stroke="#2b323e" /><path d={`M${x + 1} 1904.6H${x + 54}M${x + 1} 1951H${x + 54}`} stroke="#2b323e" /></g>
   return (
     <g>
       <path d={EDGE} fill="url(#pm7-under)" />
-      <path d="M80 1879.4H3545M80 1890.4H3545" stroke="#2a313d" strokeWidth={1.1} />
+      <path d="M80 1879.4H3545M80 1890.4H3545" stroke="#0d1015" strokeOpacity={0.7} strokeWidth={1.1} />
+      <path d={`M${R} 1890.4H3545V${PM7_CANVAS.height}H${R}Z`} fill="url(#pm7-edge-face)" />
       {light > 0 && <path d={EDGE} fill="url(#pm7-underlight)" opacity={light} />}
+      <Vents />
+      <path d={`M377 ${PM7_CANVAS.height}V1913Q377 1910.8 379.2 1910.8H586.8Q589 1910.8 589 1913V${PM7_CANVAS.height}Z`} fill="#0d0f13" stroke="#2b3038" strokeWidth={1.2} />
       {foot(107)}{foot(3463)}
       <Knob id="light" x={2656} y={1853} turn={light} />
       <path d={plate} fill="url(#pm7-edge-plate)" stroke="#0a0c11" strokeWidth={1.6} />
-      <path d={`M${L + 3} 1857.4H${R - 3}`} stroke="#5d687a" strokeWidth={1.4} />
-      <path d={`M${L + 20} ${BOTTOM - 4}H${R - 20}`} stroke="#0c0f15" strokeWidth={1} />
-      {/* headphone hanger: pushed in */}
-      <g transform={at(2916, 1898.6)}><circle r={23.6} fill="#0a0c10" /><circle r={22.4} fill="#2d3440" /><circle r={18.8} fill="url(#pm7-hanger)" stroke="#0e1116" strokeWidth={1} /></g>
+      {[2899.5, 3058, 3220, 3379].map((x) => <use key={x} href="#pm7-screw-black" x={x} y={1842.2} />)}
+      <path d={`M${L + 3} 1857.2H${R - 3}`} stroke="#5d6675" strokeOpacity={0.7} strokeWidth={1.1} />
+      <path d={`M${L + 20} ${BOTTOM - 4}H${R - 20}`} stroke="#7c8593" strokeOpacity={0.5} strokeWidth={1} />
+      {/* headphone hanger: pushed in, a satin cap in its chrome collar */}
+      <g data-part="hanger" transform={at(2916, 1898.6)}>
+        <circle cx={7} cy={5} r={24.5} fill="#0b0e14" fillOpacity={0.35} />
+        <circle r={23.6} fill="#0d0f13" />
+        <circle r={22.4} fill="url(#pm7-chrome)" />
+        <circle r={20} fill="#1d1f22" />
+        <circle r={18.8} fill="url(#pm7-satin)" stroke="#77787a" strokeWidth={0.9} />
+      </g>
       <path d={frame(3023.6, 3191.6, 3121.6, 27)} className="pm7-edge-frame" />
       <path d={frame(3204.8, 3372.8, 3274.2, 27)} className="pm7-edge-frame" />
       {([[3063.6, 3121.6, 'A'], [3333.4, 3274.2, 'B']] as const).map(([knob, name, ab], i) => (
         <g key={ab}>
-          <T x={knob} y={1874} s={8}>LEVEL</T>
+          <T x={knob} y={1873} s={8.8} c={PRINT}>LEVEL</T>
           <Knob id={`phones-${i + 1}`} x={knob} y={1902} turn={phones[i]} />
-          <T x={knob - 22} y={1921} s={7.6}>0</T><T x={knob + 22} y={1921} s={7.6}>10</T>
-          <T x={name} y={1949.6} s={8.4}>{`PHONES  ${ab}`}</T>
+          <path data-part="scale-end" d={ENDS} transform={at(knob, 1902)} className="pm7-edge-scale" />
+          <T x={knob - 20.4} y={1922} s={7.4} c={PRINT}>0</T><T x={knob + 22} y={1922} s={7.4} c={PRINT}>10</T>
+          <T x={name} y={1949.6} s={8.4} c={PRINT}>{`PHONES ${ab}`}</T>
         </g>
       ))}
-      {[3122, 3274.4].map(slot)}
+      {[3121.8, 3274].map(guard)}
       {[3169, 3227.8].map((x, i) => (
         <g key={x}>
-          <use href="#pm7-screw-light" x={x} y={1877.6} />
+          <use href="#pm7-screw-black" x={x} y={1877.6} />
           <Jack id={`phones-jack-${i + 1}`} x={x} plugged={(plug ? 1 : 0) === i} />
         </g>
       ))}
