@@ -39,14 +39,14 @@ export const trash = (t: Tools, x0: number, y0: number, x1: number, y1: number, 
 const ROWS = ['`1234567890-=\\', 'qwertyuiop[]', "asdfghjkl;'", 'zxcvbnm,./']
 const SHIFTED = ['~!@#$%^&*()_+|', 'QWERTYUIOP{}', 'ASDFGHJKL:"', 'ZXCVBNM<>?']
 /** The keyboard window (OM p.90, p.160): its first key row at y0. */
-export function Keyboard({ t, y0 = 157, top = y0 - 36, enter = true }: { t: Tools; y0?: number; top?: number; enter?: boolean }) {
+export function Keyboard({ t, y0 = 157, top = y0 - 36, enter = true, bottom = 602, only }: { t: Tools; y0?: number; top?: number; enter?: boolean; bottom?: number; /** The only characters the text can hold: the other keys are dim. */ only?: RegExp }) {
   const { shift } = t.s.ui.kbd
   const rows = shift ? SHIFTED : ROWS
-  const key = (x0: number, y: number, x1: number, label: string | string[], id: string, size = 14) => t.btn(x0, y0 + y, x1, y0 + y + 46, label, 'dark', `type|${id}`, size)
+  const key = (x0: number, y: number, x1: number, label: string | string[], id: string, size = 14) => (only && !only.test(id === 'SPACE' ? ' ' : id) ? <g key={id} opacity={0.3}>{t.btn(x0, y0 + y, x1, y0 + y + 46, label, 'dark', undefined, size)}</g> : t.btn(x0, y0 + y, x1, y0 + y + 46, label, 'dark', `type|${id}`, size))
   const run = (n: number, x: number, y: number) => [...rows[n]].map((c, i) => key(x + i * 70, y, x + 44 + (n === 1 || n === 2 || n === 3 ? 10 : 0) + i * 70, c, c, 26))
   return (
     <g>
-      {t.rect(3, top, 1024, 602, '#3a3c41')}
+      {t.rect(3, top, 1024, bottom, '#3a3c41')}
       {t.rect(44, y0 + 2, 592, y0 + 57, '#323337', 2)}
       {[['COPY', 50, 168], ['CUT', 184, 302], ['PASTE', 318, 436], ['CLEAR', 468, 586]].map(([k, a, b]) => t.btn(a as number, y0 + 8, b as number, y0 + 50, k as string, 'dark', `type|${k}`))}
       {key(846, 6, 900, 'DEL', 'DEL')}{key(915, 6, 983, 'BS', 'BS')}

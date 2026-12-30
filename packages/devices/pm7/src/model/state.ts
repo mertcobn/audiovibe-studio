@@ -293,7 +293,7 @@ export interface Pm7Ui {
   popup: string
   popupBay: number; /** Slots whose TWINLANe assignment waits for APPLY. */ ioDraft: string
   /** HY SLOT2 windows (model/dante.ts): DEVICE SELECT's page, row and what it mounts; DANTE SETUP's ID and SECONDARY PORT waiting for APPLY; the DANTE PATCH grid. */
-  dt: { tab: string; pick: number; unit: number; label: string; ins: number; outs: number; id: number; sec: string; top: number; left: number }
+  dt: { tab: string; pick: number; unit: number; label: string; ins: number; outs: number; id: number; sec: string; top: number; left: number; row: number; col: number; /** The patch as it was before the diagonal button. */ cont: string; sort: string }
   /** SAVE/LOAD (model/files.ts): what is asked of the drive ('<n> save|ALL|name|comment', '<n> load'…), and the window's choices. */
   file: string; fs: { tab: string; name: string; comment: string; row: number; sort: string }
   popupNum: number
@@ -634,7 +634,7 @@ export function createPm7State(): Pm7State {
       graph: { eq: true, rta: false, peak: false, hold: false, ballistics: false, slow: false },
       assign: { dca: 0, mute: 0, bySel: false }, buffers: { eq: '', dyn: '', delay: '' }, copy: { ch: [0, 0], bus: [0, 0] },
       patch: { row: [0, 0, 0, 0, 0], col: [0, 0, 0, 0, 0], top: [0, 0, 0, 0, 0], left: [0, 0, 0, 0, 0], show: 'A', cont: '', mode: 'HY1', nameTop: [0, 0, 0, 0, 0] },
-      kbd: { caret: 0, shift: false, clip: '' }, dt: { tab: 'DEVICE LIST', pick: 0, unit: 1, label: '', ins: 32, outs: 32, id: 1, sec: 'DAISY CHAIN', top: 0, left: 0 }, file: '', fs: { tab: 'ALL', name: '', comment: '', row: 0, sort: '' }, hideIcons: false, temp: '', job: { picks: '', from: '', step: 'from', page: 0, out: false, bySel: true, mtx: false }, over: '', edit: '', lib: 1, port: 0, oscTab: 0, cueTop: [0, 0], templates: {}, alt: false, marks: times(48, () => ''), locked: false,
+      kbd: { caret: 0, shift: false, clip: '' }, dt: { tab: 'DEVICE LIST', pick: 0, unit: 1, label: '', ins: 64, outs: 64, id: 1, sec: 'DAISY CHAIN', top: 0, left: 0, row: 0, col: 0, cont: '', sort: 'id' }, file: '', fs: { tab: 'ALL', name: '', comment: '', row: 0, sort: '' }, hideIcons: false, temp: '', job: { picks: '', from: '', step: 'from', page: 0, out: false, bySel: true, mtx: false }, over: '', edit: '', lib: 1, port: 0, oscTab: 0, cueTop: [0, 0], templates: {}, alt: false, marks: times(48, () => ''), locked: false,
       setup: { udkTab: 0, pick: '', fbay: 0, flayer: 0, ffader: 0, fclip: '', spTop: [0, 0], spTo: ['mix 1', 'mtx 1'], busTab: 0, date: clock(), dev: 'CS1', init: times(4, () => true), calib: [true, true], test: times(8, () => false), pass: ['', ''], passAt: 0, trimComp: 'CS1', trimCard: 'CS1:OMNI', cal: [0, -1, -1], logTop: 0 },
       sc: { tab: 'comment', sort: 'no', down: false, multi: false, from: 0, at: -1, open: '', row: 0, col: 0, rackTab: 0, cell: 'fader|ch 1', does: 'store', title: '', comment: '', field: 'title', overlay: false, back: '', draft: '', fadePage: 0, bySel: true, paste: filters(), to: '', many: 'SINGLE', pick: 0 },
       rk: { top: 0, insTop: 0, geqTop: 0, at: 0, gat: 0, side: 0, tab: 'REVERB', pick: '', ver: 'STEREO', place: 0, to: '', group: 0, assist: false, back: 'rack/send', faders: -1, cue: ['', ''], clip: '', geqClip: '', auTop: 0, auSel: 0, taps: [], links: 0, h3: 0, typed: '', zoom: 3, eqZoom: 1 },

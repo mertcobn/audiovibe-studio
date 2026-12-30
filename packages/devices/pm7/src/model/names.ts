@@ -1,5 +1,6 @@
 // The keyboard window and the NAME window (OM p.90, p.158-160). What is typed goes straight into the name or title it is open for.
 
+import { okSelect } from './dante'
 import type { Draft } from 'immer'
 import { COLOR_NAMES, DCAS, MATRICES, MIXES, MUTE_GROUPS, CHANNELS, type Pm7State } from './state'
 import { askRecorder } from './recorderMenu'
@@ -9,6 +10,8 @@ import { kindOf, numOf, stripOf } from './strips'
 
 type S = Pm7State | Draft<Pm7State>
 type D = Draft<Pm7State>
+/** What a Dante device label cannot hold: only letters, digits and '-' (the dimmed keys, online manual p.315). */
+const LABEL_OUT = /[^A-Za-z0-9-]/g
 interface Text { get: () => string; set: (v: string) => void; max: number; /** ENTER, where nothing is written before it. */ done?: () => void }
 
 /** Name, colour and icon of anything the NAME window edits ('ch 1', 'dca 4', 'mute 2'). */
@@ -35,7 +38,7 @@ export function textOf(s: S): Text | null {
   if (s.ui.edit) return EDITS[s.ui.edit.split('|')[0]]?.(s, ...s.ui.edit.split('|').slice(1)) ?? null
   if (s.ui.popup === 'store') return storeText(s)
   const [verb, a, b] = s.ui.sub.split('|')
-  if (verb === 'dt-sel' && (s.ui.dt.tab === 'DVS' || s.ui.dt.tab === 'MANUAL')) return { get: () => s.ui.dt.label, max: 31, set: (v) => { s.ui.dt.label = v } }
+  if (verb === 'dt-sel' && (s.ui.dt.tab === 'DVS' || s.ui.dt.tab === 'MANUAL')) return { get: () => s.ui.dt.label, max: 31, set: (v) => { s.ui.dt.label = v.replace(LABEL_OUT, '') }, done: () => okSelect(s as D, Number(a)) }
   if (verb === 'name' && b === 'kbd') return { get: () => nameText(s, a), max: NAME_MAX, set: (v) => { if (kindOf(a) === 'mute') s.muteNames[numOf(a)] = v; else { const x = named(s, a); if (x) x.name = v } } }
   return null
 }

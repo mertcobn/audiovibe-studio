@@ -217,6 +217,7 @@
 [data-popup] .pm7-s.is-grey { fill: #97979b; }
 [data-popup] .pm7-s.is-btn.is-grey { fill: #dededf; color: #dededf; }
 [data-popup] .pm7-s.is-plain.is-grey { color: #97979b; }
+.pm7-s.is-model { fill: #2f9fd6; }
 .pm7-s.is-blue { fill: #2f5a9c; color: #2f5a9c; }
 .pm7-s.is-menu { fill: #7f8898; }
 .pm7-s.is-menu.is-on { fill: #ffe9c0; }
