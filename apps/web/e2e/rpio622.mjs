@@ -139,9 +139,11 @@ const config = async () => {
   await tab('PM7 1')
   const c = sp.locator('[data-bay-screen="c"]')
   const page = c.locator('[data-btn="page|setup/config"]').first()
-  // closing SYSTEM CONFIG goes back to SETUP, which the console keeps open
-  if (!(await page.count())) await c.locator('[data-btn="open|c|setup"]').first().click()
-  await page.click()
+  const open = c.locator('[data-btn="open|c|setup"]').first()
+  await open.waitFor()
+  // closing SYSTEM CONFIG goes back to SETUP, which the console keeps open: SETUP pressed then closes it
+  for (let k = 0; k < 4 && !(await page.waitFor({ timeout: 1500 }).then(() => true, () => false)); k++) await open.click()
+  await page.click({ timeout: 5000 })
   await sp.waitForTimeout(400)
   return c
 }
@@ -168,7 +170,7 @@ await step('RPio622 added after them: it is in M1 by itself, the 26 plugs move i
   await sp.waitForTimeout(400)
   if (!(await sp.locator('[data-tab="pm7-1"]').count())) await devices()
   const c = await config()
-  await c.locator('[data-rack="M1"]').waitFor({ timeout: 5000 })
+  await c.locator('[data-rack="M1"]').waitFor({ timeout: 5000 }).catch(() => { throw new Error('no RPio622 in M1') })
   await sp.screenshot({ path: OUT + 'rpio622-m1.png' })
   await c.locator('[data-btn^="close"]').first().click()
   await loud('RPio622')
