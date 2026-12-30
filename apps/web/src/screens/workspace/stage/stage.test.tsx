@@ -10,6 +10,8 @@ async function openStage(name: string) {
   const app = await renderApp('/panel')
   await app.router.navigate(`/w/${idOf(app, name)}?tab=stage`)
   await screen.findByRole('group', { name: 'Sahne' })
+  // the opening set (PA, wedges, IEMs) comes just after the stage itself
+  await screen.findByRole('button', { name: 'Wedge 1 dinle' })
   return app
 }
 
