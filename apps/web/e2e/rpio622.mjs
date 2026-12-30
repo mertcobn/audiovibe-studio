@@ -138,8 +138,10 @@ const loud = async (what) => {
 const config = async () => {
   await tab('PM7 1')
   const c = sp.locator('[data-bay-screen="c"]')
-  await c.locator('[data-btn="open|c|setup"]').first().click()
-  await c.locator('[data-btn="page|setup/config"]').first().click()
+  const page = c.locator('[data-btn="page|setup/config"]').first()
+  // closing SYSTEM CONFIG goes back to SETUP, which the console keeps open
+  if (!(await page.count())) await c.locator('[data-btn="open|c|setup"]').first().click()
+  await page.click()
   await sp.waitForTimeout(400)
   return c
 }
