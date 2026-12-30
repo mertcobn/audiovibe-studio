@@ -7,6 +7,7 @@ import { endPulses, faderStarts } from './model/gpo'
 import type { IoRack, Pm7State } from './model/state'
 import { danteInputs, danteOutputs, mountOnline } from './model/dante'
 import { setDanteRoutes } from './model/patch'
+import { repatch } from './model/repatch'
 import { logLine, logText } from './model/maint'
 import { askedFile, csvFiles, decodeFile, encodeFile, encodeJson, fileName, importCsv, listFile, loadInto, stamp } from './model/files'
 
@@ -86,6 +87,12 @@ export function replacePm7(next: Pm7State): void {
 export function editPm7(fn: (d: Draft<Pm7State>) => void): void {
   const { state } = pm7Live.getState()
   if (state) replacePm7(produce(state, fn))
+}
+
+/** The source moved to another stage box: the console on screen follows it (model/repatch.ts). */
+export function movePm7Source(moves: ReadonlyMap<string, string>): void {
+  const { state } = pm7Live.getState()
+  if (state) replacePm7(repatch(state, moves))
 }
 
 /** Called after every edit of the console on screen (not when one is loaded or a rack joins its network). */

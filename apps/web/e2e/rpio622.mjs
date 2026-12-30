@@ -124,6 +124,56 @@ if (withSound) {
   })
 }
 
+// Mert, 30 Aralık 2026: PM7 ile RPio622 ikisi de ekliyse ses RPio622'den gelir; Rio önce eklenmiş olsa da
+const plugs = async (name) => { await tab(name); await sp.waitForTimeout(500); return sp.locator('.rio-plug').count() }
+const devices = () => sp.getByRole('link', { name: 'Cihazları aç →' }).click()
+const loud = async (what) => {
+  if (!withSound) return
+  await sp.mouse.click(5, 300)
+  await sp.waitForFunction(() => !document.querySelector('[role=region][aria-label="Hazır kayıtlar"]')?.textContent?.includes('Yükleniyor'), null, { timeout: 60000 })
+  await sp.waitForTimeout(800)
+  const db = await peak(3000)
+  expect(db > -60, `${what}: PHONES ${db} dBFS`)
+}
+const config = async () => {
+  await tab('PM7 1')
+  const c = sp.locator('[data-bay-screen="c"]')
+  await c.locator('[data-btn="open|c|setup"]').first().click()
+  await c.locator('[data-btn="page|setup/config"]').first().click()
+  await sp.waitForTimeout(400)
+  return c
+}
+await step('PM7 + Rio3224-D3, the console opened and touched: the source plays from the Rio', async () => {
+  await sp.goto(BASE + '/panel')
+  await sp.getByRole('link', { name: '+ Yeni proje' }).first().click()
+  await sp.getByLabel('Proje adı').fill('Rio ve RPio622')
+  await sp.getByRole('button', { name: 'Oluştur' }).click()
+  await sp.getByRole('button', { name: 'Yamaha RIVAGE PM7 ekle', exact: true }).click()
+  await sp.getByRole('button', { name: 'Yamaha Rio3224-D3 ekle', exact: true }).click()
+  await sp.getByRole('button', { name: 'Hazır kayıtlar' }).click()
+  await sp.getByRole('link', { name: 'Projeye dön' }).click()
+  await devices()
+  const c = await config()
+  expect((await c.locator('[data-rack="M1"]').count()) === 0, 'a rack in M1 already')
+  await c.locator('[data-btn^="close"]').first().click()
+  await loud('Rio')
+  expect((await plugs('Rio3224-D3 1')) === 26, 'not 26 plugs in the Rio')
+  await sp.waitForTimeout(1800)
+})
+await step('RPio622 added after them: it is in M1 by itself, the 26 plugs move into it, PHONES still sounds', async () => {
+  await sp.locator('[data-tab="add"]').click()
+  await sp.getByRole('button', { name: 'Yamaha RPio622 ekle', exact: true }).click()
+  await sp.waitForTimeout(400)
+  if (!(await sp.locator('[data-tab="pm7-1"]').count())) await devices()
+  const c = await config()
+  await c.locator('[data-rack="M1"]').waitFor({ timeout: 5000 })
+  await sp.screenshot({ path: OUT + 'rpio622-m1.png' })
+  await c.locator('[data-btn^="close"]').first().click()
+  await loud('RPio622')
+  const n = [await plugs('RPio622 1'), await plugs('Rio3224-D3 1')]
+  expect(n.join() === '26,0', `plugs: RPio622, Rio = ${n}`)
+  expect(errors.length === 0, `console errors: ${errors[0]}`)
+})
 console.log(errors.length ? `console errors:\n${errors.slice(0, 5).join('\n')}` : 'no console errors')
 console.log(`${pass} ok, ${fails.length} fail`)
 await browser.close()

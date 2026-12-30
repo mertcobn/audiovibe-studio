@@ -56,6 +56,12 @@ function ownUnits(ws: Workspace, of: (d: Device) => boolean, max: number): Works
   return out
 }
 
+/** A Rio switched off on its own panel (Rio3224-D2 `power`) passes no signal, in or out. */
+export function deviceOn(ws: Workspace, deviceId: string): boolean {
+  const s = ws.deviceState?.[deviceId]
+  return !(s && typeof s === 'object' && (s as { power?: unknown }).power === false)
+}
+
 /** Every switched-on Rio on the cable, clashing UNIT IDs included: the CL5 marks those (CONFLICT, DUPLICATE). */
 export function cabledRios(ws: Workspace, on: (id: string) => boolean): { device: Device; unit: number }[] {
   return ws.devices.filter((d) => isRio(d) && on(d.id)).map((d) => ({ device: d, unit: rioUnit(ws, d) }))

@@ -55,10 +55,12 @@ describe('Yamaha RPio622', () => {
     expect(keys(toggleSource(add(base(), 'dm7', 'rpio622'), 'builtin'))).toContain('status.noRio')
   })
 
-  it('next to an X32 without a PM7 it forces no splitter; a PM7, a CL5 and a Rio share the Rio', () => {
+  it('next to an X32 without a PM7 it forces no splitter; a CL5 beside the PM7 takes the Rio over a splitter (30 Dec 2026)', () => {
     expect(needsSplitter(add(base(), 'x32', 'rpio622'))).toBe(false)
     const ws = toggleSource(add(base(), 'pm7', 'cl5', 'rpio622', 'rio3224d'), 'builtin')
-    expect(cableInto(ws, 'rio3224d-1:IN1')?.from).toBe(sourceOutputs(ws)[0])
+    expect(cableInto(ws, 'splitter-1:IN1')?.from).toBe(sourceOutputs(ws)[0])
+    expect(cableInto(ws, 'rpio622-1:IN1')?.from).toBe('splitter-1:A1')
+    expect(cableInto(ws, 'rio3224d-1:IN1')?.from).toBe('splitter-1:B1')
   })
 
   it('has unit IDs of its own: M1 next to Rio Y1, a second one M2; S1 is not seen by the PM7', () => {

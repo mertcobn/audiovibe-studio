@@ -35,8 +35,9 @@ export function startupState(mode: Pm7Startup, rack: number | null = null, patch
   if (!patched) return s
   s.patch.inputs = s.channels.map((_, i) => (rack === null ? `DANTE ${i + 1}` : i < 64 ? `RPIO ${(rack - 1) * RACK_INS + i + 1}` : ''))
   s.patch.outputs.splice(0, 8, ...outs(6))
-  if (rack === null) s.patch.dante.splice(0, 16, ...outs(14))
-  else s.patch.twin.splice((rack - 1) * RACK_OUTS, 16, ...outs(14))
+  // the first Rio's OUTPUTs play the same as the rack's: a loudspeaker on either is heard
+  s.patch.dante.splice(0, 16, ...outs(14))
+  if (rack !== null) s.patch.twin.splice((rack - 1) * RACK_OUTS, 16, ...outs(14))
   if (mode === 'lineCheck') LINE_CHECK.forEach(([name, gain], i) => {
     Object.assign(s.channels[i], { name, gain, pan: name.endsWith(' L') ? -63 : name.endsWith(' R') ? 63 : 0 })
   })

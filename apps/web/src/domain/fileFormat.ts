@@ -21,7 +21,7 @@ export const IMPORT_ERRORS = {
 export function exportWorkspace(ws: Workspace): string {
   const { app, version } = FORMAT
   return JSON.stringify(
-    { app, version, kind: ws.kind, name: ws.name, notes: ws.notes, devices: ws.devices, cables: ws.cables, sources: ws.sources, ...(ws.uploads?.length && { uploads: ws.uploads }), deviceState: ws.deviceState ?? {}, ...(ws.listen && { listen: ws.listen }), exportedAt: new Date().toISOString() },
+    { app, version, kind: ws.kind, name: ws.name, notes: ws.notes, devices: ws.devices, cables: ws.cables, sources: ws.sources, ...(ws.uploads?.length && { uploads: ws.uploads }), deviceState: ws.deviceState ?? {}, ...(ws.listen && { listen: ws.listen }), ...(ws.rackSource && { rackSource: true }), exportedAt: new Date().toISOString() },
     null,
     2,
   )
@@ -58,7 +58,8 @@ export function importWorkspace(
   const raw = { devices: data.devices, cables: [], sources: [] } as unknown as Workspace
   if (data.devices.every((d) => isStr(d.type) && isStr(d.id)) && dropOverLimit(raw) !== raw) return { ok: false, error: IMPORT_ERRORS.tooMany }
   // Eski dosyalar: band cihazı → sitenin sesleri kaynağı.
-  const legacy = normalizeWorkspace({ devices: data.devices, cables: data.cables, sources: [] } as unknown as Workspace)
+  // Kaynak ve ses listesi de verilir: yoksa kaynağın elle taşınmış kabloları düşer, yerlerine baştan takılırdı.
+  const legacy = normalizeWorkspace({ devices: data.devices, cables: data.cables, sources: Array.isArray(sources) ? sources : [], uploads: parseUploads(data.uploads), rackSource: true } as unknown as Workspace)
   const devices: unknown[] = legacy.devices
   const cables: unknown[] = legacy.cables
   const picked = new Set<unknown>([...legacy.sources, ...(Array.isArray(sources) ? sources : [])])
@@ -94,6 +95,7 @@ export function importWorkspace(
     if (!r.ok) return { ok: false, error: IMPORT_ERRORS.broken }
     ws = r.ws
   }
+  if (data.rackSource === true) ws = { ...ws, rackSource: true }
   ws = wireSource(ws)
   // Cihaz kayıtları: yalnızca dosyadaki cihazlarınki. İçeriği cihaz kendisi denetler (bozuksa fabrika durumu açar).
   if (isObj(data.deviceState)) {
@@ -102,5 +104,7 @@ export function importWorkspace(
   }
   const listen = parseListen(data.listen, ws)
   if (listen) ws = { ...ws, listen }
-  return { ok: true, ws }
+  // PM7'nin kaynağı RPio622'den: eski dosyada da bir kez
+  const home = normalizeWorkspace(ws)
+  return { ok: true, ws: home.rackSource && !ws.rackSource ? home : ws }
 }
