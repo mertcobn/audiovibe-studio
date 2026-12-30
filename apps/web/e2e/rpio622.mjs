@@ -125,7 +125,15 @@ if (withSound) {
 }
 
 // Mert, 30 Aralık 2026: PM7 ile RPio622 ikisi de ekliyse ses RPio622'den gelir; Rio önce eklenmiş olsa da
-const plugs = async (name) => { await tab(name); await sp.waitForTimeout(500); return sp.locator('.rio-plug').count() }
+// the box's own drawing first (the page is busy playing), then its plugs
+const plugs = async (name, want) => {
+  await tab(name)
+  await sp.waitForFunction(([label, n]) => {
+    const here = document.querySelector('[role=tab][aria-selected=true]')?.textContent?.includes(label)
+    return here && document.querySelectorAll('[data-jack]').length > 40 && document.querySelectorAll('.rio-plug').length === n
+  }, [name, want], { timeout: 15000 }).catch(() => {})
+  return sp.locator('.rio-plug').count()
+}
 const devices = () => sp.getByRole('link', { name: 'Cihazları aç →' }).click()
 const loud = async (what) => {
   if (!withSound) return
@@ -161,7 +169,7 @@ await step('PM7 + Rio3224-D3, the console opened and touched: the source plays f
   expect((await c.locator('[data-rack="M1"]').count()) === 0, 'a rack in M1 already')
   await c.locator('[data-btn^="close"]').first().click()
   await loud('Rio')
-  expect((await plugs('Rio3224-D3 1')) === 26, 'not 26 plugs in the Rio')
+  expect((await plugs('Rio3224-D3 1', 26)) === 26, 'not 26 plugs in the Rio')
   await sp.waitForTimeout(1800)
 })
 await step('RPio622 added after them: it is in M1 by itself, the 26 plugs move into it, PHONES still sounds', async () => {
@@ -174,7 +182,7 @@ await step('RPio622 added after them: it is in M1 by itself, the 26 plugs move i
   await sp.screenshot({ path: OUT + 'rpio622-m1.png' })
   await c.locator('[data-btn^="close"]').first().click()
   await loud('RPio622')
-  const n = [await plugs('RPio622 1'), await plugs('Rio3224-D3 1')]
+  const n = [await plugs('RPio622 1', 26), await plugs('Rio3224-D3 1', 0)]
   expect(n.join() === '26,0', `plugs: RPio622, Rio = ${n}`)
   expect(errors.length === 0, `console errors: ${errors[0]}`)
 })
