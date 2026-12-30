@@ -1,5 +1,6 @@
 import type { Listen } from './listen'
-import { withUnits } from './units'
+import { repatch } from '@audiovibe/pm7/model'
+import { deviceOn, networkBoxes, networkRacks, withUnits } from './units'
 import { DANTE_MIXERS, deviceType, FEEDS, findDeviceType, RACK_TYPE, shortName, type JackSpec } from './catalog'
 import { CATEGORY_LIMITS, MAX_LABEL_LENGTH } from './limits'
 import { uploadJacks, type UploadChannel } from './uploads'
@@ -24,6 +25,8 @@ export interface Workspace {
   uploads?: UploadChannel[]
   /** Bilgisayarın hoparlöründen ne dinlenir (listen.ts); yoksa açılış: PHONES, PA ve Sub. */
   listen?: Listen
+  /** PM7 ile RPio622 bir araya geldi, kaynak bir kez RPio622'ye verildi (`homeSource`): elle geri takılan kablo bir daha taşınmaz. */
+  rackSource?: true
   createdAt: string
   updatedAt: string
 }
@@ -143,8 +146,8 @@ export function addDevice(
   const device: Device = { id: `${t.idPrefix}-${n}`, type, label: `${shortName(t)} ${n}` }
   // Yeni PA ve Sub, açılıştaki gibi dinlenir.
   const listen = ws.listen && (type === 'pa' || type === 'sub') ? { ...ws.listen, on: [...ws.listen.on, device.id] } : ws.listen
-  const next = { ...ws, devices: [...ws.devices, device], ...(listen && { listen }) }
-  return { ok: true, ws: withUnits(wireSource(shareSource(next))), device }
+  const next = withUnits({ ...ws, devices: [...ws.devices, device], ...(listen && { listen }) })
+  return { ok: true, ws: followSource(ws, withUnits(wireSource(shareSource(homeSource(next))))), device }
 }
 
 /** Sitenin sesleri, yüklediğim sesler ve DAW birlikte seçilmez: biri seçilince öteki kalkar (Mert, 9 Aralık 2026). */
@@ -158,22 +161,29 @@ export function toggleSource(ws: Workspace, kind: SourceKind): Workspace {
     : SOURCE_KINDS.filter((k) => k !== 'silent' && (k === kind ? !on : ws.sources.includes(k) && !(!on && EXCLUSIVE.includes(kind) && EXCLUSIVE.includes(k))))
   const keep = sourceDevices({ ...ws, sources }).map((d) => `${d.id}:`)
   const cables = ws.cables.filter((c) => !isSourceEnd(c.from) || keep.some((p) => c.from.startsWith(p)))
-  return wireSource(shareSource({ ...ws, sources, cables }))
+  return followSource(ws, wireSource(shareSource({ ...ws, sources, cables })))
 }
 
 const isSourceEnd = (e: string) => e.startsWith(`${SOURCE_DEVICE_ID}:`) || e.startsWith(`${UPLOAD_DEVICE_ID}:`) || e.startsWith(`${DAW_DEVICE_ID}:`)
 
+const has = (ws: Workspace, type: string) => ws.devices.some((d) => d.type === type)
+const riosOf = (ws: Workspace) => ws.devices.filter((d) => findDeviceType(d.type)?.category === 'stagebox' && d.type !== RACK_TYPE)
+/** PM7'nin TWINLANe'de gördüğü RPio622'ler: açık olanlar, M1-M8. */
+const racksOf = (ws: Workspace) => networkRacks(ws, (id) => deviceOn(ws, id)).map((r) => r.device)
+/** Projede PM7'den başka Dante'li mikser var: o yalnız Rio'ları duyar. */
+const othersOnDante = (ws: Workspace) => ws.devices.some((d) => d.type !== 'pm7' && DANTE_MIXERS.has(d.type))
+
 /**
- * Mikserlerin gördüğü stage box'lar: RPio622 yalnız PM7 varken (TWINLANe). Projede Dante'li başka bir mikser de varsa
- * Rio'lar önce gelir: kaynağı ikisi de Rio'dan duyar.
+ * Mikserlerin gördüğü stage box'lar: RPio622 yalnız PM7 varken (TWINLANe). PM7 kaynağı RPio622'den alır (Mert, 30 Aralık
+ * 2026), o yüzden önce gelir; kaynak elle Rio'ya takıldıysa ya da Dante'li başka bir mikser de varsa Rio'lar önce.
  */
 function stageboxes(ws: Workspace): Device[] {
-  const all = ws.devices.filter((d) => findDeviceType(d.type)?.category === 'stagebox')
-  const racks = all.filter((d) => d.type === RACK_TYPE)
-  if (!racks.length) return all
-  const rios = all.filter((d) => d.type !== RACK_TYPE)
-  if (!ws.devices.some((d) => d.type === 'pm7')) return rios
-  return ws.devices.some((d) => d.type !== 'pm7' && DANTE_MIXERS.has(d.type)) ? [...rios, ...racks] : all
+  const rios = riosOf(ws)
+  if (!has(ws, 'pm7')) return rios
+  const racks = racksOf(ws)
+  const unseen = ws.devices.filter((d) => d.type === RACK_TYPE && !racks.includes(d))
+  const riosFirst = othersOnDante(ws) || (isFed(ws, rios) && !isFed(ws, racks))
+  return riosFirst ? [...rios, ...racks, ...unseen] : [...racks, ...rios, ...unseen]
 }
 /**
  * Girişi arkasında olan Dante'siz mikser (X32): Rio'suz, kaynak doğrudan ona takılır. Dante'li mikserin (DM7)
@@ -211,14 +221,13 @@ const mixerCount = (ws: Workspace) => ws.devices.filter((d) => findDeviceType(d.
 
 /**
  * Kaynağın ayrı ayrı gitmesi gereken yerler: stage box'lar (Dante'li mikserlerin hepsi oradan duyar) ve girişi
- * arkasında olan her mikser (X32). PM7 kaynağı RPio622'den alırken öbür mikserler için Rio da varsa ikisi ayrı yerdir.
+ * arkasında olan her mikser (X32). PM7 kaynağı RPio622'den, Dante'li öbür mikserler Rio'dan alır: ikisi de varsa ayrı yerdir.
  */
 function sourceTargets(ws: Workspace): Device[][] {
   const boxes = stageboxes(ws)
-  const racks = boxes.filter((d) => d.type === RACK_TYPE)
-  const rios = boxes.filter((d) => d.type !== RACK_TYPE)
-  const split = racks.length > 0 && rios.length > 0 && ws.devices.some((d) => d.type !== 'pm7' && DANTE_MIXERS.has(d.type))
-    && isFed(ws, racks) && (!isFed(ws, rios) || ws.cables.some((c) => isSplitterEnd(ws, c.from) && racks.some((r) => c.to.startsWith(`${r.id}:`))))
+  const racks = racksOf(ws)
+  const rios = riosOf(ws)
+  const split = racks.length > 0 && rios.length > 0 && othersOnDante(ws)
   const groups = split ? [racks, rios] : boxes.length ? [boxes] : []
   return [...groups, ...directMixers(ws).map((d) => [d])]
 }
@@ -318,9 +327,18 @@ function shareSource(ws: Workspace): Workspace {
   const sourceCables = out.cables.filter((c) => isSourceEnd(c.from))
   const auto = (to: string) => /^IN\d+$/.test(to.slice(to.indexOf(':') + 1)) && targets.flat().some((d) => to.startsWith(`${d.id}:`))
   if (outs.length && empty.length >= targets.length - 1 && sourceCables.every((c) => auto(c.to))) {
-    out = { ...out, cables: out.cables.filter((c) => !isSourceEnd(c.from)) }
-    outs.slice(0, SPLITTER_CHANNELS).forEach((from, i) => { out = feedChannel(out, from, i + 1, empty, targets) })
-    return out
+    // Bir kanal takılı olduğu giriş numarasında kalır (elle değiştirilmiş sıra bozulmaz); 32'den sonrakiler yerinde kalır
+    const lists = targets.map((t) => inputsOf(out, t))
+    const was = new Map(sourceCables.map((c) => [c.from, Math.max(...lists.map((l) => l.indexOf(c.to))) + 1]))
+    const numbers = new Map<string, number>()
+    const taken = new Set<number>()
+    const give = (from: string, n: number) => { if (n <= SPLITTER_CHANNELS && !taken.has(n)) { numbers.set(from, n); taken.add(n) } }
+    outs.forEach((from, i) => give(from, was.get(from) ?? i + 1))
+    // iki kanal aynı numarada (biri RPio622'de, biri Rio'da): ikincisi ilk boş numaraya
+    for (const from of outs) if (!numbers.has(from) && (was.get(from) ?? SPLITTER_CHANNELS + 1) <= SPLITTER_CHANNELS) for (let n = 1; n <= SPLITTER_CHANNELS && !numbers.has(from); n++) give(from, n)
+    out = { ...out, cables: out.cables.filter((c) => !numbers.has(c.from)) }
+    for (const [from, n] of numbers) out = feedChannel(out, from, n, empty, targets)
+    return plugInOrder(out, outs.filter((from) => !cablesFrom(out, from).length))
   }
   for (const t of targets) {
     const spare = splittersOf(out).find((s) => !hasCables(out, s.id))
@@ -328,6 +346,110 @@ function shareSource(ws: Workspace): Workspace {
   }
   // Kaynak değişti: splitter'dan sonrası takılı, yeni kaynak splitter'ın girişlerine gelir
   if (!sourceCables.length) outs.slice(0, SPLITTER_CHANNELS).forEach((from, i) => { out = feedChannel(out, from, i + 1, chain, targets) })
+  return out
+}
+
+const inNumber = (end: string) => Number(/:IN(\d+)$/.exec(end)?.[1] ?? 0)
+
+/** Bu girişlerdeki kaynak kablolarından (doğrudan ya da splitter'dan) kendiliğinden takıldıkları gibi duranlar; elle taşınanlar değil. */
+function automaticCables(ws: Workspace, ins: string[]): Cable[] {
+  const outs = sourceOutputs(ws)
+  const place = (c: Cable) => [outs.indexOf(c.from), ins.indexOf(c.to)]
+  const here = ws.cables.filter((c) => ins.includes(c.to))
+  const direct = here.filter((c) => isSourceEnd(c.from)).sort((a, b) => place(a)[0] - place(b)[0])
+  // yüklenen sesler boş girişlere sırayla takılır: listeden çıkan bir ses sırayı bozmaz
+  const inOrder = !ws.sources.includes('builtin') && direct.every((c, i) => i === 0 || place(c)[1] > place(direct[i - 1])[1])
+  return here.filter((c) => {
+    const [track, input] = place(c)
+    return isSourceEnd(c.from) ? inOrder || track === input : isSplitterEnd(ws, c.from) && Number(/:[AB](\d+)$/.exec(c.from)?.[1]) === input + 1
+  })
+}
+
+/** Kablolar `from` girişlerinden `to` girişlerinin aynı sıradakine geçer; orası doluysa ilk boşa. `to`dan uzunu yerinde kalır; `all`: o da ilk boşa. */
+function moveCables(ws: Workspace, cables: Cable[], from: string[], to: string[], all = false): Workspace {
+  const free = new Set(to.filter((e) => !cableInto(ws, e)))
+  const target = new Map<Cable, string>()
+  const give = (c: Cable, end: string | undefined) => { if (end && free.delete(end)) target.set(c, end) }
+  for (const c of cables) give(c, to[from.indexOf(c.to)])
+  for (const c of cables) if (!target.has(c) && (all || from.indexOf(c.to) < to.length)) give(c, [...free][0])
+  return target.size ? { ...ws, cables: ws.cables.map((c) => (target.has(c) ? { ...c, to: target.get(c)! } : c)) } : ws
+}
+
+/**
+ * PM7 kaynağı RPio622'den alır (Mert, 30 Aralık 2026: "X32'nin splitter'ı gibi"). İkisi ilk kez bir araya gelince Rio'daki
+ * kaynak RPio622'nin aynı girişlerine geçer, elle taşınmış kablolar yerinde kalır; Dante'li başka mikser varsa ikisine
+ * birden splitter verir (`sourceTargets`). Bir kez olur.
+ */
+function homeSource(ws: Workspace): Workspace {
+  const racks = racksOf(ws)
+  if (ws.rackSource || !racks.length) return ws
+  const next: Workspace = { ...ws, rackSource: true }
+  if (othersOnDante(ws)) return next
+  const rios = inputsOf(ws, riosOf(ws))
+  return moveCables(next, automaticCables(ws, rios), rios, inputsOf(ws, racks))
+}
+
+/** RPio622 ya da son PM7 çıkarken RPio622'deki kaynak kalan RPio622'ye, yoksa Rio'ların boş girişlerine geçer. */
+function leaveRack(ws: Workspace, gone: string): Workspace {
+  const left = { ...ws, devices: ws.devices.filter((d) => d.id !== gone) }
+  const racks = racksOf(left)
+  const leaving = inputsOf(ws, racksOf(ws).filter((d) => !racks.includes(d)))
+  const home = inputsOf(ws, racks.length ? racks : riosOf(left))
+  // Dante'li başka mikser varken Rio kaynağı zaten splitter'ın öbür ucundan alıyor
+  const cables = ws.cables.filter((c) => leaving.includes(c.to) && (racks.length > 0 || isSourceEnd(c.from) || !othersOnDante(ws)))
+  return moveCables(ws, cables, leaving, home, true)
+}
+
+/** Her kaynak kanalının (sırasıyla) ulaştığı stage box girişleri, splitter'lardan geçerek. */
+function trackEnds(ws: Workspace): string[][] {
+  const follow = (from: string): string[] => cablesFrom(ws, from).flatMap((c) => {
+    const s = splittersOf(ws).find((d) => c.to.startsWith(`${d.id}:`))
+    return s ? [...follow(`${s.id}:A${inNumber(c.to)}`), ...follow(`${s.id}:B${inNumber(c.to)}`)] : [c.to]
+  })
+  return sourceOutputs(ws).map(follow)
+}
+
+/**
+ * Kaynak kendiliğinden kutu değiştirdiyse (Rio ↔ RPio622) PM7'nin eski girişi → yeni girişi, motorun port adlarıyla
+ * ('Y1.5' → 'M1.5'): her kanal aynı sesi yeni yerinden duyar. Boş girişler de kutuyla birlikte gider.
+ */
+export function pm7Moves(before: Workspace, after: Workspace): Map<string, string> {
+  const moves = new Map<string, string>()
+  if (!has(before, 'pm7') || !has(after, 'pm7') || !(has(before, RACK_TYPE) || has(after, RACK_TYPE))) return moves
+  const porter = (ws: Workspace) => {
+    const boxes = networkBoxes(ws, (id) => deviceOn(ws, id))
+    return (end: string) => { const box = boxes.get(end.slice(0, end.indexOf(':'))); return box && inNumber(end) ? `${box}.${inNumber(end)}` : '' }
+  }
+  const [was, is] = [porter(before), porter(after)]
+  const set = (x: string, y: string) => { if (x && y && x !== y && (x[0] === 'M' || y[0] === 'M') && !moves.has(x)) moves.set(x, y) }
+  const ends = trackEnds(after)
+  trackEnds(before).forEach((list, track) => {
+    const now = (ends[track] ?? []).map(is).filter(Boolean)
+    const rack = now.find((p) => p[0] === 'M')
+    for (const x of list.map(was)) if (rack ? !(x[0] === 'M' && now.includes(x)) : !now.includes(x)) set(x, rack ?? now[0] ?? '')
+  })
+  // boş girişler: kaynağın evi değiştiyse aynı sıradaki
+  const home = (ws: Workspace) => { const racks = racksOf(ws); return inputsOf(ws, racks.length && (isFed(ws, racks) || !isFed(ws, riosOf(ws))) ? racks : riosOf(ws)) }
+  const to = home(after)
+  home(before).forEach((end, i) => { if (to[i] && !cableInto(before, end) && !cableInto(after, end)) set(was(end), is(to[i])) })
+  return moves
+}
+
+/**
+ * Kaynak kutu değiştirince PM7'nin kayıtlı giriş patch'i de onunla gider (düzenlenmiş patch bozulmaz, sessiz kalmaz) ve
+ * yüklenen sesin başlangıç gain'i ikinci kez verilmez. Ekrandaki konsolu `RioMixerHost` aynı listeyle taşır.
+ */
+function followSource(before: Workspace, after: Workspace): Workspace {
+  const moves = pm7Moves(before, after)
+  if (!moves.size) return after
+  let out = after
+  for (const d of after.devices) {
+    if (d.type !== 'pm7' || out.deviceState?.[d.id] === undefined) continue
+    const next = repatch(out.deviceState[d.id], moves)
+    if (next !== out.deviceState[d.id]) out = setDeviceState(out, d.id, next)
+  }
+  const more = (c: UploadChannel) => (c.gainAt ?? []).flatMap((p) => { const to = moves.get(p); return to && !c.gainAt!.includes(to) ? [to] : [] })
+  if (out.uploads?.some((c) => more(c).length)) out = { ...out, uploads: out.uploads.map((c) => (more(c).length ? { ...c, gainAt: [...c.gainAt!, ...more(c)] } : c)) }
   return out
 }
 
@@ -479,7 +601,11 @@ export function normalizeWorkspace(ws: Workspace): Workspace {
   if (cables.length !== out.cables.length) out = { ...out, cables }
   // İki mikserli eski kayıt bırakıldığı gibi açılır: yalnız Rio ile X32 arasındaki splitter tamamlanır (11 Aralık 2026)
   const complete = mixerCount(out) > 2 || (stageboxes(out).length > 0 && directMixers(out).length === 1 && !splittersOf(out).some((s) => hasCables(out, s.id)))
-  return withUnits(wireSource(complete ? shareSource(out) : out))
+  // PM7'nin kaynağı RPio622'den (30 Aralık 2026): eski kayıtta bir kez; Dante'li başka mikser varsa splitter'la
+  const home = homeSource(out)
+  const share = home !== out && othersOnDante(out) && automaticCables(out, inputsOf(out, riosOf(out))).length > 0
+  const next = withUnits(wireSource(complete || share ? shareSource(home) : home))
+  return home === out ? next : followSource(out, next)
 }
 
 /** Kullanıcı cihaza kendi adını verir ("Vokal monitörü"). Kimlik ve kablolar değişmez. */
@@ -496,16 +622,20 @@ export function setDeviceState(ws: Workspace, deviceId: string, state: unknown):
 
 export function removeDevice(ws: Workspace, deviceId: string): Workspace {
   if (isRequiredSplitter(ws, deviceId)) return ws
+  const before = ws
   if (ws.devices.some((d) => d.id === deviceId && d.type === SPLITTER)) ws = bypassSplitter(ws, deviceId)
+  ws = leaveRack(ws, deviceId)
   const p = `${deviceId}:`
   const { [deviceId]: _gone, ...deviceState } = ws.deviceState ?? {}
-  return wireSource({
+  const left: Workspace = {
     ...ws,
     ...(ws.deviceState && { deviceState }),
     ...(ws.listen && { listen: { ...ws.listen, on: ws.listen.on.filter((id) => id !== deviceId) } }),
     devices: ws.devices.filter((d) => d.id !== deviceId),
     cables: ws.cables.filter((c) => !c.from.startsWith(p) && !c.to.startsWith(p)),
-  })
+  }
+  if (!has(left, 'pm7') || !has(left, RACK_TYPE)) delete left.rackSource
+  return followSource(before, wireSource(left))
 }
 
 export function findJack(ws: Workspace, end: string): JackSpec | undefined {

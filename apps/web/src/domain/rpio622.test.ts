@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { addDevice, cableInto, connect, emptyWorkspace, needsSplitter, normalizeWorkspace, setDeviceState, sourceOutputs, toggleSource, type Workspace } from './workspace'
 import { aesNumber, listeners, trackFeeds } from './listen'
 import { cabledRios, networkBoxes, networkRacks, networkRios } from './units'
-import { setupStatus } from './status'
 import { deviceType } from './catalog'
 import { layoutStage } from './stageLayout'
 import { hotCables } from './stageSignal'
@@ -17,7 +16,6 @@ function add(ws: Workspace, ...types: string[]) {
   return ws
 }
 const on = () => true
-const keys = (ws: Workspace) => setupStatus(ws).lines.map((l) => l.msg.key)
 
 describe('Yamaha RPio622', () => {
   it('is a stage box in the catalog with its 96 connectors and its own drawings', () => {
@@ -31,7 +29,6 @@ describe('Yamaha RPio622', () => {
     let ws = toggleSource(add(base(), 'pm7', 'rpio622', 'pa'), 'builtin')
     expect(cableInto(ws, 'rpio622-1:IN1')?.from).toBe(sourceOutputs(ws)[0])
     expect(trackFeeds(ws, 'pm7-1')[4]).toEqual({ track: 4, port: 'M1.5' })
-    expect(keys(ws)).not.toContain('status.noRio')
     const r = connect(ws, 'rpio622-1:OUT3', 'pa-1:IN')
     if (!r.ok) throw new Error(r.error)
     ws = r.ws
@@ -52,13 +49,15 @@ describe('Yamaha RPio622', () => {
     expect(cableInto(ws, 'rio3224d-1:IN1')?.from).toBe(sourceOutputs(ws)[0])
     expect(networkRacks(ws, on)).toEqual([])
     expect(cabledRios(ws, on).map((r) => r.device.id)).toEqual(['rio3224d-1'])
-    expect(keys(toggleSource(add(base(), 'dm7', 'rpio622'), 'builtin'))).toContain('status.noRio')
+    expect(toggleSource(add(base(), 'dm7', 'rpio622'), 'builtin').cables).toEqual([])
   })
 
-  it('next to an X32 without a PM7 it forces no splitter; a PM7, a CL5 and a Rio share the Rio', () => {
+  it('next to an X32 without a PM7 it forces no splitter; a CL5 beside the PM7 takes the Rio over a splitter (30 Dec 2026)', () => {
     expect(needsSplitter(add(base(), 'x32', 'rpio622'))).toBe(false)
     const ws = toggleSource(add(base(), 'pm7', 'cl5', 'rpio622', 'rio3224d'), 'builtin')
-    expect(cableInto(ws, 'rio3224d-1:IN1')?.from).toBe(sourceOutputs(ws)[0])
+    expect(cableInto(ws, 'splitter-1:IN1')?.from).toBe(sourceOutputs(ws)[0])
+    expect(cableInto(ws, 'rpio622-1:IN1')?.from).toBe('splitter-1:A1')
+    expect(cableInto(ws, 'rio3224d-1:IN1')?.from).toBe('splitter-1:B1')
   })
 
   it('has unit IDs of its own: M1 next to Rio Y1, a second one M2; S1 is not seen by the PM7', () => {

@@ -249,7 +249,6 @@
     "missing": "{{name}}: {{jacks}} kablo yok",
     "noListener": "Dinleme cihazı yok",
     "phones": "Dinleme: PHONES",
-    "noRio": "{{name}}: Rio yok",
     "rioShort": "{{name}}: {{n}} kanal için Rio girişi yok"
   },
   "importError": {

@@ -25,6 +25,8 @@ it('device tabs: arrows walk the tabs, Alt + arrow moves a device, F2 renames, o
   await app.user.clear(field)
   await app.user.type(field, 'FOH{Enter}')
   expect(names()).toContain('FOH')
+  // the renamed tab takes the focus back a frame later
+  await waitFor(() => expect(within(tabs).getByRole('tab', { name: 'FOH' })).toHaveFocus())
   await app.user.keyboard('{End}')
   await waitFor(() => expect(within(tabs).getByRole('tab', { name: '+ Cihaz' })).toHaveFocus())
 }, 30_000)

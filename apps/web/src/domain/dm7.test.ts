@@ -14,7 +14,6 @@ function add(ws: Workspace, ...types: string[]) {
   }
   return ws
 }
-const keys = (ws: Workspace) => setupStatus(ws).lines.map((l) => l.msg.key)
 
 describe('Yamaha DM7', () => {
   it('is a mixer in the catalog with its 52 rear jacks and its own drawings', () => {
@@ -28,20 +27,17 @@ describe('Yamaha DM7', () => {
     expect(deviceModel('dm7')?.type).toBe('dm7')
   })
 
-  it('sources come from a Rio by default (Mert 19 Dec 2026): with no Rio nothing is plugged in and the panel warns', () => {
+  it('sources come from a Rio by default (Mert 19 Dec 2026): with no Rio nothing is plugged in, and the panel does not remark on it (Mert 30 Dec 2026)', () => {
     const ws = toggleSource(add(base(), 'dm7'), 'builtin')
     expect(cableInto(ws, 'dm7-1:IN1')).toBeUndefined()
-    expect(keys(ws)).toContain('status.noRio')
-    expect(keys(toggleSource(add(base(), 'dm7'), 'builtin'))).toContain('status.noRio')
+    expect(setupStatus(ws).lines.filter((l) => l.led === 'warn')).toEqual([])
   })
 
-  it('no warning without a source, or once the user cables the rear by hand', () => {
-    expect(keys(add(base(), 'dm7'))).not.toContain('status.noRio')
+  it('cabled by hand into the rear: the hand-plugged input is what it plays', () => {
     let ws = toggleSource(add(base(), 'dm7'), 'builtin')
     const r = connect(ws, sourceOutputs(ws)[4], 'dm7-1:IN5')
     if (!r.ok) throw new Error(r.error)
     ws = r.ws
-    expect(keys(ws)).not.toContain('status.noRio')
     // the hand-plugged input is a feed of the playing DM7, named by its cable end
     expect(trackFeeds(ws, 'dm7-1')).toEqual([{ track: 4, port: 'dm7-1:IN5' }])
   })
@@ -52,7 +48,6 @@ describe('Yamaha DM7', () => {
     expect(cableInto(ws, 'dm7-1:IN1')).toBeUndefined()
     expect(needsSplitter(ws)).toBe(false)
     expect(ws.devices.some((d) => d.type === 'splitter32')).toBe(false)
-    expect(keys(ws)).not.toContain('status.noRio')
   })
 
   it('too few Rio inputs for the source: the panel says how many channels are left out', () => {
@@ -65,7 +60,6 @@ describe('Yamaha DM7', () => {
   it('X32 projects are unchanged: with no Rio the source still goes into its rear', () => {
     const ws = toggleSource(add(base(), 'x32'), 'builtin')
     expect(cableInto(ws, 'x32-1:IN1')).toBeDefined()
-    expect(keys(ws)).not.toContain('status.noRio')
   })
 
   it('a broken saved DM7 opens as the factory console', () => {

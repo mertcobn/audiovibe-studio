@@ -14,3 +14,4 @@ export const pm7Model: DeviceModel<Pm7State> = {
 
 export { OUTPUT_JACKS, PM7_CANVAS, PM7_JACKS, PM7_REAR_CANVAS } from './layout'
 export { createPm7State, parsePm7State, type Pm7State } from './model/state'
+export { repatch } from './model/repatch'

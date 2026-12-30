@@ -2,8 +2,10 @@
 // panel listens either to the mixer's PHONES or to the speakers and in-ears on stage.
 import type { Feed, Listener, Place } from '@audiovibe/engine'
 import { findDeviceType } from './catalog'
-import { networkBoxes } from './units'
+import { deviceOn, networkBoxes } from './units'
 import { cableInto, cablesFrom, sourceOutputs, type Device, type Workspace } from './workspace'
+
+export { deviceOn } from './units'
 
 export type Hear = 'phones' | 'stage'
 /** Where a PA, sub or side fill plays in the computer's stereo image. */
@@ -154,12 +156,6 @@ export function setSide(ws: Workspace, deviceId: string, side: Side): Workspace 
 /** The Rio the mixer listens to: the first stage box (the one the source wires itself to). */
 export function mixerRio(ws: Workspace): Device | undefined {
   return ws.devices.find((d) => categoryOf(d) === 'stagebox')
-}
-
-/** A Rio switched off on its own panel (Rio3224-D2 `power`) passes no signal, in or out. */
-export function deviceOn(ws: Workspace, deviceId: string): boolean {
-  const s = ws.deviceState?.[deviceId]
-  return !(s && typeof s === 'object' && (s as { power?: unknown }).power === false)
 }
 
 const devicePart = (end: string) => end.slice(0, end.indexOf(':'))

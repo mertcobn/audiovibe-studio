@@ -1,4 +1,4 @@
-// DM7 turu (gerçek tarayıcıda): DM7 kataloğda, kaynak Rio'dan gelir (Mert 19 Aralık 2026); Rio yoksa uyarı.
+// DM7 turu (gerçek tarayıcıda): DM7 kataloğda, kaynak Rio'dan gelir (Mert 19 Aralık 2026).
 // Ses (aşama 4): kaynak Rio'ya takılı, Dante ile DM7'ye gelir, DM7 Rio'nun head amp'ını açar, PHONES duyulur
 // (E2E_OPUS gerekir, panel.mjs gibi). Çalıştırma: node e2e/dm7.mjs (port 5202)
 import { spawn } from 'node:child_process'
@@ -56,7 +56,7 @@ const errors = []
 sp.on('pageerror', (e) => errors.push(String(e)))
 sp.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
 
-await step('DM7 + the site\'s sounds, no Rio: nothing is plugged in, the panel says "Rio yok"', async () => {
+await step('DM7 + the site\'s sounds, no Rio: nothing is plugged in, the panel does not remark on it', async () => {
   await sp.goto(BASE + '/login')
   await sp.getByRole('button', { name: /Önizlemeyi aç/ }).click()
   await sp.getByRole('link', { name: '+ Yeni proje' }).first().click()
@@ -64,12 +64,13 @@ await step('DM7 + the site\'s sounds, no Rio: nothing is plugged in, the panel s
   await sp.getByRole('button', { name: 'Oluştur' }).click()
   await sp.getByRole('button', { name: 'Yamaha DM7 ekle', exact: true }).click()
   await sp.getByRole('button', { name: 'Hazır kayıtlar' }).click()
-  await sp.getByText('DM7 1: Rio yok').first().waitFor()
+  await sp.waitForTimeout(300)
+  expect((await sp.getByText('Rio yok').count()) === 0, 'a remark on the missing Rio')
 })
-await step('with a Rio the warning goes away (the source plugs into the Rio)', async () => {
+await step('a Rio is added (the source plugs into the Rio)', async () => {
   await sp.getByRole('button', { name: 'Yamaha Rio3224-D ekle', exact: true }).click()
   await sp.waitForTimeout(300)
-  expect((await sp.getByText('DM7 1: Rio yok').count()) === 0, 'warning still shown')
+  expect((await sp.getByText('Rio yok').count()) === 0, 'a remark on the Rio')
 })
 await step('the DM7 tab opens front and rear', async () => {
   await sp.getByRole('link', { name: 'Projeye dön' }).click()

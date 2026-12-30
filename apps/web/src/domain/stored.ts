@@ -32,6 +32,7 @@ export function readStored(raw: unknown): Workspace | null {
   }
   const uploads = parseUploads(raw.uploads)
   if (uploads.length) ws = { ...ws, uploads }
+  if (raw.rackSource === true) ws = { ...ws, rackSource: true }
   // eski band cihazının kabloları normalizeWorkspace'te kaynağa çevrilir: onlara dokunulmaz
   const legacy = new Set(devices.filter((d) => d.type === LEGACY_BAND || RETIRED.includes(d.type)).map((d) => `${d.id}:`))
   const old = (end: string) => [...legacy].some((p) => end.startsWith(p))

@@ -5,7 +5,7 @@ import { setHeadAmpHpf } from '@audiovibe/engine'
 import { haKey, rioHa, rioHpfHz, rioState, withMixerHa, type RioState } from './rioSync'
 import { dm7ToRio, putRioHa, rioToDm7, type Dm7Ha } from './dm7Rio'
 import { gainsToSet } from '../../domain/uploads'
-import { markStartup, mixerStartup, savedStartup, setDeviceState, sourceDevices, type Workspace } from '../../domain/workspace'
+import { markStartup, mixerStartup, pm7Moves, savedStartup, setDeviceState, sourceDevices, type Workspace } from '../../domain/workspace'
 import { usePanelStore } from '../../state/PanelProvider'
 /** Like the CL5 (AudioHost CL5_SAVE_MS): a change is written at most this long after. */
 const SAVE_MS = 1500
@@ -24,6 +24,10 @@ export interface RioMixer<S extends { channels: Dm7Ha[] }> {
   setRacks?: (racks: { unit: number; state: unknown }[]) => void
   /** Mikserin bir kutuya head amp dışında yazdığı (yalnız PM7: RPio622). */
   toBox?: (state: S, box: string, own: RioState) => RioState
+  /** The source went to another stage box by itself (yalnız PM7: Rio ↔ RPio622): the input patch goes with it. */
+  follow?: (moves: ReadonlyMap<string, string>) => void
+  /** The opening patch also hears the tracks that come in elsewhere (yalnız PM7). */
+  strays?: (state: S, tracks: (string | null)[]) => S
   edit: (fn: (d: { channels: Dm7Ha[] }) => void) => void
   onEdit: (cb: () => void) => () => void
   /** Her kanalın aldığı giriş ('Y1.5', 'dm7-1:IN5'). */
@@ -70,7 +74,13 @@ export function RioMixerHost<S extends { channels: Dm7Ha[] }>({ ws, deviceId, mi
   /** Every source is heard at once; with none (Sessiz) a PM7 opens unpatched, as from the factory. */
   const wantsPatch = (w: Workspace) => sourceDevices(w).length > 0
   const freshNow = (w: Workspace) => ({ rack: sourceRack(w), patched: wantsPatch(w) })
-  const opening = (mix: RioMixer<S>, w: Workspace) => mix.startup(mixerStartup(w), mix.setRacks ? sourceRack(w) : null, wantsPatch(w))
+  const opening = (mix: RioMixer<S>, w: Workspace) => {
+    const s = mix.startup(mixerStartup(w), mix.setRacks ? sourceRack(w) : null, wantsPatch(w))
+    if (!mix.strays) return s
+    const tracks: (string | null)[] = []
+    for (const f of trackFeeds(w, deviceId)) if (/^[YM]/.test(f.port) && !(tracks[f.track]?.[0] === 'M')) tracks[f.track] = f.port
+    return mix.strays(s, Array.from(tracks, (p) => p ?? null))
+  }
   /** A console opened from its opening list and not edited yet follows the source to another stage box, and is patched when a source is chosen. */
   const untouched = useRef<{ rack: number | null; patched: boolean } | null>(null)
   /** The startup (line check / plain) the open console follows. */
@@ -109,6 +119,18 @@ export function RioMixerHost<S extends { channels: Dm7Ha[] }>({ ws, deviceId, mi
     }
   }
 
+  /** The project as the console last followed it. */
+  const followed = useRef(ws)
+  /** A device or a source added or taken out moved the source: the console on screen is patched after it (cables moved by hand are not followed). */
+  const followBox = () => {
+    const mix = mod.current
+    const w = stored()
+    const was = followed.current
+    if (!mix || !w) return
+    followed.current = w
+    if (mix.follow && !untouched.current && (was.devices !== w.devices || was.sources !== w.sources)) mix.follow(pm7Moves(was, w))
+  }
+
   /** The network → mixer; a Rio's own panel change → mixer; a Rio that joins takes the mixer's head amps. */
   const syncRios = () => {
     const mix = mod.current
@@ -123,12 +145,15 @@ export function RioMixerHost<S extends { channels: Dm7Ha[] }>({ ws, deviceId, mi
       mix.load(deviceId, opening(mix, w))
       untouched.current = freshNow(w)
     }
+    followBox()
+    // following wrote the console's head amps to the box the source is in now: what was read before is old
+    const now = stored() ?? w
     for (const id of rioSeen.current.keys()) if (!rios.some((r) => r.device.id === id)) rioSeen.current.delete(id)
-    const ports = portsOf(w)
+    const ports = portsOf(now)
     // The HPF of a Rio's head amp is the Rio's own (set on its panel): it filters what the mixer takes over Dante.
     const hpf: Record<string, number> = {}
     for (const { device: rio, box } of rios) {
-      const cur = rioState(rio.type, w.deviceState?.[rio.id])
+      const cur = rioState(rio.type, now.deviceState?.[rio.id])
       if (!cur?.power) continue
       const hz = rioHpfHz(rio.type, cur)
       cur.ha.forEach((h, i) => {
@@ -137,7 +162,7 @@ export function RioMixerHost<S extends { channels: Dm7Ha[] }>({ ws, deviceId, mi
     }
     setHeadAmpHpf(hpf)
     for (const { device: rio, box } of rios) {
-      const cur = rioState(rio.type, w.deviceState?.[rio.id])
+      const cur = rioState(rio.type, now.deviceState?.[rio.id])
       if (!cur) continue
       if (!rioSeen.current.has(rio.id)) {
         pushToRio(rio.id)
@@ -193,6 +218,7 @@ export function RioMixerHost<S extends { channels: Dm7Ha[] }>({ ws, deviceId, mi
       const saved = latest.current.deviceState?.[deviceId]
       mix.load(deviceId, saved === undefined ? opening(mix, latest.current) : mix.parse(saved))
       startup.current = mixerStartup(latest.current)
+      followed.current = latest.current
       if (canPlay) void mix.start()
       mod.current = mix
       let timer: ReturnType<typeof setTimeout> | null = null
