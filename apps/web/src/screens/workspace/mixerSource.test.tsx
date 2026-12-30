@@ -141,10 +141,13 @@ describe('pm7: an RPio622 beside the Rio (Mert, 30 Dec 2026)', () => {
     await waitFor(() => expect(t.live.getState().state!.racks.map((r) => r.unit)).toEqual([1]))
     t.plays('M1.')
     expect(t.live.getState().state!.patch.inputs[0]).toBe('RPIO 1')
+    // the head amps are the console's, not the ones the new box came with
+    expect([0, 3, 24].map((k) => t.live.getState().state!.channels[k].gain)).toEqual([15, edited ? 41 : 18, 35])
+    await waitFor(() => expect((t.now().deviceState!['rpio622-1'] as { ha: { gain: number }[] }).ha[24].gain).toBe(35))
     t.remove('rpio622-1')
     await waitFor(() => expect(t.live.getState().state!.racks).toEqual([]))
     t.plays('Y1.')
-    if (edited) expect(t.live.getState().state!.channels[3].gain).toBe(41)
+    expect(t.live.getState().state!.channels[3].gain).toBe(edited ? 41 : 18)
   })
 
   it('what is saved is what was on screen', async () => {

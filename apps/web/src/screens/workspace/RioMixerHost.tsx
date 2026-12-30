@@ -146,12 +146,14 @@ export function RioMixerHost<S extends { channels: Dm7Ha[] }>({ ws, deviceId, mi
       untouched.current = freshNow(w)
     }
     followBox()
+    // following wrote the console's head amps to the box the source is in now: what was read before is old
+    const now = stored() ?? w
     for (const id of rioSeen.current.keys()) if (!rios.some((r) => r.device.id === id)) rioSeen.current.delete(id)
-    const ports = portsOf(w)
+    const ports = portsOf(now)
     // The HPF of a Rio's head amp is the Rio's own (set on its panel): it filters what the mixer takes over Dante.
     const hpf: Record<string, number> = {}
     for (const { device: rio, box } of rios) {
-      const cur = rioState(rio.type, w.deviceState?.[rio.id])
+      const cur = rioState(rio.type, now.deviceState?.[rio.id])
       if (!cur?.power) continue
       const hz = rioHpfHz(rio.type, cur)
       cur.ha.forEach((h, i) => {
@@ -160,7 +162,7 @@ export function RioMixerHost<S extends { channels: Dm7Ha[] }>({ ws, deviceId, mi
     }
     setHeadAmpHpf(hpf)
     for (const { device: rio, box } of rios) {
-      const cur = rioState(rio.type, w.deviceState?.[rio.id])
+      const cur = rioState(rio.type, now.deviceState?.[rio.id])
       if (!cur) continue
       if (!rioSeen.current.has(rio.id)) {
         pushToRio(rio.id)
