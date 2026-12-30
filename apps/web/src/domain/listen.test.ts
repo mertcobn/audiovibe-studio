@@ -1,5 +1,5 @@
-import { addDevice, connect, disconnect, emptyWorkspace, toggleSource, type Workspace } from './workspace'
-import { isHeard, listenerPlace, listeners, listenOf, mixerHearing, mixerRio, mixerRole, parseListen, phonesMixer, setHear, setPhones, setSide, toggleListen, trackFeeds } from './listen'
+import { addDevice, connect, disconnect, emptyWorkspace, removeDevice, toggleSource, type Workspace } from './workspace'
+import { followMixer, isHeard, listenerPlace, listeners, listenOf, mixerHearing, mixerRio, mixerRole, parseListen, phonesMixer, phonesRio, setHear, setPhones, setSide, toggleListen, trackFeeds } from './listen'
 import { rioUnit } from './units'
 
 const base = () => emptyWorkspace({ id: 'w1', kind: 'project', name: 'Test', now: '2026-12-08T00:00:00.000Z' })
@@ -228,7 +228,7 @@ describe('three mixers: which of them the computer plays', () => {
 
 describe('a Rio3224-D3\'s own PHONES (RM p.16, p.27-28)', () => {
   it('picked, the mixers give the speakers nothing; the mixer\'s PHONES again drops it', async () => {
-    const { mixerPhones, phonesRio } = await import('./listen')
+    const { mixerPhones } = await import('./listen')
     const ws = add(base(), 'cl5', 'rio3224d3', 'wedge')
     const rio = ws.devices.find((d) => d.type === 'rio3224d3')!.id
     const cl5 = ws.devices.find((d) => d.type === 'cl5')!.id
@@ -239,5 +239,63 @@ describe('a Rio3224-D3\'s own PHONES (RM p.16, p.27-28)', () => {
     expect(phonesRio(back)).toBeUndefined()
     expect(listenOf(back).hear).toBe('phones')
     expect(phonesRio(setHear(picked, 'stage'))).toBeUndefined()
+  })
+})
+
+// Mert, 30 Aralık 2026: "rio dinlemeyi seçince neden siyah oluyor ekran (...) en son hangi mixerdeyse o kalsın rio için"
+describe('a Rio3224-D3\'s PHONES with mixers that cannot sound together: the mixer last opened stays the one that plays', () => {
+  const rio = 'rio3224d3-1'
+  /** FOH PM7, MON DM7, REC CL5; the REC tab was the last one opened. */
+  const onRec = () => followMixer(add(base(), 'pm7', 'dm7', 'cl5', 'rio3224d3'), 'cl5-1')
+
+  it('picking the Rio keeps the CL5; opening another mixer changes only which one plays, the Rio stays heard', () => {
+    let ws = setPhones(onRec(), rio)
+    expect([phonesRio(ws), phonesMixer(ws)]).toEqual([rio, 'cl5-1'])
+    ws = followMixer(ws, 'dm7-1')
+    expect([phonesRio(ws), phonesMixer(ws)]).toEqual([rio, 'dm7-1'])
+    ws = followMixer(ws, 'pm7-1')
+    expect([phonesRio(ws), phonesMixer(ws)]).toEqual([rio, 'pm7-1'])
+    // a tab that is not a mixer's, and the one that already plays, change nothing
+    expect(followMixer(ws, rio)).toBe(ws)
+    expect(followMixer(ws, 'pm7-1')).toBe(ws)
+  })
+
+  it('the stage and back, and a second pick, keep the mixer too', () => {
+    const ws = setHear(setPhones(onRec(), rio), 'stage')
+    expect(phonesMixer(ws)).toBe('cl5-1')
+    expect(phonesMixer(setPhones(ws, rio))).toBe('cl5-1')
+  })
+
+  it('FOH, MON or REC picked: that mixer is heard, nothing of the Rio is left', () => {
+    const ws = setPhones(setPhones(onRec(), rio), 'dm7-1')
+    expect(phonesRio(ws)).toBeUndefined()
+    expect(listenOf(ws)).toEqual({ ...listenOf(onRec()), phones: 'dm7-1' })
+  })
+
+  it('it is saved with the project; a project saved before this opens on FOH and follows the first tab opened', () => {
+    const ws = setPhones(onRec(), rio)
+    const read = parseListen(JSON.parse(JSON.stringify(ws.listen)), ws)
+    expect(phonesMixer({ ...ws, listen: read })).toBe('cl5-1')
+    const { mixer: _, ...old } = listenOf(ws)
+    expect(phonesMixer({ ...ws, listen: old })).toBe('pm7-1')
+    expect(phonesMixer(followMixer({ ...ws, listen: old }, 'cl5-1'))).toBe('cl5-1')
+    expect(parseListen({ ...old, mixer: 'gone' }, ws)?.mixer).toBeUndefined()
+  })
+
+  it('the Rio taken out: the mixer that played is heard; the mixer taken out: FOH plays and the Rio stays heard', () => {
+    const ws = setPhones(onRec(), rio)
+    const noRio = removeDevice(ws, rio)
+    expect([phonesRio(noRio), phonesMixer(noRio)]).toEqual([undefined, 'cl5-1'])
+    expect(phonesMixer(followMixer(noRio, 'dm7-1'))).toBe('dm7-1')
+    const noCl5 = removeDevice(ws, 'cl5-1')
+    expect([phonesRio(noCl5), phonesMixer(noCl5)]).toEqual([rio, 'pm7-1'])
+  })
+
+  it('one mixer, and CL5s only: as before', () => {
+    for (const types of [['cl5'], ['cl5', 'cl5']]) {
+      const ws = add(base(), ...types, 'rio3224d3')
+      expect(listenOf(setPhones(ws, rio))).toEqual({ ...listenOf(ws), phones: rio })
+      expect(phonesMixer(setPhones(ws, rio))).toBe('cl5-1')
+    }
   })
 })

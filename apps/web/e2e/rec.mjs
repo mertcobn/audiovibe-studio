@@ -133,6 +133,40 @@ await step('three CL5s on the stage: the monitor CL5\'s PA still plays while the
   expect(off === -Infinity || off < -90, `unplugged ${off}`)
 })
 
+// Mert, 30 Aralık 2026: "rio dinlemeyi seçince ekran siyah olmasın, en son hangi mixerdeyse o kalsın"
+const RIO_PHONES = 'Rio3224-D3 1 PHONES'
+const drawn = async (type) => {
+  await sp.locator(`.${type}-root`).first().waitFor({ timeout: 20000 })
+  for (const other of ['pm7', 'dm7', 'cl5'].filter((x) => x !== type)) expect(await sp.locator(`.${other}-root`).count() === 0, `${other} drawn too`)
+}
+const pressed = async (name) => (await bar.getByRole('button', { name, exact: true }).getAttribute('aria-pressed')) === 'true'
+await step('PM7, DM7, CL5 and a Rio3224-D3: its PHONES picked, the CL5 on screen stays drawn', async () => {
+  await project('Rio PHONES', ['Yamaha RIVAGE PM7', 'Yamaha DM7', 'Yamaha CL5', 'Yamaha RPio622', 'Yamaha Rio3224-D3'])
+  await open()
+  await sp.getByRole('tab', { name: 'CL5 1', exact: true }).click()
+  await drawn('cl5')
+  await bar.getByRole('button', { name: RIO_PHONES, exact: true }).click()
+  await sp.waitForTimeout(1500)
+  await sp.screenshot({ path: OUT + 'rec-rio-phones-cl5.png' })
+  await drawn('cl5')
+  expect(await pressed(RIO_PHONES), 'the Rio is the one heard')
+})
+await step('the Rio still heard: every mixer tab opened is drawn, also after a reload; REC brings the CL5 back', async () => {
+  for (const [tab, type] of [['DM7 1', 'dm7'], ['PM7 1', 'pm7'], ['CL5 1', 'cl5'], ['DM7 1', 'dm7']]) {
+    await sp.getByRole('tab', { name: tab, exact: true }).click()
+    await drawn(type)
+    expect(await pressed(RIO_PHONES), `the Rio is the one heard on ${tab}`)
+    await sp.screenshot({ path: OUT + `rec-rio-phones-tab-${type}.png` })
+  }
+  await sp.waitForTimeout(3000) // saved
+  await sp.reload()
+  await drawn('dm7')
+  expect(await pressed(RIO_PHONES), 'the Rio is the one heard after a reload')
+  await bar.getByRole('button', { name: 'REC', exact: true }).click()
+  await drawn('cl5')
+  expect(await pressed('REC'), 'REC picked')
+})
+
 console.log(JSON.stringify(results))
 console.log(errors.length ? `console errors:\n${errors.slice(0, 5).join('\n')}` : 'no console errors')
 console.log(`${pass} ok, ${fails.length} fail`)
