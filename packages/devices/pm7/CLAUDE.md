@@ -17,7 +17,7 @@ RPio622 (TWINLANe): `RPIO n` girişleri, `patch.twin` çıkışları, `state.rac
 - Ekran yazısı denetimi: `node e2e/screen-text.mjs <klasör> shots '<regex>'` (dev sunucusu 5310); taşan yazıyı bulur, her ekranı çeker.
 - SAVE/LOAD ve CSV (OM s.344-353): `model/files.ts` (saf), dosya işini `live.ts` `driveFile` yapar (`ui.file` sayaçlı istek); USB bellek bu bilgisayar: SAVE .PM7ALL/.PM7PART (sitenin kendi biçimi) ve audiovibe.pm7 JSON indirir, LOAD ikisini de açar. Pencereler `ui/Files.tsx`.
 - MAINTENANCE (OM s.387-394): `model/maint.ts` FADER CALIB adımları, TOUCH CALIB çarpıları, PORT TRIM (`setup.trim`, giriş head amp'a, çıkış jaka), SYSTEM LOG (`state.log`, açılış, Rio bulundu/kayboldu, kalibrasyon), LICENSE (sitenin parçaları).
-- Çizili ama çalışmayan: SURROUND, DEVICE SYNC'te SYNC (eşitlenecek bir şey yok: soluk), TWINLANe'de boş M yuvası (RACK SELECT ile çevrimdışı takma yok), DEVICE SELECT'te DEVICE IDENTIFY (soluk).
+- Çizili ama çalışmayan: SURROUND, DEVICE SYNC'te SYNC (eşitlenecek bir şey yok: soluk), DEVICE SELECT'te DEVICE IDENTIFY (soluk).
 - MIDI: `model/midi.ts` (gelen/giden, MTC, MMC, clock), `model/midiSend.ts`, `model/midiMenu.ts`, `ui/MidiPages.tsx`; tarayıcı tarafı `midi.ts` (Web MIDI; izin yalnız kullanılınca istenir, Safari'de yok). MTC ENGINE ve CONSOLE ikisi de bilgisayarın kapılarıdır. TC IN = bilgisayarın ses girişindeki LTC (`audio/ltcWorklet.ts`, `model/timeCode.ts`).
 - GPI: `model/gpo.ts` (FADER START/STOP/TALLY, sahne GPI'ı). Tarayıcıda GPI jakı yoktur: OUT lambaları gösterir, GPI IN lambaları sabittir.
 - TODO(verify), MIDI: CC parametrelerinin tam listesi RIVAGE PM Data List s. 43'te (indirilemedi; kılavuz resmindekiler ve belli olanlar var), CC değerleri, BANK 1 = LSB 0, sahnenin TALLY'si, DIRECT ile yazma.

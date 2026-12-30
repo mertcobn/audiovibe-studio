@@ -2,6 +2,7 @@
 // The manual's pictures of these windows are not at hand (only their numbered parts): placed in the style of the console's other windows.
 // TODO(verify) every position and colour here against the OM's pictures of p.130-140.
 
+import { RACK_TYPES } from '../model/twin'
 import { BITS, deviceName, deviceStatus, LATENCIES, modelOf, PATCH_BY, PATCH_COLS, patchCols, patched, patchEditable, PATCH_ROWS, patchRows, SECONDARY, SELECT_TABS, selectOk, sourceOf, SUPPORTED, unitText, usedSlots, type DanteDevice } from '../model/dante'
 import type { ReactNode } from 'react'
 import { activeInputs } from '../model/patch'
@@ -188,8 +189,21 @@ function IoDevice({ t, slot }: { t: Tools; slot: number }) {
 }
 
 /** Whichever HY SLOT2 window is open over SYSTEM CONFIG. */
+/** RACK SELECT behind an empty M1-M8 of TWINLANe (OM p.112): the rack set there before it is connected. TODO(verify) the layout. */
+function RackSelect({ t, unit }: { t: Tools; unit: number }) {
+  const pick = t.s.ui.dt.pick
+  return (
+    <Frame t={t} title="RACK SELECT" y1={602} tools={<>{t.rect(160, 9, 320, 38, '#0f1011', 1.4)}{t.text(240, 24, 12.5, `TWINLANe M${unit}`)}</>}>
+      {t.rect(300, 120, 724, 420, PLATE, 2)}{t.text(512, 136, 11.5, 'I/O RACK', 'is-grey')}
+      {RACK_TYPES.map((m, i) => <g key={m} data-btn={`tw-pick|${i}`} role="button" className="pm7-btn">{t.rect(320, 152 + i * 40, 704, 186 + i * 40, pick === i ? '#a9a9ac' : '#1b1c1e', 1, '#3a3c41', 0.6)}{t.text(340, 169 + i * 40, 13, m, pick === i ? 'is-dark' : '', 'start')}</g>)}
+      {t.btn(370, 520, 486, 560, 'CANCEL', 'dark', 'close|')}{t.btn(541, 520, 657, 560, 'OK', 'dark', 'tw-ok|')}
+    </Frame>
+  )
+}
+
 export function DanteWindows({ t }: { t: Tools }) {
   const [verb, a] = t.s.ui.sub.split('|')
+  if (verb === 'tw-sel') return <RackSelect t={t} unit={Number(a)} />
   if (verb === 'dt-sel') return <DeviceSelect t={t} slot={Number(a)} />
   if (verb === 'dt-io') return <IoDevice t={t} slot={Number(a)} />
   if (verb === 'dt-setup') return <DanteSetup t={t} />

@@ -410,6 +410,8 @@ export interface Pm7State {
   patch: { inputs: string[]; inputsB: string[]; useB: boolean[]; outputs: string[]; dante: string[]; twin: string[]; rec: string[] }
   /** The RPio622s found on TWINLANe (the panel's switched-on ones). Not in scenes. */
   racks: IoRack[]
+  /** M1-M8 set to an RPio622 by RACK SELECT while no rack is there (offline setting, OM p.112). */
+  offRacks: number[]
   /** The racks on the Dante network of HY SLOT2 (the panel's switched-on Rios): UNIT ID and model. Not in scenes. */
   online: { unit: number; model: string }[]
   /** HY SLOT2: the DEVICE RACK, the DANTE PATCH and DANTE SETUP (model/dante.ts). Not in scenes. */
@@ -607,6 +609,7 @@ export function createPm7State(): Pm7State {
       rec: ['', ''],
     },
     racks: [],
+    offRacks: [],
     online: [],
     dante: createDante(),
     usbFiles: [],
@@ -775,6 +778,7 @@ export function parsePm7State(raw: unknown): Pm7State {
   s.rack = repairRack(r.rack)
   s.io = repairIo(r.io)
   s.dante = repairDante({ ...s.dante, off: (r.dante?.off ?? []) as number[] })
+  s.offRacks = [...new Set((Array.isArray(r.offRacks) ? r.offRacks : []).filter((u) => Number.isInteger(u) && u >= 1 && u <= 8))].sort((a, b) => a - b)
   s.online = (Array.isArray(r.online) ? r.online : []).filter((x) => x && Number.isInteger(x.unit) && typeof x.model === 'string').map((x) => ({ unit: x.unit, model: x.model }))
   s.talk.groups = s.talk.groups.map((_, i) => record(r.talk?.groups?.[i], (v) => v === true))
   s.osc.to = record(r.osc?.to, (v) => v === true)

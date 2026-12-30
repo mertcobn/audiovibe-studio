@@ -2,6 +2,7 @@
 // DELAY COMPENSATION (p.128), WORD CLOCK (p.129), Dante (p.130-131), MIDI/GPI (p.374-384), MAINTENANCE (p.387-391), DATE/TIME (p.396),
 // CONSOLE LOCK (p.399-400). In the places of the manual's pictures; what those show of the CS-R10 is this console's here.
 
+import { offlineRacks } from '../model/twin'
 import { useEffect, useState, type ReactNode } from 'react'
 import { getPath } from '../model/menuPath'
 import { RACK_INS } from '../model/patch'
@@ -48,7 +49,7 @@ function Config({ t, hy }: { t: Tools; hy: boolean }) {
       {tabBar(t)}{subTabs(t, [['setup/config', 'TWINLANe'], ['setup/hy', 'HY SLOT2']], hy ? 'setup/hy' : 'setup/config', 49, 104, 115)}
       {hy ? <HySlot t={t} surface={(x, y, w, h) => <Surface t={t} x={x} y={y} w={w} h={h} />} /> : (
         <g>
-          {range(8).map((i) => <g key={i}>{t.rect(157 + i * 85, 92, 239 + i * 85, 219, PLATE, 2)}{t.text(198 + i * 85, 102, 13, `M${i + 1}`, 'is-grey')}{t.field(160 + i * 85, 112, 236 + i * 85, 217, '', { id: t.s.racks.some((r) => r.unit === i + 1) ? `page|setup/io/M${i + 1}` : undefined })}{t.s.racks.filter((r) => r.unit === i + 1).map((r) => <g key={r.unit}><Rack t={t} x={160 + i * 85} r={r} />{t.line([[198 + i * 85, 219], [198 + i * 85, 235]], '#3f9f6e', 2)}</g>)}</g>)}
+          {range(8).map((i) => <g key={i}>{t.rect(157 + i * 85, 92, 239 + i * 85, 219, PLATE, 2)}{t.text(198 + i * 85, 102, 13, `M${i + 1}`, 'is-grey')}{t.field(160 + i * 85, 112, 236 + i * 85, 217, '', { id: t.s.racks.some((r) => r.unit === i + 1) ? `page|setup/io/M${i + 1}` : `tw-sel|${i + 1}` })}{t.s.racks.filter((r) => r.unit === i + 1).map((r) => <g key={r.unit}><Rack t={t} x={160 + i * 85} r={r} />{t.line([[198 + i * 85, 219], [198 + i * 85, 235]], '#3f9f6e', 2)}</g>)}{offlineRacks(t.s).includes(i + 1) && <g opacity={0.45} data-rack-offline={`M${i + 1}`}><Rack t={t} x={160 + i * 85} r={{ unit: i + 1, psuA: false, psuB: false, v48: false }} /></g>}</g>)}
           {t.rect(848, 173, 1015, 219, '#17181a', 1.4)}{t.text(931, 187, 13, 'TWINLANe', 'is-grey')}{t.text(931, 206, 13, `${t.s.racks.length * (RACK_INS + 32)}/400 channels used`, 'is-grey')}
           {t.line([[157, 235], [1014, 235]], '#3f9f6e', 2)}
           {t.rect(9, 250, 262, 436, PLATE, 2)}{t.text(61, 259, 13, 'CSD-R7', 'is-grey')}{psu(t, 22, 268)}
