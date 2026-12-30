@@ -34,6 +34,7 @@
 .pm7-print { fill: #e4e8f0; font-weight: 400; stroke: #e4e8f0; stroke-width: .34px; letter-spacing: .1px; word-spacing: 1.6px; }
 .pm7-print.is-small { stroke-width: .22px; letter-spacing: 0; }
 .pm7-print.is-scale { font-weight: 700; stroke-width: 0; }
+.pm7-print.is-edge { fill: #eef0f1; stroke: #eef0f1; stroke-width: .5px; word-spacing: 2.6px; }
 .pm7-print.is-wide { letter-spacing: .22px; word-spacing: 3px; }
 .pm7-headtext { fill: #20252e; stroke: #20252e; stroke-width: .3px; word-spacing: 1.8px; }
 .pm7-headtext.is-light { stroke-width: 0; letter-spacing: .1px; word-spacing: 1px; }
@@ -159,7 +160,8 @@
 .pm7-xlr-mould { stroke: #12161c; stroke-width: 1.4; stroke-dasharray: 2 1; }
 .pm7-xlr-key { fill: #1a1f27; }
 .pm7-xlr-gap { fill: #090b0f; }
-.pm7-edge-frame { fill: none; stroke: #cfd5df; stroke-width: 1.2; }
+.pm7-edge-frame { fill: none; stroke: #e6e9eb; stroke-width: 1.6; }
+.pm7-edge-scale { fill: none; stroke: #e6e9eb; stroke-width: 1.2; }
 .pm7-cord { fill: none; stroke: #08090b; stroke-width: 6; stroke-linecap: round; }
 .pm7-xlr-core { fill: #20262f; }
 .pm7-hole { fill: #050608; }

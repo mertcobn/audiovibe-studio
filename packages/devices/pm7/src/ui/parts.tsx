@@ -230,9 +230,10 @@ export const Defs = memo(function Defs() {
       {v('pm7-back', 0, 100, [[0, '#767c86'], [5, '#3d4353'], [20, '#404959'], [100, '#424b5a']])}
       {v('pm7-trim', 98, 1580, [[98, '#8f96a3'], [112, '#c6cbd4'], [126, '#ffffff'], [142, '#d8dce4'], [200, '#c3c8d1'], [640, '#aeb5c1'], [710, '#c5cbd5'], [755, '#f6f8fb'], [800, '#d8dde6'], [900, '#aab1be'], [1200, '#b5bbc8'], [1580, '#c4c9d5']])}
       {v('pm7-rail', 1579, 1610, [[1579, '#8b92a1'], [1582, '#dde1ea'], [1587, '#b3bac8'], [1597, '#c3c9d6'], [1602, '#a8afbe'], [1604, '#5e6675'], [1610, '#2f3643']])}
-      {v('pm7-under', 1825, 1967, [[1825, '#05070a'], [1836, '#10141b'], [1879, '#171c25'], [1890, '#0d1117'], [1950, '#141820'], [1967, '#0b0e13']])}
+      {v('pm7-under', 1825, 1967, [[1825, '#07080a'], [1840, '#15181c'], [1855, '#2a2f36'], [1868, '#4a505a'], [1880, '#535a65'], [1888, '#2e333a'], [1891, '#101215'], [1932, '#0c0e10'], [1942, '#2b3036'], [1954, '#59616b'], [1963, '#6b747f'], [1967, '#3a4048']])}
       {v('pm7-underlight', 1825, 1967, [[1825, '#e9f1ff'], [1860, '#7f93b8'], [1910, '#33405a'], [1967, '#151b28']])}
-      {v('pm7-edge-plate', 1855, 1961, [[1855, '#333b49'], [1862, '#252c38'], [1950, '#1d232d'], [1961, '#151a22']])}
+      {v('pm7-edge-plate', 1855, 1961, [[1855, '#383e48'], [1908, '#4c535f'], [1961, '#58606b']])}
+      {v('pm7-edge-face', 1890, 1967, [[1890, '#22262c'], [1897, '#4a5059'], [1945, '#5c636d'], [1963, '#6b747f'], [1967, '#3a4048']])}
       {v('pm7-hanger', -19, 19, [[-19, '#4a5362'], [0, '#262c37'], [19, '#1a1f28']])}
       {v('pm7-arm', 1609, 1825, [[1609, '#101318'], [1612, '#020203'], [1750, '#030303'], [1762, '#333333'], [1772, '#444444'], [1784, '#2c2c2c'], [1796, '#020203'], [1805, '#010102'], [1806.5, '#4a5160'], [1812, '#353b48'], [1814, '#0a0c11'], [1825, '#090b10']])}
       {v('pm7-cheek', 98, 1825, [[98, '#4a5465'], [112, '#3b4453'], [124, '#566171'], [136, '#444d5d'], [152, '#2a303d'], [200, '#1c212b'], [600, '#1c222c'], [690, '#212732'], [738, '#39414f'], [760, '#505b6b'], [784, '#454e5e'], [812, '#2d3441'], [845, '#1f252f'], [900, '#1d232d'], [1500, '#20252f'], [1700, '#232833'], [1825, '#1b2029']])}
@@ -241,6 +242,8 @@ export const Defs = memo(function Defs() {
       <linearGradient id="pm7-well-g" x1="0.2" y1="0" x2="0.4" y2="1">
         <stop offset="0" stopColor="#60687b" /><stop offset="0.45" stopColor="#4a5364" /><stop offset="1" stopColor="#3c4451" />
       </linearGradient>
+      <linearGradient id="pm7-chrome" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#d6d4d0" /><stop offset="0.35" stopColor="#8f8d8d" /><stop offset="0.6" stopColor="#6a6866" /><stop offset="0.8" stopColor="#c9c6c1" /><stop offset="1" stopColor="#7d7b79" /></linearGradient>
+      <linearGradient id="pm7-satin" x1="0" y1="0" x2="0.6" y2="1"><stop offset="0" stopColor="#e2e3e3" /><stop offset="0.5" stopColor="#d2d3d3" /><stop offset="1" stopColor="#b3b2b0" /></linearGradient>
       <radialGradient id="pm7-ball-g" cx="0.5" cy="0.35"><stop offset="0" stopColor="#2c333f" /><stop offset="0.55" stopColor="#181d25" /><stop offset="0.85" stopColor="#2c333f" /><stop offset="1" stopColor="#737c8c" /></radialGradient>
       <radialGradient id="pm7-foot-shadow"><stop offset="0.45" stopColor="#0b0e14" stopOpacity="0.6" /><stop offset="1" stopColor="#0b0e14" stopOpacity="0" /></radialGradient>
       <radialGradient id="pm7-hot" cx="0.5" cy="0.45"><stop offset="0" stopColor="#e2583e" stopOpacity="0.85" /><stop offset="0.6" stopColor="#b03822" stopOpacity="0.65" /><stop offset="1" stopColor="#7e1f12" stopOpacity="0" /></radialGradient>
@@ -270,6 +273,13 @@ export const Defs = memo(function Defs() {
       <symbol id="pm7-screw-light" overflow="visible">
         <circle r={7} fill="#c3c9d5" stroke="#4e5665" strokeWidth={1.3} />
         <path d="M0 -4L1.2 -1.2L4 0L1.2 1.2L0 4L-1.2 1.2L-4 0L-1.2 -1.2Z" fill="#12161d" />
+      </symbol>
+
+      <symbol id="pm7-screw-black" overflow="visible">
+        <circle r={7.6} fill="#050608" />
+        <circle r={6.4} fill="#1b1e23" stroke="#3a3f47" strokeWidth={0.7} />
+        <path d="M-1 -4.2H1V-1H4.2V1H1V4.2H-1V1H-4.2V-1H-1Z" fill="#030405" />
+        <path d="M-4.6 -3.4A5.7 5.7 0 0 1 2 -5.3" fill="none" stroke="#8b919b" strokeOpacity={0.6} strokeWidth={0.8} />
       </symbol>
 
       <symbol id="pm7-deck-foot" overflow="visible">
