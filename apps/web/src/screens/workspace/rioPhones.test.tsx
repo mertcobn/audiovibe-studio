@@ -53,11 +53,17 @@ it.each([['pm7', 'cl5'], ['cl5', 'x32'], ['cl5', 'dm7'], ['cl5', 'pm7']] as cons
   // the Rio's own tab: the mixer last opened goes on playing
   await t.tab('rio3224d3-1')
   expect(t.loaded()).toEqual([`${foh}-1`])
-  // back to a mixer's PHONES: its console comes on screen
+  // MON picked there: it plays, the Rio's tab stays open
   await t.pick('MON')
   await waitFor(() => expect(t.loaded()).toEqual([`${mon}-1`]))
   expect(t.heard()).toEqual(['MON'])
-  expect(t.app.router.state.location.search).toContain(`tab=${mon}-1`)
+  // the Rio again on the mixer's tab, then FOH: its console comes on screen
+  await t.tab(`${mon}-1`)
+  await t.pick(RIO)
+  await t.pick('FOH')
+  await waitFor(() => expect(t.loaded()).toEqual([`${foh}-1`]))
+  expect(t.heard()).toEqual(['FOH'])
+  await waitFor(() => expect(t.app.router.state.location.search).toContain(`tab=${foh}-1`))
   await t.leave()
 })
 
