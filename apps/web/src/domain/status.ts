@@ -42,8 +42,8 @@ export function setupStatus(ws: Workspace): { overall: LedState; lines: StatusLi
 const RIO_FED = new Set(['dm7', 'pm7'])
 
 /**
- * Rio'dan beslenen mikser (DM7, PM7): kaynak var ama Rio yok ve kaynak arkaya da elle takılmamışsa "Rio yok";
- * Rio'ların girişi kaynağa yetmiyorsa açıkta kalan kanal sayısı.
+ * Rio'dan beslenen mikserde (DM7, PM7) Rio'ların girişi kaynağa yetmiyorsa açıkta kalan kanal sayısı. Hiç Rio yoksa
+ * bir şey yazmaz (Mert, 30 Aralık 2026: "yoksa ses gelmez, ekleyince gelir").
  */
 export function rioLines(ws: Workspace): StatusLine[] {
   const mixer = ws.devices.find((d) => RIO_FED.has(d.type))
@@ -52,6 +52,6 @@ export function rioLines(ws: Workspace): StatusLine[] {
   const open = outs.filter((o) => cablesFrom(ws, o).length === 0).length
   if (!open) return []
   const rios = ws.devices.some((d) => findDeviceType(d.type)?.category === 'stagebox' && (d.type !== RACK_TYPE || mixer.type === 'pm7'))
-  if (!rios) return open === outs.length ? [{ led: 'warn', msg: { key: 'status.noRio', params: { name: mixer.label } }, deviceId: mixer.id }] : []
+  if (!rios) return []
   return [{ led: 'warn', msg: { key: 'status.rioShort', params: { name: mixer.label, n: open } }, deviceId: mixer.id }]
 }

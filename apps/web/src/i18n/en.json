@@ -249,7 +249,6 @@
     "missing": "{{name}}: {{jacks}} no cable",
     "noListener": "No listening device",
     "phones": "Listening: PHONES",
-    "noRio": "{{name}}: no Rio",
     "rioShort": "{{name}}: no Rio input for {{n}} channels"
   },
   "importError": {

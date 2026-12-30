@@ -14,7 +14,6 @@ function add(ws: Workspace, ...types: string[]) {
   }
   return ws
 }
-const keys = (ws: Workspace) => setupStatus(ws).lines.map((l) => l.msg.key)
 
 describe('Yamaha RIVAGE PM7', () => {
   it('is a mixer in the catalog with its 24 rear jacks and its own drawings', () => {
@@ -28,20 +27,17 @@ describe('Yamaha RIVAGE PM7', () => {
     expect(deviceModel('pm7')?.type).toBe('pm7')
   })
 
-  it('sources come from a Rio by default (Mert 19 Dec 2026): with no Rio nothing is plugged in and the panel warns', () => {
+  it('sources come from a Rio by default (Mert 19 Dec 2026): with no Rio nothing is plugged in, and the panel does not remark on it (Mert 30 Dec 2026)', () => {
     const ws = toggleSource(add(base(), 'pm7'), 'builtin')
     expect(cableInto(ws, 'pm7-1:IN1')).toBeUndefined()
-    expect(keys(ws)).toContain('status.noRio')
-    expect(keys(toggleSource(add(base(), 'pm7'), 'builtin'))).toContain('status.noRio')
+    expect(setupStatus(ws).lines.filter((l) => l.led === 'warn')).toEqual([])
   })
 
-  it('no warning without a source, or once the user cables the rear by hand', () => {
-    expect(keys(add(base(), 'pm7'))).not.toContain('status.noRio')
+  it('cabled by hand into the rear: the hand-plugged input is what it plays', () => {
     let ws = toggleSource(add(base(), 'pm7'), 'builtin')
     const r = connect(ws, sourceOutputs(ws)[4], 'pm7-1:IN5')
     if (!r.ok) throw new Error(r.error)
     ws = r.ws
-    expect(keys(ws)).not.toContain('status.noRio')
     // the hand-plugged input is a feed of the playing PM7, named by its cable end
     expect(trackFeeds(ws, 'pm7-1')).toEqual([{ track: 4, port: 'pm7-1:IN5' }])
   })
@@ -52,7 +48,6 @@ describe('Yamaha RIVAGE PM7', () => {
     expect(cableInto(ws, 'pm7-1:IN1')).toBeUndefined()
     expect(needsSplitter(ws)).toBe(false)
     expect(ws.devices.some((d) => d.type === 'splitter32')).toBe(false)
-    expect(keys(ws)).not.toContain('status.noRio')
   })
 
   it('too few Rio inputs for the source: the panel says how many channels are left out', () => {

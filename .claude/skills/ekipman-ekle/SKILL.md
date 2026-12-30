@@ -37,7 +37,7 @@ Bu skill CL5, X32 ve DM7 işlerinde Mert'in söylediklerinden ve tekrar eden hat
 - Basılı tutulacak tuşlar (SHIFT+tuş, SEL basılıyken komşu SEL) gerçek cihazdaki gibi çalışır.
 
 ### 1.4 Kaynak ve kablo kuralları (gerçek dünyadaki gibi)
-- **Dante'li konsol (CL5, DM7, Rio alan her mikser)**: kaynak varsayılan olarak **Rio'dan Dante ile** gelir. Arkadaki INPUT'a kendiliğinden takılmaz. Rio yoksa panel uyarır ("<Ad> 1: Rio yok"), Rio girişleri yetmiyorsa "n kanal için Rio girişi yok". Arka INPUT yalnız kullanıcı elle bağlarsa ya da splitter üzerinden. Yeni mikser `apps/web/src/domain/catalog.ts` `DANTE_MIXERS`'a eklenir.
+- **Dante'li konsol (CL5, DM7, Rio alan her mikser)**: kaynak varsayılan olarak **Rio'dan Dante ile** gelir. Arkadaki INPUT'a kendiliğinden takılmaz. Hiç Rio yoksa panel bir şey yazmaz (Mert, 30 Aralık 2026), Rio girişleri yetmiyorsa "n kanal için Rio girişi yok". Arka INPUT yalnız kullanıcı elle bağlarsa ya da splitter üzerinden. Yeni mikser `apps/web/src/domain/catalog.ts` `DANTE_MIXERS`'a eklenir.
 - **Dante'siz mikser (X32 gibi)**: kaynak doğrudan mikserin IN'ine takılır, Rio yok.
 - **Dante'li + Dante'siz birlikte (CL5 FOH + X32 MON)**: Analog splitter 32 **zorunlu** ve kendiliğinden eklenir (kaynak → IN, A → Rio, B → X32); eski projelere açılışta eklenir, sonuncusu silinemez. Yeni mikser bu kurala `needsSplitter`/`shareSource` (`apps/web/src/domain/workspace.ts`) ile uyar.
 - Rio head amp'ını mikser yönetir; Rio panelindeki gain ile mikserin gain'i iki yönlü eşitlenir. Rio UNIT ID'si kanal eşlemesini belirler (DM7: Y1 → ilk Dante bloğu, Y2 → sonraki).
