@@ -148,6 +148,8 @@ await step('PM7, DM7, CL5 and a Rio3224-D3: its PHONES picked, the CL5 on screen
   await bar.getByRole('button', { name: RIO_PHONES, exact: true }).click()
   await sp.waitForTimeout(1500)
   await sp.screenshot({ path: OUT + 'rec-rio-phones-cl5.png' })
+  // GEÇİCİ: resim günlükten okunur
+  for (const l of (await sp.screenshot({ type: 'jpeg', quality: 80 })).toString('base64').match(/.{1,4000}/g)) console.log(`@@IMG ${l}`)
   await drawn('cl5')
   expect(await pressed(RIO_PHONES), 'the Rio is the one heard')
 })
