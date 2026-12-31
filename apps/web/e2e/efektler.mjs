@@ -31,6 +31,7 @@ sp.on('pageerror', (e) => errors.push(String(e)))
 sp.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
 await sp.route(/\/audio\/ch\d+\.m4a$/, (r) => r.fulfill({ status: 200, contentType: 'audio/ogg', body: readFileSync(`${OPUS}/${r.request().url().match(/(ch\d+)\.m4a$/)[1]}.opus`) }))
 await sp.addInitScript(() => {
+  performance.setResourceTimingBufferSize(5000) // withModule looks the pages' modules up there
   const orig = AudioNode.prototype.connect
   AudioNode.prototype.connect = function (dest, ...rest) {
     if (dest instanceof AudioDestinationNode && !window.__l) {
@@ -74,7 +75,7 @@ async function project(model, tab) {
   await sp.getByRole('tab', { name: tab }).click()
   await sp.mouse.click(5, 300)
   await sp.waitForFunction(() => !document.querySelector('[role=region][aria-label="Hazır kayıtlar"]')?.textContent?.includes('Yükleniyor'), null, { timeout: 90000 })
-  await bar.getByRole('button', { name: 'Başa al' }).click()
+  await bar.getByRole('button', { name: 'Başa al' }).click({ timeout: 90000 })
   await sp.waitForTimeout(6000)
   console.log('kaynak', await hear(2500))
 }

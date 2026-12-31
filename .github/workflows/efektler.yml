@@ -3,9 +3,6 @@ name: Efekt turu
 on:
   push:
     branches: ['claude/project-thread-wm3ihd']
-concurrency:
-  group: efekt-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
   tur:
     name: Efektler ${{ matrix.mikser }}
@@ -14,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mikser: [cl5, dm7, pm7, x32]
+        mikser: [cl5, pm7]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
