@@ -287,7 +287,7 @@ export function pressJob(d: D, verb: string, a: string): boolean {
       if (!jobReady(d)) return true
       const page = jobPage(d)
       if (page === 'copy') copy(d)
-      else if (!a) d.ui.over = `CONFIRMATION|${page === 'move' ? 'Move the selected channels?' : 'Set the selected channels to default?'}|job-go~ok`
+      else if (!a) d.ui.over = page === 'move' ? 'CH MOVE|Applying these changes may cause\\na short audio interruption.\\nContinue?|job-go~ok' : 'CONFIRMATION|Set the selected channels to default?|job-go~ok'
       else { if (page === 'move') move(d); else toDefault(d); j.picks = j.from = ''; j.step = 'from' }
       return true
     }

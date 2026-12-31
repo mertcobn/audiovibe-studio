@@ -152,8 +152,9 @@ const eqField = (t: Tools, x: number, y: number, path: string) => {
   const eq = getEq(t.s, path)
   return (
     <g data-btn={`page|monitor/eq/${path}`} role="button" className="pm7-btn">
-      {t.rect(x, y, x + 80, y + 39, '#0b0c0d', 1.4, '#3a404b', 0.6)}{[1, 2, 3, 4, 5].map((i) => t.line([[x + i * 13.4, y + 3], [x + i * 13.4, y + 36]], '#2a2d31', 0.5))}
+      {t.rect(x, y, x + 80, y + 39, '#0b0c0d', 1.4, '#3a404b', 0.6)}{[0.233, 0.566, 0.9].map((a) => <g key={a}>{t.line([[x + 2 + a * 76, y + 3], [x + 2 + a * 76, y + 36]], '#2f3236', 0.6)}</g>)}
       {t.line(curve(eq, 33).map(([a, v]) => [x + 2 + a * 76, y + 20 - v * 16]), '#63dfb2', 1)}
+      {t.rect(x + 2, y + 2, x + 13, y + 13, '#2b2d31', 1, '#8d8f94', 0.6)}{t.text(x + 7.5, y + 8, 9.5, 'P')}
     </g>
   )
 }

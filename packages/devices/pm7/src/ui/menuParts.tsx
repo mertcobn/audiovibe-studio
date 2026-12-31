@@ -71,9 +71,10 @@ export const textBox = (t: Tools, x0: number, y0: number, x1: number, y1: number
 
 /** A question in the middle of the screen, OK pressing `ok`; the yellow warning before WITH OVERLAY APPLIED and the red error have their own frames (OM p.313, p.332). */
 export function Ask({ t, title, lines, ok }: { t: Tools; title: string; lines: string[]; ok: string }) {
-  const tone = title === 'OVERLAY OPTION' ? 'warn' : title === 'GLOBAL PASTE' ? 'error' : ''
+  const move = title === 'CH MOVE'
+  const tone = move || title === 'OVERLAY OPTION' ? 'warn' : title === 'GLOBAL PASTE' ? 'error' : ''
   const edge = tone === 'warn' ? '#e0d637' : tone === 'error' ? '#ec2b4a' : '#43ab7d'
-  const [x0, x1, y0, y1] = tone === 'warn' ? [246, 786, 150, 442] : tone === 'error' ? [280, 750, 190, 392] : [296, 731, 170, 404]
+  const [x0, x1, y0, y1] = move ? [313, 714, 194, 378] : tone === 'warn' ? [246, 786, 150, 442] : tone === 'error' ? [280, 750, 190, 392] : [296, 731, 170, 404]
   const step = tone ? 18 : 22
   return (
     <g data-sub={title}>
@@ -81,8 +82,8 @@ export function Ask({ t, title, lines, ok }: { t: Tools; title: string; lines: s
       {t.rect(x0, y0, x1, y1, '#232425', 0, edge, 1.4)}{t.rect(x0, y0, x1, y0 + 42, edge)}
       {t.text(x0 + 14, y0 + 22, 14, title, tone === 'warn' ? 'is-dark is-btn' : 'is-btn', 'start')}
       {tone === 'warn' ? t.btn(x1 - 65, y0 + 5, x1 - 6, y0 + 38, '×', 'yellow', 'close', 24) : tone ? t.btn(x1 - 65, y0 + 5, x1 - 6, y0 + 38, '×', 'red', 'close', 24) : t.btn(x1 - 65, y0 + 5, x1 - 6, y0 + 38, '×', 'teal', 'close', 24)}
-      {t.rect(x0 + 24, y0 + 62, x0 + 49, y0 + 87, edge, 1.6, '#eef1f6', 0.8)}{t.text(x0 + 36.5, y0 + 75, 20, tone === 'warn' ? '!' : tone ? '×' : '?', 'is-btn')}
-      <g className={tone === 'warn' ? 'pm7-w-warn' : undefined}>{lines.map((l, i) => <g key={i}>{t.text(x0 + 64, y0 + 75 + i * step, 14, l, '', 'start')}</g>)}</g>
+      {tone === 'warn' ? t.line([[x0 + 24, y0 + 79], [x0 + 37, y0 + 56], [x0 + 50, y0 + 79], [x0 + 24, y0 + 79]], edge, 1, edge) : t.rect(x0 + 24, y0 + 62, x0 + 49, y0 + 87, edge, 1.6, '#eef1f6', 0.8)}{tone === 'warn' ? t.text(x0 + 37, y0 + 71, 16, '!', 'is-dark is-btn') : t.text(x0 + 36.5, y0 + 75, 20, tone ? '×' : '?', 'is-btn')}
+      <g className={tone === 'warn' && !move ? 'pm7-w-warn' : undefined}>{lines.map((l, i) => <g key={i}>{t.text(x0 + 64, y0 + (move ? 66 : 75) + i * step, 14, l, '', 'start')}</g>)}</g>
       {tone === 'error' ? t.btn(448, y1 - 52, 582, y1 - 14, 'CLOSE', 'dark', 'close|') : <>{t.btn((x0 + x1) / 2 - 144, y1 - 54, (x0 + x1) / 2 - 30, y1 - 18, 'CANCEL', 'dark', 'close|')}{t.btn((x0 + x1) / 2 + 30, y1 - 54, (x0 + x1) / 2 + 144, y1 - 18, 'OK', 'dark', ok)}</>}
     </g>
   )

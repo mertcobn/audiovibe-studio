@@ -316,3 +316,28 @@ it('the meters move in the windows and in METER', () => {
   send(-50)
   expect(html()).not.toBe(loud)
 })
+
+describe('menus after the online manual', () => {
+  it('CH JOB lists DCA and MUTE GROUP ASSIGN too, in the order of p.601; each opens its window', () => {
+    const t = live((s) => { s.ui.popup = 'job/menu' })
+    const menu = () => ['page|ch/dca/dca', 'page|ch/dca/mute', 'job|link', 'job|copy', 'job|default', 'job|move'].map((b) => t.q(`[data-btn="${b}"]`).textContent)
+    expect(menu()).toEqual(['DCA GROUPASSIGN', 'MUTE GROUPASSIGN', 'CHLINK', 'CHCOPY', 'CHDEFAULT', 'CHMOVE'])
+    t.btn('page|ch/dca/mute')
+    expect(t.box.s.ui.popup).toBe('ch/dca/mute')
+  })
+  it('SCENE STORE with the overlay offsets asks with the warning of p.788', () => {
+    const ask = (overlay: boolean) => { const t = live((s) => { s.ui.popup = 'store?'; s.ui.popupNum = 2700; s.ui.sc.overlay = overlay }); const text = t.c.textContent ?? ''; cleanup(); return ['Store Scene #27.00 WITH OVERLAY APPLIED?', 'offsets doubled!'].map((w) => text.includes(w)) }
+    expect([ask(true), ask(false)]).toEqual([[true, true], [false, false]])
+  })
+  it('the mute group lamps of a strip are orange with its dimmer above −∞ (p.590)', () => {
+    const lamps = (dimmer: number) => { const t = live((s) => { s.channels[0].muteGroups[0] = true; s.muteDimmer[0] = dimmer }); const n = t.c.querySelectorAll('path[fill="#f08a24"][d^="M"]').length; cleanup(); return n }
+    expect([lamps(-138), lamps(-20) > 0]).toEqual([0, true])
+  })
+  it('DIRECT INPUT of MONITOR SOURCE SELECT has no SET BY SEL and no CLEAR ALL (p.409)', () => {
+    const t = live((s) => { s.ui.popup = 'monitor/source'; s.ui.popupBay = 1 })
+    t.btn('choose-in|define|0|in')
+    expect(t.has('by-sel|')).toBe(true)
+    t.btn('choose-in|define|0|direct')
+    expect(t.has('by-sel|')).toBe(false)
+  })
+})

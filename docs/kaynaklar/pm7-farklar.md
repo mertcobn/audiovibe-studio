@@ -31,9 +31,7 @@ Görseller: `denetim-on.png`, `denetim-arka.png` (üstte gerçek, altta site), `
 
 ## ⬜ Açık: çalışmayan ya da eksik
 - SAVE/LOAD (OM s. 344-353) ve CSV: çizili, çalışmaz. Mikser dosyaları bütün mikserlerde beklemede (Mert, 19 Aralık).
-- H3000: 17 program da çalar, ama yalnız 101'in değerleri kılavuzdan. Öbür 16'sı tahmin; kaynak yeniden arandı, bulunamadı.
-- MAINTENANCE'ta PORT TRIM, SYSTEM LOG ve LICENSE yalnız çizim.
-- MIDI CONTROL CHANGE'in parametre listesi tam değil (Yamaha Data List s. 43 indirilemedi).
+- H3000: 17 program da çalar, ama yalnız 101'in değerleri kılavuzdan. Öbür 16'sı tahmin; Data List (s.14) yalnız adlarını, çevrimiçi kılavuz (s.686) yalnız 101'i verir.
 - GPI: tarayıcıda jak olmadığı için dışarı sinyal gitmez, yalnız lambalar gösterir.
 - Plug-in SEND dönüşü bir blok (2,7 ms) geç gelir.
 - Recorder: kayıt en çok 30 dk; ses motoru 44,1 kHz, daha yüksek sample rate ek ses taşımaz.
@@ -67,10 +65,34 @@ Görseller: `denetim-on.png`, `denetim-arka.png` (üstte gerçek, altta site), `
 - **Eklendi, OM s.195:** GAIN/SILK'te stereo kanal GANG (L kanalın şeridinde). Açıkken A.GAIN ve D.GAIN farkı korunur, kapalıyken her taraf kendinde. Fabrika değeri (açık) tahmin.
 - **Açık:** Virtual Sound Check (s.307-311). HY4 RECORDING PATCH (REC OUT, PLAYBACK IN, kanal seçim düğmeleri, ALL, VSC ON) DAW çalma sesini PM7'nin ses motoruna taşımayı gerektiriyor; sitenin DAW kaynağı şu an PM7'ye çalma sesi vermiyor. Yalnız düğme koymak "çalışıyor gibi görünüp çalışmayan" bir şey olurdu, eklenmedi.
 
-## Ekleme · 29-30 Aralık 2026 gece (Mert: HY SLOT2, Dante, Rio'lar çalışmıyor)
+## Ekleme · 29-30 Aralık 2026 gece (buradaki pencere yerleşimi, sınır ve CSV tahminleri en alttaki bölümde kapandı; Mert: HY SLOT2, Dante, Rio'lar çalışmıyor)
 - **Eklendi, OM s.130-140:** HY SLOT2'nin DEVICE RACK'i (24 yer, DEVICE RACK USAGE), DEVICE SELECT (NO ASSIGN, DEVICE LIST, SUPPORTED DEVICE ve UNIT ID, DVS ve MANUAL klavyeyle), DANTE SETUP (DANTE CONTROLLER ID, SECONDARY PORT ve CANCEL/APPLY, DANTE PATCH BY, BIT, LATENCY, PREFERRED MASTER, durum lambaları), DANTE PATCH (INPUT ve OUTPUT ızgarası; ID OFF ya da DANTE CONTROLLER'da gri), DANTE I/O DEVICE (head amp'lar kanaldan, WITH RECALL, çıkışlar), REFRESH, CLEAR ALL. Ses DANTE PATCH'e göre yönlenir; takılı olmayan Rio duyulmaz.
 - **Tahmin (TODO(verify)):** pencerelerin yerleşimi ve renkleri (kılavuzun bu sayfalarının resimleri yok), SUPPORTED DEVICE listesi ve sırası (CL listesinden), fabrika DANTE SETUP değerleri (CL'nin fabrika ekranı), ızgarada satır/sütun yönü, Rio'nun cihaz etiketinin sonundaki MAC.
 - **Bilerek:** ağa gelen Rio kendiliğinden takılır (DEVICE LIST'ten takılmış gibi); kasten çıkarılan REFRESH'e kadar takılmaz.
 - **Eklendi, OM s.344-353:** SAVE/LOAD (SAVE SELECT'in bütün sekmeleri: ALL, SCENE, INPUT/OUTPUT, PLUG-IN/GEQ, OVERLAY, NAME/ASSIGN, SETUP, dosya adı ve yorum klavyeyle, üzerine yazma sorusu, LOAD sorusu, READ ONLY, DELETE, sıralama) ve CSV FILE EXPORT/IMPORT (kanal adları, renk, simge, giriş patch'i). USB bellek bu bilgisayar (DM7'nin USB1'i gibi). Tahmin: .PM7ALL sitenin kendi biçimi (gerçek biçim yayımlanmamış), CSV sütunları (Data List yok).
 - **Eklendi, OM s.387-394:** MAINTENANCE'ta FADER CALIB (MOTOR DRIVE, POSITIONING adımları), TOUCH CALIB (dört çarpı), PORT TRIM (giriş 0,1 dB, çıkış 0,01 dB; aralıklar tahmin), SYSTEM LOG (mesaj türleri, kaydırma, EXPORT LOGS), LICENSE (kılavuzdaki listenin yerine sitenin kullandığı parçalar).
 - **Açık:** DEVICE IDENTIFY. TWINLANe'de boş M yuvasına basınca RACK SELECT açılır (s.112): RPio622 çevrimdışı kurulur, soluk çizilir, ağa gelene kadar ses vermez (yerleşim TODO(verify)).
+
+## Çevrimiçi kılavuzla karşılaştırma · 31 Aralık 2026 (Mert: "bunları direkt siteden niye bakamıyorsun", "tasarımsal farklılıkları düzelt")
+Kaynaklar: **OM26** = Yamaha'nın çevrimiçi kılavuzunun PDF'i (manual.yamaha.com, 1079 sayfa, 11/2026; resimleri tarayıcıyla açılır, sayfa numaraları onundur) ve **DL** = RIVAGE PM Data List (68 s., proje dosyalarında `mikser-kaynaklari/pm7/`). OM26 sonraki yazılımı ve CS-R10/R5/R3'ü de anlatır: yalnız oradan gelen farklar hata sayılmadı.
+
+Düzeltilenler:
+- **Dante pencereleri** (OM26 s.300-330): DEVICE RACK, DEVICE SELECT, SUPPORTED DEVICE listesi, DANTE SETUP, DANTE PATCH ızgarası, I/O DEVICE; yer, renk ve yön resimdeki gibi.
+- **I/O SELECT** (OM26 s.281-288; eski adıyla RACK SELECT): BLANK, RPio622, RPio222; çevrimdışı rack VIRTUAL yazar.
+- **SAVE/LOAD, SAVE SELECT, LOAD SELECT, CSV** (OM26 s.866-894, DL s.57-59): her veri düğmesinin dosyası ve tür kodu, LOAD SELECT'te kaynak ve hedef, CSV'nin sözcükleri.
+- **PORT TRIM** (OM26 s.1029; ±1,50 dB, DL) ve **SYSTEM LOG** (OM26 s.1032): pencere, sütunlar, dosya adı.
+- **REC FORMAT / RATE** (OM26 s.741): CANCEL ve OK'li pencere.
+- **MIDI CONTROL CHANGE** (DL s.43-44): listenin tamamı (surround ve DE-ESSER TYPE hariç).
+- **Sınır değerleri** (DL s.63-66): LPF 20 Hz-20 kHz, COMP260 release 6,2-999 ms, KEY IN Q 0,1-10, mute grubu dimmer en çok -3,0 dB, S-GAIN MONO … STEREO … EXP.ST.
+- **DELAY COMPENSATION** (OM26 s.290): fabrikada yalnız INPUT INSERTS açık (resimdeki durum).
+- **CH JOB menüsü** (OM26 s.596, 601): altı düğme, bu sırayla: DCA GROUP ASSIGN, MUTE GROUP ASSIGN, CH LINK, CH COPY, CH DEFAULT, CH MOVE.
+- **CH MOVE sorusu** (s.608): sarı pencere, Yamaha'nın sözleri. **Sahne soruları** (s.788, 793): overlay'li STORE'un sarı uyarısı, UPDATE'in başlığı SCENE STORE CONFIRMATION.
+- **MONITOR / CUE** (s.403-412): küçük EQ grafiğinde P işareti ve üç çizgi; DIRECT INPUT sayfasında SET BY SEL ve CLEAR ALL yok.
+- **Mute grubu lambaları** (s.590): dimmer -∞ değilse turuncu.
+
+Bakıldı, aynı: SETUP, SYSTEM CONFIG, WORD CLOCK, NETWORK, BUS SETUP, PATCH, OSCILLATOR, TALKBACK, SCENE LIST, SCENE STORE, OVERLAY, USER SETUP, PROGRAM CHANGE, RECORDER, H3000 paneli, RACK MOUNT, DYNAMICS. CH PARAMETER'ın ve plug-in'lerin bütün sayfaları tek tek açılmadı (eski kılavuzun resimlerinden çizilmişlerdi).
+
+Sonraki yazılımın olduğu için eklenmedi: GLOBAL PASTE sekmesi ve grupları, COPY PARAMETER PRESETS, dynamics C/D bankları, FET LIMITER ve DIODE BRIDGE COMP, MIX BALANCE, DCA SENDS ON FADER, NAMES ve AUTO A.G./D.G. ayarları, IMMERSIVE SOUND, WITH SYSTEM SETTINGS, DEVICE SYNC'te ALL ve CLEAR ALL, Dante'de 25-48.
+
+Hâlâ tahmin (iki kaynakta da yok): H3000'in 16 programının değerleri; fabrika DANTE SETUP değerleri ve sonradan gelen cihazların listedeki sırası; CSV sütun başlıkları; SAVE klavyesi penceresi; LOAD'da ilk hedef numara; EXP.ST'nin duyulan etkisi; MONITOR EQ penceresinin resmi; recorder'ın sarma hızı ve GAIN aralığı; CC değerlerinin adımları; efekt, SILK ve EQ tınıları; fabrika sahne adı, çıkış patch'i ve MONITOR DEFINE'lar.
+Açık: MAKE DIR, COPY, PASTE ve üst klasör düğmeleri (tarayıcıda klasör yok, sönük); Dante I/O DEVICE'ta HPF ve FREQUENCY, REMOTE ONLY; çevrimdışı rack'te kart seçimi; InInsPatch, OutInsPatch, PortRackPatch, RecordingPatch CSV'leri.

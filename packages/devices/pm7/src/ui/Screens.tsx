@@ -347,7 +347,7 @@ const eqLine = ({ ch, x0, x1, y, h }: { ch: Strip; x0: number; x1: number; y: nu
   eqCurve(ch, EQ_FREQS).map((db, i) => [x0 + ((x1 - x0) * i) / 40, y - Math.max(-20, Math.min(20, db)) * (h / 20)] as [number, number])
 
 /** One channel of the OVERVIEW: fields top to bottom as on the photo. */
-const OverviewStrip = memo(function OverviewStrip({ strip, id: strId, u, selected, mixNames, first, touch, pairs, hide, digital, blocks }: { blocks: string; hide: boolean; digital: boolean; strip: Strip; id: string; u: number; selected: boolean; mixNames: string; first: number; touch: string; pairs: string }) {
+const OverviewStrip = memo(function OverviewStrip({ strip, id: strId, u, selected, mixNames, first, touch, pairs, hide, digital, blocks, dims }: { blocks: string; dims: string; hide: boolean; digital: boolean; strip: Strip; id: string; u: number; selected: boolean; mixNames: string; first: number; touch: string; pairs: string }) {
   const ch = asChannel(strip)
   const input = isChannel(strip)
   const x = (d: number, y: number) => X(u - HALF, y) + d
@@ -451,7 +451,8 @@ const OverviewStrip = memo(function OverviewStrip({ strip, id: strId, u, selecte
       ))}
       <path d={q(1.6, 57.2, 631.4, 654)} className="pm7-s-black" />
       {[true, false].map((on) => <path key={String(on)} d={dots(ch.dca.flatMap((v, i) => { const k = i % 12; const y = i < 12 ? 635.8 : 640.8; return v === on ? [[x(5.4 + k * 4.15 + Math.floor(k / 4) * 1.4, y), y] as [number, number]] : [] }), 1.6)} fill={on ? '#e4e84a' : '#262c37'} />)}
-      {[true, false].map((on) => <path key={String(on)} d={dots(ch.muteGroups.flatMap((v, k) => (v === on ? [[x(5.4 + k * 4.15 + Math.floor(k / 4) * 1.4, 648.6), 648.6] as [number, number]] : [])), 1.6)} fill={on ? '#e2401f' : '#262c37'} />)}
+      {/* orange with the dimmer above −∞ (online manual p.590) */}
+      {(['#e2401f', '#f08a24', '#262c37'] as const).map((c, n) => <path key={c} d={dots(ch.muteGroups.flatMap((v, k) => ((v ? Number(dims[k]) : 2) === n ? [[x(5.4 + k * 4.15 + Math.floor(k / 4) * 1.4, 648.6), 648.6] as [number, number]] : [])), 1.6)} fill={c} />)}
       <path d={`M${x(3, 644.6)} 644.6H${x(56, 644.6)}`} className="pm7-s-line is-soft" />
       {hit(1.6, 57.2, 631.4, 654, win('dca'))}{hit(1.6, 57.2, 311, 329.6, `sel|${strId}`)}
       <path d={`M${X(u - HALF, 311)} 311L${X(u - HALF, 654)} 654`} className="pm7-s-line is-strip" />
@@ -482,7 +483,7 @@ export function OverviewScreen({ state, bay, lanes }: ScreenProps) {
       {BAYS[0].map((u, i) => {
         const id = lanes[i]
         const strip = stripOf(state, id)
-        return strip && <OverviewStrip key={i} blocks={[0, 1].flatMap((n) => insertTitles(state, id, n).map(({ b }) => (b ? 'x' : '-'))).join('')} digital={state.prefs[bay ? 'gainC' : 'gainL'] === 'DIGITAL GAIN'} hide={state.ui.hideIcons} u={u} id={id} strip={strip} selected={state.selected === id} mixNames={names} first={(sendKind === 'mtx' ? MIXES : 0) + sendBank * 12} touch={state.ui.touch} pairs={pairs} />
+        return strip && <OverviewStrip key={i} dims={state.muteDimmer.map((v) => (v > OFF_DB ? 1 : 0)).join('')} blocks={[0, 1].flatMap((n) => insertTitles(state, id, n).map(({ b }) => (b ? 'x' : '-'))).join('')} digital={state.prefs[bay ? 'gainC' : 'gainL'] === 'DIGITAL GAIN'} hide={state.ui.hideIcons} u={u} id={id} strip={strip} selected={state.selected === id} mixNames={names} first={(sendKind === 'mtx' ? MIXES : 0) + sendBank * 12} touch={state.ui.touch} pairs={pairs} />
       })}
       <Names state={state} bay={0} lanes={lanes} mark />
       <path d={`M${X(BAYS[0][11] + HALF, 311)} 311L${X(BAYS[0][11] + HALF, 672)} 672`} className="pm7-s-line is-strip" />
@@ -752,7 +753,7 @@ export function SelectedScreen({ state, bay, lanes }: ScreenProps) {
       {Array.from({ length: 12 }, (_, i) => {
         const x = 1661.8 + i * 8.83
         const dot = (y: number, on: boolean, c: string) => <circle key={y} cx={x} cy={y} r={2.5} fill={on ? c : '#2a313d'} />
-        return <g key={i}>{t(x, 335.2, 7, String(i + 1))}{dot(341, ch.dca[i], '#e2e64a')}{t(x, 349.2, 7, String(i + 13))}{dot(355, ch.dca[i + 12], '#e2e64a')}{t(x, 369.4, 7, String(i + 1))}{dot(375, ch.muteGroups[i], '#dd3d1c')}</g>
+        return <g key={i}>{t(x, 335.2, 7, String(i + 1))}{dot(341, ch.dca[i], '#e2e64a')}{t(x, 349.2, 7, String(i + 13))}{dot(355, ch.dca[i + 12], '#e2e64a')}{t(x, 369.4, 7, String(i + 1))}{dot(375, ch.muteGroups[i], state.muteDimmer[i] > OFF_DB ? '#f08a24' : '#dd3d1c')}</g>
       })}
       <S p={p} x={1653.6} y={344.6} s={5.8} rot={-90} c="is-grey">DCA</S><S p={p} x={1653.8} y={372} s={5.8} rot={-90} c="is-grey">MUTE</S>
       <path d="M1651 360.8H1771.6M1647 387.6H1781.6" className="pm7-s-line" />

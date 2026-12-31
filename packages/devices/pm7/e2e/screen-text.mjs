@@ -44,6 +44,7 @@ for (const x of ['list', 'safe', 'overlay', 'events', 'focus', 'fade', 'gpi', 'p
 for (const x of ['focus', 'fade', 'gpi', 'play']) states.push([`scenes-${x}`, { sc: { tab: x }, ui: { popup: 'scene/list' } }])
 states.push(['scene-store', { ui: { popup: 'store', popupNum: 300 } }], ['scene-open', { sc: { open: 'ch|ha|mix0' }, ui: { popup: 'scene/focus' } }], ['scene-shut', { sc: { open: '!ch|!omix' }, ui: { popup: 'scene/overlay' } }])
 over('scene-to', 'scene/paste', 'scenes'); over('event', 'scene/events', 'event'); over('trig', 'scene/events', 'trig|event')
+states.push(['over-move', { ui: { popup: 'job/move', over: 'CH MOVE|Applying these changes may cause\\na short audio interruption.\\nContinue?|x' } }], ['store-over', { sc: { overlay: true, title: 'SCENE1' }, ui: { popup: 'store?', popupNum: 2700 } }])
 states.push(['over-overlay', { ui: { popup: 'store', over: 'OVERLAY OPTION|You are about to enable "WITH OVERLAY APPLIED" option.\\n\\nIMPORTANT NOTICE:\\nWhen this option is enabled, scene data will be stored with\\nall OVERLAY offset levels that are currently applied.|x' } }])
 // the racks: `mount` [type, version, unit], `geq` [type, half], `auto` its size
 const PLUGS = [['REV-X', '', 0], ['RupertEQ810', 'DUAL', 6], ['Reverb', '', 9], ['Chorus', '', 16], ['Portico5043', 'DUAL', 20], ['OpenDeck', '', 22]]

@@ -158,7 +158,7 @@ export function loadPicked(d: D, file: FileContents): void {
   if (tab === 'ALL') return loadInto(d, file)
   const x = dataOf(data)
   // the parts of a file are repaired as a saved console is
-  const from = parsePm7State({ ...settingsOf(d as Pm7State), scenes: file.data.scenes ?? [], libs: { ...(file.data.libs ?? {}) }, monitor: file.data.monitor ?? d.monitor, setup: { ...d.setup, pc: file.data.setup?.pc ?? d.setup.pc, cc: file.data.setup?.cc ?? d.setup.cc } })
+  const from = parsePm7State({ ...settingsOf(d as Pm7State), scenes: file.data.scenes ?? [], libs: { ...file.data.libs }, monitor: file.data.monitor ?? d.monitor, setup: { ...d.setup, pc: file.data.setup?.pc ?? d.setup.pc, cc: file.data.setup?.cc ?? d.setup.cc } })
   const moves = picked(d)
   if (data === 'SCENE') {
     const add = moves.flatMap((m) => from.scenes.filter((q) => q.num === m.from).map((q) => ({ ...q, num: m.to })))

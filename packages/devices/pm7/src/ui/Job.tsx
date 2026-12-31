@@ -1,4 +1,4 @@
-// CH JOB (OM p.238-245): the pull-down of the menu bar and its windows CH LINK, CH COPY, CH MOVE and CH DEFAULT, in the places of
+// CH JOB (OM p.238-245): the pull-down of the menu bar and its windows CH LINK, CH COPY, CH DEFAULT and CH MOVE; DCA and MUTE GROUP ASSIGN are pages of CH PARAMETER, in the places of
 // the manual's pictures. What they do: model/links.ts.
 
 import type { ReactNode } from 'react'
@@ -27,8 +27,10 @@ export function Faders({ t, ids, x, y, h, step, lit }: { t: Tools; ids: string[]
   return <g pointerEvents="none">{[...paths].map(([c, d]) => <path key={c} d={d} stroke={c} strokeWidth={0.9} fill="none" />)}</g>
 }
 
+/** The pull-down in the order of the pictures (online manual p.596 and 601), each name on two lines. */
+const MENU: [string[], string][] = [[['DCA GROUP', 'ASSIGN'], 'page|ch/dca/dca'], [['MUTE GROUP', 'ASSIGN'], 'page|ch/dca/mute'], [['CH', 'LINK'], 'job|link'], [['CH', 'COPY'], 'job|copy'], [['CH', 'DEFAULT'], 'job|default'], [['CH', 'MOVE'], 'job|move']]
 function Menu({ t }: { t: Tools }) {
-  return <g>{t.rect(846, 1, 962, 157, '#141517', 1.4, '#7b7d82', 0.8)}{[['CH LINK', 'link'], ['CH COPY', 'copy'], ['CH MOVE', 'move'], ['CH DEFAULT', 'default']].map(([l, page], i) => t.btn(849, 4 + i * 38, 959, 40 + i * 38, l, 'dark', `job|${page}`, 13.5))}</g>
+  return <g>{t.rect(846, 1, 962, 267, '#141517', 1.4, '#7b7d82', 0.8)}{MENU.map(([label, press], i) => t.btn(849, 4 + i * 44, 959, 46 + i * 44, label, 'dark', press, 13.5))}</g>
 }
 
 // ---- CH LINK

@@ -127,6 +127,8 @@ export function pasteList(s: S): number[] {
   return list.slice(a, b + 1)
 }
 
+/** Under the question of STORE WITH OVERLAY APPLIED (online manual p.788). */
+export const OVERLAY_NOTICE = ['IMPORTANT NOTICE:', 'When this option is enabled, scene data will be stored with', 'all OVERLAY offset levels that are currently applied.', 'When you recall this scene next time, please make sure', 'you TURN OFF the current OVERLAY, or you will have these', 'offsets doubled!']
 const ask = (d: D, title: string, text: string, cmd: string) => { d.ui.over = [title, text, `${cmd}~sure`].join('|') }
 const SETS = { focusOn: 1, fadeOn: 1, gpiOn: 1, playOn: 1 }
 
@@ -144,7 +146,7 @@ export function pressScene(d: D, verb: string, a: string, b: string): boolean {
     case 'scn-offsets':
       if (c.overlay) c.overlay = false
       else if (a) c.overlay = true
-      else ask(d, 'OVERLAY OPTION', ['You are about to enable "WITH OVERLAY APPLIED" option.', '', 'IMPORTANT NOTICE:', 'When this option is enabled, scene data will be stored with', 'all OVERLAY offset levels that are currently applied.', 'When you recall such scenes next time, please make sure', 'you TURN OFF the current OVERLAY, or you will have these', 'offsets doubled!'].join('\\n'), 'scn-offsets')
+      else ask(d, 'OVERLAY OPTION', ['You are about to enable "WITH OVERLAY APPLIED" option.', '', ...OVERLAY_NOTICE.slice(0, 3), OVERLAY_NOTICE[3].replace('this scene', 'such scenes'), ...OVERLAY_NOTICE.slice(4)].join('\\n'), 'scn-offsets')
       return true
     case 'scn-do': return act(d, a, b === 'sure')
     case 'scn-del': {
@@ -221,7 +223,7 @@ function act(d: D, what: string, sure: boolean): boolean {
   const line = (word: string, num: number) => `${word} Scene #${sceneNo(num)}?\\n(Title: ${sceneTitle(d, num)})`
   switch (what) {
     case 'recall': if (d.prefs.recall && !sure) say('RECALL', line('Recall', sel)); else { recallScene(d, sel); captureScene(d) } return true
-    case 'update': if (canStore(d, cur) && findScene(d, cur)) { if (d.prefs.update && !sure) say('UPDATE', line('Update', cur)); else updateScene(d) } return true
+    case 'update': if (canStore(d, cur) && findScene(d, cur)) { if (d.prefs.update && !sure) say('STORE', line('Update', cur)); else updateScene(d) } return true
     case 'undo-store': case 'undo-recall': if (`undo-${undo.kind}` === what) { if (sure) undoScene(d); else say('UNDO', undo.kind === 'store' ? 'Undo update?' : 'Undo recall?') } return true
     case 'clear': if (sure) clearMix(d); else say('CLEAR', 'Clear mix data?'); return true
   }
