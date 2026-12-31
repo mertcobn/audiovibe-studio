@@ -9,7 +9,7 @@ import { useEffect } from 'react'
 import { useStore } from 'zustand'
 import { range } from './menuParts'
 import { rackBtn } from './rackParts'
-import { Frame, kit, Seg, type Tools } from './windowParts'
+import { Dialog, kit, Seg, type Tools } from './windowParts'
 
 const [PANEL, MIDDLE, INNER, LINE, GREEN, BLUE] = ['#343436', '#414143', '#232325', '#131315', '#3ea252', '#375aab']
 /** The meters' lamps, 24 of them. */
@@ -120,19 +120,23 @@ export function Recorder({ t }: { t: Tools }) {
       {press(441, 491, 'rec-do|rec', <circle cx={t.x(466, 550)} cy={t.y(550)} r={6.6} fill={rec ? '#ec3c2c' : '#eaeaec'} />)}
       {t.text(596, 550, 12, 'REC FORMAT', 'is-grey', 'start')}
       {rackBtn(t, 676, 530, 843, 569, formatText(set.format, set.rate), rec ? 'off' : 'dark', rec ? undefined : 'rec-format|', 14)}{t.popupMark(836, 536)}
-      {t.s.ui.sub === 'recfmt' && <Format t={kit(166, t.s, t.bay)} />}
+      {t.s.ui.sub.startsWith('recfmt') && <Format t={kit(166, t.s, t.bay)} />}
     </g>
   )
 }
 
-/** REC FORMAT/RATE. TODO(verify) its layout: the OM names the choices only (p.303). */
+/** USB RECORDING FORMAT behind REC FORMAT (online manual p.741). */
 function Format({ t }: { t: Tools }) {
-  const { format, rate } = t.s.recorder
+  const [, format, rate] = t.s.ui.sub.split('|')
+  const [X, Y] = [254, 108]
+  const frame = (x0: number, x1: number, word: string) => <>{t.text(X + (x0 + x1) / 2, Y + 84, 12.5, word)}<path d={t.path(X + x0, Y + 93, X + x1, Y + 284, 2)} fill="none" stroke="#eef1f6" strokeWidth={1.2} /></>
+  const btn = (x0: number, x1: number, row: number, word: string, on: boolean, id?: string) => t.btn(X + x0, Y + 115 + row * 57, X + x1, Y + 149 + row * 57, word, on ? 'light' : 'off', id, 12.5)
   return (
-    <Frame t={t} title="REC FORMAT / RATE" y1={602}>
-      {t.rect(210, 92, 500, 500, '#343437', 2)}{t.rect(526, 92, 816, 500, '#343437', 2)}{t.text(355, 114, 15, 'FORMAT', 'is-grey')}{t.text(671, 114, 15, 'Fs', 'is-grey')}
-      {REC_FORMATS.map((f, i) => t.btn(255, 140 + i * 68, 455, 190 + i * 68, f.replace(/(\d+)(bit|kbps)/, (_, n, k) => (k === 'bit' ? `${n}-bit` : `${n} kbps`)), f === format ? 'light' : 'off', `rec-set|format|${f}`, 15))}
-      {REC_RATES.map((r, i) => t.btn(571, 140 + i * 68, 771, 190 + i * 68, r.replace('kHz', ' kHz'), r === rate ? 'light' : rateFits(format, r) ? 'dark' : 'off', rateFits(format, r) ? `rec-set|rate|${r}` : undefined, 15))}
-    </Frame>
+    <Dialog t={t} title="USB RECORDING FORMAT" box={[X, Y, X + 518, Y + 387]} note="">
+      {frame(16, 303, 'FORMAT')}{frame(321, 493, 'SAMPLE RATE')}
+      {REC_FORMATS.map((f, i) => btn(39 + (i % 2) * 133, 147 + (i % 2) * 133, i >> 1, f, f === format, `rec-set|format|${f}`))}
+      {REC_RATES.map((r, i) => <g key={r} opacity={rateFits(format, r) ? 1 : 0.4}>{btn(342 + (i % 2) * 76, 395 + (i % 2) * 76, i >> 1, r, r === rate, rateFits(format, r) ? `rec-set|rate|${r}` : undefined)}</g>)}
+      {t.btn(X + 99, Y + 337, X + 209, Y + 374, 'CANCEL', 'dark', 'close|', 13)}{t.btn(X + 309, Y + 337, X + 420, Y + 374, 'OK', 'dark', 'rec-set|ok', 13)}
+    </Dialog>
   )
 }

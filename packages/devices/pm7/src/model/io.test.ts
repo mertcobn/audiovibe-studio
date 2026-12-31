@@ -54,7 +54,7 @@ describe('settings of the ports', () => {
   it('survive a save; broken ones do not', () => {
     const s = press(rack(), 'io|ms|RPIO 1', 'io|recall|M1:RY1', 'io|osrc|172', 'io|rate|172|88.2 kHz')
     expect(parsePm7State(JSON.parse(JSON.stringify(s))).io).toEqual(s.io)
-    expect(parsePm7State({ ...s, io: { in: { x: { ms: true }, 'OMNI 1': { sGain: 999, hpf: 3 } }, out: { 9999: {}, 0: { trim: 'a' } }, ha: 4, recall: { 'M1:RY1': 'no' } } }).io).toMatchObject({ in: { 'OMNI 1': { sGain: 24, hpf: { on: false, freq: 80 } } }, out: { 0: { trim: 0 } }, ha: {}, recall: {} })
+    expect(parsePm7State({ ...s, io: { in: { x: { ms: true }, 'OMNI 1': { sGain: 999, hpf: 3 } }, out: { 9999: {}, 0: { trim: 'a' } }, ha: 4, recall: { 'M1:RY1': 'no' } } }).io).toMatchObject({ in: { 'OMNI 1': { sGain: 10, hpf: { on: false, freq: 80 } } }, out: { 0: { trim: 0 } }, ha: {}, recall: {} })
   })
 })
 

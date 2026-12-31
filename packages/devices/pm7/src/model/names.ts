@@ -1,6 +1,7 @@
 // The keyboard window and the NAME window (OM p.90, p.158-160). What is typed goes straight into the name or title it is open for.
 
 import { okSelect } from './dante'
+import { fileText, pressFile } from './files'
 import type { Draft } from 'immer'
 import { COLOR_NAMES, DCAS, MATRICES, MIXES, MUTE_GROUPS, CHANNELS, type Pm7State } from './state'
 import { askRecorder } from './recorderMenu'
@@ -29,7 +30,6 @@ const EDITS: Record<string, (s: S, ...a: string[]) => Text | null> = {
   lib: (s, no) => { const x = libTitle(s, no); return x ? { get: () => x.title, set: (v) => { x.title = v }, max: 16 } : null },
   scset: (s) => ({ get: () => s.scene.set.comment, set: (v) => { s.scene.set.comment = v }, max: 128 }),
   rec: (s, what) => ({ get: () => s.ui.rk.typed, set: (v) => { s.ui.rk.typed = v }, max: what === 'artist' || what === 'title' ? 128 : 64, done: () => askRecorder(s as D, `${what} ${s.ui.rk.typed}`) }),
-  file: (s, what) => (what === 'comment' ? { get: () => s.ui.fs.comment, set: (v) => { s.ui.fs.comment = v }, max: 32 } : { get: () => s.ui.fs.name, set: (v) => { s.ui.fs.name = v }, max: 16 }),
   bank: (s, n) => ({ get: () => s.customNames[Number(n)] ?? '', set: (v) => { if (Number(n) in s.customNames) s.customNames[Number(n)] = v }, max: 8 }),
 }
 
@@ -38,6 +38,7 @@ export function textOf(s: S): Text | null {
   if (s.ui.edit) return EDITS[s.ui.edit.split('|')[0]]?.(s, ...s.ui.edit.split('|').slice(1)) ?? null
   if (s.ui.popup === 'store') return storeText(s)
   const [verb, a, b] = s.ui.sub.split('|')
+  if (verb === 'sl-name') return fileText(s)
   if (verb === 'dt-sel' && (s.ui.dt.tab === 'DVS' || s.ui.dt.tab === 'MANUAL')) return { get: () => s.ui.dt.label, max: 31, set: (v) => { s.ui.dt.label = v.replace(LABEL_OUT, '') }, done: () => okSelect(s as D, Number(a)) }
   if (verb === 'name' && b === 'kbd') return { get: () => nameText(s, a), max: NAME_MAX, set: (v) => { if (kindOf(a) === 'mute') s.muteNames[numOf(a)] = v; else { const x = named(s, a); if (x) x.name = v } } }
   return null
@@ -45,6 +46,7 @@ export function textOf(s: S): Text | null {
 const nextText = (d: D): void => {
   if (d.ui.popup === 'store') { d.ui.sc.field = d.ui.sc.field === 'title' ? 'comment' : 'title'; d.ui.kbd.caret = storeText(d).get().length; return }
   const [verb, id] = d.ui.sub.split('|')
+  if (verb === 'sl-name') { pressFile(d, 'sl-field', d.ui.fs.field === 'name' ? 'comment' : 'name'); return }
   if (verb !== 'name') return
   const column = NAME_COLUMNS.find(([, ids]) => ids.includes(id))?.[1] ?? []
   openKeyboard(d, `name|${column[(column.indexOf(id) + 1) % column.length]}|kbd`)

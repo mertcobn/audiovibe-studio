@@ -19,6 +19,8 @@ export const RATES = ['SAME AS INPUT', '44.1 kHz', '48 kHz', '88.2 kHz', '96 kHz
 export const FS_FORMATS = ['DOUBLE SPEED', 'DOUBLE CHANNEL', 'SINGLE'] as const
 /** Read from where the knobs of the pictures stand (OM p.117-120). */
 export const TRIM: [number, number] = [-96, 24]
+/** S-GAIN: MONO, -90.0 to -0.1, STEREO (0), +0.1 to +9.9, EXP.ST (Data List p.66), dB. */
+export const SIDE: [number, number] = [-90.1, 10]
 export const PORT_HPF: [number, number] = [20, 2000]
 const HA_GAIN: [number, number] = [-6, 66]
 const LOCAL_OUTS = 12
@@ -41,7 +43,7 @@ const bool = (v: unknown) => typeof v === 'boolean'
 export function repairIo(raw: unknown): IoState {
   const r = obj(raw)
   return {
-    in: each(r.in, isPort, (p) => ({ invert: p.invert === true, hpf: { on: obj(p.hpf).on === true, freq: num(obj(p.hpf).freq, PORT_HPF, 80) }, src: p.src === true, ms: p.ms === true, sGain: num(p.sGain, TRIM, 0) })),
+    in: each(r.in, isPort, (p) => ({ invert: p.invert === true, hpf: { on: obj(p.hpf).on === true, freq: num(obj(p.hpf).freq, PORT_HPF, 80) }, src: p.src === true, ms: p.ms === true, sGain: num(p.sGain, SIDE, 0) })),
     out: each(r.out, isOut, (p) => ({ invert: p.invert === true, delay: { on: obj(p.delay).on === true, ms: num(obj(p.delay).ms, [0, 1000], 0) }, trim: num(p.trim, TRIM, 0), src: p.src === true, rate: (RATES as readonly unknown[]).includes(p.rate) ? (p.rate as string) : RATES[0] })),
     ha: each(r.ha, isPort, (p) => { const s = obj(p.silk); return { gain: num(p.gain, HA_GAIN, HA_GAIN[0]), phantom: p.phantom === true, gc: p.gc === true, gcGain: num(p.gcGain, HA_GAIN, HA_GAIN[0]), silk: { on: s.on === true, color: s.color === 'RED' ? 'RED' : 'BLUE', texture: num(s.texture, [0, 10], 0) } } }),
     recall: pick(r.recall, bool), twin: pick(r.twin, bool), mode2: pick(r.mode2, bool), fs: pick(r.fs, (v) => (FS_FORMATS as readonly unknown[]).includes(v)),

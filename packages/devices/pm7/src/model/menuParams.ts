@@ -1,6 +1,7 @@
 // The knobs of the menu screens, by name: `param(s, '', name)` finds them here.
 
 import type { Draft } from 'immer'
+import { fileParam } from './files'
 import { DEV_PORTS, HY_INS, patchCols, patchSide, SUPPORTED, turnPatch } from './dante'
 import { logParam, trimParam } from './maint'
 import { eventParam } from './events'
@@ -38,6 +39,7 @@ export function menuParam(s: S, name: string): Param | undefined {
       return count(() => now, (v) => turnGrid(d, tab, a as 'row' | 'col', v - now), (a === 'row' ? gridRows(s, tab) : gridCols(s, tab)).length - 1)
     }
     case 'dt': return danteParam(s, a)
+    case 'fl': return fileParam(s, name)
     case 'tr': return trimParam(s, Number(a))
     case 'logtop': return logParam(s)
     case 'ev': return eventParam(s, a)

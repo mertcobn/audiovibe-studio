@@ -2,7 +2,7 @@
 // (p.117-123), in the places of the manual's pictures. The RPio622 is the one of the photo: four RY16-ML-SILK, RY16-DA, RY16-AE.
 
 import { Fragment, type ReactNode } from 'react'
-import { CS_CARDS, haOf, inOf, msOn, openCard, outOf, RY_CARDS, twinNow, withRecall, cardOf } from '../model/io'
+import { CS_CARDS, haOf, inOf, msOn, openCard, outOf, rackUses, RY_CARDS, twinNow, withRecall, cardOf } from '../model/io'
 import { outputSources } from '../model/patch'
 import { recText } from '../model/ports'
 import type { Pm7State } from '../model/state'
@@ -27,6 +27,25 @@ const sourceName = (src: string) => (!src ? '----' : /^(mix|mtx) /.test(src) ? s
 /** The title bar of a window: two black fields' worth of name, as p.117. */
 const head = (t: Tools, a: string, b: string) => <g>{t.rect(9, 7, 271, 37, '#0f1011', 1.4)}{t.text(17, 23, 13, a, 'is-btn', 'start')}{t.text(153, 23, 13, b, 'is-btn', 'start')}</g>
 
+/** 'PSU A• B•' over a device: green with power, red without, dark where it is not connected. */
+export function PsuRow({ t, x, y, a, b }: { t: Tools; x: number; y: number; a?: boolean; b?: boolean }) {
+  const lamp = (cx: number, on?: boolean) => <circle cx={t.x(cx, y)} cy={t.y(y)} r={1.8} fill={on === undefined ? '#4a4c52' : on ? '#53c288' : '#e0302a'} />
+  return <g>{t.text(x, y, 10, 'PSU A', 'is-plain', 'start')}{lamp(x + 32, a)}{t.text(x + 42, y, 10, 'B', 'is-plain')}{lamp(x + 52, b)}</g>
+}
+/** The front of an I/O rack as the small pictures show it (online manual p.254, p.283): its +48V lamp, and the bar of its state (green, yellow, or VIRTUAL while it is set offline). */
+export function RackFront({ t, box: [x0, y0, x1, y1], small, v48, status, virtual }: { t: Tools; box: [number, number, number, number]; small?: boolean; v48?: boolean; status?: string; virtual?: boolean }) {
+  const [w, h] = [x1 - x0, y1 - y0]
+  const dots = (cols: number, rows: number, fx: number, fw: number) => range(cols).map((c) => range(rows).map((k) => <circle key={`${c}${k}`} cx={t.x(x0 + w * (fx + ((c + 0.5) * fw) / cols), y0 + h * ((k + 0.7) / (rows + 0.4)))} cy={t.y(y0 + h * ((k + 0.7) / (rows + 0.4)))} r={small ? 0.7 : 0.9} fill={c === 4 ? '#c9c4b8' : '#15181f'} />))
+  return (
+    <g pointerEvents="none">
+      {t.rect(x0, y0, x1, y1, '#8a8c90', 1)}{t.rect(x0 + w * 0.06, y0 + h * 0.08, x0 + w * 0.16, y0 + h * 0.2, '#1b202a')}{t.rect(x0 + w * 0.88, y0 + h * 0.12, x0 + w * 0.94, y0 + h * 0.3, '#1b202a')}
+      {small ? dots(6, 3, 0.36, 0.44) : dots(6, 12, 0.24, 0.58)}
+      {v48 !== undefined && <>{t.rect(x0 - w * 0.02, y1 - h * 0.34, x0 + w * 0.42, y1 - h * 0.18, v48 ? '#c62a22' : '#2b2d31', 1)}{t.text(x0 + w * 0.2, y1 - h * 0.26, 8, '+48V', v48 ? '' : 'is-dark')}</>}
+      {status && t.rect(x0, y1 - h * 0.18, x1, y1, status)}
+      {virtual && <>{t.rect(x0 + w * 0.03, y1 - h * 0.17, x1 - w * 0.03, y1 - h * 0.01, '#e3df43')}{t.text((x0 + x1) / 2, y1 - h * 0.085, 9, 'VIRTUAL', 'is-dark')}</>}
+    </g>
+  )
+}
 export function CardWindow({ t }: { t: Tools }): ReactNode {
   const { s } = t
   const o = openCard(s)
@@ -183,13 +202,12 @@ export function UnitWindow({ t }: { t: Tools }): ReactNode {
   const units = s.racks.map((x) => x.unit).sort((a, b) => a - b)
   const step = (n: number) => { const to = units[units.indexOf(unit) + n]; return to ? `page|setup/io/M${to}` : undefined }
   const slot = (n: number) => `${box}:RY${n}`
-  const uses = (of: number) => [1, 2, 3, 4, 6].filter((n) => s.io.twin[`M${of}:RY${n}`] !== false).length * 16
+  const uses = (of: number) => rackUses(s, of)
   const wait = s.ui.ioDraft !== ''
   return (
       <Frame t={t} title="" y1={602} tools={<>{t.btn(5, 5, 43, 40, '−', step(-1) ? 'dark' : 'off', step(-1), 20)}{t.rect(46, 6, 173, 39, '#0f1011', 1.4)}{t.text(110, 23, 14, box, 'is-btn')}{t.btn(177, 5, 215, 40, '+', step(1) ? 'dark' : 'off', step(1), 20)}</>}>
         {t.rect(8, 50, 108, 172, PLATE, 2)}{t.text(58, 60, 12.5, box, 'is-grey')}{t.rect(13, 69, 103, 168, '#08090b', 1.4, '#3a404b', 0.6)}
-        {t.text(16, 77, 10, 'PSU A', 'is-plain', 'start')}<circle cx={t.x(48, 77)} cy={t.y(77)} r={1.8} fill={r.psuA ? '#53c288' : '#e0302a'} />{t.text(58, 77, 10, 'B', 'is-plain')}<circle cx={t.x(68, 77)} cy={t.y(77)} r={1.8} fill={r.psuB ? '#53c288' : '#e0302a'} />
-        {t.rect(24, 86, 92, 160, '#6d788b', 1)}{range(6).map((c) => <g key={c}>{range(12).map((k) => <circle key={k} cx={t.x(38 + c * 9, 93 + k * 5.4)} cy={t.y(93 + k * 5.4)} r={1.1} fill={c === 4 ? '#c9c4b8' : '#15181f'} />)}</g>)}
+        <PsuRow t={t} x={16} y={77} a={r.psuA} b={r.psuB} /><RackFront t={t} box={[24, 86, 92, 160]} v48={r.v48} status={r.psuA && r.psuB ? '#35a35c' : '#e6c12d'} />
         <path d={t.path(9, 181, 108, 399, 1.6)} fill="none" stroke="#8d8f94" strokeWidth={0.8} />{t.lines(58, 197, 11, ['OPT. RECEIVER', 'POWER MONITOR'], 'is-grey')}{t.lines(58, 224, 10.5, ['— HY SLOT 1 —', '(Lo limit: ---uW)'], 'is-grey')}
         {[['IN', 256], ['OUT', 300], ['TOTAL LENGTH', 365]].map(([l, y]) => <g key={l}>{t.text(l === 'TOTAL LENGTH' ? 58 : 76, y as number, 10.5, l as string, 'is-grey')}{t.rect(l === 'TOTAL LENGTH' ? 32 : 51, (y as number) + 9, l === 'TOTAL LENGTH' ? 84 : 102, (y as number) + 27, '#0f1011', 1.4)}{t.text(l === 'TOTAL LENGTH' ? 58 : 76, (y as number) + 18, 11, '---')}</g>)}
         {[269, 313].map((y) => <g key={y}>{t.rect(16, y - 13, 45, y + 13, '#1b1c1f', 1.4, '#5e6269', 0.6)}<circle cx={t.x(30, y)} cy={t.y(y)} r={4} fill="none" stroke="#8b8f97" strokeWidth={1} /></g>)}

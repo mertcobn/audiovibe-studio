@@ -5,7 +5,9 @@ import { faderStarts, endPulses, gpiOfScene } from './gpo'
 import { stepEvents, tcIn, tcLost, tcNow, tcText } from './events'
 import { ccSent, echoes, midiWanted, onMidiSend, programFor, receive } from './midi'
 import { recallScene, storeScene } from './scenes'
+import { param } from './params'
 import { createPm7State, parsePm7State, type Pm7State } from './state'
+import { CC_TREE, isUdk } from './udkMenu'
 import { gpoActive } from './system'
 import { ltcBits, LtcReader, MtcReader } from './timeCode'
 import { pressMenu } from './menus'
@@ -55,7 +57,7 @@ describe('PROGRAM CHANGE', () => {
 })
 
 describe('CONTROL CHANGE', () => {
-  const s = edit(createPm7State(), (d) => { Object.assign(d.setup.midi, { ccRx: true, ccTx: true }); d.setup.cc[1] = 'CH1|FADER H'; d.setup.cc[33] = 'CH1|FADER L'; d.setup.cc[2] = 'CH1|CH ON|ON'; d.setup.cc[3] = 'MUTE MASTER|MASTER 1|ON' })
+  const s = edit(createPm7State(), (d) => { Object.assign(d.setup.midi, { ccRx: true, ccTx: true }); d.setup.cc[1] = 'CH1|FADER H'; d.setup.cc[33] = 'CH1|FADER L'; d.setup.cc[2] = 'CH1|CH ON'; d.setup.cc[3] = 'MUTE MASTER|MUTE MASTER 1|ON' })
   it('moves the fader and the keys', () => {
     const a = edit(s, (d) => receive(d, [0xb0, 1, 127]), (d) => receive(d, [0xb0, 33, 127]), (d) => receive(d, [0xb0, 3, 127]), (d) => receive(d, [0xb0, 2, 0]))
     expect(a.channels[0].fader).toBe(10)
@@ -71,13 +73,38 @@ describe('CONTROL CHANGE', () => {
     const back = edit(s, (d) => { ccSent(s, b).forEach((m) => receive(d, m)) })
     expect(back.channels[0].fader).toBeCloseTo(0, 1)
   })
+  it('moves the parameters of the Data List (p.43-44): sends, filters, EQ, dynamics, of buses too', () => {
+    const cc = ['CH2|MIX SEND|MIX3|ON', 'CH2|MIX SEND|MIX3|LEVEL H', 'CH2|FILTER|HPF|ON', 'CH2|FILTER|LPF|FREQ', 'CH2|EQ|BAND2|GAIN', 'CH2|EQ|TYPE', 'CH2|DYNAMICS1|THRESHOLD', 'MIX1|MATRIX SEND|MATRIX2|LEVEL H', 'MIX1|EQ|BAND8|ON', 'STEREO A|DYNAMICS|ON', 'DCA3|ON', 'MATRIX4|FADER H', 'CH2|LCR|CSR']
+    let t = edit(s, (d) => { cc.forEach((a, i) => { d.setup.cc[10 + i] = a }) })
+    const set = (i: number, v: number) => { t = edit(t, (d) => receive(d, [0xb0, 10 + i, v])) }
+    for (const a of cc) expect(isUdk(CC_TREE, a)).toBe(true)
+    set(0, t.channels[1].sends.on[2] ? 0 : 127); expect(t.channels[1].sends.on[2]).toBe(!s.channels[1].sends.on[2])
+    set(1, 127); expect(t.channels[1].sends.level[2]).toBe(10)
+    set(2, 127); expect(t.channels[1].hpf.on).toBe(true)
+    set(3, 0); expect(t.channels[1].lpf.freq).toBe(param(t, 'ch 2', 'lpf')!.at!(0))
+    set(4, 127); expect(t.channels[1].eq.bands[1].gain).toBe(18)
+    set(5, 127); expect(t.channels[1].eq.type).toBe('LEGACY')
+    set(6, 0); expect(t.channels[1].dyn[0].threshold).toBe(param(t, 'ch 2', 'dyn1-threshold')!.at!(0))
+    set(7, 127); expect(t.mixes[0].sends.level[1]).toBe(10)
+    set(8, 0); expect(t.mixes[0].eq.bands[7].bypass).toBe(true)
+    set(9, 127); expect(t.stereos[0].dyn[0].on).toBe(true)
+    set(10, 0); expect(t.dcas[2].on).toBe(false)
+    set(11, 127); expect(t.matrices[3].fader).toBe(10)
+    set(12, 0); expect(t.channels[1].lcr.csr).toBe(0)
+    // and each is sent when it moves
+    expect(ccSent(t, edit(t, (d) => { d.channels[1].eq.bands[1].gain = -18 }))).toEqual([[0xb0, 14, 0]])
+  })
+  it('keeps the assignments saved with the older words', () => {
+    const raw = JSON.parse(JSON.stringify(s)); raw.setup.cc[2] = 'CH1|CH ON|ON'; raw.setup.cc[3] = 'MUTE MASTER|MASTER 1|ON'; raw.setup.cc[4] = 'MATRIX 2|FADER H'
+    expect(parsePm7State(raw).setup.cc.slice(2, 5)).toEqual(['CH1|CH ON', 'MUTE MASTER|MUTE MASTER 1|ON', 'MATRIX2|FADER H'])
+  })
   it('ECHO sends on what came', () => {
     const t = edit(s, (d) => { d.setup.midi.ccEcho = true })
     expect([echoes(t, [0xb0, 9, 1]), echoes(t, [0xc0, 9]), echoes(t, [0xf1, 9])]).toEqual([true, false, false])
   })
   it('its window gives a number a parameter', () => {
     const t = press(edit(s, (d) => { d.ui.popup = 'setup/cc' }), 'udk|cc|0|5', 'udk-pick|0|1', 'udk-pick|1|2', 'udk-ok|')
-    expect(t.setup.cc[5]).toBe('CH1|CH ON|ON')
+    expect(t.setup.cc[5]).toBe('CH1|CH ON')
   })
   it('no port is asked for until the console uses MIDI', () => {
     expect(midiWanted(createPm7State())).toBe(false)

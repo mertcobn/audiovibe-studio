@@ -69,7 +69,7 @@ export function pathParam(s: S, path: string): Param | undefined {
     case 'ms': return lin(get, set, 0, 1000, get() < 10 ? 0.1 : get() < 100 ? 1 : 10, 0, 'fill', 0.02)
     case 'gain': return lin(get, set, GAIN_MIN, GAIN_MAX, 1, GAIN_MIN, 'fill', 1)
     case 'texture': return lin(get, set, 0, 10, 0.1, 0, 'fill', 0.1)
-    case 'freq': return path.includes('lpf') ? log(get, set, 1000, 20000, 24, 20000) : log(get, set, 20, path.startsWith('osc') ? 20000 : 600, 24, 80)
+    case 'freq': return path.includes('lpf') ? log(get, set, 20, 20000, 24, 20000) : log(get, set, 20, path.startsWith('osc') ? 20000 : 600, 24, 80)
     case 'width': return lin(get, set, 0.1, 10, 0.1, 0.5, 'fill', 0.1)
     case 'interval': return lin(get, set, 1, 30, 0.5, 1, 'fill', 0.1)
   }

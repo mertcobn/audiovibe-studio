@@ -91,7 +91,7 @@ export function kit(oy: number, s: Pm7State, bay: number, ky = 1) {
     )
   }
   /** A knob with its value under it; none where the strip lacks the parameter. */
-  const knob = (a: number, b: number, id: string, param_: string, { r = 17.4, value = 26, label, up = 29, boxed, size = 11.5, dark, gold }: { gold?: boolean;  r?: number; value?: number; label?: string; up?: number; boxed?: boolean; size?: number; dark?: boolean } = {}) => {
+  const knob = (a: number, b: number, id: string, param_: string, { r = 17.4, value = 26, label, up = 29, boxed, size = 11.5, dark, gold, mid }: { mid?: string; gold?: boolean;  r?: number; value?: number; label?: string; up?: number; boxed?: boolean; size?: number; dark?: boolean } = {}) => {
     const v = param(s, id, param_)
     if (!v) return null
     const cy = y(b)
@@ -102,7 +102,7 @@ export function kit(oy: number, s: Pm7State, bay: number, ky = 1) {
         {label && text(a, b - up, 11, label, dark ? 'is-dark' : 'is-grey')}
         <g data-turn={`${'lc'[bay]}|${id}|${param_}`} role="slider" aria-label={`${id} ${param_}`} aria-valuenow={v.value} className="pm7-btn">
           <circle cx={cx} cy={cy} r={R * 1.3} fill="#000" fillOpacity={0} />
-          <Dial x={cx} y={cy} r={R * 0.95} pos={v.dial ?? v.pos} gold={gold} mid={(v.ring === 'bar' && param_.startsWith('send-') ? MID('pan') : MID(param_)) || undefined} flat={/texture$|^io:texture/.test(param_) ? '#a32636' : undefined} arc={ring(id, param_)} />
+          <Dial x={cx} y={cy} r={R * 0.95} pos={v.dial ?? v.pos} gold={gold} mid={mid ?? ((v.ring === 'bar' && param_.startsWith('send-') ? MID('pan') : MID(param_)) || undefined)} flat={/texture$|^io:texture/.test(param_) ? '#a32636' : undefined} arc={ring(id, param_)} />
         </g>
         {value > 0 && boxed && rect(a - 20, b + value - 6, a + 20, b + value + 6, '#07080a', 1)}
         {value > 0 && text(a, b + value, size, valueText(s, id, param_))}

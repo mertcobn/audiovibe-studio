@@ -2,9 +2,9 @@
 // I/O DEVICE, placed as in the pictures of the online manual (p.301-328). That edition is of later firmware: its #25-#48, SYNC TO EXTERNAL,
 // PORT NAME and OUTPUT LOAD IMPEDANCE are not on a CSD-R7 of this firmware.
 
-import { RACK_TYPES } from '../model/twin'
 import { BITS, channelAt, controllable, DEVICE_SLOTS, deviceList, deviceStatus, LATENCIES, modelOf, onlineLabel, PATCH_BY, PATCH_COLS, patchCols, patched, patchEditable, PATCH_ROWS, patchRows, SECONDARY, SELECT_TABS, selectOk, slotOf, sourceText, SUPPORTED, unitText, usedSlots, type PatchCol } from '../model/dante'
 import type { ReactNode } from 'react'
+import { RackFront } from './IoRack'
 import { haOf } from '../model/io'
 import { recText } from '../model/ports'
 import { stripOf } from '../model/strips'
@@ -372,14 +372,21 @@ function IoHa({ t, slot, tab }: { t: Tools; slot: number; tab: number }) {
 }
 
 /** Whichever HY SLOT2 window is open over SYSTEM CONFIG. */
-/** RACK SELECT behind an empty M1-M8 of TWINLANe (OM p.112): the rack set there before it is connected. TODO(verify) the layout. */
+/** I/O SELECT behind an empty M1-M8 of TWINLANe (OM p.124, picture: online manual p.283): the rack set there before it is connected. */
 function RackSelect({ t, unit }: { t: Tools; unit: number }) {
   const pick = t.s.ui.dt.pick
+  const kind = (i: number) => (pick === i ? 'light' : 'dark')
   return (
-    <Frame t={t} title="RACK SELECT" y1={602} tools={<>{t.rect(160, 9, 320, 38, '#0f1011', 1.4)}{t.text(240, 24, 12.5, `TWINLANe M${unit}`)}</>}>
-      {t.rect(300, 120, 724, 420, PLATE, 2)}{t.text(512, 136, 11.5, 'I/O RACK', 'is-grey')}
-      {RACK_TYPES.map((m, i) => <g key={m} data-btn={`tw-pick|${i}`} role="button" className="pm7-btn">{t.rect(320, 152 + i * 40, 704, 186 + i * 40, pick === i ? '#a9a9ac' : '#1b1c1e', 1, '#3a3c41', 0.6)}{t.text(340, 169 + i * 40, 13, m, pick === i ? 'is-dark' : '', 'start')}</g>)}
-      {t.btn(370, 520, 486, 560, 'CANCEL', 'dark', 'close|')}{t.btn(541, 520, 657, 560, 'OK', 'dark', 'tw-ok|')}
+    <Frame t={t} title="I/O SELECT" y1={602} tools={<>{t.rect(156, 7, 311, 38, '#08090b', 1.4)}{t.text(170, 23, 13, `M${unit}`, '', 'start')}</>}>
+      {t.btn(859, 63, 1013, 106, 'BLANK', kind(0), 'tw-pick|0', 13)}
+      {([[323, 1, 'RPio622'], [548, 2, 'RPio222']] as const).map(([x, i, name]) => (
+        <g key={name}>
+          {t.btn(x, 264, x + 158, 347, '', kind(i), `tw-pick|${i}`)}
+          <g opacity={pick === i ? 1 : 0.6}><RackFront t={t} box={i === 1 ? [x + 6, 270, x + 76, 341] : [x + 8, 288, x + 76, 324]} small={i === 2} /></g>
+          <g pointerEvents="none">{t.text(x + 118, 306, 13, name, pick === i ? 'is-dark' : 'is-grey')}</g>
+        </g>
+      ))}
+      {t.btn(361, 558, 479, 597, 'CANCEL', 'dark', 'close|', 13)}{t.btn(546, 558, 662, 597, 'OK', 'dark', 'tw-ok|', 13)}
     </Frame>
   )
 }

@@ -2,23 +2,22 @@
 // DELAY COMPENSATION (p.128), WORD CLOCK (p.129), Dante (p.130-131), MIDI/GPI (p.374-384), MAINTENANCE (p.387-391), DATE/TIME (p.396),
 // CONSOLE LOCK (p.399-400). In the places of the manual's pictures; what those show of the CS-R10 is this console's here.
 
-import { offlineRacks } from '../model/twin'
+import { offlineRacks, rackModel } from '../model/twin'
 import { useEffect, useState, type ReactNode } from 'react'
 import { getPath } from '../model/menuPath'
-import { RACK_INS } from '../model/patch'
 import type { IoRack, Pm7State } from '../model/state'
 import { clockText, datePart, gpoActive, wallNow } from '../model/system'
-import { CardWindow, UnitWindow } from './IoRack'
+import { CardWindow, PsuRow, RackFront, UnitWindow } from './IoRack'
 import { HySlot } from './Dante'
-import { cardOf } from '../model/io'
-import { CAL_POSITIONS, LOG_TYPES, shownLog, trimCards, trimComps, trimOf, trimPorts } from '../model/maint'
+import { cardOf, rackUses } from '../model/io'
+import { CAL_POSITIONS, LOG_TYPES, logPage, logTime, logWord, trimCards, trimComps, trimOf, trimPorts } from '../model/maint'
 import { CsvWindow, SaveLoad } from './Files'
 import { opt, put, range, subTabs, tog } from './menuParts'
 import { words } from './Setup'
 import { ControlPage, ProgramPage, StartPage } from './MidiPages'
 import { midiLamps } from '../midiLamps'
 import { useStore } from 'zustand'
-import { Dialog, Frame, kit, onOff, type Tools } from './windowParts'
+import { Dialog, Frame, kit, onOff, type Lines, type Tools } from './windowParts'
 
 const PLATE = '#343538'
 const WIRE = '#4a4b4f'
@@ -31,15 +30,12 @@ function Surface({ t, x, y, w, h }: { t: Tools; x: number; y: number; w: number;
 const psu = (t: Tools, x: number, y: number) => <g>{t.rect(x, y, x + 80, y + 18, '#0f1011', 1.4)}{t.text(x + 26, y + 10, 10.5, 'PSU A', 'is-plain is-grey')}{t.text(x + 56, y + 10, 10.5, 'B', 'is-plain is-grey')}{[43, 65].map((a) => <circle key={a} cx={t.x(x + a, y + 10)} cy={t.y(y + 10)} r={1.6} fill="#53c288" />)}</g>
 
 /** An RPio622 on TWINLANe in its place of SYSTEM CONFIG: the unit, its supplies (green on, red off) and +48V MASTER (red on). */
-function Rack({ t, x, r }: { t: Tools; x: number; r: IoRack }) {
-  const dot = (cx: number, cy: number, on: boolean, c: [string, string]) => <circle cx={t.x(cx, cy)} cy={t.y(cy)} r={1.8} fill={on ? c[0] : c[1]} />
-  const ok = r.psuA && r.psuB
+function Rack({ t, x, r, model = 'RPio622', virtual }: { t: Tools; x: number; r: IoRack; model?: string; virtual?: boolean }) {
   return (
-    <g data-rack={`M${r.unit}`}>
-      {t.text(x + 38, 122, 12, 'RPio622')}
-      {t.rect(x + 11, 132, x + 65, 180, '#6d788b', 1)}{t.rect(x + 14, 139, x + 21, 145, '#1b202a')}{range(6).map((c) => <g key={c}>{range(8).map((k) => <circle key={k} cx={t.x(x + 26 + c * 5.6, 137 + k * 5.4)} cy={t.y(137 + k * 5.4)} r={0.9} fill={c === 4 ? '#c9c4b8' : '#15181f'} />)}</g>)}{t.rect(x + 14, 148, x + 21, 151, ok ? '#53c288' : '#e6c12d')}
-      {t.text(x + 14, 190, 10, 'PSU', 'is-plain is-grey')}{t.text(x + 36, 190, 10, 'A', 'is-plain is-grey')}{dot(x + 44, 190, r.psuA, ['#53c288', '#e0302a'])}{t.text(x + 56, 190, 10, 'B', 'is-plain is-grey')}{dot(x + 64, 190, r.psuB, ['#53c288', '#e0302a'])}
-      {t.text(x + 32, 206, 9, '+48V MASTER', 'is-plain is-grey')}{dot(x + 68, 206, r.v48, ['#e0302a', '#5b5e64'])}
+    <g data-rack={virtual ? undefined : `M${r.unit}`} data-rack-offline={virtual ? `M${r.unit}` : undefined}>
+      <PsuRow t={t} x={x + 4} y={120} a={virtual ? undefined : r.psuA} b={virtual ? undefined : r.psuB} />
+      <RackFront t={t} box={model === 'RPio222' ? [x + 8, 146, x + 68, 182] : [x + 8, 129, x + 68, 196]} small={model === 'RPio222'} v48={virtual ? undefined : r.v48} status={virtual ? undefined : r.psuA && r.psuB ? '#35a35c' : '#e6c12d'} virtual={virtual} />
+      {t.text(x + 38, 207, 12, String(virtual ? 0 : rackUses(t.s, r.unit)))}
     </g>
   )
 }
@@ -49,8 +45,8 @@ function Config({ t, hy }: { t: Tools; hy: boolean }) {
       {tabBar(t)}{subTabs(t, [['setup/config', 'TWINLANe'], ['setup/hy', 'HY SLOT2']], hy ? 'setup/hy' : 'setup/config', 49, 104, 115)}
       {hy ? <HySlot t={t} surface={(x, y, w, h) => <Surface t={t} x={x} y={y} w={w} h={h} />} /> : (
         <g>
-          {range(8).map((i) => <g key={i}>{t.rect(157 + i * 85, 92, 239 + i * 85, 219, PLATE, 2)}{t.text(198 + i * 85, 102, 13, `M${i + 1}`, 'is-grey')}{t.field(160 + i * 85, 112, 236 + i * 85, 217, '', { id: t.s.racks.some((r) => r.unit === i + 1) ? `page|setup/io/M${i + 1}` : `tw-sel|${i + 1}` })}{t.s.racks.filter((r) => r.unit === i + 1).map((r) => <g key={r.unit}><Rack t={t} x={160 + i * 85} r={r} />{t.line([[198 + i * 85, 219], [198 + i * 85, 235]], '#3f9f6e', 2)}</g>)}{offlineRacks(t.s).includes(i + 1) && <g opacity={0.45} data-rack-offline={`M${i + 1}`}><Rack t={t} x={160 + i * 85} r={{ unit: i + 1, psuA: false, psuB: false, v48: false }} /></g>}</g>)}
-          {t.rect(848, 173, 1015, 219, '#17181a', 1.4)}{t.text(931, 187, 13, 'TWINLANe', 'is-grey')}{t.text(931, 206, 13, `${t.s.racks.length * (RACK_INS + 32)}/400 channels used`, 'is-grey')}
+          {range(8).map((i) => <g key={i}>{t.rect(157 + i * 85, 92, 239 + i * 85, 219, PLATE, 2)}{t.text(198 + i * 85, 102, 13, `M${i + 1}`, 'is-grey')}{t.field(160 + i * 85, 112, 236 + i * 85, 217, '', { id: t.s.racks.some((r) => r.unit === i + 1) ? `page|setup/io/M${i + 1}` : `tw-sel|${i + 1}` })}{t.s.racks.filter((r) => r.unit === i + 1).map((r) => <g key={r.unit}><Rack t={t} x={160 + i * 85} r={r} />{t.line([[198 + i * 85, 219], [198 + i * 85, 235]], '#3f9f6e', 2)}</g>)}{offlineRacks(t.s).includes(i + 1) && <Rack t={t} x={160 + i * 85} model={rackModel(t.s, i + 1)} virtual r={{ unit: i + 1, psuA: false, psuB: false, v48: false }} />}</g>)}
+          {t.rect(848, 173, 1015, 219, '#17181a', 1.4)}{t.text(931, 187, 13, 'TWINLANe', 'is-grey')}{t.text(931, 206, 13, `${t.s.racks.reduce((n, r) => n + rackUses(t.s, r.unit), 0)}/400 channels used`, 'is-grey')}
           {t.line([[157, 235], [1014, 235]], '#3f9f6e', 2)}
           {t.rect(9, 250, 262, 436, PLATE, 2)}{t.text(61, 259, 13, 'CSD-R7', 'is-grey')}{psu(t, 22, 268)}
           {t.line([[231, 248], [231, 240]], '#3f9f6e', 3)}{t.rect(209, 256, 256, 280, '#0f1011', 1.4)}{t.text(232, 269, 14, '0')}
@@ -197,24 +193,43 @@ function Maintenance({ t, page }: { t: Tools; page: string }) {
       </>}
       {page === 'tcal' && <>{head('TOUCH SCREEN CALIBRATION', cal[2] < 0 ? 'Select bay(s) to calibrate and press [START]' : cal[2] < 4 ? 'Touch the center of the cross' : 'Calibration complete. Press [FINISH]')}{(['L', 'C'] as const).map((b, i) => t.btn(317 + i * 140, 309, 417 + i * 140, 344, ['CALIBRATE', `BAY ${b}`], onOff(calib[i]), cal[2] < 0 ? `calib|${i}` : undefined, 13))}{cal[2] < 0 ? <g opacity={calib.some(Boolean) ? 1 : 0.4}>{t.btn(456, 470, 557, 545, 'START', 'dark', calib.some(Boolean) ? 'tcal-go|' : undefined)}</g> : cal[2] === 4 ? t.btn(456, 470, 557, 545, 'FINISH', 'dark', 'tcal-finish|') : (() => { const [cx, cy] = [[60, 160], [967, 160], [967, 560], [60, 560]][cal[2]]; return <g data-btn="tcal-hit|" role="button" className="pm7-btn"><circle cx={t.x(cx, cy)} cy={t.y(cy)} r={14} fill="#000" fillOpacity={0} />{t.line([[cx - 18, cy], [cx + 18, cy]], '#fff', 1.4)}{t.line([[cx, cy - 18], [cx, cy + 18]], '#fff', 1.4)}</g> })()}</>}
       {page === 'init' && <>{head('', '')}{t.line([[245, 289], [413, 289]], '#a9a9ac', 0.8)}{t.line([[602, 289], [771, 289]], '#a9a9ac', 0.8)}{t.text(508, 289, 13.5, 'PARAMETER TO INITIALIZE', 'is-grey')}{['SYSTEM LOG', 'LIBRARY', 'SCENE', 'OTHER'].map((l, i) => t.btn(248 + i * 140, 312, 348 + i * 140, 347, l, onOff(init[i]), `init|${i}`, 13))}{t.btn(408, 471, 603, 547, ['INITIALIZE', 'THIS CONSOLE'], 'dark', 'init-go|', 13)}</>}
-      {page === 'trim' && <>
-        {head('', '')}{t.text(60, 140, 12, 'COMPONENT', 'is-grey', 'start')}{trimComps(t.s).map((c, i) => t.btn(20 + i * 100, 150, 112 + i * 100, 186, c, c === t.s.ui.setup.trimComp ? 'white' : 'dark', `trim-comp|${c}`, 13))}
-        {t.text(60, 206, 12, 'PORT', 'is-grey', 'start')}{trimCards(t.s.ui.setup.trimComp).map((c, i) => t.btn(20 + i * 160, 212, 172 + i * 160, 256, c.includes(':RY') ? [c.split(':')[1], cardOf(c)?.name ?? c] : cardOf(c)?.name ?? c, c === t.s.ui.setup.trimCard ? 'white' : 'dark', `trim-card|${c}`, 12))}
-        {t.rect(12, 266, 1015, 540, PLATE, 2)}{t.text(513, 280, 12.5, trimPorts(t.s)[0]?.out ? 'OUTPUT PORT' : 'INPUT PORT', 'is-grey')}
-        {trimPorts(t.s).slice(0, 16).map((p, i) => <g key={p.key}>{t.text(52 + i * 61, 304, 12, p.label, 'is-grey')}{t.knob(52 + i * 61, 350, '', `tr-${i}`, { r: 19, value: 0 })}{t.rect(26 + i * 61, 384, 78 + i * 61, 404, '#07080a', 1.2)}{t.text(52 + i * 61, 394, 11, `${trimOf(t.s, p.key) > 0 ? '+' : ''}${trimOf(t.s, p.key).toFixed(p.out ? 2 : 1)}`)}</g>)}
-        {t.btn(880, 552, 1010, 590, 'CLOSE', 'dark', 'close|')}
-      </>}
+      {page === 'trim' && <PortTrim t={t} />}
       {page === 'log' && <>
-        {head('', '')}{t.text(60, 140, 12, 'MESSAGE TYPE', 'is-grey', 'start')}{LOG_TYPES.map((x, i) => t.btn(20 + i * 120, 150, 130 + i * 120, 186, x, onOff(t.s.setup.logShow[i]), `log-type|${x}`, 13))}
-        {t.rect(12, 198, 900, 590, '#17181a', 1.4)}{shownLog(t.s).slice(t.s.ui.setup.logTop, t.s.ui.setup.logTop + 12).map((x, i) => <g key={`${x.at}${i}`}>{t.text(24, 216 + i * 31, 12, new Date(x.at).toISOString().replace('T', ' ').slice(0, 19), 'is-grey', 'start')}{t.text(200, 216 + i * 31, 12, x.type, x.type === 'INFO' ? '' : 'is-warn', 'start')}{t.text(300, 216 + i * 31, 12, x.text, '', 'start', 590)}</g>)}
-        {t.knob(958, 260, '', 'logtop', { r: 22, value: 0 })}{t.btn(910, 300, 1006, 340, '▲', 'dark', 'log-scroll|-12', 15)}{t.btn(910, 350, 1006, 390, '▼', 'dark', 'log-scroll|12', 15)}
-        {t.btn(910, 520, 1010, 590, ['EXPORT LOGS', 'TO USB'], 'dark', 'log-export|', 12)}
+        {t.rect(3, 83, 1024, 602, '#232426')}{t.text(30, 98, 10.5, 'MESSAGE TYPES:', 'is-grey is-plain', 'start')}
+        {LOG_TYPES.map((x, i) => <g key={x} data-btn={`log-type|${x}`} role="button" className="pm7-btn">{t.rect(140 + i * 126, 94, 260 + i * 126, 122, '#232426')}{t.rect(145 + i * 126, 97, 168 + i * 126, 120, '#d9d8d2', 1, '#6d6f74', 0.8)}{t.s.setup.logShow[i] && t.line([[150 + i * 126, 108], [155 + i * 126, 114], [164 + i * 126, 102]], '#1c1d1f', 2.2)}{t.text(175 + i * 126, 108, 12.5, x, 'is-grey', 'start')}</g>)}
+        {logPage(t.s).map((x, i) => {
+          const [fill, ink] = x.type === 'CAUTION' ? ['#bcbf35', 'is-dark'] : x.type === 'INFO' ? ['#46484b', ''] : ['#dc4a33', '']
+          const y = 143 + i * 22.05
+          return <g key={`${x.at}${i}`}>{t.rect(22, y - 10, 1005, y + 10, fill)}{t.text(33, y, 12, logTime(x.at), ink, 'start')}{t.text(214, y, 12, 'CSD-R7', ink, 'start')}{t.text(300, y, 12, '1', ink)}{t.text(361, y, 12, logWord(x.type), ink)}{t.text(415, y, 12, x.text, ink, 'start', 580)}</g>
+        })}
+        {t.knob(45, 558, '', 'logtop', { r: 19, value: 27 })}{t.btn(834, 546, 1005, 587, ['EXPORT LOGS', 'TO USB'], 'dark', 'log-export|', 13)}
       </>}
       {page === 'lic' && <>
         {head('', '')}{t.rect(12, 140, 1015, 590, '#17181a', 1.4)}
         {LICENSES.map(([name, lic], i) => <g key={name}>{t.text(40, 170 + i * 30, 13, name, '', 'start')}{t.text(600, 170 + i * 30, 13, lic, 'is-grey', 'start')}</g>)}
       </>}
     </Frame>
+  )
+}
+/** PORT TRIM (online manual p.1029): the devices at the left, their slots above, sixteen knobs of input ports and sixteen of output ports. */
+function PortTrim({ t }: { t: Tools }) {
+  const { trimComp, trimCard } = t.s.ui.setup
+  const here = trimComps(t.s)
+  const dev = (x: number, y: number, label: string, id: string) => t.btn(x, y, x + 63, y + 36, label, id === trimComp ? 'white' : 'dark', here.includes(id) ? `trim-comp|${id}` : undefined, 13)
+  const slot = (i: number, label: Lines, card?: string) => t.btn(263 + i * 85.3, 125, 336 + i * 85.3, 164, label, card && card === trimCard ? 'white' : 'dark', card && `trim-card|${card}`, 12.5)
+  const ports = trimPorts(t.s)
+  const at = (out: boolean) => ports.map((p, n) => ({ ...p, n })).filter((p) => p.out === out)
+  return (
+    <>
+      {t.rect(6, 86, 170, 594, PLATE, 2)}{t.rect(176, 86, 1016, 594, PLATE, 2)}{t.text(88, 105, 13, 'DEVICE', 'is-grey')}{t.text(596, 105, 13, 'SLOT / PORT', 'is-grey')}
+      {dev(21, 144, 'DSP', 'DSP')}{dev(95, 144, 'CS1 I/O', 'CS1')}{range(8).map((i) => dev(21, 252 + i * 42.4, `M${i + 1}`, `M${i + 1}`))}
+      {trimComp === 'CS1' ? trimCards('CS1').map((c, i) => slot(i, cardOf(c)!.name.split(' '), c)) : [slot(0, ['MY', 'SLOT1']), slot(1, ['MY', 'SLOT2']), ...trimCards(trimComp).map((c, i) => slot(i + 2, ['RY', `SLOT${i + 1}`], c))]}
+      {t.text(603, 194, 12, '– INPUT PORT –', 'is-grey')}{t.text(603, 396, 12, '– OUTPUT PORT –', 'is-grey')}
+      {[false, true].flatMap((out) => at(out).slice(0, 16).map((p, i) => {
+        const [x, y] = [300 + (i % 8) * 84.7, (out ? 450 : 250) + (i >> 3) * 90]
+        return <g key={p.key}>{t.text(x, y - 28, 11, p.label, 'is-grey is-plain')}{t.knob(x, y, '', `tr-${p.n}`, { r: 17, value: 0, mid: out ? '#7a2436' : '#2c86cf' })}{t.text(x, y + 26, 11.5, trimOf(t.s, p.key).toFixed(2))}</g>
+      }))}
+    </>
   )
 }
 function DateTime({ t }: { t: Tools }) {

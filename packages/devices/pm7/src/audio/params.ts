@@ -5,6 +5,7 @@ import { keyFilterBiquad } from '@audiovibe/cl5/dsp/dynDsp'
 import { dynSettingsOf } from '../model/dyn'
 import { eqFilters, passFilter } from '../model/eq'
 import { dbToGain, nodeOf } from '../model/gains'
+import { SIDE } from '../model/ioState'
 import { cardOf, CS_CARDS, evenOf, haOf, inOf, msOn, oddOf, onTwin, RY_CARDS } from '../model/io'
 import { activeInputs, channelPort, channelPorts, portSources, rackOutJacks, rioOutJacks, usesSilk } from '../model/patch'
 import { rackPort } from '../model/rack'
@@ -89,7 +90,7 @@ function stagesOf(s: Pm7State): { names: Map<string, number>; list: { port: stri
   }
   // the decoder takes M from the odd port, S from the even one: L = M + S, R = M − S
   for (const port of [...names.keys()]) if (inOf(s, port).ms) {
-    const [m, side, g] = [names.get(port)!, names.get(evenOf(port))!, dbToGain(inOf(s, port).sGain)]
+    const [m, side, g] = [names.get(port)!, names.get(evenOf(port))!, sideGain(inOf(s, port).sGain)]
     names.set(port, list.length)
     list.push({ port, ms: [m, side, g] })
     names.set(evenOf(port), list.length)
@@ -97,6 +98,8 @@ function stagesOf(s: Pm7State): { names: Map<string, number>; list: { port: stri
   }
   return { names, list }
 }
+/** S-GAIN of M/S DECODE: MONO leaves the side out. TODO(verify) what EXP.ST adds: here +10 dB. */
+const sideGain = (db: number) => (db <= SIDE[0] ? 0 : dbToGain(db))
 /** The feeds playing into a port of the console, or what stands for it in the worklet. */
 function wiring(deviceId: string, ports: (string | undefined)[], units: readonly number[], s: Pm7State) {
   const { names, list } = stagesOf(s)

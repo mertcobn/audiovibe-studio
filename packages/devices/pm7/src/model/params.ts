@@ -19,6 +19,8 @@ export interface Param {
   /** The value `n` detents further (`fine`: a fifth of the step). */
   step: (n: number, fine: boolean) => number
   set: (v: number) => void
+  /** The value at a place of its travel, 0…1: `pos` the other way round. */
+  at?: (pos: number) => number
   /** What the parameter does when reset (SET DEFAULT). */
   home: number
 }
@@ -38,13 +40,13 @@ type Set = (v: number) => void
 export const lin = (get: Get, set: Set, lo: number, hi: number, by: number, home: number, ring: Param['ring'] = 'fill', small = by / 5): Param => {
   const value = get()
   const digits = Math.max(0, Math.ceil(-Math.log10(small)))
-  return { value, home, ring, pos: (value - lo) / (hi - lo), set: (v) => set(clamp(v, lo, hi)), step: (n, fine) => clamp(round(value + n * (fine ? small : by), digits), lo, hi) }
+  return { value, home, ring, pos: (value - lo) / (hi - lo), set: (v) => set(clamp(v, lo, hi)), at: (p) => round(lo + p * (hi - lo), digits), step: (n, fine) => clamp(round(value + n * (fine ? small : by), digits), lo, hi) }
 }
 /** Equal steps of ratio: `per` detents to a doubling. */
 export const log = (get: Get, set: Set, lo: number, hi: number, per: number, home: number): Param => {
   const value = get()
   return {
-    value, home, ring: 'fill', pos: Math.log(value / lo) / Math.log(hi / lo), set: (v) => set(clamp(v, lo, hi)),
+    value, home, ring: 'fill', pos: Math.log(value / lo) / Math.log(hi / lo), set: (v) => set(clamp(v, lo, hi)), at: (p) => sig(lo * (hi / lo) ** p),
     step: (n, fine) => {
       const next = sig(value * 2 ** (n / (fine ? per * 4 : per)))
       // short values round back onto themselves: move at least the last digit
@@ -55,9 +57,11 @@ export const log = (get: Get, set: Set, lo: number, hi: number, per: number, hom
 }
 export const level = (get: Get, set: Set, home: number): Param => {
   const value = get()
-  return { value, home, ring: 'fill', pos: levelPos(value), dial: dialPos(value), set: (v) => set(clamp(v, OFF_DB, 10)), step: (n, fine) => stepLevel(value, n, fine) }
+  return { value, home, ring: 'fill', pos: levelPos(value), dial: dialPos(value), set: (v) => set(clamp(v, OFF_DB, 10)), at: (p) => faderDb(FADER_BOTTOM - p * (FADER_BOTTOM - FADER_TOP)), step: (n, fine) => stepLevel(value, n, fine) }
 }
 
+/** The highest DIMMER LEVEL of a mute group (Data List p.63), dB. */
+export const DIMMER_MAX = -3
 export const RATIOS = [1, 1.1, 1.3, 1.5, 1.7, 2, 2.5, 3, 3.5, 4, 5, 6, 8, 10, 20, 1000]
 export type DynKey = 'threshold' | 'attack' | 'release' | 'ratio' | 'gain' | 'knee' | 'range' | 'hold' | 'freq' | 'q' | 'keyQ' | 'keyFreq'
 /** Parameters of each dynamics type in the order its display pages show them, three to a page; label on the display. */
@@ -84,7 +88,7 @@ function dynParam(d: Pm7State['channels'][number]['dyn'][number], key: DynKey): 
   switch (key) {
     case 'threshold': return lin(get, set, gate ? -72 : -60, 0, 0.5, home, 'fill', 0.1)
     case 'attack': return c260 ? log(get, set, 0.01, 80, 6, home) : lin(get, set, 0, 120, 1, home, 'fill', 1)
-    case 'release': return c260 ? log(get, set, 6.2, 999000, 6, home) : log(get, set, 3.34, 42700, 6, home)
+    case 'release': return c260 ? log(get, set, 6.2, 999, 6, home) : log(get, set, 3.34, 42700, 6, home)
     case 'hold': return log(get, set, 0.02, 1960, 6, home)
     case 'range': {
       // −∞ below −72 dB
@@ -93,13 +97,13 @@ function dynParam(d: Pm7State['channels'][number]['dyn'][number], key: DynKey): 
     }
     case 'gain': return lin(get, set, -20, 40, 0.5, 0, 'bar', 0.1)
     case 'knee': return lin(get, set, 0, 5, 1, 2, 'fill', 1)
-    case 'keyQ': return log(get, set, 0.1, 16, 8, 0.7)
+    case 'keyQ': return log(get, set, 0.1, 10, 8, 0.7)
     case 'keyFreq': return log(get, set, 20, 20000, 24, 12500)
     case 'freq': return log(get, set, 800, 16000, 12, 2000)
     case 'q': return log(get, set, 0.5, 25, 6, 1)
     case 'ratio': {
       const near = RATIOS.reduce((a, r, i) => (Math.abs(r - d.ratio) < Math.abs(RATIOS[a] - d.ratio) ? i : a), 0)
-      return { value: d.ratio, home, ring: 'fill', pos: near / (RATIOS.length - 1), set, step: (n) => RATIOS[clamp(near + n, 0, RATIOS.length - 1)] }
+      return { value: d.ratio, home, ring: 'fill', pos: near / (RATIOS.length - 1), set, at: (p) => RATIOS[Math.round(p * (RATIOS.length - 1))], step: (n) => RATIOS[clamp(near + n, 0, RATIOS.length - 1)] }
     }
   }
 }
@@ -111,7 +115,7 @@ function dynParam(d: Pm7State['channels'][number]['dyn'][number], key: DynKey): 
 export function param(s: S, id: string, name: string): Param | undefined {
   if (name === 'fader') return id ? level(() => levelOf(s, id).fader, (v) => setLevel(s as Draft<Pm7State>, id, v), 0) : undefined
   const [group, at] = name.split('-')
-  if (group === 'dimmer') return level(() => s.muteDimmer[Number(at)], (v) => { s.muteDimmer[Number(at)] = Math.min(0, v) }, OFF_DB)
+  if (group === 'dimmer') { const p = level(() => s.muteDimmer[Number(at)], (v) => { s.muteDimmer[Number(at)] = Math.min(DIMMER_MAX, v) }, OFF_DB); return { ...p, step: (n, fine) => Math.min(DIMMER_MAX, p.step(n, fine)) } }
   // the FROM and TO knobs of PARAMETER COPY
   if (group === 'from' || group === 'to') {
     const range = s.ui.copy[at as 'ch' | 'bus']
@@ -140,7 +144,7 @@ export function param(s: S, id: string, name: string): Param | undefined {
     case 'csr': return 'lcr' in x ? lin(() => (x as Channel).lcr.csr, (v) => { (x as Channel).lcr.csr = v }, 0, 100, 1, 50, 'fill', 1) : undefined
     case 'dout': return ch && level(() => ch.direct.level, (v) => { ch.direct.level = v }, 0)
     case 'hpf': return log(() => x.hpf.freq, (v) => { x.hpf.freq = v }, 20, 2000, 24, 80)
-    case 'lpf': return log(() => x.lpf.freq, (v) => { x.lpf.freq = v }, 1000, 20000, 24, 16000)
+    case 'lpf': return log(() => x.lpf.freq, (v) => { x.lpf.freq = v }, 20, 20000, 24, 16000)
   }
   const [kind, a, b] = name.split('-')
   if (kind === 'eq') {
@@ -150,7 +154,7 @@ export function param(s: S, id: string, name: string): Param | undefined {
     if (a === 'f') return log(() => band.freq, (v) => { band.freq = v }, 20, 20000, 24, 1000)
     // to the right the band widens, as its ring does
     const p = log(() => band.q, (v) => { band.q = v }, 0.1, 16, 8, 1.4)
-    return { ...p, ring: 'spread', pos: 1 - p.pos, step: (n, fine) => p.step(-n, fine) }
+    return { ...p, ring: 'spread', pos: 1 - p.pos, at: (q) => p.at!(1 - q), step: (n, fine) => p.step(-n, fine) }
   }
   if (kind === 'dyn1' || kind === 'dyn2') {
     const d = x.dyn[kind === 'dyn1' ? 0 : 1]

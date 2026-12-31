@@ -25,7 +25,7 @@ export function valueText(s: Pm7State, id: string, name: string): string {
   if (name[0] === '&') { const what = name.split('.')[1]; return /freq/.test(what) ? fmtFreq(v) : /q$/.test(what) ? fmtQ(v) : what === 'weight' && v <= -100 ? '-∞' : v.toFixed(1) }
   const last = name.split('-').at(-1)!
   if (name === 'pan') return pan(v)
-  if (name.startsWith('dt-')) return String(Math.round(v))
+  if (name.startsWith('dt-') || name === 'logtop') return String(Math.round(v))
   if (name === 'gain' || name === 'csr') return `${name === 'gain' && v > 0 ? '+' : ''}${Math.round(v)}`
   if (name === 'dgain' || name.startsWith('rec-') || name === 'texture') return v.toFixed(1)
   if (name === 'delay') return v.toFixed(2)

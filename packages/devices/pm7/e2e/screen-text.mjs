@@ -37,8 +37,8 @@ over('io-mode', 'setup/io/M1', 'iomode|M1|1'); over('io-fs', 'setup/io/M1', 'lis
 over('cc-set', 'setup/cc', 'udk|cc|0|5'); over('pc-set', 'setup/pc', 'pcset'); over('fs-in', 'setup/fstart', 'grid|start|0|in'); over('udk-key', 'setup/keys', 'udk|key|0|0'); over('udk-enc', 'setup/knobs', 'udk|enc|0|1'); over('pass', 'setup/main', 'pass|set'); over('fader-in', 'setup/custom', 'grid|custom|0|in'); over('fader-dca', 'setup/custom', 'grid|custom|0|dca'); over('owner', 'setup/bus', 'grid|owner|2|in')
 // HY SLOT2 with two Rios on the network and a rack that is not there; SAVE/LOAD and CSV; the rest of MAINTENANCE
 for (const [n, sub, dt] of [['io', 'dt-io|0'], ['ha', 'dt-ha|0|0'], ['none', 'dt-sel|0', { tab: 'NO ASSIGN' }], ['list', 'dt-sel|5', { tab: 'DEVICE LIST' }], ['types', 'dt-sel|5', { tab: 'SUPPORTED DEVICE', pick: 4 }], ['dvs', 'dt-sel|5', { tab: 'DVS', label: 'DAW' }], ['manual', 'dt-sel|5', { tab: 'MANUAL', label: 'DAW' }], ['setup', 'dt-setup'], ['pin', 'dt-patch|in'], ['pout', 'dt-patch|out']]) states.push([`dante-${n}`, { ui: { popup: 'setup/hy', sub }, dt }])
-states.push(['dante-hy', { dt: {}, ui: { popup: 'setup/hy' } }], ['twin-sel', { ui: { popup: 'setup/config', sub: 'tw-sel|4' } }])
-for (const [n, popup, sub] of [['list', 'setup/save', ''], ['select', 'setup/save', 'sl-select'], ['csv', 'setup/csv', ''], ['trim', 'setup/trim', ''], ['log', 'setup/log', ''], ['lic', 'setup/lic', '']]) states.push([`file-${n}`, { files: true, ui: { popup, sub } }])
+states.push(['dante-hy', { dt: {}, ui: { popup: 'setup/hy' } }], ['twin-off', { off: [2, 3], ui: { popup: 'setup/config' } }], ['twin-sel', { dt: { pick: 1 }, ui: { popup: 'setup/config', sub: 'tw-sel|4' } }])
+for (const [n, popup, sub] of [['list', 'setup/save', ''], ['select', 'setup/save', 'sl-select'], ['name', 'setup/save', 'sl-name'], ['pick', 'setup/save', 'sl-pick'], ['csv', 'setup/csv', ''], ['trim', 'setup/trim', ''], ['log', 'setup/log', ''], ['lic', 'setup/lic', '']]) states.push([`file-${n}`, { files: true, ui: { popup, sub }, fs: n === 'pick' ? { tab: 'PLUG-IN/GEQ', data: 'P5033', load: { name: 'A', type: 'ALL', has: { P5033: [{ no: 1, title: 'song1' }, { no: 2, title: 'song2' }], 'P Q810': [{ no: 1, title: 'x' }], 'P REVX': [{ no: 1, title: 'x' }], GEQ: [{ no: 1, title: 'x' }] } } } : {} }])
 for (const x of ['menu', 'link', 'linkch', 'copy', 'move', 'default']) states.push([`job-${x}`, { ui: { popup: `job/${x}` } }])
 for (const x of ['list', 'safe', 'overlay', 'events', 'focus', 'fade', 'gpi', 'paste', 'focus/bus', 'focus/rack', 'safe/bus', 'safe/rack']) states.push([`scene-${x.replace('/', '-')}`, { ui: { popup: `scene/${x}` } }])
 for (const x of ['focus', 'fade', 'gpi', 'play']) states.push([`scenes-${x}`, { sc: { tab: x }, ui: { popup: 'scene/list' } }])
@@ -66,7 +66,7 @@ const USB = { items: SONGS, cur: 1, now: 1, pos: 4.2, mode: 'play' }
 const LONG = { items: [{ id: 9, dir: true, path: '/YPE/SONGS/', file: 'REHEARSAL', title: 'REHEARSAL', artist: '', secs: 0, format: '', bytes: 0, check: false }, ...SONGS.map((x) => ({ ...x, title: 'A very long title of a song that does not fit into its cell', artist: 'An artist with a rather long name' }))], cur: 2, now: -1, pos: 75, mode: 'rec' }
 const LINKED = { items: SONGS.slice(0, 3).map((x, i) => ({ ...x, title: `Song0${i + 1}`, artist: `Artist0${i + 1}` })), cur: 1, now: -1, pos: 0, mode: 'stop' }
 states.push(['usb-link', { usb: LINKED, ui: { popup: 'scene/play' } }], ['usb-links', { usb: LINKED, sc: { tab: 'play' }, ui: { popup: 'scene/list' } }])
-for (const [name, usb, sub, edit, set] of [['play', USB, '', '', { titles: false, repeat: true, gain: [0, -6], rate: '96kHz' }], ['rec', LONG], ['format', USB, 'recfmt'], ['in', USB, 'port|rec|0'], ['out', USB, 'port|usb|0'], ['edit', USB, '', 'rec|title'], ['mkdir', USB, '', 'rec|mkdir']])
+for (const [name, usb, sub, edit, set] of [['play', USB, '', '', { titles: false, repeat: true, gain: [0, -6], rate: '96kHz' }], ['rec', LONG], ['format', USB, 'recfmt|WAV 16bit|96kHz'], ['in', USB, 'port|rec|0'], ['out', USB, 'port|usb|0'], ['edit', USB, '', 'rec|title'], ['mkdir', USB, '', 'rec|mkdir']])
   states.push([`usb-${name}`, { usb, rec: set, ui: { popup: 'rack/rec', sub: sub ?? '', edit: edit ?? '' } }])
 // NAMES=SnareUp2: every channel, bus, DCA and mute group has this name (names hold 8 characters)
 const NAMES = process.env.NAMES ?? ''
@@ -78,12 +78,12 @@ for (const [name, set] of todo) {
   at = name
   await p.evaluate((usb) => window.__pm7Usb.setState(usb ?? { items: [], cur: -1, now: -1, pos: 0, mode: 'stop' }), set.usb)
   await p.evaluate((set) => window.__pm7((s) => {
-    const { ui, sc, selected, view, bank, stereo, lcr, dyn, osc, mount, geq, auto, rk, filled, usb, rec, board } = { ui: {}, selected: 'ch 1', view: 'selected', bank: 'in1', ...set }
+    const { ui, sc, selected, view, bank, stereo, lcr, dyn, osc, mount, geq, auto, rk, filled, usb, rec, board, off } = { ui: {}, selected: 'ch 1', view: 'selected', bank: 'in1', ...set }
     s.selected = selected
     Object.assign(s.ui.bays[1], { view, bank, layer: 0, sendKind: stereo || bank === 'in1' ? 'mix' : 'mtx', sendBank: 0 })
     Object.assign(s.ui, { popup: '', sub: '', popupBay: 1, meters: 'INPUT', sendTo: 'mix 1', assign: { dca: 0, mute: 0, bySel: false }, ...ui })
     Object.assign(s.recorder, { titles: true, repeat: false, gain: [0, 0], rate: '48kHz', format: 'WAV 16bit', ...rec }); s.patch.rec = usb ? ['dout 1', 'dout 2'] : ['', '']; s.patch.inputs[72] = usb ? 'USB 1' : ''; s.patch.inputs[73] = usb ? 'USB 2' : ''; s.ui.edit = ui.edit ?? ''; s.ui.rk.typed = 'Song'
-    s.racks = /^setup\/(io|card)/.test(ui.popup ?? '') ? [1, 2].map((unit) => ({ unit, psuA: true, psuB: true, v48: true })) : []; s.ui.ioDraft = ui.ioDraft ?? ''
+    s.racks = off || /^setup\/(io|card)/.test(ui.popup ?? '') ? [1, 2].map((unit) => ({ unit, psuA: true, psuB: true, v48: true })).slice(0, off ? 1 : 2) : []; s.offRacks = off ?? []; s.off222 = off?.slice(1) ?? []; s.ui.ioDraft = ui.ioDraft ?? ''
     s.setup.pc = { '1|3': 300 }; s.setup.cc[1] = 'CH1|INSERT2|ON'; s.setup.fstart.on[0] = { 'ch 1': true, 'ch 2': true, 'ch 3': true, 'ch 4': true, 'ch 5': true }; Object.assign(s.ui.midi, { row: 0, no: 0, cc: 0, scene: true, pick: 7, port: 0, bySel: true }); if (ui.popup === 'setup/cc') s.ui.setup.pick = 'CH1|INSERT2|ON'
     s.buses.stereo.fill(!!stereo); s.ui.over = ui.over ?? ''
     const D = window.__pm7Dante
@@ -91,7 +91,7 @@ for (const [name, set] of todo) {
     s.dante = D.createDante(); D.mountOnline(s, s.online); if (s.online.length) D.mountDevice(s, 2, { model: 'Rio1608-D2', unit: 3, label: '', ins: 16, outs: 8 })
     window.__ins ??= [...s.patch.inputs]; s.patch.inputs = window.__ins.map((p, i) => (s.online.length && i < 16 ? `DANTE ${i + 1}` : p)); s.patch.dante = s.patch.dante.map((p, i) => (s.online.length && i < 16 ? `mix ${i + 1}` : ''))
     s.ui.dt = { ...s.ui.dt, tab: 'DEVICE LIST', pick: 0, label: '', top: 0, left: 0, ...set.dt }
-    s.usbFiles = set.files ? [['SHOW1.PM7ALL', 'opening', 'ALL'], ['SHOW2.PM7ALL', '', 'ALL'], ['SCENES.PM7PART', 'act two', 'SCENE']].map(([name, comment, type], i) => ({ name, comment, type, stamp: `2026.12.29 23:0${i}`, lock: i === 1 })) : []; Object.assign(s.ui.fs, { name: 'SHOW1', comment: 'opening', row: 0, tab: 'ALL', sort: '' })
+    s.usbFiles = set.files ? [['SHOW1.PM7ALL', 'opening', 'ALL'], ['SHOW2.PM7ALL', '', 'ALL'], ['SCENES.PM7PART', 'act two', 'SCENE'], ['InName.csv', '', 'CSV']].map(([name, comment, type], i) => ({ name, comment, type, stamp: `2026.12.29 23:0${i}`, lock: i === 1 })) : []; Object.assign(s.ui.fs, { name: 'SHOW1', comment: 'opening', field: 'name', row: 0, tab: 'ALL', data: '', load: null, sort: 'name', ...set.fs })
     s.log = set.files ? [{ at: 1.7e12, type: 'INFO', text: 'Control surface started' }, { at: 1.7e12 + 5000, type: 'CAUTION', text: 'I/O rack Y001 Rio3224-D3 lost on HY SLOT2' }] : []
     const time = Date.UTC(2015, 7, 7, 10, 38, 2)
     s.scenes = [[100, 'SCENE1'], [105, 'SCENE1_5'], [110, 'SCENE1_10'], [115, 'SCENE1_15'], [200, 'SCENE2'], [210, 'SCENE2_10'], [220, 'SCENE2_20'], [300, 'SCENE3'], [500, 'SCENE5']].map(([num, title], i) => ({ ...structuredClone(s.scene.set), num, title, comment: `comment ${String(i + 1).padStart(2, '0')}`, protect: i !== 4, data: '{}', time, focusOn: i < 5, gpiOn: i > 1 && i < 7, fadeOn: i > 3, fade: i, playOn: true, song: i < 2 ? '44.1kHz.wav' : '', offset: i / 2, gpi: i ? 'TTTTTTTTTTTTTTTT' : 'TTYY----TTYY----' }))

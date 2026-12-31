@@ -460,6 +460,7 @@ export function pressButton(d: D, button: string, shift = false): void {
     case 'cancel': case 'close':
       if (d.ui.over) d.ui.over = ''
       else if (d.ui.edit) d.ui.edit = ''
+      else if (d.ui.sub === 'sl-name') d.ui.sub = 'sl-select'
       else if (d.ui.sub.startsWith('dt-ha|')) d.ui.sub = `dt-io|${d.ui.sub.split('|')[1]}`
       else if (d.ui.sub) { d.ui.sub = d.ui.entry = ''; d.ui.dt.cont = '' }
       else if (p === 'store' || p === 'store?') leaveStore(d)

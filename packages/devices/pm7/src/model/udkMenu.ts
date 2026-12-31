@@ -45,16 +45,27 @@ const NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
 export const CC_LAST = 119
 export const CC_NUMBERS = Array.from({ length: CC_LAST + 1 }, (_, i) => i).filter((n) => (n >= 1 && n <= 31) || (n >= 33 && n <= 95) || n >= 102)
 /**
- * What a Control Change can move, MODE and PARAMETER1-3 (OM p.379-380). The whole list is in a data list that was not found: here are
- * those of the window's picture. TODO(verify) the parameters of buses, DCAs and MUTE MASTER.
+ * What a Control Change can move, MODE and PARAMETER1-3 (OM p.379-380, Data List p.43-44; the words closed up as in the window's picture). Left out
+ * are the parts this console does not have here: surround, and the DE-ESSER TYPE.
  */
-const KEYS_ON = (list: string[]) => each(list, ['ON'])
-const IN_CC: Tree = { 'FADER H': null, 'FADER L': null, ...KEYS_ON(['CH ON', 'PHASE', 'INSERT1', 'INSERT2', 'DIRECT OUT']), 'PAN/BALANCE': null, ...KEYS_ON(['TO ST A', 'TO ST B']) }
-const OUT_CC: Tree = { 'FADER H': null, 'FADER L': null, ...KEYS_ON(['CH ON', 'INSERT1', 'INSERT2']) }
+const ON = ['ON']
 const closed = (word: string, n: number) => Array.from({ length: n }, (_, i) => `${word}${i + 1}`)
+const DYN_CC = ['ON', 'ATTACK', 'THRESHOLD', 'FREQUENCY', 'RANGE', 'HOLD H', 'HOLD L', 'DECAY/RELEASE H', 'DECAY/RELEASE L', 'RATIO', 'KNEE', 'Q', 'OUTGAIN H', 'OUTGAIN L']
+const eqCc = (bands: number): Tree => ({ TYPE: null, ...each(closed('BAND', bands), ['ON', 'Q', 'FREQ H', 'FREQ L', 'GAIN']) })
+const SEND_CC = ['ON', 'LEVEL H', 'LEVEL L', 'PAN/BALANCE']
+const STRIP_CC: Tree = { 'FADER H': null, 'FADER L': null, 'CH ON': null }
+const INS_CC: Tree = { INSERT1: ON, INSERT2: ON }
+const TO_CC: Tree = { 'TO ST A': ON, 'TO ST B': ON, LCR: ['ON', 'CSR'] }
+const TO_MTX: Tree = { 'MATRIX SEND': each(closed('MATRIX', MATRICES), SEND_CC) }
+const OUT_CC: Tree = { EQ: eqCc(8), DYNAMICS: DYN_CC }
+const IN_CC: Tree = {
+  ...STRIP_CC, PHASE: null, ...INS_CC, 'DIRECT OUT': ON, 'PAN/BALANCE': null, ...TO_CC, 'MIX SEND': each(closed('MIX', MIXES), SEND_CC), ...TO_MTX,
+  FILTER: { HPF: ['ON', 'FREQ'], LPF: ['ON', 'FREQ'] }, EQ: eqCc(4), DYNAMICS1: DYN_CC, DYNAMICS2: DYN_CC,
+}
 export const CC_TREE: Tree = {
-  'NO ASSIGN': null, ...each(closed('CH', CHANNELS), IN_CC), ...each(closed('MIX', MIXES), { ...OUT_CC, 'PAN/BALANCE': null, ...KEYS_ON(['TO ST A', 'TO ST B']) }), ...each(MTX, OUT_CC), ...each(ST, { ...OUT_CC, 'PAN/BALANCE': null }),
-  ...each(closed('DCA', DCAS), { 'FADER H': null, 'FADER L': null, ...KEYS_ON(['CH ON']) }), 'MUTE MASTER': KEYS_ON(run('MASTER', MUTE_GROUPS)),
+  'NO ASSIGN': null, ...each(closed('CH', CHANNELS), IN_CC), ...each(closed('MIX', MIXES), { ...STRIP_CC, ...INS_CC, 'TO ST PAN': null, ...TO_CC, ...TO_MTX, ...OUT_CC }),
+  ...each(closed('MATRIX', MATRICES), { ...STRIP_CC, ...INS_CC, ...OUT_CC }), ...each(ST, { ...STRIP_CC, ...INS_CC, ...TO_MTX, ...OUT_CC }),
+  ...each(closed('DCA', DCAS), { 'FADER H': null, 'FADER L': null, ON: null }), 'MUTE MASTER': each(run('MUTE MASTER', MUTE_GROUPS), ON),
 }
 const STRIPS = [...CH, ...MIX, ...MTX, ...ST]
 const DEFINES = run('DEFINE', 8)
