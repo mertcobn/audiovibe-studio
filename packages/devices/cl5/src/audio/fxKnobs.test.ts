@@ -30,7 +30,7 @@ function play(type: string, set: Set, [l, r] = signal): [Float32Array, Float32Ar
   mountRack(c, 'fx', 1, 'EFFECT')
   setEffectType(c, 1, type)
   Object.assign(c.racks.fx[0]!.fx!.params, set)
-  const u = makeEffectUnit(rackEffect(c, 1)!, FS)
+  const u = makeEffectUnit(rackEffect(c, 1)!, FS)!
   const out: [Float32Array, Float32Array] = [new Float32Array(l.length), new Float32Array(l.length)]
   for (let p = 0; p < l.length; p += Q) {
     const [a, b] = [l.subarray(p, p + Q), r.subarray(p, p + Q)]

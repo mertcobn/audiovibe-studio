@@ -44,7 +44,7 @@ export function fxRun(f: FxSlot, fs = 44100): FxRun {
   return mix === undefined ? run : { ...run, mix }
 }
 
-const fx = (type: string, params: FxSettings['params']): FxRun => ({ kind: 'fx', settings: { kind: 'fx', type, params } })
+const fx = (type: string, params: FxSettings['params']): Extract<FxRun, { kind: 'fx' }> => ({ kind: 'fx', settings: { kind: 'fx', type, params } })
 const ins = (settings: InsertSettings): FxRun => ({ kind: 'ins', settings })
 /** The Ultimo's ATTACK (20-800 µs) and RELEASE (50-1100 ms) knobs, 1-7: up is faster, as on the 1176. */
 const ultimo = (v: number, slow: number, fast: number) => slow * Math.pow(fast / slow, (v - 1) / 6)
