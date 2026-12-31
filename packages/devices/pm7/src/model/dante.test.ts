@@ -1,13 +1,14 @@
 import { produce } from 'immer'
 import { afterEach, describe, expect, it } from 'vitest'
-import { danteInputs, danteOutputs, mountOnline, sourceText, usedSlots } from './dante'
+import { danteInputs, danteOutputs, deviceList, deviceStatus, mountOnline, patchCols, patchRows, sourceText, SUPPORTED, usedSlots } from './dante'
+import { param } from './params'
 import { pressButton } from './panel'
 import { channelPort, rioOutJacks, setDanteRoutes } from './patch'
 import { createPm7State, parsePm7State, type Pm7State } from './state'
 
 const run = (s: Pm7State, ...btns: string[]) => produce(s, (d) => { for (const b of btns) pressButton(d, b) })
 const online = [{ unit: 1, model: 'Rio3224-D3' }, { unit: 2, model: 'Rio3224-D' }]
-const withRios = () => produce(createPm7State(), (d) => { d.online = online; mountOnline(d, online); Object.assign(d.ui, { popup: 'setup/hy', popupBay: 1 }) })
+const withRios = () => produce(createPm7State(), (d) => { d.online = online; mountOnline(d, online); d.patch.inputs.fill(''); Object.assign(d.ui, { popup: 'setup/hy', popupBay: 1 }) })
 afterEach(() => setDanteRoutes(null, null))
 
 describe('HY SLOT2: DEVICE RACK and DANTE PATCH (OM p.130-140)', () => {
@@ -49,10 +50,11 @@ describe('HY SLOT2: DEVICE RACK and DANTE PATCH (OM p.130-140)', () => {
     expect(s.dante.rack[6].model).toBe('')
   })
   it('SUPPORTED DEVICE mounts offline with a UNIT ID; DVS and MANUAL take a label typed on the keyboard', () => {
-    let s = run(withRios(), 'dt-slot|3', 'dt-tab|SUPPORTED DEVICE', 'dt-pick|3', 'dt-step|1|unit', 'dt-step|1|unit', 'dt-ok|')
+    let s = run(withRios(), 'dt-slot|3', 'dt-tab|SUPPORTED DEVICE', `dt-pick|${SUPPORTED.findIndex((m) => m.model === 'Rio1608-D2')}`)
+    s = run(produce(s, (d) => { param(d, '', 'dt-unit')!.set(3) }), 'dt-ok|')
     expect(s.dante.rack[3]).toMatchObject({ model: 'Rio1608-D2', unit: 3, ins: 16, outs: 8 })
     s = run(s, 'dt-slot|4', 'dt-tab|MANUAL', 'type|D', 'type|A', 'type|W', 'dt-ok|')
-    expect(s.dante.rack[4]).toMatchObject({ model: 'MANUAL', unit: 0, label: 'DAW', ins: 32, outs: 32 })
+    expect(s.dante.rack[4]).toMatchObject({ model: 'MANUAL', unit: 0, label: 'DAW', ins: 64, outs: 64 })
     // 32 + 32 + the Rio1608-D2's 16; a MANUAL rack has no UNIT ID block
     expect(danteInputs(s).filter(Boolean)).toHaveLength(80)
   })
@@ -65,6 +67,49 @@ describe('HY SLOT2: DEVICE RACK and DANTE PATCH (OM p.130-140)', () => {
     expect(s.dante.setup).toMatchObject({ id: 0, patchBy: 'DANTE CONTROLLER' })
     expect(run(s, 'dt-patch|in', 'dt-cell|0|5').dante.ins[0]).toBe('Y1.6')
     expect(run(s, 'dt-by|THIS CONSOLE').dante.setup.patchBy).toBe('DANTE CONTROLLER')
+  })
+  it('the OUTPUT patch has the card down and the racks across, as INPUT (online manual p.317-318)', () => {
+    let s = withRios()
+    expect(patchRows(s, 'out')).toHaveLength(144)
+    expect(patchCols(s, 'out')).toHaveLength(48)
+    expect(patchCols(s, 'out')[24]).toMatchObject({ slot: 1, no: 1 })
+    // card output 40 to OUTPUT 3 of the first Rio: an output jack plays one of them, one of them plays into any number
+    s = run(s, 'dt-patch|out', 'dt-cell|39|2', 'dt-cell|39|24')
+    expect(s.dante.outs[0][2]).toBe(40)
+    expect(s.dante.outs[1][0]).toBe(40)
+    expect(s.ui.dt).toMatchObject({ row: 39, col: 24 })
+    expect(run(s, 'dt-cell|39|2').dante.outs[0][2]).toBe(0)
+  })
+  it('the list and the bar jump, the knobs move the selection, the diagonal button patches as the knob turns', () => {
+    let s = run(withRios(), 'dt-patch|in', 'dt-jump|row|132')
+    expect(s.ui.dt).toMatchObject({ row: 132, top: 132 })
+    s = run(s, 'dt-jump|col|32')
+    expect(s.ui.dt).toMatchObject({ col: 32, left: 32 })
+    s = run(s, 'dt-cont|start')
+    s = produce(s, (d) => { param(d, '', 'dt-col')!.set(35) })
+    expect(s.dante.ins.slice(132, 137)).toEqual(['Y2.1', 'Y2.2', 'Y2.3', 'Y2.4', ''])
+    expect(run(s, 'dt-cont|undo').dante.ins[133]).toBe('')
+    expect(run(s, 'dt-cont|ok').dante.ins[133]).toBe('Y2.2')
+    s = run(s, 'dt-cont|ok', 'dt-unpatch|')
+    expect(s.ui.over).toContain('Clear all patches?')
+    expect(run(s, 'over-ok|').dante.ins.every((p) => !p)).toBe(true)
+  })
+  it('DEVICE LIST sorts by ID or by name; the state of a rack as its icon (online manual p.321)', () => {
+    let s = run(withRios(), 'dt-slot|5')
+    expect(deviceList(s).map((o) => o.unit)).toEqual([1, 2])
+    s = run(s, 'dt-sort|name')
+    expect(deviceList(s).map((o) => o.model)).toEqual(['Rio3224-D', 'Rio3224-D3'])
+    expect(deviceStatus(s, s.dante.rack[0])).toBe('')
+    s = produce(s, (d) => { d.online = [{ unit: 1, model: 'Rio3224-D2' }] })
+    expect([deviceStatus(s, s.dante.rack[0]), deviceStatus(s, s.dante.rack[1])]).toEqual(['CONFLICT', 'VIRTUAL'])
+    expect(deviceStatus(produce(s, (d) => { d.dante.setup.id = 0; d.online = online }), s.dante.rack[0])).toBe('NOT CTRL')
+  })
+  it('I/O DEVICE turns the head amp of the channel on a rack input, and × goes back to DANTE I/O DEVICE (OM p.140)', () => {
+    let s = produce(withRios(), (d) => { d.patch.inputs[4] = 'DANTE 3' })
+    s = run(s, 'dt-slot|0', 'dt-ha|0|0', 'io|phantom|DANTE 3')
+    expect(s.channels[4].phantom).toBe(true)
+    s = run(s, 'close')
+    expect(s.ui.sub).toBe('dt-io|0')
   })
   it('DANTE SETUP: ID and SECONDARY PORT wait for APPLY, CANCEL puts them back; BIT, LATENCY and PREFERRED MASTER at once', () => {
     let s = run(withRios(), 'dt-setup|', 'dt-sec|REDUNDANT', 'dt-cancel|')

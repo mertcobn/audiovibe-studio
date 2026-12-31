@@ -205,7 +205,7 @@ await step('USB RECORDER: an MP3 is recorded, written and played', async () => {
   await c.locator('[data-btn$="rack/rec"]').first().click()
   await c.locator('[data-btn^="rec-format"]').first().click()
   await c.locator('[data-btn="rec-set|format|MP3 192kbps"]').click()
-  await c.locator('[data-btn^="close"]').last().click()
+  await c.locator('[data-btn="rec-set|ok"]').click()
   await c.locator('[data-btn="rec-do|rec"]').click()
   await c.locator('[data-btn="rec-do|play"]').click()
   await sp.waitForTimeout(2500)

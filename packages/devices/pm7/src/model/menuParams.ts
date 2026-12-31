@@ -1,7 +1,8 @@
 // The knobs of the menu screens, by name: `param(s, '', name)` finds them here.
 
 import type { Draft } from 'immer'
-import { DEV_PORTS, SUPPORTED } from './dante'
+import { fileParam } from './files'
+import { DEV_PORTS, HY_INS, patchCols, patchSide, SUPPORTED, turnPatch } from './dante'
 import { logParam, trimParam } from './maint'
 import { eventParam } from './events'
 import { ioParam } from './io'
@@ -38,6 +39,7 @@ export function menuParam(s: S, name: string): Param | undefined {
       return count(() => now, (v) => turnGrid(d, tab, a as 'row' | 'col', v - now), (a === 'row' ? gridRows(s, tab) : gridCols(s, tab)).length - 1)
     }
     case 'dt': return danteParam(s, a)
+    case 'fl': return fileParam(s, name)
     case 'tr': return trimParam(s, Number(a))
     case 'logtop': return logParam(s)
     case 'ev': return eventParam(s, a)
@@ -64,6 +66,8 @@ function danteParam(s: S, name: string): Param | undefined {
     case 'unit': return count(() => u.unit, (v) => { d.ui.dt.unit = Math.round(v) }, 1, 127)
     case 'ins': return count(() => u.ins, (v) => { d.ui.dt.ins = Math.round(v) }, 0, DEV_PORTS)
     case 'outs': return count(() => u.outs, (v) => { d.ui.dt.outs = Math.round(v) }, 0, DEV_PORTS)
+    case 'row': return count(() => u.row, (v) => turnPatch(d, 'row', Math.round(v) - u.row), 0, HY_INS - 1)
+    case 'col': return count(() => u.col, (v) => turnPatch(d, 'col', Math.round(v) - u.col), 0, Math.max(0, patchCols(s, patchSide(s)).length - 1))
     case 'pick': return count(() => u.pick, (v) => { d.ui.dt.pick = Math.round(v) }, 0, Math.max(0, (u.tab === 'DEVICE LIST' ? s.online.length : SUPPORTED.length) - 1))
   }
   return undefined

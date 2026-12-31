@@ -34,11 +34,16 @@ export function pressRecorder(d: D, btn: string): boolean {
     case 'rec-mode': if (a === 'single' || a === 'repeat') r[a] = !r[a]; return true
     case 'rec-show': r.titles = a === 'title'; return true
     case 'rec-follow': r.follow = !r.follow; if (r.follow) askRecorder(d, 'follow'); return true
-    case 'rec-format': d.ui.sub = 'recfmt'; return true
-    case 'rec-set':
-      if (a === 'format' && REC_FORMATS.includes(b)) { r.format = b; if (!rateFits(b, r.rate)) r.rate = '48kHz' }
-      if (a === 'rate' && REC_RATES.includes(b) && rateFits(r.format, b)) r.rate = b
+    case 'rec-format': d.ui.sub = `recfmt|${r.format}|${r.rate}`; return true
+    // USB RECORDING FORMAT keeps the choice until OK (online manual p.741)
+    case 'rec-set': {
+      const [w, f, k] = d.ui.sub.split('|')
+      if (w !== 'recfmt') return true
+      if (a === 'format' && REC_FORMATS.includes(b)) d.ui.sub = `recfmt|${b}|${rateFits(b, k) ? k : '48kHz'}`
+      if (a === 'rate' && REC_RATES.includes(b) && rateFits(f, b)) d.ui.sub = `recfmt|${f}|${b}`
+      if (a === 'ok') { r.format = f; r.rate = k; d.ui.sub = '' }
       return true
+    }
     // CUE of the input or of the playback, never of both (OM p.299)
     case 'rec-cue': {
       const { cue } = d.ui.rk

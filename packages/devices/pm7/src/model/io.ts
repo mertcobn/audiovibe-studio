@@ -4,7 +4,7 @@
 // the channel that is patched to it.
 
 import type { Draft } from 'immer'
-import { FS_FORMATS, portHa, portIn, portOut, PORT_HPF, TRIM, type PortHa, type PortIn, type PortOut } from './ioState'
+import { FS_FORMATS, portHa, portIn, portOut, PORT_HPF, SIDE, TRIM, type PortHa, type PortIn, type PortOut } from './ioState'
 import { lin, log, type Param } from './params'
 import { activeInputs, outputCell, RACK_INS, RACK_OUT0, RACK_OUTS, rackIn } from './patch'
 import { CHANNELS, GAIN_MAX, GAIN_MIN, type Pm7State } from './state'
@@ -124,6 +124,8 @@ export function rackOwn(s: S, unit: number): { ha: { input: number; gain: number
 export const IO_TWIN = 16
 /** TWINLANe channels a card asks for in this window: on the network, or as touched and not applied yet. */
 export const twinNow = (s: S, slot: string) => (s.io.twin[slot] !== false) !== s.ui.ioDraft.split(',').includes(slot)
+/** TWINLANe channels the rack M`unit` uses: 16 a slot of inputs that is on the network. */
+export const rackUses = (s: S, unit: number) => [1, 2, 3, 4, 6].filter((n) => s.io.twin[`M${unit}:RY${n}`] !== false).length * 16
 export function pressIo(d: D, what: string, at: string, v = ''): void {
   switch (what) {
     case 'phantom': editHa(d, at, (h) => { h.phantom = !h.phantom }); return
@@ -160,7 +162,7 @@ export function ioParam(s: S, name: string): Param | undefined {
     case 'gain': return lin(() => haOf(s, at).gain, (v) => editHa(d, at, (h) => { h.gain = v }), GAIN_MIN, GAIN_MAX, 1, GAIN_MIN, 'fill', 1)
     case 'texture': return lin(() => haOf(s, at).silk.texture, (v) => editHa(d, at, (h) => { h.silk.texture = v }), 0, 10, 0.1, 0, 'fill', 0.1)
     case 'freq': return log(() => inOf(s, at).hpf.freq, (v) => { editIn(d, at).hpf.freq = v }, ...PORT_HPF, 24, 80)
-    case 'sgain': return lin(() => inOf(s, oddOf(at)).sGain, (v) => { editIn(d, oddOf(at)).sGain = v }, ...TRIM, 1, 0, 'fill', 0.1)
+    case 'sgain': return lin(() => inOf(s, oddOf(at)).sGain, (v) => { editIn(d, oddOf(at)).sGain = v }, ...SIDE, 1, 0, 'fill', 0.1)
     case 'ogain': return lin(() => outOf(s, at).trim, (v) => { editOut(d, at).trim = v }, ...TRIM, 1, 0, 'fill', 0.1)
     case 'odelay': { const ms = outOf(s, at).delay.ms; return lin(() => ms, (v) => { editOut(d, at).delay.ms = v }, 0, 1000, ms < 10 ? 0.1 : ms < 100 ? 1 : 10, 0, 'fill', 0.02) }
   }
@@ -172,7 +174,7 @@ export function ioText(s: S, name: string): string {
     case 'gain': return `${v > 0 ? '+' : ''}${Math.round(v)}`
     case 'texture': return v.toFixed(1)
     case 'freq': return v >= 1000 ? `${(v / 1000).toFixed(2)}k` : v < 100 ? v.toFixed(1) : String(Math.round(v))
-    case 'sgain': return v === 0 ? 'STEREO' : v <= TRIM[0] ? '-∞' : v.toFixed(1)
+    case 'sgain': return v === 0 ? 'STEREO' : v <= SIDE[0] ? 'MONO' : v >= SIDE[1] ? 'EXP.ST' : `${v > 0 ? '+' : ''}${v.toFixed(1)}`
     case 'ogain': return v <= TRIM[0] ? '-∞' : v.toFixed(1)
     case 'odelay': return outOf(s, at).delay.ms.toFixed(2)
   }

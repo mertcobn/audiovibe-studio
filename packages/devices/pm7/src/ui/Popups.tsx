@@ -20,6 +20,7 @@ import { SceneScreen, StoreWindow } from './Scene'
 import { RackScreen } from './Rack'
 import { SetupScreen } from './Setup'
 import { ChannelWindow } from './Windows'
+import { OVERLAY_NOTICE } from '../model/sceneMenu'
 
 const p: Px = (x) => x
 const BAY_C = BAYS[1][0] - BAYS[0][0]
@@ -39,7 +40,22 @@ function Window({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 /** A question with CANCEL and OK, in its green frame. */
-function Confirm({ title, lines }: { title: string; lines: string[] }) {
+/** `notice`: the yellow kind with orange lines below (online manual p.788). */
+function Confirm({ title, lines, notice }: { title: string; lines: string[]; notice?: string[] }) {
+  if (notice) return (
+    <g>
+      <path d={quad(p, 1144.5, 1838, 313, 654)} fill="#05070a" fillOpacity={0.55} />
+      <path d={quad(p, 1346, 1642, 388, 552)} fill="#1d1e20" stroke="#e0d637" strokeWidth={1.4} />
+      {box(1346, 1642, 388, 410, '#e0d637')}
+      {t(1354, 399.4, 9, title, 'is-dark is-btn', 'start')}
+      <B p={p} x0={1602} x1={1638} y0={390} y1={408} kind="yellow" btn="cancel">×</B>
+      <path d="M1360 435L1367.5 421.5L1375 435Z" fill="#e0d637" />{t(1367.5, 430.6, 10, '!', 'is-dark is-btn')}
+      {lines.map((l, i) => t(1381, 426 + i * 10, 8.6, l, '', 'start'))}
+      <g className="pm7-w-warn">{notice.map((l, i) => t(1381, 451 + i * 10, 8.6, l, '', 'start'))}</g>
+      <B p={p} x0={1406} x1={1470} y0={522} y1={542} kind="dark" btn="cancel">CANCEL</B>
+      <B p={p} x0={1518} x1={1582} y0={522} y1={542} kind="dark" btn="ok">OK</B>
+    </g>
+  )
   return (
     <g>
       <path d={quad(p, 1144.5, 1838, 313, 654)} fill="#05070a" fillOpacity={0.55} />
@@ -71,8 +87,9 @@ function content(s: Pm7State, bay: 0 | 1, lanes: string[]): ReactNode {
   switch (s.ui.popup) {
     case 'sof': return <SendsOnFader s={s} bay={bay} lanes={lanes} />
     case 'store': return <StoreWindow s={s} bay={bay} />
-    case 'store?': return <Confirm title="SCENE STORE CONFIRMATION" lines={[`Store Scene #${sceneNo(num)}?`, `(Title: ${s.ui.sc.title})`]} />
-    case 'update?': return <Confirm title="SCENE UPDATE CONFIRMATION" lines={[`Update Scene #${sceneNo(s.scene.cur)}?`, `(Title: ${s.scene.title})`]} />
+    case 'store?': return s.ui.sc.overlay ? <Confirm title="SCENE STORE CONFIRMATION" lines={[`Store Scene #${sceneNo(num)} WITH OVERLAY APPLIED?`, `(Title: ${s.ui.sc.title})`]} notice={OVERLAY_NOTICE} />
+      : <Confirm title="SCENE STORE CONFIRMATION" lines={[`Store Scene #${sceneNo(num)}?`, `(Title: ${s.ui.sc.title})`]} />
+    case 'update?': return <Confirm title="SCENE STORE CONFIRMATION" lines={[`Update Scene #${sceneNo(s.scene.cur)}?`, `(Title: ${s.scene.title})`]} />
     case 'recall?': return <Confirm title="SCENE RECALL CONFIRMATION" lines={[`Recall Scene #${sceneNo(s.scene.sel)}?`, `(Title: ${sceneTitle(s, s.scene.sel)})`]} />
     case 'shutdown?': return <Confirm title="SHUTDOWN CONFIRMATION" lines={['Shut down the console?']} />
     case 'pair': return <Pairing s={s} />

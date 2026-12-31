@@ -8,8 +8,9 @@ import type { IoRack, Pm7State } from './model/state'
 import { danteInputs, danteOutputs, mountOnline } from './model/dante'
 import { setDanteRoutes } from './model/patch'
 import { repatch } from './model/repatch'
-import { logLine, logText } from './model/maint'
-import { askedFile, csvFiles, decodeFile, encodeFile, encodeJson, fileName, importCsv, listFile, loadInto, stamp } from './model/files'
+import { logLine, logName, logText } from './model/maint'
+import { csvFiles, importCsv } from './model/csv'
+import { askedFile, decodeFile, encodeFile, encodeJson, fileName, listFile, loadPicked, openLoad, stamp } from './model/files'
 
 export interface Pm7Live {
   deviceId: string | null
@@ -123,7 +124,7 @@ const say = (title: string, text: string, ok = '') => editPm7((d) => { d.ui.over
 function driveFile(s: Pm7State): void {
   const [verb, type = 'ALL', name = '', comment = ''] = askedFile(s.ui.file).split('|')
   if (verb === 'log') {
-    download(logText(s), 'rivage_systemlog_user.txt', 'text/plain')
+    download(logText(s), logName(Date.now()), 'text/plain')
   } else if (verb === 'save') {
     const file = fileName(name, type)
     download(encodeFile(s, type, comment), file, 'application/octet-stream')
@@ -135,20 +136,21 @@ function driveFile(s: Pm7State): void {
         const file = decodeFile(text)
         if (!file) return say('ERROR', `${f.name}: unsupported file.`)
         pending = { name: f.name, file }
-        say('LOAD', `Load ${file.type === 'SCENE' ? 'the scenes of ' : ''}${f.name}?\\nThe current settings will be replaced.`, 'sl-loaded~ok')
+        editPm7((d) => openLoad(d, f.name, file))
       })
     })
   } else if (verb === 'apply' && pending) {
     const { name: n, file } = pending
     pending = null
-    editPm7((d) => { loadInto(d, file); listFile(d, { name: n, comment: file.comment, type: file.type, stamp: stamp(), lock: false }) })
+    editPm7((d) => { loadPicked(d, file); listFile(d, { name: n, comment: file.comment, type: file.type, stamp: stamp(), lock: false }) })
   } else if (verb === 'csv-export') {
     for (const [n, text] of csvFiles(s)) download(text, n, 'text/csv')
+    editPm7((d) => { for (const [n] of csvFiles(s).reverse()) listFile(d, { name: n, comment: '', type: 'CSV', stamp: stamp(), lock: false }) })
   } else if (verb === 'csv-import') {
     choose('.csv,text/csv', true, (files) => {
       void Promise.all(files.map(async (f) => [f.name, await f.text()] as const)).then((read) => {
         let done = 0
-        editPm7((d) => { for (const [n, text] of read) if (importCsv(d, n, text)) done++ })
+        editPm7((d) => { for (const [n, text] of read) if (importCsv(d, n, text)) { done++; listFile(d, { name: n, comment: '', type: 'CSV', stamp: stamp(), lock: false }) } })
         if (!done) say('ERROR', 'No CSV file of this console.')
       })
     })

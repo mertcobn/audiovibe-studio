@@ -43,6 +43,9 @@ Bir mikseri orijinal kılavuzuyla karşılaştırırken buradan başla: hangi PD
 | Dosya | Yer | Ne | Sürüm | Sayfa |
 |---|---|---|---|---|
 | `50923541.pdf` (**OM**) | proje dosyalarının kökü | RIVAGE PM series Operation Manual (Part 1 ve 2): asıl kaynak | E0, 01/2018 | 417 |
+| Çevrimiçi kılavuz (**OM26**) | `https://manual.yamaha.com/pa/mixers/RIVAGE_PM_series/en-US/index.html`, PDF'i `https://download.yamaha.com/files/tcm:39-1159867` | En yeni kılavuz, PM10, PM7, PM5, PM3 birlikte ve sonraki yazılımla. Metin ve resimler yalnız tarayıcıyla açılır (`#page=N`) | 11/2026 | 1079 |
+| `rivage-pm-data-list.pdf` (**DL**) | `mikser-kaynaklari/pm7/` | RIVAGE PM Data List: MIDI CC listesi s.43-44, CSV s.57-59, değer aralıkları s.63-66 | | 68 |
+| `rivage-pm7-block-diagram-mert.pdf` | `mikser-kaynaklari/pm7/` | PM7'nin kendi blok şeması: CH 120, MIX 60, MATRIX 24 | | 11 |
 | `RIVAGE_PM_Series_OM_En_L1.pdf` | `pm7/` | **Tam kılavuz değil:** adına rağmen tek sayfa, yalnız CSD-R7'nin parça ve jak listesi | sayfa çıktısı, 25 Aralık 2026 | 1 |
 | `YAM-PM7_systemSetupGuide.pdf` | `pm7/` | RIVAGE PM7 System Setup Guide: paneller, UNIT ID, ilk kurulum | A0, 01/2018 | 58 |
 | `RIVAGE_PM_BlockDiagram_E0.pdf` | `pm7/` | Bütün PM serisinin sinyal şeması. CH 144 / MIX 72 / MATRIX 36 sonraki yazılımın sayıları, CSD-R7'ninki 120 / 60 / 24 | E0, © 2020 | 13 |

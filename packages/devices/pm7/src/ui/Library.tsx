@@ -7,14 +7,14 @@ import { MidiWindows } from './MidiPages'
 import { UdkWindow } from './Setup'
 import { PasswordWindow } from './System'
 import { DanteWindows } from './Dante'
-import { SaveSelect } from './Files'
+import { FileName, SaveSelect } from './Files'
 import { PasteScenes } from './Scene'
 import type { Pm7State } from '../model/state'
 import { ChooserWindow, PortsWindow } from './Choosers'
 import { Ask, Keyboard, range, textBox, trash } from './menuParts'
 import { Frame, kit, type Tools } from './windowParts'
 
-const EDIT_TITLES: Record<string, string> = { 'file|name': 'FILE NAME', 'file|comment': 'COMMENT EDIT', lib: 'TITLE EDIT', bank: 'BANK NAME EDIT', scset: 'COMMENT EDIT', 'rec|title': 'SONG TITLE EDIT', 'rec|file': 'FILE NAME EDIT', 'rec|artist': 'ARTIST EDIT', 'rec|mkdir': 'MAKE DIR' }
+const EDIT_TITLES: Record<string, string> = { lib: 'TITLE EDIT', bank: 'BANK NAME EDIT', scset: 'COMMENT EDIT', 'rec|title': 'SONG TITLE EDIT', 'rec|file': 'FILE NAME EDIT', 'rec|artist': 'ARTIST EDIT', 'rec|mkdir': 'MAKE DIR' }
 const [X, Y] = [70, 78]
 
 function LibraryWindow({ t }: { t: Tools }) {
@@ -70,7 +70,7 @@ export function OnTop({ s, bay }: { s: Pm7State; bay: 0 | 1 }) {
       <MidiWindows t={t} />
       <PasswordWindow t={t} />
       <DanteWindows t={t} />
-      <SaveSelect t={t} />
+      <SaveSelect t={t} /><FileName t={t} />
       <PasteScenes t={t} />
       {edit && <Frame t={t} title={EDIT_TITLES[s.ui.edit] ?? EDIT_TITLES[s.ui.edit.split('|')[0]] ?? 'TITLE EDIT'} y1={602}>
         {t.rect(3, 45, 1024, 117, '#1f2022')}{textBox(t, 171, 62, 782, 98, edit.get(), { live: true })}

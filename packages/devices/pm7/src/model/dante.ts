@@ -6,6 +6,7 @@
 // which is how the console has always routed them.
 
 import type { Draft } from 'immer'
+import { activeInputs } from './patch'
 import type { Pm7State } from './state'
 
 type S = Pm7State | Draft<Pm7State>
@@ -17,17 +18,24 @@ export const HY_OUTS = 144
 /** Inputs and outputs of the Dante patch per I/O rack: no supported rack has more. */
 export const DEV_PORTS = 64
 
-/** The SUPPORTED DEVICE list (OM p.136; the models of the CL list, CL RM p.232). TODO(verify) the PM's own list and its order. */
+/**
+ * The SUPPORTED DEVICE list: the first nine in the order of the picture (online manual p.313); the I/O racks after them are on its p.300
+ * and p.321, TODO(verify) their order. Its amplifiers and wireless receivers came with later firmware. `ha`: with the REMOTE icon.
+ */
 export const SUPPORTED: { model: string; ins: number; outs: number; ha: boolean }[] = [
-  { model: 'Rio3224-D3', ins: 32, outs: 24, ha: true },
-  { model: 'Rio3224-D2', ins: 32, outs: 24, ha: true },
+  { model: 'RED NET 4', ins: 8, outs: 0, ha: true },
+  { model: 'RED NET MP8R', ins: 16, outs: 0, ha: true },
+  { model: 'Ri8-D', ins: 8, outs: 0, ha: true },
+  { model: 'Rio1608-D', ins: 16, outs: 8, ha: true },
   { model: 'Rio3224-D', ins: 32, outs: 24, ha: true },
   { model: 'Rio1608-D2', ins: 16, outs: 8, ha: true },
-  { model: 'Rio1608-D', ins: 16, outs: 8, ha: true },
-  { model: 'Ri8-D', ins: 8, outs: 0, ha: true },
-  { model: 'Ro8-D', ins: 0, outs: 8, ha: false },
+  { model: 'Rio3224-D2', ins: 32, outs: 24, ha: true },
   { model: 'RMio64-D', ins: 64, outs: 64, ha: false },
+  { model: 'Ro8-D', ins: 0, outs: 8, ha: false },
+  { model: 'RSio64-D', ins: 64, outs: 64, ha: false },
   { model: 'Tio1608-D', ins: 16, outs: 8, ha: true },
+  { model: 'Rio1608-D3', ins: 16, outs: 8, ha: true },
+  { model: 'Rio3224-D3', ins: 32, outs: 24, ha: true },
 ]
 export const modelOf = (name: string) => SUPPORTED.find((m) => m.model === name)
 
@@ -170,50 +178,77 @@ export function danteOutputs(s: S): { unit: number; jack: number; out: number }[
   return s.dante.rack.flatMap((x, k) => (x.unit ? s.dante.outs[k].slice(0, x.outs).flatMap((out, j) => (out ? [{ unit: x.unit, jack: j + 1, out }] : [])) : []))
 }
 
-/** The state of a rack in the DEVICE RACK (the control status icons, OM p.139). */
-export function deviceStatus(x: DanteDevice, online: readonly { unit: number; model: string }[]): 'online' | 'offline' | 'conflict' | 'manual' {
-  if (!x.unit) return 'manual'
-  const o = online.find((y) => y.unit === x.unit)
-  return !o ? 'offline' : o.model !== x.model ? 'conflict' : 'online'
+/**
+ * The control status icon of a rack in the DEVICE RACK (online manual p.321), '' where nothing is wrong: VIRTUAL not on the network, CONFLICT another
+ * model under its UNIT ID, NOT CTRL while the DANTE CONTROLLER ID is OFF. The site's network knows no doubled ID, AES67, lock or old version.
+ */
+export function deviceStatus(s: S, x: DanteDevice): '' | 'VIRTUAL' | 'CONFLICT' | 'NOT CTRL' {
+  const o = x.unit ? s.online.find((y) => y.unit === x.unit) : undefined
+  return !o ? 'VIRTUAL' : o.model !== x.model ? 'CONFLICT' : s.dante.setup.id ? '' : 'NOT CTRL'
+}
+/** Whether the console can turn the head amps of a rack now. */
+export const controllable = (s: S, x: DanteDevice) => /^(CONFLICT)?$/.test(deviceStatus(s, x)) && s.dante.setup.id > 0
+/** DEVICE LIST as sorted: by ID, or by the name after it. */
+export const deviceList = (s: S) => (s.ui.dt.sort === 'name' ? [...s.online].sort((a, b) => (a.model < b.model ? -1 : a.model > b.model ? 1 : a.unit - b.unit)) : s.online)
+/** The channel (from 0) that plays input `no` of a mounted rack, and the card input it comes by; null where none does. */
+export function channelAt(s: S, slot: number, no: number): { ch: number; port: string } | null {
+  const key = `${keyOf(s.dante.rack[slot], slot)}.${no}`
+  const now = activeInputs(s.patch as Pm7State['patch'])
+  for (let i = 0; i < HY_INS; i++) {
+    if (s.dante.ins[i] !== key) continue
+    const ch = now.indexOf(`DANTE ${i + 1}`)
+    if (ch >= 0) return { ch, port: `DANTE ${i + 1}` }
+  }
+  return null
 }
 
-// ---- the windows of HY SLOT2: `ui.sub` 'dt-sel|<place>' DEVICE SELECT, 'dt-io|<place>' DANTE I/O DEVICE, 'dt-setup' DANTE SETUP,
-// 'dt-patch|in' / 'dt-patch|out' DANTE PATCH. Questions go through `ui.over` and come back with '|ok'.
+// ---- the windows of HY SLOT2: `ui.sub` 'dt-sel|<place>' DEVICE SELECT, 'dt-io|<place>' DANTE I/O DEVICE, 'dt-ha|<place>|<tab>' the head
+// amps behind it, 'dt-setup' DANTE SETUP, 'dt-patch|in' / 'dt-patch|out' DANTE PATCH. Questions go through `ui.over` and come back with '|ok'.
 
 export const SELECT_TABS = ['NO ASSIGN', 'DEVICE LIST', 'SUPPORTED DEVICE', 'DVS', 'MANUAL']
-/** Rows of the DANTE PATCH grid on the screen, and its columns. */
-export const PATCH_ROWS = 12
-export const PATCH_COLS = 16
+/** Rows and columns of the DANTE PATCH grid on the screen (online manual p.317). */
+export const PATCH_ROWS = 11
+export const PATCH_COLS = 18
 export const patchEditable = (s: S) => s.dante.setup.id > 0 && s.dante.setup.patchBy === 'THIS CONSOLE'
 
-/** The DANTE PATCH grid: INPUT has the card's inputs down, the racks' inputs across; OUTPUT the racks' outputs down, the card's outputs across. */
-export function patchRows(s: S, side: 'in' | 'out'): { id: string; label: string; group: string }[] {
-  if (side === 'in') return Array.from({ length: HY_INS }, (_, i) => ({ id: String(i + 1), label: `HY2-${i + 1}`, group: `DSP HY SLOT2 ${Math.floor(i / 24) * 24 + 1}-${Math.floor(i / 24) * 24 + 24}` }))
-  return s.dante.rack.flatMap((x, k) => (x.model ? Array.from({ length: x.outs }, (_, j) => ({ id: `${k}.${j + 1}`, label: `${deviceName(x).slice(0, 15)}-${j + 1}`, group: deviceName(x) })) : []))
+/** The DANTE PATCH grid has the card's 144 inputs or outputs down and those of the racks across, on both tabs. */
+export const patchRows = (s: S, side: 'in' | 'out'): number[] => Array.from({ length: side === 'in' ? s.dante.ins.length : HY_OUTS }, (_, i) => i + 1)
+export interface PatchCol { slot: number; no: number }
+export const patchCols = (s: S, side: 'in' | 'out'): PatchCol[] => s.dante.rack.flatMap((x, slot) => (x.model ? Array.from({ length: side === 'in' ? x.ins : x.outs }, (_, j) => ({ slot, no: j + 1 })) : []))
+const inKey = (s: S, c: PatchCol) => `${keyOf(s.dante.rack[c.slot], c.slot)}.${c.no}`
+/** `row`: input or output of the card, 1-144. */
+export const patched = (s: S, side: 'in' | 'out', row: number, c: PatchCol): boolean => (side === 'in' ? s.dante.ins[row - 1] === inKey(s, c) : s.dante.outs[c.slot][c.no - 1] === row)
+function setCell(d: D, side: 'in' | 'out', row: number, c: PatchCol, on: boolean): void {
+  if (side === 'in') d.dante.ins[row - 1] = on ? inKey(d, c) : ''
+  else d.dante.outs[c.slot][c.no - 1] = on ? row : 0
 }
-export function patchCols(s: S, side: 'in' | 'out'): { id: string; label: string; group: string }[] {
-  if (side === 'out') return Array.from({ length: HY_OUTS }, (_, i) => ({ id: String(i + 1), label: String(i + 1), group: `HY2 ${Math.floor(i / 24) * 24 + 1}-${Math.floor(i / 24) * 24 + 24}` }))
-  return s.dante.rack.flatMap((x, k) => (x.model ? Array.from({ length: x.ins }, (_, j) => ({ id: `${keyOf(x, k)}.${j + 1}`, label: String(j + 1), group: deviceName(x) })) : []))
+export const patchSide = (s: S) => (s.ui.sub.endsWith('out') ? 'out' : 'in')
+/** The selected crosspoint, kept on the screen. */
+function selectCell(d: D, row: number, col: number): void {
+  const u = d.ui.dt
+  u.row = Math.max(0, Math.min(HY_INS - 1, row))
+  u.col = Math.max(0, Math.min(Math.max(0, patchCols(d, patchSide(d)).length - 1), col))
+  u.top = Math.max(u.row - PATCH_ROWS + 1, Math.min(u.top, u.row))
+  u.left = Math.max(u.col - PATCH_COLS + 1, Math.min(u.left, u.col))
 }
-export function patched(s: S, side: 'in' | 'out', row: string, col: string): boolean {
-  if (side === 'in') return s.dante.ins[Number(row) - 1] === col
-  const [k, j] = row.split('.').map(Number)
-  return s.dante.outs[k]?.[j - 1] === Number(col)
-}
-function pressCell(d: D, side: 'in' | 'out', r: number, c: number): void {
-  if (!patchEditable(d)) return
-  const row = patchRows(d, side)[r]
-  const col = patchCols(d, side)[c]
-  if (!row || !col) return
-  if (side === 'in') { const i = Number(row.id) - 1; d.dante.ins[i] = d.dante.ins[i] === col.id ? '' : col.id; return }
-  const [k, j] = row.id.split('.').map(Number)
-  d.dante.outs[k][j - 1] = d.dante.outs[k][j - 1] === Number(col.id) ? 0 : Number(col.id)
+/** The knobs of the grid; while the diagonal button is on, the one of the racks patches as it goes. */
+export function turnPatch(d: D, axis: 'row' | 'col', n: number): void {
+  const u = d.ui.dt
+  if (axis === 'row') return selectCell(d, u.row + n, u.col)
+  if (!u.cont) return selectCell(d, u.row, u.col + n)
+  const side = patchSide(d)
+  for (let k = 0; k < Math.abs(n); k++) {
+    const c = patchCols(d, side)[u.col + Math.sign(n)]
+    if (!c || u.row + 1 >= HY_INS) return
+    selectCell(d, u.row + 1, u.col + Math.sign(n))
+    setCell(d, side, u.row + 1, c, true)
+  }
 }
 
 const openSelect = (d: D, slot: number) => {
   const x = d.dante.rack[slot]
   d.ui.sub = `dt-sel|${slot}`
-  Object.assign(d.ui.dt, { tab: x?.model ? (x.unit ? 'SUPPORTED DEVICE' : x.model) : 'DEVICE LIST', pick: Math.max(0, SUPPORTED.findIndex((m) => m.model === x?.model)), unit: x?.unit || 1, label: x?.unit ? '' : (x?.label ?? ''), ins: x?.unit ? 32 : x?.ins || 32, outs: x?.unit ? 32 : x?.outs || 32 })
+  Object.assign(d.ui.dt, { tab: x?.model ? (x.unit ? 'SUPPORTED DEVICE' : x.model) : 'DEVICE LIST', pick: Math.max(0, SUPPORTED.findIndex((m) => m.model === x?.model)), unit: x?.unit || 1, label: x?.unit ? '' : (x?.label ?? ''), ins: x?.unit ? DEV_PORTS : x?.ins || DEV_PORTS, outs: x?.unit ? DEV_PORTS : x?.outs || DEV_PORTS })
   if (!x?.model) d.ui.dt.pick = 0
 }
 /** Can OK mount what DEVICE SELECT shows? Not a rack whose UNIT ID is mounted in another place (OM p.135-136 NOTE). */
@@ -221,17 +256,17 @@ export function selectOk(s: S, slot: number): boolean {
   const u = s.ui.dt
   const elsewhere = (unit: number) => s.dante.rack.some((x, k) => k !== slot && x.model && x.unit === unit)
   if (u.tab === 'NO ASSIGN') return true
-  if (u.tab === 'DEVICE LIST') { const o = s.online[u.pick]; return !!o && !elsewhere(o.unit) }
+  if (u.tab === 'DEVICE LIST') { const o = deviceList(s)[u.pick]; return !!o && !elsewhere(o.unit) }
   if (u.tab === 'SUPPORTED DEVICE') return !!SUPPORTED[u.pick] && !elsewhere(u.unit)
   return u.label.trim().length > 0
 }
-function okSelect(d: D, slot: number): void {
+export function okSelect(d: D, slot: number): void {
   if (!selectOk(d, slot)) return
   const u = d.ui.dt
   const was = d.dante.rack[slot]
   if (was.unit && !d.dante.off.includes(was.unit)) d.dante.off.push(was.unit)
   if (u.tab === 'NO ASSIGN') unmountDevice(d, slot)
-  else if (u.tab === 'DEVICE LIST') mountDevice(d, slot, onlineDevice(d.online[u.pick]))
+  else if (u.tab === 'DEVICE LIST') mountDevice(d, slot, onlineDevice(deviceList(d)[u.pick]))
   else if (u.tab === 'SUPPORTED DEVICE') { const m = SUPPORTED[u.pick]; mountDevice(d, slot, { model: m.model, unit: u.unit, label: onlineLabel(u.unit, m.model), ins: m.ins, outs: m.outs }) }
   else mountDevice(d, slot, { model: u.tab, unit: 0, label: u.label.trim(), ins: u.ins, outs: u.outs })
   const now = d.dante.rack[slot]
@@ -248,7 +283,7 @@ export function pressDante(d: D, verb: string, a: string, b: string): boolean {
     case 'dt-mount': openSelect(d, Number(a)); return true
     case 'dt-tab': u.tab = a; u.pick = 0; if (a === 'DVS' || a === 'MANUAL') d.ui.kbd.caret = u.label.length; return true
     case 'dt-pick': u.pick = Number(a); return true
-    case 'dt-step': { const k = b as 'unit' | 'ins' | 'outs'; const [lo, hi] = k === 'unit' ? [1, 127] : [0, DEV_PORTS]; u[k] = Math.max(lo, Math.min(hi, u[k] + Number(a))); return true }
+    case 'dt-sort': { const o = deviceList(d)[u.pick]; u.sort = a; u.pick = Math.max(0, deviceList(d).findIndex((x) => x.unit === o?.unit)); return true }
     case 'dt-ok': okSelect(d, slot); return true
     case 'dt-recall': { const x = d.dante.rack[Number(a)]; if (x?.model) x.recall = !x.recall; return true }
     case 'dt-setup': d.ui.sub = 'dt-setup'; Object.assign(u, { id: d.dante.setup.id, sec: d.dante.setup.secondary }); return true
@@ -265,14 +300,36 @@ export function pressDante(d: D, verb: string, a: string, b: string): boolean {
     case 'dt-bit': d.dante.setup.bit = Number(a); return true
     case 'dt-lat': d.dante.setup.latency = Number(a); return true
     case 'dt-master': d.dante.setup.master = !d.dante.setup.master; return true
-    case 'dt-patch': d.ui.sub = `dt-patch|${a}`; Object.assign(u, { top: 0, left: 0 }); return true
-    case 'dt-cell': pressCell(d, d.ui.sub.endsWith('out') ? 'out' : 'in', u.top + Number(a), u.left + Number(b)); return true
-    case 'dt-scroll': {
-      const side = d.ui.sub.endsWith('out') ? 'out' : 'in'
-      const [k, n] = a === 'row' ? ['top', patchRows(d, side).length - PATCH_ROWS] as const : ['left', patchCols(d, side).length - PATCH_COLS] as const
-      u[k] = Math.max(0, Math.min(Math.max(0, n), b === 'end' ? n : b === 'home' ? 0 : u[k] + Number(b)))
+    case 'dt-ha': d.ui.sub = `dt-ha|${a}|${b}`; return true
+    case 'dt-patch': d.ui.sub = `dt-patch|${a}`; Object.assign(u, { top: 0, left: 0, row: 0, col: 0, cont: '' }); return true
+    case 'dt-cell': {
+      const c = patchCols(d, patchSide(d))[Number(b)]
+      if (!c || !patchEditable(d)) return true
+      setCell(d, patchSide(d), Number(a) + 1, c, !patched(d, patchSide(d), Number(a) + 1, c))
+      selectCell(d, Number(a), Number(b))
       return true
     }
+    // a touch on the list or on the bar: that row or column becomes the first one shown
+    case 'dt-jump': {
+      const [n, shown] = a === 'row' ? [HY_INS, PATCH_ROWS] : [patchCols(d, patchSide(d)).length, PATCH_COLS]
+      const i = Math.max(0, Math.min(n - 1, Number(b)))
+      if (a === 'row') Object.assign(u, { row: i, top: Math.max(0, Math.min(n - shown, i)) })
+      else Object.assign(u, { col: i, left: Math.max(0, Math.min(n - shown, i)) })
+      return true
+    }
+    case 'dt-cont': {
+      const side = patchSide(d)
+      const c = patchCols(d, side)[u.col]
+      if (a === 'start') { if (!c || !patchEditable(d)) return true; u.cont = JSON.stringify({ ins: d.dante.ins, outs: d.dante.outs }); setCell(d, side, u.row + 1, c, true); return true }
+      if (a === 'undo' && u.cont) Object.assign(d.dante, JSON.parse(u.cont))
+      u.cont = ''
+      return true
+    }
+    case 'dt-unpatch':
+      if (!patchEditable(d)) return true
+      if (a !== 'ok') { d.ui.over = 'CONFIRMATION|Clear all patches?|dt-unpatch~ok'; return true }
+      d.dante.ins.fill('')
+      return true
     case 'dt-refresh': d.dante.off = []; mountOnline(d, d.online); return true
     case 'dt-clear':
       if (!usedSlots(d)) return true

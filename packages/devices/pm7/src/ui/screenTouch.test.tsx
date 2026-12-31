@@ -78,9 +78,10 @@ describe('nothing on the screens is dead', () => {
     ...[['setup/pc', 'pcset'], ['setup/cc', 'udk|cc|0|5'], ['setup/fstart', 'grid|start|0|in'], ['setup/fstart', 'grid|start|0|dca']].map(([popup, sub]): [string, (s: Pm7State) => void] => [sub, (s) => { Object.assign(s.ui, { popup, sub, popupBay: 1 }); s.scenes = [newScene(100, 'a'), newScene(200, 'b')]; Object.assign(s.ui.midi, { scene: false, pick: 0 }); s.ui.setup.pick = 'CH1|FADER H'; s.setup.pc['1|1'] = 100; s.setup.cc[1] = 'CH1|FADER H'; s.setup.fstart.on[0] = { 'ch 1': true } }]),
     ['TWINLANe RACK SELECT', (s) => { Object.assign(s.ui, { popup: 'setup/config', sub: 'tw-sel|4', popupBay: 1 }); s.offRacks = [2] }],
     ['TWINLANe offline M2', (s) => { Object.assign(s.ui, { popup: 'setup/config', popupBay: 1 }); s.offRacks = [2] }],
-    ...[['setup/hy', ''], ['setup/hy', 'dt-sel|0'], ['setup/hy', 'dt-sel|5'], ['setup/hy', 'dt-io|0'], ['setup/hy', 'dt-setup'], ['setup/hy', 'dt-patch|in'], ['setup/hy', 'dt-patch|out']].map(([popup, sub]): [string, (s: Pm7State) => void] => [`HY SLOT2 ${sub}`, (s) => { Object.assign(s.ui, { popup, sub, popupBay: 1 }); s.online = [{ unit: 1, model: 'Rio3224-D3' }, { unit: 2, model: 'Rio3224-D' }]; mountOnline(s, s.online); s.patch.inputs[0] = 'DANTE 1'; s.ui.dt.tab = sub === 'dt-sel|5' ? 'MANUAL' : 'DEVICE LIST'; s.ui.dt.label = 'DAW'; Object.assign(s.ui.dt, { id: 2, sec: 'REDUNDANT' }) }]),
-    ...[['setup/save', ''], ['setup/save', 'sl-select'], ['setup/csv', '']].map(([popup, sub]): [string, (s: Pm7State) => void] => [`${popup} ${sub}`, (s) => { Object.assign(s.ui, { popup, sub, popupBay: 1 }); s.usbFiles = [{ name: 'SHOW.PM7ALL', comment: 'a', type: 'ALL', stamp: '2026.12.29 23:00', lock: false }, { name: 'B.PM7PART', comment: '', type: 'SCENE', stamp: '2026.12.29 23:01', lock: true }]; s.ui.fs.name = 'SHOW'; s.ui.fs.row = 0 }]),
-    ...[['trim', 0], ['log', 0], ['lic', 0], ['fcal', 1], ['fcal', 3], ['fcal', 0], ['tcal', 9], ['tcal', 8]].map(([p, step]): [string, (s: Pm7State) => void] => [`setup/${p} ${step}`, (s) => { Object.assign(s.ui, { popup: `setup/${p}`, popupBay: 1 }); s.ui.setup.cal = p === 'tcal' ? [0, -1, Number(step) - 8 + 2] : [step === 0 ? 0 : 1, Number(step), -1]; s.log = [{ at: 1, type: 'INFO', text: 'a' }, { at: 2, type: 'CAUTION', text: 'b' }]; s.setup.trim['in:OMNI 1'] = 1 }]),
+    ...[['setup/hy', ''], ['setup/hy', 'dt-sel|0'], ['setup/hy', 'dt-sel|5'], ['setup/hy', 'dt-io|0'], ['setup/hy', 'dt-ha|0|0'], ['setup/hy', 'dt-sel|6'], ['setup/hy', 'dt-setup'], ['setup/hy', 'dt-patch|in'], ['setup/hy', 'dt-patch|out']].map(([popup, sub]): [string, (s: Pm7State) => void] => [`HY SLOT2 ${sub}`, (s) => { Object.assign(s.ui, { popup, sub, popupBay: 1 }); s.online = [{ unit: 1, model: 'Rio3224-D3' }, { unit: 2, model: 'Rio3224-D' }]; mountOnline(s, s.online); s.patch.inputs[0] = 'DANTE 1'; s.ui.dt.tab = sub === 'dt-sel|5' ? 'MANUAL' : sub === 'dt-sel|6' ? 'SUPPORTED DEVICE' : 'DEVICE LIST'; s.ui.dt.label = 'DAW'; Object.assign(s.ui.dt, { id: 2, sec: 'REDUNDANT', ins: 32, outs: 32 }) }]),
+    ...[['setup/save', ''], ['setup/save', 'sl-select'], ['setup/save', 'sl-name'], ['setup/csv', '']].map(([popup, sub]): [string, (s: Pm7State) => void] => [`${popup} ${sub}`, (s) => { Object.assign(s.ui, { popup, sub, popupBay: 1 }); const file = (name: string, type: string, lock = false) => ({ name, comment: 'a', type, stamp: '2026.12.29 23:00:01', lock }); s.usbFiles = [file('A.PM7ALL', 'ALL'), file('B.PM7PART', 'SCENE', true), file('InName.csv', 'CSV'), file('MixName.csv', 'CSV')]; Object.assign(s.ui.fs, { name: 'SHOW', row: popup === 'setup/csv' ? 2 : 0, tab: 'PLUG-IN/GEQ', data: 'P REVX' }); s.libs.plug = ['REV-X', 'U76'].map((type, i) => ({ no: i + 1, title: type, type, data: '{}' })) }]),
+    ...[false, true].map((direct): [string, (s: Pm7State) => void] => [`LOAD SELECT ${direct}`, (s) => { Object.assign(s.ui, { popup: 'setup/save', sub: 'sl-pick', popupBay: 1 }); s.usbFiles = ['A', 'B'].map((name) => ({ name, comment: '', type: 'ALL', stamp: '', lock: false })); s.libs.plug = [{ no: 9, title: 'x', type: 'REV-X', data: '{}' }]; Object.assign(s.ui.fs, { tab: 'PLUG-IN/GEQ', data: 'P REVX', direct, multi: true, checks: [0], load: { name: 'A', type: 'ALL', has: { 'P REVX': [{ no: 1, title: 'a' }, { no: 2, title: 'b' }], 'P U76': [{ no: 1, title: 'c' }], GEQ: [{ no: 1, title: 'd' }], SCENE: [{ no: 100, title: 'e' }] } } }) }]),
+    ...[['trim', 0], ['log', 0], ['lic', 0], ['fcal', 1], ['fcal', 3], ['fcal', 0], ['tcal', 9], ['tcal', 8]].map(([p, step]): [string, (s: Pm7State) => void] => [`setup/${p} ${step}`, (s) => { Object.assign(s.ui, { popup: `setup/${p}`, popupBay: 1 }); s.ui.setup.cal = p === 'tcal' ? [0, -1, Number(step) - 8 + 2] : [step === 0 ? 0 : 1, Number(step), -1]; s.log = Array.from({ length: 30 }, (_, at) => ({ at, type: at % 2 ? 'INFO' : 'CAUTION', text: 'a' })); s.ui.setup.logTop = 5; s.setup.trim['in:OMNI 1'] = 1 }]),
     ['ROUTING MODE', (s) => { Object.assign(s.ui, { popup: 'setup/io/M1', sub: 'iomode|M1|1', popupBay: 1 }); s.racks = [{ unit: 1, psuA: true, psuB: true, v48: true }] }],
     ['TWINLANe changes', (s) => { Object.assign(s.ui, { popup: 'setup/io/M1', ioDraft: 'M1:RY1', popupBay: 1 }); s.racks = [{ unit: 1, psuA: true, psuB: true, v48: true }] }],
     ...['menu', 'link', 'linkch', 'copy', 'move', 'default'].map((p): [string, (s: Pm7State) => void] => [`job/${p}`, (s) => { s.ui.popup = `job/${p}`; s.ui.popupBay = 1; s.links.of[4] = s.links.of[5] = 0; Object.assign(s.ui.job, { picks: 'ch 9|ch 10', from: 'ch 1', step: 'to' }) }]),
@@ -106,7 +107,7 @@ describe('nothing on the screens is dead', () => {
     // what already is what it chooses: the open page, the chosen point or type, the selected strip, the layer on the bay
     // empty templates and an empty clipboard give nothing; the cursor is at the left end
     // a strip's only cue bus stays on
-    const now = /^(tw-sel|tw-pick|log-scroll|trim-comp|trim-card|sl-save|sl-row|sl-tab|dt-tab|dt-pick|dt-id|dt-sec|dt-by|dt-bit|dt-lat|dt-patch|dt-scroll|dt-slot|io\|mode-pick|pc-list|pc-type|fs-port|fs-mode|put|scn-sel|scn-scenes|f-row|ov-zero|ov-cell|ev-recall|ev-move|ev-undo|scn-tab|scn-cur|scn-many|scn-to|ev-mode|ev-kind|ev-field|ev-follow|f-tab|fade-page|scn-do|scn-paste-go|job-pick|job-out|job-page|job-step|job-unlink|sp|sp-all|fb-clear|fb-open|maint|udk-tab|fb-bay|fb-layer|fb-fader|bus-tab|bus-signal|bus-type|sp-page|dev|pass-field|panel-bank|osc-tab|cue-page|cue-dest|cue-all|choose-in|port-group|port-pick|port-none|lib|template|color|icon|page|show|port-mode|grid|tab|sel|group|bank|point|pick|eq-tab|choose|bridge)\||^flip\|.*\|(a|b)$|^time\||^type\|(PASTE|BS|LEFT|TAB)$/
+    const now = /^(tw-sel|tw-pick|trim-comp|trim-card|sl-save|sl-row|sl-tab|ll-by|dt-tab|dt-pick|dt-id|dt-sec|dt-by|dt-bit|dt-lat|dt-patch|dt-jump|dt-sort|dt-ha|dt-slot|io\|mode-pick|pc-list|pc-type|fs-port|fs-mode|put|scn-sel|scn-scenes|f-row|ov-zero|ov-cell|ev-recall|ev-move|ev-undo|scn-tab|scn-cur|scn-many|scn-to|ev-mode|ev-kind|ev-field|ev-follow|f-tab|fade-page|scn-do|scn-paste-go|job-pick|job-out|job-page|job-step|job-unlink|sp|sp-all|fb-clear|fb-open|maint|udk-tab|fb-bay|fb-layer|fb-fader|bus-tab|bus-signal|bus-type|sp-page|dev|pass-field|panel-bank|osc-tab|cue-page|cue-dest|cue-all|choose-in|port-group|port-pick|port-none|lib|template|color|icon|page|show|port-mode|grid|tab|sel|group|bank|point|pick|eq-tab|choose|bridge)\||^flip\|.*\|(a|b)$|^time\||^type\|(PASTE|BS|LEFT|TAB)$/
     expect(dead.filter((id) => !now.test(id))).toEqual([])
     expect(dead.filter((id) => !/^(cue-|sp|bus-|fb-)/.test(id)).length).toBeLessThan(22)
   }, 60_000)
@@ -314,4 +315,29 @@ it('the meters move in the windows and in METER', () => {
   const loud = html()
   send(-50)
   expect(html()).not.toBe(loud)
+})
+
+describe('menus after the online manual', () => {
+  it('CH JOB lists DCA and MUTE GROUP ASSIGN too, in the order of p.601; each opens its window', () => {
+    const t = live((s) => { s.ui.popup = 'job/menu' })
+    const menu = () => ['page|ch/dca/dca', 'page|ch/dca/mute', 'job|link', 'job|copy', 'job|default', 'job|move'].map((b) => t.q(`[data-btn="${b}"]`).textContent)
+    expect(menu()).toEqual(['DCA GROUPASSIGN', 'MUTE GROUPASSIGN', 'CHLINK', 'CHCOPY', 'CHDEFAULT', 'CHMOVE'])
+    t.btn('page|ch/dca/mute')
+    expect(t.box.s.ui.popup).toBe('ch/dca/mute')
+  })
+  it('SCENE STORE with the overlay offsets asks with the warning of p.788', () => {
+    const ask = (overlay: boolean) => { const t = live((s) => { s.ui.popup = 'store?'; s.ui.popupNum = 2700; s.ui.sc.overlay = overlay }); const text = t.c.textContent ?? ''; cleanup(); return ['Store Scene #27.00 WITH OVERLAY APPLIED?', 'offsets doubled!'].map((w) => text.includes(w)) }
+    expect([ask(true), ask(false)]).toEqual([[true, true], [false, false]])
+  })
+  it('the mute group lamps of a strip are orange with its dimmer above −∞ (p.590)', () => {
+    const lamps = (dimmer: number) => { const t = live((s) => { s.channels[0].muteGroups[0] = true; s.muteDimmer[0] = dimmer }); const n = t.c.querySelectorAll('path[fill="#f08a24"][d^="M"]').length; cleanup(); return n }
+    expect([lamps(-138), lamps(-20) > 0]).toEqual([0, true])
+  })
+  it('DIRECT INPUT of MONITOR SOURCE SELECT has no SET BY SEL and no CLEAR ALL (p.409)', () => {
+    const t = live((s) => { s.ui.popup = 'monitor/source'; s.ui.popupBay = 1 })
+    t.btn('choose-in|define|0|in')
+    expect(t.has('by-sel|')).toBe(true)
+    t.btn('choose-in|define|0|direct')
+    expect(t.has('by-sel|')).toBe(false)
+  })
 })

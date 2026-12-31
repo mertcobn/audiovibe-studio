@@ -294,7 +294,7 @@ const PEQ_AT = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
 /** Over each of the twelve encoders of the open page or window. */
 export function rackKnobs(s: S): Record<number, string[]> {
   const page = s.ui.popup.split('/')[1]
-  if (s.ui.edit || s.ui.over || s.ui.sub === 'recfmt') return {}
+  if (s.ui.edit || s.ui.over || s.ui.sub.startsWith('recfmt')) return {}
   if (s.ui.sub === 'assign') return purple('rk-place')
   if (s.ui.sub.startsWith('port|')) return { 1: ['port-group'] }
   if (s.ui.sub.startsWith('lib|')) return { 3: ['lib-no'] }

@@ -32,9 +32,9 @@ describe('USB RECORDER page', () => {
     expect(run(s, 'rec-cue|out|1').ui.rk.cue).toEqual(['', ''])
   })
   it('88.2 and 96 kHz are for WAV only', () => {
-    const s = run(page(), 'rec-set|rate|96kHz', 'rec-set|format|MP3 320kbps')
+    const s = run(page(), 'rec-format|', 'rec-set|rate|96kHz', 'rec-set|format|MP3 320kbps', 'rec-set|ok')
     expect(s.recorder.rate).toBe('48kHz')
-    expect(run(s, 'rec-set|rate|88.2kHz').recorder.rate).toBe('48kHz')
+    expect(run(s, 'rec-format|', 'rec-set|rate|88.2kHz', 'rec-set|ok').recorder.rate).toBe('48kHz')
   })
   it('a title is typed and entered; × leaves it', () => {
     const s = run(page(), 'rec-edit|title|Son', 'type|g')

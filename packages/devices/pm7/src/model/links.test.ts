@@ -76,7 +76,7 @@ describe('CH JOB', () => {
   it('moves channels as the manual shows, patch and all', () => {
     let s = edit(job('move'), (d) => { d.patch.inputs[1] = 'OMNI 1' })
     s = run(s, 'job-pick|ch 2', 'job-pick|ch 6', 'job-pick|ch 9', 'job-step|to', 'job-pick|ch 7', 'job-go|')
-    expect(s.ui.over).toMatch(/^CONFIRMATION/)
+    expect(s.ui.over).toMatch(/^CH MOVE\|Applying/)
     s = run(s, 'over-ok|')
     expect(s.channels.slice(0, 10).map((c) => Number(c.name.slice(2)))).toEqual([1, 3, 4, 5, 7, 2, 6, 9, 8, 10])
     expect(s.patch.inputs[5]).toBe('OMNI 1')

@@ -2,12 +2,12 @@
 // when it moves; MMC runs the USB recorder, MIDI clock sets the tempo of plug-ins. The jacks are the computer's (../midi.ts).
 
 import type { Draft } from 'immer'
-import { faderDb, FADER_BOTTOM, FADER_TOP, levelPos } from '../ui/geo'
+import { pairOf, param, toggleSend } from './params'
 import { applyTempo } from './rack'
 import { askRecorder } from './recorderMenu'
 import { recallScene } from './scenes'
 import { type Pm7State } from './state'
-import { isChannel, levelOf, setLevel, stripOf } from './strips'
+import { isChannel, levelOf, sendIndex, stripOf } from './strips'
 import { stripWord } from './udkMenu'
 export { onMidiSend, programFor } from './midiSend'
 
@@ -26,39 +26,65 @@ export const midiWanted = (s: S) => {
 
 // ---- Control Change: 'MODE|PARAMETER1|PARAMETER2' in the words of its window (udkMenu.ts CC_TREE)
 
-const idOf = (mode: string) => stripWord(mode.replace(/^(CH|MIX|DCA)(\d)/, '$1 $2'))
+const idOf = (mode: string) => stripWord(mode.replace(/^(CH|MIX|MATRIX|DCA)(\d)/, '$1 $2'))
 interface Target { get: (s: S) => number; set: (d: D, v: number) => void }
 const key = (get: (s: S) => boolean | undefined, set: (d: D, on: boolean) => void): Target => ({ get: (s) => (get(s) ? 127 : 0), set: (d, v) => { const on = v >= 64; if (!!get(d) !== on) set(d, on) } })
 
+/** A knob's travel by the parameter's name (params.ts): in 7 bits, or as the H and L halves of 14 (H alone in 7). TODO(verify) the steps of each parameter. */
+function travel(assign: string, id: string, name: string | ((s: S) => string)): Target {
+  const half = / ([HL])$/.exec(assign)?.[1]
+  const base = assign.slice(0, -1)
+  const both = (s: S) => !!half && s.setup.cc.includes(`${base}H`) && s.setup.cc.includes(`${base}L`)
+  const p = (s: S) => param(s, id, typeof name === 'string' ? name : name(s))
+  const at = (s: S) => Math.round(Math.min(1, Math.max(0, p(s)?.pos ?? 0)) * 16383)
+  return {
+    get: (s) => (half === 'L' ? at(s) & 127 : both(s) ? at(s) >> 7 : Math.round(Math.min(1, Math.max(0, p(s)?.pos ?? 0)) * 127)),
+    set: (d, v) => {
+      const x = p(d)
+      if (!x?.at) return
+      const pos = half === 'L' ? (both(d) ? ((at(d) & ~127) | v) / 16383 : null) : both(d) ? ((v << 7) | (at(d) & 127)) / 16383 : v / 127
+      if (pos !== null) x.set(x.at(pos))
+    },
+  }
+}
+const EQ_TYPE = ['PRECISE', 'AGGRESSIVE', 'SMOOTH', 'LEGACY']
+/** DYNAMICS of the Data List → params.ts. */
+const DYN_NAME: Record<string, string> = { ATTACK: 'attack', THRESHOLD: 'threshold', FREQUENCY: 'freq', RANGE: 'range', HOLD: 'hold', 'DECAY/RELEASE': 'release', RATIO: 'ratio', KNEE: 'knee', Q: 'q', OUTGAIN: 'gain' }
+
 function targetOf(assign: string): Target | null {
-  const [mode, a = ''] = assign.split('|')
-  if (mode === 'MUTE MASTER') { const i = Number(a.slice(7)) - 1; return key((s) => s.muteGroups[i], (d, on) => { d.muteGroups[i] = on }) }
+  const [mode, a = '', b = '', c = ''] = assign.split('|')
+  if (mode === 'MUTE MASTER') { const i = Number(a.slice(12)) - 1; return key((s) => s.muteGroups[i], (d, on) => { d.muteGroups[i] = on }) }
   const id = idOf(mode)
   const x = (s: S) => stripOf(s, id)
-  const ch = (d: S) => { const c = x(d); return isChannel(c) ? c : undefined }
+  const ch = (d: S) => { const v = x(d); return isChannel(v) ? v : undefined }
+  const to = (s: S) => x(s) as { toStereo?: boolean[]; lcr?: { on: boolean } } | undefined
   switch (a) {
-    // the travel of the fader in 14 bits; H alone in 7. TODO(verify) the scale: it is in the data list
-    case 'FADER H': case 'FADER L': {
-      const low = `${mode}|FADER L`
-      const both = (s: S) => s.setup.cc.includes(low) && s.setup.cc.includes(`${mode}|FADER H`)
-      const at = (s: S) => Math.round(levelPos(levelOf(s, id).fader) * 16383)
-      return {
-        get: (s) => (a === 'FADER L' ? at(s) & 127 : both(s) ? at(s) >> 7 : Math.round(levelPos(levelOf(s, id).fader) * 127)),
-        set: (d, v) => {
-          const pos = !both(d) ? (a === 'FADER H' ? v / 127 : at(d) / 16383) : (a === 'FADER H' ? (v << 7) | (at(d) & 127) : (at(d) & ~127) | v) / 16383
-          setLevel(d, id, faderDb(FADER_BOTTOM - pos * (FADER_BOTTOM - FADER_TOP)))
-        },
-      }
-    }
-    case 'CH ON': return key((s) => levelOf(s, id).on, (d, on) => { const t = id.startsWith('dca') ? d.dcas[Number(id.slice(4)) - 1] : x(d); if (t) t.on = on })
-    case 'PHASE': return key((s) => ch(s)?.invert, (d, on) => { const c = ch(d); if (c) c.invert = on })
+    case 'FADER H': case 'FADER L': return travel(assign, id, 'fader')
+    case 'CH ON': case 'ON': return key((s) => levelOf(s, id).on, (d, on) => { const t = id.startsWith('dca') ? d.dcas[Number(id.slice(4)) - 1] : x(d); if (t) t.on = on })
+    case 'PHASE': return key((s) => ch(s)?.invert, (d, on) => { const v = ch(d); if (v) v.invert = on })
     case 'INSERT1': case 'INSERT2': { const i = a === 'INSERT2' ? 1 : 0; return key((s) => x(s)?.insert[i], (d, on) => { x(d)!.insert[i] = on }) }
-    case 'DIRECT OUT': return key((s) => ch(s)?.direct.on, (d, on) => { const c = ch(d); if (c) c.direct.on = on })
-    case 'PAN/BALANCE': return { get: (s) => Math.min(127, (x(s)?.pan ?? 0) + 64), set: (d, v) => { x(d)!.pan = Math.max(-63, v - 64) } }
-    case 'TO ST A': case 'TO ST B': {
-      const i = a.endsWith('B') ? 1 : 0
-      const to = (s: S) => (x(s) as { toStereo?: boolean[] } | undefined)?.toStereo
-      return key((s) => to(s)?.[i], (d, on) => { const t = to(d); if (t) t[i] = on })
+    case 'DIRECT OUT': return key((s) => ch(s)?.direct.on, (d, on) => { const v = ch(d); if (v) v.direct.on = on })
+    case 'PAN/BALANCE': case 'TO ST PAN': return { get: (s) => Math.min(127, (x(s)?.pan ?? 0) + 64), set: (d, v) => { x(d)!.pan = Math.max(-63, v - 64) } }
+    case 'TO ST A': case 'TO ST B': { const i = a.endsWith('B') ? 1 : 0; return key((s) => to(s)?.toStereo?.[i], (d, on) => { const t = to(d)?.toStereo; if (t) t[i] = on }) }
+    case 'LCR': return b === 'CSR' ? travel(assign, id, 'csr') : key((s) => to(s)?.lcr?.on, (d, on) => { const t = to(d)?.lcr; if (t) t.on = on })
+    case 'MIX SEND': case 'MATRIX SEND': {
+      const at = (s: S) => sendIndex(s, id, stripWord(b.replace(/^(MIX|MATRIX)(\d)/, '$1 $2')))
+      const stereo = (s: S) => s.buses.stereo[pairOf(s, id, at(s))]
+      if (c === 'ON') return key((s) => (x(s) as { sends?: { on: boolean[] } } | undefined)?.sends?.on[at(s)], (d) => toggleSend(d, id, at(d), 'on'))
+      // into a stereo bus the left knob is the pan, the right one the level of both
+      if (c === 'PAN/BALANCE') return travel(assign, id, (s) => (stereo(s) ? `send-${at(s) - (at(s) % 2)}` : 'none'))
+      return travel(assign, id, (s) => `send-${stereo(s) ? at(s) - (at(s) % 2) + 1 : at(s)}`)
+    }
+    case 'FILTER': { const k = b === 'LPF' ? 'lpf' : 'hpf'; return c === 'FREQ' ? travel(assign, id, k) : key((s) => x(s)?.[k].on, (d, on) => { x(d)![k].on = on }) }
+    case 'EQ': {
+      if (b === 'TYPE') return { get: (s) => Math.max(0, EQ_TYPE.indexOf(x(s)?.eq.type ?? '')) * 32, set: (d, v) => { x(d)!.eq.type = EQ_TYPE[v >> 5] } }
+      const n = Number(b.slice(4))
+      const band = (s: S) => x(s)?.eq.bands[n - 1]
+      return c === 'ON' ? key((s) => band(s) && !band(s)!.bypass, (d, on) => { const v = band(d); if (v) v.bypass = !on }) : travel(assign, id, `eq-${c[0].toLowerCase()}-${n}`)
+    }
+    case 'DYNAMICS': case 'DYNAMICS1': case 'DYNAMICS2': {
+      const k = a.endsWith('2') ? 1 : 0
+      return b === 'ON' ? key((s) => x(s)?.dyn[k]?.on, (d, on) => { const v = x(d)?.dyn[k]; if (v) v.on = on }) : travel(assign, id, `dyn${k + 1}-${DYN_NAME[b.replace(/ [HL]$/, '')]}`)
     }
   }
   return null

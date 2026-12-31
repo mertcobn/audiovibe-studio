@@ -6,7 +6,7 @@
 import { createIo, repairIo, type IoState } from './ioState'
 import { createRack, repairRack, type RackState } from './rackState'
 import { createDante, repairDante, type DanteState } from './dante'
-import type { UsbFile } from './files'
+import type { LoadFile, UsbFile } from './files'
 
 export const VERSION = 1
 /** OM p.312. */
@@ -293,9 +293,9 @@ export interface Pm7Ui {
   popup: string
   popupBay: number; /** Slots whose TWINLANe assignment waits for APPLY. */ ioDraft: string
   /** HY SLOT2 windows (model/dante.ts): DEVICE SELECT's page, row and what it mounts; DANTE SETUP's ID and SECONDARY PORT waiting for APPLY; the DANTE PATCH grid. */
-  dt: { tab: string; pick: number; unit: number; label: string; ins: number; outs: number; id: number; sec: string; top: number; left: number }
+  dt: { tab: string; pick: number; unit: number; label: string; ins: number; outs: number; id: number; sec: string; top: number; left: number; row: number; col: number; /** The patch as it was before the diagonal button. */ cont: string; sort: string }
   /** SAVE/LOAD (model/files.ts): what is asked of the drive ('<n> save|ALL|name|comment', '<n> load'…), and the window's choices. */
-  file: string; fs: { tab: string; name: string; comment: string; row: number; sort: string }
+  file: string; fs: { tab: string; data: string; name: string; comment: string; field: string; row: number; sort: string; load: LoadFile | null; src: number; to: number; multi: boolean; checks: number[]; direct: boolean }
   popupNum: number
   udkBank: number
   /** What is open on top of the window: a list ('list …'), a question or a chooser (model/screen.ts). */
@@ -412,6 +412,8 @@ export interface Pm7State {
   racks: IoRack[]
   /** M1-M8 set to an RPio622 by RACK SELECT while no rack is there (offline setting, OM p.112). */
   offRacks: number[]
+  /** Those of `offRacks` that are RPio222. */
+  off222: number[]
   /** The racks on the Dante network of HY SLOT2 (the panel's switched-on Rios): UNIT ID and model. Not in scenes. */
   online: { unit: number; model: string }[]
   /** HY SLOT2: the DEVICE RACK, the DANTE PATCH and DANTE SETUP (model/dante.ts). Not in scenes. */
@@ -610,6 +612,7 @@ export function createPm7State(): Pm7State {
     },
     racks: [],
     offRacks: [],
+    off222: [],
     online: [],
     dante: createDante(),
     usbFiles: [],
@@ -634,7 +637,7 @@ export function createPm7State(): Pm7State {
       graph: { eq: true, rta: false, peak: false, hold: false, ballistics: false, slow: false },
       assign: { dca: 0, mute: 0, bySel: false }, buffers: { eq: '', dyn: '', delay: '' }, copy: { ch: [0, 0], bus: [0, 0] },
       patch: { row: [0, 0, 0, 0, 0], col: [0, 0, 0, 0, 0], top: [0, 0, 0, 0, 0], left: [0, 0, 0, 0, 0], show: 'A', cont: '', mode: 'HY1', nameTop: [0, 0, 0, 0, 0] },
-      kbd: { caret: 0, shift: false, clip: '' }, dt: { tab: 'DEVICE LIST', pick: 0, unit: 1, label: '', ins: 32, outs: 32, id: 1, sec: 'DAISY CHAIN', top: 0, left: 0 }, file: '', fs: { tab: 'ALL', name: '', comment: '', row: 0, sort: '' }, hideIcons: false, temp: '', job: { picks: '', from: '', step: 'from', page: 0, out: false, bySel: true, mtx: false }, over: '', edit: '', lib: 1, port: 0, oscTab: 0, cueTop: [0, 0], templates: {}, alt: false, marks: times(48, () => ''), locked: false,
+      kbd: { caret: 0, shift: false, clip: '' }, dt: { tab: 'DEVICE LIST', pick: 0, unit: 1, label: '', ins: 64, outs: 64, id: 1, sec: 'DAISY CHAIN', top: 0, left: 0, row: 0, col: 0, cont: '', sort: 'id' }, file: '', fs: { tab: 'ALL', data: '', name: '', comment: '', field: 'name', row: 0, sort: 'name', load: null, src: 0, to: 1, multi: false, checks: [], direct: false }, hideIcons: false, temp: '', job: { picks: '', from: '', step: 'from', page: 0, out: false, bySel: true, mtx: false }, over: '', edit: '', lib: 1, port: 0, oscTab: 0, cueTop: [0, 0], templates: {}, alt: false, marks: times(48, () => ''), locked: false,
       setup: { udkTab: 0, pick: '', fbay: 0, flayer: 0, ffader: 0, fclip: '', spTop: [0, 0], spTo: ['mix 1', 'mtx 1'], busTab: 0, date: clock(), dev: 'CS1', init: times(4, () => true), calib: [true, true], test: times(8, () => false), pass: ['', ''], passAt: 0, trimComp: 'CS1', trimCard: 'CS1:OMNI', cal: [0, -1, -1], logTop: 0 },
       sc: { tab: 'comment', sort: 'no', down: false, multi: false, from: 0, at: -1, open: '', row: 0, col: 0, rackTab: 0, cell: 'fader|ch 1', does: 'store', title: '', comment: '', field: 'title', overlay: false, back: '', draft: '', fadePage: 0, bySel: true, paste: filters(), to: '', many: 'SINGLE', pick: 0 },
       rk: { top: 0, insTop: 0, geqTop: 0, at: 0, gat: 0, side: 0, tab: 'REVERB', pick: '', ver: 'STEREO', place: 0, to: '', group: 0, assist: false, back: 'rack/send', faders: -1, cue: ['', ''], clip: '', geqClip: '', auTop: 0, auSel: 0, taps: [], links: 0, h3: 0, typed: '', zoom: 3, eqZoom: 1 },
@@ -674,7 +677,7 @@ export function createPm7State(): Pm7State {
     },
     bright: bright(),
     prefs: { ...PREFS },
-    setup: { phantom: true, clock: '96 kHz', compIn: true, compBus: true, compOut: true, bank: 0, banks: times(4, bright),
+    setup: { phantom: true, clock: '96 kHz', compIn: true, compBus: false, compOut: false, bank: 0, banks: times(4, bright),
       sync: times(9, () => true), date: clock(), net: net(192, 168, 0, 128), dnet: net(169, 254, 58, 234), pass: '', remember: false, trim: {}, logShow: [true, true, true, true],
       midi: { txCh: 'CH1', rxCh: 'CH1', pcTx: false, pcRx: false, pcEcho: false, ccTx: false, ccRx: false, ccEcho: false, echo: false, pcMode: 'SINGLE', omni: false, bankSel: true },
       gpi: { latch: times(8, () => true), inHigh: times(8, () => true), outHigh: times(8, () => false), in: times(8, () => ''), out: ['CUE ON', 'DCA ONLY', 'INPUT ONLY', 'OUTPUT ONLY'].flatMap((w) => [`CUE ACTIVE|${w}|A`, `CUE ACTIVE|${w}|B`]) },
@@ -692,7 +695,7 @@ const RANGES: Record<string, [number, number]> = {
   dgain: [-96, 24],
   'silk.texture': [0, 10],
   'hpf.freq': [20, 2000],
-  'lpf.freq': [1000, 20000],
+  'lpf.freq': [20, 20000],
   'bands.freq': [20, 20000],
   'bands.gain': [-18, 18],
   'bands.q': [0.1, 16],
@@ -700,20 +703,20 @@ const RANGES: Record<string, [number, number]> = {
   'dyn.ratio': [1, 1000],
   'dyn.attack': [0, 120],
   // data list, DYNAMICS: the widest of the six types; model/params.ts has each type's own
-  'dyn.release': [3.34, 999000],
+  'dyn.release': [3.34, 42700],
   'dyn.hold': [0.02, 1960],
   'dyn.range': [-138, 0],
   'dyn.gain': [-20, 40],
   'dyn.knee': [0, 5],
   'dyn.freq': [20, 20000],
   'dyn.q': [0.1, 16],
-  'dyn.keyQ': [0.1, 16],
+  'dyn.keyQ': [0.1, 10],
   'dyn.keyFreq': [20, 20000],
   'direct.level': [OFF_DB, FADER_MAX],
   'direct.follow': [0, 7],
   'sends.follow': [0, 7],
   csr: [0, 100],
-  muteDimmer: [OFF_DB, 0],
+  muteDimmer: [OFF_DB, -3],
   picks: [0, 90], winPicks: [0, 90], mute: [0, MUTE_GROUPS], ch: [0, CHANNELS - 1], bus: [0, MIXES + MATRICES - 1],
   'delay.ms': [0, 1000],
   'sends.level': [OFF_DB, FADER_MAX],
@@ -779,11 +782,13 @@ export function parsePm7State(raw: unknown): Pm7State {
   s.io = repairIo(r.io)
   s.dante = repairDante({ ...s.dante, off: (r.dante?.off ?? []) as number[] })
   s.offRacks = [...new Set((Array.isArray(r.offRacks) ? r.offRacks : []).filter((u) => Number.isInteger(u) && u >= 1 && u <= 8))].sort((a, b) => a - b)
+  s.off222 = s.offRacks.filter((u) => Array.isArray(r.off222) && r.off222.includes(u))
   s.online = (Array.isArray(r.online) ? r.online : []).filter((x) => x && Number.isInteger(x.unit) && typeof x.model === 'string').map((x) => ({ unit: x.unit, model: x.model }))
   s.talk.groups = s.talk.groups.map((_, i) => record(r.talk?.groups?.[i], (v) => v === true))
   s.osc.to = record(r.osc?.to, (v) => v === true)
   s.setup.pc = record(r.setup?.pc, (v) => typeof v === 'number' && v > 0)
-  s.setup.trim = record(r.setup?.trim, (v) => typeof v === 'number' && Math.abs(v) <= 10)
+  s.setup.cc = s.setup.cc.map(ccWords)
+  s.setup.trim = Object.fromEntries(Object.entries(record<number>(r.setup?.trim, (v) => typeof v === 'number' && Number.isFinite(v))).map(([k, v]) => [k, Math.min(1.5, Math.max(-1.5, v))]))
   s.log = (Array.isArray(r.log) ? r.log : []).filter((x) => x && typeof x.text === 'string' && typeof x.at === 'number').slice(-400).map((x) => repair({ at: 0, type: 'INFO', text: '' }, x))
   s.setup.fstart.on = s.setup.fstart.on.map((_, i) => record(r.setup?.fstart?.on?.[i], (v) => v === true))
   s.ui.gpo.fill(0)
@@ -791,7 +796,7 @@ export function parsePm7State(raw: unknown): Pm7State {
     ...s,
     version: VERSION,
     // a question or list left open is not asked again
-    ui: { ...s.ui, rk: { ...s.ui.rk, at: 0, gat: 0, faders: -1, cue: ['', ''], taps: [] }, ev: { ...s.ui.ev, at: 0, last: -1, play: false }, sub: '', entry: '', over: '', edit: '', file: '', popup: /^(ch|meter)/.test(s.ui.popup) ? '' : s.ui.popup, patch: { ...s.ui.patch, cont: '' }, templates: record(r.ui?.templates, (v) => typeof v === 'string'), assign: { ...s.ui.assign, dca: Math.max(0, s.ui.assign.dca) } },
+    ui: { ...s.ui, fs: factory.ui.fs, rk: { ...s.ui.rk, at: 0, gat: 0, faders: -1, cue: ['', ''], taps: [] }, ev: { ...s.ui.ev, at: 0, last: -1, play: false }, sub: '', entry: '', over: '', edit: '', file: '', popup: /^(ch|meter)/.test(s.ui.popup) ? '' : s.ui.popup, patch: { ...s.ui.patch, cont: '' }, templates: record(r.ui?.templates, (v) => typeof v === 'string'), assign: { ...s.ui.assign, dca: Math.max(0, s.ui.assign.dca) } },
     scenes: scenes.slice(0, SCENES_MAX),
     libs: Object.fromEntries(LIBRARY_KINDS.map((k) => [k, libItems(r.libs?.[k])])),
     events: { ...s.events, list: (Array.isArray(r.events?.list) ? r.events.list : []).filter((x) => x && /^(M|[IT][\d.]+)$/.test(x.trig) && typeof x.what === 'string').map((x) => ({ trig: x.trig, what: x.what })) },
@@ -802,6 +807,8 @@ export function parsePm7State(raw: unknown): Pm7State {
   }
 }
 
+/** An assignment saved with the words this list had before the Data List was at hand. */
+const ccWords = (a: string) => a.replace(/^MATRIX (\d)/, 'MATRIX$1').replace(/^(DCA\d+)\|CH ON\|ON$/, '$1|ON').replace(/\|(CH ON|PHASE)\|ON$/, '|$1').replace(/^MUTE MASTER\|MASTER /, 'MUTE MASTER|MUTE MASTER ').replace(/^(MIX\d+)\|PAN\/BALANCE$/, '$1|TO ST PAN')
 function libItems(raw: unknown): LibItem[] {
   return (Array.isArray(raw) ? raw : []).filter((x) => x && typeof x === 'object' && typeof x.data === 'string' && x.no > 0).map((x) => repair({ no: 1, title: '', type: '', data: '' }, x))
 }

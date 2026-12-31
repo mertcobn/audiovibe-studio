@@ -22,7 +22,7 @@ export function ChooserWindow({ t }: { t: Tools }) {
     <g data-sub={o.title}>
       <Frame t={t} title={o.title} y1={602}>
         {o.pages.length > 1 && o.pages.map((p, i) => t.btn((p === 'direct' ? 314 : 6 + i * 102), 53, (p === 'direct' ? 410 : 102 + i * 102), 85, PAGE_TABS[p], p === o.page ? 'tab' : 'dark', press(p), 13))}
-        {o.clear && <>{t.btn(786, 52, 884, 86, 'SET BY SEL', onOff(s.ui.assign.bySel), 'by-sel|')}{t.btn(905, 52, 1004, 86, 'CLEAR ALL', 'dark', 'chosen-clear|')}</>}
+        {o.clear && o.page !== 'direct' && <>{t.btn(786, 52, 884, 86, 'SET BY SEL', onOff(s.ui.assign.bySel), 'by-sel|')}{t.btn(905, 52, 1004, 86, 'CLEAR ALL', 'dark', 'chosen-clear|')}</>}
         {o.page === 'direct' ? <DirectIn t={t} n={o.n} /> : <StripGrid t={t} page={o.page} sides={o.sides} talkback={o.extra === 'tb'} has={(id) => o.has(s, id, o.n)} press={(id) => `chosen|${id}`} />}
       </Frame>
     </g>
