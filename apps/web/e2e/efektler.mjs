@@ -127,15 +127,15 @@ const TOURS = {
     const btn = (id) => sp.locator(`[data-screen-btn="${id}"]`).first()
     await btn('tab-1').click()
     const { fx, pr } = await withModule('/dm7/src/model/rack.ts', 'return { fx: m.FX_TYPE_NAMES, pr: m.PREMIUM_NAMES }')
-    for (const t of fx) await effect(`FX ${t}`, async () => {
+    if (!process.env.E2E_PREMIUM) for (const t of fx) await effect(`FX ${t}`, async () => {
       await btn(`fx-type-${t}`).click()
       expect((await withModule('/dm7/src/live.ts', 'return m.dm7Live.getState().state.rack.fx[0].type')) === t, 'tür seçilmedi')
     })
     await sp.screenshot({ path: OUT + 'efekt-dm7.png' })
-    // Premium: on the loudest channel, alone in STEREO
+    // Premium: on the loudest channel of the Rio's (CH 33 on), alone in STEREO
     const alone = (k) => withModule('/dm7/src/live.ts', `m.editDm7((d) => { d.channels.forEach((c, i) => { c.toStereo = i === ${k}; c.pan = 0 }) })`)
     let best = [-1, -200]
-    for (let k = 0; k < 32; k++) {
+    for (let k = 32; k < 60; k++) {
       await alone(k)
       await sp.waitForTimeout(120)
       const v = (await hear(500))[0]
@@ -145,7 +145,7 @@ const TOURS = {
     console.log(`Premium kanalı CH ${best[0] + 1}`, await hear(2000))
     await btn('tab-0').click()
     await btn('pr-type-Portico5033').click()
-    for (let i = 0; i < 40 && (await withModule('/dm7/src/live.ts', 'return m.dm7Live.getState().state.rack.premium[0].ch')) !== best[0]; i++) await btn('pr-ch-next').click()
+    for (let i = 0; i < 70 && (await withModule('/dm7/src/live.ts', 'return m.dm7Live.getState().state.rack.premium[0].ch')) !== best[0]; i++) await btn('pr-ch-next').click()
     console.log('Insert alanı', await withModule('/dm7/src/live.ts', 'return JSON.stringify(m.dm7Live.getState().state.rack.premium[0])'))
     for (const t of pr) await effect(`Premium ${t}`, async () => { await btn(`pr-type-${t}`).click() })
   },
