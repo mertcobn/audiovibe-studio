@@ -1,27 +1,86 @@
-// The Analog splitter 32, front and rear, drawn at its natural size (CANVAS). Generic: no brand.
+// The Analog splitter 32, front and rear, drawn at its natural size (CANVAS). A made-up unit: no brand.
 
-import { Defs, Ids, Plug, Screw, XlrFemale, XlrMale } from '@audiovibe/device-kit/ui'
-import { useId, useState } from 'react'
-import { CANVAS, COLS, EAR_W, FRONT_JACKS, FRONT_ROWS, REAR_JACKS, REAR_ROWS, colX, jackName, type JackPlace } from '../layout'
+import { P } from '@audiovibe/device-kit/rio'
+import { Defs, Ids, Plug } from '@audiovibe/device-kit/ui'
+import { memo, useId, useState } from 'react'
+import { CANVAS, COLS, FLANGE, FRONT_JACKS, FRONT_ROWS, LABEL_UP, LIFT_DOWN, REAR_JACKS, REAR_ROWS, colX, jackName, type JackPlace } from '../layout'
 import { createSplitter32State, type Splitter32State } from '../state'
 import type { Splitter32ViewProps } from '../device'
+import { ChannelLabel, GroundPost, Handle, LiftSwitch, PRINT, Section, SplitterDefs, Use, useUrl } from './parts'
 
 const W = CANVAS.width
 const H = CANVAS.height
+/** Left and right edge of a row of connectors. */
+const X1 = colX(0) - FLANGE.w
+const X2 = colX(COLS - 1) + FLANGE.w
+/** Rack holes of 4U: two pairs in each ear. */
+const HOLES_Y = [74, 232, 648, 806]
+const holes = [44, W - 44].flatMap((x) => HOLES_Y.map((y) => `M${x - 11} ${y - 17}H${x + 11}A17 17 0 0 1 ${x + 11} ${y + 17}H${x - 11}A17 17 0 0 1 ${x - 11} ${y - 17}Z`)).join('')
+const outline = `M10 0H${W - 10}Q${W} 0 ${W} 10V${H - 10}Q${W} ${H} ${W - 10} ${H}H10Q0 ${H} 0 ${H - 10}V10Q0 0 10 0Z`
 
-function Ear({ side }: { side: 'left' | 'right' }) {
-  const x0 = side === 'left' ? 0 : W - EAR_W
-  const hx = side === 'left' ? EAR_W / 2 : W - EAR_W / 2
+/** The front plate, one piece of steel, cut through at the rack holes. */
+function Plate({ fill }: { fill: string }) {
+  const url = useUrl()
   return (
-    <g className="rio-ear">
-      <rect x={x0} y={0} width={EAR_W} height={H} className="rio-ear-plate" />
-      <path d={`M${side === 'left' ? EAR_W - 1 : x0 + 1} 0V${H}`} className="rio-seam" />
-      {[70, 240, 640, 810].map((y) => (
-        <rect key={y} x={hx - 24} y={y - 12} width={48} height={24} rx={12} className="rio-ear-hole" />
-      ))}
+    <g>
+      <path d={outline + holes} fillRule="evenodd" fill={url(fill)} /><path d={outline + holes} fillRule="evenodd" fill={url('grain')} />
+      <path d={`M8 1.4H${W - 8}M1.4 8V${H - 8}`} stroke="#fff" strokeOpacity={0.2} strokeWidth={2.4} /><path d={`M8 ${H - 1.4}H${W - 8}M${W - 1.4} 8V${H - 8}`} stroke="#000" strokeOpacity={0.5} strokeWidth={2.8} />
+      <path d={holes} fill="none" stroke="#000" strokeOpacity={0.6} strokeWidth={2} /><path d={holes} transform="translate(0 1.6)" fill="none" stroke="#fff" strokeOpacity={0.12} strokeWidth={1.2} />
     </g>
   )
 }
+
+/** Connectors and their numbers. */
+function Connectors({ list }: { list: JackPlace[] }) {
+  return (
+    <g>
+      {list.map((j) => <ChannelLabel key={j.id} x={j.x} y={j.y - LABEL_UP} filled={j.female}>{j.print}</ChannelLabel>)}
+      {list.map((j) => <Use key={j.id} n={j.female ? 'female' : 'male'} x={j.x} y={j.y} />)}
+    </g>
+  )
+}
+
+/** Everything of the front that never changes. */
+const Front = memo(function Front() {
+  const names = FRONT_ROWS[0].y - LABEL_UP - 34
+  return (
+    <g>
+      <Plate fill="face" />
+      <Handle x={104} y1={150} y2={730} /><Handle x={W - 104} y1={150} y2={730} />
+      <Section y={names} x1={X1} x2={X2} w={104} filled>INPUT</Section>
+      <P x={X1} y={24} h={19} a="start" b={1} ws={0} c={PRINT}>ANALOG SPLITTER 32</P>
+      <P x={X2} y={24} h={12.4} a="end" b={0.3} ws={0} c={PRINT}>32 CH · 1 IN : 2 OUT · A DIRECT · B ISOLATED (REAR)</P>
+      <Section y={FRONT_ROWS[2].y - LABEL_UP - 27} x1={X1} x2={X2} w={176} filled={false}>A · DIRECT OUT</Section>
+      <Connectors list={FRONT_JACKS} />
+    </g>
+  )
+})
+
+/** Everything of the rear that never changes: the case, narrower than the front plate behind it. */
+const Rear = memo(function Rear() {
+  const url = useUrl()
+  const [l, r] = [X1 - 24, X2 + 24]
+  return (
+    <g>
+      <Plate fill="back" />
+      <rect x={l - 8} y={14} width={r - l + 16} height={H - 24} rx={6} fill="#000" fillOpacity={0.45} />
+      <rect x={l} y={10} width={r - l} height={H - 20} rx={4} fill={url('case')} /><rect x={l} y={10} width={r - l} height={H - 20} rx={4} fill={url('grain')} />
+      <path d={`M${l + 2} 11.4H${r - 2}M${l + 1.4} 14V${H - 14}`} stroke="#fff" strokeOpacity={0.2} strokeWidth={2.4} /><path d={`M${l + 2} ${H - 11.4}H${r - 2}M${r - 1.4} 14V${H - 14}`} stroke="#000" strokeOpacity={0.5} strokeWidth={2.8} />
+      {[34, H - 34].flatMap((y) => [0, 1, 2, 3, 4].map((i) => <Use key={`${i} ${y}`} n="bolt" x={l + 28 + (i * (r - l - 56)) / 4} y={y} />))}
+      <P x={X2} y={92} h={24} a="end" b={1.1} ws={0} c={PRINT}>B · ISOLATED OUT</P>
+      {REAR_ROWS.map((row) => (
+        <g key={row.y}>
+          <path d={`M${X1} ${row.y - LABEL_UP - 12}V${row.y - LABEL_UP - 24}H${X2}V${row.y - LABEL_UP - 12}`} fill="none" stroke={PRINT} strokeWidth={2.4} />
+          {FRONT_JACKS.slice(0, COLS).map((j) => (
+            <g key={j.id}><P x={j.x} y={row.y + LIFT_DOWN - 37} h={9.6} b={0.4} c={PRINT}>GND</P><P x={j.x} y={row.y + LIFT_DOWN + 38} h={9.6} b={0.4} c={PRINT}>LIFT</P></g>
+          ))}
+        </g>
+      ))}
+      <GroundPost x={X1 + 110} y={H - 76} />
+      <Connectors list={REAR_JACKS} />
+    </g>
+  )
+})
 
 function Jacks({ list, jacks, selected, onJack, setHover }: {
   list: JackPlace[]
@@ -32,21 +91,13 @@ function Jacks({ list, jacks, selected, onJack, setHover }: {
 }) {
   return (
     <>
-      {list.map((j) => (
-        <g key={j.id}>
-          <text x={j.x} y={j.y - j.r - (j.female ? 32 : 14)} className="spl-num">{j.print}</text>
-          {j.female ? <XlrFemale x={j.x} y={j.y} r={j.r} /> : <XlrMale x={j.x} y={j.y} r={j.r} />}
-          <Screw x={j.x - j.r - 8} y={j.y - j.r + 4} r={5} />
-          <Screw x={j.x + j.r + 8} y={j.y + j.r - 4} r={5} />
-        </g>
-      ))}
       {/* plugs, right to left: each cable runs behind its left neighbour's plug */}
       {list.filter((j) => jacks[j.id]?.plugged).reverse().map((j) => <Plug key={j.id} x={j.x} y={j.y} r={j.r} />)}
       {list.map((j) => {
         const sel = selected === j.id
         return (
           <g key={j.id}>
-            {sel && <circle cx={j.x} cy={j.y} r={j.r + 9} className="rio-selected" />}
+            {sel && <circle cx={j.x} cy={j.y} r={j.r + 4} className="rio-selected" />}
             <circle
               cx={j.x}
               cy={j.y}
@@ -84,32 +135,18 @@ function Shell({ label, side, children }: { label: string; side: 'front' | 'rear
     <Ids.Provider value={prefix}>
       <svg className={`spl-root spl-${side}`} width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${label} · Analog splitter 32`}>
         <Defs prefix={prefix} />
-        <rect x={EAR_W} y={0} width={W - 2 * EAR_W} height={H} className="rio-face" />
-        <Ear side="left" />
-        <Ear side="right" />
+        <SplitterDefs />
         {children}
       </svg>
     </Ids.Provider>
   )
 }
 
-/** Row caption at the left of a row of connectors, and a thin line under the section. */
-function RowCaption({ x, y, text }: { x: number; y: number; text: string }) {
-  return <text x={x} y={y} className="spl-row">{text}</text>
-}
-
 export function FrontPanel({ label, jacks, selected = null, onJack }: Splitter32ViewProps) {
   const [hover, setHover] = useState<JackPlace | null>(null)
-  const left = colX(0) - 95
   return (
     <Shell label={label} side="front">
-      <text x={EAR_W + 40} y={70} className="spl-title">ANALOG SPLITTER 32</text>
-      <text x={EAR_W + 40} y={100} className="spl-sub">32 CH · 1 IN : 2 OUT · A DIRECT · B ISOLATED (REAR)</text>
-      {/* INPUT section on a dark band, A DIRECT OUT section under it */}
-      <rect x={left - 20} y={FRONT_ROWS[0].y - 95} width={colX(COLS - 1) - left + 90} height={FRONT_ROWS[1].y - FRONT_ROWS[0].y + 170} rx={10} className="spl-band" />
-      <RowCaption x={left - 6} y={FRONT_ROWS[0].y - 74} text="INPUT" />
-      <RowCaption x={left - 6} y={FRONT_ROWS[2].y - 72} text="A · DIRECT OUT" />
-      <path d={`M${left - 20} ${FRONT_ROWS[2].y - 95}H${colX(COLS - 1) + 70}`} className="spl-line" />
+      <Front />
       <Jacks list={FRONT_JACKS} jacks={jacks} selected={selected} onJack={onJack} setHover={setHover} />
       {hover && <HoverName j={hover} />}
     </Shell>
@@ -127,16 +164,12 @@ export function RearPanel({ label, jacks = {}, selected = null, onJack, state, o
   }
   return (
     <Shell label={label} side="rear">
-      <text x={W - EAR_W - 40} y={70} className="spl-title" textAnchor="end">B · ISOLATED OUT</text>
-      {REAR_ROWS.map((row) => (
-        <path key={row.y} d={`M${W - colX(COLS - 1) - 70} ${row.y + 150}H${W - colX(0) + 70}`} className="spl-line" />
-      ))}
+      <Rear />
       {/* GND LIFT switch under each B output */}
       {REAR_JACKS.map((j, i) => (
         <g key={j.id} className="spl-control" data-control={`lift${i + 1}`} data-on={dev.lift[i] ? 'true' : 'false'} onClick={() => flip(i)}>
-          <rect x={j.x - 13} y={j.y + j.r + 22} width={26} height={44} rx={4} className="spl-lift-body" />
-          <rect x={j.x - 8} y={dev.lift[i] ? j.y + j.r + 46 : j.y + j.r + 26} width={16} height={16} rx={2} className="spl-lift-lever" />
-          <text x={j.x} y={j.y + j.r + 84} className="spl-lift-text">LIFT</text>
+          <rect x={j.x - 40} y={j.y + LIFT_DOWN - 44} width={80} height={90} className="spl-area" />
+          <LiftSwitch x={j.x} y={j.y + LIFT_DOWN} on={dev.lift[i]} />
         </g>
       ))}
       <Jacks list={REAR_JACKS} jacks={jacks} selected={selected} onJack={onJack} setHover={setHover} />

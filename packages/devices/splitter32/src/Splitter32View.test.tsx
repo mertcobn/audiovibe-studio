@@ -26,3 +26,9 @@ it('rear: B outputs report clicks; GND LIFT flips and reports the new settings',
   expect(lift.getAttribute('data-on')).toBe('true')
   expect(changes[0].lift.slice(0, 4)).toEqual([false, false, true, false])
 })
+
+it('is unbranded: only its own name and what the jacks are is printed, on the connectors too', () => {
+  render(<><Splitter32View label="FOH splitter" jacks={{}} /><Splitter32RearView label="FOH splitter" /></>)
+  const words = new Set([...document.querySelectorAll('svg text')].map((t) => t.textContent!).filter((t) => !/^\d+$/.test(t)))
+  expect([...words].sort()).toEqual(['32 CH · 1 IN : 2 OUT · A DIRECT · B ISOLATED (REAR)', 'A · DIRECT OUT', 'ANALOG SPLITTER 32', 'B · ISOLATED OUT', 'GND', 'INPUT', 'LIFT', 'PUSH'].sort())
+})
