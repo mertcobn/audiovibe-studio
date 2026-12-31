@@ -84,7 +84,7 @@ describe('reverb (effect racks)', () => {
   })
 
   it('noise in: about the same level out (−3 to +2 dB), at any REV TIME', { timeout: 30000 }, () => {
-    for (const tone of ['hall', 'room', 'plate'] as const)
+    for (const tone of ['hall', 'room', 'stage', 'plate'] as const)
       for (const time of [0.5, 2.8, 10]) {
         const x = noise(4)
         const [L, R] = render(make({ tone, time }), x)
