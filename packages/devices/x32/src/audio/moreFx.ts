@@ -11,9 +11,11 @@ import type { InsertFx } from './insertFx'
 export type MoreSettings =
   | {
     type: 'taps'
-    /** Feedback time of each side, ms, and its amount 0-0.95. */
+    /** Feedback time of each side, ms, and its amount, -0.95 to 0.95. */
     ms: [number, number]
     feed: number
+    /** The right side's, where it has one of its own. */
+    feedR?: number
     /** The feedback crosses sides; both sides hear the mono sum. */
     cross: boolean
     mono: boolean
@@ -21,6 +23,8 @@ export type MoreSettings =
     hi: number
     /** High cut inside the feedback, Hz (0: none). */
     feedHi: number
+    /** Low cut inside it. */
+    feedLo?: number
     /** Modulation: ms each way, Hz. */
     depth: number
     rate: number
@@ -54,6 +58,8 @@ class Taps implements InsertFx {
   private cutR: CutFilters
   private loopL: Biquad
   private loopR: Biquad
+  private thinL: Biquad
+  private thinR: Biquad
   private s: Of<'taps'> | null = null
   /** Times in samples now (they glide to where the knobs are): L, R, then the taps. */
   private now = new Float64Array(8)
@@ -66,6 +72,8 @@ class Taps implements InsertFx {
     this.cutR = new CutFilters(fs)
     this.loopL = new Biquad(fs)
     this.loopR = new Biquad(fs)
+    this.thinL = new Biquad(fs)
+    this.thinR = new Biquad(fs)
   }
   private target(k: number): number {
     const s = this.s!
@@ -86,10 +94,15 @@ class Taps implements InsertFx {
       if (s.feedHi > 0 && s.feedHi < 19999) c.set('lpf', s.feedHi)
       else c.on = false
     }
+    for (const c of [this.thinL, this.thinR]) {
+      if (s.feedLo) c.set('hpf', s.feedLo)
+      else c.on = false
+    }
   }
   process(l: Float32Array, r: Float32Array, outL: Float32Array, outR: Float32Array, frames: number) {
     const s = this.s
     if (!s) return
+    const feedR = s.feedR ?? s.feed
     const depth = (s.depth / 1000) * this.fs
     const inc = s.rate / this.fs
     const now = this.now
@@ -101,11 +114,11 @@ class Taps implements InsertFx {
         mod = depth * (1 + Math.sin(TAU * this.phase))
         this.phase = (this.phase + inc) % 1
       }
-      const yl = this.loopL.run(this.l.read(now[0] - 1))
-      const yr = this.loopR.run(this.r.read(now[1] - 1))
+      const yl = this.thinL.run(this.loopL.run(this.l.read(now[0] - 1)))
+      const yr = this.thinR.run(this.loopR.run(this.r.read(now[1] - 1)))
       const m = (l[i] + r[i]) * 0.5
       this.l.write(held(this.cutL.run(s.mono ? m : l[i]) + s.feed * (s.cross ? yr : yl)))
-      this.r.write(held(this.cutR.run(s.mono ? m : r[i]) + s.feed * (s.cross ? yl : yr)))
+      this.r.write(held(this.cutR.run(s.mono ? m : r[i]) + feedR * (s.cross ? yl : yr)))
       let a = 0
       let b = 0
       for (let k = 0; k < n; k++) {

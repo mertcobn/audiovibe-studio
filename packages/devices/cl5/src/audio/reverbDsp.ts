@@ -1,8 +1,8 @@
 // The reverb of the effect racks (Mert, 15th session: "reverb çalışsın", tone does not matter, it
 // must never distort or drop out). A small Freeverb-type stereo reverb: a pre-delay (INI. DLY),
 // eight damped comb filters and four all-pass filters per side, with the comb feedback set from
-// REV TIME (time to fall 60 dB). Three tones by effect type: HALL (large, darker), ROOM (small),
-// PLATE (dense, brighter). Mono in (the rack's inputs summed, model/reverb.ts), stereo out.
+// REV TIME (time to fall 60 dB). Four tones by effect type: HALL (large, darker), ROOM (small),
+// STAGE (between them, brighter than the hall), PLATE (dense, brighter). Mono in (the rack's inputs summed, model/reverb.ts), stereo out.
 // The real REV-X and REVERB algorithms are not modelled; their parameters act on this one
 // (RM p261-262): HI. RATIO and LO. RATIO set how long the highs and the lows below LO.FREQ ring
 // against REV TIME (a filter in each comb loop), DIFF. the all-pass diffusion, ROOM SIZE the delay
@@ -12,7 +12,7 @@
 //
 // Pure code without side effects: the mixing worklet (mixWorklet.ts) runs it.
 
-export type ReverbTone = 'hall' | 'room' | 'plate'
+export type ReverbTone = 'hall' | 'room' | 'stage' | 'plate'
 
 export interface ReverbSettings {
   tone: ReverbTone
@@ -22,7 +22,7 @@ export interface ReverbSettings {
   preDelay: number
   /** HI. RATIO: decay time of the highs against REV TIME, 0.1-1 (missing: the tone's damping). */
   hiRatio?: number
-  /** LO. RATIO: decay time of the lows against REV TIME, 0.1-2.4; LO.FREQ, Hz (missing: 1, 200 Hz). */
+  /** LO. RATIO: decay time of the lows against REV TIME, 0.1-2.4 (the X32's Lo Mult to 10); LO.FREQ, Hz (missing: 1, 200 Hz). */
   loRatio?: number
   loFreq?: number
   /** DIFF., 0-10 (missing: the tone's). */
@@ -57,6 +57,8 @@ const SPREAD = 23
 const TONES: Record<ReverbTone, { size: number; damp: number; diffusion: number; lowpass: number; makeUp: [number, number] }> = {
   hall: { size: 1.0, damp: 0.42, diffusion: 0.5, lowpass: 6500, makeUp: [6, 4.8] },
   room: { size: 0.55, damp: 0.3, diffusion: 0.5, lowpass: 9000, makeUp: [5.5, 4.7] },
+  // "designed for vocals" (RM Effect Type List): between hall and room, brighter than the hall. TODO(verify)
+  stage: { size: 0.82, damp: 0.34, diffusion: 0.56, lowpass: 8000, makeUp: [6, 4.8] },
   plate: { size: 0.72, damp: 0.08, diffusion: 0.62, lowpass: 0, makeUp: [1.3, 4] },
 }
 
@@ -179,7 +181,7 @@ export class Reverb {
     if (s.diffusion !== undefined) this.diffusion = 0.1 + 0.06 * Math.min(10, Math.max(0, s.diffusion))
     else this.diffusion = t.diffusion
     this.combsOn = s.density === undefined ? COMBS.length : Math.max(2, Math.round(2 + 6 * Math.min(1, Math.max(0, s.density))))
-    const loRatio = Math.min(2.4, Math.max(0.1, s.loRatio ?? 1))
+    const loRatio = Math.min(10, Math.max(0.1, s.loRatio ?? 1))
     this.lowCoef = Math.exp((-2 * Math.PI * Math.min(18000, Math.max(20, s.loFreq ?? 200))) / this.fs)
     let energy = 0
     for (const side of [this.left, this.right])

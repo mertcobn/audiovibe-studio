@@ -9,7 +9,7 @@ import { RackEngine, type Host } from './rackEngine'
 const FS = 48000
 const Q = 128
 /** A plug-in inserted in channels 1 and 2, fed a sine (or `make`), its output's last half. */
-function play(type: string, version: string, set: Params = {}, hz = 1000, amp = 0.25, blocks = 400, make?: (n: number) => number) {
+function play(type: string, version: string, set: Params = {}, hz = 1000, amp = 0.25, blocks = 400, make?: (n: number, side: number) => number) {
   const s = createPm7State()
   const u = createPlug(type, version)
   u.params.forEach((p) => Object.assign(p, set))
@@ -24,7 +24,7 @@ function play(type: string, version: string, set: Params = {}, hz = 1000, amp = 
   let sum = 0
   let min = 0
   for (let b = 0; b < blocks; b++) {
-    for (const n of nodes) for (let i = 0; i < Q; i++) n.buf[i] = make ? make(b * Q + i) : amp * Math.sin((2 * Math.PI * hz * (b * Q + i)) / FS)
+    for (const [k, n] of nodes.entries()) for (let i = 0; i < Q; i++) n.buf[i] = make ? make(b * Q + i, k) : amp * Math.sin((2 * Math.PI * hz * (b * Q + i)) / FS)
     e.insert((i) => nodes[i], 0, 1)
     for (let i = 0; i < Q; i++) { const v = nodes[0].buf[i]; expect(Number.isFinite(v)).toBe(true); if (b > blocks / 2) { peak = Math.max(peak, Math.abs(v)); sum += v * v } }
     min = Math.min(min, ...(e.meters()[`p0.0`]?.gr ?? []))
@@ -79,5 +79,24 @@ describe('plug-ins', () => {
     // only the repeat is in the second half of 0.6 s
     expect(play('Analog Delay', '', { MIX: 10, FEEDBACK: 0 }, 0, 0, 225, (n) => (n < 480 ? 0.5 : 0)).peak).toBeGreaterThan(0.1)
     expect(play('Analog Delay', '', { MIX: 0 }, 0, 0, 225, (n) => (n < 480 ? 0.5 : 0)).peak).toBeLessThan(0.001)
+  })
+  it('the reverbs hear the right input as the left one', () => {
+    const x = (n: number) => 0.25 * Math.sin((2 * Math.PI * 500 * n) / FS)
+    for (const t of PLUGINS.filter((p) => !p.off && p.ins === 2 && /rev/i.test(p.name))) {
+      const v = t.versions ? 'STEREO' : ''
+      const [left, right] = [0, 1].map((side) => play(t.name, v, {}, 0, 0, 400, (n, k) => (k === side ? x(n) : 0)).rms)
+      expect(Math.abs(db(right / left)), t.name).toBeLessThan(3)
+    }
+  })
+  it('MBC4 STEREO: sides that differ are not turned down more than the same sound on both', () => {
+    const at = (hz: number, n: number) => 0.4 * Math.sin((2 * Math.PI * hz * n) / FS)
+    const same = play('MBC4', 'STEREO', {}, 0, 0, 400, (n) => at(1000, n)).rms
+    const apart = play('MBC4', 'STEREO', {}, 0, 0, 400, (n, k) => at(k ? 1370 : 1000, n)).rms
+    expect(Math.abs(db(apart / same))).toBeLessThan(1.5)
+  })
+  it('the first order types of Equalizer601 are half as steep', () => {
+    const cut = (type: string) => db(play('Equalizer601', 'STEREO', { 'LO SW': 'ON', 'LO TYPE': type, 'LO F': 800 }, 100, 0.1).rms / 0.1)
+    expect(cut('HPF-1')).toBeGreaterThan(-20)
+    expect(cut('HPF-2')).toBeLessThan(-30)
   })
 })

@@ -10,7 +10,8 @@ import type { InsertSettings } from './insertFx'
 
 export type FxRun = (
   | { kind: 'rev'; settings: ReverbSettings }
-  | { kind: 'fx'; settings: FxSettings }
+  /** mono: a type of one input, which hears both sides. */
+  | { kind: 'fx'; settings: FxSettings; mono?: boolean }
   /** The insert processors: insertFx.ts makes them. */
   | { kind: 'ins'; settings: InsertSettings }
   /** One per side (A left, B right), or on the sides' sum and difference. */
@@ -39,7 +40,7 @@ export function fxRun(f: FxSlot, fs = 44100): FxRun {
   const p = f.params
   // the MIX knob of a type that has one (the Dimensional Chorus: its DRY switch)
   const at = MIXED.has(f.type) ? FX_DEFS[f.type].params.findIndex((x) => x.name === 'Mix') : -1
-  const mix = f.type === 'DIMC' ? (p[2] === 1 ? 0.5 : 1) : at >= 0 ? pct(p[at], 100) : undefined
+  const mix = f.type === 'DIMC' && p[1] === 1 ? (p[2] === 1 ? 0.5 : 1) : at >= 0 ? pct(p[at], 100) : undefined
   return mix === undefined ? run : { ...run, mix }
 }
 
@@ -66,6 +67,11 @@ function patternDelay(p: number[]): FxRun {
   const r = p[0] * PATTERNS[p[1] % PATTERNS.length]
   return ins({ type: 'taps', ms: [p[0], r], feed: p[3] / 100, cross: p[1] >= PATTERNS.length, mono: false, lo: 0, hi: 0, feedHi: p[2], depth: 0, rate: 0, taps: [{ ms: p[0], l: 1, r: 0 }, { ms: r, l: 0, r: 1 }] })
 }
+/** The chorus and flanger inside the combination types: one DEPTH and DELAY for both sides, no cuts of their own. */
+const comboChorus = (n: (name: string) => number): FxRun => ins({ type: 'chorus', rate: n('Speed'), depth: [n('Depth') / 100, n('Depth') / 100], ms: [n('Delay'), n('Delay')], phase: n('Phase') / 360, wave: n('Wave') / 100, spread: 0, lo: 0, hi: 0 })
+const comboFlanger = (n: (name: string) => number, feed: string): FxRun => ins({ type: 'flanger', rate: n('Speed'), depth: [n('Depth') / 100, n('Depth') / 100], ms: [n('Delay'), n('Delay')], phase: n('Phase') / 360, feed: n(feed) / 100, feedLo: 0, feedHi: 0, lo: 0, hi: 0 })
+/** SPREAD 0-50 of the reverbs: from one sound on both sides to all of its width. */
+const widen = (spread: number): FxRun => ins({ type: 'matrix', drive: 0, ll: 0.5 + spread / 100, lr: 0.5 - spread / 100, rl: 0.5 - spread / 100, rr: 0.5 + spread / 100 })
 const taps = (list: { ms: number; l: number; r: number }[], depth = 0, rate = 0): FxRun => ins({ type: 'taps', ms: [1, 1], feed: 0, cross: false, mono: false, lo: 0, hi: 0, feedHi: 0, depth, rate, taps: list })
 
 function settingsOf(f: FxSlot, fs: number): FxRun {
@@ -83,14 +89,16 @@ function settingsOf(f: FxSlot, fs: number): FxRun {
     case 'ROOM':
     case 'RPLT':
       // Rich Plate: ATTACK in place of SHAPE (UM p.21)
-      return bigReverb(f.type === 'RPLT' ? [...p.slice(0, 10), p[10] * 2.5, ...p.slice(11)] : p, f.type === 'RPLT' ? 'plate' : 'room', [Math.abs(p[14]) / 100, Math.abs(p[15]) / 100])
+      return bigReverb(f.type === 'RPLT' ? [...p.slice(0, 10), p[10] * 2.5, ...p.slice(11)] : p, f.type === 'RPLT' ? 'plate' : 'room', [p[14] / 100, p[15] / 100], true)
     case 'VREV': {
       const rev: FxRun = { kind: 'rev', settings: { tone: 'plate', preDelay: p[0] / 1000, time: p[1], loRatio: p[8], loFreq: 300, hiRatio: p[9], erBal: p[4] === 0 ? 0.35 : 0, hpf: p[6], lpf: hiCut(p[7]) } }
       return { kind: 'chain', level: p[5], runs: [ins({ type: 'matrix', drive: p[3] === 1 ? 1.5 : 0, ll: 1, lr: 0, rl: 0, rr: 1 }), rev, taps([{ ms: 0, l: 1, r: 1 }], (p[2] / 100) * 1.5, 1.1)] }
     }
     case 'VRM': {
       const frozen = p[12] === 1
-      const rev: FxRun = { kind: 'rev', settings: { tone: 'room', preDelay: p[0] / 1000, time: frozen ? 1000 : p[1], size: 0.3 + p[2] / 100, density: p[3] / 30, loRatio: frozen ? 1 : p[6], hiRatio: frozen ? 1 : p[7], hpf: p[8], lpf: hiCut(p[9]) } }
+      // HI MULT over 1: everything rings by it, and what lies below 1.5 kHz is held back to LO MULT
+      const long = frozen ? 1 : Math.max(1, p[7])
+      const rev: FxRun = { kind: 'rev', settings: { tone: 'room', preDelay: p[0] / 1000, time: frozen ? 1000 : p[1] * long, size: 0.3 + p[2] / 100, density: p[3] / 30, loRatio: frozen ? 1 : p[6] / long, loFreq: long > 1 ? 1500 : 200, hiRatio: frozen ? 1 : Math.min(1, p[7]), hpf: p[8], lpf: hiCut(p[9]) } }
       return { kind: 'pair', dry: frozen ? 0 : 1, feed: 0, ga: frozen ? 0 : 1, gb: 1, level: p[5], a: taps([{ ms: p[10], l: p[4] / 100, r: 0 }, { ms: p[11], l: 0, r: p[4] / 100 }]), b: rev }
     }
     case '4TAP': {
@@ -106,9 +114,9 @@ function settingsOf(f: FxSlot, fs: number): FxRun {
       }
     }
     case 'D/CR':
-      return { kind: 'pair', a: patternDelay(p), b: fx('CHORUS', { 'FREQ.': n('Speed'), 'PM DEPTH': n('Depth'), 'MOD. DLY': n('Delay'), 'AM DEPTH': 0, WAVE: n('Wave') >= 50 ? 'Tri' : 'Sine' }), dry: 1, feed: p[4] / 100, ...balance(p[5]) }
+      return { kind: 'pair', a: patternDelay(p), b: comboChorus(n), dry: 1, feed: p[4] / 100, ...balance(p[5]) }
     case 'D/FL':
-      return { kind: 'pair', a: patternDelay(p), b: fx('FLANGE', { 'FREQ.': n('Speed'), DEPTH: n('Depth'), 'MOD. DLY': n('Delay'), 'FB. GAIN': n('FL Feed') }), dry: 1, feed: p[4] / 100, ...balance(p[5]) }
+      return { kind: 'pair', a: patternDelay(p), b: comboFlanger(n, 'FL Feed'), dry: 1, feed: p[4] / 100, ...balance(p[5]) }
     case 'MODD': {
       const r = p[0] * [1, 1 / 2, 2 / 3, 3 / 2][p[1]]
       const [tone, size, time] = ([['room', 0.4, 0.15], ['room', 1, 0.3], ['hall', 1, 0.5]] as [ReverbTone, number, number][])[p[8]]
@@ -177,7 +185,7 @@ function settingsOf(f: FxSlot, fs: number): FxRun {
       // the tail's modulation: Mod Speed (Hall, Plate), Modulate (Ambience)
       const depth = f.type === 'AMBI' ? n('Modulate') / 100 : f.type === 'PLAT' ? n('Mod Depth') / 50 : 0.3
       const rate = f.type === 'AMBI' ? 0.6 : 0.1 + n('Mod Speed') / 50
-      return { kind: 'chain', runs: [rev, taps([{ ms: 0, l: 1, r: 1 }], depth * 0.5, rate)], level: f.type === 'AMBI' ? n('Level') + 20 * Math.log10(Math.max(0.05, n('Tail Gain') / 50)) : n('Level') }
+      return { kind: 'chain', runs: [rev, taps([{ ms: 0, l: 1, r: 1 }], depth * 0.5, rate), ...(f.type === 'HALL' ? [widen(n('Spread'))] : [])], level: f.type === 'AMBI' ? n('Level') + 20 * Math.log10(Math.max(0.05, n('Tail Gain') / 50)) : n('Level') }
     }
     case 'DLY': {
       // FACTOR L/R of TIME; OFFSET L/R moves the right side against the left (UM p.21)
@@ -186,7 +194,7 @@ function settingsOf(f: FxSlot, fs: number): FxRun {
       const l = Math.max(1, t * FACTORS[n('Factor L')] - Math.min(0, off))
       const r = Math.max(1, t * FACTORS[n('Factor R')] + Math.max(0, off))
       const mode = n('Mode')
-      return ins({ type: 'taps', ms: [l, r], feed: Math.min(0.95, (n('Feed L') + n('Feed R')) / 200), cross: mode === 1, mono: mode === 2, lo: loCut(n('Lo Cut')), hi: n('Hi Cut'), feedHi: hiCut(n('Feed Hi Cut')), depth: 0, rate: 0, taps: [{ ms: l, l: 1, r: 0 }, { ms: r, l: 0, r: 1 }] })
+      return ins({ type: 'taps', ms: [l, r], feed: Math.min(0.95, n('Feed L') / 100), feedR: Math.min(0.95, n('Feed R') / 100), cross: mode === 1, mono: mode === 2, lo: loCut(n('Lo Cut')), hi: n('Hi Cut'), feedHi: hiCut(n('Feed Hi Cut')), feedLo: loCut(n('Feed Lo Cut')), depth: 0, rate: 0, taps: [{ ms: l, l: 1, r: 0 }, { ms: r, l: 0, r: 1 }] })
     }
     case '3TAP': {
       const t = n('Time')
@@ -198,38 +206,42 @@ function settingsOf(f: FxSlot, fs: number): FxRun {
       }
     }
     case 'CRS':
-      return fx('CHORUS', { 'FREQ.': n('Speed'), 'PM DEPTH': (n('Depth L') + n('Depth R')) / 2, 'MOD. DLY': (n('Delay L') + n('Delay R')) / 2, 'AM DEPTH': 0, WAVE: n('Wave') >= 50 ? 'Tri' : 'Sine', HPF: n('Lo Cut'), LPF: hiCut(n('Hi Cut')) })
+      return ins({ type: 'chorus', rate: n('Speed'), depth: [n('Depth L') / 100, n('Depth R') / 100], ms: [n('Delay L'), n('Delay R')], phase: n('Phase') / 360, wave: n('Wave') / 100, spread: n('Spread') / 100, lo: loCut(n('Lo Cut')), hi: hiCut(n('Hi Cut')) })
     case 'FLNG':
-      return fx('FLANGE', { 'FREQ.': n('Speed'), DEPTH: (n('Depth L') + n('Depth R')) / 2, 'MOD. DLY': (n('Delay L') + n('Delay R')) / 2, 'FB. GAIN': n('Feed'), HPF: n('Lo Cut'), LPF: hiCut(n('Hi Cut')) })
+      return ins({ type: 'flanger', rate: n('Speed'), depth: [n('Depth L') / 100, n('Depth R') / 100], ms: [n('Delay L'), n('Delay R')], phase: n('Phase') / 360, feed: n('Feed') / 100, feedLo: loCut(n('Feed Lo Cut')), feedHi: hiCut(n('Feed Hi Cut')), lo: loCut(n('Lo Cut')), hi: hiCut(n('Hi Cut')) })
     case 'PHAS':
-      return fx('PHASER', { 'FREQ.': n('Speed'), DEPTH: n('Depth'), STAGE: String(2 * Math.round(n('Stages') / 2)), 'FB. GAIN': n('Reso'), OFFSET: n('Base') * 2, PHASE: n('Phase') })
-    case 'PIT':
-      return fx('HQ.PITCH', { PITCH: n('Semi'), FINE: n('Cent'), DELAY: n('Delay'), 'FB. GAIN': 0, HPF: n('Lo Cut'), LPF: hiCut(n('Hi Cut')) })
+      return ins({ type: 'phaser', rate: n('Speed'), depth: n('Depth') / 100, reso: n('Reso') / 100, base: 100 * Math.pow(40, n('Base') / 50), stages: Math.round(n('Stages')), wave: n('Wave') / 50, phase: n('Phase') / 360, env: n('Env Mod') / 100, attack: n('Attack'), hold: n('Hold'), release: n('Release') })
+    case 'PIT': {
+      const side = fx('HQ.PITCH', { PITCH: n('Semi'), FINE: n('Cent'), DELAY: n('Delay'), 'FB. GAIN': 0, HPF: loCut(n('Lo Cut')), LPF: hiCut(n('Hi Cut')) })
+      return { kind: 'dual', a: side, b: side }
+    }
     case 'PAN':
       // PHASE 0: both sides together (tremolo); 180: against each other (panner)
-      return fx(n('Phase') >= 90 ? 'AUTO PAN' : 'TREMOLO', { 'FREQ.': n('Speed'), DEPTH: n('Depth'), WAVE: n('Wave') > 0 ? 'Square' : 'Tri' })
+      return ins({ type: 'tremolo', rate: n('Speed'), depth: n('Depth') / 100, phase: n('Phase') / 360, wave: (n('Wave') + 50) / 100, envSpeed: n('Env Speed') / 100, envDepth: n('Env Depth') / 100, attack: n('Attack'), hold: n('Hold'), release: n('Release') })
     case 'GATE':
     case 'RVRS': {
       const gate = f.type === 'GATE'
       const room = (n('Decay') - 140) / 43 + 1
-      return { ...fx(gate ? 'GATE REVERB' : 'REVERSE GATE', { TYPE: 'Type-A', 'INI. DLY': n('Pre Delay'), ROOMSIZE: room, 'ER NUM.': gate ? Math.min(19, Math.round(n('Density') * 0.38)) : 19, LIVENESS: gate ? 5 : n('Rise') / 5, 'DIFF.': n('Diffuse') / 3, DENSITY: 100, 'HI. RATIO': Math.pow(10, n('HiSv Gain') / 40), 'FB GAIN': 0, HPF: n('Lo Cut'), LPF: n('HiSv Gain') < -3 ? n('HiSv Freq') : 0 }), level: n('Level') }
+      return { ...fx(gate ? 'GATE REVERB' : 'REVERSE GATE', { TYPE: 'Type-A', 'INI. DLY': n('Pre Delay'), ROOMSIZE: room, 'ER NUM.': gate ? Math.min(19, Math.round(n('Density') * 0.38)) : 19, LIVENESS: gate ? 5 : n('Rise') / 5, 'DIFF.': n('Diffuse') / 3, DENSITY: 100, 'HI. RATIO': 1, 'FB GAIN': 0, HPF: loCut(n('Lo Cut')), LPF: 0, 'HSH F': n('HiSv Freq'), 'HSH G': n('HiSv Gain'), SPREAD: n('Spread'), ATTACK: gate ? n('Attack') : 0 }), mono: true, level: n('Level') }
     }
     case 'DIMC': {
       // MODE 1-4 deepen the chorus; ACTIVE off: only the dry sound
       const on = [3, 4, 5, 6].filter((k) => p[k] === 1).length
       if (n('Active') !== 1 || !on) return ins({ type: 'matrix', drive: 0, ll: 1, lr: 0, rl: 0, rr: 1 })
-      return fx('SYMPHONIC', { 'FREQ.': 0.25 + on * 0.15, DEPTH: 15 + on * 15, 'MOD. DLY': 10, WAVE: 'Tri' })
+      const run = fx('SYMPHONIC', { 'FREQ.': 0.25 + on * 0.15, DEPTH: 15 + on * 15, 'MOD. DLY': 10, WAVE: 'Tri' })
+      // MODE M: one sound in, the same on both outputs
+      return n('Mode') === 1 ? run : { kind: 'chain', runs: [widen(0), { ...run, mix: n('Dry') === 1 ? 0.5 : 1 }, widen(0)] }
     }
     case 'FILT':
-      return fx('MOD.FILTER', { 'FREQ.': n('Speed'), DEPTH: n('Depth'), 'RESO.': n('Reso') / 5, OFFSET: Math.round((100 * Math.log(n('Base') / 20)) / Math.log(750)), TYPE: ['LPF', 'HPF', 'BPF', 'BPF'][n('Mode')] ?? 'LPF', PHASE: n('Phase'), LEVEL: 100 + n('Drive') / 2 })
+      return ins({ type: 'mood', rate: n('Speed'), depth: n('Depth') / 100, reso: n('Reso') / 100, base: n('Base'), mode: n('Mode'), wave: n('Wave'), phase: n('Phase') / 360, env: n('Env Mod') / 100, attack: n('Attack'), release: n('Release'), drive: n('Drive') / 100, steep: n('4 Pole') === 1, side: n('Side Chain') === 1 })
     case 'ROTA':
-      return fx('ROTARY', { SLOW: n('Lo Speed'), FAST: n('Hi Speed'), ACCEL: n('Accel') / 10, DRIVE: 0, SPEED: n('Speed') === 1 ? 'FAST' : 'SLOW', ROTATE: n('Stop') === 1 ? 'STOP' : 'START', LOW: Math.min(100, 100 - n('Balance')), HIGH: Math.min(100, 100 + n('Balance')) })
+      return { ...fx('ROTARY', { SLOW: n('Lo Speed'), FAST: n('Hi Speed'), ACCEL: n('Accel') / 10, DRIVE: 0, SPEED: n('Speed') === 1 ? 'FAST' : 'SLOW', ROTATE: n('Stop') === 1 ? 'STOP' : 'START', LOW: Math.min(100, 100 - n('Balance')), HIGH: Math.min(100, 100 + n('Balance')), DISTANCE: n('Distance') }), mono: true }
     case 'D/RV':
       return { kind: 'pair', a: patternDelay(p), b: chamber(n), dry: 1, feed: p[4] / 100, ...balance(p[5]) }
     case 'CR/R':
-      return { kind: 'pair', a: fx('CHORUS', { 'FREQ.': n('Speed'), 'PM DEPTH': n('Depth'), 'MOD. DLY': n('Delay'), 'AM DEPTH': 0, WAVE: n('Wave') >= 50 ? 'Tri' : 'Sine' }), b: chamber(n), dry: 1, feed: 0, ...balance(n('Balance')) }
+      return { kind: 'pair', a: comboChorus(n), b: chamber(n), dry: 1, feed: 0, ...balance(n('Balance')) }
     case 'FL/R':
-      return { kind: 'pair', a: fx('FLANGE', { 'FREQ.': n('Speed'), DEPTH: n('Depth'), 'MOD. DLY': n('Delay'), 'FB. GAIN': n('Feed') }), b: chamber(n), dry: 1, feed: 0, ...balance(n('Balance')) }
+      return { kind: 'pair', a: comboFlanger(n, 'Feed'), b: chamber(n), dry: 1, feed: 0, ...balance(n('Balance')) }
     case 'GEQ2':
       return ins({ type: 'eq', biquads: peaks(fs, GEQ_BANDS.map((hz, i) => [hz, 4.32, p[i]])), gain: Math.pow(10, (p[31] ?? 0) / 20) })
     case 'P1A2':
@@ -243,17 +255,14 @@ function settingsOf(f: FxSlot, fs: number): FxRun {
     case 'WAVD':
       return ins({ type: 'wave', attack: p[0], sustain: p[1], gain: p[2] })
     case 'LIM':
-      return ins({ type: 'limit', input: n('Input Gain'), output: n('Out Gain'), squeeze: n('Squeeze'), knee: n('Knee'), attack: n('Attack'), release: n('Release') })
+      return ins({ type: 'limit', input: n('Input Gain'), output: n('Out Gain'), squeeze: n('Squeeze'), knee: n('Knee'), attack: n('Attack'), release: n('Release'), link: n('Stereo Link') === 1, auto: n('Auto Gain') === 1 })
     default:
       // the dual types are made of the others above
       throw new Error(`no settings for ${f.type}`)
-    case 'DRV2': {
-      // EVEN and ODD EAR colour the drive; the shelves after it (UM p.23)
-      const tone = (n('Hi Gain') - n('Lo Gain')) / 2.4
-      return { ...fx('DISTORTION', { DRIVE: n('Drive'), MASTER: 50, TONE: tone, 'DST TYPE': n('Even Ear') > n('Odd Ear') ? 'OVD1' : 'CRUNCH', 'N. GATE': 0, HPF: n('Lo Cut'), LPF: hiCut(n('Hi Cut')) }), level: n('Gain') }
-    }
+    case 'DRV2':
+      return { ...ins({ type: 'tube', drive: n('Drive') / 100, even: n('Even Ear') / 50, odd: n('Odd Ear') / 50, lo: n('Lo Cut') <= 20 ? 0 : n('Lo Cut'), hi: hiCut(n('Hi Cut')), low: n('Lo Gain'), lowHz: n('Lo Freq'), high: n('Hi Gain'), highHz: n('Hi Freq') }), level: n('Gain') }
     case 'AMP2':
-      return fx('AMP SIMULATE', { DRIVE: (n('Preamp') + n('Drive')) * 5, BASS: n('Low') * 10, MIDDLE: n('Punch') * 10, TREBLE: n('High') * 10, MASTER: n('Level') * 10, 'AMP TYPE': 'CMB-TW', 'DST TYPE': n('Crunch') > 5 ? 'CRUNCH' : 'OVD1', 'CAB DEP': n('Cabinet') === 1 ? 100 : 0, 'N. GATE': 0 })
+      return ins({ type: 'amp', preamp: n('Preamp'), buzz: n('Buzz'), punch: n('Punch'), crunch: n('Crunch'), drive: n('Drive'), low: n('Low'), high: n('High'), level: n('Level'), cabinet: n('Cabinet') === 1 })
   }
 }
 
@@ -264,13 +273,14 @@ const balance = (v: number) => between((v + 100) / 2)
 const chamber = (n: (name: string) => number): FxRun => ({ kind: 'rev', settings: { tone: 'hall', preDelay: n('Pre Delay') / 1000, time: n('Decay'), size: 0.3 + n('Size') / 100, hiRatio: hiRatio(n('Damping')), hpf: n('Lo Cut') } })
 
 /** Room and Chamber (16 parameters): the reverb, its spin and spread, and two reflections or echoes. */
-function bigReverb(p: number[], tone: ReverbTone, gains: [number, number]): FxRun {
+function bigReverb(p: number[], tone: ReverbTone, gains: [number, number], echo = false): FxRun {
   const rev: FxRun = { kind: 'rev', settings: { tone, preDelay: p[0] / 1000, time: p[1], size: 0.3 + p[2] / 100, hiRatio: hiRatio(p[3]), diffusion: p[4] / 10, loRatio: p[8], hpf: p[6], lpf: hiCut(p[7]), envelope: p[10] / 1000 } }
-  const wide = 0.5 + p[9] / 100
+  // an ECHO FEED repeats after its ECHO DELAY, upside down below 0; with no delay there is nothing to repeat
+  const loop = (k: 0 | 1) => (echo && p[12 + k] >= 5 ? Math.max(-0.95, Math.min(0.95, gains[k])) : 0)
   return {
     kind: 'pair', dry: 1, feed: 0, ga: 1, gb: 1, level: p[5],
-    a: taps([{ ms: p[12], l: gains[0], r: 0 }, { ms: p[13], l: 0, r: gains[1] }]),
-    b: { kind: 'chain', runs: [rev, taps([{ ms: 0, l: 1, r: 1 }], p[11] / 100, 0.8), ins({ type: 'matrix', drive: 0, ll: wide, lr: 1 - wide, rl: 1 - wide, rr: wide })] },
+    a: ins({ type: 'taps', ms: [Math.max(1, p[12]), Math.max(1, p[13])], feed: loop(0), feedR: loop(1), cross: false, mono: false, lo: 0, hi: 0, feedHi: 0, depth: 0, rate: 0, taps: [{ ms: p[12], l: gains[0], r: 0 }, { ms: p[13], l: 0, r: gains[1] }] }),
+    b: { kind: 'chain', runs: [rev, taps([{ ms: 0, l: 1, r: 1 }], p[11] / 100, 0.8), widen(p[9])] },
   }
 }
 

@@ -7,7 +7,12 @@ import type { FxSettings } from '@audiovibe/cl5/dsp/fxTypes'
 import type { PremiumSettingsParams } from '@audiovibe/cl5/dsp/premiumDsp'
 
 /** An FX rack as the CL5's sound code runs it (audio/rackParams.ts). */
-export type FxRun = { kind: 'rev'; settings: ReverbSettings } | { kind: 'fx'; settings: FxSettings }
+export type FxRun = ({ kind: 'rev'; settings: ReverbSettings } | { kind: 'fx'; settings: FxSettings }) & {
+  /** Mix Bal., 0-1: how much of the output is the effect (none: all). */
+  mix?: number
+  /** Only the left side is fed: the Ping Pong Delay starts there. */
+  left?: boolean
+}
 import type { DynSettings } from '@audiovibe/cl5/dsp/dynDsp'
 import type { Pcm } from './tape'
 

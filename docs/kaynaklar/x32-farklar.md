@@ -148,5 +148,10 @@ Düzeltilenler (her türün ayar sayısı, sırası ve aralığı gerçek X32 gi
 - Eski projelerde bu türlerin kayıtlı ayarları fabrika değerine döner (sıra değiştiği için).
 - Efektin sesinde bir takılma düzeltildi: geri beslemeli bir döngü sayı taşırınca gecikme hattı sonsuza kadar susuyordu.
 
-Sese yaklaşık geçenler (ayar menüde var, CL5'in efekt kodu tam karşılığını vermiyor): Chorus ve Flanger'da sağ ve sol DEPTH/DELAY ortalanır, PHASE ve SPREAD duyulmaz; Phaser'da WAVE ve ENV MOD; Mood Filter'da WAVE, ENV MOD, 4 POLE, SIDE CHAIN; Tremolo'da ENV; Rotary'de DISTANCE; Tube Stage'te raf frekansları. Fabrika değerleri tahmin: TODO(verify).
+Efektler (31 Aralık 2026): menüdeki her ayar sesi değiştirir (`audio/modFx.ts`, `modFx.test.ts` her türün her ayarını dener).
+- Chorus ve Flanger'da sağ ve solun DEPTH/DELAY'i ayrı, PHASE, WAVE, SPREAD ve kesimler (Flanger'da geri beslemeninkiler de) çalışır.
+- Phaser, Mood Filter ve Tremolo / Panner'da ENV, ATTACK, HOLD, RELEASE sesin seviyesini izler. Mood Filter'da yedi WAVE, 4 POLE, gerçek Notch ve SIDE CHAIN (yalnız sol işlenir, sağ giriş süzgeci yönetir) var.
+- Stereo Pitch, Gated ve Reverse Reverb ve Rotary iki girişi de duyar. Reverse Reverb gerçekten ters.
+- Limiter'da STEREO LINK ve AUTO GAIN, Dimensional Chorus'ta MODE, Hall'da SPREAD, Tube Stage'te kesimler ve raf frekansları, Guitar Amp'ta BUZZ / PUNCH / CRUNCH üç ayrı bant.
+- Tahmin olanlar, TODO(verify): fabrika değerleri, zarfın ne kadar etkilediği (süzgeçte en çok dört oktav, hızda dört kat), Auto Gain'in hedefi (−18 dBFS, en çok ±12 dB) ve efektlerin tınısı. Behringer hesabını yayımlamıyor.
 Rich Plate Reverb türü eklendi (16 ayar, ATTACK ile). Kalan: Wave Designer ve DeEsser'ın ikili ayarları. .scn artık türleri X32'nin adıyla yazıp okuyor (stereo GEQ: GEQ, ikili: GEQ2, LEC, ULC, AMP, DRV, PIT2…) ve FX 1-4'ün sağ kaynağını da yazıyor (önceden sol kaynağı iki kez yazıyordu).

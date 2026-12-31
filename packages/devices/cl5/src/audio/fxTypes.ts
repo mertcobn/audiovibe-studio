@@ -107,7 +107,7 @@ export abstract class FxBase {
     const w = this.s(k, 'Sine').toLowerCase()
     return w.startsWith('tri') ? 'tri' : w.startsWith('sq') ? 'square' : 'sine'
   }
-  /** HPF and LPF of the type ("THRU": off). */
+  /** HPF and LPF of the type ("THRU": off). The CL5's CHORUS, FLANGE, HQ.PITCH, TREMOLO and AUTO PAN have none; the DM7's and the X32's do. */
   protected cuts(f: CutFilters): void {
     f.set(this.n('HPF', 0) || undefined, this.n('LPF', 0) || undefined)
   }
@@ -377,24 +377,30 @@ class Chorus extends FxBase {
   private core = new ChorusCore(this.fs)
   private el = new Eq3(this.fs)
   private er = new Eq3(this.fs)
+  private cl = new CutFilters(this.fs)
+  private cr = new CutFilters(this.fs)
   private o: [number, number] = [0, 0]
   protected setup(): void {
     this.core.set(this.fs, this.n('FREQ.', 1), this.wave(), this.n('MOD. DLY'), this.pct('PM DEPTH'), this.pct('AM DEPTH'))
     this.eq3(this.el)
     this.eq3(this.er)
+    this.cuts(this.cl)
+    this.cuts(this.cr)
     this.tail = 0.6
   }
   protected render(inL: Float32Array, inR: Float32Array, outL: Float32Array, outR: Float32Array, frames: number): void {
     for (let i = 0; i < frames; i++) {
       this.core.run(inL[i], inR[i], this.o)
-      outL[i] = this.el.run(this.o[0])
-      outR[i] = this.er.run(this.o[1])
+      outL[i] = this.cl.run(this.el.run(this.o[0]))
+      outR[i] = this.cr.run(this.er.run(this.o[1]))
     }
   }
   reset(): void {
     this.core.reset()
     this.el.reset()
     this.er.reset()
+    this.cl.reset()
+    this.cr.reset()
   }
 }
 
@@ -445,24 +451,30 @@ class Flange extends FxBase {
   private core = new FlangeCore(this.fs)
   private el = new Eq3(this.fs)
   private er = new Eq3(this.fs)
+  private cl = new CutFilters(this.fs)
+  private cr = new CutFilters(this.fs)
   private o: [number, number] = [0, 0]
   protected setup(): void {
     this.core.set(this.fs, this.n('FREQ.', 1), this.wave(), this.n('MOD. DLY'), this.pct('DEPTH'), this.pct('FB. GAIN'))
     this.eq3(this.el)
     this.eq3(this.er)
+    this.cuts(this.cl)
+    this.cuts(this.cr)
     this.tail = 0.6
   }
   protected render(inL: Float32Array, inR: Float32Array, outL: Float32Array, outR: Float32Array, frames: number): void {
     for (let i = 0; i < frames; i++) {
       this.core.run(inL[i], inR[i], this.o)
-      outL[i] = this.el.run(this.o[0])
-      outR[i] = this.er.run(this.o[1])
+      outL[i] = this.cl.run(this.el.run(this.o[0]))
+      outR[i] = this.cr.run(this.er.run(this.o[1]))
     }
   }
   reset(): void {
     this.core.reset()
     this.el.reset()
     this.er.reset()
+    this.cl.reset()
+    this.cr.reset()
   }
 }
 
@@ -701,60 +713,71 @@ function sweepSetup(fx: { param(k: string): number | string | undefined }, sw: D
   sw.env.setDecay(num('DECAY', 200) / 1000)
 }
 
-/** TREMOLO: the level follows the LFO by DEPTH. */
+/** TREMOLO: the level follows the LFO by DEPTH; PHASE (the DM7's): R that many degrees after L. */
 class Tremolo extends FxBase {
   private lfo = new Lfo(this.fs)
   private depth = 0
+  private phase = 0
   private el = new Eq3(this.fs)
   private er = new Eq3(this.fs)
+  private cl = new CutFilters(this.fs)
+  private cr = new CutFilters(this.fs)
   protected setup(): void {
     this.lfo.setFreq(this.n('FREQ.', 4))
     this.lfo.wave = this.wave()
     this.depth = this.pct('DEPTH')
+    this.phase = this.n('PHASE') / 360
     this.eq3(this.el)
     this.eq3(this.er)
+    this.cuts(this.cl)
+    this.cuts(this.cr)
   }
   protected render(inL: Float32Array, inR: Float32Array, outL: Float32Array, outR: Float32Array, frames: number): void {
     for (let i = 0; i < frames; i++) {
-      const g = 1 - this.depth * (1 - this.lfo.next()) * 0.5
-      outL[i] = this.el.run(inL[i] * g)
-      outR[i] = this.er.run(inR[i] * g)
+      const r = this.phase ? this.lfo.peek(this.phase) : 0
+      const l = this.lfo.next()
+      const g = 1 - this.depth * (1 - l) * 0.5
+      const h = this.phase ? 1 - this.depth * (1 - r) * 0.5 : g
+      outL[i] = this.cl.run(this.el.run(inL[i] * g))
+      outR[i] = this.cr.run(this.er.run(inR[i] * h))
     }
   }
   reset(): void {
     this.el.reset()
     this.er.reset()
+    this.cl.reset()
+    this.cr.reset()
   }
 }
 
-/** AUTO PAN core: the image moves by the LFO (DIR.: L<->R, one way, or turning). */
+/** AUTO PAN core: the image moves by the LFO (DIR.: L<->R, one way, or turning around the listener to the left or right). */
 class PanCore {
   lfo: Lfo
   depth = 0
   dir = 'L<->R'
+  /** How far the right side runs after the left, of a cycle: 0 both follow one position (the DM7's PHASE 90). */
+  late = 0
   constructor(fs: number) {
     this.lfo = new Lfo(fs)
   }
+  private at(offset: number): number {
+    if (this.dir === 'L->R' || this.dir === 'L<-R') {
+      const ph = this.lfo.phase + offset
+      const x = (ph - Math.floor(ph)) * 2 - 1
+      return this.dir === 'L->R' ? x : -x
+    }
+    // front, right, back, left; Turn L the other way round
+    return this.dir === 'Turn L' ? -this.lfo.peek(offset) : this.lfo.peek(offset)
+  }
   run(l: number, r: number, out: [number, number]): void {
     const ph = this.lfo.phase
-    let pos: number
-    switch (this.dir) {
-      case 'L->R':
-        pos = ph * 2 - 1
-        break
-      case 'L<-R':
-        pos = 1 - ph * 2
-        break
-      default:
-        pos = this.lfo.peek(0)
-    }
+    const pos = this.at(0) * this.depth
+    const other = this.late ? this.at(this.late) * this.depth : pos
     this.lfo.next()
-    pos *= this.depth
     // equal power, -1 = left
-    const a = ((pos + 1) * Math.PI) / 4
     const m = (l + r) * 0.5
-    let gl = Math.cos(a)
-    let gr = Math.sin(a)
+    let gl = Math.cos(((pos + 1) * Math.PI) / 4)
+    let gr = Math.sin(((other + 1) * Math.PI) / 4)
     if (this.dir === 'Turn L' || this.dir === 'Turn R') {
       // turning: the far side also goes quiet (behind the listener)
       const back = 1 - 0.5 * this.depth * (1 - Math.cos(TAU * ph)) * 0.5
@@ -770,25 +793,32 @@ class AutoPan extends FxBase {
   private core = new PanCore(this.fs)
   private el = new Eq3(this.fs)
   private er = new Eq3(this.fs)
+  private cl = new CutFilters(this.fs)
+  private cr = new CutFilters(this.fs)
   private o: [number, number] = [0, 0]
   protected setup(): void {
     this.core.lfo.setFreq(this.n('FREQ.', 1))
     this.core.lfo.wave = this.wave()
     this.core.depth = this.pct('DEPTH')
     this.core.dir = this.s('DIR.', 'L<->R')
+    this.core.late = (this.n('PHASE', 90) - 90) / 360
     this.eq3(this.el)
     this.eq3(this.er)
+    this.cuts(this.cl)
+    this.cuts(this.cr)
   }
   protected render(inL: Float32Array, inR: Float32Array, outL: Float32Array, outR: Float32Array, frames: number): void {
     for (let i = 0; i < frames; i++) {
       this.core.run(inL[i], inR[i], this.o)
-      outL[i] = this.el.run(this.o[0])
-      outR[i] = this.er.run(this.o[1])
+      outL[i] = this.cl.run(this.el.run(this.o[0]))
+      outR[i] = this.cr.run(this.er.run(this.o[1]))
     }
   }
   reset(): void {
     this.el.reset()
     this.er.reset()
+    this.cl.reset()
+    this.cr.reset()
   }
 }
 
@@ -804,8 +834,11 @@ class Rotary extends FxBase {
   private drive = 0
   private low = 1
   private high = 1
+  /** DISTANCE (the X32's) 0-100: a microphone close by hears each turn deeper; 50 as the CL5's. */
+  private near = 1
   protected setup(): void {
     this.split.set('lpf', 800)
+    this.near = 1.5 - this.n('DISTANCE', 50) / 100
     const stop = this.s('ROTATE', 'START') === 'STOP'
     this.target = stop ? 0 : this.s('SPEED', 'SLOW') === 'FAST' ? this.n('FAST', 6) : this.n('SLOW', 0.7)
     // ACCEL 0-10: 0 slow (about 5 s), 10 almost at once
@@ -831,8 +864,10 @@ class Rotary extends FxBase {
       this.hornD.write(hi)
       const h = this.hornD.read(0.002 * this.fs * (1 + hs)) * this.high
       const d = lo * this.low
-      outL[i] = h * (1 + 0.6 * hs) * 0.6 + d * (1 + 0.3 * ds) * 0.7
-      outR[i] = h * (1 - 0.6 * hs) * 0.6 + d * (1 - 0.3 * ds) * 0.7
+      const a = 0.6 * this.near * hs
+      const b = 0.3 * this.near * ds
+      outL[i] = h * (1 + a) * 0.6 + d * (1 + b) * 0.7
+      outR[i] = h * (1 - a) * 0.6 + d * (1 - b) * 0.7
     }
   }
   reset(): void {
@@ -1006,17 +1041,21 @@ class PitchVoice {
 
 class HqPitch extends FxBase {
   private v = new PitchVoice(this.fs)
+  private cut = new CutFilters(this.fs)
   protected setup(): void {
     this.v.set(this.n('PITCH'), this.n('FINE'))
+    this.v.ps.precision(this.n('MODE', 1))
+    this.cuts(this.cut)
     this.v.time = this.ms('DELAY')
     this.v.fb = Math.max(-0.95, Math.min(0.95, this.pct('FB. GAIN')))
     this.tail = this.n('DELAY') / 1000 + 0.1
   }
   protected render(inL: Float32Array, _inR: Float32Array, outL: Float32Array, outR: Float32Array, frames: number): void {
-    for (let i = 0; i < frames; i++) outL[i] = outR[i] = this.v.run(inL[i])
+    for (let i = 0; i < frames; i++) outL[i] = outR[i] = this.cut.run(this.v.run(inL[i]))
   }
   reset(): void {
     this.v.reset()
+    this.cut.reset()
   }
 }
 
@@ -1027,6 +1066,7 @@ class DualPitch extends FxBase {
   protected setup(): void {
     const voice = (v: PitchVoice, k: string) => {
       v.set(this.n('PITCH ' + k), this.n('FINE ' + k))
+      v.ps.precision(this.n('MODE', 1))
       v.time = this.ms('DELAY ' + k)
       v.fb = Math.max(-0.95, Math.min(0.95, this.pct('FB. G ' + k)))
       const lvl = this.pct('LEVEL ' + k)
@@ -1065,6 +1105,9 @@ const ER_PATTERNS: Record<string, [number, number][]> = {
   Spring: erPattern(0.0127, 1.05, 0.8),
   'Type-A': erPattern(0.004, 1.1, 1.0),
   'Type-B': erPattern(0.003, 1.08, 1.03),
+  // the PM's Gate Reverb: C and D are the A and B of the CL5's REVERSE GATE
+  'Type-C': erPattern(0.004, 1.1, 1.0),
+  'Type-D': erPattern(0.003, 1.08, 1.03),
 }
 
 function erPattern(first: number, grow: number, fall: number, seed = 3): [number, number][] {
@@ -1100,16 +1143,22 @@ class ErCore {
     this.ap = [new FracDelay(0.02 * fs), new FracDelay(0.02 * fs)]
     this.damp = new HiDamp(fs)
   }
-  set(o: { type: string; size: number; liveness: number; preMs: number; diff: number; density: number; num: number; fb: number; hi: number }): void {
+  set(o: { type: string; size: number; liveness: number; preMs: number; diff: number; density: number; num: number; fb: number; hi: number; reverse?: boolean; attack?: number; spread?: number }): void {
     const pat = ER_PATTERNS[o.type] ?? ER_PATTERNS['S-Hall']
     this.num = Math.min(19, Math.max(1, Math.round(o.num)))
     // LIVENESS 0: the reflections die fast (dead room), 10: they stay
     const live = 0.6 + 0.04 * o.liveness
-    const rev = o.type === 'Revers' || o.type === 'Type-B'
+    const rev = o.type === 'Revers' || !!o.reverse
+    // the X32's gated and reverse reverbs: SPREAD 0-100 crowds the reflections at the start or the end of the
+    // envelope (50: as the pattern stands), ATTACK 0-30 lets them build up
+    const last = pat[this.num - 1][0]
+    const lean = Math.pow(4, (50 - (o.spread ?? 50)) / 50)
+    const rise = (o.attack ?? 0) / 40
     for (let k = 0; k < 19; k++) {
-      this.taps[k] = Math.min(1.35 * this.fs, (pat[k][0] * o.size * this.fs) / (0.5 + o.density))
+      const at = last * Math.pow(pat[k][0] / last, lean)
+      this.taps[k] = Math.min(1.35 * this.fs, (at * o.size * this.fs) / (0.5 + o.density))
       const env = rev ? Math.pow(live, this.num - 1 - k) : Math.pow(live, k)
-      this.gains[k] = pat[k][1] * env * 0.6
+      this.gains[k] = pat[k][1] * env * 0.6 * (rise > 0 ? Math.min(1, (0.05 + pat[k][0] / last) / rise) : 1)
     }
     this.pre = (o.preMs / 1000) * this.fs
     this.fb = Math.max(-0.9, Math.min(0.9, o.fb))
@@ -1154,9 +1203,16 @@ function allpass(d: FracDelay, x: number, g: number, n: number): number {
   return b - v * g
 }
 
-/** EARLY REF., GATE REVERB, REVERSE GATE. */
+/** EARLY REF., GATE REVERB, REVERSE GATE (whose reflections grow). */
 class EarlyRef extends FxBase {
   private er = new ErCore(this.fs)
+  /** The X32's HiSv Freq/Gain: a high shelf before the reflections. */
+  private shelf = new Biquad(this.fs)
+  private readonly reverse: boolean
+  constructor(fs: number, reverse = false) {
+    super(fs)
+    this.reverse = reverse
+  }
   private cl = new CutFilters(this.fs)
   private cr = new CutFilters(this.fs)
   private o: [number, number] = [0, 0]
@@ -1171,20 +1227,26 @@ class EarlyRef extends FxBase {
       num: this.n('ER NUM.', 19),
       fb: this.pct('FB GAIN'),
       hi: this.n('HI. RATIO', 1),
+      reverse: this.reverse,
+      attack: this.n('ATTACK'),
+      spread: this.n('SPREAD', 50),
     })
+    if (this.n('HSH G')) this.shelf.set('hshelf', this.n('HSH F', 8000), Math.SQRT1_2, this.n('HSH G'))
+    else this.shelf.on = false
     this.cuts(this.cl)
     this.cuts(this.cr)
     this.tail = this.er.maxTail() + 0.1
   }
   protected render(inL: Float32Array, _inR: Float32Array, outL: Float32Array, outR: Float32Array, frames: number): void {
     for (let i = 0; i < frames; i++) {
-      this.er.run(inL[i], this.o)
+      this.er.run(this.shelf.run(inL[i]), this.o)
       outL[i] = this.cl.run(this.o[0])
       outR[i] = this.cr.run(this.o[1])
     }
   }
   reset(): void {
     this.er.reset()
+    this.shelf.reset()
     this.cl.reset()
     this.cr.reset()
   }
@@ -1302,6 +1364,8 @@ class DelayCombo extends FxBase {
   private dl = new ComboDelay(this.fs)
   private er = new ErCore(this.fs)
   private rv = new Reverb(this.fs)
+  private cl = new CutFilters(this.fs)
+  private cr = new CutFilters(this.fs)
   private withRev: boolean
   private series: boolean
   private bal = 0.5
@@ -1335,6 +1399,8 @@ class DelayCombo extends FxBase {
         fb: 0,
         hi: 1,
       })
+    this.cuts(this.cl)
+    this.cuts(this.cr)
     const k = this.series ? 'DLY.BAL' : this.withRev ? 'DLY/REV' : 'DLY/ER'
     this.bal = this.pct(k, 0.5)
     this.tail = Math.max(this.n('DELAY L'), this.n('DELAY R'), this.n('FB. DLY')) / 1000 + this.n('INI. DLY') / 1000 + 0.3
@@ -1368,11 +1434,17 @@ class DelayCombo extends FxBase {
         outL[i] = outL[i] * b + this.e[0] * (1 - b)
         outR[i] = outR[i] * b + this.e[1] * (1 - b)
       }
+    for (let i = 0; i < frames; i++) {
+      outL[i] = this.cl.run(outL[i])
+      outR[i] = this.cr.run(outR[i])
+    }
   }
   reset(): void {
     this.dl.reset()
     this.er.reset()
     this.rv.reset()
+    this.cl.reset()
+    this.cr.reset()
   }
 }
 
@@ -1434,6 +1506,12 @@ class Distortion extends FxBase {
   }
 }
 
+/** What each AMP TYPE adds to the tone stack: bass, middle, bright (dB), and the cabinet's top (Hz). STK stacks, CMB combos. TODO(verify) */
+const AMPS: Record<string, [number, number, number, number]> = {
+  'STK-M1': [3, 0, 0, 5000], 'STK-M2': [4, 2, 1.5, 5600], THRASH: [2, -6, 2, 5400], MIDBST: [0, 6, 0, 5000],
+  'CMB-PG': [-1, 1, 2, 4500], 'CMB-VR': [0, 2, 4, 6200], 'CMB-DX': [1, -1, 3, 5200], 'CMB-TW': [0, 0, 3, 5000], MINI: [-6, 3, 0, 3800], FLAT: [0, 0, 0, 5000],
+}
+
 /** AMP SIMULATE: distortion, BASS/MIDDLE/TREBLE tone stack, a speaker cabinet (CAB DEP), EQ. */
 class AmpSim extends FxBase {
   private dl = new DistCore(this.fs)
@@ -1441,18 +1519,14 @@ class AmpSim extends FxBase {
   private st: Biquad[][] = [0, 1].map(() => [new Biquad(this.fs), new Biquad(this.fs), new Biquad(this.fs), new Biquad(this.fs), new Biquad(this.fs)])
   private cab = 0
   protected setup(): void {
-    const amp = this.s('AMP TYPE', 'FLAT')
-    // amp types: more mids (MIDBST), more bass (STK), brighter (CMB)
-    const mid = amp === 'MIDBST' ? 6 : amp === 'THRASH' ? -6 : 0
-    const bass = amp.startsWith('STK') ? 3 : 0
-    const bright = amp.startsWith('CMB') ? 3 : 0
+    const [bass, mid, bright, top] = AMPS[this.s('AMP TYPE', 'FLAT')] ?? AMPS.FLAT
     for (const c of [this.dl, this.dr]) c.set(this.s('DST TYPE', 'DST1'), this.n('DRIVE'), this.n('MASTER', 50), 0, this.n('N. GATE'))
     for (const b of this.st) {
       b[0].set('lshelf', 120, Math.SQRT1_2, ((this.n('BASS', 50) - 50) / 50) * 12 + bass)
       b[1].set('peak', 700, 0.8, ((this.n('MIDDLE', 50) - 50) / 50) * 12 + mid)
       b[2].set('hshelf', 3000, Math.SQRT1_2, ((this.n('TREBLE', 50) - 50) / 50) * 12 + bright)
-      // a 4×12 cabinet: no lows below 80 Hz, no highs above 5 kHz
-      b[3].set('lpf', 5000, 1.2)
+      // the cabinet: no highs above about 5 kHz
+      b[3].set('lpf', top, 1.2)
       if (this.n('EQ G')) b[4].set('peak', this.n('EQ F', 1000), this.n('EQ Q', 1), this.n('EQ G'))
       else b[4].on = false
     }
@@ -1726,7 +1800,7 @@ class Comp260 extends FxBase {
   }
 }
 
-/** EQUALIZER601: LO, MID1-4, HI bands with their switches; INPUT, OUTPUT; TYPE DRIVE saturates a little. */
+/** EQUALIZER601: LO, MID1-4, HI bands with their switches (types ending in 1: first order, in 2: second); INPUT, OUTPUT; TYPE DRIVE saturates a little. */
 class Equalizer601 extends FxBase {
   private b: Biquad[][] = [0, 1].map(() => Array.from({ length: 6 }, () => new Biquad(this.fs)))
   private inG = 1
@@ -1737,8 +1811,8 @@ class Equalizer601 extends FxBase {
     for (const side of this.b) {
       const lo = this.s('LO TYPE', 'LSH-1/2')
       if (on('LO SW')) {
-        if (lo.startsWith('HPF')) side[0].set('hpf', this.n('LO F', 80))
-        else side[0].set('lshelf', this.n('LO F', 100), Math.SQRT1_2, this.n('LO G'))
+        if (lo.startsWith('HPF')) side[0].set(lo === 'HPF-1' ? 'hpf1' : 'hpf', this.n('LO F', 80))
+        else side[0].set(lo === 'LSH-1' ? 'lshelf1' : 'lshelf', this.n('LO F', 100), Math.SQRT1_2, this.n('LO G'))
       } else side[0].on = false
       for (let m = 1; m <= 4; m++) {
         if (on(`MID${m} SW`) && this.n(`MID${m} G`)) side[m].set('peak', this.n(`MID${m} F`, 1000), this.n(`MID${m} Q`, 1), this.n(`MID${m} G`))
@@ -1746,8 +1820,8 @@ class Equalizer601 extends FxBase {
       }
       const hi = this.s('HI TYPE', 'HSH-1/2')
       if (on('HI SW')) {
-        if (hi.startsWith('LPF')) side[5].set('lpf', this.n('HI F', 12000))
-        else side[5].set('hshelf', this.n('HI F', 8000), Math.SQRT1_2, this.n('HI G'))
+        if (hi.startsWith('LPF')) side[5].set(hi === 'LPF-1' ? 'lpf1' : 'lpf', this.n('HI F', 12000))
+        else side[5].set(hi === 'HSH-1' ? 'hshelf1' : 'hshelf', this.n('HI F', 8000), Math.SQRT1_2, this.n('HI G'))
       } else side[5].on = false
     }
     this.inG = dbGain(this.n('INPUT'))
@@ -1770,19 +1844,37 @@ class Equalizer601 extends FxBase {
   }
 }
 
+/**
+ * The decks of the OPENDECK, Swiss of 1970, 1978 and 1985 and an American of 1970: how soon the recording deck's tape
+ * saturates, and the bump of the playback head (Hz, dB) and its top (dB at 10 kHz). Swss70 as it stands. TODO(verify)
+ */
+const DECKS: Record<string, { sat: number; bump: number; lift: number; air: number }> = {
+  Swss70: { sat: 1, bump: 60, lift: 0, air: 0 },
+  Swss78: { sat: 0.8, bump: 70, lift: 1, air: 0.8 },
+  Swss85: { sat: 0.6, bump: 50, lift: 0.6, air: 1.6 },
+  Amer70: { sat: 1.35, bump: 90, lift: 2, air: -0.8 },
+}
+
 /** OPENDECK: a tape deck. REC LVL drives the tape (soft saturation, BIAS makes it uneven), REC/REPR HI and LO shape it, the speed sets the top end, REPR LVL the output. */
 class OpenDeck extends FxBase {
-  private f: Biquad[][] = [0, 1].map(() => [new Biquad(this.fs), new Biquad(this.fs), new Biquad(this.fs), new Biquad(this.fs)])
+  private f: Biquad[][] = [0, 1].map(() => Array.from({ length: 6 }, () => new Biquad(this.fs)))
   private rec = 1
   private repr = 1
   private bias = 0
   private makeup = 1
+  private sat = 1
   protected setup(): void {
     this.rec = dbGain(this.n('REC LVL'))
     this.repr = dbGain(this.n('REPR LVL'))
     this.bias = this.n('REC BIAS') * 0.2
     const top = this.s('TP SPEED', '30ips') === '15ips' ? 12000 : 18000
+    this.sat = (DECKS[this.s('REC DEC')] ?? DECKS.Swss70).sat
+    const play = DECKS[this.s('REPR DEC')] ?? DECKS.Swss70
     for (const s of this.f) {
+      if (play.lift) s[4].set('peak', play.bump, 1, play.lift)
+      else s[4].on = false
+      if (play.air) s[5].set('hshelf', 10000, Math.SQRT1_2, play.air)
+      else s[5].on = false
       s[0].set('hshelf', 6000, Math.SQRT1_2, this.n('REC HI'))
       s[1].set('hshelf', 6000, Math.SQRT1_2, this.n('REPR HI'))
       s[2].set('lshelf', 100, Math.SQRT1_2, this.n('REPR LO') + (this.s('TP KIND', 'New') === 'Old' ? 1.5 : 0))
@@ -1791,9 +1883,9 @@ class OpenDeck extends FxBase {
     this.makeup = this.s('MAKE UP', 'Off') === 'On' ? 1 / Math.max(0.05, this.rec) : 1
   }
   private run(s: Biquad[], x: number): number {
-    const t = s[0].run(x * this.rec) + this.bias * 0.1
-    const y = Math.tanh(t) - Math.tanh(this.bias * 0.1)
-    return s[3].run(s[2].run(s[1].run(y))) * this.repr * this.makeup
+    const t = s[0].run(x * this.rec) * this.sat + this.bias * 0.1
+    const y = (Math.tanh(t) - Math.tanh(this.bias * 0.1)) / this.sat
+    return s[5].run(s[4].run(s[3].run(s[2].run(s[1].run(y))))) * this.repr * this.makeup
   }
   protected render(inL: Float32Array, inR: Float32Array, outL: Float32Array, outR: Float32Array, frames: number): void {
     for (let i = 0; i < frames; i++) {
@@ -1859,7 +1951,8 @@ class MultiBand extends FxBase {
       for (let side = 0; side < 2; side++) {
         const c = this.comp[side][b]
         if (this.dyna) {
-          c.thr = this.n('CMP.THRE')
+          // PRESENCE + lowers the high band's threshold and raises the low band's, a dB a step (Data List); TODO(verify) how much
+          c.thr = this.n('CMP.THRE') + (1 - b) * this.n('PRESENCE')
           c.ratio = ratioOf(this.s('CMP.RAT', '2:1'), 2)
           c.knee = this.n('CMP.KNEE') * 2
           c.setTimes(this.n('CMP.ATK', 10) / 1000, this.n('CMP.REL', 200) / 1000)
@@ -1994,8 +2087,9 @@ export function makeFx(type: string, fs: number): FxBase | null {
       return new DynaFilter(fs)
     case 'EARLY REF.':
     case 'GATE REVERB':
-    case 'REVERSE GATE':
       return new EarlyRef(fs)
+    case 'REVERSE GATE':
+      return new EarlyRef(fs, true)
     case 'REV+CHORUS':
       return new RevMod(fs, 'CHORUS', false)
     case 'REV->CHORUS':

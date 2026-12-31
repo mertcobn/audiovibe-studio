@@ -96,3 +96,9 @@ Sonraki yazılımın olduğu için eklenmedi: GLOBAL PASTE sekmesi ve grupları,
 
 Hâlâ tahmin (iki kaynakta da yok): H3000'in 16 programının değerleri; fabrika DANTE SETUP değerleri ve sonradan gelen cihazların listedeki sırası; CSV sütun başlıkları; SAVE klavyesi penceresi; LOAD'da ilk hedef numara; EXP.ST'nin duyulan etkisi; MONITOR EQ penceresinin resmi; recorder'ın sarma hızı ve GAIN aralığı; CC değerlerinin adımları; efekt, SILK ve EQ tınıları; fabrika sahne adı, çıkış patch'i ve MONITOR DEFINE'lar.
 Açık: MAKE DIR, COPY, PASTE ve üst klasör düğmeleri (tarayıcıda klasör yok, sönük); Dante I/O DEVICE'ta HPF ve FREQUENCY, REMOTE ONLY; çevrimdışı rack'te kart seçimi; InInsPatch, OutInsPatch, PortRackPatch, RecordingPatch CSV'leri.
+
+## Plug-in sesleri (31 Aralık 2026)
+
+- REV-X ve Stereo Reverb iki girişi de duyar. MBC4 STEREO, sol ile sağ farklıyken fazla bastırmaz.
+- HQ.Pitch ve Dual Pitch MODE, OpenDeck REC/REPR DEC, Gate Reverb Type C ve D, Stereo Reverb STAGE, Equalizer601'in birinci derece türleri (HPF-1, LSH-1, LPF-1, HSH-1) kendi seslerini verir.
+- RupertComp754 RESPONSE göstergenin hızıdır, sesi değiştirmez: ibre NORM'da 300 ms, FAST'te 50 ms'de gider (süreler tahmin).

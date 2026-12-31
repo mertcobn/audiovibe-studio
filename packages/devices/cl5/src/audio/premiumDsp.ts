@@ -395,6 +395,10 @@ class BussComp369 extends PremiumProc {
   /** The holds the release times were last worked out for. */
   private holdSet = [-1, -1]
   private holdRate = 0
+  /** LINK (STEREO only): off, each side hears itself. */
+  protected det(v: number, i: number, gain = 1): number {
+    return this.p.LINK === 'OFF' ? (v < 0 ? -v : v) : super.det(v, i, gain)
+  }
   protected setup(): void {
     this.inG = dbGain(this.n('INPUT ADJUST'))
     this.compOn = this.on('COMP IN')

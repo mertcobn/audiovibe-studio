@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mikser: [dm7]
+        mikser: [cl5, dm7, pm7, x32]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -39,7 +39,6 @@ jobs:
         env:
           NODE_PATH: /tmp/pw/node_modules
           E2E_OPUS: /tmp/e2e/opus
-          E2E_PREMIUM: 1
         run: node e2e/efektler.mjs ${{ matrix.mikser }}
       - uses: actions/upload-artifact@v4
         if: always()
