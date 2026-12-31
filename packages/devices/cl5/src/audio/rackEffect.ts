@@ -22,6 +22,7 @@ export interface EffectUnit {
 
 class ReverbUnit implements EffectUnit {
   private dsp: Reverb
+  private mono = new Float32Array(128)
   constructor(fs: number) {
     this.dsp = new Reverb(fs)
   }
@@ -34,8 +35,15 @@ class ReverbUnit implements EffectUnit {
   reset(): void {
     this.dsp.reset()
   }
-  process(inL: Float32Array, _inR: Float32Array, outL: Float32Array, outR: Float32Array, frames: number, silentIn: boolean): void {
-    this.dsp.process(inL.length === frames ? inL : inL.subarray(0, frames), outL, outR, silentIn)
+  /** The reverb is mono in: two different inputs are heard as their middle. */
+  process(inL: Float32Array, inR: Float32Array, outL: Float32Array, outR: Float32Array, frames: number, silentIn: boolean): void {
+    let x = inL
+    if (inR !== inL) {
+      if (this.mono.length < frames) this.mono = new Float32Array(frames)
+      x = this.mono
+      for (let i = 0; i < frames; i++) x[i] = (inL[i] + inR[i]) * 0.5
+    }
+    this.dsp.process(x.length === frames ? x : x.subarray(0, frames), outL, outR, silentIn)
   }
   takeGr(): number[] {
     return []

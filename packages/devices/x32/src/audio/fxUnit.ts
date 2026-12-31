@@ -49,8 +49,12 @@ export class FxUnit {
     if (this.rev) {
       if (right !== input) for (let i = 0; i < Q; i++) this.mono[i] = (input[i] + right[i]) * 0.5
       this.rev.process(right === input ? input : this.mono, outL, outR, silent)
-    } else if (this.fx) this.fx.process(input, right, outL, outR, Q, silent)
-    else if (this.ins) this.ins.process(input, right, outL, outR, Q)
+    } else if (this.fx) {
+      // a type of one input hears both sides
+      const one = r?.kind === 'fx' && r.mono && right !== input
+      if (one) for (let i = 0; i < Q; i++) this.mono[i] = (input[i] + right[i]) * 0.5
+      this.fx.process(one ? this.mono : input, one ? this.mono : right, outL, outR, Q, silent)
+    } else if (this.ins) this.ins.process(input, right, outL, outR, Q)
     else if (r?.kind === 'dual') this.dual(r, input, right, silent)
     else if (r?.kind === 'pair') this.pair(r, input, right, silent)
     else if (r?.kind === 'chain') {

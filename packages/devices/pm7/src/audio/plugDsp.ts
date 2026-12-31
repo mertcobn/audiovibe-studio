@@ -528,6 +528,10 @@ export class Mbc4 extends PremiumProc {
   heard: Float32Array | null = null
   /** Peak level into each band and its least gain since the last report. */
   private peak = [0, 0, 0, 0]
+  /** STEREO: the levels of this side and of the louder one, whose ratio every band's detector takes. */
+  private own = 0
+  private top = 0
+  private readonly fall = Math.exp(-1 / (0.02 * this.fs))
   protected meters(): Compressor[] { return [] }
   protected setup(): void {
     const at = ['XOVER LOW', 'XOVER MID', 'XOVER HIGH'].map((k) => this.n(k, 1000))
@@ -556,12 +560,16 @@ export class Mbc4 extends PremiumProc {
       mid.run(x[i])
       low.run(this.align[0].both(mid.lo))
       high.run(this.align[1].both(mid.hi))
-      // STEREO: the other side's share of the louder one is taken for all bands alike
-      const link = this.linkAbs ? this.linkAbs[i] / Math.max(1e-6, Math.abs(x[i])) : 1
+      let link = 1
+      if (this.linkAbs) {
+        this.own = Math.max(Math.abs(x[i]), this.own * this.fall)
+        this.top = Math.max(this.linkAbs[i], this.top * this.fall)
+        link = Math.min(100, this.top / Math.max(1e-6, this.own))
+      }
       let y = 0
       for (let b = 0; b < 4; b++) {
         const v = b === 0 ? low.lo : b === 1 ? low.hi : b === 2 ? high.lo : high.hi
-        const a = Math.abs(v) * Math.min(4, Math.max(1, link))
+        const a = Math.abs(v) * link
         if (a > this.peak[b]) this.peak[b] = a
         const o = this.on4[b] ? v * this.c[b].gain(a) * this.gain[b] : v
         if (this.cue4[b] && this.heard) this.heard[i] += o
@@ -576,7 +584,7 @@ export class Mbc4 extends PremiumProc {
     this.peak.fill(0)
     return m
   }
-  reset(): void { for (const s of [...this.x, ...this.align]) s.reset(); for (const c of this.c) c.reset() }
+  reset(): void { for (const s of [...this.x, ...this.align]) s.reset(); for (const c of this.c) c.reset(); this.own = this.top = 0 }
 }
 
 export function makeOwnProc(type: string, fs: number): PremiumProc | null {

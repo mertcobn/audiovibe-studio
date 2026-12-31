@@ -69,7 +69,8 @@ export function lfoValue(wave: Wave, ph: number): number {
   return Math.sin(TAU * ph)
 }
 
-export type BiquadType = 'lpf' | 'hpf' | 'bpf' | 'peak' | 'lshelf' | 'hshelf' | 'allpass'
+/** The types ending in 1 are first order: 6 dB/oct, and shelves that turn over gently. */
+export type BiquadType = 'lpf' | 'hpf' | 'bpf' | 'notch' | 'peak' | 'lshelf' | 'hshelf' | 'allpass' | 'lpf1' | 'hpf1' | 'lshelf1' | 'hshelf1'
 
 /** One biquad (RBJ cookbook), direct form I with its own state. */
 export class Biquad {
@@ -107,6 +108,9 @@ export class Biquad {
       case 'bpf':
         b0 = alpha; b1 = 0; b2 = -alpha; a0 = 1 + alpha; a1 = -2 * cw; a2 = 1 - alpha
         break
+      case 'notch':
+        b0 = 1; b1 = -2 * cw; b2 = 1; a0 = 1 + alpha; a1 = -2 * cw; a2 = 1 - alpha
+        break
       case 'allpass':
         b0 = 1 - alpha; b1 = -2 * cw; b2 = 1 + alpha; a0 = 1 + alpha; a1 = -2 * cw; a2 = 1 - alpha
         break
@@ -124,6 +128,15 @@ export class Biquad {
         b0 = A * (A + 1 + (A - 1) * cw + s); b1 = -2 * A * (A - 1 + (A + 1) * cw); b2 = A * (A + 1 + (A - 1) * cw - s)
         a0 = A + 1 - (A - 1) * cw + s; a1 = 2 * (A - 1 - (A + 1) * cw); a2 = A + 1 - (A - 1) * cw - s
         break
+      }
+      default: {
+        // first order, bilinear
+        const k = Math.tan(w / 2)
+        b2 = a2 = 0
+        if (type === 'lpf1') { b0 = b1 = k; a0 = 1 + k; a1 = k - 1 }
+        else if (type === 'hpf1') { b0 = 1; b1 = -1; a0 = 1 + k; a1 = k - 1 }
+        else if (type === 'lshelf1') { b0 = 1 + k * A; b1 = k * A - 1; a0 = 1 + k / A; a1 = k / A - 1 }
+        else { b0 = A + k; b1 = k - A; a0 = 1 / A + k; a1 = k - 1 / A }
       }
     }
     this.b0 = b0 / a0
@@ -241,16 +254,24 @@ export class Envelope {
 
 /**
  * Pitch shifter: two read heads sweep through a delay line at the pitch ratio, crossfaded with a
- * raised-cosine window so the jumps are not heard (a delay-line shifter, about 60 ms window).
+ * raised-cosine window so the jumps are not heard (a delay-line shifter, 60 ms window; `precision`).
  */
 export class PitchShift {
   private d: FracDelay
   private pos = 0
   private win: number
+  private readonly fs: number
   ratio = 1
   constructor(fs: number) {
+    this.fs = fs
     this.win = Math.round(0.06 * fs)
     this.d = new FracDelay(this.win * 2 + 4)
+  }
+  /** MODE 1-10, the precision: a longer window holds the pitch truer, low notes above all, and comes later (60 to 120 ms). */
+  precision(mode: number): void {
+    const win = Math.round((0.06 + (Math.min(10, Math.max(1, mode)) - 1) * (0.06 / 9)) * this.fs)
+    this.pos *= win / this.win
+    this.win = win
   }
   run(x: number): number {
     this.d.write(x)

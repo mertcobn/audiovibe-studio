@@ -22,27 +22,28 @@ export function fxRun(f: FxRack): FxRun | null {
       return { kind: 'rev', settings: { tone, time: p[0], preDelay: p[1] / 1000, hiRatio: hiRatio(p[2]), size: 0.3 + p[3] / 100, hpf: p[4], lpf: lpf(p[5]) } }
     }
     case 'er':
-      return { kind: 'rev', settings: { tone: 'room', time: 0.4, preDelay: p[1] / 1000, hiRatio: hiRatio(p[2]), size: 0.3 + p[0] / 100, diffusion: p[3], erBal: 1, hpf: p[4], lpf: lpf(p[5]) } }
+      // Hi. Ratio is that of the feedback (RIVAGE Data List), whose amount the DM7 does not show: a little. TODO(verify)
+      return { kind: 'fx', settings: { kind: 'fx', type: 'EARLY REF.', params: { TYPE: 'S-Hall', ROOMSIZE: 0.4 + p[0] / 25, 'INI. DLY': p[1], 'HI. RATIO': hiRatio(p[2]), 'DIFF.': p[3], LIVENESS: 8, DENSITY: 100, 'ER NUM.': 19, 'FB GAIN': 25, HPF: p[4], LPF: lpf(p[5]) } } }
     case 'mdly':
+      return { kind: 'fx', mix: p[2] / 100, settings: { kind: 'fx', type: 'MONO DELAY', params: { DELAY: p[0], 'FB. GAIN': p[1], 'HI. RATIO': hiRatio(p[3]), HPF: p[4], LPF: lpf(p[5]) } } }
+    case 'dly':
+      return { kind: 'fx', settings: { kind: 'fx', type: 'STEREO DELAY', params: { 'DELAY L': p[0], 'DELAY R': p[1], 'FB. G L': p[2], 'FB. G R': p[2], 'HI. RATIO': hiRatio(p[3]), HPF: p[4], LPF: lpf(p[5]) } } }
     case 'pong':
-    case 'dly': {
-      const [l, r] = t.family === 'dly' ? [p[0], p[1]] : t.family === 'pong' ? [p[0], p[0] * 2] : [p[0], p[0]]
-      const fb = t.family === 'dly' ? p[2] : p[1]
-      return { kind: 'fx', settings: { kind: 'fx', type: 'STEREO DELAY', params: { 'DELAY L': l, 'DELAY R': r, 'FB. G L': fb, 'FB. G R': fb, HPF: p[4], LPF: p[5] } } }
-    }
+      // the sound enters on the left; each side's repeat goes to the other
+      return { kind: 'fx', left: true, mix: p[2] / 100, settings: { kind: 'fx', type: 'ECHO', params: { 'DELAY L': p[0], 'DELAY R': p[0], 'FB.DLY L': p[0], 'FB.DLY R': p[0], 'FB. G L': 0, 'FB. G R': 0, 'L->R FBG': p[1], 'R->L FBG': p[1], 'HI. RATIO': hiRatio(p[3]), HPF: p[4], LPF: lpf(p[5]) } } }
     case 'lcr':
-      return { kind: 'fx', settings: { kind: 'fx', type: 'DELAY LCR', params: { 'DELAY L': p[0], 'DELAY C': p[1], 'DELAY R': p[2], 'FB. DLY': p[1], 'FB. GAIN': p[3], 'LEVEL L': 100, 'LEVEL C': 100, 'LEVEL R': 100, HPF: p[4], LPF: p[5] } } }
+      return { kind: 'fx', settings: { kind: 'fx', type: 'DELAY LCR', params: { 'DELAY L': p[0], 'DELAY C': p[1], 'DELAY R': p[2], 'FB. DLY': p[1], 'FB. GAIN': p[3], 'LEVEL L': 100, 'LEVEL C': 100, 'LEVEL R': 100, HPF: p[4], LPF: lpf(p[5]) } } }
     case 'crs':
-      return { kind: 'fx', settings: { kind: 'fx', type: 'CHORUS', params: { 'FREQ.': p[0], 'PM DEPTH': p[1], 'MOD. DLY': p[2], 'AM DEPTH': p[3], HPF: p[4], LPF: p[5] } } }
+      return { kind: 'fx', settings: { kind: 'fx', type: 'CHORUS', params: { 'FREQ.': p[0], 'PM DEPTH': p[1], 'MOD. DLY': p[2], 'AM DEPTH': p[3], HPF: p[4], LPF: lpf(p[5]) } } }
     case 'flng':
-      return { kind: 'fx', settings: { kind: 'fx', type: 'FLANGE', params: { 'FREQ.': p[0], DEPTH: p[1], 'MOD. DLY': p[2], 'FB. GAIN': p[3], HPF: p[4], LPF: p[5] } } }
+      return { kind: 'fx', settings: { kind: 'fx', type: 'FLANGE', params: { 'FREQ.': p[0], DEPTH: p[1], 'MOD. DLY': p[2], 'FB. GAIN': p[3], HPF: p[4], LPF: lpf(p[5]) } } }
     case 'phas':
       return { kind: 'fx', settings: { kind: 'fx', type: 'PHASER', params: { 'FREQ.': p[0], DEPTH: p[1], STAGE: String(Math.round(p[2])), 'FB. GAIN': p[3], OFFSET: p[4], PHASE: p[5] } } }
     case 'pit':
-      return { kind: 'fx', settings: { kind: 'fx', type: 'HQ.PITCH', params: { PITCH: p[0], FINE: p[1], DELAY: p[2], 'FB. GAIN': p[3], HPF: p[4], LPF: p[5] } } }
+      return { kind: 'fx', settings: { kind: 'fx', type: 'HQ.PITCH', params: { PITCH: p[0], FINE: p[1], DELAY: p[2], 'FB. GAIN': p[3], HPF: p[4], LPF: lpf(p[5]) } } }
     case 'pan':
     case 'trem':
-      return { kind: 'fx', settings: { kind: 'fx', type: t.family === 'pan' ? 'AUTO PAN' : 'TREMOLO', params: { 'FREQ.': p[0], DEPTH: p[1] } } }
+      return { kind: 'fx', mix: p[2] / 100, settings: { kind: 'fx', type: t.family === 'pan' ? 'AUTO PAN' : 'TREMOLO', params: { 'FREQ.': p[0], DEPTH: p[1], PHASE: p[3], HPF: p[4], LPF: lpf(p[5]) } } }
   }
 }
 

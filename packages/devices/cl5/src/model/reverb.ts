@@ -11,7 +11,7 @@
 // Every parameter of the reverb types reaches the reverb (audio/reverbDsp.ts says how each one
 // acts); REV-X DECAY is the envelope: how slowly the late reverb swells in (0-53 → 0-0.15 s,
 // TODO(verify) the curve against a real REV-X). The tone follows the type (HALL, ROOM,
-// PLATE).
+// STAGE, PLATE).
 
 import type { ConsoleState } from './console'
 import { coveredBy, rackModule } from './rack'
@@ -25,13 +25,13 @@ const REVERB_TYPES: Record<string, ReverbTone | 'st'> = {
   'REV-X PLATE': 'plate',
   'REVERB HALL': 'hall',
   'REVERB ROOM': 'room',
-  'REVERB STAGE': 'hall',
+  'REVERB STAGE': 'stage',
   'REVERB PLATE': 'plate',
   // ST REVERB: REV TYPE Hall, Room, Stage or Plate
   'ST REVERB': 'st',
 }
 
-const ST_TYPES: Record<string, ReverbTone> = { Hall: 'hall', Room: 'room', Stage: 'hall', Plate: 'plate' }
+const ST_TYPES: Record<string, ReverbTone> = { Hall: 'hall', Room: 'room', Stage: 'stage', Plate: 'plate' }
 
 /** Is the effect type one that makes a reverb sound? */
 export const isReverbType = (type: string): boolean => type in REVERB_TYPES

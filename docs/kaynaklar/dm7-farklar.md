@@ -90,3 +90,8 @@ Bu bölüm yukarıdaki "açık" maddelerle çelişirse geçerlidir.
 - **Eklendi, RM s.285:** UTILITY durum çubuğunda SOLO göstergesi.
 - **UTILITY okundu (s.285-311).** Gerisi sitede var. Eklenmeyen: durum çubuğunda USB, PS-A/B, ALT, VSC, DAW, ONLINE, PLAY/REC (sitede karşılığı yok), SAVE/LOAD'da Make Dir, Format, Clear Lock Image, alt klasörler (USB yok), MAINTENANCE ekranları (fader/LED kalibrasyonu, port trim; donanım işi).
 - **Hâlâ açık, I/O DEVICE (s.169-200):** Device Mount (With Recall, Refresh, Clear All), DEVICE LIST/IDENTIFY, SUPPORTED DEVICE, DVS/MANUAL, DDM girişi, OMNI IN'de HPF/M/S/S-GAIN, OMNI OUT ve AES ekranları, Rio'nun REMOTE ONLY düğmesi. Bunlar ya ağdaki gerçek cihazlarla çalışır ya da Rio'nun kendi dosyalarına dokunmayı gerektirir (aynı anda başka görev Rio üzerindeydi).
+
+## FX rack ayarları (31 Aralık 2026)
+
+- Ping Pong Delay'in tekrarları gerçekten soldan sağa gider. Mono Delay, Ping Pong, Auto Pan ve Tremolo'da Mix Bal.; delay'lerde ve Early Ref.'te Hi. Ratio; Early Ref.'te Diffusion; Auto Pan ve Tremolo'da Phase; Chorus, Flanger, HQ.Pitch, Auto Pan ve Tremolo'da HPF ve LPF sesi değiştirir. `audio/rackParams.test.ts` her türün her ayarını dener.
+- Tahmin, TODO(verify): Early Ref.'in geri beslemesi (yüzde 25). DM7 bu miktarı göstermiyor.

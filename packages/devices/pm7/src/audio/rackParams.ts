@@ -15,7 +15,7 @@ import { stripOf } from '../model/strips'
 import { JACKS, N_NODES, PHONES0, VIRTUAL } from './protocol'
 import type { RackWires, UnitProc } from './rackEngine'
 
-const TONES: Record<string, ReverbTone> = { HALL: 'hall', ROOM: 'room', STAGE: 'hall', PLATE: 'plate' }
+const TONES: Record<string, ReverbTone> = { HALL: 'hall', ROOM: 'room', STAGE: 'stage', PLATE: 'plate' }
 /** A reverb's knobs as its DSP takes them (cl5 model/reverb.ts rackReverb). */
 function reverbOf(name: string, p: Params): ReverbSettings {
   const num = (k: string) => (typeof p[k] === 'number' ? (p[k] as number) : undefined)

@@ -12,13 +12,12 @@
 
 import { FilterStage, pass2 } from '@audiovibe/cl5/dsp/eqDsp'
 import { Dynamics } from '@audiovibe/cl5/dsp/dynDsp'
-import { Reverb } from '@audiovibe/cl5/dsp/reverbDsp'
-import { makeFx, type FxBase } from '@audiovibe/cl5/dsp/fxTypes'
+import { Fx } from './fxRack'
 import { makeInsert, type Insert } from './insert'
 import { Tape } from './tape'
 import { RtaBank } from './rta'
 import { Loudness } from './loudness'
-import { MONA_ML, MONA_MR, MONB_ML, MONB_MR, CUE_BL, CUE_BR, CUE_L, CUE_R, MATRIX0, MIX0, MIX_STRIDE, MONA_L, MONA_R, MONB_L, MONB_R, N_JACKS, N_MATRICES, N_MIXES, N_NODES, N_STRIPS, ST_L, ST_R, STB_L, STB_R, STRIP_STRIDE, CUE_RAW, CUE_REC, type CueBus, type Dm7Peaks, type Dm7Piece, type FxRun, type StripProc, type ToDm7Worklet, type WorkletGains } from './protocol'
+import { MONA_ML, MONA_MR, MONB_ML, MONB_MR, CUE_BL, CUE_BR, CUE_L, CUE_R, MATRIX0, MIX0, MIX_STRIDE, MONA_L, MONA_R, MONB_L, MONB_R, N_JACKS, N_MATRICES, N_MIXES, N_NODES, N_STRIPS, ST_L, ST_R, STB_L, STB_R, STRIP_STRIDE, CUE_RAW, CUE_REC, type CueBus, type Dm7Peaks, type Dm7Piece, type StripProc, type ToDm7Worklet, type WorkletGains } from './protocol'
 
 declare class AudioWorkletProcessor {
   readonly port: MessagePort
@@ -155,38 +154,6 @@ class TbVoice {
       this.t++
     }
     if (this.t > sampleRate * 100) this.t = 0
-  }
-}
-
-/** An FX rack: a reverb (reverbDsp) or another type (fxTypes), mono in, stereo out. */
-class Fx {
-  rev: Reverb | null = null
-  fx: FxBase | null = null
-  type = ''
-  src = -1
-  ret = 0
-  outL = new Float32Array(Q)
-  outR = new Float32Array(Q)
-  set(r: FxRun) {
-    if (r.kind === 'rev') {
-      this.fx = null
-      if (!this.rev) this.rev = new Reverb(sampleRate)
-      this.rev.configure(r.settings)
-      this.type = 'rev'
-    } else {
-      this.rev = null
-      if (!this.fx || this.type !== r.settings.type) this.fx = makeFx(r.settings.type, sampleRate)
-      this.fx?.configure(r.settings)
-      this.type = r.settings.type
-    }
-  }
-  run(input: Float32Array, silent: boolean) {
-    if (this.rev) this.rev.process(input, this.outL, this.outR, silent)
-    else if (this.fx) this.fx.process(input, input, this.outL, this.outR, Q, silent)
-    else {
-      this.outL.fill(0)
-      this.outR.fill(0)
-    }
   }
 }
 
@@ -355,7 +322,7 @@ class Dm7Processor extends AudioWorkletProcessor {
       case 'rack':
         this.fx = m.fx.map((f, k) => {
           if (!f) return null
-          const x = this.fx[k] ?? new Fx()
+          const x = this.fx[k] ?? new Fx(sampleRate)
           x.set(f.run)
           x.src = f.src
           x.ret = f.ret

@@ -8,6 +8,7 @@
 import { FilterStage, type Biquad } from '@audiovibe/cl5/dsp/eqDsp'
 import { Dynamics, keyFilterBiquad } from '@audiovibe/cl5/dsp/dynDsp'
 import { Compressor } from '@audiovibe/cl5/dsp/fxBlocks'
+import { isMod, makeMod, type ModSettings } from './modFx'
 import { isMore, makeMore, type MoreSettings } from './moreFx'
 import { makePremium, type PremiumProc } from '@audiovibe/cl5/dsp/premiumDsp'
 
@@ -16,8 +17,9 @@ export type InsertSettings =
   | { type: 'premium'; name: string; params: Record<string, number | string>; /** dB */ gain: number }
   | { type: 'deess'; low: number; high: number; male: boolean }
   | { type: 'wave'; attack: number; sustain: number; gain: number }
-  | { type: 'limit'; input: number; output: number; squeeze: number; knee: number; attack: number; release: number }
+  | { type: 'limit'; input: number; output: number; squeeze: number; knee: number; attack: number; release: number; /** One gain for both sides. */ link: boolean; /** AUTO GAIN. */ auto: boolean }
   | MoreSettings
+  | ModSettings
 
 const lin = (db: number) => Math.pow(10, db / 20)
 
@@ -139,44 +141,72 @@ class WaveDesigner implements InsertFx {
   }
 }
 
-/** Nothing leaves louder than Out Gain; Squeeze presses the level under the limit first. */
+/** AUTO GAIN brings the long-term level towards this, by at most ±12 dB. TODO(verify) */
+const AUTO_LEVEL = lin(-18)
+
+/** Nothing leaves louder than Out Gain; Squeeze presses the level under the limit first. STEREO LINK off: each side on its own. */
 class Limiter implements InsertFx {
-  private limit: Compressor
-  private squeeze: Compressor
+  private readonly fs: number
+  private limit: Compressor[]
+  private squeeze: Compressor[]
   private inG = 1
   private outG = 1
+  private link = true
+  private auto = false
+  private power = 0
+  private ride = 1
   constructor(fs: number) {
-    this.limit = new Compressor(fs)
-    this.squeeze = new Compressor(fs)
-    this.limit.ratio = 100
-    this.squeeze.ratio = 3
-    this.squeeze.setTimes(0.005, 0.15)
+    this.fs = fs
+    this.limit = [0, 1].map(() => new Compressor(fs))
+    this.squeeze = [0, 1].map(() => new Compressor(fs))
   }
   configure(s: InsertSettings) {
     if (s.type !== 'limit') return
     this.inG = lin(s.input)
     this.outG = lin(s.output)
-    this.limit.thr = -0.1 - s.knee / 2
-    this.limit.knee = s.knee
-    this.limit.setTimes(s.attack / 1000, s.release / 1000)
-    this.squeeze.thr = -s.squeeze * 0.24
-    this.squeeze.makeup = lin(s.squeeze * 0.08)
+    this.link = s.link
+    this.auto = s.auto
+    for (const c of this.limit) {
+      c.ratio = 100
+      c.thr = -0.1 - s.knee / 2
+      c.knee = s.knee
+      c.setTimes(s.attack / 1000, s.release / 1000)
+    }
+    for (const c of this.squeeze) {
+      c.ratio = 3
+      c.setTimes(0.005, 0.15)
+      c.thr = -s.squeeze * 0.24
+      c.makeup = lin(s.squeeze * 0.08)
+    }
+  }
+  private gain(k: number, v: number, g: number): number {
+    if (this.squeeze[k].thr < 0) g *= this.squeeze[k].gain(v * g)
+    return g * this.limit[k].gain(v * g)
   }
   process(l: Float32Array, r: Float32Array, outL: Float32Array, outR: Float32Array, frames: number) {
-    const on = this.squeeze.thr < 0
+    const slow = 1 - Math.exp(-1 / (this.fs * 1.5))
     for (let i = 0; i < frames; i++) {
-      let g = this.inG
-      const v = Math.max(Math.abs(l[i]), Math.abs(r[i]))
-      if (on) g *= this.squeeze.gain(v * g)
-      g *= this.limit.gain(v * g)
-      outL[i] = Math.max(-1, Math.min(1, l[i] * g)) * this.outG
-      outR[i] = Math.max(-1, Math.min(1, r[i] * g)) * this.outG
+      const [a, b] = [Math.abs(l[i]), Math.abs(r[i])]
+      let to = 1
+      if (this.auto) {
+        const p = Math.max(a, b) ** 2
+        // the pauses do not count
+        if (p > 1e-6) this.power += (p - this.power) * slow
+        if (this.power > 1e-6) to = Math.min(4, Math.max(0.25, AUTO_LEVEL / Math.sqrt(this.power)))
+      }
+      this.ride += (to - this.ride) * slow
+      const g = this.inG * this.ride
+      const gl = this.gain(0, this.link ? Math.max(a, b) : a, g)
+      const gr = this.link ? gl : this.gain(1, b, g)
+      outL[i] = Math.max(-1, Math.min(1, l[i] * gl)) * this.outG
+      outR[i] = Math.max(-1, Math.min(1, r[i] * gr)) * this.outG
     }
   }
 }
 
 export function makeInsert(s: InsertSettings, fs: number): InsertFx {
   if (isMore(s.type)) return makeMore(s.type, fs)
+  if (isMod(s.type)) return makeMod(s.type, fs)
   switch (s.type) {
     case 'eq': return new GraphicEq()
     case 'premium': return new Premium(fs, s.name)

@@ -34,6 +34,7 @@ Her satır birim testleriyle (`packages/devices/cl5/src/**/*.test.ts`) ve taray�
 |---|---|---|
 | REV-X, REVERB HALL/ROOM/STAGE/PLATE, ST REVERB | ✅ | Bütün düğmeler çalışıyor; REV-X **DECAY** geç yankının yükselişini (zarfını) değiştirir (11 Aralık 2026) |
 | Diğer 46 tip (delay'ler, ECHO, CHORUS, FLANGE, PHASER, pitch'ler, TREMOLO, AUTO PAN, ROTARY, RING MOD., filtreler, ER/gate reverb'ler, kombinasyonlar, DISTORTION, AMP SIMULATE, COMP276/260, EQUALIZER601, OPENDECK, M.BAND, FREEZE) | ✅ | Her düğme adının söylediğini yapar; tip değişince boşluksuz geçiş; 2 IN tipler L ve R'yi ayrı duyar; FREEZE REC/PLAY ile kaydedip çalar |
+| Her tipin her düğmesi | ✅ | `fxKnobs.test.ts` hepsini tek tek dener (31 Aralık 2026). Yeni duyulanlar: birleşik delay'lerde HPF/LPF, pitch'lerde MODE, OPENDECK deck türleri, M.BAND DYNA. PRESENCE, Buss Comp 369 STEREO LINK, REVERB STAGE, on ayrı AMP TYPE. REVERSE GATE gerçekten ters. Tınılar kendi hesabımız, TODO(verify) |
 | TEMPO, NOTE, SYNC | ✅ | Gecikme ve hız değerlerine yansır |
 | MIDI CLK, MIDI tetikleri | ⛔ | Sitede MIDI kaynağı yok |
 | M.BAND ve COMP efektlerinin pencere içi GR göstergeleri | ✅ | Ses işleniyor, pencere içindeki GR çubukları gerçek kısmayı gösterir (11 Aralık 2026) |

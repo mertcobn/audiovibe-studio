@@ -315,7 +315,7 @@ describe('reverb in the EFFECT racks (reverb.ts; RM p141 MIX BAL, Data List)', (
     expect(reverbFeeds(d, 1, 32, consoleFeeds(d, 1, 32))[0]!.settings).toMatchObject({ tone: 'hall', time: 1.5, preDelay: 0.04 })
   })
 
-  it('ST REVERB: REV TYPE picks the tone; REVERB STAGE sounds as a hall', () => {
+  it('ST REVERB: REV TYPE picks the tone; REVERB STAGE has its own', () => {
     const d = produce(start, (x) => {
       x.racks.fx[0].effect = 'ST REVERB'
       x.racks.fx[0].fx.params = { 'REV TIME': 2000, 'REV TYPE': 'Plate', 'INI. DLY': 0 }
@@ -323,7 +323,7 @@ describe('reverb in the EFFECT racks (reverb.ts; RM p141 MIX BAL, Data List)', (
     })
     const rv = reverbFeeds(d, 1, 32, consoleFeeds(d, 1, 32))
     expect((rv[0]!.settings as ReverbSettings).tone).toBe('plate')
-    expect((rv[1]!.settings as ReverbSettings).tone).toBe('hall')
+    expect((rv[1]!.settings as ReverbSettings).tone).toBe('stage')
   })
 
   it('inputs: a 1 IN reverb sums L and R; a 2 IN reverb with both inputs takes half of each', () => {

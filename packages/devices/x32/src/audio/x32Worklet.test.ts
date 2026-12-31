@@ -138,8 +138,8 @@ describe('X32 mixer worklet', () => {
     const s = open()
     s.fx[4] = { type: 'PAN', params: [10, 0, 0, 100, 0, 0, 10, 50, 100], source: 12, sourceR: 12 }
     s.strips[0].insert = 5
-    const a = run(open(), { blocks: 40 }).outs[0][0]
-    const b = run(s, { blocks: 40 }).outs[0][0]
+    const a = run(open(), { blocks: 60 }).outs[0][0]
+    const b = run(s, { blocks: 60 }).outs[0][0]
     expect(Math.abs(b[Q - 1] - a[Q - 1])).toBeGreaterThan(1e-3)
   })
 })

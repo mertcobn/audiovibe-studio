@@ -154,8 +154,10 @@ export function Eq601() {
   const a = axes(104, 563, 20, 20000, 77, 57 / span, 20, 134)
   const at = B6.map((b, i) => {
     const kind = String(val(`${b} TYPE`))
+    // the types ending in 1 are first order
+    const order = kind.endsWith('1') ? '1' : ''
     if (!is(`${b} SW`)) return () => 0
-    return answer(...((i % 5 ? ['peak', num(`${b} F`), num(`${b} Q`), num(`${b} G`)] : /PF/.test(kind) ? [i ? 'lpf' : 'hpf', num(`${b} F`)] : [i ? 'hshelf' : 'lshelf', num(`${b} F`), Math.SQRT1_2, num(`${b} G`)]) as Shape))
+    return answer(...((i % 5 ? ['peak', num(`${b} F`), num(`${b} Q`), num(`${b} G`)] : /PF/.test(kind) ? [`${i ? 'lpf' : 'hpf'}${order}`, num(`${b} F`)] : [`${i ? 'hshelf' : 'lshelf'}${order}`, num(`${b} F`), Math.SQRT1_2, num(`${b} G`)]) as Shape))
   })
   const all = (hz: number) => at.reduce((v, f) => v + f(hz), 0)
   const xs = [235, 301, 366, 432, 498, 565]
