@@ -1,0 +1,51 @@
+# Efekt turu: her mikserde her efekt ekrandan seçilip dinlenir. Yalnız bu dalda çalışır.
+name: Efekt turu
+on:
+  push:
+    branches: ['claude/project-thread-wm3ihd']
+concurrency:
+  group: efekt-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  tur:
+    name: Efektler ${{ matrix.mikser }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        mikser: [cl5, dm7, pm7, x32]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Playwright ve Chromium
+        run: |
+          mkdir -p /tmp/pw && cd /tmp/pw
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: Seslerin Opus kopyaları
+        run: |
+          sudo apt-get install -y -qq ffmpeg > /dev/null
+          mkdir -p /tmp/e2e/opus
+          for f in apps/web/public/cl5/audio/ch*.m4a; do
+            ffmpeg -loglevel error -y -i "$f" -c:a libopus -b:a 48k /tmp/e2e/opus/$(basename "$f" .m4a).opus &
+          done
+          wait
+      - name: Tur
+        working-directory: apps/web
+        env:
+          NODE_PATH: /tmp/pw/node_modules
+          E2E_OPUS: /tmp/e2e/opus
+        run: node e2e/efektler.mjs ${{ matrix.mikser }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: efekt-ekran-${{ matrix.mikser }}
+          path: apps/web/e2e/out/
+          retention-days: 7
