@@ -132,11 +132,21 @@ const TOURS = {
       expect((await withModule('/dm7/src/live.ts', 'return m.dm7Live.getState().state.rack.fx[0].type')) === t, 'tür seçilmedi')
     })
     await sp.screenshot({ path: OUT + 'efekt-dm7.png' })
-    // Premium: on CH 1 alone, in STEREO
-    await withModule('/dm7/src/live.ts', `m.editDm7((d) => { d.channels.forEach((c, i) => { c.toStereo = i === 0; c.pan = 0 }) })`)
+    // Premium: on the loudest channel, alone in STEREO
+    const alone = (k) => withModule('/dm7/src/live.ts', `m.editDm7((d) => { d.channels.forEach((c, i) => { c.toStereo = i === ${k}; c.pan = 0 }) })`)
+    let best = [-1, -200]
+    for (let k = 0; k < 32; k++) {
+      await alone(k)
+      await sp.waitForTimeout(120)
+      const v = (await hear(500))[0]
+      if (v > best[1]) best = [k, v]
+    }
+    await alone(best[0])
+    console.log(`Premium kanalı CH ${best[0] + 1}`, await hear(2000))
     await btn('tab-0').click()
     await btn('pr-type-Portico5033').click()
-    for (let i = 0; i < 3 && (await withModule('/dm7/src/live.ts', 'return m.dm7Live.getState().state.rack.premium[0].ch')) !== 0; i++) await btn('pr-ch-next').click()
+    for (let i = 0; i < 40 && (await withModule('/dm7/src/live.ts', 'return m.dm7Live.getState().state.rack.premium[0].ch')) !== best[0]; i++) await btn('pr-ch-next').click()
+    console.log('Insert alanı', await withModule('/dm7/src/live.ts', 'return JSON.stringify(m.dm7Live.getState().state.rack.premium[0])'))
     for (const t of pr) await effect(`Premium ${t}`, async () => { await btn(`pr-type-${t}`).click() })
   },
   async pm7() {
