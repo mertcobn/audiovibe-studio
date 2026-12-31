@@ -1,28 +1,33 @@
 // Where everything sits on the Analog splitter 32. Pure data, no React.
 //
-// A generic passive 32-channel 1:2 splitter (no brand, Mert gave no model): 4U, 19-inch rack, 483 ×
+// A made-up passive 32-channel 1:2 splitter (no brand: Mert, 31 December 2026): 4U, 19-inch rack, 483 ×
 // 177 mm. Front: 32 inputs (XLR female) and their direct outputs A (XLR male, wired straight through).
 // Rear: the transformer-isolated outputs B (XLR male), each with its GND LIFT switch.
-// 1 mm = 2400 / 483 px: canvas 2400 × 880.
+// 1 mm = 2400 / 483 px: canvas 2400 × 880. Connectors are true to size: a 26 × 31 mm flange, 16 in a row.
 
 export const CANVAS = { width: 2400, height: 880 } as const
-export const EAR_W = 150
 export const COLS = 16
-export const XLR_R = 40
+/** Round body of a connector, and half the width and height of its flange. */
+export const XLR_R = 56
+export const FLANGE = { w: 65, h: 77 } as const
 
 /** Centre x of column 0…15. */
-export const colX = (c: number) => 270 + c * 124
+export const colX = (c: number) => 195 + c * 134
 /** The rows of connectors, top to bottom (front: IN 1-16, IN 17-32, A 1-16, A 17-32; rear: B 1-16, B 17-32). */
 export const FRONT_ROWS = [
-  { prefix: 'IN', from: 1, y: 230 },
-  { prefix: 'IN', from: 17, y: 380 },
-  { prefix: 'A', from: 1, y: 600 },
-  { prefix: 'A', from: 17, y: 750 },
+  { prefix: 'IN', from: 1, y: 176 },
+  { prefix: 'IN', from: 17, y: 364 },
+  { prefix: 'A', from: 1, y: 588 },
+  { prefix: 'A', from: 17, y: 776 },
 ] as const
 export const REAR_ROWS = [
-  { prefix: 'B', from: 1, y: 330 },
-  { prefix: 'B', from: 17, y: 640 },
+  { prefix: 'B', from: 1, y: 258 },
+  { prefix: 'B', from: 17, y: 596 },
 ] as const
+/** Middle of the channel number's label, over its connector. */
+export const LABEL_UP = 93
+/** Middle of the GND LIFT switch, under its connector. */
+export const LIFT_DOWN = 126
 
 export interface JackPlace {
   id: string

@@ -16,7 +16,7 @@ Bir işe başlanınca buradan seçilir ve kendi planı `docs/superpowers/plans/`
 | 1 | Dışarıya açılışı bitir (H1-H4) | Sürüyor, yarım kalmasın | Yok |
 | 2 | ~~Performans işleri (B1-B7)~~ ✅ bitti | | |
 | 3 | ~~Otomatik testler (G1, G2)~~ ✅ bitti (CL5'in eski e2e betikleri hariç) | | |
-| 4 | ~~Rio3224-D ayarlarını tutsun (E2), Splitter çizimi (E3)~~ ✅ bitti | | Splitter marka/modeli verilirse o çizilir |
+| 4 | ~~Rio3224-D ayarlarını tutsun (E2), Splitter çizimi (E3)~~ ✅ bitti | | |
 | 5 | Gerçek CL5 dosyası (C1, C2) | Projenin asıl amacı | CL Editor'dan iki örnek dosya |
 | 6 | Yüklenen sesleri hesaba taşı (A4; sıkıştırma D3 bitti) | Başka bilgisayardan açma | Supabase depolama kararı |
 | 7 | Ek özellikler (F1 kanal listesi, F2 virtual soundcheck, E6 kayıt cihazı, ~~F3 sahne haritası~~ F6'ya katıldı, F4 şablonlar; F6 Sahne ✅) | Siteyi gerçek bir hazırlık aracına çevirir | Hangileri, hangi sırayla |
@@ -158,7 +158,7 @@ Bugün "dışa aktar" bizim kendi dosyamızı indiriyor ve gerçek konsol bunu a
 
 **E3. Analog splitter'ın kendi çizimi** · ✅ (11 Aralık 2026, genel "Analog splitter 32")
 - `packages/devices/splitter32`: ön panelde INPUT 1-32 ve A · DIRECT OUT 1-32, arkada B · ISOLATED OUT 1-32 ve her B'nin GND LIFT anahtarı (projeyle saklanır). Ön/arka düğmesi var, kablolar iki yüzden de takılır.
-- Mert'ten (isteğe bağlı): gerçek bir marka/model verilirse onun görünümüne geçilir.
+- ✅ 31 Aralık 2026: gerçekçi görünüm (Mert: marka ve model yok, yalnız görünüş; özellikler aynı).
 
 **E4. Yeni mikserler ve cihazlar** · 🟡 · Ö3
 - ✅ Behringer X32 ilk sürüm (11 Aralık 2026, `packages/devices/x32`, tasarım `docs/superpowers/specs/2026-12-11-x32-design.md`): üst yüzey, ekran (HOME/METERS), arka panel; girişler doğrudan X32'nin arkasına (Rio yok); kanal/aux/FX return, gate, 4 bant EQ, kompresör, 16 bus, matrix, main LR + C, DCA, mute grup, solo, monitör/kulaklık; ses CL5'in EQ ve dinamik kodunu kullanır.

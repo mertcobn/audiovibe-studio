@@ -88,6 +88,27 @@ await step('tabs: drag to reorder, right-click to rename', async () => {
   expect(tabs.includes('FOH splitter'), `after rename: ${tabs}`)
   await page.screenshot({ path: OUT + 'tabs.png' })
 })
+await step('splitter tab: front and rear of the unit; its jacks and GND LIFT take clicks', async () => {
+  await page.getByRole('tab', { name: 'FOH splitter', exact: true }).click()
+  await page.locator('svg.spl-front').waitFor()
+  for (const id of ['IN1', 'IN32', 'A16', 'A17']) {
+    await page.locator(`[data-jack="${id}"]`).click()
+    await page.locator(`[data-jack="${id}"][data-selected="true"]`).waitFor()
+    await page.getByRole('button', { name: 'Kapat' }).click()
+  }
+  await page.screenshot({ path: OUT + 'splitter-front.png' })
+  await page.getByRole('button', { name: 'Arka panel' }).click()
+  await page.locator('svg.spl-rear').waitFor()
+  await page.locator('[data-jack="B1"]').click()
+  await page.locator('[data-jack="B1"][data-selected="true"]').waitFor()
+  await page.getByRole('button', { name: 'Kapat' }).click()
+  await page.locator('[data-control="lift3"]').click()
+  await page.locator('[data-control="lift3"][data-on="true"]').waitFor()
+  await page.screenshot({ path: OUT + 'splitter-rear.png' })
+  await page.locator('[data-control="lift3"]').click()
+  await page.locator('[data-control="lift3"][data-on="false"]').waitFor()
+  await page.getByRole('button', { name: 'Ön panel' }).click()
+})
 await step('CL5 and Rio tabs are fitted device views with fullscreen', async () => {
   for (const tab of ['CL5 1', 'Rio3224-D3 1']) {
     await page.getByRole('tab', { name: tab, exact: true }).click()
