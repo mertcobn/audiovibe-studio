@@ -102,7 +102,7 @@ export function Shell() {
         className="flex w-[240px] flex-none flex-col gap-1.5 overflow-y-auto border-r border-border bg-sidebar px-3.5 py-[18px] phone:fixed phone:inset-y-0 phone:left-0 phone:z-50 phone:w-[min(280px,85vw)] phone:pb-[max(18px,env(safe-area-inset-bottom))] phone:pt-[max(18px,env(safe-area-inset-top))] phone:shadow-[var(--shadow)] phone:transition-[translate,visibility] phone:data-[open=false]:invisible phone:data-[open=false]:-translate-x-full"
       >
         <div className="mb-2 flex items-center justify-between gap-2">
-          <Link to="/" className="font-mono text-[17px] font-medium">{t('app.name')}</Link>
+          <Link to="/panel" className="font-mono text-[17px] font-medium">{t('app.name')}</Link>
           <div className="flex items-center gap-1">
             <button type="button" aria-label={t('sidebar.closeMenu')} onClick={() => setMenu(false)} className="grid size-9 place-items-center rounded-md text-lg text-ink-soft hover:bg-hover desk:hidden">×</button>
           </div>

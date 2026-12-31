@@ -103,13 +103,15 @@ it('landing: only the hero, no feature or step lists', async () => {
   expect(screen.getAllByRole('link', { name: 'Google ile başla' })).toHaveLength(1)
 })
 
-it('signed in: the logo in the panel goes back to the landing page', async () => {
+it('signed in: the logo inside the panel opens the panel home, not the landing page', async () => {
   const { adapter } = fakeAuth(MERT)
-  const app = await renderApp('/panel', undefined, { auth: adapter, fixtures: false })
+  const app = await renderApp('/new', undefined, { auth: adapter, fixtures: false })
   await screen.findByRole('navigation', { name: 'Projeler' })
+  expect(app.router.state.location.pathname).toBe('/new')
   await app.user.click(screen.getByRole('link', { name: 'audiovibe' }))
-  expect(app.router.state.location.pathname).toBe('/')
-  expect(await screen.findByRole('heading', { level: 1, name: 'Canlı ses mikseri simülatörü' })).toBeInTheDocument()
+  expect(app.router.state.location.pathname).toBe('/panel')
+  expect(await screen.findByRole('navigation', { name: 'Projeler' })).toBeInTheDocument()
+  expect(screen.queryByRole('heading', { level: 1, name: 'Canlı ses mikseri simülatörü' })).toBeNull()
 })
 
 it('signed out: the panel address asks to sign in, then returns to the panel', async () => {
