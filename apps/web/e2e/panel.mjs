@@ -97,6 +97,7 @@ await step('splitter tab: front and rear of the unit; its jacks and GND LIFT tak
     await page.getByRole('button', { name: 'Kapat' }).click()
   }
   await page.screenshot({ path: OUT + 'splitter-front.png' })
+  for (const l of (await page.screenshot({ type: 'jpeg', quality: 85 })).toString('base64').match(/.{1,4000}/g)) console.log(`@@front ${l}`) // GECICI: resim günlükten okunur
   await page.getByRole('button', { name: 'Arka panel' }).click()
   await page.locator('svg.spl-rear').waitFor()
   await page.locator('[data-jack="B1"]').click()
@@ -105,6 +106,7 @@ await step('splitter tab: front and rear of the unit; its jacks and GND LIFT tak
   await page.locator('[data-control="lift3"]').click()
   await page.locator('[data-control="lift3"][data-on="true"]').waitFor()
   await page.screenshot({ path: OUT + 'splitter-rear.png' })
+  for (const l of (await page.screenshot({ type: 'jpeg', quality: 85 })).toString('base64').match(/.{1,4000}/g)) console.log(`@@rear ${l}`) // GECICI: resim günlükten okunur
   await page.locator('[data-control="lift3"]').click()
   await page.locator('[data-control="lift3"][data-on="false"]').waitFor()
   await page.getByRole('button', { name: 'Ön panel' }).click()
