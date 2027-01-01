@@ -316,7 +316,7 @@ describe('the site\'s sounds (26 channels) are plugged into the first Rio', () =
     expect(out.deviceState?.['rio1608d2-1']).toBeUndefined()
   })
 
-  it.each(['rio1608d', 'ri8d', 'ro8d'])('a saved project with a %s (on the site for a few hours) opens without it, the rest stays', (type) => {
+  it.each(['rio1608d', 'ri8d', 'ro8d', 'dm7ctl'])('a saved project with a %s (on the site for a few hours) opens without it, the rest stays', (type) => {
     let ws = add(add(add(toggleSource(base(), 'builtin'), 'cl5').ws, 'rio3224d').ws, 'iem').ws
     ws = { ...ws, deviceState: { 'cl5-1': { value: 1 } } }
     const kept = normalizeWorkspace(readStored(JSON.parse(JSON.stringify(ws)))!)

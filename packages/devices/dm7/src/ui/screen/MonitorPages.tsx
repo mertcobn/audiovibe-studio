@@ -1,8 +1,6 @@
 // MONITOR (RM p.225-244): the page with the four rows, and the screens of MONITOR, CUE, OSCILLATOR, TALKBACK and PHONES.
 // 540 × 244 layout (parts.tsx).
 
-import { SPEAKERS } from '../ctl/fns'
-import { useCtlOnline } from '../ctl/online'
 import { useState } from 'react'
 import type { Draft } from 'immer'
 import type { Dm7Meters } from '../../meters'
@@ -107,7 +105,7 @@ function MonitorOverview({ s, edit, open, openPhones }: { s: Dm7State; edit: Edi
       <rect x={487} y={37} width={49} height={52} rx={1.5} className="dm7-s-group" />
       <text x={511.5} y={45} className="dm7-s-t5 is-bold">Dimmer</text>
       <Check id="mon-ov-dim-a" x={490} y={50} w={21} h={13} text="DIM A" cls="t4" on={m.dim} onClick={() => edit((d) => { d.monitor.dim = !m.dim })} />
-      <Check id="mon-ov-dim-b" x={512} y={50} w={21} h={13} text="DIM B" cls="t4" on={m.dimB} onClick={() => edit((d) => { d.monitor.dimB = !m.dimB })} />
+      <Check id="mon-ov-dim-b" x={512} y={50} w={21} h={13} text="DIM B" cls="t4" on={m.dim} onClick={() => edit((d) => { d.monitor.dim = !m.dim })} />
       <Num s={s} edit={edit} id="mon-ov-dimlevel" tt="f:monitor.dimLevel" x={492} y={67} w={40} title="Dimmer" value={f2(m.dimLevel)} bar={lvl(m.dimLevel)} />
       {cueBox('A', 30)}
       {cueBox('B', 258)}
@@ -503,13 +501,11 @@ function InsertBtn({ s, edit, id, at, x, y, w, h }: { s: Dm7State; edit: Edit; i
 }
 
 /** MONITOR screen (RM p.226-228): a row for MONITOR A and B, between them Monitor Source Define, Dimmer, COMM and the PHONES level.
- * Not here: Dimmer on CUE and on TB, Source Select's Mix mode. */
+ * Not here: Dimmer on CUE and on TB, Speaker Select, Source Select's Mix mode. */
 function MonitorScreen({ s, edit }: { s: Dm7State; edit: Edit }) {
   const m = s.monitor
   const [port, setPort] = useState<{ src: string; title: string } | null>(null)
   const [define, setDefine] = useState(false)
-  const [speaker, setSpeaker] = useState(false)
-  const ctl = useCtlOnline()
   const sc = s.setup.delayScale
   const box = (x: number, y: number, w: number, h: number, title = '') => (
     <g>
@@ -569,16 +565,9 @@ function MonitorScreen({ s, edit }: { s: Dm7State; edit: Edit }) {
         })}
         {box(468, y, 68, 76)}
         <Check id={`${p}-out`} x={472} y={y + 4} w={60} h={20} text="Output" on={monitorOut(s, id)} cls="t6" onClick={() => edit((d) => toggleMonitorOut(d, id))} />
-        {ctl
-          // "When DM7 Control is connected: The display turns off, and the monitor level is adjusted using DM7 Control" (RM p.228 x)
-          ? <rect data-screen-btn={`${p}-fader`} x={472} y={y + 28} width={60} height={24} rx={0.8} className="dm7-s-black" />
-          : (
-            <g>
-              <Num s={s} edit={edit} id={`${p}-fader`} tt={k ? 'f:monitor.levelB' : 'f:monitor.level'} x={472} y={y + 28} w={60} h={24} title="Fader" value={f2(monitorLevel(s, id))} bar={lvl(monitorLevel(s, id))} />
-              <Btn id={`${p}-level-down`} x={472} y={y + 56} w={29} h={16} text="-" cls="t6" onClick={() => edit((d) => stepMonitorLevel(d, -1, id))} />
-              <Btn id={`${p}-level-up`} x={503} y={y + 56} w={29} h={16} text="+" cls="t6" onClick={() => edit((d) => stepMonitorLevel(d, 1, id))} />
-            </g>
-          )}
+        <Num s={s} edit={edit} id={`${p}-fader`} tt={k ? 'f:monitor.levelB' : 'f:monitor.level'} x={472} y={y + 28} w={60} h={24} title="Fader" value={f2(monitorLevel(s, id))} bar={lvl(monitorLevel(s, id))} />
+        <Btn id={`${p}-level-down`} x={472} y={y + 56} w={29} h={16} text="-" cls="t6" onClick={() => edit((d) => stepMonitorLevel(d, -1, id))} />
+        <Btn id={`${p}-level-up`} x={503} y={y + 56} w={29} h={16} text="+" cls="t6" onClick={() => edit((d) => stepMonitorLevel(d, 1, id))} />
       </g>
     )
   }
@@ -587,14 +576,11 @@ function MonitorScreen({ s, edit }: { s: Dm7State; edit: Edit }) {
     <g>
       {row('A', 47)}
       {row('B', 165)}
-      {box(4, 126, 72, 36)}
-      <Btn id="mon-define" x={8} y={134} w={64} h={20} text="Source Define" cls="t4" onClick={() => setDefine(true)} />
-      {box(79, 126, 110, 36, 'Speaker Select')}
-      {SPEAKERS.map((sp, k) => <Check key={sp} id={`mon-speaker-${sp.toLowerCase()}`} x={82 + k * 26} y={138} w={25} h={19} text={sp} on={m.speaker === sp} cls="t4" onClick={() => edit((d) => { d.monitor.speaker = sp })} />)}
-      <Btn id="mon-speaker-setup" x={162} y={138} w={24} h={19} text="Setup" cls="t3" onClick={() => setSpeaker(true)} />
-      {box(192, 126, 115, 36, 'Dimmer')}
-      <Num s={s} edit={edit} id="mon-dimlevel" tt="f:monitor.dimLevel" x={195} y={137} w={42} h={21} title="Dimmer" value={f2(m.dimLevel)} bar={(m.dimLevel + 40) / 40} />
-      {['A', 'B'].map((t, k) => <Check key={t} id={k ? 'mon-dim-b' : 'mon-dim'} x={240 + k * 33} y={138} w={31} h={19} text={`DIM ${t}`} on={k ? m.dimB : m.dim} cls="t5" onClick={() => edit((d) => { if (k) d.monitor.dimB = !m.dimB; else d.monitor.dim = !m.dim })} />)}
+      {box(4, 126, 128, 36)}
+      <Btn id="mon-define" x={14} y={134} w={108} h={20} text="Monitor Source Define" cls="t5" onClick={() => setDefine(true)} />
+      {box(135, 126, 172, 36, 'Dimmer')}
+      <Num s={s} edit={edit} id="mon-dimlevel" tt="f:monitor.dimLevel" x={141} y={137} w={54} h={21} title="Dimmer" value={f2(m.dimLevel)} bar={(m.dimLevel + 40) / 40} />
+      {['A', 'B'].map((t, k) => <Check key={t} id={k ? 'mon-dim-b' : 'mon-dim'} x={201 + k * 51} y={138} w={48} h={19} text={`DIM ${t}`} on={m.dim} cls="t5" onClick={() => edit((d) => { d.monitor.dim = !m.dim })} />)}
       {box(310, 126, 92, 36, 'COMM')}
       <Num s={s} edit={edit} id="mon-comm-level" tt="f:monitor.comm.level" x={316} y={137} w={40} h={21} title="Level" value={f2(m.comm.level)} bar={lvl(m.comm.level)} />
       <Check id="mon-comm-on" x={360} y={138} w={36} h={19} text="ON" on={m.comm.on} cls="t5" onClick={() => edit((d) => { d.monitor.comm.on = !m.comm.on })} />
@@ -604,41 +590,7 @@ function MonitorScreen({ s, edit }: { s: Dm7State; edit: Edit }) {
       <Btn id="mon-phones-up" x={503} y={138} w={26} h={19} text="+" cls="t6" onClick={() => phones(1)} />
       {port && <PortWindow s={s} edit={edit} src={port.src} title={port.title} onClose={() => setPort(null)} />}
       {define && <DefineWindow s={s} edit={edit} onClose={() => setDefine(false)} />}
-      {speaker && <SpeakerWindow s={s} edit={edit} onClose={() => setSpeaker(false)} />}
     </g>
-  )
-}
-
-/** Setup Speaker (RM p.228): the output ports of L, R and C for MAIN, ALT1 and ALT2. MAIN is where PATCH has MONITOR A. */
-function SpeakerWindow({ s, edit, onClose }: { s: Dm7State; edit: Edit; onClose: () => void }) {
-  const [at, setAt] = useState<[number, number] | null>(null)
-  const { spk } = s.monitor
-  const ports = (k: number, n: number) => (k ? (spk[k - 1][n] < 0 ? [] : [OUTPUT_PORTS[spk[k - 1][n]]]) : s.patch.outputs.flatMap((q, j) => (q === `monA${'LRC'[n]}` ? [OUTPUT_PORTS[j]] : [])))
-  if (at) {
-    const [k, n] = at
-    const title = `${SPEAKERS[k]} ${'LRC'[n]}`
-    if (!k) return <PortWindow s={s} edit={edit} src={`monA${'LRC'[n]}`} title={title} onClose={() => setAt(null)} />
-    return (
-      <Sheet id="port" title={`PORT SELECT  ${title}`} onClose={() => setAt(null)}>
-        <AssignButtons prefix="port-sel" list={OUTPUT_PORTS.map((p, j) => [`${j + 1}`, p, spk[k - 1][n] === j])} cols={10} y={26} h={21} onTap={(j) => edit((d) => {
-          const own = d.monitor.spk[k - 1]
-          const was = own[n] === j
-          own.forEach((x, i) => { if (x === j) own[i] = -1 })
-          own[n] = was ? -1 : j
-        })} />
-      </Sheet>
-    )
-  }
-  return (
-    <Sheet id="speaker" title="SETUP SPEAKER" onClose={onClose}>
-      {['L', 'R', 'C'].map((t, n) => <text key={t} x={200 + n * 110} y={56} className="dm7-s-t6 is-bold">{t}</text>)}
-      {SPEAKERS.map((sp, k) => (
-        <g key={sp}>
-          <text x={90} y={84 + k * 44} className="dm7-s-t6 is-bold">{sp}</text>
-          {[0, 1, 2].map((n) => { const l = ports(k, n); return <Btn key={n} id={`speaker-${sp.toLowerCase()}-${'lrc'[n]}`} x={150 + n * 110} y={68 + k * 44} w={100} h={28} text={l.length > 1 ? `${l[0]} +` : l[0] ?? '---'} cls="t5" onClick={() => setAt([k, n])} /> })}
-        </g>
-      ))}
-    </Sheet>
   )
 }
 

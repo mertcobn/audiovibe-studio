@@ -2,24 +2,25 @@
 // front photo shows it, panel/controls.tsx the parts that move (keys, fader caps, knobs); here they get their
 // places and jobs, with the three live touch screens (Screens.tsx).
 
-import { useRef, useState, useSyncExternalStore, type ComponentProps } from 'react'
-import type { Draft } from 'immer'
+import { useRef, useState, useSyncExternalStore, type ComponentProps, type CSSProperties } from 'react'
+import { produce, type Draft } from 'immer'
 import { dm7Live } from '../live'
-import { selTempLink, togglePair } from '../model/chjob'
-import { cuedCh, cuedOut, toggleCueChannel, toggleCueOut } from '../model/cue'
+import { syncChPairs, selTempLink, syncLinks, syncTempLink, togglePair } from '../model/chjob'
+import { syncPairs } from '../model/pairs'
+import { cuedCh, cuedOut, faderReleasesCue, toggleCueChannel, toggleCueOut } from '../model/cue'
 import { TEMPOS, tapTempo } from '../model/rack'
-import { autoSelect, bankSelect, onState, pressOn, touchSelect } from '../model/pref'
-import { Control } from './ctl/Control'
-import { useCtlOnline } from './ctl/online'
-import { lightVars } from './lights'
-import { useConsole } from './useConsole'
+import { autoSelect, bankSelect, onState, pressOn, settle, touchSelect } from '../model/pref'
+import { afterEdit } from './recall'
+import { enforce } from '../model/users'
+import { keepHa } from '../model/danteNet'
+import { takeApplied } from '../model/scenes'
 import { useBlink } from './blink'
 import { dawOf, pressDcaDaw } from '../model/dawRemote'
 import { closeRoll, pressRoll, rolledOn, scrollRoll } from '../model/rollOut'
 import { bankOf, pressBank, pressEncoderMode, pressHome, pressSendsOnFader, stepScene, turnBayEncoder, viewOf, type Bay } from '../model/panel'
 import { EncoderModeScreen, SendsOnFaderScreen } from './screen/PanelPages'
-import { DM7_CANVAS as C, DM7_SIDECAR_WIDTH } from '../layout'
-import { OFF_DB, type Dm7State } from '../model/state'
+import { DM7_CANVAS as C } from '../layout'
+import { OFF_DB, createDm7State, type Dm7State } from '../model/state'
 import { LockScreen, OverviewScreen, TopLayer, SCREEN_H, SCREEN_W, SelectedScreen, UTIL_H, UTIL_W, UtilityScreen } from './Screens'
 import { assignAssist } from '../model/assist'
 import { turnTt } from './screen/touch'
@@ -32,19 +33,40 @@ export { faderDb, faderY } from './panel/scale'
 export interface Dm7FrontProps {
   label: string
   state?: Dm7State
-  /** A DM7 Control is bolted to the right of it (Side Car). */
-  sidecar?: boolean
   onStateChange?: (state: Dm7State) => void
 }
 
 interface StripModel { selected: boolean; on: boolean; blink?: boolean; db: number; cued: boolean; select?: () => void; ch?: number; toggleOn: () => void; touch?: () => void; cue?: () => void; setDb: (db: number) => void; turn?: (n: number) => void }
 
-export function Dm7Front({ label, state: given, onStateChange, sidecar = false }: Dm7FrontProps) {
-  const online = useCtlOnline()
-  const { state, edit } = useConsole(given, onStateChange)
+/** GENERAL › Brightness and Contrast of the panel (RM p.94), read by dm7.css. */
+const lightVars = ({ setup: { lights: l } }: Dm7State) => ({ '--dm7-panel': `${Math.round((l.panel / 15) * 100)}%`, '--dm7-lcd': 1 - (l.lcd / 15) * (0.55 + 0.45 * Math.min(1, l.contrast / 10)), '--dm7-bar': (l.bar / 15) * (l.lcd / 15) }) as CSSProperties
+
+export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) {
+  const [own, setOwn] = useState(createDm7State)
   const [shift, setShift] = useState(false)
   /** The channel whose [SEL] is held down (CHANNEL PAIR shortcut). */
   const selHeld = useRef<number | null>(null)
+  const state = given ?? own
+  // the latest state, also for edits that come later (scene fades) or twice before a render
+  const latest = useRef(state)
+  latest.current = state
+  const commit = (next: Dm7State) => {
+    latest.current = next
+    if (!given) setOwn(next)
+    onStateChange?.(next)
+    afterEdit(next, (fn) => set(produce(latest.current, fn), true))
+  }
+  /** `free`: the console's own doing (a scene's fade), which no user level stops. */
+  const set = (edited: Dm7State, free = false) => {
+    const linked = syncPairs(latest.current, syncChPairs(latest.current, syncTempLink(latest.current, syncLinks(latest.current, edited))))
+    const next = produce(linked, (d) => {
+      settle(latest.current, d)
+      faderReleasesCue(latest.current, d)
+    })
+    const recalled = takeApplied()
+    commit(free ? next : keepHa(latest.current, enforce(latest.current, next, recalled)))
+  }
+  const edit = (fn: (d: Draft<Dm7State>) => void) => set(produce(latest.current, fn))
   // Rio UNIT IDs on the Dante network, for what the PATCH screen names (DANTE n or OMNI n)
   const units = useSyncExternalStore(dm7Live.subscribe, () => dm7Live.getState().units)
   const ui = state.ui
@@ -186,10 +208,9 @@ export function Dm7Front({ label, state: given, onStateChange, sidecar = false }
   const tt = (id: string, g: SectionGeo) => <Knob id={id} x={g.tt} y={528} chrome onTurn={ttTurn} />
 
   return (
-    <svg className={`dm7-root${state.pref.assist && state.setup.lights.panel < 8 ? ' is-assist' : ''}`} style={lightVars(state.setup.lights)} width={sidecar ? DM7_SIDECAR_WIDTH : C.width} height={C.height} viewBox={`0 0 ${sidecar ? DM7_SIDECAR_WIDTH : C.width} ${C.height}`} role="img" aria-label={`${label} · DM7`}>
+    <svg className={`dm7-root${state.pref.assist && state.setup.lights.panel < 8 ? ' is-assist' : ''}`} style={lightVars(state)} width={C.width} height={C.height} viewBox={`0 0 ${C.width} ${C.height}`} role="img" aria-label={`${label} · DM7`}>
       <ControlDefs />
       <Body tap={ui.udkTap} />
-      {sidecar && <g className={online ? undefined : 'dm7c-off'}><Control state={state} edit={edit} linked />{!online && <rect x={C.width} width={DM7_SIDECAR_WIDTH - C.width} height={C.height} className="dm7-s-hitbox" data-wheel="" />}</g>}
       {LEFT.map((xb, i) => drawStrip(`l-${i + 1}`, xb, strip(0, i)))}
       {CENTRE.map((xb, i) => drawStrip(`c-${i + 1}`, xb, strip(1, i)))}
       {RIGHT.map((xb, i) => drawStrip(`r-${i + 1}`, xb, right[i]))}

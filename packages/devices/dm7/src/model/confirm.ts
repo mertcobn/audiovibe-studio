@@ -45,9 +45,6 @@ function run(d: Draft<Dm7State>, kind: Kind, arg: unknown): void {
   }
 }
 
-/** The job at once, whatever PREFERENCE says (the DM7 Control in Remote: no question on the DM7, RM p.158). */
-export const runNow = (d: Draft<Dm7State>, kind: 'store' | 'update' | 'recall', title = ''): void => run(d, kind, title)
-
 export function request<K extends Kind>(d: Draft<Dm7State>, kind: K, ...arg: Jobs[K] extends undefined ? [] : [Jobs[K]]): void {
   if (kind === 'recall' && !sceneAt(d as Dm7State, d.ui.scene)) return
   if (kind === 'update' && !sceneAt(d as Dm7State, d.ui.sceneCur)) return

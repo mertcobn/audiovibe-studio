@@ -31,7 +31,6 @@ Bir mikseri orijinal kılavuzuyla karşılaştırırken buradan başla: hangi PD
 
 | Dosya | Yer | Ne | Sürüm | Sayfa |
 |---|---|---|---|---|
-| `kilavuz.pdf` | `ekipman/yamaha-dm7-control/` | DM7 Control Owner's Manual: panel, menü, bağlantı | | |
 | `kilavuz-referans.pdf` (**RM**) | `ekipman/yamaha-dm7/` | DM7 series Reference Manual: ekranlar ve işlevler, asıl kaynak | E0, 09/2026 | 467 |
 | `kilavuz.pdf` (**OM**) | aynı | DM7, DM7 Compact Owner's Manual: paneller, kurulum | A0, 03/2023 | 24 |
 | `veri-sayfasi.pdf` | aynı | DM7 Data Sheet: sayılar, ölçüler | 09/2023 | 12 |

@@ -6,7 +6,6 @@ import { createDelayScale, type DelayScale } from '@audiovibe/cl5/model/delay'
 import { DANTE_OUTS, RIO_OUTS } from './patch'
 import { createNet, repairNet, type DanteNet } from './danteNet'
 import { AES_FS, createIo, OUT_GAIN, SIDE, type Io } from './ports'
-import { createCtl, repairCtl, type Ctl } from './ctl'
 import { createUsers, repairUsers, type Users } from './users'
 import { createDaw, type DawRemote } from './dawRemote'
 import { ROUTE_FACTORY } from './sendPoint'
@@ -155,12 +154,7 @@ export interface Monitor {
   outB: boolean
   levelB: number
   dim: boolean
-  /** DIM B; `dim` is DIM A. */
-  dimB: boolean
   dimLevel: number
-  /** Monitor A's Speaker Select (RM p.228) and ALT1's, ALT2's output ports for L, R, C (-1 none); MAIN plays where PATCH has MON A. */
-  speaker: string
-  spk: number[][]
   /** MONITOR screen (RM p.226-227) for A and B: Delay, Out Mode 'DOWNMIX' (LR + C DOWNMIX), 'MONO' or 'LCR', Center CH, CUE and COMM
    * Interrupt, Insert ON (the plug-ins: Premium racks on MON_INSERTS, model/rack.ts). */
   mon: { delay: { on: boolean; ms: number }; mode: string; center: boolean; cueInt: boolean; comm: boolean; insOn: boolean }[]
@@ -349,8 +343,6 @@ export interface Dm7State {
   io: Io
   /** USER SETUP: who is logged in, the keys, the guest's rights (model/users.ts). */
   users: Users
-  /** The DM7 Control's assignments and DM7 CONTROL SETUP (model/ctl.ts). */
-  ctl: Ctl
   /** Stored scenes, sorted by number. */
   scenes: SceneEntry[]
   /** SAVE/LOAD › INTERNAL storage: settings files saved on the console (USB1/USB2 have no drive here). */
@@ -391,8 +383,6 @@ export interface Dm7State {
      * `encoder`: the bay encoders' function: 'screen' (Screen Encoder) or a Channel Encoder parameter ('gain', 'dgain', 'pan'). */
     /** Everything cued, oldest first: 'ch n' and the ids of `cueOut` (`cue` / `cueOut` hold the last one); Mix CUE hears them all. */
     cueSet: string[]
-    /** [PREVIEW] of the DM7 Control: the panel shows the selected scene, the sound stays (model/scenes.ts). */
-    preview: boolean
     /** `selOut`: an output or DCA strip selected with its [SEL] ('mix n', 'dca n', 'st', 'mono'; '' a channel is selected). */
     selOut: string
     bankC: number; viewL: string; viewC: string; sofScreen: number; encScreen: number; sofLast: number
@@ -529,7 +519,7 @@ export function createDm7State(): Dm7State {
     dcas: times(DCAS, (i) => ({ name: `DCA ${i + 1}`, fader: 0, mute: false })),
     muteGroups: times(MUTE_GROUPS, () => false),
     monitor: {
-      phones: -20, level: -20, sel: 'A', srcA: 0, srcB: 0, defines: times(8, (n) => MONITOR_SOURCE_IDS.map((id) => n === 0 && (id === 'stL' || id === 'stR'))), outB: true, levelB: -20, dim: false, dimB: false, dimLevel: -20, speaker: 'MAIN', spk: [[-1, -1, -1], [-1, -1, -1]], mon: times(2, () => ({ delay: { on: false, ms: 0 }, mode: 'LCR', center: true, cueInt: true, comm: true, insOn: true })), cueMode: 'last', cueLevel: 0, cuePost: false, cueDest: times(CHANNELS, () => 'A'), cues: times(2, () => ({ inPt: 'PFL', dcaPt: 'PRE PAN', outPt: 'AFL', mode: 'last', level: 0, out: true, inTrim: 0, dcaTrim: 0, outTrim: 0, followPan: false, unity: false, mono: false })), ph: times(2, () => ({ link: false, cue: true, comm: true, center: true, monPre: false, cuePre: false })), phIns: true, soloSafe: times(CHANNELS, () => false), cueRelease: false, cueThreshold: -60, backstop: true, solo: false,
+      phones: -20, level: -20, sel: 'A', srcA: 0, srcB: 0, defines: times(8, (n) => MONITOR_SOURCE_IDS.map((id) => n === 0 && (id === 'stL' || id === 'stR'))), outB: true, levelB: -20, dim: false, dimLevel: -20, mon: times(2, () => ({ delay: { on: false, ms: 0 }, mode: 'LCR', center: true, cueInt: true, comm: true, insOn: true })), cueMode: 'last', cueLevel: 0, cuePost: false, cueDest: times(CHANNELS, () => 'A'), cues: times(2, () => ({ inPt: 'PFL', dcaPt: 'PRE PAN', outPt: 'AFL', mode: 'last', level: 0, out: true, inTrim: 0, dcaTrim: 0, outTrim: 0, followPan: false, unity: false, mono: false })), ph: times(2, () => ({ link: false, cue: true, comm: true, center: true, monPre: false, cuePre: false })), phIns: true, soloSafe: times(CHANNELS, () => false), cueRelease: false, cueThreshold: -60, backstop: true, solo: false,
       osc: { on: false, type: 'sine', freq: 1000, level: -20, mixes: times(MIXES, () => false), st: false,
         freq2: 1000, level2: -20, hpfOn: false, hpf: 80, lpfOn: false, lpf: 16000, width: 0.1, interval: 1, mtx: times(MATRICES, () => false), stb: false, chs: times(CHANNELS, () => false), mon: false },
       talkback: { ...talkInput(0), level: -10, ...talkAssign(), outs: times(18, () => false), outOn: true, dim: 0, group: 0, groups: times(8, talkAssign), bySel: false },
@@ -559,7 +549,6 @@ export function createDm7State(): Dm7State {
     dante: { consoleId: 1, secondary: 'DAISY CHAIN', latency: 1, bits: 24, patchBy: 'This Console', leader: true, external: false, ...createNet() },
     io: createIo(),
     users: createUsers(),
-    ctl: createCtl(),
     scenes: [],
     files: [], chLib: [],
     assist: { tab: 'HA', ha: times(CHANNELS, () => false), target: -18, maxGain: 40, on: false, bySel: false, comp: times(CHANNELS, () => false), compOn: false, fader: times(CHANNELS, () => 0), fOn: false, fAuto: false },
@@ -569,7 +558,7 @@ export function createDm7State(): Dm7State {
     chPair: times(CHANNELS / 2, () => false),
     chGang: { gain: times(CHANNELS / 2, () => true), delay: times(CHANNELS / 2, () => true) }, // TODO(verify) factory GANG: the RM does not say
     loudness: { unit: 'LUFS', target: -23, tol: 1 }, // TODO(verify) factory Target Level (EBU R128's −23) and Tolerance: not in the RM
-    ui: { selected: 0, rta: true, bank: 0, screen: 'home', tab: 0, menu: false, top: 0, pick: -1, pickCat: 'OMNI', seq: 1, layerL: 0, layerC: 1, cue: -1, cueOut: '', preview: false, cueSet: [], selOut: '', bankC: 0, viewL: 'overview', viewC: 'selected', sofScreen: -1, encScreen: -1, sofLast: 0, sof: -1, encoder: 'gain', talkback: false, scene: 0, tt: 'gain', udkTap: false, taps: { of: -1, at: [] }, udkBank: 1, kbd: '', kbdOn: false, sceneCur: 0, sceneTop: 0, kbdFor: 'ch', ask: '', selTap: 0, kbdOut: '', typed: '', denied: 0, chWin: '', lastOut: '', lastIn: times(CHANNELS / 12, () => -1), util: 'udk', pickB: false, grid: false, gridCol: 0, gridB: false, steal: '', cont: { on: false, ch: 0, port: 'OMNI 1', n: 1, back: [] }, dawL: -1, dawC: -1, roll: { dca: -1, bay: 1, first: 0 }, tempLink: times(CHANNELS, () => false) },
+    ui: { selected: 0, rta: true, bank: 0, screen: 'home', tab: 0, menu: false, top: 0, pick: -1, pickCat: 'OMNI', seq: 1, layerL: 0, layerC: 1, cue: -1, cueOut: '', cueSet: [], selOut: '', bankC: 0, viewL: 'overview', viewC: 'selected', sofScreen: -1, encScreen: -1, sofLast: 0, sof: -1, encoder: 'gain', talkback: false, scene: 0, tt: 'gain', udkTap: false, taps: { of: -1, at: [] }, udkBank: 1, kbd: '', kbdOn: false, sceneCur: 0, sceneTop: 0, kbdFor: 'ch', ask: '', selTap: 0, kbdOut: '', typed: '', denied: 0, chWin: '', lastOut: '', lastIn: times(CHANNELS / 12, () => -1), util: 'udk', pickB: false, grid: false, gridCol: 0, gridB: false, steal: '', cont: { on: false, ch: 0, port: 'OMNI 1', n: 1, back: [] }, dawL: -1, dawC: -1, roll: { dca: -1, bay: 1, first: 0 }, tempLink: times(CHANNELS, () => false) },
   }
 }
 
@@ -654,7 +643,6 @@ const RANGES: Record<string, Range> = {
   knee: [0, 5],
   key: [-1, CHANNELS - 1],
   dim: [-96, 0],
-  spk: [-1, 81],
   group: [0, 7],
   gcRef: [GAIN_MIN, GAIN_MAX],
   hpf: [20, 20000],
@@ -707,10 +695,6 @@ export function parseDm7State(raw: unknown): Dm7State {
   }
   Object.assign(out.dante, repairNet((raw as { dante?: unknown }).dante))
   out.io.aesFs = out.io.aesFs.map((f) => (AES_FS.includes(f) ? f : AES_FS[0]))
-  out.ctl = repairCtl(out.ctl)
-  // before 2 Jan 2027 one dimmer switch for both monitors, and no scene preview to come back from
-  if ((raw as { monitor?: { dimB?: unknown } }).monitor?.dimB === undefined) out.monitor.dimB = out.monitor.dim
-  out.ui.preview = false
   out.users = repairUsers((raw as { users?: unknown }).users)
   out.ui.roll = { ...factory.ui.roll }
   // MONITOR's MONO before 1 Jan 2027: one switch for both

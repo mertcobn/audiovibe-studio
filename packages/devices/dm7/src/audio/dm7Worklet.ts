@@ -191,7 +191,7 @@ const EMPTY_GAINS = (): WorkletGains => ({
   matrices: Array<number>(N_MATRICES).fill(0),
   jacks: Array<number>(N_JACKS).fill(-1),
   phones: 0,
-  mon: { srcsA: [ST_L, ST_R], srcsB: [], sel: 0, outA: 1, outB: 1, dims: [1, 1], stbCentre: false,
+  mon: { srcsA: [ST_L, ST_R], srcsB: [], sel: 0, outA: 1, outB: 1, dim: 1, stbCentre: false,
     bus: [0, 1].map(() => ({ delay: 0, mode: 'LCR', center: true, cueInt: true, comm: true, ins: true })), ph: { cueInt: true, comm: true, center: true, monPre: false, cuePre: false, ins: true },
     cueA: { src: [], level: 1, mono: false }, cueB: { src: [], level: 0, mono: false } },
   direct: Array<number>(N_STRIPS).fill(0),
@@ -714,8 +714,7 @@ class Dm7Processor extends AudioWorkletProcessor {
           c.fill(0)
         }
         if (set.ins) o.out.forEach((x, n) => this.runInserts(k * 3 + n, x))
-        const [d0, d1] = [a.mon.dims[k], m.dims[k]]
-        if (d0 !== 1 || d1 !== 1) for (const x of o.out) for (let i = 0; i < Q; i++) x[i] *= d0 + ((d1 - d0) * i) / Q
+        if (a.mon.dim !== 1 || m.dim !== 1) for (const x of o.out) for (let i = 0; i < Q; i++) x[i] *= a.mon.dim + ((m.dim - a.mon.dim) * i) / Q
         if (comm && set.comm) { addTo(l, this.comm.buf, 1, 1); addTo(r, this.comm.buf, 1, 1) }
       })
       // the PHONES hear the selected monitor's cue while something is cued (else the other's), else the monitor; neither the
