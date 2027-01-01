@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate, useBlocker, useNavigate, useParams, useSearchParams } from 'react-router'
 import { isReady, type Workspace as WorkspaceData } from '../../domain/workspace'
@@ -15,13 +15,14 @@ import { ExportMenu } from '../ExportMenu'
 import { LeaveDialog } from '../LeaveDialog'
 import { SetupSteps } from '../SetupSteps'
 import { WorkNameField } from '../WorkNameField'
+import { lazyView } from '../../ui/lazyView'
 import { AudioHost } from './AudioHost'
 import { DeviceErrorBoundary } from './DeviceErrorBoundary'
 import { DeviceTab } from './DeviceTab'
 import { PlayerBar } from './PlayerBar'
 import { FullscreenTabKeys, STAGE_TAB, TabStrip } from './TabStrip'
 
-const StageTab = lazy(() => import('./stage/StageTab'))
+const StageTab = lazyView(() => import('./stage/StageTab'))
 
 const ADD = 'add'
 
@@ -173,7 +174,7 @@ export function WorkspaceScreen({ blank = false }: { blank?: boolean }) {
                   <DeviceTab ws={ws} device={device} />
                 </DeviceErrorBoundary>
               )
-                : tab === STAGE_TAB ? <Suspense fallback={<Loading />}><StageTab ws={ws} /></Suspense>
+                : tab === STAGE_TAB ? <StageTab ws={ws} />
                 : <div className="max-w-3xl"><SetupSteps ws={ws} /></div>}
             </FullscreenHost>
           </div>

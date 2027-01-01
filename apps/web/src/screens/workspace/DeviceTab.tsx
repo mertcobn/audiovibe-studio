@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
 import { DANTE_MIXERS, deviceType } from '../../domain/catalog'
@@ -14,7 +14,7 @@ import { FitFrame } from '../../ui/FitFrame'
 import { useFullscreen } from '../../ui/fullscreen'
 import { Led } from '../../ui/Led'
 import { INLINE_FIELD } from '../../ui/field'
-import { Loading } from '../../ui/Loading'
+import { lazyView } from '../../ui/lazyView'
 import { JackBoard, JackDetail } from './JackBoard'
 import { ListenControls } from './ListenControls'
 
@@ -59,13 +59,13 @@ function DeviceHeader({ ws, device, children }: { ws: Workspace; device: Device;
   )
 }
 
-const Cl5Tab = lazy(() => import('./Cl5Tab'))
-const RioTab = lazy(() => import('./RioTab'))
-const RearTab = lazy(() => import('./RearTab'))
-const Cl5RearTab = lazy(() => import('./Cl5RearTab'))
-const X32Tab = lazy(() => import('./X32Tab'))
-const Dm7Tab = lazy(() => import('./Dm7Tab'))
-const Pm7Tab = lazy(() => import('./Pm7Tab'))
+const Cl5Tab = lazyView(() => import('./Cl5Tab'))
+const RioTab = lazyView(() => import('./RioTab'))
+const RearTab = lazyView(() => import('./RearTab'))
+const Cl5RearTab = lazyView(() => import('./Cl5RearTab'))
+const X32Tab = lazyView(() => import('./X32Tab'))
+const Dm7Tab = lazyView(() => import('./Dm7Tab'))
+const Pm7Tab = lazyView(() => import('./Pm7Tab'))
 
 /** Sekmelerin ön/arka seçimi, oturum boyunca proje ve cihaz başına (cihaz kimlikleri projeler arasında tekrar eder). */
 const sides = new Map<string, 'front' | 'rear'>()
@@ -131,29 +131,17 @@ function DeviceViewTab({ ws, device, view }: { ws: Workspace; device: Device; vi
           overlay={jack && <JackMenu ws={ws} device={device} jackId={jack} onClose={close} />}
           controls={rearView && <FlipButton rear={rear} onFlip={flip} />}>
           {device.type === 'dm7' ? (
-            <Suspense fallback={<Loading />}>
-              <Dm7Tab ws={ws} device={device} rear={rear} selected={jack} onJack={pick} />
-            </Suspense>
+            <Dm7Tab ws={ws} device={device} rear={rear} selected={jack} onJack={pick} />
           ) : device.type === 'pm7' ? (
-            <Suspense fallback={<Loading />}>
-              <Pm7Tab ws={ws} device={device} rear={rear} selected={jack} onJack={pick} />
-            </Suspense>
+            <Pm7Tab ws={ws} device={device} rear={rear} selected={jack} onJack={pick} />
           ) : device.type === 'x32' ? (
-            <Suspense fallback={<Loading />}>
-              <X32Tab ws={ws} device={device} rear={rear} selected={jack} onJack={pick} />
-            </Suspense>
+            <X32Tab ws={ws} device={device} rear={rear} selected={jack} onJack={pick} />
           ) : rear ? (
-            <Suspense fallback={<Loading />}>
-              {device.type === 'cl5' ? <Cl5RearTab ws={ws} device={device} selected={jack} onJack={pick} /> : deviceModel(device.type) ? <RioTab ws={ws} device={device} selected={jack} onJack={pick} rear /> : <RearTab device={device} />}
-            </Suspense>
+            device.type === 'cl5' ? <Cl5RearTab ws={ws} device={device} selected={jack} onJack={pick} /> : deviceModel(device.type) ? <RioTab ws={ws} device={device} selected={jack} onJack={pick} rear /> : <RearTab device={device} />
           ) : device.type === 'cl5' ? (
-            <Suspense fallback={<Loading />}>
-              <Cl5Tab wsId={ws.id} deviceId={device.id} />
-            </Suspense>
+            <Cl5Tab wsId={ws.id} deviceId={device.id} />
           ) : deviceModel(device.type) ? (
-            <Suspense fallback={<Loading />}>
-              <RioTab ws={ws} device={device} selected={jack} onJack={pick} />
-            </Suspense>
+            <RioTab ws={ws} device={device} selected={jack} onJack={pick} />
           ) : (
             <div data-testid="device-view" className="grid h-full w-full place-items-center border-[6px] border-[#2a2d33] bg-[#15171b] text-[110px] font-semibold tracking-tight text-[#5d636d]">
               {deviceType(device.type).name}

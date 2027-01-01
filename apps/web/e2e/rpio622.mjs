@@ -148,7 +148,7 @@ const config = async () => {
   const c = sp.locator('[data-bay-screen="c"]')
   const page = c.locator('[data-btn="page|setup/config"]').first()
   const open = c.locator('[data-btn="open|c|setup"]').first()
-  await open.waitFor({ timeout: 60000 }) // the CI machine was once slower than 30 s here
+  await open.waitFor() // never coming was a real fault (black console, ui/lazyView.tsx), not a slow machine
   // closing SYSTEM CONFIG goes back to SETUP, which the console keeps open: SETUP pressed then closes it
   for (let k = 0; k < 4 && !(await page.waitFor({ timeout: 1500 }).then(() => true, () => false)); k++) await open.click()
   await page.click({ timeout: 5000 })
