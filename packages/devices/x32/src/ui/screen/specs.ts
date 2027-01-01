@@ -5,7 +5,7 @@
 import { current, type Draft } from 'immer'
 import { draftChannel } from '../../model/banks'
 import { defaultParams, formatParam, FX_DEFS, FX_INSERT, FX_SEND_SLOTS, fxTypesOf, stepParam, type FxSlot } from '../../model/fx'
-import { loadFxPreset, loadPreset, loadRoutePreset, recallScene, saveFxPreset, saveRoutePreset, saveScene, savePreset, recallSnippet, saveSnippet, sceneName, snippetName, undoRecall } from '../../model/scenes'
+import { copyScene, sceneClip, loadFxPreset, loadPreset, loadRoutePreset, recallScene, saveFxPreset, saveRoutePreset, saveScene, savePreset, recallSnippet, saveSnippet, sceneName, snippetName, undoRecall } from '../../model/scenes'
 import { backspace, CHARSETS, insertChar, namedOf, PRESET_NAMES, scribbleTargets, targetName } from '../../model/names'
 import { BUTTON_TARGETS, KNOB_TARGETS, assignKnobs, targetLabel } from '../../model/assign'
 import { midiTargets } from '../../model/midi'
@@ -923,15 +923,14 @@ export function openUtility(d: Draft<X32State>): void {
   else if (p === 'utility') openPage(d, 'scenes')
 }
 
-let sceneClip: X32State['scenes'][number] = null
-
 function utility(s: X32State): Enc[] {
   const r = s.ui.scene
   const sc = s.scenes[r]
+  const clip = sceneClip()
   return [
     { label: 'Scene', text: `${String(r).padStart(2, '0')}: ${sc?.name ?? '—'}`, t: r / (SCENE_SLOTS - 1), turn: (d, n) => void (d.ui.scene = d.ui.row = clamp(r + n, 0, SCENE_SLOTS - 1)) },
-    sc ? { label: 'Copy', text: '', pushLabel: 'Copy', push: () => void (sceneClip = JSON.parse(JSON.stringify(sc))) } : blank,
-    sceneClip ? { label: 'Paste', text: sceneClip.name, pushLabel: 'Paste', push: (d) => void (d.scenes[r] = JSON.parse(JSON.stringify(sceneClip))) } : blank,
+    sc ? { label: 'Copy', text: '', pushLabel: 'Copy', push: () => copyScene(sc) } : blank,
+    clip ? { label: 'Paste', text: clip.name, pushLabel: 'Paste', push: (d) => void (d.scenes[r] = JSON.parse(JSON.stringify(clip))) } : blank,
     sc ? { label: 'Load', text: 'GO', pushLabel: 'Load', act: (x) => loadScene(x, r) } : blank,
     { label: 'Save', text: sc ? 'overwrite' : 'new', pushLabel: 'Save', act: (x) => saveScene(x, r, sc?.name ?? sceneName(r)) },
     blank,

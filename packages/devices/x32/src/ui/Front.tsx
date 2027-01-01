@@ -16,7 +16,7 @@ import { Button, ControlDefs, Encoder, Fader, Knob, Led, Scribble } from './cont
 import { Body, EQ_LAMPS, eqLampX } from './panel/Body'
 import { grpX, inX, LAYER_X, MAIN_X, METER_Y, MID_X, px, r2, ROW } from './panel/geo'
 import { encoders, finishBoot, goShow, nameTarget, onUsbAddFile, openNaming, openPage, openUtility, pageStep, rowStep } from './screen/specs'
-import { undoRecall } from '../model/scenes'
+import { keepBoot, takeBoot, undoRecall } from '../model/scenes'
 import { assignButtons, assignKnobs } from '../model/assign'
 import { jumpOf } from '../model/targets'
 import { usbAddFiles, usbInit, usbPlay, usbRecord, usbStop, usbStore } from '../audio/usb'
@@ -427,8 +427,7 @@ export function Front({ label }: { label: string }) {
         onClick={() => replaceX32((x) => stepShow(x, i ? 1 : -1))} />)}
       <Button x={1718.5} y={370} color="white" aria="UNDO" onClick={() => {
         // after a start-up with UNDO held: back to the settings it had (QSG p19)
-        const b = bootUndo
-        bootUndo = null
+        const b = takeBoot()
         replaceX32(b ? (x) => ({ ...b, ui: { ...b.ui, power: x.ui.power } }) : undoRecall)
       }} />
       <Button x={1786.5} y={370} color="white" aria="GO" onClick={() => replaceX32(goShow)} />
@@ -483,16 +482,13 @@ function useHomeHold(): (down: boolean) => void {
 }
 
 /** Over the panel while the console is off, starting or locked: only POWER ON and HOME work. */
-/** The settings before a start-up with UNDO held (UNDO brings them back). */
-let bootUndo: X32State | null = null
-
 function Blocked({ power, home }: { power: X32State['ui']['power']; home: (down: boolean) => void }) {
   const undoHeld = useRef(false)
   useEffect(() => {
     if (power !== 'boot') return
     const t = setTimeout(() => replaceX32((x) => {
       // UNDO held while it starts: the factory's settings (QSG p19); Safe Main Levels: mains at -oo
-      bootUndo = undoHeld.current ? x : null
+      keepBoot(undoHeld.current ? x : null)
       return finishBoot(x, undoHeld.current)
     }), 2500)
     return () => clearTimeout(t)

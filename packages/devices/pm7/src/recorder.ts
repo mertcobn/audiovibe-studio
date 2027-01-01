@@ -1,12 +1,12 @@
 // The USB recorder's stick, title list and transport (OM p.298-306). The stick is this browser: what is recorded or
-// loaded is there again on the next visit (recorderStore.ts). The audio engine registers what plays and records (audio/engine.ts);
+// loaded is there again on the next visit (device-kit stick.ts). The audio engine registers what plays and records (audio/engine.ts);
 // the console's keys and screens only ask (`ask`, model/recorderMenu.ts), so its view never loads the audio code.
 
 import { createStore } from 'zustand/vanilla'
 import type { Pcm } from './audio/tape'
 import { id3Of, mp3Of } from './audio/songFile'
 import type { RecorderSet } from './model/state'
-import { dropSongs, readList, readSong, writeList, writeSong } from './recorderStore'
+import { dropFiles, readFile, readList, writeFile, writeList } from '@audiovibe/device-kit/stick'
 
 export const SONGS = '/YPE/SONGS/'
 /** Seconds the FF and REW keys go in a second while held. TODO(verify) Yamaha prints no speed. */
@@ -33,6 +33,8 @@ export interface UsbState {
   /** Playlists by folder: the order and what was marked. */
   saved: Record<string, [number, boolean][]>
 }
+/** What is kept of the stick. */
+interface StickList { items: UsbItem[]; saved: UsbState['saved'] }
 export interface SongWriter { add(l: Float32Array, r: Float32Array): void; end(): Promise<ArrayBuffer | null> }
 export interface RecorderBackend {
   rate: number
@@ -49,7 +51,7 @@ const READY = 2
 const writing = new Map<number, Promise<ArrayBuffer | null>>()
 let backend: RecorderBackend | null = null
 let ids = 0
-let taking: { file: SongWriter; rate: number; n: number; format: string; path: string } | null = null
+let taking: { file: SongWriter; rate: number; n: number; format: string; path: string; stick: string } | null = null
 /** AUTO REC while recording: what is taken goes on in a new file. */
 let again = false
 let set: RecorderSet = { gain: [0, 0], single: false, repeat: false, titles: true, follow: true, format: 'WAV 16bit', rate: '48kHz', cmd: '' }
@@ -65,19 +67,47 @@ export function setRecorderBackend(b: RecorderBackend | null): void {
   backend = b
   if (b) void openStick()
 }
-let stick: Promise<void> | null = null
+let stick = 'local'
+let opened: Promise<void> | null = null
+/** Ends the keeping of the open stick's list. */
+let unkeep: (() => void) | null = null
+/** The stick of the console on screen: each mixer of each project has its own (device-kit stick.ts). */
+export function setStick(key: string): void {
+  if (key === stick) return
+  ask('stop', set)
+  again = false
+  unkeep?.()
+  unkeep = null
+  songs.clear()
+  stick = key
+  opened = null
+  put(pm7Usb.getInitialState(), true)
+  if (backend) void openStick()
+}
 /** Puts back what the stick held on the last visit, once; from then on every change of its list is kept. */
 export function openStick(): Promise<void> {
-  return (stick ??= readList().then((was) => {
+  const at = stick
+  return (opened ??= readList<StickList>(at).then((was) => {
+    if (at !== stick) return
     if (was) {
       ids = Math.max(ids, ...was.items.map((x) => x.id))
       put((s) => ({ items: [...was.items, ...s.items.filter((x) => !was.items.some((y) => y.id === x.id))], saved: { ...was.saved, ...s.saved } }))
     }
-    const keep = ({ items, saved }: UsbState) => void writeList({ items, saved })
+    const keep = ({ items, saved }: UsbState) => void writeList(at, { items, saved })
     if (get().items.length !== (was?.items.length ?? 0)) keep(get())
-    pm7Usb.subscribe((s, old) => { if (s.items !== old.items || s.saved !== old.saved) keep(s) })
+    unkeep = pm7Usb.subscribe((s, old) => { if (s.items !== old.items || s.saved !== old.saved) keep(s) })
   }))
 }
+/** A recording that ends after its console left the screen goes on that console's stick. */
+async function addAway(at: string, x: Omit<UsbItem, 'id' | 'check' | 'file' | 'title'>, ext: string, file: ArrayBuffer): Promise<void> {
+  const was = (await readList<StickList>(at)) ?? { items: [], saved: {} }
+  const id = (ids = Math.max(ids + 1, Date.now()))
+  const title = nextTitle(was.items)
+  await writeFile(at, id, file)
+  await writeList(at, { ...was, items: [...was.items, { ...x, id, file: `${title}.${ext}`, title, check: true }] } satisfies StickList)
+}
+// TODO(verify) the default title and file name, which the manual does not print
+const nextTitle = (items: UsbItem[]) => `REC_${String(Math.max(0, ...items.map((x) => Number(/^REC_(\d+)/.exec(x.file)?.[1] ?? 0))) + 1).padStart(4, '0')}`
 /** What the open folder holds, folders first come first as they were made. */
 export const listed = (s: UsbState) => s.items.filter((x) => x.path === s.path)
 const itemOf = (id: number) => get().items.find((x) => x.id === id)
@@ -101,11 +131,18 @@ function add(x: Omit<UsbItem, 'id' | 'check' | 'bytes'>, file?: Promise<ArrayBuf
   const id = (ids = Math.max(ids + 1, Date.now()))
   put((s) => ({ items: [...s.items, { ...x, id, check: !x.dir, bytes: 0 }] }))
   if (!file) return id
+  const at = stick
   writing.set(id, file)
   void file.then(async (data) => {
-    if (data && itemOf(id)) { change(id, { bytes: data.byteLength }); await writeSong(id, data) }
-    // a browser that keeps nothing: the song stays as long as the page
-    if (await readSong(id)) writing.delete(id)
+    if (data && at !== stick) {
+      // the console left the screen meanwhile: its own stick gets the file
+      const was = await readList<StickList>(at)
+      if (was?.items.some((i) => i.id === id)) {
+        await writeFile(at, id, data)
+        await writeList(at, { ...was, items: was.items.map((i) => (i.id === id ? { ...i, bytes: data.byteLength } : i)) })
+      }
+    } else if (data && itemOf(id)) { change(id, { bytes: data.byteLength }); await writeFile(at, id, data) }
+    writing.delete(id)
   })
   return id
 }
@@ -134,9 +171,9 @@ function load(id: number, play: boolean): void {
   }).catch((err: unknown) => { console.error('PM7 recorder: the song could not be read', err); if (turn === asked) stop() })
 }
 async function read(id: number, b: RecorderBackend): Promise<Pcm> {
-  const file = (await writing.get(id)) ?? (await readSong(id))
+  const file = (await writing.get(id)) ?? (await readFile<ArrayBuffer>(stick, id))
   if (!file) throw new Error('not on the stick')
-  return Array.isArray(file) ? file : pcmOf(await b.decode(file.slice(0)), /24bit/.test(itemOf(id)?.format ?? ''))
+  return pcmOf(await b.decode(file.slice(0)), /24bit/.test(itemOf(id)?.format ?? ''))
 }
 const pcmOf = (buf: AudioBuffer, fine: boolean): Pcm => [0, Math.min(1, buf.numberOfChannels - 1)].map((k) => { const x = buf.getChannelData(k); return fine ? x : Int16Array.from(x, (v) => Math.max(-32768, Math.min(32767, Math.round(v * 32768)))) }) as Pcm
 function stop(): void {
@@ -152,7 +189,7 @@ function record(): void {
   if (!backend || freeBytes(get()) <= 0 || get().items.filter((x) => x.path === get().path).length >= MAX_SONGS) return
   if (get().mode !== 'recpause') {
     const rate = parseFloat(set.rate) * 1000
-    taking = { file: backend.file(set.format, rate), rate: backend.rate, n: 0, format: `${set.format} ${set.rate}`, path: get().path }
+    taking = { file: backend.file(set.format, rate), rate: backend.rate, n: 0, format: `${set.format} ${set.rate}`, path: get().path, stick }
   }
   asked++
   backend.tape({ record: true })
@@ -170,10 +207,14 @@ export function takePiece(l: Float32Array, r: Float32Array, end: boolean): void 
   const done = taking
   taking = null
   if (done?.n) {
-    // TODO(verify) the default title and file name, which the OM does not print
-    const all = get().items.map((x) => Number(/^REC_(\d+)/.exec(x.file)?.[1] ?? 0))
-    const title = `REC_${String(Math.max(0, ...all) + 1).padStart(4, '0')}`
-    const id = add({ dir: false, path: done.path, file: `${title}.${done.format.startsWith('MP3') ? 'mp3' : 'wav'}`, title, artist: '', secs: done.n / done.rate, format: done.format }, done.file.end())
+    const x = { dir: false, path: done.path, artist: '', secs: done.n / done.rate, format: done.format }
+    const ext = done.format.startsWith('MP3') ? 'mp3' : 'wav'
+    if (done.stick !== stick) {
+      void done.file.end().then((data) => data && addAway(done.stick, { ...x, bytes: data.byteLength }, ext, data))
+      return
+    }
+    const title = nextTitle(get().items)
+    const id = add({ ...x, file: `${title}.${ext}`, title }, done.file.end())
     put({ cur: id })
   } else void done?.file.end()
   if (again) { again = false; record() }
@@ -283,7 +324,7 @@ export function ask(cmd: string, settings: RecorderSet): void {
       const gone = under(cur).map((x) => x.id)
       if (gone.includes(s.now)) stop()
       gone.forEach((id) => { songs.delete(id); writing.delete(id) })
-      void dropSongs(gone)
+      void dropFiles(stick, gone)
       const l = listed(s)
       const i = l.findIndex((x) => x.id === cur.id)
       return put((v) => ({ items: v.items.filter((x) => !gone.includes(x.id)), cur: l[i + 1]?.id ?? l[i - 1]?.id ?? -1 }))
@@ -311,6 +352,7 @@ function chooseFiles(): void {
 export async function addFile(f: File): Promise<void> {
   if (!/\.(wav|mp3)$/i.test(f.name)) return
   try {
+    const at = stick
     const data = await f.arrayBuffer()
     const head = new DataView(data)
     const wav = /\.wav$/i.test(f.name) && data.byteLength > 36
@@ -318,6 +360,7 @@ export async function addFile(f: File): Promise<void> {
     const mp3 = wav ? null : mp3Of(data)
     const tag = wav ? { title: '', artist: '' } : id3Of(data)
     const format = wav ? `WAV ${head.getUint16(34, true)}bit ${head.getUint32(24, true) / 1000}kHz` : `MP3 ${mp3?.kbps ?? Math.round((data.byteLength * 8) / buf.duration / 1000)}kbps ${(mp3?.rate ?? buf.sampleRate) / 1000}kHz`
+    if (at !== stick) return // another console is on screen by now
     const id = add({ dir: false, path: SONGS, file: f.name, title: tag.title || f.name.replace(/\.\w+$/, ''), artist: tag.artist, secs: buf.duration, format }, Promise.resolve(data))
     if (get().cur < 0 && get().path === SONGS) put({ cur: id })
   } catch (err) {

@@ -35,7 +35,7 @@ export async function mixerDownloads(ws: Workspace, m: Device): Promise<Download
       const cl5 = await import('@audiovibe/cl5')
       const state = isLiveCl5(ws.id, m.id) ? cl5.exportState() : (saved ?? cl5.factoryState(mode))
       // eski adla (cl5-demo-learning) kaydedilmiş bir kayıt yeni adla çıkar
-      const files = [json(JSON.stringify({ ...(state as object), app: mixerFileApp('cl5') }))]
+      const files = [json(JSON.stringify({ ...withoutDrive(state), app: mixerFileApp('cl5') }))]
       // CL Editor'ün ve gerçek konsolun ayar dosyası (SETUP › SAVE/LOAD'daki gibi); yapılamazsa JSON yine iner
       const clf = await cl5.stateToClf(state).catch(() => null)
       if (clf) files.push({ name: `${mixerFileName(m.label, fallback, '')}.CLF`, text: clf, type: 'application/octet-stream' })
@@ -53,7 +53,7 @@ export async function mixerDownloads(ws: Workspace, m: Device): Promise<Download
       const live = p.pm7Live.getState()
       const state = live.deviceId === m.id && live.state ? markStartup(live.state, mode)
         : saved !== undefined ? markStartup(p.parsePm7State(saved), savedStartup(saved)) : markStartup(p.startupState(mode, null, sourceDevices(ws).length > 0), mode)
-      return [json(writeMixerFile('pm7', state))]
+      return [json(writeMixerFile('pm7', withoutDrive(state)))]
     }
     case 'x32': {
       const x = await import('@audiovibe/x32')
@@ -70,6 +70,12 @@ export async function mixerDownloads(ws: Workspace, m: Device): Promise<Download
     default:
       return []
   }
+}
+
+/** Konsolun SAVE/LOAD listesi projede kalır: mikser dosyasıyla başka projeye gitmez. */
+function withoutDrive(state: unknown): object {
+  const { usbFiles: _list, ...rest } = state as { usbFiles?: unknown }
+  return rest
 }
 
 /** Mikserin kendi okuyucusundan geçmiş kayıt; dosyadaki sürüm okuyucununkiyle aynı değilse null. */
@@ -106,7 +112,8 @@ export async function readMixerText(text: string): Promise<{ type: string; state
     state = checked(readMixerState(data, 'dm7'), d.parseDm7State)
   } else if (model === 'pm7') {
     const p = await import('@audiovibe/pm7/host')
-    state = checked(readMixerState(data, 'pm7'), p.parsePm7State)
+    const file = readMixerState(data, 'pm7')
+    state = checked(file && withoutDrive(file), p.parsePm7State)
   } else if (model === 'x32') {
     const x = await import('@audiovibe/x32')
     state = checked(readMixerState(data, 'x32'), x.parseX32State)

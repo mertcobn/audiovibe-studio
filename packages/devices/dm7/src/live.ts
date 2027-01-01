@@ -5,6 +5,7 @@
 import { produce, type Draft } from 'immer'
 import { createStore } from 'zustand/vanilla'
 import type { Dm7State } from './model/state'
+import { forgetUndo } from './model/scenes'
 
 export interface Dm7Live {
   deviceId: string | null
@@ -17,6 +18,7 @@ export const dm7Live = createStore<Dm7Live>(() => ({ deviceId: null, state: null
 
 /** Puts a console on screen (or none, with null). */
 export function loadDm7(deviceId: string | null, state: Dm7State | null): void {
+  forgetUndo()
   dm7Live.setState({ deviceId, state: deviceId ? state : null })
 }
 

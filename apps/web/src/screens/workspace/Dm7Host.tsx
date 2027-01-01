@@ -4,6 +4,7 @@ import { RioMixerHost, type RioMixer } from './RioMixerHost'
 const mixer = () => import('@audiovibe/dm7/host').then((m): RioMixer<ReturnType<typeof m.parseDm7State>> => ({
   state: () => m.dm7Live.getState().state,
   load: m.loadDm7,
+  setStick: m.setStick,
   setNetwork: m.setDm7Network,
   edit: m.editDm7,
   onEdit: m.onDm7Edit,

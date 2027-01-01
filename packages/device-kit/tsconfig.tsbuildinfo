@@ -1,0 +1,1 @@
+{"root":["./src/contract.test.ts","./src/contract.ts","./src/index.ts","./src/mixerFile.test.ts","./src/mixerFile.ts","./src/stick.ts","./src/testing.ts","./src/ui/rack.tsx","./src/ui/rio.tsx","./src/ui/rioLogos.ts","./src/ui/rioMarks.ts","./src/ui/rioRear.tsx"],"version":"6.0.3"}

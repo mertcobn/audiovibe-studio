@@ -66,6 +66,11 @@ export function updateScene(d: Draft<Dm7State>): void {
 /** The mix before the last recall (Recall Undo; this session only, not saved). */
 let undo: SceneData | null = null
 
+/** Another console comes on screen: these are of the one before, maybe of another project. */
+export function forgetUndo(): void {
+  undoUpd = undoDel = undo = job = null
+}
+
 const bit = (bits: number, k: number) => (bits & (1 << k)) !== 0
 
 /** A channel's FOCUS column `param` from `src` into `dst`. */

@@ -2,7 +2,7 @@ import { findDeviceType } from './catalog'
 import { parseListen } from './listen'
 import { MAX_LABEL_LENGTH, NOTES_MAX } from './limits'
 import { parseUploads } from './uploads'
-import { connect, LEGACY_BAND, RETIRED, SOURCE_KINDS, type Workspace } from './workspace'
+import { connect, LEGACY_BAND, parseSticks, RETIRED, SOURCE_KINDS, type Workspace } from './workspace'
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const isStr = (v: unknown): v is string => typeof v === 'string'
@@ -33,6 +33,8 @@ export function readStored(raw: unknown): Workspace | null {
   const uploads = parseUploads(raw.uploads)
   if (uploads.length) ws = { ...ws, uploads }
   if (raw.rackSource === true) ws = { ...ws, rackSource: true }
+  const sticks = parseSticks(raw.sticks)
+  if (sticks) ws = { ...ws, sticks }
   // eski band cihazının kabloları normalizeWorkspace'te kaynağa çevrilir: onlara dokunulmaz
   const legacy = new Set(devices.filter((d) => d.type === LEGACY_BAND || RETIRED.includes(d.type)).map((d) => `${d.id}:`))
   const old = (end: string) => [...legacy].some((p) => end.startsWith(p))

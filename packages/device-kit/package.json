@@ -23,6 +23,7 @@
     "./rio-marks": "./src/ui/rioMarks.ts",
     "./rio-rear": "./src/ui/rioRear.tsx",
     "./rio.css": "./src/ui/rio.css",
+    "./stick": "./src/stick.ts",
     "./testing": "./src/testing.ts"
   }
 }

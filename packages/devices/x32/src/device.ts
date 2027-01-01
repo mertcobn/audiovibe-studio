@@ -29,6 +29,7 @@ export { createX32State, parseX32State, OFF_DB, GAIN_MIN, GAIN_MAX, type X32Stat
 export { convertStartup, startupState, type X32Startup } from './model/startup'
 export { loadX32, editX32, onX32Edit, x32Live } from './live'
 export { startX32Midi } from './audio/midi'
+export { setStick } from './audio/usb'
 export { startX32Audio, stopX32Audio, x32Meters } from './audio/engine'
 export type { X32RearProps } from './ui/Rear'
 export { X32_GAIN_OFFSET } from './audio/params'

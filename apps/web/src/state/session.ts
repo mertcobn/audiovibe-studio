@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { clearTracks } from '../data/audioStore'
+import { clearSticks } from '@audiovibe/device-kit/stick'
 import { WORKSPACES_KEY } from '../data/repo'
 import { loadSupabase } from '../data/supabase'
 import { supabaseAuth, type AuthAdapter } from './auth'
@@ -33,6 +34,7 @@ async function clearThisBrowser() {
     // Depolama kapalıysa silinecek bir şey yok.
   }
   await clearTracks().catch(() => {})
+  await clearSticks().catch(() => {})
 }
 
 // ---- Giriş sağlayıcısı (Supabase) ----
