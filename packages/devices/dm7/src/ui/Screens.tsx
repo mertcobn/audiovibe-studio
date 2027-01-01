@@ -1039,7 +1039,9 @@ function UtilLoudness({ s, edit }: { s: Dm7State; edit: Edit }) {
     return [...loud, ...loudMax].map((v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : -99)).join(',')
   })
   const [mom, st, momMax, stMax] = q.split(',').map(Number)
-  const { unit, target } = s.loudness
+  const { unit, target, tol } = s.loudness
+  // Tolerance (RM p.299): how far over the Target Level the Short-Term may go; the figure (p.297) has it green
+  const over = (v: number) => v > target + tol
   const fmt = (v: number) => (Number.isFinite(v) && v > -70 ? (lu ? v - target : v).toFixed(1) : '−∞')
   const y = (v: number) => 44 + 150 * (1 - Math.max(0, Math.min(1, (v + 60) / 60)))
   if (setup) return <UtilLoudnessSetup s={s} edit={edit} onClose={() => setSetup(false)} />
@@ -1053,12 +1055,14 @@ function UtilLoudness({ s, edit }: { s: Dm7State; edit: Edit }) {
       </Touch>
       <rect x={14} y={44} width={14} height={150} className="dm7-s-meter" />
       {mom > -60 && <rect x={14} y={y(mom)} width={14} height={194 - y(mom)} className="dm7-s-meterlit" data-loud-momentary />}
-      {st > -60 && <path d={`M30 ${y(st)} l6 -3.5 v7 Z`} className="dm7-s-white" data-loud-shortterm />}
+      {/* TODO(verify) the line at Target + Tolerance and the red over it: the manual prints neither */}
+      <path d={`M12 ${y(target + tol)}H30`} className="dm7-s-loudline" data-loud-limit />
+      {st > -60 && <path d={`M30 ${y(st)} l6 -3.5 v7 Z`} className={over(st) ? 'dm7-s-loudover' : 'dm7-s-loudok'} data-loud-shortterm />}
       {[0, -10, -20, -30, -40, -50, -60].map((v) => <text key={v} x={8} y={y(v) + 2} className="dm7-s-t2 is-end">{lu ? v - target : v}</text>)}
       {([['Short-Term', st], ['Short-Term Max', stMax], ['Momentary Max', momMax]] as const).map(([t, v], k) => (
         <g key={t}>
           <text x={46} y={56 + k * 34} className="dm7-s-t3 is-left is-gray">{t}</text>
-          <text x={140} y={74 + k * 34} className="dm7-s-t7 is-end is-bold" data-loud-value={t}>{fmt(v)}</text>
+          <text x={140} y={74 + k * 34} className="dm7-s-t7 is-end is-bold" style={k < 2 ? { fill: `var(--dm7-loud-${over(v) ? 'over' : 'ok'})` } : undefined} data-loud-value={t} data-over={over(v) ? 'yes' : 'no'}>{fmt(v)}</text>
           <text x={142} y={74 + k * 34} className="dm7-s-t3 is-left">{lu ? 'LU' : unit}</text>
         </g>
       ))}
@@ -1079,7 +1083,7 @@ function UtilLoudnessSetup({ s, edit, onClose }: { s: Dm7State; edit: Edit; onCl
       <Btn id="ut-loud-setup-close" x={160} y={29} w={14} h={10} text="×" cls="dm7-s-udk" tcls="dm7-s-t5 is-bold" onTap={onClose} />
       <text x={10} y={56} className="dm7-s-t3 is-left is-gray">Units</text>
       {['LUFS', 'LKFS'].map((u, k) => <Btn key={u} id={`ut-loud-u-${u.toLowerCase()}`} x={10 + k * 46} y={60} w={42} h={18} text={u} cls={unit === u ? 'dm7-s-udkbank' : 'dm7-s-udk'} tcls="dm7-s-t5 is-bold" onTap={() => edit((d) => { d.loudness.unit = u })} />)}
-      {([['Target Level', 'f:loudness.target', `${target} ${unit}`], ['Tolerance', 'f:loudness.tol', `±${tol} LU`]] as const).map(([t, id, v], k) => (
+      {([['Target Level', 'f:loudness.target', `${target} ${unit}`], ['Tolerance', 'f:loudness.tol', `+${tol.toFixed(1)} LU`]] as const).map(([t, id, v], k) => (
         <Touch key={id} id={`ut-loud-${k ? 'tol' : 'target'}`} onTap={turn(id)}>
           <text x={10} y={98 + k * 40} className="dm7-s-t3 is-left is-gray">{t}</text>
           <rect x={10} y={102 + k * 40} width={88} height={20} rx={1} className={s.ui.tt === id ? 'dm7-s-field is-tt' : 'dm7-s-black'} />

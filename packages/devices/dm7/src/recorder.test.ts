@@ -159,3 +159,34 @@ describe('a stick for each mixer of each project', () => {
     expect(a.dm7Usb.getState().items).toMatchObject([{ title: 'REC_0001' }])
   })
 })
+
+describe('Save File: a recording as a file of its Rec Format', () => {
+  const save = async (format: string) => {
+    const r = await visit()
+    r.go('rec', { format })
+    r.go('play', { format })
+    // a second of 1 kHz at the console's 48 kHz
+    const x = Float32Array.from({ length: 48000 }, (_, i) => 0.5 * Math.sin((2 * Math.PI * 1000 * i) / 48000))
+    r.takePiece(x, new Float32Array(48000), false)
+    r.go('stop', { format })
+    r.takePiece(new Float32Array(0), new Float32Array(0), true)
+    const f = (await r.fileOf(r.at().items[0].id))!
+    return { name: f.name, v: new DataView(f.data), size: f.data.byteLength - 44 }
+  }
+  it('96 kHz 24 bit: the header, twice the frames, the same sound', async () => {
+    const { name, v, size } = await save('WAV 96kHz 24bit')
+    expect(name).toBe('REC_0001.wav')
+    expect([v.getUint32(24, true), v.getUint16(34, true)]).toEqual([96000, 24])
+    expect(size / 6).toBeCloseTo(96000, -2)
+    // a quarter period of 1 kHz is 24 frames at 96 kHz; well inside, the sine is at its peak there
+    const at = (i: number) => { const o = 44 + i * 6; return ((v.getUint8(o) | (v.getUint8(o + 1) << 8) | (v.getInt8(o + 2) << 16)) / 2 ** 23) }
+    const peak = Math.max(...Array.from({ length: 960 }, (_, i) => at(40000 + i)))
+    expect(peak).toBeCloseTo(0.5, 2)
+    const up = Array.from({ length: 960 }, (_, i) => i).filter((i) => at(40000 + i) < 0 && at(40001 + i) >= 0)
+    expect(up).toHaveLength(10)
+  })
+  it('48 kHz 16 bit stays at the console\'s rate', async () => {
+    const { v, size } = await save('WAV 48kHz 16bit')
+    expect([v.getUint32(24, true), v.getUint16(34, true), size / 4]).toEqual([48000, 16, 48000])
+  })
+})

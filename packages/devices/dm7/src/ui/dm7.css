@@ -189,6 +189,10 @@
 .dm7-s-group { fill: #23282c; }
 .dm7-s-scroll { fill: #a2338f; }
 .dm7-s-purple { fill: #b43fd0; }
+.dm7-root { --dm7-loud-ok: #2fd06a; --dm7-loud-over: #f0453a; }
+.dm7-s-loudok { fill: var(--dm7-loud-ok); }
+.dm7-s-loudover { fill: var(--dm7-loud-over); }
+.dm7-s-loudline { stroke: var(--dm7-loud-ok); stroke-width: .8; }
 .dm7-s-gcmark { fill: #3da5ff; }
 .dm7-s-yellow { fill: #e8e13a; }
 .dm7-s-green { fill: #2fd05a; }

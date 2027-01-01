@@ -2,9 +2,10 @@
 // Every control on the DM7's top panel pressed once, against what the Yamaha DM7 Reference Manual says it does
 // (Part Names & Functions › Top Panel; Basic Operations on the Top Panel; Using the Faders to Adjust the Sends;
 // ST Mode and LCR Mode). One `it` per control group; the manual's wording is quoted in each title.
-import { cleanup, fireEvent, render } from '@testing-library/react'
+import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createDm7State, type Dm7State } from '../model/state'
+import { dm7Meters } from '../meters'
 import { Dm7Front, faderY } from './Front'
 
 afterEach(cleanup)
@@ -422,6 +423,12 @@ describe('DM7 UTILITY screen (Reference Manual, UTILITY Screen)', () => {
     touch(c, 'ut-menu-loudness')
     expect(page(c)).toBe('loudness')
     expect([...c.querySelectorAll('[data-loud-value]')].map((e) => e.getAttribute('data-loud-value'))).toEqual(['Short-Term', 'Short-Term Max', 'Momentary Max'])
+    // Target -23, Tolerance +1: the Short-Term may reach -22 (RM p.299); over it the value and its triangle turn red
+    const over = () => c.querySelector('[data-loud-value="Short-Term"]')!.getAttribute('data-over')
+    act(() => dm7Meters.setState({ loud: [-22.5, -22.5] }))
+    expect([over(), c.querySelector('[data-loud-shortterm]')!.getAttribute('class')]).toEqual(['no', 'dm7-s-loudok'])
+    act(() => dm7Meters.setState({ loud: [-21.5, -21.5] }))
+    expect([over(), c.querySelector('[data-loud-shortterm]')!.getAttribute('class')]).toEqual(['yes', 'dm7-s-loudover'])
     touch(c, 'ut-loud-unit')
     expect(c.querySelector('[data-touch="ut-loud-unit"]')!.textContent).toBe('LU')
     touch(c, 'ut-home')
