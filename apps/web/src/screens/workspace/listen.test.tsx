@@ -39,8 +39,11 @@ it('Sahne: the speakers listened to; a wedge listened to: the engine hears the R
 // opening two projects one after the other: on a busy CI machine this takes longer than 5 s
 it('each project keeps its own place in the song: a new project starts at 0:00', { timeout: 30_000 }, async () => {
   const app = await renderApp('/panel')
+  // opening the project puts the song at 0:00; on a slow machine that lands after the bar is there, so it is waited for
+  transport.setState({ position: 7 })
   await app.router.navigate(`/w/${idOf(app, CONCERT)}?tab=wedge-1`)
   await screen.findByRole('region', { name: 'Hazır kayıtlar' })
+  await waitFor(() => expect(transport.getState().position).toBe(0))
   transport.setState({ duration: 300, position: 90 })
   await app.router.navigate(`/w/${idOf(app, REHEARSAL)}`)
   await screen.findByRole('heading', { name: REHEARSAL })
