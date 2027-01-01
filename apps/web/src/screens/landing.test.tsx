@@ -53,8 +53,18 @@ it('landing: the devices are tabs, best mixer first; picking one shows its drawi
 
 it('one name everywhere', async () => {
   await renderApp('/', undefined, { signedIn: false })
-  expect(screen.getByRole('contentinfo')).toHaveTextContent('© 2026 audiovibe')
+  expect(screen.getByRole('contentinfo')).toHaveTextContent(/© \d{4} audiovibe/)
   expect(document.body).not.toHaveTextContent(/Audio Vibe|audiovibe studio/)
+})
+
+it.each([2027, 2028])('the copyright line shows the current year (%i)', async (year) => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(year, 5, 1) })
+  try {
+    await renderApp('/', undefined, { signedIn: false })
+    expect(screen.getByRole('contentinfo')).toHaveTextContent(`© ${year} audiovibe`)
+  } finally {
+    vi.useRealTimers()
+  }
 })
 
 it('landing: the privacy notice is linked at the bottom', async () => {
