@@ -95,21 +95,21 @@ export function BusView({ s, edit }: { s: Dm7State; edit: Edit }) {
   return (
     <g data-bus-view={id}>
       <rect y={26} width={W} height={254} className="dm7-s-bg" />
-      <text x={12} y={48} className="dm7-s-t14 is-left is-bold" textAnchor="start">{b.title}</text>
-      <text x={120} y={48} className="dm7-s-t14" textAnchor="start">{b.name}</text>
-      <text x={12} y={80} className="dm7-s-t10" textAnchor="start">{`Fader ${fmt(b.fader)} dB`}</text>
+      <text x={12} y={48} className="dm7-s-t14 is-left is-bold">{b.title}</text>
+      <text x={120} y={48} className="dm7-s-t14 is-left">{b.name}</text>
+      <text x={12} y={80} className="dm7-s-t10 is-left">{`Fader ${fmt(b.fader)} dB`}</text>
       <Btn id="bus-on" x={12} y={92} w={60} h={26} text="ON" cls="t10" on={b.on} onClick={toggleOn} />
       <Btn id="bus-cue" x={80} y={92} w={60} h={26} text="CUE" cls="t10" on={cuedOut(s, id)} onClick={() => edit((d) => toggleCueOut(d, id))} />
       {b.st && (
         <>
-          <text x={12} y={140} className="dm7-s-t10" textAnchor="start">{`Pan ${b.pan}`}</text>
+          <text x={12} y={140} className="dm7-s-t10 is-left">{`Pan ${b.pan}`}</text>
           <Btn id="bus-sta" x={12} y={150} w={60} h={22} text="ST A" cls="t10" on={b.st[0]} onClick={() => edit((d) => { d.mixes[n].toStereo = !d.mixes[n].toStereo })} />
           <Btn id="bus-stb" x={80} y={150} w={60} h={22} text="ST B" cls="t10" on={b.st[1]} onClick={() => edit((d) => { d.mixes[n].toStereoB = !d.mixes[n].toStereoB })} />
         </>
       )}
       {b.path !== undefined && (
         <>
-          <text x={12} y={140} className="dm7-s-t10" textAnchor="start">L/R PATH</text>
+          <text x={12} y={140} className="dm7-s-t10 is-left">L/R PATH</text>
           <Btn id="bus-path-st" x={12} y={150} w={60} h={22} text="ST" cls="t10" on={!b.path} onClick={() => edit((d) => { d.mono.monoSum = false })} />
           <Btn id="bus-path-mono" x={80} y={150} w={60} h={22} text="MONO" cls="t10" on={b.path} onClick={() => edit((d) => { d.mono.monoSum = true })} />
         </>

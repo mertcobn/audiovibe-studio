@@ -8,6 +8,7 @@ import { DAW_AUTO_MODES, dawAll, dawKey, dawTime, shiftDaw, type DawAll, type Da
 import { MIXES, type Dm7State, type Lights } from '../../model/state'
 import { Btn, Check, Num, Sheet, W, type Edit } from './parts'
 import { DelayCompensation, Preference } from './PrefPage'
+import { SendPointPage } from './SendPointPage'
 import { kbdOpen } from './touch'
 import { OUTPUT_PORTS } from './specs'
 
@@ -39,6 +40,41 @@ function Now({ fmt, h24 }: { fmt: string; h24: boolean }) {
   return <text data-clock-date x={W / 2} y={100} className="dm7-s-clock">{`${date}  ${p(h)}:${p(now.getMinutes())}:${p(now.getSeconds())}${h24 ? '' : now.getHours() < 12 ? ' AM' : ' PM'}`}</text>
 }
 
+/** BUS SETUP (RM p.116-118). */
+function BusSetup({ s, edit }: { s: Dm7State; edit: Edit }) {
+  const u = s.setup
+  const [page, setPage] = useState(0)
+  return (
+    <g>
+      {['MX 1-48', 'Send Point (Input)', 'Send Point (Output)'].map((t, k) => <Check key={t} id={`bus-page-${k}`} x={120 + k * 102} y={47} w={98} h={12} text={t} cls="t4" on={page === k} onClick={() => setPage(k)} />)}
+      {page === 0 ? (
+        <g>
+          <text x={8} y={70} className="dm7-s-t4 is-left is-bold">MIX  VARI / FIXED</text>
+          {u.fixed.map((f, k) => (
+            <Check key={k} id={`bus-fixed-${k + 1}`} x={8 + (k % 24) * 21.8} y={74 + Math.floor(k / 24) * 24} w={20.8} h={21} text={`${k + 1} ${f ? 'FIX' : 'VARI'}`} on={f} cls="t2"
+              onClick={() => edit((d) => { d.setup.fixed[k] = !f })} />
+          ))}
+          <text x={8} y={132} className="dm7-s-t4 is-left is-bold">STEREO PAIR</text>
+          {u.pair.map((p, k) => (
+            <Check key={k} id={`bus-pair-${k + 1}`} x={8 + k * 21.8} y={136} w={20.8} h={14} text={`${2 * k + 1}/${2 * k + 2}`} on={p} cls="t2"
+              onClick={() => edit((d) => { d.setup.pair[k] = !p })} />
+          ))}
+          {/* Pan Link (RM p.116): the sends to a stereo pair of VARI buses follow the TO STEREO pan */}
+          {u.pair.some((on, k) => on && !u.fixed[2 * k]) && <text x={8} y={198} className="dm7-s-t4 is-left is-bold">PAN LINK</text>}
+          {u.pair.map((on, k) => on && !u.fixed[2 * k] && (
+            <Check key={k} id={`bus-panlink-${k + 1}`} x={8 + k * 21.8} y={202} w={20.8} h={14} text={`${2 * k + 1}/${2 * k + 2}`} on={u.panLink[k]} cls="t2"
+              onClick={() => edit((d) => { d.setup.panLink[k] = !u.panLink[k] })} />
+          ))}
+          {/* STEREO B L/R PATH (Reference Manual, ST Mode and LCR Mode: STEREO B can be set to MONO) */}
+          <text x={8} y={164} className="dm7-s-t4 is-left is-bold">STEREO B L/R PATH</text>
+          <Check id="bus-stb-st" x={8} y={168} w={40} h={14} text="ST" on={!s.mono.monoSum} cls="t4" onClick={() => edit((d) => { d.mono.monoSum = false })} />
+          <Check id="bus-stb-mono" x={52} y={168} w={40} h={14} text="MONO" on={s.mono.monoSum} cls="t4" onClick={() => edit((d) => { d.mono.monoSum = true })} />
+        </g>
+      ) : <SendPointPage key={page} s={s} edit={edit} out={page === 2} />}
+    </g>
+  )
+}
+
 export function SetupPage({ s, edit }: { s: Dm7State; edit: Edit }) {
   const u = s.setup
   const [win, setWin] = useState<'' | 'pref' | 'comp' | 'license'>('')
@@ -57,30 +93,7 @@ export function SetupPage({ s, edit }: { s: Dm7State; edit: Edit }) {
         </g>
       )
     case 2:
-      return (
-        <g>
-          <text x={8} y={56} className="dm7-s-t4 is-left is-bold">MIX  VARI / FIXED</text>
-          {u.fixed.map((f, k) => (
-            <Check key={k} id={`bus-fixed-${k + 1}`} x={8 + (k % 24) * 21.8} y={60 + Math.floor(k / 24) * 24} w={20.8} h={21} text={`${k + 1} ${f ? 'FIX' : 'VARI'}`} on={f} cls="t2"
-              onClick={() => edit((d) => { d.setup.fixed[k] = !f })} />
-          ))}
-          <text x={8} y={118} className="dm7-s-t4 is-left is-bold">STEREO PAIR</text>
-          {u.pair.map((p, k) => (
-            <Check key={k} id={`bus-pair-${k + 1}`} x={8 + k * 21.8} y={122} w={20.8} h={14} text={`${2 * k + 1}/${2 * k + 2}`} on={p} cls="t2"
-              onClick={() => edit((d) => { d.setup.pair[k] = !p })} />
-          ))}
-          {/* Pan Link (RM p.116): the sends to a stereo pair of VARI buses follow the TO STEREO pan */}
-          {u.pair.some((on, k) => on && !u.fixed[2 * k]) && <text x={8} y={184} className="dm7-s-t4 is-left is-bold">PAN LINK</text>}
-          {u.pair.map((on, k) => on && !u.fixed[2 * k] && (
-            <Check key={k} id={`bus-panlink-${k + 1}`} x={8 + k * 21.8} y={188} w={20.8} h={14} text={`${2 * k + 1}/${2 * k + 2}`} on={u.panLink[k]} cls="t2"
-              onClick={() => edit((d) => { d.setup.panLink[k] = !u.panLink[k] })} />
-          ))}
-          {/* STEREO B L/R PATH (Reference Manual, ST Mode and LCR Mode: STEREO B can be set to MONO) */}
-          <text x={8} y={150} className="dm7-s-t4 is-left is-bold">STEREO B L/R PATH</text>
-          <Check id="bus-stb-st" x={8} y={154} w={40} h={14} text="ST" on={!s.mono.monoSum} cls="t4" onClick={() => edit((d) => { d.mono.monoSum = false })} />
-          <Check id="bus-stb-mono" x={52} y={154} w={40} h={14} text="MONO" on={s.mono.monoSum} cls="t4" onClick={() => edit((d) => { d.mono.monoSum = true })} />
-        </g>
-      )
+      return <BusSetup s={s} edit={edit} />
     case 3:
       return (
         <g>

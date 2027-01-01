@@ -10,6 +10,7 @@ import type { Dm7State } from './state'
 import { GAIN_MAX, GAIN_MIN } from './state'
 import { cuedOut, toggleCueOut } from './cue'
 import { bankSelect } from './pref'
+import { closeRoll } from './rollOut'
 import { SCENE_MAX } from './scenes'
 
 export type Bay = 0 | 1
@@ -32,6 +33,7 @@ export function pressHome(d: Draft<Dm7State>, bay: Bay): void {
 }
 
 export function pressBank(d: Draft<Dm7State>, bay: Bay, bank: number): void {
+  closeRoll(d)
   if (bay) d.ui.bankC = bank
   else d.ui.bank = bank
   bankSelect(d, bank, bay ? d.ui.layerC : d.ui.layerL)

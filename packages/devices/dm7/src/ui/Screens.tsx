@@ -4,6 +4,7 @@
 // coordinates are canvas pixels from each screen's top-left corner (12.1": 516 × 324, 7": 178.5 × 299).
 // What a touch does lives in screen/touch.ts; the centre screen's menus in screen/Pages.tsx.
 
+import { closeRoll, rolledOn } from '../model/rollOut'
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useBlink } from './blink'
 import { channelOnState } from '../model/pref'
@@ -183,7 +184,7 @@ function OverviewColumn({ s, t, i, edit }: { s: Dm7State; t: BayStrip; i: number
   const k = i + 1
   const ch = t.kind === 'ch' ? s.channels[t.n] : null
   const tt = (id: string) => t.selected && s.ui.tt === id
-  const select = () => edit((d) => { if (t.kind === 'daw') return; if (t.kind === 'ch') { d.ui.selected = t.n; d.ui.selOut = '' } else d.ui.selOut = `${t.kind} ${t.n + 1}` })
+  const select = () => edit((d) => { if (t.kind === 'daw' || t.kind === 'none') return; if (t.kind === 'ch') { d.ui.selected = t.n; d.ui.selOut = '' } else d.ui.selOut = `${t.kind} ${t.n + 1}` })
   const node = t.kind === 'mix' ? 120 + t.n : -1
   const ins = ch ? insertsOf(s, t.n) : []
   const open = (w: ChWin) => () => edit((d) => { d.ui.selected = t.n; d.ui.selOut = ''; d.ui.chWin = w; d.ui.viewC = 'selected' })
@@ -254,6 +255,7 @@ function OverviewColumn({ s, t, i, edit }: { s: Dm7State; t: BayStrip; i: number
           })}
         </Touch>
       </>) : <rect x={0.6} y={40} width={36.8} height={188} className="dm7-s-empty" />}
+      {t.kind === 'mix' && <Btn id={`ov-send-${k}`} x={2.2} y={78.6} w={32} h={11.8} text="Send" cls="dm7-s-btn" tcls="dm7-s-t4 is-bold" onTap={() => edit((d) => { d.ui.selOut = `mix ${t.n + 1}`; d.ui.chWin = 'mixsends'; d.ui.viewC = 'selected' })} />}
       {(t.kind === 'ch' || t.kind === 'mix') && (
         <Field id={`ov-pan-${k}`} x={2} y={231.6} w={34} h={16.4} title="Pan" value={fmtPan(t.kind === 'ch' ? ch!.pan : s.mixes[t.n].pan)} tt={tt('pan')} cls="dm7-s-pan"
           bar={((t.kind === 'ch' ? ch!.pan : s.mixes[t.n].pan) + 63) / 126} from={0.5} color="#9aa0a6"
@@ -310,8 +312,8 @@ export function OverviewScreen({ x, y, bay = 0, state: s, edit }: { x: number; y
   return (
     <g transform={`translate(${x} ${y})`} className="dm7-screen dm7-home" data-screen-id="overview">
       <rect width={SCREEN_W} height={SCREEN_H} className="dm7-s-bg" />
-      <TopBar s={s} tab={bank === 0 ? layer : -1} tabId={(k) => (k === -1 ? 'ov-scene' : k === -2 ? 'ov-tool' : `ov-layer-${k + 1}`)}
-        onTab={(k) => edit((d) => { if (bay) { d.ui.bankC = 0; d.ui.layerC = k } else { d.ui.bank = 0; d.ui.layerL = k } })} onTool={toolEdit(edit)} />
+      <TopBar s={s} tab={bank === 0 && !rolledOn(s, bay) ? layer : -1} tabId={(k) => (k === -1 ? 'ov-scene' : k === -2 ? 'ov-tool' : `ov-layer-${k + 1}`)}
+        onTab={(k) => edit((d) => { closeRoll(d); if (bay) { d.ui.bankC = 0; d.ui.layerC = k } else { d.ui.bank = 0; d.ui.layerL = k } })} onTool={toolEdit(edit)} />
       <rect y={26} width={12} height={SCREEN_H - 26} className="dm7-s-black" /><rect x={504.6} y={26} width={11.4} height={SCREEN_H - 26} className="dm7-s-black" />
       {strips.map((t, i) => <OverviewColumn key={i} s={s} t={t} i={i} edit={edit} />)}
       <rect width={SCREEN_W} height={SCREEN_H} className="dm7-s-dimmer" style={{ opacity: (4 - s.setup.brightness) * 0.17 }} pointerEvents="none" />
@@ -651,7 +653,7 @@ export function SelectedScreen({ x, y, bay = 1, menus = false, state: s, units =
       <rect y={282} width={SCREEN_W} height={42} className="dm7-s-black" />
       {tiles.map((t, i) => {
         return (
-          <Touch key={i} id={`sc-tile-${i + 1}`} onTap={() => edit((d) => { if (t.kind === 'daw') return; if (t.kind === 'ch') { d.ui.selected = t.n; d.ui.selOut = '' } else d.ui.selOut = `${t.kind} ${t.n + 1}` })}>
+          <Touch key={i} id={`sc-tile-${i + 1}`} onTap={() => edit((d) => { if (t.kind === 'daw' || t.kind === 'none') return; if (t.kind === 'ch') { d.ui.selected = t.n; d.ui.selOut = '' } else d.ui.selOut = `${t.kind} ${t.n + 1}` })}>
             <g transform={`translate(${12 + i * 41} 0)`}><Tile t={t} i={i} pick={t.kind !== 'dca' ? (m) => (t.kind === 'mix' ? m.nodes[120 + t.n] : m.stripIn[t.n]) : undefined} /></g>
           </Touch>
         )
@@ -1037,7 +1039,9 @@ function UtilLoudness({ s, edit }: { s: Dm7State; edit: Edit }) {
     return [...loud, ...loudMax].map((v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : -99)).join(',')
   })
   const [mom, st, momMax, stMax] = q.split(',').map(Number)
-  const { unit, target } = s.loudness
+  const { unit, target, tol } = s.loudness
+  // Tolerance (RM p.299): how far over the Target Level the Short-Term may go; the figure (p.297) has it green
+  const over = (v: number) => v > target + tol
   const fmt = (v: number) => (Number.isFinite(v) && v > -70 ? (lu ? v - target : v).toFixed(1) : '−∞')
   const y = (v: number) => 44 + 150 * (1 - Math.max(0, Math.min(1, (v + 60) / 60)))
   if (setup) return <UtilLoudnessSetup s={s} edit={edit} onClose={() => setSetup(false)} />
@@ -1051,12 +1055,14 @@ function UtilLoudness({ s, edit }: { s: Dm7State; edit: Edit }) {
       </Touch>
       <rect x={14} y={44} width={14} height={150} className="dm7-s-meter" />
       {mom > -60 && <rect x={14} y={y(mom)} width={14} height={194 - y(mom)} className="dm7-s-meterlit" data-loud-momentary />}
-      {st > -60 && <path d={`M30 ${y(st)} l6 -3.5 v7 Z`} className="dm7-s-white" data-loud-shortterm />}
+      {/* TODO(verify) the line at Target + Tolerance and the red over it: the manual prints neither */}
+      <path d={`M12 ${y(target + tol)}H30`} className="dm7-s-loudline" data-loud-limit />
+      {st > -60 && <path d={`M30 ${y(st)} l6 -3.5 v7 Z`} className={over(st) ? 'dm7-s-loudover' : 'dm7-s-loudok'} data-loud-shortterm />}
       {[0, -10, -20, -30, -40, -50, -60].map((v) => <text key={v} x={8} y={y(v) + 2} className="dm7-s-t2 is-end">{lu ? v - target : v}</text>)}
       {([['Short-Term', st], ['Short-Term Max', stMax], ['Momentary Max', momMax]] as const).map(([t, v], k) => (
         <g key={t}>
           <text x={46} y={56 + k * 34} className="dm7-s-t3 is-left is-gray">{t}</text>
-          <text x={140} y={74 + k * 34} className="dm7-s-t7 is-end is-bold" data-loud-value={t}>{fmt(v)}</text>
+          <text x={140} y={74 + k * 34} className="dm7-s-t7 is-end is-bold" style={k < 2 ? { fill: `var(--dm7-loud-${over(v) ? 'over' : 'ok'})` } : undefined} data-loud-value={t} data-over={over(v) ? 'yes' : 'no'}>{fmt(v)}</text>
           <text x={142} y={74 + k * 34} className="dm7-s-t3 is-left">{lu ? 'LU' : unit}</text>
         </g>
       ))}
@@ -1077,7 +1083,7 @@ function UtilLoudnessSetup({ s, edit, onClose }: { s: Dm7State; edit: Edit; onCl
       <Btn id="ut-loud-setup-close" x={160} y={29} w={14} h={10} text="×" cls="dm7-s-udk" tcls="dm7-s-t5 is-bold" onTap={onClose} />
       <text x={10} y={56} className="dm7-s-t3 is-left is-gray">Units</text>
       {['LUFS', 'LKFS'].map((u, k) => <Btn key={u} id={`ut-loud-u-${u.toLowerCase()}`} x={10 + k * 46} y={60} w={42} h={18} text={u} cls={unit === u ? 'dm7-s-udkbank' : 'dm7-s-udk'} tcls="dm7-s-t5 is-bold" onTap={() => edit((d) => { d.loudness.unit = u })} />)}
-      {([['Target Level', 'f:loudness.target', `${target} ${unit}`], ['Tolerance', 'f:loudness.tol', `±${tol} LU`]] as const).map(([t, id, v], k) => (
+      {([['Target Level', 'f:loudness.target', `${target} ${unit}`], ['Tolerance', 'f:loudness.tol', `+${tol.toFixed(1)} LU`]] as const).map(([t, id, v], k) => (
         <Touch key={id} id={`ut-loud-${k ? 'tol' : 'target'}`} onTap={turn(id)}>
           <text x={10} y={98 + k * 40} className="dm7-s-t3 is-left is-gray">{t}</text>
           <rect x={10} y={102 + k * 40} width={88} height={20} rx={1} className={s.ui.tt === id ? 'dm7-s-field is-tt' : 'dm7-s-black'} />

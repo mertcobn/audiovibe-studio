@@ -42,11 +42,21 @@ export const MONA_ML = N_NODES + 8
 export const MONA_MR = N_NODES + 9
 export const MONB_ML = N_NODES + 10
 export const MONB_MR = N_NODES + 11
+/** The centre of MONITOR A and B and of their METER OUTs. */
+export const MONA_C = N_NODES + 12
+export const MONB_C = N_NODES + 13
+export const MONA_MC = N_NODES + 14
+export const MONB_MC = N_NODES + 15
 /** OMNI OUT 1-16, AES/EBU OUT 1/2, 3/4, then DANTE OUT 1-64 (model/patch.ts DANTE_OUTS, the Rio OUTPUTs). */
 export const N_JACKS = 18 + 64
 /** What a CUE bus can take besides the nodes (`mon.cueA` / `cueB`): a channel before its filters, the recorder's input and playback L/R. */
 export const CUE_RAW = 1000
 export const CUE_REC = 2000
+/** … or a channel after everything (an insert or delay after the fader). */
+export const CUE_POST = 3000
+/** The points of a channel a send or Direct Out takes (model/sendPoint.ts DIRECT_POINTS): Pre Filter … Mid Proc, then Pre Fader, Post Fader, Post ON. */
+export const TAP_FADER = 4
+export const TAP_POST = 5
 
 /** Processing of one channel (params.ts): null keeps a channel's. */
 export interface StripProc {
@@ -62,8 +72,10 @@ export interface StripProc {
   key2: number
   /** Delay, samples. */
   delay: number
-  /** Where the delay sits (Delay screen, RM p.260): 0 Pre Filter, 1 Pre DYN1, 2 after the inserts (Pre Fader; Post Fader here too). */
+  /** Where the delay sits (Delay screen, RM p.260): 0 Pre Filter, 1 Pre DYN1, 2 Pre Fader, 3 Post Fader. */
   delayAt?: number
+  /** Where the inserts sit: 0 Pre Filter, 1 Pre DYN1, 2 Pre Fader, 3 Post ON. */
+  insAt?: number
   /** Its Premium inserts are on. */
   ins: boolean
 }
@@ -80,18 +92,24 @@ export interface WorkletGains {
   matrices: number[]
   /** STEREO B L out, R out, and 1 when it is set to MONO (both sides carry L + R). */
   stereoB: number[]
+  /** Per channel the points its sends and Direct Out take, and the level into an insert after [ON] (model/gains.ts StripGains), null usually. */
+  points: (number[] | null)[]
+  post: (number | null)[]
   /** Per channel its Direct Out. */
   direct: number[]
   /** Source node of each jack (a MIX, STEREO L/R or MATRIX node), or -1 off. */
   jacks: number[]
   phones: number
-  /** MONITOR (RM p.225): PHONES source (-1 STEREO, else a MIX node), CUE A and B, mono, dimmer gain. */
+  /** MONITOR (RM p.225): the two monitors, PHONES, CUE A and B, dimmer gain. */
   mon: {
     /** MONITOR A's and B's DEFINE: output nodes (MIX, MATRIX, ST_L/ST_R, STB_L/STB_R), post fader; L nodes left, R right, others both.
      * `sel`: the monitor the PHONES hear (0 A, 1 B); `outA`/`outB`: each MONITOR OUT's level (0 with Output off). */
-    srcsA: number[]; srcsB: number[]; sel: number; outA: number; outB: number; mono: boolean; dim: number
-    /** PHONES: CUE Interrupt of the monitor heard, COMM Interrupt of A and B (1 or 0). */
-    cueInt: boolean; comm: [number, number]
+    srcsA: number[]; srcsB: number[]; sel: number; outA: number; outB: number; dim: number
+    /** MONITOR A, B: delay in ms (its cue's too), Out Mode, Center CH, CUE and COMM Interrupt, Insert ON, and whether STEREO B is the centre. */
+    bus: { delay: number; mode: 'DOWNMIX' | 'MONO' | 'LCR'; center: boolean; cueInt: boolean; comm: boolean; ins: boolean }[]
+    stbCentre: boolean
+    /** PHONES, of the monitor heard: CUE and COMM Interrupt, Center CH, the monitor and the cue taken before the delay, Insert ON. */
+    ph: { cueInt: boolean; comm: boolean; center: boolean; monPre: boolean; cuePre: boolean; ins: boolean }
     /** CUE A and CUE B: triples of a source (a node, CUE_RAW + channel or CUE_REC + 0…3), its gain left and right; `level`: the
      * bus's level at CUE OUT and the phones (0 with Output off), `mono`: Out Mode MONO. */
     cueA: CueBus; cueB: CueBus
@@ -156,6 +174,8 @@ export interface Dm7Peaks {
   cue: [number, number]
   cueB: [number, number]
   mon: [number, number]
+  /** MONITOR A L, R, C, MONITOR B L, R, C (the MONITOR screen's meters). */
+  mons: number[]
   /** LOUDNESS METER of STEREO A: Momentary and Short-Term, LUFS. */
   loud: [number, number]
   /** TALKBACK and COMM after their gain, the oscillator, the RECORDER's input and playback L/R. */

@@ -3,6 +3,7 @@
 // BANK, TOUCH AND TURN (a touched field takes the knob: `ui.tt`), the EQ curve, the utility screen's
 // USER DEFINED KEYS banks and the name keyboard.
 
+import { closeRoll, rolledOn } from '../../model/rollOut'
 import { stepScene } from '../../model/panel'
 import type { Draft } from 'immer'
 import { eqCurve } from '../../model/eq'
@@ -31,9 +32,11 @@ export function fmtFreq(f: number): string {
 const GROUP_COLORS = ['#0070c8', '#b8b50c', '#d4568f', '#b42eac', '#0c9ab0', '#04a066']
 export const MIX_COLOR = '#e08a0c'
 export const DCA_COLOR = '#d8d8d8'
+/** A strip with nothing on it. */
+export const NO_COLOR = '#22262a'
 
 export interface BayStrip {
-  kind: 'ch' | 'mix' | 'dca' | 'daw'
+  kind: 'ch' | 'mix' | 'dca' | 'daw' | 'none'
   /** Index into channels / mixes / dcas. */
   n: number
   id: string
@@ -49,18 +52,20 @@ export function bayStrips(s: Dm7State, bay: 0 | 1): BayStrip[] {
   const ui = s.ui
   const bank = bay ? ui.bankC : ui.bank
   const daw = bank === 2 ? (bay ? ui.dawC : ui.dawL) : -1
+  const roll = rolledOn(s, bay)
   return Array.from({ length: 12 }, (_, i): BayStrip => {
-    if (daw >= 0) {
+    if (roll && roll[i] === undefined) return { kind: 'none', n: -1, id: '', name: '', color: NO_COLOR, selected: false, fader: OFF_DB, on: false }
+    if (!roll && daw >= 0) {
       const t = s.daw.tracks[daw + i]
       return { kind: 'daw', n: daw + i, id: `DAW ${daw + i + 1}`, name: `TR ${daw + i + 1}`, color: DCA_COLOR, selected: false, fader: t.fader, on: !t.mute }
     }
-    if (bank === 1 || bank === 2) {
+    if (!roll && (bank === 1 || bank === 2)) {
       const n = bay * 12 + i
       const mix = bank === 1
       const b = mix ? s.mixes[n] : s.dcas[n]
       return { kind: mix ? 'mix' : 'dca', n, id: `${mix ? 'MIX' : 'DCA'} ${n + 1}`, name: b.name, color: mix ? MIX_COLOR : DCA_COLOR, selected: false, fader: b.fader, on: !b.mute }
     }
-    const n = Math.min(CHANNELS - 1, 12 * (bay ? ui.layerC : ui.layerL) + i)
+    const n = roll ? roll[i] : Math.min(CHANNELS - 1, 12 * (bay ? ui.layerC : ui.layerL) + i)
     const c = s.channels[n]
     return { kind: 'ch', n, id: `CH ${n + 1}`, name: c.name, color: GROUP_COLORS[Math.floor(n / 4) % GROUP_COLORS.length], selected: ui.selected === n, fader: c.fader, on: !c.mute }
   })
@@ -142,6 +147,7 @@ export function udkPress(d: Draft<Dm7State>, bank: number, k: number): void {
   else if (k === 2) stepScene(d, 1)
   else if (k === 3) d.ui.encoder = d.ui.encoder === 'pan' ? 'gain' : 'pan'
   else {
+    closeRoll(d)
     d.ui.bank = 0
     d.ui.layerL = k - 4
   }

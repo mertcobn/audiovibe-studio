@@ -139,8 +139,8 @@ export function patchInputs(inputs: string[], ch: number, src: string, seq = 1):
 
 /**
  * What an output port can play (RM p.166; training video #12, 7:02: after the Matrix channels "the Main Stereo outputs,
- * Monitor A and B, Cue A and B"): MIX 1-48, MATRIX 1-12, STEREO A/B L/R, MONITOR A/B L/R, CUE A/B L/R, or nothing. Talkback
- * reaches output jacks through TALKBACK's Talkback Output field (state.ts), not the patch. MONITOR A/B METER OUT L/R
+ * Monitor A and B, Cue A and B"): MIX 1-48, MATRIX 1-12, STEREO A/B L/R, MONITOR A/B L/R/C, CUE A/B L/R, or nothing. Talkback
+ * reaches output jacks through TALKBACK's Talkback Output field (state.ts), not the patch. MONITOR A/B METER OUT L/R/C
  * (DM7 block diagram dm7_bd_c0: "MONITOR A METER OUT L/R/C") carry the monitor before its level, for an external meter.
  */
 export const OUTPUT_SOURCES: readonly string[] = [
@@ -152,22 +152,26 @@ export const OUTPUT_SOURCES: readonly string[] = [
   'stbR',
   'monAL',
   'monAR',
+  'monAC',
   'monBL',
   'monBR',
+  'monBC',
   'cueL',
   'cueR',
   'cueBL',
   'cueBR',
   'monAML',
   'monAMR',
+  'monAMC',
   'monBML',
   'monBMR',
+  'monBMC',
   ...Array.from({ length: N_STRIPS }, (_, k) => `ch${k + 1}`), // Direct Out (RM p.255)
   'off',
 ]
 
 const OUT_NAMES: Record<string, string> = {
-  stL: 'ST L', stR: 'ST R', stbL: 'ST B L', stbR: 'ST B R', monAL: 'MON A L', monAR: 'MON A R', monBL: 'MON B L', monBR: 'MON B R', cueL: 'CUE A L', cueR: 'CUE A R', cueBL: 'CUE B L', cueBR: 'CUE B R', monAML: 'MON A METER L', monAMR: 'MON A METER R', monBML: 'MON B METER L', monBMR: 'MON B METER R',
+  stL: 'ST L', stR: 'ST R', stbL: 'ST B L', stbR: 'ST B R', monAL: 'MON A L', monAR: 'MON A R', monBL: 'MON B L', monBR: 'MON B R', cueL: 'CUE A L', cueR: 'CUE A R', cueBL: 'CUE B L', cueBR: 'CUE B R', monAML: 'MON A METER L', monAMR: 'MON A METER R', monBML: 'MON B METER L', monBMR: 'MON B METER R', monAC: 'MON A C', monBC: 'MON B C', monAMC: 'MON A METER C', monBMC: 'MON B METER C',
 }
 
 /** An output port's source as the console names it. */

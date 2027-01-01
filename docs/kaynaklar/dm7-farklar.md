@@ -59,7 +59,7 @@ Claude, 19 Aralık 2026 (aşama 5). Kaynak: referans kılavuz `kilavuz-referans.
 ## Güncelleme · 26 Aralık 2026 (kapanan eksikler)
 Yukarıdaki maddelerle çelişirse bu bölüm geçerlidir.
 - **Kapandı:** recorder kaydı sayfa kapanınca kalır (aynı tarayıcıda) · SETUP: PREFERENCE, DELAY COMPENSATION, PAN LINK, Console Lock, +48V Active, parlaklık · FOCUS ve RECALL SAFE kanal kanal · PLAYBACK LINK · talkback +48V, GC, HPF · Premium Rack 64 yuva, Vintage Phaser, HQ. Pitch, Equalizer601, Dynamic EQ4, Portico 5045, Comp276, MBC4 · kanal pencereleri ve kütüphanesi · PATCH'te Direct Out, Insert, Recording, Sub In.
-- **Açık:** AUTOMIXER · Send Point seçimi · MONITOR delay, Center CH, plug-in insert · DCA Roll-out · GPI/MIDI sahne olayları · SURROUND · DM7 Control donanımı · User Key ve yetki düzeyleri · Direct Out, insert ve delay noktası seçimi · recorder'da sample rate yalnız etiket.
+- **Açık:** AUTOMIXER · Send Point seçimi · MONITOR delay, Center CH, plug-in insert · DCA Roll-out · GPI/MIDI sahne olayları · SURROUND · DM7 Control donanımı · User Key ve yetki düzeyleri · Direct Out, insert ve delay noktası seçimi · recorder'da sample rate yalnız etiket. (1 Ocak 2027'de çoğu kapandı, en alta bak.)
 - **Kapsam dışı (Mert):** gerçek `.dm7f` dosyası.
 - **Gerçek cihazla doğrulanmalı:** delay compensation taban gecikmesi, fabrika değerleri.
 
@@ -105,3 +105,15 @@ Kaynak: DM7 Reference Manual s.67 (Key In), 250-252 (FX ve Premium penceresi), 3
 - **Key In:** Premium'da yalnız Dynamic EQ4'te (RM s.451): kaynak CH 1-120 ya da MIX 1-48; bant KEY IN = EXT olunca onu dinler, KEY IN CUE kulaklığa verir.
 - **TODO(verify), gerçek cihaz ister:** efektlerin tınısı ve kılavuzun yazmadığı başlangıç değerleri; Tempo Cross Delay'in ayarları (kılavuzda tablosu yok); Cross Delay TYPE "2"; BPM aralığı (20-300 CL5'ten); fabrikada TAP Tempo'nun hangi bankta olduğu.
 - **Listede olup sitede hâlâ olmayan Premium türleri:** REV-X, Max100, Dual Phaser, OpenDeck.
+
+## Ekleme · 1 Ocak 2027: noktalar, monitör, Roll-out, recorder, loudness
+
+Kaynak: DM7 Reference Manual, BUS SETUP (Send Point), PATCH, D.OUT, INSERT, MONITOR, PHONES, PREFERENCE, RECORDER ve LOUDNESS METER sayfaları.
+- **Gönderi noktası:** SETUP > BUS SETUP > Send Point (Input / Output): her kanal ve her MIX/MATRIX için pre noktası (Pre Filter, Pre Dyna1, Pre Proc, Mid Proc, Pre Fader), post noktası (Post Fader, Post ON) ve Follow (ON, Fader, DCA). MIX'in Send düğmesi MATRIX gönderilerini açar (seviye, ON, PRE).
+- **Direct Out ve insert noktası:** PATCH Input Ch sütunları (Set All ile), D.OUT penceresi (7 nokta, Follow) ve INSERT penceresi.
+- **MONITOR:** A ve B'de delay, Out Mode (LCR, DOWNMIX, MONO), Center, CUE ve COMM Interrupt, L/R/C plug-in; Monitor Source Define penceresi; PHONES'ta Center, kesme noktaları ve plug-in. Dimmer ve MONO artık kulaklığı değil monitör çıkışını etkiler (kılavuzun blok şeması).
+- **DCA Roll-out:** DCA'nın üyeleri fader'lara açılır; yeri PREFERENCE'ta.
+- **RECORDER:** Save File kaydı seçili Rec Format'ın hızında ve biçiminde indirir.
+- **LOUDNESS METER:** sınır Target + Tolerance; aşılınca Short-Term değeri kırmızı olur.
+- **TODO(verify), gerçek cihaz ister:** noktaların ve Follow'un fabrika değerleri; monitörde Center'ın kaynağı (bizde MONO yapılmış STEREO B); Roll-out'un ikinci seçeneği (This Bay); loudness'ta aşma rengi.
+- **Açık:** BUS SETUP'ın MT 1-12 sekmesi; Dimmer on CUE/TB; Speaker Select ve Setup Speaker; Source Select Mode Mix; CUE insert; çıkış kanalı insert'leri.

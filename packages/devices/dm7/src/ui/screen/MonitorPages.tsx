@@ -7,29 +7,18 @@ import type { Dm7Meters } from '../../meters'
 import { clearCue, cueKind, setCueMode } from '../../model/cue'
 import { request } from '../../model/confirm'
 import {
-  clearDefine, clearOsc, clearTalkAssign, monitorLevel, monitorOut, monitorSel, monitorSource, selectDefine, selectMonitor, selectTalkGroup, stepMonitorLevel, toggleDefineSource,
+  clearDefine, clearOsc, clearTalkAssign, monitorLevel, monitorOut, monitorSel, monitorSource, selectDefine, OUT_MODES, selectMonitor, selectTalkGroup, stepMonitorLevel, toggleDefineSource,
   toggleMonitorOut, toggleTalkGc,
 } from '../../model/monitor'
 import { MONITOR_SOURCE_IDS, type Dm7State, type TalkInput } from '../../model/state'
+import { insertsOf, MON_INSERT0 } from '../../model/rack'
+import { delayUnitLabel, formatDelay } from '@audiovibe/cl5/model/delay'
+import { openInsert } from './ChannelPages'
 import { Btn, Check, H, Num, Sheet, Tabs, useSelTap, W, type Edit } from './parts'
 import { Meter } from './Meter'
 import { OUTPUT_PORTS, SCREENS, setTab } from './specs'
 
-/** − value + */
-function Stepper({ id, x, y, label, value, onStep }: { id: string; x: number; y: number; label: string; value: string; onStep: (n: number) => void }) {
-  return (
-    <g>
-      <text x={x} y={y + 9} className="dm7-s-t5 is-left is-bold">{label}</text>
-      <Btn id={`${id}-down`} x={x + 60} y={y} w={16} h={13} text="-" cls="t6" onClick={() => onStep(-1)} />
-      <rect x={x + 78} y={y} width={50} height={13} className="dm7-s-field" />
-      <text x={x + 103} y={y + 9.5} className="dm7-s-t5 is-bold">{value}</text>
-      <Btn id={`${id}-up`} x={x + 130} y={y} w={16} h={13} text="+" cls="t6" onClick={() => onStep(1)} />
-    </g>
-  )
-}
-
 const range = (n: number) => Array.from({ length: n }, (_, i) => i)
-const db = (v: number) => (v <= -138 ? '-∞' : `${v.toFixed(0)} dB`)
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 /** Cue points as the screens print them (RM p.233). */
 const POINT: Record<string, string> = { 'PFL PRE FILTER': 'Pre Filter', PFL: 'Pre Fader', AFL: 'AFL', 'PRE PAN': 'Pre Pan', 'POST PAN': 'Post Pan' }
@@ -68,8 +57,8 @@ function MonitorOverview({ s, edit, open, openPhones }: { s: Dm7State; edit: Edi
             on={src === k} onClick={() => edit((d) => { selectMonitor(d, id); selectDefine(d, k) })} />
         ))}
         <rect x={x0 + 140} y={38} width={44} height={50} rx={1} className="dm7-s-black" />
-        <Meter x={x0 + 150} y={43} w={5} h={40} pick={(mm) => mm.mon[0]} />
-        <Meter x={x0 + 168} y={43} w={5} h={40} pick={(mm) => mm.mon[1]} />
+        <Meter x={x0 + 150} y={43} w={5} h={40} pick={(mm) => mm.mons[id === 'A' ? 0 : 3]} />
+        <Meter x={x0 + 168} y={43} w={5} h={40} pick={(mm) => mm.mons[id === 'A' ? 1 : 4]} />
         <Check id={`mon-ov-${id.toLowerCase()}-out`} x={x0 + 187} y={40} w={35} h={20} text="Output" cls="t5" on={monitorOut(s, id)} onClick={() => edit((d) => toggleMonitorOut(d, id))} />
         <Num s={s} edit={edit} id={`mon-ov-${id.toLowerCase()}-fader`} tt={id === 'A' ? 'f:monitor.level' : 'f:monitor.levelB'} x={x0 + 189} y={66} w={33} title="Fader" value={f2(monitorLevel(s, id))} bar={lvl(monitorLevel(s, id))} />
       </g>
@@ -160,33 +149,50 @@ export function MonitorPage({ s, edit }: { s: Dm7State; edit: Edit }) {
   return <MonitorDetail s={s} edit={edit} />
 }
 
-/** PHONES screen (RM p.235). Center CH, the Pre / Post Delay points and the insert are not here: no centre bus, no monitor delay. */
+/** PHONES screen (RM p.235-236). */
 function Phones({ s, edit, onClose }: { s: Dm7State; edit: Edit; onClose: () => void }) {
   const m = s.monitor
   const sel = monitorSel(s)
+  const point = (pre: boolean) => (pre ? 'Pre Delay' : 'Post Delay')
   return (
     <Sheet id="phones" title="PHONES" onClose={onClose}>
       {(['A', 'B'] as const).map((id, k) => {
-        const y = 44 + k * 98
+        const y = 40 + k * 100
         const p = m.ph[k]
-        const flip = (key: 'link' | 'cue' | 'comm') => edit((d) => { d.monitor.ph[k][key] = !p[key] })
+        const flip = (key: 'link' | 'cue' | 'comm' | 'center' | 'monPre' | 'cuePre') => edit((d) => { d.monitor.ph[k][key] = !p[key] })
         const lc = id.toLowerCase()
         return (
           <g key={id}>
-            <rect x={40} y={y} width={250} height={90} rx={1.5} className="dm7-s-group" />
-            <text x={82} y={y + 14} className="dm7-s-t5 is-bold">{`MONITOR ${id}`}</text>
-            <Check id={`ph-${lc}-link`} x={56} y={y + 46} w={56} h={24} text="Phones Level Link" on={p.link} cls="t3" onClick={() => flip('link')} />
-            <Check id={`ph-${lc}-cue`} x={180} y={y + 22} w={56} h={22} text="CUE Interrupt" on={p.cue} cls="t4" onClick={() => flip('cue')} />
-            <Check id={`ph-${lc}-comm`} x={180} y={y + 50} w={56} h={22} text="COMM Interrupt" on={p.comm} cls="t4" onClick={() => flip('comm')} />
-            <path d={`M296 ${y + 45}H330V${k ? 146 : 138}`} className={sel === id ? 'dm7-s-line' : 'dm7-s-line is-dim'} />
+            <rect x={20} y={y} width={280} height={94} rx={1.5} className="dm7-s-group" />
+            <text x={60} y={y + 14} className="dm7-s-t5 is-bold">{`MONITOR ${id}`}</text>
+            <Check id={`ph-${lc}-link`} x={32} y={y + 60} w={60} h={24} text="Phones Level Link" on={p.link} cls="t3" onClick={() => flip('link')} />
+            <Check id={`ph-${lc}-center`} x={118} y={y + 8} w={60} h={22} text="Center CH" on={p.center} cls="t4" onClick={() => flip('center')} />
+            <Check id={`ph-${lc}-cue`} x={118} y={y + 36} w={60} h={22} text="CUE Interrupt" on={p.cue} cls="t4" onClick={() => flip('cue')} />
+            <Check id={`ph-${lc}-comm`} x={118} y={y + 62} w={60} h={22} text="COMM Interrupt" on={p.comm} cls="t4" onClick={() => flip('comm')} />
+            <rect x={200} y={y + 4} width={90} height={86} rx={1.5} className="dm7-s-bar" />
+            <text x={245} y={y + 13} className="dm7-s-t4 is-bold">Point</text>
+            <text x={245} y={y + 22} className="dm7-s-t4 is-bold">Monitor</text>
+            <Btn id={`ph-${lc}-monpt`} x={212} y={y + 25} w={66} h={20} text={point(p.monPre)} cls="t5" onClick={() => flip('monPre')} />
+            <text x={245} y={y + 56} className="dm7-s-t4 is-bold">CUE</text>
+            <Btn id={`ph-${lc}-cuept`} x={212} y={y + 59} w={66} h={20} text={point(p.cuePre)} cls="t5" onClick={() => flip('cuePre')} />
+            <path d={`M302 ${y + 47}H326V${k ? 190 : 84}`} className={sel === id ? 'dm7-s-line' : 'dm7-s-line is-dim'} />
           </g>
         )
       })}
-      <rect x={316} y={92} width={150} height={100} rx={1.5} className="dm7-s-group" />
-      <text x={391} y={106} className="dm7-s-t5 is-bold">PHONES OUT</text>
-      <text x={360} y={124} className="dm7-s-t4 is-bold">Select</text>
-      <Btn id="ph-select" x={330} y={130} w={60} h={20} text={`MONITOR ${sel}`} cls="t5" onClick={() => edit((d) => selectMonitor(d, sel === 'A' ? 'B' : 'A'))} />
-      <Num s={s} edit={edit} id="ph-level" tt="f:monitor.phones" x={402} y={128} w={52} h={24} title="PHONES" value={f2(m.phones)} bar={lvl(m.phones)} />
+      <rect x={316} y={84} width={208} height={106} rx={1.5} className="dm7-s-group" />
+      <text x={352} y={98} className="dm7-s-t5 is-bold">PHONES OUT</text>
+      <text x={352} y={116} className="dm7-s-t4 is-bold">Select</text>
+      <Btn id="ph-select" x={322} y={120} w={60} h={20} text={`MONITOR ${sel}`} cls="t5" onClick={() => edit((d) => selectMonitor(d, sel === 'A' ? 'B' : 'A'))} />
+      <Num s={s} edit={edit} id="ph-level" tt="f:monitor.phones" x={326} y={150} w={52} h={24} title="PHONES" value={f2(m.phones)} bar={lvl(m.phones)} />
+      <rect x={392} y={90} width={124} height={94} rx={1.5} className="dm7-s-bar" />
+      <text x={454} y={100} className="dm7-s-t4 is-bold">Insert</text>
+      {['L', 'R'].map((t, n) => (
+        <g key={t}>
+          <text x={402} y={118 + n * 25} className="dm7-s-t5 is-bold">{t}</text>
+          <InsertBtn s={s} edit={edit} id={`ph-ins-${t.toLowerCase()}`} at={6 + n} x={412} y={105 + n * 25} w={96} h={20} />
+        </g>
+      ))}
+      <Check id="ph-ins-on" x={412} y={157} w={96} h={20} text="ON" on={m.phIns} cls="t5" onClick={() => edit((d) => { d.monitor.phIns = !m.phIns })} />
     </Sheet>
   )
 }
@@ -481,35 +487,122 @@ function Talkback({ s, edit }: { s: Dm7State; edit: Edit }) {
 }
 
 function MonitorTab({ s, edit }: { s: Dm7State; edit: Edit }) {
-  const m = s.monitor
   const tab = s.ui.tab
   if (tab === 1) return <CueScreen s={s} edit={edit} />
   if (tab === 2) return <Oscillator s={s} edit={edit} />
   if (tab === 3) return <Talkback s={s} edit={edit} />
-  const sel = monitorSel(s)
-  const src = monitorSource(s)
-  const def = m.defines[src] ?? []
+  return <MonitorScreen s={s} edit={edit} />
+}
+
+/** The plug-in on a monitor or phones side: its rack, or a free one put there. `at`: 0-7, model/rack.ts MON_INSERTS. */
+function InsertBtn({ s, edit, id, at, x, y, w, h }: { s: Dm7State; edit: Edit; id: string; at: number; x: number; y: number; w: number; h: number }) {
+  const r = insertsOf(s, MON_INSERT0 + at)
+  return <Btn id={id} x={x} y={y} w={w} h={h} text={r.length ? r.map((k) => s.rack.premium[k].type).join(' ').slice(0, 15) : 'Blank'} cls="t4" onClick={() => edit((d) => openInsert(d, MON_INSERT0 + at, 0))} />
+}
+
+/** MONITOR screen (RM p.226-228): a row for MONITOR A and B, between them Monitor Source Define, Dimmer, COMM and the PHONES level.
+ * Not here: Dimmer on CUE and on TB, Speaker Select, Source Select's Mix mode. */
+function MonitorScreen({ s, edit }: { s: Dm7State; edit: Edit }) {
+  const m = s.monitor
+  const [port, setPort] = useState<{ src: string; title: string } | null>(null)
+  const [define, setDefine] = useState(false)
+  const sc = s.setup.delayScale
+  const box = (x: number, y: number, w: number, h: number, title = '') => (
+    <g>
+      <rect x={x} y={y} width={w} height={h} rx={1.5} className="dm7-s-group" />
+      {title && <text x={x + w / 2} y={y + 8} className="dm7-s-t4 is-bold">{title}</text>}
+    </g>
+  )
+  const row = (id: 'A' | 'B', y: number) => {
+    const k = id === 'A' ? 0 : 1
+    const o = m.mon[k]
+    const p = `mon-${id.toLowerCase()}`
+    const set = (f: (x: Dm7State['monitor']['mon'][number]) => void) => edit((d) => f(d.monitor.mon[k]))
+    const src = monitorSource(s, id)
+    const scaled = formatDelay(o.delay.ms, sc)
+    return (
+      <g key={id} data-monitor-row={id}>
+        {box(4, y, 128, 76)}
+        <Check id={p} x={8} y={y + 4} w={120} h={15} text={`MONITOR ${id}`} on={monitorSel(s) === id} cls="t6" onClick={() => edit((d) => selectMonitor(d, id))} />
+        {range(8).map((n) => (
+          <Check key={n} id={`${p}-src-${n + 1}`} x={8 + (n % 4) * 30.4} y={y + 23 + Math.floor(n / 4) * 25} w={28.8} h={23} text={`${n + 1}`} on={src === n} cls="t6"
+            onClick={() => edit((d) => { if (k) d.monitor.srcB = n; else d.monitor.srcA = n })} />
+        ))}
+        {box(135, y, 56, 76, 'Delay')}
+        {scaled && <text x={163} y={y + 15} className="dm7-s-t3 is-bold">{`${scaled} ${delayUnitLabel(sc)}`}</text>}
+        <Num s={s} edit={edit} id={`${p}-delay`} tt={`f:monitor.mon.${k}.delay.ms`} x={139} y={y + 18} w={48} h={17} value={o.delay.ms.toFixed(1)} bar={o.delay.ms / 1000} />
+        <Check id={`${p}-delay-on`} x={139} y={y + 38} w={48} h={15} text="ON" on={o.delay.on} cls="t5" onClick={() => set((x) => { x.delay.on = !x.delay.on })} />
+        <Check id={`${p}-cueint`} x={139} y={y + 57} w={48} h={15} text="CUE Interrupt" on={o.cueInt} cls="t4" onClick={() => set((x) => { x.cueInt = !x.cueInt })} />
+        {box(194, y, 62, 76, 'Out Mode')}
+        <Btn id={`${p}-mode`} x={198} y={y + 18} w={54} h={17} text={OUT_MODES.find((x) => x[0] === o.mode)?.[1] ?? 'LCR'} cls={o.mode === 'DOWNMIX' ? 't3' : 't5'}
+          onClick={() => set((x) => { x.mode = OUT_MODES[(OUT_MODES.findIndex((q) => q[0] === x.mode) + 1) % OUT_MODES.length][0] })} />
+        <Check id={`${p}-center`} x={198} y={y + 38} w={54} h={15} text="Center CH" on={o.center} cls="t4" onClick={() => set((x) => { x.center = !x.center })} />
+        <Check id={`${p}-comm`} x={198} y={y + 57} w={54} h={15} text="COMM Interrupt" on={o.comm} cls="t4" onClick={() => set((x) => { x.comm = !x.comm })} />
+        <rect x={259} y={y} width={48} height={76} rx={1} className="dm7-s-black" />
+        {['L', 'R', 'C'].map((t, n) => (
+          <g key={t}>
+            <Meter x={265 + n * 15} y={y + 5} w={6} h={61} pick={(mm) => mm.mons[k * 3 + n]} />
+            <text x={268 + n * 15} y={y + 73} className="dm7-s-t3 is-bold">{t}</text>
+          </g>
+        ))}
+        {box(310, y, 74, 76, 'Insert')}
+        {['L', 'R', 'C'].map((t, n) => (
+          <g key={t}>
+            <text x={317} y={y + 20 + n * 15} className="dm7-s-t4 is-bold">{t}</text>
+            <InsertBtn s={s} edit={edit} id={`${p}-ins-${t.toLowerCase()}`} at={k * 3 + n} x={323} y={y + 12 + n * 15} w={57} h={13} />
+          </g>
+        ))}
+        <Check id={`${p}-ins-on`} x={323} y={y + 59} w={57} h={13} text="ON" on={o.insOn} cls="t5" onClick={() => set((x) => { x.insOn = !x.insOn })} />
+        {box(387, y, 78, 76, 'Output Patch')}
+        {['L', 'R', 'C'].map((t, n) => {
+          const ports = s.patch.outputs.flatMap((q, j) => (q === `mon${id}${t}` ? [OUTPUT_PORTS[j]] : []))
+          return (
+            <g key={t}>
+              <text x={394} y={y + 24 + n * 20} className="dm7-s-t4 is-bold">{t}</text>
+              <Btn id={`${p}-patch-${t.toLowerCase()}`} x={400} y={y + 13 + n * 20} w={61} h={17} text={ports.length > 1 ? `${ports[0]} +` : ports[0] ?? '---'} cls="t3" onClick={() => setPort({ src: `mon${id}${t}`, title: `MONITOR ${id} ${t}` })} />
+            </g>
+          )
+        })}
+        {box(468, y, 68, 76)}
+        <Check id={`${p}-out`} x={472} y={y + 4} w={60} h={20} text="Output" on={monitorOut(s, id)} cls="t6" onClick={() => edit((d) => toggleMonitorOut(d, id))} />
+        <Num s={s} edit={edit} id={`${p}-fader`} tt={k ? 'f:monitor.levelB' : 'f:monitor.level'} x={472} y={y + 28} w={60} h={24} title="Fader" value={f2(monitorLevel(s, id))} bar={lvl(monitorLevel(s, id))} />
+        <Btn id={`${p}-level-down`} x={472} y={y + 56} w={29} h={16} text="-" cls="t6" onClick={() => edit((d) => stepMonitorLevel(d, -1, id))} />
+        <Btn id={`${p}-level-up`} x={503} y={y + 56} w={29} h={16} text="+" cls="t6" onClick={() => edit((d) => stepMonitorLevel(d, 1, id))} />
+      </g>
+    )
+  }
+  const phones = (n: number) => edit((d) => { d.monitor.phones = clamp(d.monitor.phones + n, -96, 10) })
   return (
     <g>
-      <Check id="mon-a" x={8} y={48} w={30} h={12} text="A" on={sel === 'A'} cls="t5" onClick={() => edit((d) => selectMonitor(d, 'A'))} />
-      <Check id="mon-b" x={40} y={48} w={30} h={12} text="B" on={sel === 'B'} cls="t5" onClick={() => edit((d) => selectMonitor(d, 'B'))} />
-      <Check id="mon-out" x={76} y={48} w={44} h={12} text="Output" on={monitorOut(s)} cls="t4" onClick={() => edit((d) => toggleMonitorOut(d))} />
-      <text x={130} y={57} className="dm7-s-t4 is-left is-bold">Source Select</text>
-      {range(8).map((k) => (
-        <Check key={k} id={`mon-src-${k + 1}`} x={186 + k * 18} y={48} w={17} h={12} text={`${k + 1}`} on={src === k} cls="t4" onClick={() => edit((d) => selectDefine(d, k))} />
-      ))}
-      <Btn id="mon-def-clear" x={W - 52} y={48} w={44} h={12} text="Clear All" cls="t3" onClick={() => edit((d) => clearDefine(d, monitorSource(d as Dm7State)))} />
-      <text x={W - 150} y={57} className="dm7-s-t3 is-left is-gray">{`DEFINE ${src + 1}`}</text>
-      {MONITOR_SOURCE_IDS.map((id, k) => {
-        const row = k < 48 ? Math.floor(k / 24) : k < 60 ? 2 : 3
-        const col = k < 48 ? k % 24 : k < 60 ? k - 48 : k - 60
-        return <Check key={id} id={`mon-def-${id}`} x={8 + col * 21.6} y={64 + row * 13} w={20.6} h={12} text={defineLabel(id)} on={!!def[k]} cls="t2" onClick={() => edit((d) => toggleDefineSource(d, monitorSource(d as Dm7State), id))} />
-      })}
-      <Stepper id="mon-phones" x={8} y={124} label="PHONES" value={db(m.phones)} onStep={(n) => edit((d) => { d.monitor.phones = clamp(d.monitor.phones + n, -96, 10) })} />
-      <Stepper id="mon-level" x={8} y={142} label={`MONITOR ${sel}`} value={db(monitorLevel(s))} onStep={(n) => edit((d) => stepMonitorLevel(d, n))} />
-      <Check id="mon-dim" x={170} y={124} w={50} h={14} text="DIMMER" on={m.dim} cls="t5" onClick={() => edit((d) => { d.monitor.dim = !m.dim })} />
-      <Stepper id="mon-dimlevel" x={226} y={124} label="" value={db(m.dimLevel)} onStep={(n) => edit((d) => { d.monitor.dimLevel = clamp(d.monitor.dimLevel + n, -40, 0) })} />
-      <Check id="mon-mono" x={170} y={142} w={50} h={14} text="MONO" on={m.mono} cls="t5" onClick={() => edit((d) => { d.monitor.mono = !m.mono })} />
+      {row('A', 47)}
+      {row('B', 165)}
+      {box(4, 126, 128, 36)}
+      <Btn id="mon-define" x={14} y={134} w={108} h={20} text="Monitor Source Define" cls="t5" onClick={() => setDefine(true)} />
+      {box(135, 126, 172, 36, 'Dimmer')}
+      <Num s={s} edit={edit} id="mon-dimlevel" tt="f:monitor.dimLevel" x={141} y={137} w={54} h={21} title="Dimmer" value={f2(m.dimLevel)} bar={(m.dimLevel + 40) / 40} />
+      {['A', 'B'].map((t, k) => <Check key={t} id={k ? 'mon-dim-b' : 'mon-dim'} x={201 + k * 51} y={138} w={48} h={19} text={`DIM ${t}`} on={m.dim} cls="t5" onClick={() => edit((d) => { d.monitor.dim = !m.dim })} />)}
+      {box(310, 126, 92, 36, 'COMM')}
+      <Num s={s} edit={edit} id="mon-comm-level" tt="f:monitor.comm.level" x={316} y={137} w={40} h={21} title="Level" value={f2(m.comm.level)} bar={lvl(m.comm.level)} />
+      <Check id="mon-comm-on" x={360} y={138} w={36} h={19} text="ON" on={m.comm.on} cls="t5" onClick={() => edit((d) => { d.monitor.comm.on = !m.comm.on })} />
+      {box(405, 126, 131, 36, 'PHONES')}
+      <Btn id="mon-phones-down" x={411} y={138} w={26} h={19} text="-" cls="t6" onClick={() => phones(-1)} />
+      <Num s={s} edit={edit} id="mon-phones" tt="f:monitor.phones" x={440} y={137} w={60} h={21} title="Level" value={f2(m.phones)} bar={lvl(m.phones)} />
+      <Btn id="mon-phones-up" x={503} y={138} w={26} h={19} text="+" cls="t6" onClick={() => phones(1)} />
+      {port && <PortWindow s={s} edit={edit} src={port.src} title={port.title} onClose={() => setPort(null)} />}
+      {define && <DefineWindow s={s} edit={edit} onClose={() => setDefine(false)} />}
     </g>
+  )
+}
+
+/** MONITOR SOURCE DEFINE screen (RM p.229): what DEFINE 1-8 sum. */
+function DefineWindow({ s, edit, onClose }: { s: Dm7State; edit: Edit; onClose: () => void }) {
+  const [n, setN] = useState(monitorSource(s))
+  const def = s.monitor.defines[n] ?? []
+  return (
+    <Sheet id="define" title="MONITOR SOURCE DEFINE" onClose={onClose}>
+      {range(8).map((k) => <Check key={k} id={`mon-src-${k + 1}`} x={8 + k * 52} y={38} w={50} h={20} text={`DEFINE ${k + 1}`} on={n === k} cls="t5" onClick={() => setN(k)} />)}
+      <Btn id="mon-def-clear" x={W - 66} y={38} w={58} h={20} text="Clear All" cls="t5" onClick={() => edit((d) => clearDefine(d, n))} />
+      {MONITOR_SOURCE_IDS.map((id, k) => <Check key={id} id={`mon-def-${id}`} x={8 + (k % 12) * 43.8} y={66 + Math.floor(k / 12) * 28} w={42} h={25} text={defineLabel(id)} on={!!def[k]} cls="t5" onClick={() => edit((d) => toggleDefineSource(d, n, id))} />)}
+    </Sheet>
   )
 }

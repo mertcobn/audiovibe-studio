@@ -228,7 +228,7 @@ describe('DM7 signal flow (one running mixer)', () => {
       d.channels[0].toStereo = false
       d.channels[0].sends[4] = { level: 0, on: true, pre: false }
       d.mixes[4].fader = 0
-      d.mixes[4].matrix[0] = { level: 0, on: true }
+      d.mixes[4].matrix[0] = { level: 0, on: true, pre: false }
       d.matrices[0].fader = 0
       d.patch.outputs[15] = 'mtx1'
     }))

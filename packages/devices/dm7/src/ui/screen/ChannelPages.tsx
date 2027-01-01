@@ -8,6 +8,7 @@ import { LIB_FOCUS, recallPreset } from '../../model/chlib'
 import { DYN_TYPES, dynText, paramsOf } from '../../model/dynamics'
 import { toggleGc } from '../../model/eq'
 import { activeInputs, patchLabel, patchLabelB } from '../../model/patch'
+import { DIRECT_POINTS, INSERT_POINTS, nextPoint, POINT_TEXT, ST_POINTS } from '../../model/sendPoint'
 import { insertsOf } from '../../model/rack'
 import { DELAY_UNITS, delayUnitLabel, formatDelay, FRAME_RATES } from '@audiovibe/cl5/model/delay'
 import { ALL_BITS, CHANNELS, GAIN_MAX, GAIN_MIN, OFF_DB, type Channel, type Dm7State } from '../../model/state'
@@ -15,7 +16,7 @@ import { Btn, Check, Num, Sheet, W, type Edit } from './parts'
 import { openPick, openScreen, OUTPUT_PORTS, PATCH_TAB, setTab } from './specs'
 import { fmtDb, fmtPan, kbdOpen } from './touch'
 
-export type ChWin = '' | 'input' | 'delay' | 'tostereo' | 'dout' | 'insert' | 'sends' | 'dyn1' | 'dyn2' | 'safe' | 'assign' | 'pair' | 'library'
+export type ChWin = '' | 'input' | 'delay' | 'tostereo' | 'dout' | 'insert' | 'sends' | 'mixsends' | 'dyn1' | 'dyn2' | 'safe' | 'assign' | 'pair' | 'library'
 const range = (n: number) => Array.from({ length: n }, (_, i) => i)
 
 /** What the Input Select button reads: the port the channel plays. */
@@ -80,7 +81,6 @@ function Twelve({ s, edit, ch, draw }: { s: Dm7State; edit: Edit; ch: number; dr
 }
 
 const DELAY_POINTS = ['PRE FILTER', 'PRE DYN1', 'PRE FADER', 'POST FADER']
-const POINT_TEXT: Record<string, string> = { 'PRE FILTER': 'Pre Filter', 'PRE DYN1': 'Pre DYN1', 'PRE FADER': 'Pre Fader', 'POST FADER': 'Post Fader' }
 
 /** Delay screen (RM p.260-261): DELAY SCALE popup, per channel ON, insert point and time (ms above, the scale below), GANG of a pair. */
 function DelayWindow(p: Props) {
@@ -94,7 +94,7 @@ function DelayWindow(p: Props) {
         return (
           <g>
             <Check id={`cw-delay-on-${i + 1}`} x={x} y={66} w={42.4} h={18} text="ON" cls="t6" on={delay.on} onClick={() => p.edit((d) => { d.channels[i].delay.on = !delay.on })} />
-            <Btn id={`cw-delay-point-${i + 1}`} x={x} y={88} w={42.4} h={18} text={POINT_TEXT[delay.point] ?? delay.point} cls="t3" onClick={() => p.edit((d) => { d.channels[i].delay.point = DELAY_POINTS[(DELAY_POINTS.indexOf(delay.point) + 1) % DELAY_POINTS.length] })} />
+            <Btn id={`cw-delay-point-${i + 1}`} x={x} y={88} w={42.4} h={18} text={POINT_TEXT[delay.point] ?? delay.point} cls="t3" onClick={() => p.edit((d) => { d.channels[i].delay.point = nextPoint(DELAY_POINTS, delay.point) })} />
             <Num s={p.s} edit={p.edit} id={`cw-delay-ms-${i + 1}`} tt={`f:channels.${i}.delay.ms`} x={x} y={110} w={42.4} h={30} title="ms" value={delay.ms.toFixed(1)} bar={delay.ms / 1000} />
             {other && <text x={x + 21.2} y={150} className="dm7-s-t4 is-bold">{`${other} ${delayUnitLabel(sc)}`}</text>}
             {i % 2 === 0 && p.s.chPair[i >> 1] && (
@@ -141,8 +141,12 @@ function DirectWindow(p: Props) {
         <g>
           <Check id={`cw-dout-on-${i + 1}`} x={x} y={74} w={42.4} h={22} text="ON" cls="t6" on={direct.on} onClick={() => p.edit((d) => { d.channels[i].direct.on = !direct.on })} />
           <Btn id={`cw-dout-port-${i + 1}`} x={x} y={102} w={42.4} h={22} text={port < 0 ? '----' : OUTPUT_PORTS[port]} cls="t3" onClick={() => p.edit((d) => { d.ui.chWin = ''; openScreen(d, 'patch'); setTab(d, PATCH_TAB.outputPort); d.ui.top = Math.max(0, port) })} />
-          <Btn id={`cw-dout-point-${i + 1}`} x={x} y={130} w={42.4} h={22} text={direct.point === 'POST ON' ? 'Post ON' : 'Pre Fader'} cls="t4" onClick={() => p.edit((d) => { d.channels[i].direct.point = direct.point === 'POST ON' ? 'PRE FADER' : 'POST ON' })} />
-          <Num s={p.s} edit={p.edit} id={`cw-dout-level-${i + 1}`} tt={`f:channels.${i}.direct.level`} x={x} y={160} w={42.4} h={30} title="Level" value={fmtDb(direct.level)} />
+          <Btn id={`cw-dout-point-${i + 1}`} x={x} y={130} w={42.4} h={22} text={POINT_TEXT[direct.point] ?? direct.point} cls="t4" onClick={() => p.edit((d) => { d.channels[i].direct.point = nextPoint(DIRECT_POINTS, direct.point) })} />
+          {/* FOLLOW (RM p.258): what the points before the fader take all the same */}
+          {([['fader', 'FADER'], ['on', 'ON'], ['dca', 'DCA']] as const).map(([k, t], j) => (
+            <Check key={k} id={`cw-dout-f${k}-${i + 1}`} x={x} y={158 + j * 14} w={42.4} h={12.6} text={t} cls="t4" on={direct.follow[k]} onClick={() => p.edit((d) => { d.channels[i].direct.follow[k] = !direct.follow[k] })} />
+          ))}
+          <Num s={p.s} edit={p.edit} id={`cw-dout-level-${i + 1}`} tt={`f:channels.${i}.direct.level`} x={x} y={204} w={42.4} h={30} title="Level" value={fmtDb(direct.level)} />
         </g>
       )
     }} />
@@ -153,6 +157,8 @@ function InsertWindow({ s, edit, ch, c, set }: Props) {
   const on = insertsOf(s, ch)
   return (
     <g>
+      <text x={51} y={52} className="dm7-s-t5 is-bold">Insert Point</text>
+      <Btn id="cw-ins-point" x={24} y={56} w={54} h={24} text={POINT_TEXT[c.insPt] ?? c.insPt} cls="t6" onClick={() => set((x) => { x.insPt = nextPoint(INSERT_POINTS, x.insPt) })} />
       <Check id="cw-ins-on" x={24} y={90} w={54} h={34} text="ON" cls="t7" on={c.insOn} onClick={() => set((x) => { x.insOn = !x.insOn })} />
       {range(4).map((k) => (
         <g key={k}>
@@ -183,6 +189,31 @@ function SendWindow({ s, edit, ch, c }: Props) {
           </g>
         )
       })}
+    </g>
+  )
+}
+
+/** A MIX channel's sends to MATRIX 1-12 (RM p.263) and its TO STEREO with the send point (RM p.264). `k`: the MIX (its pair's odd one). */
+function MixSendWindow({ s, edit, k }: { s: Dm7State; edit: Edit; k: number }) {
+  const m = s.mixes[k]
+  return (
+    <g>
+      {m.matrix.map((send, n) => {
+        const x = 5 + n * 44.3
+        return (
+          <g key={n}>
+            <text x={x + 2} y={51} className="dm7-s-t4 is-left is-bold">{`MT${n + 1}`}</text>
+            <Num s={s} edit={edit} id={`ms-level-${n + 1}`} tt={`f:mixes.${k}.matrix.${n}.level`} x={x} y={54} w={42.6} h={20} value={fmtDb(send.level)} bar={send.level <= OFF_DB ? 0 : (send.level + 60) / 70} />
+            <Check id={`ms-on-${n + 1}`} x={x} y={76} w={20.6} h={16} text="ON" cls="t4" on={send.on} onClick={() => edit((d) => { d.mixes[k].matrix[n].on = !send.on })} />
+            <Check id={`ms-pre-${n + 1}`} x={x + 22} y={76} w={20.6} h={16} text="PRE" cls="t4" on={send.pre} onClick={() => edit((d) => { d.mixes[k].matrix[n].pre = !send.pre })} />
+          </g>
+        )
+      })}
+      <text x={7} y={126} className="dm7-s-t5 is-left is-bold">TO STEREO</text>
+      <Btn id="ms-stpt" x={5} y={132} w={80} h={28} text={POINT_TEXT[m.stPoint] ?? m.stPoint} cls="t6" onClick={() => edit((d) => { d.mixes[k].stPoint = nextPoint(ST_POINTS, m.stPoint) })} />
+      <Check id="ms-sta" x={93} y={132} w={80} h={28} text="TO ST A" cls="t6" on={m.toStereo} onClick={() => edit((d) => { d.mixes[k].toStereo = !m.toStereo })} />
+      <Check id="ms-stb" x={177} y={132} w={80} h={28} text="TO ST B" cls="t6" on={m.toStereoB} onClick={() => edit((d) => { d.mixes[k].toStereoB = !m.toStereoB })} />
+      <Num s={s} edit={edit} id="ms-pan" tt={`f:mixes.${k}.pan`} x={265} y={132} w={80} h={28} title={s.setup.pair[k >> 1] ? 'TO ST BALANCE' : 'TO ST PAN'} value={fmtPan(m.pan)} bar={(m.pan + 63) / 126} />
     </g>
   )
 }
@@ -264,11 +295,16 @@ function LibraryWindow({ s, edit, ch }: Props) {
 }
 
 const TITLES: Record<Exclude<ChWin, ''>, string> = {
-  input: 'INPUT SELECT', delay: 'DELAY', tostereo: 'TO STEREO', dout: 'D.OUT', insert: 'INSERT', sends: 'SEND TO', dyn1: 'DYNAMICS 1', dyn2: 'DYNAMICS 2', safe: 'SAFE', assign: 'DCA/MUTE ASSIGN', pair: 'CHANNEL PAIRING', library: 'CH LIBRARY',
+  input: 'INPUT SELECT', delay: 'DELAY', tostereo: 'TO STEREO', dout: 'D.OUT', insert: 'INSERT', sends: 'SEND TO', mixsends: 'SEND TO', dyn1: 'DYNAMICS 1', dyn2: 'DYNAMICS 2', safe: 'SAFE', assign: 'DCA/MUTE ASSIGN', pair: 'CHANNEL PAIRING', library: 'CH LIBRARY',
 }
 export function ChannelWindow({ s, units, edit }: { s: Dm7State; units: readonly number[]; edit: Edit }) {
   const win = s.ui.chWin as ChWin
   if (!win || !TITLES[win]) return null
+  if (win === 'mixsends') {
+    const own = Number(/^mix (\d+)$/.exec(s.ui.selOut)?.[1] ?? 1) - 1
+    const k = s.setup.pair[own >> 1] ? own & ~1 : own
+    return <Sheet id="cw-mixsends" title={`SEND TO  MIX ${k + 1} ${s.mixes[k].name}`} onClose={() => edit((d) => { d.ui.chWin = '' })}><MixSendWindow s={s} edit={edit} k={k} /></Sheet>
+  }
   const ch = s.ui.selected
   const p: Props = { s, units, edit, ch, c: s.channels[ch], set: (fn) => edit((d) => fn(d.channels[ch])) }
   return (

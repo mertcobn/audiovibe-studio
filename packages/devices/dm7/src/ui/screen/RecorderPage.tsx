@@ -120,6 +120,7 @@ export function RecorderPage({ s, edit }: { s: Dm7State; edit: Edit }) {
       <Btn id="rec-move-up" x={196} y={153} w={24} h={12} text="Move ▲" cls="t3" onClick={() => ask('shift -1')} />
       <Btn id="rec-move-down" x={222} y={153} w={24} h={12} text="Move ▼" cls="t3" onClick={() => ask('shift 1')} />
       <Btn id="rec-delete" x={248} y={153} w={24} h={12} text="Delete" cls="t3" onClick={() => { if (cur) setSure(true) }} />
+      <Btn id="rec-savefile" x={274} y={153} w={34} h={12} text="Save File" cls="t3" on={u.saving} onClick={() => ask('get')} />
       <Btn id="rec-savelist" x={380} y={153} w={34} h={12} text="Save List" cls="t3" on={list.some((x) => !x.dir) && listChanged(u)} onClick={() => ask('save')} />
       <Btn id="rec-reload" x={418} y={153} w={34} h={12} text="Reload" cls="t3" onClick={() => ask('reload')} />
       <rect x={86} y={169} width={300} height={24} rx={0.8} className="dm7-s-black" />

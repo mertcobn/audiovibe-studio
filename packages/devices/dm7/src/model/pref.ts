@@ -54,6 +54,8 @@ export function settle(prev: Dm7State, d: Draft<Dm7State>): void {
   const now = (original(d) ?? d) as Dm7State
   if (now.muteGroups !== prev.muteGroups || now.channels !== prev.channels) now.channels.forEach((c, i) => { if (c.over && !groupMuted(now, i)) d.channels[i].over = false })
   const { selOut, selected, lastIn, lastOut } = now.ui
+  // another bank or layer on either bay ends a DCA Roll-out
+  if (now.ui.roll.dca >= 0 && (['bank', 'bankC', 'layerL', 'layerC', 'dawL', 'dawC'] as const).some((k) => now.ui[k] !== prev.ui[k])) d.ui.roll.dca = -1
   const layer = Math.floor(selected / 12)
   if (selOut) { if (selOut !== lastOut && /^(mix|st|mono)/.test(selOut)) d.ui.lastOut = selOut } else if (lastIn[layer] !== selected) d.ui.lastIn[layer] = selected
 }
@@ -74,7 +76,7 @@ const RULES: Record<string, Rule> = {
   freq: 'freq', freq2: 'freq', hpf: 'freq', lpf: 'freq', width: [0.1, 10, 0.1], interval: [1, 30, 1],
   gain: [GAIN_MIN, GAIN_MAX, 1], dim: [-96, 0, 1], dimLevel: [-40, 0, 1], cueThreshold: [-60, 10, 1], phones: [-96, 10, 1], levelB: [-96, 10, 1],
   inTrim: [-20, 20, 0.5], dcaTrim: [-20, 20, 0.5], outTrim: [-20, 20, 0.5], inGain: [-96, 24, 0.5], outGain: [-96, 24, 0.5], att: [-96, 0, 0.5], 'sub.att': [-96, 24, 0.5],
-  key: [-1, CHANNELS - 1, 1], offset: [0, 99, 0.5], fade: [0, 60, 0.5], chTime: [0, 60, 0.5], chOffset: [0, 60, 0.5], dcaTime: [0, 60, 0.5], dcaOffset: [0, 60, 0.5], ms: [0, 1000, 0.1], csr: [0, 100, 1], 'loudness.target': [-40, 0, 1], 'loudness.tol': [0, 10, 0.5],
+  key: [-1, CHANNELS - 1, 1], offset: [0, 99, 0.5], fade: [0, 60, 0.5], chTime: [0, 60, 0.5], chOffset: [0, 60, 0.5], dcaTime: [0, 60, 0.5], dcaOffset: [0, 60, 0.5], ms: [0, 1000, 0.1], csr: [0, 100, 1], pan: [-63, 63, 1], 'loudness.target': [-40, 0, 1], 'loudness.tol': [0, 10, 0.5],
   contrast: [0, 15, 1], lcd: [0, 15, 1], bar: [0, 15, 1], panel: [0, 15, 1], screen: [1, 4, 1],
 }
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))

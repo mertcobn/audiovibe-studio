@@ -3,6 +3,7 @@
 // (audio/engine.ts); the screen only asks (`ask`), so the console's view never loads the audio code.
 
 import { createStore } from 'zustand/vanilla'
+import { SongFile } from '@audiovibe/pm7/dsp/songFile'
 import type { Pcm } from './audio/tape'
 import { dropFiles, readFile, readList, writeFile, writeList } from '@audiovibe/device-kit/stick'
 
@@ -32,6 +33,8 @@ export interface UsbState {
   pos: number
   /** Playlists by folder: the order and what was marked. */
   saved: Record<string, [number, boolean][]>
+  /** Save File is writing. */
+  saving: boolean
 }
 /** What is kept of the stick. */
 interface StickList { items: UsbItem[]; saved: UsbState['saved'] }
@@ -42,7 +45,7 @@ export interface RecorderBackend {
   tape(m: { song?: Pcm | null; pos?: number; play?: boolean; record?: boolean }): void
   decode(data: ArrayBuffer): Promise<AudioBuffer>
 }
-export const dm7Usb = createStore<UsbState>(() => ({ mode: 'stop', items: [], path: SONGS, cur: -1, now: -1, pos: 0, saved: {} }))
+export const dm7Usb = createStore<UsbState>(() => ({ mode: 'stop', items: [], path: SONGS, cur: -1, now: -1, pos: 0, saved: {}, saving: false }))
 
 /** Those recorded, loaded or played since the page was opened. */
 const songs = new Map<number, Pcm>()
@@ -300,6 +303,39 @@ export function ask(cmd: string, settings: RecorderSettings): void {
       return change(cur.id, what === 'file' ? { file: `${arg}${/\.\w+$/.exec(cur.file)?.[0] ?? ''}` } : { title: arg })
     }
     case 'load': return chooseFiles()
+    case 'get': return void (cur && !cur.dir && !s.saving && download(cur.id))
+  }
+}
+
+/** Frames written between two looks at the page. */
+const WRITE = 48000
+/** A song as the WAV file its Rec Format names: its sample rate (the sound in memory is at the console's) and bits. A song that came as MP3 goes out as 48 kHz 16 bit. */
+export async function fileOf(id: number): Promise<{ name: string; data: ArrayBuffer } | null> {
+  const x = itemOf(id)
+  const pcm = songs.get(id) ?? (await readFile<Pcm>(stick, id))
+  if (!x || !pcm) return null
+  const [, khz, bits] = /^WAV ([\d.]+)kHz (\d+)bit/.exec(x.format) ?? ['', '48', '16']
+  const file = await SongFile.open(`WAV ${bits === '24' ? 24 : 16}bit`, backend?.rate ?? 48000, Number(khz) * 1000)
+  const part = (k: 0 | 1, at: number) => { const p = pcm[k].subarray(at, at + WRITE); return p instanceof Int16Array ? Float32Array.from(p, (v) => v / 32768) : p }
+  for (let at = 0; at < pcm[0].length; at += WRITE) {
+    file.add(part(0, at), part(1, at))
+    await new Promise((go) => setTimeout(go))
+  }
+  return { name: `${x.file.replace(/\.\w+$/, '')}.wav`, data: file.end() }
+}
+/** Save File: the song goes to the person's own computer. */
+async function download(id: number): Promise<void> {
+  put({ saving: true })
+  try {
+    const f = await fileOf(id)
+    if (!f) return
+    const url = URL.createObjectURL(new Blob([f.data], { type: 'audio/wav' }))
+    Object.assign(document.createElement('a'), { href: url, download: f.name }).click()
+    setTimeout(() => URL.revokeObjectURL(url), 60000)
+  } catch (err) {
+    console.error('DM7 recorder: the file could not be written', err)
+  } finally {
+    put({ saving: false })
   }
 }
 

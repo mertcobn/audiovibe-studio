@@ -5,6 +5,7 @@
 import { createDelayScale, type DelayScale } from '@audiovibe/cl5/model/delay'
 import { DANTE_OUTS, RIO_OUTS } from './patch'
 import { createDaw, type DawRemote } from './dawRemote'
+import { ROUTE_FACTORY } from './sendPoint'
 import { FACTORY_FX, fxDefaults, PEQ_FACTORY, PREMIUM_SLOTS, repairFxParams } from './rack'
 
 export const VERSION = 1
@@ -96,6 +97,8 @@ export interface Channel {
   sends: Send[]
   /** Sends to MATRIX 1-12. */
   mtx: Send[]
+  /** Send point of each send, MIX 1-48 then MATRIX 1-12 (model/sendPoint.ts). */
+  route: number[]
   /** Delay screen (RM p.260-261): on, time and the insert point 'PRE FILTER', 'PRE DYN1', 'PRE FADER' or 'POST FADER'. */
   delay: { on: boolean; ms: number; point: string }
   /** To Stereo screen (RM p.264, ST Mode and LCR Mode p.330): LCR mode sends to STEREO A (L/R) and STEREO B (C) together,
@@ -104,6 +107,8 @@ export interface Channel {
   csr: number
   /** The channel's inserts (the Premium racks on it, A-D) on or passed by. */
   insOn: boolean
+  /** Insert Point (RM p.259): 'PRE FILTER', 'PRE DYN1', 'PRE FADER' or 'POST ON'. */
+  insPt: string
   /** [ON] Keys › During MUTE › Override (RM p.101): passes although its mute group is on. */
   over: boolean
   /** GC (RM p.254): D.Gain makes up for A.Gain turned since it was switched on at `gcRef`. */
@@ -111,8 +116,8 @@ export interface Channel {
   gcRef: number
   /** Mute Safe (RM p.57): no mute group silences the channel. */
   muteSafe: boolean
-  /** Direct Out (RM p.255): on, level, and its point 'PRE FADER' or 'POST ON'; the port is an output port playing 'ch n'. */
-  direct: { on: boolean; level: number; point: string }
+  /** Direct Out (RM p.255): on, level, and its point (sendPoint.ts DIRECT_POINTS), Follow ON, Fader and DCA; the port is an output port playing 'ch n'. */
+  direct: { on: boolean; level: number; point: string; follow: { on: boolean; fader: boolean; dca: boolean } }
   dca: boolean[]
   muteGroups: boolean[]
   /** CH LINK group (RM p.219-220, Channel Link p.339): 0 none, 1-52 (input channels have up to 52 link groups). */
@@ -147,7 +152,9 @@ export interface Monitor {
   levelB: number
   dim: boolean
   dimLevel: number
-  mono: boolean
+  /** MONITOR screen (RM p.226-227) for A and B: Delay, Out Mode 'DOWNMIX' (LR + C DOWNMIX), 'MONO' or 'LCR', Center CH, CUE and COMM
+   * Interrupt, Insert ON (the plug-ins: Premium racks on MON_INSERTS, model/rack.ts). */
+  mon: { delay: { on: boolean; ms: number }; mode: string; center: boolean; cueInt: boolean; comm: boolean; insOn: boolean }[]
   /** CUE: 'mix' (all cued) or 'last' (last cued), level, AFL (post fader) or PFL. */
   cueMode: string
   cueLevel: number
@@ -159,8 +166,10 @@ export interface Monitor {
   cues: { inPt: string; dcaPt: string; outPt: string; mode: string; level: number; out: boolean
     /** PFL Trim (input), DCA Trim, PFL Trim (output), Follow Pan, Unity, Out Mode MONO. */
     inTrim: number; dcaTrim: number; outTrim: number; followPan: boolean; unity: boolean; mono: boolean }[]
-  /** PHONES screen (RM p.235) for MONITOR A and B: Phones Level Link, CUE Interrupt, COMM Interrupt. */
-  ph: { link: boolean; cue: boolean; comm: boolean }[]
+  /** PHONES screen (RM p.235) for MONITOR A and B: Phones Level Link, CUE Interrupt, COMM Interrupt, Center CH, and the
+   * Monitor and CUE points at Pre Delay (else Post Delay). `phIns`: the PHONES' Insert ON. */
+  ph: { link: boolean; cue: boolean; comm: boolean; center: boolean; monPre: boolean; cuePre: boolean }[]
+  phIns: boolean
   /** SOLO Safe per input channel. */
   soloSafe: boolean[]
   /** Fader CUE Release (on, threshold dB), Backstop PFL, SOLO ON. */
@@ -195,11 +204,15 @@ export interface Bus {
 export interface MatrixSend {
   level: number
   on: boolean
+  pre: boolean
 }
 
 /** MIX 1-48: a bus with its sends into the matrices. */
 export interface MixBus extends Bus {
   matrix: MatrixSend[]
+  /** Send point of each MATRIX send, and of TO STEREO (RM p.264). */
+  route: number[]
+  stPoint: string
 }
 
 /** RACK (model/rack.ts): an FX rack fed from MIX `src` (-1 none), returned into STEREO at `ret` dB; `tempo` 0-3: the Tempo 1-4 it follows. */
@@ -392,6 +405,8 @@ export interface Dm7State {
     cont: { on: boolean; ch: number; port: string; n: number; back: string[] }
     /** [DCA/DAW] bank on DAW: the first DAW track bay L / C shows (-1: the bank shows DCAs). */
     dawL: number; dawC: number
+    /** DCA Roll-out (model/rollOut.ts): the DCA (-1 none), the bay its members are on, the first member shown. */
+    roll: { dca: number; bay: number; first: number }
     /** Temporary link (RM p.342: [SHIFT] + [SEL]); a plain [SEL] ends it. Not saved across power-off: `repair` keeps it, a load clears it. */
     tempLink: boolean[] }
 }
@@ -407,12 +422,14 @@ export interface Pref {
   sofCue: boolean; cueSel: boolean; cueSelOut: boolean
   errDigital: boolean; errMidi: boolean; errDante: boolean
   homeSel: boolean; homeOver: boolean; bankMeter: boolean; view: string
+  /** DCA Roll-out › Roll-out to (model/rollOut.ts). */
+  rollTo: string
 }
 export const createPref = (): Pref => ({
   storeAsk: true, updateAsk: true, recallAsk: false, patchAsk: false, stealAsk: true, pasteAsk: true,
   autoIn: false, autoOut: false, autoTouch: false, touchSense: 2, bankSelIn: true, bankSelOut: true, bankSelCustom: true, assist: false,
   sofOn: 'Send', muteOn: 'Override', sofCue: true, cueSel: true, cueSelOut: true, errDigital: true, errMidi: true, errDante: true,
-  homeSel: true, homeOver: true, bankMeter: true, view: 'Module',
+  homeSel: true, homeOver: true, bankMeter: true, view: 'Module', rollTo: 'Next Bay',
 })
 
 /** GENERAL › Contrast, Brightness (0-15) of the top panel (RM p.94), one set per bank A / B. The touch screen's is `setup.brightness`. */
@@ -460,36 +477,38 @@ function channel(i: number): Channel {
     toStereoB: false,
     sends: times(MIXES, send),
     mtx: times(MATRICES, send),
+    route: times(MIXES + MATRICES, () => ROUTE_FACTORY),
     delay: { on: false, ms: 0, point: 'PRE FADER' }, // TODO(verify) factory delay point: the RM lists the choices only
     lcr: false,
     csr: 50, // TODO(verify) factory CSR: not in the RM (the CL5's figure shows 50 %)
     insOn: true,
+    insPt: 'PRE FADER', // TODO(verify) factory insert point
     over: false,
     gc: false,
     gcRef: GAIN_MIN,
     muteSafe: false,
-    direct: { on: false, level: 0, point: 'PRE FADER' },
+    direct: { on: false, level: 0, point: 'PRE FADER', follow: { on: false, fader: false, dca: false } },
     dca: times(DCAS, () => false),
     muteGroups: times(MUTE_GROUPS, () => false),
     link: 0,
   }
 }
 
-const matrixSends = (): MatrixSend[] => times(MATRICES, () => ({ level: OFF_DB, on: true }))
+const matrixSends = (): MatrixSend[] => times(MATRICES, () => ({ level: OFF_DB, on: true, pre: false }))
 const bus = (name: string): Bus => ({ name, fader: 0, mute: false, pan: 0, toStereo: false, toStereoB: false, link: 0 })
 
 export function createDm7State(): Dm7State {
   return {
     version: VERSION,
     channels: times(CHANNELS, channel),
-    mixes: times(MIXES, (i) => ({ ...bus(`MIX ${i + 1}`), matrix: matrixSends() })),
+    mixes: times(MIXES, (i) => ({ ...bus(`MIX ${i + 1}`), matrix: matrixSends(), route: times(MATRICES, () => ROUTE_FACTORY), stPoint: 'POST ON' })),
     matrices: times(MATRICES, (i) => bus(`MTRX ${i + 1}`)),
     stereo: { fader: 0, mute: false, matrix: matrixSends() },
     mono: { fader: 0, mute: false, monoSum: false },
     dcas: times(DCAS, (i) => ({ name: `DCA ${i + 1}`, fader: 0, mute: false })),
     muteGroups: times(MUTE_GROUPS, () => false),
     monitor: {
-      phones: -20, level: -20, sel: 'A', srcA: 0, srcB: 0, defines: times(8, (n) => MONITOR_SOURCE_IDS.map((id) => n === 0 && (id === 'stL' || id === 'stR'))), outB: true, levelB: -20, dim: false, dimLevel: -20, mono: false, cueMode: 'last', cueLevel: 0, cuePost: false, cueDest: times(CHANNELS, () => 'A'), cues: times(2, () => ({ inPt: 'PFL', dcaPt: 'PRE PAN', outPt: 'AFL', mode: 'last', level: 0, out: true, inTrim: 0, dcaTrim: 0, outTrim: 0, followPan: false, unity: false, mono: false })), ph: times(2, () => ({ link: false, cue: true, comm: true })), soloSafe: times(CHANNELS, () => false), cueRelease: false, cueThreshold: -60, backstop: true, solo: false,
+      phones: -20, level: -20, sel: 'A', srcA: 0, srcB: 0, defines: times(8, (n) => MONITOR_SOURCE_IDS.map((id) => n === 0 && (id === 'stL' || id === 'stR'))), outB: true, levelB: -20, dim: false, dimLevel: -20, mon: times(2, () => ({ delay: { on: false, ms: 0 }, mode: 'LCR', center: true, cueInt: true, comm: true, insOn: true })), cueMode: 'last', cueLevel: 0, cuePost: false, cueDest: times(CHANNELS, () => 'A'), cues: times(2, () => ({ inPt: 'PFL', dcaPt: 'PRE PAN', outPt: 'AFL', mode: 'last', level: 0, out: true, inTrim: 0, dcaTrim: 0, outTrim: 0, followPan: false, unity: false, mono: false })), ph: times(2, () => ({ link: false, cue: true, comm: true, center: true, monPre: false, cuePre: false })), phIns: true, soloSafe: times(CHANNELS, () => false), cueRelease: false, cueThreshold: -60, backstop: true, solo: false,
       osc: { on: false, type: 'sine', freq: 1000, level: -20, mixes: times(MIXES, () => false), st: false,
         freq2: 1000, level2: -20, hpfOn: false, hpf: 80, lpfOn: false, lpf: 16000, width: 0.1, interval: 1, mtx: times(MATRICES, () => false), stb: false, chs: times(CHANNELS, () => false), mon: false },
       talkback: { ...talkInput(0), level: -10, ...talkAssign(), outs: times(18, () => false), outOn: true, dim: 0, group: 0, groups: times(8, talkAssign), bySel: false },
@@ -526,7 +545,7 @@ export function createDm7State(): Dm7State {
     chPair: times(CHANNELS / 2, () => false),
     chGang: { gain: times(CHANNELS / 2, () => true), delay: times(CHANNELS / 2, () => true) }, // TODO(verify) factory GANG: the RM does not say
     loudness: { unit: 'LUFS', target: -23, tol: 1 }, // TODO(verify) factory Target Level (EBU R128's −23) and Tolerance: not in the RM
-    ui: { selected: 0, rta: true, bank: 0, screen: 'home', tab: 0, menu: false, top: 0, pick: -1, pickCat: 'OMNI', seq: 1, layerL: 0, layerC: 1, cue: -1, cueOut: '', cueSet: [], selOut: '', bankC: 0, viewL: 'overview', viewC: 'selected', sofScreen: -1, encScreen: -1, sofLast: 0, sof: -1, encoder: 'gain', talkback: false, scene: 0, tt: 'gain', udkTap: false, taps: { of: -1, at: [] }, udkBank: 1, kbd: '', kbdOn: false, sceneCur: 0, sceneTop: 0, kbdFor: 'ch', ask: '', selTap: 0, kbdOut: '', chWin: '', lastOut: '', lastIn: times(CHANNELS / 12, () => -1), util: 'udk', pickB: false, grid: false, gridCol: 0, gridB: false, steal: '', cont: { on: false, ch: 0, port: 'OMNI 1', n: 1, back: [] }, dawL: -1, dawC: -1, tempLink: times(CHANNELS, () => false) },
+    ui: { selected: 0, rta: true, bank: 0, screen: 'home', tab: 0, menu: false, top: 0, pick: -1, pickCat: 'OMNI', seq: 1, layerL: 0, layerC: 1, cue: -1, cueOut: '', cueSet: [], selOut: '', bankC: 0, viewL: 'overview', viewC: 'selected', sofScreen: -1, encScreen: -1, sofLast: 0, sof: -1, encoder: 'gain', talkback: false, scene: 0, tt: 'gain', udkTap: false, taps: { of: -1, at: [] }, udkBank: 1, kbd: '', kbdOn: false, sceneCur: 0, sceneTop: 0, kbdFor: 'ch', ask: '', selTap: 0, kbdOut: '', chWin: '', lastOut: '', lastIn: times(CHANNELS / 12, () => -1), util: 'udk', pickB: false, grid: false, gridCol: 0, gridB: false, steal: '', cont: { on: false, ch: 0, port: 'OMNI 1', n: 1, back: [] }, dawL: -1, dawC: -1, roll: { dca: -1, bay: 1, first: 0 }, tempLink: times(CHANNELS, () => false) },
   }
 }
 
@@ -559,6 +578,7 @@ const RANGES: Record<string, Range> = {
   phones: [OFF_DB, 10],
   link: [0, 52],
   csr: [0, 100],
+  route: [0, 127],
   tol: [0, 10],
   brightness: [1, 4],
   midiCh: [1, 16],
@@ -567,7 +587,7 @@ const RANGES: Record<string, Range> = {
   bits: [16, 32],
   src: [-1, 47],
   ret: [OFF_DB, 10],
-  ch: [-1, CHANNELS - 1],
+  ch: [-1, CHANNELS + 7], // after the channels: MONITOR A, B and PHONES inserts (rack.ts MON_INSERTS)
   tempo: [0, 3],
   tempos: [20, 300],
   keySrc: [-1, 167],
@@ -656,6 +676,9 @@ export function parseDm7State(raw: unknown): Dm7State {
     out.safe.chOn = out.safe.chOn.map((_, i) => safe.ch?.[i] === true)
     out.safe.outOn = out.safe.outOn.map((_, i) => safe.mix?.[i] === true)
   }
+  out.ui.roll = { ...factory.ui.roll }
+  // MONITOR's MONO before 1 Jan 2027: one switch for both
+  if ((raw as { monitor?: { mono?: unknown } }).monitor?.mono === true) for (const m of out.monitor.mon) m.mode = 'MONO'
   // output channels have 30 link groups (Channel Link p.339)
   for (const b of [...out.mixes, ...out.matrices]) b.link = Math.min(30, b.link)
   out.files = repairFiles((raw as { files?: unknown }).files)

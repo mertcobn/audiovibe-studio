@@ -20,6 +20,12 @@ for (const u of ['home', 'monitor', 'scenes', 'assist', 'saveload', 'loudness', 
 states.push(['fx-types', { screen: 'rack', tab: 1 }, ['fx-mount']])
 for (const f of await p.evaluate(async () => (await import('/src/model/rack.ts')).FX_TYPE_NAMES)) states.push([`fx-${f}`, { screen: 'rack', tab: 1 }, [...(states.at(-1)[0] === 'fx-types' ? [] : ['fx-mount']), `fx-type-${f}`]])
 states.push(['pr-tempo', { screen: 'rack', tab: 0 }, ['pr-type-Analog Delay']], ['pr-eq4', { screen: 'rack', tab: 0 }, ['pr-type-Dynamic EQ4']], ['pr-key', { screen: 'rack', tab: 0 }, ['pr-key']])
+// BUS SETUP › Send Point, PATCH Set All, MIX sends, MONITOR and its windows, PHONES, PREFERENCE, a rolled-out DCA (its members need an assign: the strips stay empty)
+states.push(['bus-sp-in', { screen: 'setup', tab: 2 }, ['bus-page-1']], ['bus-sp-list', { screen: 'setup', tab: 2 }, ['sp-list']], ['bus-sp-out', { screen: 'setup', tab: 2 }, ['bus-page-2']], ['patch-setall', { screen: 'patch', tab: 0 }, ['dpt-all']], ['ch-mixsends', { chWin: 'mixsends', selOut: 'mix 2' }],
+  ['pref', { screen: 'setup', tab: 1 }, ['user-pref']], ['phones', { screen: 'monitor', tab: 0 }, ['mon-ov-phones']], ['mon-rows', { screen: 'monitor', tab: 0 }, ['phones-close', 'mon-side-1']], ['mon-define', { screen: 'monitor', tab: 0 }, ['mon-define']],
+  ['roll', { bank: 2, roll: { dca: 0, bay: 1, first: 0 }, viewC: 'overview' }])
+const only = process.argv[4]?.split(',')
+if (only) states.splice(0, states.length, ...states.filter(([n]) => only.includes(n)))
 const report = []
 for (const [name, ui, touch = []] of states) {
   await p.evaluate((ui) => window.__dm7.setUi(ui), { ...base, ...ui }); await p.waitForTimeout(120)

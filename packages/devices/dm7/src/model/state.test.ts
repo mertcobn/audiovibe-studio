@@ -64,3 +64,10 @@ describe('DM7 state', () => {
     expect(parseDm7State(JSON.parse(JSON.stringify(s)))).toEqual(s)
   })
 })
+
+it('a project saved with MONITOR\'s one MONO switch opens with both Out Modes at MONO', () => {
+  const old = JSON.parse(JSON.stringify(createDm7State()))
+  delete old.monitor.mon
+  old.monitor.mono = true
+  expect(parseDm7State(old).monitor.mon.map((m) => m.mode)).toEqual(['MONO', 'MONO'])
+})
