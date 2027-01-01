@@ -4,6 +4,9 @@
 
 import { createDelayScale, type DelayScale } from '@audiovibe/cl5/model/delay'
 import { DANTE_OUTS, RIO_OUTS } from './patch'
+import { createNet, repairNet, type DanteNet } from './danteNet'
+import { AES_FS, createIo, OUT_GAIN, SIDE, type Io } from './ports'
+import { createUsers, repairUsers, type Users } from './users'
 import { createDaw, type DawRemote } from './dawRemote'
 import { ROUTE_FACTORY } from './sendPoint'
 import { FACTORY_FX, fxDefaults, PEQ_FACTORY, PREMIUM_SLOTS, repairFxParams } from './rack'
@@ -335,7 +338,11 @@ export interface Dm7State {
   }
   pref: Pref
   /** I/O DEVICE > DANTE SETUP (RM p.169-174). */
-  dante: { consoleId: number; secondary: string; latency: number; bits: number; patchBy: string; leader: boolean; external: boolean }
+  dante: { consoleId: number; secondary: string; latency: number; bits: number; patchBy: string; leader: boolean; external: boolean } & DanteNet
+  /** CONSOLE I/O: the settings of the console's own ports (model/ports.ts). */
+  io: Io
+  /** USER SETUP: who is logged in, the keys, the guest's rights (model/users.ts). */
+  users: Users
   /** Stored scenes, sorted by number. */
   scenes: SceneEntry[]
   /** SAVE/LOAD › INTERNAL storage: settings files saved on the console (USB1/USB2 have no drive here). */
@@ -392,6 +399,10 @@ export interface Dm7State {
     selTap: number
     /** A text typed for the recorder, taken by ui/recall.ts. */
     kbdOut: string
+    /** A text typed for a window: '<count>|<field>|<text>' (touch.ts `useTyped`). */
+    typed: string
+    /** Counts the edits the user's level refused ("Permission Denied", RM p.114). */
+    denied: number
     /** The window opened from the SELECTED CHANNEL VIEW or OVERVIEW (ui/screen/ChannelPages.tsx), '' none. */
     chWin: string
     /** [FADER BANK] > [SEL] Link: the output and, per 12 channels, the channel selected last (-1 none yet). */
@@ -535,7 +546,9 @@ export function createDm7State(): Dm7State {
       delayScale: createDelayScale(), panLink: times(MIXES / 2, () => true), active48: true, fan: 'LOW', password: '', locked: false, comp: [true, false, false], bank: 'A', lights: lights(), lightsB: lights(),
     },
     pref: createPref(),
-    dante: { consoleId: 1, secondary: 'DAISY CHAIN', latency: 1, bits: 24, patchBy: 'This Console', leader: true, external: false },
+    dante: { consoleId: 1, secondary: 'DAISY CHAIN', latency: 1, bits: 24, patchBy: 'This Console', leader: true, external: false, ...createNet() },
+    io: createIo(),
+    users: createUsers(),
     scenes: [],
     files: [], chLib: [],
     assist: { tab: 'HA', ha: times(CHANNELS, () => false), target: -18, maxGain: 40, on: false, bySel: false, comp: times(CHANNELS, () => false), compOn: false, fader: times(CHANNELS, () => 0), fOn: false, fAuto: false },
@@ -545,7 +558,7 @@ export function createDm7State(): Dm7State {
     chPair: times(CHANNELS / 2, () => false),
     chGang: { gain: times(CHANNELS / 2, () => true), delay: times(CHANNELS / 2, () => true) }, // TODO(verify) factory GANG: the RM does not say
     loudness: { unit: 'LUFS', target: -23, tol: 1 }, // TODO(verify) factory Target Level (EBU R128's −23) and Tolerance: not in the RM
-    ui: { selected: 0, rta: true, bank: 0, screen: 'home', tab: 0, menu: false, top: 0, pick: -1, pickCat: 'OMNI', seq: 1, layerL: 0, layerC: 1, cue: -1, cueOut: '', cueSet: [], selOut: '', bankC: 0, viewL: 'overview', viewC: 'selected', sofScreen: -1, encScreen: -1, sofLast: 0, sof: -1, encoder: 'gain', talkback: false, scene: 0, tt: 'gain', udkTap: false, taps: { of: -1, at: [] }, udkBank: 1, kbd: '', kbdOn: false, sceneCur: 0, sceneTop: 0, kbdFor: 'ch', ask: '', selTap: 0, kbdOut: '', chWin: '', lastOut: '', lastIn: times(CHANNELS / 12, () => -1), util: 'udk', pickB: false, grid: false, gridCol: 0, gridB: false, steal: '', cont: { on: false, ch: 0, port: 'OMNI 1', n: 1, back: [] }, dawL: -1, dawC: -1, roll: { dca: -1, bay: 1, first: 0 }, tempLink: times(CHANNELS, () => false) },
+    ui: { selected: 0, rta: true, bank: 0, screen: 'home', tab: 0, menu: false, top: 0, pick: -1, pickCat: 'OMNI', seq: 1, layerL: 0, layerC: 1, cue: -1, cueOut: '', cueSet: [], selOut: '', bankC: 0, viewL: 'overview', viewC: 'selected', sofScreen: -1, encScreen: -1, sofLast: 0, sof: -1, encoder: 'gain', talkback: false, scene: 0, tt: 'gain', udkTap: false, taps: { of: -1, at: [] }, udkBank: 1, kbd: '', kbdOn: false, sceneCur: 0, sceneTop: 0, kbdFor: 'ch', ask: '', selTap: 0, kbdOut: '', typed: '', denied: 0, chWin: '', lastOut: '', lastIn: times(CHANNELS / 12, () => -1), util: 'udk', pickB: false, grid: false, gridCol: 0, gridB: false, steal: '', cont: { on: false, ch: 0, port: 'OMNI 1', n: 1, back: [] }, dawL: -1, dawC: -1, roll: { dca: -1, bay: 1, first: 0 }, tempLink: times(CHANNELS, () => false) },
   }
 }
 
@@ -620,6 +633,10 @@ const RANGES: Record<string, Range> = {
   maxGain: [GAIN_MIN, GAIN_MAX],
   gridCol: [0, 207],
   slope: [-24, -6],
+  'in.freq': [20, 2000],
+  'in.gain': [GAIN_MIN, GAIN_MAX],
+  sGain: SIDE,
+  'out.gain': OUT_GAIN,
   ms: [0, 1000],
   range: [-60, 0],
   hold: [0, 2000],
@@ -653,7 +670,7 @@ function repair<T>(factory: T, raw: unknown, key = ''): T {
   if (factory !== null && typeof factory === 'object') {
     const obj = raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {}
     const out: Record<string, unknown> = {}
-    for (const [k, f] of Object.entries(factory)) out[k] = repair(f, obj[k], key === 'bands' || key === 'peq' || key === 'dyn1' || key === 'dyn2' || key === 'safe' || key === 'sel' ? `${key}.${k}` : k)
+    for (const [k, f] of Object.entries(factory)) out[k] = repair(f, obj[k], key === 'bands' || key === 'peq' || key === 'dyn1' || key === 'dyn2' || key === 'safe' || key === 'sel' || key === 'in' || key === 'out' ? `${key}.${k}` : k)
     if (key === 'fx') out.params = repairFxParams(String(out.type), obj.params)
     return out as T
   }
@@ -676,6 +693,9 @@ export function parseDm7State(raw: unknown): Dm7State {
     out.safe.chOn = out.safe.chOn.map((_, i) => safe.ch?.[i] === true)
     out.safe.outOn = out.safe.outOn.map((_, i) => safe.mix?.[i] === true)
   }
+  Object.assign(out.dante, repairNet((raw as { dante?: unknown }).dante))
+  out.io.aesFs = out.io.aesFs.map((f) => (AES_FS.includes(f) ? f : AES_FS[0]))
+  out.users = repairUsers((raw as { users?: unknown }).users)
   out.ui.roll = { ...factory.ui.roll }
   // MONITOR's MONO before 1 Jan 2027: one switch for both
   if ((raw as { monitor?: { mono?: unknown } }).monitor?.mono === true) for (const m of out.monitor.mon) m.mode = 'MONO'

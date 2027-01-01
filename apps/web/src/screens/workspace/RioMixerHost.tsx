@@ -22,17 +22,19 @@ export interface RioMixer<S extends { channels: Dm7Ha[] }> {
   /** The USB stick of this project's mixer. */
   setStick: (key: string) => void
   setNetwork: (units: number[]) => void
-  /** The Rios on the network with their device types (yalnız PM7: HY SLOT2 DEVICE LIST). */
+  /** The Rios on the network with their device types (DEVICE LIST). */
   setDevices?: (list: { unit: number; type: string }[]) => void
   /** RPio622'ler (yalnız PM7): TWINLANe'deki birim numarası ve kayıtlı ayarları. */
   setRacks?: (racks: { unit: number; state: unknown }[]) => void
-  /** Mikserin bir kutuya head amp dışında yazdığı (yalnız PM7: RPio622). */
+  /** Mikserin bir kutuya kanalların head amp'ları dışında yazdığı. */
   toBox?: (state: S, box: string, own: RioState) => RioState
-  /** What the mixer keeps of a Rio besides its head amps (yalnız PM7: HPF and FREQUENCY), from the Rio; `learn`: only what the mixer does not know yet, no edit. */
+  /** What the mixer keeps of a Rio besides its channels' head amps (HPF and FREQUENCY), from the Rio; `learn`: only what the mixer does not know yet, no edit. */
   fromBox?: (box: string, own: RioState, type: string, learn: boolean) => void
-  /** HPF cutoffs the mixer alone keeps, by input from 0 (yalnız PM7: a Rio3224-D). */
+  /** HPF cutoffs the mixer alone keeps, by input from 0 (a Rio3224-D). */
   boxHpf?: (state: S, box: string) => Record<number, number>
-  /** REMOTE ONLY of the Rios by UNIT ID (yalnız PM7). */
+  /** HPFs of the mixer's own rear inputs, port → Hz (yalnız DM7: OMNI IN). */
+  rearHpf?: (state: S, deviceId: string) => Record<string, number>
+  /** REMOTE ONLY of the Rios by UNIT ID. */
   remoteOnly?: (state: S) => Map<number, boolean>
   /** DEVICE IDENTIFY: the UNIT ID of the Rio to show. */
   onIdentify?: (cb: (unit: number) => void) => () => void
@@ -127,7 +129,7 @@ export function RioMixerHost<S extends { channels: Dm7Ha[] }>({ ws, deviceId, mi
   /** HPFs of the head amps, heard before the channels: a Rio's own, or the mixer's for a Rio without a panel of its own. */
   const hearHpf = (w: Workspace) => {
     const state = mod.current?.state()
-    const hpf: Record<string, number> = {}
+    const hpf: Record<string, number> = { ...(state && mod.current?.rearHpf?.(state, deviceId)) }
     for (const { device: rio, box } of boxesOf(w)) {
       const cur = rioState(rio.type, w.deviceState?.[rio.id])
       if (!cur) {

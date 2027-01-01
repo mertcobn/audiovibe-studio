@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { createRpio622State } from '@audiovibe/rpio622/model'
-import { withRackOwn } from './Pm7Host'
+import { withRackOwn } from './rioOwn'
 
 it('writes the head amps no channel takes and SRC to the RPio622; nothing new gives the same object back', () => {
   const own = createRpio622State()

@@ -5,7 +5,7 @@
 // What a touch does lives in screen/touch.ts; the centre screen's menus in screen/Pages.tsx.
 
 import { closeRoll, rolledOn } from '../model/rollOut'
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useBlink } from './blink'
 import { channelOnState } from '../model/pref'
 import type { Draft } from 'immer'
@@ -27,10 +27,12 @@ import { monitorLevel, monitorOut, monitorSel, monitorSource, selectDefine, sele
 import { Dialog } from './screen/parts'
 import { answer, askText, request } from '../model/confirm'
 import { deleteScene, sceneAt, sceneOrder, selectCurrent, toggleProtect, undoDelete, undoRecall, undoUpdate, type SortKey } from '../model/scenes'
+import { passOf, userName } from '../model/users'
 import { toggleToSt } from '../model/lcr'
 import { MenuBar, ScreenWindow, type Edit } from './screen/Pages'
 import { openScreen, screenOf, toggleMenu, type ScreenId } from './screen/specs'
 import {
+  kbdMasked,
   bayStrips, channelColor, fmtDb, fmtFreq, fmtPan, kbdOpen, kbdTitle, kbdType, MIX_COLOR, setTt, udkLit, udkPress, UDK_BANKS, type BayStrip,
 } from './screen/touch'
 
@@ -385,7 +387,28 @@ export function TopLayer({ s, edit }: { s: Dm7State; edit: Edit }) {
   return (
     <g className="dm7-screen">
       {s.ui.kbdOn && <Keyboard s={s} edit={edit} />}
+      <Denied s={s} />
       {askText(s) && <g transform={`scale(${SCREEN_W / 540} ${SCREEN_H / 244})`} className="dm7-s-menuwin"><Dialog text={askText(s)} onAnswer={(ok) => edit((d) => answer(d, ok))} /></g>}
+    </g>
+  )
+}
+
+/** "Permission Denied" at the bottom of the screen after an operation the user's level does not have (RM p.114). */
+function Denied({ s }: { s: Dm7State }) {
+  const seen = useRef(s.ui.denied)
+  const [shown, setShown] = useState(false)
+  useEffect(() => {
+    if (seen.current === s.ui.denied) return
+    seen.current = s.ui.denied
+    setShown(true)
+    const t = setTimeout(() => setShown(false), 2000)
+    return () => clearTimeout(t)
+  }, [s.ui.denied])
+  if (!shown) return null
+  return (
+    <g pointerEvents="none" data-denied>
+      <rect x={SCREEN_W / 2 - 70} y={SCREEN_H - 20} width={140} height={15} rx={1.5} className="dm7-s-win" />
+      <text x={SCREEN_W / 2} y={SCREEN_H - 9.5} className="dm7-s-t6 is-bold">Permission Denied</text>
     </g>
   )
 }
@@ -393,7 +416,7 @@ export function TopLayer({ s, edit }: { s: Dm7State; edit: Edit }) {
 /** Console Lock (RM p.94): the three screens while the console takes nothing; a touch asks for the password, or unlocks when none is set. */
 export function LockScreen({ w, h, edit }: { w: number; h: number; edit: Edit }) {
   return (
-    <g data-screen-btn="unlock" role="button" className="dm7-screen dm7-s-hit" onClick={() => edit((d) => { if (d.setup.password) kbdOpen(d, 'unlock'); else d.setup.locked = false })}>
+    <g data-screen-btn="unlock" role="button" className="dm7-screen dm7-s-hit" onClick={() => edit((d) => { if (passOf(d)) kbdOpen(d, 'unlock'); else d.setup.locked = false })}>
       <rect width={w} height={h} className="dm7-s-black" />
       <text x={w / 2} y={h / 2} className="dm7-s-t10 is-bold">CONSOLE LOCK</text>
     </g>
@@ -409,7 +432,7 @@ export function Keyboard({ s, edit }: { s: Dm7State; edit: Edit }) {
       <rect x={40} y={60} width={436} height={210} rx={2} className="dm7-s-win" />
       <text x={50} y={74} className="dm7-s-t6 is-left is-bold">{kbdTitle(s)}</text>
       <rect x={50} y={80} width={416} height={20} className="dm7-s-field" />
-      <text x={56} y={94} className="dm7-s-t7 is-left is-bold">{`${s.ui.kbdFor === 'pass' || s.ui.kbdFor === 'unlock' ? '*'.repeat(s.ui.kbd.length) : s.ui.kbd}_`}</text>
+      <text x={56} y={94} className="dm7-s-t7 is-left is-bold">{`${kbdMasked(s) ? '*'.repeat(s.ui.kbd.length) : s.ui.kbd}_`}</text>
       {rows.map((r, j) => [...r].map((ch, i) => (
         <Btn key={ch} id={`kbd-${ch}`} x={58 + j * 8 + i * 39} y={106 + j * 30} w={35} h={26} text={ch} tcls="dm7-s-t7 is-bold" onTap={key(ch)} />
       )))}
@@ -700,7 +723,7 @@ function UtilStatus({ s }: { s: Dm7State }) {
       ))}
       <Clock x={88.75} y={43.5} className="dm7-s-clock" />
       <rect x={152.5} y={42.8} width={22.5} height={5} className="dm7-s-knobs" />
-      <text x={163.7} y={46.2} className="dm7-s-t2">ADMIN</text>
+      <text x={163.7} y={46.2} className="dm7-s-t2">{s.users.at === 'admin' ? 'ADMIN' : userName(s).slice(0, 8)}</text>
     </g>
   )
 }
@@ -940,9 +963,9 @@ function UtilMeterSlim() {
   )
 }
 
-/** A console file: everything but the stored files themselves (and the screens' state). */
+/** A console file: everything but the stored files themselves, the user keys (and the screens' state). */
 export function fileData(s: Dm7State): string {
-  const { files: _files, ui: _ui, ...rest } = s
+  const { files: _files, ui: _ui, users: _users, ...rest } = s
   return JSON.stringify(rest)
 }
 
@@ -960,7 +983,7 @@ function UtilSaveLoad({ s, edit }: { s: Dm7State; edit: Edit }) {
   })
   const [err, setErr] = useState(false)
   const loadState = (st: Dm7State) => edit((d) => {
-    for (const k of Object.keys(st) as (keyof Dm7State)[]) if (k !== 'files' && k !== 'ui') (d as Record<string, unknown>)[k] = st[k]
+    for (const k of Object.keys(st) as (keyof Dm7State)[]) if (k !== 'files' && k !== 'ui' && k !== 'users') (d as Record<string, unknown>)[k] = st[k]
     d.ui.tempLink.fill(false)
   })
   // USB1 is the computer's drive: Save downloads a .dm7f and audiovibe's JSON file beside it, Load opens either (model/dm7f.ts)
@@ -997,7 +1020,7 @@ function UtilSaveLoad({ s, edit }: { s: Dm7State; edit: Edit }) {
     if (!f) return
     const st = parseDm7State({ ...JSON.parse(f.data), files: [] })
     edit((d) => {
-      for (const k of Object.keys(st) as (keyof Dm7State)[]) if (k !== 'files' && k !== 'ui') (d as Record<string, unknown>)[k] = st[k]
+      for (const k of Object.keys(st) as (keyof Dm7State)[]) if (k !== 'files' && k !== 'ui' && k !== 'users') (d as Record<string, unknown>)[k] = st[k]
     })
   }
   return (
@@ -1229,7 +1252,7 @@ export function UtilityScreen({ x, y, state: s, edit, shift = false }: { x: numb
       <rect x={1} y={25.75} width={175} height={23} className="dm7-s-black" />
       <Clock x={88.75} y={43.5} className="dm7-s-clock" />
       <rect x={152.5} y={42.8} width={22.5} height={5} className="dm7-s-knobs" />
-      <text x={163.7} y={46.2} className="dm7-s-t2">ADMIN</text>
+      <text x={163.7} y={46.2} className="dm7-s-t2">{s.users.at === 'admin' ? 'ADMIN' : userName(s).slice(0, 8)}</text>
       <text x={73.75} y={61} className="dm7-s-t5 is-bold is-gray">USER DEFINED KEYS</text>
       {range(4).map((k) => (
         <Btn key={k} id={`ut-bank-${k + 1}`} x={5 + k * 34.5} y={66.75} w={33} h={16.5} text={`${k + 1}`} cls={bank === k ? 'dm7-s-udkbank' : 'dm7-s-udk'} tcls={bank === k ? 'dm7-s-t4 is-bold' : 'dm7-s-t4 is-bold is-dim'}

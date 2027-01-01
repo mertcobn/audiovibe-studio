@@ -59,7 +59,7 @@ Claude, 19 Aralık 2026 (aşama 5). Kaynak: referans kılavuz `kilavuz-referans.
 ## Güncelleme · 26 Aralık 2026 (kapanan eksikler)
 Yukarıdaki maddelerle çelişirse bu bölüm geçerlidir.
 - **Kapandı:** recorder kaydı sayfa kapanınca kalır (aynı tarayıcıda) · SETUP: PREFERENCE, DELAY COMPENSATION, PAN LINK, Console Lock, +48V Active, parlaklık · FOCUS ve RECALL SAFE kanal kanal · PLAYBACK LINK · talkback +48V, GC, HPF · Premium Rack 64 yuva, Vintage Phaser, HQ. Pitch, Equalizer601, Dynamic EQ4, Portico 5045, Comp276, MBC4 · kanal pencereleri ve kütüphanesi · PATCH'te Direct Out, Insert, Recording, Sub In.
-- **Açık:** AUTOMIXER · Send Point seçimi · MONITOR delay, Center CH, plug-in insert · DCA Roll-out · GPI/MIDI sahne olayları · SURROUND · DM7 Control donanımı · User Key ve yetki düzeyleri · Direct Out, insert ve delay noktası seçimi · recorder'da sample rate yalnız etiket. (1 Ocak 2027'de çoğu kapandı, en alta bak.)
+- **Açık:** AUTOMIXER · Send Point seçimi · MONITOR delay, Center CH, plug-in insert · DCA Roll-out · GPI/MIDI sahne olayları · SURROUND · DM7 Control donanımı · Direct Out, insert ve delay noktası seçimi · recorder'da sample rate yalnız etiket. (1 Ocak 2027'de çoğu kapandı, en alta bak.)
 - **Kapsam dışı (Mert):** gerçek `.dm7f` dosyası.
 - **Gerçek cihazla doğrulanmalı:** delay compensation taban gecikmesi, fabrika değerleri.
 
@@ -117,3 +117,14 @@ Kaynak: DM7 Reference Manual, BUS SETUP (Send Point), PATCH, D.OUT, INSERT, MONI
 - **LOUDNESS METER:** sınır Target + Tolerance; aşılınca Short-Term değeri kırmızı olur.
 - **TODO(verify), gerçek cihaz ister:** noktaların ve Follow'un fabrika değerleri; monitörde Center'ın kaynağı (bizde MONO yapılmış STEREO B); Roll-out'un ikinci seçeneği (This Bay); loudness'ta aşma rengi.
 - **Açık:** BUS SETUP'ın MT 1-12 sekmesi; Dimmer on CUE/TB; Speaker Select ve Setup Speaker; Source Select Mode Mix; CUE insert; çıkış kanalı insert'leri.
+
+## Ekleme · 1 Ocak 2027: User Key, Dante cihazları, CONSOLE I/O
+
+- **USER SETUP (s.98-99, 112-115):** oturum açma (Administrator, Guest, 10 yer, USB'den .DM7U), Save Key, Change Password, CREATE USER KEY, GUEST USER LEVEL. Yetkiler gerçekten engeller, ekranın altında "Permission Denied" çıkar (`model/users.ts` `enforce`). Anahtarlar projedeki mikserde durur; ayar dosyasına (.dm7f, JSON, SAVE/LOAD) yazılmaz. .DM7U sitenin kendi biçimidir, gerçek DM7 açmaz (biçimi yayınlanmamış).
+- **DANTE SETUP › Device Mount (s.174-178):** 24 yer, With Recall, Refresh, Clear All, DEVICE SELECT (No Assign, Device List, Supported Device, DVS, Manual), Device Identify. Ağ projenin açık Rio'larıdır; ağa gelen Rio kendiliğinden ilk boş yere takılır. Listelerde yalnız sitedeki cihazlar var (Rio3224-D, -D2, -D3; Mert).
+- **DANTE I/O DEVICE (s.179-180, 191):** durum (Virtual, Conflict, Not Ctrl), HA penceresi, HPF ve FREQUENCY, REMOTE ONLY; Rio'nun kendi paneliyle iki yönlü.
+- **DANTE PATCH (s.199-200):** giriş kaynağı ve çıkış seçimi, Auto Setup, Clear All. Seçilmemiş girişler eskisi gibi UNIT ID'ye göre gider, eski projelerin sesi değişmez. Yukarıdaki "sabit yönlendirme" notu (madde 2) bununla kapandı.
+- **CONSOLE I/O (s.181-190):** OMNI IN (+48V, A.Gain, GC, faz, HPF, Freq, M/S, S-Gain), OMNI OUT, AES/EBU ve DANTE OUT (Delay Assign 20 yer, Delay, faz, Gain, View Assign, Delay Scale, Output Load Impedance). Hepsi sese yansır; AES'te SRC ve örnekleme frekansı yalnız ayardır.
+- **Gerçek cihazda bakılacak (TODO(verify)):** S-Gain aralığı (RIVAGE PM'den), 600 Ω'un seviyeye etkisi, D2'nin REMOTE ONLY ile açılması, onay pencerelerinin yazıları, yanlış parolada çıkan yazı, UNIT ID'nin ekranda - / + ile seçilmesi (gerçekte TOUCH AND TURN).
+- **Bilerek farklı:** EQ Rack yetkisi 16 yer (sitede 16 EQ var, kılavuzda 32). Bir AES/EBU jakı sitede tek sinyal taşır; çiftin iki kanalı çıkış ayarlarını paylaşır. Automixer yetkisi yok (Mert automixer'ı istemedi).
+- **Hâlâ açık:** DANTE PATCH Library, PY OUT (kart yok), D3'ün I/O DEVICE: OUTPUT penceresi (s.193; çıkış jakları DANTE PATCH'e götürür), Custom Fader, User Defined Knobs ve Keys ekranları.

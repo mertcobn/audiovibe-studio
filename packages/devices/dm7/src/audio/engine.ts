@@ -7,7 +7,7 @@ import { engineGraph, feeds, listening, listenRows, MAX_FEEDS, offStage, rioStag
 import workletUrl from './dm7Worklet.ts?worker&url'
 import { rackMessage } from './rackParams'
 import { recorderSettings, setRecorderBackend, takePiece, tapeAt } from '../recorder'
-import { inputMap, listenJacks, portGains, stateGains, stripProcs } from './params'
+import { inputGains, inputMap, listenJacks, portGains, stateGains, stripProcs } from './params'
 import { rioOutJacks } from '../model/patch'
 import { N_JACKS, type Dm7Peaks, type Dm7Piece, type StripProc, type ToDm7Worklet } from './protocol'
 import { dm7Live } from '../live'
@@ -70,7 +70,8 @@ export async function startDm7Audio(): Promise<void> {
     listening.subscribe(pushListen)
     rioStage.subscribe(pushListen)
     dm7Live.subscribe((s, old) => {
-      if ((s.state?.patch !== old.state?.patch || s.state?.monitor.talkback.src !== old.state?.monitor.talkback.src || s.state?.monitor.comm.src !== old.state?.monitor.comm.src) && s.deviceId === old.deviceId) pushInputs()
+      if (s.state?.dante.outs !== old.state?.dante.outs || s.state?.dante.off !== old.state?.dante.off) pushListen()
+      if ((s.state?.patch !== old.state?.patch || s.state?.dante !== old.state?.dante || s.state?.io.in !== old.state?.io.in || s.state?.io.aesInv !== old.state?.io.aesInv || s.state?.monitor.talkback.src !== old.state?.monitor.talkback.src || s.state?.monitor.comm.src !== old.state?.monitor.comm.src) && s.deviceId === old.deviceId) pushInputs()
       if (s.state !== old.state || s.deviceId !== old.deviceId) pushState()
       if (s.units !== old.units) {
         pushInputs()
@@ -105,7 +106,11 @@ function pushAll() {
 function pushInputs() {
   const { deviceId: id, units, state } = dm7Live.getState()
   if (!node || !id) return
-  post({ t: 'inputs', map: inputMap(id, feeds().map((f) => f.port), units, state ? activeInputs(state.patch) : [], state ?? undefined) })
+  const ports = feeds().map((f) => f.port)
+  const args = [id, ports, units, state ? activeInputs(state.patch) : [], state ?? undefined] as const
+  post({ t: 'inputs', map: inputMap(...args), gains: inputGains(...args) })
+  const aes = [`${id}:AESIN12`, `${id}:AESIN34`].map((p) => ports.includes(p))
+  if (aes.join() !== dm7Live.getState().aes.join()) dm7Live.setState({ aes })
 }
 
 function pushState() {
@@ -136,7 +141,7 @@ function pushState() {
 /** The listened stage: each listener hears the DM7 jack its cable is plugged into (OMNI OUT 3…, a Rio's OUTPUT 3 over Dante). */
 function pushListen() {
   const { hear, listeners } = listening.getState()
-  const jacks = listenJacks(dm7Live.getState().units)
+  const jacks = listenJacks(dm7Live.getState().units, dm7Live.getState().state?.dante)
   const rows = listenRows(offStage(listeners), jacks, N_JACKS)
   post({ t: 'listen', hear, rows: [rows.main[0], rows.main[1], rows.sub[0], rows.sub[1]], stage: stageRows(jacks, N_JACKS) })
 }
@@ -177,7 +182,7 @@ function updateMeters(m: Dm7Peaks) {
   dm7Meters.setState(next)
   // the Rio OUTPUT LEDs (rioLevels) read the jacks the DM7 drives over Dante
   const rio: Record<string, number> = {}
-  for (const r of rioOutJacks(dm7Live.getState().units)) rio[r.jack] = next.jacks[r.port] ?? -Infinity
+  for (const r of rioOutJacks(dm7Live.getState().units, dm7Live.getState().state?.dante)) rio[r.jack] = next.jacks[r.port] ?? -Infinity
   if (Object.keys(rio).length || Object.keys(rioOutMeters.getState().jacks).length) rioOutMeters.setState({ jacks: rio })
   const lit = (v: number) => v > -Infinity
   setSoundHold('dm7-meters', next.nodes.some(lit) || next.jacks.some(lit))

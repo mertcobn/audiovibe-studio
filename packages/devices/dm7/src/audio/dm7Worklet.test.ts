@@ -2,7 +2,7 @@
 import { activeInputs } from '../model/patch'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { Dm7Peaks, ToDm7Worklet } from './protocol'
-import { inputMap, portGains, stateGains, stripProcs } from './params'
+import { inputGains, inputMap, portGains, stateGains, stripProcs } from './params'
 import { createDm7State, MONITOR_SOURCE_IDS, OFF_DB, type Dm7State } from '../model/state'
 
 const FS = 44100
@@ -31,7 +31,7 @@ function run(s: Dm7State, opts: { port?: string; hear?: 'phones' | 'stage'; rows
   const meters: Dm7Peaks[] = []
   p.port.postMessage = (m) => meters.push(m)
   const send = (m: ToDm7Worklet) => p.port.onmessage!({ data: m })
-  send({ t: 'inputs', map: inputMap('dm7-1', [opts.port ?? 'dm7-1:IN1'], [], activeInputs(s.patch), s) })
+  send({ t: 'inputs', map: inputMap('dm7-1', [opts.port ?? 'dm7-1:IN1'], [], activeInputs(s.patch), s), gains: inputGains('dm7-1', [opts.port ?? 'dm7-1:IN1'], [], activeInputs(s.patch), s) })
   send({ t: 'proc', strips: stripProcs(s, FS) })
   send({ t: 'gains', gains: stateGains(s) })
   if (opts.hear) send({ t: 'listen', hear: opts.hear, rows: (opts.rows ?? [[], [], [], []]) as [number[], number[], number[], number[]] })
@@ -55,6 +55,21 @@ describe('DM7 mixer worklet', () => {
     const { outs } = run(open())
     expect(outs[0][0][Q - 1]).toBeCloseTo(0.5 * Math.SQRT1_2, 4)
     expect(outs[0][1][Q - 1]).toBeCloseTo(0.5 * Math.SQRT1_2, 4)
+  })
+
+  it('the phase of OMNI IN 1, the gain, phase and delay of OMNI OUT 3 are heard (I/O DEVICE)', () => {
+    const s = open()
+    s.io.in[0].inv = true
+    expect(run(s).outs[0][0][Q - 1]).toBeCloseTo(-0.5 * Math.SQRT1_2, 4)
+    s.channels[0].sends[2] = { level: 0, on: true, pre: false }
+    const row = Array<number>(18).fill(0)
+    row[2] = 1
+    const out = (blocks = 4) => run(s, { hear: 'stage', rows: [row, [], [], []], blocks }).outs[0][0]
+    Object.assign(s.io.out[2], { inv: true, gain: 20 * Math.log10(0.5) })
+    expect(out()[Q - 1]).toBeCloseTo(0.25, 4)
+    // 441 samples: silent in the 4th block (384-511) till sample 57, all there in the 6th
+    Object.assign(s.io.out[2], { assign: true, on: true, ms: 10 })
+    expect([out(4)[50], out(6)[Q - 1]]).toEqual([0, expect.closeTo(0.25, 4)])
   })
 
   it('a muted channel is silent; INPUT 2 does not reach CH 1', () => {

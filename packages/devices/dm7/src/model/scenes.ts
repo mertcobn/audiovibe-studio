@@ -3,6 +3,7 @@
 
 import type { Draft } from 'immer'
 import { allFocus, createDm7State, FOCUS_PARAMS, MATRICES, MIXES, noSafe, OUT_ROWS, sceneData, sceneEntry, type Channel, type Dm7State, type SceneData, type SceneEntry, type SceneFocus } from './state'
+import { heldByRecall, putHeld } from './danteNet'
 import { syncRacks } from './rack'
 
 export { FOCUS_PARAMS }
@@ -172,12 +173,23 @@ export function fadeStep(d: Draft<Dm7State>, items: readonly FadeItem[], t: numb
   return done
 }
 
+let applied = false
+/** Whether the edit just made recalled a scene or undid a recall (model/users.ts `enforce`); asked once. */
+export function takeApplied(): boolean {
+  const was = applied
+  applied = false
+  return was
+}
+
 /** Recalls scene `no`: FOCUS limits what comes back, Recall Safe keeps its rows. */
 export function recallScene(d: Draft<Dm7State>, no: number): void {
   const e = d.scenes.find((x) => x.no === no) as SceneEntry | undefined
   if (!e) return
   undo = sceneData(d as Dm7State)
+  const kept = heldByRecall(d)
   apply(d, copy(e.data) as SceneData, e.focus ? e.sel : ALL, d.safe as SceneFocus)
+  putHeld(d, kept)
+  applied = true
   d.ui.sceneCur = no
   d.ui.scene = no
   job = { fade: startFade(d, e, undo), song: e.play && e.song ? { file: e.song, offset: e.offset } : null }
@@ -186,6 +198,7 @@ export function recallScene(d: Draft<Dm7State>, no: number): void {
 export function undoRecall(d: Draft<Dm7State>): void {
   if (!undo) return
   apply(d, undo, ALL, null)
+  applied = true
   undo = null
 }
 

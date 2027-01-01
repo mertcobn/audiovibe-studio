@@ -3,6 +3,7 @@
 
 import { ROLL_TO } from '../../model/rollOut'
 import { useState } from 'react'
+import { userName } from '../../model/users'
 import type { Dm7State, Pref } from '../../model/state'
 import { Btn, Check, Sheet, W, type Edit } from './parts'
 
@@ -48,7 +49,7 @@ export function Preference({ s, edit, onClose }: { s: Dm7State; edit: Edit; onCl
   return (
     <Sheet id="pref" title="PREFERENCE" onClose={onClose}>
       <rect x={6} y={20.5} width={90} height={9} rx={1} className="dm7-s-black" />
-      <text x={51} y={27.4} className="dm7-s-t4 is-bold">Administrator</text>
+      <text x={51} y={27.4} className="dm7-s-t4 is-bold">{userName(s)}</text>
       {['Preference 1', 'Preference 2'].map((t, k) => <Check key={t} id={`pref-tab-${k + 1}`} x={W / 2 - 66 + k * 67} y={33} w={65} h={13} text={t} on={page === k} cls="t4" onClick={() => setPage(k)} />)}
       {(page ? PAGE2 : PAGE1).map(box)}
       {page === 0 && (

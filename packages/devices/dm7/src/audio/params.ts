@@ -6,8 +6,9 @@ import { cueKind, cuedIds } from '../model/cue'
 import { dynSettings } from '../model/dynamics'
 import { dbToGain, mixGains, panGains, type TapSource } from '../model/gains'
 import { SUB_BUSES, type Dm7State, type TalkInput } from '../model/state'
-import { activeInputs, channelPort, channelPorts, rioOutJacks } from '../model/patch'
+import { activeInputs, channelPort, channelPorts, rioOutJacks, type DanteRoutes } from '../model/patch'
 import { designChannelEq, digitalDb } from '../model/eq'
+import { freeIns, outSettings, sideGain } from '../model/ports'
 import { OUTPUT_JACKS } from '../layout'
 import { MONA_C, MONA_MC, MONB_C, MONB_MC, CUE_POST, CUE_RAW, CUE_REC, MONA_ML, MONA_MR, MONB_ML, MONB_MR, CUE_BL, CUE_BR, CUE_L, CUE_R, MATRIX0, MIX0, MONA_L, MONA_R, MONB_L, MONB_R, N_JACKS, ST_L, ST_R, STB_L, STB_R, type CueBus, type StripProc, type WorkletGains } from './protocol'
 
@@ -144,25 +145,47 @@ export function stateGains(s: Dm7State): WorkletGains {
       inputs: [recNode(s.recorder.inputs[0]), recNode(s.recorder.inputs[1])], inGain: dbToGain(s.recorder.inGain),
       outs: [s.recorder.outs[0], s.recorder.outs[1]], outGain: dbToGain(s.recorder.outGain),
     },
+    out: { gain: s.io.out.map((_, k) => outSettings(s, k).gain), ms: s.io.out.map((_, k) => outSettings(s, k).ms) },
     rta: s.ui.rta ? s.ui.selected : -1,
   }
 }
 
+/** One feed of a row and its gain. */
+type Feed = [feed: number, gain: number]
 /**
- * Which feeds each channel, then TALKBACK, COMM and each Sub In bus (`s`) sums: the feeds playing into its port (model/patch.ts), a Rio input over Dante
- * ('Y1.5', `units`: the Rios on the network) or the rear INPUT ('dm7-1:IN5', the cable end).
+ * What each channel, then TALKBACK, COMM and each Sub In bus (`s`) sums: the feeds playing into its port (model/patch.ts), a Rio input over Dante
+ * ('Y1.5', `units`: the Rios on the network) or the rear INPUT ('dm7-1:IN5', the cable end), with the port's phase and M/S decoder (model/ports.ts).
  */
-export function inputMap(deviceId: string, ports: (string | undefined)[], units: readonly number[] = [], patch: readonly string[] = [], s?: Dm7State): number[][] {
+function inputRows(deviceId: string, ports: (string | undefined)[], units: readonly number[], patch: readonly string[], s?: Dm7State): Feed[][] {
   const byPort = new Map<string, number[]>()
   ports.forEach((p, k) => {
     if (p) byPort.set(p, [...(byPort.get(p) ?? []), k])
   })
-  const of = (p: string | null) => (p ? (byPort.get(p) ?? []).slice() : [])
+  const feeds = (p: string | null, g = 1): Feed[] => (p ? (byPort.get(p) ?? []).map((k): Feed => [k, g]) : [])
+  const omni = (n: number, g = 1): Feed[] => feeds(`${deviceId}:IN${n}`, s?.io.in[n - 1].inv ? -g : g)
+  const of = (p: string | null, src = ''): Feed[] => {
+    const rear = p?.startsWith(`${deviceId}:`) ? /:IN(\d+)$/.exec(p) : null
+    if (!s || !rear) return feeds(p, /^AES /.test(src) && s?.io.aesInv[Number(src.slice(4)) - 1] ? -1 : 1)
+    const n = Number(rear[1])
+    const odd = n - 1 + (n % 2)
+    const x = s.io.in[odd - 1]
+    // M on the odd port, S on the even one: L = M + S, R = M - S
+    return x.ms ? [...omni(odd), ...omni(odd + 1, n === odd ? sideGain(x.sGain) : -sideGain(x.sGain))] : omni(n)
+  }
   const rear = (n: number) => of(n > 0 ? `${deviceId}:IN${n}` : null)
-  const rows = channelPorts(deviceId, units, patch).map(of)
+  const rows = channelPorts(deviceId, units, patch, s?.dante).map((p, ch) => of(p, patch[ch]))
   if (!s) return [...rows, []]
-  return [...rows, rear(s.monitor.talkback.src), rear(s.monitor.comm.src), ...SUB_BUSES.map((b) => (s.patch.sub[b].src ? of(channelPort(deviceId, 0, units, s.patch.sub[b].src)) : []))]
+  const sub = (src: string) => (src ? of(channelPort(deviceId, 0, units, src, s.dante), src) : [])
+  return [...rows, rear(s.monitor.talkback.src), rear(s.monitor.comm.src), ...SUB_BUSES.map((b) => sub(s.patch.sub[b].src))]
 }
+export const inputMap = (deviceId: string, ports: (string | undefined)[], units: readonly number[] = [], patch: readonly string[] = [], s?: Dm7State): number[][] =>
+  inputRows(deviceId, ports, units, patch, s).map((r) => r.map((f) => f[0]))
+/** The gains of `inputMap`'s feeds. */
+export const inputGains = (deviceId: string, ports: (string | undefined)[], units: readonly number[] = [], patch: readonly string[] = [], s?: Dm7State): number[][] =>
+  inputRows(deviceId, ports, units, patch, s).map((r) => r.map((f) => f[1]))
+
+/** HPFs of the OMNI INs, before the channels (the engine's head amps): port → Hz. */
+export const rearHpf = (deviceId: string, s: Dm7State): Record<string, number> => Object.fromEntries(s.io.in.flatMap((x, k) => (x.hpf ? [[`${deviceId}:IN${k + 1}`, x.freq]] : [])))
 
 /**
  * Head amp of each port a channel takes (the Rio's scale, so engine gain = DM7 gain): the DM7 sets the
@@ -170,17 +193,18 @@ export function inputMap(deviceId: string, ports: (string | undefined)[], units:
  */
 export function portGains(deviceId: string, s: Dm7State, units: readonly number[] = []): Record<string, number> {
   const out: Record<string, number> = {}
+  for (const k of freeIns(s)) out[`${deviceId}:IN${k + 1}`] = s.io.in[k].gain
   // TALKBACK's and COMM's A.Gain; a channel on the same port shares its head amp and comes after
   for (const t of [s.monitor.talkback, s.monitor.comm]) if (t.src > 0) out[`${deviceId}:IN${t.src}`] = t.gain
-  channelPorts(deviceId, units, activeInputs(s.patch)).forEach((p, k) => {
+  channelPorts(deviceId, units, activeInputs(s.patch), s.dante).forEach((p, k) => {
     if (p) out[p] = s.channels[k].gain
   })
   return out
 }
 
 /** Each jack a listener can hear, as a row over the mixer's jacks: OMNI OUT / AES OUT, then the Rio OUTPUTs (model/patch.ts). */
-export function listenJacks(units: readonly number[]): Record<string, number[]> {
+export function listenJacks(units: readonly number[], net?: DanteRoutes): Record<string, number[]> {
   const jacks: Record<string, number[]> = Object.fromEntries(OUTPUT_JACKS.map((j, k) => [j, Array.from({ length: N_JACKS }, (_, i) => (i === k ? 1 : 0))]))
-  for (const r of rioOutJacks(units)) jacks[r.jack] = Array.from({ length: N_JACKS }, (_, i) => (i === r.port ? 1 : 0))
+  for (const r of rioOutJacks(units, net)) jacks[r.jack] = Array.from({ length: N_JACKS }, (_, i) => (i === r.port ? 1 : 0))
   return jacks
 }

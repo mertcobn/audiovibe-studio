@@ -151,6 +151,18 @@ class Strip {
   }
 }
 
+/** The delay of an output port. */
+class OutLine {
+  private line = new Float32Array(Math.ceil((sampleRate * MAX_DELAY) / 1000 / Q + 1) * Q)
+  private at = 0
+  run(b: Float32Array, delay: number) {
+    const l = this.line
+    l.set(b, this.at)
+    for (let i = 0; i < Q; i++) b[i] = l[(this.at + i - delay + l.length) % l.length]
+    this.at = (this.at + Q) % l.length
+  }
+}
+
 function peak(b: Float32Array): number {
   let p = 0
   for (let i = 0; i < Q; i++) {
@@ -191,6 +203,7 @@ const EMPTY_GAINS = (): WorkletGains => ({
   sub: Array<number>(N_NODES - N_STRIPS).fill(0),
   rec: { inputs: [ST_L, ST_R], inGain: 1, outs: [-1, -1], outGain: 1 },
   rta: -1,
+  out: { gain: Array<number>(N_JACKS).fill(1), ms: Array<number>(N_JACKS).fill(0) },
 })
 
 /** The TALKBACK jack with no microphone: a test voice, pink-ish noise in syllables (about 4 a second). */
@@ -334,6 +347,10 @@ class Dm7Processor extends AudioWorkletProcessor {
   /** MIX, STEREO and MATRIX sums. */
   private bufs = Array.from({ length: N_NODES - N_STRIPS }, () => new Float32Array(Q))
   private map: number[][] = []
+  /** The gain of each feed of `map`. */
+  private feedGains: number[][] = []
+  /** Delays of the output ports that have one. */
+  private outLines = new Map<number, OutLine>()
   private cur: WorkletGains = EMPTY_GAINS()
   private next: WorkletGains = EMPTY_GAINS()
   private hear: 'phones' | 'stage' = 'phones'
@@ -403,6 +420,7 @@ class Dm7Processor extends AudioWorkletProcessor {
     switch (m.t) {
       case 'inputs':
         this.map = m.map.map((l) => l.slice())
+        this.feedGains = m.map.map((l, r) => l.map((_, k) => m.gains?.[r]?.[k] ?? 1))
         break
       case 'proc':
         m.strips.forEach((p, k) => p && this.strips[k]?.set(p))
@@ -515,11 +533,12 @@ class Dm7Processor extends AudioWorkletProcessor {
       // the RECORDER's playback plays in place of the channel's Input A
       const tape = this.tape.playing ? b.rec.outs.indexOf(s) : -1
       if (tape >= 0) { has = true; n.buf.set(back[tape]) }
-      else if (src) for (const i of src) {
-        const x = inputs[i]?.[0]
+      else if (src) for (let f = 0; f < src.length; f++) {
+        const x = inputs[src[f]]?.[0]
         if (!x) continue
         has = true
-        for (let j = 0; j < Q; j++) n.buf[j] += x[j]
+        const g = this.feedGains[s][f]
+        for (let j = 0; j < Q; j++) n.buf[j] += x[j] * g
       }
       // an FX return: the rack's output of the last quantum
       const r = this.returns[s] ?? -1
@@ -559,7 +578,8 @@ class Dm7Processor extends AudioWorkletProcessor {
     for (const [k] of b.sub.entries()) {
       // Sub In: a port that joins the bus
       if (!b.sub[k] && !a.sub[k]) continue
-      for (const i of this.map[N_STRIPS + 2 + k] ?? []) { const x = inputs[i]?.[0]; if (x) addTo(this.bufs[k], x, a.sub[k], b.sub[k]) }
+      const row = N_STRIPS + 2 + k
+      for (const [f, i] of (this.map[row] ?? []).entries()) { const x = inputs[i]?.[0]; const g = this.feedGains[row][f]; if (x) addTo(this.bufs[k], x, a.sub[k] * g, b.sub[k] * g) }
     }
     // odd buses and left sides take the odd signal, even ones and right sides the even
     if (osc) for (const k of b.osc.nodes) addTo(this.node(k), k & 1 ? this.osc.buf2 : this.osc.buf, 1, 1)
@@ -723,6 +743,13 @@ class Dm7Processor extends AudioWorkletProcessor {
         if (src) addTo(buf, src, g0, g1)
       }
       if (talk && b.tb.jacks[j]) addTo(buf, this.tb.buf, 1, 1)
+      const [o0g, o1g] = [a.out.gain[j], b.out.gain[j]]
+      if (o0g !== 1 || o1g !== 1) for (let i = 0; i < Q; i++) buf[i] *= o0g + ((o1g - o0g) * (i + 1)) / Q
+      if (b.out.ms[j] > 0) {
+        let l = this.outLines.get(j)
+        if (!l) this.outLines.set(j, (l = new OutLine()))
+        l.run(buf, Math.round((b.out.ms[j] * sampleRate) / 1000))
+      } else this.outLines.delete(j)
       const p = peak(buf)
       if (p > this.pJack[j]) this.pJack[j] = p
     }
@@ -756,9 +783,10 @@ class Dm7Processor extends AudioWorkletProcessor {
   /** The feeds of row `row` of the inputs map, summed into `tmp`. */
   private feed(inputs: Float32Array[][], row: number): void {
     this.tmp.fill(0)
-    for (const i of this.map[row] ?? []) {
+    for (const [f, i] of (this.map[row] ?? []).entries()) {
       const x = inputs[i]?.[0]
-      if (x) addTo(this.tmp, x, 1, 1)
+      const g = this.feedGains[row][f]
+      if (x) addTo(this.tmp, x, g, g)
     }
   }
 
