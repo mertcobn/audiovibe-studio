@@ -4,6 +4,7 @@
 // coordinates are canvas pixels from each screen's top-left corner (12.1": 516 × 324, 7": 178.5 × 299).
 // What a touch does lives in screen/touch.ts; the centre screen's menus in screen/Pages.tsx.
 
+import { closeRoll, rolledOn } from '../model/rollOut'
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useBlink } from './blink'
 import { channelOnState } from '../model/pref'
@@ -183,7 +184,7 @@ function OverviewColumn({ s, t, i, edit }: { s: Dm7State; t: BayStrip; i: number
   const k = i + 1
   const ch = t.kind === 'ch' ? s.channels[t.n] : null
   const tt = (id: string) => t.selected && s.ui.tt === id
-  const select = () => edit((d) => { if (t.kind === 'daw') return; if (t.kind === 'ch') { d.ui.selected = t.n; d.ui.selOut = '' } else d.ui.selOut = `${t.kind} ${t.n + 1}` })
+  const select = () => edit((d) => { if (t.kind === 'daw' || t.kind === 'none') return; if (t.kind === 'ch') { d.ui.selected = t.n; d.ui.selOut = '' } else d.ui.selOut = `${t.kind} ${t.n + 1}` })
   const node = t.kind === 'mix' ? 120 + t.n : -1
   const ins = ch ? insertsOf(s, t.n) : []
   const open = (w: ChWin) => () => edit((d) => { d.ui.selected = t.n; d.ui.selOut = ''; d.ui.chWin = w; d.ui.viewC = 'selected' })
@@ -311,8 +312,8 @@ export function OverviewScreen({ x, y, bay = 0, state: s, edit }: { x: number; y
   return (
     <g transform={`translate(${x} ${y})`} className="dm7-screen dm7-home" data-screen-id="overview">
       <rect width={SCREEN_W} height={SCREEN_H} className="dm7-s-bg" />
-      <TopBar s={s} tab={bank === 0 ? layer : -1} tabId={(k) => (k === -1 ? 'ov-scene' : k === -2 ? 'ov-tool' : `ov-layer-${k + 1}`)}
-        onTab={(k) => edit((d) => { if (bay) { d.ui.bankC = 0; d.ui.layerC = k } else { d.ui.bank = 0; d.ui.layerL = k } })} onTool={toolEdit(edit)} />
+      <TopBar s={s} tab={bank === 0 && !rolledOn(s, bay) ? layer : -1} tabId={(k) => (k === -1 ? 'ov-scene' : k === -2 ? 'ov-tool' : `ov-layer-${k + 1}`)}
+        onTab={(k) => edit((d) => { closeRoll(d); if (bay) { d.ui.bankC = 0; d.ui.layerC = k } else { d.ui.bank = 0; d.ui.layerL = k } })} onTool={toolEdit(edit)} />
       <rect y={26} width={12} height={SCREEN_H - 26} className="dm7-s-black" /><rect x={504.6} y={26} width={11.4} height={SCREEN_H - 26} className="dm7-s-black" />
       {strips.map((t, i) => <OverviewColumn key={i} s={s} t={t} i={i} edit={edit} />)}
       <rect width={SCREEN_W} height={SCREEN_H} className="dm7-s-dimmer" style={{ opacity: (4 - s.setup.brightness) * 0.17 }} pointerEvents="none" />
@@ -652,7 +653,7 @@ export function SelectedScreen({ x, y, bay = 1, menus = false, state: s, units =
       <rect y={282} width={SCREEN_W} height={42} className="dm7-s-black" />
       {tiles.map((t, i) => {
         return (
-          <Touch key={i} id={`sc-tile-${i + 1}`} onTap={() => edit((d) => { if (t.kind === 'daw') return; if (t.kind === 'ch') { d.ui.selected = t.n; d.ui.selOut = '' } else d.ui.selOut = `${t.kind} ${t.n + 1}` })}>
+          <Touch key={i} id={`sc-tile-${i + 1}`} onTap={() => edit((d) => { if (t.kind === 'daw' || t.kind === 'none') return; if (t.kind === 'ch') { d.ui.selected = t.n; d.ui.selOut = '' } else d.ui.selOut = `${t.kind} ${t.n + 1}` })}>
             <g transform={`translate(${12 + i * 41} 0)`}><Tile t={t} i={i} pick={t.kind !== 'dca' ? (m) => (t.kind === 'mix' ? m.nodes[120 + t.n] : m.stripIn[t.n]) : undefined} /></g>
           </Touch>
         )

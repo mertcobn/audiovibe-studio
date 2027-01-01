@@ -1,6 +1,7 @@
 // USER SETUP › PREFERENCE (RM p.100-102) and GENERAL › DELAY COMPENSATION (p.96-97). The switches' jobs: model/pref.ts,
 // model/confirm.ts. 540 × 244 layout (parts.tsx).
 
+import { ROLL_TO } from '../../model/rollOut'
 import { useState } from 'react'
 import type { Dm7State, Pref } from '../../model/state'
 import { Btn, Check, Sheet, W, type Edit } from './parts'
@@ -55,6 +56,10 @@ export function Preference({ s, edit, onClose }: { s: Dm7State; edit: Edit; onCl
           <rect x={140} y={124} width={128} height={31} rx={1.5} className="dm7-s-group" />
           <text x={204} y={133} className="dm7-s-t4 is-bold">Fader Touch Sensitivity</text>
           {choice('touchSense', 140, 137, '', `${p.touchSense}`, () => edit((d) => { d.pref.touchSense = (p.touchSense % 5) + 1 }))}
+          <rect x={272} y={85} width={128} height={19} rx={1.5} className="dm7-s-group" />
+          <text x={276} y={97} className="dm7-s-t3 is-bold is-left">DCA Roll-out</text>
+          <text x={348} y={97} className="dm7-s-t3 is-bold is-end">Roll-out to</text>
+          <Btn id="pref-rollTo" x={354} y={87} w={40} h={15} text={p.rollTo} cls="t4" onClick={() => edit((d) => { d.pref.rollTo = ROLL_TO[(ROLL_TO.indexOf(p.rollTo) + 1) % ROLL_TO.length]; d.ui.roll.dca = -1 })} />
           <rect x={272} y={107} width={128} height={48} rx={1.5} className="dm7-s-group" />
           <text x={336} y={116} className="dm7-s-t4 is-bold">[ON] Keys</text>
           {choice('sofOn', 272, 120, 'During SOF', p.sofOn, () => edit((d) => { d.pref.sofOn = p.sofOn === 'Send' ? 'Channel' : 'Send' }))}

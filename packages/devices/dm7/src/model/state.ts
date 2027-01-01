@@ -405,6 +405,8 @@ export interface Dm7State {
     cont: { on: boolean; ch: number; port: string; n: number; back: string[] }
     /** [DCA/DAW] bank on DAW: the first DAW track bay L / C shows (-1: the bank shows DCAs). */
     dawL: number; dawC: number
+    /** DCA Roll-out (model/rollOut.ts): the DCA (-1 none), the bay its members are on, the first member shown. */
+    roll: { dca: number; bay: number; first: number }
     /** Temporary link (RM p.342: [SHIFT] + [SEL]); a plain [SEL] ends it. Not saved across power-off: `repair` keeps it, a load clears it. */
     tempLink: boolean[] }
 }
@@ -420,12 +422,14 @@ export interface Pref {
   sofCue: boolean; cueSel: boolean; cueSelOut: boolean
   errDigital: boolean; errMidi: boolean; errDante: boolean
   homeSel: boolean; homeOver: boolean; bankMeter: boolean; view: string
+  /** DCA Roll-out › Roll-out to (model/rollOut.ts). */
+  rollTo: string
 }
 export const createPref = (): Pref => ({
   storeAsk: true, updateAsk: true, recallAsk: false, patchAsk: false, stealAsk: true, pasteAsk: true,
   autoIn: false, autoOut: false, autoTouch: false, touchSense: 2, bankSelIn: true, bankSelOut: true, bankSelCustom: true, assist: false,
   sofOn: 'Send', muteOn: 'Override', sofCue: true, cueSel: true, cueSelOut: true, errDigital: true, errMidi: true, errDante: true,
-  homeSel: true, homeOver: true, bankMeter: true, view: 'Module',
+  homeSel: true, homeOver: true, bankMeter: true, view: 'Module', rollTo: 'Next Bay',
 })
 
 /** GENERAL › Contrast, Brightness (0-15) of the top panel (RM p.94), one set per bank A / B. The touch screen's is `setup.brightness`. */
@@ -541,7 +545,7 @@ export function createDm7State(): Dm7State {
     chPair: times(CHANNELS / 2, () => false),
     chGang: { gain: times(CHANNELS / 2, () => true), delay: times(CHANNELS / 2, () => true) }, // TODO(verify) factory GANG: the RM does not say
     loudness: { unit: 'LUFS', target: -23, tol: 1 }, // TODO(verify) factory Target Level (EBU R128's −23) and Tolerance: not in the RM
-    ui: { selected: 0, rta: true, bank: 0, screen: 'home', tab: 0, menu: false, top: 0, pick: -1, pickCat: 'OMNI', seq: 1, layerL: 0, layerC: 1, cue: -1, cueOut: '', cueSet: [], selOut: '', bankC: 0, viewL: 'overview', viewC: 'selected', sofScreen: -1, encScreen: -1, sofLast: 0, sof: -1, encoder: 'gain', talkback: false, scene: 0, tt: 'gain', udkTap: false, taps: { of: -1, at: [] }, udkBank: 1, kbd: '', kbdOn: false, sceneCur: 0, sceneTop: 0, kbdFor: 'ch', ask: '', selTap: 0, kbdOut: '', chWin: '', lastOut: '', lastIn: times(CHANNELS / 12, () => -1), util: 'udk', pickB: false, grid: false, gridCol: 0, gridB: false, steal: '', cont: { on: false, ch: 0, port: 'OMNI 1', n: 1, back: [] }, dawL: -1, dawC: -1, tempLink: times(CHANNELS, () => false) },
+    ui: { selected: 0, rta: true, bank: 0, screen: 'home', tab: 0, menu: false, top: 0, pick: -1, pickCat: 'OMNI', seq: 1, layerL: 0, layerC: 1, cue: -1, cueOut: '', cueSet: [], selOut: '', bankC: 0, viewL: 'overview', viewC: 'selected', sofScreen: -1, encScreen: -1, sofLast: 0, sof: -1, encoder: 'gain', talkback: false, scene: 0, tt: 'gain', udkTap: false, taps: { of: -1, at: [] }, udkBank: 1, kbd: '', kbdOn: false, sceneCur: 0, sceneTop: 0, kbdFor: 'ch', ask: '', selTap: 0, kbdOut: '', chWin: '', lastOut: '', lastIn: times(CHANNELS / 12, () => -1), util: 'udk', pickB: false, grid: false, gridCol: 0, gridB: false, steal: '', cont: { on: false, ch: 0, port: 'OMNI 1', n: 1, back: [] }, dawL: -1, dawC: -1, roll: { dca: -1, bay: 1, first: 0 }, tempLink: times(CHANNELS, () => false) },
   }
 }
 
@@ -672,6 +676,7 @@ export function parseDm7State(raw: unknown): Dm7State {
     out.safe.chOn = out.safe.chOn.map((_, i) => safe.ch?.[i] === true)
     out.safe.outOn = out.safe.outOn.map((_, i) => safe.mix?.[i] === true)
   }
+  out.ui.roll = { ...factory.ui.roll }
   // MONITOR's MONO before 1 Jan 2027: one switch for both
   if ((raw as { monitor?: { mono?: unknown } }).monitor?.mono === true) for (const m of out.monitor.mon) m.mode = 'MONO'
   // output channels have 30 link groups (Channel Link p.339)

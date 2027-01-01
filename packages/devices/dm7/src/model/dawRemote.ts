@@ -29,6 +29,7 @@ export const dawOf = (s: Dm7State, bay: 0 | 1) => (bay ? s.ui.dawC : s.ui.dawL)
 
 /** [DCA/DAW] pressed: the bay goes to the bank; pressed again it switches DCA ↔ DAW (DAW 1-12 left, 13-24 centre). */
 export function pressDcaDaw(d: Draft<Dm7State>, bay: 0 | 1): void {
+  d.ui.roll.dca = -1
   const key = bay ? 'bankC' : 'bank'
   const dk = bay ? 'dawC' : 'dawL'
   if (d.ui[key] !== 2) {

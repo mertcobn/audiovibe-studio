@@ -13,10 +13,11 @@ import { autoSelect, bankSelect, onState, pressOn, settle, touchSelect } from '.
 import { afterEdit } from './recall'
 import { useBlink } from './blink'
 import { dawOf, pressDcaDaw } from '../model/dawRemote'
+import { closeRoll, pressRoll, rolledOn, scrollRoll } from '../model/rollOut'
 import { bankOf, pressBank, pressEncoderMode, pressHome, pressSendsOnFader, stepScene, turnBayEncoder, viewOf, type Bay } from '../model/panel'
 import { EncoderModeScreen, SendsOnFaderScreen } from './screen/PanelPages'
 import { DM7_CANVAS as C } from '../layout'
-import { createDm7State, type Dm7State } from '../model/state'
+import { OFF_DB, createDm7State, type Dm7State } from '../model/state'
 import { LockScreen, OverviewScreen, TopLayer, SCREEN_H, SCREEN_W, SelectedScreen, UTIL_H, UTIL_W, UtilityScreen } from './Screens'
 import { assignAssist } from '../model/assist'
 import { turnTt } from './screen/touch'
@@ -66,7 +67,9 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
   const strip = (bay: Bay, i: number): StripModel => {
     const bank = bankOf(state, bay)
     const daw = bank === 2 ? dawOf(state, bay) : -1
-    if (daw >= 0) {
+    const roll = rolledOn(state, bay)
+    if (roll && roll[i] === undefined) return { selected: false, select: () => {}, cued: false, cue: () => {}, on: false, db: OFF_DB, toggleOn: () => {}, setDb: () => {} }
+    if (!roll && daw >= 0) {
       // DAW REMOTE: the strip is a DAW track (fader, mute on [ON], solo on [CUE])
       const n = daw + i
       const t = state.daw.tracks[n]
@@ -77,13 +80,14 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
         setDb: (db) => edit((d) => { d.daw.tracks[n].fader = Math.min(6, db) }),
       }
     }
-    if (bank === 1 || bank === 2) {
+    if (!roll && (bank === 1 || bank === 2)) {
       const n = bay * 12 + i
       const list = bank === 1 ? 'mixes' : 'dcas'
       const b = state[list][n]
       const cueId = `${bank === 1 ? 'mix' : 'dca'} ${n + 1}`
       return {
-        selected: ui.selOut === cueId, select: () => edit((d) => { d.ui.selOut = cueId; d.ui.selTap++ }),
+        selected: ui.selOut === cueId, select: () => edit((d) => { d.ui.selOut = cueId; d.ui.selTap++; if (bank === 2) pressRoll(d, bay, n) }),
+        turn: bank === 2 ? (t) => edit((d) => scrollRoll(d, n, t)) : undefined,
         on: !b.mute, db: b.fader, cued: cuedOut(state, cueId),
         cue: () => edit((d) => toggleCueOut(d, cueId)),
         toggleOn: () => edit((d) => { d[list][n].mute = !d[list][n].mute; autoSelect(d, cueId) }),
@@ -91,7 +95,7 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
         touch: () => edit((d) => touchSelect(d, cueId)),
       }
     }
-    const ch = Math.min(119, 12 * (bay ? ui.layerC : ui.layerL) + i)
+    const ch = roll ? roll[i] : Math.min(119, 12 * (bay ? ui.layerC : ui.layerL) + i)
     const c = state.channels[ch]
     const sof = ui.sof >= 0 ? c.sends[ui.sof] : null
     return {
@@ -159,7 +163,7 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
       <g>
         {sq('home', COL_Y.home, false, () => edit((d) => pressHome(d, bay)))}
         {(['in', 'out', 'dca', 'custom'] as const).map((b, k) =>
-          sq(`bank-${side}-${b}`, COL_Y[b], bankOf(state, bay) === k, () => edit((d) => (k === 2 ? pressDcaDaw(d, bay) : pressBank(d, bay, k)))),
+          sq(`bank-${side}-${b}`, COL_Y[b], bankOf(state, bay) === k && !rolledOn(state, bay), () => edit((d) => (k === 2 ? pressDcaDaw(d, bay) : pressBank(d, bay, k)))),
         )}
         {sq('sof', COL_Y.sof, ui.sof >= 0, () => edit((d) => pressSendsOnFader(d, bay)))}
         {sq('encoder', COL_Y.encoder, ui.encScreen === bay, () => edit((d) => pressEncoderMode(d, bay)))}
@@ -172,6 +176,7 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
   )
   /** USER DEFINED KEYS 1-6 of the centre section: IN 1-12, 13-24, 25-36, 37-48, 49-60 and 61-120 (pages 12 on per press). */
   const layerKey = (k: number) => edit((d) => {
+    closeRoll(d)
     if (k % 2 || k === 5) d.ui.bankC = 0
     else d.ui.bank = 0
     if (k === 5) d.ui.layerC = ui.layerC >= 5 && ui.layerC < 9 ? ui.layerC + 1 : 5
@@ -179,7 +184,7 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
     else d.ui.layerL = k
     bankSelect(d, 0, k % 2 || k === 5 ? d.ui.layerC : d.ui.layerL)
   })
-  const layerOn = (k: number) => bankOf(state, k % 2 || k === 5 ? 1 : 0) === 0 && (k === 5 ? ui.layerC >= 5 : (k % 2 ? ui.layerC : ui.layerL) === k)
+  const layerOn = (k: number) => !rolledOn(state, k % 2 || k === 5 ? 1 : 0) && bankOf(state, k % 2 || k === 5 ? 1 : 0) === 0 && (k === 5 ? ui.layerC >= 5 : (k % 2 ? ui.layerC : ui.layerL) === k)
   /** TOUCH AND TURN turns the screen field touched last (ui.tt; gain by default). */
   const ttTurn = (n: number) => edit((d) => turnTt(d, n))
 

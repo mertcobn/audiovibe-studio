@@ -54,6 +54,8 @@ export function settle(prev: Dm7State, d: Draft<Dm7State>): void {
   const now = (original(d) ?? d) as Dm7State
   if (now.muteGroups !== prev.muteGroups || now.channels !== prev.channels) now.channels.forEach((c, i) => { if (c.over && !groupMuted(now, i)) d.channels[i].over = false })
   const { selOut, selected, lastIn, lastOut } = now.ui
+  // another bank or layer on either bay ends a DCA Roll-out
+  if (now.ui.roll.dca >= 0 && (['bank', 'bankC', 'layerL', 'layerC', 'dawL', 'dawC'] as const).some((k) => now.ui[k] !== prev.ui[k])) d.ui.roll.dca = -1
   const layer = Math.floor(selected / 12)
   if (selOut) { if (selOut !== lastOut && /^(mix|st|mono)/.test(selOut)) d.ui.lastOut = selOut } else if (lastIn[layer] !== selected) d.ui.lastIn[layer] = selected
 }
