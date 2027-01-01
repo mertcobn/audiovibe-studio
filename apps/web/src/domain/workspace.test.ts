@@ -40,6 +40,43 @@ it('IEMs (with tonmeister) max 8; wedges max 8 (Mert, 13 Dec 2026: halved)', () 
   expect(addDevice(ws, 'wedge')).toEqual({ ok: false, error: 'limit', limit: { scope: 'type', max: 8 } })
 })
 
+describe('splitters max 4 (Mert, 1 Jan 2027)', () => {
+  const withSplitters = (n: number): Workspace => ({
+    ...base(),
+    devices: Array.from({ length: n }, (_, k) => ({ id: `splitter-${k + 1}`, type: 'splitter32', label: `Splitter ${k + 1}` })),
+    cables: [{ from: 'splitter-1:A1', to: `splitter-${n}:IN1` }],
+    deviceState: { [`splitter-${n}`]: { kept: true } },
+  })
+
+  it('the fifth hits the limit; removing one makes room', () => {
+    let ws = base()
+    for (let i = 0; i < 4; i++) ws = add(ws, 'splitter32').ws
+    expect(addDevice(ws, 'splitter32')).toEqual({ ok: false, error: 'limit', limit: { scope: 'type', max: 4 } })
+    expect(addDevice(removeDevice(ws, 'splitter-4'), 'splitter32').ok).toBe(true)
+  })
+
+  it('an older project with six opens whole, but takes no more', () => {
+    const out = normalizeWorkspace(withSplitters(6))
+    expect(out.devices).toHaveLength(6)
+    expect(out.cables).toEqual([{ from: 'splitter-1:A1', to: 'splitter-6:IN1' }])
+    expect(out.deviceState).toEqual({ 'splitter-6': { kept: true } })
+    expect(addDevice(out, 'splitter32').ok).toBe(false)
+  })
+
+  it('an older file with six imports whole', () => {
+    const r = importWorkspace(exportWorkspace(withSplitters(6)), new Date(), 'x')
+    expect(r.ok && r.ws.devices).toHaveLength(6)
+    expect(r.ok && r.ws.cables).toHaveLength(1)
+  })
+
+  it('the largest setup still gets every splitter it needs', () => {
+    let ws = toggleSource(add(base(), 'rio3224d').ws, 'builtin')
+    for (let i = 0; i < 3; i++) ws = add(ws, 'x32').ws
+    expect(ws.devices.filter((d) => d.type === 'splitter32')).toHaveLength(3)
+    for (const x of ['x32-1', 'x32-2', 'x32-3']) expect(ws.cables.some((c) => c.to === `${x}:IN1`)).toBe(true)
+  })
+})
+
 it('limitFor tells the UI why add is disabled', () => {
   let ws = base()
   for (let i = 0; i < 3; i++) ws = add(ws, 'rio3224d').ws
