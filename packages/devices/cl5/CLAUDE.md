@@ -37,6 +37,14 @@ PM7 yöntemi: her parça Yamaha'nın fotoğraflarından ölçülür (proje dosya
 - İsim ekranı RM s.40 ve s.199: knob işlevi, değeri, ad, kanal + seviye; PREFERENCE'taki NAME DISPLAY (ENCODER INFO / NAME ONLY / GR METER) çalışır. SENDS ON FADER'da send kapalıyken koyu. Boş değerler: `knobInfo.ts` DYN eşikleri, delay, ATT; GR METER skalası `TODO(verify)`.
 - Tarayıcı betikleri sınıf adlarına bağlı (`.strip`, `.key-sel`, `.sel-box`, `.bank-key`, `.nd-name`…); değiştirme.
 
+## Arka panelin çizimi (1 Ocak 2027)
+
+Yamaha'nın arka fotoğrafının pikselleriyle yazıldı (usa.yamaha.com, CL Series ürün sayfası, 3001×1985; kopyası proje dosyalarında `cl5-aci/cl5-arka-yamaha.jpg`, karşılaştırma `cl5-aci/karsilastirma-arka.png`). Tuval 2840×812, sol üst köşesi fotoğrafta (72, 640).
+- `src/ui/RearPanel.tsx` yerler, `rearParts.tsx` parçalar ve metal tonları, `RearTypePlate.tsx` tip etiketi (3,4 kat büyütülmüş pikselle), `rear.css` yazı renkleri. Kimlikler `cl5r-`; parça ve geçiş adı aynı olursa parça görünmez (testi var).
+- Arkadan bakınca 1 sağda: OMNI 8…1, SLOT 3-2-1, MIDI ve WORD CLOCK önce OUT.
+- Kablo yalnız OMNI IN/OUT 1-8 ve DIGITAL OUT'a takılır; fiş `@audiovibe/device-kit/ui`'nin `Plug`'ı (öteki mikserlerle aynı).
+- Fan etiketinde tellerin kapattığı yazılar fotoğrafta okunmuyor: model numarası eksik, voltaj satırı `TODO(verify)`.
+
 ## Sinyal zinciri kararları
 
 1. Sesler Rio girişlerinden gelir (tek başına sayfada sanal Rio3224-D Y001'in 1-26'sı; panelde ağdaki her Rio, `setIoDevices`, port tabanlı kaynak sütunları `src/model/sourceBasis.ts`), fabrikada DANTE 1-26 üzerinden CH 1-26'ya patchlidir. Rio girişlerinin head amp GAIN'i çalışır: dosya, `channels.json`'daki `refGain` ayarında kaydedildiği seviyede çalar, her dB gain bir dB seviye ekler, 0 dBFS'te AD kırpar. DANTE INPUT PATCH ekranı çalışır, bozulursa kanal sessiz kalır.

@@ -1,6 +1,7 @@
 # Devir notu
 
 ## Şu an (19 Aralık 2026 akşam, yeni oturum buradan başlar)
+- **CL5'in arka paneli yeniden çizildi (1 Ocak 2027, dal `claude/project-thread-riz24g`; Mert: "orjinali ile birebir düzelt"):** Yamaha'nın arka fotoğrafından ölçüldü, tamamı SVG; fiş ve kablo öteki mikserlerle aynı (`device-kit` `Plug`). Ayrıntı `packages/devices/cl5/CLAUDE.md` "Arka panelin çizimi".
 - **DM7'de User Key, Dante cihazları, OMNI/AES ekranları (1 Ocak 2027, dal `claude/project-thread-awbl4r`; Mert: "tüm hepsini planla uygula test et"):** SETUP › USER SETUP'ta kullanıcı ve yetkiler, I/O DEVICE'ta Device Mount, HA, DANTE PATCH ve CONSOLE I/O. Rio'larla iki yönlü (`Dm7Host.tsx`, ortak yardımcılar `rioOwn.ts`). Ayrıntı ve açık kalanlar `docs/kaynaklar/dm7-farklar.md` sonu. Sırada DM7 Control (surround yok, Mert çıkardı).
 - **DM7'nin yönlendirme ve monitör eksikleri (1 Ocak 2027, dal `claude/project-thread-drrpef`; Mert: "tüm hepsini planla uygula test et"):** Send, Direct Out ve insert noktaları, MONITOR'da delay, Center ve plug-in, DCA Roll-out, RECORDER Save File, loudness Tolerance. Ayrıntı ve tahminler `docs/kaynaklar/dm7-farklar.md` sonu.
 - **Siyah konsol düzeltildi (1 Ocak 2027, dal `claude/project-thread-wi6cug`):** ses çalarken açılan mikser sekmesi yavaş bilgisayarda siyah kalıyordu. `React.lazy`'nin ilk çizimi düşük öncelikli, saniyede 30 kez gelen sayaçlar onu hep baştan başlatıyordu. Cihaz sekmeleri artık `ui/lazyView.tsx` ile yüklenir; ağır bir görünümde `lazy` kullanma.
