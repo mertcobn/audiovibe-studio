@@ -118,7 +118,7 @@ Bedeli: ses artık çalarken çözülüyor. CL5 çalarken toplam işlemci aynı 
 
 Bugün "dışa aktar" bizim kendi dosyamızı indiriyor ve gerçek konsol bunu açamıyor. Menülerde "Mikser dosyasını dışa/içe aktar" için yer hazır.
 
-**C1. CL5 dosyasını dışa aktar** · ⏸ · Ö1 (değer) · örnek dosya bekliyor
+**C1. CL5 dosyasını dışa aktar** · 🟡 · Ö1 (değer) · .CLF yazılıyor ve CL Editor açıyor (1 Ocak 2027); raflar, Premium Rack ve kütüphaneler örnek kayıt bekliyor (`docs/kaynaklar/cl5-clf-bicimi.md` son bölüm)
 - İlk adım küçük olacak: kanal adları, input patch, head amp gain'leri.
 - Mert'ten: Yamaha CL Editor'dan kaydedilmiş iki dosya. Biri boş olsun, biri birkaç kanalı adlandırılmış ve patch'lenmiş olsun.
 
@@ -196,8 +196,9 @@ Bugün "dışa aktar" bizim kendi dosyamızı indiriyor ve gerçek konsol bunu a
 - ✅ MIX SEND ve TO STEREO/MONO 8ch pencereleri seçili kanalın bulunduğu sekizliyi gösterir (OVERVIEW'dan açılınca oranın bank'ını; `popups/windowStrips.ts`). Panel knob'una ikinci basış pencereyi kapatır; OVERVIEW'da FIXED bus düğmesinde bus numarası yazar (27 Aralık 2026, RM s.6, 15, 38).
 - ✅ SELECTED CHANNEL VIEW'da ekrandaki SEND ve PAN knob'larına basınca 8ch pencereleri açılır; STEREO çiftte tek ON, FIXED bus'ta ON yok; stereo kanalın ON'u iki yanı birlikte çevirir (27 Aralık 2026, RM s.7-8).
 - ✅ Ekranda olmayan CL5'in de osilatörü, talkback'i ve çıkış jakı ölçerleri var (26 Aralık 2026).
-- Rio1608-D, Ri8-D, Ro8-D, RMio64-D, XMV ve ULXD sitede yok (konsolun listesinde VIRTUAL); Mert istemeden eklenmez. Kaynağı olmadığı için açık: INSERT penceresinde Dante portları (RM s.23'te yok), Dante SECONDARY/BIT/LATENCY'nin etkisi, CASCADE sesi, AES/EBU jakına takılan hoparlör L+R çalar (`TODO(verify)`).
-- Gerçek konsol dosyası (`.CLF`) beklemede (Mert, 26 Aralık 2026).
+- Rio1608-D, Ri8-D, Ro8-D, RMio64-D, XMV ve ULXD sitede yok (konsolun listesinde VIRTUAL); Mert istemeden eklenmez. Kaynağı olmadığı için açık: CASCADE sesi, AES/EBU jakına takılan hoparlör L+R çalar (`TODO(verify)`).
+- Gerçek konsol dosyası (`.CLF`) beklemede (Mert, 26 Aralık 2026); 29 Aralık'ta geldi, bkz. C1.
+- ✅ 1 Ocak 2027: INSERT'te Dante portları, Dante SECONDARY/BIT/LATENCY'nin etkisi, Rio3224-D3 IMPEDANCE.
 
 ---
 

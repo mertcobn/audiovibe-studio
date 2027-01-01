@@ -63,8 +63,11 @@ describe('insert and direct out patching', () => {
     expect(produce(d, (x) => pressInsertIn(x.channels.CH1, 2, 'FX3L')).channels.CH1.insertIn[1]).toBeNull()
   })
 
-  it('port categories follow RM p23 and p25', () => {
-    expect(insertOutCategories('CH1').map((k) => k.label)).toEqual(['OMNI', 'SLOT 1', 'SLOT 2', 'SLOT 3', 'GEQ RACK', 'EFFECT RACK', 'PREMIUM RACK'])
+  it('port categories follow RM p23 and p25, then the DANTE ports (Mert)', () => {
+    const list = ['OMNI', 'SLOT 1', 'SLOT 2', 'SLOT 3', 'GEQ RACK', 'EFFECT RACK', 'PREMIUM RACK', 'DANTE1-32', 'DANTE33-64']
+    expect(insertOutCategories('CH1').map((k) => k.label)).toEqual(list)
+    expect(insertInCategories('MIX1').map((k) => k.label)).toEqual(list)
+    expect(insertInCategories('CH1')[8].ports.at(-1)).toBe('DANTE64')
     expect(insertOutCategories('CH1')[4].ports).toHaveLength(16) // GEQ 1-8 for inputs
     expect(insertOutCategories('MIX1')[4].ports).toHaveLength(32) // GEQ 1-16 for outputs
     expect(insertInCategories('CH1')[5].ports[0]).toBe('FX1L')

@@ -10,7 +10,7 @@
 import type { ConsoleState } from './console'
 import { coveredBy, parseRackPort, rackModule, type RackKind, type RackSide } from './rack'
 import { insertOutSource, insertPasses, insertWorks, portOfSource } from './insert'
-import { omniColumnOf, type Source } from './sourceBasis'
+import { omniColumnOf, sourceColumnOf, type Source } from './sourceBasis'
 import { rackOutBase } from './consoleSources'
 import type { RackSideProc } from '../audio/rackDsp'
 import { AUTOMIX_GROUPS, automixCount, effectiveMode } from './automix'
@@ -81,7 +81,7 @@ export function rackProcs(c: ConsoleState): [RackSideProc | null, RackSideProc |
 
 /**
  * An insert through a processing rack unit: which unit, and whether it sits before the EQ. `col`:
- * an insert returning from an OMNI IN jack instead: the source column whose signal replaces the
+ * an insert returning from an OMNI IN jack or a DANTE port instead: the source column whose signal replaces the
  * channel's from there on (-1: the jack has no column, silence); `slot` is then -1.
  */
 export interface ChannelInsert {
@@ -91,7 +91,7 @@ export interface ChannelInsert {
   col?: number
 }
 
-/** The processing rack units and OMNI IN returns a channel's inserts go through, in order (INSERT 1, then 2; RM p21). */
+/** The processing rack units and OMNI IN or DANTE returns a channel's inserts go through, in order (INSERT 1, then 2; RM p21). */
 export function channelInserts(c: ConsoleState, id: string, device: Source = 1): ChannelInsert[] {
   const ch = c.channels[id]
   if (!ch.insertOn || !insertPasses(c, id)) return []
@@ -101,6 +101,13 @@ export function channelInserts(c: ConsoleState, id: string, device: Source = 1):
     const omni = /^OMNI(\d+)$/.exec(ch.insertIn[k - 1] ?? '')
     if (omni) {
       out.push({ slot: -1, side: 0, pre: ch.insertPoint === 'PRE EQ', col: omniColumnOf(device, Number(omni[1])) })
+      continue
+    }
+    const dante = /^DANTE(\d+)$/.exec(ch.insertIn[k - 1] ?? '')
+    if (dante) {
+      // the I/O device input on that port (DANTE INPUT PATCH); an unpatched port returns silence
+      const src = c.dante.inputPatch[Number(dante[1]) - 1]
+      out.push({ slot: -1, side: 0, pre: ch.insertPoint === 'PRE EQ', col: src ? sourceColumnOf(device, src, Infinity) : -1 })
       continue
     }
     const port = portOfSource(c.patch, insertOutSource(id, k))

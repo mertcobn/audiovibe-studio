@@ -63,6 +63,11 @@ it('a D3\'s own OUTPUT GAIN, PHS and DLY reach the Rio output stage for the jack
   expect(t['Y2.OUT1'].trim).toBeCloseTo(0.501, 3)
   expect(t['Y2.OUT3']).toEqual({ trim: -1, delayMs: 0 })
   expect(t['Y2.OUT5']).toEqual({ trim: 1, delayMs: 25 })
+  // IMPEDANCE 600 (RM p.20): the analog outputs make up for a 600 Ω load, +0.96 dB into the site's high one
+  const z = rioOutSettings({ ...ws, deviceState: { ...ws.deviceState, r: { ...d3, setup: { ...d3.setup, impedance: 1 } } } })
+  expect(Object.keys(z)).toHaveLength(16)
+  expect(20 * Math.log10(z['Y2.OUT2'].trim)).toBeCloseTo(0.96, 2)
+  expect(z['Y2.OUT3'].trim).toBeCloseTo(-1.117, 3)
 })
 
 it('a D3\'s PHONES (RM p.16, p.27-28): INPUT sources as ports, OUTPUT and AES as jacks, MONO on both sides, muted off a mixer in REFRESH with MUTE', async () => {

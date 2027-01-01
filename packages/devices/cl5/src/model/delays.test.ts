@@ -46,13 +46,17 @@ describe('delays (delays.ts)', () => {
     expect(monitorDelayMs(noBypass)).toBe(15)
   })
 
-  it('a Rio output jack takes the delay of the console Dante port patched to it', () => {
+  it('a Rio output jack takes the delay of the console Dante port patched to it, and the trip over the network (LATENCY)', () => {
     const c = produce(start, (x) => {
       x.dante.outputPatch[1] = [3, null, ...(x.dante.outputPatch[1] ?? []).slice(2)]
       x.patch.outPort.DANTE3 = { ...x.patch.outPort.DANTE3, delayOn: true, delayMs: 8 }
     })
-    const d = deviceOutputDelays(c, 1)
-    expect(d[0]).toBe(8)
+    const d = deviceOutputDelays(produce(c, (x) => void (x.patch.output.DANTE3 = 'MIX3')), 1)
+    expect(d[0]).toBe(8 + 1)
     expect(d[1]).toBe(0)
+    const slow = produce(c, (x) => void ((x.patch.output.DANTE3 = 'MIX3'), (x.system.danteSetup.latency = 5)))
+    expect(deviceOutputDelays(slow, 1)[0]).toBe(8 + 5)
+    // nothing on the port: no delay line for it
+    expect(deviceOutputDelays(produce(c, (x) => void (x.patch.output.DANTE3 = null)), 1)[0]).toBe(0)
   })
 })

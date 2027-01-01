@@ -72,3 +72,30 @@ export class ClockFault {
     return this.buf
   }
 }
+
+/** Packets lost per second when the Dante latency is too short for the network, and how long the sound is gone. TODO(verify) */
+const LATE_RATE = 4
+const LATE_S = 0.012
+
+/**
+ * Dante packets that arrive after the latency time: the receiver has nothing to play, the sound drops
+ * out for a moment (RM p228: "if a problem occurs, select 5.0 ms"). The same gaps on every input.
+ */
+export class LatePackets {
+  private left = 0
+  private readonly pick: Click
+  private readonly rate: number
+  private readonly buf = new Float32Array(1024)
+
+  constructor(rate: number) {
+    this.rate = rate
+    this.pick = new Click(rate)
+  }
+
+  /** This render quantum's gain: 1, or 0 inside a gap. */
+  tick(frames: number): Float32Array {
+    if (this.left <= 0 && (this.pick.noise() + 1) / 2 < (LATE_RATE * frames) / this.rate) this.left = Math.round(LATE_S * this.rate)
+    for (let i = 0; i < frames; i++) this.buf[i] = this.left-- > 0 ? 0 : 1
+    return this.buf
+  }
+}
