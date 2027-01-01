@@ -31,7 +31,7 @@ Kaynak: Mert'in proje dosyalarındaki `ekipman/yamaha-dm7/` (OM `kilavuz.pdf`, R
 
 ## Kapanan eksikler (26 Aralık 2026; Mert: "hariç hepsini yap")
 Yukarıdaki eski satırlarla çelişirse bu bölüm geçerlidir.
-- RECORDER kaydı tarayıcıda kalıcı (IndexedDB): sayfa kapanınca silinmez, başka bilgisayara geçmez. Sample rate yalnız etiket.
+- RECORDER kaydı tarayıcıda kalıcı (IndexedDB): sayfa kapanınca silinmez, başka bilgisayara geçmez. Save File dosyayı Rec Format hızında indirir (`recorder.ts` `fileOf`).
 - SETUP: PREFERENCE (`ui/screen/PrefPage.tsx`, kurallar `model/pref.ts`), DELAY COMPENSATION, PAN LINK, Console Lock, +48V Active, parlaklık. Onay soruları `model/confirm.ts` (`ask-ok`): Store ve Update fabrikada sorar.
 - SCENE: FOCUS ve RECALL SAFE kanal kanal (`FocusGrid.tsx`), PLAYBACK LINK recorder'ı çalar.
 - TALKBACK ve COMM girişi: +48V, GC, HPF. MONITOR'da CUE ayarları.
@@ -39,7 +39,15 @@ Yukarıdaki eski satırlarla çelişirse bu bölüm geçerlidir.
 - SELECTED CHANNEL VIEW pencereleri `ui/screen/ChannelPages.tsx` (`ui.chWin`), kanal kütüphanesi `model/chlib.ts`. PATCH'te Direct Out, Insert, Recording ve Sub In.
 - Katman (`TopLayer`) `.dm7-screen` dışında çizilir: içindeki yazılar için sınıfı kendisi taşımalı, yoksa siyah kalır.
 - FX türleri `model/fxTypes.ts` (sıra önemli: kayıt ve `rackParams.ts` yere göre okur, yeni ayar sona eklenir), CL5'te olmayan efektlerin sesi `audio/ownFx.ts`; tempo ve Key In `model/rack.ts`. Açık noktalar `docs/kaynaklar/dm7-farklar.md` "Ekleme · 1 Ocak 2027".
-- Açık: AUTOMIXER, Send Point seçimi, MONITOR delay / Center CH / plug-in insert, yüzey bağlantısı, DCA Roll-out, GPI ve MIDI sahne olayları, SURROUND, DM7 Control donanımı, User Key ve yetki düzeyleri, Direct Out / insert / delay noktası seçimi, delay compensation'ın taban gecikmesi TODO(verify), gerçek `.dm7f`.
+- Yapılmaz (Mert listeden çıkardı, 1 Ocak 2027): AUTOMIXER, GPI ve MIDI sahne olayları.
+- Açık: yüzey bağlantısı, SURROUND, DM7 Control donanımı, User Key ve yetki düzeyleri, OMNI / AES ekranları, delay compensation'ın taban gecikmesi TODO(verify), gerçek `.dm7f`.
 
 ## 28 Aralık 2026 akşam (kılavuz eklemeleri)
 - GANG `state.chGang.gain/delay` (eş başına), `model/chjob.ts` `gangPair`; delay noktası `channels[].delay.point`, worklet `delayAt`; DELAY SCALE `setup.delayScale` (CL5'in `model/delay`'i); TO STEREO penceresi `ChWin 'tostereo'`, LCR `channels[].lcr/csr`, `model/lcr.ts`; CH LINK 52 giriş / 30 çıkış (`Bus.link`, `syncLinks` içinde `syncOutLinks`); sahne `protect`, `sceneOrder`, `selectCurrent`; `state.loudness` (LOUDNESS METER SETUP). Ayrıntı: `docs/kaynaklar/dm7-farklar.md` son bölüm.
+
+## 1 Ocak 2027 (noktalar, monitör, Roll-out)
+- Noktalar `model/sendPoint.ts`: gönderi başına bit alanı (`channels[].route[60]`, `mixes[].route[12]`), `insPt`, `direct.follow`. Seviyeler `model/gains.ts` (`points`, `post`), worklet `Strip` tap'leri. DCA mute pre gönderiyi yalnız Follow DCA açıkken keser. MIX kanalının işlemcisi yok: çıkış noktaları Pre Fader / Post Fader / Post ON.
+- MONITOR: `monitor.mon[2]`, `monitor.ph[2]`, worklet `MonitorBus`; insert'ler Premium Rack'in 120-127. kanalları (`MON_INSERTS`). Dimmer ve MONO monitör çıkışına etki eder, PHONES'a etmez (blok şema).
+- DCA Roll-out: `model/rollOut.ts`, `ui.roll`, PREFERENCE `pref.rollTo`.
+- Ekran yazısını sola yaslamak için `is-left` sınıfı; `textAnchor` özniteliğini CSS ezer.
+- Yazı denetimi yeni ekranları da gezer; yalnız birkaçı için: `node e2e/screen-text.mjs <çıktı> shots bus-sp-in,phones`.
