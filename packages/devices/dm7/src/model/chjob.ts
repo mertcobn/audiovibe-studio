@@ -32,7 +32,7 @@ export function moveChannel(d: Draft<Dm7State>, src: number, dst: number): void 
 }
 
 /** What CH LINK shares between the channels of a group (RM p.218: HA, EQ, dynamics, fader, ON, sends). */
-const LINKED: (keyof Channel)[] = ['gain', 'dgain', 'phantom', 'hpf', 'lpf', 'eq', 'dyn1', 'dyn2', 'fader', 'mute', 'sends', 'mtx', 'delay', 'insOn']
+const LINKED: (keyof Channel)[] = ['gain', 'dgain', 'phantom', 'hpf', 'lpf', 'eq', 'dyn1', 'dyn2', 'fader', 'mute', 'sends', 'mtx', 'delay', 'insOn', 'insPt', 'route']
 
 /** What CH LINK shares between linked output channels (MIX, MATRIX) here: fader and ON (their only processing on this console model). */
 const OUT_LINKED = ['fader', 'mute'] as const

@@ -4,7 +4,7 @@
 // from the main thread as linear gains (model/gains.ts), so this file only sums, filters and multiplies.
 //
 // Nodes: channels 0-119, MIX 120-167, STEREO L 168 / R 169, MATRIX 170-181. Channel: invert → HPF →
-// LPF → Dynamics 1 → 4-band EQ → Dynamics 2 → Premium inserts → Delay. A channel with no signal and nothing ringing costs nothing.
+// LPF → Dynamics 1 → 4-band EQ → Dynamics 2, with the Premium inserts and the Delay at their points. A channel with no signal and nothing ringing costs nothing.
 // Outputs: 0 = what the computer's speakers play (L, R), 1 = the stage subs (L, R), 2 = the listened Rio OUT jacks, one a
 // channel, for the Rio output stage (engine rioOut.ts).
 //
@@ -17,7 +17,7 @@ import { makeInsert, type Insert } from './insert'
 import { Tape } from './tape'
 import { RtaBank } from './rta'
 import { Loudness } from './loudness'
-import { MONA_ML, MONA_MR, MONB_ML, MONB_MR, CUE_BL, CUE_BR, CUE_L, CUE_R, MATRIX0, MIX0, MIX_STRIDE, MONA_L, MONA_R, MONB_L, MONB_R, N_JACKS, N_MATRICES, N_MIXES, N_NODES, N_STRIPS, ST_L, ST_R, STB_L, STB_R, STRIP_STRIDE, CUE_RAW, CUE_REC, type CueBus, type Dm7Peaks, type Dm7Piece, type StripProc, type ToDm7Worklet, type WorkletGains } from './protocol'
+import { MONA_ML, MONA_MR, MONB_ML, MONB_MR, CUE_BL, CUE_BR, CUE_L, CUE_R, MATRIX0, MIX0, MIX_STRIDE, MONA_L, MONA_R, MONB_L, MONB_R, N_JACKS, N_MATRICES, N_MIXES, N_NODES, N_STRIPS, ST_L, ST_R, STB_L, STB_R, STRIP_STRIDE, CUE_POST, CUE_RAW, CUE_REC, TAP_FADER, TAP_POST, type CueBus, type Dm7Peaks, type Dm7Piece, type StripProc, type ToDm7Worklet, type WorkletGains } from './protocol'
 
 declare class AudioWorkletProcessor {
   readonly port: MessagePort
@@ -33,7 +33,15 @@ const METER_RATE = 30
 const MAX_DELAY = 1000
 
 class Strip {
+  /** The signal at Pre Fader. */
   buf = new Float32Array(Q)
+  /** After a delay at Post Fader, and after an insert at Post ON (both without the fader unless the insert took it); `buf` when there is neither. */
+  post: Float32Array = this.buf
+  end: Float32Array = this.buf
+  private postBuf: Float32Array | null = null
+  private endBuf: Float32Array | null = null
+  /** Pre Filter, Pre DYN1, Pre Proc and Mid Proc, where a send or the Direct Out takes them. */
+  taps: (Float32Array | null)[] = [null, null, null, null]
   hpf = new FilterStage(4)
   eq = new FilterStage(4)
   gate: Dynamics
@@ -47,6 +55,7 @@ class Strip {
   private ins = true
   private delay = 0
   private delayAt = 2
+  private insAt = 2
   private line: Float32Array | null = null
   private at = 0
   /** Quanta the delay line still has to play out. */
@@ -67,25 +76,66 @@ class Strip {
     this.ins = p.ins
     this.delay = p.delay
     this.delayAt = p.delayAt ?? 2
+    this.insAt = p.insAt ?? 2
     if (p.delay && !this.line) this.line = new Float32Array(Math.ceil((sampleRate * MAX_DELAY) / 1000 / Q + 1) * Q)
     if (!p.delay) this.line = null
   }
-  run(k1: Float32Array | null, k2: Float32Array | null, keyOf: (node: number) => Float32Array | null) {
+  /** Keeps the taps its sends and Direct Out take. */
+  tap(points: number[] | null) {
+    for (let k = 0; k < TAP_FADER; k++) this.taps[k] = points?.includes(k) ? (this.taps[k] ?? new Float32Array(Q)) : null
+  }
+  /** The signal at a point (protocol.ts TAP_*). */
+  point(point: number): Float32Array {
+    return point < TAP_FADER ? (this.taps[point] ?? this.buf) : point === TAP_FADER ? this.buf : point === TAP_POST ? this.post : this.end
+  }
+  /** Nothing to play. */
+  clear() {
+    this.buf.fill(0)
+    this.postBuf?.fill(0)
+    this.endBuf?.fill(0)
+    for (const t of this.taps) t?.fill(0)
+  }
+  /** `g0`, `g1`: the level into an insert after [ON], ramped over the quantum (null: no such insert). */
+  run(k1: Float32Array | null, k2: Float32Array | null, keyOf: (node: number) => Float32Array | null, g0: number | null = null, g1: number | null = null) {
     const b = this.buf
+    const { taps } = this
     if (this.invert) for (let i = 0; i < Q; i++) b[i] = -b[i]
+    // at one point the insert comes before the delay, and both before the tap (data sheet, block diagram)
+    if (this.insAt === 0) this.runInserts(b, keyOf)
     if (this.delayAt === 0) this.runDelay(b)
+    taps[0]?.set(b)
     if (!this.hpf.passThrough) this.hpf.process(b, b, Q)
+    if (this.insAt === 1) this.runInserts(b, keyOf)
     if (this.delayAt === 1) this.runDelay(b)
+    taps[1]?.set(b)
     if (this.gate.active) this.gate.process(b, k1 ?? b, b, Q)
+    taps[2]?.set(b)
     if (!this.eq.passThrough) this.eq.process(b, b, Q)
+    taps[3]?.set(b)
     if (this.dyn.active) this.dyn.process(b, k2 ?? b, b, Q)
+    if (this.insAt === 2) this.runInserts(b, keyOf)
+    if (this.delayAt === 2) this.runDelay(b)
+    this.post = b
+    if (this.delayAt === 3 && this.line) {
+      this.post = this.postBuf ??= new Float32Array(Q)
+      this.post.set(b)
+      this.runDelay(this.post)
+    }
+    this.end = this.post
+    if (this.insAt === 3 && g1 !== null) {
+      this.end = this.endBuf ??= new Float32Array(Q)
+      this.end.fill(0)
+      addTo(this.end, this.post, g0 ?? g1, g1)
+      this.runInserts(this.end, keyOf)
+    }
+  }
+  private runInserts(b: Float32Array, keyOf: (node: number) => Float32Array | null) {
     for (const { run: p, key } of this.prems) {
       if (!this.ins) { if (key !== undefined) p.heard?.fill(0); continue }
       if (key !== undefined) p.key = key >= 0 ? keyOf(key) : null
       p.process(b, this.tmp, Q)
       b.set(this.tmp)
     }
-    if (this.delayAt === 2) this.runDelay(b)
   }
   private runDelay(b: Float32Array) {
     const l = this.line
@@ -131,6 +181,8 @@ const EMPTY_GAINS = (): WorkletGains => ({
   phones: 0,
   mon: { srcsA: [ST_L, ST_R], srcsB: [], sel: 0, outA: 1, outB: 1, mono: false, dim: 1, cueInt: true, comm: [1, 1], cueA: { src: [], level: 1, mono: false }, cueB: { src: [], level: 0, mono: false } },
   direct: Array<number>(N_STRIPS).fill(0),
+  points: Array<null>(N_STRIPS).fill(null),
+  post: Array<null>(N_STRIPS).fill(null),
   osc: { gain: 0, gain2: 0, type: 0, freq: 1000, freq2: 1000, nodes: [], chs: [], mon: 0, hpf: 0, lpf: 0, width: 0.1, interval: 1 },
   tb: { gain: 0, src: 0, nodes: [], jacks: Array<number>(N_JACKS).fill(0), hpf: 0, dim: 1 },
   comm: { gain: 0, hpf: 0 },
@@ -319,6 +371,7 @@ class Dm7Processor extends AudioWorkletProcessor {
         break
       case 'gains':
         this.next = m.gains
+        this.strips.forEach((n, k) => n.tap(m.gains.points[k]))
         {
           const raw = [...m.gains.mon.cueA.src, ...m.gains.mon.cueB.src].flatMap((k, i) => (i % 3 === 0 && k >= CUE_RAW && k < CUE_REC ? [k - CUE_RAW] : []))
           this.raw = new Map(raw.map((k) => [k, this.raw.get(k) ?? new Float32Array(Q)]))
@@ -417,7 +470,7 @@ class Dm7Processor extends AudioWorkletProcessor {
       const n = this.strips[s]
       const src = this.map[s]
       let has = false
-      n.buf.fill(0)
+      n.clear()
       // the RECORDER's playback plays in place of the channel's Input A
       const tape = this.tape.playing ? b.rec.outs.indexOf(s) : -1
       if (tape >= 0) { has = true; n.buf.set(back[tape]) }
@@ -444,21 +497,23 @@ class Dm7Processor extends AudioWorkletProcessor {
       this.raw.get(s)?.set(n.buf)
       const pin = peak(n.buf)
       if (pin > this.pIn[s]) this.pIn[s] = pin
-      n.run(this.keyOf(n.key1), this.keyOf(n.key2), this.plugKey)
+      n.run(this.keyOf(n.key1), this.keyOf(n.key2), this.plugKey, a.post[s], b.post[s])
       if (s === this.rtaCh) this.rta.process(n.buf, Q)
       n.live = has || n.ringing()
       this.meter(s, n.buf)
       if (n.gate.active) this.pGate[s] = Math.min(this.pGate[s], n.gate.takeGr())
       if (n.dyn.active) this.pComp[s] = Math.min(this.pComp[s], n.dyn.takeGr())
       const o = s * STRIP_STRIDE
-      addTo(L, n.buf, a.strips[o], b.strips[o])
-      addTo(R, n.buf, a.strips[o + 1], b.strips[o + 1])
-      for (let k = 0; k < N_MIXES; k++) addTo(this.node(MIX0 + k), n.buf, a.strips[o + 2 + k], b.strips[o + 2 + k])
+      const end = n.end
+      const pt = b.points[s]
+      addTo(L, end, a.strips[o], b.strips[o])
+      addTo(R, end, a.strips[o + 1], b.strips[o + 1])
+      for (let k = 0; k < N_MIXES; k++) addTo(this.node(MIX0 + k), pt ? n.point(pt[k]) : n.buf, a.strips[o + 2 + k], b.strips[o + 2 + k])
       if (a.strips[o + 2 + N_MIXES] || b.strips[o + 2 + N_MIXES] || a.strips[o + 3 + N_MIXES] || b.strips[o + 3 + N_MIXES]) {
-        addTo(BL, n.buf, a.strips[o + 2 + N_MIXES], b.strips[o + 2 + N_MIXES])
-        addTo(BR, n.buf, a.strips[o + 3 + N_MIXES], b.strips[o + 3 + N_MIXES])
+        addTo(BL, end, a.strips[o + 2 + N_MIXES], b.strips[o + 2 + N_MIXES])
+        addTo(BR, end, a.strips[o + 3 + N_MIXES], b.strips[o + 3 + N_MIXES])
       }
-      for (let x = 0; x < N_MATRICES; x++) addTo(this.node(MATRIX0 + x), n.buf, a.strips[o + 4 + N_MIXES + x], b.strips[o + 4 + N_MIXES + x])
+      for (let x = 0; x < N_MATRICES; x++) addTo(this.node(MATRIX0 + x), pt ? n.point(pt[N_MIXES + x]) : n.buf, a.strips[o + 4 + N_MIXES + x], b.strips[o + 4 + N_MIXES + x])
     }
     for (const [k] of b.sub.entries()) {
       // Sub In: a port that joins the bus
@@ -659,7 +714,7 @@ class Dm7Processor extends AudioWorkletProcessor {
     r.fill(0)
     for (let i = 0; i < c.src.length; i += 3) {
       const k = c.src[i]
-      const x = k >= CUE_REC ? (k < CUE_REC + 2 ? this.tapeIn[k - CUE_REC] : this.tape.out[k - CUE_REC - 2]) : k >= CUE_RAW ? this.raw.get(k - CUE_RAW) : k < N_STRIPS ? this.strips[k].buf : this.node(k)
+      const x = k >= CUE_POST ? this.strips[k - CUE_POST].end : k >= CUE_REC ? (k < CUE_REC + 2 ? this.tapeIn[k - CUE_REC] : this.tape.out[k - CUE_REC - 2]) : k >= CUE_RAW ? this.raw.get(k - CUE_RAW) : k < N_STRIPS ? this.strips[k].buf : this.node(k)
       if (!x) continue
       addTo(l, x, c.src[i + 1], c.src[i + 1])
       addTo(r, x, c.src[i + 2], c.src[i + 2])
@@ -683,7 +738,7 @@ class Dm7Processor extends AudioWorkletProcessor {
 
   /** The gain and signal of a jack's source: a MIX, STEREO or MATRIX output, MONITOR A/B or CUE A. */
   private tapOf(g: WorkletGains, k: number): [number, Float32Array | null] {
-    if (k >= 0 && k < N_STRIPS) return [g.direct[k], this.strips[k].buf]
+    if (k >= 0 && k < N_STRIPS) return [g.direct[k], this.strips[k].point(g.points[k]?.[N_MIXES + N_MATRICES] ?? TAP_FADER)]
     if (k >= MIX0 && k < ST_L) return [g.mixes[(k - MIX0) * MIX_STRIDE + 2], this.node(k)]
     if (k === ST_L) return [1, this.outL]
     if (k === ST_R) return [1, this.outR]

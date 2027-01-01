@@ -12,7 +12,7 @@ export const SCENE_MAX = 500
 /** What each FOCUS column of a channel holds ('Patch' and the sends are handled apart). */
 const CH_KEYS: Record<string, (keyof Channel)[]> = {
   Name: ['name'], HA: ['gain', 'phantom', 'invert'], 'D.Gain': ['dgain'], EQ: ['hpf', 'lpf', 'eq'], DYN1: ['dyn1'], DYN2: ['dyn2'], Delay: ['delay'], 'D.Out': ['direct'],
-  Insert: ['insOn'], 'DCA Assign': ['dca'], 'Mute Assign': ['muteGroups'], 'To MT1-12': ['mtx'], 'CH ON': ['mute'], Fader: ['fader'], 'Pan/To ST': ['pan', 'toStereo', 'toStereoB'],
+  Insert: ['insOn', 'insPt'], 'DCA Assign': ['dca'], 'Mute Assign': ['muteGroups'], 'To MT1-12': ['mtx'], 'CH ON': ['mute'], Fader: ['fader'], 'Pan/To ST': ['pan', 'toStereo', 'toStereoB'],
 }
 const SENDS: Record<string, number> = { 'To MX1-12': 0, 'To MX13-24': 12, 'To MX25-36': 24, 'To MX37-48': 36 }
 
@@ -78,6 +78,8 @@ const bit = (bits: number, k: number) => (bits & (1 << k)) !== 0
 function pasteParam(dst: Channel, src: Channel, param: string): void {
   const from = SENDS[param]
   if (from !== undefined) for (let m = from; m < from + 12; m++) dst.sends[m] = copy(src.sends[m])
+  const routes = from ?? (param === 'To MT1-12' ? MIXES : undefined)
+  if (routes !== undefined) for (let m = routes; m < routes + 12; m++) dst.route[m] = src.route[m]
   for (const k of CH_KEYS[param] ?? []) (dst as unknown as Record<string, unknown>)[k] = copy(src[k])
 }
 
@@ -100,7 +102,7 @@ function apply(d: Draft<Dm7State>, data: SceneData, want: SceneFocus, safe: Scen
     if (want.link && !kept.link) dst.link = src.link
   })
   const outBus = (r: number, dst: Record<string, unknown>, src: Record<string, unknown>) => {
-    const keys = [[], ['name'], ['mute', 'monoSum'], ['fader'], ['pan', 'toStereo', 'toStereoB'], ['matrix']]
+    const keys = [[], ['name'], ['mute', 'monoSum'], ['fader'], ['pan', 'toStereo', 'toStereoB', 'stPoint'], ['matrix', 'route']]
     keys.forEach((l, k) => { if (bit(row('out', r), k)) for (const key of l) if (key in src) dst[key] = copy(src[key]) })
   }
   const any = (v: unknown) => v as Record<string, unknown>

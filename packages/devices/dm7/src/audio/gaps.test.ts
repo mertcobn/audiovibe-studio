@@ -9,6 +9,7 @@ import { createDm7State, type Dm7State } from '../model/state'
 import { activeInputs } from '../model/patch'
 import { toggleCueChannel, toggleCueOut } from '../model/cue'
 import { setPremiumType } from '../model/rack'
+import { setRoute } from '../model/sendPoint'
 import { toggleTalkGc } from '../model/monitor'
 
 const FS = 48000
@@ -166,6 +167,55 @@ describe('channel processing', () => {
     expect(db(m.run(200).l, 0.5)).toBeCloseTo(-12, 0)
     m.edit((d) => { d.channels[0].insOn = false })
     expect(db(m.run(200).l, 0.5)).toBeCloseTo(0, 1)
+  })
+})
+
+describe('send, Direct Out and insert points (RM p.117, p.161, p.258-259)', () => {
+  /** CH 1's Direct Out on OMNI OUT 1 and a pre send on OMNI OUT 2, a -6 dB insert and an EQ ATT of -12 dB. */
+  const points = (fn: (d: Draft<Dm7State>) => void, hz = 1000) => mixer((d) => {
+    const c = d.channels[0]
+    setPremiumType(d, 0, 'Portico5033'); d.rack.premium[0].ch = 0
+    d.rack.premium[0].params = JSON.stringify({ ...JSON.parse(d.rack.premium[0].params), TRIM: -6 })
+    c.direct.on = true; c.fader = -20; c.sends[1] = { level: 0, on: true, pre: true }
+    c.eq.att = -12
+    d.patch.outputs[0] = 'ch1'; d.patch.outputs[1] = 'mix2'
+    fn(d)
+  }, hz)
+  const jack = (m: ReturnType<typeof mixer>, k: number) => { m.run(200); m.run(60); return db(m.meters().jacks[k], 0.5) }
+  it('Direct Out: before the filter, before the EQ, after it, before and after the fader', () => {
+    const at = (point: string) => jack(points((d) => { d.channels[0].direct.point = point }), 0)
+    for (const [p, v] of [['PRE FILTER', 0], ['PRE DYN1', 0], ['PRE PROC', 0], ['MID PROC', -12], ['PRE FADER', -18], ['POST FADER', -38], ['POST ON', -38]] as const) expect(at(p), p).toBeCloseTo(v, 0)
+  })
+  it('Pre Filter is before the HPF, Pre DYN1 after it', () => {
+    const at = (pre: number) => { const m = points((d) => { d.channels[0].hpf = { on: true, freq: 1000, slope: -24 }; setRoute(d.channels[0], 1, { pre }) }, 125); return jack(m, 1) }
+    expect(at(0)).toBeCloseTo(0, 0)
+    expect(at(1)).toBeLessThan(-40)
+  })
+  it('the insert sits at Pre Filter, Pre DYN1, Pre Fader or Post ON', () => {
+    const at = (insPt: string, point: string) => jack(points((d) => { d.channels[0].insPt = insPt; d.channels[0].direct.point = point }), 0)
+    expect(at('PRE FILTER', 'PRE FILTER')).toBeCloseTo(-6, 0)
+    expect(at('PRE DYN1', 'PRE FILTER')).toBeCloseTo(0, 0)
+    expect(at('PRE DYN1', 'PRE DYN1')).toBeCloseTo(-6, 0)
+    expect(at('POST ON', 'PRE FADER')).toBeCloseTo(-12, 0)
+    expect(at('POST ON', 'POST FADER')).toBeCloseTo(-32, 0)
+    expect(at('POST ON', 'POST ON')).toBeCloseTo(-38, 0)
+  })
+  it('an insert after [ON] plays into STEREO and is heard in an AFL cue', () => {
+    const m = points((d) => { d.channels[0].insPt = 'POST ON' })
+    expect(db(m.run(200).l, 0.5)).toBeCloseTo(-38, 0)
+    m.edit((d) => { d.monitor.cuePost = true; toggleCueChannel(d, 0) })
+    expect(db(m.run(200).l, 0.5)).toBeCloseTo(-38, 0)
+  })
+  it('a delay after the fader leaves the pre sends undelayed', () => {
+    const m = mixer((d) => {
+      d.channels[0].delay = { on: true, ms: 100, point: 'POST FADER' }
+      d.channels[0].sends[1] = { level: 0, on: true, pre: true }; d.channels[0].sends[2] = { level: 0, on: true, pre: false }
+      d.patch.outputs[1] = 'mix2'; d.patch.outputs[2] = 'mix3'
+    })
+    expect(m.run(30).l).toBe(0)
+    expect(m.meters().jacks[1]).toBeCloseTo(0.5, 3)
+    expect(m.meters().jacks[2]).toBe(0)
+    expect(m.run(60).l).toBeCloseTo(0.5, 3)
   })
 })
 

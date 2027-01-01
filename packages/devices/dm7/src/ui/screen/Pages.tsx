@@ -2,6 +2,9 @@
 // down from the menu button, a screen window with its title, × and tabs, the PATCH lists (Input Ch,
 // Output Port) and the patch selection window (RM p.159-168). Local coordinates of the 540×244 screen.
 
+import { useState } from 'react'
+import type { Draft } from 'immer'
+import { DIRECT_POINTS, INSERT_POINTS, nextPoint, POINT_TEXT } from '../../model/sendPoint'
 import { SUB_BUSES, type Dm7State } from '../../model/state'
 import { insertsOf } from '../../model/rack'
 import { fxOutLabel, INPUT_CATEGORIES, outputLabel, patchLabelB } from '../../model/patch'
@@ -39,29 +42,45 @@ export function MenuBar({ edit }: { edit: Edit }) {
  * dash under its name. List/Grid switches to the Grid screen.
  */
 function InputList({ s, units, edit }: { s: Dm7State; units: readonly number[]; edit: Edit }) {
-  const head = ['Input Ch', 'Input A', 'Input B', 'Direct Out', 'Insert', 'In Sel']
-  const cols = [6, 66, 126, 186, 246, 306]
+  // Direct Out and Insert point, each with its Set All (RM p.161)
+  const [all, setAll] = useState<'' | 'dpt' | 'ipt'>('')
+  const head = ['Input Ch', 'Input A', 'Input B', '', '', 'Direct Out', '', '', 'Insert', 'In Sel']
+  const cols = [6, 66, 116, 166, 208, 228, 278, 320, 340, 484]
+  const put = (d: Draft<Dm7State>, ch: number, k: 'dpt' | 'ipt', p: string) => { if (k === 'dpt') d.channels[ch].direct.point = p; else d.channels[ch].insPt = p }
+  const points = all === 'dpt' ? DIRECT_POINTS : INSERT_POINTS
   return (
     <g>
-      {head.map((t, k) => <text key={t} x={cols[k] + 2} y={53} className="dm7-s-t4 is-left is-bold">{t}</text>)}
-      <Btn id="patch-grid" x={W - 70} y={46} w={44} h={9} text="Grid View" cls="t3" onClick={() => edit((d) => openGrid(d, true))} />
+      {head.map((t, k) => <text key={k} x={cols[k] + 2} y={53} className="dm7-s-t4 is-left is-bold">{t}</text>)}
+      <Btn id="patch-grid" x={W - 114} y={46} w={44} h={9} text="Grid View" cls="t3" onClick={() => edit((d) => openGrid(d, true))} />
+      {([['dpt', 166], ['ipt', 278]] as const).map(([id, x]) => <Btn key={id} id={`${id}-all`} x={x} y={46} w={40} h={9} text="Set All" cls="t3" on={all === id} onClick={() => setAll(all === id ? '' : id)} />)}
       {patchRows(s, units).map((r, k) => {
         const y = 56 + k * 15
         const pick = s.ui.pick === r.ch
+        const c = s.channels[r.ch]
         return (
           <g key={r.ch}>
             <rect x={4} y={y} width={58} height={13} className="dm7-s-field" />
             <text x={7} y={y + 5} className="dm7-s-t3 is-left">{r.id}</text>
             <text x={59} y={y + 11} className="dm7-s-t5" style={{ textAnchor: 'end' }}>{r.name}</text>
-            <Btn id={`inA-${r.ch + 1}`} x={66} y={y} w={56} h={13} text={r.inputA} cls="t5" on={pick && !s.ui.pickB} onClick={() => edit((d) => openPick(d, r.ch))} />
-            <Btn id={`inB-${r.ch + 1}`} x={126} y={y} w={56} h={13} text={r.inputB} cls="t5" on={pick && s.ui.pickB} onClick={() => edit((d) => openPick(d, r.ch, true))} />
-            <rect x={r.useB ? 128 : 68} y={y + 11.4} width={52} height={1} className="dm7-s-on" />
-            <Btn id={`direct-${r.ch + 1}`} x={186} y={y} w={56} h={13} text={directPort(s, r.ch)} cls="t4" onClick={() => edit((d) => { closeScreen(d); d.ui.selected = r.ch; d.ui.chWin = 'dout' })} />
-            <Btn id={`insert-${r.ch + 1}`} x={246} y={y} w={56} h={13} text={insertsOf(s, r.ch).map((k) => s.rack.premium[k].type).join(', ').slice(0, 18) || '----'} cls="t3" onClick={() => edit((d) => { closeScreen(d); d.ui.selected = r.ch; d.ui.chWin = 'insert' })} />
-            <Btn id={`insel-${r.ch + 1}`} x={306} y={y} w={30} h={13} text={r.useB ? 'B' : 'A'} cls="t5" on={r.useB} onClick={() => edit((d) => toggleInputB(d, r.ch))} />
+            <Btn id={`inA-${r.ch + 1}`} x={66} y={y} w={48} h={13} text={r.inputA} cls="t5" on={pick && !s.ui.pickB} onClick={() => edit((d) => openPick(d, r.ch))} />
+            <Btn id={`inB-${r.ch + 1}`} x={116} y={y} w={48} h={13} text={r.inputB} cls="t5" on={pick && s.ui.pickB} onClick={() => edit((d) => openPick(d, r.ch, true))} />
+            <rect x={r.useB ? 118 : 68} y={y + 11.4} width={44} height={1} className="dm7-s-on" />
+            <Btn id={`dpt-${r.ch + 1}`} x={166} y={y} w={40} h={13} text={POINT_TEXT[c.direct.point] ?? c.direct.point} cls="t4" onClick={() => edit((d) => put(d, r.ch, 'dpt', nextPoint(DIRECT_POINTS, c.direct.point)))} />
+            <Check id={`don-${r.ch + 1}`} x={208} y={y} w={18} h={13} text="ON" cls="t4" on={c.direct.on} onClick={() => edit((d) => { d.channels[r.ch].direct.on = !c.direct.on })} />
+            <Btn id={`direct-${r.ch + 1}`} x={228} y={y} w={48} h={13} text={directPort(s, r.ch)} cls="t4" onClick={() => edit((d) => { closeScreen(d); d.ui.selected = r.ch; d.ui.chWin = 'dout' })} />
+            <Btn id={`ipt-${r.ch + 1}`} x={278} y={y} w={40} h={13} text={POINT_TEXT[c.insPt] ?? c.insPt} cls="t4" onClick={() => edit((d) => put(d, r.ch, 'ipt', nextPoint(INSERT_POINTS, c.insPt)))} />
+            <Check id={`ion-${r.ch + 1}`} x={320} y={y} w={18} h={13} text="ON" cls="t4" on={c.insOn} onClick={() => edit((d) => { d.channels[r.ch].insOn = !c.insOn })} />
+            <Btn id={`insert-${r.ch + 1}`} x={340} y={y} w={142} h={13} text={insertsOf(s, r.ch).map((k) => s.rack.premium[k].type).join(', ').slice(0, 46) || '----'} cls="t3" onClick={() => edit((d) => { closeScreen(d); d.ui.selected = r.ch; d.ui.chWin = 'insert' })} />
+            <Btn id={`insel-${r.ch + 1}`} x={484} y={y} w={30} h={13} text={r.useB ? 'B' : 'A'} cls="t5" on={r.useB} onClick={() => edit((d) => toggleInputB(d, r.ch))} />
           </g>
         )
       })}
+      {all && (
+        <g data-sheet="set-all">
+          <rect x={all === 'dpt' ? 164 : 276} y={56} width={60} height={points.length * 16 + 4} rx={1.5} className="dm7-s-win" />
+          {points.map((p, k) => <Btn key={p} id={`setall-${p}`} x={all === 'dpt' ? 166 : 278} y={58 + k * 16} w={56} h={14} text={POINT_TEXT[p]} cls="t5" onClick={() => { edit((d) => d.channels.forEach((_, i) => put(d, i, all, p))); setAll('') }} />)}
+        </g>
+      )}
     </g>
   )
 }

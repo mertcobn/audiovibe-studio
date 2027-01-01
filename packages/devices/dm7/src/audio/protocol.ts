@@ -47,6 +47,11 @@ export const N_JACKS = 18 + 64
 /** What a CUE bus can take besides the nodes (`mon.cueA` / `cueB`): a channel before its filters, the recorder's input and playback L/R. */
 export const CUE_RAW = 1000
 export const CUE_REC = 2000
+/** … or a channel after everything (an insert or delay after the fader). */
+export const CUE_POST = 3000
+/** The points of a channel a send or Direct Out takes (model/sendPoint.ts DIRECT_POINTS): Pre Filter … Mid Proc, then Pre Fader, Post Fader, Post ON. */
+export const TAP_FADER = 4
+export const TAP_POST = 5
 
 /** Processing of one channel (params.ts): null keeps a channel's. */
 export interface StripProc {
@@ -62,8 +67,10 @@ export interface StripProc {
   key2: number
   /** Delay, samples. */
   delay: number
-  /** Where the delay sits (Delay screen, RM p.260): 0 Pre Filter, 1 Pre DYN1, 2 after the inserts (Pre Fader; Post Fader here too). */
+  /** Where the delay sits (Delay screen, RM p.260): 0 Pre Filter, 1 Pre DYN1, 2 Pre Fader, 3 Post Fader. */
   delayAt?: number
+  /** Where the inserts sit: 0 Pre Filter, 1 Pre DYN1, 2 Pre Fader, 3 Post ON. */
+  insAt?: number
   /** Its Premium inserts are on. */
   ins: boolean
 }
@@ -80,6 +87,9 @@ export interface WorkletGains {
   matrices: number[]
   /** STEREO B L out, R out, and 1 when it is set to MONO (both sides carry L + R). */
   stereoB: number[]
+  /** Per channel the points its sends and Direct Out take, and the level into an insert after [ON] (model/gains.ts StripGains), null usually. */
+  points: (number[] | null)[]
+  post: (number | null)[]
   /** Per channel its Direct Out. */
   direct: number[]
   /** Source node of each jack (a MIX, STEREO L/R or MATRIX node), or -1 off. */

@@ -70,8 +70,8 @@ describe('DM7 gains', () => {
   it('MIX out, its matrix sends and STEREO to the matrices', () => {
     const s = createDm7State()
     s.mixes[0].fader = -6
-    s.mixes[0].matrix[2] = { level: 0, on: true }
-    s.stereo.matrix[0] = { level: -6, on: true }
+    s.mixes[0].matrix[2] = { level: 0, on: true, pre: false }
+    s.stereo.matrix[0] = { level: -6, on: true, pre: false }
     const g = mixGains(s)
     expect(g.mixes[0].out).toBeCloseTo(dbToGain(-6), 6)
     expect(g.mixes[0].matrix[2]).toBeCloseTo(dbToGain(-6), 6)

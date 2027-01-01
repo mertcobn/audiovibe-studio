@@ -75,7 +75,7 @@ describe('SELECTED CHANNEL VIEW', () => {
   })
   it('OVERVIEW: D.Out opens the 12 channels\' direct outs on the centre screen', () => {
     const { tap, box } = mount()
-    tap('ov-dout-3', 'cw-dout-on-3', 'cw-dout-point-3')
+    tap('ov-dout-3', 'cw-dout-on-3', 'cw-dout-point-3', 'cw-dout-point-3')
     expect(box.s.channels[2].direct).toMatchObject({ on: true, point: 'POST ON' })
   })
 })

@@ -254,6 +254,7 @@ function OverviewColumn({ s, t, i, edit }: { s: Dm7State; t: BayStrip; i: number
           })}
         </Touch>
       </>) : <rect x={0.6} y={40} width={36.8} height={188} className="dm7-s-empty" />}
+      {t.kind === 'mix' && <Btn id={`ov-send-${k}`} x={2.2} y={78.6} w={32} h={11.8} text="Send" cls="dm7-s-btn" tcls="dm7-s-t4 is-bold" onTap={() => edit((d) => { d.ui.selOut = `mix ${t.n + 1}`; d.ui.chWin = 'mixsends'; d.ui.viewC = 'selected' })} />}
       {(t.kind === 'ch' || t.kind === 'mix') && (
         <Field id={`ov-pan-${k}`} x={2} y={231.6} w={34} h={16.4} title="Pan" value={fmtPan(t.kind === 'ch' ? ch!.pan : s.mixes[t.n].pan)} tt={tt('pan')} cls="dm7-s-pan"
           bar={((t.kind === 'ch' ? ch!.pan : s.mixes[t.n].pan) + 63) / 126} from={0.5} color="#9aa0a6"

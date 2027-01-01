@@ -9,15 +9,18 @@ import { SUB_BUSES, type Dm7State, type TalkInput } from '../model/state'
 import { activeInputs, channelPort, channelPorts, rioOutJacks } from '../model/patch'
 import { designChannelEq, digitalDb } from '../model/eq'
 import { OUTPUT_JACKS } from '../layout'
-import { CUE_RAW, CUE_REC, MONA_ML, MONA_MR, MONB_ML, MONB_MR, CUE_BL, CUE_BR, CUE_L, CUE_R, MATRIX0, MIX0, MONA_L, MONA_R, MONB_L, MONB_R, N_JACKS, ST_L, ST_R, STB_L, STB_R, type CueBus, type StripProc, type WorkletGains } from './protocol'
+import { CUE_POST, CUE_RAW, CUE_REC, MONA_ML, MONA_MR, MONB_ML, MONB_MR, CUE_BL, CUE_BR, CUE_L, CUE_R, MATRIX0, MIX0, MONA_L, MONA_R, MONB_L, MONB_R, N_JACKS, ST_L, ST_R, STB_L, STB_R, type CueBus, type StripProc, type WorkletGains } from './protocol'
 
 export { LOCAL_INPUTS } from '../model/patch'
 
-/** Every channel's processing: invert → HPF, LPF → Dynamics 1 → 4-band PEQ (its TYPE, model/eq.ts) → Dynamics 2 → inserts → Delay. */
+/** PRE FILTER 0, PRE DYN1 1, PRE FADER 2, after the fader 3. */
+const at = (p: string) => (p === 'PRE FILTER' ? 0 : p === 'PRE DYN1' ? 1 : p === 'PRE FADER' ? 2 : 3)
+
+/** Every channel's processing: invert → HPF, LPF → Dynamics 1 → 4-band PEQ (its TYPE, model/eq.ts) → Dynamics 2, the inserts and the Delay at their points. */
 export function stripProcs(s: Dm7State, fs: number): StripProc[] {
   return s.channels.map((c) => {
     const d = designChannelEq(fs, c)
-    return { invert: c.invert, pre: d.hpf, gate: dynSettings(c.dyn1, fs), eq: { gain: d.gain, bands: d.bands }, dyn: dynSettings(c.dyn2, fs), key1: c.dyn1.key, key2: c.dyn2.key, delay: c.delay.on ? Math.round((c.delay.ms * fs) / 1000) : 0, delayAt: c.delay.point === 'PRE FILTER' ? 0 : c.delay.point === 'PRE DYN1' ? 1 : 2, ins: c.insOn }
+    return { invert: c.invert, pre: d.hpf, gate: dynSettings(c.dyn1, fs), eq: { gain: d.gain, bands: d.bands }, dyn: dynSettings(c.dyn2, fs), key1: c.dyn1.key, key2: c.dyn2.key, delay: c.delay.on ? Math.round((c.delay.ms * fs) / 1000) : 0, delayAt: at(c.delay.point), insAt: at(c.insPt), ins: c.insOn }
   })
 }
 
@@ -52,9 +55,11 @@ export function cueBus(s: Dm7State, bus: 0 | 1, g = mixGains(s)): CueBus {
   const channel = (i: number, point: string, trim: number, lift = 1) => {
     const ch = s.channels[i]
     const pre = point.startsWith('PFL')
-    const f = pre ? dbToGain(trim) * dbToGain(digitalDb(ch)) : (g.strips[i].l || g.strips[i].r || g.strips[i].bl || g.strips[i].br ? dbToGain(digitalDb(ch)) * dbToGain(ch.fader) : 0) * lift
+    const x = g.strips[i]
+    // an insert after [ON] has the fader in it already
+    const f = pre ? dbToGain(trim) * dbToGain(digitalDb(ch)) : !(x.l || x.r || x.bl || x.br) ? 0 : x.post !== null ? 1 : dbToGain(digitalDb(ch)) * dbToGain(ch.fader) * lift
     const [l, r] = point === 'POST PAN' || c.followPan ? panGains(ch.pan) : [Math.SQRT1_2, Math.SQRT1_2]
-    src.push(point === 'PFL PRE FILTER' ? CUE_RAW + i : i, f * l * Math.SQRT2, f * r * Math.SQRT2)
+    src.push(point === 'PFL PRE FILTER' ? CUE_RAW + i : pre ? i : CUE_POST + i, f * l * Math.SQRT2, f * r * Math.SQRT2)
   }
   if (kind === 'Input') {
     const point = c.inPt === 'PFL' && !bus && m.cuePost ? 'AFL' : c.inPt
@@ -95,6 +100,8 @@ export function stateGains(s: Dm7State): WorkletGains {
     stereoB: [g.stereoB.l, g.stereoB.r, g.stereoB.mono ? 1 : 0],
     matrices: g.matrices,
     direct: g.strips.map((c) => c.direct),
+    points: g.strips.map((c) => c.points),
+    post: g.strips.map((c) => c.post),
     jacks: g.outputs.map(tapNode),
     phones: g.phones * (s.monitor.ph[monitorSel(s) === 'B' ? 1 : 0].link ? dbToGain(monitorLevel(s)) : 1),
     mon: {

@@ -77,7 +77,7 @@ describe('DM7 mixer worklet', () => {
   it('MIX 1 → MATRIX 1 is metered on the matrix node', () => {
     const s = open()
     s.channels[0].sends[0] = { level: 0, on: true, pre: true }
-    s.mixes[0].matrix[0] = { level: 0, on: true }
+    s.mixes[0].matrix[0] = { level: 0, on: true, pre: false }
     const { meters } = run(s, { blocks: 400 })
     const m = meters[meters.length - 1]
     expect(m.nodes[120 + 48 + 2]).toBeCloseTo(0.5, 3)

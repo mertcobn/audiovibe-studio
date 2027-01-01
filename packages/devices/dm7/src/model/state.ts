@@ -5,6 +5,7 @@
 import { createDelayScale, type DelayScale } from '@audiovibe/cl5/model/delay'
 import { DANTE_OUTS, RIO_OUTS } from './patch'
 import { createDaw, type DawRemote } from './dawRemote'
+import { ROUTE_FACTORY } from './sendPoint'
 import { FACTORY_FX, fxDefaults, PEQ_FACTORY, PREMIUM_SLOTS, repairFxParams } from './rack'
 
 export const VERSION = 1
@@ -96,6 +97,8 @@ export interface Channel {
   sends: Send[]
   /** Sends to MATRIX 1-12. */
   mtx: Send[]
+  /** Send point of each send, MIX 1-48 then MATRIX 1-12 (model/sendPoint.ts). */
+  route: number[]
   /** Delay screen (RM p.260-261): on, time and the insert point 'PRE FILTER', 'PRE DYN1', 'PRE FADER' or 'POST FADER'. */
   delay: { on: boolean; ms: number; point: string }
   /** To Stereo screen (RM p.264, ST Mode and LCR Mode p.330): LCR mode sends to STEREO A (L/R) and STEREO B (C) together,
@@ -104,6 +107,8 @@ export interface Channel {
   csr: number
   /** The channel's inserts (the Premium racks on it, A-D) on or passed by. */
   insOn: boolean
+  /** Insert Point (RM p.259): 'PRE FILTER', 'PRE DYN1', 'PRE FADER' or 'POST ON'. */
+  insPt: string
   /** [ON] Keys › During MUTE › Override (RM p.101): passes although its mute group is on. */
   over: boolean
   /** GC (RM p.254): D.Gain makes up for A.Gain turned since it was switched on at `gcRef`. */
@@ -111,8 +116,8 @@ export interface Channel {
   gcRef: number
   /** Mute Safe (RM p.57): no mute group silences the channel. */
   muteSafe: boolean
-  /** Direct Out (RM p.255): on, level, and its point 'PRE FADER' or 'POST ON'; the port is an output port playing 'ch n'. */
-  direct: { on: boolean; level: number; point: string }
+  /** Direct Out (RM p.255): on, level, and its point (sendPoint.ts DIRECT_POINTS), Follow ON, Fader and DCA; the port is an output port playing 'ch n'. */
+  direct: { on: boolean; level: number; point: string; follow: { on: boolean; fader: boolean; dca: boolean } }
   dca: boolean[]
   muteGroups: boolean[]
   /** CH LINK group (RM p.219-220, Channel Link p.339): 0 none, 1-52 (input channels have up to 52 link groups). */
@@ -195,11 +200,15 @@ export interface Bus {
 export interface MatrixSend {
   level: number
   on: boolean
+  pre: boolean
 }
 
 /** MIX 1-48: a bus with its sends into the matrices. */
 export interface MixBus extends Bus {
   matrix: MatrixSend[]
+  /** Send point of each MATRIX send, and of TO STEREO (RM p.264). */
+  route: number[]
+  stPoint: string
 }
 
 /** RACK (model/rack.ts): an FX rack fed from MIX `src` (-1 none), returned into STEREO at `ret` dB; `tempo` 0-3: the Tempo 1-4 it follows. */
@@ -460,29 +469,31 @@ function channel(i: number): Channel {
     toStereoB: false,
     sends: times(MIXES, send),
     mtx: times(MATRICES, send),
+    route: times(MIXES + MATRICES, () => ROUTE_FACTORY),
     delay: { on: false, ms: 0, point: 'PRE FADER' }, // TODO(verify) factory delay point: the RM lists the choices only
     lcr: false,
     csr: 50, // TODO(verify) factory CSR: not in the RM (the CL5's figure shows 50 %)
     insOn: true,
+    insPt: 'PRE FADER', // TODO(verify) factory insert point
     over: false,
     gc: false,
     gcRef: GAIN_MIN,
     muteSafe: false,
-    direct: { on: false, level: 0, point: 'PRE FADER' },
+    direct: { on: false, level: 0, point: 'PRE FADER', follow: { on: false, fader: false, dca: false } },
     dca: times(DCAS, () => false),
     muteGroups: times(MUTE_GROUPS, () => false),
     link: 0,
   }
 }
 
-const matrixSends = (): MatrixSend[] => times(MATRICES, () => ({ level: OFF_DB, on: true }))
+const matrixSends = (): MatrixSend[] => times(MATRICES, () => ({ level: OFF_DB, on: true, pre: false }))
 const bus = (name: string): Bus => ({ name, fader: 0, mute: false, pan: 0, toStereo: false, toStereoB: false, link: 0 })
 
 export function createDm7State(): Dm7State {
   return {
     version: VERSION,
     channels: times(CHANNELS, channel),
-    mixes: times(MIXES, (i) => ({ ...bus(`MIX ${i + 1}`), matrix: matrixSends() })),
+    mixes: times(MIXES, (i) => ({ ...bus(`MIX ${i + 1}`), matrix: matrixSends(), route: times(MATRICES, () => ROUTE_FACTORY), stPoint: 'POST ON' })),
     matrices: times(MATRICES, (i) => bus(`MTRX ${i + 1}`)),
     stereo: { fader: 0, mute: false, matrix: matrixSends() },
     mono: { fader: 0, mute: false, monoSum: false },
@@ -559,6 +570,7 @@ const RANGES: Record<string, Range> = {
   phones: [OFF_DB, 10],
   link: [0, 52],
   csr: [0, 100],
+  route: [0, 127],
   tol: [0, 10],
   brightness: [1, 4],
   midiCh: [1, 16],
