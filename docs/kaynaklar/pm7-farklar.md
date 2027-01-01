@@ -109,3 +109,11 @@ Hâlâ tahmin (iki kaynakta da yok): H3000'in 16 programının değerleri; fabri
 - REV-X ve Stereo Reverb iki girişi de duyar. MBC4 STEREO, sol ile sağ farklıyken fazla bastırmaz.
 - HQ.Pitch ve Dual Pitch MODE, OpenDeck REC/REPR DEC, Gate Reverb Type C ve D, Stereo Reverb STAGE, Equalizer601'in birinci derece türleri (HPF-1, LSH-1, LPF-1, HSH-1) kendi seslerini verir.
 - RupertComp754 RESPONSE göstergenin hızıdır, sesi değiştirmez: ibre NORM'da 300 ms, FAST'te 50 ms'de gider (süreler tahmin).
+
+## Panel ve ekran uyumu · 1 Ocak 2027 (Mert: "11 hatanın hepsini düzelt")
+- **SENDS ON FADER** (OM s.222-223, 356): FADER LEVEL knob'ları ve ON düğmeleri çalışır; knob bus'ın çıkış seviyesidir, fader'la dönmez. L ve C ekranının pencereleri ayrı kapanır. SEND TO, dokunulan send'i izler.
+- **[TOUCH AND TURN]** menü, rack ve plug-in pencerelerindeki knob'ları da çevirir.
+- **SELECTED CHANNEL VIEW** (OM s.99-105): RECALL SAFE (ALL / PARTIAL / OFF), LIBRARY, isim, INPUT A/B patch ve DELAY süresi kendi penceresini açar; CUE düğmesi kanalın cue bus'ını yazar; GR, HA, DIGITAL GAIN, EQ ve DYNAMICS ölçerleri kendi noktalarını gösterir.
+- **OVERVIEW**: cue'daki kanalın adı beyaz, isolate çerçeveli; cue bus'ı yazılı.
+- **SEL LINK** (OM s.354): beş LINK düğmesi çalışır; ayrılan ekran ya da tuş grubu kendi seçimini tutar.
+- TODO(verify): SEL LINK'in fabrika ayarı (sitede hepsi bağlı); CH LIBRARY'nin neyi geri çağırmadığı (sitede isim, ikon, renk ve safe'ler dışarıda).

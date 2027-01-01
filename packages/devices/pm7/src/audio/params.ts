@@ -12,6 +12,7 @@ import { rackPort } from '../model/rack'
 import { inputTrim } from '../model/maint'
 import { DELAY_POINTS, DIRECT_POINTS, GAIN_MIN, type Channel, type Dynamics, type Pm7State, type Strip } from '../model/state'
 import { hasSends, isChannel, SELECTABLE, stripOf } from '../model/strips'
+import { screenSel } from '../model/selLink'
 import { OUTPUT_JACKS } from '../layout'
 import { AUX, JACKS, KEY_PORT, KEY_POST, KEY_PRE, MATRIX0, MIX0, STA_L, V_PORT, V_RACK, V_TAPE, type NodeProc, type PortStage } from './protocol'
 import { unitOf } from './rackParams'
@@ -57,7 +58,7 @@ export function procs(s: Pm7State, fs: number, sent: Map<number, string>): [numb
   const keyed = new Set<number>()
   for (const id of SELECTABLE) for (const d of stripOf(s, id)!.dyn) if (d.on || s.cue.key) keyed.add(nodeOf(d.keySrc))
   if (s.cue.key) keyed.add(nodeOf(s.cue.key.split('|')[0]))
-  if (s.ui.graph.rta) keyed.add(nodeOf(s.selected))
+  if (s.ui.graph.rta) keyed.add(nodeOf(screenSel(s, s.ui.popupBay)))
   const add = (node: number, x: Strip, silk = false) => {
     const keep = keyed.has(node)
     let k = known.get(x)

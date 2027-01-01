@@ -15,6 +15,7 @@ import { rackKeyCue } from './rack'
 import { activeInputs, outputSources, usesSilk } from './patch'
 import { FOLLOW, MATRICES, MIXES, OFF_DB, type Lcr, type Pm7State, type Sends, type Strip } from './state'
 import { groupMuted, isMuted, kindOf, numOf, SELECTABLE, stripOf } from './strips'
+import { screenSel } from './selLink'
 import { BUSES, DIRECT0, JACKS, MATRIX0, MIX0, MIX_STRIDE, N_NODES, N_STRIPS, STA_L, ST_STRIDE, STRIP_STRIDE, TAPS, VIRTUAL, AUX_RTA, type RtaSource, type WorkletGains } from '../audio/protocol'
 
 export const dbToGain = (db: number): number => (db <= OFF_DB ? 0 : 10 ** (db / 20))
@@ -285,7 +286,7 @@ export function stateGains(s: Pm7State): WorkletGains {
 
 /** What the RTA looks at: the selected channel after its EQ in the EQ window, signals A and B in its own (OM p.187-188). */
 function rtaSources(s: Pm7State): RtaSource[] {
-  if (s.ui.popup === 'ch/eq/1ch') return s.ui.graph.rta ? [{ from: 'node', i: nodeOf(s.selected), eq: true }] : []
+  if (s.ui.popup === 'ch/eq/1ch') return s.ui.graph.rta ? [{ from: 'node', i: nodeOf(screenSel(s, s.ui.popupBay)), eq: true }] : []
   if (s.ui.popup !== 'monitor/rta') return []
   const { rta } = s
   if (rta.cue !== 'OFF') { const row = rta.cue === 'CUE A' ? 4 : 6; return [0, 1].map((i) => ({ from: 'tap', i: row + i })) }

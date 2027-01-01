@@ -660,7 +660,7 @@ const FLOW_STEPS = [0, -3, -6, -9, -12, -15, -18, -24, -30, -40, -50, -60]
 
 // ---- what opens on top
 
-function Over({ t }: { t: Tools }) {
+export function Over({ t }: { t: Tools }) {
   const [verb, a = '', b = '', c = '', page = ''] = t.s.ui.sub.split('|')
   switch (verb) {
     case 'scale': return <DelayScale t={t} />

@@ -33,7 +33,20 @@ const field = (raw: unknown, key: string) => (raw as Record<string, unknown> | n
 const selected = (s: S) => stripOf(s, s.selected)!
 const kindOfStrip = (x: Strip | Draft<Strip>) => (isChannel(x) ? 'INPUT' : 'OUTPUT')
 
+/** What a CH library leaves alone: the name, which has a library of its own, and the safes. TODO(verify) the manual names only "the HA setting". */
+const OWN = ['name', 'color', 'icon', 'recallSafe', 'muteSafe', 'soloSafe', 'isolate']
+const without = (x: object) => Object.fromEntries(Object.entries(x).filter(([k]) => !OWN.includes(k)))
+const busType = (id: string) => (id.startsWith('mix') ? 'MIX' : id.startsWith('mtx') ? 'MATRIX' : id.startsWith('st') ? 'STEREO' : 'INPUT')
+const channel = (title: string): Library => ({
+  title, type: (s) => busType(s.selected),
+  get: (s) => without(selected(s)),
+  // what the preset does not hold is set as from the factory (OM p.94)
+  set: (d, raw) => { Object.assign(selected(d), without(repairPart(stripOf(factory(), d.selected)!, raw))) },
+})
+
 const LIBRARIES: Record<string, Library> = {
+  'ch-in': channel('INPUT CH LIBRARY'),
+  'ch-out': channel('OUTPUT CH LIBRARY'),
   eq: {
     title: 'EQ LIBRARY', type: (s) => kindOfStrip(selected(s)),
     get: (s) => { const { eq, hpf, lpf } = selected(s); return { eq, hpf, lpf } },
@@ -117,7 +130,7 @@ export function openLibrary(s: S) {
   if (verb !== 'lib' || !lib) return null
   const type = lib.type?.(s, which) ?? ''
   const at: LibItem | undefined = s.libs[kind].find((x) => x.no === s.ui.lib)
-  return { kind, which, title: lib.title, type, list: s.libs[kind], at, conflict: (x: LibItem) => /^(eq|plug)$/.test(kind) && x.type !== type }
+  return { kind, which, title: lib.title, type, list: s.libs[kind], at, conflict: (x: LibItem) => /^(eq|plug|ch-in|ch-out)$/.test(kind) && x.type !== type, recalls: (x: LibItem) => kind === 'ch-out' || !/^(eq|plug)$/.test(kind) || x.type === type }
 }
 export const libUsage = (s: S) => LIB_KINDS.reduce((n, k) => n + s.libs[k].length, 0)
 
@@ -134,10 +147,10 @@ export function pressLibrary(d: D, verb: string, a: string, sure = false): void 
       if (libUsage(d) >= LIB_MAX && !o.at) return
       if (!sure) return ask(verb === 'lib-store' ? 'STORE' : 'UPDATE', `${verb === 'lib-store' ? 'Store' : 'Update'} preset ${no}?`)
       d.libs[o.kind] = [...d.libs[o.kind].filter((x) => x.no !== no), {
-        no, title: o.at?.title ?? (/^(eq|dyn)$/.test(o.kind) ? selected(d).name : o.kind === 'plug' ? o.type : `Preset ${no}`), type: o.type, data: JSON.stringify(lib.get(d, o.which)),
+        no, title: o.at?.title ?? (/^(eq|dyn|ch-in|ch-out)$/.test(o.kind) ? selected(d).name : o.kind === 'plug' ? o.type : `Preset ${no}`), type: o.type, data: JSON.stringify(lib.get(d, o.which)),
       }].sort((x, y) => x.no - y.no)
       return
-    case 'lib-recall': if (o.at && !o.conflict(o.at)) { try { lib.set(d, JSON.parse(o.at.data), o.which) } catch { /* a damaged preset sets nothing */ } } return
+    case 'lib-recall': if (o.at && o.recalls(o.at)) { try { lib.set(d, JSON.parse(o.at.data), o.which) } catch { /* a damaged preset sets nothing */ } } return
     case 'lib-delete':
       if (!o.at) return
       if (!sure) return ask('DELETE', `Delete preset ${no}?`)

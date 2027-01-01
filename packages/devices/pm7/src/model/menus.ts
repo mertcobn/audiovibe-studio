@@ -15,6 +15,7 @@ import { editText, openKeyboard, pressName, typeKey } from './names'
 import { clearPatch, continuous, jumpGrid, pressCell, type PatchTab } from './patchGrid'
 import { openPort, pressPort } from './ports'
 import { pressSetup } from './setup'
+import { toggleSelLink } from './selLink'
 import { pressJob } from './links'
 import { pressRecorder } from './recorderMenu'
 import { pressRack, rackKnobs } from './rackMenu'
@@ -113,6 +114,7 @@ function touch(d: D, btn: string, _shift: boolean): boolean {
     }
     case 'lib': d.ui.sub = btn; d.ui.lib = 1; return true
     case 'lib-pick': case 'lib-store': case 'lib-update': case 'lib-recall': case 'lib-delete': pressLibrary(d, verb, a, a === 'sure'); return true
+    case 'sel-link': toggleSelLink(d, a); return true
     case 'hide-icons': d.ui.hideIcons = !d.ui.hideIcons; return true
   }
   return pressDante(d, verb, a, b) || pressTwin(d, verb, a) || pressFile(d, verb, a) || pressMaint(d, verb, a) || pressRack(d, btn) || pressRecorder(d, btn) || pressEvent(d, verb, a, b) || pressScene(d, verb, a, b) || pressJob(d, verb, a) || pressSystem(d, verb, a) || pressMidi(d, verb, a) || pressSetup(d, verb, a, b, c)

@@ -17,6 +17,7 @@ import { recorderKey, recorderLit } from './recorderMenu'
 import { setBank } from './setup'
 import { BANKS, DCA_CUE_POINTS, IN_CUE_POINTS, MIXES, OUT_CUE_POINTS, type Bank, type Pm7State } from './state'
 import { hasSends, isChannel, levelOf, SELECTABLE, sendIndex, setLevel, stripOf, toggleOn } from './strips'
+import { screenSel, selectOnScreen } from './selLink'
 import { stripWord } from './udkMenu'
 
 type S = Pm7State | Draft<Pm7State>
@@ -116,7 +117,7 @@ export function pressUdk(d: D, assign: string, key = 0): void {
       if (!m || typeof m.popup !== 'string') return
       Object.assign(d.ui, { popup: m.popup, popupBay: BAY[b.at(-1)!], sub: '', over: '', edit: '' })
       if (m.view === 'overview' || m.view === 'selected') d.ui.bays[BAY[b.at(-1)!]].view = m.view
-      if (a !== 'BOOKMARK' && SELECTABLE.includes(m.selected ?? '')) d.selected = m.selected!
+      if (a !== 'BOOKMARK' && SELECTABLE.includes(m.selected ?? '')) selectOnScreen(d, BAY[b.at(-1)!], m.selected!)
       return
     }
     case 'SCENE':
@@ -146,7 +147,7 @@ export function holdUdk(d: D, assign: string, key: number): void {
   else if (fn === 'FADER BANK SNAPSHOT') d.ui.marks[key] = JSON.stringify(bays(a).map((n) => ({ bank: d.ui.bays[n].bank, layer: d.ui.bays[n].layer })))
   else if (fn === 'PAGE CHANGE') {
     const n = BAY[b.at(-1)!]
-    d.ui.marks[key] = JSON.stringify({ popup: d.ui.popupBay === n && !d.ui.popup.endsWith('?') ? d.ui.popup : '', view: d.ui.bays[n].view, selected: d.selected })
+    d.ui.marks[key] = JSON.stringify({ popup: d.ui.popupBay === n && !d.ui.popup.endsWith('?') ? d.ui.popup : '', view: d.ui.bays[n].view, selected: screenSel(d, n) })
   }
 }
 /** UNLATCH: works while the key is down. */

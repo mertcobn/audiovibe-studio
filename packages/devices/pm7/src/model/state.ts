@@ -26,7 +26,7 @@ export interface IoRack { unit: number; psuA: boolean; psuB: boolean; v48: boole
 /** Channel colours (OM p.159), in the order of the NAME window. */
 export const COLOR_NAMES = ['BLUE', 'ORANGE', 'YELLOW', 'PURPLE', 'CYAN', 'MAGENTA', 'RED', 'GREEN', 'LTGREEN', 'WHITE', 'OFF'] as const
 /** The kinds of library (OM p.93). */
-export const LIBRARY_KINDS = ['eq', 'dyn', 'name-ch', 'name-mix', 'name-mtx', 'dca', 'mute', 'setup', 'overlay', 'plug', 'geq', 'peq'] as const
+export const LIBRARY_KINDS = ['ch-in', 'ch-out', 'eq', 'dyn', 'name-ch', 'name-mix', 'name-mtx', 'dca', 'mute', 'setup', 'overlay', 'plug', 'geq', 'peq'] as const
 /** Tabs of the PATCH screen with a grid. */
 export const PATCH_TABS = ['in', 'out', 'direct', 'port', 'rec'] as const
 
@@ -240,7 +240,8 @@ export const PREF_LISTS = {
 // TODO(verify) factory settings: those of the manual's pictures; [CUE]-[SEL] LINK off, as nothing says a cue selects
 const PREFS = {
   cueSelTo: 'INPUT / OUTPUT', bayLink: 'NONE', cueL: 'A', cueC: 'A', cueR: 'A+B', cueMode: 'CH',
-  /** [SEL] of a bay and of the Selected Channel section go together. */
+  /** SEL LINK (model/selLink.ts): screen and [SEL] keys of bays L and C, keys of L and C, of C and R, the external screen. */
+  selScrL: true, selScrC: true, selLC: true, selCR: true, selExt: true,
   cueSelL: false, cueSelC: false, cueSelR: false,
   autoIn: false, autoOut: false, useTouch: true, touchSense: '2', bankSelIn: true, bankSelOut: true, bankSelCustom: false, rollBays: '2', fn: 'ENCODER PARAM', panelAssist: true, nominal: true, onMute: 'OVERRIDE',
   gainL: 'ANALOG GAIN', gainC: 'ANALOG GAIN', gainR: 'ANALOG GAIN', sofShows: 'FADER LEVEL', store: true, update: true, recall: true, patchChange: false, patchSteal: false, errDigital: true, errMidi: true, errDante: true,
@@ -288,6 +289,8 @@ export interface Pm7Ui {
   encoders: string[]
   /** The parameter the screen encoders of the OVERVIEW and the TOUCH AND TURN knob turn. */
   touch: string
+  /** The window of a touched knob that is no strip's ('' a strip's), the screen it was touched on, and what the parts parted by SEL LINK have selected (model/selLink.ts). */
+  touchIn: string; touchBay: number; sels: string[]
   /** DCA ROLL-OUT (OM p.234): the DCA (-1 none), the bay of its fader, first member shown. */
   rollout: { dca: number; bay: number; first: number }
   /** An open popup window ('' none; ui/Popups.tsx), the bay it is on, and the scene number it is about. */
@@ -632,7 +635,7 @@ export function createPm7State(): Pm7State {
       bays: times(3, (b) => ({ ...view(b), enc: 0, sof: false, last: times(BANKS.length * 6, () => 0), home: view(b) })),
       sendKind: 'mix', sendBank: 0, eqHigh: false, dynPage: [0, 0], sendTo: 'mix 1',
       encoders: ['ANALOG GAIN', 'HPF FREQUENCY', 'DYNAMICS1 THRESHOLD', 'DYNAMICS2 THRESHOLD', 'PAN/BALANCE'],
-      touch: 'gain',
+      touch: 'gain', touchIn: '', touchBay: 1, sels: times(4, () => 'ch 1'),
       rollout: { dca: -1, bay: 0, first: 0 },
       popup: '', ioDraft: '', popupBay: 1, popupNum: 0, udkBank: 0,
       sub: '', entry: '', picks: times(12, () => 0), winPicks: times(12, () => 0),

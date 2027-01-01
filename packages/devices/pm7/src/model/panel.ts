@@ -4,7 +4,7 @@
 
 import type { Draft } from 'immer'
 import { pressCue } from './cue'
-import { exists, select, setLayer } from './layers'
+import { exists, setLayer } from './layers'
 import { askLeave, LEAVE } from './io'
 import { isMenu, parentOf } from './menus'
 import { setBand } from './rack'
@@ -12,7 +12,7 @@ import { closeUnit, geqLane, openInsert } from './rackMenu'
 import { faderDb, faderY, FADER_BOTTOM, FADER_TOP } from '../ui/geo'
 import { faderKey, offsetOf, sendKey, setOffset, toggleOverlay } from './overlay'
 import { dynPages, DYN_PARAMS, encoderParam, pairOf, param, toggleParam, toggleSend, turnParam } from './params'
-import { activeKnob, onSelKey, pressScreen, touchKnob } from './screen'
+import { activeKnob, onSelKey, pressScreen, touchKnob, windowName } from './screen'
 import { captureScene } from './events'
 import { closeStore, leaveStore, openStore, sceneSel } from './sceneMenu'
 import { canStore, recallScene, selectScene, stopFade, togglePreview, undoScene, updateScene } from './scenes'
@@ -21,6 +21,7 @@ import { dcaMembers, hasSends, isChannel, kindOf, laneIds, lastIndex, levelOf, n
 import { bayCue, linkedBays } from './prefs'
 import { assignFader } from './setup'
 import { jobSel, NOT_COPIED, pairChannels, tempLink } from './links'
+import { onScreen, screenSel, selectByKey, selectOnScreen } from './selLink'
 import { pressLocked } from './system'
 import { holdUdk, pressUdk, selWithUdk, stepSelected, turnUdk, udkBySel, udkHolds, udkMomentary } from './udk'
 import { isUdk, KEY_TREE } from './udkMenu'
@@ -230,14 +231,14 @@ function pressLane(d: D, what: string, lane: string, shift: boolean, heldStrip =
       }
       if (assignFader(d, id) || jobSel(d, id, heldStrip)) return
       if (stripOf(d, id)) tempLink(d, id, shift)
-      select(d, id)
+      selectByKey(d, b, id)
       onSelKey(d, id)
       if (b >= 0 && d.ui.rollout.dca < 0) d.ui.bays[b].last[lastIndex(d.ui.bays[b].bank, d.ui.bays[b].layer)] = Number(lane.split('-')[1]) - 1
       return
     }
     case 'on': {
       if (d.overlay.edit) return setOffset(d, faderKey(id), 0)
-      if (id.startsWith('ch') ? d.prefs.autoIn : d.prefs.autoOut) select(d, id)
+      if (id.startsWith('ch') ? d.prefs.autoIn : d.prefs.autoOut) selectByKey(d, bayOf(lane.split('-')[0]), id)
       const i = laneSend(d, lane)
       return i >= 0 ? toggleSend(d, id, i, 'on') : toggleOn(d, id)
     }
@@ -282,13 +283,14 @@ function pressColumn(d: D, what: string, bay: number, shift: boolean): void {
       if (b.sof) {
         popup(d, 'sof', bay)
         d.ui.popupNum = kindOf(d.ui.sendTo) === 'mtx' ? 1 : 0
-      } else if (d.ui.popup === 'sof') d.ui.popup = ''
+        // the window stays while the bay it shows is still in the mode
+      } else if (d.ui.popup === 'sof' && d.ui.popupBay === Math.min(1, bay) && !d.ui.bays[d.ui.popupBay].sof) d.ui.popup = ''
       return
     case 'home':
       if (d.ui.popup && d.ui.popupBay === bay) popup(d, '', bay)
       setLayer(d, bay, b.home.bank, b.home.layer)
       Object.assign(b, b.home)
-      select(d, b.home.selected)
+      selectOnScreen(d, bay, b.home.selected)
   }
 }
 
@@ -303,7 +305,7 @@ export function holdKey(d: D, key: string): void {
   if (key === 'overlay') { if (d.overlay.on) d.overlay.edit = !d.overlay.edit; return }
   const b = d.ui.bays[bayOf(key.slice(5))]
   const { bank, layer, view, sendKind, sendBank } = b
-  b.home = { bank, layer, view, sendKind, sendBank, selected: d.selected } satisfies BayView
+  b.home = { bank, layer, view, sendKind, sendBank, selected: screenSel(d, bayOf(key.slice(5))) } satisfies BayView
 }
 
 /** OK or [STORE] in the SCENE STORE window: a store is asked about first. */
@@ -321,7 +323,8 @@ export function knobTarget(s: S, knob: string): [string, string] {
   let m = /^(screen|encoder|touch)-([lcrm])(?:-(\d+))?$/.exec(knob)
   if (m) {
     const lane = `${m[2]}-${m[3]}`
-    if (m[1] === 'touch') return [s.selected, s.ui.touch]
+    // a knob of a menu belongs to its window, one of a strip to whatever channel is selected
+    if (m[1] === 'touch') return s.ui.touchIn ? (s.ui.touchIn === windowName(s) ? ['', s.ui.touch] : ['', '']) : [s.selected, s.ui.touch]
     if (m[1] === 'encoder') { const id = laneStrip(s, lane); return [id, encoderParam(s, id, laneEncoder(s, lane))] }
     return activeKnob(s, bayOf(m[2]), Number(m[3]) - 1)
   }
@@ -340,8 +343,14 @@ export function knobTarget(s: S, knob: string): [string, string] {
   return [id, knob.startsWith('sc-') ? knob.slice(3) : '']
 }
 
+/** The bay whose screen a knob belongs to: its own, for a knob of a window the one it was touched on; -1 none. */
+const knobBay = (s: S, knob: string) => { const [part, tag] = knob.split('-'); return part === 'touch' && s.ui.touchIn ? s.ui.touchBay : part === 'screen' || part === 'touch' ? bayOf(tag) : -1 }
+const atKnob = (d: D, knob: string, act: () => void) => { const bay = knobBay(d, knob); if (bay < 0) act(); else onScreen(d, bay, act) }
+
 export function turnKnob(d: D, knob: string, n: number, fine = false): void {
-  if (dead(d)) return
+  if (!dead(d)) atKnob(d, knob, () => turn(d, knob, n, fine))
+}
+function turn(d: D, knob: string, n: number, fine: boolean): void {
   const clamp = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 1000) / 1000
   if (knob === 'talkback-level') { d.monitor.talkbackLevel = clamp(d.monitor.talkbackLevel + n * 0.02); return }
   if (knob === 'monitor-a' || knob === 'monitor-b') { const i = knob === 'monitor-a' ? 0 : 1; d.monitor.knob[i] = clamp(d.monitor.knob[i] + n * (fine ? 0.005 : 0.02)); return }
@@ -349,7 +358,7 @@ export function turnKnob(d: D, knob: string, n: number, fine = false): void {
   if (knob === 'light') { d.monitor.light = clamp(d.monitor.light + n * 0.02); return }
   if (knob.startsWith('udk-knob-')) return turnUdk(d, d.udk.knobs[d.ui.udkBank][Number(knob.slice(9)) - 1], n, fine)
   const [part, tag, at] = knob.split('-')
-  if (part === 'screen' && d.ui.popupBay === bayOf(tag) && d.ui.popup && !/^(ch|meter)\//.test(d.ui.popup) && !isMenu(d.ui.popup)) {
+  if (part === 'screen' && d.ui.popupBay === bayOf(tag) && d.ui.popup && !/^(ch\/|meter\/|sof$)/.test(d.ui.popup) && !isMenu(d.ui.popup)) {
     if (d.ui.popup === 'store' && (at === '1' || at === '2')) turnNumber(d, n, at === '2')
     return
   }
@@ -369,9 +378,7 @@ export function turnKnob(d: D, knob: string, n: number, fine = false): void {
 export function pushKnob(d: D, knob: string, held: (knob: string) => boolean, heldKey: (key: string) => boolean = () => false): void {
   // SET DEFAULT VALUE and SET NOMINAL VALUE held (OM p.359)
   if (!dead(d) && d.udk.keys[d.ui.udkBank].some((a, i) => /^SET (DEFAULT|NOMINAL) VALUE/.test(a) && heldKey(`udk-${i + 1}`))) {
-    const p = param(d, ...knobTarget(d, knob))
-    p?.set(p.home)
-    return
+    return atKnob(d, knob, () => { const p = param(d, ...knobTarget(d, knob)); p?.set(p.home) })
   }
   const m = /^eq-([qfg])-(\d)$/.exec(knob)
   if (!m) return
@@ -408,26 +415,31 @@ export function moveFader(d: D, lane: string, db: number): void {
   if (!id || dead(d)) return
   if (d.overlay.edit) return setOffset(d, faderKey(id), db)
   stopFade(d, id)
-  if (id.startsWith('ch') ? d.prefs.autoIn : d.prefs.autoOut) select(d, id)
+  if (id.startsWith('ch') ? d.prefs.autoIn : d.prefs.autoOut) selectByKey(d, bayOf(lane.split('-')[0]), id)
   const i = laneSend(d, lane)
   if (i < 0) return setLevel(d, id, db)
   param(d, id, `send-${levelColumn(d, id, i)}`)?.set(db)
 }
-export const pressTurn = (d: D, id: string, shift = false): void => { if (!dead(d)) touchKnob(d, id, shift) }
+export const pressTurn = (d: D, id: string, shift = false): void => { if (!dead(d)) onScreen(d, id[0] === 'l' ? 0 : 1, () => touchKnob(d, id, shift)) }
 /** The knob drawn on a screen, turned by the wheel or a drag on it. */
 export function turnTouch(d: D, id: string, n: number, fine = false): void {
-  const [, strip, name] = id.split('|')
-  if (!dead(d)) turnParam(d, strip, name, n, fine)
+  const [tag, strip, name] = id.split('|')
+  if (!dead(d)) onScreen(d, tag === 'l' ? 0 : 1, () => turnParam(d, strip, name, n, fine))
 }
 /** USE FADER TOUCH, on from the factory (OM p.355): taking hold of a fader selects its channel. */
 export function touchFader(d: D, lane: string): void {
   if (dead(d)) return
   stopFade(d, laneStrip(d, lane))
-  if (d.prefs.useTouch) select(d, laneStrip(d, lane))
+  if (d.prefs.useTouch) selectByKey(d, bayOf(lane.split('-')[0]), laneStrip(d, lane))
 }
 
 /** A touch on a screen: a button (`data-btn`), or a knob (`data-turn`: bay, strip, parameter, encoder over it). */
-export function pressButton(d: D, button: string, shift = false): void {
+/** `bay`: the screen touched. Keys, LINK buttons and the meter area do not act on the channel selected there. */
+export function pressButton(d: D, button: string, shift = false, bay = -1): void {
+  if (bay < 0 || dead(d) || /^(key|sel-link|bridge)\|/.test(button)) return touchButton(d, button, shift)
+  onScreen(d, bay, () => touchButton(d, button, shift))
+}
+function touchButton(d: D, button: string, shift: boolean): void {
   // CANCEL of a question, beside the × that does the same
   const id = button === 'close|' ? 'close' : button
   // a touch on a screen opens the lock of a console without password (OM p.399)
@@ -441,6 +453,9 @@ export function pressButton(d: D, button: string, shift = false): void {
     // the bus chosen already: its cue (OM p.223)
     if (d.ui.sendTo === bus) pressCue(d, bus)
     d.ui.sendTo = bus
+    // linked with the send chosen on the screens (OM p.223)
+    const i = sendIndex(d, d.selected, bus)
+    if (i >= 0 && !d.ui.touchIn && d.ui.touch.startsWith('send-')) d.ui.touch = `send-${levelColumn(d, d.selected, i)}`
     return
   }
   const p = d.ui.popup
