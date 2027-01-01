@@ -322,6 +322,7 @@ if (OPUS && existsSync(OPUS)) {
   if (!process.env.E2E_AAC) await sp.route(/\/audio\/ch\d+\.m4a$/, (r) => r.fulfill({ status: 200, contentType: 'audio/ogg', body: readFileSync(`${OPUS}/${r.request().url().match(/(ch\d+)\.m4a$/)[1]}.opus`) }))
   // Bilgisayarın hoparlörüne giden sesi ölçer
   await sp.addInitScript(() => {
+    performance.setResourceTimingBufferSize(5000) // the pages load over 250 modules; the steps look store.ts up there
     const orig = AudioNode.prototype.connect
     AudioNode.prototype.connect = function (dest, ...rest) {
       if (dest instanceof AudioDestinationNode && !window.__a) { window.__a = this.context.createAnalyser(); window.__a.fftSize = 4096; orig.call(this, window.__a) }
