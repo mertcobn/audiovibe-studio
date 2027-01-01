@@ -22,11 +22,12 @@ if (!(await serverUp())) {
 const hub = await startFakeHub({ channels: 1 })
 const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {})
 let fails = 0
-// `on`: the [ON] key of the channel the DAW's first track reaches, `next`: the one beside it (an edit, so that the console is saved)
+// `on`: the [ON] key of the channel the DAW's first track reaches, `next`: the one beside it (an edit, so that the console is saved);
+// a key's name where the drawing has them (a change of the canvas does not move those), else the place on the page
 const MIXERS = [
   { add: 'Yamaha CL5', tab: 'CL5 1', on: [337, 605], next: [358, 605] },
   { add: 'Yamaha DM7', tab: 'DM7 1', on: [650, 627], next: [626, 627] },
-  { add: 'Yamaha RIVAGE PM7', tab: 'PM7 1', on: [361, 591], next: [378, 591] },
+  { add: 'Yamaha RIVAGE PM7', tab: 'PM7 1', on: 'on-l-1', next: 'on-l-2' },
 ]
 
 /** The DAW's 1 kHz as heard (dB peak) in a new project; `site`: opened and saved with the site's sounds first. */
@@ -40,6 +41,7 @@ async function run({ add, tab, on, next }, site) {
       return orig.call(this, dest, ...rest)
     }
   })
+  const press = (key) => (typeof key === 'string' ? sp.locator(`[data-key="${key}"]`).click() : sp.mouse.click(...key))
   const heard = async () => {
     await sp.waitForTimeout(1500)
     return sp.evaluate(() => { const d = new Float32Array(8192); window.__a?.getFloatTimeDomainData(d); return Math.round(20 * Math.log10(Math.max(1e-6, ...d.map(Math.abs))) * 10) / 10 })
@@ -62,7 +64,7 @@ async function run({ add, tab, on, next }, site) {
     await source(site ? 'Hazır kayıtlar' : 'DAW')
     await open()
     if (site) {
-      await sp.mouse.click(...next)
+      await press(next)
       await sp.waitForTimeout(2500) // saved
       await sp.getByRole('link', { name: 'Proje sayfası' }).click()
       await sp.goto(sp.url().split('?')[0] + '/equipment')
@@ -74,7 +76,7 @@ async function run({ add, tab, on, next }, site) {
     const level = await heard()
     await sp.screenshot({ path: `${OUT}dawgain-${tab.slice(0, 3)}-${site ? 'site' : 'new'}.png` })
     if (!site) return { level }
-    await sp.mouse.click(...on)
+    await press(on)
     return { level, muted: await heard() }
   } catch (e) {
     await sp.screenshot({ path: `${OUT}dawgain-fail-${tab.slice(0, 3)}.png` }).catch(() => {})
