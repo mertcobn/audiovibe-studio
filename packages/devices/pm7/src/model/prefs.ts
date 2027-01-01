@@ -2,7 +2,7 @@
 
 import type { Draft } from 'immer'
 import { cueIndex, cueLamp, pressCue } from './cue'
-import { select } from './layers'
+import { selectByKey } from './selLink'
 import type { Pm7State } from './state'
 import { kindOf } from './strips'
 
@@ -25,5 +25,5 @@ export function bayCue(d: Draft<Pm7State>, id: string, bay: number, shift: boole
     pressCue(d, id)
   } else pressCue(d, id, shift)
   const kind = kindOf(id) === 'ch' ? 'INPUT' : 'OUTPUT'
-  if (d.prefs[`cueSel${tag}`] && d.prefs.cueSelTo.includes(kind) && at >= 0 && d.cue.on[at]) select(d, id)
+  if (d.prefs[`cueSel${tag}`] && d.prefs.cueSelTo.includes(kind) && at >= 0 && d.cue.on[at]) selectByKey(d, bay, id)
 }

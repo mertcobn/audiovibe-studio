@@ -21,7 +21,7 @@ export const SAVE_TABS = ['ALL', 'SCENE', 'INPUT/OUTPUT', 'PLUG-IN/GEQ', 'NAME/A
 /** The data buttons of a tab, each a file type of its own: its libraries here (`of`: only those presets), or the settings it holds. Without either the data is not on this console. */
 export interface FileData { label: string[]; type: string; libs?: string[]; of?: string; set?: 'monitor' | 'pc' | 'cc' }
 export const TAB_DATA: Record<string, FileData[]> = {
-  'INPUT/OUTPUT': [{ label: ['INPUT', 'CH LIB'], type: 'IN CH' }, { label: ['OUTPUT', 'CH LIB'], type: 'OUT CH' }, { label: ['INPUT', 'EQ LIB'], type: 'IN EQ', libs: ['eq'], of: 'INPUT' }, { label: ['OUTPUT', 'EQ LIB'], type: 'OUT EQ', libs: ['eq'], of: 'OUTPUT' }, { label: ['DYN', 'LIB'], type: 'DYNA', libs: ['dyn'] }],
+  'INPUT/OUTPUT': [{ label: ['INPUT', 'CH LIB'], type: 'IN CH', libs: ['ch-in'] }, { label: ['OUTPUT', 'CH LIB'], type: 'OUT CH', libs: ['ch-out'] }, { label: ['INPUT', 'EQ LIB'], type: 'IN EQ', libs: ['eq'], of: 'INPUT' }, { label: ['OUTPUT', 'EQ LIB'], type: 'OUT EQ', libs: ['eq'], of: 'OUTPUT' }, { label: ['DYN', 'LIB'], type: 'DYNA', libs: ['dyn'] }],
   'PLUG-IN/GEQ': [{ label: ['PLUG-IN', 'LIB'], type: 'PLUG-IN', libs: ['plug'] }, { label: ['GEQ', 'LIB'], type: 'GEQ', libs: ['geq', 'peq'] }],
   'NAME/ASSIGN': [{ label: ['INPUT', 'NAMELIB'], type: 'IN NAM', libs: ['name-ch'] }, { label: ['MIX/ST', 'NAMELIB'], type: 'MX NAM', libs: ['name-mix'] }, { label: ['MTRX', 'NAMELIB'], type: 'MT NAM', libs: ['name-mtx'] }, { label: ['DCA', 'ASGNLIB'], type: 'DCA NM', libs: ['dca'] }, { label: ['MUTE', 'ASGNLIB'], type: 'MUT NM', libs: ['mute'] }],
   OVERLAY: [{ label: ['OVERLAY', 'LIB'], type: 'OVERLAY', libs: ['overlay'] }],

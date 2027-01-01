@@ -49,7 +49,7 @@ function LibraryWindow({ t }: { t: Tools }) {
       })}
       {t.rect(X + 201, Y + 377, X + 513, Y + 433, '#1c1d1f', 2, '#7b808a', 0.8)}{t.knob(X + 231, Y + 404, '', 'lib-no', { r: 18, value: 0 })}{t.line([[X + 261, Y + 382], [X + 261, Y + 428]], '#7b808a', 0.7)}
       {t.btn(X + 266, Y + 383, X + 341, Y + 427, 'STORE', 'dark', 'lib-store|', 13)}
-      <g opacity={o.at ? 1 : 0.4}>{t.btn(X + 349, Y + 383, X + 425, Y + 427, ['UPDATE', 'SELECTED'], 'dark', o.at && 'lib-update|', 13)}{t.btn(X + 433, Y + 383, X + 508, Y + 427, 'RECALL', 'dark', o.at && !o.conflict(o.at) ? 'lib-recall|' : undefined, 13)}</g>
+      <g opacity={o.at ? 1 : 0.4}>{t.btn(X + 349, Y + 383, X + 425, Y + 427, ['UPDATE', 'SELECTED'], 'dark', o.at && 'lib-update|', 13)}{t.btn(X + 433, Y + 383, X + 508, Y + 427, 'RECALL', 'dark', o.at && o.recalls(o.at) ? 'lib-recall|' : undefined, 13)}</g>
       {t.line([[X + 789, Y + 48], [X + 789, Y + 440]], '#101113', 1.4)}
       <g opacity={o.at ? 1 : 0.4}>{trash(t, X + 795, Y + 346, X + 875, Y + 385, 'DELETE', o.at ? 'lib-delete|' : '')}</g>
     </g>

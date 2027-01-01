@@ -81,6 +81,12 @@ let last = { rows: '', list: [] as string[] }
 const rowOf = (f: Filters, i: number) => { if (f.rows !== last.rows) last = { rows: f.rows, list: f.rows.split(',') }; return f.rows ? last.list[i] ?? '' : '' }
 const offIn = (row: string, c: number) => row !== '' && (parseInt(row[c >> 2], 16) & (1 << (c & 3))) !== 0
 export const paramOn = (f: Filters, id: string, p: string) => !offIn(rowOf(f, place.get(id)!), column.get(p)!)
+/** How much of a strip RECALL SAFE keeps (OM p.99). */
+export function recallText(s: S, id: string): 'ALL' | 'PARTIAL' | 'OFF' {
+  const list = FILTER_PARAMS.filter((p) => hasParam(id, p))
+  const on = list.filter((p) => paramOn(s.safe, id, p)).length
+  return on === list.length ? 'ALL' : on ? 'PARTIAL' : 'OFF'
+}
 export function setParams(f: Draft<Filters>, ids: string[], params: string[], v: boolean): void {
   const rows = range(FILTER_STRIPS.length).map((i) => rowOf(f, i))
   for (const id of ids) {

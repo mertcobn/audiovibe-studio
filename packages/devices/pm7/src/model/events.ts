@@ -45,9 +45,10 @@ export function tcLost(d: D, now: number): void {
 }
 
 const LIBS: Record<string, [string, string[]]> = {
+  'INPUT CH': ['ch-in', SELECTABLE.filter((x) => x.startsWith('ch'))], 'OUTPUT CH': ['ch-out', SELECTABLE.filter((x) => !x.startsWith('ch'))],
   'INPUT EQ': ['eq', SELECTABLE.filter((x) => x.startsWith('ch'))], 'OUTPUT EQ': ['eq', SELECTABLE.filter((x) => !x.startsWith('ch'))], 'DYNAMICS 1': ['dyn|0', SELECTABLE], 'DYNAMICS 2': ['dyn|1', SELECTABLE.filter((x) => x.startsWith('ch'))], 'USER SETUP': ['setup', []],
 }
-/** INPUT CH, OUTPUT CH, GEQ and plug-ins join with their libraries. */
+/** GEQ and plug-ins join with their libraries. */
 const TYPES = ['NO ASSIGN', 'SCENE', 'SCENE INC', 'SCENE DEC', ...Object.keys(LIBS)]
 const upper = (id: string) => id.toUpperCase().replace('MTX', 'MATRIX').replace('ST ', 'STEREO ')
 /** The three columns of EVENT LIST EDIT for what is chosen so far. */
