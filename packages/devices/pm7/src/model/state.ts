@@ -3,6 +3,7 @@
 // `parsePm7State` repairs broken or partial saves and clamps numbers, so a damaged project always opens.
 // Later stages add their own parts (scenes, plug-ins, monitor, screens); a new field needs no new version.
 
+import { repairCards } from './twin'
 import { createIo, repairIo, type IoState } from './ioState'
 import { createRack, repairRack, type RackState } from './rackState'
 import { createDante, repairDante, type DanteState } from './dante'
@@ -414,6 +415,8 @@ export interface Pm7State {
   offRacks: number[]
   /** Those of `offRacks` that are RPio222. */
   off222: number[]
+  /** The cards chosen in racks set offline ('V2:RY3') and in CS1's MY slots, by slot; none where it is blank (twin.ts). */
+  offCards: Record<string, string>
   /** The racks on the Dante network of HY SLOT2 (the panel's switched-on Rios): UNIT ID and model. Not in scenes. */
   online: { unit: number; model: string }[]
   /** HY SLOT2: the DEVICE RACK, the DANTE PATCH and DANTE SETUP (model/dante.ts). Not in scenes. */
@@ -613,6 +616,7 @@ export function createPm7State(): Pm7State {
     racks: [],
     offRacks: [],
     off222: [],
+    offCards: {},
     online: [],
     dante: createDante(),
     usbFiles: [],
@@ -783,6 +787,7 @@ export function parsePm7State(raw: unknown): Pm7State {
   s.dante = repairDante({ ...s.dante, off: (r.dante?.off ?? []) as number[] })
   s.offRacks = [...new Set((Array.isArray(r.offRacks) ? r.offRacks : []).filter((u) => Number.isInteger(u) && u >= 1 && u <= 8))].sort((a, b) => a - b)
   s.off222 = s.offRacks.filter((u) => Array.isArray(r.off222) && r.off222.includes(u))
+  s.offCards = repairCards(r.offCards, s)
   s.online = (Array.isArray(r.online) ? r.online : []).filter((x) => x && Number.isInteger(x.unit) && typeof x.model === 'string').map((x) => ({ unit: x.unit, model: x.model }))
   s.talk.groups = s.talk.groups.map((_, i) => record(r.talk?.groups?.[i], (v) => v === true))
   s.osc.to = record(r.osc?.to, (v) => v === true)

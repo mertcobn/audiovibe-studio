@@ -152,8 +152,10 @@ export function rackOwn(s: S, unit: number): { ha: { input: number; gain: number
 // ---- touches and knobs
 
 export const IO_TWIN = 16
+/** TWINLANe channels: those of a real rack's card ('M1:RY1') are on until taken off, those of one set offline ('V1:RY1') off until put on. */
 /** TWINLANe channels a card asks for in this window: on the network, or as touched and not applied yet. */
-export const twinNow = (s: S, slot: string) => (s.io.twin[slot] !== false) !== s.ui.ioDraft.split(',').includes(slot)
+const twinOn = (s: S, slot: string) => (slot[0] === 'V' ? s.io.twin[slot] === true : s.io.twin[slot] !== false)
+export const twinNow = (s: S, slot: string) => twinOn(s, slot) !== s.ui.ioDraft.split(',').includes(slot)
 /** TWINLANe channels the rack M`unit` uses: 16 a slot of inputs that is on the network. */
 export const rackUses = (s: S, unit: number) => [1, 2, 3, 4, 6].filter((n) => s.io.twin[`M${unit}:RY${n}`] !== false).length * 16
 export function pressIo(d: D, what: string, at: string, v = ''): void {
@@ -179,7 +181,7 @@ export function pressIo(d: D, what: string, at: string, v = ''): void {
     // TWINLANe: touched slots wait for APPLY
     case 'twin': { const l = new Set(d.ui.ioDraft.split(',').filter(Boolean)); if (!l.delete(at)) l.add(at); d.ui.ioDraft = [...l].join(','); return }
     case 'revert': d.ui.ioDraft = ''; return
-    case 'apply': for (const slot of d.ui.ioDraft.split(',').filter(Boolean)) d.io.twin[slot] = d.io.twin[slot] === false; d.ui.ioDraft = ''
+    case 'apply': for (const slot of d.ui.ioDraft.split(',').filter(Boolean)) d.io.twin[slot] = !twinOn(d, slot); d.ui.ioDraft = ''
   }
 }
 /** × of the I/O rack window asks while changes wait for APPLY (OM p.114). */

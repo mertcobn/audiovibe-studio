@@ -42,7 +42,7 @@ const num = (v: unknown, [a, b]: [number, number], home: number) => (typeof v ==
 const isPort = (k: string) => { const m = /^(OMNI|AES|RPIO) (\d+)$/.exec(k); return !!m && Number(m[2]) >= 1 && Number(m[2]) <= (m[1] === 'RPIO' ? 640 : 8) }
 const isOut = (k: string) => { const n = Number(k); return /^\d+$/.test(k) && (n < LOCAL_OUTS || (n >= RACK_OUTS[0] && n < RACK_OUTS[1])) }
 const each = <T,>(raw: unknown, ok: (k: string) => boolean, make: (r: Raw) => T): Record<string, T> => Object.fromEntries(Object.entries(obj(raw)).filter(([k]) => ok(k)).map(([k, v]) => [k, make(obj(v))]))
-const pick = <T,>(raw: unknown, ok: (v: unknown) => boolean) => Object.fromEntries(Object.entries(obj(raw)).filter(([k, v]) => /^(M[1-8]|CS1)(:[A-Z]+\d*(:(in|out))?)?$/.test(k) && ok(v))) as Record<string, T>
+const pick = <T,>(raw: unknown, ok: (v: unknown) => boolean) => Object.fromEntries(Object.entries(obj(raw)).filter(([k, v]) => /^([MV][1-8]|CS1)(:[A-Z]+\d*(:(in|out))?)?$/.test(k) && ok(v))) as Record<string, T>
 /** The nearest step of a Rio's FREQUENCY. */
 export const rioStep = (hz: number) => RIO_HPF_HZ.reduce((best, f, i) => (Math.abs(f - hz) < Math.abs(RIO_HPF_HZ[best] - hz) ? i : best), 0)
 const bool = (v: unknown) => typeof v === 'boolean'
