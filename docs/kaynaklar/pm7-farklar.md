@@ -17,6 +17,7 @@ Görseller: `denetim-on.png`, `denetim-arka.png` (üstte gerçek, altta site), `
 - Ön panel (fotoğraf): knob'lar, fader kafaları, 9-12 tuşları, talkback jakı, ibreli knob'lar, USB yuvaları.
 - Ön kenar hiç yoktu (Yamaha çizimi, OM s. 72): PHONES A/B jakları ve LEVEL knob'ları, BRIGHTNESS, kulaklık askısı. PHONES A ve B ayrı ayrı duyulur, B'nin insert'leri de.
 - Ön kenarın görünüşü (gerçek bir CSD-R7'nin PHONES panelini önden gösteren satış ilanı fotoğrafı, 30 Aralık 2026): gümüş kulaklık askısı, siyah kablo koruyucular, krom jaklar, siyah vidalar, açık gri-mavi plaka, 0 ve 10'a giden ölçek çizgileri. Havalandırma delikleri ve sol ayak bloğu OM s. 72 ile System Setup Guide s. 26'dan.
+- Ön kenarın altı (1 Ocak 2027, Mert'in ekran görüntüsü): yan yanaklar kol dayamada bitiyor, ön yüz altta boşta kalıyor, sol ayak yarıda kesiliyordu. Yanaklar dibe kadar iner, taban ve ayaklar bütün; delikli yüz sağ uçla aynı saç rengi (Yamaha çizimi, ön görünüş).
 - Ekran (OM): menü çubuğunun simgeleri, yanan menü, durum lambaları, [E]; METER, MONITOR, DCA/MUTE pencereleri; rack, recorder, Automixer ve plug-in panellerinin renkleri; BUS SETUP'ta N-1 OWNER başlığı (s. 146).
 - Dynamics, EQ ve HPF'in fabrika değerleri, knob dönüş aralıkları, COMP260'ın altın knob'ları, eğri renkleri.
 - RACK MOUNT > OUTBOARD: dış cihaz insert'i takılır, portları seçilir, ses oradan geçer.
