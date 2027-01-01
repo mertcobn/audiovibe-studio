@@ -197,7 +197,7 @@ export function listFile(d: D, f: Omit<UsbFile, 'dir'>): void {
   const { dir } = d.ui.fs
   d.usbFiles = [{ ...f, dir }, ...d.usbFiles.filter((x) => x.dir !== dir || x.name !== f.name)]
   // a full drive loses its oldest file, never a directory
-  if (d.usbFiles.length > FILES_MAX) { const old = d.usbFiles.findLastIndex((x) => x.type !== DIR && !x.lock); d.usbFiles.splice(old > 0 ? old : FILES_MAX, 1) }
+  if (d.usbFiles.length > FILES_MAX) { const old = d.usbFiles.reduce((at, x, i) => (x.type !== DIR && !x.lock ? i : at), -1); d.usbFiles.splice(old > 0 ? old : FILES_MAX, 1) }
   d.ui.fs.row = 0
 }
 /** The text the keyboard of the save window writes into. */

@@ -37,6 +37,7 @@ export function PsuRow({ t, x, y, a, b }: { t: Tools; x: number; y: number; a?: 
 /** The front of an I/O rack as the small pictures show it (online manual p.254, p.283): its +48V lamp, and the bar of its state (green, yellow, or VIRTUAL while it is set offline). */
 export function RackFront({ t, box: [x0, y0, x1, y1], small, v48, status, virtual }: { t: Tools; box: [number, number, number, number]; small?: boolean; v48?: boolean; status?: string; virtual?: boolean }) {
   const [w, h] = [x1 - x0, y1 - y0]
+  const bar = Math.max(h * 0.17, 12)
   const dots = (cols: number, rows: number, fx: number, fw: number) => range(cols).map((c) => range(rows).map((k) => <circle key={`${c}${k}`} cx={t.x(x0 + w * (fx + ((c + 0.5) * fw) / cols), y0 + h * ((k + 0.7) / (rows + 0.4)))} cy={t.y(y0 + h * ((k + 0.7) / (rows + 0.4)))} r={small ? 0.7 : 0.9} fill={c === 4 ? '#c9c4b8' : '#15181f'} />))
   return (
     <g pointerEvents="none">
@@ -44,7 +45,7 @@ export function RackFront({ t, box: [x0, y0, x1, y1], small, v48, status, virtua
       {small ? dots(6, 3, 0.36, 0.44) : dots(6, 12, 0.24, 0.58)}
       {v48 !== undefined && <>{t.rect(x0 - w * 0.02, y1 - h * 0.34, x0 + w * 0.42, y1 - h * 0.18, v48 ? '#c62a22' : '#2b2d31', 1)}{t.text(x0 + w * 0.2, y1 - h * 0.26, 8, '+48V', v48 ? '' : 'is-dark')}</>}
       {status && t.rect(x0, y1 - h * 0.18, x1, y1, status)}
-      {virtual && <>{t.rect(x0 + w * 0.03, y1 - h * 0.17, x1 - w * 0.03, y1 - h * 0.01, '#e3df43')}{t.text((x0 + x1) / 2, y1 - h * 0.085, 9, 'VIRTUAL', 'is-dark')}</>}
+      {virtual && <>{t.rect(x0 + w * 0.03, y1 - bar, x1 - w * 0.03, y1 - h * 0.01, '#e3df43')}{t.text((x0 + x1) / 2, y1 - bar / 2, 9, 'VIRTUAL', 'is-dark')}</>}
     </g>
   )
 }
