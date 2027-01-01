@@ -2,11 +2,11 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
 import { DANTE_MIXERS, deviceType } from '../../domain/catalog'
-import { deviceModel, DM7 } from '../../domain/deviceModels'
+import { deviceModel } from '../../domain/deviceModels'
 import { deviceOn } from '../../domain/listen'
 import { setupStatus } from '../../domain/status'
 import { networkRacks, networkRios } from '../../domain/units'
-import { controlOf, controlOwner, isRequiredSplitter, removeDevice, renameDevice, type Device, type Workspace } from '../../domain/workspace'
+import { isRequiredSplitter, removeDevice, renameDevice, type Device, type Workspace } from '../../domain/workspace'
 import { usePanel } from '../../state/PanelProvider'
 import { Button } from '../../ui/Button'
 import { Dialog } from '../../ui/Dialog'
@@ -65,7 +65,6 @@ const RearTab = lazyView(() => import('./RearTab'))
 const Cl5RearTab = lazyView(() => import('./Cl5RearTab'))
 const X32Tab = lazyView(() => import('./X32Tab'))
 const Dm7Tab = lazyView(() => import('./Dm7Tab'))
-const Dm7CtlTab = lazyView(() => import('./Dm7CtlTab'))
 const Pm7Tab = lazyView(() => import('./Pm7Tab'))
 
 /** Sekmelerin ön/arka seçimi, oturum boyunca proje ve cihaz başına (cihaz kimlikleri projeler arasında tekrar eder). */
@@ -120,9 +119,7 @@ function DeviceViewTab({ ws, device, view }: { ws: Workspace; device: Device; vi
     redraw((n) => n + 1)
     setJack(null)
   }
-  // DM7 Control, Side Car seçiliyken DM7'nin sağına takılı çizilir (açılışta öyle); Remote'ta yalnız kendi sekmesinde
-  const sidecar = !rear && !!controlOf(ws, device.id) && (ws.deviceState?.[device.id] as { ctl?: { mode?: string } } | undefined)?.ctl?.mode !== 'Remote'
-  const size = rear ? rearView : sidecar ? { ...view, width: DM7.sidecar } : view
+  const size = rear ? rearView : view
   const enabled = (id: string) => deviceType(device.type).jacks.some((j) => j.id === id && j.enabled)
   const pick = (id: string) => setJack((cur) => (cur === id || !enabled(id) ? null : id))
   const { full } = useFullscreen()
@@ -134,9 +131,7 @@ function DeviceViewTab({ ws, device, view }: { ws: Workspace; device: Device; vi
           overlay={jack && <JackMenu ws={ws} device={device} jackId={jack} onClose={close} />}
           controls={rearView && <FlipButton rear={rear} onFlip={flip} />}>
           {device.type === 'dm7' ? (
-            <Dm7Tab ws={ws} device={device} rear={rear} sidecar={sidecar} selected={jack} onJack={pick} />
-          ) : device.type === 'dm7ctl' ? (
-            <Dm7CtlTab ws={ws} device={device} rear={rear} />
+            <Dm7Tab ws={ws} device={device} rear={rear} selected={jack} onJack={pick} />
           ) : device.type === 'pm7' ? (
             <Pm7Tab ws={ws} device={device} rear={rear} selected={jack} onJack={pick} />
           ) : device.type === 'x32' ? (
@@ -185,6 +180,5 @@ export function deviceLed(ws: Workspace, device: Device) {
   if (line) return line.led
   // CL5 ile Rio arasında kablo yok, Dante var: ağda açık bir Rio varsa bağlıdır
   if (DANTE_MIXERS.has(device.type) && (networkRios(ws, (id) => deviceOn(ws, id)).length > 0 || (device.type === 'pm7' && networkRacks(ws, (id) => deviceOn(ws, id)).length > 0))) return 'ok'
-  if (controlOwner(ws, device.id)) return 'ok'
   return ws.cables.some((c) => c.from.startsWith(`${device.id}:`) || c.to.startsWith(`${device.id}:`)) ? 'ok' : 'off'
 }

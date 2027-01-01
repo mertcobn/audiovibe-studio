@@ -40,7 +40,7 @@ Yukarıdaki eski satırlarla çelişirse bu bölüm geçerlidir.
 - Katman (`TopLayer`) `.dm7-screen` dışında çizilir: içindeki yazılar için sınıfı kendisi taşımalı, yoksa siyah kalır.
 - FX türleri `model/fxTypes.ts` (sıra önemli: kayıt ve `rackParams.ts` yere göre okur, yeni ayar sona eklenir), CL5'te olmayan efektlerin sesi `audio/ownFx.ts`; tempo ve Key In `model/rack.ts`. Açık noktalar `docs/kaynaklar/dm7-farklar.md` "Ekleme · 1 Ocak 2027".
 - Yapılmaz (Mert listeden çıkardı, 1 Ocak 2027): AUTOMIXER, GPI ve MIDI sahne olayları.
-- Açık: yüzey bağlantısı, SURROUND, delay compensation'ın taban gecikmesi TODO(verify), gerçek `.dm7f`.
+- Açık: yüzey bağlantısı, SURROUND, DM7 Control donanımı, delay compensation'ın taban gecikmesi TODO(verify), gerçek `.dm7f`.
 
 ## 28 Aralık 2026 akşam (kılavuz eklemeleri)
 - GANG `state.chGang.gain/delay` (eş başına), `model/chjob.ts` `gangPair`; delay noktası `channels[].delay.point`, worklet `delayAt`; DELAY SCALE `setup.delayScale` (CL5'in `model/delay`'i); TO STEREO penceresi `ChWin 'tostereo'`, LCR `channels[].lcr/csr`, `model/lcr.ts`; CH LINK 52 giriş / 30 çıkış (`Bus.link`, `syncLinks` içinde `syncOutLinks`); sahne `protect`, `sceneOrder`, `selectCurrent`; `state.loudness` (LOUDNESS METER SETUP). Ayrıntı: `docs/kaynaklar/dm7-farklar.md` son bölüm.
@@ -57,9 +57,3 @@ Yukarıdaki eski satırlarla çelişirse bu bölüm geçerlidir.
 - `model/danteNet.ts`: cihaz rafı ve DANTE PATCH. `dante.ins[n]` '' = UNIT ID kuralı, 'NONE' = boş, 'Y1.5' = seçilmiş; `off` = elle çıkarılan Rio'lar (sessiz). Ağ `live.ts` `online`, `setDm7Devices` ile panelden gelir.
 - `model/ports.ts`: OMNI / AES / DANTE OUT ayarları; giriş kazançları worklet'e `inputs.gains`, çıkışlar `gains.out` ile gider. OMNI IN HPF'si motorun head amp'ında (`rearHpf`).
 - Ekranlar `ui/screen/UserPages.tsx`, `DantePages.tsx`, `ConsoleIo.tsx`; pencere alanlarına yazı `touch.ts` `kbdField` + `useTyped`.
-
-## DM7 Control (1 Ocak 2027)
-- `model/ctl.ts` ünitenin ayarları (`state.ctl`); `ui/ctl/fns.ts` tuş ve knob işlevleri (`Function|Parameter…`), yeni işlev oraya eklenir, atama penceresi listeyi oradan alır. Yerler fotoğrafın pikselinde (`ui/ctl/Body.tsx` `wall`, `deck`).
-- `live.ts` `ctl`: ünite bağlı ve açık; panel `setDm7Control` ile söyler. Remote'ta sahne ve ışıklar `ctl.scene`, `ctl.lights`.
-- PREVIEW: `model/scenes.ts` `previewScene`; motor (`held()`) bu sırada eski sesi çalar, kayıt yapılmaz.
-- Sınama sayfası: `?side=ctl`, `?side=ctlrear`, `?side=sidecar`.

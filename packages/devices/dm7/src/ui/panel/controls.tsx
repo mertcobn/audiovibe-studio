@@ -8,10 +8,10 @@ import { CX, grow, leanAt, px, r2, ROW, SLOT_DX } from './geo'
 import { T } from './T'
 
 /** svg units per client pixel of the panel (the panel may be scaled; jsdom has no layout: 1). */
-export function unit(el: Element): number {
+function unit(el: Element): number {
   const svg = el.closest('svg')
   const h = svg?.getBoundingClientRect().height ?? 0
-  return h > 0 ? (Number(svg?.getAttribute('viewBox')?.split(' ')[3]) || C.height) / h : 1
+  return h > 0 ? C.height / h : 1
 }
 
 export type KeyKind = 'sel' | 'cue' | 'on' | 'sq' | 'dk'
@@ -139,7 +139,7 @@ export function Knob({ id, x, y, chrome = false, onTurn }: { id: string; x: numb
 }
 
 /** The fader cap standing at y 0 on the slot's line; m: lean of the slot, from the middle of the console. */
-export const CapArt = memo(function CapArt({ m, red }: { m: number; red: boolean }) {
+const CapArt = memo(function CapArt({ m, red }: { m: number; red: boolean }) {
   // the cap stands up from the deck: each of its faces sits a little off the slot's line, its inner side shows
   const at = (dx: number, y: number) => `${r2(dx + m * (y < -8.3 ? (y + 25.6) * 0.2 : y < 1.2 ? 9.3 + (y + 7.5) * 1.84 : 26))} ${r2(y)}`
   const slot = (dx: number, y: number) => `${r2(dx + m * y)} ${y}`
@@ -168,7 +168,7 @@ export const CapArt = memo(function CapArt({ m, red }: { m: number; red: boolean
 })
 
 /** Mouse wheel / touchpad: a 100 px notch moves the cap 15 % of its travel (as the CL5's 1.5 steps a px). */
-export const FADER_WHEEL = 0.0015
+const FADER_WHEEL = 0.0015
 /**
  * A fader, held only by its cap as on the CL5 (Mert, 10 Dec 2026): a press on the slot does nothing (no
  * jump), the cap follows the pointer from where it was taken (SHIFT: fine, 1/5), the wheel moves it only

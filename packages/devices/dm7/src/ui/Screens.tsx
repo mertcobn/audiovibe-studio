@@ -23,7 +23,6 @@ import { insertsOf } from '../model/rack'
 import { openUtil, stepScene, UTIL_PAGES } from '../model/panel'
 import { decodeDm7File, dm7fName, encodeDm7f, encodeDm7Json } from '../model/dm7f'
 import { applyComp, applyFader, applyHa, assignAssist, compProposal, faderProposals, haProposal } from '../model/assist'
-import { saveInternal } from '../model/files'
 import { monitorLevel, monitorOut, monitorSel, monitorSource, selectDefine, selectMonitor, stepMonitorLevel, toggleMonitorOut } from '../model/monitor'
 import { Dialog } from './screen/parts'
 import { answer, askText, request } from '../model/confirm'
@@ -964,6 +963,12 @@ function UtilMeterSlim() {
   )
 }
 
+/** A console file: everything but the stored files themselves, the user keys (and the screens' state). */
+export function fileData(s: Dm7State): string {
+  const { files: _files, ui: _ui, users: _users, ...rest } = s
+  return JSON.stringify(rest)
+}
+
 /** UTILITY › SAVE/LOAD (RM SAVE/LOAD screen): INTERNAL / USB1 / USB2, the file list (name, date, comment), Save and
  * Load, and Delete for the checked file. USB1 is the computer: Save downloads a .dm7f and a JSON file, Load opens either (model/dm7f.ts: this site's
  * own layout, the real one is not published). USB2 has no drive. */
@@ -971,7 +976,11 @@ function UtilSaveLoad({ s, edit }: { s: Dm7State; edit: Edit }) {
   const [vol, setVol] = useState(0)
   const [pick, setPick] = useState(-1)
   const files = vol === 0 ? s.files : []
-  const save = () => edit(saveInternal)
+  const save = () => edit((d) => {
+    let n = d.files.length + 1
+    while (d.files.some((f) => f.name === `DM7_${String(n).padStart(3, '0')}`)) n++
+    d.files.push({ name: `DM7_${String(n).padStart(3, '0')}`, comment: '', stamp: new Date().toISOString().slice(0, 16).replace('T', ' '), data: fileData(d as Dm7State) })
+  })
   const [err, setErr] = useState(false)
   const loadState = (st: Dm7State) => edit((d) => {
     for (const k of Object.keys(st) as (keyof Dm7State)[]) if (k !== 'files' && k !== 'ui' && k !== 'users') (d as Record<string, unknown>)[k] = st[k]

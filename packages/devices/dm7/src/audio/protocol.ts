@@ -104,7 +104,7 @@ export interface WorkletGains {
   mon: {
     /** MONITOR A's and B's DEFINE: output nodes (MIX, MATRIX, ST_L/ST_R, STB_L/STB_R), post fader; L nodes left, R right, others both.
      * `sel`: the monitor the PHONES hear (0 A, 1 B); `outA`/`outB`: each MONITOR OUT's level (0 with Output off). */
-    srcsA: number[]; srcsB: number[]; sel: number; outA: number; outB: number; dims: number[]
+    srcsA: number[]; srcsB: number[]; sel: number; outA: number; outB: number; dim: number
     /** MONITOR A, B: delay in ms (its cue's too), Out Mode, Center CH, CUE and COMM Interrupt, Insert ON, and whether STEREO B is the centre. */
     bus: { delay: number; mode: 'DOWNMIX' | 'MONO' | 'LCR'; center: boolean; cueInt: boolean; comm: boolean; ins: boolean }[]
     stbCentre: boolean

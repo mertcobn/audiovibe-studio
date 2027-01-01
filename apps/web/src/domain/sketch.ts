@@ -7,7 +7,7 @@ export interface SketchEdge { from: string; to: string; dashed: boolean }
 export interface Sketch { columns: SketchNode[][]; edges: SketchEdge[] }
 
 /** Sinyal yönünde kolonlar. */
-const COLUMN: Record<Exclude<Category, 'controller'>, number> = { source: 0, splitter: 1, stagebox: 2, mixer: 3, iem: 4, speaker: 4 }
+const COLUMN: Record<Category, number> = { source: 0, splitter: 1, stagebox: 2, mixer: 3, iem: 4, speaker: 4 }
 const MAX_PER_COLUMN = 3
 
 /**
@@ -25,8 +25,7 @@ export function wiringSketch(ws: Workspace): Sketch {
   }
   for (const d of ws.devices) {
     const t = findDeviceType(d.type)
-    // DM7 Control, DM7'sinin parçası: ayrı kutusu yok
-    if (!t || t.category === 'controller') continue
+    if (!t) continue
     const col = cols[COLUMN[t.category]]
     if (t.category === 'iem' || t.category === 'speaker') {
       nodeOf.set(d.id, d.type)

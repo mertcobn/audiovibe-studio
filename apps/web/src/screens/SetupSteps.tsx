@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { catalogByName, CONTROL_TYPE, deviceType, findDeviceType, type Category } from '../domain/catalog'
+import { catalogByName, findDeviceType, type Category } from '../domain/catalog'
 import { addDevice, isRequiredSplitter, limitFor, removeDevice, SOON_SOURCES, SOURCE_KINDS, toggleSource, type Device, type Workspace } from '../domain/workspace'
 import { rioLines } from '../domain/status'
 import { usePanel } from '../state/PanelProvider'
@@ -39,10 +39,6 @@ function StepCard({ n, step, done, warn, optional = false, children }: { n: numb
     </section>
   )
 }
-
-/** Kategorinin türleri; DM7 eklenince hemen altına DM7 Control de gelir. */
-const typesOf = (cat: Category, ws: Workspace) =>
-  catalogByName(cat).flatMap((d) => (d.type === 'dm7' && ws.devices.some((x) => x.type === 'dm7') ? [d, deviceType(CONTROL_TYPE)] : [d]))
 
 /** Açmak için eksik olanlar: mikser ve ses kaynağı (Sessiz de seçimdir). */
 export function missingSteps(ws: Workspace): Step[] {
@@ -108,7 +104,7 @@ export function SetupSteps({ ws, warn = false }: { ws: Workspace; warn?: boolean
                 <div key={cat}>
                   {categories.length > 1 && <h3 className="mb-1 text-xs text-muted">{t(`equipment.category.${cat}`)}</h3>}
                   <ul className="flex flex-col gap-1.5">
-                    {typesOf(cat, ws).map((d) => {
+                    {catalogByName(cat).map((d) => {
                       const limit = limitFor(ws, d.type)
                       const added = ws.devices.filter((x) => x.type === d.type)
                       return (

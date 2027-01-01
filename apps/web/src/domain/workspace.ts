@@ -1,7 +1,7 @@
 import type { Listen } from './listen'
 import { repatch } from '@audiovibe/pm7/model'
 import { deviceOn, networkBoxes, networkRacks, withUnits } from './units'
-import { CONTROL_TYPE, DANTE_MIXERS, deviceType, FEEDS, findDeviceType, RACK_TYPE, shortName, type JackSpec } from './catalog'
+import { DANTE_MIXERS, deviceType, FEEDS, findDeviceType, RACK_TYPE, shortName, type JackSpec } from './catalog'
 import { CATEGORY_LIMITS, MAX_LABEL_LENGTH } from './limits'
 import { uploadJacks, type UploadChannel } from './uploads'
 import { DAW_DEVICE_ID, DEFAULT_DAW_CHANNELS, MAX_DAW_CHANNELS, dawJacks } from './daw'
@@ -136,21 +136,9 @@ function nextNumber(ws: Workspace, prefix: string): number {
   return max + 1
 }
 
-/** DM7 Control'ün DM7'si aynı numaralı olandır: 'dm7ctl-2' → 'dm7-2'. Başka bir şeyse ya da DM7'si yoksa undefined. */
-export function controlOwner(ws: Workspace, deviceId: string): Device | undefined {
-  const d = ws.devices.find((x) => x.id === deviceId && x.type === CONTROL_TYPE)
-  return d && ws.devices.find((x) => x.type === 'dm7' && x.id === ownerId(d.id))
-}
-/** Bu DM7'nin DM7 Control'ü. */
-export const controlOf = (ws: Workspace, dm7Id: string): Device | undefined => ws.devices.find((d) => d.type === CONTROL_TYPE && ownerId(d.id) === dm7Id)
-const ownerId = (controlId: string) => controlId.replace(/^dm7ctl-/, 'dm7-')
-/** DM7 Control'ü olmayan ilk DM7. */
-const bareDm7 = (ws: Workspace) => ws.devices.find((d) => d.type === 'dm7' && !controlOf(ws, d.id))
-
 /** Bu tür eklenemiyorsa hangi sınıra takıldığı; eklenebiliyorsa null. */
 export function limitFor(ws: Workspace, type: string): Limit | null {
   const t = deviceType(type)
-  if (type === CONTROL_TYPE) return bareDm7(ws) ? null : { scope: 'type', max: ws.devices.filter((d) => d.type === 'dm7').length }
   const sameType = ws.devices.filter((d) => d.type === type).length
   if (t.maxPerWorkspace !== undefined && sameType >= t.maxPerWorkspace) return { scope: 'type', max: t.maxPerWorkspace }
   const catMax = CATEGORY_LIMITS[t.category]
@@ -168,7 +156,7 @@ export function addDevice(
   const t = deviceType(type)
   const limit = limitFor(ws, type)
   if (limit) return { ok: false, error: 'limit', limit }
-  const n = type === CONTROL_TYPE ? Number(bareDm7(ws)!.id.slice('dm7-'.length)) : nextNumber(ws, t.idPrefix)
+  const n = nextNumber(ws, t.idPrefix)
   const device: Device = { id: `${t.idPrefix}-${n}`, type, label: `${shortName(t)} ${n}` }
   // Yeni PA ve Sub, açılıştaki gibi dinlenir.
   const listen = ws.listen && (type === 'pa' || type === 'sub') ? { ...ws.listen, on: [...ws.listen.on, device.id] } : ws.listen
@@ -570,8 +558,8 @@ export function moveDevice(ws: Workspace, deviceId: string, toIndex: number): Wo
 
 export const LEGACY_BAND = 'band-multitrack'
 
-/** Sitede artık olmayan cihazlar (Mert, 9 Aralık 2026: Rio1608'ler kalktı; 26 Aralık 2026: Ri8-D ve Ro8-D de). */
-export const RETIRED = ['rio1608d', 'rio1608d2', 'rio1608d3', 'ri8d', 'ro8d']
+/** Sitede artık olmayan cihazlar (Mert, 9 Aralık 2026: Rio1608'ler kalktı; 26 Aralık 2026: Ri8-D ve Ro8-D de; 1 Ocak 2027: DM7 Control). */
+export const RETIRED = ['rio1608d', 'rio1608d2', 'rio1608d3', 'ri8d', 'ro8d', 'dm7ctl']
 
 /** Kalkan cihazlar, kabloları ve kayıtları düşer. */
 function dropRetired(ws: Workspace): Workspace {
@@ -589,7 +577,7 @@ function dropRetired(ws: Workspace): Workspace {
 
 /** Kayıtta ya da dosyada kalamayacak cihaz. Splitter sınırı sonradan geldi (1 Ocak 2027): eski projedeki fazlası kalır, yalnız yenisi eklenmez. */
 export function exceedsLimit(ws: Workspace, type: string): boolean {
-  return type !== SPLITTER && type !== CONTROL_TYPE && limitFor(ws, type) !== null
+  return type !== SPLITTER && limitFor(ws, type) !== null
 }
 
 /** Elle bozulmuş kayıt: sınırı aşan cihazlar (ve kabloları) düşer; ilk eklenenler kalır. */
@@ -600,10 +588,6 @@ export function dropOverLimit(ws: Workspace): Workspace {
     if (findDeviceType(d.type) && exceedsLimit(kept, d.type)) gone.push(d.id)
     else kept = { ...kept, devices: [...kept.devices, d] }
   }
-  // DM7'si olmayan DM7 Control de düşer
-  const alone = kept.devices.filter((d) => d.type === CONTROL_TYPE && !controlOwner(kept, d.id)).map((d) => d.id)
-  if (alone.length) kept = { ...kept, devices: kept.devices.filter((d) => !alone.includes(d.id)) }
-  gone.push(...alone)
   if (!gone.length) return ws
   const of = (end: string) => gone.includes(end.slice(0, end.indexOf(':')))
   const deviceState = ws.deviceState && Object.fromEntries(Object.entries(ws.deviceState).filter(([id]) => !gone.includes(id)))
@@ -657,9 +641,6 @@ export function setDeviceState(ws: Workspace, deviceId: string, state: unknown):
 
 export function removeDevice(ws: Workspace, deviceId: string): Workspace {
   if (isRequiredSplitter(ws, deviceId)) return ws
-  // DM7 çıkınca DM7 Control'ü de çıkar
-  const control = ws.devices.some((d) => d.id === deviceId && d.type === 'dm7') && controlOf(ws, deviceId)
-  if (control) ws = removeDevice(ws, control.id)
   const before = ws
   if (ws.devices.some((d) => d.id === deviceId && d.type === SPLITTER)) ws = bypassSplitter(ws, deviceId)
   ws = leaveRack(ws, deviceId)
