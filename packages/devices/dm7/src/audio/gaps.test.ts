@@ -219,6 +219,76 @@ describe('send, Direct Out and insert points (RM p.117, p.161, p.258-259)', () =
   })
 })
 
+describe('MONITOR (RM p.225-228, p.235-236): delay, Center, Out Mode, plug-ins', () => {
+  const jacks = ['monAL', 'monAR', 'monAC', 'monBL', 'monAML', 'monAMC']
+  /** CH 1 (0.5) left, CH 2 (0.25) right, MONITOR A's outputs on OMNI OUT 1-3. */
+  const mon = (fn: (d: Draft<Dm7State>) => void, hz = 0) => mixer((d) => { d.monitor.level = 0; jacks.forEach((j, k) => { d.patch.outputs[k] = j }); fn(d) }, hz)
+  const at = (m: ReturnType<typeof mixer>, blocks = 60) => { m.run(200); m.run(blocks); return m.meters().jacks.slice(0, 6) }
+  /** STEREO B as the centre: MONO path, CH 1 only, in DEFINE 1. */
+  const centre = (d: Draft<Dm7State>) => { d.mono.monoSum = true; d.channels[0].toStereo = d.channels[1].toStereo = false; d.channels[0].toStereoB = true; const def = d.monitor.defines[0]; def[def.length - 2] = def[def.length - 1] = true }
+  it('the delay holds the monitor and, at Post Delay, the phones; METER OUT and Pre Delay are not delayed', () => {
+    const late = (fn: (d: Draft<Dm7State>) => void) => { const m = mon((d) => { d.monitor.mon[0].delay = { on: true, ms: 100 }; fn(d) }); const r = m.run(30); return { ...r, jacks: m.meters().jacks, m } }
+    const a = late(() => {})
+    expect([a.l, a.jacks[0]]).toEqual([0, 0])
+    expect(a.jacks[4]).toBeCloseTo(0.5, 3)
+    expect(a.m.run(60).l).toBeCloseTo(0.5, 3)
+    expect(late((d) => { d.monitor.ph[0].monPre = true }).l).toBeCloseTo(0.5, 3)
+    expect(late((d) => { d.monitor.mon[0].delay.on = false }).l).toBeCloseTo(0.5, 3)
+  })
+  it('the cue goes through the same delay, or before it with Point CUE at Pre Delay', () => {
+    const cue = (pre: boolean) => { const m = mon((d) => { d.monitor.mon[0].delay = { on: true, ms: 100 }; d.monitor.ph[0].cuePre = pre; toggleCueChannel(d, 0) }); return m.run(30).l }
+    expect(cue(false)).toBe(0)
+    expect(cue(true)).toBeCloseTo(0.5, 3)
+  })
+  it('LCR: the centre has its own output; LR + C DOWNMIX puts it in L and R at -3 dB; Center CH off leaves it out', () => {
+    const side = at(mon((d) => { centre(d) }))[2]
+    expect(side).toBeGreaterThan(0.1)
+    const lcr = at(mon(centre))
+    expect([lcr[0], lcr[1]]).toEqual([0, 0])
+    expect(lcr[5]).toBeCloseTo(side, 4)
+    const down = at(mon((d) => { centre(d); d.monitor.mon[0].mode = 'DOWNMIX' }))
+    expect(down[0]).toBeCloseTo(side * Math.SQRT1_2, 3)
+    expect(down[1]).toBeCloseTo(side * Math.SQRT1_2, 3)
+    expect(down[2]).toBe(0)
+    for (const mode of ['LCR', 'DOWNMIX', 'MONO']) expect(at(mon((d) => { centre(d); d.monitor.mon[0].mode = mode; d.monitor.mon[0].center = false })).slice(0, 3), mode).toEqual([0, 0, 0])
+  })
+  it('the phones hear the centre in both ears until their Center CH is off', () => {
+    const ph = (on: boolean) => mon((d) => { centre(d); d.monitor.ph[0].center = on }).run(60)
+    expect(ph(true).l).toBeGreaterThan(0.1)
+    expect(ph(true).r).toBeCloseTo(ph(true).l, 5)
+    expect(ph(false)).toEqual({ l: 0, r: 0 })
+  })
+  it('MONO: L and R at -3 dB each on both outputs', () => {
+    const j = at(mon((d) => { d.monitor.mon[0].mode = 'MONO' }))
+    expect(j[0]).toBeCloseTo(0.75 * Math.SQRT1_2, 3)
+    expect(j[1]).toBeCloseTo(j[0], 5)
+  })
+  it('CUE Interrupt plays the cue on the monitor outputs, COMM Interrupt adds COMM', () => {
+    const j = (on: boolean) => at(mon((d) => { d.monitor.mon[0].cueInt = on; toggleCueChannel(d, 1) }))
+    expect(j(true)[0]).toBeCloseTo(0.25, 3)
+    expect(j(false)[0]).toBeCloseTo(0.5, 3)
+    const comm = (on: boolean) => at(mon((d) => { d.patch.inputs[1] = 'NONE'; Object.assign(d.monitor.comm, { src: 2, hpfOn: false }); d.monitor.mon[0].comm = on }))[1]
+    expect(comm(false)).toBe(0)
+    expect(comm(true)).toBeCloseTo(0.25, 2)
+  })
+  it('the dimmer is on the monitor outputs, not in the phones', () => {
+    const m = mon((d) => { d.monitor.dim = true; d.monitor.dimLevel = -20 })
+    expect(at(m)[0]).toBeCloseTo(0.05, 3)
+    expect(m.run(60).l).toBeCloseTo(0.5, 3)
+  })
+  it('plug-ins on MONITOR L/R/C and on PHONES, each with its Insert ON', () => {
+    const put = (d: Draft<Dm7State>, r: number, ch: number) => { setPremiumType(d, r, 'Portico5033'); d.rack.premium[r].ch = ch; d.rack.premium[r].params = JSON.stringify({ ...JSON.parse(d.rack.premium[r].params), TRIM: -6 }) }
+    const m = mon((d) => { put(d, 0, 120); put(d, 1, 126) }, 1000)
+    const j = at(m, 200)
+    expect(db(j[0], 0.5)).toBeCloseTo(-6, 0)
+    expect(db(j[1], 0.25)).toBeCloseTo(0, 0)
+    expect(db(m.run(200).l, 0.5)).toBeCloseTo(-6, 0)
+    m.edit((d) => { d.monitor.mon[0].insOn = false; d.monitor.phIns = false })
+    expect(db(at(m, 200)[0], 0.5)).toBeCloseTo(0, 0)
+    expect(db(m.run(200).l, 0.5)).toBeCloseTo(0, 0)
+  })
+})
+
 describe('OSCILLATOR (RM p.239-241)', () => {
   const osc = (f: (o: Dm7State['monitor']['osc']) => void) => mixer((d) => { d.channels[0].fader = d.channels[1].fader = -138; Object.assign(d.monitor.osc, { on: true, level: -6 }); f(d.monitor.osc) })
   it('plays into an input channel, into MONITOR', () => {

@@ -17,7 +17,7 @@ import { makeInsert, type Insert } from './insert'
 import { Tape } from './tape'
 import { RtaBank } from './rta'
 import { Loudness } from './loudness'
-import { MONA_ML, MONA_MR, MONB_ML, MONB_MR, CUE_BL, CUE_BR, CUE_L, CUE_R, MATRIX0, MIX0, MIX_STRIDE, MONA_L, MONA_R, MONB_L, MONB_R, N_JACKS, N_MATRICES, N_MIXES, N_NODES, N_STRIPS, ST_L, ST_R, STB_L, STB_R, STRIP_STRIDE, CUE_POST, CUE_RAW, CUE_REC, TAP_FADER, TAP_POST, type CueBus, type Dm7Peaks, type Dm7Piece, type StripProc, type ToDm7Worklet, type WorkletGains } from './protocol'
+import { MONA_C, MONA_MC, MONB_C, MONB_MC, MONA_ML, MONA_MR, MONB_ML, MONB_MR, CUE_BL, CUE_BR, CUE_L, CUE_R, MATRIX0, MIX0, MIX_STRIDE, MONA_L, MONA_R, MONB_L, MONB_R, N_JACKS, N_MATRICES, N_MIXES, N_NODES, N_STRIPS, ST_L, ST_R, STB_L, STB_R, STRIP_STRIDE, CUE_POST, CUE_RAW, CUE_REC, TAP_FADER, TAP_POST, type CueBus, type Dm7Peaks, type Dm7Piece, type StripProc, type ToDm7Worklet, type WorkletGains } from './protocol'
 
 declare class AudioWorkletProcessor {
   readonly port: MessagePort
@@ -179,7 +179,9 @@ const EMPTY_GAINS = (): WorkletGains => ({
   matrices: Array<number>(N_MATRICES).fill(0),
   jacks: Array<number>(N_JACKS).fill(-1),
   phones: 0,
-  mon: { srcsA: [ST_L, ST_R], srcsB: [], sel: 0, outA: 1, outB: 1, mono: false, dim: 1, cueInt: true, comm: [1, 1], cueA: { src: [], level: 1, mono: false }, cueB: { src: [], level: 0, mono: false } },
+  mon: { srcsA: [ST_L, ST_R], srcsB: [], sel: 0, outA: 1, outB: 1, dim: 1, stbCentre: false,
+    bus: [0, 1].map(() => ({ delay: 0, mode: 'LCR', center: true, cueInt: true, comm: true, ins: true })), ph: { cueInt: true, comm: true, center: true, monPre: false, cuePre: false, ins: true },
+    cueA: { src: [], level: 1, mono: false }, cueB: { src: [], level: 0, mono: false } },
   direct: Array<number>(N_STRIPS).fill(0),
   points: Array<null>(N_STRIPS).fill(null),
   post: Array<null>(N_STRIPS).fill(null),
@@ -288,6 +290,45 @@ class Talk {
   }
 }
 
+const bufs = (n: number) => Array.from({ length: n }, () => new Float32Array(Q))
+
+/** MONITOR A or B: L, R, C before and after its delay and at its output, and its CUE (L, R) before and after the same delay. */
+class MonitorBus {
+  pre = bufs(3)
+  cue = bufs(2)
+  out = bufs(3)
+  post: Float32Array[] = this.pre
+  cuePost: Float32Array[] = this.cue
+  private late: Float32Array[] | null = null
+  private lines: Float32Array[] = []
+  private at = 0
+  /** `ms` 0: no delay, nothing kept. */
+  delay(ms: number) {
+    const n = Math.round((ms * sampleRate) / 1000)
+    if (!n) {
+      this.late = null
+      this.lines = []
+      this.post = this.pre
+      this.cuePost = this.cue
+      return
+    }
+    if (!this.late) {
+      this.late = bufs(5)
+      this.lines = this.late.map(() => new Float32Array(Math.ceil((sampleRate * MAX_DELAY) / 1000 / Q + 1) * Q))
+      this.post = this.late.slice(0, 3)
+      this.cuePost = this.late.slice(3)
+    }
+    const len = this.lines[0].length
+    ;[...this.pre, ...this.cue].forEach((x, k) => {
+      const l = this.lines[k]
+      const o = this.late![k]
+      l.set(x, this.at)
+      for (let i = 0; i < Q; i++) o[i] = l[(this.at + i - n + len) % len]
+    })
+    this.at = (this.at + Q) % len
+  }
+}
+
 class Dm7Processor extends AudioWorkletProcessor {
   private strips: Strip[]
   /** MIX, STEREO and MATRIX sums. */
@@ -327,19 +368,16 @@ class Dm7Processor extends AudioWorkletProcessor {
   private geq = new Map<number, FilterStage[]>()
   private phL = new Float32Array(Q)
   private phR = new Float32Array(Q)
-  private monL = new Float32Array(Q)
-  private monR = new Float32Array(Q)
-  private monBL = new Float32Array(Q)
-  private monBR = new Float32Array(Q)
-  private cueL = new Float32Array(Q)
-  private cueR = new Float32Array(Q)
-  private cueBL = new Float32Array(Q)
-  private cueBR = new Float32Array(Q)
+  private monitors = [new MonitorBus(), new MonitorBus()]
+  /** The Premium racks on MONITOR A L/R/C, B L/R/C and PHONES L/R (model/rack.ts MON_INSERTS), in rack order. */
+  /** The plug-ins with a Key In. */
+  private keyed: Insert[] = []
+  private monPrems: { run: Insert; key?: number }[][] = Array.from({ length: 8 }, () => [])
   private pCue = [0, 0, 0, 0]
   private pTalk = [0, 0]
   private pOsc = [0, 0]
   private pRec = [0, 0, 0, 0]
-  private pMon = [0, 0]
+  private pMon = [0, 0, 0, 0, 0, 0]
   private loud = new Loudness(sampleRate)
   private jackBufs = Array.from({ length: N_JACKS }, () => new Float32Array(Q))
   private pIn = new Float32Array(N_STRIPS)
@@ -388,6 +426,8 @@ class Dm7Processor extends AudioWorkletProcessor {
         })
         this.returns = m.returns.slice()
         for (const st of this.strips) st.prems = []
+        this.monPrems = this.monPrems.map(() => [])
+        this.keyed = []
         for (const k of this.mixOut.keys()) if (!m.premium.some((p) => p?.key === k)) this.mixOut.delete(k)
         m.premium.forEach((p, k) => {
           if (!p) {
@@ -397,7 +437,8 @@ class Dm7Processor extends AudioWorkletProcessor {
           let x = this.prems.get(k)
           if (!x || x.type !== p.type) this.prems.set(k, (x = { type: p.type, run: makeInsert(p.type, sampleRate) }))
           x.run.configure(p.params)
-          this.strips[p.ch]?.prems.push({ run: x.run, key: p.key })
+          ;(p.ch < N_STRIPS ? this.strips[p.ch].prems : this.monPrems[p.ch - N_STRIPS])?.push({ run: x.run, key: p.key })
+          if (p.key !== undefined) this.keyed.push(x.run)
           if (p.key !== undefined && p.key >= MIX0 && p.key < ST_L && !this.mixOut.has(p.key)) this.mixOut.set(p.key, new Float32Array(Q))
         })
         {
@@ -617,46 +658,60 @@ class Dm7Processor extends AudioWorkletProcessor {
         this.pRec[k] = Math.max(this.pRec[k], peak(x))
       })
       this.tape.record(this.tapeIn[0], this.tapeIn[1])
-      // CUE A, CUE B and the selected MONITOR (its DEFINE's sources, post fader); the PHONES hear the selected monitor's cue
-      // while something is cued (else the other's), else the monitor
+      // CUE A, CUE B, MONITOR A and B (each from its DEFINE, post fader), then the PHONES (data sheet, block diagram)
       const m = b.mon
-      // MONITOR A and B, each from its DEFINE
-      this.sumMonitor(b, m.srcsA, this.monL, this.monR)
-      this.sumMonitor(b, m.srcsB, this.monBL, this.monBR)
-      if (osc && b.osc.mon) for (const [l, r] of [[this.monL, this.monR], [this.monBL, this.monBR]]) { addTo(l, this.osc.buf, 1, 1); addTo(r, this.osc.buf2, 1, 1) }
-      if (comm) [this.monL, this.monR, this.monBL, this.monBR].forEach((x, k) => { if (m.comm[k >> 1]) addTo(x, this.comm.buf, 1, 1) })
-      const ml = m.sel ? this.monBL : this.monL
-      const mr = m.sel ? this.monBR : this.monR
-      this.sumCue(m.cueA, this.cueL, this.cueR, 0)
-      this.sumCue(m.cueB, this.cueBL, this.cueBR, 2)
+      const M = this.monitors
+      this.sumCue(m.cueA, M[0].cue[0], M[0].cue[1], 0)
+      this.sumCue(m.cueB, M[1].cue[0], M[1].cue[1], 2)
       // KEY IN CUE of a plug-in goes to CUE A, until a [CUE] key is pressed
       let plug = false
-      if (!m.cueA.src.length) for (const st of this.strips) for (const { run, key } of st.prems) if (key !== undefined && run.heard) {
+      if (!m.cueA.src.length) for (const run of this.keyed) if (run.heard) {
         plug = true
-        addTo(this.cueL, run.heard, 1, 1)
-        addTo(this.cueR, run.heard, 1, 1)
+        for (const x of M[0].cue) addTo(x, run.heard, 1, 1)
       }
-      const [onA, onB] = [plug || m.cueA.src.length > 0, m.cueB.src.length > 0]
-      const useB = (m.sel ? onB : onA) === (m.sel === 1)
-      const bus = useB ? m.cueB : m.cueA
-      const cued = m.cueInt && (useB ? onB : onA)
-      this.phL.set(ml)
-      this.phR.set(mr)
-      if (cued) {
-        this.phL.fill(0)
-        this.phR.fill(0)
-        addTo(this.phL, useB ? this.cueBL : this.cueL, bus.level, bus.level)
-        addTo(this.phR, useB ? this.cueBR : this.cueR, bus.level, bus.level)
-        // COMM Interrupt also over a cue
-        if (comm && m.comm[m.sel]) for (const x of [this.phL, this.phR]) addTo(x, this.comm.buf, 1, 1)
-      }
-      const nl = peak(ml)
-      const nr = peak(mr)
-      if (nl > this.pMon[0]) this.pMon[0] = nl
-      if (nr > this.pMon[1]) this.pMon[1] = nr
-      const hl = this.phL
-      const hr = this.phR
-      if (m.mono) for (let i = 0; i < Q; i++) hl[i] = hr[i] = (hl[i] + hr[i]) / 2
+      const cued = [plug || m.cueA.src.length > 0, m.cueB.src.length > 0]
+      const cueBus = [m.cueA, m.cueB]
+      M.forEach((o, k) => {
+        const set = m.bus[k]
+        this.sumMonitor(b, k ? m.srcsB : m.srcsA, o.pre)
+        if (osc && b.osc.mon) { addTo(o.pre[0], this.osc.buf, 1, 1); addTo(o.pre[1], this.osc.buf2, 1, 1) }
+        o.delay(set.delay)
+        // CUE Interrupt: the cue in place of the monitor
+        const [l, r, c] = o.out
+        o.out.forEach((x, n) => {
+          x.fill(0)
+          if (!(set.cueInt && cued[k])) x.set(o.post[n])
+          else if (n < 2) addTo(x, o.cuePost[n], cueBus[k].level, cueBus[k].level)
+          this.pMon[k * 3 + n] = Math.max(this.pMon[k * 3 + n], peak(x))
+        })
+        if (!set.center) c.fill(0)
+        if (set.mode !== 'LCR') {
+          for (let i = 0; i < Q; i++) {
+            const mid = c[i] * Math.SQRT1_2
+            if (set.mode === 'MONO') l[i] = r[i] = (l[i] + r[i]) * Math.SQRT1_2 + mid
+            else { l[i] += mid; r[i] += mid }
+          }
+          c.fill(0)
+        }
+        if (set.ins) o.out.forEach((x, n) => this.runInserts(k * 3 + n, x))
+        if (a.mon.dim !== 1 || m.dim !== 1) for (const x of o.out) for (let i = 0; i < Q; i++) x[i] *= a.mon.dim + ((m.dim - a.mon.dim) * i) / Q
+        if (comm && set.comm) { addTo(l, this.comm.buf, 1, 1); addTo(r, this.comm.buf, 1, 1) }
+      })
+      // the PHONES hear the selected monitor's cue while something is cued (else the other's), else the monitor; neither the
+      // dimmer nor Out Mode is in their path
+      const at = cued[m.sel] ? m.sel : 1 - m.sel
+      const ph = [this.phL, this.phR]
+      const from = m.ph.monPre ? M[m.sel].pre : M[m.sel].post
+      ph.forEach((x, n) => {
+        x.fill(0)
+        if (m.ph.cueInt && cued[at]) addTo(x, (m.ph.cuePre ? M[at].cue : M[at].cuePost)[n], cueBus[at].level, cueBus[at].level)
+        else {
+          x.set(from[n])
+          if (m.ph.center) addTo(x, from[2], Math.SQRT1_2, Math.SQRT1_2)
+        }
+        if (comm && m.ph.comm) addTo(x, this.comm.buf, 1, 1)
+        if (m.ph.ins) this.runInserts(6 + n, x)
+      })
     }
     for (let j = 0; j < N_JACKS; j++) {
       const buf = this.jackBufs[j]
@@ -672,9 +727,8 @@ class Dm7Processor extends AudioWorkletProcessor {
       if (p > this.pJack[j]) this.pJack[j] = p
     }
     if (this.hear === 'phones') {
-      const m = b.mon
-      if (o0[0]) addTo(o0[0], this.phL, a.phones * a.mon.dim, b.phones * m.dim)
-      if (o0[1]) addTo(o0[1], this.phR, a.phones * a.mon.dim, b.phones * m.dim)
+      if (o0[0]) addTo(o0[0], this.phL, a.phones, b.phones)
+      if (o0[1]) addTo(o0[1], this.phR, a.phones, b.phones)
     } else {
       const targets = [o0[0], o0[1], o1?.[0], o1?.[1]]
       targets.forEach((t, r) => {
@@ -724,11 +778,24 @@ class Dm7Processor extends AudioWorkletProcessor {
     this.pCue[at + 1] = Math.max(this.pCue[at + 1], peak(r) * c.level)
   }
 
-  /** A MONITOR bus: its DEFINE's outputs, post fader; L nodes left, R nodes right, the others both. */
-  private sumMonitor(b: WorkletGains, srcs: number[], ml: Float32Array, mr: Float32Array): void {
-    ml.fill(0)
-    mr.fill(0)
+  /** The plug-ins on a monitor or phones side. */
+  private runInserts(at: number, x: Float32Array): void {
+    for (const { run, key } of this.monPrems[at]) {
+      if (key !== undefined) run.key = key >= 0 ? this.plugKey(key) : null
+      run.process(x, this.tmp, Q)
+      x.set(this.tmp)
+    }
+  }
+
+  /** A MONITOR bus: its DEFINE's outputs, post fader; L nodes left, R nodes right, the others both; STEREO B set to MONO is the centre. */
+  private sumMonitor(b: WorkletGains, srcs: number[], [ml, mr, mc]: Float32Array[]): void {
+    for (const x of [ml, mr, mc]) x.fill(0)
+    const centre = b.mon.stbCentre ? srcs.find((k) => k === STB_L || k === STB_R) : undefined
     for (const k of srcs) {
+      if (centre !== undefined && (k === STB_L || k === STB_R)) {
+        if (k === centre) addTo(mc, k === STB_L ? this.outBL : this.outBR, 1, 1)
+        continue
+      }
       const [g, src] = this.tapOf(b, k)
       if (!src) continue
       if (k !== ST_R && k !== STB_R) addTo(ml, src, g, g)
@@ -745,19 +812,17 @@ class Dm7Processor extends AudioWorkletProcessor {
     if (k === STB_L) return [1, this.outBL]
     if (k === STB_R) return [1, this.outBR]
     if (k >= MATRIX0 && k < MATRIX0 + N_MATRICES) return [g.matrices[k - MATRIX0], this.node(k)]
-    if (k === MONA_L) return [g.mon.outA, this.monL]
-    if (k === MONA_R) return [g.mon.outA, this.monR]
-    if (k === MONB_L) return [g.mon.outB, this.monBL]
-    if (k === MONB_R) return [g.mon.outB, this.monBR]
-    if (k === CUE_L) return [g.mon.cueA.level, this.cueL]
-    if (k === CUE_R) return [g.mon.cueA.level, this.cueR]
-    if (k === MONA_ML) return [1, this.monL]
-    if (k === MONA_MR) return [1, this.monR]
-    if (k === MONB_ML) return [1, this.monBL]
-    if (k === MONB_MR) return [1, this.monBR]
-    if (k === CUE_BL) return [g.mon.cueB.level, this.cueBL]
-    if (k === CUE_BR) return [g.mon.cueB.level, this.cueBR]
-    return [0, null]
+    const [A, B] = this.monitors
+    if (k === CUE_L || k === CUE_R) return [g.mon.cueA.level, A.cuePost[k - CUE_L]]
+    if (k === CUE_BL || k === CUE_BR) return [g.mon.cueB.level, B.cuePost[k - CUE_BL]]
+    const a = [MONA_L, MONA_R, MONA_C].indexOf(k)
+    if (a >= 0) return [g.mon.outA, A.out[a]]
+    const b = [MONB_L, MONB_R, MONB_C].indexOf(k)
+    if (b >= 0) return [g.mon.outB, B.out[b]]
+    const am = [MONA_ML, MONA_MR, MONA_MC].indexOf(k)
+    if (am >= 0) return [1, A.pre[am]]
+    const bm = [MONB_ML, MONB_MR, MONB_MC].indexOf(k)
+    return bm >= 0 ? [1, B.pre[bm]] : [0, null]
   }
 
   private report() {
@@ -775,7 +840,8 @@ class Dm7Processor extends AudioWorkletProcessor {
       osc: [this.pOsc[0], this.pOsc[1]],
       rec: this.pRec.slice(),
       tape: { pos: this.tape.pos, ended: this.tapeEnded },
-      mon: [this.pMon[0], this.pMon[1]],
+      mon: [this.pMon[this.cur.mon.sel * 3], this.pMon[this.cur.mon.sel * 3 + 1]],
+      mons: this.pMon.slice(),
       loud: [this.loud.momentary(), this.loud.shortTerm()],
       rta: this.rtaCh >= 0 ? this.rta.read(this.rtaOut) : [],
     } satisfies Dm7Peaks)
@@ -790,7 +856,7 @@ class Dm7Processor extends AudioWorkletProcessor {
     this.pOsc.fill(0)
     this.pRec.fill(0)
     this.tapeEnded = false
-    this.pMon = [0, 0]
+    this.pMon.fill(0)
     this.since = 0
   }
 }

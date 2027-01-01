@@ -9,7 +9,7 @@ import { SUB_BUSES, type Dm7State, type TalkInput } from '../model/state'
 import { activeInputs, channelPort, channelPorts, rioOutJacks } from '../model/patch'
 import { designChannelEq, digitalDb } from '../model/eq'
 import { OUTPUT_JACKS } from '../layout'
-import { CUE_POST, CUE_RAW, CUE_REC, MONA_ML, MONA_MR, MONB_ML, MONB_MR, CUE_BL, CUE_BR, CUE_L, CUE_R, MATRIX0, MIX0, MONA_L, MONA_R, MONB_L, MONB_R, N_JACKS, ST_L, ST_R, STB_L, STB_R, type CueBus, type StripProc, type WorkletGains } from './protocol'
+import { MONA_C, MONA_MC, MONB_C, MONB_MC, CUE_POST, CUE_RAW, CUE_REC, MONA_ML, MONA_MR, MONB_ML, MONB_MR, CUE_BL, CUE_BR, CUE_L, CUE_R, MATRIX0, MIX0, MONA_L, MONA_R, MONB_L, MONB_R, N_JACKS, ST_L, ST_R, STB_L, STB_R, type CueBus, type StripProc, type WorkletGains } from './protocol'
 
 export { LOCAL_INPUTS } from '../model/patch'
 
@@ -29,7 +29,7 @@ function tapNode(t: TapSource): number {
   if (t === 'stR') return ST_R
   if (t === 'stbL') return STB_L
   if (t === 'stbR') return STB_R
-  const virt: Record<string, number> = { monAL: MONA_L, monAR: MONA_R, monBL: MONB_L, monBR: MONB_R, cueL: CUE_L, cueR: CUE_R, cueBL: CUE_BL, cueBR: CUE_BR, monAML: MONA_ML, monAMR: MONA_MR, monBML: MONB_ML, monBMR: MONB_MR }
+  const virt: Record<string, number> = { monAL: MONA_L, monAR: MONA_R, monBL: MONB_L, monBR: MONB_R, cueL: CUE_L, cueR: CUE_R, cueBL: CUE_BL, cueBR: CUE_BR, monAML: MONA_ML, monAMR: MONA_MR, monBML: MONB_ML, monBMR: MONB_MR, monAC: MONA_C, monBC: MONB_C, monAMC: MONA_MC, monBMC: MONB_MC }
   if (t in virt) return virt[t]
   const mix = /^mix(\d+)$/.exec(t)
   if (mix) return MIX0 + Number(mix[1]) - 1
@@ -92,6 +92,7 @@ const nodesOf = (a: { mixes: boolean[]; mtx: boolean[]; st: boolean; stb: boolea
 export function stateGains(s: Dm7State): WorkletGains {
   const g = mixGains(s)
   const { osc, talkback: tb, comm } = s.monitor
+  const ph = s.monitor.ph[monitorSel(s) === 'B' ? 1 : 0]
   const recNode = (id: string) => tapNode(id as TapSource)
   return {
     strips: g.strips.flatMap((c) => [c.l, c.r, ...c.sends, c.bl, c.br, ...c.matrix]),
@@ -103,7 +104,7 @@ export function stateGains(s: Dm7State): WorkletGains {
     points: g.strips.map((c) => c.points),
     post: g.strips.map((c) => c.post),
     jacks: g.outputs.map(tapNode),
-    phones: g.phones * (s.monitor.ph[monitorSel(s) === 'B' ? 1 : 0].link ? dbToGain(monitorLevel(s)) : 1),
+    phones: g.phones * (ph.link ? dbToGain(monitorLevel(s)) : 1),
     mon: {
       srcsA: monitorSources(s, 'A').map((id) => tapNode(id as TapSource)).filter((n) => n >= 0),
       srcsB: monitorSources(s, 'B').map((id) => tapNode(id as TapSource)).filter((n) => n >= 0),
@@ -112,9 +113,10 @@ export function stateGains(s: Dm7State): WorkletGains {
       outB: monitorOut(s, 'B') ? dbToGain(monitorLevel(s, 'B')) : 0,
       cueA: cueBus(s, 0, g),
       cueB: cueBus(s, 1, g),
-      mono: s.monitor.mono,
-      cueInt: s.monitor.ph[monitorSel(s) === 'B' ? 1 : 0].cue,
-      comm: [s.monitor.ph[0].comm ? 1 : 0, s.monitor.ph[1].comm ? 1 : 0],
+      bus: s.monitor.mon.map((m) => ({ delay: m.delay.on ? m.delay.ms : 0, mode: m.mode === 'MONO' || m.mode === 'DOWNMIX' ? m.mode : 'LCR', center: m.center, cueInt: m.cueInt, comm: m.comm, ins: m.insOn })),
+      // the centre is STEREO B set to MONO (RM p.330, LCR Mode). TODO(verify) the manuals do not say what feeds the monitor's C
+      stbCentre: s.mono.monoSum,
+      ph: { cueInt: ph.cue, comm: ph.comm, center: ph.center, monPre: ph.monPre, cuePre: ph.cuePre, ins: s.monitor.phIns },
       dim: s.monitor.dim ? dbToGain(s.monitor.dimLevel) : 1,
     },
     osc: {

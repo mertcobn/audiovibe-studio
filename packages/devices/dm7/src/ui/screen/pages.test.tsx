@@ -113,6 +113,41 @@ describe('CH JOB screen', () => {
   })
 })
 
+describe('MONITOR A and B rows, PHONES (RM p.226-227, p.235-236)', () => {
+  const open = (f: (s: Dm7State) => void = () => {}) => { const m = mount((s) => { s.ui.screen = 'monitor'; f(s); return s }); return m }
+  it('delay, Center CH, CUE and COMM Interrupt, Insert ON, source and output per monitor', () => {
+    const { box, btn } = open()
+    btn('mon-side-1')
+    for (const k of ['delay', 'delay-on', 'center', 'cueint', 'comm', 'ins-on', 'src-4', 'out']) btn(`mon-b-${k}`)
+    expect(box.s.ui.tt).toBe('f:monitor.mon.1.delay.ms')
+    expect(box.s.monitor.mon[1]).toMatchObject({ delay: { on: true }, center: false, cueInt: false, comm: false, insOn: false })
+    expect(box.s.monitor.mon[0]).toEqual(createDm7State().monitor.mon[0])
+    expect([box.s.monitor.srcA, box.s.monitor.srcB, box.s.monitor.out, box.s.monitor.outB]).toEqual([0, 3, true, false])
+  })
+  it('Insert L/R/C puts a free Premium rack on the monitor, Output Patch C picks its port', () => {
+    const { box, btn } = open()
+    btn('mon-side-1')
+    btn('mon-a-patch-c')
+    btn('port-sel-5')
+    expect(box.s.patch.outputs[4]).toBe('monAC')
+    btn('port-close')
+    btn('mon-b-ins-c')
+    expect(box.s.ui.screen).toBe('rack')
+    btn('pr-type-MBC4')
+    expect(box.s.rack.premium[0]).toMatchObject({ type: 'MBC4', ch: 125 })
+  })
+  it('PHONES: Center CH, Pre/Post Delay points, Insert', () => {
+    const { box, btn } = open()
+    btn('mon-ov-phones')
+    for (const k of ['ph-a-center', 'ph-a-monpt', 'ph-b-cuept', 'ph-ins-on']) btn(k)
+    expect(box.s.monitor.ph[0]).toMatchObject({ center: false, monPre: true, cuePre: false })
+    expect(box.s.monitor.ph[1]).toMatchObject({ center: true, monPre: false, cuePre: true })
+    expect(box.s.monitor.phIns).toBe(false)
+    btn('ph-ins-r')
+    expect(box.s.rack.premium[0].ch).toBe(127)
+  })
+})
+
 describe('MONITOR screen', () => {
   it('source, PHONES level, CUE, OSCILLATOR and TALKBACK settings', () => {
     const { box, btn } = mount()
@@ -126,16 +161,19 @@ describe('MONITOR screen', () => {
     btn('mon-ov-osc-out')
     // the side tab MONITOR opens the MONITOR screen with its define grid
     btn('mon-side-1')
+    btn('mon-define')
     btn('mon-src-2')
     btn('mon-def-mix1')
     expect(box.s.monitor.defines[1][0]).toBe(true)
+    btn('define-close')
     btn('mon-b')
     expect(box.s.monitor.sel).toBe('B')
     btn('mon-a')
     btn('mon-phones-up')
     expect(box.s.monitor.phones).toBe(-19)
-    btn('mon-mono')
-    expect(box.s.monitor.mono).toBe(true)
+    btn('mon-b-mode')
+    btn('mon-b-mode')
+    expect(box.s.monitor.mon.map((m) => m.mode)).toEqual(['LCR', 'MONO'])
     btn('tab-1')
     btn('cue-a-inPt') // CUE A Input point (RM p.233)
     expect(box.s.monitor.cues[0].inPt).not.toBe('PFL')

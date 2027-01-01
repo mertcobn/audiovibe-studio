@@ -5,6 +5,7 @@ import { useState } from 'react'
 import {
   FX_TYPE_NAMES, FX_TYPES, fxHasTempo, fxText, GEQ_HZ, GEQ_TARGETS, geqTargetName, keyName, pickTempo, PREMIUM_NAMES, PREMIUM_SLOTS, premiumHasKey, premiumHasTempo, premiumKnobs, premiumText,
   setEqKind, setFxType, setPremiumType, stepPremiumCh, type FxParam,
+  insertName,
 } from '../../model/rack'
 import { cascadeDb, peqDesign } from '@audiovibe/cl5/dsp/rackDsp'
 import { activeInputs, fxReturns } from '../../model/patch'
@@ -157,7 +158,7 @@ function PremiumTab({ s, edit }: { s: Dm7State; edit: Edit }) {
       {['', ...PREMIUM_NAMES].map((t, k) => (
         <Check key={t || 'blank'} id={`pr-type-${t || 'BLANK'}`} x={110 + (k % 6) * 70.6} y={48 + Math.floor(k / 6) * 13} w={69} h={11.4} text={t || 'BLANK'} on={p.type === t} cls="t4" onClick={() => edit((d) => setPremiumType(d, r, t))} />
       ))}
-      <Pick id="pr-ch" arrows x={110} y={89} label="Insert" value={p.ch < 0 ? '----' : `CH ${p.ch + 1}`} onStep={(n) => edit((d) => stepPremiumCh(d, r, n > 0 ? 1 : -1))} />
+      <Pick id="pr-ch" arrows x={110} y={89} label="Insert" value={insertName(p.ch)} onStep={(n) => edit((d) => stepPremiumCh(d, r, n > 0 ? 1 : -1))} />
       <Check id="pr-on" x={230} y={89} w={40} h={12} text="ON" on={p.on} cls="t5" onClick={() => edit((d) => { d.rack.premium[r].on = !p.on })} />
       {premiumHasTempo(p.type) && <Tempo id="pr-tempo" s={s} u={p} x={280} y={89} edit={edit} onNext={() => edit((d) => pickTempo(d, d.rack.premium[r], 1))} />}
       {premiumHasKey(p.type) && <Btn id="pr-key" x={280} y={89} w={96} h={12} text={`Key In ${keyName(p.keySrc)}`} cls="t5" onClick={() => setKeyOpen(true)} />}

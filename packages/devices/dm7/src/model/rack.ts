@@ -64,6 +64,11 @@ export function setPremiumType(d: Draft<Dm7State>, r: number, type: string): voi
 export const premiumKnobs = (type: string): string[] =>
   type === 'DaNSe' ? DANSE_PARAMS.map((p) => p.name) : (PM_PARAMS[type] ?? PREMIUM_PARAMS[type as PremiumType]?.filter((p) => p.mount !== 'STEREO' && !LEFT_OUT.test(p.name)) ?? []).map((p) => p.name)
 
+/** The inserts after the channels' (RM p.226, p.235): MONITOR A L, R, C, MONITOR B L, R, C, PHONES L, R. */
+export const MON_INSERTS = ['MON A L', 'MON A R', 'MON A C', 'MON B L', 'MON B R', 'MON B C', 'PHONES L', 'PHONES R']
+export const MON_INSERT0 = 120
+export const insertName = (ch: number): string => (ch < 0 ? '----' : ch < MON_INSERT0 ? `CH ${ch + 1}` : MON_INSERTS[ch - MON_INSERT0] ?? '----')
+
 /** The processors on a channel, in its insert chain's order (A-D). */
 export const insertsOf = (s: Dm7State, ch: number): number[] => s.rack.premium.flatMap((p, r) => (p.type && p.ch === ch ? [r] : []))
 
@@ -71,7 +76,7 @@ export const insertsOf = (s: Dm7State, ch: number): number[] => s.rack.premium.f
 export function stepPremiumCh(d: Draft<Dm7State>, r: number, n: 1 | -1): void {
   const p = d.rack.premium[r]
   const used = (ch: number) => d.rack.premium.filter((x, k) => k !== r && x.type && x.ch === ch).length
-  const count = d.channels.length + 1
+  const count = MON_INSERT0 + MON_INSERTS.length + 1
   do p.ch = ((p.ch + 1 + n + count) % count) - 1
   while (p.ch >= 0 && used(p.ch) >= INSERTS)
 }

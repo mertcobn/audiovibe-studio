@@ -45,6 +45,9 @@ export function clearDefine(d: Draft<Dm7State>, n: number): void {
   if (def) def.fill(false)
 }
 
+/** Out Mode as the screen names it, and the one after it (RM p.227). */
+export const OUT_MODES: [string, string][] = [['LCR', 'LCR'], ['DOWNMIX', 'LR + C DOWNMIX'], ['MONO', 'MONO']]
+
 export function toggleMonitorOut(d: Draft<Dm7State>, m: MonitorId = monitorSel(d as Dm7State)): void {
   if (m === 'B') d.monitor.outB = !d.monitor.outB
   else d.monitor.out = !d.monitor.out

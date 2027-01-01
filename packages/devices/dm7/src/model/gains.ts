@@ -63,7 +63,7 @@ export interface BusGains {
 }
 
 /** What an output jack plays: a MIX, STEREO L/R, a MATRIX or nothing. */
-export type TapSource = `ch${number}` | `mix${number}` | 'stL' | 'stR' | 'stbL' | 'stbR' | `mtx${number}` | 'monAL' | 'monAR' | 'monBL' | 'monBR' | 'cueL' | 'cueR' | 'cueBL' | 'cueBR' | 'monAML' | 'monAMR' | 'monBML' | 'monBMR' | 'off'
+export type TapSource = `ch${number}` | `mix${number}` | 'stL' | 'stR' | 'stbL' | 'stbR' | `mtx${number}` | 'monAL' | 'monAR' | 'monBL' | 'monBR' | 'cueL' | 'cueR' | 'cueBL' | 'cueBR' | 'monAML' | 'monAMR' | 'monBML' | 'monBMR' | 'monAC' | 'monBC' | 'monAMC' | 'monBMC' | 'off'
 
 export interface MixGains {
   strips: StripGains[]

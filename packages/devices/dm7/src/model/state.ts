@@ -152,7 +152,9 @@ export interface Monitor {
   levelB: number
   dim: boolean
   dimLevel: number
-  mono: boolean
+  /** MONITOR screen (RM p.226-227) for A and B: Delay, Out Mode 'DOWNMIX' (LR + C DOWNMIX), 'MONO' or 'LCR', Center CH, CUE and COMM
+   * Interrupt, Insert ON (the plug-ins: Premium racks on MON_INSERTS, model/rack.ts). */
+  mon: { delay: { on: boolean; ms: number }; mode: string; center: boolean; cueInt: boolean; comm: boolean; insOn: boolean }[]
   /** CUE: 'mix' (all cued) or 'last' (last cued), level, AFL (post fader) or PFL. */
   cueMode: string
   cueLevel: number
@@ -164,8 +166,10 @@ export interface Monitor {
   cues: { inPt: string; dcaPt: string; outPt: string; mode: string; level: number; out: boolean
     /** PFL Trim (input), DCA Trim, PFL Trim (output), Follow Pan, Unity, Out Mode MONO. */
     inTrim: number; dcaTrim: number; outTrim: number; followPan: boolean; unity: boolean; mono: boolean }[]
-  /** PHONES screen (RM p.235) for MONITOR A and B: Phones Level Link, CUE Interrupt, COMM Interrupt. */
-  ph: { link: boolean; cue: boolean; comm: boolean }[]
+  /** PHONES screen (RM p.235) for MONITOR A and B: Phones Level Link, CUE Interrupt, COMM Interrupt, Center CH, and the
+   * Monitor and CUE points at Pre Delay (else Post Delay). `phIns`: the PHONES' Insert ON. */
+  ph: { link: boolean; cue: boolean; comm: boolean; center: boolean; monPre: boolean; cuePre: boolean }[]
+  phIns: boolean
   /** SOLO Safe per input channel. */
   soloSafe: boolean[]
   /** Fader CUE Release (on, threshold dB), Backstop PFL, SOLO ON. */
@@ -500,7 +504,7 @@ export function createDm7State(): Dm7State {
     dcas: times(DCAS, (i) => ({ name: `DCA ${i + 1}`, fader: 0, mute: false })),
     muteGroups: times(MUTE_GROUPS, () => false),
     monitor: {
-      phones: -20, level: -20, sel: 'A', srcA: 0, srcB: 0, defines: times(8, (n) => MONITOR_SOURCE_IDS.map((id) => n === 0 && (id === 'stL' || id === 'stR'))), outB: true, levelB: -20, dim: false, dimLevel: -20, mono: false, cueMode: 'last', cueLevel: 0, cuePost: false, cueDest: times(CHANNELS, () => 'A'), cues: times(2, () => ({ inPt: 'PFL', dcaPt: 'PRE PAN', outPt: 'AFL', mode: 'last', level: 0, out: true, inTrim: 0, dcaTrim: 0, outTrim: 0, followPan: false, unity: false, mono: false })), ph: times(2, () => ({ link: false, cue: true, comm: true })), soloSafe: times(CHANNELS, () => false), cueRelease: false, cueThreshold: -60, backstop: true, solo: false,
+      phones: -20, level: -20, sel: 'A', srcA: 0, srcB: 0, defines: times(8, (n) => MONITOR_SOURCE_IDS.map((id) => n === 0 && (id === 'stL' || id === 'stR'))), outB: true, levelB: -20, dim: false, dimLevel: -20, mon: times(2, () => ({ delay: { on: false, ms: 0 }, mode: 'LCR', center: true, cueInt: true, comm: true, insOn: true })), cueMode: 'last', cueLevel: 0, cuePost: false, cueDest: times(CHANNELS, () => 'A'), cues: times(2, () => ({ inPt: 'PFL', dcaPt: 'PRE PAN', outPt: 'AFL', mode: 'last', level: 0, out: true, inTrim: 0, dcaTrim: 0, outTrim: 0, followPan: false, unity: false, mono: false })), ph: times(2, () => ({ link: false, cue: true, comm: true, center: true, monPre: false, cuePre: false })), phIns: true, soloSafe: times(CHANNELS, () => false), cueRelease: false, cueThreshold: -60, backstop: true, solo: false,
       osc: { on: false, type: 'sine', freq: 1000, level: -20, mixes: times(MIXES, () => false), st: false,
         freq2: 1000, level2: -20, hpfOn: false, hpf: 80, lpfOn: false, lpf: 16000, width: 0.1, interval: 1, mtx: times(MATRICES, () => false), stb: false, chs: times(CHANNELS, () => false), mon: false },
       talkback: { ...talkInput(0), level: -10, ...talkAssign(), outs: times(18, () => false), outOn: true, dim: 0, group: 0, groups: times(8, talkAssign), bySel: false },
@@ -579,7 +583,7 @@ const RANGES: Record<string, Range> = {
   bits: [16, 32],
   src: [-1, 47],
   ret: [OFF_DB, 10],
-  ch: [-1, CHANNELS - 1],
+  ch: [-1, CHANNELS + 7], // after the channels: MONITOR A, B and PHONES inserts (rack.ts MON_INSERTS)
   tempo: [0, 3],
   tempos: [20, 300],
   keySrc: [-1, 167],
@@ -668,6 +672,8 @@ export function parseDm7State(raw: unknown): Dm7State {
     out.safe.chOn = out.safe.chOn.map((_, i) => safe.ch?.[i] === true)
     out.safe.outOn = out.safe.outOn.map((_, i) => safe.mix?.[i] === true)
   }
+  // MONITOR's MONO before 1 Jan 2027: one switch for both
+  if ((raw as { monitor?: { mono?: unknown } }).monitor?.mono === true) for (const m of out.monitor.mon) m.mode = 'MONO'
   // output channels have 30 link groups (Channel Link p.339)
   for (const b of [...out.mixes, ...out.matrices]) b.link = Math.min(30, b.link)
   out.files = repairFiles((raw as { files?: unknown }).files)

@@ -90,8 +90,9 @@ describe('DM7 input patch edited on the PATCH screen (RM p.161-162)', () => {
   })
 
   it('output port sources: MIX 1-48, MATRIX 1-12, ST L/R, ST B L/R, MONITOR A/B L/R, CUE A/B L/R, none', () => {
-    expect(OUTPUT_SOURCES).toHaveLength(48 + 12 + 2 + 2 + 4 + 4 + 4 + 120 + 1)
+    expect(OUTPUT_SOURCES).toHaveLength(48 + 12 + 2 + 2 + 6 + 4 + 6 + 120 + 1)
     expect(outputLabel('monBL')).toBe('MON B L')
+    expect(outputLabel('monAC')).toBe('MON A C')
     expect(outputLabel('cueR')).toBe('CUE A R')
     expect(outputLabel('stbR')).toBe('ST B R')
     expect(outputLabel('mix3')).toBe('MIX 3')
