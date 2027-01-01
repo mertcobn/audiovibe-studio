@@ -202,6 +202,32 @@ await step('flip: the CL5 rear has OMNI IN/OUT 1-8 with cable menus; the Rio3224
   await page.getByRole('button', { name: 'Arka panel' }).click()
   await page.locator('.cl5-rear').waitFor()
   expect((await page.locator('.cl5-rear [data-jack^="OMNI"]').count()) === 16, '16 OMNI jacks')
+  // the whole console is in its frame, in every window size and in fullscreen
+  const size = page.viewportSize()
+  const cut = () => page.locator('.cl5-rear svg').evaluate((svg) => {
+    const r = svg.getBoundingClientRect()
+    let box = { left: 0, top: 0, right: innerWidth, bottom: Infinity }
+    // in fullscreen nothing outside the fullscreen element clips
+    for (let e = svg.parentElement; e; e = e === document.fullscreenElement ? null : e.parentElement) {
+      if (getComputedStyle(e).overflowX === 'visible') continue
+      const b = e.getBoundingClientRect()
+      box = { left: Math.max(box.left, b.left), top: Math.max(box.top, b.top), right: Math.min(box.right, b.right), bottom: Math.min(box.bottom, b.bottom) }
+    }
+    return r.width < 100 || r.left < box.left - 1 || r.right > box.right + 1 || r.top < box.top - 1 || r.bottom > box.bottom + 1
+  })
+  for (const [width, height] of [[1920, 1080], [1470, 800], [1100, 700], [390, 844], [size.width, size.height]]) {
+    await page.setViewportSize({ width, height })
+    await page.waitForTimeout(300)
+    await page.screenshot({ path: OUT + `cl5-rear-${width}.png` })
+    expect(!(await cut()), `the rear fits at ${width} × ${height}`)
+  }
+  await page.getByRole('button', { name: 'Tam ekran', exact: true }).click()
+  await page.waitForFunction(() => document.fullscreenElement)
+  await page.waitForTimeout(300)
+  await page.screenshot({ path: OUT + 'cl5-rear-full.png' })
+  expect(!(await cut()), 'the rear fits in fullscreen')
+  await page.evaluate(() => document.exitFullscreen())
+  await page.waitForFunction(() => !document.fullscreenElement)
   await page.locator('.cl5-rear [data-jack="OMNIOUT1"]').click()
   await page.getByRole('complementary', { name: 'Kablo' }).waitFor()
   await page.screenshot({ path: OUT + 'cl5-rear.png' })
