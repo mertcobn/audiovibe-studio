@@ -140,6 +140,8 @@ export interface Dm7File {
   data: string
 }
 
+/** Speaker Select. */
+export const SPEAKERS = ['MAIN', 'ALT1', 'ALT2'] as const
 export interface Monitor {
   phones: number
   level: number
@@ -154,7 +156,12 @@ export interface Monitor {
   outB: boolean
   levelB: number
   dim: boolean
+  /** DIM B; `dim` is DIM A. */
+  dimB: boolean
   dimLevel: number
+  /** Monitor A's Speaker Select (RM p.228) and ALT1's, ALT2's output ports for L, R, C (-1 none); MAIN plays where PATCH has MON A. */
+  speaker: string
+  spk: number[][]
   /** MONITOR screen (RM p.226-227) for A and B: Delay, Out Mode 'DOWNMIX' (LR + C DOWNMIX), 'MONO' or 'LCR', Center CH, CUE and COMM
    * Interrupt, Insert ON (the plug-ins: Premium racks on MON_INSERTS, model/rack.ts). */
   mon: { delay: { on: boolean; ms: number }; mode: string; center: boolean; cueInt: boolean; comm: boolean; insOn: boolean }[]
@@ -519,7 +526,7 @@ export function createDm7State(): Dm7State {
     dcas: times(DCAS, (i) => ({ name: `DCA ${i + 1}`, fader: 0, mute: false })),
     muteGroups: times(MUTE_GROUPS, () => false),
     monitor: {
-      phones: -20, level: -20, sel: 'A', srcA: 0, srcB: 0, defines: times(8, (n) => MONITOR_SOURCE_IDS.map((id) => n === 0 && (id === 'stL' || id === 'stR'))), outB: true, levelB: -20, dim: false, dimLevel: -20, mon: times(2, () => ({ delay: { on: false, ms: 0 }, mode: 'LCR', center: true, cueInt: true, comm: true, insOn: true })), cueMode: 'last', cueLevel: 0, cuePost: false, cueDest: times(CHANNELS, () => 'A'), cues: times(2, () => ({ inPt: 'PFL', dcaPt: 'PRE PAN', outPt: 'AFL', mode: 'last', level: 0, out: true, inTrim: 0, dcaTrim: 0, outTrim: 0, followPan: false, unity: false, mono: false })), ph: times(2, () => ({ link: false, cue: true, comm: true, center: true, monPre: false, cuePre: false })), phIns: true, soloSafe: times(CHANNELS, () => false), cueRelease: false, cueThreshold: -60, backstop: true, solo: false,
+      phones: -20, level: -20, sel: 'A', srcA: 0, srcB: 0, defines: times(8, (n) => MONITOR_SOURCE_IDS.map((id) => n === 0 && (id === 'stL' || id === 'stR'))), outB: true, levelB: -20, dim: false, dimB: false, dimLevel: -20, speaker: 'MAIN', spk: [[-1, -1, -1], [-1, -1, -1]], mon: times(2, () => ({ delay: { on: false, ms: 0 }, mode: 'LCR', center: true, cueInt: true, comm: true, insOn: true })), cueMode: 'last', cueLevel: 0, cuePost: false, cueDest: times(CHANNELS, () => 'A'), cues: times(2, () => ({ inPt: 'PFL', dcaPt: 'PRE PAN', outPt: 'AFL', mode: 'last', level: 0, out: true, inTrim: 0, dcaTrim: 0, outTrim: 0, followPan: false, unity: false, mono: false })), ph: times(2, () => ({ link: false, cue: true, comm: true, center: true, monPre: false, cuePre: false })), phIns: true, soloSafe: times(CHANNELS, () => false), cueRelease: false, cueThreshold: -60, backstop: true, solo: false,
       osc: { on: false, type: 'sine', freq: 1000, level: -20, mixes: times(MIXES, () => false), st: false,
         freq2: 1000, level2: -20, hpfOn: false, hpf: 80, lpfOn: false, lpf: 16000, width: 0.1, interval: 1, mtx: times(MATRICES, () => false), stb: false, chs: times(CHANNELS, () => false), mon: false },
       talkback: { ...talkInput(0), level: -10, ...talkAssign(), outs: times(18, () => false), outOn: true, dim: 0, group: 0, groups: times(8, talkAssign), bySel: false },
@@ -643,6 +650,7 @@ const RANGES: Record<string, Range> = {
   knee: [0, 5],
   key: [-1, CHANNELS - 1],
   dim: [-96, 0],
+  spk: [-1, 81],
   group: [0, 7],
   gcRef: [GAIN_MIN, GAIN_MAX],
   hpf: [20, 20000],
@@ -695,6 +703,9 @@ export function parseDm7State(raw: unknown): Dm7State {
   }
   Object.assign(out.dante, repairNet((raw as { dante?: unknown }).dante))
   out.io.aesFs = out.io.aesFs.map((f) => (AES_FS.includes(f) ? f : AES_FS[0]))
+  // before 2 Jan 2027 one dimmer switch for both monitors
+  if (!SPEAKERS.some((x) => x === out.monitor.speaker)) out.monitor.speaker = 'MAIN'
+  if ((raw as { monitor?: { dimB?: unknown } }).monitor?.dimB === undefined) out.monitor.dimB = out.monitor.dim
   out.users = repairUsers((raw as { users?: unknown }).users)
   out.ui.roll = { ...factory.ui.roll }
   // MONITOR's MONO before 1 Jan 2027: one switch for both
