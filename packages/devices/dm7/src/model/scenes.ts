@@ -3,6 +3,7 @@
 
 import type { Draft } from 'immer'
 import { allFocus, createDm7State, FOCUS_PARAMS, MATRICES, MIXES, noSafe, OUT_ROWS, sceneData, sceneEntry, type Channel, type Dm7State, type SceneData, type SceneEntry, type SceneFocus } from './state'
+import { syncRacks } from './rack'
 
 export { FOCUS_PARAMS }
 
@@ -120,6 +121,7 @@ function apply(d: Draft<Dm7State>, data: SceneData, want: SceneFocus, safe: Scen
   if (want === ALL || want.ch.some((b) => bit(b, FOCUS_PARAMS.indexOf('Mute Assign')))) d.muteGroups = copy(data.muteGroups)
   const { rack, bus, layer } = data
   if (rack) for (const k of ['fx', 'premium', 'geq'] as const) rack[k].forEach((x, i) => { if (want[k][i] && !kept[k][i]) (d.rack[k] as unknown[])[i] = copy(x) })
+  if (rack) syncRacks(d)
   if (bus && want.busType && !kept.busType) Object.assign(d.setup, copy(bus))
   if (layer && want.layer && !kept.layer) Object.assign(d.ui, layer)
 }

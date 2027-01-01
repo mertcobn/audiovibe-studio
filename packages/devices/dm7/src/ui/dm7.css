@@ -257,6 +257,11 @@
 .dm7-s-eqfill { fill: rgba(47, 208, 106, .18); }
 .dm7-s-grid0 { stroke: #7a8289; stroke-width: .6; }
 .dm7-s-hpfbox { fill: #2fd06a; }
+.dm7-s-clear { fill: transparent; }
+.dm7-s-fxpanel { fill: #24282c; stroke: #6c7277; stroke-width: .5; }
+.dm7-s-fxknob { fill: #555c62; stroke: #15181a; stroke-width: .8; }
+.dm7-s-fxmark { stroke: #fff; stroke-width: 1.4; stroke-linecap: round; }
+.dm7-screen .is-right { text-anchor: end; }
 .dm7-s-rack { fill: #3b4146; stroke: #6c7277; stroke-width: .5; }
 .dm7-s-send { fill: #2c8ef0; }
 .dm7-s-sendtt { fill: #e23ee0; }

@@ -43,7 +43,7 @@ class Strip {
   key1 = -1
   key2 = -1
   /** The Premium racks (or DaNSe) on the channel, in rack order. */
-  prems: Insert[] = []
+  prems: { run: Insert; key?: number }[] = []
   private ins = true
   private delay = 0
   private delayAt = 2
@@ -70,7 +70,7 @@ class Strip {
     if (p.delay && !this.line) this.line = new Float32Array(Math.ceil((sampleRate * MAX_DELAY) / 1000 / Q + 1) * Q)
     if (!p.delay) this.line = null
   }
-  run(k1: Float32Array | null, k2: Float32Array | null) {
+  run(k1: Float32Array | null, k2: Float32Array | null, keyOf: (node: number) => Float32Array | null) {
     const b = this.buf
     if (this.invert) for (let i = 0; i < Q; i++) b[i] = -b[i]
     if (this.delayAt === 0) this.runDelay(b)
@@ -79,7 +79,9 @@ class Strip {
     if (this.gate.active) this.gate.process(b, k1 ?? b, b, Q)
     if (!this.eq.passThrough) this.eq.process(b, b, Q)
     if (this.dyn.active) this.dyn.process(b, k2 ?? b, b, Q)
-    if (this.ins) for (const p of this.prems) {
+    for (const { run: p, key } of this.prems) {
+      if (!this.ins) { if (key !== undefined) p.heard?.fill(0); continue }
+      if (key !== undefined) p.key = key >= 0 ? keyOf(key) : null
       p.process(b, this.tmp, Q)
       b.set(this.tmp)
     }
@@ -264,6 +266,9 @@ class Dm7Processor extends AudioWorkletProcessor {
   private tape = new Tape(Q, (l, r) => this.port.postMessage({ t: 'piece', l, r, end: false } satisfies Dm7Piece))
   private tapeIn = [new Float32Array(Q), new Float32Array(Q)]
   private tapeEnded = false
+  /** MIX outputs of the last quantum that a plug-in's Key In takes, by node. */
+  private mixOut = new Map<number, Float32Array>()
+  private plugKey = (k: number) => this.mixOut.get(k) ?? this.keyOf(k < N_STRIPS ? k : -1)
   /** The Premium racks by number, kept while their type stays. */
   private prems = new Map<number, { type: string; run: Insert }>()
   /** GEQ per node (STEREO: ST_L, run on both sides). */
@@ -330,6 +335,7 @@ class Dm7Processor extends AudioWorkletProcessor {
         })
         this.returns = m.returns.slice()
         for (const st of this.strips) st.prems = []
+        for (const k of this.mixOut.keys()) if (!m.premium.some((p) => p?.key === k)) this.mixOut.delete(k)
         m.premium.forEach((p, k) => {
           if (!p) {
             this.prems.delete(k)
@@ -338,7 +344,8 @@ class Dm7Processor extends AudioWorkletProcessor {
           let x = this.prems.get(k)
           if (!x || x.type !== p.type) this.prems.set(k, (x = { type: p.type, run: makeInsert(p.type, sampleRate) }))
           x.run.configure(p.params)
-          this.strips[p.ch]?.prems.push(x.run)
+          this.strips[p.ch]?.prems.push({ run: x.run, key: p.key })
+          if (p.key !== undefined && p.key >= MIX0 && p.key < ST_L && !this.mixOut.has(p.key)) this.mixOut.set(p.key, new Float32Array(Q))
         })
         {
           const next = new Map<number, FilterStage[]>()
@@ -432,11 +439,12 @@ class Dm7Processor extends AudioWorkletProcessor {
         has = true
         addTo(n.buf, s & 1 ? this.osc.buf2 : this.osc.buf, 1, 1)
       }
-      if (!has && !n.live) continue
+      // a plug-in's KEY IN CUE may listen to another channel
+      if (!has && !n.live && !n.prems.some((p) => p.key !== undefined && p.run.heard)) continue
       this.raw.get(s)?.set(n.buf)
       const pin = peak(n.buf)
       if (pin > this.pIn[s]) this.pIn[s] = pin
-      n.run(this.keyOf(n.key1), this.keyOf(n.key2))
+      n.run(this.keyOf(n.key1), this.keyOf(n.key2), this.plugKey)
       if (s === this.rtaCh) this.rta.process(n.buf, Q)
       n.live = has || n.ringing()
       this.meter(s, n.buf)
@@ -492,6 +500,11 @@ class Dm7Processor extends AudioWorkletProcessor {
       for (let x = 0; x < N_MATRICES; x++) addTo(this.node(MATRIX0 + x), m, a.mixes[o + 3 + x], b.mixes[o + 3 + x])
       addTo(BL, m, a.mixes[o + 3 + N_MATRICES], b.mixes[o + 3 + N_MATRICES])
       addTo(BR, m, a.mixes[o + 4 + N_MATRICES], b.mixes[o + 4 + N_MATRICES])
+    }
+    for (const [k, x] of this.mixOut) {
+      const o = (k - MIX0) * MIX_STRIDE + 2
+      x.fill(0)
+      addTo(x, this.node(k), a.mixes[o], b.mixes[o])
     }
     // FX racks: fed from their MIX (after its fader); their outputs come back next quantum through the
     // input channels patched to them (RM p.349 FOR SEND RETURN)
@@ -561,10 +574,17 @@ class Dm7Processor extends AudioWorkletProcessor {
       const mr = m.sel ? this.monBR : this.monR
       this.sumCue(m.cueA, this.cueL, this.cueR, 0)
       this.sumCue(m.cueB, this.cueBL, this.cueBR, 2)
-      const first = m.sel ? m.cueB : m.cueA
-      const useB = (first.src.length > 0) === (m.sel === 1)
+      // KEY IN CUE of a plug-in goes to CUE A, until a [CUE] key is pressed
+      let plug = false
+      if (!m.cueA.src.length) for (const st of this.strips) for (const { run, key } of st.prems) if (key !== undefined && run.heard) {
+        plug = true
+        addTo(this.cueL, run.heard, 1, 1)
+        addTo(this.cueR, run.heard, 1, 1)
+      }
+      const [onA, onB] = [plug || m.cueA.src.length > 0, m.cueB.src.length > 0]
+      const useB = (m.sel ? onB : onA) === (m.sel === 1)
       const bus = useB ? m.cueB : m.cueA
-      const cued = m.cueInt && bus.src.length > 0
+      const cued = m.cueInt && (useB ? onB : onA)
       this.phL.set(ml)
       this.phR.set(mr)
       if (cued) {

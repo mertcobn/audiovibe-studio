@@ -1,6 +1,7 @@
 // Runs in the AudioWorkletGlobalScope, so it may not import anything with side effects.
 import { makeFx, type FxBase } from '@audiovibe/cl5/dsp/fxTypes'
 import { Reverb } from '@audiovibe/cl5/dsp/reverbDsp'
+import { makeDm7Fx } from './ownFx'
 import type { FxRun } from './protocol'
 
 const Q = 128
@@ -31,7 +32,7 @@ export class Fx {
       this.type = 'rev'
     } else {
       this.rev = null
-      if (!this.fx || this.type !== r.settings.type) this.fx = makeFx(r.settings.type, this.fs)
+      if (!this.fx || this.type !== r.settings.type) this.fx = makeDm7Fx(r.settings.type, this.fs) ?? makeFx(r.settings.type, this.fs)
       this.fx?.configure(r.settings)
       this.type = r.settings.type
     }

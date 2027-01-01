@@ -5,7 +5,7 @@
 import { createDelayScale, type DelayScale } from '@audiovibe/cl5/model/delay'
 import { DANTE_OUTS, RIO_OUTS } from './patch'
 import { createDaw, type DawRemote } from './dawRemote'
-import { FACTORY_FX, fxDefaults, PEQ_FACTORY, PREMIUM_SLOTS } from './rack'
+import { FACTORY_FX, fxDefaults, PEQ_FACTORY, PREMIUM_SLOTS, repairFxParams } from './rack'
 
 export const VERSION = 1
 export const CHANNELS = 120
@@ -202,10 +202,10 @@ export interface MixBus extends Bus {
   matrix: MatrixSend[]
 }
 
-/** RACK (model/rack.ts): an FX rack fed from MIX `src` (-1 none), returned into STEREO at `ret` dB. */
-export interface FxRack { type: string; on: boolean; src: number; ret: number; params: number[] }
-/** A Premium rack inserted on channel `ch` (-1 none); `params` = JSON of the CL5 processor's parameters. */
-export interface PremiumRack { type: string; on: boolean; ch: number; params: string }
+/** RACK (model/rack.ts): an FX rack fed from MIX `src` (-1 none), returned into STEREO at `ret` dB; `tempo` 0-3: the Tempo 1-4 it follows. */
+export interface FxRack { type: string; on: boolean; src: number; ret: number; tempo: number; params: number[] }
+/** A Premium rack inserted on channel `ch` (-1 none); `params` = JSON of the CL5 processor's parameters; `keySrc`: Key In source (rack.ts `keyName`). */
+export interface PremiumRack { type: string; on: boolean; ch: number; tempo: number; keySrc: number; params: string }
 /** A 31-band GEQ on `node` (rack.ts GEQ_TARGETS, -1 none). */
 /** EQ Rack: `kind` GEQ (31 `bands`) or PEQ (8 `peq` bands, `att` dB) (RM p.247). */
 export interface GeqRack { node: number; on: boolean; bands: number[]; kind: string; peq: { freq: number; gain: number; q: number }[]; att: number }
@@ -304,6 +304,8 @@ export interface Dm7State {
     /** Recording (RM p.167): the checked channels play their Playback In while Virtual Sound Check is on. */
     rec: { check: boolean[]; playIn: string[]; vsc: boolean } }
   rack: { fx: FxRack[]; premium: PremiumRack[]; geq: GeqRack[] }
+  /** Tempo 1-4, BPM (RM p.250): not in the scenes. */
+  tempos: number[]
   /**
    * SETUP (RM p.93-158): screen brightness 1-4, GENERAL / USER SETUP / DM7 CONTROL switches, BUS SETUP
    * (MIX FIXED, stereo pairs), WORD CLOCK master, MIDI, date format, network.
@@ -366,6 +368,8 @@ export interface Dm7State {
     bankC: number; viewL: string; viewC: string; sofScreen: number; encScreen: number; sofLast: number
     layerL: number; layerC: number; cue: number; sof: number; encoder: string; talkback: boolean; scene: number
     /** The touch screens (ui/screen/touch.ts): the field the TOUCH AND TURN knob turns, the utility screen's USER DEFINED KEYS bank, the name keyboard. */
+    /** `udkTap`: the right USER DEFINED KEYS are on the bank with TAP Tempo 1-4; the last taps (model/rack.ts `tapTempo`). */
+    udkTap: boolean; taps: { of: number; at: number[] }
     tt: string; udkBank: number; kbd: string; kbdOn: boolean
     /** Scene last recalled or stored (0 none); the SCENE list's first row; what the keyboard names ('ch' or 'scene'). */
     sceneCur: number; sceneTop: number; kbdFor: string
@@ -501,10 +505,11 @@ export function createDm7State(): Dm7State {
       rec: { check: times(CHANNELS, () => false), playIn: times(CHANNELS, (k) => `DANTE ${k + 1}`), vsc: false },
     },
     rack: {
-      fx: times(16, (i) => ({ type: FACTORY_FX[i] ?? '', on: true, src: i < FACTORY_FX_UNITS ? 36 + i : -1, ret: 0, params: FACTORY_FX[i] ? fxDefaults(FACTORY_FX[i]) : [0, 0, 0, 0, 0, 0] })),
-      premium: times(PREMIUM_SLOTS, () => ({ type: '', on: true, ch: -1, params: '{}' })),
+      fx: times(16, (i) => ({ type: FACTORY_FX[i] ?? '', on: true, src: i < FACTORY_FX_UNITS ? 36 + i : -1, ret: 0, tempo: 0, params: FACTORY_FX[i] ? fxDefaults(FACTORY_FX[i]) : [0, 0, 0, 0, 0, 0] })),
+      premium: times(PREMIUM_SLOTS, () => ({ type: '', on: true, ch: -1, tempo: 0, keySrc: -1, params: '{}' })),
       geq: times(16, () => ({ node: -1, on: true, bands: times(31, () => 0), kind: 'GEQ', peq: PEQ_FACTORY.map((b) => ({ ...b })), att: 0 })),
     },
+    tempos: [120, 120, 120, 120],
     setup: {
       brightness: 4, fixed: times(MIXES, () => false),
       pair: times(MIXES / 2, () => false), clock: 'INT 48k', midiCh: 1, midiPc: true, midiCc: false, dateFmt: 'YYYY/MM/DD', h24: true, dhcp: false, ip: '192.168.0.128', unitMode: 'Default', splitA: 24,
@@ -521,7 +526,7 @@ export function createDm7State(): Dm7State {
     chPair: times(CHANNELS / 2, () => false),
     chGang: { gain: times(CHANNELS / 2, () => true), delay: times(CHANNELS / 2, () => true) }, // TODO(verify) factory GANG: the RM does not say
     loudness: { unit: 'LUFS', target: -23, tol: 1 }, // TODO(verify) factory Target Level (EBU R128's −23) and Tolerance: not in the RM
-    ui: { selected: 0, rta: true, bank: 0, screen: 'home', tab: 0, menu: false, top: 0, pick: -1, pickCat: 'OMNI', seq: 1, layerL: 0, layerC: 1, cue: -1, cueOut: '', cueSet: [], selOut: '', bankC: 0, viewL: 'overview', viewC: 'selected', sofScreen: -1, encScreen: -1, sofLast: 0, sof: -1, encoder: 'gain', talkback: false, scene: 0, tt: 'gain', udkBank: 1, kbd: '', kbdOn: false, sceneCur: 0, sceneTop: 0, kbdFor: 'ch', ask: '', selTap: 0, kbdOut: '', chWin: '', lastOut: '', lastIn: times(CHANNELS / 12, () => -1), util: 'udk', pickB: false, grid: false, gridCol: 0, gridB: false, steal: '', cont: { on: false, ch: 0, port: 'OMNI 1', n: 1, back: [] }, dawL: -1, dawC: -1, tempLink: times(CHANNELS, () => false) },
+    ui: { selected: 0, rta: true, bank: 0, screen: 'home', tab: 0, menu: false, top: 0, pick: -1, pickCat: 'OMNI', seq: 1, layerL: 0, layerC: 1, cue: -1, cueOut: '', cueSet: [], selOut: '', bankC: 0, viewL: 'overview', viewC: 'selected', sofScreen: -1, encScreen: -1, sofLast: 0, sof: -1, encoder: 'gain', talkback: false, scene: 0, tt: 'gain', udkTap: false, taps: { of: -1, at: [] }, udkBank: 1, kbd: '', kbdOn: false, sceneCur: 0, sceneTop: 0, kbdFor: 'ch', ask: '', selTap: 0, kbdOut: '', chWin: '', lastOut: '', lastIn: times(CHANNELS / 12, () => -1), util: 'udk', pickB: false, grid: false, gridCol: 0, gridB: false, steal: '', cont: { on: false, ch: 0, port: 'OMNI 1', n: 1, back: [] }, dawL: -1, dawC: -1, tempLink: times(CHANNELS, () => false) },
   }
 }
 
@@ -563,6 +568,9 @@ const RANGES: Record<string, Range> = {
   src: [-1, 47],
   ret: [OFF_DB, 10],
   ch: [-1, CHANNELS - 1],
+  tempo: [0, 3],
+  tempos: [20, 300],
+  keySrc: [-1, 167],
   node: [-1, 60],
   dimLevel: [-40, 0],
   cueLevel: [-30, 10],
@@ -626,6 +634,7 @@ function repair<T>(factory: T, raw: unknown, key = ''): T {
     const obj = raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {}
     const out: Record<string, unknown> = {}
     for (const [k, f] of Object.entries(factory)) out[k] = repair(f, obj[k], key === 'bands' || key === 'peq' || key === 'dyn1' || key === 'dyn2' || key === 'safe' || key === 'sel' ? `${key}.${k}` : k)
+    if (key === 'fx') out.params = repairFxParams(String(out.type), obj.params)
     return out as T
   }
   if (typeof factory === 'number') {
