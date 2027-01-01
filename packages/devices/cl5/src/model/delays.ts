@@ -35,7 +35,10 @@ export function portDelayMs(c: ConsoleState, port: string): number {
   return own + mon
 }
 
-/** Per output jack of an I/O device: the delay of the console Dante output patched to it. */
+/**
+ * Per output jack of an I/O device: the delay of the console Dante output patched to it, and the trip
+ * over the network (DANTE SETUP LATENCY, danteAudio.ts). An output with nothing on it has none.
+ */
 export function deviceOutputDelays(c: ConsoleState, device: number): number[] {
-  return (c.dante.outputPatch[device] ?? []).map((n) => (n === null ? 0 : portDelayMs(c, `DANTE${n}`)))
+  return (c.dante.outputPatch[device] ?? []).map((n) => (n === null || !c.patch.output[`DANTE${n}`] ? 0 : portDelayMs(c, `DANTE${n}`) + c.system.danteSetup.latency))
 }

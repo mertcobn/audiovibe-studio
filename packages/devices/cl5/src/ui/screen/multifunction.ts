@@ -6,7 +6,7 @@ import { stripChannels } from '../../model/banks'
 import { INPUT_IDS, isInput } from '../../model/ids'
 import { OUT_PORT_GAIN_MAX, OUT_PORT_GAIN_MIN, OUTPUT_PORT_PAGES } from '../../model/patch'
 import { clamp } from '../../model/fader'
-import { HA_GAIN_MAX, HA_GAIN_MIN } from '../../model/headamp'
+import { HA_GAIN_MAX, HA_GAIN_MIN, headAmpOfPort } from '../../model/headamp'
 import { produce } from 'immer'
 import { centralogicStrips } from '../../model/surface'
 import { useStore } from '../store'
@@ -243,10 +243,10 @@ function turnInsert(i: number, focus: string | null, detents: number, fine: bool
   }
   if (focus === 'ins:ha' && surface.focusKnob) {
     const port = useStore.getState().console.channels[id].insertIn[surface.focusKnob === 'ha2' ? 1 : 0]
-    const m = port && /^OMNI(\d)$/.exec(port)
-    if (!m) return
-    const k = Number(m[1]) - 1
-    useStore.getState().editConsole((c) => void (c.omniHa[k].gain = clamp(c.omniHa[k].gain + detents, HA_GAIN_MIN, HA_GAIN_MAX)))
+    useStore.getState().editConsole((c) => {
+      const ha = headAmpOfPort(c, port)
+      if (ha) ha.gain = clamp(ha.gain + detents, HA_GAIN_MIN, HA_GAIN_MAX)
+    })
   }
 }
 

@@ -12,7 +12,7 @@ export class DelayLine {
   /** Samples of sound still inside the line. */
   private tail = 0
 
-  private readonly max: number
+  readonly max: number
 
   /** `max`: the longest delay in samples. */
   constructor(max: number) {

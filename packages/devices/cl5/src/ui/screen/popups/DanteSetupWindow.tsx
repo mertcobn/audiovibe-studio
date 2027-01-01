@@ -1,7 +1,7 @@
 // DANTE SETUP window (RM p226-234 screenshots): SETUP, DEVICE MOUNT and REMOTE HA ASSIGN pages,
 // DEVICE SELECT and DANTE REMOTE HA SELECT windows. Edits need the DANTE permission (RM p195 7).
 
-import { useNetwork } from '../../network'
+import { rebootNetwork, useNetwork } from '../../network'
 import { useState, type ReactNode } from 'react'
 import { useStore } from '../../store'
 import { ConfirmDialog } from './Window'
@@ -54,13 +54,14 @@ function SetupPage({ p }: { p: DP }) {
   const sec = p.pending?.secondary ?? s.secondary
   const change = (fn: (x: NonNullable<DP['pending']>) => void) => setP((x) => void ((x.pending ??= { consoleId: s.consoleId, secondary: s.secondary }), fn(x.pending)))
   const patchBy = effectivePatchBy(s)
+  const up = !useNetwork((n) => n.rebooting)
   return (
     <div className="ds-setup">
       <div className="ds-status">
         SYSTEM SYNC
         <br />
         {/* the console runs and is in sync (RM p226 1). TODO(verify) */}
-        <span className="ds-led on" /> <span className="ds-led on" />
+        <span className={`ds-led ${up ? 'on' : ''}`} /> <span className={`ds-led ${up ? 'on' : ''}`} />
       </div>
       <div className="ds-top">
         <div className="ds-box">
@@ -164,7 +165,7 @@ function SetupPage({ p }: { p: DP }) {
           onCancel={() => setP((x) => void (x.confirm = false))}
           onOk={() => {
             const pend = p.pending!
-            editSetup((x) => void ((x.consoleId = pend.consoleId), (x.secondary = pend.secondary)))
+            if (editSetup((x) => void ((x.consoleId = pend.consoleId), (x.secondary = pend.secondary))) !== false) rebootNetwork()
             setP((x) => void ((x.pending = null), (x.confirm = false)))
           }}
         />

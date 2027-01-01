@@ -3,10 +3,26 @@
 
 import { create } from 'zustand'
 import { mountOnline, onlineDevices, setOnlineDevices, setPeerConsole, type OnlineDevice } from '../model/danteSetup'
+import { REBOOT_MS } from '../model/danteAudio'
 import { portKey } from '../model/sourceBasis'
 import { useStore } from './store'
 
-export const useNetwork = create<{ online: OnlineDevice[]; hpfHz: Record<string, number> }>(() => ({ online: onlineDevices(), hpfHz: {} }))
+export const useNetwork = create<{ online: OnlineDevice[]; hpfHz: Record<string, number>; rebooting: boolean }>(() => ({ online: onlineDevices(), hpfHz: {}, rebooting: false }))
+
+let rebootTimer: ReturnType<typeof setTimeout> | undefined
+
+/** APPLY on DANTE SETUP restarts the network module: no Dante audio for about 30 seconds (danteAudio.ts). */
+export function rebootNetwork(): void {
+  clearTimeout(rebootTimer)
+  useNetwork.setState({ rebooting: true })
+  rebootTimer = setTimeout(endReboot, REBOOT_MS)
+}
+
+/** The module is up (also: another console is loaded, whose module runs). */
+export function endReboot(): void {
+  clearTimeout(rebootTimer)
+  if (useNetwork.getState().rebooting) useNetwork.setState({ rebooting: false })
+}
 
 /** The HPF cutoffs set on Rio `unit`'s own panel, in Hz (index 0 = input 1): the Rio's setting, not the console's (no scene holds it). */
 export function setHpfHz(unit: number, hz: number[]): void {
