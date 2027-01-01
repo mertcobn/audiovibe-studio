@@ -124,6 +124,8 @@ export const CATALOG: DeviceType[] = [
   },
   {
     type: 'splitter32', idPrefix: 'splitter', brand: '', model: 'Analog splitter 32', name: 'Analog splitter 32', category: 'splitter',
+    // Mert, 1 Ocak 2027. Kendiliğinden eklenenler en çok 3 (Rio + üç X32), sınıra takılmaz.
+    maxPerWorkspace: 4,
     view: SPLITTER32.canvas.front,
     rear: SPLITTER32.canvas.rear,
     // Her kanal: bir giriş, iki çıkış (A ve B). Bir kaynağı iki yere vermenin yolu budur.

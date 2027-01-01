@@ -575,12 +575,17 @@ function dropRetired(ws: Workspace): Workspace {
   }
 }
 
+/** Kayıtta ya da dosyada kalamayacak cihaz. Splitter sınırı sonradan geldi (1 Ocak 2027): eski projedeki fazlası kalır, yalnız yenisi eklenmez. */
+export function exceedsLimit(ws: Workspace, type: string): boolean {
+  return type !== SPLITTER && limitFor(ws, type) !== null
+}
+
 /** Elle bozulmuş kayıt: sınırı aşan cihazlar (ve kabloları) düşer; ilk eklenenler kalır. */
 export function dropOverLimit(ws: Workspace): Workspace {
   let kept: Workspace = { ...ws, devices: [] }
   const gone: string[] = []
   for (const d of ws.devices) {
-    if (findDeviceType(d.type) && limitFor(kept, d.type)) gone.push(d.id)
+    if (findDeviceType(d.type) && exceedsLimit(kept, d.type)) gone.push(d.id)
     else kept = { ...kept, devices: [...kept.devices, d] }
   }
   if (!gone.length) return ws

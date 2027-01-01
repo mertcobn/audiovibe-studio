@@ -3,7 +3,7 @@ import type { Msg } from './message'
 import { findDeviceType } from './catalog'
 import { MAX_LABEL_LENGTH, NOTES_MAX } from './limits'
 import { parseUploads } from './uploads'
-import { connect, dropOverLimit, limitFor, normalizeWorkspace, SOURCE_KINDS, wireSource, withoutSoonSources, type SourceKind, type Workspace } from './workspace'
+import { connect, dropOverLimit, exceedsLimit, normalizeWorkspace, SOURCE_KINDS, wireSource, withoutSoonSources, type SourceKind, type Workspace } from './workspace'
 
 /** Paylaşım dosyası (spec §8). İçe aktarma her zaman yeni bir kopya oluşturur. */
 export const FORMAT = { app: 'audiovibe-workspace', version: 1 } as const
@@ -80,7 +80,7 @@ export function importWorkspace(
   for (const d of devices) {
     if (!isObj(d) || !isStr(d.id) || !isStr(d.type) || !isStr(d.label) || seen.has(d.id)) return { ok: false, error: IMPORT_ERRORS.broken }
     if (!findDeviceType(d.type)) return { ok: false, error: IMPORT_ERRORS.unknownDevice(d.type) }
-    if (limitFor(ws, d.type)) return { ok: false, error: IMPORT_ERRORS.tooMany }
+    if (exceedsLimit(ws, d.type)) return { ok: false, error: IMPORT_ERRORS.tooMany }
     seen.add(d.id)
     const label = d.label.trim().slice(0, MAX_LABEL_LENGTH) || d.id
     ws = { ...ws, devices: [...ws.devices, { id: d.id, type: d.type, label }] }
