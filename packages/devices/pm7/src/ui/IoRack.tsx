@@ -177,7 +177,7 @@ function RyCard({ t, x, ry, id, press = `page|setup/card/${id}/in/0` }: { t: Too
       {t.rect(x, 115, x + 72, 476, '#08090b', 1.4, '#3a404b', 0.6)}{t.rect(x + 19, 121, x + 53, 458, '#8b8f97')}{t.rect(x + 22, 124, x + 50, 455, '#6d7078')}
       {t.rect(x + 23, 126, x + 49, 131, '#e6e7ea')}{t.text(x + 36, 128.6, 4.6, ry === 5 ? 'OUTPUT' : ry === 6 ? 'AES/EBU' : 'INPUT', 'is-dark')}
       {range(16).map((k) => xlr(t, x + 36, 141 + k * 19.7, male(k)))}
-      {t.text(x + 36, 467, 9, name, 'is-plain is-grey')}{t.popupMark(x + 64, 121)}
+      {id && t.text(x + 36, 467, 9, name, 'is-plain is-grey')}{t.popupMark(x + 64, 121)}
     </g>
   )
 }
