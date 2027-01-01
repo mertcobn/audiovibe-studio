@@ -69,6 +69,8 @@ export function setRecorderBackend(b: RecorderBackend | null): void {
 }
 let stick = 'local'
 let opened: Promise<void> | null = null
+/** The stick of the console on screen, for its settings files (live.ts). */
+export const stickNow = () => stick
 /** Ends the keeping of the open stick's list. */
 let unkeep: (() => void) | null = null
 /** The stick of the console on screen: each mixer of each project has its own (device-kit stick.ts). */

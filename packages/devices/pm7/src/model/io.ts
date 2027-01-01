@@ -4,7 +4,9 @@
 // the channel that is patched to it.
 
 import type { Draft } from 'immer'
-import { FS_FORMATS, portHa, portIn, portOut, PORT_HPF, SIDE, TRIM, type PortHa, type PortIn, type PortOut } from './ioState'
+import { RIO_HPF_HZ } from '@audiovibe/device-kit'
+import { channelAt } from './dante'
+import { FS_FORMATS, portHa, portIn, portOut, PORT_HPF, rioStep, SIDE, TRIM, type PortHa, type PortIn, type PortOut, type PortRio } from './ioState'
 import { lin, log, type Param } from './params'
 import { activeInputs, outputCell, RACK_INS, RACK_OUT0, RACK_OUTS, rackIn } from './patch'
 import { CHANNELS, GAIN_MAX, GAIN_MIN, type Pm7State } from './state'
@@ -89,7 +91,19 @@ export function handOver(d: D, before: readonly string[]): void {
 /** What a recall leaves alone: head amps and output patches of cards whose WITH RECALL is off. */
 export function keepIo(d: D, was: Pm7State): void {
   const io = was.io
-  Object.assign(d.io, { recall: { ...io.recall }, twin: { ...io.twin }, fs: { ...io.fs }, mode2: { ...io.mode2 } })
+  Object.assign(d.io, { recall: { ...io.recall }, twin: { ...io.twin }, fs: { ...io.fs }, mode2: { ...io.mode2 }, rio: { ...io.rio, ...d.io.rio } })
+  // a Rio of HY SLOT2 with WITH RECALL off
+  was.dante.rack.forEach((x, slot) => {
+    if (!x.unit || x.recall) return
+    for (let no = 1; no <= x.ins; no++) {
+      const key = `Y${x.unit}.${no}`
+      if (io.rio[key]) d.io.rio[key] = { ...io.rio[key] }
+      const at = channelAt(was, slot, no)
+      if (!at) continue
+      const ha = haOf(was, at.port)
+      editHa(d, at.port, (h) => Object.assign(h, { gain: ha.gain, phantom: ha.phantom, gc: ha.gc, gcGain: ha.gcGain }))
+    }
+  })
   for (const [id, on] of Object.entries(io.recall)) {
     const card = on ? null : cardOf(id)
     if (!card) continue
@@ -107,6 +121,22 @@ export function keepIo(d: D, was: Pm7State): void {
   }
 }
 
+/** HPF and FREQUENCY of a Rio's input ('Y1.5'). */
+export const rioOf = (s: S, port: string): PortRio => (s.io.rio[port] as PortRio | undefined) ?? { on: false, freq: 80 }
+/** A Rio3224-D or a rack of its time has the HPF on and off only, at 80 Hz. TODO(verify) which of the older racks have FREQUENCY. */
+export const rioHasFreq = (model: string) => /-D[23]$/.test(model)
+/** What a Rio has to know besides its patched head amps: the HPFs set here, by input from 0. */
+export const rioHpf = (s: S, unit: number): { input: number; on: boolean; freq: number }[] =>
+  Object.entries(s.io.rio).flatMap(([k, v]) => { const [u, n] = k.slice(1).split('.').map(Number); return u === unit ? [{ input: n - 1, ...v }] : [] })
+/** The HPFs as the Rio has them; `all` false: only those of inputs not known here yet. */
+export function learnRio(d: D, unit: number, list: readonly { on: boolean; freq: number }[], all: boolean): void {
+  list.forEach(({ on, freq }, i) => {
+    const port = `Y${unit}.${i + 1}`
+    const was = d.io.rio[port]
+    if (!was || (all && (was.on !== on || was.freq !== freq))) d.io.rio[port] = { on, freq }
+  })
+}
+
 /** What an RPio622 itself has to know besides its patched head amps: those no channel takes, by input from 0, and SRC of its AES/EBU pairs, IN then OUT. */
 export function rackOwn(s: S, unit: number): { ha: { input: number; gain: number; phantom: boolean }[]; src: boolean[] } {
   const ports = [1, 2, 3, 4].flatMap((n) => cardOf(`M${unit}:RY${n}`)!.ins)
@@ -122,8 +152,10 @@ export function rackOwn(s: S, unit: number): { ha: { input: number; gain: number
 // ---- touches and knobs
 
 export const IO_TWIN = 16
+/** TWINLANe channels: those of a real rack's card ('M1:RY1') are on until taken off, those of one set offline ('V1:RY1') off until put on. */
 /** TWINLANe channels a card asks for in this window: on the network, or as touched and not applied yet. */
-export const twinNow = (s: S, slot: string) => (s.io.twin[slot] !== false) !== s.ui.ioDraft.split(',').includes(slot)
+const twinOn = (s: S, slot: string) => (slot[0] === 'V' ? s.io.twin[slot] === true : s.io.twin[slot] !== false)
+export const twinNow = (s: S, slot: string) => twinOn(s, slot) !== s.ui.ioDraft.split(',').includes(slot)
 /** TWINLANe channels the rack M`unit` uses: 16 a slot of inputs that is on the network. */
 export const rackUses = (s: S, unit: number) => [1, 2, 3, 4, 6].filter((n) => s.io.twin[`M${unit}:RY${n}`] !== false).length * 16
 export function pressIo(d: D, what: string, at: string, v = ''): void {
@@ -134,6 +166,7 @@ export function pressIo(d: D, what: string, at: string, v = ''): void {
     case 'color': { const c = haOf(d, at).silk.color === 'BLUE' ? 'RED' : 'BLUE'; editHa(d, at, (h) => { h.silk.color = c as never }); return }
     case 'phase': { const p = editIn(d, at); p.invert = !p.invert; return }
     case 'hpf': { const p = editIn(d, at); p.hpf.on = !p.hpf.on; return }
+    case 'rhpf': d.io.rio[at] = { ...rioOf(d, at), on: !rioOf(d, at).on }; return
     case 'ms': { const p = editIn(d, oddOf(at)); p.ms = !p.ms; return }
     case 'src': { const p = editIn(d, oddOf(at)); p.src = !p.src; return }
     case 'odelay': { const p = editOut(d, at); p.delay.on = !p.delay.on; return }
@@ -148,7 +181,7 @@ export function pressIo(d: D, what: string, at: string, v = ''): void {
     // TWINLANe: touched slots wait for APPLY
     case 'twin': { const l = new Set(d.ui.ioDraft.split(',').filter(Boolean)); if (!l.delete(at)) l.add(at); d.ui.ioDraft = [...l].join(','); return }
     case 'revert': d.ui.ioDraft = ''; return
-    case 'apply': for (const slot of d.ui.ioDraft.split(',').filter(Boolean)) d.io.twin[slot] = d.io.twin[slot] === false; d.ui.ioDraft = ''
+    case 'apply': for (const slot of d.ui.ioDraft.split(',').filter(Boolean)) d.io.twin[slot] = !twinOn(d, slot); d.ui.ioDraft = ''
   }
 }
 /** × of the I/O rack window asks while changes wait for APPLY (OM p.114). */
@@ -162,6 +195,7 @@ export function ioParam(s: S, name: string): Param | undefined {
     case 'gain': return lin(() => haOf(s, at).gain, (v) => editHa(d, at, (h) => { h.gain = v }), GAIN_MIN, GAIN_MAX, 1, GAIN_MIN, 'fill', 1)
     case 'texture': return lin(() => haOf(s, at).silk.texture, (v) => editHa(d, at, (h) => { h.silk.texture = v }), 0, 10, 0.1, 0, 'fill', 0.1)
     case 'freq': return log(() => inOf(s, at).hpf.freq, (v) => { editIn(d, at).hpf.freq = v }, ...PORT_HPF, 24, 80)
+    case 'rfreq': return lin(() => rioStep(rioOf(s, at).freq), (v) => { d.io.rio[at] = { ...rioOf(s, at), freq: RIO_HPF_HZ[Math.round(v)] } }, 0, RIO_HPF_HZ.length - 1, 1, rioStep(80), 'fill', 1)
     case 'sgain': return lin(() => inOf(s, oddOf(at)).sGain, (v) => { editIn(d, oddOf(at)).sGain = v }, ...SIDE, 1, 0, 'fill', 0.1)
     case 'ogain': return lin(() => outOf(s, at).trim, (v) => { editOut(d, at).trim = v }, ...TRIM, 1, 0, 'fill', 0.1)
     case 'odelay': { const ms = outOf(s, at).delay.ms; return lin(() => ms, (v) => { editOut(d, at).delay.ms = v }, 0, 1000, ms < 10 ? 0.1 : ms < 100 ? 1 : 10, 0, 'fill', 0.02) }
@@ -174,6 +208,7 @@ export function ioText(s: S, name: string): string {
     case 'gain': return `${v > 0 ? '+' : ''}${Math.round(v)}`
     case 'texture': return v.toFixed(1)
     case 'freq': return v >= 1000 ? `${(v / 1000).toFixed(2)}k` : v < 100 ? v.toFixed(1) : String(Math.round(v))
+    case 'rfreq': { const hz = RIO_HPF_HZ[v]; return hz < 100 ? hz.toFixed(1) : String(hz) }
     case 'sgain': return v === 0 ? 'STEREO' : v <= SIDE[0] ? 'MONO' : v >= SIDE[1] ? 'EXP.ST' : `${v > 0 ? '+' : ''}${v.toFixed(1)}`
     case 'ogain': return v <= TRIM[0] ? '-∞' : v.toFixed(1)
     case 'odelay': return outOf(s, at).delay.ms.toFixed(2)
@@ -199,5 +234,16 @@ export function ioKnobs(s: S): Record<number, string[]> {
     const p = card.ins[first + i]
     const pair = i % 2 ? [`io:sgain:${oddOf(p)}`] : []
     return [i + 2, card.kind === 'ha' ? [`io:gain:${p}`, `io:texture:${p}`, `io:freq:${p}`, ...pair] : pair]
+  }))
+}
+/** I/O DEVICE of a Rio (dante.ts 'dt-ha'): the head amp and the FREQUENCY of each of its eight columns. */
+export function rioKnobs(s: S): Record<number, string[]> {
+  const [, slot, tab] = s.ui.sub.split('|').map(Number)
+  const x = s.dante.rack[slot]
+  if (!x?.model) return {}
+  return Object.fromEntries(run(8, (i) => {
+    const no = (tab || 0) * 8 + i + 1
+    const at = channelAt(s, slot, no)
+    return [i + 2, [...(at ? [`io:gain:${at.port}`] : []), ...(x.unit && rioHasFreq(x.model) && no <= x.ins ? [`io:rfreq:Y${x.unit}.${no}`] : [])]]
   }))
 }

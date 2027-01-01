@@ -8,7 +8,7 @@ import { pressEvent } from './events'
 import { CHOOSERS, openChooser } from './chooser'
 import { clearCue } from './cue'
 import { pressLibrary } from './library'
-import { askLeave, handOver, ioKnobs, LEAVE, pressIo } from './io'
+import { askLeave, handOver, ioKnobs, LEAVE, pressIo, rioKnobs } from './io'
 import { setPath, togglePath } from './menuPath'
 import { activeInputs } from './patch'
 import { editText, openKeyboard, pressName, typeKey } from './names'
@@ -126,6 +126,7 @@ export function menuKnobs(s: S): string[][] {
   if (menu === 'rack' || menu === 'ins') return at(rackKnobs(s))
   const midi = menu === 'setup' ? midiKnobs(s, page) : null
   if (midi) return at(midi)
+  if (s.ui.sub.startsWith('dt-ha|')) return at(rioKnobs(s))
   if (s.ui.sub) return at(s.ui.sub.startsWith('lib|') ? { 3: ['lib-no'] } : s.ui.sub.startsWith('port|') ? { 1: ['port-group'] } : s.ui.sub.startsWith('udk|') ? { 1: ['udkcol-0'], 4: ['udkcol-1'], 7: ['udkcol-2'], 10: ['udkcol-3'] } : {})
   if (menu === 'patch') return page === 'name' ? at({ 1: ['top-0'], 4: ['top-1'], 6: ['top-2'], 9: ['top-3'] }) : at({ 0: ['grid-row'], 10: ['grid-col'] })
   if (page === 'card') return at(ioKnobs(s))

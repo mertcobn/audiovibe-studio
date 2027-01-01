@@ -5,12 +5,14 @@ import { produce, type Draft } from 'immer'
 import { createStore } from 'zustand/vanilla'
 import { endPulses, faderStarts } from './model/gpo'
 import type { IoRack, Pm7State } from './model/state'
-import { danteInputs, danteOutputs, mountOnline } from './model/dante'
+import { danteInputs, danteOutputs, mountOnline, syncOnly } from './model/dante'
 import { setDanteRoutes } from './model/patch'
 import { repatch } from './model/repatch'
 import { logLine, logName, logText } from './model/maint'
 import { csvFiles, importCsv } from './model/csv'
-import { askedFile, decodeFile, encodeFile, encodeJson, fileName, listFile, loadPicked, openLoad, stamp } from './model/files'
+import { dropFiles, readFile, writeFile } from '@audiovibe/device-kit/stick'
+import { stickNow } from './recorder'
+import { askedFile, decodeFile, encodeFile, encodeJson, fileName, listFile, loadPicked, openLoad, pathOf, stamp } from './model/files'
 
 export interface Pm7Live {
   deviceId: string | null
@@ -31,6 +33,7 @@ function withOnline(s: Pm7State, online: Pm7Live['online']): Pm7State {
   const listed = JSON.stringify(s.online) === JSON.stringify(online) ? s : { ...s, online }
   return produce(listed, (d) => {
     mountOnline(d, online)
+    syncOnly(d, s.online, online)
     // the SYSTEM LOG notes a rack that joins or leaves the network
     const name = (o: { unit: number; model: string }) => `Y${o.unit.toString(16).toUpperCase().padStart(3, '0')} ${o.model}`
     for (const o of online) if (!s.online.some((x) => x.unit === o.unit && x.model === o.model)) logLine(d, 'INFO', `I/O rack ${name(o)} found on HY SLOT2`)
@@ -97,16 +100,64 @@ export function movePm7Source(moves: ReadonlyMap<string, string>): void {
   if (state) replacePm7(repatch(state, moves))
 }
 
+/** What a rack of the network already had set, learnt without it being an edit of the console. */
+let learning = false
+export function learnPm7(fn: (d: Draft<Pm7State>) => void): void {
+  const { state } = pm7Live.getState()
+  if (!state) return
+  learning = true
+  try { pm7Live.setState({ state: produce(state, fn) }) } finally { learning = false }
+}
+
+const finders = new Set<(unit: number) => void>()
+/** DEVICE IDENTIFY: the UNIT ID of the rack that has to show itself. */
+export function onPm7Identify(cb: (unit: number) => void): () => void {
+  finders.add(cb)
+  return () => void finders.delete(cb)
+}
+
 /** Called after every edit of the console on screen (not when one is loaded or a rack joins its network). */
 export function onPm7Edit(cb: () => void): () => void {
   return pm7Live.subscribe((s, old) => {
-    if (s.deviceId && s.deviceId === old.deviceId && s.state && old.state && s.state !== old.state && s.racks === old.racks && s.online === old.online) cb()
+    if (!learning && s.deviceId && s.deviceId === old.deviceId && s.state && old.state && s.state !== old.state && s.racks === old.racks && s.online === old.online) cb()
   })
 }
 
-// ---- SAVE/LOAD and CSV (model/files.ts): the USB flash drive is the computer
-/** A file read by LOAD, waiting for the OK of its question. */
-let pending: { name: string; file: NonNullable<ReturnType<typeof decodeFile>> } | null = null
+// ---- SAVE/LOAD and CSV (model/files.ts): the USB flash drive is the computer, and what was saved is kept in this browser
+// too, on the stick of this console in this project (device-kit stick.ts), by its path: 'sl:SHOWS/A.PM7ALL'
+/** A file read by LOAD, waiting for the OK of its question; `kept`: it is on the list already. */
+let pending: { name: string; kept: boolean; text: string; file: NonNullable<ReturnType<typeof decodeFile>> } | null = null
+const keyOf = (path: string) => `sl:${path}`
+/** What COPY took. */
+let copied: Promise<string | undefined> = Promise.resolve(undefined)
+/** The list is the console's, so a file is read from the stick and written to it in the order the keys were pressed. */
+let busy: Promise<unknown> = Promise.resolve()
+const queue = <T>(job: () => Promise<T>): Promise<T> => { const next = busy.then(job, job); busy = next; return next }
+const keep = (path: string, text: string) => { const at = stickNow(); void queue(() => writeFile(at, keyOf(path), text)) }
+const kept = (path: string) => { const at = stickNow(); return queue(() => readFile<string>(at, keyOf(path))) }
+const pathIn = (s: Pm7State, name: string) => pathOf({ dir: s.ui.fs.dir, name })
+/** Opens LOAD SELECT on a file; false when it is none of this site's. */
+function openFile(name: string, text: string, isKept: boolean): void {
+  const file = decodeFile(text)
+  if (!file) return say('ERROR', `${name}: unsupported file.`)
+  pending = { name, kept: isKept, file, text }
+  editPm7((d) => openLoad(d, name, file))
+}
+const LOADS = '.PM7ALL,.PM7PART,.json,application/json'
+/** Files of the computer on the list, in the open directory, and kept. */
+async function bring(files: File[]): Promise<void> {
+  const read = await Promise.all(files.map(async (f) => [f.name, await f.text()] as const))
+  const bad: string[] = []
+  for (const [name, text] of read) {
+    const csv = /\.csv$/i.test(name)
+    const file = csv ? null : decodeFile(text)
+    if (!csv && !file) { bad.push(name); continue }
+    editPm7((d) => listFile(d, { name, comment: file?.comment ?? '', type: csv ? 'CSV' : file!.type, stamp: stamp(), lock: false }))
+    const { state } = pm7Live.getState()
+    if (state) keep(pathIn(state, name), text)
+  }
+  if (bad.length) say('ERROR', `${bad[0]}: unsupported file.`)
+}
 function download(text: string, name: string, type: string): void {
   if (typeof document === 'undefined') return
   const a = document.createElement('a')
@@ -122,38 +173,70 @@ function choose(accept: string, multiple: boolean, then: (files: File[]) => void
   input.click()
 }
 const say = (title: string, text: string, ok = '') => editPm7((d) => { d.ui.over = `${title}|${text}|${ok}` })
+/** Whether a file is named in what is asked. */
+const verbArg = (s: Pm7State) => askedFile(s.ui.file).includes('|')
 function driveFile(s: Pm7State): void {
   const [verb, type = 'ALL', name = '', comment = ''] = askedFile(s.ui.file).split('|')
-  if (verb === 'log') {
+  if (verb === 'identify') {
+    finders.forEach((f) => f(Number(type)))
+  } else if (verb === 'log') {
     download(logText(s), logName(Date.now()), 'text/plain')
   } else if (verb === 'save') {
     const file = fileName(name, type)
-    download(encodeFile(s, type, comment), file, 'application/octet-stream')
+    const text = encodeFile(s, type, comment)
+    keep(pathIn(s, file), text)
+    download(text, file, 'application/octet-stream')
     if (type === 'ALL') download(encodeJson(s), file.replace(/\.PM7ALL$/, '.json'), 'application/json')
   } else if (verb === 'load') {
-    choose('.PM7ALL,.PM7PART,.json,application/json', false, ([f]) => {
-      if (!f) return
-      void f.text().then((text) => {
-        const file = decodeFile(text)
-        if (!file) return say('ERROR', `${f.name}: unsupported file.`)
-        pending = { name: f.name, file }
-        editPm7((d) => openLoad(d, f.name, file))
-      })
+    const fromComputer = () => choose(LOADS, false, ([f]) => { if (f) void f.text().then((text) => openFile(f.name, text, false)) })
+    const { deviceId } = pm7Live.getState()
+    // `type` is the path here
+    if (!verbArg(s)) fromComputer()
+    else void kept(type).then((text) => {
+      if (pm7Live.getState().deviceId !== deviceId) return
+      if (text === undefined) fromComputer()
+      else openFile(type.slice(type.lastIndexOf('/') + 1), text, true)
     })
+  } else if (verb === 'bring') {
+    choose(type === 'csv' ? '.csv,text/csv' : LOADS, true, (files) => void bring(files))
+  } else if (verb === 'copy') {
+    copied = kept(type)
+  } else if (verb === 'paste') {
+    const was = copied
+    const at = stickNow()
+    void queue(async () => { const text = await was; if (text !== undefined) await writeFile(at, keyOf(type), text) })
+  } else if (verb === 'move') {
+    const at = stickNow()
+    void queue(async () => {
+      const text = await readFile<string>(at, keyOf(type))
+      if (text === undefined) return
+      await writeFile(at, keyOf(name), text)
+      await dropFiles(at, [keyOf(type)])
+    })
+  } else if (verb === 'drop') {
+    const at = stickNow()
+    void queue(() => dropFiles(at, [keyOf(type)]))
   } else if (verb === 'apply' && pending) {
-    const { name: n, file } = pending
+    const { name: n, file, text, kept: listed } = pending
     pending = null
-    editPm7((d) => { loadPicked(d, file); listFile(d, { name: n, comment: file.comment, type: file.type, stamp: stamp(), lock: false }) })
+    if (!listed) keep(pathIn(s, n), text)
+    editPm7((d) => { loadPicked(d, file); if (!listed) listFile(d, { name: n, comment: file.comment, type: file.type, stamp: stamp(), lock: false }) })
   } else if (verb === 'csv-export') {
-    for (const [n, text] of csvFiles(s)) download(text, n, 'text/csv')
+    for (const [n, text] of csvFiles(s)) { keep(pathIn(s, n), text); download(text, n, 'text/csv') }
     editPm7((d) => { for (const [n] of csvFiles(s).reverse()) listFile(d, { name: n, comment: '', type: 'CSV', stamp: stamp(), lock: false }) })
   } else if (verb === 'csv-import') {
-    choose('.csv,text/csv', true, (files) => {
-      void Promise.all(files.map(async (f) => [f.name, await f.text()] as const)).then((read) => {
-        let done = 0
-        editPm7((d) => { for (const [n, text] of read) if (importCsv(d, n, text)) { done++; listFile(d, { name: n, comment: '', type: 'CSV', stamp: stamp(), lock: false }) } })
-        if (!done) say('ERROR', 'No CSV file of this console.')
-      })
+    const take = (read: readonly (readonly [string, string])[], list: boolean) => {
+      let done = 0
+      editPm7((d) => { for (const [n, text] of read) if (importCsv(d, n, text)) { done++; if (list) { listFile(d, { name: n, comment: '', type: 'CSV', stamp: stamp(), lock: false }); keep(pathIn(s, n), text) } } })
+      if (!done) say('ERROR', 'No CSV file of this console.')
+    }
+    const fromComputer = () => choose('.csv,text/csv', true, (files) => { void Promise.all(files.map(async (f) => [f.name, await f.text()] as const)).then((read) => take(read, true)) })
+    const { deviceId } = pm7Live.getState()
+    if (!verbArg(s)) fromComputer()
+    else void kept(type).then((text) => {
+      if (pm7Live.getState().deviceId !== deviceId) return
+      if (text === undefined) fromComputer()
+      else take([[type.slice(type.lastIndexOf('/') + 1), text]], false)
     })
   }
 }

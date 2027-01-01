@@ -40,7 +40,7 @@ export const SUPPORTED: { model: string; ins: number; outs: number; ha: boolean 
 export const modelOf = (name: string) => SUPPORTED.find((m) => m.model === name)
 
 /** A place of the DEVICE RACK. `unit` 0 for a DVS or MANUAL rack (a label, no UNIT ID); `model` '' empty, 'DVS', 'MANUAL'. */
-export interface DanteDevice { model: string; unit: number; label: string; ins: number; outs: number; recall: boolean; remote: boolean }
+export interface DanteDevice { model: string; unit: number; label: string; ins: number; outs: number; recall: boolean; remote: boolean; /** REMOTE ONLY: no head amp is turned at the rack itself. */ only: boolean }
 export interface DanteSetup {
   /** DANTE CONTROLLER ID for SLOT 2: 0 = OFF, 1-4. */
   id: number
@@ -65,7 +65,7 @@ export const BITS = [24, 32]
 export const LATENCIES = [0.25, 0.5, 1, 2, 5]
 export const PATCH_BY = ['THIS CONSOLE', 'DANTE CONTROLLER']
 
-const empty = (): DanteDevice => ({ model: '', unit: 0, label: '', ins: 0, outs: 0, recall: true, remote: true })
+const empty = (): DanteDevice => ({ model: '', unit: 0, label: '', ins: 0, outs: 0, recall: true, remote: true, only: false })
 /** Factory: nothing mounted, ID #1, DAISY CHAIN, 24 bit, 1.0 ms, THIS CONSOLE (the CL's factory screen, CL RM p.226). TODO(verify) the PM7's. */
 export function createDante(): DanteState {
   return {
@@ -121,12 +121,27 @@ export function sourceText(s: S, p: string): string {
 }
 export const usedSlots = (s: S) => s.dante.rack.filter((x) => x.model).length
 
+/** The racks with REMOTE ONLY: a D2 (OM p.140) and a D3 (its RM p.34). */
+export const hasOnly = (model: string) => /-D[23]$/.test(model)
+/** A D2 is HA READ ONLY from the moment a console finds it (its OM); a D3 starts with it off. */
+export const onlyAtSync = (model: string) => /-D2$/.test(model)
+/** REMOTE ONLY can be touched: a rack under control, with WITH RECALL on (OM p.140). */
+export const onlyEditable = (s: S, x: DanteDevice) => hasOnly(x.model) && x.recall && controllable(s, x)
+/** The racks that joined or left the network start over with REMOTE ONLY. */
+export function syncOnly(d: D, before: readonly { unit: number }[], now: readonly { unit: number }[]): void {
+  for (const x of d.dante.rack) {
+    if (!x.unit || !hasOnly(x.model)) continue
+    const [was, is] = [before, now].map((l) => l.some((o) => o.unit === x.unit))
+    if (is && !was && onlyAtSync(x.model)) x.only = true
+    if (was && !is) x.only = onlyAtSync(x.model)
+  }
+}
 /** Mounts a rack in a place and patches it in its block where those ports are free. */
-export function mountDevice(d: D, slot: number, x: Omit<DanteDevice, 'recall' | 'remote'>): void {
+export function mountDevice(d: D, slot: number, x: Omit<DanteDevice, 'recall' | 'remote' | 'only'>): void {
   if (slot < 0 || slot >= DEVICE_SLOTS) return
   if (d.dante.rack[slot].model) unmountDevice(d, slot)
   if (x.unit && slotOf(d, x.unit) >= 0) return
-  d.dante.rack[slot] = { ...x, ins: Math.min(DEV_PORTS, x.ins), outs: Math.min(DEV_PORTS, x.outs), recall: true, remote: modelOf(x.model)?.ha ?? false }
+  d.dante.rack[slot] = { ...x, ins: Math.min(DEV_PORTS, x.ins), outs: Math.min(DEV_PORTS, x.outs), recall: true, remote: modelOf(x.model)?.ha ?? false, only: onlyAtSync(x.model) }
   const key = keyOf(d.dante.rack[slot], slot)
   const base = x.unit ? (x.unit - 1) * 32 : -1
   for (let ch = 1; ch <= Math.min(32, x.ins); ch++) {
@@ -285,6 +300,8 @@ export function pressDante(d: D, verb: string, a: string, b: string): boolean {
     case 'dt-pick': u.pick = Number(a); return true
     case 'dt-sort': { const o = deviceList(d)[u.pick]; u.sort = a; u.pick = Math.max(0, deviceList(d).findIndex((x) => x.unit === o?.unit)); return true }
     case 'dt-ok': okSelect(d, slot); return true
+    case 'dt-only': { const x = d.dante.rack[Number(a)]; if (x && onlyEditable(d, x)) x.only = !x.only; return true }
+    case 'dt-identify': { const o = deviceList(d)[u.pick]; if (o) d.ui.file = `${(Number.parseInt(d.ui.file) || 0) + 1} identify|${o.unit}`; return true }
     case 'dt-recall': { const x = d.dante.rack[Number(a)]; if (x?.model) x.recall = !x.recall; return true }
     case 'dt-setup': d.ui.sub = 'dt-setup'; Object.assign(u, { id: d.dante.setup.id, sec: d.dante.setup.secondary }); return true
     case 'dt-id': u.id = Number(a); return true

@@ -18,7 +18,9 @@ RPio622 (TWINLANe): `RPIO n` girişleri, `patch.twin` çıkışları, `state.rac
 - Çevrimiçi kılavuz (OM26) ve Data List ile karşılaştırma, sayfalar ve hâlâ tahmin olanlar: `docs/kaynaklar/pm7-farklar.md` son bölüm. Koddaki "online manual p.N" OM26'nın sayfasıdır, "OM p.N" eski kılavuzun.
 - SAVE/LOAD ve CSV (OM s.344-353): `model/files.ts` (saf), `model/csv.ts` (Data List s.57-59 sözcükleri), dosya işini `live.ts` `driveFile` yapar (`ui.file` sayaçlı istek); USB bellek bu bilgisayar: SAVE .PM7ALL/.PM7PART (sitenin kendi biçimi) ve audiovibe.pm7 JSON indirir, LOAD ikisini de açar. Pencereler `ui/Files.tsx`.
 - MAINTENANCE (OM s.387-394): `model/maint.ts` FADER CALIB adımları, TOUCH CALIB çarpıları, PORT TRIM (`setup.trim`, giriş head amp'a, çıkış jaka), SYSTEM LOG (`state.log`, açılış, Rio bulundu/kayboldu, kalibrasyon), LICENSE (sitenin parçaları).
-- Çizili ama çalışmayan: SURROUND, DEVICE SYNC'te SYNC (eşitlenecek bir şey yok: soluk), DEVICE SELECT'te DEVICE IDENTIFY (soluk).
+- Çizili ama çalışmayan: SURROUND, DEVICE SYNC'te SYNC (eşitlenecek bir şey yok: soluk), MY kartlarının portları (`model/twin.ts` yalnız kurulumda gösterir), MY CARD SELECT PAGE 2 (içeriği kılavuzda yok).
+- SAVE/LOAD dosyalarının içi IndexedDB'de, projenin belleğinde (`live.ts`, anahtar `sl:<klasör/ad>`); liste `usbFiles`. Yazma, taşıma, silme `queue(...)` ile sırayla gider: okuma öncekini bekler.
+- Çevrimdışı rack'in yuvası `V2:RY1`, gerçek rack'inki `M2:RY1`: biri öbürünün TWINLANe ve WITH RECALL ayarına dokunmaz.
 - MIDI: `model/midi.ts` (gelen/giden, MTC, MMC, clock), `model/midiSend.ts`, `model/midiMenu.ts`, `ui/MidiPages.tsx`; tarayıcı tarafı `midi.ts` (Web MIDI; izin yalnız kullanılınca istenir, Safari'de yok). MTC ENGINE ve CONSOLE ikisi de bilgisayarın kapılarıdır. TC IN = bilgisayarın ses girişindeki LTC (`audio/ltcWorklet.ts`, `model/timeCode.ts`).
 - GPI: `model/gpo.ts` (FADER START/STOP/TALLY, sahne GPI'ı). Tarayıcıda GPI jakı yoktur: OUT lambaları gösterir, GPI IN lambaları sabittir.
 - TODO(verify), MIDI: CC değerlerinin adımları (liste Data List s.43-44'ten, `model/udkMenu.ts` `CC_TREE`), BANK 1 = LSB 0, sahnenin TALLY'si, DIRECT ile yazma.

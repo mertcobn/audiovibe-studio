@@ -259,6 +259,11 @@ describe('HA READ ONLY (OM status bar)', () => {
     s = run(s, [{ type: 'power' }, { type: 'power' }])
     expect(s.ui.haReadOnly).toBe(false)
   })
+  it('a mixer with REMOTE ONLY off gives the head amps back to this panel', () => {
+    const s = run(run(start(), [{ type: 'synced' }]), [{ type: 'synced', readOnly: false }])
+    expect(s.ui.haReadOnly).toBe(false)
+    expect(run(s, [{ type: 'synced', readOnly: false }]).ui).toBe(s.ui)
+  })
 })
 
 describe('START UP MODE mute (OM p.18, p.20)', () => {

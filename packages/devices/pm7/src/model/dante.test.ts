@@ -1,6 +1,10 @@
 import { produce } from 'immer'
 import { afterEach, describe, expect, it } from 'vitest'
-import { danteInputs, danteOutputs, deviceList, deviceStatus, mountOnline, patchCols, patchRows, sourceText, SUPPORTED, usedSlots } from './dante'
+import { danteInputs, danteOutputs, deviceList, deviceStatus, mountOnline, patchCols, patchRows, sourceText, SUPPORTED, syncOnly, usedSlots } from './dante'
+import { learnRio, rioHpf } from './io'
+import { menuKnobs } from './menus'
+import { valueText } from '../ui/format'
+import { recallScene, storeScene } from './scenes'
 import { param } from './params'
 import { pressButton } from './panel'
 import { channelPort, rioOutJacks, setDanteRoutes } from './patch'
@@ -125,5 +129,44 @@ describe('HY SLOT2: DEVICE RACK and DANTE PATCH (OM p.130-140)', () => {
     expect(back.dante.rack[1].unit).toBe(2)
     expect(back.dante.ins[0]).toBe('Y1.1')
     expect(back.dante.ins[100]).toBe('')
+  })
+  it('I/O DEVICE has HPF and FREQUENCY of the rack input, in the steps of the Rio; kept in scenes and saves (OM p.140)', () => {
+    let s = run(withRios(), 'dt-slot|0', 'dt-ha|0|1', 'io|rhpf|Y1.9')
+    expect(menuKnobs(s)[2]).toContain('io:rfreq:Y1.9')
+    s = produce(s, (d) => { const p = param(d, '', 'io:rfreq:Y1.9')!; p.set(p.step(2, false)) })
+    expect(rioHpf(s, 1)).toEqual([{ input: 8, on: true, freq: 90 }])
+    expect(valueText(s, '', 'io:rfreq:Y1.9')).toBe('90.0')
+    expect(parsePm7State(JSON.parse(JSON.stringify(s))).io.rio).toEqual({ 'Y1.9': { on: true, freq: 90 } })
+    // what the Rio has is learnt once; its own panel's change goes over it
+    s = produce(s, (d) => learnRio(d, 1, Array.from({ length: 32 }, () => ({ on: false, freq: 100 })), false))
+    expect([s.io.rio['Y1.9'].freq, s.io.rio['Y1.1'].freq]).toEqual([90, 100])
+    s = produce(s, (d) => learnRio(d, 1, Array.from({ length: 32 }, () => ({ on: false, freq: 100 })), true))
+    expect(s.io.rio['Y1.9']).toEqual({ on: false, freq: 100 })
+  })
+  it('a recall brings the HPF and the gain of a rack back only with WITH RECALL on', () => {
+    for (const recall of [true, false]) {
+      let s = produce(withRios(), (d) => { d.patch.inputs[0] = 'DANTE 1'; d.channels[0].gain = 10; d.io.rio['Y1.1'] = { on: true, freq: 100 } })
+      s = produce(s, (d) => { storeScene(d, 1, 'A', '') })
+      s = produce(s, (d) => { d.channels[0].gain = 30; d.io.rio['Y1.1'] = { on: false, freq: 200 }; d.dante.rack[0].recall = recall })
+      s = produce(s, (d) => { recallScene(d, 1) })
+      expect([s.channels[0].gain, s.io.rio['Y1.1'].freq]).toEqual(recall ? [10, 100] : [30, 200])
+    }
+  })
+  it('REMOTE ONLY: a D2 has it on once found, a D3 off; only with WITH RECALL on can it be touched', () => {
+    const join = (before: typeof online, now: typeof online) => produce(createPm7State(), (d) => { d.online = now; mountOnline(d, now); syncOnly(d, before, now) })
+    const list = [{ unit: 1, model: 'Rio3224-D2' }, { unit: 2, model: 'Rio3224-D3' }, { unit: 3, model: 'Rio3224-D' }]
+    let s = join([], list)
+    expect(s.dante.rack.slice(0, 3).map((x) => x.only)).toEqual([true, false, false])
+    s = run(produce(s, (d) => { Object.assign(d.ui, { popup: 'setup/hy', popupBay: 1 }) }), 'dt-only|0', 'dt-only|1', 'dt-only|2')
+    expect(s.dante.rack.slice(0, 3).map((x) => x.only)).toEqual([false, true, false])
+    s = run(s, 'dt-recall|1', 'dt-only|1')
+    expect(s.dante.rack[1].only).toBe(true)
+    // a D3 that leaves starts over with it off
+    s = produce(s, (d) => syncOnly(d, list, list.slice(0, 1)))
+    expect(s.dante.rack[1].only).toBe(false)
+  })
+  it('DEVICE IDENTIFY asks for the chosen rack of the list', () => {
+    const s = run(withRios(), 'dt-slot|5', 'dt-pick|1', 'dt-identify|')
+    expect(s.ui.file).toBe('1 identify|2')
   })
 })

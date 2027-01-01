@@ -1,7 +1,8 @@
 // SETUP › SAVE/LOAD, SAVE SELECT, LOAD SELECT and CSV FILE EXPORT/IMPORT, in the places of the online manual's pictures (p.870, 871,
-// 878-880, 894). The drive is the computer: a page cannot make folders or copy files there, so MAKE DIR, COPY and PASTE stay dark.
+// 878-880, 894). The drive is the computer and this browser: what is saved goes to both, the directories are the list's own (live.ts).
+// VOLUME NAME brings files of the computer into the open directory.
 
-import { canLoad, chosenFile, fileAt, loadMax, loadTabs, overwritten, picked, PLUG_CODES, plugList, SAVE_TABS, saveType, sortedFiles, sources, stampLines, TAB_DATA, tabOf, targets, type Source } from '../model/files'
+import { canLoad, canPaste, chosenFile, DIR, fileAt, loadMax, loadTabs, NAMING, overwritten, picked, PLUG_CODES, plugList, SAVE_TABS, saveType, sortedFiles, sources, stampLines, TAB_DATA, tabOf, targets, type Source } from '../model/files'
 import { LIB_MAX, libUsage } from '../model/library'
 import { sceneNo } from '../model/scenes'
 import type { Pm7State } from '../model/state'
@@ -18,11 +19,12 @@ const DIM = 0.35
 const MARKS: Record<string, string> = {
   'MAKE DIR': 'M-8 -5h5l1.4 2H5V5H-8ZM6 -7v6M3 -4h6', COPY: 'M-6 -7H3V4H-6ZM-3 -4H6V7H-3Z', PASTE: 'M-6 -5H6V7H-6ZM-3 -7H3V-4H-3Z',
 }
-const mark = (t: Tools, x0: number, y0: number, x1: number, y1: number, label: string) => (
-  <g key={label} opacity={DIM}>{t.btn(x0, y0, x1, y1, '', 'dark')}<path d={MARKS[label]} transform={`translate(${t.x((x0 + x1) / 2, y0 + 13)} ${t.y(y0 + 13)}) scale(0.55)`} fill="none" stroke="#eef1f6" strokeWidth={1.6} />{t.text((x0 + x1) / 2, y1 - 9, 11, label, 'is-btn')}</g>
+const mark = (t: Tools, x0: number, y0: number, x1: number, y1: number, label: string, id?: string) => (
+  <g key={label} opacity={id ? 1 : DIM}>{t.btn(x0, y0, x1, y1, '', 'dark', id)}<path pointerEvents="none" d={MARKS[label]} transform={`translate(${t.x((x0 + x1) / 2, y0 + 13)} ${t.y(y0 + 13)}) scale(0.55)`} fill="none" stroke="#eef1f6" strokeWidth={1.6} /><g pointerEvents="none">{t.text((x0 + x1) / 2, y1 - 9, 11, label, 'is-btn')}</g></g>
 )
 
 const COLS: [string, string | string[], number, number, number][] = [['name', 'FILE NAME', 219, 475, 440], ['comment', 'COMMENT', 475, 688, 652], ['lock', '', 688, 725, 691], ['type', 'TYPE', 725, 802, 769], ['stamp', ['TIME', 'STAMP'], 802, 905, 872]]
+const act = (id: string) => (id ? { 'data-btn': id, role: 'button', className: 'pm7-btn' } : {})
 /** The drive's list: the chosen file in its middle row, the others above and below it. */
 function Drive({ t }: { t: Tools }) {
   const { s } = t
@@ -32,9 +34,9 @@ function Drive({ t }: { t: Tools }) {
   return (
     <>
       {t.rect(207, 61, 915, 589, PLATE, 2)}
-      <g opacity={DIM}>{t.btn(223, 86, 264, 126, '', 'dark')}{t.line([[250, 115], [240, 115], [240, 98], [235, 104], [240, 97], [245, 104]], '#eef1f6', 1.4)}</g>
-      {t.text(268, 85, 10, 'PATH', 'is-grey is-plain', 'start')}{t.rect(266, 93, 686, 124, '#08090b', 1.2)}{t.text(275, 109, 13, '/', '', 'start')}
-      {t.lines(738, 85, 10, ['VOLUME', 'NAME'], 'is-grey is-plain')}{t.rect(767, 74, 905, 98, '#08090b', 1.2)}{t.text(836, 87, 13, '(C:)')}{t.text(738, 114, 10, 'FREE SIZE', 'is-grey is-plain')}{t.rect(767, 102, 905, 125, '#08090b', 1.2)}{t.text(836, 114, 13, '----')}
+      <g opacity={s.ui.fs.dir ? 1 : DIM}>{t.btn(223, 86, 264, 126, '', 'dark', s.ui.fs.dir ? 'sl-up|' : undefined)}{t.line([[250, 115], [240, 115], [240, 98], [235, 104], [240, 97], [245, 104]], '#eef1f6', 1.4)}</g>
+      {t.text(268, 85, 10, 'PATH', 'is-grey is-plain', 'start')}{t.rect(266, 93, 686, 124, '#08090b', 1.2)}{t.text(275, 109, 13, `/${s.ui.fs.dir}`, '', 'start', 400)}
+      {t.lines(738, 85, 10, ['VOLUME', 'NAME'], 'is-grey is-plain')}{t.field(767, 74, 905, 98, '(C:)', { id: 'sl-volume|' })}{t.text(738, 114, 10, 'FREE SIZE', 'is-grey is-plain')}{t.rect(767, 102, 905, 125, '#08090b', 1.2)}{t.text(836, 114, 13, '----')}
       {COLS.map(([k, label, x0, x1, b]) => (
         <g key={k}>
           {t.rect(x0, 140, x1 - 1, 173, '#55565a')}{t.lines((x0 + b) / 2, 157, 12, label, 'is-grey')}
@@ -51,12 +53,16 @@ function Drive({ t }: { t: Tools }) {
           <g key={i}>
             {COLS.map(([k, , x0, x1]) => t.rect(x0, y, x1 - 1, y + 37, f && lit ? '#e4e5e7' : CELL, 0, k === 'name' ? EDGE : undefined, 0.5))}
             {f && <>
-              <g data-btn={lit ? undefined : `sl-row|${f.at}`} role={lit ? undefined : 'button'} className={lit ? undefined : 'pm7-btn'}>
-                {t.rect(223, y + 3, 264, y + 34, lit ? '#8d8f94' : '#26272a', 1.2)}<path d="M-8 -5h5l1.4 2H8V6H-8Z" transform={`translate(${t.x(243, y + 18)} ${t.y(y + 18)}) scale(0.8)`} fill={lit ? '#1b1c1e' : '#8d8f94'} />
-                {cell(268, 471)}{t.text(274, y + 19, 12.5, f.name, ink, 'start', 192)}{cell(479, 686)}{t.text(485, y + 19, 12.5, f.comment, ink, 'start', 196)}
+              <g data-btn={f.type === DIR ? `sl-open|${f.at}` : lit ? undefined : `sl-row|${f.at}`} role={f.type === DIR || !lit ? 'button' : undefined} className={f.type === DIR || !lit ? 'pm7-btn' : undefined}>
+                {t.rect(223, y + 3, 264, y + 34, lit ? '#8d8f94' : '#26272a', 1.2)}<path d={f.type === DIR ? 'M-8 -5h5l1.4 2H8V6H-8Z' : 'M-5 -7H2L6 -3V7H-5Z'} transform={`translate(${t.x(243, y + 18)} ${t.y(y + 18)}) scale(0.8)`} fill={lit ? '#1b1c1e' : '#8d8f94'} />
+              </g>
+              {/* the chosen file's name and comment open the keyboard (OM p.351) */}
+              {lit && <><g {...act(!f.lock && f.type !== DIR ? 'sl-rename|' : '')}>{cell(268, 471)}{t.text(274, y + 19, 12.5, f.name, ink, 'start', 192)}</g><g {...act(!f.lock ? 'sl-comment|' : '')}>{cell(479, 686)}{t.text(485, y + 19, 12.5, f.comment, ink, 'start', 196)}</g></>}
+              <g {...act(lit ? '' : `sl-row|${f.at}`)}>
+                {!lit && <>{cell(268, 471)}{t.text(274, y + 19, 12.5, f.name, ink, 'start', 192)}{cell(479, 686)}{t.text(485, y + 19, 12.5, f.comment, ink, 'start', 196)}</>}
                 {cell(729, 798)}{t.text(763, y + 19, 12, f.type, ink, undefined, 66)}{cell(808, 903)}{t.lines(855, y + 19, 11, stampLines(f.stamp), ink)}
               </g>
-              <g data-btn={`sl-lock|${f.at}`} role="button" className="pm7-btn">{t.rect(692, y + 3, 723, y + 34, '#2b2c30', 1.4, '#17181a', 0.8)}{f.lock && <path d="M-5 -1H5V6H-5ZM-3 -1V-4a3 3 0 0 1 6 0V-1" transform={`translate(${t.x(707, y + 18)} ${t.y(y + 18)}) scale(0.7)`} fill="#e6c12d" stroke="#e6c12d" strokeWidth={1} fillRule="evenodd" />}</g>
+              <g {...act(f.type === DIR ? '' : `sl-lock|${f.at}`)}>{t.rect(692, y + 3, 723, y + 34, '#2b2c30', 1.4, '#17181a', 0.8)}{f.lock && <path d="M-5 -1H5V6H-5ZM-3 -1V-4a3 3 0 0 1 6 0V-1" transform={`translate(${t.x(707, y + 18)} ${t.y(y + 18)}) scale(0.7)`} fill="#e6c12d" stroke="#e6c12d" strokeWidth={1} fillRule="evenodd" />}</g>
             </>}
           </g>
         )
@@ -67,8 +73,9 @@ function Drive({ t }: { t: Tools }) {
 }
 function Side({ t }: { t: Tools }) {
   const f = chosenFile(t.s)
-  const live = !!f && !f.lock
-  return <>{mark(t, 938, 386, 1017, 428, 'MAKE DIR')}{mark(t, 938, 447, 1017, 489, 'COPY')}{mark(t, 938, 497, 1017, 536, 'PASTE')}<g opacity={live ? 1 : DIM}>{trash(t, 938, 546, 1017, 587, 'DELETE', live ? 'sl-delete|' : '')}</g></>
+  const file = !!f && f.type !== DIR
+  const live = file && !f.lock
+  return <>{mark(t, 938, 386, 1017, 428, 'MAKE DIR', 'sl-mkdir|')}{mark(t, 938, 447, 1017, 489, 'COPY', file ? 'sl-copy|' : undefined)}{mark(t, 938, 497, 1017, 536, 'PASTE', canPaste(t.s) ? 'sl-paste|' : undefined)}<g opacity={live ? 1 : DIM}>{trash(t, 938, 546, 1017, 587, 'DELETE', live ? 'sl-delete|' : '')}</g></>
 }
 
 /** SAVE/LOAD (p.870). */
@@ -169,6 +176,17 @@ function LoadSelect({ t }: { t: Tools }) {
 /** The keyboard after SAVE: a file name and a comment, then OK (p.870). TODO(verify) its picture: laid out as SCENE STORE. */
 export function FileName({ t }: { t: Tools }) {
   const s: Pm7State = t.s
+  const naming = NAMING[s.ui.sub]
+  if (naming) {
+    const ok = s.ui.sub === 'sl-comment' || s.ui.fs.text.trim() ? 'sl-name-ok|' : undefined
+    return (
+      <Frame t={t} title={naming.title} y1={602}>
+        {t.rect(3, 45, 1024, 152, '#1f2022')}{t.text(17, 60, 10.6, naming.label, 'is-grey', 'start')}{textBox(t, 16, 72, 1010, 104, s.ui.fs.text, { size: 15, live: true })}
+        <Keyboard t={t} y0={161} top={153} enter={false} />
+        {t.rect(3, 535, 1024, 602, '#1f2022')}{t.btn(366, 551, 479, 587, 'CANCEL', 'dark', 'close|')}<g opacity={ok ? 1 : 0.4}>{t.btn(549, 551, 661, 587, naming.ok, 'dark', ok)}</g>
+      </Frame>
+    )
+  }
   if (s.ui.sub !== 'sl-name') return null
   const u = s.ui.fs
   const name = u.field !== 'comment'

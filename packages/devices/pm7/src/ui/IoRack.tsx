@@ -6,6 +6,8 @@ import { CS_CARDS, haOf, inOf, msOn, openCard, outOf, rackUses, RY_CARDS, twinNo
 import { outputSources } from '../model/patch'
 import { recText } from '../model/ports'
 import type { Pm7State } from '../model/state'
+import { BLANK, cardIns, offCard, offlineRacks, offUses, rackModel, rySlots } from '../model/twin'
+import { CardSelect } from './CardSelect'
 import { useMeter } from './parts'
 import { range } from './menuParts'
 import { Signed } from './panelKit'
@@ -35,6 +37,7 @@ export function PsuRow({ t, x, y, a, b }: { t: Tools; x: number; y: number; a?: 
 /** The front of an I/O rack as the small pictures show it (online manual p.254, p.283): its +48V lamp, and the bar of its state (green, yellow, or VIRTUAL while it is set offline). */
 export function RackFront({ t, box: [x0, y0, x1, y1], small, v48, status, virtual }: { t: Tools; box: [number, number, number, number]; small?: boolean; v48?: boolean; status?: string; virtual?: boolean }) {
   const [w, h] = [x1 - x0, y1 - y0]
+  const bar = Math.max(h * 0.17, 12)
   const dots = (cols: number, rows: number, fx: number, fw: number) => range(cols).map((c) => range(rows).map((k) => <circle key={`${c}${k}`} cx={t.x(x0 + w * (fx + ((c + 0.5) * fw) / cols), y0 + h * ((k + 0.7) / (rows + 0.4)))} cy={t.y(y0 + h * ((k + 0.7) / (rows + 0.4)))} r={small ? 0.7 : 0.9} fill={c === 4 ? '#c9c4b8' : '#15181f'} />))
   return (
     <g pointerEvents="none">
@@ -42,7 +45,7 @@ export function RackFront({ t, box: [x0, y0, x1, y1], small, v48, status, virtua
       {small ? dots(6, 3, 0.36, 0.44) : dots(6, 12, 0.24, 0.58)}
       {v48 !== undefined && <>{t.rect(x0 - w * 0.02, y1 - h * 0.34, x0 + w * 0.42, y1 - h * 0.18, v48 ? '#c62a22' : '#2b2d31', 1)}{t.text(x0 + w * 0.2, y1 - h * 0.26, 8, '+48V', v48 ? '' : 'is-dark')}</>}
       {status && t.rect(x0, y1 - h * 0.18, x1, y1, status)}
-      {virtual && <>{t.rect(x0 + w * 0.03, y1 - h * 0.17, x1 - w * 0.03, y1 - h * 0.01, '#e3df43')}{t.text((x0 + x1) / 2, y1 - h * 0.085, 9, 'VIRTUAL', 'is-dark')}</>}
+      {virtual && <>{t.rect(x0 + w * 0.03, y1 - bar, x1 - w * 0.03, y1 - h * 0.01, '#e3df43')}{t.text((x0 + x1) / 2, y1 - bar / 2, 9, 'VIRTUAL', 'is-dark')}</>}
     </g>
   )
 }
@@ -167,15 +170,15 @@ const xlr = (t: Tools, x: number, y: number, male: boolean, r = 4.4) => (
     {[[-0.45, -0.2], [0.45, -0.2], [0, 0.45]].map(([a, b]) => <circle key={`${a}${b}`} cx={a * r} cy={b * r} r={r * 0.16} fill={male ? '#d9cf5a' : '#4d5057'} />)}
   </g>
 )
-function RyCard({ t, x, ry, id }: { t: Tools; x: number; ry: number; id: string }) {
+function RyCard({ t, x, ry, id, press = `page|setup/card/${id}/in/0` }: { t: Tools; x: number; ry: number; id?: string; press?: string }) {
   const name = RY_CARDS[ry - 1]
   const male = (k: number) => ry === 5 || (ry === 6 && k > 7)
   return (
-    <g data-btn={`page|setup/card/${id}/in/0`} role="button" className="pm7-btn">
+    <g data-btn={press} role="button" className="pm7-btn">
       {t.rect(x, 115, x + 72, 476, '#08090b', 1.4, '#3a404b', 0.6)}{t.rect(x + 19, 121, x + 53, 458, '#8b8f97')}{t.rect(x + 22, 124, x + 50, 455, '#6d7078')}
       {t.rect(x + 23, 126, x + 49, 131, '#e6e7ea')}{t.text(x + 36, 128.6, 4.6, ry === 5 ? 'OUTPUT' : ry === 6 ? 'AES/EBU' : 'INPUT', 'is-dark')}
       {range(16).map((k) => xlr(t, x + 36, 141 + k * 19.7, male(k)))}
-      {t.text(x + 36, 467, 9, name, 'is-plain is-grey')}{t.popupMark(x + 64, 121)}
+      {id && t.text(x + 36, 467, 9, name, 'is-plain is-grey')}{t.popupMark(x + 64, 121)}
     </g>
   )
 }
@@ -190,6 +193,22 @@ function FsFormat({ t, x, box }: { t: Tools; x: number; box: string }) {
 }
 /** The slots with nothing in them. */
 const blank = (t: Tools, x: number, y: number, label: string, y1: number, card: string | string[] = 'BLANK') => <g key={label}>{t.text(x + 36, y, 12.5, label, 'is-grey')}{t.field(x, y + 9, x + 72, y + 46, card, { size: 12.5 })}{t.field(x, y + 55, x + 72, y1, '')}</g>
+/** 'RY16-ML-SILK' on the two lines of its button. */
+const lines = (name: string) => { const i = name.length > 8 ? name.indexOf('-') + 1 : 0; return i ? [name.slice(0, i), name.slice(i)] : name }
+/** A slot whose card is chosen here: its popup button, and the card with VIRTUAL under it (OM p.125). */
+function Slot({ t, x, y, label, y1, slot }: { t: Tools; x: number; y: number; label: string; y1: number; slot: string }) {
+  const card = offCard(t.s, slot)
+  const on = card !== BLANK
+  const id = `cs-sel|${slot}`
+  return (
+    <g>
+      {t.text(x + 36, y, 12.5, label, 'is-grey')}{t.field(x, y + 9, x + 72, y + 46, lines(card), { id, size: 12.5 })}
+      {slot.includes(':RY') && on ? <RyCard t={t} x={x} ry={card === 'RY16-DA' ? 5 : card === 'RY16-AE' ? 6 : 1} press={id} /> : t.field(x, y + 55, x + 72, y1, '', { id })}
+      {on && !slot.includes(':RY') && <g pointerEvents="none">{t.rect(x + 19, y + 68, x + 53, y1 - 22, '#22262e', 1, '#5e6269', 0.6)}<g transform={`rotate(90 ${t.x(x + 36, (y + y1) / 2 + 20)} ${t.y((y + y1) / 2 + 20)})`}>{t.text(x + 36, (y + y1) / 2 + 20, 12.5, card, 'is-grey')}</g></g>}
+      {on && <g pointerEvents="none">{t.rect(x + 3, y1 - 17, x + 69, y1 - 3, '#e3df43')}{t.text(x + 36, y1 - 9.5, 10.5, 'VIRTUAL', 'is-dark')}</g>}
+    </g>
+  )
+}
 
 export function UnitWindow({ t }: { t: Tools }): ReactNode {
   const { s } = t
@@ -197,25 +216,33 @@ export function UnitWindow({ t }: { t: Tools }): ReactNode {
   if (box === 'CS1') return <SurfaceWindow t={t} />
   const unit = Number(box.slice(1))
   const r = s.racks.find((x) => x.unit === unit)
-  if (!r) return null
+  const off = offlineRacks(s)
+  // set offline: no supplies, no lamps, the cards chosen here
+  const virtual = !r
+  if (virtual && !off.includes(unit)) return null
+  if (s.ui.sub.startsWith('cs-sel|')) return <CardSelect t={t} />
   if (s.ui.sub.startsWith('iomode|')) return <RoutingMode t={t} box={box} />
-  const units = s.racks.map((x) => x.unit).sort((a, b) => a - b)
+  const units = [...s.racks.map((x) => x.unit), ...off].sort((a, b) => a - b)
   const step = (n: number) => { const to = units[units.indexOf(unit) + n]; return to ? `page|setup/io/M${to}` : undefined }
-  const slot = (n: number) => `${box}:RY${n}`
-  const uses = (of: number) => rackUses(s, of)
+  const slot = (n: number) => `${virtual ? 'V' : 'M'}${unit}:RY${n}`
+  const uses = (of: number) => (off.includes(of) ? offUses(s, of) : rackUses(s, of))
+  /** The button under a card set offline: its channels on or off TWINLANe. */
+  const count = (x: number, at: string) => { const n = cardIns(offCard(s, at)); const on = twinNow(s, at); const touched = s.ui.ioDraft.split(',').includes(at); return t.btn(x, 530, x + 72, 565, `${on ? n : 0}${touched ? (on ? ' ✓' : ' ×') : ''}`, !n ? 'off' : touched ? 'orange' : on ? 'teal' : 'dark', n ? `io|twin|${at}` : undefined, 13) }
   const wait = s.ui.ioDraft !== ''
   return (
       <Frame t={t} title="" y1={602} tools={<>{t.btn(5, 5, 43, 40, '−', step(-1) ? 'dark' : 'off', step(-1), 20)}{t.rect(46, 6, 173, 39, '#0f1011', 1.4)}{t.text(110, 23, 14, box, 'is-btn')}{t.btn(177, 5, 215, 40, '+', step(1) ? 'dark' : 'off', step(1), 20)}</>}>
         {t.rect(8, 50, 108, 172, PLATE, 2)}{t.text(58, 60, 12.5, box, 'is-grey')}{t.rect(13, 69, 103, 168, '#08090b', 1.4, '#3a404b', 0.6)}
-        <PsuRow t={t} x={16} y={77} a={r.psuA} b={r.psuB} /><RackFront t={t} box={[24, 86, 92, 160]} v48={r.v48} status={r.psuA && r.psuB ? '#35a35c' : '#e6c12d'} />
+        <PsuRow t={t} x={16} y={77} a={r?.psuA} b={r?.psuB} /><RackFront t={t} box={virtual && rackModel(s, unit) === 'RPio222' ? [24, 104, 92, 142] : [24, 86, 92, 160]} small={virtual && rackModel(s, unit) === 'RPio222'} v48={r?.v48} status={r && (r.psuA && r.psuB ? '#35a35c' : '#e6c12d')} virtual={virtual} />
+        {virtual && <g data-btn={`tw-sel|${unit}`} role="button" className="pm7-btn"><path d={t.path(13, 69, 103, 168, 1.4)} fill="transparent" />{t.popupMark(95, 77)}</g>}
         <path d={t.path(9, 181, 108, 399, 1.6)} fill="none" stroke="#8d8f94" strokeWidth={0.8} />{t.lines(58, 197, 11, ['OPT. RECEIVER', 'POWER MONITOR'], 'is-grey')}{t.lines(58, 224, 10.5, ['— HY SLOT 1 —', '(Lo limit: ---uW)'], 'is-grey')}
         {[['IN', 256], ['OUT', 300], ['TOTAL LENGTH', 365]].map(([l, y]) => <g key={l}>{t.text(l === 'TOTAL LENGTH' ? 58 : 76, y as number, 10.5, l as string, 'is-grey')}{t.rect(l === 'TOTAL LENGTH' ? 32 : 51, (y as number) + 9, l === 'TOTAL LENGTH' ? 84 : 102, (y as number) + 27, '#0f1011', 1.4)}{t.text(l === 'TOTAL LENGTH' ? 58 : 76, (y as number) + 18, 11, '---')}</g>)}
         {[269, 313].map((y) => <g key={y}>{t.rect(16, y - 13, 45, y + 13, '#1b1c1f', 1.4, '#5e6269', 0.6)}<circle cx={t.x(30, y)} cy={t.y(y)} r={4} fill="none" stroke="#8b8f97" strokeWidth={1} /></g>)}
-        {range(6).map((i) => {
+        {range(virtual ? rySlots(s, unit) : 6).map((i) => {
           const x = 122 + i * 86
           const n = i + 1
           const on = twinNow(s, slot(n))
           const touched = s.ui.ioDraft.split(',').includes(slot(n))
+          if (virtual) return <g key={i}>{t.rect(x - 7, 50, x + 77, 582, PLATE, 2)}<Slot t={t} x={x} y={60} label={`RY SLOT${n}`} y1={476} slot={slot(n)} />{t.btn(x, 486, x + 72, 521, ['WITH', 'RECALL'], onOff(withRecall(s, slot(n))), `io|recall|${slot(n)}`, 12.5)}{count(x, slot(n))}{t.line([[x + 73, 548], [x + 85, 548]], RULE, 0.8)}</g>
           return (
             <g key={i}>
               {t.rect(x - 7, 50, x + 77, 582, PLATE, 2)}{t.text(x + 36, 60, 12.5, `RY SLOT${n}`, 'is-grey')}
@@ -229,9 +256,9 @@ export function UnitWindow({ t }: { t: Tools }): ReactNode {
           )
         })}
         <FsFormat t={t} x={641} box={box} />
-        {t.rect(641, 249, 812, 582, PLATE, 2)}{blank(t, 648, 256, 'MY SLOT1', 476)}{blank(t, 734, 256, 'MY SLOT2', 476)}{[648, 734].map((x) => t.btn(x, 530, x + 72, 565, '0', 'off'))}
+        {t.rect(641, 249, 812, 582, PLATE, 2)}{[648, 734].map((x, i) => virtual ? <g key={x}><Slot t={t} x={x} y={256} label={`MY SLOT${i + 1}`} y1={476} slot={`V${unit}:MY${i + 1}`} />{count(x, `V${unit}:MY${i + 1}`)}</g> : <Fragment key={x}>{blank(t, x, 256, `MY SLOT${i + 1}`, 476)}{t.btn(x, 530, x + 72, 565, '0', 'off')}</Fragment>)}
         {t.rect(823, 50, 908, 231, PLATE, 2)}{t.lines(865, 67, 12.5, ['ROUTING', 'MODE'], 'is-grey')}{t.field(829, 103, 901, 141, s.io.mode2[box] ? 'MODE 2' : 'MODE 1', { id: `io|ask-mode|${box}`, size: 12.5 })}
-        {t.rect(823, 249, 908, 582, PLATE, 2)}{blank(t, 829, 256, 'HY SLOT2', 476, ['HY144-D'])}{t.btn(829, 530, 901, 565, '0', 'off')}{t.line([[721, 548], [733, 548]], RULE, 0.8)}{t.line([[807, 548], [828, 548]], RULE, 0.8)}{t.line([[902, 548], [920, 548]], RULE, 0.8)}
+        {t.rect(823, 249, 908, 582, PLATE, 2)}{virtual ? <Slot t={t} x={829} y={256} label="HY SLOT2" y1={476} slot={`V${unit}:HY2`} /> : blank(t, 829, 256, 'HY SLOT2', 476, ['HY144-D'])}{t.btn(829, 530, 901, 565, '0', 'off')}{t.line([[721, 548], [733, 548]], RULE, 0.8)}{t.line([[807, 548], [828, 548]], RULE, 0.8)}{t.line([[902, 548], [920, 548]], RULE, 0.8)}
         <path d={t.path(920, 421, 1010, 570, 1.6)} fill="none" stroke="#8d8f94" strokeWidth={0.8} />{t.btn(927, 430, 998, 466, ['REVERT', 'ALL'], wait ? 'dark' : 'off', wait ? 'io|revert' : undefined, 12.5)}{t.btn(927, 517, 1004, 564, 'APPLY', wait ? 'dark' : 'off', wait ? 'io|apply' : undefined, 13)}
         {t.line([[115, 587], [905, 587]], '#3f9f6e', 2)}{t.text(1016, 588, 12, `${uses(unit)}/256   (${units.reduce((n, u) => n + uses(u), 0)}/400)`, 'is-grey', 'end')}
       </Frame>
@@ -267,6 +294,7 @@ function RoutingMode({ t, box }: { t: Tools; box: string }) {
 
 /** SYSTEM CONFIG [CS] (OM p.116): the jacks on the back of the CSD-R7. */
 function SurfaceWindow({ t }: { t: Tools }) {
+  if (t.s.ui.sub.startsWith('cs-sel|')) return <CardSelect t={t} />
   return (
     <Frame t={t} title="SYSTEM CONFIG  [CS]" y1={602}>
       {t.rect(15, 51, 109, 152, '#08090b', 1.4, '#3a404b', 0.6)}{t.text(20, 60, 10, 'PSU A', 'is-plain', 'start')}{t.text(66, 60, 10, 'B', 'is-plain')}{[55, 76].map((x) => <circle key={x} cx={t.x(x, 60)} cy={t.y(60)} r={1.8} fill="#53c288" />)}
@@ -287,7 +315,7 @@ function SurfaceWindow({ t }: { t: Tools }) {
           </g>
         )
       })}
-      {t.rect(641, 276, 812, 534, PLATE, 2)}{t.line([[727, 280], [727, 526]], '#55575c', 1)}{blank(t, 648, 285, 'MY SLOT1', 528)}{blank(t, 734, 285, 'MY SLOT2', 528)}
+      {t.rect(641, 276, 812, 534, PLATE, 2)}{t.line([[727, 280], [727, 526]], '#55575c', 1)}{[648, 734].map((x, i) => <Slot key={x} t={t} x={x} y={285} label={`MY SLOT${i + 1}`} y1={528} slot={`CS1:MY${i + 1}`} />)}
     </Frame>
   )
 }

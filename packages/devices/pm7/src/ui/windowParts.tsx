@@ -42,7 +42,7 @@ function Dial({ x, y, r, mid, flat, pos, arc, gold }: { gold?: boolean;  x: numb
   )
 }
 /** Middle of a knob by what it turns: grey for the gains, as on the pictures. */
-const MID = (name: string) => (/^io:/.test(name) ? { odelay: '#2c86cf', freq: '#129484' }[name.split(':')[1]] ?? '' : /^&\d/.test(name) ? '#2ba56b' : /^%/.test(name) ? '#4d666f' : /texture$/.test(name) ? '' : /^@.*hpf|^@.*lpf|^@.*bands/.test(name) ? '#129484' : /delay.*ms$/.test(name) ? '#2c86cf' : /^(pan|csr)$/.test(name) ? '#7a2436' : name === 'delay' ? '#2c86cf' : /^(eq|hpf|lpf)/.test(name) ? '#129484' : name.startsWith('dyn') ? '#59616f' : '')
+const MID = (name: string) => (/^io:/.test(name) ? { odelay: '#2c86cf', freq: '#129484', rfreq: '#129484' }[name.split(':')[1]] ?? '' : /^&\d/.test(name) ? '#2ba56b' : /^%/.test(name) ? '#4d666f' : /texture$/.test(name) ? '' : /^@.*hpf|^@.*lpf|^@.*bands/.test(name) ? '#129484' : /delay.*ms$/.test(name) ? '#2c86cf' : /^(pan|csr)$/.test(name) ? '#7a2436' : name === 'delay' ? '#2c86cf' : /^(eq|hpf|lpf)/.test(name) ? '#129484' : name.startsWith('dyn') ? '#59616f' : '')
 /** `ky`: a picture whose height was not kept is drawn at that scale. */
 export function kit(oy: number, s: Pm7State, bay: number, ky = 1) {
   const { sx, sy, k } = SCREEN

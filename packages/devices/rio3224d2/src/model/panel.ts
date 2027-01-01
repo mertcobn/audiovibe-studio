@@ -79,7 +79,8 @@ export type Action =
   | { type: 'push' } | { type: 'turn'; delta: number } | { type: 'brightness'; delta: number }
   | { type: 'lock' } | { type: 'power'; held?: { dec: boolean; inc: boolean } } | { type: 'master48v' }
   /** A supported mixer synchronized with the unit (HA READ ONLY on until the next restart). */
-  | { type: 'synced' }
+  /** A mixer took the unit; `readOnly` false: its REMOTE ONLY is off. */
+  | { type: 'synced'; readOnly?: boolean }
 
 export interface Both { dev: Rio3224D2State; ui: PanelState }
 
@@ -110,7 +111,12 @@ export function apply(s: Both, a: Action, now: number): Both {
   if (a.type === 'power') return power(s, a.held ?? { dec: false, inc: false }, now)
   if (a.type === 'master48v') return { dev: { ...dev, master48v: !dev.master48v }, ui }
   if (!dev.power) return s
-  if (a.type === 'synced') return ui.haReadOnly && !ui.muted ? s : { dev, ui: logEvent({ ...ui, haReadOnly: true, muted: false }, now, 'INF', 'HA READ ONLY') }
+  if (a.type === 'synced') {
+    const on = a.readOnly ?? true
+    if (ui.haReadOnly === on && !ui.muted) return s
+    const next = { ...ui, haReadOnly: on, muted: false }
+    return { dev, ui: on ? logEvent(next, now, 'INF', 'HA READ ONLY') : next }
+  }
   if (a.type === 'lock') {
     const text = dev.panelLock ? 'FRONT PANEL UNLOCKED' : 'FRONT PANEL LOCKED' // OM p.21 shows "FRONT PANEL LOCKED"
     return { dev: { ...dev, panelLock: !dev.panelLock }, ui: logEvent({ ...ui, lastOp: now }, now, 'EVT', text) }

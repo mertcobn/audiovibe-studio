@@ -1,16 +1,14 @@
 // What the Rio3224-D2 remembers (saved with the project). Page numbers: Rio3224-D2/Rio1608-D2
 // Owner's Manual (rio3224d2_en_om_e0), "OM p.".
 
+import { RIO_HPF_HZ } from '@audiovibe/device-kit'
+
 export const INPUTS = 32
 /** Output ports shown by the display: OUTPUT 1-16 (analog) and 17-24 (AES/EBU). OM p.14 */
 export const OUTPUTS = 24
 
 /** HPF cutoff: 20 Hz to 600 Hz in 60 steps (OM p.26), the 1/12-octave series the display shows (OM p.16). */
-export const HPF_FREQS: number[] = [
-  20, 21.2, 22.4, 23.6, 25, 26.5, 28, 30, 31.5, 33.5, 35.5, 37.5, 40, 42.5, 45, 47.5, 50, 53, 56, 60, 63, 67, 71, 75, 80, 85, 90, 95,
-  100, 106, 112, 118, 125, 132, 140, 150, 160, 170, 180, 190, 200, 212, 224, 236, 250, 265, 280, 300, 315, 335, 355, 375, 400, 425, 450,
-  475, 500, 530, 560, 600,
-]
+export const HPF_FREQS = RIO_HPF_HZ
 export const GAIN_MIN = -6
 export const GAIN_MAX = 66
 
