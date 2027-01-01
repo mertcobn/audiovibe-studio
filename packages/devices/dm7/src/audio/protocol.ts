@@ -126,6 +126,8 @@ export interface WorkletGains {
   sub: number[]
   /** RECORDER: the nodes its input takes (-1 none), its Gains, the channels its playback goes to (-1 none). */
   rec: { inputs: [number, number]; inGain: number; outs: [number, number]; outGain: number }
+  /** Output ports by jack (model/ports.ts): signed gain, delay in ms. */
+  out: { gain: number[]; ms: number[] }
   /** RTA (audio/rta.ts): the channel it analyses, -1 off. */
   rta: number
 }
@@ -139,7 +141,8 @@ export interface CueBus { src: number[]; level: number; mono: boolean }
 
 export type ToDm7Worklet =
   /** Per channel: the worklet inputs (feeds) it sums; then the talkback INPUT's feeds, the COMM input's and one row per Sub In bus. */
-  | { t: 'inputs'; map: number[][] }
+  /** `gains`: of each feed (phase and M/S of its port), 1 without. */
+  | { t: 'inputs'; map: number[][]; gains?: number[][] }
   | { t: 'proc'; strips: (StripProc | null)[] }
   | { t: 'gains'; gains: WorkletGains }
   /**

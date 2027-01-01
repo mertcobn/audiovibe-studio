@@ -18,6 +18,8 @@ export const LOCAL_INPUTS = 32
 export const DANTE_PER_UNIT = 32
 /** Analog OUTPUT jacks of a Rio3224. */
 export const RIO_OUTS = 16
+/** With its AES/EBU OUT 17-24. */
+const RIO_OUT_PORTS = 24
 /** Rio units the Dante output patch reaches (UNIT ID 1-4), each with RIO_OUTS outputs. */
 export const DANTE_OUT_UNITS = 4
 /**
@@ -61,21 +63,29 @@ function parseSource(src: string): [Cat, number] | 'NONE' | null {
   return n >= 1 && n <= cat.count ? [cat.name, n] : null
 }
 
-/** Port of DANTE n: the input of the Rio whose UNIT ID covers it, when that Rio is on the network. */
-function dantePort(n: number, units: readonly number[]): string | null {
-  const unit = Math.floor((n - 1) / DANTE_PER_UNIT) + 1
-  return units.includes(unit) ? `Y${unit}.${((n - 1) % DANTE_PER_UNIT) + 1}` : null
+/** The DANTE PATCH and the devices unmounted (model/danteNet.ts), as far as the routes need them. */
+export interface DanteRoutes { ins: readonly string[]; outs: Readonly<Record<string, number>>; off: readonly number[] }
+/** The Rio input DANTE n takes until another is picked: UNIT ID by UNIT ID. */
+export const danteRule = (n: number): string => `Y${Math.floor((n - 1) / DANTE_PER_UNIT) + 1}.${((n - 1) % DANTE_PER_UNIT) + 1}`
+/** The DANTE OUT (1-64) that OUTPUT `k` of UNIT ID `u` plays until another is picked, 0 none. */
+export const outRule = (u: number, k: number): number => (u >= 1 && u <= DANTE_OUT_UNITS && k <= RIO_OUTS ? (u - 1) * RIO_OUTS + k : 0)
+
+/** Port of DANTE n: the Rio input patched to it, when that Rio is mounted and on the network. */
+function dantePort(n: number, units: readonly number[], net?: DanteRoutes): string | null {
+  const key = net?.ins[n - 1] || danteRule(n)
+  const unit = Number(/^Y(\d+)\./.exec(key)?.[1] ?? 0)
+  return units.includes(unit) && !net?.off.includes(unit) ? key : null
 }
 
 /** The engine's port of CH `ch` (0-based): 'Y<unit>.<n>' for a Rio input, '<device>:IN<n>' for the rear, null for none. */
-export function channelPort(deviceId: string, ch: number, units: readonly number[], src = ''): string | null {
+export function channelPort(deviceId: string, ch: number, units: readonly number[], src = '', net?: DanteRoutes): string | null {
   const set = parseSource(src)
   if (set === 'NONE' || set?.[0] === 'FX') return null
   if (set?.[0] === 'AES') return `${deviceId}:${set[1] <= 2 ? 'AESIN12' : 'AESIN34'}`
-  if (set) return set[0] === 'OMNI' ? `${deviceId}:IN${set[1]}` : dantePort(set[1], units)
+  if (set) return set[0] === 'OMNI' ? `${deviceId}:IN${set[1]}` : dantePort(set[1], units, net)
   if (ch < LOCAL_INPUTS) return `${deviceId}:IN${ch + 1}`
   const dante = ch - LOCAL_INPUTS + 1
-  return dante <= FACTORY_DANTE_CHANNELS ? dantePort(dante, units) : null
+  return dante <= FACTORY_DANTE_CHANNELS ? dantePort(dante, units, net) : null
 }
 
 /**
@@ -94,8 +104,8 @@ export function patchLabelB(src: string): string {
 }
 
 /** Every channel's port (N_STRIPS); `inputs`: what each channel plays (activeInputs). */
-export function channelPorts(deviceId: string, units: readonly number[], inputs: readonly string[] = []): (string | null)[] {
-  return Array.from({ length: N_STRIPS }, (_, ch) => channelPort(deviceId, ch, units, inputs[ch] ?? ''))
+export function channelPorts(deviceId: string, units: readonly number[], inputs: readonly string[] = [], net?: DanteRoutes): (string | null)[] {
+  return Array.from({ length: N_STRIPS }, (_, ch) => channelPort(deviceId, ch, units, inputs[ch] ?? '', net))
 }
 
 /** What the Input A button of CH `ch` shows: 'OMNI 5', 'DANTE 33' or '----'. */
@@ -184,10 +194,9 @@ export function outputLabel(src: string): string {
 
 /**
  * The Rio outputs the DM7 drives over Dante, each with its output port (index in patch.outputs): Y(u) OUTPUT k
- * plays DANTE OUT (u-1)*16+k, whatever the Output Port patch puts there.
+ * plays DANTE OUT (u-1)*16+k, whatever the Output Port patch puts there, or the Dante output picked on DANTE PATCH (`net`).
  */
-export function rioOutJacks(units: readonly number[]): { jack: string; port: number }[] {
-  return units
-    .filter((u) => u >= 1 && u <= DANTE_OUT_UNITS)
-    .flatMap((u) => Array.from({ length: RIO_OUTS }, (_, k) => ({ jack: `Y${u}.OUT${k + 1}`, port: LOCAL_OUT_PORTS + (u - 1) * RIO_OUTS + k })))
+export function rioOutJacks(units: readonly number[], net?: DanteRoutes): { jack: string; port: number }[] {
+  return units.filter((u) => !net?.off.includes(u)).flatMap((u) => Array.from({ length: RIO_OUT_PORTS }, (_, k) => ({ jack: `Y${u}.OUT${k + 1}`, port: LOCAL_OUT_PORTS - 1 + (net?.outs[`Y${u}.${k + 1}`] ?? outRule(u, k + 1)) })))
+    .filter((r) => r.port >= LOCAL_OUT_PORTS)
 }

@@ -302,7 +302,7 @@ export function ScreenWindow({ s, units, edit }: { s: Dm7State; units: readonly 
       {id === 'monitor' && <MonitorPage s={s} edit={edit} />}
       {id === 'rack' && <RackPage s={s} edit={edit} />}
       {id === 'setup' && <SetupPage s={s} edit={edit} />}
-      {id === 'iodevice' && <IoDevicePage s={s} units={units} edit={edit} />}
+      {id === 'iodevice' && <IoDevicePage s={s} edit={edit} />}
       {rec && <RecSide id={id} edit={edit} />}
       {rec && (
         <g transform="translate(16 0) scale(0.97 1)">

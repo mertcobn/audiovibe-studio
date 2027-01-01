@@ -6,7 +6,7 @@ let chromium; try { ({ chromium } = require('playwright')) } catch { ({ chromium
 const OUT = process.argv[2] || '/tmp/dm7-text'; const SHOTS = process.argv[3] === 'shots'
 import { mkdirSync, writeFileSync } from 'node:fs'; mkdirSync(OUT, { recursive: true })
 const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1700, height: 1200 }, deviceScaleFactor: 2 })
-const errs = []; p.on('pageerror', (e) => errs.push(String(e)))
+p.setDefaultTimeout(5000); const errs = []; p.on('pageerror', (e) => errs.push(String(e)))
 await p.goto('http://localhost:5300/'); await p.waitForSelector('.dm7-screen')
 const SCREENS = { scene: 9, meter: 3, patch: 5, rack: 3, setup: 9, iodevice: 4, recorder: 1, liverec: 2, monitor: 4, chjob: 6 }
 const base = { screen: 'home', tab: 0, menu: false, viewL: 'overview', viewC: 'selected', util: 'udk', sofScreen: -1, encScreen: -1, kbdOn: false, grid: false, pick: -1, steal: '', chWin: '' }
@@ -24,6 +24,13 @@ states.push(['pr-tempo', { screen: 'rack', tab: 0 }, ['pr-type-Analog Delay']], 
 states.push(['bus-sp-in', { screen: 'setup', tab: 2 }, ['bus-page-1']], ['bus-sp-list', { screen: 'setup', tab: 2 }, ['sp-list']], ['bus-sp-out', { screen: 'setup', tab: 2 }, ['bus-page-2']], ['patch-setall', { screen: 'patch', tab: 0 }, ['dpt-all']], ['ch-mixsends', { chWin: 'mixsends', selOut: 'mix 2' }],
   ['pref', { screen: 'setup', tab: 1 }, ['user-pref']], ['phones', { screen: 'monitor', tab: 0 }, ['mon-ov-phones']], ['mon-rows', { screen: 'monitor', tab: 0 }, ['phones-close', 'mon-side-1']], ['mon-define', { screen: 'monitor', tab: 0 }, ['mon-define']],
   ['roll', { bank: 2, roll: { dca: 0, bay: 1, first: 0 }, viewC: 'overview' }])
+// USER SETUP and I/O DEVICE windows, with two Rios on the network
+await p.evaluate(async () => (await import('/src/live.ts')).setDm7Devices([{ unit: 1, model: 'Rio3224-D2' }, { unit: 2, model: 'Rio3224-D' }]))
+const us = { screen: 'setup', tab: 1 }, io = (tab) => ({ screen: 'iodevice', tab })
+states.push(['us', us, []], ['us-login', us, ['user-current']], ['us-pass', { ...us }, ['login-cancel', 'user-password']], ['us-level', us, ['pass-cancel', 'user-level']], ['us-create', us, ['key-close', 'user-create']], ['us-rack', us, ['lv-rack']], ['us-save', us, ['lv-rack-close', 'lv-create']],
+  ['us-guest', us, ['save-cancel', 'key-close', 'user-guest']], ['io-setup', io(0), []], ['io-mount', io(0), ['dante-page-1', 'mount-refresh']], ['io-none', io(0), ['mount-3']], ['io-list', io(0), ['dsel-list', 'dsel-row-2']], ['io-sup', io(0), ['dsel-supported', 'dsel-unit-up', 'dsel-unit-up']],
+  ['io-dvs', io(0), ['dsel-ok', 'mount-4', 'dsel-dvs']], ['io-dev', io(1), []], ['io-ha', io(1), ['dio-ha-1']], ['io-cons', io(2), []], ['io-oin', io(2), ['cio-in-1']], ['io-oout', io(2), ['oin-close', 'cio-out-1', 'out-assign-1', 'out-delay-1', 'out-ms-1']], ['io-view', io(2), ['out-view']],
+  ['io-aesin', io(2), ['view-close', 'oout-close', 'cio-aes']], ['io-aesout', io(2), ['aes-page-1', 'out-assign-17', 'out-src-1']], ['io-dout', io(2), ['aes-close', 'cio-dante', 'out-assign-19']], ['io-pin', io(3), []], ['io-src', io(3), ['dp-in-1']], ['io-pout', io(3), ['dp-src-close', 'dp-page-1']], ['io-dst', io(3), ['dp-out-1']])
 const only = process.argv[4]?.split(',')
 if (only) states.splice(0, states.length, ...states.filter(([n]) => only.includes(n)))
 const report = []

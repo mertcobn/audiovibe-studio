@@ -11,6 +11,9 @@ import { cuedCh, cuedOut, faderReleasesCue, toggleCueChannel, toggleCueOut } fro
 import { TEMPOS, tapTempo } from '../model/rack'
 import { autoSelect, bankSelect, onState, pressOn, settle, touchSelect } from '../model/pref'
 import { afterEdit } from './recall'
+import { enforce } from '../model/users'
+import { keepHa } from '../model/danteNet'
+import { takeApplied } from '../model/scenes'
 import { useBlink } from './blink'
 import { dawOf, pressDcaDaw } from '../model/dawRemote'
 import { closeRoll, pressRoll, rolledOn, scrollRoll } from '../model/rollOut'
@@ -47,16 +50,21 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
   // the latest state, also for edits that come later (scene fades) or twice before a render
   const latest = useRef(state)
   latest.current = state
-  const set = (edited: Dm7State) => {
+  const commit = (next: Dm7State) => {
+    latest.current = next
+    if (!given) setOwn(next)
+    onStateChange?.(next)
+    afterEdit(next, (fn) => set(produce(latest.current, fn), true))
+  }
+  /** `free`: the console's own doing (a scene's fade), which no user level stops. */
+  const set = (edited: Dm7State, free = false) => {
     const linked = syncPairs(latest.current, syncChPairs(latest.current, syncTempLink(latest.current, syncLinks(latest.current, edited))))
     const next = produce(linked, (d) => {
       settle(latest.current, d)
       faderReleasesCue(latest.current, d)
     })
-    latest.current = next
-    if (!given) setOwn(next)
-    onStateChange?.(next)
-    afterEdit(next, edit)
+    const recalled = takeApplied()
+    commit(free ? next : keepHa(latest.current, enforce(latest.current, next, recalled)))
   }
   const edit = (fn: (d: Draft<Dm7State>) => void) => set(produce(latest.current, fn))
   // Rio UNIT IDs on the Dante network, for what the PATCH screen names (DANTE n or OMNI n)

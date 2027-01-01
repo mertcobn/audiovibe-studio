@@ -5,7 +5,7 @@ import { identifyLeft } from '../../domain/identify'
 import { remoteOnly } from '../../domain/remoteOnly'
 import { addDevice, removeDevice, setDeviceState, type Workspace } from '../../domain/workspace'
 import { idOf, renderApp } from '../../test/renderApp'
-import { withRioHpf } from './Pm7Host'
+import { withRioHpf } from './rioOwn'
 import type { RioState } from './rioSync'
 
 beforeAll(async () => { await import('@audiovibe/pm7/host') }, 60_000)

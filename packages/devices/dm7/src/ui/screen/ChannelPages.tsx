@@ -10,7 +10,8 @@ import { toggleGc } from '../../model/eq'
 import { activeInputs, patchLabel, patchLabelB } from '../../model/patch'
 import { DIRECT_POINTS, INSERT_POINTS, nextPoint, POINT_TEXT, ST_POINTS } from '../../model/sendPoint'
 import { insertsOf } from '../../model/rack'
-import { DELAY_UNITS, delayUnitLabel, formatDelay, FRAME_RATES } from '@audiovibe/cl5/model/delay'
+import { delayUnitLabel, formatDelay } from '@audiovibe/cl5/model/delay'
+import { DelayScale } from './IoParts'
 import { ALL_BITS, CHANNELS, GAIN_MAX, GAIN_MIN, OFF_DB, type Channel, type Dm7State } from '../../model/state'
 import { Btn, Check, Num, Sheet, W, type Edit } from './parts'
 import { openPick, openScreen, OUTPUT_PORTS, PATCH_TAB, setTab } from './specs'
@@ -104,15 +105,7 @@ function DelayWindow(p: Props) {
         )
       }} />
       <Btn id="cw-delay-scale" x={6} y={200} w={90} h={20} text={`DELAY SCALE ${delayUnitLabel(sc)}`} cls="t4" onClick={() => setScale(true)} />
-      {scale && (
-        <g data-sheet="delay-scale">
-          <rect x={120} y={60} width={300} height={130} rx={2} className="dm7-s-win" />
-          <text x={270} y={74} className="dm7-s-t6 is-bold">DELAY SCALE</text>
-          <Btn id="delay-scale-close" x={404} y={62} w={14} h={10} text="×" cls="t6" onClick={() => setScale(false)} />
-          {DELAY_UNITS.map((u, k) => <Check key={u} id={`delay-scale-${u}`} x={130 + k * 57} y={84} w={53} h={22} text={u} cls="t6" on={sc.unit === u} onClick={() => p.edit((d) => { d.setup.delayScale.unit = u })} />)}
-          {sc.unit === 'frame' && FRAME_RATES.map((r, k) => <Check key={r} id={`delay-rate-${r}`} x={130 + k * 47.5} y={116} w={44} h={20} text={r} cls="t5" on={sc.frameRate === r} onClick={() => p.edit((d) => { d.setup.delayScale.frameRate = r })} />)}
-        </g>
-      )}
+      {scale && <DelayScale s={p.s} edit={p.edit} onClose={() => setScale(false)} />}
     </g>
   )
 }

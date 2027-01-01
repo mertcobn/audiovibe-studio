@@ -5,12 +5,15 @@
 
 import { closeRoll, rolledOn } from '../../model/rollOut'
 import { stepScene } from '../../model/panel'
+import { useEffect, useRef } from 'react'
 import type { Draft } from 'immer'
 import { eqCurve } from '../../model/eq'
 import { turnRack } from '../../model/rack'
 import { turnCont } from './specs'
 import { request } from '../../model/confirm'
 import { storePreset } from '../../model/chlib'
+import { passOf } from '../../model/users'
+import { turnPort } from '../../model/ports'
 import { turnField } from '../../model/pref'
 import { CHANNELS, GAIN_MAX, GAIN_MIN, MIXES, OFF_DB, type Channel, type Dm7State } from '../../model/state'
 
@@ -98,7 +101,7 @@ export function turnTt(d: Draft<Dm7State>, n: number): void {
   const id = d.ui.tt
   if (id === 'cont') return turnCont(d, n)
   if (id === 'cueA') { d.monitor.cueLevel = d.monitor.cues[0].level = clamp(d.monitor.cueLevel + n, -30, 10); return }
-  if (turnRack(d, id, n) || turnField(d, id, n)) return
+  if (turnRack(d, id, n) || turnField(d, id, n) || turnPort(d, id, n)) return
   const c = d.channels[d.ui.selected]
   if (!c) return
   const eq = /^eq(\d)([fgq])$/.exec(id)
@@ -163,14 +166,32 @@ export function udkLit(s: Dm7State, bank: number, k: number): boolean {
 
 /** What the name keyboard writes: the selected channel's name, the title of the scene to store, a scene's comment, or a text of the
  * recorder, which leaves the state through `ui.kbdOut` ('rec title …', ui/recall.ts). */
-export type KbdTarget = 'ch' | 'scene' | 'comment' | 'pass' | 'unlock' | 'lib' | 'rec title' | 'rec file' | 'rec mkdir'
+export type KbdTarget = 'ch' | 'scene' | 'comment' | 'unlock' | 'lib' | 'rec title' | 'rec file' | 'rec mkdir'
 const KBD_TITLE: Record<KbdTarget, string> = {
-  ch: 'Name', scene: 'SCENE Store', comment: 'Comment', pass: 'Change Password', unlock: 'PASSWORD', lib: 'CH LIBRARY Store', 'rec title': 'Song Title', 'rec file': 'File Name', 'rec mkdir': 'Make Dir',
+  ch: 'Name', scene: 'SCENE Store', comment: 'Comment', unlock: 'PASSWORD', lib: 'CH LIBRARY Store', 'rec title': 'Song Title', 'rec file': 'File Name', 'rec mkdir': 'Make Dir',
 }
 export function kbdTitle(s: Dm7State): string {
+  const f = fieldOf(s.ui.kbdFor)
+  if (f) return f.title
   const t = s.ui.kbdFor as KbdTarget
   const text = KBD_TITLE[t] ?? ''
   return t === 'ch' ? `CH ${s.ui.selected + 1} ${text}` : t === 'scene' ? `${text}  ${Math.max(1, s.ui.scene)}.00` : text
+}
+/** A text field of a window: 'f|<field>|<most characters>|<title>'. Its text comes back through `useTyped`; a field named '…pass' shows stars. */
+const fieldOf = (target: string) => { const m = /^f\|([^|]+)\|(\d+)\|(.*)$/.exec(target); return m && { field: m[1], max: +m[2], title: m[3] } }
+export function kbdField(d: Draft<Dm7State>, field: string, max: number, title: string, text = ''): void {
+  Object.assign(d.ui, { kbdFor: `f|${field}|${max}|${title}`, kbd: text, kbdOn: true })
+}
+export const kbdMasked = (s: Dm7State) => s.ui.kbdFor === 'unlock' || /pass$/.test(fieldOf(s.ui.kbdFor)?.field ?? '')
+/** Calls `take` once for each text typed in a window's field. */
+export function useTyped(s: Dm7State, take: (field: string, text: string) => void): void {
+  const seen = useRef(s.ui.typed)
+  useEffect(() => {
+    if (seen.current === s.ui.typed) return
+    seen.current = s.ui.typed
+    const [, field, ...text] = s.ui.typed.split('|')
+    take(field, text.join('|'))
+  })
 }
 export function kbdOpen(d: Draft<Dm7State>, target: KbdTarget = 'ch', text?: string): void {
   d.ui.kbdFor = target
@@ -181,14 +202,15 @@ export function kbdOpen(d: Draft<Dm7State>, target: KbdTarget = 'ch', text?: str
 
 export const NAME_MAX = 16
 /** Characters each one takes (a comment 32, RM p.75). */
-const maxOf = (target: string) => (target === 'comment' || target.startsWith('rec ') ? 32 : NAME_MAX)
+const maxOf = (target: string) => fieldOf(target)?.max ?? (target === 'comment' || target.startsWith('rec ') ? 32 : NAME_MAX)
 
 /** A key of the name keyboard: a character, 'SPACE', 'BS', 'OK' or 'CANCEL'. */
 export function kbdType(d: Draft<Dm7State>, key: string): void {
   if (key === 'OK') {
     const [target, text] = [d.ui.kbdFor, d.ui.kbd]
-    if (target === 'scene') { d.ui.scene = Math.max(1, d.ui.scene); request(d, 'store', text) } else if (target === 'comment') { const e = d.scenes.find((x) => x.no === d.ui.scene); if (e) e.comment = text } else if (target === 'pass') d.setup.password = text
-    else if (target === 'unlock') { if (text === d.setup.password) d.setup.locked = !d.setup.locked } else if (target === 'lib') storePreset(d, d.ui.selected, text)
+    const f = fieldOf(target)
+    if (f) d.ui.typed = `${(parseInt(d.ui.typed) || 0) + 1}|${f.field}|${text}`
+    else if (target === 'scene') { d.ui.scene = Math.max(1, d.ui.scene); request(d, 'store', text) } else if (target === 'comment') { const e = d.scenes.find((x) => x.no === d.ui.scene); if (e) e.comment = text } else if (target === 'unlock') { if (text === passOf(d)) d.setup.locked = !d.setup.locked } else if (target === 'lib') storePreset(d, d.ui.selected, text)
     else if (target.startsWith('rec ')) d.ui.kbdOut = `${target.slice(4)} ${text}`
     else d.channels[d.ui.selected].name = text
   }

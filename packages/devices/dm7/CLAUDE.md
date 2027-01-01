@@ -40,7 +40,7 @@ Yukarıdaki eski satırlarla çelişirse bu bölüm geçerlidir.
 - Katman (`TopLayer`) `.dm7-screen` dışında çizilir: içindeki yazılar için sınıfı kendisi taşımalı, yoksa siyah kalır.
 - FX türleri `model/fxTypes.ts` (sıra önemli: kayıt ve `rackParams.ts` yere göre okur, yeni ayar sona eklenir), CL5'te olmayan efektlerin sesi `audio/ownFx.ts`; tempo ve Key In `model/rack.ts`. Açık noktalar `docs/kaynaklar/dm7-farklar.md` "Ekleme · 1 Ocak 2027".
 - Yapılmaz (Mert listeden çıkardı, 1 Ocak 2027): AUTOMIXER, GPI ve MIDI sahne olayları.
-- Açık: yüzey bağlantısı, SURROUND, DM7 Control donanımı, User Key ve yetki düzeyleri, OMNI / AES ekranları, delay compensation'ın taban gecikmesi TODO(verify), gerçek `.dm7f`.
+- Açık: yüzey bağlantısı, SURROUND, DM7 Control donanımı, delay compensation'ın taban gecikmesi TODO(verify), gerçek `.dm7f`.
 
 ## 28 Aralık 2026 akşam (kılavuz eklemeleri)
 - GANG `state.chGang.gain/delay` (eş başına), `model/chjob.ts` `gangPair`; delay noktası `channels[].delay.point`, worklet `delayAt`; DELAY SCALE `setup.delayScale` (CL5'in `model/delay`'i); TO STEREO penceresi `ChWin 'tostereo'`, LCR `channels[].lcr/csr`, `model/lcr.ts`; CH LINK 52 giriş / 30 çıkış (`Bus.link`, `syncLinks` içinde `syncOutLinks`); sahne `protect`, `sceneOrder`, `selectCurrent`; `state.loudness` (LOUDNESS METER SETUP). Ayrıntı: `docs/kaynaklar/dm7-farklar.md` son bölüm.
@@ -51,3 +51,9 @@ Yukarıdaki eski satırlarla çelişirse bu bölüm geçerlidir.
 - DCA Roll-out: `model/rollOut.ts`, `ui.roll`, PREFERENCE `pref.rollTo`.
 - Ekran yazısını sola yaslamak için `is-left` sınıfı; `textAnchor` özniteliğini CSS ezer.
 - Yazı denetimi yeni ekranları da gezer; yalnız birkaçı için: `node e2e/screen-text.mjs <çıktı> shots bus-sp-in,phones`.
+
+## Yetkiler, Dante ve portlar (1 Ocak 2027)
+- `model/users.ts`: yetki tuş tuş değil tek yerde denetlenir: `Front.tsx` `set()` her düzenlemede `enforce(önce, sonra)` ile izinsiz alanı geri koyar. Yeni bir ayar eklenince hangi yetkiye girdiğini oraya yaz. Sahne geçişi (fade) ve Rio'dan gelen değişiklik denetlenmez.
+- `model/danteNet.ts`: cihaz rafı ve DANTE PATCH. `dante.ins[n]` '' = UNIT ID kuralı, 'NONE' = boş, 'Y1.5' = seçilmiş; `off` = elle çıkarılan Rio'lar (sessiz). Ağ `live.ts` `online`, `setDm7Devices` ile panelden gelir.
+- `model/ports.ts`: OMNI / AES / DANTE OUT ayarları; giriş kazançları worklet'e `inputs.gains`, çıkışlar `gains.out` ile gider. OMNI IN HPF'si motorun head amp'ında (`rearHpf`).
+- Ekranlar `ui/screen/UserPages.tsx`, `DantePages.tsx`, `ConsoleIo.tsx`; pencere alanlarına yazı `touch.ts` `kbdField` + `useTyped`.

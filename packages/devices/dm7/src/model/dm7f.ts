@@ -13,7 +13,7 @@ export const DM7F_COMMENT_MAX = 54
 
 /** The file's bytes as text: header + settings (no saved files, no screen state). */
 export function encodeDm7f(s: Dm7State, comment = ''): string {
-  const { files: _f, ui: _u, ...data } = s
+  const { files: _f, ui: _u, users: _k, ...data } = s
   return JSON.stringify({ format: DM7F_FORMAT, version: DM7F_VERSION, model: 'DM7', comment: comment.slice(0, DM7F_COMMENT_MAX), data })
 }
 
@@ -33,7 +33,8 @@ export const dm7fName = (name: string) => `${name.replace(/[^\w-]/g, '_').slice(
 
 /** audiovibe's mixer file (docs/mikser-dosyasi.md): saved with the .dm7f, shared or opened as a project. */
 export function encodeDm7Json(s: Dm7State, now: Date = new Date()): string {
-  return writeMixerFile('dm7', s, now)
+  const { users: _k, ...data } = s
+  return writeMixerFile('dm7', data, now)
 }
 
 /** The settings of a .dm7f or of audiovibe's DM7 JSON file, or null when it is neither. */

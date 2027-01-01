@@ -1,6 +1,7 @@
 // CH LIBRARY (RM p.268-269): EQ (with its filters) and dynamics of a channel as presets; `focus` is what a recall brings back.
 
 import type { Draft } from 'immer'
+import { may } from './users'
 import type { Channel, ChPreset, Dm7State } from './state'
 
 /** Presets all the libraries hold together (RM p.269). */
@@ -17,6 +18,7 @@ export function storePreset(d: Draft<Dm7State>, ch: number, title: string): void
 export function recallPreset(d: Draft<Dm7State>, at: number, ch: number): void {
   const p: ChPreset | undefined = d.chLib[at]
   if (!p) return
+  if (!may(d, 'libRecall')) { d.ui.denied++; return }
   const data = JSON.parse(p.data) as Pick<Channel, Part>
   for (const k of PARTS[p.focus] ?? PARTS.All) if (data[k]) Object.assign(d.channels[ch][k], data[k])
 }
