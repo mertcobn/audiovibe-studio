@@ -481,7 +481,7 @@ function lane(s: Pm7State, key: string) {
 const encText = (fn: string) => (({ 'ANALOG GAIN': 'A.GAIN', 'DIGITAL GAIN': 'D.GAIN', 'DYNAMICS1 THRESHOLD': 'DYN1 TH', 'DYNAMICS2 THRESHOLD': 'DYN2 TH' }) as Record<string, string>)[fn] ?? fn.slice(0, 7)
 
 export function Front({ label, state: given, onStateChange }: Pm7FrontProps) {
-  const [own, setOwn] = useState(createPm7State)
+  const [own, setOwn] = useState(() => given ?? createPm7State())
   const state = given ?? own
   const svg = useRef<SVGSVGElement>(null)
   const { onPointerDown, shift } = usePanel(svg, state, (s) => { if (!given) setOwn(s); onStateChange?.(s) })
