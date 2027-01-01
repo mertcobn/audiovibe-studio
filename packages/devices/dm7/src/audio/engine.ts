@@ -103,9 +103,12 @@ function pushAll() {
   pushListen()
 }
 
+/** The sound stays while the panel previews a scene. */
+const held = () => { const { state, deviceId } = dm7Live.getState(); return !!state?.ui.preview && deviceId === lastId }
+
 function pushInputs() {
   const { deviceId: id, units, state } = dm7Live.getState()
-  if (!node || !id) return
+  if (!node || !id || held()) return
   const ports = feeds().map((f) => f.port)
   const args = [id, ports, units, state ? activeInputs(state.patch) : [], state ?? undefined] as const
   post({ t: 'inputs', map: inputMap(...args), gains: inputGains(...args) })
@@ -119,7 +122,7 @@ function pushState() {
     lastId = deviceId
     pushInputs()
   }
-  if (!state || !deviceId) return
+  if (!state || !deviceId || held()) return
   recorderSettings(state.recorder)
   if (active) setPortGains('dm7', portGains(deviceId, state, units))
   if (!node) return

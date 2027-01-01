@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { addDevice, addUploads, cableInto, connect, emptyWorkspace, needsSplitter, setDeviceState, sourceOutputs, toggleSource, type Workspace } from './workspace'
+import { addDevice, addUploads, cableInto, connect, controlOf, controlOwner, emptyWorkspace, normalizeWorkspace, removeDevice, needsSplitter, setDeviceState, sourceOutputs, toggleSource, type Workspace } from './workspace'
 import { trackFeeds } from './listen'
 import { setupStatus } from './status'
 import { deviceType } from './catalog'
 import { deviceModel } from './deviceModels'
+import { exportWorkspace, importWorkspace } from './fileFormat'
+import { wiringSketch } from './sketch'
 
 const base = () => emptyWorkspace({ id: 'w1', kind: 'project', name: 'Test', now: '2026-12-19T00:00:00.000Z' })
 function add(ws: Workspace, ...types: string[]) {
@@ -66,5 +68,36 @@ describe('Yamaha DM7', () => {
     const ws = setDeviceState(add(base(), 'dm7'), 'dm7-1', { version: 1, channels: 'x' })
     const s = deviceModel('dm7')!.settings!.parse(ws.deviceState?.['dm7-1']) as { channels: unknown[] }
     expect(s.channels).toHaveLength(120)
+  })
+})
+
+describe('Yamaha DM7 Control', () => {
+  it('goes only with a DM7, one for each, and carries its number', () => {
+    expect(addDevice(base(), 'dm7ctl')).toEqual({ ok: false, error: 'limit', limit: { scope: 'type', max: 0 } })
+    expect(addDevice(add(base(), 'cl5'), 'dm7ctl').ok).toBe(false)
+    let ws = add(base(), 'dm7', 'dm7ctl')
+    expect(ws.devices.map((d) => d.id)).toEqual(['dm7-1', 'dm7ctl-1'])
+    expect(addDevice(ws, 'dm7ctl').ok).toBe(false)
+    ws = add(ws, 'dm7', 'dm7ctl')
+    expect(controlOwner(ws, 'dm7ctl-2')?.id).toBe('dm7-2')
+    ws = removeDevice(ws, 'dm7ctl-1')
+    expect(controlOf(ws, 'dm7-1')).toBeUndefined()
+    expect(controlOwner(ws, 'dm7ctl-2')?.id).toBe('dm7-2')
+    expect(add(ws, 'dm7ctl').devices.at(-1)!.id).toBe('dm7ctl-1')
+  })
+
+  it('leaves with its DM7, and is not a mixer', () => {
+    const ws = add(base(), 'dm7', 'dm7ctl', 'dm7', 'dm7ctl')
+    expect(removeDevice(ws, 'dm7-1').devices.map((d) => d.id)).toEqual(['dm7-2', 'dm7ctl-2'])
+    expect(addDevice(ws, 'cl5').ok).toBe(true)
+    expect(wiringSketch(ws).columns.flat().map((n) => n.id)).toEqual(['dm7-1', 'dm7-2'])
+  })
+
+  it('a saved project keeps the pair, and drops a DM7 Control without its DM7', () => {
+    const ws = add(base(), 'dm7', 'dm7ctl')
+    expect(normalizeWorkspace(ws).devices).toEqual(ws.devices)
+    expect(normalizeWorkspace({ ...ws, devices: ws.devices.slice(1) }).devices).toEqual([])
+    const back = importWorkspace(exportWorkspace(ws), new Date())
+    expect(back.ok && back.ws.devices).toEqual(ws.devices)
   })
 })

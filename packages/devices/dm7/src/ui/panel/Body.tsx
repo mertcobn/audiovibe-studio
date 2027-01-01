@@ -253,7 +253,7 @@ const Glow = ({ id, c, a }: { id: string; c: string; a: number }) => (
   <radialGradient id={id}><stop offset="0" stopColor={c} stopOpacity={a} /><stop offset=".45" stopColor={c} stopOpacity={a * 0.45} /><stop offset="1" stopColor={c} stopOpacity="0" /></radialGradient>
 )
 
-function Defs() {
+export function BodyDefs() {
   return (
     <defs>
       <Grad id="dm7-lid" y={[0, 66]} stops={[[0, '#050505'], [0.2, '#0a0a0a'], [0.26, '#141414'], [0.29, '#3a3a3a'], [0.32, '#6a6a6a'], [0.35, '#3a3a3a'], [0.42, '#141414'], [1, '#141414']]} />
@@ -293,7 +293,7 @@ const REST = 'M37 892H1631L1639.6 948Q1641.4 962 1641 984Q1638 1034.6 1608 1034.
 export const Body = memo(function Body({ tap }: { tap: boolean }) {
   return (
     <g className="dm7-body">
-      <Defs />
+      <BodyDefs />
       <Side />
       <g transform="matrix(-1 0 0 1 1668 0)"><Side /></g>
       {/* the lid over the wall */}

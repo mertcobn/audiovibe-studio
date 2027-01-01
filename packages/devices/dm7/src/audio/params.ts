@@ -75,6 +75,8 @@ export function cueBus(s: Dm7State, bus: 0 | 1, g = mixGains(s)): CueBus {
     const pfl = c.outPt === 'PFL' ? dbToGain(c.outTrim) : 0
     for (const id of ids) {
       const mix = /^mix (\d+)$/.exec(id)
+      const mtx = /^mtx (\d+)$/.exec(id)
+      if (mtx) { const k = Number(mtx[1]) - 1; const x = pfl || g.matrices[k]; src.push(MATRIX0 + k, x, x) }
       if (mix) { const k = Number(mix[1]) - 1; const x = pfl || g.mixes[k].out; src.push(MIX0 + k, x, x) }
       else if (id === 'st') src.push(ST_L, pfl || g.stereo.l, 0, ST_R, 0, pfl || g.stereo.r)
       else if (id === 'mono') src.push(STB_L, pfl || g.stereoB.l, 0, STB_R, 0, pfl || g.stereoB.r)
@@ -118,7 +120,7 @@ export function stateGains(s: Dm7State): WorkletGains {
       // the centre is STEREO B set to MONO (RM p.330, LCR Mode). TODO(verify) the manuals do not say what feeds the monitor's C
       stbCentre: s.mono.monoSum,
       ph: { cueInt: ph.cue, comm: ph.comm, center: ph.center, monPre: ph.monPre, cuePre: ph.cuePre, ins: s.monitor.phIns },
-      dim: s.monitor.dim ? dbToGain(s.monitor.dimLevel) : 1,
+      dims: [s.monitor.dim, s.monitor.dimB].map((on) => (on ? dbToGain(s.monitor.dimLevel) : 1)),
     },
     osc: {
       gain: osc.on ? dbToGain(osc.level) : 0,

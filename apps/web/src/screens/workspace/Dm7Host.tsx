@@ -1,4 +1,6 @@
-import type { Workspace } from '../../domain/workspace'
+import { useEffect } from 'react'
+import { deviceOn } from '../../domain/units'
+import { controlOf, type Workspace } from '../../domain/workspace'
 import { RioMixerHost, type RioMixer } from './RioMixerHost'
 import { RIO_MODELS, withRackOwn, withRioHpf } from './rioOwn'
 import { rioHpfHz } from './rioSync'
@@ -36,4 +38,9 @@ const mixer = () => import('@audiovibe/dm7/host').then((m): RioMixer<ReturnType<
 }))
 
 /** Çalan mikser DM7 olduğunda konsolunu yükler, sesini açar, kaydeder (AudioHost). */
-export const Dm7Host = ({ ws, deviceId }: { ws: Workspace; deviceId: string }) => <RioMixerHost ws={ws} deviceId={deviceId} mixer={mixer} />
+export function Dm7Host({ ws, deviceId }: { ws: Workspace; deviceId: string }) {
+  const control = controlOf(ws, deviceId)
+  const connected = !!control && deviceOn(ws, control.id)
+  useEffect(() => { void import('@audiovibe/dm7/host').then((m) => m.setDm7Control(connected)) }, [connected])
+  return <RioMixerHost ws={ws} deviceId={deviceId} mixer={mixer} />
+}

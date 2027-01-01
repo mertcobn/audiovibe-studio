@@ -116,7 +116,7 @@ Kaynak: DM7 Reference Manual, BUS SETUP (Send Point), PATCH, D.OUT, INSERT, MONI
 - **RECORDER:** Save File kaydı seçili Rec Format'ın hızında ve biçiminde indirir.
 - **LOUDNESS METER:** sınır Target + Tolerance; aşılınca Short-Term değeri kırmızı olur.
 - **TODO(verify), gerçek cihaz ister:** noktaların ve Follow'un fabrika değerleri; monitörde Center'ın kaynağı (bizde MONO yapılmış STEREO B); Roll-out'un ikinci seçeneği (This Bay); loudness'ta aşma rengi.
-- **Açık:** BUS SETUP'ın MT 1-12 sekmesi; Dimmer on CUE/TB; Speaker Select ve Setup Speaker; Source Select Mode Mix; CUE insert; çıkış kanalı insert'leri.
+- **Açık:** BUS SETUP'ın MT 1-12 sekmesi; Dimmer on CUE/TB; Source Select Mode Mix; CUE insert; çıkış kanalı insert'leri.
 
 ## Ekleme · 1 Ocak 2027: User Key, Dante cihazları, CONSOLE I/O
 
@@ -127,4 +127,13 @@ Kaynak: DM7 Reference Manual, BUS SETUP (Send Point), PATCH, D.OUT, INSERT, MONI
 - **CONSOLE I/O (s.181-190):** OMNI IN (+48V, A.Gain, GC, faz, HPF, Freq, M/S, S-Gain), OMNI OUT, AES/EBU ve DANTE OUT (Delay Assign 20 yer, Delay, faz, Gain, View Assign, Delay Scale, Output Load Impedance). Hepsi sese yansır; AES'te SRC ve örnekleme frekansı yalnız ayardır.
 - **Gerçek cihazda bakılacak (TODO(verify)):** S-Gain aralığı (RIVAGE PM'den), 600 Ω'un seviyeye etkisi, D2'nin REMOTE ONLY ile açılması, onay pencerelerinin yazıları, yanlış parolada çıkan yazı, UNIT ID'nin ekranda - / + ile seçilmesi (gerçekte TOUCH AND TURN).
 - **Bilerek farklı:** EQ Rack yetkisi 16 yer (sitede 16 EQ var, kılavuzda 32). Bir AES/EBU jakı sitede tek sinyal taşır; çiftin iki kanalı çıkış ayarlarını paylaşır. Automixer yetkisi yok (Mert automixer'ı istemedi).
-- **Hâlâ açık:** DANTE PATCH Library, PY OUT (kart yok), D3'ün I/O DEVICE: OUTPUT penceresi (s.193; çıkış jakları DANTE PATCH'e götürür), Custom Fader, User Defined Knobs ve Keys ekranları.
+- **Hâlâ açık:** DANTE PATCH Library, PY OUT (kart yok), D3'ün I/O DEVICE: OUTPUT penceresi (s.193; çıkış jakları DANTE PATCH'e götürür), DM7'nin kendi Custom Fader, User Defined Knobs ve Keys ekranları.
+
+## Ekleme · 1 Ocak 2027: DM7 Control (CTL-DM7)
+
+- **Ünite:** 12 USER DEFINED KEY × 4 banka, 4 USER DEFINED KNOB, MONITOR (LEVEL, DIM A/B, MONO, MAIN/ALT1/ALT2), fader E ve F, PANNER, SCENE MEMORY, jog wheel, F1, F2, E1-E4, LCD'lerdeki menü (knob 1 ve 2 birlikte; farede art arda 1,5 sn içinde). Hepsi DM7'nin tuşları ve ekranlarıyla iki yönlü.
+- **DM7 ekranları:** DM7 CONTROL SETUP (s.156-158), USER DEFINED KEYS / KNOBS (s.106-111) ve CUSTOM FADER (s.104-105) yalnız DM7 CONTROL hedefiyle; MONITOR'da Speaker Select, Setup Speaker ve ayrı DIM A / DIM B (s.228). Ünite bağlıyken MONITOR'un seviye göstergesi kapalıdır (s.228).
+- **PANNER'ın hedefi yok:** gerçekte AFC Image (Theatre Package) ya da 5.1 Surround'u oynatır; ikisi de sitede yok. Çubuk, encoder ve tuşlar hareket eder ama sesi değiştirmez.
+- **Listede olmayan işlevler:** Automixer, Surround, GPI, MIDI, GEQ bankası, Global Paste, Bookmark, Set By SEL, Fader Bank Snapshot, Split, Peak Hold, Live Rec işaretleyici ve kolay kayıt, Theatre / Broadcast paketi işlevleri.
+- **Gerçek cihazda bakılacak (TODO(verify)):** PREVIEW (DM7 kılavuzlarında anlatılmıyor; RIVAGE PM'deki gibi yapıldı), jog wheel'in adımı, LEVEL knob'larının eğrisi, F1/F2 ve A-C bankalarının fabrika ayarı, menüdeki sürüm yazısı.
+- **Hâlâ açık:** DM7'nin kendi tuşları, knob'ları ve fader bankaları için aynı atama ekranları.

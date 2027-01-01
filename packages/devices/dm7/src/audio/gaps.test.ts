@@ -276,6 +276,9 @@ describe('MONITOR (RM p.225-228, p.235-236): delay, Center, Out Mode, plug-ins',
     expect(at(m)[0]).toBeCloseTo(0.05, 3)
     expect(m.run(60).l).toBeCloseTo(0.5, 3)
   })
+  it('DIM B leaves MONITOR A alone (the DM7 Control has a key for each)', () => {
+    expect(at(mon((d) => { d.monitor.dimB = true; d.monitor.dimLevel = -20 }))[0]).toBeCloseTo(0.5, 3)
+  })
   it('plug-ins on MONITOR L/R/C and on PHONES, each with its Insert ON', () => {
     const put = (d: Draft<Dm7State>, r: number, ch: number) => { setPremiumType(d, r, 'Portico5033'); d.rack.premium[r].ch = ch; d.rack.premium[r].params = JSON.stringify({ ...JSON.parse(d.rack.premium[r].params), TRIM: -6 }) }
     const m = mon((d) => { put(d, 0, 120); put(d, 1, 126) }, 1000)

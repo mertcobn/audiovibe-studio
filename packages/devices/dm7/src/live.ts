@@ -15,11 +15,13 @@ export interface Dm7Live {
   units: number[]
   /** The same Rios with their models (I/O DEVICE). */
   online: Online[]
+  /** A DM7 Control is connected (switched on beside this DM7). */
+  ctl: boolean
   /** A cable with a signal in AES/EBU IN 1/2, 3/4. */
   aes: boolean[]
 }
 
-export const dm7Live = createStore<Dm7Live>(() => ({ deviceId: null, state: null, units: [], online: [], aes: [false, false] }))
+export const dm7Live = createStore<Dm7Live>(() => ({ deviceId: null, state: null, units: [], online: [], ctl: false, aes: [false, false] }))
 
 /** The Rios of the network that no place of Device Mount holds yet are mounted. */
 const withOnline = (s: Dm7State, online: readonly Online[]) => produce(s, (d) => { mountOnline(d, online) })
@@ -34,6 +36,11 @@ export function loadDm7(deviceId: string | null, state: Dm7State | null): void {
 export function setDm7Network(units: number[]): void {
   const sorted = [...units].sort((a, b) => a - b)
   if (JSON.stringify(sorted) !== JSON.stringify(dm7Live.getState().units)) dm7Live.setState({ units: sorted })
+}
+
+/** A DM7 Control on or off the network. */
+export function setDm7Control(on: boolean): void {
+  if (on !== dm7Live.getState().ctl) dm7Live.setState({ ctl: on })
 }
 
 /** The Rios on the network with their models ('Rio3224-D3'); the same list changes nothing. */
@@ -77,6 +84,8 @@ export function replaceDm7(fn: (s: Dm7State) => Dm7State): void {
 /** Called after every edit of the console on screen (not when one is loaded). */
 export function onDm7Edit(cb: (deviceId: string, state: Dm7State) => void): () => void {
   return dm7Live.subscribe((s, old) => {
+    // a scene preview is not the console's mix
+    if (s.state?.ui.preview) return
     if (!learning && s.online === old.online && s.deviceId && s.state && s.deviceId === old.deviceId && old.state && s.state !== old.state) cb(s.deviceId, s.state)
   })
 }

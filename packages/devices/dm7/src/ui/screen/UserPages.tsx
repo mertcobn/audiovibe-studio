@@ -23,7 +23,7 @@ function Field({ id, x, y, w, text, onClick }: { id: string; x: number; y: numbe
   )
 }
 /** The name over two lines on a key. */
-function Key2({ id, x, y, w, h, text, on, onClick }: { id: string; x: number; y: number; w: number; h: number; text: string; on: boolean; onClick?: () => void }) {
+export function Key2({ id, x, y, w, h, text, on, onClick }: { id: string; x: number; y: number; w: number; h: number; text: string; on: boolean; onClick?: () => void }) {
   const lines = text.split('\n')
   return (
     <g data-screen-btn={id} role={onClick ? 'button' : undefined} className="dm7-s-hit" onClick={onClick}>
@@ -166,7 +166,7 @@ function KeyWindow({ s, edit, draft, set, fixed, onClose, onCreate }: {
 }
 
 // ---- the windows over USER SETUP
-function Popup({ id, title, w, h, children }: { id: string; title: string; w: number; h: number; children: React.ReactNode }) {
+export function Popup({ id, title, w, h, children }: { id: string; title: string; w: number; h: number; children: React.ReactNode }) {
   return (
     <g data-dialog={id}>
       <rect width={W} height={H} className="dm7-s-veil" />

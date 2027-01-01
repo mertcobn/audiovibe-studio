@@ -6,7 +6,7 @@ import { deviceType } from '../../domain/catalog'
 import { deviceOn, followMixer, mixerHearing, mixerRole, phonesMixer, phonesRio, soundTogether, trackFeeds } from '../../domain/listen'
 import { cabledRios, networkRios } from '../../domain/units'
 import { identify } from '../../domain/identify'
-import { dawChannelCount, markStartup, mixerStartup, savedStartup, setDeviceState, type Workspace } from '../../domain/workspace'
+import { controlOwner, dawChannelCount, markStartup, mixerStartup, savedStartup, setDeviceState, type Workspace } from '../../domain/workspace'
 import { dawSource } from '../../domain/daw'
 import { usePanelStore } from '../../state/PanelProvider'
 import { setLiveCl5 } from './cl5Live'
@@ -47,7 +47,9 @@ const canPlay = typeof AudioContext !== 'undefined'
  * çalan mikseri (son açılan mikser sekmesi, yoksa ilk mikser; X32 ise X32Host) konsola yükleyip kaydını tutar, kablolardan
  * kaynağın Rio girişlerini ve dinlenen hoparlörleri motora verir. Çıkınca kaydeder ve susar.
  */
-export function AudioHost({ ws, tab }: { ws: Workspace; tab: string }) {
+export function AudioHost({ ws, tab: opened }: { ws: Workspace; tab: string }) {
+  // DM7 Control'ün sekmesi DM7'sinindir
+  const tab = controlOwner(ws, opened)?.id ?? opened
   const store = usePanelStore()
   // The mixer that plays: the last opened mixer tab (CL5 or X32), else the first mixer.
   const mixers = ws.devices.filter((d) => deviceType(d.type).category === 'mixer')

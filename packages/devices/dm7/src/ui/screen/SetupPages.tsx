@@ -7,7 +7,9 @@ import { outputLabel } from '../../model/patch'
 import { DAW_AUTO_MODES, dawAll, dawKey, dawTime, shiftDaw, type DawAll, type DawKey } from '../../model/dawRemote'
 import { MIXES, type Dm7State, type Lights } from '../../model/state'
 import { Btn, Check, Num, Sheet, W, type Edit } from './parts'
+import { brightnessBank } from '../../model/ctl'
 import { passOf } from '../../model/users'
+import { ControlSetup } from './ControlPages'
 import { ConsoleIo } from './ConsoleIo'
 import { DanteIoDevice, DantePatch, DeviceMount } from './DantePages'
 import { Ask } from './IoParts'
@@ -132,7 +134,7 @@ export function SetupPage({ s, edit }: { s: Dm7State; edit: Edit }) {
     case 7:
       return <text x={W / 2} y={110} className="dm7-s-t7">PY SLOT: Empty</text>
     case 8:
-      return <text x={W / 2} y={110} className="dm7-s-t7">DM7 Control: Not Connected</text>
+      return <ControlSetup s={s} edit={edit} />
     default: {
       // GENERAL (RM p.93): versions and License, Delay Compensation, +48V Active, Name Language, Console Lock, Fan,
       // Contrast / Brightness / Color. Screen brightness here is the one the site models (1-4).
@@ -141,12 +143,6 @@ export function SetupPage({ s, edit }: { s: Dm7State; edit: Edit }) {
       const val = (x: number, t: string, key: keyof Lights, max = 15) => (
         <Num key={key} s={s} edit={edit} id={`setup-${key}`} tt={key === 'screen' ? 'f:setup.brightness' : `f:setup.lights.${key}`} x={x} y={211} w={30} title={t} value={`${key === 'screen' ? u.brightness : L[key]}`} bar={(key === 'screen' ? u.brightness : L[key]) / max} />
       )
-      /** Bank A / B: the panel's lights as set in each (RM p.95). */
-      const bank = (to: string) => edit((d) => {
-        if (d.setup.bank === to) return
-        const now = { ...d.setup.lights, screen: d.setup.brightness }
-        Object.assign(d.setup, { bank: to, lights: { ...d.setup.lightsB }, brightness: d.setup.lightsB.screen, lightsB: now })
-      })
       if (win === 'comp') return <DelayCompensation s={s} edit={edit} onClose={close} />
       if (win === 'license') return <Sheet id="license" title="LICENSE" onClose={close}><text x={W / 2} y={110} className="dm7-s-t5 is-bold">YAMAHA DM7  Software License</text></Sheet>
       return (
@@ -180,7 +176,7 @@ export function SetupPage({ s, edit }: { s: Dm7State; edit: Edit }) {
           {val(223, 'Screen', 'screen', 4)}
           <Btn id="setup-bright-down" x={223} y={199} w={14} h={10} text="-" cls="t5" onClick={() => edit((d) => { d.setup.brightness = clamp(u.brightness - 1, 1, 4) })} />
           <Btn id="setup-bright-up" x={239} y={199} w={14} h={10} text="+" cls="t5" onClick={() => edit((d) => { d.setup.brightness = clamp(u.brightness + 1, 1, 4) })} />
-          {['A', 'B'].map((k, j) => <Check key={k} id={`setup-bank-${k.toLowerCase()}`} x={423} y={200 + j * 15} w={30} h={13} text={`Bank ${k}`} cls="t4" on={u.bank === k} onClick={() => bank(k)} />)}
+          {['A', 'B'].map((k, j) => <Check key={k} id={`setup-bank-${k.toLowerCase()}`} x={423} y={200 + j * 15} w={30} h={13} text={`Bank ${k}`} cls="t4" on={u.bank === k} onClick={() => edit((d) => brightnessBank(d, k))} />)}
         </g>
       )
     }

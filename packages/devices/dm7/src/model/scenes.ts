@@ -185,6 +185,7 @@ export function takeApplied(): boolean {
 export function recallScene(d: Draft<Dm7State>, no: number): void {
   const e = d.scenes.find((x) => x.no === no) as SceneEntry | undefined
   if (!e) return
+  endPreview(d)
   undo = sceneData(d as Dm7State)
   const kept = heldByRecall(d)
   apply(d, copy(e.data) as SceneData, e.focus ? e.sel : ALL, d.safe as SceneFocus)
@@ -193,6 +194,24 @@ export function recallScene(d: Draft<Dm7State>, no: number): void {
   d.ui.sceneCur = no
   d.ui.scene = no
   job = { fade: startFade(d, e, undo), song: e.play && e.song ? { file: e.song, offset: e.offset } : null }
+}
+
+/** PREVIEW: what the panel held before (this session only). TODO(verify) the DM7's manuals name the key but do not describe it; taken
+ * from the RIVAGE PM's Preview mode: the scene is shown and can be edited on the panel, what is heard does not change. */
+let real: SceneData | null = null
+export function previewScene(d: Draft<Dm7State>, no: number): void {
+  const e = d.scenes.find((x) => x.no === no)
+  if (!e) return
+  if (!d.ui.preview) real = sceneData(d as Dm7State)
+  apply(d, copy(e.data) as SceneData, ALL, null)
+  applied = true
+  d.ui.preview = true
+}
+export function endPreview(d: Draft<Dm7State>): void {
+  if (!d.ui.preview) return
+  if (real) { apply(d, real, ALL, null); applied = true }
+  real = null
+  d.ui.preview = false
 }
 
 export function undoRecall(d: Draft<Dm7State>): void {

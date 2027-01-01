@@ -1,8 +1,9 @@
 /** Cihaz kataloğu. Cihaz ve jak adları gerçek dünyadaki gibi her zaman İngilizce (spec §5). */
 
-import { DM7, PM7, RIO_MODELS, RPIO622, SPLITTER32, X32 } from './deviceModels'
+import { DM7, DM7CTL, PM7, RIO_MODELS, RPIO622, SPLITTER32, X32 } from './deviceModels'
 
-export type Category = 'mixer' | 'stagebox' | 'splitter' | 'iem' | 'speaker' | 'source'
+/** controller: bir mikserin ek kontrol ünitesi (DM7 Control); ses taşımaz, kablosu yok. */
+export type Category = 'mixer' | 'controller' | 'stagebox' | 'splitter' | 'iem' | 'speaker' | 'source'
 export type JackKind = 'analog' | 'aes' | 'omni' | 'dante' | 'line'
 
 export interface JackSpec {
@@ -83,6 +84,9 @@ export const DANTE_MIXERS: ReadonlySet<string> = new Set(['cl5', 'dm7', 'pm7'])
 /** PM7'nin TWINLANe'ine bağlanan I/O rack. Dante'li mikserler onu görmez, o da onları. */
 export const RACK_TYPE = 'rpio622'
 
+/** DM7'nin ek kontrol ünitesi: yalnız DM7'yle, her DM7'ye bir tane (workspace.ts `controlOf`). */
+export const CONTROL_TYPE = 'dm7ctl'
+
 export const CATALOG: DeviceType[] = [
   {
     type: 'cl5', idPrefix: 'cl5', brand: 'Yamaha', model: 'CL5', name: 'Yamaha CL5', category: 'mixer',
@@ -106,6 +110,13 @@ export const CATALOG: DeviceType[] = [
     view: DM7.model.canvas.front,
     rear: DM7.model.canvas.rear,
     jacks: DM7.jacks.map((j) => ({ ...j, enabled: true })),
+  },
+  {
+    // Yamaha DM7 Control, CTL-DM7 (spec 2027-01-01-dm7-control-design.md): DM7'ye ağ kablosuyla bağlanır, ses jakı yok.
+    type: CONTROL_TYPE, idPrefix: 'dm7ctl', brand: 'Yamaha', model: 'DM7 Control', name: 'Yamaha DM7 Control', category: 'controller',
+    view: DM7CTL.canvas.front,
+    rear: DM7CTL.canvas.rear,
+    jacks: [],
   },
   {
     // Yamaha RIVAGE PM7, CSD-R7 (spec 2026-12-25-pm7-rpio622-design.md): OMNI IN/OUT 1-8, AES/EBU; Rio'lar Dante ile.
@@ -176,6 +187,7 @@ export const FEEDS: Record<Category, Category[]> = {
   splitter: ['stagebox', 'mixer', 'splitter'],
   stagebox: ['iem', 'speaker'],
   mixer: ['iem', 'speaker'],
+  controller: [],
   iem: [],
   speaker: [],
 }
