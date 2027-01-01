@@ -1,13 +1,12 @@
 // The console's front edge, which the photo from above does not show: the recess under the arm rest with its vents, the
 // headphone hanger and PHONES A, B. Sizes and places: Yamaha's drawing of the CSD-R7 (1548.6 mm wide = the canvas) and
-// OM p.72 (vents, screws, left foot); colours, hanger, cable guards, jacks, screws and the ends of the scales: a photo of
+// OM p.72 (vents, screws); under it the base and the feet it stands on, from the same drawing; colours, hanger, cable guards, jacks, screws and the ends of the scales: a photo of
 // the plate from the front (docs/kaynaklar/pm7-farklar.md). TODO(verify) BRIGHTNESS: on the drawing, not on OM p.72.
 
 import { memo } from 'react'
-import { PM7_CANVAS } from '../layout'
 import { T } from './parts'
 
-const EDGE = `M80 1825H3545V${PM7_CANVAS.height}H80Z`
+const EDGE = 'M80 1825H3545V1966H80Z'
 const PRINT = 'pm7-print is-edge'
 const at = (x: number, y: number) => `translate(${x} ${y})`
 const [L, R, BOTTOM] = [2873, 3404, 1961]
@@ -55,12 +54,25 @@ const Jack = ({ id, x, plugged }: { id: string; x: number; plugged: boolean }) =
     <circle r={7.9} fill="#020203" stroke="#4a4a49" strokeWidth={0.7} />
     {plugged && (
       <g>
-        <path d={`M0 0C2 26 ${x < 3200 ? -6 : 6} 40 0 66`} className="pm7-cord" />
+        <path d={`M0 0C2 40 ${x < 3200 ? -8 : 8} 90 0 145`} className="pm7-cord" />
         <circle r={10.4} fill="#0b0c0f" stroke="#3b414d" strokeWidth={1.2} />
         <circle r={6.4} fill="#17191f" stroke="#2c313a" strokeWidth={0.8} />
         <path d="M-7 -5A8.6 8.6 0 0 1 4 -7.6" fill="none" stroke="#8a93a3" strokeWidth={1.1} strokeLinecap="round" />
       </g>
     )}
+  </g>
+)
+
+const rubber = (x: number) => <path data-part="rubber" d={`M${x - 31} 2008L${x - 29} 2041Q${x - 28} 2044 ${x - 25} 2044L${x + 25} 2044Q${x + 28} 2044 ${x + 29} 2041L${x + 31} 2008Z`} fill="#050608" stroke="#1b1f25" strokeWidth={1} />
+
+/** A foot of the console: block, tapered shoe, rubber. */
+const Stand = ({ x, top }: { x: number; top: number }) => (
+  <g data-part="stand">
+    {rubber(x + 105.5)}
+    <path d={`M${x + 6} 1994H${x + 205}L${x + 198} 2025H${x + 13}Z`} fill="#0b0d11" stroke="#262b33" strokeWidth={1.1} />
+    <path d={`M${x + 35} 1995V2024M${x + 176} 1995V2024`} stroke="#262b33" strokeWidth={1} />
+    <path d={`M${x} ${top}H${x + 211}V1991Q${x + 211} 1995 ${x + 207} 1995H${x + 4}Q${x} 1995 ${x} 1991Z`} fill="#14171c" stroke="#2b3038" strokeWidth={1.2} />
+    <path d={`M${x + 1} ${top + 3.5}H${x + 210}`} stroke="#3b424d" strokeWidth={1.2} />
   </g>
 )
 
@@ -77,12 +89,17 @@ export const FrontEdge = memo(function FrontEdge({ phones, plug, light }: { phon
   const foot = (x: number) => <g key={x}><rect x={x} y={1899} width={55} height={56} fill="#050608" stroke="#2b323e" /><path d={`M${x + 1} 1904.6H${x + 54}M${x + 1} 1951H${x + 54}`} stroke="#2b323e" /></g>
   return (
     <g>
+      <path d="M158 1964H3467V2006Q3467 2009 3464 2009H161Q158 2009 158 2006Z" fill="#090a0d" stroke="#1d2127" strokeWidth={1} />
+      {rubber(1811)}
+      <Stand x={3032} top={1955} />
       <path d={EDGE} fill="url(#pm7-under)" />
+      <path d="M80 1965.4H3545" stroke="#0a0c10" strokeWidth={1.4} />
+      {/* the cheeks' shadow on the recessed face */}
+      {[80, 3531].map((x) => <path key={x} d={`M${x} 1825h14V1966h-14Z`} fill="#05070a" fillOpacity={0.45} />)}
       <path d="M80 1879.4H3545M80 1890.4H3545" stroke="#0d1015" strokeOpacity={0.7} strokeWidth={1.1} />
-      <path d={`M${R} 1890.4H3545V${PM7_CANVAS.height}H${R}Z`} fill="url(#pm7-edge-face)" />
       {light > 0 && <path d={EDGE} fill="url(#pm7-underlight)" opacity={light} />}
       <Vents />
-      <path d={`M377 ${PM7_CANVAS.height}V1913Q377 1910.8 379.2 1910.8H586.8Q589 1910.8 589 1913V${PM7_CANVAS.height}Z`} fill="#0d0f13" stroke="#2b3038" strokeWidth={1.2} />
+      <Stand x={382} top={1911} />
       {foot(107)}{foot(3463)}
       <Knob id="light" x={2656} y={1853} turn={light} />
       <path d={plate} fill="url(#pm7-edge-plate)" stroke="#0a0c11" strokeWidth={1.6} />

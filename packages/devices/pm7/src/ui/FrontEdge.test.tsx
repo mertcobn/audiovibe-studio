@@ -1,5 +1,6 @@
 import { cleanup, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
+import { PM7_CANVAS } from '../layout'
 import { FrontEdge } from './FrontEdge'
 
 afterEach(cleanup)
@@ -30,5 +31,12 @@ describe('the front edge of the CSD-R7', () => {
     expect([...new Set(runs.map((r) => r[1]))]).toHaveLength(4)
     expect(runs).toHaveLength(8)
     expect(Math.max(...runs.map((r) => r[2]))).toBeLessThan(2873)
+  })
+  it('stands between the cheeks on whole feet (Yamaha drawing), none cut off by the canvas', () => {
+    const c = edge()
+    expect(count(c, '[data-part="stand"]')).toBe(2)
+    expect(count(c, '[data-part="rubber"]')).toBe(3)
+    const bottoms = [...c.querySelectorAll('[data-part="rubber"]')].map((p) => Math.max(...p.getAttribute('d')!.match(/[\d.]+/g)!.map(Number).filter((_, i) => i % 2)))
+    expect(Math.max(...bottoms)).toBeLessThan(PM7_CANVAS.height)
   })
 })
