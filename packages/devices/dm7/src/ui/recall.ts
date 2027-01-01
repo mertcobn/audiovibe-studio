@@ -24,7 +24,8 @@ export function afterEdit(s: Dm7State, edit: Edit): void {
     if (job.song) ask(`link ${job.song.offset} ${job.song.file}`, s.recorder)
   }
   if (s.ui.kbdOut) {
-    ask(s.ui.kbdOut, s.recorder)
+    // several commands in one go are lines
+    s.ui.kbdOut.split('\n').forEach((cmd) => ask(cmd, s.recorder))
     edit((d) => { d.ui.kbdOut = '' })
   }
 }

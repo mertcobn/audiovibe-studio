@@ -1,0 +1,58 @@
+/* DM7 Control: what it has besides the DM7's own classes (dm7.css). Colours read off Yamaha's photo. */
+.dm7c-line { fill: none; stroke: #d2d2d2; stroke-linecap: butt; }
+.dm7c-t { fill: #c6c6c6; font-weight: 700; }
+.dm7c-t.is-bright { fill: #f2f2f2; }
+.dm7c-t.is-dark { fill: #4a4a4a; font-weight: 500; }
+.dm7c-t.is-num { fill: #bcbcbc; font-weight: 500; stroke: #bcbcbc; stroke-width: .5; }
+.dm7c-sep { fill: none; stroke: #767676; stroke-width: 2.6; }
+.dm7c-dial { stroke: #b9b9b9; }
+.dm7c-edge { fill: #bdbdbd; }
+.dm7c-rib { stroke: #999; stroke-width: 1.5; }
+.dm7c-tick { fill: none; stroke: #a9a9a9; stroke-width: 3; }
+.dm7c-tick.is-minor { stroke: #989898; stroke-width: 2; }
+.dm7c-slot { stroke: #000; stroke-width: 18.5; stroke-linecap: round; }
+.dm7c-tab { fill: #6b6b6b; }
+.dm7c-t.is-plate { fill: #e2e2e2; }
+.dm7c-plate { fill: #b5b5b5; }
+.dm7c-recess { fill: #474747; }
+.dm7c-lamp { opacity: var(--dm7c-light, .66); pointer-events: none; }
+.dm7c-lcd { fill: #e1ebfb; }
+.dm7c-lcdline { fill: none; stroke: #7e86cf; stroke-width: 1.4; }
+.dm7c-lcdname { fill: #6169bd; font-weight: 500; font-family: 'Courier New', 'Liberation Mono', monospace; stroke: #6169bd; stroke-width: .5; }
+.dm7c-lcdsmall { fill: #7c83c6; font-weight: 700; font-family: 'Courier New', 'Liberation Mono', monospace; }
+.dm7-dot.is-line { font-weight: 500; }
+.dm7c-baroff { fill: #c0c0c0; }
+.dm7c-skirt { fill: #121212; }
+.dm7c-cone { fill: #1c1c1d; }
+.dm7c-flute { fill: none; stroke: #2e2e2e; stroke-width: 2; }
+.dm7c-pointer { stroke: #e2e2e2; stroke-width: 7; stroke-linecap: round; }
+.dm7c-wheelgroove { fill: none; stroke: #4a4a4a; stroke-width: 3; }
+.dm7c-brush { stroke: #fff; stroke-opacity: .045; stroke-width: 3; pointer-events: none; }
+.dm7c-stickhit { fill: transparent; cursor: move; touch-action: none; }
+/* lit keys: orange, the BANK in use cyan */
+.dm7c-orange .dm7-key:not(.dm7-key-sel, .dm7-key-cue, .dm7-key-on).is-on .dm7-key-glow { fill: url(#dm7c-orange); }
+.dm7c-orange .dm7-key:not(.dm7-key-sel, .dm7-key-cue, .dm7-key-on).is-on .dm7-key-cap { fill: color-mix(in srgb, #ffc9a8 var(--dm7-panel, 100%), #6d6560); }
+.dm7c-orange .dm7-key:not(.dm7-key-sel, .dm7-key-cue, .dm7-key-on).is-on .dm7-key-front { fill: url(#dm7c-orangefront); opacity: calc(.35 + .65 * var(--dm7-bar, 1)); }
+.dm7c-orange .dm7-key:not(.dm7-key-sel, .dm7-key-cue, .dm7-key-on).is-on .dm7-key-led { fill: #fff; }
+.dm7c-cyan .dm7-key.is-on .dm7-key-glow { fill: url(#dm7c-cyan); }
+.dm7c-cyan .dm7-key.is-on .dm7-key-cap { fill: color-mix(in srgb, #8ff2ff var(--dm7-panel, 100%), #566467); }
+.dm7c-cyan .dm7-key.is-on .dm7-key-front { fill: color-mix(in srgb, #2fe3f7 var(--dm7-panel, 100%), #4a5a5c); }
+.dm7c-cyan .dm7-key.is-on .dm7-key-face { fill: #2b5c63; }
+.dm7c-cyan .dm7-key.is-on .dm7-key-led { fill: #45e6fb; }
+/* switched off */
+.dm7c-off .dm7c-lcd { fill: #6f7a76; }
+.dm7c-off [data-lcd] text, .dm7c-off [data-lcd] .dm7-lcdhead, .dm7c-off .dm7c-lcdline, .dm7c-off .dm7c-lamp, .dm7c-off .dm7-key-glow { display: none; }
+.dm7c-off .dm7-lcdbar { fill: #b4b4b4; }
+.dm7c-off .dm7-key.is-on .dm7-key-cap, .dm7c-off .dm7-key.is-on .dm7-key-led { fill: #cfcfcf; stroke: none; }
+.dm7c-off .dm7-key.is-on .dm7-key-front { fill: url(#dm7-keyfront); }
+.dm7c-off .dm7-key.is-on .dm7-key-face { fill: #464646; }
+.dm7c-off .dm7-key.is-on .dm7-key-text { fill: #c9c9c9; }
+/* rear */
+.dm7c-print { fill: #e4e4e4; font-weight: 700; white-space: pre; }
+.dm7c-print.is-thin { font-weight: 500; stroke: #e4e4e4; stroke-width: .4; }
+.dm7c-box { fill: none; stroke: #dcdcdc; stroke-width: 3; }
+.dm7c-mark { fill: none; stroke: #e4e4e4; stroke-width: 3; }
+.dm7c-sign path { fill: none; stroke: #e4e4e4; stroke-width: 2; }
+.dm7c-wire { fill: none; stroke: #f4f4f4; stroke-width: 6; stroke-linecap: round; }
+.dm7c-wire.is-under { stroke: #9a9a9a; stroke-width: 8; }
+.dm7c-power { cursor: pointer; }

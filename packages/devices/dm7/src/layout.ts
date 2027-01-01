@@ -3,6 +3,11 @@
 // rear photo's (foto-arka.jpg 2000 px: x 166…1833, y 657…1342). Jack ids are the catalog's.
 
 export const DM7_CANVAS = { width: 1668, height: 1050 } as const
+/** The DM7 Control by itself: front (ui/ctl/Body.tsx) and rear. */
+export const CTL_CANVAS = { width: 412, height: 1080 } as const
+export const CTL_REAR_CANVAS = { width: 626, height: 1080 } as const
+/** With a DM7 Control bolted to its right side. */
+export const DM7_SIDECAR_WIDTH = 2086
 export const DM7_REAR_CANVAS = { width: 1668, height: 686 } as const
 
 export interface Dm7Jack {

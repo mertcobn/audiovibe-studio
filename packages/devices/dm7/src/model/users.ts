@@ -186,6 +186,7 @@ export function enforce(prev: Dm7State, next: Dm7State, recalled = false): Dm7St
     hold(to, next, prev, 'dante', m.dante)
     const mon = d.monitor as Dm7State['monitor']
     hold(mon, next.monitor, prev.monitor, 'osc', m.osc)
+    hold(mon, next.monitor, prev.monitor, 'spk', m.outPatch)
     hold(mon, next.monitor, prev.monitor, 'talkback', m.talkback)
     for (const k of ['solo', 'soloSafe'] as const) hold(mon, next.monitor, prev.monitor, k, m.solo)
     hold(d.ui, next.ui as typeof d.ui, prev.ui as typeof d.ui, 'talkback', m.talkback)

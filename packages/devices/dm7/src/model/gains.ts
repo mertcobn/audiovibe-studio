@@ -97,7 +97,19 @@ const sendGains = (list: MatrixSend[], out: number) => list.map((x) => (x.on ? o
 export const FACTORY_OUTPUTS = FACTORY_OUTPUT_PATCH as TapSource[]
 
 /** The saved output port patch, anything unknown silent. */
-const outputsOf = (s: Dm7State): TapSource[] => s.patch.outputs.map((o) => (OUTPUT_SOURCES.includes(o) ? (o as TapSource) : 'off'))
+const outputsOf = (s: Dm7State): TapSource[] => {
+  const { speaker, spk } = s.monitor
+  const alt = ['ALT1', 'ALT2'].indexOf(speaker)
+  return s.patch.outputs.map((o, p) => {
+    // Speaker Select: MONITOR A plays on the chosen speaker's ports; those of ALT1 and ALT2 are the monitor's alone
+    const at = alt < 0 ? -1 : spk[alt].indexOf(p)
+    if (at >= 0) return MON_A[at]
+    const main = (MON_A as readonly string[]).includes(o)
+    if (main ? alt >= 0 : spk.some((l) => l.includes(p))) return 'off'
+    return OUTPUT_SOURCES.includes(o) ? (o as TapSource) : 'off'
+  })
+}
+const MON_A = ['monAL', 'monAR', 'monAC'] as const
 
 /** Balance of a stereo MIX (its odd bus's pan): the far side fades, centre is unity on both. */
 export function balanceGains(pan: number): [number, number] {
