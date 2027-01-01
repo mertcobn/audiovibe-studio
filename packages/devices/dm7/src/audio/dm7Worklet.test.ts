@@ -263,7 +263,7 @@ describe('DM7 TALKBACK (RM p.243)', () => {
 })
 
 describe('DM7 RACK', () => {
-  const runRack = async (s: Dm7State, blocks: number, input = 0.5) => {
+  const runRack = async (s: Dm7State, blocks: number, input: number | Float32Array = 0.5) => {
     const { rackMessage } = await import('./rackParams')
     const p = new Ctor({ processorOptions: { inputs: 2 } })
     const send = (m: ToDm7Worklet) => p.port.onmessage!({ data: m })
@@ -274,7 +274,7 @@ describe('DM7 RACK', () => {
     let peakL = 0
     for (let b = 0; b < blocks; b++) {
       const outs = [[new Float32Array(Q), new Float32Array(Q)], [new Float32Array(Q), new Float32Array(Q)]]
-      p.process([[dc(input)], []], outs)
+      p.process([[typeof input === 'number' ? dc(input) : input], []], outs)
       if (b >= blocks / 2) peakL = Math.max(peakL, ...outs[0][0].map(Math.abs))
     }
     return peakL
@@ -286,7 +286,7 @@ describe('DM7 RACK', () => {
     s.mixes[0].fader = 0
     s.channels[96].fader = 0
     s.channels[97].fader = 0
-    s.rack.fx[0] = { type: 'Stereo Delay', on: true, src: -1, ret: 0, params: [1, 1, 0, 1, 20, 20000] }
+    s.rack.fx[0] = { type: 'Stereo Delay', on: true, src: -1, ret: 0, tempo: 0, params: [1, 1, 0, 1, 20, 20000] }
     expect(await runRack(s, 8)).toBe(0)
     s.rack.fx[0].src = 0
     expect(await runRack(s, 8)).toBeGreaterThan(0.1)
@@ -315,6 +315,40 @@ describe('DM7 RACK', () => {
     const plain = await runRack(s, 200, 0.001)
     const s2 = produce(s, (d) => { setPremiumType(d, 0, 'DaNSe'); d.rack.premium[0].ch = 0; d.rack.premium[0].params = JSON.stringify({ ...JSON.parse(d.rack.premium[0].params), THRESHOLD: -20, LINK: 1, GAIN1: -24, TIGHTNESS: 50 }) })
     expect(await runRack(s2, 200, 0.001)).toBeLessThan(plain * 0.3)
+  })
+  it('Dynamic EQ4 on CH 2: Key In takes CH 1 or a MIX, and KEY IN CUE is heard until a [CUE] key', async () => {
+    const { setPremiumType } = await import('../model/rack')
+    const tone = Float32Array.from({ length: Q }, (_, i) => 0.5 * Math.sin((2 * Math.PI * 3 * i) / Q)) // 1125 Hz
+    const at = (keySrc: number, more: Record<string, string | number> = {}, fn: (s: Dm7State) => void = () => {}) => {
+      const s = open()
+      s.patch.inputs[1] = 'OMNI 1'
+      s.channels[0].toStereo = false
+      s.channels[0].sends[0] = { level: 0, on: true, pre: false }
+      s.mixes[0].fader = 0
+      s.channels[1].fader = 0
+      setPremiumType(s, 0, 'Dynamic EQ4')
+      const u = JSON.parse(s.rack.premium[0].params) as Record<string, string | number>
+      const names = Object.keys(u)
+      for (const n of names) {
+        if (n.endsWith('KEY IN')) u[n] = 'EXT'
+        if (n.endsWith('FREQUENCY')) u[n] = 1125
+        if (n.endsWith('THRESHOLD')) u[n] = -50
+      }
+      Object.assign(u, Object.fromEntries(Object.entries(more).map(([k, v]) => [names.find((n) => n.endsWith(k))!, v])))
+      Object.assign(s.rack.premium[0], { ch: 1, keySrc, params: JSON.stringify(u) })
+      fn(s)
+      return runRack(s, 200, tone)
+    }
+    const idle = await at(-1)
+    expect(idle).toBeGreaterThan(0.2)
+    expect(await at(0)).toBeLessThan(idle * 0.7)
+    expect(await at(120)).toBeLessThan(idle * 0.7)
+    expect(await at(121)).toBeCloseTo(idle, 3) // nothing goes to MIX 2
+    const off = (s: Dm7State) => { s.channels[1].mute = true }
+    expect(await at(0, {}, off)).toBe(0)
+    expect(await at(0, { 'KEY IN CUE': 'ON' }, off)).toBeGreaterThan(0.1)
+    // CH 3 cued: silent
+    expect(await at(0, { 'KEY IN CUE': 'ON' }, (s) => { off(s); s.ui.cue = 2 })).toBe(0)
   })
   it('a GEQ on STEREO cuts its band', async () => {
     const s = open()

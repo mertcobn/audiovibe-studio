@@ -59,7 +59,7 @@ Claude, 19 Aralık 2026 (aşama 5). Kaynak: referans kılavuz `kilavuz-referans.
 ## Güncelleme · 26 Aralık 2026 (kapanan eksikler)
 Yukarıdaki maddelerle çelişirse bu bölüm geçerlidir.
 - **Kapandı:** recorder kaydı sayfa kapanınca kalır (aynı tarayıcıda) · SETUP: PREFERENCE, DELAY COMPENSATION, PAN LINK, Console Lock, +48V Active, parlaklık · FOCUS ve RECALL SAFE kanal kanal · PLAYBACK LINK · talkback +48V, GC, HPF · Premium Rack 64 yuva, Vintage Phaser, HQ. Pitch, Equalizer601, Dynamic EQ4, Portico 5045, Comp276, MBC4 · kanal pencereleri ve kütüphanesi · PATCH'te Direct Out, Insert, Recording, Sub In.
-- **Açık:** AUTOMIXER · Send Point seçimi · MONITOR delay, Center CH, plug-in insert · DCA Roll-out · GPI/MIDI sahne olayları · SURROUND · DM7 Control donanımı · User Key ve yetki düzeyleri · plug-in içinde Tap ve Key In · Direct Out, insert ve delay noktası seçimi · bazı FX tipleri (Space Simulator, Gate Reverb, Reverse Gate, Cross/Tempo Delay, Echo, Symphonic, Analog Delay, Rotary) · recorder'da sample rate yalnız etiket.
+- **Açık:** AUTOMIXER · Send Point seçimi · MONITOR delay, Center CH, plug-in insert · DCA Roll-out · GPI/MIDI sahne olayları · SURROUND · DM7 Control donanımı · User Key ve yetki düzeyleri · Direct Out, insert ve delay noktası seçimi · recorder'da sample rate yalnız etiket.
 - **Kapsam dışı (Mert):** gerçek `.dm7f` dosyası.
 - **Gerçek cihazla doğrulanmalı:** delay compensation taban gecikmesi, fabrika değerleri.
 
@@ -95,3 +95,13 @@ Bu bölüm yukarıdaki "açık" maddelerle çelişirse geçerlidir.
 
 - Ping Pong Delay'in tekrarları gerçekten soldan sağa gider. Mono Delay, Ping Pong, Auto Pan ve Tremolo'da Mix Bal.; delay'lerde ve Early Ref.'te Hi. Ratio; Early Ref.'te Diffusion; Auto Pan ve Tremolo'da Phase; Chorus, Flanger, HQ.Pitch, Auto Pan ve Tremolo'da HPF ve LPF sesi değiştirir. `audio/rackParams.test.ts` her türün her ayarını dener.
 - Tahmin, TODO(verify): Early Ref.'in geri beslemesi (yüzde 25). DM7 bu miktarı göstermiyor.
+
+## Ekleme · 1 Ocak 2027: eksik efektler, Tap ve Key In
+
+Kaynak: DM7 Reference Manual s.67 (Key In), 250-252 (FX ve Premium penceresi), 348-352 (plug-in listesi), 403 (TAP Tempo tuşu), 430-456 (ayarlar).
+- **FX Rack'e eklendi:** Space Simulator, Gate Reverb, Reverse Gate, Cross Delay, Tempo Cross Delay, Echo, Symphonic, Analog Delay Modern, Analog Delay Retro, Rotary Speaker. Ayar adları ve aralıkları kılavuzdaki gibi. Premium Rack'e de Analog Delay (E1010).
+- **Pencere:** tür listesi artık kılavuzdaki MOUNT düğmesinin arkasında; kalan yere ayarların hepsi sığıyor.
+- **Tap:** Tempo 1-4 ve BPM pencerede; sağdaki USER DEFINED KEYS'in [BANK] tuşu TAP TEMPO 1-4'ü getirir. Sync açıkken gecikme süresi ve hız notaya göre temposunu izler (eski delay ve modülasyon türlerinde de).
+- **Key In:** Premium'da yalnız Dynamic EQ4'te (RM s.451): kaynak CH 1-120 ya da MIX 1-48; bant KEY IN = EXT olunca onu dinler, KEY IN CUE kulaklığa verir.
+- **TODO(verify), gerçek cihaz ister:** efektlerin tınısı ve kılavuzun yazmadığı başlangıç değerleri; Tempo Cross Delay'in ayarları (kılavuzda tablosu yok); Cross Delay TYPE "2"; BPM aralığı (20-300 CL5'ten); fabrikada TAP Tempo'nun hangi bankta olduğu.
+- **Listede olup sitede hâlâ olmayan Premium türleri:** REV-X, Max100, Dual Phaser, OpenDeck.

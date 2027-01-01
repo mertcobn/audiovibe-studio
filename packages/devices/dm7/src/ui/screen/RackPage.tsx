@@ -3,15 +3,15 @@
 
 import { useState } from 'react'
 import {
-  FX_TYPE_NAMES, FX_TYPES, GEQ_HZ, GEQ_TARGETS, geqTargetName, PREMIUM_NAMES, PREMIUM_SLOTS, premiumKnobs, premiumText, setEqKind, setFxType, setPremiumType, stepPremiumCh,
+  FX_TYPE_NAMES, FX_TYPES, fxHasTempo, fxText, GEQ_HZ, GEQ_TARGETS, geqTargetName, keyName, pickTempo, PREMIUM_NAMES, PREMIUM_SLOTS, premiumHasKey, premiumHasTempo, premiumKnobs, premiumText,
+  setEqKind, setFxType, setPremiumType, stepPremiumCh, type FxParam,
 } from '../../model/rack'
 import { cascadeDb, peqDesign } from '@audiovibe/cl5/dsp/rackDsp'
 import { activeInputs, fxReturns } from '../../model/patch'
 import type { Dm7State } from '../../model/state'
-import { Btn, Check, W, type Edit } from './parts'
+import { Btn, Check, Num, Sheet, W, type Edit } from './parts'
 
 const cycle = (v: number, n: number, lo: number, hi: number) => (v + n > hi ? lo : v + n < lo ? hi : v + n)
-const fmt = (v: number, unit: string) => `${v >= 1000 && unit === 'Hz' ? `${(v / 1000).toFixed(1)}k` : Math.abs(v) < 10 && v % 1 ? v.toFixed(2) : Math.round(v)}${unit === 'Hz' ? '' : ` ${unit}`}`
 
 /** − value + / ◀ value ▶ */
 function Pick({ id, x, y, label, value, arrows = false, onStep }: { id: string; x: number; y: number; label: string; value: string; arrows?: boolean; onStep: (n: number) => void }) {
@@ -41,7 +41,7 @@ function RackList({ prefix, n, from = 0, sel, label, onSel }: { prefix: string; 
   return (
     <g>
       {Array.from({ length: n }, (_, k) => (
-        <Check key={k} id={`rack-${prefix}-${from + k + 1}`} x={6 + (k % 2) * 50} y={48 + Math.floor(k / 2) * 23.5 * (from || prefix === 'pr' ? 0.94 : 1)} w={48} h={prefix === 'pr' ? 20 : 21.5} text={label(from + k)} on={sel === from + k} cls="t3" onClick={() => onSel(from + k)} />
+        <Check key={k} id={`rack-${prefix}-${from + k + 1}`} x={6 + (k % 2) * 50} y={48 + Math.floor(k / 2) * 23.5 * (from || prefix === 'pr' ? 0.94 : 1)} w={48} h={prefix === 'pr' ? 20 : 21.5} text={label(from + k)} on={sel === from + k} cls={label(from + k).length > 20 ? 't2' : 't3'} onClick={() => onSel(from + k)} />
       ))}
     </g>
   )
@@ -53,25 +53,90 @@ function fxReturnChannels(s: Dm7State, r: number): string {
   return chs.join(', ') || '----'
 }
 
+/** Tempo 1-4 and its BPM (RM p.250): a touch goes to the next one. */
+function Tempo({ id, s, u, x, y, onNext, edit }: { id: string; s: Dm7State; u: { tempo: number }; x: number; y: number; onNext: () => void; edit: Edit }) {
+  return (
+    <g>
+      <Btn id={id} x={x} y={y} w={44} h={12} text={`Tempo ${u.tempo + 1}`} cls="t4" onClick={onNext} />
+      <Num s={s} edit={edit} id={`${id}-bpm`} tt={`tempo${u.tempo}`} x={x + 46} y={y} w={50} h={12} value={`${s.tempos[u.tempo]} BPM`} />
+    </g>
+  )
+}
+
+/** The glass stretches the window this much in height: a knob is drawn as much wider to come out round. */
+const TALL = 1.39
+/** Where a knob points, 0-1. */
+const turned = (p: FxParam, v: number) => (p.thru && v === 0 ? (p.thru === 'low' ? 0 : 1) : p.log ? Math.log(v / p.min) / Math.log(p.max / p.min) : (v - p.min) / (p.max - p.min))
+
+/** One knob of the window's parameter field: name, knob, value; a choice has no knob. */
+function FxKnob({ id, x, y, p, v, tt, onTap }: { id: string; x: number; y: number; p: FxParam; v: number; tt: boolean; onTap: () => void }) {
+  const c = x + 38
+  const a = ((turned(p, v) * 270 - 225) * Math.PI) / 180
+  return (
+    <g data-screen-btn={id} role="button" className="dm7-s-hit" onClick={onTap}>
+      <rect x={x} y={y} width={76} height={42} className="dm7-s-clear" />
+      <text x={c} y={y + 7} className="dm7-s-t4">{p.name}</text>
+      {!p.values && <ellipse cx={c} cy={y + 18.6} rx={8.4 * TALL} ry={8.4} className="dm7-s-fxknob" />}
+      {!p.values && <line x1={c + 3 * TALL * Math.cos(a)} y1={y + 18.6 + 3 * Math.sin(a)} x2={c + 7.6 * TALL * Math.cos(a)} y2={y + 18.6 + 7.6 * Math.sin(a)} className="dm7-s-fxmark" />}
+      <rect x={x + 8} y={y + (p.values ? 14 : 29)} width={60} height={11} rx={0.8} className={tt ? 'dm7-s-field is-tt' : 'dm7-s-black'} />
+      <text x={c} y={y + (p.values ? 22 : 37)} className="dm7-s-t5 is-bold">{fxText(p, v)}</text>
+    </g>
+  )
+}
+
+/** The FX rack with its plug-in's window (RM p.250): mounting, input and tempo on the left, the parameters beside them. */
 function FxTab({ s, edit }: { s: Dm7State; edit: Edit }) {
   const [r, setR] = useState(0)
+  const [mount, setMount] = useState(false)
   const f = s.rack.fx[r]
   const spec = FX_TYPES[f.type]
+  if (mount) return (
+    <Sheet id="fx-types" title={`FX${r + 1}`} onClose={() => setMount(false)}>
+      {FX_TYPE_NAMES.map((t, k) => (
+        <Check key={t} id={`fx-type-${t}`} x={8 + (k % 5) * 105} y={40 + Math.floor(k / 5) * 24} w={103} h={20} text={t} on={f.type === t} cls="t5" onClick={() => { edit((d) => setFxType(d, r, t)); setMount(false) }} />
+      ))}
+    </Sheet>
+  )
   return (
     <g>
       <RackList prefix="fx" n={16} sel={r} label={(k) => `FX${k + 1} ${s.rack.fx[k].type || '----'}`} onSel={setR} />
-      {FX_TYPE_NAMES.map((t, k) => (
-        <Check key={t} id={`fx-type-${t}`} x={110 + (k % 5) * 85} y={48 + Math.floor(k / 5) * 13} w={83} h={11.5} text={t} on={f.type === t} cls="t4" onClick={() => edit((d) => setFxType(d, r, t))} />
-      ))}
-      <Pick id="fx-in" arrows x={110} y={104} label="Input" value={f.src < 0 ? '----' : `MIX ${f.src + 1}`} onStep={(n) => edit((d) => { d.rack.fx[r].src = cycle(f.src, n, -1, 47) })} />
-      <Pick id="fx-ret" x={230} y={104} label="Return" value={`${f.ret.toFixed(0)} dB`} onStep={(n) => edit((d) => { d.rack.fx[r].ret = Math.min(10, Math.max(-60, f.ret + n)) })} />
-      <Check id="fx-on" x={350} y={104} w={40} h={12} text="ON" on={f.on} cls="t5" onClick={() => edit((d) => { d.rack.fx[r].on = !f.on })} />
-      <text x={400} y={113} className="dm7-s-t4 is-left" data-fx-return>{fxReturnChannels(s, r)}</text>
-      {spec?.params.map((p, k) => (
-        <Param key={p.name} id={`fx-p-${k + 1}`} x={110 + k * 70} y={124} w={66} name={p.name} value={fmt(f.params[k], p.unit)} tt={s.ui.tt === `fx${r}p${k}`}
-          onTap={() => edit((d) => { d.ui.tt = `fx${r}p${k}` })} />
-      ))}
+      <Btn id="fx-mount" x={110} y={48} w={104} h={16} text={f.type || '----'} cls="t5" onClick={() => setMount(true)} />
+      <Pick id="fx-in" arrows x={110} y={70} label="Input" value={f.src < 0 ? '----' : `MIX ${f.src + 1}`} onStep={(n) => edit((d) => { d.rack.fx[r].src = cycle(f.src, n, -1, 47) })} />
+      <Pick id="fx-ret" x={110} y={88} label="Return" value={`${f.ret.toFixed(0)} dB`} onStep={(n) => edit((d) => { d.rack.fx[r].ret = Math.min(10, Math.max(-60, f.ret + n)) })} />
+      <Check id="fx-on" x={110} y={106} w={40} h={14} text="ON" on={f.on} cls="t5" onClick={() => edit((d) => { d.rack.fx[r].on = !f.on })} />
+      <text x={156} y={115.5} className="dm7-s-t4 is-left" data-fx-return>{fxReturnChannels(s, r)}</text>
+      {fxHasTempo(f.type) && <Tempo id="fx-tempo" s={s} u={f} x={110} y={128} edit={edit} onNext={() => edit((d) => pickTempo(d, d.rack.fx[r], 1))} />}
+      {spec && (
+        <g>
+          <rect x={220} y={48} width={314} height={190} rx={1} className="dm7-s-fxpanel" />
+          <rect x={220} y={48} width={314} height={11} className="dm7-s-bar" />
+          <text x={225} y={56} className="dm7-s-t4 is-left is-bold">YAMAHA</text>
+          <text x={529} y={56} textAnchor="end" className="dm7-s-t4 is-right is-bold">{f.type}</text>
+          {spec.params.map((p, k) => (
+            <FxKnob key={p.name} id={`fx-p-${k + 1}`} x={221 + (k % 4) * 78} y={61.5 + Math.floor(k / 4) * 44} p={p} v={f.params[k]} tt={s.ui.tt === `fx${r}p${k}`} onTap={() => edit((d) => { d.ui.tt = `fx${r}p${k}` })} />
+          ))}
+        </g>
+      )}
     </g>
+  )
+}
+
+const KEY_GROUPS: [string, number, number][] = [...[0, 24, 48, 72, 96].map((a): [string, number, number] => [`CH ${a + 1}-${a + 24}`, a, 24]), ['MIX 1-24', 120, 24], ['MIX 25-48', 144, 24]]
+
+/** Key In Source Select (RM p.252). */
+function KeySheet({ s, r, edit, onClose }: { s: Dm7State; r: number; edit: Edit; onClose: () => void }) {
+  const at = s.rack.premium[r].keySrc
+  const [g, setG] = useState(Math.max(0, KEY_GROUPS.findIndex(([, a, n]) => at >= a && at < a + n)))
+  const pick = (k: number) => edit((d) => { d.rack.premium[r].keySrc = k })
+  const [, from, n] = KEY_GROUPS[g]
+  return (
+    <Sheet id="key" title="Key In Source Select" onClose={onClose}>
+      {KEY_GROUPS.map(([t], k) => <Check key={t} id={`key-group-${k + 1}`} x={8 + k * 75} y={40} w={73} h={18} text={t} on={g === k} cls="t5" onClick={() => setG(k)} />)}
+      {Array.from({ length: n }, (_, k) => (
+        <Check key={k} id={`key-src-${from + k}`} x={8 + (k % 8) * 65.6} y={68 + Math.floor(k / 8) * 36} w={63} h={32} text={keyName(from + k)} on={at === from + k} cls="t6" onClick={() => pick(from + k)} />
+      ))}
+      <Check id="key-src-none" x={8} y={186} w={63} h={24} text="NONE" on={at < 0} cls="t6" onClick={() => pick(-1)} />
+    </Sheet>
   )
 }
 
@@ -83,6 +148,8 @@ function PremiumTab({ s, edit }: { s: Dm7State; edit: Edit }) {
   const names = p.type ? premiumKnobs(p.type) : []
   const pages = Math.ceil(names.length / 20)
   const page = Math.min(knobs, Math.max(0, pages - 1))
+  const [keyOpen, setKeyOpen] = useState(false)
+  if (keyOpen && premiumHasKey(p.type)) return <KeySheet s={s} r={r} edit={edit} onClose={() => setKeyOpen(false)} />
   return (
     <g>
       {[0, 1, 2, 3].map((k) => <Check key={k} id={`pr-bank-${k + 1}`} x={6 + k * 25} y={48} w={23} h={12} text={`${k * 16 + 1}-${k * 16 + 16}`} on={at === k} cls="t3" onClick={() => { setAt(k); setR(k * 16 + (r % 16)) }} />)}
@@ -92,6 +159,8 @@ function PremiumTab({ s, edit }: { s: Dm7State; edit: Edit }) {
       ))}
       <Pick id="pr-ch" arrows x={110} y={89} label="Insert" value={p.ch < 0 ? '----' : `CH ${p.ch + 1}`} onStep={(n) => edit((d) => stepPremiumCh(d, r, n > 0 ? 1 : -1))} />
       <Check id="pr-on" x={230} y={89} w={40} h={12} text="ON" on={p.on} cls="t5" onClick={() => edit((d) => { d.rack.premium[r].on = !p.on })} />
+      {premiumHasTempo(p.type) && <Tempo id="pr-tempo" s={s} u={p} x={280} y={89} edit={edit} onNext={() => edit((d) => pickTempo(d, d.rack.premium[r], 1))} />}
+      {premiumHasKey(p.type) && <Btn id="pr-key" x={280} y={89} w={96} h={12} text={`Key In ${keyName(p.keySrc)}`} cls="t5" onClick={() => setKeyOpen(true)} />}
       {pages > 1 && Array.from({ length: pages }, (_, k) => <Check key={k} id={`pr-page-${k + 1}`} x={W - 6 - (pages - k) * 24} y={89} w={22} h={12} text={`${k + 1}`} on={page === k} cls="t5" onClick={() => setKnobs(k)} />)}
       {names.slice(page * 20, page * 20 + 20).map((name, k) => (
         <Param key={name} id={`pr-p-${page * 20 + k + 1}`} x={110 + (k % 4) * 105} y={105 + Math.floor(k / 4) * 27} w={100} name={name} value={premiumText(p, name)} tt={s.ui.tt === `pr${r}:${name}`}

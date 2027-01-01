@@ -128,7 +128,8 @@ export type ToDm7Worklet =
    * RACK: FX 1-16 (fed from MIX `src`, out × ret), `returns` per channel the FX output (L = 2r, R = 2r+1)
    * it takes or -1, Premium inserts on channels, GEQ/PEQ on nodes (`gain`: PEQ ATT).
    */
-  | { t: 'rack'; fx: ({ run: FxRun; src: number; ret: number } | null)[]; returns: number[]; premium: ({ type: string; params: PremiumSettingsParams; ch: number } | null)[]; geq: { node: number; biquads: Biquad[]; gain: number }[] }
+  /** premium `key`: the node its KEY IN EXT hears, -1 none; absent: it has no Key In. */
+  | { t: 'rack'; fx: ({ run: FxRun; src: number; ret: number } | null)[]; returns: number[]; premium: ({ type: string; params: PremiumSettingsParams; ch: number; key?: number } | null)[]; geq: { node: number; biquads: Biquad[]; gain: number }[] }
   /** The RECORDER's tape (audio/tape.ts): a song to play (null: none), its place in samples, play and record. */
   | { t: 'tape'; song?: Pcm | null; pos?: number; play?: boolean; record?: boolean }
   /** What the computer plays: 'phones' the DM7's phones; 'stage' rows over the jacks (main L, main R, sub L, sub R). */
