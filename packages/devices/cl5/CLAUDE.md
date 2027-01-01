@@ -40,6 +40,7 @@ PM7 yöntemi: her parça Yamaha'nın fotoğraflarından ölçülür (proje dosya
 ## Arka panelin çizimi (1 Ocak 2027)
 
 Yamaha'nın arka fotoğrafının pikselleriyle yazıldı (usa.yamaha.com, CL Series ürün sayfası, 3001×1985; kopyası proje dosyalarında `cl5-aci/cl5-arka-yamaha.jpg`, karşılaştırma `cl5-aci/karsilastirma-arka.png`). Tuval 2840×812, sol üst köşesi fotoğrafta (72, 640).
+- Tuval boyu değişirse panelin `apps/web/src/domain/catalog.ts` `rear` / `view` ölçüsü de değişir, yoksa sekmede sağdan kesilir (`cl5Canvas.test.ts` yakalar).
 - `src/ui/RearPanel.tsx` yerler, `rearParts.tsx` parçalar ve metal tonları, `RearTypePlate.tsx` tip etiketi (3,4 kat büyütülmüş pikselle), `rear.css` yazı renkleri. Kimlikler `cl5r-`; parça ve geçiş adı aynı olursa parça görünmez (testi var).
 - Arkadan bakınca 1 sağda: OMNI 8…1, SLOT 3-2-1, MIDI ve WORD CLOCK önce OUT.
 - Kablo yalnız OMNI IN/OUT 1-8 ve DIGITAL OUT'a takılır; fiş `@audiovibe/device-kit/ui`'nin `Plug`'ı (öteki mikserlerle aynı).
