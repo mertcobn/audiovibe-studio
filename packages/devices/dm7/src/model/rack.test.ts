@@ -1,7 +1,7 @@
 import { produce } from 'immer'
 import { describe, expect, it } from 'vitest'
 import { createDm7State, parseDm7State, type Dm7State } from './state'
-import { FX_TYPES, GEQ_BANDS, premiumParams, PREMIUM_SLOTS, setFxType, setPremiumType, turnRack } from './rack'
+import { FX_TYPES, GEQ_BANDS, premiumParams, PREMIUM_SLOTS, setFxType, setPremiumType, setTempo, stepFx, tapTempo, turnRack } from './rack'
 
 const ed = (s: Dm7State, fn: (d: Dm7State) => void) => produce(s, fn)
 
@@ -63,5 +63,39 @@ describe('EQ Rack PEQ (RM p.247) and Premium DaNSe (RM p.456)', () => {
     expect(premiumParams(s.rack.premium[1]).THRESHOLD).toBe(th + 5)
     expect(premiumText(s.rack.premium[1], 'LINK')).toBe('ON')
     expect(premiumText(s.rack.premium[1], 'TIGHTNESS')).toMatch(/ms$/)
+  })
+  it('an FX rack of an older save keeps its values and gets the new ones; what is out of range comes back in', () => {
+    const raw = JSON.parse(JSON.stringify(ed(createDm7State(), (d) => setFxType(d, 1, 'Mono Delay'))))
+    raw.rack.fx[1].params = [700, 20, 100, 0.5, 40, 16000]
+    delete raw.rack.fx[1].tempo
+    delete raw.tempos
+    raw.rack.premium[0].keySrc = 999
+    const s = parseDm7State(raw)
+    expect(s.rack.fx[1].params).toEqual([700, 20, 100, 0.5, 40, 16000, ...FX_TYPES['Mono Delay'].params.slice(6).map((p) => p.def)])
+    expect(s.rack.fx[1].tempo).toBe(0)
+    expect(s.tempos).toEqual([120, 120, 120, 120])
+    expect(s.rack.premium[0].keySrc).toBeLessThanOrEqual(167)
+  })
+  it('every parameter turns from one end to the other and back, HPF and LPF to Thru', () => {
+    for (const [type, t] of Object.entries(FX_TYPES)) for (const p of t.params) {
+      let v = p.def
+      for (let k = 0; k < 4000; k++) v = stepFx(p, v, 1)
+      expect(v, `${type} ${p.name}`).toBe(p.thru === 'high' ? 0 : p.max)
+      for (let k = 0; k < 4000; k++) v = stepFx(p, v, -1)
+      expect(v, `${type} ${p.name}`).toBe(p.thru === 'low' ? 0 : p.min)
+    }
+  })
+  it('the tempo sets a synced delay, a speed and a Premium Analog Delay; taps over 3 s start over', () => {
+    const at = (type: string, name: string) => FX_TYPES[type].params.findIndex((p) => p.name === name)
+    let s = ed(createDm7State(), (d) => { setFxType(d, 0, 'Tempo Cross Delay'); setFxType(d, 1, 'Symphonic'); setPremiumType(d, 0, 'Analog Delay') })
+    expect(s.rack.fx[0].params[0]).toBe(500)
+    s = ed(s, (d) => { turnRack(d, `fx1p${at('Symphonic', 'Sync')}`, 1); turnRack(d, 'pr0:SYNC', 1); setTempo(d, 0, 60) })
+    expect(s.rack.fx[0].params[0]).toBe(1000)
+    expect(s.rack.fx[1].params[0]).toBeCloseTo(0.25)
+    expect(premiumParams(s.rack.premium[0])).toMatchObject({ DELAY: 1000, RANGE: '601-1000' })
+    s = ed(s, (d) => { tapTempo(d, 0, 0); tapTempo(d, 0, 500) })
+    expect(s.tempos[0]).toBe(120)
+    s = ed(s, (d) => { tapTempo(d, 0, 9000); tapTempo(d, 1, 9200); tapTempo(d, 0, 9400) })
+    expect(s.tempos).toEqual([120, 120, 120, 120])
   })
 })

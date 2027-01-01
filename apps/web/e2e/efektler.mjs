@@ -128,6 +128,7 @@ const TOURS = {
     await btn('tab-1').click()
     const { fx, pr } = await withModule('/dm7/src/model/rack.ts', 'return { fx: m.FX_TYPE_NAMES, pr: m.PREMIUM_NAMES }')
     if (!process.env.E2E_PREMIUM) for (const t of fx) await effect(`FX ${t}`, async () => {
+      await btn('fx-mount').click()
       await btn(`fx-type-${t}`).click()
       expect((await withModule('/dm7/src/live.ts', 'return m.dm7Live.getState().state.rack.fx[0].type')) === t, 'tür seçilmedi')
     })

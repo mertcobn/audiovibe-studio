@@ -122,6 +122,9 @@ const UDK_R: [Lines4, Lines4][] = [
   [['TALKBACK', 'ON', 'LATCH', 'CURRENT'], ['MUTE', 'MUTE 1', 'ON']],
   [['SCENE', 'DEC RECALL'], ['SCENE', 'INC RECALL']],
 ]
+/** The bank with the TAP Tempo keys (RM p.403). TODO(verify): which bank holds them from the factory. */
+const UDK_TAP: [Lines4, Lines4][] = [[['TAP', 'TEMPO 1'], ['TAP', 'TEMPO 2']], [['TAP', 'TEMPO 3'], ['TAP', 'TEMPO 4']], [[''], ['']]]
+const BAR_TAP: [string, string][] = [0, 1, 2].map(() => ['#c6c6c6', '#c6c6c6'])
 const BAR_L: [string, string][] = [['#43fbd6', '#43fbd6'], ['#6dffde', '#6dffde'], ['#6dffde', '#c6c6c6']]
 const BAR_R: [string, string][] = [['#43fbd6', '#76a8ff'], ['#ff92fb', '#ff8a8a'], ['#6dffde', '#6dffde']]
 
@@ -173,10 +176,10 @@ function Display({ d, text, bars, n, dots }: { d: SectionGeo['disp'][number]; te
   )
 }
 
-function Section({ g, right }: { g: SectionGeo; right?: boolean }) {
+function Section({ g, right, tap }: { g: SectionGeo; right?: boolean; tap?: boolean }) {
   const [a, b, c, d] = g.plate
   const x = g.tt
-  const text = right ? UDK_R : UDK_L
+  const text = tap ? UDK_TAP : right ? UDK_R : UDK_L
   const m = leanAt(x)
   const light = right ? '#ff7a78' : '#ffffff'
   return (
@@ -193,7 +196,7 @@ function Section({ g, right }: { g: SectionGeo; right?: boolean }) {
         <path d="M2.4 0H73q2.4 0 2.4 2.4V18.4H0V2.4Q0 0 2.4 0Z" className="dm7-bankbox" />
       </g>
       <T x={g.bankText} y={603.9} s={5.1} k={1.32} m={m}>BANK</T>
-      {g.disp.map((q, i) => <Display key={i} d={q} text={text[i]} bars={(right ? BAR_R : BAR_L)[i]} n={i * 2 + 1} dots={!!right} />)}
+      {g.disp.map((q, i) => <Display key={i} d={q} text={text[i]} bars={(tap ? BAR_TAP : right ? BAR_R : BAR_L)[i]} n={i * 2 + 1} dots={!!right} />)}
       {[707.7, 798.9].map((y, i) => <path key={y} d={`M${r2(g.disp[i + 1].x0 + 0.4 - m * 12)} ${y}H${r2(g.disp[i + 1].x1 - 0.6 - m * 12)}`} className="dm7-sep" />)}
     </g>
   )
@@ -287,7 +290,7 @@ const WALL = 'M96.6 66H1571.4L1569 170L1564.6 380L1563 498H105L103.4 380L99 170Z
 const DECK = `M104 510.5H1564L1577 602L1592 702L1626 892H42L76 702L91 602Z`
 const REST = 'M37 892H1631L1639.6 948Q1641.4 962 1641 984Q1638 1034.6 1608 1034.6H60Q30 1034.6 27 984Q26.6 962 28.4 948Z'
 
-export const Body = memo(function Body() {
+export const Body = memo(function Body({ tap }: { tap: boolean }) {
   return (
     <g className="dm7-body">
       <Defs />
@@ -338,7 +341,7 @@ export const Body = memo(function Body() {
       <Lines e={EDGES.l} /><Lines e={EDGES.c} /><Lines e={EDGES.r} />
       <rect x={105} y={497.4} width={1458} height={14} fill="url(#dm7-rail)" />
       <Section g={SEC_L} />
-      <Section g={SEC_R} right />
+      <Section g={SEC_R} right tap={tap} />
 
       {/* PHONES LEVEL under the front edge, then the arm rest */}
       <path d="M1411.6 1030H1437.8V1041Q1434 1048.4 1427 1048.8H1417Q1412 1043 1411.6 1030Z" fill="#050505" />
