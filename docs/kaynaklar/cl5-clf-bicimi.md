@@ -81,4 +81,18 @@ Mert'in bulduğu github.com/michaelkeithlewis/show-file-skills (Michael Lewis, M
 - SAVE önce sitenin JSON dosyasını, sonra aynı adla .CLF indirir. .CLF, boş CL Editor dosyasının (01-bos) üstüne yazılır; yalnız şunlar taşınır: 88 girişin ON, pan, fader, adı, dört EQ bandının gain, frekans ve Q'su, MIX1 ve MIX2 send seviyeleri, 24 MIX ana fader, STEREO L/R ana fader. Sağlama yeniden hesaplanır.
 - LOAD .CLF tanırsa aynı alanları sitedeki konsola uygular, gerisine dokunmaz.
 - Taşınmayanlar: analog gain ve +48V (kanala değil porta bağlı, dizilişi belirsiz), MIX3 ve sonrası send (yalnız iki satır görüldü), send ON ve PRE, EQ tipi, sahneler, kütüphaneler, patch ve diğer her şey. Sahne kaydetmek indeks ofsetlerini kaydırır; yapılmadı.
-- Doğrulanmadı: sitenin yazdığı .CLF'yi CL Editor'ın açtığı. Mert'in denemesi gerekiyor.
+- Sitenin yazdığı .CLF'yi CL Editor sorunsuz açtı (Mert, 1 Ocak 2027). Gerçek konsolda denenmedi.
+
+## Raflar, Premium Rack ve kütüphaneler: yazılmıyor (1 Ocak 2027)
+Yerleri bulundu, değerlerin anlamı örnek dosyalardan kanıtlanamıyor: eldeki bütün örneklerde bu bölümler fabrika değerinde ya da sıfır. Tahminle yazılmadı; site bu bölümlere dokunmaz. Ofsetler kayıt başından.
+- **Efekt rafları:** ad 16 harf, 8x4 baytlık dört tablo, 25208'den (REV-X Hall/Room/Plate, Reverb Hall/Room/Plate, Echo, Mono Delay). Tempo u16 x8 (120) 25336 civarı; 8 bayt 1 (herhalde ON), 8 bayt 100 (MIX BAL). Tür kodu u8 x8: 58, 59, 60, 0, 1, 3, 11, 7. Parametreler 25396: 32 parametre x 8 raf, u32, parametre önce. Ölçekleri ve öbür tür kodları bilinmiyor.
+- **GEQ rafları:** 21772-24165 (boyuta göre 19 birim x 2 taraf x 31 bant x i16) ve FX yuvasındaki GEQ 24194-25208; hepsi 0. Bant ve taraf sırası, ölçek bilinmiyor. PEQ/HPF birimleri 26464-28560 civarı.
+- **Premium Rack:** MMS bölümü 39472 (20 bayt başlık, boy 5152), şema PremiumRack > Slot[8] > PluginName[17], LR[2]{LibraryName[17], Bypass, Parameter[64] i32}. Bölümde 64'teki 32 harf yalnız şemanın md5'i (108-588); veri sağlaması yok. CL'in plug-in adları ve parametre ölçekleri bilinmiyor.
+- **Kütüphaneler:** bloklar 0x31, 0x3c, 0x3e, 0x34 (efekt, 172), 0x36/0x3f/0x35/0x3d (199), 0xc0 (Dante patch, 10), 0x80-0x86, 0x8a, 0x8c (premium, 100'er). Bütün öğeler boş, dizilişleri bilinmiyor.
+- show-file-skills notu: raf dosyada kurulu değilse CL Editor raf patch'ini NONE yapar.
+
+CL Editor'dan gereken kayıtlar:
+1. GEQ: rack 1 31BandGEQ, A 20 Hz +3, 25 Hz -6, B 20 Hz +9; rack 2 A 20 Hz +12; rack 3 Flex15GEQ; EFFECT rack 5'e GEQ, 20 Hz +3.
+2. Premium Rack: yedi türün hepsi takılı, ayarlara dokunmadan bir kayıt; sonra düğmeleri çevrilmiş ikinci kayıt.
+3. Kütüphaneler: her kütüphaneye bir kayıt.
+4. Efektler: başka türler takılı, birkaç ayarı değişmiş.

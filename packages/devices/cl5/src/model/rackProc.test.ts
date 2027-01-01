@@ -92,6 +92,18 @@ describe('rack units that process (rackProc.ts)', () => {
     expect(channelInserts(c, 'CH1', 1)).toEqual([{ slot: -1, side: 0, pre: false, col: -1 }])
   })
 
+  it('an insert returning from a DANTE port: the I/O device input patched to that port; an unpatched port is silent', () => {
+    const basis = makeBasis(['Y1.1', 'Y1.2', 'Y1.3'])
+    const c = produce(start, (x) => {
+      x.channels.CH1.insertOn = true
+      x.patch.output.DANTE9 = 'INS1:CH1'
+      x.channels.CH1.insertIn[0] = 'DANTE40'
+      x.dante.inputPatch[39] = { device: 1, ch: 3 }
+    })
+    expect(channelInserts(c, 'CH1', basis)[0].col).toBe(2)
+    expect(channelInserts(produce(c, (x) => void (x.dante.inputPatch[39] = null)), 'CH1', basis)[0].col).toBe(-1)
+  })
+
   it('PREMIUM RACK: DUAL runs unit A on L and B on R; STEREO unit A on both; BYPASS passes (RM p145)', () => {
     const d = produce(start, (x) => {
       mountPremium(x, 1, 'Portico5043', 'DUAL')

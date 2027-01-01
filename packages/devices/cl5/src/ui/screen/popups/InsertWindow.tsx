@@ -1,7 +1,6 @@
 // INSERT/DIRECT OUT window: 1ch, INSERT 8ch and DIRECT OUT 8ch tabs, and its PORT SELECT (RM p21-25).
 
 import { pressInsertRackPort } from '../../../model/rack'
-import { produce } from 'immer'
 import {
   DIRECT_OUT_CATEGORIES,
   DIRECT_OUT_POINTS,
@@ -21,7 +20,7 @@ import {
   type InsertPoint,
 } from '../../../model/insert'
 import { FADER_TOP_STEP, formatStep } from '../../../model/fader'
-import { HA_GAIN_MAX, HA_GAIN_MIN } from '../../../model/headamp'
+import { HA_GAIN_MAX, HA_GAIN_MIN, headAmpOfPort } from '../../../model/headamp'
 import { channelLabel, isInput, MONO_INPUT_IDS } from '../../../model/ids'
 import { portButtonText, portName, sourceButtonText } from '../../../model/patch'
 import type { ConsoleState } from '../../../model/console'
@@ -38,12 +37,6 @@ import { PortButton, Window } from './Window'
 type IW = Extract<Popup, { kind: 'INSERT_DO' }>
 
 const openPorts = (target: PortSelect['target']) => useStore.getState().editSurface((s) => void (s.portSelect = { target, category: -1 }))
-
-/** OMNI IN head amp of an insert-in port (INSERT IN HA field, RM p22). */
-function omniHaIndex(port: string | null): number | null {
-  const m = port && /^OMNI(\d)$/.exec(port)
-  return m ? Number(m[1]) - 1 : null
-}
 
 /** "AVAILABLE INSERTS: [CH1-CH16]  OUT n/16  IN n/16" (RM p21 screenshot). */
 function Resources({ id }: { id: string }) {
@@ -149,12 +142,16 @@ function OneChannel({ id }: { id: string }) {
           HA
         </div>
         {([1, 2] as const).map((n) => {
-          const k = omniHaIndex(ch.insertIn[n - 1])
-          if (k === null) return null
-          const ha = c.omniHa[k]
+          // the head amp of the return: an OMNI IN jack, or the I/O device input behind a DANTE port (RM p22)
+          const port = ch.insertIn[n - 1]
+          const ha = headAmpOfPort(c, port)
+          if (!ha) return null
           return (
             <div key={n} className="ins-ha-col">
-              <ScreenButton variant="red" on={ha.phantom} onPress={() => useStore.setState((st) => ({ console: produce(st.console, (x) => void (x.omniHa[k].phantom = !x.omniHa[k].phantom)) }))}>
+              <ScreenButton variant="red" on={ha.phantom} onPress={() => editConsole((x) => {
+                const h = headAmpOfPort(x, port)
+                if (h) h.phantom = !h.phantom
+              })}>
                 +48V
               </ScreenButton>
               <ScreenKnob color="white" size={30} angle={knobAngle(ha.gain, HA_GAIN_MIN, HA_GAIN_MAX)} value={ha.gain} caption={`INS${n} A.GAIN`} {...knobFocus('ins:ha', `ha${n}`)} />

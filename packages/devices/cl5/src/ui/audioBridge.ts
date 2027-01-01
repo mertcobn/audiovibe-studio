@@ -10,7 +10,7 @@ import type { OscParams } from '../audio/oscillatorDsp'
 import { connectMic, initAudio, padClick, setMix, setOscillator, setRioGains } from '../audio/engine'
 import type { MixArgs } from '../audio/engine'
 import type { StageGains } from '../audio/mixWorklet'
-import { consoleDeviceId, isVirtual, onlineIo, type OnlineDevice } from '../model/danteSetup'
+import { consoleDeviceId, isVirtual, onlineDevices, onlineIo, type OnlineDevice } from '../model/danteSetup'
 import { makeBasis, omniInKey, portKey } from '../model/sourceBasis'
 import { OMNI_COUNT } from '../model/patch'
 
@@ -20,6 +20,7 @@ import { BUS_IDS, outputStage } from '../model/signalPath'
 import { RACK_METER_PORTS, rackPortRows, rackProcFeeds, reverbFeeds } from '../model/rackPath'
 import { rackProcs } from '../model/rackProc'
 import { consoleGraph } from '../model/nodeGraph'
+import { danteAudio } from '../model/danteAudio'
 import { deviceOutputDelays, inputDelays, portDelayMs } from '../model/delays'
 import { MAX_TAP_COLS } from '../audio/delayDsp'
 import { deviceOutputFeeds, portFeeds } from '../model/outputPorts'
@@ -31,7 +32,7 @@ import { monitorLevelGain, type FrontPanelState } from '../model/frontPanel'
 import type { ConsoleState } from '../model/console'
 import { processing, useStore } from './store'
 import { useFrontPanel } from './frontPanelStore'
-import { useNetwork } from './network'
+import { endReboot, useNetwork } from './network'
 
 /**
  * The I/O devices the console hears and feeds: mounted and on the network (not VIRTUAL, RM p154).
@@ -74,6 +75,7 @@ let heardGains: Record<string, number> | null = null
 /** Around loading a console: its head amps are set at once, silently. */
 export function silentLoad(load: () => void): void {
   heardGains = null
+  endReboot()
   load()
   heardGains = null
 }
@@ -127,15 +129,15 @@ function pushMix(c: ConsoleState, panel: FrontPanelState) {
   const { hear, listeners } = listening.getState()
   const yielded = otherClaim ? yieldedJacks(c, otherClaim.console, !otherClaim.foh) : []
   if (extraClaim) yielded.push(...yieldedJacks(c, extraClaim, false))
-  const m = mixArgs(c, panel, hear, listeners, yielded, otherClaim?.link)
-  setMix(m.basis, m.graph, m.stages, m.taps, m.reverbs, m.rackRows, m.clock)
+  const m = mixArgs(c, panel, hear, listeners, yielded, otherClaim?.link, useNetwork.getState().rebooting)
+  setMix(m.basis, m.graph, m.stages, m.taps, m.reverbs, m.rackRows, m.clock, m.dante)
 }
 
 /**
  * The console model as a mixer runs it: what the computer's speakers play is the console's PHONES
  * output (`hear` 'phones') or the listened speakers plugged into its jacks ('stage').
  */
-export function mixArgs(c: ConsoleState, panel: FrontPanelState, hear: Hear, listeners: Listener[], yielded: readonly string[] = [], link: ConsoleLink = NO_LINK): MixArgs {
+export function mixArgs(c: ConsoleState, panel: FrontPanelState, hear: Hear, listeners: Listener[], yielded: readonly string[] = [], link: ConsoleLink = NO_LINK, down = false): MixArgs {
   const devices = liveDevices(c)
   const ports = [...inputPorts(devices), ...linkChannels(c, link.from).map((ch) => portKey(consoleDeviceId(link.from!), ch))]
   const basis = makeBasis(ports)
@@ -158,7 +160,7 @@ export function mixArgs(c: ConsoleState, panel: FrontPanelState, hear: Hear, lis
         const jack = rioOutKey(d.id, k + 1)
         rioJacks.push(jack)
         // a jack the other console drives (model/jacks.ts yieldedJacks) carries nothing from this one
-        rioOut.push(yielded.includes(jack) ? row.map(() => 0) : row)
+        rioOut.push(down || yielded.includes(jack) ? row.map(() => 0) : row)
         rioDelays.push(delays[k] ?? 0)
       })
   }
@@ -193,6 +195,7 @@ export function mixArgs(c: ConsoleState, panel: FrontPanelState, hear: Hear, lis
   return {
     osc: oscParams(c),
     clock: { source, ok: masterFrequency(source) !== 'UNLOCK' },
+    dante: danteAudio(c.system.danteSetup, onlineDevices().length + 1, down),
     basis: ports,
     graph: { rows: graph.rows, order: graph.order, eq: graph.eq, dyn: graph.dyn, keys: graph.keys, inserts: graph.inserts, racks: rackProcs(c), delays: inputDelays(c) },
     stages: BUS_IDS.map((b) => {
@@ -212,7 +215,7 @@ export function mixArgs(c: ConsoleState, panel: FrontPanelState, hear: Hear, lis
       subs: [out.sub[0], out.sub[1]],
       rackPorts: [...RACK_METER_PORTS, ...OSC_PORTS, TB_PORT],
       rack: [...rackPortRows(c, basis, n, feeds), ...oscPortRows(c, n), talkbackJackRow(n)],
-      links: linkPorts.map((p) => lines[p]),
+      links: linkPorts.map((p) => (down ? lines[p].map(() => 0) : lines[p])),
       // the listened Rio OUT jacks, for the Rio output stage (its OUTPUT GAIN, PHS, DLY)
       stage: stageRows(jacks, wide),
       linkDelays: linkPorts.map((p) => portDelayMs(c, p)),

@@ -29,7 +29,7 @@ Durum: **çalışıyor** / **kısmen** / **çalışmıyor**; "tahmin" = kılavuz
 | METER IN / OUT / AES, düzenleme ekranı | RM s.16-17, s.26-27 | çalışıyor | giriş GAIN/48V/HPF/HPF F/GC, çıkış GAIN/PHS/DLY/DELAY |
 | Çıkış GAIN ve PHS sese | RM s.27 | çalışıyor | yalnız ekranda kalıyordu, **düzeltildi**: Rio OUT'a takılı hoparlör/IEM duyar |
 | Çıkış DLY (gecikme) sese | RM s.27 | çalışıyor | **düzeltildi (28 Aralık akşam)**: Rio çıkış katında (engine `rioOut.ts`), mikserden bağımsız; CL5, DM7 ve PM7 aynı kattan geçer. Mikserin kendi port gecikmesi (CL5 OUTPUT PORT) ayrıca uygulanır. Aralık ve adım (0-1000 ms, 1 ms) tahmin |
-| MENU TOP: SETUP, CONTROL, SYSTEM, DANTE | RM s.19-22 | çalışıyor | IMPEDANCE ekranda; sese etkisi yok |
+| MENU TOP: SETUP, CONTROL, SYSTEM, DANTE | RM s.19-22 | çalışıyor | IMPEDANCE 600Ω seçilince OUT 1-16 +0,96 dB (1 Ocak 2027) |
 | FUNCTION LIST | RM s.18 | çalışıyor | |
 | Contrast/Brightness (MENU/HOME basılı) | RM s.23 | çalışıyor | |
 | Panel kilidi, zorla fabrika ayarı | RM s.24, s.30 | çalışıyor | fareyle Shift + tık |
@@ -46,7 +46,7 @@ Durum: **çalışıyor** / **kısmen** / **çalışmıyor**; "tahmin" = kılavuz
 
 Rio çıkış katı (28 Aralık akşam): D3'ün çıkış GAIN, PHS ve DLY'si mikserin içinden Rio'nun kendi katına taşındı. Site sesleri, yüklenen sesler ve DAW aynı Rio girişinden miksere girdiği için üçü de bu kattan geçer. D2 ve Rio3224-D'nin ayarı olmadığı için sesleri değişmez. X32 Rio kullanmaz. Aynı anda en çok 16 dinlenen Rio OUT jakı katta; fazlası ayarsız çalar.
 
-Açık: IMPEDANCE'ın seviyeye etkisi.
+IMPEDANCE (1 Ocak 2027, `rioSync.ts`): 600Ω'da analog OUT 1-16 +0,96 dB çalar, AES etkilenmez. Kılavuz yalnız "çıkış yükünün empedansını belirler" der (RM s.20); miktar, 75 Ω kaynak empedansından (RM s.41) hesaplanan telafi, tahmin `TODO(verify)`.
 
 ## Rio3224-D2 ön ve arka panel (OM s.9-11, simgeler s.20; 28 Aralık akşam)
 | Öğe | Kılavuz | Durum |

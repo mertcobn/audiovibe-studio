@@ -29,6 +29,15 @@ const seq = (n: number, f: (i: number) => string) => Array.from({ length: n }, (
 const rack = (prefix: string) => Array.from({ length: 8 }, (_, i) => [`${prefix}${i + 1}L`, `${prefix}${i + 1}R`]).flat()
 const slotCat = (s: number): PortCategory => ({ label: `SLOT ${s}`, ports: seq(SLOT_CHANNELS, (n) => slot(s, n)) })
 
+/**
+ * DANTE ports for INSERT OUT and IN. Mert's wish (1 Jan 2027): the console's own list stops at OMNI, SLOT
+ * and the racks (RM V3.1 p23, V5.8 p26); there an insert out reaches DANTE from the OUTPUT PORT window only.
+ */
+const danteCats: PortCategory[] = [
+  { label: 'DANTE1-32', ports: seq(32, dante) },
+  { label: 'DANTE33-64', ports: seq(32, (n) => dante(n + 32)) },
+]
+
 /** Channels that have inserts: input channels (not ST IN, absent from the RM p20 table), MIX, MATRIX, STEREO, MONO. */
 export function hasInsert(id: string): boolean {
   return channelKind(id) !== 'stin'
@@ -57,6 +66,7 @@ export function insertOutCategories(id: string): PortCategory[] {
     { label: 'GEQ RACK', ports: geqPortsFor(isInput(id), 'in') },
     { label: 'EFFECT RACK', ports: FX_INPUT_PORTS },
     { label: 'PREMIUM RACK', ports: PR_INPUT_PORTS },
+    ...danteCats,
   ]
 }
 
@@ -70,6 +80,7 @@ export function insertInCategories(id: string): PortCategory[] {
     { label: 'GEQ RACK', ports: geqPortsFor(isInput(id), 'out') },
     { label: 'EFFECT RACK', ports: rack('FX') },
     { label: 'PREMIUM RACK', ports: rack('PR') },
+    ...danteCats,
   ]
 }
 
@@ -178,7 +189,7 @@ function rackInputOf(port: string): string | null {
  * An unused insert passes the signal. An insert with a return port carries what comes back:
  * a rack fed by this same insert passes it through unprocessed (CLAUDE.md signal rule 4);
  * an OMNI IN return brings back what is plugged into the jack (in audiovibe studio a cable from
- * the panel); any other return has no source in the virtual system, so the signal is lost. An insert
+ * the panel), a DANTE return what plays into the I/O device input patched to it; any other return has no source in the virtual system, so the signal is lost. An insert
  * with a send but no return loses the signal, and so does an insert switched on with nothing
  * patched at all (plan §4.1).
  */
@@ -195,8 +206,8 @@ export function insertPasses(c: ConsoleState, id: string): boolean {
     const ret = ch.insertIn[n - 1]
     if (!out && !ret) continue
     used = true
-    // an OMNI IN return: what comes back from the jack replaces the signal (rackProc.ts channelInserts)
-    if (ret && /^OMNI\d+$/.test(ret)) continue
+    // an OMNI IN or DANTE return: what comes back from the jack replaces the signal (rackProc.ts channelInserts)
+    if (ret && /^(OMNI|DANTE)\d+$/.test(ret)) continue
     if (!ret || !out || rackInputOf(ret) !== out) return false
   }
   return used

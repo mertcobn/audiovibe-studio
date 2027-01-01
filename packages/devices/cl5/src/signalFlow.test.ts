@@ -41,6 +41,7 @@ function post(send: (m: ToMixWorklet) => void, m: MixArgs, sent: ReturnType<type
   }
   send({ t: 'nodes', rows: m.graph.rows.map(byRow), order: m.graph.order })
   for (const msg of processingMessages(m.graph, sent)) send(msg)
+  if (m.dante) send({ t: 'dante', inputs: m.basis.flatMap((b, k) => (b.startsWith('OMNI') ? [] : [k])), ms: m.dante.latency, bit: m.dante.bit, down: m.dante.down, late: m.dante.late })
   send({ t: 'stages', stages: m.stages })
   const { rioOut, omniOut, cue, monitor, speakers, subs, rack } = m.taps
   const rows = [...rioOut, ...omniOut, ...cue, ...monitor, ...speakers, ...subs]
@@ -233,6 +234,21 @@ describe('CL5 signal flow (one running mixer)', () => {
     expect(m.run(200).l).toBeCloseTo(dry / 4, 4)
     m.edit((d) => { d.channels.CH1.insertOn = false })
     expect(m.run(200).l).toBeCloseTo(dry, 4)
+  })
+
+  it('an insert returned from DANTE 40 plays the Rio input patched there; its out reaches the Rio jack through DANTE', () => {
+    const m = mixer(produce(open(), (d) => {
+      d.dante.inputPatch[39] = { device: 1, ch: 7 }
+      d.patch.output.DANTE50 = 'INS1:CH1'
+      d.dante.outputPatch[1][0] = 50
+    }))
+    m.level('Y1.1', 0.5)
+    m.level('Y1.7', 0.125)
+    const dry = m.run().l
+    m.edit((d) => { d.channels.CH1.insertOn = true; d.channels.CH1.insertIn[0] = 'DANTE40' })
+    expect(m.run(200).l).toBeCloseTo(dry / 4, 4)
+    m.listen('Y1.OUT1', null)
+    expect(m.run(200).l).toBeCloseTo(0.5, 4)
   })
 
   it('meters: a tap meter reads the level it plays', () => {

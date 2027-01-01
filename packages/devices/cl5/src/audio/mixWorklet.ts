@@ -27,7 +27,7 @@ import { FilterStage, type Biquad, type EqDesign } from './eqDsp'
 import { Dynamics, KEY_SELF_EQ, KEY_SELF_PRE, type DynSettings } from './dynDsp'
 import { AutomixBus, RackSide, type RackSideSettings } from './rackDsp'
 import { DelayLine, MAX_TAP_COLS } from './delayDsp'
-import { Click, ClockFault, RACK_INSERT_MS } from './glitchDsp'
+import { Click, ClockFault, LatePackets, RACK_INSERT_MS } from './glitchDsp'
 
 declare class AudioWorkletProcessor {
   readonly port: MessagePort
@@ -51,8 +51,8 @@ export interface InsertRef {
   side: 0 | 1
   /** Before the EQ (PRE EQ), else after the dynamics. */
   pre: boolean
-  /** A return from a source column (an OMNI IN jack) instead of a rack unit: it replaces the signal; -1 silence. */
-  col?: number
+  /** A return from these mixer inputs (what plays into an OMNI IN jack or a DANTE port) instead of a rack unit: it replaces the signal; none: silence. */
+  cols?: number[]
 }
 declare function registerProcessor(name: string, ctor: new (options: { processorOptions: MixOptions }) => AudioWorkletProcessor): void
 declare const sampleRate: number
@@ -100,6 +100,11 @@ export type ToMixWorklet =
   | { t: 'click'; inputs: number[] }
   /** The master word clock changed; not ok: no valid clock (RM p219). */
   | { t: 'clock'; ok: boolean }
+  /**
+   * The mixer inputs that come over the Dante network, its LATENCY (ms) and word length (BIT); down: no
+   * audio (the network module restarts); late: packets come after the latency time and are lost.
+   */
+  | { t: 'dante'; inputs: number[]; ms: number; bit: 24 | 32; down: boolean; late: boolean }
 
 /**
  * What the RTA reads: the average of some nodes, each after its EQ (post) or after its HPF, times bus
@@ -316,6 +321,10 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
   private clicks: ({ click: Click; out: Float32Array } | undefined)[] = []
   /** Made at the first change of the word clock. */
   private clock: ClockFault | null = null
+  /** The Dante network: per input its delay line and sound, made when first heard. */
+  private dante: { inputs: number[]; samples: number; bit: number; down: boolean; late: boolean } | null = null
+  private danteIn: ({ line: DelayLine; out: Float32Array } | undefined)[] = []
+  private packets: LatePackets | null = null
   private rta: RtaTap | null = null
   private rtaBuf = new Float32Array(RTA_N)
   private rtaPos = 0
@@ -357,9 +366,9 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
       else if (m.t === 'inserts')
         m.nodes.forEach((list, k) => {
           if (!this.nodes[k]) return
-          this.nodes[k].inserts = (list ?? []).filter((x) => (typeof x.col === 'number' && Number.isInteger(x.col) && x.col < this.cols) || (this.racks[x.slot] && (x.side === 0 || x.side === 1)))
+          this.nodes[k].inserts = (list ?? []).filter((x) => (Array.isArray(x.cols) && x.cols.every((c) => Number.isInteger(c) && c >= 0 && c < this.cols)) || (this.racks[x.slot] && (x.side === 0 || x.side === 1)))
           this.nodes[k].inserts.forEach((x, i) => {
-            if (x.col !== undefined) return
+            if (x.cols) return
             const d = (this.nodes[k].insDelay[i] ??= new DelayLine(Math.ceil(sampleRate / 100)))
             d.set((RACK_INSERT_MS / 1000) * sampleRate)
           })
@@ -368,6 +377,11 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
         if (i >= 0 && i < this.inputs) (this.clicks[i] ??= { click: new Click(sampleRate), out: new Float32Array(128) }).click.trigger()
       })
       else if (m.t === 'clock') (this.clock ??= new ClockFault(sampleRate)).set(m.ok)
+      else if (m.t === 'dante') {
+        const samples = (safe(m.ms) / 1000) * sampleRate
+        this.dante = { inputs: m.inputs.filter((i) => i >= 0 && i < this.inputs), samples, bit: m.bit, down: m.down, late: m.late }
+        this.danteIn.forEach((d) => d?.line.set(samples))
+      }
       else if (m.t === 'stages') m.stages.forEach((s, b) => b < this.buses && s.forEach((g, p) => (this.stageTarget[b * 3 + p] = safe(g))))
       else if (m.t === 'reverbs') this.setReverbs(m.reverbs)
       else if (m.t === 'delays') this.setDelays(m.nodes, m.taps)
@@ -448,14 +462,16 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
     for (let k = 0; k < n.inserts.length; k++) {
       const ins = n.inserts[k]
       if (ins.pre !== pre) continue
-      if (ins.col === undefined) {
+      if (!ins.cols) {
         n.insDelay[k]?.process(x, frames)
         this.racks[ins.slot].sides[ins.side].process(x, x, frames)
         continue
       }
-      const ret = ins.col >= 0 ? this.src[ins.col] : null
-      if (ret) x.set(ret.subarray(0, frames))
-      else x.fill(0, 0, frames)
+      x.fill(0, 0, frames)
+      for (const c of ins.cols) {
+        const ret = this.src[c]
+        if (ret) for (let i = 0; i < frames; i++) x[i] += ret[i]
+      }
     }
   }
 
@@ -566,6 +582,7 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
   private setDelays(nodes: number[], taps: number[]) {
     const samples = (ms: number) => (Number.isFinite(ms) && ms > 0 ? (ms / 1000) * sampleRate : 0)
     const max = Math.ceil(MAX_DELAY_S * sampleRate)
+    const short = Math.ceil(0.01 * sampleRate)
     this.nodes.forEach((n, k) => {
       const d = samples(nodes[k] ?? 0)
       if (d > 0 && !n.delay) n.delay = new DelayLine(max)
@@ -573,7 +590,8 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
     })
     for (let t = 0; t < Math.max(taps.length, this.tapDelay.length); t++) {
       const d = samples(taps[t] ?? 0)
-      if (d > 0 && !this.tapDelay[t]) this.tapDelay[t] = new DelayLine(max)
+      // a short line is enough for the network's latency, a long one for a port's own delay
+      if (d > (this.tapDelay[t]?.max ?? 0)) this.tapDelay[t] = new DelayLine(d <= short ? short : max)
       this.tapDelay[t]?.set(d)
     }
   }
@@ -692,6 +710,30 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
     }
   }
 
+  /** The inputs that come over Dante: LATENCY, the word length, a restarting module, lost packets. */
+  private runDante(frames: number) {
+    const d = this.dante
+    if (!d) return
+    const gain = d.late ? (this.packets ??= new LatePackets(sampleRate)).tick(frames) : null
+    for (const i of d.inputs) {
+      const x = this.src[i]
+      let e = this.danteIn[i]
+      if (!x && !e?.line.ringing) continue
+      if (!e) {
+        e = this.danteIn[i] = { line: new DelayLine(Math.ceil(0.01 * sampleRate)), out: new Float32Array(frames) }
+        e.line.set(d.samples)
+      }
+      if (e.out.length !== frames) e.out = new Float32Array(frames)
+      const out = e.out
+      if (x && !d.down) out.set(x)
+      else out.fill(0)
+      e.line.process(out, frames)
+      if (d.bit === 24) for (let k = 0; k < frames; k++) out[k] = Math.round(out[k] * 8388608) / 8388608
+      if (gain) for (let k = 0; k < frames; k++) out[k] *= gain[k]
+      this.src[i] = out
+    }
+  }
+
   /** Every rack effect: sums its input from the columns, then makes the sound the next quantum reads. */
   private runReverbs(frames: number) {
     for (const r of this.reverbs) {
@@ -769,6 +811,7 @@ class ConsoleMixProcessor extends AudioWorkletProcessor {
       c.click.add(c.out, frames)
       this.src[i] = c.out
     })
+    this.runDante(frames)
     this.reverbs.forEach((r, k) => {
       this.src[this.inputs + 2 * k] = r.live ? r.outL : null
       this.src[this.inputs + 2 * k + 1] = r.live ? r.outR : null

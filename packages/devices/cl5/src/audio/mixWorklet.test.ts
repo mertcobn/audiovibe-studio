@@ -517,11 +517,47 @@ describe('mixing worklet: rack units (rackDsp.ts)', () => {
     const { p, send, cols, node } = mixer(2, 0, 1, 0, 0)
     send({ t: 'nodes', rows: [row(cols, { 0: 1 })], order: [0] })
     send({ t: 'eq', designs: [designEq(FS, flat((x) => (x.hpf = null)))] })
-    send({ t: 'inserts', nodes: [[{ slot: -1, side: 0, pre: false, col: 1 }]] })
+    send({ t: 'inserts', nodes: [[{ slot: -1, side: 0, pre: false, cols: [1] }]] })
     play(send, row(cols, { [node(0) + 1]: 1 }))
     const out = run(p, 2, 60, (b, i) => (i === 0 ? noiseBlock(b + 1) : sineBlock(1000, b)))
     const ref = sineBlock(1000, 50)
     for (let n = 0; n < Q; n++) expect(out[50 * Q + n]).toBeCloseTo(ref[n], 5)
+  })
+
+  it('the Dante network: LATENCY delays only its inputs, 24 bit rounds, a restart is silent, late packets leave gaps', () => {
+    const { p, send, cols } = mixer(2, 0, 1)
+    const dante = { t: 'dante' as const, inputs: [0], ms: 1, bit: 32 as const, down: false, late: false }
+    send({ t: 'taps', taps: [row(cols, { 0: 1 }), row(cols, { 1: 1 }), []], play: [0, 1, 2, 2] })
+    send(dante)
+    const both = (blocks: number, level = 0.5) => {
+      const l: number[] = []
+      const r: number[] = []
+      for (let b = 0; b < blocks; b++) {
+        const outs = [[new Float32Array(Q), new Float32Array(Q)], [new Float32Array(Q), new Float32Array(Q)]]
+        p.process([[new Float32Array(Q).fill(level)], [new Float32Array(Q).fill(level)]], outs)
+        l.push(...outs[0][0])
+        r.push(...outs[0][1])
+      }
+      return { l, r }
+    }
+    both(40, 0)
+    const first = both(4)
+    expect(first.l.findIndex((v) => v !== 0) - first.r.findIndex((v) => v !== 0)).toBe(44) // 1 ms at 44.1 kHz
+    both(60)
+    const fine = Math.fround(0.01 + 2 ** -25)
+    expect(both(20, fine).l.at(-1)).toBeCloseTo(fine, 10)
+    send({ ...dante, bit: 24 })
+    expect(both(20, fine).l.at(-1)! * 2 ** 23 % 1).toBe(0)
+    send({ ...dante, down: true })
+    const down = both(20)
+    expect(down.l.at(-1)).toBe(0)
+    expect(down.r.at(-1)).toBeCloseTo(0.5, 5)
+    send({ ...dante, late: true })
+    const late = both(700)
+    const gone = late.l.slice(5000).filter((v) => v === 0).length / (late.l.length - 5000)
+    expect(gone).toBeGreaterThan(0.01)
+    expect(gone).toBeLessThan(0.15)
+    expect(late.r.slice(5000).every((v) => v !== 0)).toBe(true)
   })
 
   it('rack meters: a premium processor reports its gain reduction and levels, an Automixer channel its automix gain', () => {

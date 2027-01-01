@@ -64,6 +64,16 @@ const outsOf = (raw: unknown): OutParams[] | undefined => {
 }
 
 /**
+ * IMPEDANCE on a D3's SETUP (RM p.20): the load on its analog outputs, 10K or 600 Ω. Its outputs have a 75 Ω source
+ * (RM p.41), so a 600 Ω load hears 1.0 dB less than the open output, a 10 kΩ one 0.1 dB less; set to 600 the Rio makes
+ * up for that. What the site plugs in (active speakers, in-ears) is a high load: set to 600 it plays 0.96 dB louder.
+ * TODO(verify) the manual only says "specifies the output load impedance", not what the unit does with it.
+ */
+const SOURCE_OHM = 75
+const LOAD_600 = (1 + SOURCE_OHM / 600) / (1 + SOURCE_OHM / 10_000)
+const loadTrim = (raw: unknown): number => ((raw as { setup?: { impedance?: number } } | undefined)?.setup?.impedance === 1 ? LOAD_600 : 1)
+
+/**
  * What each Rio does on its own OUTPUT jacks ("Y2.OUT3"), for the Rio output stage (engine rioOut.ts): a D3's OUTPUT
  * GAIN (−96…+24 dB), PHS and DLY (RM p.27). Only jacks with a setting are listed. AES/EBU 17-24 have the same
  * settings on the METER AES screen (RM p.27).
@@ -73,8 +83,10 @@ export function rioOutSettings(ws: Workspace): Record<string, OutSettings> {
   for (const { device, unit } of networkRios(ws, (id) => deviceOn(ws, id))) {
     const list = outsOf(ws.deviceState?.[device.id])
     if (!list) continue
+    const load = loadTrim(ws.deviceState?.[device.id])
     list.slice(0, 24).forEach((o, k) => {
-      const trim = 10 ** (o.gain / 20) * (o.phase ? -1 : 1)
+      // the load is an analog matter: AES/EBU 17-24 have none
+      const trim = 10 ** (o.gain / 20) * (o.phase ? -1 : 1) * (k < 16 ? load : 1)
       const delayMs = o.delay ? (o.delayMs ?? 0) : 0
       if (trim !== 1 || delayMs > 0) outs[`Y${unit}.OUT${k + 1}`] = { trim, delayMs }
     })
