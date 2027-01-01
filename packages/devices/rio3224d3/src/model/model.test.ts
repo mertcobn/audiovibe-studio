@@ -257,3 +257,18 @@ describe('meter scale', () => {
     expect(meterFill(undefined)).toBe(0)
   })
 })
+
+describe('REMOTE ONLY (RM p.34)', () => {
+  it('set by the mixer: the icon shows, INPUT and OUTPUT parameters only read, SETUP stays; a power cycle ends it', () => {
+    const on = run(start(), { type: 'remoteOnly', on: true })
+    expect(statusIcons(on.dev, on.ui)).toContain('REMOTE ONLY')
+    const edit = (s: Both, port: number): Both => ({ ...s, ui: { ...s.ui, popup: null, screen: { kind: 'EDIT', port, param: 1, pending: null, from: 'METER' } as never } })
+    for (const port of [0, 32]) {
+      const s = run(edit(on, port), turn(3))
+      expect(s.dev).toBe(on.dev)
+      expect(s.ui.popup).toMatchObject({ kind: 'msg', lines: ['REMOTE ONLY'] })
+      expect(run(edit(run(on, { type: 'remoteOnly', on: false }), port), turn(3)).dev).not.toBe(on.dev)
+    }
+    expect(run(on, { type: 'power' }, { type: 'power' }).ui.remoteOnly).toBe(false)
+  })
+})

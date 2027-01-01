@@ -22,6 +22,8 @@ export type Rio3224D3ViewProps = DeviceViewProps<Rio3224D3State> & {
    * switching on until then (RM p.29). Default true: the panel has no console link yet.
    */
   synced?: boolean
+  /** REMOTE ONLY on the mixer (RM p.34); undefined: no mixer that sets it. */
+  remoteOnly?: boolean
 }
 
 export function Rio3224D3View(props: Rio3224D3ViewProps): JSX.Element {

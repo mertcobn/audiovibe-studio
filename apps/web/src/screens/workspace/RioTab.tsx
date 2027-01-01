@@ -1,9 +1,10 @@
 import type { JackState } from '@audiovibe/device-kit'
 import { LedForce } from '@audiovibe/device-kit/ui'
 import { rioMeters, rioOutMeters } from '@audiovibe/engine'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { deviceOn } from '../../domain/listen'
 import { BLINK_MS, identifyLeft, onIdentifyChange } from '../../domain/identify'
+import { onRemoteOnly, remoteOnly } from '../../domain/remoteOnly'
 import { networkBoxes } from '../../domain/units'
 import { DANTE_MIXERS, deviceType, RACK_TYPE } from '../../domain/catalog'
 import { deviceModel } from '../../domain/deviceModels'
@@ -68,6 +69,7 @@ export default function RioTab({ ws, device, selected, onJack, rear = false }: {
   const onNet = networkBoxes(ws, (id) => deviceOn(ws, id)).get(device.id)
   const levels = useLevels(onNet)
   const blink = useIdentify(device.id)
+  const only = useSyncExternalStore(onRemoteOnly, () => remoteOnly(device.id))
   const jacks: Record<string, JackState> = {}
   for (const j of deviceType(device.type).jacks) {
     const other = otherEnd(ws, device, j)
@@ -82,7 +84,7 @@ export default function RioTab({ ws, device, selected, onJack, rear = false }: {
   if (!View) return null
   // on a Dante mixer's network the mixer sends its head amps: D2 HA READ ONLY, D3 leaves REFRESH's mute (their manuals)
   const mixer = ws.devices.some((d) => (device.type === RACK_TYPE ? d.type === 'pm7' : DANTE_MIXERS.has(d.type)) && deviceOn(ws, d.id))
-  const common = { label: device.label, jacks, selected, onJack, levels, synced: !!onNet && mixer }
+  const common = { label: device.label, jacks, selected, onJack, levels, synced: !!onNet && mixer, remoteOnly: only }
   const view = settings ? <View {...common} state={state} onStateChange={(s: unknown) => update(ws.id, (w) => setDeviceState(w, device.id, s))} /> : <View {...common} />
   return <LedForce value={blink}>{view}</LedForce>
 }

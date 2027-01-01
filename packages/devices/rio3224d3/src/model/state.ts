@@ -1,6 +1,8 @@
 // What the Rio3224-D3 remembers (saved with the project). Page numbers: Rio3224-D3/Rio1608-D3
 // Reference Manual ("RM p."), the Owner's Manual adds nothing that is not there.
 
+import { RIO_HPF_HZ } from '@audiovibe/device-kit'
+
 export const INPUTS = 32
 /** OUTPUT +4dBu 1-16 and AES/EBU OUT 1-8 (one AES connector carries two channels). */
 export const ANALOG_OUTS = 16
@@ -8,11 +10,7 @@ export const AES_OUTS = 8
 export const OUTPUTS = ANALOG_OUTS + AES_OUTS
 
 /** HPF cutoff 20.0 Hz … 600 Hz (RM p.26). TODO(verify): the steps are the D2's 1/12-octave series. */
-export const HPF_FREQS: number[] = [
-  20, 21.2, 22.4, 23.6, 25, 26.5, 28, 30, 31.5, 33.5, 35.5, 37.5, 40, 42.5, 45, 47.5, 50, 53, 56, 60, 63, 67, 71, 75, 80, 85, 90, 95,
-  100, 106, 112, 118, 125, 132, 140, 150, 160, 170, 180, 190, 200, 212, 224, 236, 250, 265, 280, 300, 315, 335, 355, 375, 400, 425, 450,
-  475, 500, 530, 560, 600,
-]
+export const HPF_FREQS = RIO_HPF_HZ
 export const GAIN_MIN = -6
 export const GAIN_MAX = 66
 /** OUTPUT gain –96 dB … +24 dB (RM p.27). TODO(verify): 1 dB steps on the panel. */

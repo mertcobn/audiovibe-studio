@@ -10,7 +10,7 @@ import { createStore } from 'zustand/vanilla'
 import { engineGraph, feeds, MAX_FEEDS, MeterPoint, STAGE_MAX, rioMeters, rioOutMeters, routing, SAMPLE_RATE, setSoundHold, startEngine } from '@audiovibe/engine'
 import mixWorkletUrl from './mixWorklet.ts?worker&url'
 import oscWorkletUrl from './oscWorklet.ts?worker&url'
-import type { FromMixWorklet, InsertRef, MixOptions, RtaTap, SparseRow, StageGains, ToMixWorklet } from './mixWorklet'
+import type { FromMixWorklet, MixOptions, RtaTap, SparseRow, StageGains, ToMixWorklet } from './mixWorklet'
 import type { RackSideSettings } from './rackDsp'
 import { bandLevels } from './rta'
 import type { RackEffectSettings } from './rackEffect'
@@ -20,6 +20,8 @@ import { rackSideSettings, type RackSideProc } from './rackDsp'
 import type { ToOscWorklet } from './oscWorklet'
 import type { OscParams } from './oscillatorDsp'
 import { jackLevels, type ConsoleJacks } from './jackLevels'
+import type { DanteAudio } from '../model/danteAudio'
+import type { ChannelInsert } from '../model/rackProc'
 import { BUS_IDS, CONSOLE_SOURCES, FX_WET_SOURCES, NODE_IDS, RACK_OUT_SOURCES } from '../model/consoleSources'
 
 // The source player and the Rio input meters are the engine's; the screens read them from here.
@@ -191,7 +193,7 @@ export interface MixGraph {
   dyn: DynSource[][]
   keys: number[][]
   /** Inserts of each node through processing rack units (model/rackProc.ts). */
-  inserts: InsertRef[][]
+  inserts: ChannelInsert[][]
   /** Rack units that process, per slot L and R (model/rackProc.ts rackProcs). */
   racks: [RackSideProc | null, RackSideProc | null][]
   /** INPUT DELAY of each node, ms (model/delays.ts inputDelays). */
@@ -207,15 +209,17 @@ export interface SentState {
   delays: string
   cueFilter: string
   clock: string
+  dante?: string
 }
 export const newSent = (): SentState => ({ eq: [], dyn: [], racks: [], inserts: '', delays: '', cueFilter: '', clock: '' })
 let sentEq = newSent()
 
 /**
  * The messages that set a mixer's node processing (EQ, dynamics) to `graph`, only for the nodes
- * whose settings changed since `sent`; `col` maps a model column to the mixer's.
+ * whose settings changed since `sent`; `col` maps a model column to the mixer's, `tracks` an input
+ * column to the mixer inputs that play into it.
  */
-export function processingMessages(graph: Pick<MixGraph, 'eq' | 'dyn' | 'keys' | 'inserts' | 'racks'>, sent: SentState, col: (c: number) => number = (c) => c): ToMixWorklet[] {
+export function processingMessages(graph: Pick<MixGraph, 'eq' | 'dyn' | 'keys' | 'inserts' | 'racks'>, sent: SentState, col: (c: number) => number = (c) => c, tracks: (c: number) => number[] = (c) => [c]): ToMixWorklet[] {
   const out: ToMixWorklet[] = []
   const designs = graph.eq.map((p, k) => {
     const key = JSON.stringify(p)
@@ -240,10 +244,11 @@ export function processingMessages(graph: Pick<MixGraph, 'eq' | 'dyn' | 'keys' |
     return pair.map((p) => rackSideSettings(p, SAMPLE_RATE)) as [RackSideSettings | null, RackSideSettings | null]
   })
   if (racks.some((r) => r)) out.push({ t: 'racks', settings: racks })
-  const ins = JSON.stringify(graph.inserts)
+  const inserts = graph.inserts.map((list) => list.map((x) => (x.col === undefined ? x : { slot: x.slot, side: x.side, pre: x.pre, cols: x.col >= 0 ? tracks(x.col) : [] })))
+  const ins = JSON.stringify(inserts)
   if (sent.inserts !== ins) {
     sent.inserts = ins
-    out.push({ t: 'inserts', nodes: graph.inserts })
+    out.push({ t: 'inserts', nodes: inserts })
   }
   return out
 }
@@ -283,6 +288,7 @@ export type MixReverbs = ({ settings: RackEffectSettings; row: number[]; rowR?: 
 let mixReverbs: MixReverbs = []
 let mixRackRows: MixArgs['rackRows'] = []
 let mixClock: MixArgs['clock']
+let mixDante: MixArgs['dante']
 
 /** The inputs the model's first columns stand for, in order ("Y1.1" … , "OMNI1" …: model/sourceBasis.ts). */
 let mixBasis: string[] = []
@@ -292,7 +298,7 @@ let mixBasis: string[] = []
  * the inputs of `basis`, then the console's own sources and nodes; the nodes, the output stage of
  * each bus, the taps and the reverbs.
  */
-export function setMix(basis: string[], graph: MixGraph, stages: StageGains[], taps: MixTaps, reverbs: MixReverbs = [], rackRows: MixArgs['rackRows'] = [], clock?: MixArgs['clock']): void {
+export function setMix(basis: string[], graph: MixGraph, stages: StageGains[], taps: MixTaps, reverbs: MixReverbs = [], rackRows: MixArgs['rackRows'] = [], clock?: MixArgs['clock'], dante?: MixArgs['dante']): void {
   mixBasis = basis
   mixGraph = graph
   mixStages = stages
@@ -300,12 +306,13 @@ export function setMix(basis: string[], graph: MixGraph, stages: StageGains[], t
   mixReverbs = reverbs
   mixRackRows = rackRows
   mixClock = clock
+  mixDante = dante
   pushMix()
 }
 
 function pushMix() {
   if (!mix) return
-  postMix(mix, { basis: mixBasis, graph: mixGraph, stages: mixStages, taps: mixTaps, reverbs: mixReverbs, rackRows: mixRackRows, clock: mixClock }, sentEq)
+  postMix(mix, { basis: mixBasis, graph: mixGraph, stages: mixStages, taps: mixTaps, reverbs: mixReverbs, rackRows: mixRackRows, clock: mixClock, dante: mixDante }, sentEq)
   wireLinks()
   pushRta()
 }
@@ -318,6 +325,8 @@ export interface MixArgs {
   osc?: OscParams
   /** The master word clock: its source, and whether it is locked (RM p219); not: the outputs crackle. */
   clock?: { source: string; ok: boolean }
+  /** What the Dante network does to the sound (model/danteAudio.ts). */
+  dante?: DanteAudio
   basis: string[]
   graph: MixGraph
   stages: StageGains[]
@@ -357,7 +366,7 @@ function postMix(node: AudioWorkletNode, m: MixArgs, sent: SentState) {
   const byTrack = (rows: number[][]) => rows.map(byRow)
   node.port.postMessage({ t: 'nodes', rows: m.graph.rows.map(byRow), order: m.graph.order } satisfies ToMixWorklet)
   // only the filters and processors that changed are designed and sent
-  for (const msg of processingMessages(m.graph, sent, (c) => (c >= n ? c + shift : c))) node.port.postMessage(msg)
+  for (const msg of processingMessages(m.graph, sent, (c) => (c >= n ? c + shift : c), (c) => tracksOf[c] ?? [])) node.port.postMessage(msg)
   node.port.postMessage({ t: 'stages', stages: m.stages } satisfies ToMixWorklet)
   const { rioOut, omniOut, cue, monitor, speakers, subs, rack } = m.taps
   const rows = [...rioOut, ...omniOut, ...cue, ...monitor, ...speakers, ...subs]
@@ -386,6 +395,16 @@ function postMix(node: AudioWorkletNode, m: MixArgs, sent: SentState) {
   if (sent.delays !== dk) {
     sent.delays = dk
     node.port.postMessage(delays)
+  }
+  if (m.dante) {
+    // every input that comes over Dante: the tracks at the Rios' inputs and the other console's lines
+    const inputs = m.basis.flatMap((p, c) => (p.startsWith('OMNI') ? [] : tracksOf[c])).sort((a, b) => a - b)
+    const msg: ToMixWorklet = { t: 'dante', inputs, ms: m.dante.latency, bit: m.dante.bit, down: m.dante.down, late: m.dante.late }
+    const key = JSON.stringify(msg)
+    if (sent.dante !== key) {
+      sent.dante = key
+      node.port.postMessage(msg)
+    }
   }
   if (m.clock && sent.clock !== m.clock.source) {
     // a console that starts locked is told nothing: no noise of a change

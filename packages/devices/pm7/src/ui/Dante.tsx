@@ -2,10 +2,10 @@
 // I/O DEVICE, placed as in the pictures of the online manual (p.301-328). That edition is of later firmware: its #25-#48, SYNC TO EXTERNAL,
 // PORT NAME and OUTPUT LOAD IMPEDANCE are not on a CSD-R7 of this firmware.
 
-import { BITS, channelAt, controllable, DEVICE_SLOTS, deviceList, deviceStatus, LATENCIES, modelOf, onlineLabel, PATCH_BY, PATCH_COLS, patchCols, patched, patchEditable, PATCH_ROWS, patchRows, SECONDARY, SELECT_TABS, selectOk, slotOf, sourceText, SUPPORTED, unitText, usedSlots, type PatchCol } from '../model/dante'
+import { BITS, channelAt, controllable, DEVICE_SLOTS, deviceList, deviceStatus, hasOnly, LATENCIES, modelOf, onlineLabel, onlyEditable, PATCH_BY, PATCH_COLS, patchCols, patched, patchEditable, PATCH_ROWS, patchRows, SECONDARY, SELECT_TABS, selectOk, slotOf, sourceText, SUPPORTED, unitText, usedSlots, type PatchCol } from '../model/dante'
 import type { ReactNode } from 'react'
 import { RackFront } from './IoRack'
-import { haOf } from '../model/io'
+import { haOf, rioHasFreq, rioOf } from '../model/io'
 import { recText } from '../model/ports'
 import { stripOf } from '../model/strips'
 import { Keyboard, range, subTabs, textBox, trash } from './menuParts'
@@ -103,6 +103,7 @@ const HELP: Record<string, string[]> = { 'DEVICE LIST': ['Assign Device to a Dev
 function DeviceSelect({ t, slot }: { t: Tools; slot: number }) {
   const { s } = t
   const u = s.ui.dt
+  const found = u.tab === 'DEVICE LIST' && !!deviceList(s)[u.pick]
   const kbd = u.tab === 'DVS' || u.tab === 'MANUAL'
   const ok = selectOk(s, slot)
   const list = deviceList(s)
@@ -132,7 +133,7 @@ function DeviceSelect({ t, slot }: { t: Tools; slot: number }) {
           )
         })}
         {t.knob(131, 511, '', 'dt-pick', { r: 20, value: 0 })}
-        {t.line([[834, 320], [887, 320]], '#a9a9ac', 1)}{t.btn(887, 291, 961, 344, ['DEVICE', 'IDENTIFY'], 'off', undefined, 12.5)}
+        {t.line([[834, 320], [887, 320]], '#a9a9ac', 1)}{t.btn(887, 291, 961, 344, ['DEVICE', 'IDENTIFY'], found ? 'dark' : 'off', found ? 'dt-identify|' : undefined, 12.5)}
       </>}
       {u.tab === 'SUPPORTED DEVICE' && <>
         {t.rect(169, 111, 815, 540, PLATE)}{t.rect(177, 120, 402, 475, '#17181a')}{t.rect(178, 121, 401, 156, INNER)}{t.text(290, 139, 13, 'DEVICE TYPE', 'is-grey')}
@@ -311,7 +312,7 @@ function IoDevice({ t, slot }: { t: Tools; slot: number }) {
               <g key={i} opacity={ha && live ? 1 : 0.55}>
                 {t.rect(a - 15, y(r) + 3, a + 15, y(r) + 14, ha?.phantom ? '#e0302a' : '#26272a')}{t.text(a, y(r) + 8.5, 9.5, '+48V', ha?.phantom ? 'is-plain' : 'is-grey is-plain')}
                 <circle cx={t.x(a, b)} cy={t.y(b)} r={7.6} fill="#a9abb0" stroke="#17181a" strokeWidth={0.6} /><path d={`M${t.x(a, b)} ${t.y(b)}l${(Math.sin(turn) * 7).toFixed(2)} ${(-Math.cos(turn) * 7).toFixed(2)}`} stroke="#17181a" strokeWidth={1.2} />
-                {t.text(a, y(r) + 58, 9.5, String(r * 8 + i + 1), 'is-grey is-plain')}
+                {x.unit > 0 && <>{t.rect(a - 15, y(r) + 53, a + 15, y(r) + 64, rioOf(s, `Y${x.unit}.${r * 8 + i + 1}`).on ? '#2c86cf' : '#26272a')}{t.text(a, y(r) + 58.5, 9.5, 'HPF', rioOf(s, `Y${x.unit}.${r * 8 + i + 1}`).on ? 'is-plain' : 'is-grey is-plain')}</>}
               </g>
             )
           })}
@@ -335,11 +336,12 @@ function IoDevice({ t, slot }: { t: Tools; slot: number }) {
         )
       })}
       {chip(t, 886, 77, 973, 89, live ? 'CONTROLLABLE' : 'DISCOVERING', 10)}<Lamps t={t} x={878} y={98} on={live} leader={false} />
+      {hasOnly(x.model) && <g opacity={onlyEditable(s, x) ? 1 : 0.4}>{t.btn(890, y(inRows + outRows.length - 1) + 22, 970, y(inRows + outRows.length - 1) + 56, ['REMOTE', 'ONLY'], onOff(x.only), onlyEditable(s, x) ? `dt-only|${slot}` : undefined, 12.5)}</g>}
     </Frame>
   )
 }
 
-/** I/O DEVICE behind the head amps (online manual p.325): +48V, A.GAIN with its meter, GC of eight inputs. TODO(verify) HPF and FREQUENCY: a Rio's own here, so not drawn. */
+/** I/O DEVICE behind the head amps (online manual p.325): +48V, A.GAIN with its meter, GC of eight inputs. HPF and FREQUENCY of the rack below (OM p.140). */
 function IoHa({ t, slot, tab }: { t: Tools; slot: number; tab: number }) {
   const { s } = t
   const x = s.dante.rack[slot]
@@ -355,6 +357,7 @@ function IoHa({ t, slot, tab }: { t: Tools; slot: number; tab: number }) {
         const c = 214.7 + i * 85.5
         const ha = at && haOf(s, at.port)
         const gc = ha?.gc ? ha.gain - ha.gcGain : 0
+        const own = x.unit ? `Y${x.unit}.${no}` : ''
         return (
           <g key={no}>
             {t.text(c, 102, 12.5, String(no), 'is-grey')}{t.field(c - 36, 114, c + 37, 152, at ? `CH${at.ch + 1}${s.patch.useB[at.ch] ? 'B' : 'A'}` : '----', { size: 12.5 })}
@@ -364,6 +367,10 @@ function IoHa({ t, slot, tab }: { t: Tools; slot: number; tab: number }) {
               {t.knob(c, 231, '', `io:gain:${at.port}`, { label: 'A.GAIN' })}<Seg t={t} x={c - 34} y={212} h={38} w={8} read={(m) => (m.ins?.[at.port] ?? -Infinity) + gc} steps={[0, -3, -6, -12, -18, -24, -30, -40, -50, -60]} />
               {t.btn(c - 34, 265, c + 36, 297, 'GC', ha.gc ? 'blue' : 'off', `io|gc|${at.port}`, 13)}
             </> : <g opacity={0.4}>{t.btn(c - 34, 163, c + 5, 187, '+48V', 'off', undefined, 12.5)}{t.text(c, 202, 11, 'A.GAIN', 'is-grey')}{t.btn(c - 34, 265, c + 36, 297, 'GC', 'off', undefined, 13)}</g>}
+            {own && <>
+              {t.rect(c - 38, 423, c + 39, rioHasFreq(x.model) ? 528 : 461, PLATE, 2)}{t.btn(c - 34, 426, c + 36, 457, 'HPF', rioOf(s, own).on ? 'blue' : 'off', `io|rhpf|${own}`, 13)}
+              {rioHasFreq(x.model) && t.knob(c, 494, '', `io:rfreq:${own}`, { label: 'FREQUENCY' })}
+            </>}
           </g>
         )
       })}

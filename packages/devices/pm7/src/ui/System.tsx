@@ -2,7 +2,7 @@
 // DELAY COMPENSATION (p.128), WORD CLOCK (p.129), Dante (p.130-131), MIDI/GPI (p.374-384), MAINTENANCE (p.387-391), DATE/TIME (p.396),
 // CONSOLE LOCK (p.399-400). In the places of the manual's pictures; what those show of the CS-R10 is this console's here.
 
-import { offlineRacks, rackModel } from '../model/twin'
+import { offlineRacks, rackModel, offUses } from '../model/twin'
 import { useEffect, useState, type ReactNode } from 'react'
 import { getPath } from '../model/menuPath'
 import type { IoRack, Pm7State } from '../model/state'
@@ -35,7 +35,7 @@ function Rack({ t, x, r, model = 'RPio622', virtual }: { t: Tools; x: number; r:
     <g data-rack={virtual ? undefined : `M${r.unit}`} data-rack-offline={virtual ? `M${r.unit}` : undefined}>
       <PsuRow t={t} x={x + 4} y={120} a={virtual ? undefined : r.psuA} b={virtual ? undefined : r.psuB} />
       <RackFront t={t} box={model === 'RPio222' ? [x + 8, 146, x + 68, 182] : [x + 8, 129, x + 68, 196]} small={model === 'RPio222'} v48={virtual ? undefined : r.v48} status={virtual ? undefined : r.psuA && r.psuB ? '#35a35c' : '#e6c12d'} virtual={virtual} />
-      {t.text(x + 38, 207, 12, String(virtual ? 0 : rackUses(t.s, r.unit)))}
+      {t.text(x + 38, 207, 12, String(virtual ? offUses(t.s, r.unit) : rackUses(t.s, r.unit)))}
     </g>
   )
 }
@@ -45,8 +45,8 @@ function Config({ t, hy }: { t: Tools; hy: boolean }) {
       {tabBar(t)}{subTabs(t, [['setup/config', 'TWINLANe'], ['setup/hy', 'HY SLOT2']], hy ? 'setup/hy' : 'setup/config', 49, 104, 115)}
       {hy ? <HySlot t={t} surface={(x, y, w, h) => <Surface t={t} x={x} y={y} w={w} h={h} />} /> : (
         <g>
-          {range(8).map((i) => <g key={i}>{t.rect(157 + i * 85, 92, 239 + i * 85, 219, PLATE, 2)}{t.text(198 + i * 85, 102, 13, `M${i + 1}`, 'is-grey')}{t.field(160 + i * 85, 112, 236 + i * 85, 217, '', { id: t.s.racks.some((r) => r.unit === i + 1) ? `page|setup/io/M${i + 1}` : `tw-sel|${i + 1}` })}{t.s.racks.filter((r) => r.unit === i + 1).map((r) => <g key={r.unit}><Rack t={t} x={160 + i * 85} r={r} />{t.line([[198 + i * 85, 219], [198 + i * 85, 235]], '#3f9f6e', 2)}</g>)}{offlineRacks(t.s).includes(i + 1) && <Rack t={t} x={160 + i * 85} model={rackModel(t.s, i + 1)} virtual r={{ unit: i + 1, psuA: false, psuB: false, v48: false }} />}</g>)}
-          {t.rect(848, 173, 1015, 219, '#17181a', 1.4)}{t.text(931, 187, 13, 'TWINLANe', 'is-grey')}{t.text(931, 206, 13, `${t.s.racks.reduce((n, r) => n + rackUses(t.s, r.unit), 0)}/400 channels used`, 'is-grey')}
+          {range(8).map((i) => <g key={i}>{t.rect(157 + i * 85, 92, 239 + i * 85, 219, PLATE, 2)}{t.text(198 + i * 85, 102, 13, `M${i + 1}`, 'is-grey')}{t.field(160 + i * 85, 112, 236 + i * 85, 217, '', { id: t.s.racks.some((r) => r.unit === i + 1) || t.s.offRacks.includes(i + 1) ? `page|setup/io/M${i + 1}` : `tw-sel|${i + 1}` })}{t.s.racks.filter((r) => r.unit === i + 1).map((r) => <g key={r.unit}><Rack t={t} x={160 + i * 85} r={r} />{t.line([[198 + i * 85, 219], [198 + i * 85, 235]], '#3f9f6e', 2)}</g>)}{offlineRacks(t.s).includes(i + 1) && <Rack t={t} x={160 + i * 85} model={rackModel(t.s, i + 1)} virtual r={{ unit: i + 1, psuA: false, psuB: false, v48: false }} />}</g>)}
+          {t.rect(848, 173, 1015, 219, '#17181a', 1.4)}{t.text(931, 187, 13, 'TWINLANe', 'is-grey')}{t.text(931, 206, 13, `${t.s.racks.reduce((n, r) => n + rackUses(t.s, r.unit), 0) + offlineRacks(t.s).reduce((n, u) => n + offUses(t.s, u), 0)}/400 channels used`, 'is-grey')}
           {t.line([[157, 235], [1014, 235]], '#3f9f6e', 2)}
           {t.rect(9, 250, 262, 436, PLATE, 2)}{t.text(61, 259, 13, 'CSD-R7', 'is-grey')}{psu(t, 22, 268)}
           {t.line([[231, 248], [231, 240]], '#3f9f6e', 3)}{t.rect(209, 256, 256, 280, '#0f1011', 1.4)}{t.text(232, 269, 14, '0')}

@@ -232,6 +232,30 @@ await step('EVENT LIST: TC IN follows the time code at the computer\'s input', a
   expect(errors.length === 0, `console errors: ${errors[0]}`)
 })
 
+await step('SAVE/LOAD: a directory is made, named on the keyboard and opened', async () => {
+  const c = sp.locator('[data-bay-screen="c"]')
+  const go = async (id) => c.locator(`[data-btn="${id}"]`).first().click()
+  const first = (id) => c.locator(`[data-btn^="${id}"]`).first().click()
+  const type = async (word) => { await go('type|CLEAR'); for (const k of word) await go(`type|${k}`) }
+  await first('open|c|setup'); await go('page|setup/save')
+  await first('sl-mkdir'); await type('tour'); await first('sl-name-ok')
+  await c.getByText('tour', { exact: true }).first().click(); await first('sl-open')
+  await c.getByText('/tour', { exact: true }).waitFor()
+  await sp.screenshot({ path: OUT + 'pm7-dir.png' })
+  expect(errors.length === 0, `console errors: ${errors[0]}`)
+})
+await step('SYSTEM CONFIG: a rack set offline gets its cards', async () => {
+  const c = sp.locator('[data-bay-screen="c"]')
+  const go = async (id) => c.locator(`[data-btn="${id}"]`).first().click()
+  await c.locator('[data-btn^="open|c|setup"]').first().click(); await c.locator('[data-btn^="open|c|setup"]').first().click(); await go('page|setup/config')
+  await go('tw-sel|5'); await go('tw-pick|1'); await go('tw-ok|'); await go('page|setup/io/M5')
+  await go('cs-sel|V5:RY2'); await go('cs-pick|RY16-AE'); await go('cs-ok|')
+  await go('io|twin|V5:RY2'); await go('io|apply')
+  expect(/16\/256/.test(await c.textContent()), 'no TWINLANe channels')
+  await sp.screenshot({ path: OUT + 'pm7-cards.png' })
+  expect(errors.length === 0, `console errors: ${errors[0]}`)
+})
+
 console.log(errors.length ? `console errors:\n${errors.slice(0, 5).join('\n')}` : 'no console errors')
 console.log(`${pass} ok, ${fails.length} fail`)
 await browser.close()

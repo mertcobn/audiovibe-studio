@@ -1,10 +1,10 @@
 import { produce } from 'immer'
 import { describe, expect, it } from 'vitest'
 import { csvFiles, importCsv, portWord, readPort } from './csv'
-import { askedFile, canLoad, decodeFile, encodeFile, encodeJson, loadInto, loadPicked, loadTabs, openLoad, overwritten, picked, sortedFiles, targets } from './files'
+import { askedFile, canLoad, chosenFile, decodeFile, DIR, encodeFile, encodeJson, loadInto, loadPicked, loadTabs, openLoad, overwritten, picked, sortedFiles, targets } from './files'
 import { param } from './params'
 import { pressButton } from './panel'
-import { createPm7State, newScene, type Pm7State } from './state'
+import { createPm7State, parsePm7State, newScene, type Pm7State } from './state'
 
 const run = (s: Pm7State, ...btns: string[]) => produce(s, (d) => { for (const b of btns) pressButton(d, b) })
 const open = () => run(createPm7State(), 'open|c|setup', 'page|setup/save')
@@ -96,7 +96,7 @@ describe('SAVE/LOAD and CSV (OM p.344-353)', () => {
   it('CSV: names and the input patch go out and come back', () => {
     const s = produce(createPm7State(), (d) => { d.channels[0].name = 'Kick, In'; d.channels[0].color = 'RED'; d.patch.inputs[1] = 'OMNI 3'; d.muteNames[2] = 'Band' })
     const files = Object.fromEntries(csvFiles(s))
-    expect(Object.keys(files)).toEqual(['InName.csv', 'MixName.csv', 'MtxName.csv', 'StName.csv', 'MuteDCAName.csv', 'InPatch.csv'])
+    expect(Object.keys(files)).toEqual(['InName.csv', 'MixName.csv', 'MtxName.csv', 'StName.csv', 'MuteDCAName.csv', 'InPatch.csv', 'InInsPatch.csv', 'OutInsPatch.csv', 'PortRackPatch.csv', 'RecordingPatch.csv'])
     const back = produce(createPm7State(), (d) => { for (const [n, text] of Object.entries(files)) expect(importCsv(d, n, text)).toBe(true) })
     expect(back.channels[0]).toMatchObject({ name: 'Kick, In', color: 'RED' })
     expect(back.patch.inputs[1]).toBe('OMNI 3')
@@ -113,9 +113,37 @@ describe('SAVE/LOAD and CSV (OM p.344-353)', () => {
     expect(back.channels.slice(0, 2).map((x) => [x.color, x.icon])).toEqual([['MAGENTA', 'E.Guitar'], ['OFF', 'Blank']])
   })
   it('CSV FILE EXPORT / IMPORT lists the CSV files, SAVE / LOAD the others', () => {
-    const s = produce(open(), (d) => { d.usbFiles = [{ name: 'A.PM7ALL', comment: '', type: 'ALL', stamp: '', lock: false }, { name: 'InName.csv', comment: '', type: 'CSV', stamp: '', lock: false }] })
+    const s = produce(open(), (d) => { d.usbFiles = [{ name: 'A.PM7ALL', comment: '', type: 'ALL', stamp: '', lock: false, dir: '' }, { name: 'InName.csv', comment: '', type: 'CSV', stamp: '', lock: false, dir: '' }] })
     expect(sortedFiles(s).map((f) => f.name)).toEqual(['A.PM7ALL'])
     expect(sortedFiles(run(s, 'page|setup/csv')).map((f) => f.name)).toEqual(['InName.csv'])
+  })
+  it('MAKE DIR: a directory of its own, entered by its icon and left by the arrow; a name that is there is refused (OM p.352)', () => {
+    let s = run(open(), 'sl-mkdir|', 'type|D', 'type|1', 'sl-name-ok|')
+    expect(s.usbFiles[0]).toMatchObject({ name: 'D1', type: DIR, dir: '' })
+    s = run(s, 'sl-mkdir|', 'type|d', 'type|1', 'sl-name-ok|')
+    expect([s.ui.over, s.usbFiles.length]).toEqual(['ERROR|d1 already exists.|', 1])
+    s = run(s, 'close', 'close', 'sl-open|0', 'sl-save|', 'sl-go|', 'sl-write|')
+    expect([s.ui.fs.dir, s.usbFiles[0].dir, sortedFiles(s).length]).toEqual(['D1', 'D1', 1])
+    s = run(s, 'sl-mkdir|', 'type|X', 'sl-name-ok|', 'sl-open|0')
+    expect(s.ui.fs.dir).toBe('D1/X')
+    s = run(s, 'sl-up|')
+    expect([s.ui.fs.dir, chosenFile(s)?.name]).toEqual(['D1', 'X'])
+    s = run(s, 'sl-up|', 'sl-delete|')
+    expect([s.ui.fs.dir, s.ui.over, chosenFile(s)?.name]).toEqual(['', '', 'D1'])
+    const back = parsePm7State(JSON.parse(JSON.stringify(s)))
+    expect(back.usbFiles).toEqual(s.usbFiles)
+  })
+  it('COPY and PASTE: the file under another name; RENAME and the comment of a file that is not protected (OM p.351)', () => {
+    let s = run(open(), 'sl-save|', 'sl-go|', 'type|CLEAR', 'type|A', 'sl-write|', 'sl-paste|')
+    expect(s.ui.sub).toBe('')
+    s = run(s, 'sl-copy|', 'sl-paste|', 'sl-name-ok|')
+    expect(s.ui.over).toContain('A.PM7ALL already exists')
+    s = run(s, 'over-ok|', 'type|2', 'sl-name-ok|')
+    expect(s.usbFiles.map((f) => f.name)).toEqual(['A2.PM7ALL', 'A.PM7ALL'])
+    expect(askedFile(s.ui.file)).toBe('paste|A2.PM7ALL')
+    s = run(s, 'sl-rename|', 'type|B', 'sl-name-ok|', 'sl-comment|', 'type|o', 'sl-name-ok|')
+    expect(s.usbFiles[0]).toMatchObject({ name: 'A2B.PM7ALL', comment: 'o' })
+    expect(run(s, 'sl-lock|0', 'sl-rename|').ui.sub).toBe('')
   })
   it('DELETE asks, a READ ONLY file stays', () => {
     let s = run(open(), 'sl-save|', 'sl-go|', 'sl-write|')

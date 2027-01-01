@@ -129,6 +129,8 @@ export interface PanelState {
   peaks: number[]
   /** Inputs and outputs muted after a REFRESH with MUTE start-up, until a console sends the HA settings (RM p.29). */
   muted: boolean
+  /** Set by the mixer (RM p.34): INPUT and OUTPUT parameters are read-only here. Stays when the connection is lost; off after a power cycle. */
+  remoteOnly: boolean
   /** The LCD is dark while the unit starts or reboots. */
   bootUntil: number
   /** "SYNCHRONIZING WITH CONSOLE OR CONTROLLER" shows until then while muted (RM p.29, p.36: up to 45 seconds). */
@@ -155,6 +157,7 @@ export const createPanelState = (now = 0): PanelState => ({
   lastOp: now,
   peaks: Array(METER_PORTS).fill(-Infinity),
   muted: false,
+  remoteOnly: false,
   bootUntil: 0,
   syncUntil: 0,
 })
@@ -175,6 +178,8 @@ export type Action =
   | { type: 'active48v' }
   /** The console finished sending the HA settings (ends the start-up mute). */
   | { type: 'synced' }
+  /** The mixer's REMOTE ONLY button. */
+  | { type: 'remoteOnly'; on: boolean }
 
 export interface Both {
   dev: Rio3224D3State
@@ -190,6 +195,8 @@ export const BOOT_MS = 3000
 export function statusIcons(dev: Rio3224D3State, ui: PanelState): StatusIcon[] {
   const icons: StatusIcon[] = []
   if (dev.panelLock) icons.push('PANEL LOCK')
+  // its place on the screen is the lock's too, which goes first (RM p.34)
+  else if (ui.remoteOnly) icons.push('REMOTE ONLY')
   if (ui.muted) icons.push('MUTE')
   if (dev.setup.secPort === 0) icons.push('DAISY CHAIN')
   return icons
@@ -223,6 +230,7 @@ export function apply(s: Both, a: Action, now: number): Both {
   if (a.type === 'power') return power(s, a.held ?? {}, now)
   if (a.type === 'active48v') return { dev: { ...dev, active48v: !dev.active48v }, ui }
   if (a.type === 'synced') return { dev, ui: { ...ui, muted: false } }
+  if (a.type === 'remoteOnly') return { dev, ui: { ...ui, remoteOnly: a.on } }
   if (!dev.power || now < ui.bootUntil) return s
 
   // after the DIMMER time the first operation only brings the display back. TODO(verify)
@@ -281,7 +289,7 @@ export function apply(s: Both, a: Action, now: number): Both {
     case 'METER':
       return meterAction({ dev, ui }, a, now)
     case 'EDIT':
-      return editAction({ dev, ui }, a)
+      return editAction({ dev, ui }, a, now)
     case 'MENU':
       return menuAction({ dev, ui }, a)
     case 'PAGE':
@@ -428,7 +436,7 @@ function meterAction({ dev, ui }: Both, a: Action, now: number): Both {
 
 export const paramsOf = (port: number, from: 'METER' | 'PHONES') => (port < OUT_BASE ? (from === 'PHONES' ? PHONES_IN_PARAMS : IN_PARAMS) : OUT_PARAMS)
 
-function editAction({ dev, ui }: Both, a: Action): Both {
+function editAction({ dev, ui }: Both, a: Action, at: number): Both {
   const sc = ui.screen as Extract<Screen, { kind: 'EDIT' }>
   const params = paramsOf(sc.port, sc.from)
   const name = params[sc.param]
@@ -439,10 +447,11 @@ function editAction({ dev, ui }: Both, a: Action): Both {
   }
   if (a.type === 'key' && a.key === 'enc' && !a.long) {
     // PHONES: an ON/OFF change waits for the switch (RM p.28); otherwise the switch moves to the next parameter
-    if (sc.pending !== null) return { dev: setOnOff(dev, sc.port, name, sc.pending), ui: { ...ui, screen: { ...sc, pending: null } } }
-    return { dev, ui: { ...ui, screen: { ...sc, param: (sc.param + 1) % params.length } } }
+    if (sc.pending !== null && !ui.remoteOnly) return { dev: setOnOff(dev, sc.port, name, sc.pending), ui: { ...ui, screen: { ...sc, pending: null } } }
+    return { dev, ui: { ...ui, screen: { ...sc, pending: null, param: (sc.param + 1) % params.length } } }
   }
   if (a.type !== 'turn') return { dev, ui }
+  if (ui.remoteOnly) return { dev, ui: { ...ui, popup: msg(['REMOTE ONLY'], at) } }
   if (onOff) {
     const want = a.delta > 0
     if (sc.from === 'PHONES') {

@@ -1,7 +1,7 @@
 // The keyboard window and the NAME window (OM p.90, p.158-160). What is typed goes straight into the name or title it is open for.
 
 import { okSelect } from './dante'
-import { fileText, pressFile } from './files'
+import { fileText, NAMING, pressFile } from './files'
 import type { Draft } from 'immer'
 import { COLOR_NAMES, DCAS, MATRICES, MIXES, MUTE_GROUPS, CHANNELS, type Pm7State } from './state'
 import { askRecorder } from './recorderMenu'
@@ -38,7 +38,7 @@ export function textOf(s: S): Text | null {
   if (s.ui.edit) return EDITS[s.ui.edit.split('|')[0]]?.(s, ...s.ui.edit.split('|').slice(1)) ?? null
   if (s.ui.popup === 'store') return storeText(s)
   const [verb, a, b] = s.ui.sub.split('|')
-  if (verb === 'sl-name') return fileText(s)
+  if (verb === 'sl-name' || NAMING[verb]) return fileText(s)
   if (verb === 'dt-sel' && (s.ui.dt.tab === 'DVS' || s.ui.dt.tab === 'MANUAL')) return { get: () => s.ui.dt.label, max: 31, set: (v) => { s.ui.dt.label = v.replace(LABEL_OUT, '') }, done: () => okSelect(s as D, Number(a)) }
   if (verb === 'name' && b === 'kbd') return { get: () => nameText(s, a), max: NAME_MAX, set: (v) => { if (kindOf(a) === 'mute') s.muteNames[numOf(a)] = v; else { const x = named(s, a); if (x) x.name = v } } }
   return null

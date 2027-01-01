@@ -72,7 +72,7 @@ Görseller: `denetim-on.png`, `denetim-arka.png` (üstte gerçek, altta site), `
 - **Bilerek:** ağa gelen Rio kendiliğinden takılır (DEVICE LIST'ten takılmış gibi); kasten çıkarılan REFRESH'e kadar takılmaz.
 - **Eklendi, OM s.344-353:** SAVE/LOAD (SAVE SELECT'in bütün sekmeleri: ALL, SCENE, INPUT/OUTPUT, PLUG-IN/GEQ, OVERLAY, NAME/ASSIGN, SETUP, dosya adı ve yorum klavyeyle, üzerine yazma sorusu, LOAD sorusu, READ ONLY, DELETE, sıralama) ve CSV FILE EXPORT/IMPORT (kanal adları, renk, simge, giriş patch'i). USB bellek bu bilgisayar (DM7'nin USB1'i gibi). Tahmin: .PM7ALL sitenin kendi biçimi (gerçek biçim yayımlanmamış), CSV sütunları (Data List yok).
 - **Eklendi, OM s.387-394:** MAINTENANCE'ta FADER CALIB (MOTOR DRIVE, POSITIONING adımları), TOUCH CALIB (dört çarpı), PORT TRIM (giriş 0,1 dB, çıkış 0,01 dB; aralıklar tahmin), SYSTEM LOG (mesaj türleri, kaydırma, EXPORT LOGS), LICENSE (kılavuzdaki listenin yerine sitenin kullandığı parçalar).
-- **Açık:** DEVICE IDENTIFY. TWINLANe'de boş M yuvasına basınca RACK SELECT açılır (s.112): RPio622 çevrimdışı kurulur, soluk çizilir, ağa gelene kadar ses vermez (yerleşim TODO(verify)).
+- TWINLANe'de boş M yuvasına basınca RACK SELECT açılır (s.112): RPio622 çevrimdışı kurulur, soluk çizilir, ağa gelene kadar ses vermez (yerleşim TODO(verify)).
 
 ## Çevrimiçi kılavuzla karşılaştırma · 31 Aralık 2026 (Mert: "bunları direkt siteden niye bakamıyorsun", "tasarımsal farklılıkları düzelt")
 Kaynaklar: **OM26** = Yamaha'nın çevrimiçi kılavuzunun PDF'i (manual.yamaha.com, 1079 sayfa, 11/2026; resimleri tarayıcıyla açılır, sayfa numaraları onundur) ve **DL** = RIVAGE PM Data List (68 s., proje dosyalarında `mikser-kaynaklari/pm7/`). OM26 sonraki yazılımı ve CS-R10/R5/R3'ü de anlatır: yalnız oradan gelen farklar hata sayılmadı.
@@ -96,7 +96,13 @@ Bakıldı, aynı: SETUP, SYSTEM CONFIG, WORD CLOCK, NETWORK, BUS SETUP, PATCH, O
 Sonraki yazılımın olduğu için eklenmedi: GLOBAL PASTE sekmesi ve grupları, COPY PARAMETER PRESETS, dynamics C/D bankları, FET LIMITER ve DIODE BRIDGE COMP, MIX BALANCE, DCA SENDS ON FADER, NAMES ve AUTO A.G./D.G. ayarları, IMMERSIVE SOUND, WITH SYSTEM SETTINGS, DEVICE SYNC'te ALL ve CLEAR ALL, Dante'de 25-48.
 
 Hâlâ tahmin (iki kaynakta da yok): H3000'in 16 programının değerleri; fabrika DANTE SETUP değerleri ve sonradan gelen cihazların listedeki sırası; CSV sütun başlıkları; SAVE klavyesi penceresi; LOAD'da ilk hedef numara; EXP.ST'nin duyulan etkisi; MONITOR EQ penceresinin resmi; recorder'ın sarma hızı ve GAIN aralığı; CC değerlerinin adımları; efekt, SILK ve EQ tınıları; fabrika sahne adı, çıkış patch'i ve MONITOR DEFINE'lar.
-Açık: MAKE DIR, COPY, PASTE ve üst klasör düğmeleri (tarayıcıda klasör yok, sönük); Dante I/O DEVICE'ta HPF ve FREQUENCY, REMOTE ONLY; çevrimdışı rack'te kart seçimi; InInsPatch, OutInsPatch, PortRackPatch, RecordingPatch CSV'leri.
+
+## Kalan eksikler kapandı · 1 Ocak 2027 (Mert: "tüm hepsini planla uygula test et")
+- **Dante I/O DEVICE** (OM s.140-141): Rio'nun HPF ve FREQUENCY'si iki yönlü (Rio3224-D2/-D3'ün kendi adımlarıyla), duyulur; REMOTE ONLY Rio'nun panelini kilitler. Eski Rio3224-D'de HPF 80 Hz sabit, FREQUENCY yok: TODO(verify).
+- **DEVICE IDENTIFY**: seçili Rio'nun lambaları yanıp söner.
+- **SAVE/LOAD ve CSV** (OM s.344-353): MAKE DIR, üst klasör, COPY, PASTE, yeniden adlandırma, yorum. Dosyaların içi tarayıcıda, projenin o PM7'sine ait bellekte durur; LOAD listedeki dosyayı açar. VOLUME NAME "(C:)" bilgisayardan dosya getirir (sitenin yolu, konsolda bellek seçer).
+- **CSV** (DL s.57-59): InInsPatch, OutInsPatch, PortRackPatch, RecordingPatch. Sütun başlıkları TODO(verify).
+- **Çevrimdışı rack'te kart** (OM s.125-127): VIRTUAL rack'e basınca kendi penceresi açılır; RY, MY, HY CARD SELECT, sol üstteki rack resmi I/O SELECT'i açar. CS1'in MY yuvaları da seçilir. Kartlar yalnız kurulumda görünür: portları PATCH'e girmez, ses vermez; gerçek RPio622 gelince onun kartları geçer. MY CARD SELECT PAGE 2'nin kartları kılavuzda yok: sayfa boş, TODO(verify). MY kartlarının ön yüzleri tek tip çizildi.
 
 ## Plug-in sesleri (31 Aralık 2026)
 
