@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react'
 import { deviceOn, trackFeeds } from '../../domain/listen'
 import { networkBoxes, networkRacks, networkRios } from '../../domain/units'
 import { setHeadAmpHpf } from '@audiovibe/engine'
+import { identify } from '../../domain/identify'
+import { setRemoteOnly } from '../../domain/remoteOnly'
 import { haKey, rioHa, rioHpfHz, rioState, withMixerHa, type RioState } from './rioSync'
 import { dm7ToRio, putRioHa, rioToDm7, type Dm7Ha } from './dm7Rio'
 import { gainsToSet } from '../../domain/uploads'
@@ -26,6 +28,14 @@ export interface RioMixer<S extends { channels: Dm7Ha[] }> {
   setRacks?: (racks: { unit: number; state: unknown }[]) => void
   /** Mikserin bir kutuya head amp dışında yazdığı (yalnız PM7: RPio622). */
   toBox?: (state: S, box: string, own: RioState) => RioState
+  /** What the mixer keeps of a Rio besides its head amps (yalnız PM7: HPF and FREQUENCY), from the Rio; `learn`: only what the mixer does not know yet, no edit. */
+  fromBox?: (box: string, own: RioState, type: string, learn: boolean) => void
+  /** HPF cutoffs the mixer alone keeps, by input from 0 (yalnız PM7: a Rio3224-D). */
+  boxHpf?: (state: S, box: string) => Record<number, number>
+  /** REMOTE ONLY of the Rios by UNIT ID (yalnız PM7). */
+  remoteOnly?: (state: S) => Map<number, boolean>
+  /** DEVICE IDENTIFY: the UNIT ID of the Rio to show. */
+  onIdentify?: (cb: (unit: number) => void) => () => void
   /** The source went to another stage box by itself (yalnız PM7: Rio ↔ RPio622): the input patch goes with it. */
   follow?: (moves: ReadonlyMap<string, string>) => void
   /** The opening patch also hears the tracks that come in elsewhere (yalnız PM7). */
@@ -103,6 +113,36 @@ export function RioMixerHost<S extends { channels: Dm7Ha[] }>({ ws, deviceId, mi
   /** Each mixer channel's port on this project's network. */
   const portsOf = (w: Workspace) => mod.current?.ports(deviceId, unitsOf(w), mod.current.state()) ?? []
 
+  const following = useRef(false)
+  /** What of a Rio the mixer follows: its head amps, and where the mixer has FREQUENCY the cutoffs too. */
+  const seenKey = (type: string, cur: RioState) => haKey(rioHa(cur)) + (mod.current?.fromBox ? rioHpfHz(type, cur).join() : '')
+  /** The Rios' panels know whether the mixer leaves them their head amps. */
+  const showRemoteOnly = () => {
+    const mix = mod.current
+    const w = stored()
+    const state = mix?.state()
+    const only = state && mix?.remoteOnly?.(state)
+    setRemoteOnly(only && w ? networkRios(w, (id) => deviceOn(w, id)).flatMap((r) => (only.has(r.unit) ? [[r.device.id, only.get(r.unit)!] as const] : [])) : [])
+  }
+  /** HPFs of the head amps, heard before the channels: a Rio's own, or the mixer's for a Rio without a panel of its own. */
+  const hearHpf = (w: Workspace) => {
+    const state = mod.current?.state()
+    const hpf: Record<string, number> = {}
+    for (const { device: rio, box } of boxesOf(w)) {
+      const cur = rioState(rio.type, w.deviceState?.[rio.id])
+      if (!cur) {
+        if (state) for (const [i, hz] of Object.entries(mod.current?.boxHpf?.(state, box) ?? {})) hpf[`${box}.${Number(i) + 1}`] = hz
+        continue
+      }
+      if (!cur.power) continue
+      const hz = rioHpfHz(rio.type, cur)
+      cur.ha.forEach((h, i) => {
+        if (h.hpf && hz[i]) hpf[`${box}.${i + 1}`] = hz[i]
+      })
+    }
+    setHeadAmpHpf(hpf)
+  }
+
   /** The mixer sets the head amps of its Rios (D2 / D3 keep their own copy, shown on their panel). */
   const pushToRio = (only?: string) => {
     const mix = mod.current
@@ -116,7 +156,7 @@ export function RioMixerHost<S extends { channels: Dm7Ha[] }>({ ws, deviceId, mi
       const cur = rioState(rio.type, w.deviceState?.[rio.id])
       if (!cur) continue
       const next = mix.toBox?.(state, box, mixed(cur, box)) ?? mixed(cur, box)
-      rioSeen.current.set(rio.id, haKey(rioHa(next)))
+      rioSeen.current.set(rio.id, seenKey(rio.type, next))
       if (next !== cur) store.getState().update(wsId, (x) => setDeviceState(x, rio.id, next))
     }
   }
@@ -153,33 +193,33 @@ export function RioMixerHost<S extends { channels: Dm7Ha[] }>({ ws, deviceId, mi
     for (const id of rioSeen.current.keys()) if (!rios.some((r) => r.device.id === id)) rioSeen.current.delete(id)
     const ports = portsOf(now)
     // The HPF of a Rio's head amp is the Rio's own (set on its panel): it filters what the mixer takes over Dante.
-    const hpf: Record<string, number> = {}
-    for (const { device: rio, box } of rios) {
-      const cur = rioState(rio.type, now.deviceState?.[rio.id])
-      if (!cur?.power) continue
-      const hz = rioHpfHz(rio.type, cur)
-      cur.ha.forEach((h, i) => {
-        if (h.hpf && hz[i]) hpf[`${box}.${i + 1}`] = hz[i]
-      })
-    }
-    setHeadAmpHpf(hpf)
+    hearHpf(now)
+    showRemoteOnly()
     for (const { device: rio, box } of rios) {
       const cur = rioState(rio.type, now.deviceState?.[rio.id])
       if (!cur) continue
       if (!rioSeen.current.has(rio.id)) {
+        mix.fromBox?.(box, cur, rio.type, true)
         pushToRio(rio.id)
         continue
       }
       const ha = rioHa(cur)
-      const key = haKey(ha)
+      const key = seenKey(rio.type, cur)
       if (key === rioSeen.current.get(rio.id)) continue
       rioSeen.current.set(rio.id, key)
       const edits = rioToDm7(ports, box, ha)
       const state = mix.state()
-      if (!state || edits.every((e) => !putRioHa({ ...state.channels[e.ch] }, e))) continue
-      mix.edit((d) => {
-        for (const e of edits) putRioHa(d.channels[e.ch], e)
-      })
+      if (!state) continue
+      // the head amps and the HPFs are two edits: the Rio gets the mixer's settings back after both
+      following.current = true
+      mix.fromBox?.(box, cur, rio.type, false)
+      if (edits.some((e) => putRioHa({ ...state.channels[e.ch] }, e))) {
+        mix.edit((d) => {
+          for (const e of edits) putRioHa(d.channels[e.ch], e)
+        })
+      }
+      following.current = false
+      pushToRio()
     }
   }
 
@@ -239,7 +279,13 @@ export function RioMixerHost<S extends { channels: Dm7Ha[] }>({ ws, deviceId, mi
       const off = mix.onEdit(() => {
         untouched.current = null
         if (!timer) timer = setTimeout(save, SAVE_MS)
-        pushToRio()
+        if (!following.current) pushToRio()
+        showRemoteOnly()
+        const w = mix.boxHpf && stored()
+        if (w) hearHpf(w)
+      })
+      const offIdentify = mix.onIdentify?.((unit) => {
+        for (const r of networkRios(latest.current, (id) => deviceOn(latest.current, id))) if (r.unit === unit) identify(r.device.id)
       })
       // saved with the other kind of source
       if (saved !== undefined && savedStartup(saved) !== startup.current) mix.convert(startup.current)
@@ -247,8 +293,10 @@ export function RioMixerHost<S extends { channels: Dm7Ha[] }>({ ws, deviceId, mi
       applyUploadGains()
       stop = () => {
         off()
+        offIdentify?.()
         save()
         mod.current = null
+        setRemoteOnly([])
         rioSeen.current.clear()
         if (canPlay) mix.stop()
         mix.load(null, null)

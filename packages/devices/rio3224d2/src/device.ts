@@ -20,6 +20,8 @@ export type RioJack = JackState
 export type Rio3224D2ViewProps = DeviceViewProps<Rio3224D2State> & {
   /** A supported mixer (CL5, DM7) controls the unit over Dante: HA READ ONLY, head amps only from the mixer. */
   synced?: boolean
+  /** REMOTE ONLY on a mixer that has the button (PM7): false gives the head amps back to this panel. Undefined: on. */
+  remoteOnly?: boolean
 }
 
 export function Rio3224D2View(props: Rio3224D2ViewProps): JSX.Element {

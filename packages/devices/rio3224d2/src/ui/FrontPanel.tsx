@@ -63,9 +63,10 @@ export function FrontPanel(props: Rio3224D2ViewProps) {
 
   // a supported mixer controls this unit over Dante: HA READ ONLY (OM)
   const synced = props.synced ?? false
+  const readOnly = props.remoteOnly ?? true
   useEffect(() => {
-    if (synced && dev.power && (!ui.haReadOnly || ui.muted)) dispatch([{ type: 'synced' }])
-  }, [synced, dev.power, ui.haReadOnly, ui.muted, dispatch])
+    if (synced && dev.power && (ui.haReadOnly !== readOnly || ui.muted)) dispatch([{ type: 'synced', readOnly }])
+  }, [synced, readOnly, dev.power, ui.haReadOnly, ui.muted, dispatch])
 
   const press = (k: 'dec' | 'inc' | 'enc') => dispatch(buttons.current.press(k, Date.now()))
   const release = (k: 'dec' | 'inc' | 'enc') => dispatch(buttons.current.release(k, Date.now()))

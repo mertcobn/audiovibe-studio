@@ -63,6 +63,12 @@ export function FrontPanel(props: Rio3224D3ViewProps) {
     if (synced && ui.muted && Date.now() >= ui.bootUntil) dispatch([{ type: 'synced' }])
   }, [synced, ui.muted, ui.bootUntil, now, dispatch])
 
+  // REMOTE ONLY as the mixer has it; without one it stays as it was (RM p.34)
+  const { remoteOnly } = props
+  useEffect(() => {
+    if (remoteOnly !== undefined && dev.power && remoteOnly !== ui.remoteOnly) dispatch([{ type: 'remoteOnly', on: remoteOnly }])
+  }, [remoteOnly, dev.power, ui.remoteOnly, dispatch])
+
   // clock: blinking, messages, dimmer, held keys, peak hold
   useEffect(() => {
     const id = setInterval(() => {

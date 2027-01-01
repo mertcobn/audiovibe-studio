@@ -5,7 +5,7 @@ import { produce, type Draft } from 'immer'
 import { createStore } from 'zustand/vanilla'
 import { endPulses, faderStarts } from './model/gpo'
 import type { IoRack, Pm7State } from './model/state'
-import { danteInputs, danteOutputs, mountOnline } from './model/dante'
+import { danteInputs, danteOutputs, mountOnline, syncOnly } from './model/dante'
 import { setDanteRoutes } from './model/patch'
 import { repatch } from './model/repatch'
 import { logLine, logName, logText } from './model/maint'
@@ -31,6 +31,7 @@ function withOnline(s: Pm7State, online: Pm7Live['online']): Pm7State {
   const listed = JSON.stringify(s.online) === JSON.stringify(online) ? s : { ...s, online }
   return produce(listed, (d) => {
     mountOnline(d, online)
+    syncOnly(d, s.online, online)
     // the SYSTEM LOG notes a rack that joins or leaves the network
     const name = (o: { unit: number; model: string }) => `Y${o.unit.toString(16).toUpperCase().padStart(3, '0')} ${o.model}`
     for (const o of online) if (!s.online.some((x) => x.unit === o.unit && x.model === o.model)) logLine(d, 'INFO', `I/O rack ${name(o)} found on HY SLOT2`)
@@ -97,10 +98,26 @@ export function movePm7Source(moves: ReadonlyMap<string, string>): void {
   if (state) replacePm7(repatch(state, moves))
 }
 
+/** What a rack of the network already had set, learnt without it being an edit of the console. */
+let learning = false
+export function learnPm7(fn: (d: Draft<Pm7State>) => void): void {
+  const { state } = pm7Live.getState()
+  if (!state) return
+  learning = true
+  try { pm7Live.setState({ state: produce(state, fn) }) } finally { learning = false }
+}
+
+const finders = new Set<(unit: number) => void>()
+/** DEVICE IDENTIFY: the UNIT ID of the rack that has to show itself. */
+export function onPm7Identify(cb: (unit: number) => void): () => void {
+  finders.add(cb)
+  return () => void finders.delete(cb)
+}
+
 /** Called after every edit of the console on screen (not when one is loaded or a rack joins its network). */
 export function onPm7Edit(cb: () => void): () => void {
   return pm7Live.subscribe((s, old) => {
-    if (s.deviceId && s.deviceId === old.deviceId && s.state && old.state && s.state !== old.state && s.racks === old.racks && s.online === old.online) cb()
+    if (!learning && s.deviceId && s.deviceId === old.deviceId && s.state && old.state && s.state !== old.state && s.racks === old.racks && s.online === old.online) cb()
   })
 }
 
@@ -124,7 +141,9 @@ function choose(accept: string, multiple: boolean, then: (files: File[]) => void
 const say = (title: string, text: string, ok = '') => editPm7((d) => { d.ui.over = `${title}|${text}|${ok}` })
 function driveFile(s: Pm7State): void {
   const [verb, type = 'ALL', name = '', comment = ''] = askedFile(s.ui.file).split('|')
-  if (verb === 'log') {
+  if (verb === 'identify') {
+    finders.forEach((f) => f(Number(type)))
+  } else if (verb === 'log') {
     download(logText(s), logName(Date.now()), 'text/plain')
   } else if (verb === 'save') {
     const file = fileName(name, type)
