@@ -8,6 +8,7 @@ import { dm7Live } from '../live'
 import { syncChPairs, selTempLink, syncLinks, syncTempLink, togglePair } from '../model/chjob'
 import { syncPairs } from '../model/pairs'
 import { cuedCh, cuedOut, faderReleasesCue, toggleCueChannel, toggleCueOut } from '../model/cue'
+import { TEMPOS, tapTempo } from '../model/rack'
 import { autoSelect, bankSelect, onState, pressOn, settle, touchSelect } from '../model/pref'
 import { afterEdit } from './recall'
 import { useBlink } from './blink'
@@ -196,7 +197,7 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
   return (
     <svg className={`dm7-root${state.pref.assist && state.setup.lights.panel < 8 ? ' is-assist' : ''}`} style={lightVars(state)} width={C.width} height={C.height} viewBox={`0 0 ${C.width} ${C.height}`} role="img" aria-label={`${label} · DM7`}>
       <ControlDefs />
-      <Body />
+      <Body tap={ui.udkTap} />
       {LEFT.map((xb, i) => drawStrip(`l-${i + 1}`, xb, strip(0, i)))}
       {CENTRE.map((xb, i) => drawStrip(`c-${i + 1}`, xb, strip(1, i)))}
       {RIGHT.map((xb, i) => drawStrip(`r-${i + 1}`, xb, right[i]))}
@@ -210,13 +211,15 @@ export function Dm7Front({ label, state: given, onStateChange }: Dm7FrontProps) 
       {/* right section: user keys as on the photo (SENDS ON FADER MIX 1/2, TALKBACK, MUTE 1, SCENE DEC/INC) */}
       {tt('tt-r', SEC_R)}
       {dk('shift-r', SEC_R.shift, 565, shift, undefined, () => setShift(true), () => setShift(false))}
-      {dk('udkbank-r', SEC_R.bankKey, 596.8, false)}
-      {dk('udk-r-1', ...udk(SEC_R, 0), ui.sof === 0, () => edit((d) => { d.ui.sof = d.ui.sof === 0 ? -1 : 0 }))}
-      {dk('udk-r-2', ...udk(SEC_R, 1), ui.sof === 1, () => edit((d) => { d.ui.sof = d.ui.sof === 1 ? -1 : 1 }))}
-      {dk('udk-r-3', ...udk(SEC_R, 2), ui.talkback, () => edit((d) => { d.ui.talkback = !d.ui.talkback }))}
-      {dk('udk-r-4', ...udk(SEC_R, 3), state.muteGroups[0], () => edit((d) => { d.muteGroups[0] = !d.muteGroups[0] }))}
-      {dk('udk-r-5', ...udk(SEC_R, 4), false, () => edit((d) => stepScene(d, -1)))}
-      {dk('udk-r-6', ...udk(SEC_R, 5), false, () => edit((d) => stepScene(d, 1)))}
+      {dk('udkbank-r', SEC_R.bankKey, 596.8, ui.udkTap, () => edit((d) => { d.ui.udkTap = !d.ui.udkTap }))}
+      {ui.udkTap ? [0, 1, 2, 3, 4, 5].map((k) => dk(`udk-r-${k + 1}`, ...udk(SEC_R, k), false, undefined, k < TEMPOS ? () => edit((d) => tapTempo(d, k)) : undefined)) : [
+        dk('udk-r-1', ...udk(SEC_R, 0), ui.sof === 0, () => edit((d) => { d.ui.sof = d.ui.sof === 0 ? -1 : 0 })),
+        dk('udk-r-2', ...udk(SEC_R, 1), ui.sof === 1, () => edit((d) => { d.ui.sof = d.ui.sof === 1 ? -1 : 1 })),
+        dk('udk-r-3', ...udk(SEC_R, 2), ui.talkback, () => edit((d) => { d.ui.talkback = !d.ui.talkback })),
+        dk('udk-r-4', ...udk(SEC_R, 3), state.muteGroups[0], () => edit((d) => { d.muteGroups[0] = !d.muteGroups[0] })),
+        dk('udk-r-5', ...udk(SEC_R, 4), false, () => edit((d) => stepScene(d, -1))),
+        dk('udk-r-6', ...udk(SEC_R, 5), false, () => edit((d) => stepScene(d, 1))),
+      ]}
       {/* [HOME] toggles each bay's screen between OVERVIEW and SELECTED CHANNEL VIEW (the menus stay on bay C) */}
       <g transform={onGlass(GLASS.l, SCREEN_W, SCREEN_H)}>
         {viewOf(state, 0) === 'selected'

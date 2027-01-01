@@ -1135,6 +1135,9 @@ class ErCore {
   private fb = 0
   private diff = 0
   private damp: HiDamp
+  /** LO. RATIO (the DM7's): how much of the lows feeds back. */
+  private lo = 1
+  private low = 0
   private y = 0
   private readonly fs: number
   constructor(fs: number) {
@@ -1143,7 +1146,7 @@ class ErCore {
     this.ap = [new FracDelay(0.02 * fs), new FracDelay(0.02 * fs)]
     this.damp = new HiDamp(fs)
   }
-  set(o: { type: string; size: number; liveness: number; preMs: number; diff: number; density: number; num: number; fb: number; hi: number; reverse?: boolean; attack?: number; spread?: number }): void {
+  set(o: { type: string; size: number; liveness: number; preMs: number; diff: number; density: number; num: number; fb: number; hi: number; reverse?: boolean; attack?: number; spread?: number; lo?: number }): void {
     const pat = ER_PATTERNS[o.type] ?? ER_PATTERNS['S-Hall']
     this.num = Math.min(19, Math.max(1, Math.round(o.num)))
     // LIVENESS 0: the reflections die fast (dead room), 10: they stay
@@ -1164,9 +1167,15 @@ class ErCore {
     this.fb = Math.max(-0.9, Math.min(0.9, o.fb))
     this.diff = o.diff * 0.06
     this.damp.ratio = o.hi
+    this.lo = o.lo ?? 1
   }
   run(x: number, out: [number, number]): void {
-    this.d.write(x + this.damp.run(this.y) * this.fb)
+    let back = this.damp.run(this.y)
+    if (this.lo < 1) {
+      this.low += (back - this.low) * ((TAU * 300) / this.fs)
+      back -= this.low * (1 - this.lo)
+    }
+    this.d.write(x + back * this.fb)
     let l = 0
     let r = 0
     for (let k = 0; k < this.num; k++) {
@@ -1193,6 +1202,7 @@ class ErCore {
     this.ap[0].clear()
     this.ap[1].clear()
     this.y = 0
+    this.low = 0
   }
 }
 
@@ -1230,6 +1240,7 @@ class EarlyRef extends FxBase {
       reverse: this.reverse,
       attack: this.n('ATTACK'),
       spread: this.n('SPREAD', 50),
+      lo: this.n('LO. RATIO', 1),
     })
     if (this.n('HSH G')) this.shelf.set('hshelf', this.n('HSH F', 8000), Math.SQRT1_2, this.n('HSH G'))
     else this.shelf.on = false

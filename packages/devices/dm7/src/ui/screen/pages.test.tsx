@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createDm7State, type Dm7State } from '../../model/state'
 import { Dm7Front, faderY } from '../Front'
 
@@ -180,6 +180,7 @@ describe('RACK screen', () => {
     btn('sc-tool-rack')
     btn('tab-1')
     btn('rack-fx-2')
+    btn('fx-mount')
     btn('fx-type-Stereo Delay')
     expect(box.s.rack.fx[1].type).toBe('Stereo Delay')
     expect(box.s.rack.fx[1].src).toBe(37) // factory: FX 2 takes MIX 38 (training video #4)
@@ -191,6 +192,45 @@ describe('RACK screen', () => {
     const v = box.s.rack.fx[1].params[2]
     wheelTT(2)
     expect(box.s.rack.fx[1].params[2]).toBe(v + 2)
+  })
+  it('FX: the Tempo of the window, Sync, and TAP on the USER DEFINED KEYS', () => {
+    const { box, btn } = mount()
+    btn('sc-tool-rack')
+    btn('tab-1')
+    btn('fx-mount')
+    btn('fx-type-Echo')
+    btn('fx-tempo')
+    expect(box.s.rack.fx[0].tempo).toBe(1)
+    btn('fx-p-12') // Sync
+    wheelTT(1)
+    expect(box.s.rack.fx[0].params[0]).toBe(500) // 1/4 at 120
+    btn('fx-tempo-bpm')
+    wheelTT(5)
+    expect(box.s.tempos).toEqual([120, 125, 120, 120])
+    expect(box.s.rack.fx[0].params[0]).toBeCloseTo(480)
+    const key = (id: string) => document.querySelector(`[data-key="${id}"]`)!
+    fireEvent.click(key('udkbank-r'))
+    expect(document.querySelector('.dm7-body')!.textContent).toContain('TEMPO 2')
+    const now = vi.spyOn(Date, 'now')
+    for (const t of [1000, 1400, 1800]) { now.mockReturnValue(t); fireEvent.pointerDown(key('udk-r-2')) }
+    now.mockRestore()
+    expect(box.s.tempos[1]).toBe(150)
+    expect(box.s.rack.fx[0].params[0]).toBeCloseTo(400)
+  })
+  it('Premium: Key In takes its source from the list, KEY IN CUE ends the other cues', () => {
+    const { box, btn } = mount()
+    btn('sc-tool-rack')
+    btn('pr-type-Dynamic EQ4')
+    btn('pr-key')
+    btn('key-group-6')
+    btn('key-src-121')
+    btn('key-close')
+    expect(box.s.rack.premium[0].keySrc).toBe(121)
+    expect(document.querySelector('[data-screen-btn="pr-key"]')!.textContent).toBe('Key In MIX 2')
+    btn('pr-type-Analog Delay')
+    expect(document.querySelector('[data-screen-btn="pr-key"]')).toBeNull()
+    btn('pr-tempo')
+    expect(box.s.rack.premium[0].tempo).toBe(1)
   })
   it('Premium: type, channel and a knob', () => {
     const { box, btn } = mount()

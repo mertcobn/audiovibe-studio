@@ -16,9 +16,14 @@ for (const [sc, n] of Object.entries(SCREENS)) for (let t = 0; t < n; t++) state
 for (const w of ['input', 'delay', 'dout', 'insert', 'sends', 'dyn1', 'dyn2', 'safe', 'assign', 'pair', 'library']) states.push([`ch-${w}`, { chWin: w }])
 states.push(['pick-out', { screen: 'patch', tab: 2, pick: 0, pickCat: 'BUS' }], ['pick-chout', { screen: 'patch', tab: 2, pick: 0, pickCat: 'CH' }], ['pick-rec', { screen: 'patch', tab: 3, pick: 0, pickB: true }], ['pick-sub', { screen: 'patch', tab: 4, pick: 0, pickCat: 'OMNI' }])
 for (const u of ['home', 'monitor', 'scenes', 'assist', 'saveload', 'loudness', 'system', 'manual']) states.push([`util-${u}`, { util: u }])
+// windows opened with a touch: the FX types list, each type's window, a Premium's Tempo and Key In
+states.push(['fx-types', { screen: 'rack', tab: 1 }, ['fx-mount']])
+for (const f of await p.evaluate(async () => (await import('/src/model/rack.ts')).FX_TYPE_NAMES)) states.push([`fx-${f}`, { screen: 'rack', tab: 1 }, [...(states.at(-1)[0] === 'fx-types' ? [] : ['fx-mount']), `fx-type-${f}`]])
+states.push(['pr-tempo', { screen: 'rack', tab: 0 }, ['pr-type-Analog Delay']], ['pr-eq4', { screen: 'rack', tab: 0 }, ['pr-type-Dynamic EQ4']], ['pr-key', { screen: 'rack', tab: 0 }, ['pr-key']])
 const report = []
-for (const [name, ui] of states) {
+for (const [name, ui, touch = []] of states) {
   await p.evaluate((ui) => window.__dm7.setUi(ui), { ...base, ...ui }); await p.waitForTimeout(120)
+  for (const id of touch) { await p.locator(`[data-screen-btn="${id}"]`).first().click(); await p.waitForTimeout(80) }
   const issues = await p.evaluate(() => {
     const out = []
     const scr = [...document.querySelectorAll('.dm7-screen')].filter((s) => s.querySelector('rect'))

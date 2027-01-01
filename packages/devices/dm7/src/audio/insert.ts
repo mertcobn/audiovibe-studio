@@ -9,6 +9,9 @@ import { Danse } from './danse'
 export interface Insert {
   configure(p: Record<string, number | string>): void
   process(x: Float32Array, out: Float32Array, frames: number): void
+  /** The external KEY IN of this quantum (set only where the rack message has a `key`: DaNSe's own `key` and `heard` are other things), and what KEY IN CUE sends to the cue (null: off). Only the Dynamic EQ4 has them. */
+  key?: Float32Array | null
+  heard?: Float32Array | null
 }
 const THROUGH: Insert = { configure: () => {}, process: (x, out) => out.set(x) }
 
@@ -35,6 +38,6 @@ const FX: Record<string, string> = { Equalizer601: 'EQUALIZER601', Comp276: 'COM
 export function makeInsert(type: string, fs: number): Insert {
   if (type === 'DaNSe') return new Danse(fs) as unknown as Insert
   if (OWN[type]) return makeOwnProc(OWN[type], fs) ?? THROUGH
-  const fx = type === 'Vintage Phaser' ? makeOwnFx(type, fs) : FX[type] ? makeFx(FX[type], fs) : null
+  const fx = type === 'Vintage Phaser' || type === 'Analog Delay' ? makeOwnFx(type, fs) : FX[type] ? makeFx(FX[type], fs) : null
   return fx ? new FxInsert(fx, FX[type] ?? type) : makePremium(type, fs) ?? THROUGH
 }
