@@ -215,7 +215,7 @@ await step('USB RECORDER: an MP3 is recorded, written and played', async () => {
   await c.locator('[data-btn="rec-do|play"]').click()
   await sp.waitForTimeout(1500)
   await sp.screenshot({ path: OUT + 'pm7-rec.png' })
-  const file = await sp.evaluate(() => new Promise((done) => { const q = indexedDB.open('audiovibe-pm7-usb'); q.onsuccess = () => { const g = q.result.transaction('songs').objectStore('songs').getAll(); g.onsuccess = () => { const b = new Uint8Array(g.result.at(-1)); done([b.length, b[0], b[1] >> 4]) } } }))
+  const file = await sp.evaluate(() => new Promise((done) => { const q = indexedDB.open('audiovibe-usb'); q.onsuccess = () => { const g = q.result.transaction('files').objectStore('files').getAll(); g.onsuccess = () => { const b = new Uint8Array(g.result.at(-1)); done([b.length, b[0], b[1] >> 4]) } } }))
   expect(file[1] === 0xff && file[2] === 0xf && file[0] > 24000 * 1.5 && file[0] < 24000 * 6, `not an MP3: ${file}`)
   await c.locator('[data-btn="rec-do|stop"]').click()
   expect(errors.length === 0, `console errors: ${errors[0]}`)
