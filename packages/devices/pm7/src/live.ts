@@ -47,6 +47,7 @@ pm7Live.subscribe(({ state }) => {
 
 /** Puts a console on screen (or none, with null). */
 export function loadPm7(deviceId: string | null, state: Pm7State | null): void {
+  pending = null
   const { racks, online } = pm7Live.getState()
   const on = deviceId && state ? produce(state, (d) => { logLine(d, 'INFO', 'Control surface started') }) : null
   pm7Live.setState({ deviceId, state: deviceId && on ? withOnline(withRacks(on, racks), online) : null })

@@ -5,6 +5,7 @@
 import { produce, type Draft } from 'immer'
 import { createStore } from 'zustand/vanilla'
 import { applyLinks } from './model/link'
+import { forgetScenes } from './model/scenes'
 import type { X32State } from './model/state'
 
 export interface X32Live {
@@ -16,6 +17,7 @@ export const x32Live = createStore<X32Live>(() => ({ deviceId: null, state: null
 
 /** Puts a console on screen (or none, with null). */
 export function loadX32(deviceId: string | null, state: X32State | null): void {
+  forgetScenes()
   x32Live.setState({ deviceId, state: deviceId ? state : null })
 }
 

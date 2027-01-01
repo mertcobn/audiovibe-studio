@@ -20,6 +20,7 @@ const RIO_MODELS: Record<string, string> = { rio3224d: 'Rio3224-D', rio3224d2: '
 const mixer = () => import('@audiovibe/pm7/host').then((m): RioMixer<ReturnType<typeof m.parsePm7State>> => ({
   state: () => m.pm7Live.getState().state,
   load: m.loadPm7,
+  setStick: m.setStick,
   setNetwork: m.setPm7Network,
   setDevices: (list) => m.setPm7Devices(list.map((r) => ({ unit: r.unit, model: RIO_MODELS[r.type] ?? 'Rio3224-D' }))),
   setRacks: (racks) => m.setPm7Racks(racks.map((r) => { const s = parseRpio622State(r.state); return { unit: r.unit, psuA: s.powerA, psuB: s.powerB, v48: s.master48v } })),

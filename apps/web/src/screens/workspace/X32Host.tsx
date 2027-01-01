@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { trackFeeds } from '../../domain/listen'
 import { gainsToSet } from '../../domain/uploads'
-import { markStartup, mixerStartup, savedStartup, setDeviceState, type Workspace } from '../../domain/workspace'
+import { markStartup, mixerStartup, savedStartup, setDeviceState, stickOf, type Workspace } from '../../domain/workspace'
 import { usePanelStore } from '../../state/PanelProvider'
 /** Like the CL5 (AudioHost CL5_SAVE_MS): a change is written at most this long after. */
 const SAVE_MS = 1500
@@ -57,6 +57,7 @@ export function X32Host({ ws, deviceId }: { ws: Workspace; deviceId: string }) {
     void import('@audiovibe/x32').then((x32) => {
       if (!alive) return
       const saved = latest.current.deviceState?.[deviceId]
+      x32.setStick(stickOf(latest.current, deviceId))
       x32.loadX32(deviceId, saved === undefined ? x32.startupState(mixerStartup(latest.current)) : x32.parseX32State(saved))
       startup.current = mixerStartup(latest.current)
       if (canPlay) void x32.startX32Audio()

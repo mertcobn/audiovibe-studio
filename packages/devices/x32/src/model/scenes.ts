@@ -43,6 +43,20 @@ export function saveScene(s: X32State, slot: number, name: string): X32State {
 }
 
 let undo: unknown = null
+/** The scene Copy took (SCENES › utility). */
+let clip: Scene | null = null
+export const sceneClip = (): Scene | null => clip
+export const copyScene = (sc: Scene): void => void (clip = JSON.parse(JSON.stringify(sc)))
+/** The settings before a start-up with UNDO held (UNDO brings them back). */
+let boot: X32State | null = null
+export const keepBoot = (s: X32State | null): void => void (boot = s)
+export const takeBoot = (): X32State | null => { const b = boot; boot = null; return b }
+/** Another console comes on screen: what UNDO and Paste keep is of the one before, maybe of another project. */
+export function forgetScenes(): void {
+  undo = null
+  clip = null
+  boot = null
+}
 
 /** Fields each param safe item keeps (UM 7.13.4), by PARAM_SAFE index. */
 const SAFE_FIELDS: Record<string, string[]> = {

@@ -1,5 +1,5 @@
 // The X32's USB recorder (UM 5.17, 7.11): a stereo recorder and player on a USB stick. On the site the
-// "stick" is this browser (IndexedDB): recordings are 16-bit WAV, files from the computer can be added,
+// "stick" is this browser (IndexedDB), its own for each project: recordings are 16-bit WAV, files from the computer can be added,
 // any file can be downloaded. The player plays into aux 7/8 (source USBL/USBR); the recorder records
 // the two taps of the USB page's config tab (main L/R out of the box), after their faders.
 
@@ -9,6 +9,7 @@ import { onUsbMessage, postUsb, x32Context, x32SampleRate } from './engine'
 import type { FromX32Worklet } from './protocol'
 import { decodeWav, encodeWav, recordingName } from '../model/wav'
 import { x32Live } from '../live'
+import { dropFiles, readFile, readList, writeFile, writeList } from '@audiovibe/device-kit/stick'
 
 export interface UsbFile {
   id: string
@@ -36,63 +37,40 @@ export const usbStore = createStore<UsbState>(() => ({ files: [], pick: 0, statu
 export const MAX_RECORD_SECONDS = 30 * 60
 const JUMP_SECONDS = 10
 
-// ---- the stick: IndexedDB, or memory where there is none (tests) ----
+// ---- the stick: a list and its files in this browser, one for each X32 of each project (device-kit stick.ts) ----
 
-interface Stored {
-  id: string
-  name: string
-  seconds: number
-  bytes: ArrayBuffer
-  added: number
+let stick = 'local'
+let opened: Promise<void> | null = null
+
+/** The stick of the console on screen; what is being recorded goes on the stick it was started on. */
+export function setStick(key: string): void {
+  if (key === stick) return
+  void usbStop()
+  stick = key
+  opened = null
+  current = null
+  usbStore.setState(usbStore.getInitialState(), true)
 }
-
-const memory = new Map<string, Stored>()
-const DB = 'audiovibe-x32-usb'
-
-function openDb(): Promise<IDBDatabase | null> {
-  if (typeof indexedDB === 'undefined') return Promise.resolve(null)
-  return new Promise((resolve) => {
-    const req = indexedDB.open(DB, 1)
-    req.onupgradeneeded = () => req.result.createObjectStore('files', { keyPath: 'id' })
-    req.onsuccess = () => resolve(req.result)
-    req.onerror = () => resolve(null)
-  })
-}
-
-async function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T | undefined> {
-  const db = await openDb()
-  if (!db) return undefined
-  return new Promise((resolve) => {
-    const req = fn(db.transaction('files', mode).objectStore('files'))
-    req.onsuccess = () => resolve(req.result)
-    req.onerror = () => resolve(undefined)
-  })
-}
-
-async function putFile(f: Stored): Promise<void> {
-  memory.set(f.id, f)
-  await tx('readwrite', (s) => s.put(f))
-}
-
-async function getFile(id: string): Promise<Stored | undefined> {
-  return memory.get(id) ?? (await tx<Stored>('readonly', (s) => s.get(id) as IDBRequest<Stored>))
-}
-
-async function deleteFile(id: string): Promise<void> {
-  memory.delete(id)
-  await tx('readwrite', (s) => s.delete(id))
-}
-
-let loadedList = false
 
 /** Reads the stick's file list once. */
-export async function usbInit(): Promise<void> {
-  if (loadedList) return
-  loadedList = true
-  onUsbMessage(receive)
-  const all = (await tx<Stored[]>('readonly', (s) => s.getAll() as IDBRequest<Stored[]>)) ?? [...memory.values()]
-  all.sort((a, b) => a.added - b.added)
-  usbStore.setState({ files: all.map((f) => ({ id: f.id, name: f.name, seconds: f.seconds })) })
+export function usbInit(): Promise<void> {
+  const at = stick
+  return (opened ??= (async () => {
+    onUsbMessage(receive)
+    const was = (await readList<UsbFile[]>(at)) ?? []
+    if (at === stick) usbStore.setState((s) => ({ files: [...was, ...s.files.filter((f) => !was.some((w) => w.id === f.id))] }))
+  })())
+}
+
+/** Puts a file on a stick, on screen or not. */
+async function putFile(at: string, f: UsbFile, bytes: ArrayBuffer): Promise<void> {
+  if (at === stick) await usbInit()
+  await writeFile(at, f.id, bytes)
+  if (at === stick) {
+    const files = [...usbStore.getState().files, f]
+    usbStore.setState({ files })
+    await writeList(at, files)
+  } else await writeList(at, [...((await readList<UsbFile[]>(at)) ?? []), f])
 }
 
 const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`
@@ -129,10 +107,12 @@ function set(p: Partial<UsbState>) {
 async function load(k: number): Promise<void> {
   const f = usbStore.getState().files[k]
   if (!f) return
-  const stored = await getFile(f.id)
-  if (!stored) return
-  const audio = await decode(stored.bytes)
-  if (!audio) return
+  const at = stick
+  const bytes = await readFile<ArrayBuffer>(at, f.id)
+  if (!bytes) return
+  const audio = await decode(bytes)
+  // another console came on screen meanwhile
+  if (!audio || at !== stick) return
   current = { ...audio, rate: x32SampleRate() }
   const length = audio.l.length / current.rate
   if (!postUsb({ t: 'usbPlay', playing: true, l: audio.l, r: audio.r, pos: 0 })) return
@@ -201,6 +181,7 @@ export function usbRecord(): void {
 }
 
 async function finishRecording(): Promise<void> {
+  const at = stick
   postUsb({ t: 'usbRec', on: false })
   // the worklet sends its last chunk after the stop message
   await new Promise<void>((resolve) => {
@@ -218,17 +199,15 @@ async function finishRecording(): Promise<void> {
     o += c.l.length
   }
   chunks = []
-  set({ status: 'stop', recSeconds: 0 })
+  if (at === stick) set({ status: 'stop', recSeconds: 0 })
   if (!n) return
-  await addRecording(l, r, rate)
+  await addRecording(l, r, rate, new Date(), at)
 }
 
 /** Saves a recording on the stick (also what the tests call). */
-export async function addRecording(l: Float32Array, r: Float32Array, rate: number, when = new Date()): Promise<void> {
-  const f: Stored = { id: newId(), name: recordingName(when), seconds: l.length / rate, bytes: encodeWav(l, r, rate), added: Date.now() }
-  await putFile(f)
-  const files = [...usbStore.getState().files, { id: f.id, name: f.name, seconds: f.seconds }]
-  usbStore.setState({ files, pick: files.length - 1 })
+export async function addRecording(l: Float32Array, r: Float32Array, rate: number, when = new Date(), at = stick): Promise<void> {
+  await putFile(at, { id: newId(), name: recordingName(when), seconds: l.length / rate }, encodeWav(l, r, rate))
+  if (at === stick) usbStore.setState((s) => ({ pick: s.files.length - 1 }))
 }
 
 function receive(m: FromX32Worklet) {
@@ -259,13 +238,12 @@ function receive(m: FromX32Worklet) {
 
 /** Puts files from the computer on the stick. */
 export async function usbAddFiles(files: File[]): Promise<void> {
+  const at = stick
   await usbInit()
   for (const file of files) {
     const bytes = await file.arrayBuffer()
     const w = decodeWav(bytes)
-    const f: Stored = { id: newId(), name: file.name.slice(0, 64), seconds: w ? w.l.length / w.rate : 0, bytes, added: Date.now() }
-    await putFile(f)
-    usbStore.setState({ files: [...usbStore.getState().files, { id: f.id, name: f.name, seconds: f.seconds }] })
+    await putFile(at, { id: newId(), name: file.name.slice(0, 64), seconds: w ? w.l.length / w.rate : 0 }, bytes)
   }
 }
 
@@ -273,9 +251,9 @@ export async function usbAddFiles(files: File[]): Promise<void> {
 export async function usbDownload(k = usbStore.getState().pick): Promise<void> {
   const f = usbStore.getState().files[k]
   if (!f) return
-  const stored = await getFile(f.id)
-  if (!stored || typeof document === 'undefined') return
-  const url = URL.createObjectURL(new Blob([stored.bytes], { type: f.name.toLowerCase().endsWith('.wav') ? 'audio/wav' : 'application/octet-stream' }))
+  const bytes = await readFile<ArrayBuffer>(stick, f.id)
+  if (!bytes || typeof document === 'undefined') return
+  const url = URL.createObjectURL(new Blob([bytes], { type: f.name.toLowerCase().endsWith('.wav') ? 'audio/wav' : 'application/octet-stream' }))
   const a = document.createElement('a')
   a.href = url
   a.download = f.name
@@ -288,9 +266,11 @@ export async function usbDelete(k = usbStore.getState().pick): Promise<void> {
   const s = usbStore.getState()
   const f = s.files[k]
   if (!f || (k === s.loaded && s.status !== 'stop')) return
-  await deleteFile(f.id)
   const files = s.files.filter((_, i) => i !== k)
   usbStore.setState({ files, pick: Math.min(s.pick, Math.max(0, files.length - 1)), loaded: s.loaded === k ? -1 : s.loaded > k ? s.loaded - 1 : s.loaded })
+  const at = stick
+  await writeList(at, files)
+  await dropFiles(at, [f.id])
 }
 
 /** "02:15" */

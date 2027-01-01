@@ -5,7 +5,7 @@ import { setHeadAmpHpf } from '@audiovibe/engine'
 import { haKey, rioHa, rioHpfHz, rioState, withMixerHa, type RioState } from './rioSync'
 import { dm7ToRio, putRioHa, rioToDm7, type Dm7Ha } from './dm7Rio'
 import { gainsToSet } from '../../domain/uploads'
-import { markStartup, mixerStartup, pm7Moves, savedStartup, setDeviceState, sourceDevices, type Workspace } from '../../domain/workspace'
+import { markStartup, mixerStartup, pm7Moves, savedStartup, setDeviceState, sourceDevices, stickOf, type Workspace } from '../../domain/workspace'
 import { usePanelStore } from '../../state/PanelProvider'
 /** Like the CL5 (AudioHost CL5_SAVE_MS): a change is written at most this long after. */
 const SAVE_MS = 1500
@@ -17,6 +17,8 @@ const canPlay = typeof AudioContext !== 'undefined'
 export interface RioMixer<S extends { channels: Dm7Ha[] }> {
   state: () => S | null
   load: (deviceId: string | null, state: S | null) => void
+  /** The USB stick of this project's mixer. */
+  setStick: (key: string) => void
   setNetwork: (units: number[]) => void
   /** The Rios on the network with their device types (yalnız PM7: HY SLOT2 DEVICE LIST). */
   setDevices?: (list: { unit: number; type: string }[]) => void
@@ -216,6 +218,7 @@ export function RioMixerHost<S extends { channels: Dm7Ha[] }>({ ws, deviceId, mi
     void mixer().then((mix) => {
       if (!alive) return
       const saved = latest.current.deviceState?.[deviceId]
+      mix.setStick(stickOf(latest.current, deviceId))
       mix.load(deviceId, saved === undefined ? opening(mix, latest.current) : mix.parse(saved))
       startup.current = mixerStartup(latest.current)
       followed.current = latest.current

@@ -24,7 +24,7 @@ interface Row {
   name: string
   notes: string
   /** deviceState: 2. sürümden beri gzip'li metin (packJson); 1. sürümde düz nesne. */
-  data: Pick<Workspace, 'devices' | 'cables' | 'sources' | 'listen' | 'uploads' | 'rackSource'> & { deviceState?: Workspace['deviceState'] | string }
+  data: Pick<Workspace, 'devices' | 'cables' | 'sources' | 'listen' | 'uploads' | 'rackSource' | 'sticks'> & { deviceState?: Workspace['deviceState'] | string }
   format_version: number
   created_at: string
   updated_at: string
@@ -35,7 +35,7 @@ const FORMAT_VERSION = 2
 // Cihaz ayarları (CL5 kaydı ~800 KB) sıkıştırılarak yazılır; geri kalanı okunur hâlde kalır.
 const toRow = async (ws: Workspace): Promise<Row> => ({
   id: ws.id, kind: ws.kind, name: ws.name.slice(0, 200), notes: ws.notes.slice(0, NOTES_MAX),
-  data: { devices: ws.devices, cables: ws.cables, sources: ws.sources, ...(ws.deviceState && { deviceState: await packJson(ws.deviceState) }), ...(ws.listen && { listen: ws.listen }), ...(ws.uploads?.length && { uploads: ws.uploads }), ...(ws.rackSource && { rackSource: true }) },
+  data: { devices: ws.devices, cables: ws.cables, sources: ws.sources, ...(ws.deviceState && { deviceState: await packJson(ws.deviceState) }), ...(ws.listen && { listen: ws.listen }), ...(ws.uploads?.length && { uploads: ws.uploads }), ...(ws.rackSource && { rackSource: true }), ...(ws.sticks && { sticks: ws.sticks }) },
   format_version: FORMAT_VERSION, created_at: ws.createdAt, updated_at: ws.updatedAt,
 })
 
@@ -45,7 +45,7 @@ const fromRow = async (r: Row): Promise<Workspace | null> => {
   const ws = readStored({
     id: r.id, kind: r.kind, name: r.name, notes: r.notes ?? '',
     devices: r.data?.devices ?? [], cables: r.data?.cables ?? [], sources: r.data?.sources,
-    deviceState: isPacked(ds) ? await unpackJson(ds) : ds, listen: r.data?.listen, uploads: r.data?.uploads, rackSource: r.data?.rackSource,
+    deviceState: isPacked(ds) ? await unpackJson(ds) : ds, listen: r.data?.listen, uploads: r.data?.uploads, rackSource: r.data?.rackSource, sticks: r.data?.sticks,
     createdAt: r.created_at, updatedAt: r.updated_at,
   })
   return ws && normalizeWorkspace(ws)

@@ -4,7 +4,7 @@
 // site has none, so SAVE downloads the whole console as a JSON file and LOAD opens one (CLAUDE.md
 // rule 6). SAVE also downloads the console as a CL settings file (.CLF, RM p211) that CL Editor and a
 // real console read, and LOAD opens a .CLF: only the values whose place in the file is known travel
-// (model/clfConsole.ts, docs/kaynaklar/cl5-clf-bicimi.md). The list shows the files saved or loaded since the page opened. COPY, PASTE, DELETE,
+// (model/clfConsole.ts, docs/kaynaklar/cl5-clf-bicimi.md). The list shows the files saved or loaded on this project's console (ui/drive.ts). COPY, PASTE, DELETE,
 // MAKE DIR and FORMAT work on the drive itself, which the site does not have: they stay dim.
 // Load/Save do not work in PREVIEW mode (RM p101).
 
@@ -15,6 +15,7 @@ import { useStore } from '../../store'
 import { useFrontPanel } from '../../frontPanelStore'
 import { parseConsole, saveFileName, serializeConsole, withDanteSetup } from '../../../model/saveLoad'
 import { Window } from './Window'
+import { remember, useDrive } from '../../drive'
 import { clfToConsole, consoleToClf, isClf } from '../../../model/clfConsole'
 import clfTemplateUrl from '../../../model/clf-fixtures/01-bos.CLF?url'
 
@@ -31,12 +32,6 @@ const download = (blob: Blob, name: string) => {
   URL.revokeObjectURL(url)
 }
 
-interface DriveFile {
-  name: string
-  stamp: Date
-}
-/** The "USB flash drive": files saved or loaded since the page opened (newest first). */
-const drive: DriveFile[] = []
 const ROWS = 14
 const two = (n: number) => String(n).padStart(2, '0')
 const stampDate = (d: Date) => `${two(d.getMonth() + 1)}/${two(d.getDate())}/${d.getFullYear()}`
@@ -45,17 +40,13 @@ const stampTime = (d: Date) => `${two(d.getHours())}:${two(d.getMinutes())}:${tw
 export function SaveLoadWindow() {
   const p = useStore((s) => s.surface.popup)
   const preview = useStore((s) => s.preview !== null)
+  const drive = useDrive((s) => s.files)
   const input = useRef<HTMLInputElement>(null)
   if (p?.kind !== 'SAVE_LOAD') return null
   const { editPopup, loadConsole } = useStore.getState()
   // factory: on, as lit on the RM p212 screenshot. TODO(verify)
   const withDante = p.withDante ?? true
   const say = (message: string) => editPopup((x) => x.kind === 'SAVE_LOAD' && void (x.message = message))
-  const remember = (name: string, stamp: Date) => {
-    const at = drive.findIndex((f) => f.name === name)
-    if (at >= 0) drive.splice(at, 1)
-    drive.unshift({ name, stamp })
-  }
   const save = () => {
     const now = consoleNow(useStore.getState().console.system.clock)
     const name = saveFileName(now)
@@ -68,7 +59,7 @@ export function SaveLoadWindow() {
     void getTemplate()
       .then((t) => {
         download(new Blob([consoleToClf(c, t) as BlobPart], { type: 'application/octet-stream' }), clfName)
-        drive.splice(drive[0]?.name === name ? 1 : 0, 0, { name: clfName, stamp: now })
+        remember(clfName, now, useDrive.getState().files[0]?.name === name ? 1 : 0)
         say(`Saved ${name}, ${clfName}`)
       })
       .catch(() => say(`${clfName} could not be saved`))
@@ -139,7 +130,7 @@ export function SaveLoadWindow() {
                 <span className="svl-c2" />
                 <span className="svl-c3" />
                 <span className="svl-c4">{f ? 'ALL' : ''}</span>
-                <span className="svl-c5">{f ? <>{stampDate(f.stamp)}<br />{stampTime(f.stamp)}</> : ''}</span>
+                <span className="svl-c5">{f ? <>{stampDate(new Date(f.stamp))}<br />{stampTime(new Date(f.stamp))}</> : ''}</span>
               </div>
             )
           })}

@@ -1,10 +1,11 @@
 import i18n from '../i18n'
 import { deleteTracks } from '../data/audioStore'
+import { dropSticks } from '@audiovibe/device-kit/stick'
 import { createStore } from 'zustand'
 import { isWorkspaceKey, localRepo, type LocalRepo } from '../data/repo'
 import { IMPORT_ERRORS, importWorkspace } from '../domain/fileFormat'
 import type { Msg } from '../domain/message'
-import { addDevice, emptyWorkspace, type Workspace, normalizeWorkspace } from '../domain/workspace'
+import { addDevice, emptyWorkspace, sticksOf, type Workspace, normalizeWorkspace } from '../domain/workspace'
 
 export const AUTOSAVE_MS = 800
 /** Durmadan gelen değişiklikler (çalarken cihaz ayarları) kaydı bundan uzun bekletemez. */
@@ -71,6 +72,8 @@ export function createPanelStore(deps: { repo: LocalRepo; newId?: () => string; 
   const timers = new Map<string, ReturnType<typeof setTimeout>>()
   const firstPending = new Map<string, number>()
   let writing = 0
+  /** Per project: the taken-out mixers whose USB recordings were deleted. */
+  const swept = new Map<string, string>()
 
   return createStore<PanelState>()((set, get) => {
     const isPending = () => timers.size > 0 || writing > 0
@@ -78,12 +81,23 @@ export function createPanelStore(deps: { repo: LocalRepo; newId?: () => string; 
       writing++
       try {
         await repo.save(ws)
+        // A mixer taken out of the saved project: its USB recordings leave this browser.
+        const key = JSON.stringify(ws.sticks ?? null)
+        if (ws.sticks && repo.available && swept.get(ws.id) !== key) {
+          swept.set(ws.id, key)
+          void dropSticks(ws.id, sticksOf(ws))
+        }
       } finally {
         writing--
         set({ storageOk: repo.available, storageFull: !!repo.full, pending: isPending() })
       }
     }
     const add = (ws: Workspace) => set({ workspaces: byNewest([ws, ...get().workspaces.filter((w) => w.id !== ws.id)]) })
+    /** A blank page thrown away unsaved takes its USB recordings with it. */
+    const dropDraft = () => {
+      const d = get().draft
+      if (d && !get().workspaces.some((w) => w.id === d.id)) void dropSticks(d.id)
+    }
     const find = (id: string) => {
       const ws = get().workspaces.find((w) => w.id === id)
       if (!ws) throw new Error(`Workspace not found: ${id}`)
@@ -115,6 +129,7 @@ export function createPanelStore(deps: { repo: LocalRepo; newId?: () => string; 
       },
 
       openBlank() {
+        dropDraft()
         const ws = emptyWorkspace({ id: newId(), kind: 'work', name: i18n.t('defaults.work'), now: now().toISOString() })
         set({ draft: ws, draftDirty: false })
         return ws
@@ -136,6 +151,7 @@ export function createPanelStore(deps: { repo: LocalRepo; newId?: () => string; 
       },
 
       discardDraft() {
+        dropDraft()
         set({ draft: null, draftDirty: false })
       },
 
@@ -195,6 +211,7 @@ export function createPanelStore(deps: { repo: LocalRepo; newId?: () => string; 
         const left = get().workspaces
         const unused = (gone?.uploads ?? []).map((c) => c.id).filter((u) => !left.some((w) => w.uploads?.some((c) => c.id === u)))
         void deleteTracks(unused).catch(() => {})
+        void dropSticks(id)
         await repo.remove(id)
       },
 

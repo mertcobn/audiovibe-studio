@@ -3,6 +3,7 @@
 
 export { loadDm7, setDm7Network, editDm7, replaceDm7, onDm7Edit, dm7Live } from './live'
 export { startDm7Audio, stopDm7Audio, dm7Meters } from './audio/engine'
+export { setStick } from './recorder'
 export { createDm7State, parseDm7State, GAIN_MIN, GAIN_MAX, type Dm7State } from './model/state'
 export { convertStartup, startupState, type Dm7Startup } from './model/startup'
 export { activeInputs, channelPorts } from './model/patch'

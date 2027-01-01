@@ -27,8 +27,22 @@ export interface Workspace {
   listen?: Listen
   /** PM7 ile RPio622 bir araya geldi, kaynak bir kez RPio622'ye verildi (`homeSource`): elle geri takılan kablo bir daha taşınmaz. */
   rackSource?: true
+  /** Bu kimlikle kaç mikser çıkarıldı: aynı kimliği alan yenisi boş bir USB bellekle açılır (`stickOf`). */
+  sticks?: Record<string, number>
   createdAt: string
   updatedAt: string
+}
+
+/** USB kaydedicisi olan mikserler (kayıtları bu tarayıcıda, device-kit stick.ts). */
+const STICK_MIXERS = ['x32', 'dm7', 'pm7']
+/** Mikserin USB belleğinin adı: her projenin her mikserinde ayrı. */
+export const stickOf = (ws: Workspace, deviceId: string): string => `${ws.id}/${deviceId}/${ws.sticks?.[deviceId] ?? 0}`
+export const sticksOf = (ws: Workspace): string[] => ws.devices.filter((d) => STICK_MIXERS.includes(d.type)).map((d) => stickOf(ws, d.id))
+/** Kayıttan okunan `sticks`; bozuk sayılar düşer. */
+export function parseSticks(raw: unknown): Workspace['sticks'] {
+  if (!raw || typeof raw !== 'object') return undefined
+  const kept = Object.entries(raw).filter(([id, n]) => id !== '__proto__' && Number.isSafeInteger(n) && (n as number) > 0)
+  return kept.length ? Object.fromEntries(kept) : undefined
 }
 
 /**
@@ -627,8 +641,10 @@ export function removeDevice(ws: Workspace, deviceId: string): Workspace {
   ws = leaveRack(ws, deviceId)
   const p = `${deviceId}:`
   const { [deviceId]: _gone, ...deviceState } = ws.deviceState ?? {}
+  const stick = ws.devices.some((d) => d.id === deviceId && STICK_MIXERS.includes(d.type))
   const left: Workspace = {
     ...ws,
+    ...(stick && { sticks: { ...ws.sticks, [deviceId]: (ws.sticks?.[deviceId] ?? 0) + 1 } }),
     ...(ws.deviceState && { deviceState }),
     ...(ws.listen && { listen: { ...ws.listen, on: ws.listen.on.filter((id) => id !== deviceId) } }),
     devices: ws.devices.filter((d) => d.id !== deviceId),

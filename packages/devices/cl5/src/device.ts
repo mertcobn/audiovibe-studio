@@ -19,6 +19,7 @@ import { rioStage, type Hear, type Listener } from '@audiovibe/engine'
 import { Console, CANVAS_H, CANVAS_W } from './ui/Console'
 import { RearPanel, REAR_H, REAR_W, type RearPanelProps } from './ui/RearPanel'
 import { useFrontPanel } from './ui/frontPanelStore'
+import { loadDrive, useDrive } from './ui/drive'
 import { liveConsole, processing, useStore } from './ui/store'
 import { mountNetwork, setNetwork, setPeer, useNetwork } from './ui/network'
 import type { ConsoleState } from './model/console'
@@ -40,9 +41,19 @@ export function CL5RearView(props: RearPanelProps) {
 }
 export type { RearJack, RearPanelProps } from './ui/RearPanel'
 
-/** The whole console and its front-panel knobs, as the CL5's save file (an object, ready for JSON). */
+/** What the project keeps of the CL5: its save file (an object, ready for JSON) and the list of SAVE/LOAD. */
 export function exportState(): unknown {
-  return JSON.parse(exportFile())
+  const { files } = useDrive.getState()
+  return { ...JSON.parse(exportFile()), ...(files.length && { usbFiles: files }) }
+}
+
+/** The windows, copy buffers and SAVE/LOAD list on screen are the last console's, maybe another project's. */
+function clearSurface(usbFiles?: unknown): void {
+  useStore.getState().editSurface((s) => {
+    s.popup = s.chSelect = s.portSelect = s.rackSelect = null
+    s.eqBuffer = s.dynBuffer = s.geqBuffer = s.peqBuffer = s.premiumBuffer = s.fxBuffer = null
+  })
+  loadDrive(usbFiles)
 }
 
 /** The CL5's save file as text (SETUP → SAVE/LOAD, RM p211-216). */
@@ -57,7 +68,10 @@ export function fileName(): string {
 export function parseFile(text: string): { ok: true; state: unknown } | { ok: false; error: string } {
   const r = parseConsole(text)
   // a file saved under the project's old name (cl5-demo-learning) is kept under the new one
-  return r.ok ? { ok: true, state: { ...JSON.parse(text), app: SAVE_APP } } : { ok: false, error: r.error }
+  if (!r.ok) return { ok: false, error: r.error }
+  // the SAVE/LOAD list of the project it came from stays there
+  const { usbFiles: _list, ...state } = JSON.parse(text)
+  return { ok: true, state: { ...state, app: SAVE_APP } }
 }
 
 /** The empty CL Editor file that a .CLF starts from (fetched once). */
@@ -100,6 +114,7 @@ export function clfToState(bytes: Uint8Array, mode: Startup = startupMode()): un
 
 /** Factory console (Scene 000) with the line check, front-panel knobs at the site defaults. */
 export function resetState(): void {
+  clearSurface()
   silentLoad(() => {
     useStore.getState().loadConsole(startupConsole())
     useFrontPanel.getState().loadPanel(createFrontPanel())
@@ -135,6 +150,7 @@ export function importState(data: unknown): boolean {
     return false
   }
   const { console: loaded, frontPanel } = r
+  clearSurface((data as { usbFiles?: unknown }).usbFiles)
   silentLoad(() => {
     useStore.getState().loadConsole(loaded)
     useFrontPanel.getState().loadPanel(frontPanel)
@@ -143,13 +159,15 @@ export function importState(data: unknown): boolean {
   return true
 }
 
-/** Called when the console memory or a front-panel knob changes (not when only a selection changes). */
+/** Called when the console memory, a front-panel knob or the SAVE/LOAD list changes (not when only a selection changes). */
 export function onStateChange(cb: () => void): () => void {
   const a = useStore.subscribe((s, old) => s.console !== old.console && cb())
   const b = useFrontPanel.subscribe((s, old) => s.panel !== old.panel && cb())
+  const d = useDrive.subscribe(() => cb())
   return () => {
     a()
     b()
+    d()
   }
 }
 
