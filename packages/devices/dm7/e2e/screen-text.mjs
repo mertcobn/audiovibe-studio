@@ -31,6 +31,7 @@ states.push(['us', us, []], ['us-login', us, ['user-current']], ['us-pass', { ..
   ['us-guest', us, ['save-cancel', 'key-close', 'user-guest']], ['io-setup', io(0), []], ['io-mount', io(0), ['dante-page-1', 'mount-refresh']], ['io-none', io(0), ['mount-3']], ['io-list', io(0), ['dsel-list', 'dsel-row-2']], ['io-sup', io(0), ['dsel-supported', 'dsel-unit-up', 'dsel-unit-up']],
   ['io-dvs', io(0), ['dsel-ok', 'mount-4', 'dsel-dvs']], ['io-dev', io(1), []], ['io-ha', io(1), ['dio-ha-1']], ['io-cons', io(2), []], ['io-oin', io(2), ['cio-in-1']], ['io-oout', io(2), ['oin-close', 'cio-out-1', 'out-assign-1', 'out-delay-1', 'out-ms-1']], ['io-view', io(2), ['out-view']],
   ['io-aesin', io(2), ['view-close', 'oout-close', 'cio-aes']], ['io-aesout', io(2), ['aes-page-1', 'out-assign-17', 'out-src-1']], ['io-dout', io(2), ['aes-close', 'cio-dante', 'out-assign-19']], ['io-pin', io(3), []], ['io-src', io(3), ['dp-in-1']], ['io-pout', io(3), ['dp-src-close', 'dp-page-1']], ['io-dst', io(3), ['dp-out-1']])
+states.push(['mon-tab', { screen: 'monitor', tab: 0 }, ['mon-side-1']], ['mon-speaker', { screen: 'monitor', tab: 0 }, ['mon-speaker-setup']], ['mon-speaker-port', { screen: 'monitor', tab: 0 }, ['speaker-alt1-l']])
 const only = process.argv[4]?.split(',')
 if (only) states.splice(0, states.length, ...states.filter(([n]) => only.includes(n)))
 const report = []

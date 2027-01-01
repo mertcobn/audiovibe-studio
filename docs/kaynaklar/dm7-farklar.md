@@ -116,7 +116,7 @@ Kaynak: DM7 Reference Manual, BUS SETUP (Send Point), PATCH, D.OUT, INSERT, MONI
 - **RECORDER:** Save File kaydı seçili Rec Format'ın hızında ve biçiminde indirir.
 - **LOUDNESS METER:** sınır Target + Tolerance; aşılınca Short-Term değeri kırmızı olur.
 - **TODO(verify), gerçek cihaz ister:** noktaların ve Follow'un fabrika değerleri; monitörde Center'ın kaynağı (bizde MONO yapılmış STEREO B); Roll-out'un ikinci seçeneği (This Bay); loudness'ta aşma rengi.
-- **Açık:** BUS SETUP'ın MT 1-12 sekmesi; Dimmer on CUE/TB; Speaker Select ve Setup Speaker; Source Select Mode Mix; CUE insert; çıkış kanalı insert'leri.
+- **Açık:** BUS SETUP'ın MT 1-12 sekmesi; Dimmer on CUE/TB; Source Select Mode Mix; CUE insert; çıkış kanalı insert'leri.
 
 ## Ekleme · 1 Ocak 2027: User Key, Dante cihazları, CONSOLE I/O
 
@@ -129,3 +129,4 @@ Kaynak: DM7 Reference Manual, BUS SETUP (Send Point), PATCH, D.OUT, INSERT, MONI
 - **Bilerek farklı:** EQ Rack yetkisi 16 yer (sitede 16 EQ var, kılavuzda 32). Bir AES/EBU jakı sitede tek sinyal taşır; çiftin iki kanalı çıkış ayarlarını paylaşır. Automixer yetkisi yok (Mert automixer'ı istemedi).
 - **Hâlâ açık:** DANTE PATCH Library, PY OUT (kart yok), D3'ün I/O DEVICE: OUTPUT penceresi (s.193; çıkış jakları DANTE PATCH'e götürür), Custom Fader, User Defined Knobs ve Keys ekranları.
 - **Yapılmayacak:** DM7 Control ünitesi (Mert, 1 Ocak 2027).
+- **MONITOR (s.226-228), 1 Ocak 2027:** Speaker Select (MAIN, ALT1, ALT2), Setup Speaker ve ayrı DIM A / DIM B. MAIN, PATCH'te MONITOR A'nın olduğu portlardır; ALT1 ve ALT2'nin portları Setup Speaker'da seçilir ve yalnız monitöre çalışır. CUE'lanan MATRIX artık duyulur.
