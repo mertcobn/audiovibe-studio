@@ -1,5 +1,5 @@
 // SETUP › SAVE/LOAD (OM p.344-352); the CSV files are in csv.ts. The USB flash drive is the computer, as on the
-// DM7's USB1: SAVE writes a .PM7ALL (ALL) or .PM7PART (SCENE and the rest) and audiovibe's JSON file beside it (docs/mikser-dosyasi.md), LOAD
+// DM7's USB1, and what is saved stays in the browser too (live.ts), in the project's folders of the window: SAVE writes a .PM7ALL (ALL) or .PM7PART (SCENE and the rest) and audiovibe's JSON file beside it (docs/mikser-dosyasi.md), LOAD
 // opens either. Yamaha does not publish the .PM7ALL layout, so the one written here is this site's own (a JSON header naming it,
 // then the console's settings): a real CSD-R7 will not open it, and a real console's file is refused. The model only asks for a
 // file (`ui.file`, a counter and the request, as the recorder's `recorder.cmd`); live.ts writes and reads it.
@@ -44,8 +44,14 @@ type Libs = Record<string, LibItem[]>
 /** The presets of a kind of data, with the library each is in. */
 export const presets = (libs: Partial<Libs> | undefined, x: FileData): { lib: string; item: LibItem }[] =>
   (x.libs ?? []).flatMap((lib) => (libs?.[lib] ?? []).filter((item) => !x.of || item.type === x.of).map((item) => ({ lib, item })))
-/** What is on the drive: files saved or loaded in this console. */
-export interface UsbFile { name: string; comment: string; type: string; stamp: string; lock: boolean }
+/** What is on the drive: files saved or loaded in this console, and its directories (type DIR). `dir`: the directory it is in, '' the top one, 'SHOWS/DAY1'. */
+export interface UsbFile { name: string; comment: string; type: string; stamp: string; lock: boolean; dir: string }
+export const DIR = '[DIR]'
+export const FILES_MAX = 200
+/** Where a file is: 'SHOWS/DAY1/A.PM7ALL'. */
+export const pathOf = (f: { dir: string; name: string }) => (f.dir ? `${f.dir}/${f.name}` : f.name)
+const named = (s: S, name: string) => s.usbFiles.find((x) => x.dir === s.ui.fs.dir && x.name.toLowerCase() === name.toLowerCase())
+const extOf = (name: string) => /\.\w+$/.exec(name)?.[0] ?? ''
 
 /** What a settings file keeps: everything but the screens and the network the console found. */
 function settingsOf(s: Pm7State): Partial<Pm7State> {
@@ -186,12 +192,41 @@ export const stamp = (now = new Date()) => `${now.getFullYear()}.${two(now.getMo
 /** As the list shows it, on two lines (online manual p.870). */
 export const stampLines = (v: string): string[] => { const m = /^(\d+)\.(\d+)\.(\d+) (\d+):(\d+)(?::(\d+))?/.exec(v); return m ? [`${m[2]} / ${m[3]} / ${m[1]}`, `${m[4]} : ${m[5]} : ${m[6] ?? '00'}`] : [v] }
 
-/** Puts a file on the drive's list (saved or loaded), the newest first. */
-export function listFile(d: D, f: UsbFile): void {
-  d.usbFiles = [f, ...d.usbFiles.filter((x) => x.name !== f.name)].slice(0, 50)
+/** Puts a file on the drive's list (saved or loaded), in the open directory, the newest first and chosen. */
+export function listFile(d: D, f: Omit<UsbFile, 'dir'>): void {
+  const { dir } = d.ui.fs
+  d.usbFiles = [{ ...f, dir }, ...d.usbFiles.filter((x) => x.dir !== dir || x.name !== f.name)]
+  // a full drive loses its oldest file, never a directory
+  if (d.usbFiles.length > FILES_MAX) { const old = d.usbFiles.findLastIndex((x) => x.type !== DIR && !x.lock); d.usbFiles.splice(old > 0 ? old : FILES_MAX, 1) }
+  d.ui.fs.row = 0
 }
 /** The text the keyboard of the save window writes into. */
-export const fileText = (s: S) => ({ get: () => (s.ui.fs.field === 'comment' ? s.ui.fs.comment : s.ui.fs.name), set: (v: string) => { if (s.ui.fs.field === 'comment') s.ui.fs.comment = v; else s.ui.fs.name = v }, max: s.ui.fs.field === 'comment' ? COMMENT_MAX : NAME_MAX })
+export const fileText = (s: S) => (NAMING[s.ui.sub] ? { get: () => s.ui.fs.text, set: (v: string) => { s.ui.fs.text = v }, max: s.ui.sub === 'sl-comment' ? COMMENT_MAX : NAME_MAX } : saveText(s))
+const saveText = (s: S) => ({ get: () => (s.ui.fs.field === 'comment' ? s.ui.fs.comment : s.ui.fs.name), set: (v: string) => { if (s.ui.fs.field === 'comment') s.ui.fs.comment = v; else s.ui.fs.name = v }, max: s.ui.fs.field === 'comment' ? COMMENT_MAX : NAME_MAX })
+/** The keyboard windows of the list, with the name of their button (OM p.351-352). */
+export const NAMING: Record<string, { title: string; label: string; ok: string }> = {
+  'sl-mkdir': { title: 'MAKE DIR', label: 'DIRECTORY NAME', ok: 'MAKE' }, 'sl-paste': { title: 'PASTE', label: 'FILE NAME', ok: 'PASTE' },
+  'sl-rename': { title: 'FILE NAME EDIT', label: 'FILE NAME', ok: 'RENAME' }, 'sl-comment': { title: 'COMMENT EDIT', label: 'COMMENT', ok: 'SET' },
+}
+const openNaming = (d: D, sub: string, text: string) => { d.ui.sub = sub; d.ui.fs.text = text; d.ui.kbd.caret = text.length }
+const cleanName = (v: string) => v.trim().replace(/[^\w .-]/g, '_').slice(0, NAME_MAX)
+/** What MAKE, PASTE, RENAME or SET does; a name that is there already is refused (OM p.351-352). */
+function putName(d: D): void {
+  const u = d.ui.fs
+  const f = chosenFile(d)
+  const what = d.ui.sub
+  const name = cleanName(u.text)
+  if (what === 'sl-comment') { if (f && !f.lock) d.usbFiles[f.at].comment = u.text.slice(0, COMMENT_MAX); d.ui.sub = ''; return }
+  if (!name || (what !== 'sl-mkdir' && what !== 'sl-paste' && (!f || f.lock))) return
+  const full = what === 'sl-mkdir' ? name : name + extOf(what === 'sl-paste' ? u.clip!.name : f!.name)
+  const there = named(d, full)
+  if (there && !(what === 'sl-rename' && there === d.usbFiles[f!.at])) { d.ui.over = `ERROR|${full} already exists.|`; return }
+  if (what === 'sl-mkdir') listFile(d, { name: full, comment: '', type: DIR, stamp: stamp(), lock: false })
+  else if (what === 'sl-paste') { listFile(d, { ...u.clip!, name: full, stamp: stamp(), lock: false }); ask(d, `paste|${pathOf(d.usbFiles[0])}`) }
+  else if (full !== f!.name) { const was = pathOf(f!); d.usbFiles[f!.at].name = full; ask(d, `move|${was}|${pathOf(d.usbFiles[f!.at])}`) }
+  d.ui.sub = ''
+}
+
 /** The type of the file SAVE would write, '' when there is nothing of it to save. */
 export const saveType = (s: S): string => { const { tab, data } = s.ui.fs; return tab === 'ALL' ? 'ALL' : contents(s as Pm7State)[data] ? data : '' }
 export function pressFile(d: D, verb: string, a: string): boolean {
@@ -212,15 +247,32 @@ export function pressFile(d: D, verb: string, a: string): boolean {
       const type = saveType(d)
       if (!u.name.trim() || !type) return true
       const name = fileName(u.name, type)
-      const old = d.usbFiles.find((x) => x.name === name)
+      const old = named(d, name)
       if (old?.lock) { d.ui.over = `ERROR|${name} is write protected.|`; return true }
       if (a !== 'ok' && old) { d.ui.over = `CONFIRMATION|Overwrite ${name}?|sl-write~ok`; return true }
-      ask(d, `save|${type}|${u.name}|${u.comment}`)
+      ask(d, `save|${type}|${u.name}|${u.comment.replaceAll('|', ' ')}`)
       listFile(d, { name, comment: u.comment, type, stamp: stamp(), lock: false })
       d.ui.sub = ''
       return true
     }
-    case 'sl-load': ask(d, 'load'); return true
+    // the chosen file; one this browser does not have is looked for on the computer
+    case 'sl-load': { const f = chosenFile(d); ask(d, f && f.type !== DIR ? `load|${pathOf(f)}` : 'load'); return true }
+    // VOLUME NAME: files of the computer come into the open directory
+    case 'sl-volume': ask(d, d.ui.popup === 'setup/csv' ? 'bring|csv' : 'bring'); return true
+    case 'sl-open': { const f = d.usbFiles[Number(a)]; if (f?.type === DIR) { u.dir = pathOf(f); u.row = -1 } return true }
+    case 'sl-up': {
+      if (!u.dir) return true
+      const from = u.dir
+      u.dir = from.includes('/') ? from.slice(0, from.lastIndexOf('/')) : ''
+      u.row = d.usbFiles.findIndex((x) => x.type === DIR && pathOf(x) === from)
+      return true
+    }
+    case 'sl-mkdir': openNaming(d, verb, ''); return true
+    case 'sl-copy': { const f = chosenFile(d); if (f && f.type !== DIR) { u.clip = { name: f.name, comment: f.comment, type: f.type }; ask(d, `copy|${pathOf(f)}`) } return true }
+    case 'sl-paste': if (canPaste(d)) openNaming(d, verb, u.clip!.name.slice(0, -extOf(u.clip!.name).length || undefined)); return true
+    case 'sl-rename': { const f = chosenFile(d); if (f && !f.lock && f.type !== DIR) openNaming(d, verb, f.name.slice(0, -extOf(f.name).length || undefined)); return true }
+    case 'sl-comment': { const f = chosenFile(d); if (f && !f.lock) openNaming(d, verb, f.comment); return true }
+    case 'sl-name-ok': if (NAMING[d.ui.sub]) putName(d); return true
     case 'll-src': chooseSource(d, Number(a)); return true
     case 'll-to': u.to = Number(a) || u.to; return true
     case 'll-check': { const i = Number(a); u.checks = u.checks.includes(i) ? u.checks.filter((x) => x !== i) : [...u.checks, i].sort((x, y) => x - y); u.multi = true; u.to = sources(d)[u.checks[0]]?.no ?? u.to; return true }
@@ -235,30 +287,34 @@ export function pressFile(d: D, verb: string, a: string): boolean {
       d.ui.sub = ''
       return true
     case 'sl-row': u.row = Number(a); return true
-    case 'sl-lock': { const f = d.usbFiles[Number(a)]; if (f) f.lock = !f.lock; return true }
+    case 'sl-lock': { const f = d.usbFiles[Number(a)]; if (f && f.type !== DIR) f.lock = !f.lock; return true }
     case 'sl-delete': {
       const f = chosenFile(d)
-      if (!f || f.lock) return true
+      // a directory cannot be deleted (OM p.351)
+      if (!f || f.lock || f.type === DIR) return true
       if (a !== 'ok') { d.ui.over = `CONFIRMATION|Delete ${f.name}?|sl-delete~ok`; return true }
       const next = sortedFiles(d)
       const at = next.findIndex((x) => x.at === f.at)
       const to = next[at + 1] ?? next[at - 1]
       d.usbFiles.splice(f.at, 1)
-      u.row = to ? d.usbFiles.findIndex((x) => x.name === to.name) : 0
+      u.row = to ? d.usbFiles.findIndex((x) => x.dir === u.dir && x.name === to.name) : 0
+      ask(d, `drop|${pathOf(f)}`)
       return true
     }
     case 'sl-sort': u.sort = u.sort === a ? `-${a}` : a; return true
     case 'csv-export': if (a === 'ok') ask(d, 'csv-export'); else d.ui.over = 'CONFIRMATION|Export the CSV files?|csv-export~ok'; return true
-    case 'csv-import': if (a === 'ok') ask(d, 'csv-import'); else d.ui.over = 'CONFIRMATION|Import a CSV file?|csv-import~ok'; return true
+    case 'csv-import': { const f = chosenFile(d); const one = f && f.type !== DIR ? f : null; if (a === 'ok') ask(d, one ? `csv-import|${pathOf(one)}` : 'csv-import'); else d.ui.over = `CONFIRMATION|Import ${one?.name ?? 'a CSV file'}?|csv-import~ok`; return true }
   }
   return false
 }
-/** The drive's list as the window shows it, by the heading touched last. */
+/** PASTE is there once a file of this window is copied (OM p.351). */
+export const canPaste = (s: S) => !!s.ui.fs.clip && (s.ui.fs.clip.type === 'CSV') === (s.ui.popup === 'setup/csv')
+/** The open directory as the window shows it, directories first, by the heading touched last. */
 export function sortedFiles(s: S): (UsbFile & { at: number })[] {
   const key = s.ui.fs.sort.replace('-', '') as keyof UsbFile
   const down = s.ui.fs.sort.startsWith('-')
   const csv = s.ui.popup === 'setup/csv'
-  return s.usbFiles.map((f, at) => ({ ...f, at })).filter((f) => (f.type === 'CSV') === csv).sort((a, b) => (key in a ? String(a[key]).localeCompare(String(b[key])) * (down ? -1 : 1) : 0))
+  return s.usbFiles.map((f, at) => ({ ...f, at })).filter((f) => f.dir === s.ui.fs.dir && (f.type === DIR || (f.type === 'CSV') === csv)).sort((a, b) => Number(b.type === DIR) - Number(a.type === DIR) || (key in a ? String(a[key]).localeCompare(String(b[key])) * (down ? -1 : 1) : 0))
 }
 /** Where the chosen file stands in it. */
 export const fileAt = (s: S) => Math.max(0, sortedFiles(s).findIndex((f) => f.at === s.ui.fs.row))

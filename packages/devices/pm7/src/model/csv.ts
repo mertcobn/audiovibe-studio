@@ -1,8 +1,9 @@
-// CSV FILE EXPORT/IMPORT (OM p.352): channel names, colours and icons, and the input patch. The words of the cells, and the others an
+// CSV FILE EXPORT/IMPORT (OM p.352): channel names, colours and icons, and the input patch; the other patches are in csvPatch.ts. The words of the cells, and the others an
 // import takes, are Yamaha's (Data List p.57-59). TODO(verify) the columns and their headings, which it does not print.
 
 import type { Draft } from 'immer'
 import { COLOR_NAMES, type Pm7State } from './state'
+import { importPatch, patchFiles } from './csvPatch'
 import { RACK_INS } from './patch'
 
 type S = Pm7State | Draft<Pm7State>
@@ -67,6 +68,7 @@ export function csvFiles(s: S): [string, string][] {
     ['StName.csv', names(s.stereos, 'ST')],
     ['MuteDCAName.csv', [row(['No', 'Name', 'Color', 'Icon']), ...s.dcas.map((x, i) => row([`DCA${i + 1}`, x.name, colorWord(x.color), x.icon])), ...s.muteNames.map((n, i) => row([`MUTE${i + 1}`, n, '', '']))].join('\n')],
     ['InPatch.csv', [row(['No', 'INPUT A', 'INPUT B', 'A/B']), ...s.patch.inputs.map((p, i) => row([`CH${i + 1}`, portWord(p), portWord(s.patch.inputsB[i]), s.patch.useB[i] ? 'B' : 'A']))].join('\n')],
+    ...patchFiles(s, portWord).map(([name, rows]): [string, string] => [name, rows.map(row).join('\n')]),
   ]
 }
 function parseCsv(text: string): string[][] {
@@ -113,6 +115,6 @@ export function importCsv(d: D, name: string, text: string): boolean {
       d.patch.inputsB[i] = pb
       d.patch.useB[i] = ab.trim().toUpperCase() === 'B'
     }
-  } else return false
+  } else return importPatch(d, base, rows, readPort)
   return true
 }
