@@ -134,6 +134,9 @@ importers:
 
   packages/devices/cl5:
     dependencies:
+      '@audiovibe/device-kit':
+        specifier: workspace:*
+        version: link:../../device-kit
       '@audiovibe/engine':
         specifier: workspace:*
         version: link:../../engine
