@@ -9,7 +9,7 @@
 import { produce, type Draft } from 'immer'
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type RefObject } from 'react'
 import { PM7_CANVAS } from '../layout'
-import { canHold, holdKey, isMomentary, laneStrip, moveFader, pressButton, pressKey, pressTurn, pushKnob, shownFader, touchFader, turnKnob, turnTouch } from '../model/panel'
+import { BAY_TAGS, canHold, holdKey, isMomentary, laneStrip, moveFader, pressButton, pressKey, pressTurn, pushKnob, shownFader, touchFader, turnKnob, turnTouch } from '../model/panel'
 import { eventsRun, stepEvents } from '../model/events'
 import { settle } from '../model/links'
 import { stepLevel } from '../model/params'
@@ -29,14 +29,14 @@ const SLACK = 12
 const WHEEL_STEP = 40
 
 type Kind = 'key' | 'knob' | 'fader' | 'btn' | 'turn'
-interface Hold { kind: Kind; id: string; x: number; y: number; last: number; rest: number; from: number; moved: boolean; done: boolean; again?: boolean; timer?: ReturnType<typeof setTimeout> }
+interface Hold { kind: Kind; id: string; /** The screen it is on, -1 the panel. */ bay: number; x: number; y: number; last: number; rest: number; from: number; moved: boolean; done: boolean; again?: boolean; timer?: ReturnType<typeof setTimeout> }
 
-function partOf(target: EventTarget | null): { kind: Kind; id: string } | null {
+function partOf(target: EventTarget | null): { kind: Kind; id: string; bay: number } | null {
   const el = (target as Element | null)?.closest?.('[data-btn],[data-turn],[data-key],[data-knob],[data-fader]')
   if (!el) return null
   for (const kind of ['btn', 'turn', 'key', 'knob', 'fader'] as const) {
     const id = el.getAttribute(`data-${kind}`)
-    if (id) return { kind, id }
+    if (id) return { kind, id, bay: (BAY_TAGS as readonly (string | null)[]).indexOf(el.closest('[data-bay-screen]')?.getAttribute('data-bay-screen') ?? null) }
   }
   return null
 }
@@ -136,7 +136,7 @@ export function usePanel(svg: RefObject<SVGSVGElement | null>, state: Pm7State, 
         const s = heldKey((k) => k.kind === 'key' && k.id.startsWith('shift-'))
         if (s) s.done = true
         const on = !!s || latched || e.shiftKey
-        edit((d) => (h.kind === 'btn' ? pressButton : pressTurn)(d, h.id, on))
+        edit((d) => (h.kind === 'btn' ? pressButton(d, h.id, on, h.bay) : pressTurn(d, h.id, on)))
         if (latched) latch(false)
       }
       else if (h.kind === 'knob') {

@@ -7,19 +7,22 @@ import type { ReactNode } from 'react'
 import { BAY_TAGS, laneSend } from '../model/panel'
 import { sceneNo, sceneTitle } from '../model/scenes'
 import { CHANNELS, MATRICES, MIXES, type Pm7State } from '../model/state'
-import { hasSends, numOf, stripOf } from '../model/strips'
+import { numOf, stripOf } from '../model/strips'
 import { fmtDb } from './format'
-import { BAYS, dialPos } from './geo'
+import { BAYS } from './geo'
 import { JobScreen } from './Job'
 import { OnTop } from './Library'
 import { MeterScreen } from './MeterScreen'
 import { MonitorScreen } from './Monitor'
 import { PatchScreen } from './Patch'
-import { B, K, longName, moved, quad, S, Toolbar, type Px } from './Screens'
+import { B, K, longName, moved, quad, S, Toolbar, Turn, type Px } from './Screens'
 import { SceneScreen, StoreWindow } from './Scene'
 import { RackScreen } from './Rack'
 import { SetupScreen } from './Setup'
-import { ChannelWindow } from './Windows'
+import { ChannelWindow, Over } from './Windows'
+import { kit } from './windowParts'
+import { alone, rings, sofKnob } from '../model/screen'
+import { param } from '../model/params'
 import { OVERLAY_NOTICE } from '../model/sceneMenu'
 
 const p: Px = (x) => x
@@ -75,8 +78,9 @@ function Confirm({ title, lines, notice }: { title: string; lines: string[]; not
 export function Popup({ state, bay, lanes }: { state: Pm7State; bay: 0 | 1; lanes: string[] }) {
   const [kind] = state.ui.popup.split('/')
   return (
-    <g className="pm7-screen" data-popup={state.ui.popup} transform={bay ? undefined : moved(-BAY_C)}>
+    <g className="pm7-screen" data-popup={state.ui.popup || state.ui.sub.split('|')[0]} transform={bay ? undefined : moved(-BAY_C)}>
       {kind === 'rack' || kind === 'ins' ? <RackScreen s={state} bay={bay} /> : kind === 'patch' ? <PatchScreen s={state} bay={bay} /> : kind === 'monitor' ? <MonitorScreen s={state} bay={bay} /> : kind === 'job' ? <JobScreen s={state} bay={bay} /> : kind === 'scene' ? <SceneScreen s={state} bay={bay} /> : kind === 'setup' ? <SetupScreen s={state} bay={bay} /> : kind === 'ch' ? <ChannelWindow s={state} bay={bay} lanes={lanes} /> : kind === 'meter' ? <><MeterScreen s={state} bay={bay} /><g transform="translate(0 -70.6)"><Toolbar du={0} state={state} bay={bay} /></g></> : content(state, bay, lanes)}
+      {alone(state) && <Over t={kit(166, state, bay)} />}
       <OnTop s={state} bay={bay} />
     </g>
   )
@@ -102,6 +106,7 @@ function SendsOnFader({ s, bay, lanes }: { s: Pm7State; bay: 0 | 1; lanes: strin
   const list = mtx ? s.matrices : s.mixes
   const kind = mtx ? 'mtx' : 'mix'
   const tint = '#d9601a'
+  const ring = rings(s, bay)
   const dest = stripOf(s, s.ui.sendTo)
   const to = longName(s.ui.sendTo)
   return (
@@ -125,17 +130,16 @@ function SendsOnFader({ s, bay, lanes }: { s: Pm7State; bay: 0 | 1; lanes: strin
       {t(1491, 560, 7.4, s.prefs.sofShows, 'is-grey')}
       {lanes.map((id, i) => {
         const x = 1176 + i * 57.2
-        const n = laneSend(s, `${BAY_TAGS[bay]}-${i + 1}`)
         const strip = stripOf(s, id)
-        if (n < 0 || !hasSends(strip)) return null
+        if (laneSend(s, `${BAY_TAGS[bay]}-${i + 1}`) < 0 || !strip) return null
+        const name = sofKnob(s, bay, id)[0]?.[1]
+        const v = name && param(s, id, name)
         const pan = s.prefs.sofShows === 'SEND PAN'
-        const db = s.prefs.sofShows === 'SEND LEVEL' ? strip.sends.level[n] : strip.fader
-        const side = strip.sends.pan[n >> 1] ?? 0
         return (
           <g key={i}>
-            <B p={p} x0={x - 21} x1={x + 21} y0={570} y1={588} kind={strip.on ? 'light' : 'dark'}>ON</B>
-            <K p={p} x={x} y={610} r={12} mid="#454e5e" pos={pan ? (side + 63) / 126 : dialPos(db)} />
-            {t(x, 632, 7.6, pan ? (side ? `${side < 0 ? 'L' : 'R'}${Math.abs(side)}` : 'C') : fmtDb(db))}
+            <B p={p} x0={x - 21} x1={x + 21} y0={570} y1={588} kind={strip.on ? 'light' : 'dark'} btn={`flip|${id}|on`}>ON</B>
+            {v && <Turn id={`${'lc'[bay]}|${id}|${name}`} p={p} x={x} y={610} r={12}><K p={p} x={x} y={610} r={12} mid="#454e5e" pos={v.dial ?? v.pos} arc={ring(id, name)} /></Turn>}
+            {v && t(x, 632, 7.6, pan ? (v.value ? `${v.value < 0 ? 'L' : 'R'}${Math.abs(v.value)}` : 'C') : fmtDb(v.value))}
           </g>
         )
       })}

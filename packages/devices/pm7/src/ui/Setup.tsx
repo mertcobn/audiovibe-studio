@@ -2,6 +2,7 @@
 // (SYSTEM CONFIG, WORD CLOCK…) are in System.tsx.
 
 import type { ReactNode } from 'react'
+import { linkGroup, type SelLink } from '../model/selLink'
 import { getPath } from '../model/menuPath'
 import { bankIds, busName, openUdk, spLit, spState, spStrips } from '../model/setup'
 import { CHANNELS, DCAS, MIXES, type Pm7State } from '../model/state'
@@ -69,9 +70,11 @@ const Prefs = ({ t, now, children }: { t: Tools; now: string; children: ReactNod
 const GREEN = '#33905a'
 function Pref1({ t }: { t: Tools }) {
   const arrow = (x: number, y: number, to: 'u' | 'd' | 'l' | 'r') => <path key={`${x}${y}`} d={{ u: 'M0 -7L6 0H2V7H-2V0H-6Z', d: 'M0 7L6 0H2V-7H-2V0H-6Z', l: 'M-6 0L1 -6V-2.4H6V2.4H1V6Z', r: 'M6 0L-1 -6V-2.4H-6V2.4H-1V6Z' }[to]} transform={`translate(${t.x(x, y)} ${t.y(y)}) scale(0.7)`} fill={GREY} />
-  const key = (x: number, y: number, tag: string, label: string) => <g key={`${tag}${x}`}>{t.rect(x, y, x + 113, y + 34, GREEN, 1.4)}{t.rect(x + 4, y + 4, x + 41, y + 30, GREEN, 1.6, '#fff', 1.2)}{t.rect(x + 9, y + 9, x + 36, y + 22, '#fff', 1)}{t.text(x + 22, y + 16, 10.5, tag, 'is-green')}{t.text(x + (tag === 'SEL' ? 80 : 64), y + 18, 13, label, 'is-btn')}</g>
+  const key = (x: number, y: number, tag: string, label: string, fill = GREEN) => <g key={`${tag}${x}`}>{t.rect(x, y, x + 113, y + 34, fill, 1.4)}{t.rect(x + 4, y + 4, x + 41, y + 30, fill, 1.6, '#fff', 1.2)}{t.rect(x + 9, y + 9, x + 36, y + 22, '#fff', 1)}{t.text(x + 22, y + 16, 10.5, tag, 'is-green')}{t.text(x + (tag === 'SEL' ? 80 : 64), y + 18, 13, label, 'is-btn')}</g>
   const box = (x0: number, y0: number, x1: number, y1: number, c = GREY, w = 1.2) => <path key={`${x0},${y0}`} d={t.path(x0, y0, x1, y1, 2)} fill="none" stroke={c} strokeWidth={w} />
-  const linked = (x0: number, y0: number, x1: number, y1: number) => t.btn(x0, y0, x1, y1, 'LINK', 'light', undefined, 13)
+  const linked = (x0: number, y0: number, x1: number, y1: number, link: SelLink) => t.btn(x0, y0, x1, y1, 'LINK', onOff(t.s.prefs[link]), `sel-link|${link}`, 13)
+  // linked parts in one colour, a [SEL] row linked with nothing grey; a screen on its own keeps the colour it has in the manual's picture
+  const tint = (part: Parameters<typeof linkGroup>[1], own = GREY) => ({ section: GREEN, l: '#3055a3', c: '#bd6b1f', '': own })[linkGroup(t.s, part)]
   return (
     <Prefs t={t} now="setup/pref1">
       {t.rect(14, 95, 1017, 482, '#343538', 2)}{t.text(20, 292, 13.5, 'SEL LINK', 'is-grey', 'start')}
@@ -79,9 +82,9 @@ function Pref1({ t }: { t: Tools }) {
       {[147, 365].map((x, i) => (
         <g key={x}>
           {box(x, 110, x + 207, 451)}{t.text(x + 103, 118, 13, `BAY ${'LC'[i]}`, 'is-dim')}
-          {t.rect(x + 23, 126, x + 136, 201, i ? '#bd6b1f' : '#3055a3', 2)}{t.lines(x + 80, 164, 13, ['SCREEN', `SEL ( ${'LC'[i]} )`], 'is-btn')}
-          {arrow(x + 81, 215, 'u')}{linked(x + 37, 227, x + 120, 262)}{arrow(x + 81, 276, 'd')}
-          {key(x + 24, 289, 'SEL', 'CH SEL')}{arrow(x + 147, 307, 'l')}{linked(x + 159, 288, x + 218, 323)}{arrow(x + 230, 307, 'r')}
+          {t.rect(x + 23, 126, x + 136, 201, tint(i ? 'screenC' : 'screenL'), 2)}{t.lines(x + 80, 164, 13, ['SCREEN', `SEL ( ${'LC'[i]} )`], 'is-btn')}
+          {arrow(x + 81, 215, 'u')}{linked(x + 37, 227, x + 120, 262, i ? 'selScrC' : 'selScrL')}{arrow(x + 81, 276, 'd')}
+          {key(x + 24, 289, 'SEL', 'CH SEL', tint(i ? 'keysC' : 'keysL'))}{arrow(x + 147, 307, 'l')}{linked(x + 159, 288, x + 218, 323, i ? 'selCR' : 'selLC')}{arrow(x + 230, 307, 'r')}
           {arrow(x + 81, 337, 'u')}{tog(t, x + 38, 349, x + 121, 384, 'LINK', `prefs.cueSel${'LC'[i]}`, 13)}{t.line([[x + 81, 388], [x + 81, 406]], GREY, 3)}{key(x + 24, 408, 'CUE', 'CUE')}
           {/* what the screens and strips of the bay look like */}
           {[132, 150, 164, 178, 192].map((y) => box(x + 170, y, x + 181, y + 9, '#303237', 0.8))}{[234, 334, 358, 382, 406].map((y) => <g key={y}>{box(x + 151, y, x + 168, y + 17, '#303237', 0.8)}{box(x + 174, y, x + 190, y + 17, '#303237', 0.8)}</g>)}
@@ -90,7 +93,7 @@ function Pref1({ t }: { t: Tools }) {
       {box(603, 120, 770, 220)}{t.rect(609, 126, 764, 215, GREEN, 2)}{t.lines(687, 171, 13, ['SELECTED', 'CH SECTION'], 'is-btn')}
       {box(583, 232, 790, 451)}{t.text(686, 241, 13, 'BAY R', 'is-dim')}{t.line([[650, 216], [650, 291]], GREEN, 10)}
       {key(607, 290, 'SEL', 'CH SEL')}{arrow(664, 337, 'u')}{tog(t, 621, 349, 704, 384, 'LINK', 'prefs.cueSelR', 13)}{t.line([[664, 388], [664, 406]], GREY, 3)}{key(607, 408, 'CUE', 'CUE')}
-      {arrow(784, 170, 'l')}{linked(794, 150, 852, 186)}{arrow(866, 170, 'r')}{t.rect(877, 119, 1003, 206, '#17181a', 1.4)}{t.rect(883, 126, 997, 201, '#a3446b', 1.4)}{t.lines(940, 164, 13, ['SCREEN', 'SEL'], 'is-btn')}{t.line([[906, 219], [974, 219]], '#17181a', 3)}{t.line([[940, 206], [940, 217]], '#17181a', 8)}
+      {arrow(784, 170, 'l')}{linked(794, 150, 852, 186, 'selExt')}{arrow(866, 170, 'r')}{t.rect(877, 119, 1003, 206, '#17181a', 1.4)}{t.rect(883, 126, 997, 201, t.s.prefs.selExt ? GREEN : '#a3446b', 1.4)}{t.lines(940, 164, 13, ['SCREEN', 'SEL'], 'is-btn')}{t.line([[906, 219], [974, 219]], '#17181a', 3)}{t.line([[940, 206], [940, 217]], '#17181a', 8)}
       {t.line([[272, 368], [403, 368]], '#9b9ea6', 1)}{t.line([[490, 368], [621, 368]], '#9b9ea6', 1)}{t.line([[708, 368], [881, 368]], '#9b9ea6', 1)}
       {t.lines(929, 334, 13, ['[CUE]-[SEL] LINK', 'APPLIED TO:'], 'is-grey')}{opt(t, 881, 351, 979, 387, 'prefs.cueSelTo', t.s.prefs.cueSelTo.includes('/') ? ['INPUT /', 'OUTPUT'] : t.s.prefs.cueSelTo, 13)}
       {t.line([[250, 452], [250, 469], [881, 469]], GREY, 2)}{[469, 687].map((x) => t.line([[x, 452], [x, 469]], GREY, 2))}{t.text(929, 434, 13, 'BAY LINK', 'is-grey')}{opt(t, 881, 443, 979, 479, 'prefs.bayLink')}

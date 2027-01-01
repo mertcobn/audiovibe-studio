@@ -18,7 +18,7 @@ import { useTimeCode } from './timeCode'
 import { clockText, wallNow } from '../model/system'
 import { sceneEdited, sceneNo, sceneTitle } from '../model/scenes'
 import { eqCurve } from '../model/eq'
-import { cued, cueLamp } from '../model/cue'
+import { cued, cueIndex, cueLamp } from '../model/cue'
 import { MENUS } from '../model/menus'
 import { rings } from '../model/screen'
 import { mateOf } from '../model/links'
@@ -32,6 +32,8 @@ import { at, BAYS, CX, dialPos, HALF, levelPos, outline, SCREEN, U, X } from './
 import { SIGNATURE } from './logos'
 import { squeeze, textWidth } from './fit'
 import { useMeter } from './parts'
+import { levelAt, type MeterPointName } from '../meters'
+import { recallText } from '../model/filters'
 
 /** `lanes`: the strips on the bay's faders ('' none). */
 export interface ScreenProps { state: Pm7State; bay: 0 | 1; lanes: string[] }
@@ -110,7 +112,7 @@ export function K({ p, x, y, r, mid, flat, pos, arc, ink = '#f3f5f9' }: { p: Px;
 /** A place on the screens that a touch presses, over what is drawn there. */
 const Hit = ({ p, x0, x1, y0, y1, btn }: { p: Px; x0: number; x1: number; y0: number; y1: number; btn: string }) => <path d={quad(p, x0, x1, y0, y1)} fill="#000" fillOpacity={0} data-btn={btn} role="button" className="pm7-btn" />
 /** A knob that a touch gives to its encoder; `id`: 'bay|strip|parameter'. */
-const Turn = ({ id, p, x, y, r, children }: { id: string; p: Px; x: number; y: number; r: number; children: ReactNode }) => (
+export const Turn = ({ id, p, x, y, r, children }: { id: string; p: Px; x: number; y: number; r: number; children: ReactNode }) => (
   <g data-turn={id} className="pm7-btn">{children}<circle cx={p(x, y)} cy={y} r={r * 1.3} fill="#000" fillOpacity={0} /></g>
 )
 /** Status of a gate: closed red, closing yellow, open green (OM p.205); `n` -1: off. */
@@ -162,12 +164,17 @@ function CueMeter({ x, y, bus, side, p }: { x: number; y: number; bus: 0 | 1; si
   )
 }
 /** A strip's level 0 … 1 over 60 dB, in the steps a bar on the screens can show. */
-const useLevel = (id: string) => useMeter((m) => Math.round(60 * Math.min(1, Math.max(0, ((m.strips[id] ?? -60) + 60) / 60))) / 60)
+const useLevel = (id: string, point?: MeterPointName) => useMeter((m) => Math.round(60 * Math.min(1, Math.max(0, ((point ? levelAt(m, id, point) : m.strips[id] ?? -60) + 60) / 60))) / 60)
+/** Gain reduction of a dynamics processor, hanging from the top of its slot; 30 dB fill it. */
+function Reduction({ id, n, x, y, h }: { id: string; n: 0 | 1; x: number; y: number; h: number }) {
+  const k = useMeter((m) => Math.round(Math.min(30, Math.max(0, -((n ? m.dyn2 : m.dyn1)[id] ?? 0))) * 2) / 60)
+  return <rect data-gr={n + 1} x={x - 1.4} y={y} width={2.8} height={h * k} fill="#f08a24" />
+}
 /** Something is cued: the CUE meters run. */
 const useCued = () => useMeter((m) => Number.isFinite(m.cue[0]))
 /** A level bar from the bottom of its slot. */
-function LevelBar({ id, x, y, w, h }: { id: string; x: number; y: number; w: number; h: number }) {
-  const m = useLevel(id)
+function LevelBar({ id, x, y, w, h, point }: { id: string; x: number; y: number; w: number; h: number; point?: MeterPointName }) {
+  const m = useLevel(id, point)
   return <rect x={x} y={y + h * (1 - m)} width={w} height={h * m} fill="url(#pm7-s-dyn)" />
 }
 
@@ -347,7 +354,7 @@ const eqLine = ({ ch, x0, x1, y, h }: { ch: Strip; x0: number; x1: number; y: nu
   eqCurve(ch, EQ_FREQS).map((db, i) => [x0 + ((x1 - x0) * i) / 40, y - Math.max(-20, Math.min(20, db)) * (h / 20)] as [number, number])
 
 /** One channel of the OVERVIEW: fields top to bottom as on the photo. */
-const OverviewStrip = memo(function OverviewStrip({ strip, id: strId, u, selected, mixNames, first, touch, pairs, hide, digital, blocks, dims }: { blocks: string; dims: string; hide: boolean; digital: boolean; strip: Strip; id: string; u: number; selected: boolean; mixNames: string; first: number; touch: string; pairs: string }) {
+const OverviewStrip = memo(function OverviewStrip({ strip, id: strId, u, selected, mixNames, first, touch, pairs, hide, digital, blocks, dims, cue, lit }: { cue: string; lit: boolean; blocks: string; dims: string; hide: boolean; digital: boolean; strip: Strip; id: string; u: number; selected: boolean; mixNames: string; first: number; touch: string; pairs: string }) {
   const ch = asChannel(strip)
   const input = isChannel(strip)
   const x = (d: number, y: number) => X(u - HALF, y) + d
@@ -377,8 +384,10 @@ const OverviewStrip = memo(function OverviewStrip({ strip, id: strId, u, selecte
       <path d={q(1.6, 57.2, 311, 329.6)} className={selected ? 'pm7-s-sel' : 'pm7-s-name'} />
       <path d={`M${x(1.6, 328.8)} 328.8H${x(57, 328.8)}`} stroke={colorOf(ch.color).screen} strokeWidth={2} />
       {t(4, 316.2, 9.4, ch.name, '', 'start', 51)}
-      {t(4, 324.2, 9, 'CUE A', '', 'start')}
+      {lit && <path data-cue={strId} d={q(3, 8 + textWidth('screen', cue, 9), 320, 328.2)} fill="#e8ecf2" />}
+      {t(4, 324.2, 9, cue, lit ? 'is-dark' : '', 'start')}
       <Icon name={hide ? undefined : ch.icon} x={x(36.6, 327.6)} y={327.6} k={0.96} off={!selected} />
+      {strip.isolate && <path data-iso={strId} d={q(2.4, 56.4, 311.8, 328.8)} fill="none" stroke="#e5638a" strokeWidth={1.6} />}
       <path d={q(1.6, 57.2, 330, 378)} className="pm7-s-bg2" />
       {input && <>
       {ch.gc && <><path d={q(8, 18, 331.6, 337.6, 1)} fill="#2a5fd0" />{t(13, 334.8, 5.4, 'GC')}</>}
@@ -470,6 +479,9 @@ const blockOf = (lanes: string[]) => (['ch', 'mix', 'mtx', 'dca'].includes(kindO
 /** Members of every DCA, 'ch 1,ch 2/…', for its meters. */
 const allMembers = (s: Pm7State) => Array.from({ length: DCAS }, (_, i) => dcaMembers(s, i).join()).join('/')
 
+/** The cue buses a strip goes to: 'A', 'B', or both with `and` between. */
+const cueBus = (s: Pm7State, id: string, and: string) => ['A', 'B'].filter((_, b) => s.cue.dest[cueIndex(id)] & (1 << b)).join(and)
+
 export function OverviewScreen({ state, bay, lanes }: ScreenProps) {
   const { sendKind, sendBank } = state.ui.bays[bay]
   const names = busNames(state, sendKind, sendBank)
@@ -483,7 +495,7 @@ export function OverviewScreen({ state, bay, lanes }: ScreenProps) {
       {BAYS[0].map((u, i) => {
         const id = lanes[i]
         const strip = stripOf(state, id)
-        return strip && <OverviewStrip key={i} dims={state.muteDimmer.map((v) => (v > OFF_DB ? 1 : 0)).join('')} blocks={[0, 1].flatMap((n) => insertTitles(state, id, n).map(({ b }) => (b ? 'x' : '-'))).join('')} digital={state.prefs[bay ? 'gainC' : 'gainL'] === 'DIGITAL GAIN'} hide={state.ui.hideIcons} u={u} id={id} strip={strip} selected={state.selected === id} mixNames={names} first={(sendKind === 'mtx' ? MIXES : 0) + sendBank * 12} touch={state.ui.touch} pairs={pairs} />
+        return strip && <OverviewStrip key={i} cue={`CUE ${cueBus(state, id, ' ')}`} lit={cueLamp(state, id) !== ''} dims={state.muteDimmer.map((v) => (v > OFF_DB ? 1 : 0)).join('')} blocks={[0, 1].flatMap((n) => insertTitles(state, id, n).map(({ b }) => (b ? 'x' : '-'))).join('')} digital={state.prefs[bay ? 'gainC' : 'gainL'] === 'DIGITAL GAIN'} hide={state.ui.hideIcons} u={u} id={id} strip={strip} selected={state.selected === id} mixNames={names} first={(sendKind === 'mtx' ? MIXES : 0) + sendBank * 12} touch={state.ui.touch} pairs={pairs} />
       })}
       <Names state={state} bay={0} lanes={lanes} mark />
       <path d={`M${X(BAYS[0][11] + HALF, 311)} 311L${X(BAYS[0][11] + HALF, 672)} 672`} className="pm7-s-line is-strip" />
@@ -514,19 +526,22 @@ export function SelectedScreen({ state, bay, lanes }: ScreenProps) {
   const flip = (what: string) => `flip|${id}|${what}`
   const hit = (x0: number, x1: number, y0: number, y1: number, btn: string) => <Hit p={p} x0={x0} x1={x1} y0={y0} y1={y1} btn={btn} />
   const win = (page: string) => `win|${side}|ch/${page}|${id}`
+  /** A window that opens over this view itself. */
+  const over = (what: string) => `over|${side}|${what}`
   /** What a field drops down, under it. */
   const list = (name: string, x: number, y: number, w: number) => `list|${name}|${id}|${SCREEN.back(x, y).join('|')}|${w}|${side}`
   const black = (x0: number, x1: number, y0: number, y1: number) => <path d={quad(p, x0, x1, y0, y1)} className="pm7-s-black" />
   const cued = cueLamp(state, id) !== ''
   const mate = inputs ? mateOf(state, state.selected) : ''
-  const input = state.patch.useB[n - 1] ? state.patch.inputsB[n - 1] : state.patch.inputs[n - 1]
+  const input = state.patch.inputs[n - 1]
+  const safe = recallText(state, id)
   const port = (v: string) => (v ? `CS1:${v.replace(' ', '')}` : '----')
   const popup = (x: number, y: number) => <path d={`M${x} ${y}h4.4v-1.6h-4.4ZM${x - 1.4} ${y + 1.6}h3.4v-1h-3.4Z`} fill="#eef1f6" stroke="#eef1f6" strokeWidth={0.8} />
-  const vMeter = (x: number, y0: number, y1: number) => {
+  const vMeter = (x: number, y0: number, y1: number, point: MeterPointName) => {
     return (
-      <g key={`${x}${y0}`} transform={at(x, y0)}>
+      <g key={`${x}${y0}`} data-level={point} transform={at(x, y0)}>
         <rect x={-1.6} width={3.2} height={y1 - y0} fill="#232a35" />
-        <LevelBar id={state.selected} x={-1.6} y={0} w={3.2} h={y1 - y0} />
+        <LevelBar id={id} point={point} x={-1.6} y={0} w={3.2} h={y1 - y0} />
         <path d={Array.from({ length: Math.floor((y1 - y0) / 2.6) }, (_, i) => `M-1.6 ${i * 2.6}h3.2`).join('')} stroke="#0b0e13" strokeWidth={0.6} />
       </g>
     )
@@ -602,10 +617,11 @@ export function SelectedScreen({ state, bay, lanes }: ScreenProps) {
         {black(1555.3, 1606.5, y + 12, y + 36)}
         {gate ? <GateDots x={1562.6} ys={[y + 31, y + 24, y + 17]} id={id} n={d.on ? i : -1} r={2} /> : <>
           <path d={`M${1562.6} ${y + 14}V${y + 34}`} stroke="#2f3744" strokeWidth={1.4} />
+          <Reduction id={id} n={i} x={1562.6} y={y + 14} h={20} />
           <path d={`M${1559} ${y + 14.6 - Math.max(-72, d.threshold) * 0.24}h7`} stroke="#eef1f6" strokeWidth={1.3} />
         </>}
-        {vMeter(1571.4, y + 14.4, y + 34.4)}
-        {vMeter(1582.8, y + 14.4, y + 34.4)}
+        {vMeter(1571.4, y + 14.4, y + 34.4, i ? 'dyn1' : 'eq')}
+        {vMeter(1582.8, y + 14.4, y + 34.4, i ? 'dyn2' : 'dyn1')}
         <path d={Array.from({ length: 6 }, (_, j) => `M1577.6 ${y + 15 + j * 3.8}h3`).join('')} stroke="#c9cfda" strokeWidth={0.8} />
         {t(1597.4, y + 16.4, 6.8, String(Math.round(d.threshold)))}
         <path d={quad(p, 1592.6, 1604, y + 27.4, y + 35, 2)} fill="#e6eaf1" />
@@ -654,7 +670,7 @@ export function SelectedScreen({ state, bay, lanes }: ScreenProps) {
       <path d={quad(p, 1149.4, 1194.8, 312.6, 338.6, 2)} fill="#8f99ab" />
       <B p={p} x0={1151.6} x1={1192.6} y0={315.4} y1={335.6} kind={ch.isolate ? 'red' : 'dark'} btn={flip('iso')}>ISO</B>
       <B p={p} x0={1209.8} x1={1249.6} y0={315.4} y1={335.2} kind={ch.recallSafe ? 'green' : 'dark'} btn={flip('rcl')}>{['RCL', 'SAFE']}</B>
-      {black(1195.8, 1250.5, 340, 360.4)}{t(1222.2, 350.4, 9, 'ALL')}{popup(1243, 343.4)}
+      {black(1195.8, 1250.5, 340, 360.4)}{t(safe === 'PARTIAL' ? 1219.4 : 1222.2, 350.4, safe === 'PARTIAL' ? 8 : 9, safe)}{popup(1243, 343.4)}{hit(1195.8, 1250.5, 340, 360.4, `open|${side}|scene/safe`)}
       <B p={p} x0={1154} x1={1193.8} y0={367} y1={386.6} kind={ch.soloSafe ? 'green' : 'dark'} btn={flip('solosafe')}>{['SOLO', 'SAFE']}</B>
       <B p={p} x0={1210.8} x1={1250.4} y0={367} y1={386.6} kind={ch.muteSafe ? 'green' : 'dark'} btn={flip('mutesafe')}>{['MUTE', 'SAFE']}</B>
       <path d="M1151 391.6H1254.4M1153.4 488.6H1256" className="pm7-s-line" />
@@ -665,18 +681,18 @@ export function SelectedScreen({ state, bay, lanes }: ScreenProps) {
       {t(1221.2, 401.6, 6.6, 'PAN', 'is-grey')}
       {k(1221.4, 419, 11.4, '#7a2436', 'pan')}
       {t(1221.6, 435, 6.6, ch.pan === 0 ? 'C' : `${ch.pan < 0 ? 'L' : 'R'}${Math.abs(ch.pan)}`)}
-      {vMeter(1162.4, 495.5, 541.4)}
+      {vMeter(1162.4, 495.5, 541.4, 'on')}
       {([['Σ', 496], ['OVER', 500.4], ['-6', 508.2], ['-12', 515.6], ['-18', 522.8], ['-30', 530], ['-60', 541]] as [string, number][]).map(([m, y]) => t(1177.6, y, 6.4, m, 'is-grey'))}
       <path d="M1203.8 493L1206 571.6" className="pm7-s-line" />
       <B p={p} x0={1213.4} x1={1252.4} y0={494} y1={513.2} kind={onOff(ch.on)} btn={flip('on')}>ON</B>
       {t(1232.8, 527, 6.6, 'FADER', 'is-grey')}
       {k(1233.4, 545, 11.4, '#454e5e', 'fader')}
       {black(1214.2, 1253.4, 560.2, 571.6)}{t(1234, 566, 8.8, fmtDb(ch.fader))}
-      <B p={p} x0={1157.8} x1={1196.8} y0={551.4} y1={570.4} kind={cued ? 'yellow' : 'dark'} btn={flip('cue')}>{['CUE', 'A']}</B>
+      <B p={p} x0={1157.8} x1={1196.8} y0={551.4} y1={570.4} kind={cued ? 'yellow' : 'dark'} btn={flip('cue')}>{['CUE', cueBus(state, id, '+')]}</B>
       <path d={quad(p, 1153.8, 1258.4, 576.8, 654, 3)} fill="#949eb0" />
-      <B p={p} x0={1157.2} x1={1204.4} y0={585} y1={607} kind="dark" />
-      <path d="M1175.6 589.6h3.6l1 1.2h6v1.4h-10ZM1174.6 593h12l-1.4 4.4h-10Z" fill="#dde2ea" />{t(1181, 601.4, 7.6, 'LIBRARY')}{popup(1197.6, 588.4)}
-      {black(1158.2, 1256, 611, 633.4)}{t(1160.4, 622.8, 8.8, ch.name, '', 'start')}{popup(1249, 614.4)}
+      <B p={p} x0={1157.2} x1={1204.4} y0={585} y1={607} kind="dark" btn={over(`lib|ch-${inputs ? 'in' : 'out'}`)} />
+      <g pointerEvents="none"><path d="M1175.6 589.6h3.6l1 1.2h6v1.4h-10ZM1174.6 593h12l-1.4 4.4h-10Z" fill="#dde2ea" />{t(1181, 601.4, 7.6, 'LIBRARY')}{popup(1197.6, 588.4)}</g>
+      {black(1158.2, 1256, 611, 633.4)}{t(1160.4, 622.8, 8.8, ch.name, '', 'start')}{popup(1249, 614.4)}{hit(1158.2, 1256, 611, 633.4, over(`name|${id}`))}
       {black(1158.6, 1193.4, 635.2, 647.6)}{t(1175.6, 640.6, 8.8, longName(state.selected))}
       <path d={quad(p, 1158.8, 1193.6, 648.2, 652)} fill={colorOf(ch.color).screen} />
       {black(1222.4, 1257.2, 635.2, 647.6)}{t(1239.4, 640.6, 7, mate ? longName(mate) : '---')}
@@ -687,8 +703,8 @@ export function SelectedScreen({ state, bay, lanes }: ScreenProps) {
       <path d={`M${1257.8} 315L${1264.2} 650${inputs ? 'M1431.6 316L1432 340' : ''}M1546.8 316L1547.2 338`} className="pm7-s-line is-strip" />
 
       {inputs && <>
-      {black(1263, 1342, 316.4, 338.6)}{t(1300, 322.4, Math.min(8.6, 78 / (port(input).length || 1)), port(input))}{popup(1334.6, 318.8)}
-      {black(1348.6, 1427.4, 316.4, 338.6)}{t(state.patch.inputsB[n - 1] ? 1381 : 1367.6, 323, Math.min(7.6, 68 / (port(state.patch.inputsB[n - 1]).length || 1)), port(state.patch.inputsB[n - 1]))}{popup(1420, 318.8)}
+      {black(1263, 1342, 316.4, 338.6)}{t(1300, 322.4, Math.min(8.6, 78 / (port(input).length || 1)), port(input))}{popup(1334.6, 318.8)}{hit(1263, 1342, 316.4, 338.6, over(`port-in|cha ${n}`))}
+      {black(1348.6, 1427.4, 316.4, 338.6)}{t(state.patch.inputsB[n - 1] ? 1381 : 1367.6, 323, Math.min(7.6, 68 / (port(state.patch.inputsB[n - 1]).length || 1)), port(state.patch.inputsB[n - 1]))}{popup(1420, 318.8)}{hit(1348.6, 1427.4, 316.4, 338.6, over(`port-in|chb ${n}`))}
       <path d="M1311 338.6V343M1356.4 338.6V343" className="pm7-s-line" />
       {t(1437, 318.8, 7.6, 'D.OUT', 'is-grey is-plain', 'start')}
       {black(1437, 1468.6, 330.2, 338.4)}{t(1452, 334.4, 6.4, fmtDb(ch.direct.level))}
@@ -703,7 +719,8 @@ export function SelectedScreen({ state, bay, lanes }: ScreenProps) {
       {t(1291.6, 413, 6.6, String(Math.round(ch.gain)))}
       <path d={quad(p, 1280, 1301.4, 416.4, 423.4, 1)} fill={ch.phantom ? '#d8231c' : '#242b36'} />{t(1290.6, 420, 6.4, '+48V', ch.phantom ? '' : 'is-dim')}
       {t(1290.8, 427.8, 6.4, 'HPF', ch.hpf.on ? 'is-grey' : 'is-dim')}
-      <path d="M1313 387.6h3M1313 391.6h3M1313 395.6h3M1313 399.6h3M1313 403.6h3M1313 407.6h3" stroke="#8d95a4" strokeWidth={0.9} />
+      {vMeter(1311, 387, 408.4, 'gain')}
+      <path d="M1313.6 387.6h3M1313.6 391.6h3M1313.6 395.6h3M1313.6 399.6h3M1313.6 403.6h3M1313.6 407.6h3" stroke="#8d95a4" strokeWidth={0.9} />
       <Head p={p} x0={1265.8} x1={1376} y={437.2} end={501.4} text="SILK" />
       <path d={quad(p, 1266.4, 1373.6, 446.6, 501.4)} fill="#aebde2" stroke="#e8ecf5" strokeWidth={1} />
       {t(1291.8, 451.8, 6.8, 'TEXTURE', 'is-blue')}
@@ -723,13 +740,14 @@ export function SelectedScreen({ state, bay, lanes }: ScreenProps) {
       <B p={p} x0={1271.6} x1={1295} y0={517.8} y1={534.6} kind={ch.invert ? 'orange' : 'dark'} s={9} btn={flip('phase')}>Φ</B>
       {k(1294.6, 558.8, 12, '#8b94a5', 'dgain')}
       {t(1294.2, 574.2, 6.8, ch.dgain.toFixed(1))}
-      {vMeter(1313.8, 549.6, 570)}
+      {vMeter(1313.8, 549.6, 570, 'dgain')}
       </>}
       <Head p={p} x0={1268} x1={1378} y={581} end={650} text="DELAY" />
       <B p={p} x0={1337.4} x1={1376.6} y0={582.8} y1={602} kind={onOff(ch.delay.on)} btn={flip('delay')}>ON</B>
       {k(1291, 624.8, 12, '#1478c8', 'delay')}
       {t(1290.6, 638.4, 6.8, ch.delay.ms.toFixed(2))}
       {t(1291, 644.8, 6, 'ms', 'is-grey')}
+      {hit(1276, 1306, 637, 648, over(`ask|time|${id}`))}
 
       <Head p={p} x0={1379} x1={1548} y={343} end={650} text="EQ" />
       {black(1379.4, 1544, 357, 411)}
@@ -739,7 +757,7 @@ export function SelectedScreen({ state, bay, lanes }: ScreenProps) {
       {([['+20', 358], ['+10', 369.4], ['0', 380.4], ['-10', 391], ['-20', 402]] as [string, number][]).map(([m, y]) => t(1389.6, y, 5, m, 'is-grey', 'end'))}
       {t(1394, 407.6, 4.8, '20', 'is-grey')}{t(1426, 407.6, 4.8, '100', 'is-grey')}{t(1475, 407.6, 4.8, '1K', 'is-grey')}{t(1524.8, 407.6, 4.8, '10K', 'is-grey')}
       {hit(1379.4, 1544, 343, 411, win('eq'))}
-      {vMeter(1486, 414.8, 434.8)}
+      {vMeter(1486, 414.8, 434.8, 'eq')}
       <B p={p} x0={1503.6} x1={1542.6} y0={414} y1={433.4} kind={onOff(ch.eq.on)} btn={flip('eq')}>ON</B>
       {[0, 1, 2, 3].map(eqRow)}
       <path d={`M${1381} 437.3L${X(U(1381, 437), 650)} 650H${X(U(1545, 437), 650)}L1545 437.3`} className="pm7-s-line is-soft" />

@@ -74,6 +74,7 @@ function windowKnobs(s: S): Knob[][] {
   if (/^(lib|port)\|/.test(s.ui.sub)) return menuKnobs(s).map((list) => list.map((n): Knob => ['', n]))
   if (s.ui.sub && !s.ui.sub.startsWith('list')) return none
   if (isMenu(s.ui.popup)) return menuKnobs(s).map((list) => list.map((n): Knob => n.includes('|') ? (n.split('|') as Knob) : ['', n]))
+  if (s.ui.popup === 'sof') return lanes.map((l) => sofKnob(s, s.ui.popupBay, l))
   const [win, tab, page] = popupPage(s)
   if (win !== 'ch') return none
   const all = (...names: string[]) => lanes.map((l) => names.filter((n) => param(s, l, n)).map((n): Knob => [l, n]))
@@ -102,7 +103,21 @@ function windowKnobs(s: S): Knob[][] {
   }
   return none
 }
-const windowOn = (s: S, bay: number) => s.ui.popup !== '' && s.ui.popup !== 'off' && s.ui.popupBay === bay && (/^(ch|meter)\//.test(s.ui.popup) || isMenu(s.ui.popup))
+/** The knob of a strip in the SENDS ON FADER window: what PREFERENCES shows there (OM p.223, 356); a mono send has no pan, a FIXED one no level. */
+export function sofKnob(s: S, bay: number, id: string): Knob[] {
+  const i = s.ui.bays[bay].sof ? sendIndex(s, id, s.ui.sendTo) : -1
+  if (i < 0) return []
+  const shows = s.prefs.sofShows
+  if (shows === 'FADER LEVEL') return [[id, 'fader']]
+  const [lv, pan] = sendKnobs(s, id, s.ui.sendTo)
+  const knob = shows === 'SEND PAN' ? pan : lv
+  return knob ? [knob] : []
+}
+/** Opened from SELECTED CHANNEL VIEW over the view itself: a library, NAME/ICON EDIT, INPUT PATCH, DELAY TIME. */
+export const alone = (s: S) => s.ui.popup === '' && /^(lib|name|port|time)\|/.test(s.ui.sub)
+/** What is open, for the knobs that belong to it. */
+export const windowName = (s: S) => s.ui.popup || (alone(s) ? s.ui.sub.split('|')[0] : '')
+const windowOn = (s: S, bay: number) => s.ui.popupBay === bay && (/^(ch\/|meter\/|sof$)/.test(s.ui.popup) || isMenu(s.ui.popup) || alone(s))
 
 /** The knob a screen encoder turns (columns 0…11 of bay L or C). */
 export function activeKnob(s: S, bay: number, col: number): Knob {
@@ -137,7 +152,12 @@ export function touchKnob(d: D, turn: string, shift: boolean): void {
   if (shift && send && isChannel(stripOf(d, id))) return openCopy(d, d.buses.stereo[Number(send[1]) >> 1] && Number(send[1]) % 2 === 0 ? 'pan' : 'level', id, Number(send[1]))
   const again = d.ui.touch === name && (!id || d.selected === id)
   if (id) select(d, id)
-  d.ui.touch = name
+  Object.assign(d.ui, { touch: name, touchIn: id ? '' : windowName(d), touchBay: bay })
+  // SEND TO of SENDS ON FADER goes along with the send chosen here (OM p.223)
+  if (send && id) {
+    const [i, now] = [Number(send[1]), sendIndex(d, id, d.ui.sendTo)]
+    if (i !== now && !(d.buses.stereo[pairOf(d, id, i)] && i >> 1 === now >> 1)) d.ui.sendTo = busOf(id, i)
+  }
   if (/^[%&]/.test(name)) touched(d, name)
   if (windowOn(d, bay)) {
     windowKnobs(d).forEach((list, c) => {
@@ -460,6 +480,8 @@ export function pressScreen(d: D, btn: string, shift: boolean): void {
       return
     }
     // DELAY SCALE and DELAY TIME
+    // from SELECTED CHANNEL VIEW: a window over the view itself
+    case 'over': Object.assign(d.ui, { popup: '', sub: '', popupBay: a === 'l' ? 0 : 1 }); pressScreen(d, btn.split('|').slice(2).join('|'), shift); return
     case 'ask': d.ui.sub = a === 'time' ? `time|${b}` : a; d.ui.entry = ''; return
     case 'digit': d.ui.entry = a === 'CLEAR' ? '' : (d.ui.entry + a).slice(0, 8); return
     case 'time': {

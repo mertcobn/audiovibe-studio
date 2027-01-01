@@ -1,6 +1,7 @@
 # Devir notu
 
 ## Şu an (19 Aralık 2026 akşam, yeni oturum buradan başlar)
+- **PM7 panel ve ekran uyumu (1 Ocak 2027, dal `claude/project-thread-g4c1z0`; Mert: "11 hatanın hepsini düzelt"):** SENDS ON FADER knob'ları, [TOUCH AND TURN] her pencerede, SELECTED VIEW'ın alanları ve ölçerleri, OVERVIEW'da cue/isolate, PREFERENCES SEL LINK. Ayrıntı ve tahminler `docs/kaynaklar/pm7-farklar.md` sonu.
 - **Splitter en fazla 4 (1 Ocak 2027, dal `claude/project-thread-bv57ik`; Mert):** proje başına, katalogda `maxPerWorkspace`. Eski projedeki ve dosyadaki fazlası kalır, yalnız yenisi eklenmez (`workspace.ts` `exceedsLimit`).
 - **CL5'in arka paneli yeniden çizildi (1 Ocak 2027, dal `claude/project-thread-riz24g`; Mert: "orjinali ile birebir düzelt"):** Yamaha'nın arka fotoğrafından ölçüldü, tamamı SVG; fiş ve kablo öteki mikserlerle aynı (`device-kit` `Plug`). Ayrıntı `packages/devices/cl5/CLAUDE.md` "Arka panelin çizimi".
 - **DM7'de User Key, Dante cihazları, OMNI/AES ekranları (1 Ocak 2027, dal `claude/project-thread-awbl4r`; Mert: "tüm hepsini planla uygula test et"):** SETUP › USER SETUP'ta kullanıcı ve yetkiler, I/O DEVICE'ta Device Mount, HA, DANTE PATCH ve CONSOLE I/O. Rio'larla iki yönlü (`Dm7Host.tsx`, ortak yardımcılar `rioOwn.ts`). Ayrıntı ve açık kalanlar `docs/kaynaklar/dm7-farklar.md` sonu. Sırada DM7 Control (surround yok, Mert çıkardı).

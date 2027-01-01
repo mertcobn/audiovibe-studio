@@ -33,6 +33,7 @@ export function ChooserWindow({ t }: { t: Tools }) {
 function patchName(s: Pm7State, what: string): [string, string] {
   const n = numOf(what)
   switch (kindOf(what)) {
+    case 'cha': case 'chb': return [`CH ${n + 1}`, `CH ${n + 1}${kindOf(what) === 'chb' ? ' B' : ' A'}`]
     case 'din': return ['DIRECT INPUT', `DIRECT IN ${n + 1}`]
     case 'dout': return ['DIRECT OUT', `CH ${n + 1}`]
     case 'iout': return ['INSERT OUT', sourceText(what).replace('\n', '')]

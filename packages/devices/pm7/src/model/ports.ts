@@ -83,11 +83,12 @@ export function outPortText(s: S, src: string): string {
   return at.length ? outText(at[0]) + (at.length > 1 ? ' +' : '') : '----'
 }
 
-/** The place an input window fills: 'ch 5' (INPUT A or B as chosen), 'din 3', 'tb', 'rta 1', 'key ch 5 1'. */
+/** The place an input window fills: 'ch 5' (INPUT A or B as chosen), 'cha 5', 'chb 5', 'din 3', 'tb', 'rta 1', 'key ch 5 1'. */
 function inPlace(s: S, what: string): { get: () => string; set: (v: string) => void } | null {
   const n = numOf(what)
   switch (kindOf(what)) {
     case 'ch': { const list = s.patch.useB[n] ? s.patch.inputsB : s.patch.inputs; return { get: () => list[n], set: (v) => { list[n] = v } } }
+    case 'cha': case 'chb': { const list = kindOf(what) === 'cha' ? s.patch.inputs : s.patch.inputsB; return n in list ? { get: () => list[n], set: (v) => { list[n] = v } } : null }
     case 'din': { const x = s.monitor.directIn[n]; return x ? { get: () => x.port, set: (v) => { x.port = v } } : null }
     case 'tb': return { get: () => s.talk.input.port, set: (v) => { s.talk.input.port = v } }
     case 'rta': return { get: () => s.rta.src[n], set: (v) => { s.rta.src[n] = v } }
@@ -171,7 +172,7 @@ export function pressPort(d: D, verb: string, a: string, sure = false): void {
     case 'port-step': {
       const list = steps(o.what)
       const next = list[Math.min(list.length - 1, Math.max(0, list.indexOf(o.what) + Number(a)))]
-      if (kindOf(next) === 'ch') select(d, next)
+      if (/^ch[ab]? /.test(next)) select(d, `ch ${next.split(' ')[1]}`)
       openPort(d, o.side, next)
       return
     }

@@ -44,6 +44,7 @@ RPio622 (TWINLANe): `RPIO n` girişleri, `patch.twin` çıkışları, `state.rac
 - Fotoğraf yok; logolar ve SILK imzası `ui/logos.ts` (potrace).
 - Karşılaştırma: `pnpm dev` + `?photo` (her ışık fotoğraftaki gibi, `photo.ts`) ya da `?side=rear`; ekran görüntüsü 1:1 fotoğraf kırpıntısıyla aynı tuvaldedir. Görseller `ekipman/yamaha-pm7/karsilastirma-*.png`.
 - Bilerek farklı: `?photo`'da INPUT A yanar (bir kanal hep A ya da B'yi çalar); ekrandaki değerler panelin LCD'leriyle aynıdır (Yamaha'nın fotoğrafında ekran ile LCD'ler birbirini tutmuyor).
+- Seçili kanal (1 Ocak 2027): `state.selected` tek başına yetmez; SEL LINK ayrılınca ekranların ve L/C tuşlarının seçimi `ui.sels`'te. Oku: `model/selLink.ts` `screenSel`, `keySel`; yaz: `selectByKey`, `selectOnScreen`; ekrandan gelen iş `onScreen` içinde çalışır. Pencerenin knob'u `ui.touchIn`/`touchBay` ile hatırlanır. Görünümün üstüne pencere açan düğme: `over|<l|c>|<düğme>`.
 - Demo `pnpm dev` (`?side=rear`). Kontrol: `npx vitest run && npx tsc -b && npx oxlint src`.
 - Kılavuz ve fotoğrafla farklar (düzelen, açık, bilerek): `docs/kaynaklar/pm7-farklar.md`.
 - İsimler 8 harfe kadar: LCD'de `LcdName`, ekranda `t.text(…, max)`; sığmayan isim aynı yükseklikte daralır (`ui/fit.ts`, harf genişlikleri tablodan). TODO(verify): gerçek LCD'nin 8 harfi nasıl yazdığının fotoğrafı yok.

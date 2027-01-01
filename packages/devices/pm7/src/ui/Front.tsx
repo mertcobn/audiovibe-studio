@@ -3,7 +3,7 @@
 
 import { useStore } from 'zustand'
 import { pm7Usb } from '../recorder'
-import { memo, useRef, useState, type CSSProperties } from 'react'
+import { memo, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { PM7_CANVAS as C } from '../layout'
 import { FrontEdge } from './FrontEdge'
 import { ledsLit, type Pm7Meters } from '../meters'
@@ -20,6 +20,8 @@ import { Body, COLUMN_DU, EQ_ROWS, RANGE_Y, SEND_U, SEND_Y, UDK } from './Body'
 import { colorOf } from './colors'
 import { at, BAYS, faderY, MASTERS, U, X } from './geo'
 import { DARK, DeckKnob, Defs, GreyKey, Key, L, Lcd, LcdName, litOf, MeterLeds, METER_CLASS, PanelKnob, Pointer, Ring, type Cap, type Lit } from './parts'
+import { alone } from '../model/screen'
+import { keySel, onBay } from '../model/selLink'
 import { Popup } from './Popups'
 import { DropList } from './windowParts'
 import { LockScreen } from './System'
@@ -470,7 +472,7 @@ function lane(s: Pm7State, key: string) {
     tag: TAG[kind] ?? '', num: TAG[kind] ? id.split(' ')[1] : '',
     db: shownFader(s, key),
     on: (geq ? (s.rack.geq[geq.half].gain[geq.band] ? 'on' : '') : flash ? 'flash' : on ? 'on' : '') as Lamp,
-    selected: dca ? s.ui.rollout.dca === numOf(id) : id !== '' && s.selected === id,
+    selected: dca ? s.ui.rollout.dca === numOf(id) : id !== '' && keySel(s, (BAY_TAGS as readonly string[]).indexOf(key.split('-')[0])) === id,
     temp: id !== '' && s.ui.temp.split('|').includes(id),
     cue: cueLamp(s, id) as Lamp,
     safeR: !!(x ?? dca)?.recallSafe, safeM: !!x?.muteSafe, iso: !!(x ?? dca)?.isolate,
@@ -488,6 +490,7 @@ export function Front({ label, state: given, onStateChange }: Pm7FrontProps) {
   const { ui, bright } = state
   const off = ui.popup === 'off'
   const sel = state.selected
+  const views = useMemo(() => [onBay(state, 0), onBay(state, 1)], [state])
   return (
     <svg ref={svg} className={`pm7-root${off ? ' is-off' : ''}${shift ? ' is-shift' : ''}`} width={C.width} height={C.height} viewBox={`0 0 ${C.width} ${C.height}`} role="img" aria-label={`${label} · RIVAGE PM7`}
       onPointerDown={onPointerDown} style={brightness(bright)}>
@@ -498,9 +501,9 @@ export function Front({ label, state: given, onStateChange }: Pm7FrontProps) {
         const lanes = laneIds(state, b)
         return (
           <g key={b} data-bay-screen={BAY_TAGS[b]}>
-            {ui.bays[b].view === 'selected' ? <SelectedScreen state={state} bay={b} lanes={lanes} /> : <OverviewScreen state={state} bay={b} lanes={lanes} />}
-            {ui.popup && !off && ui.popupBay === b && <Popup state={state} bay={b} lanes={lanes} />}
-            {!off && ui.sub.startsWith('list|') && <g className="pm7-screen" transform={b ? undefined : moved(BAYS[0][0] - BAYS[1][0])}><DropList s={state} bay={b} /></g>}
+            {ui.bays[b].view === 'selected' ? <SelectedScreen state={views[b]} bay={b} lanes={lanes} /> : <OverviewScreen state={views[b]} bay={b} lanes={lanes} />}
+            {(ui.popup || alone(state)) && !off && ui.popupBay === b && <Popup state={views[b]} bay={b} lanes={lanes} />}
+            {!off && ui.sub.startsWith('list|') && <g className="pm7-screen" transform={b ? undefined : moved(BAYS[0][0] - BAYS[1][0])}><DropList s={views[b]} bay={b} /></g>}
           </g>
         )
       })}
