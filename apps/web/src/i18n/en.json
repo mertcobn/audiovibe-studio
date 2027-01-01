@@ -305,11 +305,6 @@
   },
   "plugins": {
     "title": "Plugins",
-    "soon": "Coming soon",
-    "gainer": "Clean utility gain",
-    "formant": "Vocal formant shifter",
-    "saturate": "Harmonic saturation",
-    "compress": "Transparent compressor",
     "send": "Sends DAW channels to audiovibe",
     "downloadMac": "Download for macOS",
     "downloadWin": "Download for Windows",

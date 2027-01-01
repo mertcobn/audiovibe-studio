@@ -305,11 +305,6 @@
   },
   "plugins": {
     "title": "Plugins",
-    "soon": "Yakında",
-    "gainer": "Temiz kazanç",
-    "formant": "Vokal formant kaydırıcı",
-    "saturate": "Harmonik saturasyon",
-    "compress": "Şeffaf kompresör",
     "send": "DAW kanallarını audiovibe'a gönderir",
     "downloadMac": "macOS için indir",
     "downloadWin": "Windows için indir",
