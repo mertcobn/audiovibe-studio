@@ -26,7 +26,7 @@ export function PublicFrame({ children }: { children: ReactNode }) {
       <main className="flex-1">{children}</main>
       <footer className="border-t border-border">
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-6 text-sm text-muted">
-          <span>© 2026 {CONTROLLER.name}</span>
+          <span>© {new Date().getFullYear()} {CONTROLLER.name}</span>
           <div className="flex flex-wrap items-center gap-4">
             <Link to="/plugins" className="hover:text-ink hover:underline">{t('landing.plugins')}</Link>
             <Link to="/privacy" className="hover:text-ink hover:underline">{t('landing.privacy')}</Link>
